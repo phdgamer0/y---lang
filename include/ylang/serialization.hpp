@@ -36,8 +36,18 @@ std::vector<Value> loadValues(std::istream &is);
 // .ymc file = magic + format version + where the source was + the chunk. Bump the version when the layout changes.
 // Version 1: no flags. Version 2 (written only for a `#mode=strict` file, so other files stay byte-identical) adds a flags byte
 // after the source hash (bit 0: strict). Both are read.
+// Versions 3 and 4 (concurrency, 2026-12-20; written only by a program that spawns or has closure captures, others stay byte-identical): 3 = 1 and
+// 4 = 2, and every chunk ends with the names of its closure captures (TransferError texts name them) and may hold OP_BREAK / OP_CONTINUE as the
+// early-exit markers of a program that spawns. Versions 1 and 2 files load as before (capture names show as '?').
 constexpr uint32_t YMC_FORMAT_VERSION = 1;
 constexpr uint32_t YMC_FORMAT_VERSION_FLAGS = 2;
+constexpr uint32_t YMC_FORMAT_VERSION_CAPS = 3;
+constexpr uint32_t YMC_FORMAT_VERSION_FLAGS_CAPS = 4;
+inline bool g_ymcNeedsCaps = false; // set by the compiler: a closure with captures or a `spawn` was compiled in this process
+inline uint32_t ymcVersionFor(bool flags) { return flags ? (g_ymcNeedsCaps ? YMC_FORMAT_VERSION_FLAGS_CAPS : YMC_FORMAT_VERSION_FLAGS) : (g_ymcNeedsCaps ? YMC_FORMAT_VERSION_CAPS : YMC_FORMAT_VERSION); }
+inline bool ymcVersionKnown(uint64_t v) { return v >= YMC_FORMAT_VERSION && v <= YMC_FORMAT_VERSION_FLAGS_CAPS; }
+inline bool ymcVersionHasFlags(uint64_t v) { return v == YMC_FORMAT_VERSION_FLAGS || v == YMC_FORMAT_VERSION_FLAGS_CAPS; }
+inline bool ymcVersionHasCaps(uint64_t v) { return v >= YMC_FORMAT_VERSION_CAPS; }
 // the .ymm a compiled file came from: lets errors quote the source line while the file is unchanged
 struct CompiledSource {
 	std::string path;

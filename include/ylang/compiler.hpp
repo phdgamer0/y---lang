@@ -34,6 +34,8 @@ struct ByteCodeCompiler {
 	Interpreter *interp = nullptr;
 	bool isCompileOnly = false;
 	bool returnsRef = false;
+	// set by the parser at the first `spawn` of the process: `return` / `break` / `continue` then mark the early exit (OP_BREAK .. OP_CONTINUE) so task handles cancel their tasks
+	static inline bool programSpawns = false;
 	bool usedSelf = false; // the body being compiled names `self` (a function that needs an instance)
 	bool returnsConst = false;
 	std::map<string, Value> knownGlobals;

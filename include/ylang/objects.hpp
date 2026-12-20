@@ -186,6 +186,7 @@ struct TaskHot {
 	// preemption budget (phase 1 measurement only: counted at loop back-edges when built with -DYLANG_BACKEDGE_BUDGET, never read otherwise)
 	int backedgeBudget = 10000;
 	long backedgeExpiries = 0;
+	int earlyExit = 0; // > 0 while a `return` / `break` / `continue` drops the locals of a program that spawns (OP_BREAK .. OP_CONTINUE): a task handle that dies then cancels its task
 };
 inline TaskHot g_hot;
 
@@ -230,6 +231,7 @@ inline std::vector<TaskCtx *> *g_allCtx = nullptr;
 inline void (*g_concMarkRoots)(VM &) = nullptr;
 inline void (*g_concMarkInstance)(VM &, InstanceObject *) = nullptr;
 inline bool (*g_concGcSafe)() = nullptr;
+inline void (*g_concMergeUnwound)(LangError &) = nullptr; // an error is about to be handled: the errors of tasks that failed while its scope unwound join it in an AggregateError
 inline void (*g_concRaisePending)() = nullptr; // throws the error(s) of tasks that failed at a scope exit, if any
 TaskCtx *taskCtxInit(); // objects.cpp
 inline TaskCtx &taskCtx() {

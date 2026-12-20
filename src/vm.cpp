@@ -355,6 +355,17 @@ struct BackedgeReport { // prints how often the budget ran out, to check the cou
 			concPreempt(); \
 	} while (0)
 #endif
+// out of line: the interpreter loop stays as it was for programs that never spawn
+__attribute__((noinline)) static void markEarlyExit(int on, bool alsoPending) {
+	g_hot.earlyExit = on;
+	if (alsoPending)
+		g_hot.pendingWarning = true;
+}
+__attribute__((noinline)) static void mergeUnwound(LangError &e) {
+	if (g_concMergeUnwound)
+		g_concMergeUnwound(e);
+}
+
 void VM::run(Chunk &chunk) {
 	// run() nested through natives and dunders uses the C stack; refuse before it overflows
 	int &runDepth = g_hot.runDepth;
@@ -911,6 +922,7 @@ void VM::run(Chunk &chunk) {
 				while ((int)stack.size() > h.stackDepth)
 					stack.pop_back();
 				g_hot.unwinding--;
+				mergeUnwound(e); // tasks of the dropped scopes that failed: one AggregateError holds the error and theirs
 				Value errVal = errorInstance(e); // what `catch ... as name` binds
 				if (h.catchAddress != -1) {
 					stack.push_back(errVal);
@@ -5374,6 +5386,7 @@ void VM::run(Chunk &chunk) {
 							ExceptionHandler &h = frame->handlerStack.back();
 							if (h.finallyAddress != -1 && !h.isInsideFinally) {
 								isReturning = true;
+								g_hot.earlyExit = 0; // the finally block runs first: its locals do not die by the early exit
 								pendingReturn = pop();
 								h.isInsideFinally = true;
 								ip = currentChunk->code.data() + h.finallyAddress;
@@ -5756,7 +5769,14 @@ void VM::run(Chunk &chunk) {
 #undef QPUSH
 #undef QKILL_TEMP
 #endif
-				OP(OP_MULTI_SET) : OP(OP_AND) : OP(OP_OR) : OP(OP_IN) : OP(OP_INCREMENT) : OP(OP_DECREMENT) : OP(OP_PRE_INCREMENT) : OP(OP_PRE_DECREMENT) : OP(OP_BUILD_FILE) : OP(OP_BREAK) : OP(OP_CONTINUE) : OP(OP_SKIP) : OP(OP_OMIT) : OP(OP_ASSERT) : {
+				OP(OP_MULTI_SET) : OP(OP_AND) : OP(OP_OR) : OP(OP_IN) : OP(OP_INCREMENT) : OP(OP_DECREMENT) : OP(OP_PRE_INCREMENT) : OP(OP_PRE_DECREMENT) : OP(OP_BUILD_FILE) : OP(OP_OMIT) : OP(OP_ASSERT) : OP(OP_BREAK) : OP(OP_CONTINUE) : OP(OP_SKIP) : {
+					// the early-exit marks of a program that spawns (see compiler.cpp BREAK / RETURN) share this cold block with the unimplemented opcodes
+					switch (static_cast<OpCode>(ip[-1])) {
+					case OpCode::OP_BREAK: markEarlyExit(1, false); DISPATCH();
+					case OpCode::OP_SKIP: markEarlyExit(1, true); DISPATCH();
+					case OpCode::OP_CONTINUE: markEarlyExit(0, false); DISPATCH();
+					default: break;
+					}
 					throw InternalError("Optimized or unimplemented OpCode was executed!", line, col);
 					DISPATCH();
 				}

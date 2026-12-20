@@ -503,6 +503,39 @@ ymm says: the type argument str for T of 'total' is not one of int | float
 How to fix:
 Pass a type the constraint allows, or widen the constraint in the declaration. Inside the generic, an operation is allowed when it is valid for every allowed type; an unconstrained T still only stores, returns, passes on, prints and compares with `===`.
 )TXT"},
+		{"transfer-reference", R"TXT(A task owns its data. What it gets is a copy (`x`, `$x`), a shared `let const` value (`@const x`), or a handle of a Mutex, Atomic, Channel or Task (`@x`). Any other `@x` given to `spawn` (a capture or an argument) would let two tasks write one object, so the VM raises TransferError; a strict file refuses it when the type shows it.
+
+Example:
+    let xs: list[int] = [1, 2]
+    let t := spawn<<@xs>>: { xs.append(3) return 1 }
+
+ymm says: cannot capture 'xs' by reference into a task: it is a list[int]; only a Mutex, Atomic, Channel, Task or a `let const` value can be shared
+
+How to fix:
+Capture a copy (`spawn<<xs>>`), make the value `let const` and write `@const xs`, or put it in a `Mutex[list[int]]` and share the Mutex with `@m`.
+)TXT"},
+		{"transfer-file", R"TXT(A FileStream belongs to the task that opened it: it cannot be captured by a task or sent through a channel (also not inside a list or a tuple).
+
+Example:
+    let f := FileStream.open("data.txt")
+    let t := spawn<<f>>: { return 1 }
+
+ymm says: 'f' is a file: a FileStream cannot be captured by a task, it belongs to the task that opened it
+
+How to fix:
+Open the file inside the task body, or send the path or the data that was read.
+)TXT"},
+		{"transfer-closure", R"TXT(A lambda that leaves its task (sent through a channel, handed to a task) cannot hold a reference: its `@x` capture would be a second way to reach the sender's variable.
+
+Example:
+    let n: int = 1
+    ch.send(define lambda function<<@n>>() -> int: { return n })
+
+ymm says: this lambda captures 'n' by reference (@n) and is sent through a channel
+
+How to fix:
+Capture by value (`<<n>>`), or `@const n` of a `let const` value.
+)TXT"},
 		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. Generic functions and methods may be overloaded when the VM can tell the overloads apart (different numbers of parameters, or parameters of different kinds: list, dict, str, number, class). They do not have: an overload the VM could not tell apart from a generic (`f[T](x: T)` next to `f(x: str)`), a generic class defined twice, a generic nested function, one function value for several generic functions, an imported generic whose body needs a name only its module has.
 
 Example:

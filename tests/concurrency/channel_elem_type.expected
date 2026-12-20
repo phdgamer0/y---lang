@@ -1,0 +1,8 @@
+send: Type mismatch for a value sent on Channel[int]: expected int(), got string()
+try_send: Type mismatch for a value sent on Channel[int]: expected int(), got float()
+1
+float
+list: Type mismatch for a value sent on Channel[list()[string()]]: expected list()[string()], got list()[int()]
+select: Type mismatch for a value sent on Channel[int]: expected int(), got string()
+Program finished successfully in X seconds with code 0
+rc=0

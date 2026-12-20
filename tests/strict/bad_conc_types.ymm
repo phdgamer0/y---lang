@@ -1,0 +1,16 @@
+#mode=strict
+~ the element types of Channel[T], Task[R], Atomic[T] are checked
+define function sq(const n: int) -> int: { return n * n }
+define function main() -> None: {
+   let ch := Channel[int](2)
+   ch.send("x")
+   let t := spawn sq(4)
+   let const s: str = t.join()
+   let c2: Channel[float] = ch
+   let a := Atomic[float](1.0)
+   let words := Channel[str](1)
+   select: {
+      when words.recv() as w: { let const n: int = w }
+   }
+   println(s, c2, a)
+}

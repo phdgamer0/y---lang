@@ -1,3 +1,4 @@
+~ compiled: yes
 define function twice(const i: int) -> int: { return i * 2 }
 define function main(): {
    let ts = []

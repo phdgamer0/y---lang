@@ -28,6 +28,7 @@ TypeP tDict(TypeP k, TypeP v);
 TypeP tTuple(const std::vector<TypeP> &e);
 TypeP tVarTuple(TypeP e);
 TypeP tClass(const std::string &name);
+TypeP tClassArgs(const std::string &name, const std::vector<TypeP> &args); // task / channel / mutex / atomic with their element type
 TypeP tVar(const std::string &name); // a type parameter of a generic declaration
 TypeP tVarBound(const std::string &name, const std::vector<TypeP> &allowed); // ... with a constraint (generics 2)
 TypeP varBound(TypeP v); // the constraint as one type, or null

@@ -1,0 +1,22 @@
+~ compiled: yes
+~ a scope that exits by an error: the task errors join it in one AggregateError, the error of the scope first, then the tasks in spawn order
+define function fail(const n: int, const delay: float): {
+   sleep(delay)
+   throw ValueError, "task " + n
+}
+define function main(): {
+   try: {
+      let _a = spawn fail(1, 0.02)
+      let _b = spawn fail(2, 0.01)
+      let _c = spawn<<>>: { sleep(30) }
+      sleep(0.1)
+      throw KeyError, "the scope"
+   } catch AggregateError as e do: {
+      for const x in e.errors do: { println(x.message) }
+   }
+   try: {
+      let _d = spawn<<>>: { sleep(30) }
+      yield()
+      throw KeyError, "alone"
+   } catch KeyError as e do: { println("plain", e.message) }
+}

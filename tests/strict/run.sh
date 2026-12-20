@@ -82,7 +82,7 @@ one() {
 		done
 		if [ $ok = 1 ] && head -20 "$f" | grep -q '^#mode *= *strict'; then
 			grep -q '^\.mode strict' "$name.yb" || { echo "FAIL $name: .yb does not remember the strict mode"; ok=0; }
-			[ "$(head -c 8 "$name.ymc" | od -An -tu4 | awk '{print $2}')" = 2 ] || { echo "FAIL $name: .ymc header has no flags version"; ok=0; }
+			{ v="$(head -c 8 "$name.ymc" | od -An -tu4 | awk '{print $2}')"; [ "$v" = 2 ] || [ "$v" = 4 ]; } || { echo "FAIL $name: .ymc header has no flags version"; ok=0; }
 		elif [ $ok = 1 ]; then
 			grep -q '^\.mode' "$name.yb" && { echo "FAIL $name: a non-strict .yb has a .mode line"; ok=0; }
 		fi

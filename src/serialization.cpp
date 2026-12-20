@@ -51,6 +51,7 @@ struct DepthGuard {
 	~DepthGuard() { --loadDepth(); }
 };
 
+static uint32_t g_ymcVersion = YMC_FORMAT_VERSION; // the version being written or read (chunks carry capture names from version 3 on)
 static const char YMC_MAGIC[4] = {'Y', 'M', 'C', '\x1a'};
 
 uint64_t hashSource(const std::string &text) {
@@ -62,7 +63,8 @@ uint64_t hashSource(const std::string &text) {
 
 void saveCompiled(Chunk *chunk, std::ostream &os, const CompiledSource &src) {
 	os.write(YMC_MAGIC, 4);
-	uint32_t version = src.strict || src.release ? YMC_FORMAT_VERSION_FLAGS : YMC_FORMAT_VERSION;
+	uint32_t version = ymcVersionFor(src.strict || src.release);
+	g_ymcVersion = version;
 	os.write(reinterpret_cast<const char *>(&version), sizeof version);
 	saveString(src.path, os);
 	os.write(reinterpret_cast<const char *>(&src.size), sizeof src.size);
@@ -80,12 +82,13 @@ Chunk *loadCompiled(std::istream &is, CompiledSource &src) {
 	if (is.gcount() != 4 || std::memcmp(magic, YMC_MAGIC, 4) != 0)
 		throw std::runtime_error("not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`");
 	uint32_t version = rdv<uint32_t>(is);
-	if (version != YMC_FORMAT_VERSION && version != YMC_FORMAT_VERSION_FLAGS)
-		throw std::runtime_error("compiled with bytecode format version " + std::to_string(version) + " but this ymm reads version " + std::to_string(YMC_FORMAT_VERSION) + ": recompile it from the .ymm source with `ymm -c`");
+	if (!ymcVersionKnown(version))
+		throw std::runtime_error("compiled with bytecode format version " + std::to_string(version) + " but this ymm reads versions " + std::to_string(YMC_FORMAT_VERSION) + " to " + std::to_string(YMC_FORMAT_VERSION_FLAGS_CAPS) + ": recompile it from the .ymm source with `ymm -c`");
+	g_ymcVersion = version;
 	src.path = loadString(is);
 	src.size = rdv<uint64_t>(is);
 	src.hash = rdv<uint64_t>(is);
-	if (version == YMC_FORMAT_VERSION_FLAGS)
+	if (ymcVersionHasFlags(version))
 	{
 		uint8_t fl = rdv<uint8_t>(is);
 		src.strict = (fl & 1) != 0;
@@ -157,6 +160,12 @@ void saveChunk(Chunk *chunk, std::ostream &os) {
 	os.write(reinterpret_cast<const char *>(&specCount), sizeof(specCount));
 	for (const auto &spec : chunk->typeSpecs)
 		saveSpec(spec, os);
+	if (ymcVersionHasCaps(g_ymcVersion)) {
+		uint32_t n = chunk->captureNames.size();
+		os.write(reinterpret_cast<const char *>(&n), sizeof(n));
+		for (const auto &nm : chunk->captureNames)
+			saveString(nm, os);
+	}
 }
 
 Chunk *loadChunk(std::istream &is) {
@@ -186,6 +195,11 @@ Chunk *loadChunk(std::istream &is) {
 	uint32_t specCount = rdCount(is, 4, "type spec count");
 	for (uint32_t i = 0; i < specCount; ++i)
 		chunk->typeSpecs.push_back(loadSpec(is));
+	if (ymcVersionHasCaps(g_ymcVersion)) {
+		uint32_t n = rdCount(is, 4, "capture name count");
+		for (uint32_t i = 0; i < n; ++i)
+			chunk->captureNames.push_back(loadString(is));
+	}
 	return chunk.release();
 }
 

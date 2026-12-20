@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <functional>
 #include "ylang/compiler.hpp"
+#include "ylang/serialization.hpp"
 #include "capture_check.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
@@ -1020,6 +1021,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitTryUnwind(0, r->line, r->col);
 			popTemps(1);
 		}
+		if (programSpawns)
+			emitByte(OpCode::OP_SKIP, r->line, r->col); // the frame's locals die by an early exit (see BREAK); the VM clears the mark where it checks pending warnings
 		emitByte(OpCode::OP_RETURN, r->line, r->col);
 		break;
 	}
@@ -1374,8 +1377,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
 			(int)locals.size() - loopStack[target].startLocalCount;
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_BREAK, s->line, s->col); // the locals die by an early exit: task handles among them cancel their tasks
 		for (int i = 0; i < localsToPop; i++)
 			emitByte(OpCode::OP_POP, s->line, s->col);
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_CONTINUE, s->line, s->col);
 		loopStack[target].breakJumps.push_back(
 			emitJump(OpCode::OP_JUMP, s->line, s->col));
 		break;
@@ -1392,8 +1399,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
 			(int)locals.size() - loopStack[target].startLocalCount;
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_BREAK, s->line, s->col);
 		for (int i = 0; i < localsToPop; i++)
 			emitByte(OpCode::OP_POP, s->line, s->col);
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_CONTINUE, s->line, s->col);
 		int stepAddr = loopStack[target].stepAddress;
 		if (stepAddr == -1) {
 			int jump = emitJump(OpCode::OP_JUMP, s->line, s->col);
@@ -2466,6 +2477,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 			funcObj->captureSlots = (int)caps.size();
 			for (const auto &c : caps) // names for the TransferError text of a task boundary (src/conc.cpp)
 				funcChunk->captureNames.push_back(c.name);
+			if (!caps.empty())
+				g_ymcNeedsCaps = true; // a .ymc / .yb of this program carries them (format version 3 / 4)
 			for (auto *retArg : lam->defaultRetArgs) {
 				Chunk *retChunk = new Chunk();
 				ByteCodeCompiler retCompiler(retChunk);

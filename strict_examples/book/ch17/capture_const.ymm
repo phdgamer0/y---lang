@@ -1,0 +1,16 @@
+#mode=strict define class D: {
+   #public:
+      define function __construct__() -> object: { }
+      define function __destruct__() -> None: { }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const ok : list[list[int]] = [[1, 2], [3]]
+   let t := spawn<<@const ok>>: { return length(ok) }
+   println(t.join())
+   let const bad : list[D] = [D()]
+   try: {
+      spawn<<@const bad>>: { return 1 }
+   } catch TransferError do: { println("hooked object cannot be shared") }
+}

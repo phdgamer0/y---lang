@@ -11,7 +11,9 @@
 #include "../methods_ext.hpp"
 #include "ylang/stdlib_args.hpp"
 #include "ylang/lib_typed.hpp"
+#include "ylang/conc.hpp"
 #include <cerrno>
+#include <fcntl.h>
 #include <cmath>
 #include <chrono>
 #include <cstring>
@@ -619,6 +621,30 @@ Value makeEnum(const string &name, const vector<std::pair<string, long long>> &m
 }
 
 // ---- handle methods
+// a pipe or a terminal opened as a file: while other tasks exist, wait for data without blocking them (concurrency, POSIX only);
+// regular files never block for long and stay plain reads
+void yieldForRead(FileObject *f, int l, int c) {
+#ifndef _WIN32
+	if (!g_concActive || f->stream.rdbuf()->in_avail() > 0)
+		return;
+	struct stat st;
+	if (::stat(f->path.c_str(), &st) != 0 || !(S_ISFIFO(st.st_mode) || S_ISCHR(st.st_mode)))
+		return;
+	int fd = ::open(f->path.c_str(), O_RDONLY | O_NONBLOCK);
+	if (fd < 0)
+		return;
+	try {
+		concWaitFd(fd, false, l, c);
+	} catch (...) {
+		::close(fd);
+		throw;
+	}
+	::close(fd);
+#else
+	(void)f; (void)l; (void)c;
+#endif
+}
+
 Value handleMethod(XCtx &x) {
 	auto *f = static_cast<FileObject *>(x.self.ref.get());
 	const string &name = x.m->method;
@@ -663,6 +689,7 @@ Value handleMethod(XCtx &x) {
 	if (name == "read_line") { // the next line; None at the end
 		g.argc(0, 1);
 		needRead();
+		yieldForRead(f, g.l, g.c);
 		bool keep = g.a.size() == 1 && g.b(0, "keep");
 		string line;
 		if (!std::getline(f->stream, line))

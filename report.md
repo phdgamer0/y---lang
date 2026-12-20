@@ -2318,3 +2318,15 @@ Branch `strict/left2` from `feature-transpiler`; notes in `docs/longtail.md` ("L
 - Cost for programs that never spawn: instructions +0.1..+1.4% on the 17 VM benchmarks (mean +0.5%), cycles inside the noise floor (same binary against a copy: -2.8..+13%).
 - Strict: signatures with erased element types so strict files run; native (`-t`) refuses concurrency with a reason. Not done: typed `Task[T]`/`Channel[T]`, S-codes for provable transfer errors, native tasks, I/O that yields, ASan/TSan of the VM runtime, Windows/macOS runs.
 
+
+## Concurrency phase 3 (D165)
+
+- Branch `conc/phase3` (on `feature-transpiler`). User doc `docs/concurrency.md`; details `docs/longtail.md` "Concurrency phase 3".
+- Strict typing: `Task[R]`, `Channel[T]`, `Mutex[T]`, `Atomic[T]` are real generic types in the checker (`src/strict_conc.cpp`): `spawn f(x)` gives `Task[R]` from the call, a `spawn<<>>` block that returns a value gets the type of its `return`s, `join` / `recv` / `lock` / `load` / `add` ... are typed, select arms get the channel's element type, `for v in ch` and `timeout:` work. S0048 transfer-reference, S0049 transfer-file, S0050 transfer-closure for provable TransferErrors. The VM enforces `Channel[T]` (TypeError in the sender). 14 failed ch17 rows of the strict manifest are now strict or classified: 0 failed.
+- I/O: `input()` and `FileStream.read_line` on pipes and terminals yield to other tasks (POSIX poll on the one worker, no thread); regular files, writes, sockets (no module), Windows and `--deterministic` still block.
+- Errors: a scope that exits by an error collects its tasks' errors into the `AggregateError` (the scope's error first); `return` / `break` / `continue` past unjoined tasks cancel then join them.
+- Sanitizers: ASan + UBSan clean on the 44 conformance programs, the 82 ch17 example programs and a stress run after adding the fiber-switch annotations (task stacks were false stack-buffer-overflow reports). TSan skipped (one worker thread).
+- Bytecode format 3 / 4: closure capture names in `.ymc` / `.yb` (only for programs with `spawn` or captures; 1 / 2 still load).
+- Cost without `spawn`: instructions -0.04..+0.18% on the 17 VM benchmarks.
+- Tests: `tests/concurrency` 44 programs (new: `channel_elem_type`, `scope_error_aggregate`, `scope_return_cancels`, `io_input_yields`; `~ compiled: yes` / `~ stdin:` header lines in `run.sh`), `tests/strict` `ok_conc_types`, `bad_conc_types`, `bad_conc_transfer`.
+- Next: native tasks through the native runtime (`include/ylang/task_rt.hpp`).

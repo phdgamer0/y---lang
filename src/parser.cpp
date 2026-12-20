@@ -1,5 +1,7 @@
 #include "ylang/int128.hpp"
 #include "ylang/parser.hpp"
+#include "ylang/compiler.hpp"
+#include "ylang/serialization.hpp"
 #include <algorithm>
 #include <set>
 #include <filesystem>
@@ -999,6 +1001,8 @@ Expr *Parser::parsePrimary() {
 		// `spawn<<caps>>: { body }` and `spawn f(args)` (concurrency): both become a call of the built-in __spawn
 		if (startTok.type == TokenType::IDENTIFIER && startTok.value == "spawn" && pos + 1 < tokens.size() && tokens[pos + 1].line == startTok.line && !classNames.count("spawn")) {
 			const Token &nx = tokens[pos + 1];
+			if (nx.type == TokenType::BITWISE_SHL || nx.type == TokenType::IDENTIFIER)
+				ByteCodeCompiler::programSpawns = g_ymcNeedsCaps = true;
 			if (nx.type == TokenType::BITWISE_SHL) {
 				advance();
 				vector<CaptureSpec> caps;
@@ -1013,7 +1017,8 @@ Expr *Parser::parsePrimary() {
 				auto *lam = new LambdaExpr({}, returnsValue ? ValueType::NOTYPE : ValueType::NONE, {}, false, body, false, false);
 				lam->captures = caps;
 				lam->hasCaptures = true;
-				lam->retWritten = !returnsValue; // a task body that returns nothing is `-> None` (a strict file needs no annotation)
+				lam->retWritten = !returnsValue;
+				lam->spawnBody = returnsValue; // a strict file infers the result type from the `return`s // a task body that returns nothing is `-> None` (a strict file needs no annotation)
 				setPos(lam, startTok);
 				vector<Expr *> sargs{lam};
 				vector<CopyMode> smodes{CopyMode::SHALLOW};
@@ -1838,7 +1843,7 @@ Stmt *Parser::parseSelect() {
 	for (size_t i = 0; i < cases.size(); i++) {
 		vector<Stmt *> body;
 		if (!cases[i].binding.empty())
-			body.push_back(setPos(new LetStmt(cases[i].binding, call(V(sel), "value", {}), true, true, AccessLevel::PUBLIC), cases[i].tok)); // a received value is read-only in its case
+			body.push_back(setPos(new LetStmt(cases[i].binding, call(V(sel), "value", {setPos(new NumberExpr(i, false, std::to_string(i)), st)}), true, true, AccessLevel::PUBLIC), cases[i].tok)); // a received value is read-only in its case
 		body.insert(body.end(), cases[i].body.begin(), cases[i].body.end());
 		if (i == 0)
 			first = body;

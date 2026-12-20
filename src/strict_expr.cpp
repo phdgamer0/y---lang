@@ -1048,6 +1048,9 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 	fn.name = "lambda";
 	fn.isLambda = true;
 	fn.ret = ret;
+	std::vector<TypeP> collected;
+	if (l->spawnBody && !l->retWritten)
+		fn.retCollect = &collected;
 	push();
 	for (size_t i = 0; i < l->params.size(); i++) {
 		auto &p = l->params[i];
@@ -1076,6 +1079,15 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 	narrows = std::move(savedNarrows);
 	fn = saved;
 	(void)expected;
+	if (!collected.empty()) { // `spawn<<>>` body that returns a value: its result type is that of its returns
+		TypeP r = collected[0];
+		for (TypeP t : collected) {
+			TypeP j = strictJoin(r, t);
+			r = j ? j : tUnion({r, t});
+		}
+		l->retSty = r;
+		ft = tFunc(pts, r);
+	}
 	return ft;
 }
 

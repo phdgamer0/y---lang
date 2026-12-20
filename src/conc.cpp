@@ -15,6 +15,13 @@
 #endif
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
+// AddressSanitizer must be told about the stack switch: without it every exception thrown on a task stack is reported as a stack-buffer-overflow
+#if !defined(_WIN32) && (defined(__SANITIZE_ADDRESS__) || (defined(__has_feature) && __has_feature(address_sanitizer)))
+#define YL_ASAN_FIBERS 1
+#include <sanitizer/common_interface_defs.h>
+#endif
+#include "ylang/lexer.hpp"
+#include "ylang/parser.hpp"
 #include "ylang/vm.hpp"
 #include <chrono>
 #include <deque>
@@ -23,6 +30,10 @@
 #include <random>
 #include <thread>
 #include <unordered_map>
+#ifndef _WIN32
+#include <poll.h>
+#include <stdio.h>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -50,6 +61,11 @@ struct Coro {
 #else
 	ucontext_t uc;
 	void *stack = nullptr;
+#ifdef YL_ASAN_FIBERS
+	void *asanFake = nullptr;              // the fake stack of this coroutine while it is switched out
+	const void *asanBottom = nullptr;      // its stack bounds (a task: its mmap; main: learnt at the first switch away from it)
+	size_t asanSize = 0;
+#endif
 #endif
 	bool made = false;
 };
@@ -103,10 +119,12 @@ struct TaskRec {
 	std::string wakeMsg;
 	std::multimap<std::pair<double, uint64_t>, TaskRec *>::iterator timerIt;
 	bool hasTimer = false;
+	bool ioWait = false; // parked in Sched::io (waiting for a file descriptor)
 	std::vector<TaskRec *> joiners;
 	std::vector<WaiterP> waiting;
 	std::vector<Value> pinned;
 	std::vector<std::pair<int, LangError>> scopeErrs; // failures found when a task handle died at a scope exit
+	std::vector<std::pair<int, LangError>> unwoundErrs; // ... while an error unwound that scope: they join that error in an AggregateError (g_concMergeUnwound)
 };
 
 struct ChanRec {
@@ -115,7 +133,34 @@ struct ChanRec {
 	bool closed = false;
 	std::deque<WaiterP> rq, sq;
 	std::string elem;
+	std::shared_ptr<TypeSpec> espec; // `Channel[T]`: what a send checks (and converts: an int sent on a Channel[float] becomes a float)
 };
+// `Channel[T]`: the element type as a TypeSpec (null for none and for `any`)
+std::shared_ptr<TypeSpec> elemSpec(const std::string &text, int l, int c) {
+	if (text.empty() || text == "any")
+		return nullptr;
+	try {
+		auto toks = tokenize(text);
+		Parser p(toks);
+		return p.parseTypeSpec(false, false);
+	} catch (...) {
+		throw TypeError("Channel[" + text + "]: not a type", l, c);
+	}
+}
+// the value to send: `in` itself (checked) or the converted `tmp`; an object is only checked, never copied here (a copy would run its
+// __copy__ and make it look shared: a send moves a value nothing else holds)
+const Value &fitElem(const ChanRec &ch, const Value &in, Value &tmp, int l, int c) {
+	if (!ch.espec)
+		return in;
+	const std::string what = "a value sent on Channel[" + ch.elem + "]";
+	if (in.type == ValueType::INSTANCE || in.type == ValueType::REFERENCE) {
+		checkFitOnly(in, ch.espec, what, l, c);
+		return in;
+	}
+	tmp = in;
+	enforceType(tmp, ch.espec, what, l, c);
+	return tmp;
+}
 struct MutexRec {
 	Value value;
 	bool locked = false;
@@ -163,6 +208,12 @@ struct Sched {
 	TaskRec *zombie = nullptr;
 	int dtorBlocked = 0;
 	std::vector<void *> stackPool;
+	struct IoWait {
+		TaskRec *t;
+		int fd;
+		bool write;
+	};
+	std::vector<IoWait> io; // tasks waiting for a descriptor (concWaitFd); the worker polls them when no task is ready
 };
 Sched &S() {
 	static Sched *s = new Sched;
@@ -215,6 +266,10 @@ void taskMain();
 VOID CALLBACK fiberEntry(PVOID) { taskMain(); }
 #else
 void trampoline() { taskMain(); }
+#ifdef YL_ASAN_FIBERS
+TaskRec *g_asanPrev = nullptr; // the coroutine that switched to the one now running: where its stack bounds are stored
+void asanLanded(void *fake); // after a switch: tell ASan (defined below, needs TaskRec)
+#endif
 #endif
 void coroPrepare(TaskRec *t) {
 #ifdef _WIN32
@@ -283,6 +338,18 @@ inline void ehSave(TaskRec *) {}
 inline void ehLoad(TaskRec *) {}
 #endif
 
+#ifdef YL_ASAN_FIBERS
+void asanLanded(void *fake) {
+	const void *ob = nullptr;
+	size_t os = 0;
+	__sanitizer_finish_switch_fiber(fake, &ob, &os);
+	if (g_asanPrev && !g_asanPrev->co.stack && !g_asanPrev->co.asanBottom) { // main: remember its stack for the way back
+		g_asanPrev->co.asanBottom = ob;
+		g_asanPrev->co.asanSize = os;
+	}
+}
+#endif
+
 void reapZombie() {
 	Sched &s = S();
 	if (s.zombie) {
@@ -311,11 +378,20 @@ void switchTo(TaskRec *n) {
 	ehLoad(n);
 	if (!n->co.made)
 		coroPrepare(n);
+#ifdef YL_ASAN_FIBERS
+	{
+		g_asanPrev = from;
+		__sanitizer_start_switch_fiber(from->st == TaskRec::Done ? nullptr : &from->co.asanFake, n->co.stack ? n->co.stack : n->co.asanBottom, n->co.stack ? kCStack : n->co.asanSize);
+	}
+#endif
 	n->st = TaskRec::Running;
 #ifdef _WIN32
 	SwitchToFiber(n->co.fiber);
 #else
 	swapcontext(&from->co.uc, &n->co.uc);
+#ifdef YL_ASAN_FIBERS
+	asanLanded(S().cur->co.asanFake); // resumed: `from` runs again (S().cur is it)
+#endif
 #endif
 	reapZombie();
 }
@@ -335,9 +411,37 @@ void makeReady(TaskRec *t, Wake why) {
 	if (t->st != TaskRec::Blocked)
 		return;
 	dropTimer(t);
+	if (t->ioWait) {
+		auto &io = S().io;
+		io.erase(std::remove_if(io.begin(), io.end(), [t](const Sched::IoWait &w) { return w.t == t; }), io.end());
+		t->ioWait = false;
+	}
 	t->wake = why;
 	t->st = TaskRec::Ready;
 	S().ready.push_back(t);
+}
+
+// wake the tasks whose descriptor is ready; waits at most `timeout` seconds (< 0: for ever, 0: just look). POSIX poll; Windows has no waiting list
+void pollIo(double timeout) {
+#ifndef _WIN32
+	Sched &s = S();
+	if (s.io.empty())
+		return;
+	std::vector<pollfd> fds;
+	for (auto &w : s.io)
+		fds.push_back({w.fd, (short)(w.write ? POLLOUT : POLLIN), 0});
+	int ms = timeout < 0 ? -1 : (int)std::min(timeout * 1000.0 + 0.999, 2e9);
+	if (poll(fds.data(), (nfds_t)fds.size(), ms) <= 0)
+		return;
+	std::vector<TaskRec *> woken;
+	for (size_t i = 0; i < fds.size(); i++)
+		if (fds[i].revents)
+			woken.push_back(s.io[i].t);
+	for (TaskRec *t : woken)
+		makeReady(t, Wake::Woken);
+#else
+	(void)timeout;
+#endif
 }
 
 std::string taskLabel(TaskRec *t) { return "task '" + t->name + "'"; }
@@ -358,6 +462,8 @@ std::string blockedList() {
 void runNext() {
 	Sched &s = S();
 	for (;;) {
+		if (!s.io.empty() && !s.det)
+			pollIo(0); // a task may be ready to read
 		if (!s.ready.empty()) {
 			size_t pick = 0;
 			if (s.det && s.ready.size() > 1)
@@ -370,6 +476,13 @@ void runNext() {
 			}
 			switchTo(n);
 			return;
+		}
+		if (!s.io.empty() && !s.det) { // nothing to run: wait for a descriptor, or for the next timer
+			pollIo(s.timers.empty() ? -1 : std::max(0.0, s.timers.begin()->first.first - nowSecs()));
+			double nowT = nowSecs();
+			while (!s.timers.empty() && s.timers.begin()->first.first <= nowT)
+				makeReady(s.timers.begin()->second, Wake::Timeout);
+			continue;
 		}
 		if (!s.timers.empty()) {
 			auto it = s.timers.begin();
@@ -791,6 +904,9 @@ void taskBody(TaskRec *t) {
 void taskMain() {
 	reapZombie();
 	TaskRec *t = S().cur;
+#ifdef YL_ASAN_FIBERS
+	asanLanded(nullptr); // a new coroutine starts on its own stack
+#endif
 	taskBody(t);
 	finishTask(t);
 }
@@ -870,8 +986,8 @@ void scopeExitJoin(const TaskP &t) {
 	TaskRec *me = s.cur;
 	bool unwinding = std::uncaught_exceptions() > 0 || g_hot.unwinding > 0;
 	if (t->st != TaskRec::Done) {
-		if (unwinding)
-			cancelTask(t.get()); // a scope that exits by an error cancels what still runs in it
+		if (unwinding || g_hot.earlyExit)
+			cancelTask(t.get()); // a scope that exits by an error, `return` or `break` cancels what still runs in it (design 12.6)
 		JoinGuard g(s.dtorBlocked);
 		Wake w = Wake::Woken;
 		while (t->st != TaskRec::Done) {
@@ -890,6 +1006,9 @@ void scopeExitJoin(const TaskP &t) {
 		t->taken = true;
 		me->scopeErrs.emplace_back(t->id, *t->err);
 		g_hot.pendingWarning = true;
+	} else if (t->failed && !t->taken && g_hot.unwinding > 0) { // the handler of the unwinding error will get these too
+		t->taken = true;
+		me->unwoundErrs.emplace_back(t->id, *t->err);
 	} else
 		t->taken = true;
 }
@@ -900,6 +1019,25 @@ SyncObject::~SyncObject() {
 		} catch (...) {
 		}
 	}
+}
+
+// one AggregateError holding `errs` (message: the count and each "[Type: message]")
+LangError makeAggregate(const std::vector<LangError> &errs) {
+	auto cls = builtinClass("AggregateError");
+	auto inst = std::make_shared<InstanceObject>(cls);
+	std::vector<Value> list;
+	for (auto &e : errs)
+		list.push_back(errorInstance(e));
+	std::string msg = std::to_string(errs.size()) + " tasks failed:";
+	for (auto &e : errs)
+		msg += " [" + e.type + ": " + e.message + "]";
+	LangError agg = makeError("AggregateError", msg, 0, 0);
+	initErrorFields(inst.get());
+	inst->fields["message"] = Value::String(msg);
+	inst->fields["line"] = Value::Int(0);
+	inst->fields["errors"] = Value::List(list);
+	agg.payload = inst;
+	return agg;
 }
 
 void raisePendingImpl() {
@@ -914,24 +1052,24 @@ void raisePendingImpl() {
 	std::sort(errs.begin(), errs.end(), [](auto &a, auto &b) { return a.first < b.first; }); // spawn order, not finish order
 	if (errs.size() == 1)
 		throw errs[0].second;
-	auto cls = builtinClass("AggregateError");
-	auto inst = std::make_shared<InstanceObject>(cls);
-	std::vector<Value> list;
+	std::vector<LangError> all;
 	for (auto &e : errs)
-		list.push_back(errorInstance(e.second));
-	std::string msg = std::to_string(errs.size()) + " tasks failed:";
-	for (auto &e : errs)
-		msg += " [" + e.second.type + ": " + e.second.message + "]";
-	LangError agg = makeError("AggregateError", msg, 0, 0);
-	initErrorFields(inst.get());
-	inst->fields["message"] = Value::String(msg);
-	inst->fields["line"] = Value::Int(0);
-	inst->fields["errors"] = Value::List(list);
-	Value iv;
-	iv.type = ValueType::INSTANCE;
-	iv.ref = inst;
-	agg.payload = inst;
-	throw agg;
+		all.push_back(e.second);
+	throw makeAggregate(all);
+}
+
+// an error unwinds scopes whose tasks failed meanwhile: [the error, the task errors in spawn order] (design 12.6); nothing changes without task errors
+void mergeUnwoundImpl(LangError &e) {
+	Sched &s = S();
+	if (!s.inited || !s.cur || s.cur->unwoundErrs.empty())
+		return;
+	auto errs = std::move(s.cur->unwoundErrs);
+	s.cur->unwoundErrs.clear();
+	std::sort(errs.begin(), errs.end(), [](auto &a, auto &b) { return a.first < b.first; });
+	std::vector<LangError> all{e};
+	for (auto &x : errs)
+		all.push_back(x.second);
+	e = makeAggregate(all);
 }
 
 Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct) {
@@ -1374,7 +1512,8 @@ void setupClasses(Env &env) {
 		double t = 0;
 		bool ht = takeTimeout(a, t, l, c);
 		needN(a, 1, 1, "send", l, c);
-		return chanSend(*so->chan, a[0], ht, t, l, c);
+		Value tmp;
+		return chanSend(*so->chan, fitElem(*so->chan, a[0], tmp, l, c), ht, t, l, c);
 	});
 	addMethod(g_chanCls, "recv", [](SyncObject *so, const ArgView &a0, int l, int c) -> Value {
 		ArgView a = a0;
@@ -1389,7 +1528,8 @@ void setupClasses(Env &env) {
 		syncPoint();
 		if (so->chan->closed)
 			raise("ClosedError", "channel is closed", l, c);
-		return Value::Bool(trySend(*so->chan, a[0], true) == Try::Ok);
+		Value tmp;
+		return Value::Bool(trySend(*so->chan, fitElem(*so->chan, a[0], tmp, l, c), true) == Try::Ok);
 	});
 	addMethod(g_chanCls, "try_recv", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
 		needN(a, 0, 0, "try_recv", l, c);
@@ -1514,7 +1654,8 @@ void setupClasses(Env &env) {
 		SyncObject *ch = asSync(a[0]);
 		if (!ch || ch->kind != SyncObject::CHANNEL)
 			throw TypeError("a select case needs a Channel, got " + std::string(typeName(a[0].type)) + "()", l, c);
-		so->sel->cases.push_back({true, ch->chan, a[0], a[1]});
+		Value tmp;
+		so->sel->cases.push_back({true, ch->chan, a[0], fitElem(*ch->chan, a[1], tmp, l, c)});
 		return Value::None();
 	});
 	addMethod(g_selCls, "wait", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
@@ -1687,6 +1828,7 @@ void registerConcurrency(Env &env) {
 	g_concMarkInstance = markInstance;
 	g_concGcSafe = gcSafe;
 	g_concRaisePending = raisePendingImpl;
+	g_concMergeUnwound = mergeUnwoundImpl;
 	transferHook = transferHookImpl;
 	env.set("__spawn", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false); }), false);
 	env.set("__spawn_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true); }), false); // `spawn<<caps>>: {...}`: the closure was written right here
@@ -1746,6 +1888,7 @@ void registerConcurrency(Env &env) {
 		o->chan = std::make_shared<ChanRec>();
 		o->chan->cap = (size_t)cap;
 		o->chan->elem = elem;
+		o->chan->espec = elemSpec(elem, l, c);
 		return makeInst(o);
 	}),
 		false);
@@ -1795,4 +1938,36 @@ void registerConcurrency(Env &env) {
 		return makeInst(o);
 	}),
 		false);
+}
+
+// ---- I/O that yields (docs/concurrency.md "I/O"): the caller is about to do a blocking read or write on `fd`; when other tasks exist this one
+// parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task, in
+// --deterministic mode and on Windows this returns immediately (the call just blocks, as before).
+void concWaitFd(int fd, bool forWrite, int line, int col) {
+#ifndef _WIN32
+	if (!g_concActive)
+		return;
+	Sched &s = S();
+	if (!s.inited || !s.cur || s.det || s.live.size() < 2)
+		return;
+	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
+	if (poll(&p, 1, 0) != 0)
+		return; // ready now (or an error: the real call reports it)
+	TaskRec *me = s.cur;
+	s.io.push_back({me, fd, forWrite});
+	me->ioWait = true;
+	Wake w = park(forWrite ? "a write" : "a read", line);
+	if (w != Wake::Woken)
+		throwWake(w, "", line, col);
+#else
+	(void)fd; (void)forWrite; (void)line; (void)col;
+#endif
+}
+// bytes of stdin already read into the C library's buffer (a line the descriptor will not announce again); 0 when unknown
+bool concStdinBuffered() {
+#if defined(__GLIBC__)
+	return stdin->_IO_read_end > stdin->_IO_read_ptr;
+#else
+	return false;
+#endif
 }

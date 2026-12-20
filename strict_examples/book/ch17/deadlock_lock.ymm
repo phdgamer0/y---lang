@@ -1,0 +1,15 @@
+#mode=strict define function main() -> None: {
+   let a := Mutex[int](0)
+   let b := Mutex[int](0)
+   let t := spawn<<@a, @b>>: {
+      let _gb := b.lock()
+      yield()
+      try: { let _ga := a.lock() } catch DeadlockError as e do: { println("task:", e.message) }
+      return "task done"
+   }
+   let _ga := a.lock()
+   yield()
+   let _gb := b.lock()
+   println("main got both locks")
+   println(t.join())
+}
