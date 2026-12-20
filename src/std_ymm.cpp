@@ -28,6 +28,11 @@ const Export kExports[] = {
     {"Time", "Date", "datetime.ymm"},
     {"Time", "DateTime", "datetime.ymm"},
     {"Time", "TimeDelta", "datetime.ymm"},
+    {"Time", "date_from_days", "datetime.ymm"},
+    {"Time", "date_today", "datetime.ymm"},
+    {"Time", "datetime_at", "datetime.ymm"},
+    {"Time", "datetime_now", "datetime.ymm"},
+    {"Time", "datetime_parse", "datetime.ymm"},
     {"Random", "Generator", "generator.ymm"},
     {"Process", "Child", "child.ymm"},
     {"Process", "start", "child.ymm"},
@@ -148,6 +153,10 @@ void rewriteStdImports(std::vector<Token> &t) {
 				}
 		}
 	}
+	std::set<std::string> files; // a file is imported whole: a function of it may return one of its classes
+	for (auto &mn : need) files.insert(findExport(mn.substr(0, mn.find('.')), mn.substr(mn.find('.') + 1))->file);
+	for (auto &e : kExports)
+		if (files.count(e.file)) need.insert(std::string(e.module) + "." + e.name);
 	std::vector<Token> head;
 	for (auto &mn : need) {
 		size_t dot = mn.find('.');

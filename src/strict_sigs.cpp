@@ -1308,6 +1308,16 @@ serial.close() -> None
 # ---- Stdlib 2 (D176): Process, Hash, Encoding, Csv, Itertools, Collections
 @Process.run(list[str], str?, str?, num?, list[str]?) -> tuple[str, str, int]
 @Process.which(str) -> str | None
+@Process.spawn(list[str], str?, list[str]?) -> int
+@Process.pid(int) -> int
+@Process.poll(int) -> int | None
+@Process.wait(int, num?) -> int
+@Process.kill(int, int?) -> None
+@Process.write(int, str) -> None
+@Process.close_stdin(int) -> None
+@Process.read(int, int, bool?) -> str
+@Process.stream_open(int, int) -> bool
+@Process.free(int) -> None
 @Hash.sha256(str) -> str
 @Hash.sha1(str) -> str
 @Hash.md5(str) -> str

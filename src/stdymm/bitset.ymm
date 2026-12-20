@@ -112,6 +112,18 @@ define class BitSet: {
          for let w = 0 if w < length(self.words) then w++ do: { if self.words[w] !== o.words[w]: { return false } }
          return true
       }
+      define function __bit_and__(const o: BitSet) -> BitSet: { return self.intersect(o) }
+      define function __bit_or__(const o: BitSet) -> BitSet: { return self.union_with(o) }
+      define function __bit_xor__(const o: BitSet) -> BitSet: { return self.xor_with(o) }
+      define function __bit_shl__(const k: int) -> BitSet: { return self.shift_left(k) }
+      define function __bit_shr__(const k: int) -> BitSet: { return self.shift_right(k) }
+      define function __invert__() -> BitSet: {
+         let r := self.copy()
+         r.flip_all()
+         return r
+      }
+      define function __identical__(const o: BitSet) -> bool: { return self.__equals__(o) }
+      define function __distinct__(const o: BitSet) -> bool: { return not self.__equals__(o) }
       define function __to_string__() -> str: {
          let digits: list[str] = []
          for let i = self.n - 1 if i >= 0 then i-- do: {

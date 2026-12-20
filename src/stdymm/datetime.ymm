@@ -1,0 +1,253 @@
+#mode=strict
+import Math
+import Time
+~ Time.Date, Time.DateTime, Time.TimeDelta: calendar values (proleptic Gregorian calendar, UTC, microsecond resolution) built on integers,
+~ so the VM and the native backend agree. Weekdays count from Monday = 0. Helper functions: date_from_days, date_today, datetime_at,
+~ datetime_now, datetime_parse (on top of Time.Parse). There is no time zone: every value is UTC.
+
+define function days_from_civil(const year: int, const month: int, const day: int) -> int: {
+   let y: int = year
+   if month <= 2: { y -= 1 }
+   let era: int = y // 400
+   let yoe: int = y - era * 400
+   let mp: int = month + 9
+   if month > 2: { mp = month - 3 }
+   let doy: int = (153 * mp + 2) // 5 + day - 1
+   let doe: int = yoe * 365 + yoe // 4 - yoe // 100 + doy
+   return era * 146097 + doe - 719468
+}
+define function civil_from_days(const days: int) -> tuple[int, int, int]: {
+   let z: int = days + 719468
+   let era: int = z // 146097
+   let doe: int = z - era * 146097
+   let yoe: int = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+   let y: int = yoe + era * 400
+   let doy: int = doe - (365 * yoe + yoe // 4 - yoe // 100)
+   let mp: int = (5 * doy + 2) // 153
+   let d: int = doy - (153 * mp + 2) // 5 + 1
+   let m: int = mp - 9
+   if mp < 10: { m = mp + 3 }
+   if m <= 2: { y += 1 }
+   return (y, m, d)
+}
+define function is_leap_year(const year: int) -> bool: {
+   return year % 4 === 0 and (year % 100 !== 0 or year % 400 === 0)
+}
+define function days_in_month(const year: int, const month: int) -> int: {
+   if month === 2: {
+      if is_leap_year(year): { return 29 }
+      return 28
+   }
+   if month === 4 or month === 6 or month === 9 or month === 11: { return 30 }
+   return 31
+}
+define function pad_num(const n: int, const width: int) -> str: {
+   let s: str = string(n)
+   while length(s) < width do: { s = "0" + s }
+   return s
+}
+define function day_name(const wd: int) -> str: {
+   let names: list[str] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+   let r: str = names[wd]
+   return r
+}
+define function month_name(const m: int) -> str: {
+   let names: list[str] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+   let r: str = names[m - 1]
+   return r
+}
+~ strftime-like: %Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %% (the rest of the text stays)
+define function format_parts(const fmt: str, const y: int, const mo: int, const d: int, const h: int, const mi: int, const s: int, const us: int) -> str: {
+   let wd: int = (days_from_civil(y, mo, d) + 3) % 7
+   let doy: int = days_from_civil(y, mo, d) - days_from_civil(y, 1, 1) + 1
+   let out: list[str] = []
+   let i: int = 0
+   let n: int = length(fmt)
+   while i < n do: {
+      let c: str = fmt[i]
+      if c !== "%" or i + 1 >= n: {
+         out.append(c)
+         i += 1
+         continue
+      }
+      let f: str = fmt[i + 1]
+      i += 2
+      if f === "Y": { out.append(pad_num(y, 4)) }
+      elif f === "y": { out.append(pad_num(y % 100, 2)) }
+      elif f === "m": { out.append(pad_num(mo, 2)) }
+      elif f === "d": { out.append(pad_num(d, 2)) }
+      elif f === "e": { out.append(string(d)) }
+      elif f === "H": { out.append(pad_num(h, 2)) }
+      elif f === "I": {
+         let h12: int = h % 12
+         if h12 === 0: { h12 = 12 }
+         out.append(pad_num(h12, 2))
+      }
+      elif f === "M": { out.append(pad_num(mi, 2)) }
+      elif f === "S": { out.append(pad_num(s, 2)) }
+      elif f === "f": { out.append(pad_num(us, 6)) }
+      elif f === "p": {
+         if h < 12: { out.append("AM") } else: { out.append("PM") }
+      }
+      elif f === "j": { out.append(pad_num(doy, 3)) }
+      elif f === "a": { out.append(day_name(wd)[0:3]) }
+      elif f === "A": { out.append(day_name(wd)) }
+      elif f === "b": { out.append(month_name(mo)[0:3]) }
+      elif f === "B": { out.append(month_name(mo)) }
+      elif f === "%": { out.append("%") }
+      else: { out.append("%" + f) }
+   }
+   return out.join("")
+}
+
+define class TimeDelta: {
+   #public:
+      ~ a length of time in microseconds; the parts add up (TimeDelta(1, 2) is one day and two hours)
+      define function __construct__(const days: int = 0, const hours: int = 0, const minutes: int = 0, const seconds: int = 0, const millis: int = 0, const micros: int = 0) -> object: {
+         let self.us: int = (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000000 + millis * 1000 + micros
+      }
+      define function total_micros() -> int: { return self.us }
+      define function total_seconds() -> float: { return float(self.us) / 1000000.0 }
+      ~ whole days, rounded down (so a negative delta has a negative days part)
+      define function days_part() -> int: { return self.us // 86400000000 }
+      ~ the seconds left after the whole days, 0 .. 86399
+      define function seconds_part() -> int: { return (self.us % 86400000000) // 1000000 }
+      define function micros_part() -> int: { return self.us % 1000000 }
+      define function __plus__(const o: TimeDelta) -> TimeDelta: { return TimeDelta(0, 0, 0, 0, 0, self.us + o.us) }
+      define function __minus__(const o: TimeDelta) -> TimeDelta: { return TimeDelta(0, 0, 0, 0, 0, self.us - o.us) }
+      define function __negative__() -> TimeDelta: { return TimeDelta(0, 0, 0, 0, 0, -self.us) }
+      define function __times__(const k: int) -> TimeDelta: { return TimeDelta(0, 0, 0, 0, 0, self.us * k) }
+      define function abs() -> TimeDelta: {
+         if self.us < 0: { return TimeDelta(0, 0, 0, 0, 0, -self.us) }
+         return TimeDelta(0, 0, 0, 0, 0, self.us)
+      }
+      define function __less__(const o: TimeDelta) -> bool: { return self.us < o.us }
+      define function __less_eq__(const o: TimeDelta) -> bool: { return self.us <= o.us }
+      define function __greater__(const o: TimeDelta) -> bool: { return self.us > o.us }
+      define function __greater_eq__(const o: TimeDelta) -> bool: { return self.us >= o.us }
+      define function __identical__(const o: TimeDelta) -> bool: { return self.us === o.us }
+      define function __distinct__(const o: TimeDelta) -> bool: { return self.us !== o.us }
+      define function __equals__(const o: TimeDelta) -> bool: { return self.us === o.us }
+      define function __differs__(const o: TimeDelta) -> bool: { return self.us !== o.us }
+      ~ "1 day, 2:03:04", "-1 day, 23:59:59", "0:00:01.500000"
+      define function __to_string__() -> str: {
+         let d: int = self.days_part()
+         let rest: int = self.us - d * 86400000000
+         let secs: int = rest // 1000000
+         let frac: int = rest % 1000000
+         let text: str = ""
+         if d !== 0: {
+            text = string(d) + " day, "
+            if d !== 1 and d !== -1: { text = string(d) + " days, " }
+         }
+         text += string(secs // 3600) + ":" + pad_num((secs % 3600) // 60, 2) + ":" + pad_num(secs % 60, 2)
+         if frac !== 0: { text += "." + pad_num(frac, 6) }
+         return text
+      }
+   #protected:
+   #private:
+}
+
+define class Date: {
+   #public:
+      define function __construct__(const year: int = 1970, const month: int = 1, const day: int = 1) -> object: {
+         if month < 1 or month > 12: { throw ValueError("Date: month must be 1..12, got " + string(month)) }
+         if day < 1 or day > days_in_month(year, month): { throw ValueError("Date: day " + string(day) + " is not in " + pad_num(year, 4) + "-" + pad_num(month, 2)) }
+         let self.year: int = year
+         let self.month: int = month
+         let self.day: int = day
+      }
+      ~ days since 1970-01-01 (negative before)
+      define function to_days() -> int: { return days_from_civil(self.year, self.month, self.day) }
+      ~ Monday = 0 .. Sunday = 6
+      define function weekday() -> int: { return (self.to_days() + 3) % 7 }
+      define function day_of_year() -> int: { return self.to_days() - days_from_civil(self.year, 1, 1) + 1 }
+      define function is_leap() -> bool: { return is_leap_year(self.year) }
+      define function plus_days(const n: int) -> Date: { return date_from_days(self.to_days() + n) }
+      ~ the same day of the month `n` months later (the day is cut to the length of the month: Jan 31 + 1 = Feb 28/29)
+      define function plus_months(const n: int) -> Date: {
+         let total: int = self.year * 12 + (self.month - 1) + n
+         let y: int = total // 12
+         let m: int = total % 12 + 1
+         let d: int = self.day
+         if d > days_in_month(y, m): { d = days_in_month(y, m) }
+         return Date(y, m, d)
+      }
+      define function iso() -> str: { return pad_num(self.year, 4) + "-" + pad_num(self.month, 2) + "-" + pad_num(self.day, 2) }
+      define function format(const fmt: str) -> str: { return format_parts(fmt, self.year, self.month, self.day, 0, 0, 0, 0) }
+      define function __plus__(const o: TimeDelta) -> Date: { return self.plus_days(o.days_part()) }
+      define function __minus__(const o: Date) -> TimeDelta: { return TimeDelta(self.to_days() - o.to_days()) }
+      define function __less__(const o: Date) -> bool: { return self.to_days() < o.to_days() }
+      define function __less_eq__(const o: Date) -> bool: { return self.to_days() <= o.to_days() }
+      define function __greater__(const o: Date) -> bool: { return self.to_days() > o.to_days() }
+      define function __greater_eq__(const o: Date) -> bool: { return self.to_days() >= o.to_days() }
+      define function __identical__(const o: Date) -> bool: { return self.to_days() === o.to_days() }
+      define function __distinct__(const o: Date) -> bool: { return self.to_days() !== o.to_days() }
+      define function __equals__(const o: Date) -> bool: { return self.to_days() === o.to_days() }
+      define function __differs__(const o: Date) -> bool: { return self.to_days() !== o.to_days() }
+      define function __to_string__() -> str: { return self.iso() }
+   #protected:
+   #private:
+}
+
+define class DateTime: {
+   #public:
+      define function __construct__(const year: int = 1970, const month: int = 1, const day: int = 1, const hour: int = 0, const minute: int = 0, const second: int = 0, const micro: int = 0) -> object: {
+         if month < 1 or month > 12: { throw ValueError("DateTime: month must be 1..12, got " + string(month)) }
+         if day < 1 or day > days_in_month(year, month): { throw ValueError("DateTime: day " + string(day) + " is not in " + pad_num(year, 4) + "-" + pad_num(month, 2)) }
+         if hour < 0 or hour > 23 or minute < 0 or minute > 59 or second < 0 or second > 59 or micro < 0 or micro > 999999: { throw ValueError("DateTime: the time of day is out of range") }
+         let self.year: int = year
+         let self.month: int = month
+         let self.day: int = day
+         let self.hour: int = hour
+         let self.minute: int = minute
+         let self.second: int = second
+         let self.micro: int = micro
+      }
+      ~ microseconds since 1970-01-01 00:00:00 UTC
+      define function to_micros() -> int: {
+         return ((days_from_civil(self.year, self.month, self.day) * 24 + self.hour) * 60 + self.minute) * 60000000 + self.second * 1000000 + self.micro
+      }
+      ~ seconds since the epoch, like Time.Now()
+      define function to_epoch() -> float: { return float(self.to_micros()) / 1000000.0 }
+      define function date() -> Date: { return Date(self.year, self.month, self.day) }
+      define function weekday() -> int: { return (days_from_civil(self.year, self.month, self.day) + 3) % 7 }
+      define function plus(const d: TimeDelta) -> DateTime: { return datetime_from_micros(self.to_micros() + d.total_micros()) }
+      define function iso() -> str: {
+         let text: str = pad_num(self.year, 4) + "-" + pad_num(self.month, 2) + "-" + pad_num(self.day, 2) + "T" + pad_num(self.hour, 2) + ":" + pad_num(self.minute, 2) + ":" + pad_num(self.second, 2)
+         if self.micro !== 0: { text += "." + pad_num(self.micro, 6) }
+         return text
+      }
+      define function format(const fmt: str) -> str: { return format_parts(fmt, self.year, self.month, self.day, self.hour, self.minute, self.second, self.micro) }
+      define function __plus__(const d: TimeDelta) -> DateTime: { return self.plus(d) }
+      define function __minus__(const o: DateTime) -> TimeDelta: { return TimeDelta(0, 0, 0, 0, 0, self.to_micros() - o.to_micros()) }
+      define function __less__(const o: DateTime) -> bool: { return self.to_micros() < o.to_micros() }
+      define function __less_eq__(const o: DateTime) -> bool: { return self.to_micros() <= o.to_micros() }
+      define function __greater__(const o: DateTime) -> bool: { return self.to_micros() > o.to_micros() }
+      define function __greater_eq__(const o: DateTime) -> bool: { return self.to_micros() >= o.to_micros() }
+      define function __identical__(const o: DateTime) -> bool: { return self.to_micros() === o.to_micros() }
+      define function __distinct__(const o: DateTime) -> bool: { return self.to_micros() !== o.to_micros() }
+      define function __equals__(const o: DateTime) -> bool: { return self.to_micros() === o.to_micros() }
+      define function __differs__(const o: DateTime) -> bool: { return self.to_micros() !== o.to_micros() }
+      define function __to_string__() -> str: { return self.iso() }
+   #protected:
+   #private:
+}
+
+define function date_from_days(const days: int) -> Date: {
+   let p: tuple[int, int, int] = civil_from_days(days)
+   return Date(p[0], p[1], p[2])
+}
+define function datetime_from_micros(const us: int) -> DateTime: {
+   let days: int = us // 86400000000
+   let rest: int = us - days * 86400000000
+   let p: tuple[int, int, int] = civil_from_days(days)
+   let secs: int = rest // 1000000
+   return DateTime(p[0], p[1], p[2], secs // 3600, (secs % 3600) // 60, secs % 60, rest % 1000000)
+}
+~ the DateTime of `secs` seconds since the epoch (UTC), rounded to the microsecond
+define function datetime_at(const secs: float) -> DateTime: { return datetime_from_micros(int(Math.Floor(secs * 1000000.0 + 0.5))) }
+define function datetime_now() -> DateTime: { return datetime_at(Time.Now()) }
+define function date_today() -> Date: { return datetime_now().date() }
+~ Time.Parse(text, fmt) as a DateTime (UTC); ValueError when the text does not match
+define function datetime_parse(const text: str, const fmt: str) -> DateTime: { return datetime_at(Time.Parse(text, fmt)) }
