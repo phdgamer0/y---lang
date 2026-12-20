@@ -99,6 +99,9 @@ struct Saved {
 	char *floor = nullptr;
 	std::vector<const std::vector<const char *> *> tries;
 	ScopeMark *scope = nullptr;
+	// strict_rt's depth counters (thread_local ints, plain loads and stores): per task, so a task that blocks inside a `__display__` or a deep `$` copy does not leak them.
+	// The two vectors of copy-hook / equality bookkeeping (hk_stack, OeqGuard::active) are not switched: that would cost every task switch (measured +20 percent on a channel ping-pong)
+	int disp = 0, nest = 0;
 };
 Saved g_sched;
 bool g_first = true;
@@ -109,6 +112,8 @@ void load(Saved &s) {
 	ys::stack_floor = s.floor;
 	ys::try_regs.swap(s.tries);
 	g_scope_top = s.scope;
+	ys::disp_depth = s.disp;
+	ys::nest_depth = s.nest;
 }
 void store(Saved &s) {
 	s.depth = ys::depth;
@@ -116,6 +121,8 @@ void store(Saved &s) {
 	s.floor = ys::stack_floor;
 	ys::try_regs.swap(s.tries);
 	s.scope = g_scope_top;
+	s.disp = ys::disp_depth;
+	s.nest = ys::nest_depth;
 }
 void hook_enter(void *&st) {
 	store(g_sched); // the scheduler's own values wait while the task runs (store/load swap try_regs)
@@ -171,7 +178,7 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 	i.blocked = true;
 	bool to = false;
 	std::vector<Info *> tg;
-	if (ys::prio_used() && i.tp) {
+	if (ys::g_prio_used && i.tp) {
 		targets(&i, tg);
 		for (Info *y : tg) prio_raise(y, ys::task_prio(i.tp));
 	}
@@ -301,7 +308,7 @@ void TaskBase::settle(int line, int col) {
 			std::string cyc = cycle_message({t}, false, line);
 			if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
 		}
-		if (!t && ys::prio_used() && m.tp && h.task_ptr() && ys::task_prio(h.task_ptr()) < ys::task_prio(m.tp)) // the task has not started: it has no Info yet, its level is lifted directly
+		if (!t && ys::g_prio_used && m.tp && h.task_ptr() && ys::task_prio(h.task_ptr()) < ys::task_prio(m.tp)) // the task has not started: it has no Info yet, its level is lifted directly
 			ys::set_task_prio(h.task_ptr(), ys::task_prio(m.tp));
 		m.wait_on = t;
 		m.wait_is_lock = false;
@@ -406,7 +413,7 @@ void MutexBase::unlock() {
 	locked = false;
 	owner = nullptr;
 	ys::wake_one(q);
-	if (ys::prio_used()) { // the releasing task loses what the waiters gave it
+	if (ys::g_prio_used) { // the releasing task loses what the waiters gave it
 		Info &m = me();
 		if (m.tp && ys::task_prio(m.tp) > ys::task_base_prio(m.tp)) prio_recompute(&m);
 	}
@@ -438,7 +445,7 @@ void RwBase::release(bool write) {
 		if (it != readers.end()) readers.erase(it);
 	}
 	pump();
-	if (ys::prio_used()) {
+	if (ys::g_prio_used) {
 		Info &m = me();
 		if (m.tp && ys::task_prio(m.tp) > ys::task_base_prio(m.tp)) prio_recompute(&m);
 		std::vector<void *> now;

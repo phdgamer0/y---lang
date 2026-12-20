@@ -105,7 +105,7 @@ bool cancel_pending();                           // cancelled, shielded or not
 Task *current_task_ptr();
 bool task_deadline_hit(Task *t);
 // priorities: the level of a task now (after inheritance) and its own; set_task_prio moves it between the run queues
-bool prio_used();
+extern bool g_prio_used; // a task with a non-normal level was spawned: only then does inheritance do any work
 int task_prio(Task *t);
 int task_base_prio(Task *t);
 void set_task_prio(Task *t, int p);

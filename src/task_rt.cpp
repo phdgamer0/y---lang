@@ -37,6 +37,7 @@ extern "C" void ys_ctx_entry();
 namespace ys {
 
 int g_budget = 10000;
+bool g_prio_used = false;
 char *g_stack_limit = nullptr;
 static const ContextHooks *g_hooks = nullptr;
 static bool (*g_quiesce)() = nullptr;
@@ -121,7 +122,6 @@ struct Sched {
 	Ctx ctx;
 	std::deque<Task *> runq; // the normal level (the only queue of a program that never uses `at`)
 	std::deque<Task *> rq_lo, rq_hi;
-	bool prio_used = false;
 	uint64_t decisions = 0;
 	std::map<std::pair<int64_t, uint64_t>, Task *, TimerLess> dls; // cancel_after deadlines
 	Task *cur = nullptr, *live_head = nullptr;
@@ -284,10 +284,10 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 
 void make_ready(Task *t) {
 	t->state = READY;
-	if (!S.prio_used) S.runq.push_back(t);
+	if (!g_prio_used) S.runq.push_back(t);
 	else (t->prio == 1 ? S.runq : t->prio == 2 ? S.rq_hi : S.rq_lo).push_back(t);
 }
-bool runq_empty() { return S.runq.empty() && (!S.prio_used || (S.rq_lo.empty() && S.rq_hi.empty())); }
+bool runq_empty() { return S.runq.empty() && (!g_prio_used || (S.rq_lo.empty() && S.rq_hi.empty())); }
 bool tm_empty() { return S.timers.empty() && S.dls.empty(); }
 int64_t tm_next() { // the earliest wait timer or deadline (not empty)
 	if (S.dls.empty()) return S.timers.begin()->first.first;
@@ -490,7 +490,7 @@ void cancel_all() {
 
 Task *pick() {
 	std::deque<Task *> *q = &S.runq;
-	if (S.prio_used) { // high before normal before low; every 61st decision takes from the lowest non-empty level, so nothing starves
+	if (g_prio_used) { // high before normal before low; every 61st decision takes from the lowest non-empty level, so nothing starves
 		std::deque<Task *> *qs[3] = {&S.rq_lo, &S.runq, &S.rq_hi};
 		int lvl = -1;
 		if (++S.decisions % 61 == 0)
@@ -584,7 +584,6 @@ void stack_overflow_now() { overflow(S.pool.stack); }
 
 bool in_task() { return S.cur != nullptr; }
 bool task_deadline_hit(Task *t) { return t && t->deadline_hit; }
-bool prio_used() { return S.prio_used; }
 int task_prio(Task *t) { return t->prio; }
 int task_base_prio(Task *t) { return t->base; }
 void set_task_prio(Task *t, int p) { // inheritance: the level a task runs at now (a queued one moves to the new level's queue)
@@ -705,7 +704,7 @@ Handle spawn(std::function<void()> fn, int prio) {
 	Task *t = new (reinterpret_cast<void *>(a)) Task();
 	t->fn = std::move(fn);
 	t->base = t->prio = (int8_t)(prio >= 0 ? prio : S.cur ? S.cur->base : 1); // a child starts at its parent's own level, not a boosted one
-	if (t->base != 1) S.prio_used = true;
+	if (t->base != 1) g_prio_used = true;
 	t->pooled = !custom;
 	t->slot = slot;
 	t->limit = slot + kGuard + kHeadroom;
