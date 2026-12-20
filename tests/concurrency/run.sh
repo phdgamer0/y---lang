@@ -5,6 +5,7 @@
 #   ~ pending: <phase and reason>   the feature is not implemented yet: the test documents the spec and is only
 #                                   reported as PENDING (never a failure). Remove the line when the feature lands.
 #   ~ flags: <ymm flags>            extra command line flags (for example --deterministic=0, --no-move)
+#   ~ compiled: yes                 also run the .ymc and the .yb (`ymm -c`, `ymm -c -h`): same output
 #   ~ stdin: a|b                    lines that arrive on stdin 0.4 s after the start (a pipe), separated by |
 # A test without "pending" must pass. With --try-pending the pending tests are run too: one that already passes is
 # reported as "PENDING-PASSES" (remove its pending line), one that fails stays PENDING. Exit status 1 only for a
@@ -43,8 +44,17 @@ for f in "$here"/*.ymm; do
 		out="$($to "$ymm" $flags "$name.ymm" </dev/null 2>&1; echo "rc=$?")"
 	fi
 	out="$(printf '%s\n' "$out" | sed -E "s/${cr}\$//; s/in [0-9.e+-]+ seconds/in X seconds/")"
+	if grep -q '^~ compiled: *yes' "$f" && [ -z "$stdin" ]; then # the same output from the compiled .ymc and .yb (closure capture names travel in them)
+		"$ymm" -c "$name.ymm" >/dev/null 2>&1 && "$ymm" -c -h "$name.ymm" >/dev/null 2>&1
+		for ext in ymc yb; do
+			co="$($to "$ymm" $flags "$name.$ext" </dev/null 2>&1; echo "rc=$?")"
+			co="$(printf '%s\n' "$co" | sed -E "s/${cr}\$//; s/in [0-9.e+-]+ seconds/in X seconds/; s/$name\.$ext/$name.ymm/g")"
+			[ "$co" = "$out" ] || { echo "FAIL $name: the .$ext run differs from the source run"; printf '%s\n' "$co" | diff - <(printf '%s\n' "$out") | head -6; compfail=1; }
+		done
+	fi
 	cd "$here" || exit 1
-	if [ "$out" = "$(sed "s/${cr}\$//" "$exp")" ]; then ok=1; else ok=0; fi
+	if [ "$out" = "$(sed "s/${cr}\$//" "$exp")" ] && [ "${compfail:-0}" = 0 ]; then ok=1; else ok=0; fi
+	compfail=0
 	if [ -n "$pending" ]; then
 		if [ $ok = 1 ]; then echo "PENDING-PASSES $name: remove its pending line"; pendpass=$((pendpass + 1)); else echo "PENDING $name"; pend=$((pend + 1)); fi
 	elif [ $ok = 1 ]; then

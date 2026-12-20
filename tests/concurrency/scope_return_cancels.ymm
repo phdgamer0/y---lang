@@ -1,3 +1,4 @@
+~ compiled: yes
 ~ `return`, `break` and `continue` past unjoined tasks cancel them, then join them (they would sleep for 100 s)
 define function sleeper(const tag: str): {
    try: { sleep(100) } catch CancelledError do: { println("cancelled", tag) }

@@ -1,3 +1,4 @@
+~ compiled: yes
 ~ Channel[T] checks what is sent: a wrong type is a TypeError in the sender, an int on a Channel[float] arrives as a float
 define function main(): {
    let ch = Channel[int](4)

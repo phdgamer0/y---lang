@@ -1,6 +1,7 @@
 #include "ylang/int128.hpp"
 #include "ylang/parser.hpp"
 #include "ylang/compiler.hpp"
+#include "ylang/serialization.hpp"
 #include <algorithm>
 #include <set>
 #include <filesystem>
@@ -1001,7 +1002,7 @@ Expr *Parser::parsePrimary() {
 		if (startTok.type == TokenType::IDENTIFIER && startTok.value == "spawn" && pos + 1 < tokens.size() && tokens[pos + 1].line == startTok.line && !classNames.count("spawn")) {
 			const Token &nx = tokens[pos + 1];
 			if (nx.type == TokenType::BITWISE_SHL || nx.type == TokenType::IDENTIFIER)
-				ByteCodeCompiler::programSpawns = true;
+				ByteCodeCompiler::programSpawns = g_ymcNeedsCaps = true;
 			if (nx.type == TokenType::BITWISE_SHL) {
 				advance();
 				vector<CaptureSpec> caps;

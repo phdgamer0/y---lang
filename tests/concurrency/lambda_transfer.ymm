@@ -1,3 +1,4 @@
+~ compiled: yes
 define function named(): { return "named ok" }
 define function main(): {
    let t = spawn named()

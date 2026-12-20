@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <functional>
 #include "ylang/compiler.hpp"
+#include "ylang/serialization.hpp"
 #include "capture_check.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
@@ -2476,6 +2477,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 			funcObj->captureSlots = (int)caps.size();
 			for (const auto &c : caps) // names for the TransferError text of a task boundary (src/conc.cpp)
 				funcChunk->captureNames.push_back(c.name);
+			if (!caps.empty())
+				g_ymcNeedsCaps = true; // a .ymc / .yb of this program carries them (format version 3 / 4)
 			for (auto *retArg : lam->defaultRetArgs) {
 				Chunk *retChunk = new Chunk();
 				ByteCodeCompiler retCompiler(retChunk);

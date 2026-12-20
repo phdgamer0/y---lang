@@ -1,3 +1,4 @@
+~ compiled: yes
 define function main(): {
    let ch = Channel[function](4)
    let n = 5

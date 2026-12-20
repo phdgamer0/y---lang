@@ -1,3 +1,4 @@
+~ compiled: yes
 ~ a scope that exits by an error: the task errors join it in one AggregateError, the error of the scope first, then the tasks in spawn order
 define function fail(const n: int, const delay: float): {
    sleep(delay)
