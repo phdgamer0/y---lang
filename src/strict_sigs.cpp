@@ -1304,6 +1304,8 @@ serial.close() -> None
 @Encoding.hex_decode(str) -> str
 @Encoding.url_encode(str) -> str
 @Encoding.url_decode(str) -> str
+@Json.parse(str) -> json
+@Json.stringify(json, int?) -> str
 @Csv.parse(str, str?) -> list[list[str]]
 @Csv.stringify(list[list[str]], str?) -> str
 @Itertools.chain(list[list[T]]) -> list[T]
@@ -1526,7 +1528,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 	auto it = moduleConstants().find(module);
 	return it == moduleConstants().end() ? none : it->second;
 }
-bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "Process" || module == "Hash" || module == "Encoding" || module == "Csv" || module == "Itertools" || module == "Collections" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
+bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "Process" || module == "Json" || module == "Hash" || module == "Encoding" || module == "Csv" || module == "Itertools" || module == "Collections" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
 bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "outstream" || name == "instream" || name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic" || name == "selecth"; }
 

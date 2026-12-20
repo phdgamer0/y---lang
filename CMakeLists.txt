@@ -197,6 +197,7 @@ set(CORE_SOURCES
     src/stdlib/lib_typed.cpp
     src/stdlib/regex_pcre.cpp
     src/stdlib/stdlib2.cpp
+    src/stdlib/json.cpp
 )
 
 # Native tasks (Linux x86-64 only): the task runtime and its strict glue live in libylang_core, so every native program links them

@@ -1,0 +1,59 @@
+import Time import FileStream import Os
+
+~ Stdlib micro benchmarks (VM): prints the milliseconds of each block. Run: ymm scripts/bench/stdlib_bench.ymm
+
+define function timeit(name, f): {
+   let t0 = Time.Clock()
+   f()
+   println(name, Time.Clock() - t0, "ms")
+}
+
+define function make_words(): {
+   let ws = []
+   for i in range(0, 200000) do: { ws.append("word" + string(i % 1000)) }
+   return ws
+}
+let words = make_words()
+let line = words.join(" ")
+let path = "/tmp/ymm_stdlib_bench.txt"
+
+define function main(): {
+   timeit("split 200k words", define lambda function(): { let w = line.split(" ") })
+   timeit("join 200k words", define lambda function(): { let s = words.join(",") })
+   timeit("str methods x200k", define lambda function(): {
+      let n = 0
+      for w in words do: { n += length(w.upper().strip()) }
+   })
+   timeit("replace/find x200k", define lambda function(): {
+      let n = 0
+      for w in words do: { n += length(w.replace("or", "OR")) }
+   })
+   timeit("number formatting x200k", define lambda function(): {
+      let n = 0
+      for i in range(0, 200000) do: { n += length(string(i * 1.5)) }
+   })
+   timeit("list append/pop/index x200k", define lambda function(): {
+      let l = []
+      for i in range(0, 200000) do: { l.append(i) }
+      let s = 0
+      for i in range(0, 200000) do: { s += l[i] }
+      for i in range(0, 100000) do: { l.pop() }
+   })
+   timeit("dict set/get x200k", define lambda function(): {
+      let d = {}
+      for i in range(0, 200000) do: { d[words[i]] = i }
+      let s = 0
+      for w in words do: { s += d[w] }
+   })
+   timeit("FileStream write 100k lines", define lambda function(): {
+      let f = FileStream.open(path, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE, FileStream.Direction.WRITE)
+      for i in range(0, 100000) do: { f.write("line number " + string(i) + "\n") }
+      f.close()
+   })
+   timeit("FileStream read_lines", define lambda function(): {
+      let f = FileStream.open(path)
+      let ls = f.read_lines()
+      f.close()
+   })
+   Os.Remove(path)
+}

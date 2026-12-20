@@ -1252,6 +1252,7 @@ void Interpreter::registerStdLib() {
 	registerMathModules();
 	registerRegexModule();
 	registerStdlib2Modules();
+	registerJsonModule();
 	registerBuiltins();
 	registerConcurrency(*env);
 	registerExtBuiltins(*this);
