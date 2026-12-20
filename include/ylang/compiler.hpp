@@ -89,6 +89,7 @@ struct ByteCodeCompiler {
 	void compileWithMode(Expr *expr, int line, int col);
 	void compileStmt(Stmt *s);
 	void emitIdentifier(OpCode op, const string &name, int line, int col);
+	void emitWidePrefix(int index, int line, int col); // OP_WIDE + the high byte when a name constant index needs more than one byte
 	void emitLoop(int loopStart, int line, int col);
 	void emitFunction(FuncStmt *f, bool isMethod = false, const vector<Stmt *> &fieldInits = {});
 	bool tryExtractConstant(Expr *e, Value &outVal);

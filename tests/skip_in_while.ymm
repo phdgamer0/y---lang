@@ -1,0 +1,49 @@
+~ a plain `skip` is `continue` in while, do-while and counting for loops (D172); `skip n` there is still an error
+define function evens(const limit): {
+   let n = 0
+   let out = []
+   while n < limit do: {
+      n += 1
+      if n % 2 === 1: { skip }
+      out.append(n)
+   }
+   return out
+}
+define function dw(): {
+   let n = 0
+   let hits = 0
+   do: {
+      n += 1
+      if n === 3: { skip 1 }
+      hits += 1
+   } while n < 5
+   return hits
+}
+define function counting(): {
+   let total = 0
+   for let i = 0 if i < 6 then i++ do: {
+      if i === 2: { skip }
+      total += i
+   }
+   return total
+}
+define function nested(): {
+   let out = []
+   for const x in [1, 2, 3] do: {
+      let j = 0
+      while j < 3 do: {
+         j += 1
+         if j === 2: { skip }
+         out.append(x * 10 + j)
+      }
+      if x === 2: { skip 2 }
+      out.append(0)
+   }
+   return out
+}
+define function main(): {
+   println(evens(10))
+   println(dw())
+   println(counting())
+   println(nested())
+}

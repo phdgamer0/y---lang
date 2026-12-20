@@ -826,6 +826,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	}
 	case StmtType::SKIP: {
 		auto sk = static_cast<SkipStmt *>(s);
+		if (!loopStack.empty() && !loopStack.back().second && sk->count && sk->count->type == ExprType::NUMBER && !static_cast<NumberExpr *>(sk->count)->isFloat && static_cast<NumberExpr *>(sk->count)->val == 1) {
+			ContinueStmt cont; // D172: a plain `skip` in a while / do-while / for loop is `continue`
+			cont.line = s->line;
+			cont.col = s->col;
+			transpileStmt(&cont);
+			break;
+		}
 		if (loopStack.empty() || !loopStack.back().second) {
 			output += "    /* ERROR: skip statement outside of for-each loop */\n";
 			break;

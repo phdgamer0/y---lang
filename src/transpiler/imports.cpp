@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include <filesystem>
 
 // the name `import Math` / `import "dir/f.ymm"` binds: the file name without directory and `.ymm` (as the VM's compiler derives it)
 std::string importModuleName(const std::string &path) {
@@ -25,7 +26,12 @@ std::string CppTranspiler::emitVMImport(ImportStmt *imp, bool local) {
 	for (const Value &v : ic.constants)
 		constLit += serializeValue(v) + ",";
 	std::string line = std::to_string(imp->line), col = std::to_string(imp->col);
-	std::string init = "static Chunk ic; if (ic.code.empty()) { ic.code = {" + codeLit + "}; ic.constants = {" + constLit + "}; ic.lines.assign(ic.code.size(), " + line +
+	std::string srcDir; // D172: the folder of the importing file, baked in: the program finds its modules there wherever it is started from
+	if (!lexSourcePath.empty()) {
+		std::error_code ec;
+		srcDir = std::filesystem::weakly_canonical(std::filesystem::absolute(std::filesystem::path(lexSourcePath), ec), ec).parent_path().string();
+	}
+	std::string init = (srcDir.empty() ? std::string() : "transpiled_vm.moduleDir = " + cppStr(srcDir) + "; ") + "static Chunk ic; if (ic.code.empty()) { ic.code = {" + codeLit + "}; ic.constants = {" + constLit + "}; ic.lines.assign(ic.code.size(), " + line +
 		"); ic.columns.assign(ic.code.size(), " + col + "); } ";
 	if (!local)
 		return "    { " + init + "__y_run_import(ic); }\n";

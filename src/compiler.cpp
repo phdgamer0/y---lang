@@ -103,10 +103,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 							emitTypeCheck(let->spec, propName, let->line, let->col);
 					} else
 						emitByte(OpCode::OP_NOTYPE, let->line, let->col);
+					int nameIdx = chunk->addConstant(Value::String(propName));
+					emitWidePrefix(nameIdx, let->line, let->col);
 					emitByte(OpCode::OP_CLASS_FIELD, let->line, let->col);
 					chunk->write((uint8_t)((uint8_t)(let->accessExplicit ? let->access : access) | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0)), let->line, let->col);
-					int nameIdx = chunk->addConstant(Value::String(propName));
-					chunk->write((uint8_t)nameIdx, let->line, let->col);
+					chunk->write((uint8_t)(nameIdx & 0xff), let->line, let->col);
 				} else if (stmt->type == StmtType::MULTI_LET) {
 					auto mlet = static_cast<MultiLetStmt *>(stmt);
 					for (size_t i = 0; i < mlet->names.size(); i++) {
@@ -123,11 +124,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 							compile(mlet->values[i]);
 						else
 							emitByte(OpCode::OP_NOTYPE, mlet->line, 0);
-						emitByte(OpCode::OP_CLASS_FIELD, mlet->line, 0);
-						chunk->write((uint8_t)((uint8_t)(mlet->accesses[i] != AccessLevel::PUBLIC ? mlet->accesses[i] : access) | (mlet->isConsts[i] ? 4 : 0) | (mlet->isLocked ? 8 : 0)), mlet->line, 0);
 						int nameIdx =
 							chunk->addConstant(Value::String(propName));
-						chunk->write((uint8_t)nameIdx, mlet->line, 0);
+						emitWidePrefix(nameIdx, mlet->line, 0);
+						emitByte(OpCode::OP_CLASS_FIELD, mlet->line, 0);
+						chunk->write((uint8_t)((uint8_t)(mlet->accesses[i] != AccessLevel::PUBLIC ? mlet->accesses[i] : access) | (mlet->isConsts[i] ? 4 : 0) | (mlet->isLocked ? 8 : 0)), mlet->line, 0);
+						chunk->write((uint8_t)(nameIdx & 0xff), mlet->line, 0);
 					}
 				}
 			}
@@ -175,8 +177,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			// delete xs[i] / delete d[k] is pop(i) / pop(k): the element or key is removed
 			compile(idx->base);
 			compile(idx->index);
+			int delName = chunk->addConstant(Value::String("__delete__"));
+			emitWidePrefix(delName, delStmt->line, delStmt->col);
 			emitByte(OpCode::OP_INVOKE, delStmt->line, delStmt->col);
-			chunk->write((uint8_t)chunk->addConstant(Value::String("__delete__")), delStmt->line, delStmt->col);
+			chunk->write((uint8_t)(delName & 0xff), delStmt->line, delStmt->col);
 			chunk->write((uint8_t)1, delStmt->line, delStmt->col);
 			emitByte(OpCode::OP_POP, delStmt->line, delStmt->col);
 			break;
@@ -1149,7 +1153,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				if (bin->left->type == ExprType::VAR) {
 					auto var = static_cast<VarExpr *>(bin->left);
 					int localSlot = resolveLocal(var->name);
-					if (localSlot != -1 &&
+					if (localSlot != -1 && chunk->constants.size() < 255 && // the fused compare has a one-byte constant operand
 						 bin->right->type == ExprType::NUMBER &&
 						 numberLiteralValue(static_cast<NumberExpr *>(bin->right)).type == ValueType::INT) {
 						auto num = static_cast<NumberExpr *>(bin->right);
@@ -1230,7 +1234,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (bin->op == TokenType::LT && bin->left && bin->left->type == ExprType::VAR && bin->right->type == ExprType::NUMBER &&
 				 numberLiteralValue(static_cast<NumberExpr *>(bin->right)).type == ValueType::INT) {
 				int slot = resolveLocal(static_cast<VarExpr *>(bin->left)->name);
-				if (slot != -1) {
+				if (slot != -1 && chunk->constants.size() < 255) { // one-byte constant operand
 					emitByte(OpCode::OP_JUMP_IF_NOT_LT, f->line, f->col);
 					chunk->write((uint8_t)slot, f->line, f->col);
 					chunk->write((uint8_t)chunk->addConstant(numberLiteralValue(static_cast<NumberExpr *>(bin->right))), f->line, f->col);
@@ -1419,9 +1423,16 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			throw ControlFlowError("skip statement outside of loop", s->line,
 				s->col);
 		if (!loopStack.back().isForEach) {
-			throw ControlFlowError(
-				"skip statement is only valid in for-each loops.", s->line,
-				s->col);
+			// D172: in a while / do-while / for loop a plain `skip` (or `skip 1`) is `continue`; a bigger count needs an iterator to move
+			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
+			if (!n || n->isFloat || n->val != 1)
+				throw ControlFlowError("skip with a count is only valid in for-each loops.", s->line, s->col)
+					.help("in this loop a plain `skip` ends the round like `continue`");
+			ContinueStmt cont;
+			cont.line = s->line;
+			cont.col = s->col;
+			compileStmt(&cont);
+			break;
 		}
 		if (sk->count && sk->count->type == ExprType::NUMBER && !static_cast<NumberExpr *>(sk->count)->isFloat && static_cast<NumberExpr *>(sk->count)->val == 0)
 			throw ValueError("skip amount must not be 0", sk->count->line, sk->count->col);
@@ -2292,7 +2303,13 @@ int ByteCodeCompiler::resolveLocal(string name) {
 		return -1;
 	}
 
-void ByteCodeCompiler::addLocal(string name) { locals.push_back({name, scopeDepth}); }
+void ByteCodeCompiler::addLocal(string name) {
+	if (locals.size() >= 250) { // a local's slot is one byte (a few more slots go to temporaries): refuse instead of wrapping onto another variable
+		int ln = chunk->lines.empty() ? 0 : chunk->lines.back(), cl = chunk->columns.empty() ? 0 : chunk->columns.back();
+		throw RangeError("Too many local variables in one function (limit about 250 at the same time; '" + name + "' is the first one over it)", ln, cl);
+	}
+	locals.push_back({name, scopeDepth});
+}
 
 void ByteCodeCompiler::beginScope() { scopeDepth++; }
 
@@ -2890,8 +2907,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 				popTemps(2);
 				emitByte(OpCode::OP_SPREAD_EXPAND, m->line, m->col);
 				chunk->write(1, m->line, m->col);
+				int spreadName = chunk->addConstant(Value::String(m->method));
+				emitWidePrefix(spreadName, m->line, m->col);
 				emitByte(OpCode::OP_INVOKE, m->line, m->col);
-				chunk->write((uint8_t)chunk->addConstant(Value::String(m->method)), m->line, m->col);
+				chunk->write((uint8_t)(spreadName & 0xff), m->line, m->col);
 				chunk->write(0, m->line, m->col);
 				break;
 			}
@@ -2900,11 +2919,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 				pushTemp();
 			}
 			popTemps(1 + (int)m->args.size());
-			emitByte(OpCode::OP_INVOKE, m->line, m->col);
 			int nameIdx = chunk->addConstant(Value::String(m->method));
-			if (nameIdx > 255)
-				throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", m->line, m->col);
-			chunk->write((uint8_t)nameIdx, m->line, m->col);
+			emitWidePrefix(nameIdx, m->line, m->col);
+			emitByte(OpCode::OP_INVOKE, m->line, m->col);
+			chunk->write((uint8_t)(nameIdx & 0xff), m->line, m->col);
 			chunk->write(countByte(m->args.size(), m->line, m->col), m->line, m->col);
 			break;
 		}
@@ -3318,10 +3336,19 @@ void ByteCodeCompiler::emitIdentifier(OpCode op, const string &name0, int line, 
 				name = al->second;
 		}
 		int index = chunk->addConstant(Value::String(name));
-		if (index > 255)
-			throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", line, col);
+		emitWidePrefix(index, line, col);
 		emitByte(op, line, col);
-		chunk->write(static_cast<uint8_t>(index), line, col);
+		chunk->write(static_cast<uint8_t>(index & 0xff), line, col);
+	}
+
+void ByteCodeCompiler::emitWidePrefix(int index, int line, int col) {
+		if (index <= 255)
+			return;
+		if (index > 65535)
+			throw RangeError("Too many names and constants in one function (limit 65536 per function or top level; each variable name and each distinct value uses one)", line, col);
+		g_ymcNeedsWide = true; // a .ymc / .yb of this program is format version 5 / 6
+		emitByte(OpCode::OP_WIDE, line, col);
+		chunk->write((uint8_t)(index >> 8), line, col);
 	}
 
 void ByteCodeCompiler::emitLoop(int loopStart, int line, int col) {
@@ -3351,11 +3378,10 @@ void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, cons
 		specIdx = (int)chunk->typeSpecs.size() - 1;
 	}
 	int nameIdx = chunk->addConstant(Value::String(name));
-	if (nameIdx > 255)
-		throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", line, col);
+	emitWidePrefix(nameIdx, line, col);
 	emitByte(OpCode::OP_CHECK_TYPE, line, col);
 	chunk->write((uint8_t)specIdx, line, col);
-	chunk->write((uint8_t)nameIdx, line, col);
+	chunk->write((uint8_t)(nameIdx & 0xff), line, col);
 }
 
 // an expression that can only produce a number (never an object with operator overloads)

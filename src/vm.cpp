@@ -418,6 +418,7 @@ void VM::run(Chunk &chunk) {
 	};
 	Chunk *currentChunk = frame->function ? frame->function->chunk : &chunk;
 	const uint8_t *instrStart = nullptr;
+	unsigned wideHi = 0; // OP_WIDE: high byte of the next name operand (0 for a plain one-byte operand)
 	auto callSynced = [&](Value callee, int argCount, int l, int c) {
 		this->ip = ip;
 		callValue(callee, argCount, l, c);
@@ -539,8 +540,14 @@ void VM::run(Chunk &chunk) {
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
-		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR};
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE};
 #endif
+	// the name operand just read: its low byte, plus the high byte an OP_WIDE prefix left (once)
+	auto wideName = [&](auto &p) -> size_t {
+		size_t n = (size_t)*p++ + wideHi;
+		wideHi = 0;
+		return n;
+	};
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
 			auto *instanceA = static_cast<InstanceObject *>(a.ref.get());
@@ -598,7 +605,7 @@ void VM::run(Chunk &chunk) {
 		return std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end();
 	};
 	// the per-name-constant cache entry of the running chunk (lazily sized)
-	auto attrCacheOf = [&](uint8_t nameIdx) -> Chunk::AttrCache & {
+	auto attrCacheOf = [&](size_t nameIdx) -> Chunk::AttrCache & {
 		auto &ac = currentChunk->attrCache;
 		if (ac.size() < currentChunk->constants.size())
 			ac.resize(currentChunk->constants.size());
@@ -956,6 +963,7 @@ void VM::run(Chunk &chunk) {
 			RUN_DEBUGGER();
 			instrStart = ip;
 			instruction = static_cast<OpCode>(*ip++);
+		wide_redispatch:
 			switch (instruction)
 #endif
 			{
@@ -1106,7 +1114,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_GET_PROPERTY) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						const string &name = currentChunk->constants[nameIdx].asString();
 						Value obj = pop();
 						// a property read off a const object is const too (same frame: not a getter call)
@@ -1443,7 +1451,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_REF_PROPERTY) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						string name = currentChunk->constants[nameIdx].asString();
 						const bool mustExist = !name.empty() && name[0] == '\x01'; // `delete obj.f` marks the name
 						if (mustExist)
@@ -1489,7 +1497,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_SET_PROPERTY) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						const string &name = currentChunk->constants[nameIdx].asString();
 						uint8_t accessByte = *ip++;
 						// low 2 bits: access; 4 const, 8 `:=` / typed; 16: a `let` declaration (else a plain assignment)
@@ -1639,7 +1647,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_INC_PROPERTY) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						string name = currentChunk->constants[nameIdx].asString();
 						uint8_t isInc = *ip++;
 						uint8_t isPrefix = *ip++;
@@ -1714,7 +1722,7 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t accessByte = *ip++;
 						AccessLevel access = (AccessLevel)(accessByte & 3);
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						string name = currentChunk->constants[nameIdx].asString();
 						Value val = pop();
 						val.isConst = accessByte & 4;
@@ -1914,8 +1922,8 @@ void VM::run(Chunk &chunk) {
 							namespace fs = std::filesystem;
 							fs::path p(libName);
 							std::error_code ec;
-							// relative to the working directory first, then to the module that imports it
-							if (!fs::exists(p, ec) && p.is_relative() && !moduleDir.empty() && fs::exists(fs::path(moduleDir) / p, ec))
+							// D172: relative to the folder of the file that imports it first (the main program counts), then the working directory
+							if (p.is_relative() && !moduleDir.empty() && fs::is_regular_file(fs::path(moduleDir) / p, ec))
 								p = fs::path(moduleDir) / p;
 							if (!fs::is_regular_file(p, ec)) {
 								std::string inst = installedYmmPath(libName); // an installed library (yenv install)
@@ -2113,9 +2121,19 @@ void VM::run(Chunk &chunk) {
 					}
 					DISPATCH();
 				}
+				OP(OP_WIDE) : { // hi, then the instruction whose name operand (the constant index of a name) has this high byte
+					wideHi = (unsigned)ip[0] << 8;
+					instruction = static_cast<OpCode>(ip[1]);
+					ip += 2;
+#ifdef USE_COMPUTED_GOTOS
+					goto *dispatch_table[static_cast<size_t>(instruction)];
+#else
+					goto wide_redispatch;
+#endif
+				}
 				OP(OP_DEBUG_NAME) : {
 					{
-						uint8_t nameIndex = *ip++;
+						size_t nameIndex = wideName(ip);
 						string name = currentChunk->constants[nameIndex].asString();
 
 #ifdef VM_DEBUG_MODE
@@ -2291,7 +2309,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_REF_VAR) : {
 					{
-						uint8_t nameIndex = *ip++;
+						size_t nameIndex = wideName(ip);
 						string name = currentChunk->constants[nameIndex].asString();
 						if (!globals->exists(name))
 							throw undefinedName(name, globals.get(), line, col);
@@ -3640,7 +3658,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_DEFINE_VAR) : {
 					{
-						uint8_t nameIndex = *ip++;
+						size_t nameIndex = wideName(ip);
 						uint8_t flags = *ip++;
 						string name = currentChunk->constants[nameIndex].asString();
 						Value val = pop();
@@ -3729,7 +3747,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_GET_VAR) : {
 					{
-						uint8_t nameIndex = *ip++;
+						size_t nameIndex = wideName(ip);
 						auto &cache = currentChunk->globalCache;
 						if (cache.size() <= nameIndex)
 							cache.resize(currentChunk->constants.size());
@@ -3846,7 +3864,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_SET_VAR) : {
 					{
-						uint8_t nameIndex = *ip++;
+						size_t nameIndex = wideName(ip);
 						string name = currentChunk->constants[nameIndex].asString();
 						Value val = stack.back();
 #ifdef VM_DEBUG_MODE
@@ -4831,7 +4849,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_INVOKE) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						uint8_t argCount = *ip++;
 						const string &methodName = currentChunk->constants[nameIdx].asString();
 						Value receiver = stack[stack.size() - 1 - argCount];
@@ -5157,7 +5175,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CHECK_TYPE) : {
 					{
 						uint8_t specIdx = *ip++;
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						{ // a scalar that already has the declared type: nothing to check, widen or attach (and no message to build)
 							const TypeSpec &ts = *currentChunk->typeSpecs[specIdx];
 							ValueType vt = stack.back().type;

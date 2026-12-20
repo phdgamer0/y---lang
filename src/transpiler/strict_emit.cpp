@@ -5906,8 +5906,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::SWITCH: switchStmt(static_cast<SwitchStmt *>(s), out, d); return;
 		case StmtType::SKIP: {
 			auto *sk = static_cast<SkipStmt *>(s);
-			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
+			if (!loops.empty() && loops.back().skipStep.empty() && n && !n->isFloat && n->val == 1) { // D172: a plain `skip` in a while / do-while / for loop is `continue`
+				emitJump('c', I, out, "", s->line, s->col);
+				return;
+			}
+			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			if (!n || n->isFloat || n->val < 1 || (n->val >= 1073741824.0 && !loops.back().rng.empty())) { // a literal that large in a range loop would overflow `ii += is * n`
 				// S25: a computed (or negative) count on a loop over a list-like value: the VM's counter is clamped to 0 below and saturates above (ys::skip_idx)
 				const std::string &ss = loops.back().skipStep;
