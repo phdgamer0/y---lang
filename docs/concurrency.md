@@ -2,7 +2,7 @@
 
 Status 2026-12-20, phase 3 (typing, I/O, errors, bytecode) on top of phase 2 of `docs/concurrency-proposal.md`. Tasks run in the VM on ONE worker thread; a task is a coroutine with its
 own call stack and its own value stack. There is no second OS thread in the VM (a thread, even an idle one, would make every `shared_ptr`
-count atomic: +15-42% on object-heavy programs). Native builds (`ymm -t`) refuse programs that use any of this (see "Not yet").
+count atomic: +15-42% on object-heavy programs). Native builds (`ymm -t`) of a `#mode=strict` file run tasks natively on Linux x86-64 (see "Native tasks"); every other native build refuses them.
 The 40 programs in `tests/concurrency/` (35 spec programs, `state_guards`, 4 more for the runtime) all pass.
 
 ## Starting tasks
@@ -117,7 +117,38 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 
 ## Not yet
 
-* Native builds: `ymm -t` refuses `spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]` with the reason "concurrency is VM-only for now".
+* Native builds: a file that is not `#mode=strict`, and any file on a platform other than Linux x86-64, is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`: "VM-only"). Strict files on Linux x86-64: see "Native tasks" for what is native and what is still refused.
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
 * Windows uses fibers and is not tested; macOS uses ucontext (not tested).
 * More than one worker (1.1), `Task.each/map/fold`, priorities, `RwLock`, `Thread.start`, `cancel_after`, detached tasks.
+
+## Native tasks
+
+A `#mode=strict` file that uses tasks builds with `ymm -t` on Linux x86-64 (the single worker of 1.0; more workers are 1.1). On any other platform, and for a file that is not strict, `ymm -t` keeps refusing with
+the VM-only reason. The runtime is `include/ylang/task_rt.hpp` / `src/task_rt.cpp` (stackful tasks, a hand-written context switch, run queue, timers, epoll) with the strict glue
+`include/ylang/strict_task.hpp` / `src/strict_task_rt.cpp` (`ys::tk::Task`, `Channel`, `Mutex`, `Atomic`, `Select`); both are part of `libylang_core`, so a native program links them without anything to do.
+A program that never mentions `spawn` runs no scheduler tick; one that does gets `ys::tk::tick()` (one decrement and a branch) at every loop turn, and the scheduler counts only while another task could run.
+
+Native: `spawn f(args)` (a named function), `spawn<<caps>>: {}`; `Task[R]` and a bare `Task`; `Channel[T]` (capacity 0 is a rendezvous), `send` / `recv` (`timeout:`), `try_send`, `try_recv`, `close`, `len`, `capacity`, `for v in ch`;
+`select` with `recv`, `send`, `after`, `else` (several ready cases: a seeded random pick); `Mutex[T]` (`let n = m.lock()` holds the lock to the end of the scope, a guard in an expression is a copy under the lock),
+`Atomic[int | bool | int8 .. uint64]`; `sleep`, `yield`, `current_task().id` / `.name`, `t.id`, `t.name`, `join`, `done`, `cancel`, `cancelled`. The element, result and capture types are `int`, `float`, `bool`, `str` and flat lists of
+them (a list of lists or strings is deep-copied into the task); handles (`Channel`, `Mutex`, `Atomic`, `Task`) are shared. A task, argument or channel value of any other type (objects, dicts, sets, tuples, closures, `any`)
+makes the strict backend refuse the file, naming the construct (`ymm -t --strict-report`). Values are copied where they cross; `TransferError` for a returned `@x` is raised when the task runs.
+
+Semantics that match the VM (tested by `tests/concurrency/native.sh`, 31 of the 38 programs of `strict_examples/book/ch17`; the other seven are refused at build time, none gives different output):
+scope-exit join (the handle's last reference dies: the task is joined, an unjoined failure is raised there), a scope that ends by an error cancels its tasks first, `return` / `break` / `continue` that leave a block with handles cancel them
+then join (`ys::tk::ScopeMark`), cancellation is sticky and raises `CancelledError` (not an `Error`), `finally` and `catch CancelledError` bodies are shielded for at most `--cleanup-grace` seconds, `DeadlockError` for a quiescent
+program (the main task gets the VM's text listing the blocked tasks) and for join and lock cycles, `Channel[T]` timeouts, `TimeoutError`, `ClosedError`, `OverflowError` of `Atomic` add / sub, a task stack of 64 KB
+(`--task-stack=`, with a guard page for the first 20000 tasks and a stack-address check in every call inside a task, so a runaway recursion is a catchable `RecursionError`).
+
+Differences from the VM, all documented here on purpose:
+
+* Several unjoined failures in one scope raise the first one (the VM raises an `AggregateError` in spawn order); `e.errors` is not native, so a program that reads it is refused. `TaskFailedError` is never raised.
+* `--deterministic=SEED` is deterministic and reproducible (a seeded run queue, a virtual clock for `sleep` and timeouts, a seeded `select`), but it is the native scheduler's interleaving: the same seed does not pick the same
+  interleaving as the VM. A program whose output depends on the interleaving of a seed (`lost_update`-style races) must be compared with the VM only for properties, not byte for byte. `ymm -t` bakes one seed into the program
+  (`--deterministic=A..B` is a VM feature: run the executable once per seed with `YS_TASK_FLAGS=deterministic=N`). The flags `--task-stack`, `--task-budget`, `--cleanup-grace` are baked in too, and `YS_TASK_FLAGS` overrides them at run time.
+* `input()` is not native in strict files at all today, so a task never waits on stdin natively.
+* A class instance cannot be a task value or capture (the `__copy__` / `__destruct__` hooks of values crossing a task are the VM's); lists of objects, dicts, sets and tuples are refused the same way.
+* A function that is both called normally and spawned and that returns `@x` raises `OwnershipError` where the VM raises `TransferError` (only a `spawn<<>>` body that returns `@x` is matched).
+* `strict_rt`'s own per-call globals (call depth, stack floor, the try registrations, the scope marks) are saved and restored at every task switch; its `thread_local`s (`__copy__` / dispatch bookkeeping) are not, which matters
+  only for a task that blocks inside a copy hook.
