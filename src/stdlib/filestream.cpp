@@ -12,6 +12,7 @@
 #include "ylang/stdlib_args.hpp"
 #include "ylang/lib_typed.hpp"
 #include <cerrno>
+#include <cmath>
 #include <chrono>
 #include <cstring>
 #ifndef _WIN32
@@ -380,13 +381,17 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 			notThere();
 			auto ft = fs::last_write_time(p);
 			auto sys = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(ft.time_since_epoch() - fileClockOffset()));
-			out = Value::Float(std::chrono::duration<double>(sys.time_since_epoch()).count());
+			long long ns = std::chrono::duration_cast<std::chrono::nanoseconds>(sys.time_since_epoch()).count(); // whole seconds and nanoseconds apart: the double is sec + nsec / 1e9, not a rounded 1e18
+			long long sec = ns / 1000000000LL, rem = ns % 1000000000LL;
+			if (rem < 0) { sec--; rem += 1000000000LL; }
+			out = Value::Float((double)sec + (double)rem / 1e9);
 		} else if (name == "set_modified_time") {
 			g.argc(1, 1);
 			double secs = g.n(0, "seconds");
 			notThere();
-			auto sys = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::duration<double>(secs)));
-			fs::last_write_time(p, fs::file_time_type(std::chrono::duration_cast<fs::file_time_type::duration>(sys.time_since_epoch() + fileClockOffset())));
+			double whole = std::floor(secs);
+			std::chrono::nanoseconds sysNs((long long)whole * 1000000000LL + std::llround((secs - whole) * 1e9)); // nearest nanosecond
+			fs::last_write_time(p, fs::file_time_type(std::chrono::duration_cast<fs::file_time_type::duration>(sysNs + fileClockOffset())));
 			out = Value::None();
 		} else if (name == "copy_to") {
 			g.argc(1, 2);
