@@ -1,0 +1,1565 @@
+#mode=strict
+`
+  y-ffi-gen: turns a C header into y-- extern declarations (docs/ffi.md, "Generating declarations").
+
+  usage: ymm tools/y-ffi-gen/y-ffi-gen.ymm -- <header.h | <system.h>> --lib <name> [--prefix X] [--only REGEX]
+                                              [-I dir]... [-D NAME[=value]]... [-o out.ymm] [--cc compiler]
+
+  It runs the C preprocessor (cc -E -dD), reads the declaration subset of C with a hand written tokenizer and a
+  recursive descent parser, and prints one .ymm file: the extern structs, one extern "lib" block and the constants.
+  Whatever it cannot map is skipped and listed in a "~ y-ffi-gen: skipped ..." comment. Review the output before use:
+  a wrong declaration crashes the process, and a header cannot say who owns a pointer.
+`
+
+import Os
+import System
+import FileStream
+import search from Regex
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ errors, small helpers
+~ ---------------------------------------------------------------------------------------------------------------
+
+~ A fatal problem of the tool itself (bad usage, no compiler).
+define class GenError: inherits Error: {
+   #public:
+      define function __construct__(msg: str) -> object: {
+         super().__construct__(msg, 2)
+      }
+   #protected:
+   #private:
+}
+
+~ A construct that cannot be mapped: the declaration is skipped and the message goes into the output.
+define class SkipError: inherits Error: {
+   #public:
+      define function __construct__(msg: str) -> object: {
+         super().__construct__(msg, 3)
+      }
+   #protected:
+   #private:
+}
+
+let const KEYWORDS : list[str] = "let define function return if elif else for while do then break continue skip delete true false and or not xor nand nor nxor cached lambda omit is in const try catch throw finally assert switch case default import from class inherits public private protected as self None extern struct ptr str int float bool list dict set tuple object any bytes byte callback packed align errno retained owned_str print println length typeof range super".split(" ")
+
+~ Typedef names that map to a y-- type by their name, whatever the system header defines them as.
+let const PREFERRED_KEYS : list[str] = "size_t ssize_t wchar_t ptrdiff_t intptr_t uintptr_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t".split(" ")
+let const PREFERRED_VALUES : list[str] = "c_size c_ssize c_wchar c_ssize c_ssize c_size int8 int16 int32 int64 uint8 uint16 uint32 uint64".split(" ")
+
+let const STORAGE : list[str] = "static extern inline __inline __inline__ register _Noreturn auto _Thread_local __thread".split(" ")
+let const QUALIFIERS : list[str] = "volatile restrict __restrict __restrict__ __volatile__ _Atomic".split(" ")
+let const TYPEWORDS : list[str] = "char short int long float double signed unsigned void _Bool bool".split(" ")
+let const BADTYPES : list[str] = "_Complex __int128 __float128 _Float128 _Float64 _Float32 _Float64x _Float32x _Float16 __builtin_va_list __bf16 _Decimal32 _Decimal64 _Decimal128".split(" ")
+
+~ The y-- type a standard typedef name maps to, or "" for any other name.
+define function preferred(const w: str) -> str: {
+   let const at : int = PREFERRED_KEYS.index(w) if w is in PREFERRED_KEYS else -1
+   if at < 0: { return "" }
+   return PREFERRED_VALUES[at]
+}
+
+~ str.trim() changes its receiver in place, so a const string (or a slice of one) needs a copy first.
+define function trimmed(const s: str) -> str: {
+   return ($s).trim()
+}
+
+define function lowered(const s: str) -> str: {
+   return ($s).lower()
+}
+
+define function shq(const s: str) -> str: {
+   return "'" + ($s).replace("'", "'\\''") + "'"
+}
+
+~ The tool has no stderr stream in y--, so diagnostics go through the shell.
+define function eprintln(msg: str) -> None: {
+   Os.Console("printf '%s\\n' " + shq(msg) + " 1>&2")
+}
+
+define function safeIdent(name: str) -> str: {
+   if name is in KEYWORDS: { return name + "_" }
+   return name
+}
+
+define function dirOf(path: str) -> str: {
+   let const at : int = path.rfind("/")
+   if at < 0: { return "" }
+   return path[0:at]
+}
+
+define function isIdStart(ch: str) -> bool: {
+   return ch.is_alpha() or ch === "_"
+}
+
+define function isIdPart(ch: str) -> bool: {
+   return ch.is_alnum() or ch === "_"
+}
+
+define function startsWithDigit(s: str) -> bool: {
+   return length(s) > 0 and s[0].is_digit()
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ tokens and the lexer (one preprocessed line at a time: the preprocessor has removed comments and continuations)
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class Tok: {
+   #public:
+      define function __construct__(kind: str, text: str, file: int) -> object: {
+         let self.kind : str = kind
+         let self.text : str = text
+         let self.file : int = file
+      }
+   #protected:
+   #private:
+}
+
+let const PUNCT3 : list[str] = "... <<= >>=".split(" ")
+let const PUNCT2 : list[str] = "-> << >> <= >= == != && || ++ -- += -= *= /= %= &= |= ^= ##".split(" ")
+
+define function lexLine(line: str, file: int) -> list[Tok]: {
+   let out : list[Tok] = []
+   let const ch : list[str] = line.chars()
+   let const n : int = length(ch)
+   let i : int = 0
+   while i < n do: {
+      let const c : str = ch[i]
+      if c === " " or c === "\t" or c === "\r": { i += 1 }
+      elif isIdStart(c): {
+         let j : int = i + 1
+         while j < n and isIdPart(ch[j]) do: { j += 1 }
+         out.append(Tok("id", line[i:j], file))
+         i = j
+      }
+      elif c.is_digit() or (c === "." and i + 1 < n and ch[i + 1].is_digit()): {
+         ~ a preprocessing number: digits, letters, dots and a sign right after an exponent letter
+         let j : int = i + 1
+         while j < n and (isIdPart(ch[j]) or ch[j] === "." or ((ch[j] === "+" or ch[j] === "-") and "eEpP".contains(ch[j - 1]))) do: { j += 1 }
+         out.append(Tok("num", line[i:j], file))
+         i = j
+      }
+      elif c === "\"" or c === "'": {
+         let j : int = i + 1
+         while j < n and ch[j] !== c do: {
+            if ch[j] === "\\": { j += 1 }
+            j += 1
+         }
+         j += 1
+         if j > n: { j = n }
+         out.append(Tok("str" if c === "\"" else "chr", line[i:j], file))
+         i = j
+      }
+      else: {
+         if i + 3 <= n and line[i:i + 3] is in PUNCT3: {
+            out.append(Tok("p", line[i:i + 3], file))
+            i += 3
+         }
+         elif i + 2 <= n and line[i:i + 2] is in PUNCT2: {
+            out.append(Tok("p", line[i:i + 2], file))
+            i += 2
+         }
+         else: {
+            out.append(Tok("p", c, file))
+            i += 1
+         }
+      }
+   }
+   return out
+}
+
+define class Macro: {
+   #public:
+      define function __construct__(name: str, body: str, funcLike: bool, file: int) -> object: {
+         let self.name : str = name
+         let self.body : str = body
+         let self.funcLike : bool = funcLike
+         let self.file : int = file
+      }
+   #protected:
+   #private:
+}
+
+~ What the preprocessed text says: tokens, the files they came from, the live macros.
+define class Source: {
+   #public:
+      define function __construct__(header: str, only: bool) -> object: {
+         let self.toks : list[Tok] = []
+         let self.files : list[str] = []
+         let self.scope : list[bool] = []
+         let self.macros : dict[str, Macro] = {}
+         let self.macroOrder : list[str] = []
+         let self.pragmaPack : bool = false
+         let self.target : str = header
+         let self.only : bool = only
+         let self.root : str | None = None
+         let self.current : int = 0
+         if header.startswith("<") or header.startswith("\""): { self.target = header[1:length(header) - 1] }
+      }
+
+      ~ Index of a file name in `files`; a new name gets its scope flag now (the root folder is known after the first
+      ~ marker of the header itself).
+      define function fileIndex(name: str) -> int: {
+         let at : int = 0
+         while at < length(self.files) do: {
+            if self.files[at] === name: { return at }
+            at += 1
+         }
+         if self.root is None and (name === self.target or name.endswith("/" + self.target)): { self.root = dirOf(name) }
+         self.files.append(name)
+         let inside : bool = false
+         if self.root is not None: {
+            let const r : str = self.root
+            inside = dirOf(name) === r or (r !== "" and name.startswith(r + "/"))
+         }
+         self.scope.append(inside)
+         return length(self.files) - 1
+      }
+
+      define function inScope(const file: int) -> bool: {
+         return self.only or self.scope[file]
+      }
+
+      define function directive(line: str) -> None: {
+         let const rest : str = trimmed(line[1:])
+         if startsWithDigit(rest): {
+            ~ a line marker: # 12 "file" flags
+            let const q1 : int = rest.find("\"")
+            if q1 >= 0: {
+               let const q2 : int = rest.find("\"", q1 + 1)
+               if q2 > q1: { self.current = self.fileIndex(rest[q1 + 1:q2]) }
+            }
+         }
+         elif rest.startswith("define"): {
+            let const body : str = trimmed(rest[6:])
+            let k : int = 0
+            while k < length(body) and isIdPart(body[k]) do: { k += 1 }
+            let const name : str = body[0:k]
+            if length(name) > 0: {
+               let funcLike : bool = k < length(body) and body[k] === "("
+               let value : str = body[k:]
+               if funcLike: {
+                  let const close : int = value.find(")")
+                  if close >= 0: { value = value[close + 1:] }
+               }
+               if name is not in self.macros: { self.macroOrder.append(name) }
+               self.macros[name] = Macro(name, trimmed(value), funcLike, self.current)
+            }
+         }
+         elif rest.startswith("undef"): {
+            let const name : str = trimmed(rest[5:])
+            if name is in self.macros: {
+               delete self.macros[name]
+               let kept : list[str] = []
+               for const m in self.macroOrder do: {
+                  if m !== name: { kept.append(m) }
+               }
+               self.macroOrder = kept
+            }
+         }
+         elif rest.startswith("pragma") and rest.contains("pack") and self.inScope(self.current): { self.pragmaPack = true }
+      }
+
+      define function run(const text: str) -> None: {
+         for const raw in text.lines() do: {
+            let const line : str = ($raw).trim_left()
+            if length(line) === 0: { skip }
+            if line[0] === "#": { self.directive(line) }
+            else: {
+               for const t in lexLine(line, self.current) do: { self.toks.append(t) }
+            }
+         }
+         self.toks.append(Tok("eof", "", self.current))
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ constant expressions (array sizes, enum values, #define values)
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class Env: {
+   #public:
+      define function __construct__(source: Source) -> object: {
+         let self.source : Source = source
+         let self.enumConsts : dict[str, int] = {}
+         let self.depth : int = 0
+      }
+   #protected:
+   #private:
+}
+
+define function digitValue(const c: str) -> int: {
+   return "0123456789abcdef".find(c)
+}
+
+define function intLiteral(const text: str) -> int: {
+   let t : str = ($text).lower()
+   let base : int = 10
+   if t.startswith("0x"): {
+      base = 16
+      t = t[2:]
+   }
+   elif t.startswith("0b"): {
+      base = 2
+      t = t[2:]
+   }
+   elif length(t) > 1 and t[0] === "0" and t.is_digit(): {
+      base = 8
+      t = t[1:]
+   }
+   while length(t) > 0 and (t.endswith("u") or t.endswith("l")) do: { t = t[0:length(t) - 1] }
+   if length(t) === 0: { throw SkipError(f"bad number {text}") }
+   if length(t) > (15 if base === 16 else 18): { throw SkipError(f"integer constant {text} does not fit in 63 bits") }
+   let v : int = 0
+   for const c in t.chars() do: {
+      let const d : int = digitValue(c)
+      if d < 0 or d >= base: { throw SkipError(f"not an integer constant: {text}") }
+      v = v * base + d
+   }
+   return v
+}
+
+define function charValue(text: str) -> int: {
+   let const body : str = text[1:length(text) - 1]
+   if length(body) === 1: { return body.ascii() }
+   if body === "\\n": { return 10 }
+   if body === "\\t": { return 9 }
+   if body === "\\r": { return 13 }
+   if body === "\\0": { return 0 }
+   if body === "\\\\": { return 92 }
+   if body === "\\'": { return 39 }
+   throw SkipError(f"character constant {text}")
+}
+
+define class ExprEval: {
+   #public:
+      define function __construct__(env: Env, toks: list[Tok], pos: int) -> object: {
+         let self.env : Env = env
+         let self.toks : list[Tok] = toks
+         let self.pos : int = pos
+      }
+
+      define function cur() -> Tok: {
+         if self.pos < length(self.toks): { return self.toks[self.pos] }
+         return Tok("eof", "", 0)
+      }
+
+      define function prec(const op: str) -> int: {
+         if op === "||": { return 1 }
+         if op === "&&": { return 2 }
+         if op === "|": { return 3 }
+         if op === "^": { return 4 }
+         if op === "&": { return 5 }
+         if op === "==" or op === "!=": { return 6 }
+         if op === "<" or op === ">" or op === "<=" or op === ">=": { return 7 }
+         if op === "<<" or op === ">>": { return 8 }
+         if op === "+" or op === "-": { return 9 }
+         if op === "*" or op === "/" or op === "%": { return 10 }
+         return 0
+      }
+
+      define function apply(const op: str, const a: int, const b: int) -> int: {
+         if op === "||": { return 1 if (a !== 0 or b !== 0) else 0 }
+         if op === "&&": { return 1 if (a !== 0 and b !== 0) else 0 }
+         if op === "|": { return a || b }
+         if op === "^": { return a ^^ b }
+         if op === "&": { return a && b }
+         if op === "==": { return 1 if a === b else 0 }
+         if op === "!=": { return 1 if a !== b else 0 }
+         if op === "<": { return 1 if a < b else 0 }
+         if op === ">": { return 1 if a > b else 0 }
+         if op === "<=": { return 1 if a <= b else 0 }
+         if op === ">=": { return 1 if a >= b else 0 }
+         if op === "<<": { return a << b }
+         if op === ">>": { return a >> b }
+         if op === "+": { return a + b }
+         if op === "-": { return a - b }
+         if b === 0: { throw SkipError("division by zero in a constant") }
+         if op === "*": { return a * b }
+         if op === "/": { return a // b }
+         return a % b
+      }
+
+      ~ expr := unary { binary-op unary }, precedence climbing; the ?: operator is not supported
+      define function expr(const minPrec: int) -> int: {
+         let lhs : int = self.unary()
+         while true do: {
+            let const t : Tok = self.cur()
+            let const p : int = self.prec(t.text) if t.kind === "p" else 0
+            if p === 0 or p < minPrec: { break }
+            self.pos += 1
+            let const rhs : int = self.expr(p + 1)
+            lhs = self.apply(t.text, lhs, rhs)
+         }
+         return lhs
+      }
+
+      define function unary() -> int: {
+         let const t : Tok = self.cur()
+         if t.kind === "p": {
+            if t.text === "-": {
+               self.pos += 1
+               return -self.unary()
+            }
+            if t.text === "+": {
+               self.pos += 1
+               return self.unary()
+            }
+            if t.text === "!": {
+               self.pos += 1
+               return 1 if self.unary() === 0 else 0
+            }
+            if t.text === "~": {
+               self.pos += 1
+               return !!self.unary()
+            }
+            if t.text === "(": {
+               self.pos += 1
+               let const nxt : Tok = self.cur()
+               if nxt.kind === "id" and (nxt.text is in TYPEWORDS or preferred(nxt.text) !== ""): {
+                  ~ a cast: the value is kept, the type is ignored
+                  while self.cur().kind !== "eof" and self.cur().text !== ")" do: { self.pos += 1 }
+                  self.pos += 1
+                  return self.unary()
+               }
+               let const v : int = self.expr(1)
+               if self.cur().text !== ")": { throw SkipError("missing ) in a constant") }
+               self.pos += 1
+               return v
+            }
+            throw SkipError(f"unexpected {t.text} in a constant")
+         }
+         if t.kind === "num": {
+            self.pos += 1
+            return intLiteral(t.text)
+         }
+         if t.kind === "chr": {
+            self.pos += 1
+            return charValue(t.text)
+         }
+         if t.kind === "id": {
+            self.pos += 1
+            if t.text === "sizeof": { throw SkipError("sizeof in a constant") }
+            if t.text is in self.env.enumConsts: { return self.env.enumConsts[t.text] }
+            if t.text is in self.env.source.macros: {
+               let m : Macro = self.env.source.macros[t.text]
+               if m.funcLike or self.env.depth > 8: { throw SkipError(f"macro {t.text} is not a constant") }
+               self.env.depth += 1
+               let sub : ExprEval = ExprEval(self.env, lexLine(m.body, m.file), 0)
+               let const v : int = sub.expr(1)
+               self.env.depth -= 1
+               if sub.cur().kind !== "eof": { throw SkipError(f"macro {t.text} is not a constant") }
+               return v
+            }
+            throw SkipError(f"unknown name {t.text} in a constant")
+         }
+         throw SkipError("not an integer constant")
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ the C model
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class EnumDef: {
+   #public:
+      define function __construct__(name: str, file: int) -> object: {
+         let self.name : str = name
+         let self.file : int = file
+         let self.ytype : str = "int32"
+         let self.names : list[str] = []
+         let self.values : list[int] = []
+      }
+   #protected:
+   #private:
+}
+
+define class CField: {
+   #public:
+      define function __construct__(name: str, type: CType) -> object: {
+         let self.name : str = name
+         let self.type : CType = type
+      }
+   #protected:
+   #private:
+}
+
+define class CStruct: {
+   #public:
+      define function __construct__(tag: str, file: int) -> object: {
+         let self.tag : str = tag
+         let self.name : str = tag
+         let self.file : int = file
+         let self.fields : list[CField] = []
+         let self.defined : bool = false
+         let self.bad : str = ""
+         let self.pack : int = 0
+         let self.align : int = 0
+         let self.state : str = ""
+         let self.aliased : bool = false
+      }
+   #protected:
+   #private:
+}
+
+define class CParam: {
+   #public:
+      define function __construct__(name: str, type: CType) -> object: {
+         let self.name : str = name
+         let self.type : CType = type
+      }
+   #protected:
+   #private:
+}
+
+~ kind: void scalar ptr array func struct bad. `target` is the pointee, the element or the result.
+define class CType: {
+   #public:
+      define function __construct__(kind: str) -> object: {
+         let self.kind : str = kind
+         let self.ytype : str = ""
+         let self.target : CType | None = None
+         let self.count : int = -1
+         let self.params : list[CParam] = []
+         let self.variadic : bool = false
+         let self.emptyParams : bool = false
+         let self.st : CStruct | None = None
+         let self.qualConst : bool = false
+         let self.reason : str = ""
+         let self.enumDef : EnumDef | None = None
+      }
+   #protected:
+   #private:
+}
+
+define function scalarType(ytype: str) -> CType: {
+   let t : CType = CType("scalar")
+   t.ytype = ytype
+   return t
+}
+
+define function badType(reason: str) -> CType: {
+   let t : CType = CType("bad")
+   t.reason = reason
+   return t
+}
+
+define function constCopy(t: CType) -> CType: {
+   let c : CType = CType(t.kind)
+   c.ytype = t.ytype
+   c.target = t.target
+   c.count = t.count
+   c.params = t.params
+   c.variadic = t.variadic
+   c.emptyParams = t.emptyParams
+   c.st = t.st
+   c.reason = t.reason
+   c.enumDef = t.enumDef
+   c.qualConst = true
+   return c
+}
+
+~ One top level declaration that is a function (or a note about something that was skipped).
+define class Item: {
+   #public:
+      define function __construct__(name: str, file: int) -> object: {
+         let self.name : str = name
+         let self.file : int = file
+         let self.type : CType | None = None
+         let self.why : str = ""
+      }
+   #protected:
+   #private:
+}
+
+define class Spec: {
+   #public:
+      define function __construct__(base: CType) -> object: {
+         let self.base : CType = base
+         let self.isTypedef : bool = false
+      }
+   #protected:
+   #private:
+}
+
+define class Declarator: {
+   #public:
+      define function __construct__(name: str, type: CType) -> object: {
+         let self.name : str = name
+         let self.type : CType = type
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ the parser: declarations only
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class Parser: {
+   #public:
+      define function __construct__(env: Env) -> object: {
+         let self.env : Env = env
+         let self.toks : list[Tok] = env.source.toks
+         let self.pos : int = 0
+         let self.typedefs : dict[str, CType] = {}
+         let self.tags : dict[str, CStruct] = {}
+         let self.enumTags : dict[str, CType] = {}
+         let self.structs : list[CStruct] = []
+         let self.enums : list[EnumDef] = []
+         let self.items : list[Item] = []
+         let self.attrPacked : bool = false
+         let self.attrAlign : int = 0
+      }
+
+      define function cur() -> Tok: {
+         return self.toks[self.pos]
+      }
+
+      define function at(const k: int) -> Tok: {
+         let const i : int = self.pos + k
+         if i < length(self.toks): { return self.toks[i] }
+         return self.toks[length(self.toks) - 1]
+      }
+
+      define function isP(const s: str) -> bool: {
+         let const t : Tok = self.cur()
+         return t.kind === "p" and t.text === s
+      }
+
+      define function isId(const s: str) -> bool: {
+         let const t : Tok = self.cur()
+         return t.kind === "id" and t.text === s
+      }
+
+      define function accept(s: str) -> bool: {
+         if self.isP(s): {
+            self.pos += 1
+            return true
+         }
+         return false
+      }
+
+      define function expect(s: str) -> None: {
+         if not self.accept(s): { throw SkipError(f"expected {s} but found '{self.cur().text}'") }
+      }
+
+      define function isTypedefName(const w: str) -> bool: {
+         return preferred(w) !== "" or w is in self.typedefs
+      }
+
+      ~ skips one balanced group; the current token is the opener
+      define function skipGroup(const open: str, const close: str) -> None: {
+         let depth : int = 0
+         while self.cur().kind !== "eof" do: {
+            let const t : Tok = self.cur()
+            self.pos += 1
+            if t.kind === "p" and t.text === open: { depth += 1 }
+            elif t.kind === "p" and t.text === close: {
+               depth -= 1
+               if depth === 0: { return }
+            }
+         }
+      }
+
+      ~ __attribute__((...)), __asm__("..."), __extension__, _Alignas(n): packed and aligned(n) are remembered
+      define function skipAttrs() -> None: {
+         while self.cur().kind === "id" do: {
+            let const w : str = self.cur().text
+            if w === "__attribute__" or w === "__attribute": {
+               self.pos += 1
+               let const start : int = self.pos
+               if self.isP("("): { self.skipGroup("(", ")") }
+               let k : int = start
+               while k < self.pos do: {
+                  let const t : Tok = self.toks[k]
+                  if t.kind === "id" and (t.text === "packed" or t.text === "__packed__"): { self.attrPacked = true }
+                  if t.kind === "id" and (t.text === "aligned" or t.text === "__aligned__") and k + 2 < self.pos and self.toks[k + 1].text === "(": {
+                     if self.toks[k + 2].kind === "num": { self.attrAlign = intLiteral(self.toks[k + 2].text) }
+                  }
+                  k += 1
+               }
+            }
+            elif w === "__asm__" or w === "__asm" or w === "asm" or w === "_Alignas" or w === "__declspec": {
+               self.pos += 1
+               if self.isP("("): { self.skipGroup("(", ")") }
+            }
+            elif w === "__extension__": { self.pos += 1 }
+            else: { break }
+         }
+      }
+
+      ~ ----- specifiers -----
+
+      define function parseSpecifiers() -> Spec: {
+         let isTypedef : bool = false
+         let base : CType = CType("none")
+         let qualConst : bool = false
+         let nLong : int = 0
+         let nShort : int = 0
+         let isSigned : bool = false
+         let isUnsigned : bool = false
+         let kwChar : bool = false
+         let kwFloat : bool = false
+         let kwDouble : bool = false
+         let kwVoid : bool = false
+         let kwBool : bool = false
+         let seenType : bool = false
+         while self.cur().kind === "id" do: {
+            let const w : str = self.cur().text
+            if w === "typedef": {
+               isTypedef = true
+               self.pos += 1
+            }
+            elif w is in STORAGE or w is in QUALIFIERS: { self.pos += 1 }
+            elif w === "const" or w === "__const": {
+               qualConst = true
+               self.pos += 1
+            }
+            elif w === "__attribute__" or w === "__attribute" or w === "__asm__" or w === "__extension__" or w === "_Alignas": { self.skipAttrs() }
+            elif w === "struct" or w === "union" or w === "enum": {
+               base = self.parseTagged()
+               seenType = true
+            }
+            elif w is in BADTYPES: {
+               base = badType(f"unsupported type {w}")
+               seenType = true
+               self.pos += 1
+            }
+            elif w is in TYPEWORDS or w === "__signed__" or w === "__signed": {
+               self.pos += 1
+               seenType = true
+               if w === "long": { nLong += 1 }
+               elif w === "short": { nShort += 1 }
+               elif w === "signed" or w === "__signed__" or w === "__signed": { isSigned = true }
+               elif w === "unsigned": { isUnsigned = true }
+               elif w === "char": { kwChar = true }
+               elif w === "float": { kwFloat = true }
+               elif w === "double": { kwDouble = true }
+               elif w === "void": { kwVoid = true }
+               elif w === "_Bool" or w === "bool": { kwBool = true }
+            }
+            elif not seenType and self.isTypedefName(w): {
+               seenType = true
+               self.pos += 1
+               if preferred(w) !== "": { base = scalarType(preferred(w)) }
+               else: { base = self.typedefs[w] }
+            }
+            else: { break }
+         }
+         if base.kind === "none": {
+            if not seenType: {
+               if self.cur().kind === "id" and not isTypedef and not self.isP(";"): { throw SkipError(f"unknown type name {self.cur().text}") }
+               throw SkipError("a declaration without a type")
+            }
+            if kwVoid: { base = CType("void") }
+            elif kwBool: { base = scalarType("bool") }
+            elif kwFloat: { base = scalarType("float32") }
+            elif kwDouble: {
+               if nLong > 0: { base = badType("unsupported type long double") }
+               else: { base = scalarType("float64") }
+            }
+            elif kwChar: {
+               if isUnsigned: { base = scalarType("uint8") }
+               elif isSigned: { base = scalarType("int8") }
+               else: { base = scalarType("c_char") }
+            }
+            elif nShort > 0: { base = scalarType("uint16" if isUnsigned else "int16") }
+            elif nLong >= 2: { base = scalarType("uint64" if isUnsigned else "int64") }
+            elif nLong === 1: { base = scalarType("c_ulong" if isUnsigned else "c_long") }
+            else: { base = scalarType("uint32" if isUnsigned else "int32") }
+         }
+         let resolved : CType = base
+         if qualConst: { resolved = constCopy(base) }
+         let spec : Spec = Spec(resolved)
+         spec.isTypedef = isTypedef
+         return spec
+      }
+
+      define function parseTagged() -> CType: {
+         let const kw : str = self.cur().text
+         let const file : int = self.cur().file
+         self.pos += 1
+         self.attrPacked = false
+         self.attrAlign = 0
+         self.skipAttrs()
+         let tag : str = ""
+         if self.cur().kind === "id": {
+            tag = self.cur().text
+            self.pos += 1
+         }
+         self.skipAttrs()
+         if kw === "enum": {
+            if self.accept("{"): { return self.parseEnumBody(tag, file) }
+            if tag is in self.enumTags: { return self.enumTags[tag] }
+            return scalarType("int32")
+         }
+         let const key : str = "" if tag === "" else f"{kw} {tag}"
+         let st : CStruct = CStruct(tag, file)
+         if key !== "" and key is in self.tags: { st = self.tags[key] }
+         elif key !== "": { self.tags[key] = st }
+         if key === "" and not self.isP("{"): { throw SkipError(f"{kw} without a name or body") }
+         if self.isP("{"): {
+            if kw === "union": {
+               self.skipGroup("{", "}")
+               st.bad = "union"
+               st.defined = true
+            }
+            else: {
+               self.pos += 1
+               self.parseStructBody(st)
+            }
+            self.attrPacked = false
+            self.attrAlign = 0
+            self.skipAttrs()
+            if self.attrPacked: { st.pack = 1 }
+            if self.attrAlign > 0: { st.align = self.attrAlign }
+            if tag === "" or key === "": { self.structs.append(st) }
+            elif length(self.structs) === 0 or self.structs[length(self.structs) - 1] !== st: { self.structs.append(st) }
+         }
+         else: {
+            if kw === "union": { st.bad = "union" }
+            if st is not in self.structs: { self.structs.append(st) }
+         }
+         let t : CType = CType("struct")
+         t.st = st
+         return t
+      }
+
+      define function parseStructBody(st: CStruct) -> None: {
+         st.defined = true
+         while not self.isP("}") and self.cur().kind !== "eof" do: {
+            self.skipAttrs()
+            let spec : Spec = self.parseSpecifiers()
+            if self.accept(";"): {
+               if st.bad === "": { st.bad = "anonymous member" }
+            }
+            else: {
+               while true do: {
+                  let d : Declarator = self.parseDeclarator(spec.base)
+                  if self.accept(":"): {
+                     let ev : ExprEval = ExprEval(self.env, self.toks, self.pos)
+                     ev.expr(1)
+                     self.pos = ev.pos
+                     if st.bad === "": { st.bad = "bit-field" }
+                  }
+                  self.skipAttrs()
+                  st.fields.append(CField(d.name, d.type))
+                  if not self.accept(","): { break }
+               }
+               self.expect(";")
+            }
+         }
+         self.expect("}")
+      }
+
+      define function parseEnumBody(tag: str, file: int) -> CType: {
+         let def : EnumDef = EnumDef(tag, file)
+         let next : int = 0
+         let lowest : int = 0
+         let highest : int = 0
+         while not self.isP("}") and self.cur().kind !== "eof" do: {
+            if self.cur().kind !== "id": { throw SkipError("bad enum body") }
+            let const name : str = self.cur().text
+            self.pos += 1
+            self.skipAttrs()
+            if self.accept("="): {
+               let ev : ExprEval = ExprEval(self.env, self.toks, self.pos)
+               next = ev.expr(1)
+               self.pos = ev.pos
+            }
+            def.names.append(name)
+            def.values.append(next)
+            self.env.enumConsts[name] = next
+            if next < lowest: { lowest = next }
+            if next > highest: { highest = next }
+            next += 1
+            if not self.accept(","): { break }
+         }
+         self.expect("}")
+         if lowest >= 0 and highest > 2147483647: { def.ytype = "uint32" }
+         self.enums.append(def)
+         let t : CType = scalarType(def.ytype)
+         t.enumDef = def
+         if tag !== "": { self.enumTags[tag] = t }
+         return t
+      }
+
+      ~ ----- declarators -----
+
+      define function parseParams() -> CType: {
+         let f : CType = CType("func")
+         if self.isP(")"): {
+            f.emptyParams = true
+            return f
+         }
+         if self.isId("void") and self.at(1).text === ")": {
+            self.pos += 1
+            return f
+         }
+         while true do: {
+            if self.accept("..."): {
+               f.variadic = true
+               break
+            }
+            let spec : Spec = self.parseSpecifiers()
+            let d : Declarator = self.parseDeclarator(spec.base)
+            self.skipAttrs()
+            f.params.append(CParam(d.name, d.type))
+            if not self.accept(","): { break }
+         }
+         return f
+      }
+
+      define function parseSuffixes(base: CType) -> CType: {
+         if self.accept("["): {
+            let count : int = -1
+            self.skipQualifiersInBrackets()
+            if not self.isP("]"): {
+               let ev : ExprEval = ExprEval(self.env, self.toks, self.pos)
+               count = ev.expr(1)
+               self.pos = ev.pos
+            }
+            self.expect("]")
+            let inner : CType = self.parseSuffixes(base)
+            let a : CType = CType("array")
+            a.target = inner
+            a.count = count
+            return a
+         }
+         if self.isP("("): {
+            self.pos += 1
+            let f : CType = self.parseParams()
+            self.expect(")")
+            self.skipAttrs()
+            let ret : CType = self.parseSuffixes(base)
+            f.target = ret
+            return f
+         }
+         return base
+      }
+
+      define function skipQualifiersInBrackets() -> None: {
+         while self.isId("static") or self.isId("const") or self.isId("restrict") or self.isId("__restrict") do: { self.pos += 1 }
+      }
+
+      define function parseDeclarator(base: CType) -> Declarator: {
+         let t : CType = base
+         while self.isP("*") do: {
+            self.pos += 1
+            let p : CType = CType("ptr")
+            p.target = t
+            t = p
+            while self.cur().kind === "id" and (self.cur().text is in QUALIFIERS or self.cur().text === "const" or self.cur().text === "__const") do: { self.pos += 1 }
+            self.skipAttrs()
+         }
+         self.skipAttrs()
+         if self.isP("(") and (self.at(1).text === "*" or self.at(1).text === "(") and self.at(1).kind === "p": {
+            ~ a nested declarator, e.g. (*name)(int): read the suffixes first, then the inside with the result
+            let const inner : int = self.pos + 1
+            self.skipGroup("(", ")")
+            let t2 : CType = self.parseSuffixes(t)
+            let const after : int = self.pos
+            self.pos = inner
+            let d : Declarator = self.parseDeclarator(t2)
+            self.expect(")")
+            self.pos = after
+            return d
+         }
+         let name : str = ""
+         if self.cur().kind === "id" and not (self.cur().text is in STORAGE) and self.cur().text !== "__attribute__": {
+            name = self.cur().text
+            self.pos += 1
+         }
+         let full : CType = self.parseSuffixes(t)
+         return Declarator(name, full)
+      }
+
+      ~ ----- top level -----
+
+      define function skipInitializer() -> None: {
+         let depth : int = 0
+         while self.cur().kind !== "eof" do: {
+            let const t : Tok = self.cur()
+            if t.kind === "p": {
+               if t.text === "(" or t.text === "{" or t.text === "[": { depth += 1 }
+               elif t.text === ")" or t.text === "}" or t.text === "]": { depth -= 1 }
+               elif depth === 0 and (t.text === "," or t.text === ";"): { return }
+            }
+            self.pos += 1
+         }
+      }
+
+      define function noteSkip(name: str, file: int, why: str) -> None: {
+         let it : Item = Item(name, file)
+         it.why = why
+         self.items.append(it)
+      }
+
+      define function registerTypedef(d: Declarator) -> None: {
+         let t : CType = d.type
+         if t.kind === "struct": {
+            let st : CStruct | None = t.st
+            if st is not None and not st.aliased and d.name !== "": {
+               st.name = d.name
+               st.aliased = true
+            }
+         }
+         if t.enumDef is not None: {
+            let ed : EnumDef = t.enumDef
+            if ed.name === "": { ed.name = d.name }
+         }
+         self.typedefs[d.name] = t
+      }
+
+      define function parseExternalDecl() -> None: {
+         if self.accept(";"): { return }
+         let const file : int = self.cur().file
+         let spec : Spec = self.parseSpecifiers()
+         if self.accept(";"): { return }
+         while true do: {
+            let d : Declarator = self.parseDeclarator(spec.base)
+            self.skipAttrs()
+            if spec.isTypedef: {
+               if d.name !== "": { self.registerTypedef(d) }
+            }
+            elif d.type.kind === "func": {
+               if self.isP("{"): {
+                  self.skipGroup("{", "}")
+                  self.noteSkip(d.name, file, "function with a body (an inline or static definition)")
+                  return
+               }
+               let it : Item = Item(d.name, file)
+               it.type = d.type
+               self.items.append(it)
+            }
+            else: {
+               if self.accept("="): { self.skipInitializer() }
+               self.noteSkip(d.name, file, "variable (extern data cannot be declared as a function)")
+            }
+            if not self.accept(","): { break }
+         }
+         self.expect(";")
+      }
+
+      ~ After an error: drop the tokens of the broken declaration (to the next ; at depth 0, or the end of a function body).
+      define function resync(start: int) -> None: {
+         self.pos = start
+         let depth : int = 0
+         while self.cur().kind !== "eof" do: {
+            let const t : Tok = self.cur()
+            self.pos += 1
+            if t.kind === "p": {
+               if t.text === "{" or t.text === "(" or t.text === "[": { depth += 1 }
+               elif t.text === "}" or t.text === ")" or t.text === "]": {
+                  depth -= 1
+                  if depth <= 0 and t.text === "}": {
+                     let const nx : Tok = self.cur()
+                     let const goesOn : bool = nx.text === ";" or nx.text === "," or nx.text === "*" or (nx.kind === "id" and nx.text is not in TYPEWORDS)
+                     if not goesOn: { return }
+                  }
+               }
+               elif t.text === ";" and depth <= 0: { return }
+            }
+         }
+      }
+
+      define function run() -> None: {
+         while self.cur().kind !== "eof" do: {
+            let const start : int = self.pos
+            try: { self.parseExternalDecl() }
+            catch SkipError as e do: {
+               let const file : int = self.toks[start].file
+               let shown : list[str] = []
+               let k : int = start
+               while k < length(self.toks) and k < start + 10 and self.toks[k].kind !== "eof" do: {
+                  shown.append(self.toks[k].text)
+                  k += 1
+               }
+               self.noteSkip("", file, f"`{shown.join(' ')} ...`: {e.message}")
+               self.resync(start)
+               if self.pos <= start: { self.pos = start + 1 }
+            }
+         }
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ the generator: C model -> y-- text
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class Options: {
+   #public:
+      define function __construct__() -> object: {
+         let self.header : str = ""
+         let self.lib : str = ""
+         let self.prefix : str = ""
+         let self.only : str = ""
+         let self.includes : list[str] = []
+         let self.defines : list[str] = []
+         let self.output : str = ""
+         let self.cc : str = ""
+      }
+   #protected:
+   #private:
+}
+
+define class Gen: {
+   #public:
+      define function __construct__(opts: Options, parser: Parser) -> object: {
+         let self.opts : Options = opts
+         let self.parser : Parser = parser
+         let self.source : Source = parser.env.source
+         let self.structLines : list[str] = []
+         let self.usedStructNames : set[str] = set()
+         let self.notes : list[str] = []
+         let self.emittedNames : set[str] = set()
+         let self.constLines : list[str] = []
+      }
+
+      define function wanted(name: str, file: int) -> bool: {
+         if self.opts.only !== "": { return length(search(self.opts.only, name)) > 0 }
+         return self.source.inScope(file)
+      }
+
+      define function note(s: str) -> None: {
+         if s is not in self.notes: { self.notes.append(s) }
+      }
+
+      define function stripPrefix(name: str) -> str: {
+         let const p : str = self.opts.prefix
+         if p !== "" and name.startswith(p) and length(name) > length(p): {
+            let const rest : str = name[length(p):]
+            if isIdStart(rest[0]): { return rest }
+         }
+         return name
+      }
+
+      ~ ----- structs -----
+
+      define function structName(st: CStruct) -> str: {
+         if st.state !== "": { return st.name }
+         let n : str = st.name
+         if n === "": { n = f"Anon{length(self.usedStructNames) + 1}" }
+         n = safeIdent(n)
+         while n is in self.usedStructNames do: { n = n + "_s" }
+         self.usedStructNames.add(n)
+         st.name = n
+         return n
+      }
+
+      ~ Writes the declaration of a struct (once) and returns "full" or "opaque".
+      define function emitStruct(st: CStruct) -> str: {
+         if st.state !== "": { return st.state }
+         let const name : str = self.structName(st)
+         st.state = "opaque"
+         if not st.defined: {
+            self.structLines.append(f"extern struct {name}")
+            return "opaque"
+         }
+         let why : str = st.bad
+         let body : list[str] = []
+         if why === "": {
+            for const f in st.fields do: {
+               try: { body.append(f"   {safeIdent(f.name)}: {self.ytype(f.type, 'field')}") }
+               catch SkipError as e do: {
+                  why = f"field {f.name}: {e.message}"
+                  break
+               }
+            }
+         }
+         if why !== "": {
+            self.structLines.append(f"extern struct {name}   ~ y-ffi-gen: fields of '{name}' skipped ({why}): only pointers to it work")
+            return "opaque"
+         }
+         let head : str = f"extern struct {name}: "
+         if st.pack > 0: { head += f"packed({st.pack}): " }
+         if st.align > 0: { head += f"align({st.align}): " }
+         self.structLines.append(head + "{")
+         for const l in body do: { self.structLines.append(l) }
+         self.structLines.append("}")
+         st.state = "full"
+         return "full"
+      }
+
+      ~ ----- types -----
+
+      define function ytype(t: CType, ctx: str) -> str: {
+         let const isCb : bool = ctx === "cbparam" or ctx === "cbresult"
+         let const isParam : bool = ctx === "param" or ctx === "cbparam"
+         if t.kind === "void": {
+            if ctx === "result" or ctx === "cbresult": { return "None" }
+            throw SkipError("void value")
+         }
+         if t.kind === "scalar": { return t.ytype }
+         if t.kind === "bad": { throw SkipError(t.reason) }
+         if t.kind === "struct": {
+            let st : CStruct | None = t.st
+            if st is None: { throw SkipError("struct without a definition") }
+            if isCb: { throw SkipError("struct by value in a callback") }
+            if self.emitStruct(st) !== "full": { throw SkipError(f"struct {st.name} by value, but its fields are not known ({'opaque' if st.bad === '' else st.bad})") }
+            return st.name
+         }
+         if t.kind === "array": {
+            let el : CType | None = t.target
+            if el is None: { throw SkipError("array without element") }
+            if ctx === "field": {
+               if t.count <= 0: { throw SkipError("array without a size (flexible array member)") }
+               if el.kind !== "scalar" and el.kind !== "struct": { throw SkipError("array of pointers or arrays") }
+               return f"{self.ytype(el, 'field')}[{t.count}]"
+            }
+            if isParam: {
+               let p : CType = CType("ptr")
+               p.target = el
+               return self.ytype(p, ctx)
+            }
+            throw SkipError("array result")
+         }
+         if t.kind === "func": {
+            if isParam: {
+               let p : CType = CType("ptr")
+               p.target = t
+               return self.ytype(p, ctx)
+            }
+            throw SkipError("function value")
+         }
+         ~ pointers
+         let tg : CType | None = t.target
+         if tg is None: { return "ptr" }
+         if tg.kind === "func": {
+            if ctx === "param": { return self.callbackType(tg) }
+            return "ptr"
+         }
+         if tg.kind === "scalar" and tg.ytype === "c_char": {
+            if isParam: {
+               if not tg.qualConst: { self.note("non-const char *: str is read only for the callee, use bytes or list[uint8] for a buffer it writes") }
+               return "str"
+            }
+            if ctx === "result": {
+               if not tg.qualConst: { self.note("char * result: copied as str; if the caller must free it use owned_str free \"fn\"") }
+               return "str"
+            }
+            return "ptr"
+         }
+         if isCb or ctx === "field" or ctx === "result": {
+            let st2 : CStruct | None = tg.st
+            if tg.kind === "struct" and st2 is not None and ctx === "result": {
+               self.emitStruct(st2)
+               return f"ptr[{st2.name}]"
+            }
+            return "ptr"
+         }
+         ~ a pointer parameter
+         if tg.kind === "scalar" or tg.kind === "void": {
+            if tg.kind === "void": { return "ptr" }
+            if tg.qualConst: {
+               self.note("const T *: taken as an input array (list[T], copied in); a single value or a buffer needs another type")
+               return f"list[{tg.ytype}]"
+            }
+            self.note("T *: taken as an out-parameter (@T); an array the callee writes needs @list[T]")
+            return f"@{tg.ytype}"
+         }
+         let st : CStruct | None = tg.st
+         if tg.kind === "struct" and st is not None: {
+            if self.emitStruct(st) === "full": {
+               self.note("struct pointer: taken as @Struct (a temporary copy stored back); use ptr[Struct] when the library keeps the pointer")
+               return f"@{st.name}"
+            }
+            return f"ptr[{st.name}]"
+         }
+         return "ptr"
+      }
+
+      define function callbackType(f: CType) -> str: {
+         let ps : list[str] = []
+         let i : int = 0
+         for const p in f.params do: {
+            let nm : str = p.name
+            if nm === "": { nm = f"a{i}" }
+            ps.append(f"{safeIdent(nm)}: {self.ytype(p.type, 'cbparam')}")
+            i += 1
+         }
+         let ret : CType | None = f.target
+         if ret is None: { throw SkipError("callback without a result") }
+         self.note("callback: add `retained` when the library keeps the pointer after the call returns")
+         return f"callback({ps.join(', ')}) -> {self.ytype(ret, 'cbresult')}"
+      }
+
+      ~ ----- functions -----
+
+      define function funcLine(name: str, f: CType) -> str: {
+         self.notes = []
+         let ps : list[str] = []
+         let i : int = 0
+         for const p in f.params do: {
+            let nm : str = p.name
+            if nm === "": { nm = f"a{i}" }
+            ps.append(f"{safeIdent(nm)}: {self.ytype(p.type, 'param')}")
+            i += 1
+         }
+         if f.variadic: { ps.append("...") }
+         let ret : CType | None = f.target
+         if ret is None: { throw SkipError("no result type") }
+         let const rt : str = self.ytype(ret, "result")
+         let const shown : str = self.stripPrefix(name)
+         let line : str = f"   define function {safeIdent(shown)}({ps.join(', ')}) -> {rt}"
+         if safeIdent(shown) !== name: { line += f" as \"{name}\"" }
+         if f.emptyParams: { self.note("empty parameter list: C leaves the parameters unspecified, check the real signature") }
+         if length(self.notes) > 0: { line += "   ~ review: " + self.notes.join("; ") }
+         return line
+      }
+
+      ~ ----- constants -----
+
+      define function intConst(name: str, const ytype: str, const value: int) -> None: {
+         self.constLines.append(f"let const {safeIdent(self.stripPrefix(name))} : {ytype} = {value}")
+      }
+
+      define function macroConsts() -> None: {
+         let env : Env = self.parser.env
+         for const name in self.source.macroOrder do: {
+            let m : Macro = self.source.macros[name]
+            if name.startswith("_") or name is in self.emittedNames or not self.wanted(name, m.file): { skip }
+            if m.funcLike: {
+               self.constLines.append(f"~ y-ffi-gen: skipped macro {name}(...): a macro with parameters")
+               skip
+            }
+            if length(m.body) === 0: { skip }
+            let const toks : list[Tok] = lexLine(m.body, m.file)
+            let const first : Tok = toks[0]
+            let done : bool = false
+            try: {
+               let ev : ExprEval = ExprEval(env, toks, 0)
+               let const v : int = ev.expr(1)
+               if ev.cur().kind === "eof": {
+                  self.intConst(name, "int32" if (v >= -2147483648 and v <= 2147483647) else "int64", v)
+                  self.emittedNames.add(name)
+                  done = true
+               }
+            }
+            catch SkipError as _e do: { done = false }
+            if done: { skip }
+            if length(toks) === 1 and first.kind === "str": {
+               let const body : str = first.text[1:length(first.text) - 1]
+               if body.contains("\\x") or body.contains("\\0"): { self.constLines.append(f"~ y-ffi-gen: skipped macro {name}: string with a hex or octal escape") }
+               else: {
+                  self.constLines.append(f"let const {safeIdent(self.stripPrefix(name))} : str = {first.text}")
+                  self.emittedNames.add(name)
+               }
+            }
+            elif length(toks) >= 1 and (first.kind === "num" or (length(toks) === 2 and first.text === "-" and toks[1].kind === "num")): {
+               let lit : str = lowered(first.text if first.kind === "num" else "-" + toks[1].text)
+               while lit.endswith("f") or lit.endswith("l") do: { lit = lit[0:length(lit) - 1] }
+               if lit.startswith("."): { lit = "0" + lit }
+               if lit.contains("e") and not lit.contains("."): { lit = lit.replace("e", ".0e") }
+               if lit.endswith("."): { lit += "0" }
+               if length(search("^-?[0-9]+\\.[0-9]*(e[+-]?[0-9]+)?$", lit)) > 0: {
+                  self.constLines.append(f"let const {safeIdent(self.stripPrefix(name))} : float64 = {lit}")
+                  self.emittedNames.add(name)
+               }
+               else: { self.constLines.append(f"~ y-ffi-gen: skipped macro {name}: not a literal y-- can use ({m.body})") }
+            }
+            elif first.kind === "p" and (first.text === "(" or first.text === "-"): {
+               self.constLines.append(f"~ y-ffi-gen: skipped macro {name}: not a constant ({m.body})")
+            }
+         }
+      }
+
+      define function enumConsts() -> None: {
+         for const ed in self.parser.enums do: {
+            if self.opts.only === "" and not self.source.inScope(ed.file): { skip }
+            let wantedAny : bool = self.opts.only === ""
+            let lines : list[str] = []
+            let k : int = 0
+            while k < length(ed.names) do: {
+               let const nm : str = ed.names[k]
+               if (self.opts.only === "" or self.wanted(nm, ed.file)) and nm is not in self.emittedNames: {
+                  lines.append(f"let const {safeIdent(self.stripPrefix(nm))} : {ed.ytype} = {ed.values[k]}")
+                  self.emittedNames.add(nm)
+                  wantedAny = true
+               }
+               k += 1
+            }
+            if length(lines) > 0 and wantedAny: {
+               self.constLines.append("~ enum" if ed.name === "" else f"~ enum {ed.name}")
+               for const l in lines do: { self.constLines.append(l) }
+            }
+         }
+      }
+
+      ~ ----- the whole file -----
+
+      define function render() -> str: {
+         let lines : list[str] = []
+         lines.append("#mode=strict")
+         lines.append(f"~ Generated by y-ffi-gen from {self.opts.header} (library \"{self.opts.lib}\"). Review before use:")
+         lines.append("~ a header does not say who owns a pointer, which pointer is an array, or when a callback may be kept.")
+         if self.source.pragmaPack: { lines.append("~ y-ffi-gen: the header uses #pragma pack: check the struct layouts below against it") }
+
+         ~ roots: the structs the header declares itself
+         for st in self.parser.structs do: {
+            if self.opts.only === "" and self.source.inScope(st.file) and (st.name !== "" or st.tag !== ""): {
+               if st.defined or st.tag !== "": { self.emitStruct(st) }
+            }
+            elif self.opts.only !== "" and st.name !== "" and length(search(self.opts.only, st.name)) > 0: { self.emitStruct(st) }
+         }
+
+         ~ the functions
+         let body : list[str] = []
+         let seen : set[str] = set()
+         for const it in self.parser.items do: {
+            if it.name.startswith("__") or (length(it.name) > 1 and it.name[0] === "_" and it.name[1].is_upper()): { skip }
+            if it.name === "": {
+               if self.opts.only === "" and self.source.inScope(it.file): { body.append(f"   ~ y-ffi-gen: skipped {it.why}") }
+               skip
+            }
+            if not self.wanted(it.name, it.file) or it.name is in seen: { skip }
+            if it.why !== "": {
+               body.append(f"   ~ y-ffi-gen: skipped {it.name}: {it.why}")
+               skip
+            }
+            let ft : CType | None = it.type
+            if ft is not None: {
+               seen.add(it.name)
+               self.emittedNames.add(it.name)
+               try: { body.append(self.funcLine(it.name, ft)) }
+               catch SkipError as e do: { body.append(f"   ~ y-ffi-gen: skipped {it.name}: {e.message}") }
+            }
+         }
+         if length(self.structLines) > 0: {
+            lines.append("")
+            for const l in self.structLines do: { lines.append(l) }
+         }
+         if length(body) > 0: {
+            lines.append("")
+            lines.append(f"extern \"{self.opts.lib}\": {'{'}")
+            for const l in body do: { lines.append(l) }
+            lines.append("}")
+         }
+         self.enumConsts()
+         self.macroConsts()
+         if length(self.constLines) > 0: {
+            lines.append("")
+            for const l in self.constLines do: { lines.append(l) }
+         }
+         return lines.join("\n") + "\n"
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ command line, preprocessor
+~ ---------------------------------------------------------------------------------------------------------------
+
+define function usage() -> str: {
+   return "usage: ymm y-ffi-gen.ymm -- <header.h | <system.h>> --lib <name> [--prefix X] [--only REGEX] [-I dir]... [-D NAME[=v]]... [-o out.ymm] [--cc compiler]"
+}
+
+define function parseArgs(argv: list[str]) -> Options: {
+   let o : Options = Options()
+   let i : int = 1
+   while i < length(argv) do: {
+      let const a : str = argv[i]
+      let const hasNext : bool = i + 1 < length(argv)
+      if a === "--lib" and hasNext: {
+         i += 1
+         o.lib = argv[i]
+      }
+      elif a === "--prefix" and hasNext: {
+         i += 1
+         o.prefix = argv[i]
+      }
+      elif a === "--only" and hasNext: {
+         i += 1
+         o.only = argv[i]
+      }
+      elif a === "-o" and hasNext: {
+         i += 1
+         o.output = argv[i]
+      }
+      elif a === "--cc" and hasNext: {
+         i += 1
+         o.cc = argv[i]
+      }
+      elif a === "-I" and hasNext: {
+         i += 1
+         o.includes.append(argv[i])
+      }
+      elif a === "-D" and hasNext: {
+         i += 1
+         o.defines.append(argv[i])
+      }
+      elif a.startswith("-I") and length(a) > 2: { o.includes.append(a[2:]) }
+      elif a.startswith("-D") and length(a) > 2: { o.defines.append(a[2:]) }
+      elif a === "--": { i += 0 }
+      elif a.startswith("-"): { throw GenError(f"unknown option {a}\n" + usage()) }
+      elif o.header === "": { o.header = a }
+      else: { throw GenError(f"only one header is accepted (got {o.header} and {a})") }
+      i += 1
+   }
+   if o.header === "" or o.lib === "": { throw GenError(usage()) }
+   return o
+}
+
+define function findCompiler(wanted: str) -> str: {
+   if wanted !== "": { return wanted }
+   let const fromEnv : str | None = Os.Env("CC")
+   let candidates : list[str] = ["cc", "gcc", "clang"]
+   if fromEnv is not None and fromEnv !== "": { candidates = [fromEnv] + candidates }
+   for const c in candidates do: {
+      if length(Os.Exec(f"{c} --version 2>/dev/null")) > 0: { return c }
+   }
+   throw GenError("no C compiler found (tried $CC, cc, gcc, clang): the C preprocessor is needed to read a header")
+}
+
+define function preprocess(o: Options) -> str: {
+   let const cc : str = findCompiler(o.cc)
+   let flags : str = ""
+   for const d in o.includes do: { flags += " -I" + shq(d) }
+   for const d in o.defines do: { flags += " -D" + shq(d) }
+   let cmd : str = ""
+   if o.header.startswith("<") or o.header.startswith("\""): { cmd = f"printf '#include %s\\n' {shq(o.header)} | {cc} -E -dD -x c{flags} -" }
+   else: { cmd = f"{cc} -E -dD -x c{flags} {shq(o.header)}" }
+   let const text : str = Os.Exec(cmd + " 2>/dev/null")
+   if length(text) === 0: {
+      throw GenError(f"the preprocessor printed nothing for {o.header}:\n" + Os.Exec(cmd + " 2>&1 >/dev/null"))
+   }
+   return text
+}
+
+define function generate(o: Options) -> str: {
+   let const text : str = preprocess(o)
+   let source : Source = Source(o.header, o.only !== "")
+   source.run(text)
+   let env : Env = Env(source)
+   let parser : Parser = Parser(env)
+   parser.run()
+   let gen : Gen = Gen(o, parser)
+   return gen.render()
+}
+
+define function main() -> None: {
+   try: {
+      let o : Options = parseArgs(System.Args())
+      let const out : str = generate(o)
+      if o.output === "": {
+         print(out)
+         System.Exit(0)
+      }
+      else: {
+         let const f := FileStream.open(o.output)
+         f.write(out, true)
+         f.close()
+      }
+   }
+   catch GenError as e do: {
+      eprintln("y-ffi-gen: " + e.message)
+      System.Exit(2)
+   }
+}
