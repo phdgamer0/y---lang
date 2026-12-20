@@ -1,6 +1,6 @@
 # strictify: from a dynamic program to `#mode=strict`
 
-`ymm strictify file.ymm` reads a dynamic y-- program and writes the same program as a `#mode=strict` file: the pragma, `-> T` on every function, `name: T` on every parameter, and a type on every `let`. It keeps your comments, layout and names. It is itself a strict y-- program (`tools/strictify/strictify.ymm`, about 1500 lines), written the way the library tool `y-ffi-gen` is.
+`ymm strictify file.ymm` reads a dynamic y-- program and writes the same program as a `#mode=strict` file: the pragma, `-> T` on every function, `name: T` on every parameter, and a type on every `let`. It keeps your comments, layout and names. It is itself a strict y-- program (`tools/strictify/strictify.ymm`, about 1700 lines), written the way the library tool `y-ffi-gen` is.
 
 ## Usage
 
@@ -19,12 +19,13 @@ Options:
 | `--in-place` | overwrite each input; the old text is kept as `FILE.bak` |
 | `--check` | write nothing; the exit status says whether every file converts |
 | `--no-run` | do not run the program; use the text and the checker only (no input of the program is needed, but fewer types are found) |
-| `--verify` | run the original and the result with empty standard input and compare the output; a difference is marked in the result and makes the exit status 1 |
+| `--no-verify` | skip the behaviour check. By default the original and the result both run with empty standard input and their output is compared; a difference is marked in the result and makes the exit status 1. A variable that got a float or a bigint at run time (`k **= -1`, `big *= 4`) is widened by this check |
+| `--keep-lines` | pragma on line 1 (in place of a blank or comment line, else in front of the code) so no line number moves; the default puts the pragma on a line of its own |
 | `--timeout N` | seconds the program may run while it is probed (default 30) |
 | `--ymm PATH` | the `ymm` to run (default: the one that started `ymm strictify`) |
 | `--quiet` | no summary on standard error |
 
-Exit status: 0 when every file converted and passes `ymm -c`, 1 when a file still fails the checker (or `--verify` found a difference), 2 for a usage error.
+Exit status: 0 when every file converted and passes `ymm -c`, 1 when a file still fails the checker (or the behaviour check found a difference), 2 for a usage error.
 
 ## How it learns the types
 
@@ -59,3 +60,7 @@ A type that is a guess (a function that never ran) is marked `~ strictify: revie
 ## Tests
 
 `tests/strictify/run.sh <ymm>` converts the programs in `tests/strictify/cases/` and compares with `*.expected`; each result must also pass `ymm -c` and print what the original printed. `tests/strictify/corpus.py` runs the tool over the strict examples of the book (see `docs/longtail.md`, "strictify", for the numbers).
+
+## Native build
+
+`ymm -t tools/strictify/strictify.ymm -o ymm-strictify` builds it natively (about 70 s). Put the binary next to `ymm` (or set `YMM_STRICTIFY`) and `ymm strictify` uses it: 0.04 s instead of about a second per small file.
