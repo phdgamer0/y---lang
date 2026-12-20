@@ -1,4 +1,5 @@
 ~ stdin: hi|there
+~ posix-only: input() yields through poll on POSIX; on Windows it still blocks (docs/concurrency.md)
 ~ input() waits for a line without blocking the other tasks (a pipe, poll): the ticks come before the first line is read
 define function main(): {
    let t = spawn<<>>: {

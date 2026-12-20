@@ -7,6 +7,7 @@
 #   ~ flags: <ymm flags>            extra command line flags (for example --deterministic=0, --no-move)
 #   ~ compiled: yes                 also run the .ymc and the .yb (`ymm -c`, `ymm -c -h`): same output
 #   ~ stdin: a|b                    lines that arrive on stdin 0.4 s after the start (a pipe), separated by |
+#   ~ posix-only: why                skipped (SKIP, not a failure) on Windows shells (MINGW/MSYS/CYGWIN)
 # A test without "pending" must pass. With --try-pending the pending tests are run too: one that already passes is
 # reported as "PENDING-PASSES" (remove its pending line), one that fails stays PENDING. Exit status 1 only for a
 # failing non-pending test or a malformed test (missing .expected, pending line without a reason).
@@ -36,6 +37,8 @@ for f in "$here"/*.ymm; do
 		echo "PENDING $name: $pending" | cut -c1-110
 		pend=$((pend + 1)); continue
 	fi
+	posix="$(sed -n 's/^~ posix-only: *//p' "$f" | head -1)"
+	if [ -n "$posix" ]; then case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) echo "SKIP $name (posix only: $posix)" | cut -c1-110; continue ;; esac; fi
 	mkdir -p "$work/$name" && cp "$f" "$work/$name/" && cd "$work/$name" || exit 1
 	# shellcheck disable=SC2086
 	if [ -n "$stdin" ]; then # lines (separated by |) that arrive on stdin 0.4 s after the start: the tasks must run meanwhile
