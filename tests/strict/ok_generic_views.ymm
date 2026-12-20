@@ -1,0 +1,38 @@
+#mode=strict
+~ the use case of variance (a Box[Circle] where a "Box of shapes" is wanted) is written with a constrained type parameter: docs/generics.md "Variance"
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+      define function area() -> float: { return 0.0 }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: float) -> object: {
+         super().__construct__("circle")
+         let self.r: float = r
+      }
+      define function area() -> float: { return 3.0 * self.r * self.r }
+   #protected:
+   #private:
+}
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.item: T = x }
+      define function get() -> T: { return self.item }
+   #protected:
+   #private:
+}
+define function describe[S: Shape](const b: Box[S]) -> str: { return b.get().name + ":" + string(b.get().area()) }
+define function total[S: Shape](const bs: list[Box[S]]) -> float: {
+   let t := 0.0
+   for const b in bs do: { t = t + b.get().area() }
+   return t
+}
+
+define function main() -> None: {
+   println(describe(Box(Circle(1.0))))
+   println(describe(Box(Shape("plain"))))
+   println(total([Box(Circle(1.0)), Box(Circle(2.0))]))
+}

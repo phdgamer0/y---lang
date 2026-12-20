@@ -503,7 +503,7 @@ ymm says: the type argument str for T of 'total' is not one of int | float
 How to fix:
 Pass a type the constraint allows, or widen the constraint in the declaration. Inside the generic, an operation is allowed when it is valid for every allowed type; an unconstrained T still only stores, returns, passes on, prints and compares with `===`.
 )TXT"},
-		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. They do not have: a generic function or method that shares its name with another, a generic nested function, an imported generic whose body needs a name only its module has.
+		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. Generic functions and methods may be overloaded when the VM can tell the overloads apart (different numbers of parameters, or parameters of different kinds: list, dict, str, number, class). They do not have: an overload the VM could not tell apart from a generic (`f[T](x: T)` next to `f(x: str)`), a generic class defined twice, a generic nested function, one function value for several generic functions, an imported generic whose body needs a name only its module has.
 
 Example:
     define function first[T](xs: list[T]) -> T: { return xs[0] }
