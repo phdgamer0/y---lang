@@ -1,0 +1,8 @@
+define function twice(const i: int) -> int: { return i * 2 }
+define function main(): {
+   let ts = []
+   for const i in range(0, 5000) do: { ts.append(spawn twice(i)) }
+   let total = 0
+   for t in ts do: { total = total + t.join() }
+   println(total)
+}
