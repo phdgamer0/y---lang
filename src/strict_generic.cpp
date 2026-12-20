@@ -202,8 +202,14 @@ const GenInst *request(const std::string &generic, const std::vector<TypeP> &arg
 		if (args[i]->k == TK::Invalid) return nullptr;
 		key += (i ? ", " : "") + args[i]->str();
 		ikey += (i ? ", " : "") + args[i]->str();
-		if (args[i]->k == TK::Var && !args[i]->args.empty()) // a constrained parameter is another type than an unconstrained one of the same name, and than one with other constraints (`[T: has __plus__]` calling `[T: has __plus__ and __less__]`)
-			ikey += "#" + std::to_string(reinterpret_cast<uintptr_t>(args[i]));
+		if (args[i]->k == TK::Var && !args[i]->args.empty()) { // a constrained parameter of another generic is a different type from an unconstrained one of the same name
+			bool own = i < d->second.tparams.size() && args[i]->name == d->second.tparams[i];
+			if (own && !varHas(args[i]).empty()) { // ... and `[T: has __plus__]` calling `[T: has __plus__ and __less__]`: same name, other operators
+				std::vector<std::string> mine = varHas(args[i]), decl = i < d->second.bounds.size() && d->second.bounds[i] ? d->second.bounds[i]->has : std::vector<std::string>();
+				own = mine == decl;
+			}
+			if (!own) ikey += "#" + std::to_string(reinterpret_cast<uintptr_t>(args[i]));
+		}
 	}
 	key += "]";
 	ikey += "]";
