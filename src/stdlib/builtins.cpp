@@ -1192,6 +1192,8 @@ void Interpreter::registerBuiltins() {
 			prompt = valueToString(args[0]);
 		std::cout << prompt;
 		std::cout.flush();
+		if (g_concActive && !concStdinBuffered())
+			concWaitFd(0, false, l, c); // other tasks keep running while this one waits for a line (pipes and terminals)
 		if (std::cin.fail())
 			std::cin.clear();
 		string line;

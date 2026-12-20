@@ -24,6 +24,10 @@
 #include <random>
 #include <thread>
 #include <unordered_map>
+#ifndef _WIN32
+#include <poll.h>
+#include <stdio.h>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -101,6 +105,7 @@ struct TaskRec {
 	std::string wakeMsg;
 	std::multimap<std::pair<double, uint64_t>, TaskRec *>::iterator timerIt;
 	bool hasTimer = false;
+	bool ioWait = false; // parked in Sched::io (waiting for a file descriptor)
 	std::vector<TaskRec *> joiners;
 	std::vector<WaiterP> waiting;
 	std::vector<Value> pinned;
@@ -189,6 +194,12 @@ struct Sched {
 	TaskRec *zombie = nullptr;
 	int dtorBlocked = 0;
 	std::vector<void *> stackPool;
+	struct IoWait {
+		TaskRec *t;
+		int fd;
+		bool write;
+	};
+	std::vector<IoWait> io; // tasks waiting for a descriptor (concWaitFd); the worker polls them when no task is ready
 };
 Sched &S() {
 	static Sched *s = new Sched;
@@ -361,9 +372,37 @@ void makeReady(TaskRec *t, Wake why) {
 	if (t->st != TaskRec::Blocked)
 		return;
 	dropTimer(t);
+	if (t->ioWait) {
+		auto &io = S().io;
+		io.erase(std::remove_if(io.begin(), io.end(), [t](const Sched::IoWait &w) { return w.t == t; }), io.end());
+		t->ioWait = false;
+	}
 	t->wake = why;
 	t->st = TaskRec::Ready;
 	S().ready.push_back(t);
+}
+
+// wake the tasks whose descriptor is ready; waits at most `timeout` seconds (< 0: for ever, 0: just look). POSIX poll; Windows has no waiting list
+void pollIo(double timeout) {
+#ifndef _WIN32
+	Sched &s = S();
+	if (s.io.empty())
+		return;
+	std::vector<pollfd> fds;
+	for (auto &w : s.io)
+		fds.push_back({w.fd, (short)(w.write ? POLLOUT : POLLIN), 0});
+	int ms = timeout < 0 ? -1 : (int)std::min(timeout * 1000.0 + 0.999, 2e9);
+	if (poll(fds.data(), (nfds_t)fds.size(), ms) <= 0)
+		return;
+	std::vector<TaskRec *> woken;
+	for (size_t i = 0; i < fds.size(); i++)
+		if (fds[i].revents)
+			woken.push_back(s.io[i].t);
+	for (TaskRec *t : woken)
+		makeReady(t, Wake::Woken);
+#else
+	(void)timeout;
+#endif
 }
 
 std::string taskLabel(TaskRec *t) { return "task '" + t->name + "'"; }
@@ -384,6 +423,8 @@ std::string blockedList() {
 void runNext() {
 	Sched &s = S();
 	for (;;) {
+		if (!s.io.empty() && !s.det)
+			pollIo(0); // a task may be ready to read
 		if (!s.ready.empty()) {
 			size_t pick = 0;
 			if (s.det && s.ready.size() > 1)
@@ -396,6 +437,13 @@ void runNext() {
 			}
 			switchTo(n);
 			return;
+		}
+		if (!s.io.empty() && !s.det) { // nothing to run: wait for a descriptor, or for the next timer
+			pollIo(s.timers.empty() ? -1 : std::max(0.0, s.timers.begin()->first.first - nowSecs()));
+			double nowT = nowSecs();
+			while (!s.timers.empty() && s.timers.begin()->first.first <= nowT)
+				makeReady(s.timers.begin()->second, Wake::Timeout);
+			continue;
 		}
 		if (!s.timers.empty()) {
 			auto it = s.timers.begin();
@@ -1848,4 +1896,36 @@ void registerConcurrency(Env &env) {
 		return makeInst(o);
 	}),
 		false);
+}
+
+// ---- I/O that yields (docs/concurrency.md "I/O"): the caller is about to do a blocking read or write on `fd`; when other tasks exist this one
+// parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task, in
+// --deterministic mode and on Windows this returns immediately (the call just blocks, as before).
+void concWaitFd(int fd, bool forWrite, int line, int col) {
+#ifndef _WIN32
+	if (!g_concActive)
+		return;
+	Sched &s = S();
+	if (!s.inited || !s.cur || s.det || s.live.size() < 2)
+		return;
+	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
+	if (poll(&p, 1, 0) != 0)
+		return; // ready now (or an error: the real call reports it)
+	TaskRec *me = s.cur;
+	s.io.push_back({me, fd, forWrite});
+	me->ioWait = true;
+	Wake w = park(forWrite ? "a write" : "a read", line);
+	if (w != Wake::Woken)
+		throwWake(w, "", line, col);
+#else
+	(void)fd; (void)forWrite; (void)line; (void)col;
+#endif
+}
+// bytes of stdin already read into the C library's buffer (a line the descriptor will not announce again); 0 when unknown
+bool concStdinBuffered() {
+#if defined(__GLIBC__)
+	return stdin->_IO_read_end > stdin->_IO_read_ptr;
+#else
+	return false;
+#endif
 }

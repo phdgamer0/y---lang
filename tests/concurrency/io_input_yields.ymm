@@ -1,0 +1,12 @@
+~ stdin: hi|there
+~ input() waits for a line without blocking the other tasks (a pipe, poll): the ticks come before the first line is read
+define function main(): {
+   let t = spawn<<>>: {
+      for const i in range(3) do: { println("tick", i) sleep(0.05) }
+      return 1
+   }
+   let const first = input()
+   println("got", first)
+   println(input())
+   println(t.join())
+}
