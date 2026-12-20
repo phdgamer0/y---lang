@@ -11785,6 +11785,24 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			}
 			return bindCall(fi, m->args, m->line, m->col, "", "C_" + fi.cls->name + "::" + fi.cpp, fi.ret);
 		}
+		if (m->object->sty && m->object->sty->k == TK::Union && !m->object->sty->hasNone() && kindOf(m->object->sty) == K::U && isClassUnion(m->object->sty)) { // a method every class of the union has (checked, same signature): one call per alternative of the variant
+			const std::string u = tmp();
+			std::string chain;
+			Em last;
+			size_t n = m->object->sty->args.size();
+			for (size_t i = 0; i < n; i++) {
+				TypeP a = m->object->sty->args[i];
+				FuncStmt *f = a->k == TK::Class && classes.count(a->name) ? findDunder(&classes[a->name], m->method) : nullptr;
+				if (!f || !fns.count(f)) unsup("method call on a union whose class has no such method here", m->line, m->col);
+				FnInfo &fa = fns[f];
+				if (fa.ret != fi.ret || fa.wide != fi.wide) unsup("method call on a union whose classes return different kinds", m->line, m->col);
+				last = bindCall(fa, m->args, m->line, m->col, "std::get<" + std::to_string(i) + ">(" + u + ")", fa.cpp, fa.ret);
+				chain += i + 1 == n ? "return " + last.c + "; " : "if (" + u + ".index() == " + std::to_string(i) + ") return " + last.c + "; ";
+			}
+			Em r = last;
+			r.c = "[&]() { auto &&" + u + " = " + ex(m->object).c + "; " + chain + "}()";
+			return r;
+		}
 		if (!classOfType(m->object->sty)) unsup("method call on this receiver", m->line, m->col);
 		if (mayBeNull(m->object)) guard = Guard{true, m->method, m->line, m->col + 1}; // the VM reports the position of the method name, one past the dot
 		if (m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name != "self") {

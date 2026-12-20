@@ -1,0 +1,40 @@
+#mode=strict
+define class Meters: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function scale(const k: int, const label: str = "m") -> str: { return string(self.v * k) + label }
+      define function bump(const n: int) -> None: { self.v += n }
+      define function get() -> int: { return self.v }
+   #private:
+   #protected:
+}
+define class Feet: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function scale(const k: int, const label: str = "m") -> str: { return string(self.v * k * 3) + label + "!" }
+      define function bump(const n: int) -> None: { self.v += n * 10 }
+      define function get() -> int: { return self.v + 1 }
+   #private:
+   #protected:
+}
+
+define function show(const u: Meters | Feet) -> None: {
+   println(u.scale(2), u.scale(3, label: "x"), u.get())
+}
+
+define function main() -> None: {
+   let a: Meters | Feet = Meters(2)
+   let b: Meters | Feet = Feet(2)
+   show(a)
+   show(b)
+   a.bump(1)
+   b.bump(1)
+   println(a.get(), b.get())
+   let items: list[Meters | Feet] = [Meters(1), Feet(1), Meters(5)]
+   let t: int = 0
+   for it in items do: {
+      it.bump(2)
+      t += it.get()
+   }
+   println(t)
+}

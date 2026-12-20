@@ -1,0 +1,27 @@
+#mode=strict
+~ a method call on a union of classes needs no narrowing when every class has it with the same signature
+define class Meters: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function get() -> int: { return self.v }
+      define function add(const n: int) -> int: { return self.v + n }
+   #private:
+   #protected:
+}
+define class Feet: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function get() -> int: { return self.v * 3 }
+      define function add(const n: int) -> int: { return self.v + n * 3 }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let const m: Meters = Meters(2)
+   let const f: Feet = Feet(10)
+   let const items: list[Meters | Feet] = [m, f, Meters(5)]
+   let t: int = 0
+   for const it in items do: { t += it.get() + it.add(1) }
+   println(t)
+}
