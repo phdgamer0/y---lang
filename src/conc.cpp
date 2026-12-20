@@ -105,6 +105,7 @@ struct TaskRec {
 	std::vector<WaiterP> waiting;
 	std::vector<Value> pinned;
 	std::vector<std::pair<int, LangError>> scopeErrs; // failures found when a task handle died at a scope exit
+	std::vector<std::pair<int, LangError>> unwoundErrs; // ... while an error unwound that scope: they join that error in an AggregateError (g_concMergeUnwound)
 };
 
 struct ChanRec {
@@ -895,8 +896,8 @@ void scopeExitJoin(const TaskP &t) {
 	TaskRec *me = s.cur;
 	bool unwinding = std::uncaught_exceptions() > 0 || g_hot.unwinding > 0;
 	if (t->st != TaskRec::Done) {
-		if (unwinding)
-			cancelTask(t.get()); // a scope that exits by an error cancels what still runs in it
+		if (unwinding || g_hot.earlyExit)
+			cancelTask(t.get()); // a scope that exits by an error, `return` or `break` cancels what still runs in it (design 12.6)
 		JoinGuard g(s.dtorBlocked);
 		Wake w = Wake::Woken;
 		while (t->st != TaskRec::Done) {
@@ -915,6 +916,9 @@ void scopeExitJoin(const TaskP &t) {
 		t->taken = true;
 		me->scopeErrs.emplace_back(t->id, *t->err);
 		g_hot.pendingWarning = true;
+	} else if (t->failed && !t->taken && g_hot.unwinding > 0) { // the handler of the unwinding error will get these too
+		t->taken = true;
+		me->unwoundErrs.emplace_back(t->id, *t->err);
 	} else
 		t->taken = true;
 }
@@ -925,6 +929,25 @@ SyncObject::~SyncObject() {
 		} catch (...) {
 		}
 	}
+}
+
+// one AggregateError holding `errs` (message: the count and each "[Type: message]")
+LangError makeAggregate(const std::vector<LangError> &errs) {
+	auto cls = builtinClass("AggregateError");
+	auto inst = std::make_shared<InstanceObject>(cls);
+	std::vector<Value> list;
+	for (auto &e : errs)
+		list.push_back(errorInstance(e));
+	std::string msg = std::to_string(errs.size()) + " tasks failed:";
+	for (auto &e : errs)
+		msg += " [" + e.type + ": " + e.message + "]";
+	LangError agg = makeError("AggregateError", msg, 0, 0);
+	initErrorFields(inst.get());
+	inst->fields["message"] = Value::String(msg);
+	inst->fields["line"] = Value::Int(0);
+	inst->fields["errors"] = Value::List(list);
+	agg.payload = inst;
+	return agg;
 }
 
 void raisePendingImpl() {
@@ -939,24 +962,24 @@ void raisePendingImpl() {
 	std::sort(errs.begin(), errs.end(), [](auto &a, auto &b) { return a.first < b.first; }); // spawn order, not finish order
 	if (errs.size() == 1)
 		throw errs[0].second;
-	auto cls = builtinClass("AggregateError");
-	auto inst = std::make_shared<InstanceObject>(cls);
-	std::vector<Value> list;
+	std::vector<LangError> all;
 	for (auto &e : errs)
-		list.push_back(errorInstance(e.second));
-	std::string msg = std::to_string(errs.size()) + " tasks failed:";
-	for (auto &e : errs)
-		msg += " [" + e.second.type + ": " + e.second.message + "]";
-	LangError agg = makeError("AggregateError", msg, 0, 0);
-	initErrorFields(inst.get());
-	inst->fields["message"] = Value::String(msg);
-	inst->fields["line"] = Value::Int(0);
-	inst->fields["errors"] = Value::List(list);
-	Value iv;
-	iv.type = ValueType::INSTANCE;
-	iv.ref = inst;
-	agg.payload = inst;
-	throw agg;
+		all.push_back(e.second);
+	throw makeAggregate(all);
+}
+
+// an error unwinds scopes whose tasks failed meanwhile: [the error, the task errors in spawn order] (design 12.6); nothing changes without task errors
+void mergeUnwoundImpl(LangError &e) {
+	Sched &s = S();
+	if (!s.inited || !s.cur || s.cur->unwoundErrs.empty())
+		return;
+	auto errs = std::move(s.cur->unwoundErrs);
+	s.cur->unwoundErrs.clear();
+	std::sort(errs.begin(), errs.end(), [](auto &a, auto &b) { return a.first < b.first; });
+	std::vector<LangError> all{e};
+	for (auto &x : errs)
+		all.push_back(x.second);
+	e = makeAggregate(all);
 }
 
 Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct) {
@@ -1715,6 +1738,7 @@ void registerConcurrency(Env &env) {
 	g_concMarkInstance = markInstance;
 	g_concGcSafe = gcSafe;
 	g_concRaisePending = raisePendingImpl;
+	g_concMergeUnwound = mergeUnwoundImpl;
 	transferHook = transferHookImpl;
 	env.set("__spawn", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false); }), false);
 	env.set("__spawn_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true); }), false); // `spawn<<caps>>: {...}`: the closure was written right here

@@ -1020,6 +1020,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitTryUnwind(0, r->line, r->col);
 			popTemps(1);
 		}
+		if (programSpawns)
+			emitByte(OpCode::OP_BREAK, r->line, r->col); // see BREAK: the frame's locals die by an early exit
 		emitByte(OpCode::OP_RETURN, r->line, r->col);
 		break;
 	}
@@ -1374,8 +1376,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
 			(int)locals.size() - loopStack[target].startLocalCount;
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_BREAK, s->line, s->col); // the locals die by an early exit: task handles among them cancel their tasks
 		for (int i = 0; i < localsToPop; i++)
 			emitByte(OpCode::OP_POP, s->line, s->col);
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_CONTINUE, s->line, s->col);
 		loopStack[target].breakJumps.push_back(
 			emitJump(OpCode::OP_JUMP, s->line, s->col));
 		break;
@@ -1392,8 +1398,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
 			(int)locals.size() - loopStack[target].startLocalCount;
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_BREAK, s->line, s->col);
 		for (int i = 0; i < localsToPop; i++)
 			emitByte(OpCode::OP_POP, s->line, s->col);
+		if (programSpawns && localsToPop > 0)
+			emitByte(OpCode::OP_CONTINUE, s->line, s->col);
 		int stepAddr = loopStack[target].stepAddress;
 		if (stepAddr == -1) {
 			int jump = emitJump(OpCode::OP_JUMP, s->line, s->col);

@@ -1,0 +1,25 @@
+~ `return`, `break` and `continue` past unjoined tasks cancel them, then join them (they would sleep for 100 s)
+define function sleeper(const tag: str): {
+   try: { sleep(100) } catch CancelledError do: { println("cancelled", tag) }
+}
+define function early() -> int: {
+   let _t = spawn sleeper("return")
+   yield()
+   return 5
+}
+define function main(): {
+   println(early())
+   for const i in range(3) do: {
+      let _t = spawn sleeper("loop " + i)
+      yield()
+      if i === 0: { break }
+   }
+   let n = 0
+   while n < 2 do: {
+      n = n + 1
+      let _t = spawn sleeper("while " + n)
+      yield()
+      continue
+   }
+   println("done")
+}

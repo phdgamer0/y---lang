@@ -1,5 +1,6 @@
 #include "ylang/int128.hpp"
 #include "ylang/parser.hpp"
+#include "ylang/compiler.hpp"
 #include <algorithm>
 #include <set>
 #include <filesystem>
@@ -999,6 +1000,8 @@ Expr *Parser::parsePrimary() {
 		// `spawn<<caps>>: { body }` and `spawn f(args)` (concurrency): both become a call of the built-in __spawn
 		if (startTok.type == TokenType::IDENTIFIER && startTok.value == "spawn" && pos + 1 < tokens.size() && tokens[pos + 1].line == startTok.line && !classNames.count("spawn")) {
 			const Token &nx = tokens[pos + 1];
+			if (nx.type == TokenType::BITWISE_SHL || nx.type == TokenType::IDENTIFIER)
+				ByteCodeCompiler::programSpawns = true;
 			if (nx.type == TokenType::BITWISE_SHL) {
 				advance();
 				vector<CaptureSpec> caps;
