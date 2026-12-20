@@ -7663,7 +7663,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string v = "ys::get_mod(" + quote(g->object->sty->name) + ", " + quote(g->name) + ")";
 			Em r = fromV(v, e->sty, e->line, e->col);
 			// a constant: read it once
-			r.c = "([]() { static const " + (k == K::FX ? cppT(e->sty) : std::string(cppOf(k))) + " _c = " + (k == K::I ? "ys::to_int(" + r.c + ", ys::S_TYPED, \"\", 0, 0)" : r.c) + "; return _c; })()";
+			r.c = "([]() { static const " + (k == K::FX ? cppT(e->sty) : k == K::RG ? std::string("ys::V") : std::string(cppOf(k))) + " _c = " + (k == K::I ? "ys::to_int(" + r.c + ", ys::S_TYPED, \"\", 0, 0)" : r.c) + "; return _c; })()";
 			r.big = false;
 			return r;
 		}
