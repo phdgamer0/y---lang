@@ -1,0 +1,11 @@
+#mode=strict
+import loud, Tagged from "mod_gen_helper.ymm"
+
+~ the importing file has its own `shout`: the instance still calls the module's
+define function shout(const s: str) -> str: { return "mine " + s }
+define function main() -> None: {
+   println(loud(5), loud("a"))
+   let t := Tagged(7)
+   println(t.label(), t.doubled())
+   println(shout("x"))
+}

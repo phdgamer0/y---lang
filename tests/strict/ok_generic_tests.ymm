@@ -1,0 +1,43 @@
+#mode=strict
+~ generics 4: type tests for collections and fixed-width types, downcast narrowing of a T value
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+      define function area() -> float: { return 0.0 }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: float) -> object: { super().__construct__("circle")
+         let self.r: float = r }
+      define function radius() -> float: { return self.r }
+   #protected:
+   #private:
+}
+define function kind[T](const x: T) -> str: {
+   if x is list: {
+      return "list of " + string(length(x))
+   } elif x is dict: {
+      return "dict of " + string(length(x))
+   } elif x is uint8: {
+      return "u8 " + string(x)
+   } elif x is Circle as const c: {
+      return "circle " + string(c.radius())
+   } elif x is Shape as const s: {
+      return "shape " + s.name
+   } elif x is int: {
+      return "int"
+   }
+   return "other"
+}
+define function total_len[T](const x: T) -> int: {
+   if x is list: { return length(x) }
+   if x is set or x is tuple: { return -1 }
+   return 0
+}
+define function main() -> None: {
+   println(kind([1, 2, 3]), kind(["a"]), kind({"k": 1}), kind(7u8), kind(Circle(2.0)), kind(5), kind(2.5))
+   println(kind[Shape](Circle(1.5)), kind[Shape](Shape("plain")), kind[int | list[int]]([4, 5]), kind[int | list[int]](9))
+   println(total_len([1, 2]), total_len(3), total_len({1, 2}))
+}

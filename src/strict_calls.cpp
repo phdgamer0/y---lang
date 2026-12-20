@@ -222,7 +222,18 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 			sigs += "  " + ck.describeFn(*c) + "\n";
 		if (cands.size() == 1) {
 			bool arity = problems[0].find(" but ") == std::string::npos;
-			Diagnostic &d = ck.err(arity ? "bad-call" : "type-mismatch", "cannot call " + shown + ": " + problems[0], node->line, node->col, "", "");
+			std::string varianceHelp; // generics 4: `Box[Circle]` passed for `Box[Shape]`
+			for (size_t i = 0; i < types.size() && i < cands[0]->params.size() && !arity && varianceHelp.empty(); i++) {
+				TypeP a = types[i], p = cands[0]->params[i].type;
+				if (a->k != TK::Class || p->k != TK::Class || a == p) continue;
+				const GenInst *gi = gen::instOf(a->name), *wi = gen::instOf(p->name);
+				if (!gi || !wi || gi->generic != wi->generic || gi->args.size() != wi->args.size()) continue;
+				for (size_t k = 0; k < gi->args.size(); k++)
+					if (gi->args[k] != wi->args[k] && (strictAssignable(gi->args[k], wi->args[k]) || strictAssignable(wi->args[k], gi->args[k])))
+						varianceHelp = "`" + a->str() + "` and `" + p->str() + "` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: " + p->str() + " = " + gi->generic + "(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: " + gi->generic + "[S])` (a constraint such as `[S: Shape]` gives it the members it needs)";
+			}
+			Diagnostic &d = ck.err(arity ? "bad-call" : varianceHelp.empty() ? "type-mismatch" : "generic-variance", "cannot call " + shown + ": " + problems[0] + (varianceHelp.empty() ? "" : ": a generic class is invariant"), node->line, node->col, "", "");
+			if (!varianceHelp.empty()) d.helps.push_back(varianceHelp);
 			d.helps.push_back("the definition is " + ck.describeFn(*cands[0]));
 			if (problems[0].find(" is bigint but ") != std::string::npos && problems[0].find("is int") != std::string::npos)
 				d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (it raises OverflowError when the value does not fit 64 bits)");
@@ -291,22 +302,74 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 						if (fi.params[q].name == static_cast<StringExpr *>(static_cast<BinExpr *>(slot)->left)->val) k = q;
 			} else
 				pi++;
-			if (k >= fi.decl->params.size() || !fi.decl->params[k].viaTvar || fi.decl->params[k].type != ValueType::FLOAT) continue;
+			if (k >= fi.decl->params.size() || !fi.decl->params[k].viaTvar || k >= fi.params.size()) continue;
 			Expr *&val = named ? static_cast<BinExpr *>(slot)->right : slot;
-			if (!val || !val->sty || val->sty->k != TK::Int) continue;
-			std::vector<CopyMode> wm(1, CopyMode::SHALLOW);
-			auto *w = new CallExpr("float", {val}, wm);
-			w->line = val->line;
-			w->col = val->col;
-			val = w;
-			types[i] = ck.expr(w);
-			slot->sty = types[i];
+			if (!val || !val->sty) continue;
+			if (ck.widenErased(val, fi.params[k].type)) {
+				types[i] = val->sty;
+				slot->sty = types[i];
+			}
 		}
 	}
 	node->res = ck.newRes(kind, fi.name, fi.owner.empty() ? fi.modulePath : fi.owner, fi.decl, fi.index, ck.describeFn(fi));
 	if (fi.module)
 		const_cast<Resolved *>(node->res)->kind = kind == Resolved::UserFunction ? Resolved::ImportedFunction : kind;
 	return fi.ret ? fi.ret : tInvalid();
+}
+
+// generics 4: the VM keeps what a `T` parameter, field or element is given. In an instance where T is float an int stored there must become a float
+// in the program (the native instance widens by itself): a scalar int is converted (a literal becomes the float literal), a literal list, set,
+// dict or tuple converts its elements. A variable of a collection type cannot be an int collection here (collections are invariant).
+bool StrictTc::widenErased(Expr *&val, TypeP target) {
+	if (!val || !val->sty || !target) return false;
+	TypeP vt = val->sty;
+	auto hasFloat = [](TypeP t) {
+		if (t->k == TK::Float) return true;
+		if (t->k == TK::Union) for (TypeP a : t->args) if (a->k == TK::Float) return true;
+		return false;
+	};
+	auto hasInt = [](TypeP t) {
+		if (t->k == TK::Int) return true;
+		if (t->k == TK::Union) for (TypeP a : t->args) if (a->k == TK::Int) return true;
+		return false;
+	};
+	if (vt->k == TK::Int && hasFloat(target) && !hasInt(target)) {
+		if (val->type == ExprType::NUMBER && !static_cast<NumberExpr *>(val)->isFloat) {
+			auto *n = static_cast<NumberExpr *>(val);
+			auto *f = new NumberExpr(n->val, true, n->raw.empty() ? std::string() : n->raw + ".0");
+			f->lit = n->lit;
+			f->line = n->line;
+			f->col = n->col;
+			f->sty = tFloat();
+			val = f;
+			return true;
+		}
+		std::vector<CopyMode> wm(1, CopyMode::SHALLOW);
+		auto *w = new CallExpr("float", {val}, wm);
+		w->line = val->line;
+		w->col = val->col;
+		val = w;
+		expr(w);
+		return true;
+	}
+	bool did = false;
+	TypeP el = target->k == TK::List || target->k == TK::Set || target->k == TK::Vector ? target->args[0] : nullptr;
+	if ((val->type == ExprType::LIST && target->k == TK::List) || (val->type == ExprType::SET && target->k == TK::Set)) {
+		auto &els = val->type == ExprType::LIST ? static_cast<ListExpr *>(val)->elements : static_cast<SetExpr *>(val)->elements;
+		for (auto &x : els) did = widenErased(x, el) || did;
+	} else if (val->type == ExprType::DICT && target->k == TK::Dict) {
+		for (auto &kv : static_cast<DictExpr *>(val)->items) {
+			did = widenErased(kv.first, target->args[0]) || did;
+			did = widenErased(kv.second, target->args[1]) || did;
+		}
+	} else if (val->type == ExprType::TUPLE && target->k == TK::Tuple) {
+		auto &els = static_cast<TupleExpr *>(val)->elements;
+		for (size_t i = 0; i < els.size(); i++)
+			if (target->flex) did = widenErased(els[i], target->args[0]) || did;
+			else if (i < target->args.size()) did = widenErased(els[i], target->args[i]) || did;
+	}
+	if (did) val->sty = target;
+	return did;
 }
 
 TypeP StrictTc::funcValueCall(Expr *node, TypeP fty, std::vector<Expr *> &args, const std::string &what) {
@@ -967,6 +1030,22 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			return tInvalid();
 		}
 		TypeP r;
+		if (m->object->type == ExprType::VAR) { // generics 4: `m.first(xs)` of a module imported in the namespace form: the instance is a function of this file
+			std::string qn = static_cast<VarExpr *>(m->object)->name + "." + m->method;
+			auto gds = gen::overloads(qn);
+			if (!gds.empty()) {
+				std::vector<CopyMode> md;
+				CallExpr tmp(qn, m->args, md);
+				tmp.line = m->line;
+				tmp.col = m->col;
+				tmp.typeArgs = m->typeArgs;
+				TypeP gr = gds.size() > 1 ? genericOverloadCall(&tmp, gds, expected) : genericCall(&tmp, *gds[0], expected);
+				m->args = tmp.args;
+				m->typeArgs.clear();
+				m->res = tmp.res;
+				return gr;
+			}
+		}
 		if (m->method == "keys" && m->args.empty() && !mod->funcs.count("keys")) {
 			m->res = nullptr;
 			return tList(tStr());

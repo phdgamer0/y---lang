@@ -1093,7 +1093,7 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 
 // ------------------------------------------------------------------ operators
 static int numRank(TypeP t) { return t->k == TK::Bool ? 1 : t->k == TK::Int ? 1 : t->k == TK::BigInt ? 2 : t->k == TK::Float ? 3 : 0; }
-static const char *opText(TokenType op) {
+const char *opText(TokenType op) {
 	switch (op) {
 	case TokenType::PLUS: return "+";
 	case TokenType::MINUS: return "-";
@@ -1232,6 +1232,9 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	};
 	if (L->k == TK::Invalid || R->k == TK::Invalid)
 		return tInvalid();
+	if (L->k == TK::Var && !varHas(L).empty()) { // `t += x` with `[T: has __plus__]`
+		if (TypeP h = hasOperation(op, L, R, node, !quiet)) return h;
+	}
 	// two enum values are compared only within one enum: across enums they would compare the underlying numbers / strings (a bug)
 	if (L->k == TK::Enum && R->k == TK::Enum && !strictAssignable(L, R) && !strictAssignable(R, L))
 		switch (op) {
@@ -1570,6 +1573,10 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		}
 		if (t->k == TK::Invalid)
 			return t;
+		if (t->k == TK::Var) { // `[T: has __negative__]` (or `__minus__`: the VM runs 0 - x)
+			auto h = varHas(t);
+			if (std::find(h.begin(), h.end(), "__negative__") != h.end()) return t;
+		}
 		if (refuseVar(t, "unary '-'", b))
 			return tInvalid();
 		if (t->k == TK::Int || t->k == TK::Bool)
@@ -1641,6 +1648,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		}
 	} else if (b->op != TokenType::STRICT_EQ && b->op != TokenType::STRICT_NEQ) {
 		TypeP L0 = L, R0 = R; // a constrained T: the operation must be valid for every allowed type (checked on the constraint)
+		if (TypeP h = hasOperation(b->op, L, R, b, true)) return h; // `[T: has __plus__]`: T op T
 		L = unbound(L);
 		R = unbound(R);
 		if (L->k == TK::Var || R->k == TK::Var) {

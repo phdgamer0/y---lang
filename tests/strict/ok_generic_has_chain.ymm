@@ -1,0 +1,6 @@
+#mode=strict
+define function bump[T: has __plus__](a: T) -> T: { a += a return a }
+define function bump2[T: has __plus__ and __less__](a: T) -> T: { return bump(a) }
+define function main() -> None: {
+   println(bump2(4), bump2("ab"))
+}

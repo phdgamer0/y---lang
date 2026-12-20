@@ -2447,6 +2447,10 @@ public:
 		gEnumKind.clear();
 		gMonoDisplay.clear();
 		for (Stmt *t : program0) {
+			if (t && t->type == StmtType::CLASS) // the method instances of a generic method (`map_str`) are shown as the method the program wrote (`map`)
+				for (auto *body : {&static_cast<ClassStmt *>(t)->publicBody, &static_cast<ClassStmt *>(t)->privateBody, &static_cast<ClassStmt *>(t)->protectedBody})
+					for (Stmt *m : *body)
+						if (m && m->type == StmtType::FUNC && !static_cast<FuncStmt *>(m)->genericOrigin.empty()) gMonoDisplay[static_cast<FuncStmt *>(m)->name] = static_cast<FuncStmt *>(m)->genericOrigin;
 			if (t && t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<ClassStmt *>(t)->name] = static_cast<ClassStmt *>(t)->genericOrigin;
 			if (t && t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<FuncStmt *>(t)->name] = static_cast<FuncStmt *>(t)->genericOrigin;
 		}
@@ -2710,7 +2714,7 @@ public:
 				hasMain = true;
 			}
 			fi.leaf = !hasCalls(f);
-			if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
+			if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")) + " of " + f->name, f->line, f->col);
 			bool tinyDicts = fi.ret == K::D; // 8L: every `return` gives a dict literal of at most one entry: re-inserting its keys cannot change the order
 			if (tinyDicts) visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN) { Expr *v = static_cast<ReturnStmt *>(st)->value; if (!v || v->type != ExprType::DICT || static_cast<DictExpr *>(v)->items.size() > 1) tinyDicts = false; } }, [](Expr *) {});
 			if (fi.ret == K::D && !tinyDicts) unsup("function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order)", f->line, f->col);
@@ -5791,7 +5795,7 @@ public:
 				out += I + "return ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(ix) + ");\n";
 				return;
 			}
-			Sink sk{"ys::S_RETURN", cur->f->name, s->line, s->col};
+			Sink sk{"ys::S_RETURN", dn(cur->f->name), s->line, s->col};
 			emitJump('r', I, out, convE(rx, cur->ret, sk, cur->retTy), s->line, s->col);
 			return;
 		}
@@ -5843,7 +5847,7 @@ public:
 			out += I + "ys::raise(\"OwnershipError\", \"Cannot return a reference to a local variable\", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
 			return;
 		}
-		Sink sk{"ys::S_RETURN", cur->f->name, s->line, s->col};
+		Sink sk{"ys::S_RETURN", dn(cur->f->name), s->line, s->col};
 		if (isCellKind(cur->ret)) {
 			// the VM returns the very object: a caller's `let r := f()` would share it with the list it came from
 			Expr *rv = r->value;
@@ -5854,8 +5858,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			bool mainOnly = !cur->f->genericOrigin.empty() || (cur->cls && cur->cls->decl && !cur->cls->decl->genericOrigin.empty());
 			if (shared && ((allRisky && !mainOnly) || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
-		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
-		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
+		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
+		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
 		else emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
 		tupSinkExpr = nullptr;
@@ -6420,7 +6424,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 					if (fk2 != kindOf(tg->sty) || !simpleObj(g->object)) unsup("static field assigned through a computed object or at another type", a->line, a->col);
 					if (fk2 == K::S && !(a->op == TokenType::ASSIGN && a->value->type == ExprType::STRING)) unsup("static string field written through an instance other than by a literal", a->line, a->col);
 					std::string ob = guardObj(g->object, 's', g->name, a->line, a->col);
-					Sink sk2{"ys::S_FIELD", sr.cls->name + "." + g->name, a->line, a->col};
+					Sink sk2{"ys::S_FIELD", dn(sr.cls->name) + "." + g->name, a->line, a->col};
 					if (a->op == TokenType::ASSIGN) out += I + ob + "->ys_sthr_" + g->name + "(" + convE(a->value, fk2, sk2, tg->sty) + ");\n";
 					else {
 						Em cur2{ob + "->ys_sget_" + g->name + "()", fk2, false, tg->sty};
@@ -7680,7 +7684,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "obj" && cur && cur->cls && g->object->sty && g->object->sty->k == TK::ClassObj) return Em{"std::string(this->ys_cname())", K::S}; // LT2
 			if (g->name == "__class_name__" && g->object->sty && classOfType(g->object->sty)) return Em{"std::string(" + guardObj(g->object, 'g', g->name, g->line, g->col) + "->ys_cname())", K::S};
-			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) return Em{strLit(static_cast<VarExpr *>(g->object)->name), K::S}; // S25: `Cls.__class_name__`
+			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) return Em{strLit(dn(static_cast<VarExpr *>(g->object)->name)), K::S}; // S25: `Cls.__class_name__` (an instance of a generic: the name the program wrote)
 			if (g->name == "__mro__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) {
 				std::string r;
 				for (CInfo *x : classes[static_cast<VarExpr *>(g->object)->name].mro) {
@@ -7706,6 +7710,29 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::string t = "(&ys_cid_" + classes[cn].decl->parents[0] + ")";
 				return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::CL, false, e->sty};
 			}
+			if (g->name == "__function_count__" || g->name == "__var_count__" || g->name == "__all_count__" || g->name == "__var_names__" || g->name == "__all_names__" || g->name == "__ordered_var_names__") { // generics 4: the names the VM lists, counted
+				if (g->name != "__function_count__" || !g->object->sty) unsup("attribute ." + g->name, e->line, e->col);
+				std::string cn, recvC;
+				bool onClass = g->object->type == ExprType::VAR && g->object->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(g->object)->name);
+				if (onClass) cn = static_cast<VarExpr *>(g->object)->name;
+				else if (classOfType(g->object->sty)) {
+					cn = classOfType(g->object->sty)->name;
+					if (!classes.count(cn)) unsup("attribute ." + g->name, e->line, e->col);
+					for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup("." + g->name + " of an instance of a class that has derived classes", e->line, e->col);
+					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
+				}
+				if (!classes.count(cn) || !classes[cn].errRoot.empty()) unsup("attribute ." + g->name, e->line, e->col);
+				std::set<std::string> names;
+				for (CInfo *x : classes[cn].mro) {
+					if (!x->decl || !x->errRoot.empty()) unsup(g->name + " of a class chain with a built-in error", e->line, e->col);
+					for (auto *bd : {&x->decl->publicBody, &x->decl->privateBody, &x->decl->protectedBody})
+						for (Stmt *st : *bd)
+							if (st->type == StmtType::FUNC) names.insert(static_cast<FuncStmt *>(st)->genericOrigin.empty() ? static_cast<FuncStmt *>(st)->name : static_cast<FuncStmt *>(st)->genericOrigin);
+					for (auto &em : x->decl->erasedMethods) names.insert(em.first);
+				}
+				std::string n = "(long long)" + std::to_string(names.size());
+				return Em{recvC.empty() ? n : "((void)" + recvC + ", " + n + ")", K::I, false, e->sty};
+			}
 			const bool valRefl = g->name == "__var_values__" || g->name == "__var_pairs__" || g->name == "__var_reverse_pairs__" || g->name == "__variable_pairs__";
 			if ((g->name == "__function_names__" || g->name == "__variable_names__" || valRefl) && g->object->sty) { // 8L: the names by access level, sorted, merged over the MRO (probed); a class nothing derives from, or a fresh instance
 				std::string cn, recvC;
@@ -7727,10 +7754,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					std::vector<Stmt *> *bodies[3] = {&x->decl->publicBody, &x->decl->privateBody, &x->decl->protectedBody};
 					for (int a = 0; a < 3; a++)
 						for (Stmt *st : *bodies[a]) {
-							if (st->type == StmtType::FUNC) fn[a].insert(static_cast<FuncStmt *>(st)->name);
+							if (st->type == StmtType::FUNC) fn[a].insert(static_cast<FuncStmt *>(st)->genericOrigin.empty() ? static_cast<FuncStmt *>(st)->name : static_cast<FuncStmt *>(st)->genericOrigin); // a generic method instance (`map_str`) is the method the program wrote (`map`)
 							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; if (valRefl && ln.compare(0, 5, "self.") == 0) unsup(g->name + " of a class that declares an instance field in its body", e->line, e->col); std::string sn = ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln; cv[a].insert(sn); stAcc[x][sn] = a; }
 							else unsup(g->name + " of this class", e->line, e->col);
 						}
+					for (auto &em : x->decl->erasedMethods) fn[em.second].insert(em.first); // the generic methods of the class: the VM lists them whether or not an instance exists
 					for (FuncStmt *f : x->methods) if (f->name == "__construct__") { // every `let self.x` must be a direct statement of the constructor (a field made in a branch exists only sometimes)
 						size_t top = 0, all = 0;
 						for (Stmt *b : f->body) if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name.compare(0, 5, "self.") == 0) top++;
@@ -11854,6 +11882,15 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 
 Em Emitter::methodCall(MethodCallExpr *m) {
 	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
+	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
+		std::vector<CopyMode> md;
+		CallExpr tmp(m->res->decl ? m->res->decl->name : m->method, m->args, md);
+		tmp.line = m->line;
+		tmp.col = m->col;
+		tmp.sty = m->sty;
+		tmp.res = m->res;
+		return callExpr(&tmp);
+	}
 	if (!m->res && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) return nsCall(m);
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)

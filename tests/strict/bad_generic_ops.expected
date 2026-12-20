@@ -3,49 +3,49 @@ error[S0043 generic-operation]: '+' on a value of type T: a type parameter can o
   |
 2 | define function add[T](const a: T, const b: T) -> T: { return a + b }
   |                                                                 ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0043 generic-operation]: '<' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
  --> bad_generic_ops.Y:3:69
   |
 3 | define function less[T](const a: T, const b: T) -> bool: { return a < b }
   |                                                                     ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0043 generic-operation]: unary '-' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
  --> bad_generic_ops.Y:4:51
   |
 4 | define function neg[T](const a: T) -> T: { return -a }
   |                                                   ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0043 generic-operation]: an index on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
  --> bad_generic_ops.Y:5:54
   |
 5 | define function idx[T](const a: T) -> int: { return a[0] }
   |                                                      ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0043 generic-operation]: the method 'size' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
  --> bad_generic_ops.Y:6:58
   |
 6 | define function size_of[T](const a: T) -> int: { return a.size() }
   |                                                          ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0043 generic-operation]: the member 'x' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
  --> bad_generic_ops.Y:7:59
   |
 7 | define function field_of[T](const a: T) -> int: { return a.x }
   |                                                           ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0043 generic-operation]: a call on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
  --> bad_generic_ops.Y:8:57
   |
 8 | define function call_it[T](const a: T) -> int: { return a() }
   |                                                         ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0017 type-mismatch]: cannot return from 'as_int[T]': found T, expected int
  --> bad_generic_ops.Y:9:56
@@ -72,14 +72,14 @@ error[S0043 generic-operation]: a condition on a value of type T: a type paramet
    |
 12 | define function truthy[T](const a: T) -> bool: { if a: { return true } return false }
    |                                                     ^ T
-   = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+   = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error[S0043 generic-operation]: '==' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
   --> bad_generic_ops.Y:13:73
    |
 13 | define function loose_eq[T](const a: T, const b: T) -> bool: { return a == b }
    |                                                                         ^^ T
-   = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+   = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
 error: could not compile bad_generic_ops.Y (12 errors)
 rc=1
