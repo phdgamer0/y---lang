@@ -1,5 +1,5 @@
-// Native task runtime (concurrency proposal, "Native task runtime"): stackful tasks, a single-worker
-// scheduler, timers/IO waits (epoll + timerfd), channels, cancellation, deadlock detection.
+// Native task runtime (concurrency proposal, "Native task runtime"): stackful tasks, a scheduler of one or more workers
+// (docs/concurrency-workers.md: a task is pinned to the worker that starts it), timers/IO waits (epoll + timerfd), channels, cancellation, deadlock detection.
 // Linux x86-64 and arm64, macOS (ucontext + poll). Link src/task_rt.cpp and the context switch of the platform (CMake target ylang_task_rt).
 //
 // Layout rule for the later multi-worker version: a Task is self contained (its own stack slot, wait link,
@@ -9,6 +9,7 @@
 #ifndef YS_NATIVE_TASKS
 #error "native tasks not available on this platform yet (Linux x86-64 and arm64 and macOS; Windows follows)"
 #endif
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -19,6 +20,16 @@
 #include <utility>
 #ifdef _MSC_VER
 #include "msvc_compat.hpp" // like the other public headers (this header is Linux-only today)
+#endif
+
+#if defined(__GNUC__) || defined(__clang__)
+#ifndef YS_TLS
+#define YS_TLS thread_local __attribute__((tls_model("initial-exec")))
+#endif
+#else
+#ifndef YS_TLS
+#define YS_TLS thread_local
+#endif
 #endif
 
 namespace ys {
@@ -49,7 +60,10 @@ struct WaitList {
 void set_task_stack(size_t bytes);              // usable stack per task, rounded up to 4 KB, min 16 KB; default 64 KB
 void set_guard_slots(size_t n);                 // stacks with a guard page (VMAs are limited); default 20000
 void set_deterministic(uint64_t seed);          // seeded run-queue choice + virtual clock (--deterministic=SEED)
-void set_budget(int back_edges);                // task_tick() budget between preemption checks; default 10000
+void set_budget(int back_edges);
+void set_workers(int n);                        // worker threads for run(): 1 (the default), n, or 0 = hardware threads; run() uses 1 under --deterministic
+int workers();                                  // the number of workers of the running (or last) run()
+int current_worker();                           // index of the worker thread running the caller (0 = the thread that called run(); also 0 outside run)                // task_tick() budget between preemption checks; default 10000
 using StackOverflowHook = void (*)(size_t stack_bytes); // runs in a signal handler: async-signal-safe calls only
 void set_stack_overflow_hook(StackOverflowHook h);      // default: RecursionError text on stderr, _exit(1)
 
@@ -61,6 +75,21 @@ struct ContextHooks {
 	void (*destroy)(void *&st);
 };
 void set_context_hooks(const ContextHooks *h);
+void set_thread_init_hook(void (*h)()); // runs once on every worker thread (not the first) before it schedules: initialises the host runtime's thread-local state
+
+// The scheduler lock: with several workers one process-wide mutex protects the shared scheduler and synchronisation state (wait lists, join states, task states, the
+// run queues). User code never runs under it. Reentrant per thread; a task that parks drops it and takes it again when it resumes. With one worker it is a no-op
+// (`g_mt` is false: one load and a branch).
+extern bool g_mt;
+bool sched_lock_slow();
+void sched_unlock_slow();
+struct SchedLock {
+	bool took = false;
+	SchedLock() { if (__builtin_expect(g_mt, 0)) took = sched_lock_slow(); }
+	~SchedLock() { if (took) sched_unlock_slow(); }
+	SchedLock(const SchedLock &) = delete;
+	SchedLock &operator=(const SchedLock &) = delete;
+};
 
 // ---- tasks ---------------------------------------------------------------------------------------------
 class Handle {
@@ -106,7 +135,7 @@ bool cancel_pending();                           // cancelled, shielded or not
 Task *current_task_ptr();
 bool task_deadline_hit(Task *t);
 // priorities: the level of a task now (after inheritance) and its own; set_task_prio moves it between the run queues
-extern bool g_prio_used; // a task with a non-normal level was spawned: only then does inheritance do any work
+extern std::atomic<bool> g_prio_used; // a task with a non-normal level was spawned: only then does inheritance do any work
 int task_prio(Task *t);
 int task_base_prio(Task *t);
 void set_task_prio(Task *t, int p);
@@ -121,14 +150,14 @@ void wake_all(WaitList &wl);
 
 // Preemption hook for loop back-edges and calls. One decrement and a branch; the slow path runs once per budget
 // and returns at once when nothing else could run.
-extern int g_budget;
+inline YS_TLS int g_budget = 10000;
 void tick_slow();
 inline void task_tick() {
 	if (__builtin_expect(--g_budget < 0, 0)) tick_slow();
 }
 
 // Software stack check for stacks beyond the guarded ones (headroom 4 KB below the slot top limit).
-extern char *g_stack_limit; // lowest allowed sp of the running task (null outside tasks)
+inline YS_TLS char *g_stack_limit = nullptr; // lowest allowed sp of the running task (null outside tasks)
 [[noreturn]] void stack_overflow_now();
 inline void stack_check() {
 	if (__builtin_expect(g_stack_limit != nullptr && static_cast<char *>(__builtin_frame_address(0)) < g_stack_limit, 0)) stack_overflow_now();
@@ -171,6 +200,7 @@ public:
 		if (!sendq_.empty() || !recvq_.empty()) std::terminate(); // a task would wait on a dead list
 	}
 	void send(T v) {
+		SchedLock lk_;
 		sync_point();
 		check_cancel();
 		for (;;) {
@@ -182,6 +212,7 @@ public:
 		wake_one(recvq_);
 	}
 	T recv() {
+		SchedLock lk_;
 		sync_point();
 		check_cancel();
 		for (;;) {
@@ -196,12 +227,14 @@ public:
 		}
 	}
 	bool try_send(T v) {
+		SchedLock lk_;
 		if (closed_ || q_.size() >= cap_) return false;
 		q_.push_back(std::move(v));
 		wake_one(recvq_);
 		return true;
 	}
 	bool try_recv(T &out) {
+		SchedLock lk_;
 		if (q_.empty()) return false;
 		out = std::move(q_.front());
 		q_.pop_front();
@@ -209,6 +242,7 @@ public:
 		return true;
 	}
 	void close() {
+		SchedLock lk_;
 		closed_ = true;
 		wake_all(sendq_);
 		wake_all(recvq_);
