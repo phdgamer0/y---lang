@@ -16,8 +16,16 @@
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
 // AddressSanitizer must be told about the stack switch: without it every exception thrown on a task stack is reported as a stack-buffer-overflow
-#if !defined(_WIN32) && (defined(__SANITIZE_ADDRESS__) || (defined(__has_feature) && __has_feature(address_sanitizer)))
+#if !defined(_WIN32)
+#if defined(__SANITIZE_ADDRESS__)
 #define YL_ASAN_FIBERS 1
+#elif defined(__has_feature) // a separate #if: MSVC rejects __has_feature(...) even behind a false defined()
+#if __has_feature(address_sanitizer)
+#define YL_ASAN_FIBERS 1
+#endif
+#endif
+#endif
+#ifdef YL_ASAN_FIBERS
 #include <sanitizer/common_interface_defs.h>
 #endif
 #include "ylang/lexer.hpp"
