@@ -83,7 +83,7 @@ def norm(out):
 @contextlib.contextmanager
 def fixed_tmp_lock(cwd, args):
     """Examples that write to a fixed /tmp path (/tmp/ymm_ch13e ...) must not run at the same time, in this or another process
-    (the original and its strict copy, or two examples sharing a folder): one machine-wide lock around those runs."""
+    (the original and its strict copy, or two examples sharing a folder): one machine-wide lock around those runs (a fixed /tmp lock file: a per-process TMPDIR gave each caller its own lock, so concurrent checks of other worktrees still overlapped)."""
     try:
         with open(os.path.join(cwd, args[-1]), encoding="utf-8", errors="replace") as f:
             fixed = "/tmp/" in f.read()
@@ -93,7 +93,7 @@ def fixed_tmp_lock(cwd, args):
         yield
         return
     import fcntl
-    with open(os.path.join(tempfile.gettempdir(), "ymm_fixed_tmp.lock"), "w") as lk:
+    with open(os.path.join("/tmp", "ymm_fixed_tmp.lock"), "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
         yield
 
