@@ -91,6 +91,25 @@ struct SchedLock {
 	SchedLock &operator=(const SchedLock &) = delete;
 };
 
+inline void cpu_relax() {
+#if defined(__x86_64__) || defined(__i386__)
+	__builtin_ia32_pause();
+#elif defined(__aarch64__)
+	__asm__ __volatile__("yield");
+#endif
+}
+bool sched_release_if_held();
+// Several workers only: drop the scheduler lock (if this thread holds it) and spin up to `iters` turns until `pred()` is true, then take the lock again. A short wait for something
+// another worker is about to do (a mutex that is held for a few instructions) costs far less than parking the task and waking it through another thread. Returns pred()'s last value.
+template <class P> inline bool spin_wait(int iters, P pred) {
+	if (!g_mt) return false;
+	const bool had = sched_release_if_held();
+	bool ok = false;
+	for (int i = 0; i < iters && !(ok = pred()); i++) cpu_relax();
+	if (had) sched_lock_slow();
+	return ok;
+}
+
 // ---- tasks ---------------------------------------------------------------------------------------------
 class Handle {
 public:

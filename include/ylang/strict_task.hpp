@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <algorithm>
+#include <atomic>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -46,19 +47,29 @@ std::string &current_name();
 void note_wait(const char *what, int line); // what the running task waits in (for the DeadlockError text)
 
 // ---- intrusive reference ---------------------------------------------------------------------------------------------
+// The count of a runtime handle (Channel, Mutex, RwLock, Atomic, Task): shared by every worker once there is more than one, so it is atomic then; with one worker
+// a plain increment (relaxed load + store). docs/concurrency-workers.md, "Refcounts".
 struct RcBase {
-	int rc = 0;
+	std::atomic<int> rc{0};
+	void inc() {
+		if (!ys::g_mt) rc.store(rc.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+		else rc.fetch_add(1, std::memory_order_relaxed);
+	}
+	bool dec() { // true: this was the last reference
+		if (!ys::g_mt) { int v = rc.load(std::memory_order_relaxed) - 1; rc.store(v, std::memory_order_relaxed); return v == 0; }
+		return rc.fetch_sub(1, std::memory_order_acq_rel) == 1;
+	}
 	virtual ~RcBase() {}
 };
 template <class T> struct Ref {
 	T *p = nullptr;
 	Ref() = default;
-	explicit Ref(T *q) : p(q) { if (p) p->rc++; }
-	Ref(const Ref &o) : p(o.p) { if (p) p->rc++; }
+	explicit Ref(T *q) : p(q) { if (p) p->inc(); }
+	Ref(const Ref &o) : p(o.p) { if (p) p->inc(); }
 	Ref(Ref &&o) noexcept : p(o.p) { o.p = nullptr; }
 	Ref &operator=(const Ref &o) { Ref t(o); std::swap(p, t.p); return *this; }
 	Ref &operator=(Ref &&o) noexcept { std::swap(p, o.p); return *this; }
-	~Ref() { if (p && --p->rc == 0) delete p; }
+	~Ref() { if (p && p->dec()) delete p; }
 	T *operator->() const { return p; }
 	T &operator*() const { return *p; }
 	T *get() const { return p; }
@@ -79,7 +90,7 @@ struct TaskBase : RcBase {
 	void scope_end();           // the last handle died: join (cancel first when the scope is unwinding); throws the task's error
 };
 // A block that holds task handles: `return`, `break` and `continue` that leave it set `early` first, so the handles die by cancelling their task, then joining it.
-extern ScopeMark *g_scope_top; // the running task's innermost mark (saved and restored at every task switch)
+inline YS_TLS ScopeMark *g_scope_top = nullptr; // the running task's innermost mark (per worker, saved and restored at every task switch)
 struct ScopeMark {
 	ScopeMark *prev;
 	bool early = false;
@@ -87,11 +98,13 @@ struct ScopeMark {
 	ScopeMark() : prev(g_scope_top) { g_scope_top = this; }
 	ScopeMark(const ScopeMark &) = delete;
 	~ScopeMark() {
+		ys::SchedLock lk_; // a task handle that outlives the block may be released by another worker at the same time
 		g_scope_top = prev;
 		for (TaskBase *t : tasks) t->scope = nullptr;
 	}
 };
 inline TaskBase::~TaskBase() {
+	ys::SchedLock lk_;
 	if (scope) scope->tasks.erase(std::remove(scope->tasks.begin(), scope->tasks.end(), this), scope->tasks.end());
 }
 template <class R> struct TaskSt : TaskBase {
@@ -103,8 +116,8 @@ protected:
 	TaskBase *s_ = nullptr;
 public:
 	TaskH() = default;
-	explicit TaskH(TaskBase *s) : s_(s) { if (s_) s_->rc++; }
-	TaskH(const TaskH &o) : s_(o.s_) { if (s_) s_->rc++; }
+	explicit TaskH(TaskBase *s) : s_(s) { if (s_) s_->inc(); }
+	TaskH(const TaskH &o) : s_(o.s_) { if (s_) s_->inc(); }
 	TaskH(TaskH &&o) noexcept : s_(o.s_) { o.s_ = nullptr; }
 	TaskH &operator=(const TaskH &o) { TaskH t(o); std::swap(s_, t.s_); return *this; }
 	TaskH &operator=(TaskH &&o) noexcept { std::swap(s_, o.s_); return *this; }
@@ -112,17 +125,17 @@ public:
 		if (!s_) return;
 		TaskBase *s = s_;
 		s_ = nullptr;
-		if (--s->rc != 0) return;
+		if (!s->dec()) return;
 		struct Del { TaskBase *s; ~Del() { delete s; } } d{s};
 		s->scope_end(); // the scope that owned the last handle ends: join (an unjoined failure is raised here)
 	}
 	TaskBase *base() const { return s_; }
 	Unit join(int line, int col);
 	bool done() const { return s_->h.done(); }
-	void cancel() { s_->cancel_requested = true; s_->h.cancel(); }
+	void cancel() { ys::SchedLock lk_; s_->cancel_requested = true; s_->h.cancel(); }
 	void cancel_after(double seconds, int line, int col); // 0 clears; a negative or NaN value is a ValueError
 	bool timed_out() const { return s_->h.deadline_hit(); } // the deadline fired
-	bool cancelled() const { return s_->was_cancelled || s_->cancel_requested; }
+	bool cancelled() const { ys::SchedLock lk_; return s_->was_cancelled || s_->cancel_requested; }
 	long id() const { return s_->id; }
 	const std::string &name() const { return s_->name; }
 };
@@ -141,6 +154,7 @@ void error_from(const std::exception_ptr &e, int line, int col); // rethrows e a
 template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int prio = -1, bool thread = false) {
 	auto *s = new TaskSt<R>();
 	Task<R> keep(s);
+	ys::SchedLock lk_;
 	s->scope = g_scope_top;
 	if (s->scope) s->scope->tasks.push_back(s);
 	s->id = next_task_id();
@@ -208,6 +222,7 @@ public:
 	ChanSt<T> *st() const { return s_.get(); }
 	// send: blocks while full; a rendezvous channel (capacity 0) waits until a receiver took the value
 	void send(T v, int line = 0, int col = 0) {
+		ys::SchedLock lk_;
 		sync();
 		ChanSt<T> &c = *s_;
 		for (;;) {
@@ -237,6 +252,7 @@ public:
 		return tmp;
 	}
 	bool send_timeout(T v, double seconds, int line, int col) { // false = timed out
+		ys::SchedLock lk_;
 		sync();
 		ChanSt<T> &c = *s_;
 		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
@@ -257,6 +273,7 @@ public:
 		return true;
 	}
 	T take_() { // the queue is not empty
+		ys::SchedLock lk_;
 		ChanSt<T> &c = *s_;
 		T v = std::move(c.q.front());
 		c.q.pop_front();
@@ -267,6 +284,7 @@ public:
 		return v;
 	}
 	std::optional<T> recv_or_end(int line = 0, int col = 0) { // `for v in ch`: nullopt when the channel is closed and empty
+		ys::SchedLock lk_;
 		sync();
 		ChanSt<T> &c = *s_;
 		for (;;) {
@@ -276,6 +294,7 @@ public:
 		}
 	}
 	T recv(int line = 0, int col = 0) {
+		ys::SchedLock lk_;
 		sync();
 		ChanSt<T> &c = *s_;
 		for (;;) {
@@ -285,6 +304,7 @@ public:
 		}
 	}
 	bool recv_timeout(T &out, double seconds, int line, int col) { // false = timed out
+		ys::SchedLock lk_;
 		sync();
 		ChanSt<T> &c = *s_;
 		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
@@ -295,6 +315,7 @@ public:
 		}
 	}
 	bool try_send(T v, int line = 0, int col = 0) {
+		ys::SchedLock lk_;
 		sync();
 		ChanSt<T> &c = *s_;
 		if (c.closed) return false;
@@ -306,12 +327,14 @@ public:
 		return true;
 	}
 	std::optional<T> try_recv() {
+		ys::SchedLock lk_;
 		sync();
 		ChanSt<T> &c = *s_;
 		if (c.q.empty()) return std::nullopt;
 		return take_();
 	}
 	void close() {
+		ys::SchedLock lk_;
 		ChanSt<T> &c = *s_;
 		c.closed = true;
 		ys::wake_all(c.sendq);
@@ -319,8 +342,8 @@ public:
 		ys::wake_all(c.ackq);
 		c.notify();
 	}
-	bool is_closed() const { return s_->closed; }
-	long long len() const { return (long long)s_->q.size(); }
+	bool is_closed() const { ys::SchedLock lk_; return s_->closed; }
+	long long len() const { ys::SchedLock lk_; return (long long)s_->q.size(); }
 	long long capacity() const { return (long long)s_->cap; }
 };
 
@@ -356,7 +379,7 @@ public:
 
 // ---- Mutex[T] / Atomic[T] -------------------------------------------------------------------------------------------------
 struct MutexBase : RcBase {
-	bool locked = false;
+	std::atomic<bool> locked{false}; // read without the scheduler lock by a spinning waiter
 	void *owner = nullptr;
 	ys::WaitList q;
 	void lock(int line, int col);
@@ -385,25 +408,41 @@ public:
 template <class T> T lock_copy(const Mutex<T> &m, int line, int col) { Guard<T> g(m, line, col); return g.ref(); }
 
 template <class T> struct AtomicSt : RcBase {
-	T v;
+	std::atomic<T> v;
 	explicit AtomicSt(T x) : v(x) {}
 };
-template <class T> class Atomic {
+template <class T> class Atomic { // lock free: std::atomic, sequentially consistent
 	Ref<AtomicSt<T>> s_;
 public:
 	Atomic() = default;
 	explicit Atomic(T v) : s_(new AtomicSt<T>(v)) {}
 	AtomicSt<T> *st() const { return s_.get(); }
-	T load() const { sync(); return s_->v; }
-	void store(T v) { sync(); s_->v = v; }
-	T exchange(T v) { sync(); T o = s_->v; s_->v = v; return o; }
-	bool compare_exchange(T old, T nv) { sync(); if (s_->v == old) { s_->v = nv; return true; } return false; }
-	T add(T d, int line, int col) { sync(); T r; if (__builtin_add_overflow(s_->v, d, &r)) ovf(line, col); s_->v = r; return r; }
-	T sub(T d, int line, int col) { sync(); T r; if (__builtin_sub_overflow(s_->v, d, &r)) ovf(line, col); s_->v = r; return r; }
-	T wrapping_add(T d) { sync(); s_->v = (T)(s_->v + d); return s_->v; }
-	T wrapping_sub(T d) { sync(); s_->v = (T)(s_->v - d); return s_->v; }
-	T fetch_add(T d, int line, int col) { T o = s_->v; add(d, line, col); return o; }
-	T fetch_sub(T d, int line, int col) { T o = s_->v; sub(d, line, col); return o; }
+	T load() const { sync(); return s_->v.load(); }
+	void store(T v) { sync(); s_->v.store(v); }
+	T exchange(T v) { sync(); return s_->v.exchange(v); }
+	bool compare_exchange(T old, T nv) { sync(); return s_->v.compare_exchange_strong(old, nv); }
+	T add(T d, int line, int col) { return fetch_add(d, line, col) + d; }
+	T sub(T d, int line, int col) { return (T)(fetch_sub(d, line, col) - d); }
+	T wrapping_add(T d) { sync(); return (T)(s_->v.fetch_add(d) + d); }
+	T wrapping_sub(T d) { sync(); return (T)(s_->v.fetch_sub(d) - d); }
+	T fetch_add(T d, int line, int col) {
+		sync();
+		T o = s_->v.load();
+		for (;;) {
+			T r;
+			if (__builtin_add_overflow(o, d, &r)) ovf(line, col);
+			if (s_->v.compare_exchange_weak(o, r)) return o;
+		}
+	}
+	T fetch_sub(T d, int line, int col) {
+		sync();
+		T o = s_->v.load();
+		for (;;) {
+			T r;
+			if (__builtin_sub_overflow(o, d, &r)) ovf(line, col);
+			if (s_->v.compare_exchange_weak(o, r)) return o;
+		}
+	}
 private:
 	[[noreturn]] static void ovf(int line, int col) { ys::raise("OverflowError", "Atomic operation overflows its type", line, col); }
 };

@@ -180,6 +180,7 @@ struct Sched {
 #ifdef YS_IO_POLL
 	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
 #endif
+	std::atomic<uint32_t> hint{0}; // bumped when another worker queues a task here: a worker that spins before it sleeps looks at it
 	bool sleeping = false, busy = false; // idle in poll_io (a nudge is needed) / running a task
 	uint64_t rng = 0;
 	int64_t vclock = 0;
@@ -375,7 +376,8 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 	(void)dead;
 }
 
-void nudge(Sched *w) { // wake a worker that sleeps in poll_io (the scheduler lock is held)
+void nudge(Sched *w) { // tell a worker that something changed for it (a task queued, the end of the program): it leaves its spin or its sleep in poll_io (the scheduler lock is held)
+	w->hint.fetch_add(1, std::memory_order_relaxed);
 	if (!w->sleeping) return;
 #ifdef YS_IO_POLL
 	char c = 1;
@@ -774,6 +776,14 @@ void loop() {
 					cancel_all();
 					if (g_mt) nudge_all();
 				} else {
+					if (g_mt && !w->sleeping) { // spin a little before sleeping: a wake from another worker usually comes within microseconds (a sleep costs two system calls and a thread wake-up)
+						const uint32_t h0 = w->hint.load(std::memory_order_relaxed);
+						unlock_mu();
+						bool got = false;
+						for (int i = 0; i < 3000 && !(got = w->hint.load(std::memory_order_relaxed) != h0); i++) cpu_relax();
+						lock_mu();
+						if (got || w->hint.load(std::memory_order_relaxed) != h0) continue; // work arrived (the lock stays held: the loop top does not take it twice); a push between the last look and the lock is caught here
+					}
 					idle_wait();
 				}
 				unlock_mu();
@@ -829,6 +839,7 @@ bool sched_lock_slow() {
 	return true;
 }
 void sched_unlock_slow() { unlock_mu(); }
+bool sched_release_if_held() { bool h = t_held; unlock_mu(); return h; }
 
 // ---- public API ---------------------------------------------------------------------------------------------
 void set_task_stack(size_t bytes) {

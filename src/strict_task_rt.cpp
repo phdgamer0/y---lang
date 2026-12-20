@@ -4,7 +4,9 @@
 #include "ylang/strict_task.hpp"
 #include <sys/mman.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
+#include <thread>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -34,8 +36,8 @@ struct Info { // what the DeadlockError text and CancelledError need to know abo
 	~Info();
 };
 std::set<Info *> &infos() { static std::set<Info *> s; return s; }
-Info::Info() { tp = ys::current_task_ptr(); infos().insert(this); }
-Info::~Info() { infos().erase(this); }
+Info::Info() { ys::SchedLock lk_; tp = ys::current_task_ptr(); infos().insert(this); }
+Info::~Info() { ys::SchedLock lk_; infos().erase(this); }
 ys::TaskLocal<Info> g_info;
 Info &me() { return g_info.get(); }
 
@@ -81,11 +83,10 @@ void prio_recompute(Info *x, int depth = 0) {
 }
 
 }
-ScopeMark *g_scope_top = nullptr;
 namespace {
-long g_next_id = 0;
+std::atomic<long> g_next_id{0};
 double g_grace = 5.0;
-uint64_t g_rng = 0x9E3779B97F4A7C15ull;
+thread_local uint64_t g_rng = 0x9E3779B97F4A7C15ull; // per worker (the select's random choice); seeded under --deterministic, which runs one worker
 bool g_det = false;
 
 std::string num(double d) {
@@ -104,8 +105,8 @@ struct Saved {
 	// The two vectors of copy-hook / equality bookkeeping (hk_stack, OeqGuard::active) are not switched: that would cost every task switch (measured +20 percent on a channel ping-pong)
 	int disp = 0, nest = 0;
 };
-Saved g_sched;
-bool g_first = true;
+thread_local Saved g_sched; // the worker thread's own scheduler-side values while one of its tasks runs
+bool g_first = true;     // the first task entered on worker 0 is the root: it runs on the big main stack
 long g_default_soft = 0;
 void load(Saved &s) {
 	ys::depth = s.depth;
@@ -129,7 +130,7 @@ void hook_enter(void *&st) {
 	store(g_sched); // the scheduler's own values wait while the task runs (store/load swap try_regs)
 	if (!st) {
 		auto *n = new Saved();
-		if (g_first) { g_first = false; n->soft = g_default_soft; n->floor = ys::g_stack_limit; }
+		if (ys::current_worker() == 0 && g_first) { g_first = false; n->soft = g_default_soft; n->floor = ys::g_stack_limit; }
 		else { n->soft = 0; n->floor = ys::g_stack_limit; } // a task: every call checks the stack address (64 KB)
 		st = n;
 	}
@@ -173,6 +174,7 @@ void after_wake(Info &i, int line, int col) {
 	}
 }
 bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int line, int col) {
+	ys::SchedLock lk_; // a park drops the lock and takes it again
 	Info &i = me();
 	i.what = what;
 	i.line = line;
@@ -219,6 +221,7 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 } // namespace
 
 void raise_cancelled() {
+	ys::SchedLock lk_;
 	Info &i = me();
 	if (ys::task_deadline_hit(i.tp)) {
 		auto it = g_dl_secs.find(i.id);
@@ -226,7 +229,7 @@ void raise_cancelled() {
 	}
 	ys::raise("CancelledError", "task '" + i.name + "' was cancelled", 0, 0);
 }
-void set_deadline_secs(long id, double secs) { g_dl_secs[id] = secs; }
+void set_deadline_secs(long id, double secs) { ys::SchedLock lk_; g_dl_secs[id] = secs; }
 void raise_timeout(const char *what, double seconds, int line, int col) { ys::raise("TimeoutError", std::string(what) + " timed out after " + num(seconds) + " seconds", line, col); }
 long current_id() { return me().id; }
 void raise_closed(bool empty, int line, int col) { ys::raise("ClosedError", empty ? "channel is closed and empty" : "channel is closed", line, col); }
@@ -251,6 +254,7 @@ uint64_t rnd() {
 	return g_rng;
 }
 void shield_begin() {
+	ys::SchedLock lk_;
 	Info &i = me();
 	if (!ys::cancel_pending()) return;
 	i.shielded = true;
@@ -263,11 +267,11 @@ void shield_end() {
 	i.shielded = false;
 	ys::set_shield(false);
 }
-long next_task_id() { return ++g_next_id; }
+long next_task_id() { return g_next_id.fetch_add(1, std::memory_order_relaxed) + 1; }
 std::string &current_name() { return me().name; }
 void set_id(long id, const std::string &name) { me().id = id; me().name = name; }
 
-Info *find_info(long id) {
+Info *find_info(long id) { // the scheduler lock is held
 	for (Info *i : infos())
 		if (i->id == id) return i;
 	return nullptr;
@@ -300,6 +304,7 @@ std::string cycle_message(const std::vector<Info *> &first, bool is_lock, int li
 	return msg;
 }
 void TaskBase::settle(int line, int col) {
+	ys::SchedLock lk_;
 	if (joined) return;
 	if (!h.done()) {
 		Info &m = me();
@@ -329,6 +334,7 @@ void TaskBase::settle(int line, int col) {
 	}
 }
 void TaskBase::scope_end() {
+	ys::SchedLock lk_;
 	if (!h.valid() || joined) {
 		if (err && !failure_seen) { failure_seen = true; std::rethrow_exception(err); }
 		return;
@@ -357,6 +363,7 @@ ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio) {
 }
 
 int Select::wait(int line, int col) {
+	ys::SchedLock lk_;
 	sync();
 	const int n = (int)cases_.size();
 	auto ready = [&] {
@@ -395,8 +402,11 @@ int Select::wait(int line, int col) {
 }
 
 void MutexBase::lock(int line, int col) {
+	ys::SchedLock lk_;
 	Info &i = me();
+	int spins = 0;
 	while (locked) {
+		if (spins < 4) { spins++; ys::spin_wait(300, [this] { return !locked.load(std::memory_order_relaxed); }); continue; } // held for a few instructions: wait here instead of parking (the lock was dropped meanwhile: look again)
 		if (owner == &i) ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") locks a Mutex it already holds", line, col);
 		Info *h = static_cast<Info *>(owner);
 		std::string cyc = cycle_message({h}, true, line);
@@ -411,6 +421,7 @@ void MutexBase::lock(int line, int col) {
 	owner = &i;
 }
 void MutexBase::unlock() {
+	ys::SchedLock lk_;
 	locked = false;
 	owner = nullptr;
 	ys::wake_one(q);
@@ -439,6 +450,7 @@ void RwBase::pump() {
 	}
 }
 void RwBase::release(bool write) {
+	ys::SchedLock lk_;
 	void *who = &me();
 	if (write) writer = nullptr;
 	else {
@@ -455,6 +467,7 @@ void RwBase::release(bool write) {
 	}
 }
 void RwBase::acquire(bool write, int line, int col) {
+	ys::SchedLock lk_;
 	Info &i = me();
 	const bool holds_read = std::find(readers.begin(), readers.end(), (void *)&i) != readers.end();
 	if (writer == &i)
@@ -503,15 +516,23 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 	return ys::run_main(script, [] {
 		std::istringstream in(g_flags);
 		std::string tok;
+		int workers = -1; // -1: hardware threads
+		bool mt_ok = true;
+		if (const char *e = std::getenv("YMM_WORKERS")) workers = std::atoi(e);
 		while (in >> tok) {
 			size_t eq = tok.find('=');
 			std::string k = tok.substr(0, eq), v = eq == std::string::npos ? "" : tok.substr(eq + 1);
 			if (k == "task-stack") ys::set_task_stack((size_t)std::atoll(v.c_str()));
 			else if (k == "task-budget") ys::set_budget(std::atoi(v.c_str()));
 			else if (k == "cleanup-grace") g_grace = std::atof(v.c_str());
+			else if (k == "workers") workers = std::atoi(v.c_str());
+			else if (k == "mt-unsafe") mt_ok = false; // the emitter: this program's code reaches runtime parts that are not audited for several workers
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }
 		}
 		g_default_soft = ys::soft_depth;
+		if (!mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program uses runtime parts that are not thread safe: running on one worker\n"); workers = 1; }
+		ys::set_workers(workers < 0 ? 0 : workers);
+		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });
 		ys::set_context_hooks(&kHooks);
 		ys::set_quiesce_hook(on_quiesce);
 		const size_t sz = (size_t)1 << 30;
