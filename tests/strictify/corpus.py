@@ -40,20 +40,21 @@ def one(args):
         out = os.path.join(b, "__strictified.ymm")
         if base:
             r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "to_strict.py"), name, "--ymm", ymm, "-o", out], cwd=b,
-                               capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL, errors="replace")
+                               capture_output=True, text=True, timeout=240, stdin=subprocess.DEVNULL, errors="replace")
         else:
             try:
-                r = subprocess.run([ymm, TOOL, "--", "--ymm", ymm, "--quiet", name, "-o", out], cwd=b, capture_output=True, text=True,
-                                   timeout=600, stdin=subprocess.DEVNULL, errors="replace")
+                r = subprocess.run([ymm, TOOL, "--", "--ymm", ymm, "--quiet", "--keep-lines", name, "-o", out], cwd=b, capture_output=True, text=True,
+                                   timeout=240, stdin=subprocess.DEVNULL, errors="replace")
             except subprocess.TimeoutExpired:
                 return rel, "tool timeout", ""
         if not os.path.exists(out):
             return rel, "tool crash", (r.stderr.strip().split("\n") or [""])[-1][:120]
-        c = sec.run(ymm, ["-c", "__strictified.ymm"], b)
+        shutil.copyfile(out, os.path.join(b, name))     # the result under the original's name: a program may print its own file name
+        c = sec.run(ymm, ["-c", name], b)
         if c[2] != 0:
             m = re.search(r"^error\[(\S+ \S+)\]", c[1], re.M)
             return rel, "checker", m.group(1) if m else c[1].strip().split("\n")[0][:80]
-        o2 = sec.run(ymm, ["__strictified.ymm"], b)
+        o2 = sec.run(ymm, [name], b)
         if sec.norm(o1[0]) != sec.norm(o2[0]) or o1[2] != o2[2]:
             return rel, "output differs", ""
         return rel, "pass", ""
@@ -67,10 +68,19 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--list-fail", action="store_true")
     ap.add_argument("--base", action="store_true")
+    ap.add_argument("--rows", help="only the rows listed in this file (one source path per line; lines `FAIL path | why` of a previous run work too)")
     a = ap.parse_args()
     ymm = os.path.abspath(a.ymm)
     hand = hand_rows()
     rows = [r[0] for r in sec.read_manifest() if r[1] == "strict" and r[0] not in hand and a.only in r[0]]
+    if a.rows:
+        want = set()
+        for l in open(a.rows, encoding="utf-8"):
+            l = l.strip()
+            if l.startswith("FAIL "):
+                l = l[5:].split(" | ")[0]
+            want.add(l)
+        rows = [r for r in rows if r in want]
     if a.sample and a.sample < len(rows):
         random.Random(a.seed).shuffle(rows)
         rows = sorted(rows[:a.sample])
