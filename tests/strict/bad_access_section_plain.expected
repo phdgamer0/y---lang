@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: '#private:' sections need a '#module' file
+ --> bad_access_section_plain.Y:3:1
+  |
+3 | #private:
+  | ^
+  = help: add `#module` at the top of the file (before any code) to make it a module with a public and a private part; a plain file has no access sections
+
+error: could not compile bad_access_section_plain.Y (1 error)
+rc=1

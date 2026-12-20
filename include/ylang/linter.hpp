@@ -6,6 +6,7 @@
 
 // warnings about code that runs but is probably wrong; knownNames are names defined outside the program
 // (built-in functions and classes)
+inline bool lintModuleFile = false; // the file being linted is a `#module`: it has no main() to miss
 std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const std::vector<string> &knownNames);
 
 #endif

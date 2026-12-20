@@ -1,0 +1,7 @@
+~ files without #module import exactly as before, in all three forms
+import twice from "modules_data/mod_plain.ymm"
+import * from "modules_data/mod_plain.ymm"
+import "modules_data/mod_plain.ymm"
+define function main(): {
+   println(twice(3), LIMIT, mod_plain.twice(5))
+}

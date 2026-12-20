@@ -622,6 +622,56 @@ ymm says: cannot pass this to 'show': found Box[Circle], expected Box[Shape]: a 
 How to fix:
 Make the value as a `Box[Shape]` (`let b: Box[Shape] = Box(Circle(1.0))` takes T from the declared type), or write the function for any shape: `define function show[S: Shape](const b: Box[S]) -> None:` accepts a Box[Circle], a Box[Shape] and a list of either, and is instantiated once per type.
 )TXT"},
+		{"module-pragma", R"TXT(A file is marked as a module by one line at its head: `#module`, or `#module name` where the name is the file name without `.ymm`. It goes with the other pragma lines (`#mode=strict`): only a shebang line, blank lines and comments may come before it. Nothing else may follow on the line, and a file has one.
+
+Example:
+    #module geometry extra
+
+ymm says: malformed '#module' line
+
+How to fix:
+Write `#module` or `#module geometry` on a line of its own, once.
+)TXT"},
+		{"module-main", R"TXT(A `#module` file is imported by programs; the program has the `main()`. A module with a main() would have two meanings, so it is an error. ymm checks and compiles a module on its own (`ymm -c geometry.ymm`) but refuses to run or build it.
+
+Example:
+    #module
+    #public:
+    define function main() -> None: { }
+
+ymm says: a module has no main()
+
+How to fix:
+Rename the function, or remove `#module` if the file is a program.
+)TXT"},
+		{"module-name", R"TXT(`#module name` is a statement of what the file is called, so a reader can check it. Importers use the file name (`import "geometry.ymm"` gives the namespace `geometry`), so the name written must be that file name without `.ymm`.
+
+Example:
+    ~ in geometry.ymm
+    #module shapes
+
+ymm says: the module is named 'shapes' but the file is 'geometry.ymm'
+
+How to fix:
+Write `#module geometry` or just `#module`.
+)TXT"},
+		{"private-name", R"TXT(In a `#module` file the top level has two sections, written like the sections of a class: `#public:` (what importers may use) and `#private:` (the module's own helpers). A file with no section has everything public. A name under `#private:` is not visible to `import name from "m.ymm"`, to `m.name` and to `import * from "m.ymm"` (which skips it); the module's own functions, and generic functions of the module instantiated in the importing file, still use it.
+
+Example:
+    ~ geometry.ymm
+    #module
+    #public:
+    define function area(r: float) -> float: { return square(r) * 3.14 }
+    #private:
+    define function square(x: float) -> float: { return x * x }
+    ~ program.ymm
+    import square from "geometry.ymm"
+
+ymm says: 'square' is private in the module "geometry.ymm"
+
+How to fix:
+Use a public name of the module, or move the helper above `#public:` in the module if importers should use it.
+)TXT"},
 		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. Generic functions and methods may be overloaded when the VM can tell the overloads apart (different numbers of parameters, or parameters of different kinds: list, dict, str, number, class). They do not have: an overload the VM could not tell apart from a generic (`f[T](x: T)` next to `f(x: str)`), a generic class defined twice, a generic nested function, one function value for several generic functions, an imported generic whose body needs a name only its module has.
 
 Example:
@@ -1668,6 +1718,20 @@ Import a name the module really defines, or import the whole module:
     import hi from "mod_a.ymm"
 
 To catch it: try: { ... } catch InvalidImportError as e do: { ... }
+Also caught by: ImportError, RuntimeError, Error.
+)TXT"},
+		{"ModuleError", R"TXT(ModuleError means a `#module` file was used as something else: run or built as a program (a module is imported by programs), or one of its `#private:` names was used from another file.
+
+Example:
+    ~ geometry.ymm starts with #module
+    ymm geometry.ymm
+
+ymm says: this file is a module ('#module'): it cannot be run as a program
+
+How to fix:
+Import the module from a program and run that program. For a private name, use the module's public names, or move the name above `#private:`.
+
+To catch it: try: { ... } catch ModuleError as e do: { ... }
 Also caught by: ImportError, RuntimeError, Error.
 )TXT"},
 		{"IOError", R"TXT(IOError is the parent of failures when reading or writing outside the program:

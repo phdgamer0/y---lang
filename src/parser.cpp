@@ -264,10 +264,46 @@ Stmt *Parser::parseAsBinding(Expr *cond) {
 	return setPos(let, nameTok);
 }
 
+static void privateTopNames(Stmt *st, std::set<string> &out) {
+	if (!st)
+		return;
+	if (st->type == StmtType::FUNC)
+		out.insert(static_cast<FuncStmt *>(st)->name);
+	else if (st->type == StmtType::CLASS)
+		out.insert(static_cast<ClassStmt *>(st)->name);
+	else if (st->type == StmtType::LET)
+		out.insert(static_cast<LetStmt *>(st)->name);
+	else if (st->type == StmtType::MULTI_LET)
+		for (auto &n : static_cast<MultiLetStmt *>(st)->names)
+			out.insert(n);
+}
+
 Stmt *Parser::parseStmtRecovering(bool inBlock) {
 	size_t start = pos;
 	try {
-		return parseStmt();
+		if (!inBlock && classDepth == 0 && peek().type == TokenType::HASHTAG && pos + 1 < tokens.size() &&
+			 (tokens[pos + 1].type == TokenType::PUBLIC || tokens[pos + 1].type == TokenType::PRIVATE || tokens[pos + 1].type == TokenType::PROTECTED)) {
+			// a top-level access section (a module's `#public:` / `#private:`): not a statement, it sets the access of what follows
+			Token hash = advance();
+			Token kind = advance();
+			if (kind.type == TokenType::PROTECTED) {
+				SyntaxError e("'#protected:' has no meaning at the top level of a file", hash.line, hash.col);
+				e.help("a file has `#public:` and `#private:` sections (`#protected:` is for classes)");
+				throw e;
+			}
+			if (!moduleFile) {
+				SyntaxError e(string("'#") + (kind.type == TokenType::PRIVATE ? "private" : "public") + ":' sections need a '#module' file", hash.line, hash.col);
+				e.help("add `#module` at the top of the file (before any code) to make it a module with a public and a private part; a plain file has no access sections");
+				throw e;
+			}
+			consume(TokenType::COLON, "Expected ':' after access modifier tag");
+			topPrivate = kind.type == TokenType::PRIVATE;
+			return nullptr;
+		}
+		Stmt *st = parseStmt();
+		if (!inBlock && classDepth == 0 && topPrivate)
+			privateTopNames(st, privateNames);
+		return st;
 	} catch (LangError &e) {
 		const Token &first = tokens[start];
 		// `defin function f()`: a statement that starts with a misspelt keyword
@@ -1657,6 +1693,10 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 		else {
 			consume(TokenType::IDENTIFIER, "Expected type name");
 			t = tokens[pos - 1].value;
+			if (modNames.count(t) && peek().type == TokenType::DOT && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) { // `m.Stack[int]`: a class of the module imported as `import "m.ymm"`
+				advance();
+				t = advance().value;
+			}
 			if (t.size() > 2 && t[0] == 'c' && t[1] == '_') { // c_int, c_long, c_size, ...: the C type of this platform (include/ylang/ffi.hpp)
 				std::string al = ffi::aliasFor(t);
 				if (!al.empty()) t = al;
@@ -1672,6 +1712,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			if (tvars.count(t)) { // a type parameter: no run-time check
 				a->base = ValueType::NOTYPE;
 				a->tvar = t;
+				a->strictTvar = strictFile;
 				if (tbounds.count(t)) a->tbound = tbounds[t];
 				alts.push_back(a);
 				continue;

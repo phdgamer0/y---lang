@@ -524,6 +524,13 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			return cr;
 	}
 	if (const GenericDecl *gd = gen::decl(name)) {
+		if (gd->priv && !inImported) {
+			err("private-name", "'" + name + "' is private in the module \"" + gd->importPath + "\"", c->line, c->col, name, "private")
+				.helps.push_back("a name under `#private:` is for the module's own code: use a public name, or move '" + name + "' above `#private:` in the module");
+			for (auto *a : c->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			return tInvalid();
+		}
 		VarInfo *plain = lookup(name);
 		if (!plain && !gd->isClass && gen::overloads(name).size() > 1)
 			return genericOverloadCall(c, gen::overloads(name), expected);
@@ -1030,6 +1037,11 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			return tInvalid();
 		}
 		TypeP r;
+		if (privateModuleName(*mod, m->method, ot->name.substr(5), m->line, m->col)) {
+			for (auto *a : m->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			return tInvalid();
+		}
 		if (m->object->type == ExprType::VAR) { // generics 4: `m.first(xs)` of a module imported in the namespace form: the instance is a function of this file
 			std::string qn = static_cast<VarExpr *>(m->object)->name + "." + m->method;
 			auto gds = gen::overloads(qn);
@@ -1043,6 +1055,20 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 				m->args = tmp.args;
 				m->typeArgs.clear();
 				m->res = tmp.res;
+				return gr;
+			}
+		}
+		if (m->object->type == ExprType::VAR) { // generics 4.1: `m.Stack[int]()` / `m.Stack()` (the type comes from the declaration): a generic class of the module, its instance is a class of this file
+			const GenericDecl *cg = gen::decl(m->method);
+			if (cg && cg->isClass && cg->imported && !cg->priv) {
+				std::vector<CopyMode> md;
+				CallExpr tmp(m->method, m->args, md);
+				tmp.line = m->line;
+				tmp.col = m->col;
+				tmp.typeArgs = m->typeArgs;
+				TypeP gr = genericCall(&tmp, *cg, expected);
+				m->args = tmp.args;
+				m->res = tmp.res; // the type arguments stay: a later pass of the checker reads them again
 				return gr;
 			}
 		}

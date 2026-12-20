@@ -4,6 +4,7 @@
 #include "ast.hpp"
 #include "diagnostics.hpp"
 #include "explain.hpp"
+#include "lexer.hpp"
 #include "strict_types.hpp"
 
 // `#mode=strict` (stage S1, docs/strict-mode-design.md): the syntactic checks over a parsed file. They need no
@@ -17,6 +18,9 @@ std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const
 
 // pragma problems (unknown mode, mode twice) as diagnostics, like the checks
 std::vector<Diagnostic> pragmaDiagnostics(const std::vector<LangError> &errors);
+
+// `#module` files: a main() in one, a `#module name` that is not the file name (file: the path of the file, for its name)
+std::vector<Diagnostic> moduleDiagnostics(const PragmaInfo &pragma, const std::vector<Stmt *> &program, const std::string &file);
 
 // the first diagnostic as an error to throw (an import of a strict module that fails its checks); the others are named in a note
 LangError strictToError(const std::vector<Diagnostic> &diags);

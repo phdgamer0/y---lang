@@ -322,6 +322,7 @@ static int fixCommand(const std::string &path, bool dryRun) {
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
 		parser.strictFile = pragma.strict;
+		parser.moduleFile = pragma.module;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd())
@@ -338,6 +339,7 @@ static int fixCommand(const std::string &path, bool dryRun) {
 			std::vector<std::string> known;
 			for (auto &kv : interp.env->vars)
 				known.push_back(kv.first);
+			lintModuleFile = pragma.module;
 			diags = lintProgram(program, known);
 			if (pragma.strict)
 				for (auto &d : strictCheck(program))
@@ -750,6 +752,9 @@ int main(int argc, char *argv[]) {
 					}
 				}
 			}
+			if (from.module)
+				throw ModuleError("this file was compiled from a module ('#module'): it cannot be run as a program", 0, 0)
+					.help("import the .ymm source from a program: `import \"" + n + "\"`");
 			VM vm;
 			Interpreter interp;
 			setupVM(vm, interp);
@@ -768,6 +773,7 @@ int main(int argc, char *argv[]) {
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
 		parser.strictFile = pragma.strict;
+		parser.moduleFile = pragma.module;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd()) {
@@ -780,12 +786,16 @@ int main(int argc, char *argv[]) {
 			diags.push_back(toDiagnostic(e, false));
 		for (const auto &e : parser.errors)
 			diags.push_back(toDiagnostic(e, false));
+		if (diags.empty())
+			for (auto &d : moduleDiagnostics(pragma, program, scriptArgs[0])) // `#module`: no main(), the name matches the file
+				diags.push_back(std::move(d));
 		bool parsed = diags.empty();
 		Interpreter interp;
 		if (parsed) {
 			std::vector<std::string> known;
 			for (auto &kv : interp.env->vars)
 				known.push_back(kv.first);
+			lintModuleFile = pragma.module;
 			for (auto &w : lintProgram(program, known))
 				diags.push_back(std::move(w));
 		}
@@ -841,6 +851,14 @@ int main(int argc, char *argv[]) {
 				report(true);
 				return 1;
 			}
+		}
+		if (pragma.module && !compileOnly) { // a module is imported, never run or built as a program (-c checks and compiles it)
+			LangError e = ModuleError(transpileToCpp ? "this file is a module ('#module'): it cannot be built as a program" : "this file is a module ('#module'): it cannot be run as a program",
+											  pragma.moduleLine, pragma.moduleCol);
+			e.help("import it from a program: `import \"" + std::filesystem::path(scriptArgs[0]).filename().string() + "\"`, then run or build that program");
+			diags.push_back(toDiagnostic(e, false));
+			report(true);
+			return 1;
 		}
 		int useVM;
 #ifdef VM_DEBUG_MODE
@@ -1158,6 +1176,7 @@ int main(int argc, char *argv[]) {
 			from.hash = hashSource(code);
 			from.release = releaseBuild;
 			from.strict = pragma.strict; // checked now; running the compiled file does not check again
+			from.module = pragma.module; // a compiled module is still a module: ymm refuses to run it
 			if (humanReadable)
 				saveAssembly(&chunk, buf, &from);
 			else

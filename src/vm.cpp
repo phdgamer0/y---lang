@@ -63,6 +63,19 @@ bool isMethodName(const string &name); // methods.cpp
 string removedFileName(const string &name); // stdlib/filestream.cpp: the snake_case name that replaced a PascalCase FileStream / file name, or ""
 
 // AttributeError with a "did you mean" over the fields and methods the object does have
+// `m.helper` where helper is a `#private:` name of the module m: say so instead of "no attribute"
+static void checkPrivateModuleMember(const Value &obj, const string &name, int line, int col) {
+	if (obj.type != ValueType::DICT || !static_cast<DictObject *>(obj.ref.get())->isModule)
+		return;
+	auto env = static_cast<DictObject *>(obj.ref.get())->moduleEnv.lock();
+	if (!env)
+		return;
+	for (auto &m : loadedModules)
+		if (m->env == env && m->privateNames.count(name))
+			throw ModuleError("'" + name + "' is private in the module '" + std::filesystem::path(m->file).filename().string() + "'", line, col)
+				.help("a name under `#private:` is for the module's own code; use a public name, or move '" + name + "' above `#private:` in the module");
+}
+
 static LangError noAttribute(const string &what, const string &name, ClassObject *cls, InstanceObject *inst, int line, int col) {
 	std::vector<string> names;
 	if (inst)
@@ -1384,6 +1397,8 @@ void VM::run(Chunk &chunk) {
 									}
 								}
 
+								if (!foundItem)
+									checkPrivateModuleMember(obj, name, line, col);
 								if (!foundItem && (obj.type == ValueType::INT || obj.type == ValueType::FLOAT || obj.type == ValueType::BOOL || obj.type == ValueType::BIGINT) &&
 									 name != "base" && name != "adress") { // numbers have no fields and only these two methods
 									LangError err = AttributeError(string(typeName(obj.type)) + "() has no attribute '" + name + "'", line, col);
@@ -1966,6 +1981,7 @@ void VM::run(Chunk &chunk) {
 										Parser parser(tokens);
 										parser.checkFallOff = !pragma.strict;
 										parser.strictFile = pragma.strict;
+										parser.moduleFile = pragma.module;
 										ByteCodeCompiler moduleCompiler(moduleChunk);
 										// the same strict parse as the main file: any lexer or syntax error stops the import
 										vector<Stmt *> moduleStmts;
@@ -1981,6 +1997,12 @@ void VM::run(Chunk &chunk) {
 										}
 										if (!parser.errors.empty())
 											throw parser.errors.front();
+										{
+											auto md = moduleDiagnostics(pragma, moduleStmts, info->file); // `#module`: no main(), the name is the file's
+											if (!md.empty())
+												throw strictToError(md);
+										}
+										info->privateNames = parser.privateNames;
 										if (pragma.strict) { // the same checker as for the main file; a strict module that fails it is not loaded
 											StrictOptions sopts;
 											sopts.file = info->file;
@@ -2030,7 +2052,8 @@ void VM::run(Chunk &chunk) {
 							if (mod->exportVal.type != ValueType::DICT) {
 								auto exportDict = std::make_shared<DictObject>();
 								for (const auto &key : mod->env->vars.orderedNames())
-									exportDict->items[Value::String(key)] = mod->env->vars.at(key).value;
+									if (!mod->privateNames.count(key))
+										exportDict->items[Value::String(key)] = mod->env->vars.at(key).value;
 								mod->exportVal = Value::Dict(exportDict->items);
 								auto *md = static_cast<DictObject *>(mod->exportVal.ref.get());
 								md->isModule = true;
@@ -2041,6 +2064,8 @@ void VM::run(Chunk &chunk) {
 							for (const auto &[key, var] : mod->env->vars) {
 								if (localImport)
 									break;
+								if (mod->privateNames.count(key))
+									continue; // `import * from` skips what the module keeps to itself
 								if (isStar && !globals->exists(key))
 									globals->set(key, var.value, var.isLocked, var.isConst);
 								else if (!isStar && var.isConst && !globals->exists(key) && std::find(symbols.begin(), symbols.end(), key) != symbols.end())
@@ -2082,6 +2107,9 @@ void VM::run(Chunk &chunk) {
 								stack.push_back(Value::None());
 							} else {
 								auto findVal = [&](std::string key) -> Value {
+									if (importedMod && importedMod->privateNames.count(key))
+										throw ModuleError("'" + key + "' is private in the module '" + libName + "'", line, col)
+											.help("a name under `#private:` is for the module's own code; import a public name, or move '" + key + "' above `#private:` in the module");
 									if (moduleResult.type == ValueType::DICT) {
 										auto *d = static_cast<DictObject *>(moduleResult.ref.get());
 										Value k = Value::String(key);
@@ -4864,7 +4892,8 @@ void VM::run(Chunk &chunk) {
 								stack.erase(stack.end() - 1 - argCount);
 								callSynced(callee, argCount, line, col);
 								shouldDispatch = true;
-							}
+							} else
+								checkPrivateModuleMember(receiver, methodName, line, col);
 						}
 
 						if (receiver.type == ValueType::INSTANCE ||

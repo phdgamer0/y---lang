@@ -960,7 +960,7 @@ struct Linter {
 		for (Stmt *s : program)
 			if (s && !anchor)
 				anchor = s;
-		if (!hasMain)
+		if (!hasMain && !lintModuleFile)
 			warn("missing-main", "this program has no main() function", anchor ? anchor->line : 1, anchor ? anchor->col : 1,
 				wrongCase.empty() ? "the program runs `define function main(): { ... }`; without it only the top-level declarations are executed"
 										: "'" + wrongCase + "' is not 'main': the name is lower case", "", wrongCase.empty() ? "" : wrongCase);

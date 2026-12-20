@@ -655,7 +655,7 @@ public:
 		}
 		return pre + "    " + call + ");\n";
 	}
-	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; };
+	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; std::set<std::string> privateNames; std::vector<std::string> keyNames; bool keysOk = true; };
 	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
 	std::map<std::string, int> modId;
 	std::map<const FuncStmt *, std::string> funcFile; // the functions and methods of imported modules -> the file name an error there shows
@@ -699,6 +699,9 @@ public:
 			ModInfo mi;
 			mi.path = lib;
 			mi.program = src->program;
+			mi.privateNames = src->privateNames;
+			mi.keyNames = src->keyNames;
+			mi.keysOk = src->keysOk;
 			mi.id = (int)mods.size();
 			modId[lib] = mi.id;
 			mods.push_back(mi);
@@ -11840,15 +11843,11 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 		auto add = [&](std::string n) {
 			size_t q = n.find("__ymod");
 			if (q != std::string::npos) n.resize(q);
+			if (mods[mit->second].privateNames.count(n)) return;
 			if (std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
 		};
-		for (Stmt *st : mods[mit->second].program) {
-			if (st->type == StmtType::LET) add(static_cast<LetStmt *>(st)->name);
-			else if (st->type == StmtType::FUNC) add(static_cast<FuncStmt *>(st)->name);
-			else if (st->type == StmtType::CLASS) add(static_cast<ClassStmt *>(st)->name);
-			else if (st->type == StmtType::IMPORT && static_cast<ImportStmt *>(st)->symbols.empty() && static_cast<ImportStmt *>(st)->libName.find_first_of("./\\") == std::string::npos) add(static_cast<ImportStmt *>(st)->libName);
-			else unsup("keys() of a module with this top-level statement", m->line, m->col);
-		}
+		if (!mods[mit->second].keysOk) unsup("keys() of a module with this top-level statement", m->line, m->col);
+		for (auto &kn : mods[mit->second].keyNames) add(kn);
 		if (!m->sty || kindOf(m->sty) != K::G) unsup("keys() of a module of this type", m->line, m->col);
 		std::string lit;
 		for (auto &n : names) lit += std::string(lit.empty() ? "" : ", ") + "ys::mkcell<std::string>(" + quote(n) + ")";
@@ -11885,6 +11884,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
 		std::vector<CopyMode> md;
 		CallExpr tmp(m->res->decl ? m->res->decl->name : m->method, m->args, md);
+		tmp.line = m->line;
+		tmp.col = m->col;
+		tmp.sty = m->sty;
+		tmp.res = m->res;
+		return callExpr(&tmp);
+	}
+	if (m->res && m->res->kind == Resolved::Constructor && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4.1: `m.Stack[int]()`: the instance of the module's generic class is a class of this file
+		std::vector<CopyMode> md;
+		CallExpr tmp(m->res->owner, m->args, md);
 		tmp.line = m->line;
 		tmp.col = m->col;
 		tmp.sty = m->sty;

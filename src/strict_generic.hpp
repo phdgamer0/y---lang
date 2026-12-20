@@ -7,6 +7,7 @@
 #include "ylang/strict_sigs.hpp"
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ struct GenericDecl {
 	std::string userName; // the name the program wrote
 	std::vector<std::string> tparams;
 	std::vector<std::shared_ptr<TypeSpec>> bounds; // per type parameter: its constraint or null (generics 2)
+	bool priv = false; // imported from a `#private:` name of the module: only the module's own instances may call it
 	bool imported = false; // declared in an imported module: its instances are made in the importing file (generics 2)
 	std::string importPath;
 	int importLine = 0, importCol = 0;
@@ -38,8 +40,9 @@ struct MethodInst {
 };
 namespace gen {
 // generics across import: registers the generic declarations of an imported module (`import first, Stack from "m.ymm"`); instances are made in this file
-void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path, const std::string &alias = ""); // alias: `import "m.ymm"` (the namespace form): the generic functions are called `m.f(...)`
+void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path, const std::string &alias = "", const std::set<std::string> *hide = nullptr); // alias: `import "m.ymm"` (the namespace form): the generic functions are called `m.f(...)`
 bool isImported(const std::string &generic);
+bool isImportedOrigin(const std::string &origin); // the name an instance carries (`first`) is that of an imported generic, also one registered as `m.first` (the namespace form)
 std::shared_ptr<void> save(); // the registry as it is (a module with generics of its own is checked in between)
 void restore(const std::shared_ptr<void> &saved);
 const MethodInst *requestMethod(const std::string &owner, const FuncStmt *generic, const std::vector<TypeP> &args); // null while it is pending

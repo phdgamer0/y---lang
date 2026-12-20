@@ -1,0 +1,9 @@
+error[S0060 module-main]: a module has no main()
+ --> bad_module_main.Y:5:1
+  |
+5 | define function main() -> None: { println("hi") }
+  | ^^^^^^
+  = help: main() belongs to the program that imports this module; rename it, or remove `#module` if this file is a program
+
+error: could not compile bad_module_main.Y (1 error)
+rc=1

@@ -65,6 +65,10 @@ const std::vector<LintInfo> &strictTable() {
 		{"ffi-call", "a call of an extern function that breaks its declaration (a variadic argument without a fixed-width type, an out-parameter that is not a variable)"},
 		{"read-guard-write", "a write through the guard of `RwLock.read()`: a read guard is a const view of the value (use write() to change it)"},
 		{"generic-variance", "an instance of a generic class used where another instance of the same class is wanted (`Box[Circle]` for `Box[Shape]`): generic classes are invariant"},
+		{"module-pragma", "a `#module` line that is malformed (only an optional name may follow) or written twice"},
+		{"module-main", "a `main()` in a `#module` file: a module is imported, a program has the main"},
+		{"module-name", "`#module name` where the name is not the file name"},
+		{"private-name", "a name under `#private:` of a module used by a file that imports it"},
 	};
 	return table;
 }
@@ -784,6 +788,36 @@ std::vector<Diagnostic> pragmaDiagnostics(const std::vector<LangError> &errors) 
 	std::vector<Diagnostic> r;
 	for (const auto &e : errors)
 		r.push_back(toDiagnostic(e, false));
+	return r;
+}
+
+std::vector<Diagnostic> moduleDiagnostics(const PragmaInfo &pragma, const std::vector<Stmt *> &program, const std::string &file) {
+	std::vector<Diagnostic> r;
+	if (!pragma.module)
+		return r;
+	auto add = [&](const char *kind, const std::string &title, int line, int col, const std::string &help) {
+		Diagnostic d;
+		d.kind = kind;
+		d.title = title;
+		d.line = line;
+		d.col = col;
+		d.helps.push_back(help);
+		r.push_back(d);
+	};
+	for (Stmt *s : program)
+		if (s && s->type == StmtType::FUNC && static_cast<FuncStmt *>(s)->name == "main")
+			add("module-main", "a module has no main()", s->line, s->col, "main() belongs to the program that imports this module; rename it, or remove `#module` if this file is a program");
+	if (!pragma.moduleName.empty()) {
+		std::string stem = file;
+		size_t slash = stem.find_last_of("/\\");
+		if (slash != std::string::npos)
+			stem = stem.substr(slash + 1);
+		if (stem.size() > 4 && stem.compare(stem.size() - 4, 4, ".ymm") == 0)
+			stem.resize(stem.size() - 4);
+		if (stem != pragma.moduleName)
+			add("module-name", "the module is named '" + pragma.moduleName + "' but the file is '" + stem + ".ymm'", pragma.moduleLine, pragma.moduleCol,
+				"importers use the file name: write `#module " + stem + "` or just `#module`");
+	}
 	return r;
 }
 

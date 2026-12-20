@@ -763,6 +763,8 @@ TypeP StrictTc::index(IndexExpr *e) {
 		}
 		const std::string &key = static_cast<StringExpr *>(e->index)->val;
 		auto &mod = mit->second;
+		if (mod && privateModuleName(*mod, key, base->name.substr(5), e->index->line, e->index->col))
+			return tInvalid();
 		if (mod->globals.count(key))
 			return mod->globals[key];
 		if (mod->funcs.count(key) && mod->funcs[key].size() == 1)
@@ -876,6 +878,8 @@ TypeP StrictTc::get(GetExpr *g) {
 		auto mit = modules.find(ot->name.substr(5));
 		auto mod = mit == modules.end() ? nullptr : mit->second;
 		if (!mod)
+			return tInvalid();
+		if (privateModuleName(*mod, g->name, ot->name.substr(5), g->line, g->col))
 			return tInvalid();
 		if (mod->globals.count(g->name))
 			return mod->globals[g->name];

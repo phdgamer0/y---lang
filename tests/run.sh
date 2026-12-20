@@ -22,6 +22,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$here"/*.ymm "$work"/
 cp -r "$here/macros_data" "$work"/ # files the macro tests paste (<<import>>) or engrave
+cp -r "$here/modules_data" "$work"/ # the modules the module_* tests import (docs/modules.md)
 for n in ${YMM_TEST_SKIP:-}; do rm -f "$work/$n.ymm"; done # programs a platform cannot run (the MSVC CI job lists them with the reason)
 cd "$work"
 
@@ -40,7 +41,7 @@ one() {
 	f=$1 name=${1%.ymm}
 	mkdir -p "$work/t/$name" && cd "$work/t/$name" || { echo FAIL; return; }
 	cp -l "$work"/*.ymm . 2>/dev/null || cp "$work"/*.ymm . # helper modules sit next to the tests
-	cp -r "$work/macros_data" .
+	cp -r "$work/macros_data" "$work/modules_data" .
 	out="$(run "$f" | norm)"
 	if [ $update = 1 ]; then
 		printf '%s\n' "$out" > "$here/$name.expected"
@@ -130,6 +131,32 @@ if [ -n "$($to "$ymm" --quiet "$impd/sub/prog.ymm" 2>&1 >/dev/null </dev/null)" 
 	echo "FAIL driver: the finished line should go to stderr, and --quiet / YMM_QUIET should drop it"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
 rm -rf "$impd"
+# `#module` files (docs/modules.md): checked and compiled on their own, never run or built as a program
+modd="$(mktemp -d)"
+cp "$here/modules_data/mod_geo.ymm" "$modd/mod_geo.ymm"
+printf '#module\ndefine function main(): { }\n' > "$modd/mainmod.ymm"
+printf '#module other\n#public:\ndefine function f(): { return 1 }\n' > "$modd/wrongname.ymm"
+printf '#public:\ndefine function f(): { return 1 }\n' > "$modd/plainsec.ymm"
+printf '#module\n#module\n' > "$modd/twice.ymm"
+mrun="$(cd "$modd" && $to "$ymm" mod_geo.ymm 2>&1 </dev/null; echo "rc=$?")"
+if ! printf '%s' "$mrun" | grep -q "cannot be run as a program" || printf '%s' "$mrun" | grep -q "rc=0"; then
+	echo "FAIL modules: running a #module file should be refused"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+if ! (cd "$modd" && $to "$ymm" -c mod_geo.ymm >/dev/null 2>&1 </dev/null) || [ ! -f "$modd/mod_geo.ymc" ]; then
+	echo "FAIL modules: -c should compile a #module file"; fail=$((fail + 1))
+elif ! (cd "$modd" && $to "$ymm" mod_geo.ymc 2>&1 </dev/null | grep -q "compiled from a module"); then
+	echo "FAIL modules: a compiled module should not run"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+for pair in "mainmod:a module has no main()" "wrongname:is named 'other'" "plainsec:need a '#module' file" "twice:already marked"; do
+	if ! (cd "$modd" && $to "$ymm" "${pair%%:*}.ymm" 2>&1 </dev/null | grep -q "${pair#*:}"); then
+		echo "FAIL modules: ${pair%%:*}.ymm should report '${pair#*:}'"; fail=$((fail + 1))
+	else pass=$((pass + 1)); fi
+done
+if [ -z "${YMM_NO_TRANSPILE:-}" ] && command -v g++ >/dev/null 2>&1; then
+	if (cd "$modd" && $to "$ymm" -t mod_geo.ymm 2>&1 </dev/null | grep -q "cannot be built as a program") && ! (cd "$modd" && $to "$ymm" -t mod_geo.ymm >/dev/null 2>&1 </dev/null); then pass=$((pass + 1))
+	else echo "FAIL modules: -t should refuse a #module file"; fail=$((fail + 1)); fi
+fi
+rm -rf "$modd"
 # D172: System.stdin with input piped in (the programs of tests/*.ymm run with an empty stdin)
 if [ "$(printf 'first\nsecond\nthird\nfourth\n' | $to "$ymm" --quiet "$here/stdin_streams/std_streams_in.ymm" 2>&1; echo "rc=$?")" != "$(cat "$here/stdin_streams/std_streams_in.expected")" ]; then
 	echo "FAIL driver: System.stdin with piped input differs from stdin_streams/std_streams_in.expected"; fail=$((fail + 1))

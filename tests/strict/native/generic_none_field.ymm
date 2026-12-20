@@ -1,0 +1,23 @@
+#mode=strict
+~ generics 4.1: a T field whose first value is None keeps its type open on the VM too (it locked to None before)
+define class Box[T]: {
+   #public:
+   define function __construct__(x: T) -> object: { let self.value: T = x }
+   define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b: Box[int | None] = Box(None)
+   println(b.get())
+   b.value = 5
+   println(b.value, b.get())
+   b.value = None
+   println(b.get())
+   let f: Box[float | None] = Box(None)
+   f.value = 1.5
+   println(f.value)
+   let s := Box[str | None](None)
+   s.value = "ok"
+   println(s.value)
+}

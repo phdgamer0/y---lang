@@ -1,0 +1,18 @@
+#mode=strict
+import "modules_g41/gstack.ymm"
+
+define function fill(s: gstack.Stack[int], const n: int) -> None: {
+   for const i in 0..n do: { s.push(i * 10) }
+}
+define function main() -> None: {
+   let s: gstack.Stack[int] = gstack.Stack()
+   fill(s, 3)
+   let t := gstack.Stack[str]()
+   t.push("a")
+   t.push("b")
+   let u: gstack.Stack[float] = gstack.Stack[float]()
+   u.push(1.5)
+   println(s.pop(), s.size(), t.pop(), t.size(), u.pop())
+   println(gstack.first([7, 8]), gstack.tagged(5), gstack.tagged("x"), gstack.LIMIT)
+   println(gstack.keys())
+}

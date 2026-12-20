@@ -106,7 +106,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					int nameIdx = chunk->addConstant(Value::String(propName));
 					emitWidePrefix(nameIdx, let->line, let->col);
 					emitByte(OpCode::OP_CLASS_FIELD, let->line, let->col);
-					chunk->write((uint8_t)((uint8_t)(let->accessExplicit ? let->access : access) | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0)), let->line, let->col);
+					chunk->write((uint8_t)((uint8_t)(let->accessExplicit ? let->access : access) | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty() && !let->spec->strictTvar)) ? 8 : 0)), let->line, let->col);
 					chunk->write((uint8_t)(nameIdx & 0xff), let->line, let->col);
 				} else if (stmt->type == StmtType::MULTI_LET) {
 					auto mlet = static_cast<MultiLetStmt *>(stmt);
@@ -326,11 +326,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 								Parser parser(tokens);
 								while (!parser.isAtEnd())
 									if (Stmt *st = parser.parseStmtRecovering()) {
-										if (st->type == StmtType::FUNC)
+										auto pub = [&](const std::string &nm) { return !parser.privateNames.count(nm); }; // `import *` leaves out the `#private:` names
+										if (st->type == StmtType::FUNC && pub(static_cast<FuncStmt *>(st)->name))
 											interp->env->set(static_cast<FuncStmt *>(st)->name, Value::NoType(), false);
-										else if (st->type == StmtType::CLASS)
+										else if (st->type == StmtType::CLASS && pub(static_cast<ClassStmt *>(st)->name))
 											interp->env->set(static_cast<ClassStmt *>(st)->name, Value::NoType(), false);
-										else if (st->type == StmtType::LET)
+										else if (st->type == StmtType::LET && pub(static_cast<LetStmt *>(st)->name))
 											interp->env->set(static_cast<LetStmt *>(st)->name, Value::NoType(), false);
 									}
 							} catch (...) {
@@ -368,7 +369,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitIdentifier(OpCode::OP_SET_PROPERTY, propName, let->line, let->col);
 			// access of the section the declaration sits in unless tagged; 4 const, 8 locked, 16 = declaration
 			AccessLevel declAccess = let->accessExplicit ? let->access : sectionAccess;
-			chunk->write((uint8_t)((uint8_t)declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0) | 16), let->line, let->col);
+			chunk->write((uint8_t)((uint8_t)declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty() && !let->spec->strictTvar)) ? 8 : 0) | 16), let->line, let->col);
 			emitByte(OpCode::OP_POP, let->line, let->col);
 			break;
 		}

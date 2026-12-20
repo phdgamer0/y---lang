@@ -1,0 +1,5 @@
+#mode=strict
+#module
+~ a module has no main()
+#public:
+define function main() -> None: { println("hi") }
