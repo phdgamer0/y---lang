@@ -1,4 +1,4 @@
-# Generics (versions 1 to 4)
+# Generics (versions 1 to 4.1)
 
 A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
 
@@ -208,7 +208,7 @@ println(mod_generics.first([3, 4]), mod_generics.twice(2.5), mod_generics.first[
 import loud from "mod_gen_helper.ymm"           ~ loud calls shout() of its module: the instance finds it there
 ```
 
-* **Namespace form**: `m.first(xs)` and `m.first[float](xs)` infer, check and instantiate like a named import; the instance is a function of the importing file (`m_first_int` natively; `m.first[int]` in messages) and a call is the ordinary call of that instance. The VM runs the erased original through the module object as before. Overloaded generic functions of the module work (`m.show(...)`). Generic classes of the module are still named, not qualified: `import Stack from "m.ymm"` (a type `m.Stack[int]` is not offered; the class names of a namespace-imported module are file-wide like those of a named import).
+* **Namespace form**: `m.first(xs)` and `m.first[float](xs)` infer, check and instantiate like a named import; the instance is a function of the importing file (`m_first_int` natively; `m.first[int]` in messages) and a call is the ordinary call of that instance. The VM runs the erased original through the module object as before. Overloaded generic functions of the module work (`m.show(...)`). Generic classes of the module: `m.Stack[int]` as a type and a constructor since version 4.1 (see below); the bare `Stack` still works (class names of a namespace-imported module are file-wide like those of a named import).
 * **Helper functions**: an instance is the module's code, so a name of the module's top level resolves in the module before the importing file's own: an instance of `loud` calls the module's `shout` even when the importing file defines another `shout`, and needs no `import shout`. The helper is visible to instances only: the importing file's own code still needs the import. Not yet: a helper *class* the importer did not import, and a generic of the module called by another generic of the module through the namespace form (qualified names are not visible inside the module's code): both stay the one S0046 at the `import` line, with the name.
 * Cost: none at run time; the checker loads the module's function table once per import.
 
@@ -220,6 +220,34 @@ A generic call whose result is the very string or list of a collection and is ke
 
 The program sees the name it wrote everywhere at run time: `__class_name__` (also `Box[int].__class_name__`), `<Box instance>`, error messages and the names of generic methods (`map`, never `map_str`). Reflection tables (`__function_names__`, `__function_count__`) list a generic method once under the name written, for every instance, whether or not that instance made one; the native backend now gives the same text as the VM. Compile-time messages print the source form `Stack[int]`. The VM cannot print `Stack[int]` at run time (it has no type arguments), so run-time text is `Stack` on both.
 
+## Version 4.1
+
+Everything here is decided by the checker; the VM runs the same erased code and gets no slower (`tests/bench` before and after: within noise).
+
+### Generic classes through the namespace import
+
+```
+import "gstack.ymm"                              ~ gstack.ymm (a #module file): define class Stack[T]: { ... }
+define function fill(s: gstack.Stack[int]) -> None: { s.push(1) }
+let s: gstack.Stack[int] = gstack.Stack()        ~ T from the declared type
+let t := gstack.Stack[str]()                     ~ or written
+```
+
+`m.Stack[int]` is a type wherever a type is written; `m.Stack[int](args)` and `m.Stack(args)` construct it, in the checker, on the VM (the type arguments are erased, the call is the module's `m.Stack(args)`) and natively (the instance `Stack_int` is a class of the importing file, made from the module's code). The bare name `Stack` still works for a namespace import (class names of a generic module are file-wide, as for a named import); it is kept because the book (4.5.18) and `generic_namespace`-style programs write it, and it is no longer needed. Helper functions of the module now resolve for an instance in the namespace form too (`m.tagged(5)` calling the module's `tag()`; before, only the named import found the helper). A `#private:` generic of the module is called by instances of the module's public generics and refused (S0062) in the importer's own code. See `docs/modules.md`.
+
+### A `T` field that starts as `None`
+
+```
+let b: Box[int | None] = Box(None)
+b.value = 5            ~ a TypeError on the VM before 4.1 ("locked field 'value': it holds None"), native always worked
+```
+
+A field typed `T` in a `#mode=strict` file is no longer locked to the type of its first value on the VM: the parser marks the type parameter in strict files (`TypeSpec::strictTvar`) and the compiler does not set the "locked" bit of a field declared `let self.value: T = x`. The checker already enforces `T` statically, so the lock only ever blocked correct programs. Cost: none at run time (one bit at compile time); dynamic files (no pragma) keep the lock. This also settles the `Box[float | None](None)` case of version 4.
+
+### 5a is still open
+
+A generic call whose result is the element itself and is kept as a list element, receiver, index base or returned call (`first(xs).append(3)`, `[first(xs), 1]`) is still refused by the strict native backend (it falls back to the old one). The design for the cell-returning instance is in "v4 decisions" and in `report.md` "Generics v4.1 and modules (D178)"; it was not built in this round.
+
 ## Errors
 
 | code | kind | when |
@@ -230,6 +258,7 @@ The program sees the name it wrote everywhere at run time: `__class_name__` (als
 | S0045 | generic-narrow | a test on a `T` value that is not a type test the checker can read (collections, fixed-width types and downcasts are accepted since version 4) |
 | S0046 | generic-unsupported | an overload of a generic that the VM could not tell apart from it, a generic class defined twice, a nested generic function, several generic functions behind one function value, a generic function as a value without type arguments, an instantiation that never ends (`f[T]` calling `f[list[T]]`), an imported generic that needs a name its importer does not have |
 | S0047 | generic-bound | a type argument that does not satisfy the constraint of its type parameter (a type, a class, or `has` operators), an unknown name in `has` |
+| S0062 | private-name | (modules) a `#private:` name of a module used by the importing file, also a private generic |
 | S0058 | generic-variance | an instance of a generic class where another instance of the same class is wanted (`Box[Circle]` for `Box[Shape]`) |
 
 A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with the hint to write the type argument. `ymm explain S0043` has the long text.
@@ -280,3 +309,10 @@ A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with 
 6. Namespace-form imports reach generic functions (`m.f(xs)`); helper functions of the module resolve in the module for an instance. Helper classes and namespaced generic classes are not done.
 7. Reflection tables and `__class_name__` agree on both backends: the program's own names (`Box`, `map`), a generic method listed once whether or not an instance exists; `__function_count__` is native now (the other count and name tables are still VM-only and keep the program on the old backend instead of producing invalid C++).
 8. 5a (kept generic results the VM shares) is not done: two ways exist and both change an observable: return the element cell from the instance (an extra function per instance), or make the VM copy a generic result at the kept use. Owner: which?
+
+## v4.1 decisions (for the owner)
+
+1. `m.Stack[int]` is a type and a constructor through the namespace import; the bare `Stack` of a namespace import is kept (book 4.5.18 and `tests/strict/native/generic_namespace.ymm`-style programs use it). Removing it is a later, breaking, one-line change in `gen::addImported` (register classes under `m.Stack` only).
+2. A `T` field is not type-locked on the VM in strict files. A dynamic file keeps the lock (it has no checker to replace it).
+3. 5a (kept generic results the VM shares) is open: return the element cell from the instance (one extra C++ function per instance, or one function returning a cell and a dereference at ordinary uses) needs a cell-aware `handle()`, receiver and index-base path in `strict_emit.cpp`; not built.
+
