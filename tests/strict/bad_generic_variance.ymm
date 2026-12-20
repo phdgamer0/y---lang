@@ -1,0 +1,32 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: float) -> object: { super().__construct__("circle")
+         let self.r: float = r }
+   #protected:
+   #private:
+}
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.item: T = x }
+   #protected:
+   #private:
+}
+define function show(const b: Box[Shape]) -> str: { return b.item.name }
+define function show_any[S: Shape](const b: Box[S]) -> str: { return b.item.name }
+define function main() -> None: {
+   let c := Box[Circle](Circle(1.0))
+   println(show_any(c))
+   let ok: Box[Shape] = Box(Circle(2.0))
+   println(show(ok))
+   println(show(Box(Circle(3.0))))
+   println(show(c))
+   let back: Box[Circle] = ok
+   println(back.item.name)
+}

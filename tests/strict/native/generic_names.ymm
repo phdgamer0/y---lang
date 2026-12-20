@@ -1,0 +1,24 @@
+#mode=strict
+~ generics 4: reflection and names of generic instances read the same on the VM and natively
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function map[U](const f: function[(T) -> U]) -> Box[U]: { return Box[U](f(self.value)) }
+      define function show[U](const u: U) -> str: { return string(u) + string(self.value) }
+      define function plain() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define function to_str(const n: int) -> str: { return string(n) }
+define function main() -> None: {
+   let b := Box(3)
+   println(b.__class_name__)
+   println(b.__function_names__)
+   println(b.__function_count__)
+   println(b.map(to_str).__class_name__, b.map(to_str).__function_names__)
+   let c := Box("s")
+   println(c.__function_names__, c.__function_count__)
+   println(c.show(1), b.show("k"), b.show(2.5))
+   println(b, c)
+   println(typeof(b), Box[int].__class_name__)
+}

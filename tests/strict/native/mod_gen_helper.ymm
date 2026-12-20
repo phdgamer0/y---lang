@@ -1,0 +1,13 @@
+#mode=strict
+~ a strict module whose generics call helpers of the module that an importer does not import
+define function shout(const s: str) -> str: { return s + "!" }
+define function twice_int(const n: int) -> int: { return n * 2 }
+define class Tagged[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function label() -> str: { return shout(string(self.value)) }
+      define function doubled() -> int: { return twice_int(3) }
+   #protected:
+   #private:
+}
+define function loud[T](const x: T) -> str: { return shout(string(x)) + shout("end") }

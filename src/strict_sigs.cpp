@@ -110,8 +110,25 @@ TypeP tVarBound(const std::string &n, const std::vector<TypeP> &allowed) {
 	t.args = allowed;
 	return intern(t);
 }
+// generics 4: `[T: has __plus__ and __less__]`: the operator methods are kept as marker types `has:__plus__` in the args of the type parameter
+TypeP tVarHas(const std::string &n, const std::vector<std::string> &names) {
+	if (names.empty()) return tVar(n);
+	SType t;
+	t.k = TK::Var;
+	t.name = n;
+	for (auto &m : names) t.args.push_back(tAny("has:" + m));
+	return intern(t);
+}
+std::vector<std::string> varHas(TypeP v) {
+	std::vector<std::string> r;
+	if (v && v->k == TK::Var)
+		for (TypeP a : v->args)
+			if (a->k == TK::Any && a->name.compare(0, 4, "has:") == 0) r.push_back(a->name.substr(4));
+	return r;
+}
 TypeP varBound(TypeP v) { // the type every value of a constrained type parameter has (null when there is no constraint)
 	if (!v || v->k != TK::Var || v->args.empty()) return nullptr;
+	if (v->args[0]->k == TK::Any && v->args[0]->name.compare(0, 4, "has:") == 0) return nullptr; // an operator constraint is no type
 	return v->args.size() == 1 ? v->args[0] : tUnion(v->args);
 }
 TypeP tClass(const std::string &n) {

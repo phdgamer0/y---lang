@@ -1572,3 +1572,12 @@ Open, in the order the owner ruled (concurrency 1.1 rulings, 2026-12-20):
 * **Windows**: fibers (`CreateFiber`, `SwitchToFiber`) for the switch and `WaitForMultipleObjects` / waitable timers for the waits behind the `YS_CTX_*` / `YS_IO_*` switches in `include/ylang/task_platform.hpp`; `ymm -t` refuses concurrency there until then.
 * arm64 and macOS need a CI run (`tests/native_rt/run.sh`, `tests/concurrency/run.sh --native`): the code was written without a machine of either kind.
 * `RwLock.try_read/try_write` natively (a `T | None` result needs the strict backend's optional of a handle value), native `Task.map` of a `list[str]` result, `Task.each/map/fold` over `list[str]` items, `RwLock[T]` of a dict or object.
+## Generics v4
+
+Branch `generics/v4`, user text `docs/generics.md` ("Version 4", "v4 decisions"), report entry "Generics v4 (D174)".
+
+- Code: `src/strict_generic.cpp` (`has` operator constraints: `hasMissing`, `hasOperation`; test narrowing in `genericTestType` / `decideTest`; `withoutGenericMethods` records `erasedMethods`), `src/strict_calls.cpp` (`widenErased`, variance message, namespace generic calls), `src/strict_types.cpp` (field `viaTvar`, `has` in `resolveSpec`, `hiddenFuncs` for helper functions, `mismatch` variance), `src/strict_expr.cpp`, `src/parser.cpp` (`parseTypeBound`, namespace-import probe), `src/transpiler/strict_emit.cpp` (names through `dn`, `__function_count__`, namespace call), `src/yrun.cpp` (`hasGenerics` also for the namespace form).
+- New code S0058 generic-variance (positional table in `src/strict_check.cpp`, text in `src/explain_text.cpp`); S0045 now only for tests the checker cannot read.
+- Tests: `ok_generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper`, `bad_generic_has` / `_variance`, native twins `generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper` (module `mod_gen_helper.ymm`); `bad_generic_narrow.expected` changed (the collection and downcast cases are accepted).
+- Perf: only the checker and the emitter changed; the VM and the compiler are untouched (see the numbers in the final report of the task).
+- Not done: see the report entry (5a, helper classes, namespaced generic classes as types).

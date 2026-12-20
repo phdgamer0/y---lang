@@ -32,6 +32,8 @@ TypeP tClassArgs(const std::string &name, const std::vector<TypeP> &args); // ta
 TypeP tVar(const std::string &name); // a type parameter of a generic declaration
 TypeP tVarBound(const std::string &name, const std::vector<TypeP> &allowed); // ... with a constraint (generics 2)
 TypeP varBound(TypeP v); // the constraint as one type, or null
+TypeP tVarHas(const std::string &name, const std::vector<std::string> &has); // `[T: has __plus__]` (generics 4)
+std::vector<std::string> varHas(TypeP v); // the operator methods a type parameter is declared to have
 extern std::string (*gStrictClassDisplay)(const std::string &name); // an instance of a generic class is named `Stack_int`: shown as `Stack[int]`
 TypeP tClassObj(const std::string &name);
 TypeP tEnum(const std::string &name);	// a member of enum `name`

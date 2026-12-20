@@ -84,6 +84,7 @@ class Parser {
 	void parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest);
 	Stmt *parseForStep();
 	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true, bool elemConst = false);
+	std::shared_ptr<TypeSpec> parseTypeBound(); // generics 4: `T: int | float`, `T: Shape`, `T: has __plus__ and __less__`
 	ValueType typeNameToValueType(const string &t, const Token &at);
 	Stmt *parseStmt();
 	Stmt *parseSelect(); // `select: { when ch.recv() as x: {...} when ch.send(v): {...} after 2.5: {...} else: {...} }` (concurrency)

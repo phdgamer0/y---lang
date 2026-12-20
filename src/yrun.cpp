@@ -928,7 +928,7 @@ int main(int argc, char *argv[]) {
 					bool hasGenerics = false;
 					for (Stmt *t : program)
 						if (t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()))) hasGenerics = true;
-						else if (t && t->type == StmtType::IMPORT && !static_cast<ImportStmt *>(t)->symbols.empty() && static_cast<ImportStmt *>(t)->libName.find(".ymm") != std::string::npos) hasGenerics = true; // generics may come in from a module
+						else if (t && t->type == StmtType::IMPORT && static_cast<ImportStmt *>(t)->libName.find(".ymm") != std::string::npos) hasGenerics = true; // also the namespace form (generics 4) // generics may come in from a module
 						else if (t && t->type == StmtType::CLASS) // a method with type parameters of its own
 							for (auto *body : {&static_cast<ClassStmt *>(t)->publicBody, &static_cast<ClassStmt *>(t)->privateBody, &static_cast<ClassStmt *>(t)->protectedBody})
 								for (Stmt *m : *body)

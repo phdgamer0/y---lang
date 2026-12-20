@@ -34,6 +34,7 @@ struct FieldInfo {
 	AccessLevel access = AccessLevel::PUBLIC;
 	bool isConst = false, isStatic = false;
 	int line = 0;
+	bool viaTvar = false; // generics 4: declared with a type that came from a type parameter of an instance (the VM keeps the declared `T` erased)
 };
 struct ClassData {
 	std::string name;
@@ -104,6 +105,8 @@ struct FnCtx {
 	std::vector<TypeP> *retCollect = nullptr; // a spawn body without `-> T`: the types of its `return` values
 };
 
+bool hasOpKnown(const std::string &name); // generics 4: an operator method a `has` constraint may name
+const char *opText(TokenType op); // the operator as written (generics 4 messages)
 struct StrictTc {
 	std::vector<Diagnostic> out;
 	std::string file;
@@ -158,6 +161,7 @@ struct StrictTc {
 	void push();
 	void pop();
 	VarInfo *lookup(const std::string &n);
+	std::map<std::string, VarInfo> hiddenFuncs; // generics 4: the functions of an imported module that its generics may call, visible only while an instance of an imported generic is checked
 	// closures: the variables a capture list takes from the scope around (typed like the original); declared as locals of the function that captures
 	std::vector<std::pair<std::string, VarInfo>> captureVars(const std::vector<CaptureSpec> &caps, const std::vector<ParamSpec> &params, std::vector<Stmt *> &body, int line, int col);
 	std::vector<std::pair<std::string, VarInfo>> pendingCaptures;
@@ -238,6 +242,9 @@ struct StrictTc {
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case (a `when ch.recv() as x` binding)
 	TypeP call(CallExpr *c, TypeP expected);
 	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report);
+	bool widenErased(Expr *&val, TypeP target); // generics 4: an int (or a literal collection of ints) stored where an instance's `T` is float: the VM keeps the int, so convert here
+	bool hasMissing(TypeP targ, const std::vector<std::string> &has, std::string &missing); // generics 4: the first operator method of `has` the type lacks (false: all there)
+	TypeP hasOperation(TokenType op, TypeP L, TypeP R, BinExpr *at, bool report); // generics 4: `a + b` on type parameters with `has`; null when not such an operand pair
 	bool checkBoundsOf(const std::string &gname, const std::vector<std::string> &tparams, const std::vector<std::shared_ptr<TypeSpec>> &bounds, const std::vector<TypeP> &targs, int line, int col);
 	TypeP genericMethodCall(MethodCallExpr *m, const std::string &cls, const std::vector<std::shared_ptr<FuncInfo>> &cands, TypeP expected, const std::string &shown, int kind);
 	TypeP genericCall(CallExpr *c, const GenericDecl &g, TypeP expected);

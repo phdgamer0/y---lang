@@ -1,0 +1,10 @@
+Box
+{"public" : ["__construct__", "map", "plain", "show"], "private" : [], "protected" : []}
+4
+Box {"public" : ["__construct__", "map", "plain", "show"], "private" : [], "protected" : []}
+{"public" : ["__construct__", "map", "plain", "show"], "private" : [], "protected" : []} 4
+1s k3 2.53
+<Box instance> <Box instance>
+instance Box
+Program finished successfully in X seconds with code 0
+rc=0
