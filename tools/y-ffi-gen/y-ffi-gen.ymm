@@ -3,7 +3,7 @@
   y-ffi-gen: turns a C header into y-- extern declarations (docs/ffi.md, "Generating declarations").
 
   usage: ymm tools/y-ffi-gen/y-ffi-gen.ymm -- <header.h | <system.h>> --lib <name> [--prefix X] [--only REGEX]
-                                              [-I dir]... [-D NAME[=value]]... [-o out.ymm] [--cc compiler]
+                                              [-I dir]... [-D NAME[=value]]... [-o out.ymm] [--cc compiler] [--dynamic]
 
   It runs the C preprocessor (cc -E -dD), reads the declaration subset of C with a hand written tokenizer and a
   recursive descent parser, and prints one .ymm file: the extern structs, one extern "lib" block and the constants.
@@ -74,6 +74,14 @@ define function shq(const s: str) -> str: {
 ~ The tool has no stderr stream in y--, so diagnostics go through the shell.
 define function eprintln(msg: str) -> None: {
    Os.Console("printf '%s\\n' " + shq(msg) + " 1>&2")
+}
+
+~ Parameter and field names: C reserves a leading double underscore for system headers (__x), y-- has no use for it.
+define function paramIdent(const name: str) -> str: {
+   let at : int = 0
+   while at < length(name) - 1 and name[at] === "_" do: { at += 1 }
+   if at > 0 and isIdStart(name[at]) and name[at] !== "_": { return safeIdent(name[at:]) }
+   return safeIdent(name)
 }
 
 define function safeIdent(name: str) -> str: {
@@ -570,6 +578,7 @@ define class Item: {
          let self.file : int = file
          let self.type : CType | None = None
          let self.why : str = ""
+         let self.symbol : str = ""
       }
    #protected:
    #private:
@@ -613,6 +622,7 @@ define class Parser: {
          let self.items : list[Item] = []
          let self.attrPacked : bool = false
          let self.attrAlign : int = 0
+         let self.asmLabel : str = ""
       }
 
       define function cur() -> Tok: {
@@ -685,7 +695,18 @@ define class Parser: {
             }
             elif w === "__asm__" or w === "__asm" or w === "asm" or w === "_Alignas" or w === "__declspec": {
                self.pos += 1
+               let const open : int = self.pos
                if self.isP("("): { self.skipGroup("(", ")") }
+               if w !== "_Alignas" and w !== "__declspec": {
+                  ~ an asm label renames the symbol: int f(void) __asm__("g");  (strings next to each other are joined)
+                  let label : str = ""
+                  let k : int = open
+                  while k < self.pos do: {
+                     if self.toks[k].kind === "str": { label += self.toks[k].text[1:length(self.toks[k].text) - 1] }
+                     k += 1
+                  }
+                  if label !== "": { self.asmLabel = label }
+               }
             }
             elif w === "__extension__": { self.pos += 1 }
             else: { break }
@@ -792,6 +813,8 @@ define class Parser: {
             self.pos += 1
          }
          self.skipAttrs()
+         let const packedBefore : bool = self.attrPacked
+         let alignBefore : int = self.attrAlign
          if kw === "enum": {
             if self.accept("{"): { return self.parseEnumBody(tag, file) }
             if tag is in self.enumTags: { return self.enumTags[tag] }
@@ -815,8 +838,9 @@ define class Parser: {
             self.attrPacked = false
             self.attrAlign = 0
             self.skipAttrs()
-            if self.attrPacked: { st.pack = 1 }
+            if self.attrPacked or packedBefore: { st.pack = 1 }
             if self.attrAlign > 0: { st.align = self.attrAlign }
+            elif alignBefore > 0: { st.align = alignBefore }
             if tag === "" or key === "": { self.structs.append(st) }
             elif length(self.structs) === 0 or self.structs[length(self.structs) - 1] !== st: { self.structs.append(st) }
          }
@@ -1021,6 +1045,7 @@ define class Parser: {
          let spec : Spec = self.parseSpecifiers()
          if self.accept(";"): { return }
          while true do: {
+            self.asmLabel = ""
             let d : Declarator = self.parseDeclarator(spec.base)
             self.skipAttrs()
             if spec.isTypedef: {
@@ -1034,6 +1059,7 @@ define class Parser: {
                }
                let it : Item = Item(d.name, file)
                it.type = d.type
+               it.symbol = self.asmLabel
                self.items.append(it)
             }
             else: {
@@ -1075,11 +1101,11 @@ define class Parser: {
                let const file : int = self.toks[start].file
                let shown : list[str] = []
                let k : int = start
-               while k < length(self.toks) and k < start + 10 and self.toks[k].kind !== "eof" do: {
+               while k < length(self.toks) and k < start + 12 and self.toks[k].kind !== "eof" and self.toks[k].text !== ";" do: {
                   shown.append(self.toks[k].text)
                   k += 1
                }
-               self.noteSkip("", file, f"`{shown.join(' ')} ...`: {e.message}")
+               self.noteSkip("", file, f"\"{shown.join(' ')}\": {e.message}")
                self.resync(start)
                if self.pos <= start: { self.pos = start + 1 }
             }
@@ -1104,6 +1130,7 @@ define class Options: {
          let self.defines : list[str] = []
          let self.output : str = ""
          let self.cc : str = ""
+         let self.dynamic : bool = false
       }
    #protected:
    #private:
@@ -1120,6 +1147,7 @@ define class Gen: {
          let self.notes : list[str] = []
          let self.emittedNames : set[str] = set()
          let self.constLines : list[str] = []
+         let self.handles : list[CStruct] = []
       }
 
       define function wanted(name: str, file: int) -> bool: {
@@ -1165,7 +1193,7 @@ define class Gen: {
          let why : str = st.bad
          let body : list[str] = []
          if why === "": {
-            for const f in st.fields do: {
+            for f in st.fields do: {
                try: { body.append(f"   {safeIdent(f.name)}: {self.ytype(f.type, 'field')}") }
                catch SkipError as e do: {
                   why = f"field {f.name}: {e.message}"
@@ -1241,7 +1269,10 @@ define class Gen: {
                return "str"
             }
             if ctx === "result": {
-               if not tg.qualConst: { self.note("char * result: copied as str; if the caller must free it use owned_str free \"fn\"") }
+               if not tg.qualConst: {
+                  self.note("char * result: may be NULL (str | None); copied at once; if the caller must free it use owned_str free \"fn\"")
+                  return "str | None"
+               }
                return "str"
             }
             return "ptr"
@@ -1266,7 +1297,7 @@ define class Gen: {
          }
          let st : CStruct | None = tg.st
          if tg.kind === "struct" and st is not None: {
-            if self.emitStruct(st) === "full": {
+            if self.emitStruct(st) === "full" and st is not in self.handles: {
                self.note("struct pointer: taken as @Struct (a temporary copy stored back); use ptr[Struct] when the library keeps the pointer")
                return f"@{st.name}"
             }
@@ -1278,10 +1309,10 @@ define class Gen: {
       define function callbackType(f: CType) -> str: {
          let ps : list[str] = []
          let i : int = 0
-         for const p in f.params do: {
+         for p in f.params do: {
             let nm : str = p.name
             if nm === "": { nm = f"a{i}" }
-            ps.append(f"{safeIdent(nm)}: {self.ytype(p.type, 'cbparam')}")
+            ps.append(f"{paramIdent(nm)}: {self.ytype(p.type, 'cbparam')}")
             i += 1
          }
          let ret : CType | None = f.target
@@ -1292,14 +1323,14 @@ define class Gen: {
 
       ~ ----- functions -----
 
-      define function funcLine(name: str, f: CType) -> str: {
+      define function funcLine(name: str, const symbol: str, f: CType) -> str: {
          self.notes = []
          let ps : list[str] = []
          let i : int = 0
-         for const p in f.params do: {
+         for p in f.params do: {
             let nm : str = p.name
             if nm === "": { nm = f"a{i}" }
-            ps.append(f"{safeIdent(nm)}: {self.ytype(p.type, 'param')}")
+            ps.append(f"{paramIdent(nm)}: {self.ytype(p.type, 'param')}")
             i += 1
          }
          if f.variadic: { ps.append("...") }
@@ -1308,7 +1339,8 @@ define class Gen: {
          let const rt : str = self.ytype(ret, "result")
          let const shown : str = self.stripPrefix(name)
          let line : str = f"   define function {safeIdent(shown)}({ps.join(', ')}) -> {rt}"
-         if safeIdent(shown) !== name: { line += f" as \"{name}\"" }
+         if safeIdent(shown) !== symbol: { line += f" as \"{symbol}\"" }
+         if f.variadic and not self.opts.dynamic: { throw SkipError("C varargs cannot be declared in a strict file (S0004), use --dynamic or declare it by hand in a dynamic file: " + line.trim_left()) }
          if f.emptyParams: { self.note("empty parameter list: C leaves the parameters unspecified, check the real signature") }
          if length(self.notes) > 0: { line += "   ~ review: " + self.notes.join("; ") }
          return line
@@ -1333,6 +1365,7 @@ define class Gen: {
             let const toks : list[Tok] = lexLine(m.body, m.file)
             let const first : Tok = toks[0]
             let done : bool = false
+            let why : str = ""
             try: {
                let ev : ExprEval = ExprEval(env, toks, 0)
                let const v : int = ev.expr(1)
@@ -1342,7 +1375,7 @@ define class Gen: {
                   done = true
                }
             }
-            catch SkipError as _e do: { done = false }
+            catch SkipError as e do: { why = e.message }
             if done: { skip }
             if length(toks) === 1 and first.kind === "str": {
                let const body : str = first.text[1:length(first.text) - 1]
@@ -1362,10 +1395,10 @@ define class Gen: {
                   self.constLines.append(f"let const {safeIdent(self.stripPrefix(name))} : float64 = {lit}")
                   self.emittedNames.add(name)
                }
-               else: { self.constLines.append(f"~ y-ffi-gen: skipped macro {name}: not a literal y-- can use ({m.body})") }
+               else: { self.constLines.append(f"~ y-ffi-gen: skipped macro {name}: {why} ({m.body})") }
             }
             elif first.kind === "p" and (first.text === "(" or first.text === "-"): {
-               self.constLines.append(f"~ y-ffi-gen: skipped macro {name}: not a constant ({m.body})")
+               self.constLines.append(f"~ y-ffi-gen: skipped macro {name}: {why} ({m.body})")
             }
          }
       }
@@ -1396,7 +1429,7 @@ define class Gen: {
 
       define function render() -> str: {
          let lines : list[str] = []
-         lines.append("#mode=strict")
+         if not self.opts.dynamic: { lines.append("#mode=strict") }
          lines.append(f"~ Generated by y-ffi-gen from {self.opts.header} (library \"{self.opts.lib}\"). Review before use:")
          lines.append("~ a header does not say who owns a pointer, which pointer is an array, or when a callback may be kept.")
          if self.source.pragmaPack: { lines.append("~ y-ffi-gen: the header uses #pragma pack: check the struct layouts below against it") }
@@ -1409,10 +1442,25 @@ define class Gen: {
             elif self.opts.only !== "" and st.name !== "" and length(search(self.opts.only, st.name)) > 0: { self.emitStruct(st) }
          }
 
+         ~ a struct that some function returns by pointer is a handle: its pointer parameters stay ptr[T], not @T
+         for it in self.parser.items do: {
+            let ft : CType | None = it.type
+            if ft is not None and ft.target is not None: {
+               let r : CType = ft.target
+               if r.kind === "ptr" and r.target is not None: {
+                  let pointee : CType = r.target
+                  if pointee.kind === "struct" and pointee.st is not None: {
+                     let hs : CStruct = pointee.st
+                     if hs is not in self.handles: { self.handles.append(hs) }
+                  }
+               }
+            }
+         }
+
          ~ the functions
          let body : list[str] = []
          let seen : set[str] = set()
-         for const it in self.parser.items do: {
+         for it in self.parser.items do: {
             if it.name.startswith("__") or (length(it.name) > 1 and it.name[0] === "_" and it.name[1].is_upper()): { skip }
             if it.name === "": {
                if self.opts.only === "" and self.source.inScope(it.file): { body.append(f"   ~ y-ffi-gen: skipped {it.why}") }
@@ -1427,7 +1475,7 @@ define class Gen: {
             if ft is not None: {
                seen.add(it.name)
                self.emittedNames.add(it.name)
-               try: { body.append(self.funcLine(it.name, ft)) }
+               try: { body.append(self.funcLine(it.name, it.symbol if it.symbol !== "" else it.name, ft)) }
                catch SkipError as e do: { body.append(f"   ~ y-ffi-gen: skipped {it.name}: {e.message}") }
             }
          }
@@ -1458,7 +1506,7 @@ define class Gen: {
 ~ ---------------------------------------------------------------------------------------------------------------
 
 define function usage() -> str: {
-   return "usage: ymm y-ffi-gen.ymm -- <header.h | <system.h>> --lib <name> [--prefix X] [--only REGEX] [-I dir]... [-D NAME[=v]]... [-o out.ymm] [--cc compiler]"
+   return "usage: ymm y-ffi-gen.ymm -- <header.h | <system.h>> --lib <name> [--prefix X] [--only REGEX] [-I dir]... [-D NAME[=v]]... [-o out.ymm] [--cc compiler] [--dynamic]"
 }
 
 define function parseArgs(argv: list[str]) -> Options: {
@@ -1497,6 +1545,7 @@ define function parseArgs(argv: list[str]) -> Options: {
       }
       elif a.startswith("-I") and length(a) > 2: { o.includes.append(a[2:]) }
       elif a.startswith("-D") and length(a) > 2: { o.defines.append(a[2:]) }
+      elif a === "--dynamic": { o.dynamic = true }
       elif a === "--": { i += 0 }
       elif a.startswith("-"): { throw GenError(f"unknown option {a}\n" + usage()) }
       elif o.header === "": { o.header = a }
@@ -1553,9 +1602,10 @@ define function main() -> None: {
          System.Exit(0)
       }
       else: {
-         let const f := FileStream.open(o.output)
+         let const f := FileStream.open(o.output, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
          f.write(out, true)
          f.close()
+         System.Exit(0)
       }
    }
    catch GenError as e do: {

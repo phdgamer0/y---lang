@@ -1,0 +1,3 @@
+^   define function atoi\(\w+: str\) -> int32$
+^   define function qsort\(.*, \w+: callback\(\w+: ptr, \w+: ptr\) -> int32\) -> None
+^let const EXIT_SUCCESS : int32 = 0$
