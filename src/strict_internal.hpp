@@ -63,6 +63,7 @@ struct VarInfo {
 	std::vector<std::shared_ptr<FuncInfo>> funcs; // Kind Function
 	std::string module;					 // Kind Module / Import: module name
 	bool isRefParam = false;
+	bool readGuard = false;  // `let r = rw.read()`: a const view of the value in a RwLock (a write is the S-code read-guard-write)
 	bool constInner = false; // 8L: a copy of a const list / dict whose inner lists, strings and objects stay const (the VM raises ConstError on a write into one)
 };
 
@@ -231,6 +232,9 @@ struct StrictTc {
 	void concTransfer(Expr *a, const char *where, bool refMode = false); // an argument or sent value that crosses a task: S-codes of provable TransferErrors
 	void concCaptures(LambdaExpr *l);
 	TypeP concSelect(MethodCallExpr *m, TypeP r);
+	bool concStatic(MethodCallExpr *m, TypeP *out); // Task.each / map / fold and Thread.start (src/strict_conc.cpp)
+	TypeP concSpawn(Expr *callee, std::vector<Expr *> &rest, std::vector<CopyMode> &modes, Expr *node, const char *cls, const char *given);
+	bool lastConstWasGuard = false; // set by isConstTarget: the const it found is a RwLock read guard
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case (a `when ch.recv() as x` binding)
 	TypeP call(CallExpr *c, TypeP expected);
 	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report);

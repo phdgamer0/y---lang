@@ -1,0 +1,31 @@
+#mode=strict
+~ concurrency 1.1 in a strict file: RwLock[T], cancel_after, priorities, Task.map/each/fold and Thread.start are typed
+define function sq(const n: int) -> int: { return n * n }
+define function first_of(const rw: RwLock[list[int]]) -> int: {
+   let r := rw.read()
+   return r[0]
+}
+define function main() -> None: {
+   let const rw := RwLock[list[int]]([1, 2, 3])
+   let const first: int = first_of(rw)
+   let w := rw.write()
+   w.append(4)
+   let const peek: list[int] | None = rw.try_read()
+   let t := spawn sq(4) at high
+   t.cancel_after(2.5)
+   t.cancel_after(None)
+   let const done: int = t.join()
+   let const timedOut: bool = t.timed_out()
+   let b := spawn<<>> at low: { return "low" }
+   let const s: str = b.join()
+   let const squares: list[int] = Task.map([1, 2, 3], define lambda function<<>>(x: int) -> int: { return x * x })
+   Task.each([1, 2, 3], define lambda function<<>>(x: int) -> None: { println(x) })
+   let const total: int = Task.fold([1, 2, 3], 0, define lambda function<<>>(acc: int, x: int) -> int: { return acc + x }, define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+   let th := Thread.start(sq, 3)
+   let const sixteen: int = th.join()
+   let th2 := Thread.start<<>>: { return 1.5 }
+   let const f: float = th2.join()
+   let const typed: RwLock[str] = RwLock[str]("x")
+   let const shared: Thread[int] = th
+   println(first, peek, done, timedOut, s, squares, total, sixteen, f, typed, shared)
+}

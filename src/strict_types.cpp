@@ -27,6 +27,16 @@ Diagnostic &StrictTc::err(const char *kind, const std::string &title, int line, 
 	Diagnostic d;
 	d.kind = kind;
 	d.title = title;
+	if (lastConstWasGuard && std::string(kind) == "const-write") { // a write through a read guard: its own code and text
+		lastConstWasGuard = false;
+		d.kind = "read-guard-write";
+		size_t at = d.title.find("is const (ConstError");
+		if (at != std::string::npos)
+			d.title.replace(at, 8, "is a read guard of a RwLock"); // "is const" -> "is a read guard of a RwLock"
+		else
+			d.title += " (a read guard of a RwLock: ConstError at run time)";
+		d.helps.push_back("take the lock with write() to change the value; read() is for readers");
+	}
 	d.line = line;
 	d.col = col;
 	d.focus = focus;
@@ -215,12 +225,13 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			if (mono) { const_cast<TypeSpec *>(s)->className = gi->name; const_cast<TypeSpec *>(s)->typeArgs.clear(); }
 			return tClass(gi->name);
 		}
-		if ((s->className == "Task" || s->className == "Channel" || s->className == "Mutex" || s->className == "Atomic") && s->typeArgs.empty() && !findClass(s->className) && !gen::decl(s->className) && s->className != "Atomic" && s->className != "Mutex") { // a bare `Task` / `Channel`: any element type
+		if ((s->className == "Task" || s->className == "Thread" || s->className == "Channel" || s->className == "Mutex" || s->className == "RwLock" || s->className == "Atomic") && s->typeArgs.empty() && !findClass(s->className) && !gen::decl(s->className) && s->className != "Atomic" && s->className != "Mutex" && s->className != "RwLock") { // a bare `Task` / `Channel`: any element type
 			std::string lc = s->className;
 			lc[0] = (char)(lc[0] + 32);
+			if (lc == "rwLock") lc = "rwlock";
 			return tClassArgs(lc, {tAny("")});
 		}
-		if ((s->className == "Task" || s->className == "Channel" || s->className == "Mutex" || s->className == "Atomic") && s->typeArgs.size() == 1 && !findClass(s->className) && !gen::decl(s->className)) {
+		if ((s->className == "Task" || s->className == "Thread" || s->className == "Channel" || s->className == "Mutex" || s->className == "RwLock" || s->className == "Atomic") && s->typeArgs.size() == 1 && !findClass(s->className) && !gen::decl(s->className)) {
 			TypeP el = resolveSpec(s->typeArgs[0].get(), ValueType::NOTYPE, false, line, col, what);
 			if (el->k == TK::Invalid) return tInvalid();
 			if (s->className == "Atomic" && el->k != TK::Int && el->k != TK::Bool && !(el->k == TK::Fixed && el->name.find("float") == std::string::npos)) {
@@ -229,6 +240,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			}
 			std::string lc = s->className;
 			lc[0] = (char)(lc[0] + 32);
+			if (lc == "rwLock") lc = "rwlock";
 			return tClassArgs(lc, {el});
 		}
 		if (!s->typeArgs.empty() && !gen::decl(s->className)) {
@@ -1316,6 +1328,12 @@ void StrictTc::checkLet(LetStmt *l) {
 	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 	vi.type = t;
 	vi.isConst = l->isConst;
+	if (l->value && l->value->type == ExprType::METHOD_CALL) { // `let r = rw.read()`: a read guard is a const view
+		auto *mc = static_cast<MethodCallExpr *>(l->value);
+		TypeP ot = mc->object ? mc->object->sty : nullptr;
+		if (mc->method == "read" && ot && ot->k == TK::Class && ot->name == "rwlock")
+			vi.isConst = vi.readGuard = true;
+	}
 	if (l->value && l->value->type == ExprType::VAR && !l->isConst && t) { // `let m = c` of a const collection that holds lists, strings or objects: the copy shares the const inner values
 		VarInfo *src = lookup(static_cast<VarExpr *>(l->value)->name);
 		TypeP st = src ? src->type : nullptr;
@@ -1413,10 +1431,12 @@ static Expr *rootOf(Expr *t) {
 bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 	// a write through a `const` name, a const field or a const parameter
 	Expr *r = rootOf(t);
+	lastConstWasGuard = false;
 	if (t && t->type == ExprType::VAR) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(t)->name);
 		if (vi && vi->isConst) {
 			*what = static_cast<VarExpr *>(t)->name;
+			lastConstWasGuard = vi->readGuard;
 			return true;
 		}
 		return false;
@@ -1445,6 +1465,7 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 		}
 		if (vi && vi->isConst && vi->kind != VarInfo::Class) {
 			*what = static_cast<VarExpr *>(r)->name;
+			lastConstWasGuard = vi->readGuard;
 			return true;
 		}
 	}
