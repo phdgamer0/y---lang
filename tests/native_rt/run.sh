@@ -3,12 +3,13 @@
 #   tests/native_rt/run.sh            plain build, flags of native programs (-std=c++17 -O3 -fPIE)
 #   tests/native_rt/run.sh asan       ASan + UBSan build
 #   tests/native_rt/run.sh portable   the macOS backends on Linux: ucontext context switch + poll(2) waits (-DYS_CTX_UCONTEXT -DYS_IO_POLL), no assembly
+#   tests/native_rt/run.sh tsan       ThreadSanitizer build (the runtime must be clean; one worker today, so it checks the switch and the poll thread-safety rules)
 #   tests/native_rt/run.sh arm64      compile check only: the arm64 context switch assembled for aarch64 with clang (nothing is run)
 #   tests/native_rt/run.sh NAME...    only these tests (after the optional mode word)
 set -u
 cd "$(dirname "$0")/../.."
 mode=plain
-if [ "${1:-}" = asan ] || [ "${1:-}" = plain ] || [ "${1:-}" = portable ] || [ "${1:-}" = arm64 ]; then mode=$1; shift; fi
+if [ "${1:-}" = tsan ] || [ "${1:-}" = asan ] || [ "${1:-}" = plain ] || [ "${1:-}" = portable ] || [ "${1:-}" = arm64 ]; then mode=$1; shift; fi
 out=${NRT_OUT:-/tmp/nrt_tests}
 mkdir -p "$out"
 cxx=${CXX:-c++}
@@ -25,17 +26,24 @@ fi
 if [ "$mode" = asan ]; then
 	flags="-std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer"
 	export ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+elif [ "$mode" = tsan ]; then
+	# stackful tasks switch stacks by hand: ThreadSanitizer only understands that through its fiber API, so the build uses the ucontext switch (swapcontext is intercepted)
+	flags="-std=c++17 -O1 -g -w -fsanitize=thread -fno-omit-frame-pointer -DYS_CTX_UCONTEXT"
+	export TSAN_OPTIONS=halt_on_error=1
 elif [ "$mode" = portable ]; then
 	flags="-std=c++17 -O2 -w -fPIE -DYS_CTX_UCONTEXT -DYS_IO_POLL"
 else
 	flags="-std=c++17 -O3 -w -fPIE -ffp-contract=off"
 fi
 ctxo=""
-if [ "$mode" != portable ]; then $cxx $flags -c src/ctx_switch_x86_64.S -o "$out/ctx_$mode.o" && ctxo="$out/ctx_$mode.o"; fi
+if [ "$mode" != portable ] && [ "$mode" != tsan ]; then $cxx $flags -c src/ctx_switch_x86_64.S -o "$out/ctx_$mode.o" && ctxo="$out/ctx_$mode.o"; fi
 $cxx $flags -Iinclude/ylang -c src/task_rt.cpp -o "$out/task_rt_$mode.o" &&
 	$cxx $flags -Iinclude/ylang tests/native_rt/test_native_rt.cpp "$out/task_rt_$mode.o" $ctxo -o "$exe" || { echo "build failed"; exit 1; }
 tests=("$@")
 [ ${#tests[@]} -eq 0 ] && tests=($("$exe" list))
+if [ "$mode" = tsan ]; then # the two stress tests map 100k+ tasks: TSan's shadow memory and bigger frames do not fit the 64 KB task stacks / address space
+	keep=(); for t in "${tests[@]}"; do case "$t" in throughput|memory) echo "skip $t (tsan)";; *) keep+=("$t");; esac; done; tests=("${keep[@]}")
+fi
 bad=0
 for t in "${tests[@]}"; do
 	if ! timeout 120 "$exe" "$t"; then echo "FAILED: $t"; bad=1; fi

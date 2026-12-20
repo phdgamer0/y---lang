@@ -80,7 +80,7 @@ New errors: `TransferError`, `ClosedError`, `DeadlockError`, `TaskFailedError` (
 ## Concurrency 1.1 API (one worker)
 
 These features are the API of concurrency 1.1 (`docs/concurrency-1.1-design.md`, section 4), built and tested at one worker: semantics and ordering are the final
-ones, there is still no second OS thread in the VM (owner decision 2026-12-20: the VM stays single worker). Native builds refuse all of them ("VM-only for now").
+ones, there is still no second OS thread in the VM (owner decision 2026-12-20: the VM stays single worker). Strict files build them natively since 1.2 (section "Concurrency 1.2"); a file that is not strict is refused by `ymm -t` ("VM-only").
 
 ```
 let rw = RwLock[dict[str, int]]({})
@@ -197,14 +197,13 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 
 ## Not yet
 
-* Native builds: a file that is not `#mode=strict`, and any file on a platform other than Linux x86-64, is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`: "VM-only"). Strict files on Linux x86-64: see "Native tasks" for what is native and what is still refused.
+* Native builds: a file that is not `#mode=strict`, and any file on a platform without native tasks (Windows today), is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`, `RwLock[...]`: "VM-only"). Strict files: see "Native tasks" for what is native and what is still refused.
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* Windows uses fibers and is not tested; macOS uses ucontext (not tested).
-* More than one worker (1.1), `Task.each/map/fold`, priorities, `RwLock`, `Thread.start`, `cancel_after`, detached tasks.
+* More than one worker, detached tasks; Windows native tasks (fibers).
 
 ## Native tasks
 
-A `#mode=strict` file that uses tasks builds with `ymm -t` on Linux x86-64 (the single worker of 1.0; more workers are 1.1). On any other platform, and for a file that is not strict, `ymm -t` keeps refusing with
+A `#mode=strict` file that uses tasks builds with `ymm -t` on Linux x86-64, Linux arm64 and macOS (one worker; see "Concurrency 1.2" for the backends and what is untested). On Windows, and for a file that is not strict, `ymm -t` keeps refusing with
 the VM-only reason. The runtime is `include/ylang/task_rt.hpp` / `src/task_rt.cpp` (stackful tasks, a hand-written context switch, run queue, timers, epoll) with the strict glue
 `include/ylang/strict_task.hpp` / `src/strict_task_rt.cpp` (`ys::tk::Task`, `Channel`, `Mutex`, `Atomic`, `Select`); both are part of `libylang_core`, so a native program links them without anything to do.
 A program that never mentions `spawn` runs no scheduler tick; one that does gets `ys::tk::tick()` (one decrement and a branch) at every loop turn, and the scheduler counts only while another task could run.
@@ -233,7 +232,22 @@ Differences from the VM, all documented here on purpose:
 * `strict_rt`'s own per-call globals (call depth, stack floor, the try registrations, the scope marks) are saved and restored at every task switch; its `thread_local`s (`__copy__` / dispatch bookkeeping) are not, which matters
   only for a task that blocks inside a copy hook.
 
-* Native builds: `ymm -t` refuses `spawn`, `select`, `Channel[...]`, `Mutex[...]`, `RwLock[...]`, `Atomic[...]`, `Task.each/map/fold` and `Thread.start` with the reason "concurrency is VM-only for now".
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* Windows uses fibers and is not tested; macOS uses ucontext (not tested).
 * More than one worker (1.1: native only; the VM stays single worker), detached tasks. A real parallel `Task.each/map/fold`, preemption by priority inside a running task, a `Thread` that is an OS thread.
+
+## Concurrency 1.2 (native 1.1 API, platform backends)
+
+**The 1.1 API in strict native programs** (`ymm -t`, one worker; output is the VM's, tested by `tests/concurrency/native.sh` over `tests/concurrency/native/*.ymm`, same program run by the VM and as a native executable):
+* `cancel_after(seconds)` / `cancel_after(None)` / `timed_out()` on `Task[R]` and `Thread[R]`: the deadline is a second timer of the task (`Handle::cancel_after` in `src/task_rt.cpp`), on the virtual clock under `--deterministic`; the task gets `DeadlineError` (a `CancelledError`: `catch Error` does not see it, `ys::Error::is("Error")` knows it); a pending deadline counts as a pending timer for the deadlock check.
+* `spawn f(x) at low|normal|high` and `spawn<<..>> at ..`: three run queues (`rq_lo`, `runq` normal, `rq_hi`), taken high first, every 61st decision from the lowest non-empty one; a child starts at its parent's own level. Inheritance through `Mutex`, `RwLock`, `join` (and the chain of waits) is `prio_raise` / `prio_recompute` in `src/strict_task_rt.cpp` (the VM's rules; the level is lowered again when the wait ends or the lock changes hands). A program that never uses `at` keeps the one queue and a flag check (`g_prio_used`).
+  Limit: joining a task that has not started yet lifts that task directly and does not lower it again if the join is cancelled before it ends.
+* `RwLock[T]` for `T` int, float, bool, str and flat lists of them: `let r = rw.read()` is a `const` reference (`ys::tk::ReadGuard`), `rw.write()` a mutable one (`WriteGuard`), both unlock at the end of the scope; in an expression they give a copy. Writer preference, no upgrade (`DeadlockError` with the VM's texts), deadlock cycles through RwLocks, Mutexes and joins are found by one search over the wait graph (`targets()`), a cancelled waiter leaves the queue and gives back a grant it did not use. `try_read()` / `try_write()` (a `T | None` result) are refused natively.
+* `Task.each/map/fold(items, ...)` over a list of int, float or bool, with a result of int, float, bool or a list of those: a plain loop (`ys::tk::task_each/map/fold`); the combine function of `fold` is checked, not called.
+* `Thread.start(f, args)` and `Thread.start<<caps>>: {...}`: a task named `thread N` (same class of handle as a task; one worker, so it is the VM's model).
+* `strict_rt`'s depth counters (`disp_depth`, `nest_depth`) are saved and restored at every task switch (plain loads and stores). The two bookkeeping vectors of copy hooks and `===` (`hk_stack`, `OeqGuard::active`) are not: a task that blocks inside a `__copy__` hook or an equality comparison of objects can still see the other task's entries; objects cannot be task values natively, so this needs a hook that blocks.
+
+**Backends** (`include/ylang/task_platform.hpp`, `YS_NATIVE_TASKS`): Linux x86-64 (hand-written switch, epoll + timerfd, as before), Linux arm64 (`src/ctx_switch_aarch64.S`: AAPCS64 registers, 176-byte frame), macOS (`<ucontext.h>` switch, `poll(2)` for descriptor waits and timers). `-DYS_CTX_UCONTEXT -DYS_IO_POLL` force the macOS backends on Linux: `tests/native_rt/run.sh portable` runs all runtime tests with them (they pass). Windows (fibers) is not written: `ymm -t` refuses concurrency there as before.
+Status: arm64 is only assembled (`tests/native_rt/run.sh arm64`, clang cross assemble; no qemu-user or arm64 machine here), macOS is only run through the portable mode on Linux; the arm64 and macOS CI jobs have to confirm them. `swapcontext` saves the signal mask with a system call, so the macOS switch is slower than the assembly ones (measured in `portable` mode on Linux: 250 ns against 20 ns per switch, a channel ping-pong 882 ns against 104 ns).
+**TSan:** `tests/native_rt/run.sh tsan` builds the runtime tests with ThreadSanitizer (ucontext switch, so TSan sees the stack switches); clean except for two stress tests it skips (`throughput`, `memory`: 100k tasks). One worker means there is nothing to race yet; the target is there for the multi-worker runtime.
+
+**Not done in 1.2** (multi-worker native runtime, `--workers N`, real OS threads for `Thread.start`, thread-safe channels, the shared-bit reference count, FFI handle pinning, Windows fibers): see `docs/longtail.md`, "Concurrency 1.2".
