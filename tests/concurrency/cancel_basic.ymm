@@ -1,10 +1,9 @@
-~ pending: phase 2. CancelledError is not an Error: `catch Error` does not see it; finally runs; join of a cancelled task raises CancelledError in the joiner only when the joiner is itself cancelled, so a plain join returns None here.
 define function main(): {
    let c = Channel[int](1)
    let t = spawn<<@c>>: {
       try: {
-         try: { c.recv() } catch Error as e do: { println("wrong: caught by Error") }
-      } finally: { println("cleanup ran") }
+         try: { c.recv() } catch Error do: { println("wrong: caught by Error") }
+      } finally do: { println("cleanup ran") }
    }
    yield()
    t.cancel()

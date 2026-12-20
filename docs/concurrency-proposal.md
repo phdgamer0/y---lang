@@ -1,6 +1,6 @@
 # Concurrency proposal: what to build first, and what to ask the owner
 
-Status: owner answered on 2026-12-20 (section 8, "Decided 2026-12-20") and gave GO for phases 0 and 1 only. Phase 0 (conformance suite) and phase 1 (VM state split, measurements) are done: section 9. Phases 2 and later are not started. Where sections 1-7 still say "proposal" or "recommended", section 8 wins.
+Status: owner answered on 2026-12-20 (section 8, "Decided 2026-12-20"). Phases 0 and 1 are done (section 9); phase 2 (VM tasks on one worker, 1.0 feature set) is done and described in `docs/concurrency.md` and section 10. Where sections 1-7 still say "proposal" or "recommended", section 8 wins.
 
 This is the decision document. The long semantic design already exists and has many owner answers: `docs/concurrency-design.md` (sections 1-13; called "the design" below) and the first research note `docs/ymm_concurrency_findings.md`. Prototype numbers: branch `proto/taskswitch`, `proto/taskswitch/README.md`. This document does three things the design does not: it compares the model families side by side, it cuts the design down to a smallest first version with a clear order of work, and it collects what is still undecided as self-contained questions (section 5). Where it says "design section N" it refers to `docs/concurrency-design.md`. Where it disagrees with the design it says so (section 6).
 
@@ -443,3 +443,15 @@ What is there: stackful tasks on pooled 64 KB stacks (virtual; `set_task_stack`,
 Measured (i7-10750H, g++ 16.2, `-O3`, load average about 4, so read as upper bounds): 18.8 ns per switch, 37.6 ns per `yield` (task to scheduler to task; the prototype measured 37), 100 ns per spawn+run+join of a short task with warm slots (9.9 M tasks/s on one core; the prototype's multi-worker scheduler on one worker did 6.5 M/s, its simple one 17.8 M/s; this runtime also allocates a join state per task and stores a `std::function`), 1.5 us for a spawn onto a never-used slot (page faults), 4162 bytes resident per blocked task (100k tasks), 103 ns per channel ping-pong round trip, 1.3 ns per iteration of a loop with `task_tick()` and one task. Under ASan+UBSan all tests pass with leak detection on.
 
 Not done (on purpose): rendezvous channels (capacity 0), `select`, priorities, shielded cleanup grace, multi-worker, timer wheel (a map is enough at this count), arm64 run, Windows and macOS.
+
+## 11. Phase 2 results (2026-12-20)
+
+Owner GO (2026-12-20) for 1.0 on one worker. Built: see `docs/concurrency.md` (what works) and `docs/longtail.md` ("Concurrency phase 2"). Decisions taken while building, for the owner to confirm:
+
+1. **One heap, one collector list for all tasks** (not a list per task, section 9.4 item 2): at one worker there is nothing to relink at a transfer, and the collector marks from every task's roots. It runs only while no task sits inside a nested VM run (a native callback), so a blocked `for v in ch` loop delays collection of cycles (reference counting still frees everything else). Per-task domains come back with workers (1.1).
+2. **Stackful with ucontext / fibers** (not a resumable `run()`): a task may block inside a nested `run()` (a comparator, `__copy__`, the iterator of `for v in ch`) with no "pinned run" rule. Switch cost 300 ns (ucontext), irrelevant next to VM instructions.
+3. **The scope-exit join is the destructor of the handle** returned by `spawn` (ruling 2026-12-14); it blocks the task that drops the handle. Errors are raised through the existing pending-warning slot (checked at function return, `try` exit). A scope that exits by an error cancels its running tasks; their errors are dropped (design 12.6 lists them in the aggregate: open). `return` past a task joins without cancelling (design: cancel).
+4. **Cancel shield**: `CancelledError` raised in a task shields its handler until `__shield_end()` (the compiler adds it at the end of `finally` and `catch CancelledError`), at most `--cleanup-grace` seconds (default 5), then the next wait raises again. Not the design's summed budget over nested blocks.
+5. **Language details that differ from the design text**: the mutex guard is `let n = m.lock()` (there is no `let @n`); a write through an `@const` capture is already a compile-time error; `Channel[T]()` without a capacity is a rendezvous channel (capacity 0).
+6. **Cost without tasks**: one load and one branch (`g_concActive`) per loop turn and call: +0.1..+1.4% instructions. The counter itself runs only after the first spawn, so the owner's "counter only while more than one task is alive" rule holds for the decrement; the flag test stays.
+

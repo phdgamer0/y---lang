@@ -1,14 +1,13 @@
-~ pending: phase 2. design 12.6: several failures at one scope exit raise one AggregateError, entries in SPAWN order, not finish order.
-define function fail(n: int, delay: float): {
+define function fail(const n: int, const delay: float): {
    sleep(delay)
    throw ValueError, "task " + n
 }
 define function main(): {
    try: {
-      let a = spawn fail(1, 0.3)
-      let b = spawn fail(2, 0.1)
-      let c = spawn fail(3, 0.2)
+      let _a = spawn fail(1, 0.3)
+      let _b = spawn fail(2, 0.1)
+      let _c = spawn fail(3, 0.2)
    } catch AggregateError as e do: {
-      for x in e.errors do: { println(x.message) }
+      for const x in e.errors do: { println(x.message) }
    }
 }

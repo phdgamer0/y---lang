@@ -1,7 +1,6 @@
-~ pending: phase 2. each task has its own random generator seeded from the process seed and the task id; under --deterministic=SEED the numbers replay.
 ~ flags: --deterministic=5
-import Random
-define function roll(): { return Random.randint(0, 1000000) }
+import RandFloat from Random
+define function roll(): { return RandFloat() }
 define function main(): {
    let a = spawn roll()
    let b = spawn roll()

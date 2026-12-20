@@ -79,6 +79,8 @@ class Parser {
 	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true, bool elemConst = false);
 	ValueType typeNameToValueType(const string &t, const Token &at);
 	Stmt *parseStmt();
+	Stmt *parseSelect(); // `select: { when ch.recv() as x: {...} when ch.send(v): {...} after 2.5: {...} else: {...} }` (concurrency)
+	int selectCounter = 0;
 	// a generic declaration parsed again with its type parameters bound (tsubst) and renamed to `name`: an ordinary declaration
 	static Stmt *instantiate(const GenericSrc &src, const std::map<string, std::shared_ptr<TypeSpec>> &bound, const string &name);
 };

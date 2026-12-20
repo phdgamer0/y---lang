@@ -1,0 +1,16 @@
+define function cyc(const n: int) -> int: {
+   let keep = 0
+   for const i in range(0, n) do: {
+      let a = []
+      a.append(a)
+      keep = keep + length(a)
+   }
+   return keep
+}
+define function main(): {
+   let gs = []
+   for const i in range(0, 4) do: { gs.append(spawn cyc(60000)) }
+   let total = 0
+   for g in gs do: { total = total + g.join() }
+   println(total)
+}

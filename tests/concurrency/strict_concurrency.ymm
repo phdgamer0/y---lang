@@ -1,0 +1,20 @@
+#mode=strict
+define function work(const n: int) -> int: {
+   return n * 2
+}
+define function main() -> None: {
+   let const t := spawn work(21)
+   let const c := Channel[int](2)
+   c.send(5)
+   let const v := c.recv()
+   let m := Mutex[int](0)
+   let g := m.lock()
+   g = g + 1
+   let const b := spawn<<@c>>: { c.send(7) }
+   select: {
+      when c.recv() as x: { println("got", x) }
+      after 1.0: { println("idle") }
+   }
+   println(t.join(), v)
+   b.join()
+}

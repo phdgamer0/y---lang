@@ -1461,6 +1461,16 @@ void ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col) {
 	tryStack = saved;
 }
 
+// `__shield_end()`: a call statement the compiler adds at the end of a `catch CancelledError` body and of every finally block
+void ByteCodeCompiler::compileShieldEnd(int ln) {
+	vector<CopyMode> modes;
+	auto *call = new CallExpr("__shield_end", {}, modes);
+	call->line = ln;
+	auto *st = new ExprStmt(call);
+	st->line = ln;
+	compileStmt(st);
+}
+
 // try: body  [catch ... do: ...]  [else do: ...]  [finally do: ...]
 //   * with a finally block an outer handler guards body, catches and else; the finally code is emitted for the normal exit and,
 //     after the handler, once more for an error on its way out (then the error is thrown again)
@@ -1530,6 +1540,8 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 				addLocal(catchBlock.binding); // the caught error already sits in this slot
 			for (auto st : catchBlock.body)
 				compileStmt(st);
+			if (std::find(catchBlock.types.begin(), catchBlock.types.end(), "CancelledError") != catchBlock.types.end())
+				compileShieldEnd(ln); // the handler of a cancellation is done: cancellation is on again (src/conc.cpp)
 			endScope(ln, 0);
 			done.push_back(emitJump(OpCode::OP_JUMP, ln, 0));
 			patchJump(nextCatchJump);
@@ -1546,6 +1558,7 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 		beginScope();
 		for (auto st : t->finallyBlock)
 			compileStmt(st);
+		compileShieldEnd(ln); // cleanup of a cancelled task is shielded; this ends the shield (a no-op when nothing was cancelled)
 		endScope(ln, 0);
 	};
 	emitByte(OpCode::OP_TRY_EXIT, ln, 0);
@@ -2451,6 +2464,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 				funcChunk, lam->returnsRef);
 			funcObj->returnSpec = lam->returnSpec;
 			funcObj->captureSlots = (int)caps.size();
+			for (const auto &c : caps) // names for the TransferError text of a task boundary (src/conc.cpp)
+				funcChunk->captureNames.push_back(c.name);
 			for (auto *retArg : lam->defaultRetArgs) {
 				Chunk *retChunk = new Chunk();
 				ByteCodeCompiler retCompiler(retChunk);

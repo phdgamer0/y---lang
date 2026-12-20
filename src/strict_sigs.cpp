@@ -367,6 +367,8 @@ TypeP strictIterElem(TypeP c) {
 	case TK::Class:
 		if (c->name == "file")
 			return tStr(); // `for line in f`
+		if (c->name == "channel")
+			return tAny(""); // `for v in ch`
 		return gStrictClassIter ? gStrictClassIter(c->name) : nullptr;
 	default:
 		return nullptr;
@@ -504,6 +506,17 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 // list[T] set[T] dict[K,V] tuple[A,B] function[(A) -> R] and unions `A | B`; T K V U W are variables.
 static const char *kRows = R"ROWS(
 # ---- global functions
+# concurrency (VM only, docs/concurrency.md): handles are opaque classes, the element types of Channel[T] / Task / Mutex / Atomic are erased to any
+.__spawn(any, *any) -> task
+.__spawn_block(any) -> task
+.current_task() -> task
+.yield() -> None
+.sleep(num) -> None
+.__shield_end() -> None
+.Channel(*any) -> channel
+.Mutex(*any) -> mutex
+.Atomic(*any) -> atomic
+.__select_new(bool, any) -> selecth
 .println(*any) -> None
 .print(*any) -> None
 .length(sized) -> int
@@ -1189,6 +1202,34 @@ serial.close() -> None
 @FileStream.Direction.name(int) -> str
 @FileStream.PathOption.name(int) -> str
 @FileStream.Whence.name(int) -> str
+task.join() -> any
+task.done() -> bool
+task.cancel() -> None
+task.cancelled() -> bool
+channel.send(*any) -> None
+channel.recv(*any) -> any
+channel.try_send(any) -> bool
+channel.try_recv() -> any
+channel.close() -> None
+channel.is_closed() -> bool
+channel.len() -> int
+channel.capacity() -> int
+mutex.lock() -> any
+mutex.try_lock() -> any
+atomic.load() -> any
+atomic.store(any) -> None
+atomic.exchange(any) -> any
+atomic.compare_exchange(any, any) -> bool
+atomic.add(any) -> any
+atomic.sub(any) -> any
+atomic.wrapping_add(any) -> any
+atomic.wrapping_sub(any) -> any
+atomic.fetch_add(any) -> any
+atomic.fetch_sub(any) -> any
+selecth.recv(any) -> None
+selecth.send(any, any) -> None
+selecth.wait() -> int
+selecth.value() -> any
 file.is_open() -> bool
 file.write(any) -> None
 file.write(any, bool) -> None
@@ -1312,7 +1353,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 }
 bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || strictLibrary(module) != nullptr; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial"; }
+bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "task" || name == "channel" || name == "mutex" || name == "atomic" || name == "selecth"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1421,6 +1462,7 @@ struct RowParser {
 		if (n == "list") return tList(a[0]);
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
+		if (n == "task" || n == "channel" || n == "mutex" || n == "atomic" || n == "selecth") return tClass(n.c_str()); // concurrency handles (VM only; element types are erased)
 		if (n == "file") return tClass("file");
 		if (n == "path") return tClass("path");
 		if (n == "permission") return tClass("permission");

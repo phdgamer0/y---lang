@@ -2287,3 +2287,13 @@ Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md
 - Stackful tasks on 64 KB virtual stacks with a guard page, hand asm switch, single worker, seeded deterministic mode with a virtual clock, epoll+timerfd timers and fd waits, `Channel<T>`, cancellation, deadlock detection by quiescence, `TaskLocal<T>`, `task_tick()` hook, exceptions caught at the task entry and rethrown at join.
 - Numbers: 18.8 ns per switch, 37.6 ns per yield, 9.9 M short tasks/s on one core, 4.1 KB per blocked task, 103 ns per channel round trip. ASan+UBSan clean. Linux x86-64 only; other platforms get a compile-time "native tasks not available on this platform yet".
 - Details and open points: `docs/concurrency-proposal.md` section 8, `docs/longtail.md` "Native task runtime".
+
+## Concurrency phase 2 (D162)
+
+- Owner GO 2026-12-20: version 1.0 concurrency on one worker in the VM. Branch `conc/phase2` (on `conc/phase01`, merged with `feature-transpiler`). User doc `docs/concurrency.md`, details and open items in `docs/longtail.md` ("Concurrency phase 2").
+- Runtime (`src/conc.cpp`, no OS thread): tasks are coroutines (ucontext / Windows fibers) with their own 64 KB value stack and 1 MB virtual C stack; FIFO scheduler, timers waited in the worker, `g_hot`/`g_taskCtx` and the C++ exception globals switched per task; one heap and one collector list for all tasks (the collector marks from every task); loop and call budget preemption (`--task-budget`, only counted once a task exists).
+- Language: `spawn f(x)`, `spawn<<caps>>: {...}`, `Task`, scope-exit join (handle death), `AggregateError`, `Channel[T]`, `select`, `Mutex[T]`, `Atomic[T]`, `sleep`, `yield`, `current_task`, sticky `CancelledError` (not an `Error`) with shielded cleanup, `DeadlockError`, `TransferError`, `ClosedError`, `TaskFailedError`; `--deterministic=SEED[..SEED2]` with a virtual clock; transfer rules (copy, `@const` share, last-use move of a temporary, `__copy__` once, FileStream task-local).
+- Conformance: all 40 programs of `tests/concurrency/` pass (35 spec + `state_guards` + 4 runtime programs); the pending lines are removed and the provisional expected files regenerated from real runs and reviewed.
+- Cost for programs that never spawn: instructions +0.1..+1.4% on the 17 VM benchmarks (mean +0.5%), cycles inside the noise floor (same binary against a copy: -2.8..+13%).
+- Strict: signatures with erased element types so strict files run; native (`-t`) refuses concurrency with a reason. Not done: typed `Task[T]`/`Channel[T]`, S-codes for provable transfer errors, native tasks, I/O that yields, ASan/TSan of the VM runtime, Windows/macOS runs.
+

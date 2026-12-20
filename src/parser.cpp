@@ -343,6 +343,8 @@ static void probeImportedGenerics(const string &modulePath, const std::set<strin
 		out.insert(found.begin(), found.end());
 }
 Parser::Parser(vector<Token> &t) : tokens(t) {
+	for (const char *n : {"Channel", "Atomic", "Mutex"}) // built-in generic constructors: `Channel[int](4)` (the element type travels as a marker string, see concTypeMarker)
+		genericNames.insert(n);
 	for (size_t i = 0; i + 3 < tokens.size(); i++) // `import a, b from "file.ymm"` / `import * from "file.ymm"`
 		if (tokens[i].type == TokenType::IMPORT) {
 			size_t k = i + 1;
@@ -994,6 +996,47 @@ Expr *Parser::parsePrimary() {
 		Token startTok = peek();
 		bool isLambda = false;
 		bool isCached = false;
+		// `spawn<<caps>>: { body }` and `spawn f(args)` (concurrency): both become a call of the built-in __spawn
+		if (startTok.type == TokenType::IDENTIFIER && startTok.value == "spawn" && pos + 1 < tokens.size() && tokens[pos + 1].line == startTok.line && !classNames.count("spawn")) {
+			const Token &nx = tokens[pos + 1];
+			if (nx.type == TokenType::BITWISE_SHL) {
+				advance();
+				vector<CaptureSpec> caps;
+				parseCaptureList(caps);
+				consume(TokenType::COLON, "Expected ':' before the task body (`spawn<<captures>>: { ... }`)");
+				const size_t bodyStart = pos;
+				vector<Stmt *> body = parseBlock();
+				bool returnsValue = false; // a `return x` anywhere in the body (a nested lambda counts too: then a strict file has to use `spawn f(x)`)
+				for (size_t k = bodyStart; k + 1 < pos; k++)
+					if (tokens[k].type == TokenType::RETURN && tokens[k + 1].type != TokenType::RBRACE && tokens[k + 1].line == tokens[k].line)
+						returnsValue = true;
+				auto *lam = new LambdaExpr({}, returnsValue ? ValueType::NOTYPE : ValueType::NONE, {}, false, body, false, false);
+				lam->captures = caps;
+				lam->hasCaptures = true;
+				lam->retWritten = !returnsValue; // a task body that returns nothing is `-> None` (a strict file needs no annotation)
+				setPos(lam, startTok);
+				vector<Expr *> sargs{lam};
+				vector<CopyMode> smodes{CopyMode::SHALLOW};
+				return setPos(new CallExpr("__spawn_block", sargs, smodes), startTok);
+			}
+			if (nx.type == TokenType::IDENTIFIER) {
+				advance();
+				Expr *target = parsePrimary();
+				vector<Expr *> sargs;
+				vector<CopyMode> smodes;
+				if (auto *tc = dynamic_cast<CallExpr *>(target)) {
+					Expr *callee = tc->callee ? tc->callee : static_cast<Expr *>(setPos(new VarExpr(tc->name), startTok));
+					sargs.push_back(callee);
+					smodes.push_back(CopyMode::SHALLOW);
+					for (size_t i = 0; i < tc->args.size(); i++) {
+						sargs.push_back(tc->args[i]);
+						smodes.push_back(i < tc->modes.size() ? tc->modes[i] : CopyMode::SHALLOW);
+					}
+					return setPos(new CallExpr("__spawn", sargs, smodes), startTok);
+				}
+				throw SyntaxError("`spawn` needs a function call (`spawn work(5)`) or a capture list and a body (`spawn<<x>>: { ... }`)", startTok.line, startTok.col);
+			}
+		}
 		if (match(TokenType::DEFINE)) {
 			if (match(TokenType::CACHED)) {
 				isCached = true;
@@ -1387,6 +1430,10 @@ Expr *Parser::parsePrimary() {
 					}
 					consume(TokenType::RPAREN, "Expected ')' to close the call");
 				if (auto v = dynamic_cast<VarExpr *>(expr)) {
+					if (!v->typeArgs.empty() && (v->name == "Channel" || v->name == "Atomic" || v->name == "Mutex") && !classNames.count(v->name)) { // the element type goes in front as a marker string
+						args.insert(args.begin(), setPos(new StringExpr(string("\x01T:") + v->typeArgs[0]->str()), startTok));
+						modes.insert(modes.begin(), CopyMode::SHALLOW);
+					}
 					auto *ce = new CallExpr(v->name, args, modes);
 					ce->typeArgs = v->typeArgs;
 					expr = setPos(ce, startTok);
@@ -1702,6 +1749,102 @@ Stmt *Parser::parseForStep() {
 		return s;
 	}
 
+// select: { when ch.recv() as x: { ... }  when ch.send(v): { ... }  after SECONDS: { ... }  else: { ... } }
+// becomes a scoped block of calls on a hidden select object (src/conc.cpp):
+//   let __selN = __select_new(has_else, seconds or None); __selN.recv(ch); __selN.send(ch, v); let __selNi = __selN.wait()
+//   if __selNi === 0: { let x = __selN.value() ... } elif __selNi === 1: { ... } else: { the after / else body }
+Stmt *Parser::parseSelect() {
+	Token st = advance();
+	consume(TokenType::COLON, "Expected ':' after select");
+	consume(TokenType::LBRACE, "Expected '{' to open the select block");
+	struct SelCase {
+		bool isSend;
+		Expr *ch, *val;
+		string binding;
+		vector<Stmt *> body;
+		Token tok;
+	};
+	vector<SelCase> cases;
+	Expr *afterE = nullptr;
+	vector<Stmt *> afterBody, elseBody;
+	bool hasElse = false;
+	while (!isAtEnd() && peek().type != TokenType::RBRACE) {
+		Token t = peek();
+		if (t.type == TokenType::IDENTIFIER && t.value == "when") {
+			advance();
+			Expr *e = parseExpr();
+			auto *m = dynamic_cast<MethodCallExpr *>(e);
+			if (!m || (m->method != "recv" && m->method != "send") || (m->method == "recv" && !m->args.empty()) || (m->method == "send" && m->args.size() != 1))
+				throw SyntaxError("a `when` case is a channel receive `when ch.recv() as x:` or a send `when ch.send(value):`", t.line, t.col);
+			SelCase c{m->method == "send", m->object, m->method == "send" ? m->args[0] : nullptr, "", {}, t};
+			if (peek().type == TokenType::IDENTIFIER && peek().value == "as") {
+				if (c.isSend)
+					throw SyntaxError("a send case binds nothing: write `when ch.send(v): { ... }`", peek().line, peek().col);
+				advance();
+				consume(TokenType::IDENTIFIER, "Expected a name after 'as'");
+				c.binding = tokens[pos - 1].value;
+			}
+			consume(TokenType::COLON, "Expected ':' after the select case");
+			c.body = parseBlock();
+			cases.push_back(c);
+		} else if (t.type == TokenType::IDENTIFIER && t.value == "after") {
+			if (afterE)
+				throw SyntaxError("a select has one `after` case", t.line, t.col);
+			advance();
+			afterE = parseExpr();
+			consume(TokenType::COLON, "Expected ':' after the timeout of `after`");
+			afterBody = parseBlock();
+		} else if (match(TokenType::ELSE)) {
+			if (hasElse)
+				throw SyntaxError("a select has one `else` case", t.line, t.col);
+			consume(TokenType::COLON, "Expected ':' after 'else'");
+			elseBody = parseBlock();
+			hasElse = true;
+		} else
+			throw SyntaxError("a select block holds `when` cases, one `after` and one `else` case", t.line, t.col);
+	}
+	consume(TokenType::RBRACE, "Expected '}' to close the select block");
+	if (cases.empty() && !hasElse)
+		throw SyntaxError("a select needs at least one `when` case", st.line, st.col);
+	if (hasElse && afterE)
+		throw SyntaxError("`else` (never waits) cannot be combined with `after` (waits at most that long)", st.line, st.col);
+	auto V = [&](const string &n) { return static_cast<Expr *>(setPos(new VarExpr(n), st)); };
+	auto call = [&](Expr *obj, const string &name, vector<Expr *> args) { return static_cast<Expr *>(setPos(new MethodCallExpr(obj, name, args), st)); };
+	vector<Stmt *> out;
+	if (cases.empty()) { // `else` only: a plain block
+		vector<Expr *> none;
+		return setPos(new IfStmt(new BoolExpr(true), elseBody, {}, {}), st);
+	}
+	string sel = "__sel" + std::to_string(selectCounter++), idx = sel + "i";
+	{
+		vector<Expr *> args{setPos(new BoolExpr(hasElse), st), afterE ? afterE : V("None")};
+		vector<CopyMode> modes(args.size(), CopyMode::SHALLOW);
+		out.push_back(setPos(new LetStmt(sel, setPos(new CallExpr("__select_new", args, modes), st), false, true, AccessLevel::PUBLIC), st));
+	}
+	for (auto &c : cases) {
+		vector<Expr *> args{c.ch};
+		if (c.isSend)
+			args.push_back(c.val);
+		out.push_back(setPos(new ExprStmt(call(V(sel), c.isSend ? "send" : "recv", args)), c.tok));
+	}
+	out.push_back(setPos(new LetStmt(idx, call(V(sel), "wait", {}), false, true, AccessLevel::PUBLIC), st));
+	auto isIdx = [&](int i) { return static_cast<Expr *>(setPos(new BinExpr(V(idx), setPos(new NumberExpr(i, false, std::to_string(i)), st), TokenType::STRICT_EQ), st)); };
+	vector<Stmt *> first;
+	vector<std::pair<Expr *, vector<Stmt *>>> elifs;
+	for (size_t i = 0; i < cases.size(); i++) {
+		vector<Stmt *> body;
+		if (!cases[i].binding.empty())
+			body.push_back(setPos(new LetStmt(cases[i].binding, call(V(sel), "value", {}), true, true, AccessLevel::PUBLIC), cases[i].tok)); // a received value is read-only in its case
+		body.insert(body.end(), cases[i].body.begin(), cases[i].body.end());
+		if (i == 0)
+			first = body;
+		else
+			elifs.push_back({isIdx((int)i), body});
+	}
+	out.push_back(setPos(new IfStmt(isIdx(0), first, elifs, hasElse ? elseBody : afterBody), st));
+	return setPos(new IfStmt(new BoolExpr(true), out, {}, {}), st);
+}
+
 Stmt *Parser::parseStmt() {
 		// `x := v` and `x : T = v` declare like `let`
 		if (pos + 2 < tokens.size() && peek().type == TokenType::IDENTIFIER) {
@@ -1729,6 +1872,8 @@ Stmt *Parser::parseStmt() {
 				error("Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()" + hint);
 			}
 		}
+		if (peek().type == TokenType::IDENTIFIER && peek().value == "select" && pos + 2 < tokens.size() && tokens[pos + 1].type == TokenType::COLON && tokens[pos + 2].type == TokenType::LBRACE && !classNames.count("select"))
+			return parseSelect();
 		if (match(TokenType::SWITCH)) {
 			Token t = tokens[pos - 1];
 			Expr *target = parseExpr();

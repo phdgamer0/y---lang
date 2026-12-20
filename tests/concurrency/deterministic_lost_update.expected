@@ -1,2 +1,2 @@
-seed 3 failed: AssertionError: lost update
+seed 2 failed: AssertionError: lost update
 rc=1

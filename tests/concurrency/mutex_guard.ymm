@@ -1,14 +1,13 @@
-~ pending: phase 2 (Mutex[T] is in 1.0, Q5). The guard is an @ reference: it lives to its scope end; tasks serialise on the lock.
 define function main(): {
    let m = Mutex[int](0)
    let ts = []
    for i in range(0, 4) do: {
       ts.append(spawn<<@m>>: {
-         let @n = m.lock()
+         let n = m.lock()
          n = n + 1
       })
    }
    for t in ts do: { t.join() }
-   let @g = m.lock()
+   let const g = m.lock()
    println(g)
 }

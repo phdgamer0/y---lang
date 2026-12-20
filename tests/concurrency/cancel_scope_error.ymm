@@ -1,8 +1,7 @@
-~ pending: phase 2. a scope that exits by an error cancels its running children before joining them; those cancellations are not aggregate entries.
 define function main(): {
    try: {
       let c = Channel[int](1)
-      let t = spawn<<@c>>: { try: { c.recv() } finally: { println("child cleanup") } }
+      let _t = spawn<<@c>>: { try: { c.recv() } finally do: { println("child cleanup") } }
       yield()
       throw ValueError, "scope failed"
    } catch ValueError as e do: { println("caught:", e.message) }

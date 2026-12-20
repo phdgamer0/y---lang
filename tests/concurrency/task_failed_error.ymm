@@ -1,7 +1,6 @@
-~ pending: phase 2. design 12.6: an error whose fields cannot cross (they hold an @ closure) reaches the joiner as TaskFailedError (text provisional).
 define class MyErr: inherits Error: {
    #public:
-      define function __construct__(f): { let self.f = f }
+      define function __construct__(f): { super().__construct__("my error") let self.f = f }
    #protected:
    #private:
 }

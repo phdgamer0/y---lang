@@ -1,4 +1,3 @@
-~ pending: phase 2. design 12.2 B7-B9: only hook-free, acyclic frozen graphs are shared; a __destruct__ class in a shared graph is TransferError (text provisional).
 define class D: {
    #public:
       define function __construct__(): { }
@@ -12,6 +11,6 @@ define function main(): {
    println(t.join())
    let const bad = [D()]
    try: {
-      let u = spawn<<@const bad>>: { return 1 }
-   } catch TransferError as e do: { println("hooked object cannot be shared") }
+      spawn<<@const bad>>: { return 1 }
+   } catch TransferError do: { println("hooked object cannot be shared") }
 }

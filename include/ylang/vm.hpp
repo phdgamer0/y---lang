@@ -18,6 +18,7 @@ struct VM {
 	VM &operator=(VM &&) = delete;
 	int ctleTicks = 0;
 	bool isCTLE = false;
+	bool taskRoot = false; // the VM that runs the body of a spawned task (src/conc.cpp): its outermost function may not return a reference
 	int runBaseOverride = -1; // >= 0: the next run() puts its locals at this stack index (a default-value chunk reads earlier parameters)
 	std::vector<Value> stack;
 	std::shared_ptr<Env> globals;
@@ -35,15 +36,17 @@ struct VM {
 	uint8_t *ip;
 	bool printOutput;
 	size_t stackLimit = 65000; // OP_CALL refuses to go deeper (the stack never reallocates: references point into it)
-	VM() {
+	VM() : VM(0) {}
+	// taskSlots > 0: the body of a spawned task: a value stack of that many slots (concurrency: 64 KB by default), RecursionError past it
+	explicit VM(size_t taskSlots) {
 		taskCtx().activeVMs.push_back(this);
 		globals = std::make_shared<Env>();
 		// the outermost VM runs the program: room for 20,000 nested calls with a few dozen locals each; nested VMs (dunders) stay small
-		const bool outermost = taskCtx().activeVMs.size() == 1;
+		const bool outermost = taskSlots == 0 && taskCtx().activeVMs.size() == 1;
 		// 26 slots per frame at the default depth; a larger --max-depth gets a longer value stack (reserved once: references point into it)
 		const size_t slots = std::max<size_t>(520000, (size_t)g_maxCallDepth * 26);
-		stackLimit = outermost ? slots : 65000;
-		stack.reserve(outermost ? slots + 4288 : 65536);
+		stackLimit = taskSlots ? taskSlots : outermost ? slots : 65000;
+		stack.reserve(taskSlots ? taskSlots + 64 : outermost ? slots + 4288 : 65536);
 		stackLife = std::make_shared<StackLife>(&stack);
 		frame = nullptr;
 		ip = nullptr;

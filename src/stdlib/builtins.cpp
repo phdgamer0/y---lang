@@ -4,6 +4,7 @@
 #include "methods_ext.hpp"
 #include "ylang/type_test.hpp"
 #include "ylang/fixed.hpp"
+#include "ylang/conc.hpp"
 #include <cmath>
 #include <cstdio>
 
@@ -1230,6 +1231,7 @@ void Interpreter::registerStdLib() {
 	registerMathModules();
 	registerRegexModule();
 	registerBuiltins();
+	registerConcurrency(*env);
 	registerExtBuiltins(*this);
 	registerFfi();
 }

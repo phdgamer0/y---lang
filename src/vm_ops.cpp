@@ -110,6 +110,8 @@ void VM::markObject(HeapObject *obj) {
 				markObject(inst->klass);
 			for (auto &kv : inst->fields)
 				markValue(kv.second);
+			if (g_concMarkInstance)
+				g_concMarkInstance(*this, inst);
 			break;
 		}
 		case ValueType::NATIVE_FUNCTION: {
@@ -165,7 +167,15 @@ void VM::gcMarkRoots() {
 			curr->gc_marked = false;
 			curr = curr->gc_next;
 		}
-		for (VM *vm : taskCtx().activeVMs) {
+		std::vector<VM *> allVMs;
+		if (g_allCtx) {
+			for (TaskCtx *tc : *g_allCtx)
+				allVMs.insert(allVMs.end(), tc->activeVMs.begin(), tc->activeVMs.end());
+			if (g_concMarkRoots)
+				g_concMarkRoots(*this);
+		} else
+			allVMs = taskCtx().activeVMs;
+		for (VM *vm : allVMs) {
 			for (Chunk *c : vm->runChunks)
 				markChunk(c);
 			for (auto &v : vm->stack)
@@ -254,6 +264,8 @@ static const bool cloneHookInstalled = [] {
 }();
 
 void VM::raisePendingWarning() {
+	if (g_concRaisePending)
+		g_concRaisePending(); // a task that failed at a scope exit (throws); leaves g_hot.pendingWarning set while a destructor warning waits
 	if (!taskCtx().pendingDestructorWarning)
 		return;
 	LangError w = *taskCtx().pendingDestructorWarning;

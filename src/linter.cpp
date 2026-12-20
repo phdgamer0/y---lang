@@ -777,7 +777,7 @@ struct Linter {
 		return -1;
 	}
 	void condition(Expr *c, const char *keyword, bool otherBranches = true) {
-		if (int t = constTruth(c); t >= 0) {
+		if (int t = constTruth(c); t >= 0 && c->line != 0) { // (line 0: a condition the parser made, like the scope block of `select`)
 			bool truthy = t == 1;
 			warn("constant-condition", string("this ") + keyword + " condition is always " + (truthy ? "true" : "false"), c->line, c->col,
 				truthy ? (otherBranches ? "the other branches never run; remove the condition or the dead branches" : "the condition does nothing; remove it and keep the body")

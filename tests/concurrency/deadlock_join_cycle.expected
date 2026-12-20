@@ -1,2 +1,3 @@
-task 'task 1' (line 5) waits to join task 'main' (line 9), which waits to join task 'task 1'
+task 'task 1' (line 5) waits to join task 'main' (line 8), which waits to join task 'task 1'
+Program finished successfully in X seconds with code 0
 rc=0

@@ -156,6 +156,7 @@ set(CORE_SOURCES
     src/vm.cpp
     src/vm_ops.cpp
     src/stdlib/builtins.cpp
+    src/conc.cpp
     src/stdlib/events.cpp
     src/stdlib/filestream.cpp
     src/stdlib/ffi.cpp
