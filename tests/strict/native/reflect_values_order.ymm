@@ -1,0 +1,57 @@
+#mode=strict
+define class Base: {
+   #public:
+      let KB: int = 7
+      define function __construct__(const a: int) -> object: {
+         let self.zeta: int = a
+         let self.alpha: int = a + 1
+         let private self.secret: int = 5
+      }
+   #private:
+      let KP: int = 3
+   #protected:
+}
+define class Child: inherits Base: {
+   #public:
+      let KC: str = "c"
+      define function __construct__(const a: int) -> object: {
+         let self.mid: int = 3
+         super().__construct__(a)
+         let self.beta: float = 4.5
+         let self.alpha: int = 99
+         let self.name: str = "child"
+         let self.flag: bool = true
+         let private self.hid: int = 1
+      }
+      define function bump() -> None: { self.zeta += 1 }
+   #private:
+   #protected:
+}
+define class Hid: {
+   #public:
+      define function __construct__() -> object: {
+         let self.pub: int = 1
+         let private self.priv: int = 2
+         let protected self.prot: int = 3
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let c: Child = Child(10)
+   c.bump()
+   println(c.__var_values__)
+   println(c.__var_pairs__)
+   println(c.__var_reverse_pairs__)
+   println(c.__variable_pairs__)
+   println(Child.__var_values__)
+   println(Child.__variable_pairs__["public"]["class"])
+   println(Base(2).__var_values__, Base(3).__var_pairs__)
+   println(Base(4).__variable_pairs__)
+   let const h: Hid = Hid()
+   println(h.__var_values__, h.__variable_pairs__)
+   let const d := c.__variable_pairs__["public"]["instance"]
+   println(d)
+   println(typeof(d))
+}

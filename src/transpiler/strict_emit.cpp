@@ -170,7 +170,7 @@ bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set e
 }
 static bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && libClassType(t->args[0]); } // list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
 // `json`, `list[json]`, `dict[str, json]` (docs/json-type.md): the VM's own value held as a ys::V; narrowing (`is dict as d`) and reads go through the VM
-static bool jsonT(TypeP t) { return t && (t->k == TK::Json || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Json) || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Json)); }
+static bool jsonT(TypeP t) { return t && (t->k == TK::Json || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Dict && jsonT(t->args[1])) || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Json) || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Json)); }
 K kindOf(TypeP t) {
 	if (!t) return K::X;
 	if (isWideUnion(t) || isFxUnion(t) || libList(t) || jsonT(t)) return K::RG;
@@ -7618,7 +7618,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::string t = "(&ys_cid_" + classes[cn].decl->parents[0] + ")";
 				return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::CL, false, e->sty};
 			}
-			if ((g->name == "__function_names__" || g->name == "__variable_names__") && g->object->sty) { // 8L: the names by access level, sorted, merged over the MRO (probed); a class nothing derives from, or a fresh instance
+			const bool valRefl = g->name == "__var_values__" || g->name == "__var_pairs__" || g->name == "__var_reverse_pairs__" || g->name == "__variable_pairs__";
+			if ((g->name == "__function_names__" || g->name == "__variable_names__" || valRefl) && g->object->sty) { // 8L: the names by access level, sorted, merged over the MRO (probed); a class nothing derives from, or a fresh instance
 				std::string cn, recvC;
 				bool fresh = g->object->type == ExprType::CALL && !static_cast<CallExpr *>(g->object)->callee && static_cast<CallExpr *>(g->object)->res && static_cast<CallExpr *>(g->object)->res->kind == Resolved::Constructor;
 				bool onClass = g->object->type == ExprType::VAR && g->object->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(g->object)->name);
@@ -7629,16 +7630,17 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					if (!fresh) for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup("." + g->name + " of an instance of a class that has derived classes", e->line, e->col);
 					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
 				}
-				if (!classes.count(cn) || !classes[cn].errRoot.empty() || kindOf(e->sty) != K::D) unsup("attribute ." + g->name, e->line, e->col);
+				if (!classes.count(cn) || !classes[cn].errRoot.empty() || kindOf(e->sty) != (valRefl ? K::RG : K::D)) unsup("attribute ." + g->name, e->line, e->col);
 				CInfo &ci = classes[cn];
 				std::set<std::string> fn[3], cv[3], iv[3]; // public, private, protected
+				std::map<CInfo *, std::map<std::string, int>> stAcc; // the section each class-body variable was written in
 				for (CInfo *x : ci.mro) {
 					if (!x->decl || !x->errRoot.empty()) unsup(g->name + " of a class chain with a built-in error", e->line, e->col);
 					std::vector<Stmt *> *bodies[3] = {&x->decl->publicBody, &x->decl->privateBody, &x->decl->protectedBody};
 					for (int a = 0; a < 3; a++)
 						for (Stmt *st : *bodies[a]) {
 							if (st->type == StmtType::FUNC) fn[a].insert(static_cast<FuncStmt *>(st)->name);
-							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; cv[a].insert(ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln); }
+							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; if (valRefl && ln.compare(0, 5, "self.") == 0) unsup(g->name + " of a class that declares an instance field in its body", e->line, e->col); std::string sn = ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln; cv[a].insert(sn); stAcc[x][sn] = a; }
 							else unsup(g->name + " of this class", e->line, e->col);
 						}
 					for (FuncStmt *f : x->methods) if (f->name == "__construct__") { // every `let self.x` must be a direct statement of the constructor (a field made in a branch exists only sometimes)
@@ -7650,6 +7652,71 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					for (LetStmt *l : x->cfields) iv[(int)l->access].insert(l->name.substr(5));
 				}
 				const bool inst = !onClass;
+				if (valRefl) { // the VM's order (src/reflection.cpp orderedFields, vm.cpp): base classes first, each in the order its constructor declares; values read now
+					if (!trackedOwners.empty()) unsup(g->name + " of a class whose fields may be missing", e->line, e->col);
+					struct It { std::string name, ce; TypeP t; int accVar, accNear; bool isInst; };
+					std::vector<It> items;
+					auto accOfInst = [&](CInfo *x, const std::string &n, int &acc) { for (LetStmt *l : x->cfields) if (l->name == "self." + n) { acc = (int)l->access; return true; } return false; };
+					for (CInfo *x : ci.mro) {
+						if (x->ctors.size() > 1) unsup(g->name + " of a class with several constructors (the field order is the order they first run)", e->line, e->col);
+						for (FuncStmt *f : x->methods) if (f->name != "__construct__") visitStmts(f->body, [&](Stmt *b) { if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name.compare(0, 5, "self.") == 0) unsup(g->name + " of a class whose method declares a field", e->line, e->col); }, [](Expr *) {});
+					}
+					std::set<std::string> rs;
+					if (inst) for (auto it = ci.mro.rbegin(); it != ci.mro.rend(); ++it)
+						for (LetStmt *l : (*it)->cfields) {
+							std::string n = l->name.substr(5);
+							if (!rs.insert(n).second) continue;
+							int own = 0, near = 0;
+							accOfInst(&ci, n, own);
+							for (CInfo *x : ci.mro) if (accOfInst(x, n, near) || (stAcc.count(x) && stAcc[x].count(n) && (near = stAcc[x][n], true))) break;
+							items.push_back(It{n, "o_->f_" + n, l->sty, own, near, true});
+						}
+					for (CInfo *x : ci.mro) {
+						int perSection[3] = {0, 0, 0}; // the VM walks a class's variables in hash order: one per section is safe
+						for (LetStmt *l : x->statics) if (++perSection[stAcc.count(x) && stAcc[x].count(l->name.substr(4)) ? stAcc[x][l->name.substr(4)] : 0] > 1) unsup(g->name + " of a class with several class variables of one access level (the VM lists them in hash order)", e->line, e->col);
+						for (LetStmt *l : x->statics) {
+							std::string n = l->name.substr(4);
+							int own = stAcc.count(x) && stAcc[x].count(n) ? stAcc[x][n] : 0, near = 0;
+							for (CInfo *y : ci.mro) if (accOfInst(y, n, near) || (stAcc.count(y) && stAcc[y].count(n) && (near = stAcc[y][n], true))) break;
+							items.push_back(It{n, "sget_" + x->name + "_" + n + "()", l->sty, own, near, false});
+						}
+					}
+					auto vexp = [&](const It &it) {
+						if (it.t && it.t->k == TK::None) return std::string("ys::V::none()");
+						K k = kindOf(it.t);
+						if (!it.t || bigT(it.t) || !(k == K::I || k == K::F || k == K::B || k == K::S)) unsup(g->name + " of a class with a field of type " + (it.t ? it.t->str() : std::string("?")), e->line, e->col);
+						return "ys::V::of(" + it.ce + ")";
+					};
+					std::string pre = std::string("[&]() { ") + (inst ? "auto o_ = " + recvC + "; (void)o_; " : "");
+					if (g->name == "__variable_pairs__") {
+						static const char *lv[3] = {"public", "private", "protected"};
+std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
+						for (int a = 0; a < 3; a++) {
+							body += "{ ys::V e_ = ys::V::newdict(); ";
+							for (int w = 0; w < 2; w++) {
+								std::set<std::string> seen;
+								body += "{ ys::V m_ = ys::V::newdict(); ";
+								for (const It &it : items) {
+									if (it.isInst == (w == 1) || it.accNear != a) continue;
+									if (!it.isInst && !seen.insert(it.name).second) continue;
+									body += "ys::V::dict_put(m_, ys::V::s(" + strLit(it.name) + "), ys::reflect_ref(" + vexp(it) + ")); ";
+								}
+								body += "ys::V::dict_put(e_, ys::V::s(" + strLit(w ? "class" : "instance") + "), m_); } ";
+							}
+							body += "ys::V::dict_put(d_, ys::V::s(" + strLit(lv[a]) + "), e_); } ";
+						}
+						return Em{body + "return d_; }()", K::RG, false, e->sty};
+					}
+					const bool vals = g->name == "__var_values__", rev = g->name == "__var_reverse_pairs__";
+					std::string body = pre + "ys::V r_ = " + (vals ? "ys::V::newlist(); " : "ys::V::newdict(); ");
+					std::set<std::string> seen;
+					for (const It &it : items) {
+						if (it.accVar != 0) continue;
+						if (!vals && !seen.insert(it.name).second) continue;
+						body += vals ? "ys::V::push(r_, " + vexp(it) + "); " : rev ? "ys::V::dict_put(r_, " + vexp(it) + ", ys::V::s(" + strLit(it.name) + ")); " : "ys::V::dict_put(r_, ys::V::s(" + strLit(it.name) + "), " + vexp(it) + "); ";
+					}
+					return Em{body + "return r_; }()", K::RG, false, e->sty};
+				}
 				auto lit = [&](const std::set<std::string> &v) {
 					std::string r;
 					for (auto &n : v) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(n) + ")";

@@ -791,6 +791,13 @@ V get_field(V &recv, const char *name, int line, int col) {
 	});
 	return V();
 }
+V reflect_ref(const V &v) {
+	auto cell = std::make_shared<ListObject>();
+	cell->elements.push_back(*vp(v));
+	Value r = Value::Reference(&cell->elements[0], cell);
+	r.isConst = true;
+	return mk(r);
+}
 V make_ref(V &target) { return mk(Value::Reference(vp(target), nullptr)); }
 V call_func(const char *name, std::initializer_list<V> args, int line, int col) {
 	GUARD(line, col, {
