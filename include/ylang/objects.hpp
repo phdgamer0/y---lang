@@ -8,6 +8,7 @@
 #include "bytes_kit.hpp"
 #include "ordtable.hpp"
 #include <charconv>
+#include <cstdint>
 #include <cstring>
 #include <algorithm>
 #include <atomic>
@@ -1389,6 +1390,74 @@ static inline std::string formatNumber(double val, bool f32 = false) { // f32: v
 		return "nan";
 	if (std::isinf(val))
 		return val < 0 ? "-inf" : "inf";
+#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+	{ // fast path: the shortest text that reads back as val, from std::to_chars (no snprintf/strtod round trips); same text as the loop below gives
+		char sb[40];
+		auto r = f32 ? std::to_chars(sb, sb + sizeof sb, (float)val, std::chars_format::scientific) : std::to_chars(sb, sb + sizeof sb, val, std::chars_format::scientific);
+		bool notPow2 = true; // at a power of two the interval below is narrower: the loop below may need one more digit, so it decides
+		if (f32) {
+			float fv = (float)val;
+			uint32_t bits;
+			std::memcpy(&bits, &fv, 4);
+			notPow2 = (bits & 0x7FFFFFu) != 0;
+		} else {
+			uint64_t bits;
+			std::memcpy(&bits, &val, 8);
+			notPow2 = (bits & 0xFFFFFFFFFFFFFull) != 0;
+		}
+		if (r.ec == std::errc() && notPow2) {
+			*r.ptr = '\0'; // to_chars does not terminate: atoi below reads the exponent
+			const char *q = sb;
+			bool neg = *q == '-';
+			if (neg)
+				q++;
+			char dg[24];
+			int nd = 0;
+			for (; q < r.ptr && *q != 'e'; q++)
+				if (*q >= '0' && *q <= '9' && nd < 20)
+					dg[nd++] = *q;
+			int e10 = 0;
+			if (q < r.ptr && *q == 'e')
+				e10 = std::atoi(q + 1);
+			if (nd >= 1 && nd <= 17) {
+				std::string out;
+				out.reserve(32);
+				if (neg)
+					out += '-';
+				if (e10 >= -5 && e10 < 16) {
+					if (e10 >= 0) {
+						if (nd <= e10 + 1) {
+							out.append(dg, (size_t)nd);
+							out.append((size_t)(e10 + 1 - nd), '0');
+							out += ".0";
+						} else {
+							out.append(dg, (size_t)e10 + 1);
+							out += '.';
+							out.append(dg + e10 + 1, (size_t)(nd - e10 - 1));
+						}
+					} else {
+						out += "0.";
+						out.append((size_t)(-e10 - 1), '0');
+						out.append(dg, (size_t)nd);
+					}
+				} else {
+					out += dg[0];
+					if (nd > 1) {
+						out += '.';
+						out.append(dg + 1, (size_t)nd - 1);
+					}
+					out += 'e';
+					out += e10 < 0 ? '-' : '+';
+					int ae = e10 < 0 ? -e10 : e10;
+					if (ae < 10)
+						out += '0';
+					out += std::to_string(ae);
+				}
+				return out;
+			}
+		}
+	}
+#endif
 	char buf[40];
 	int prec = 1;
 #if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
@@ -2080,6 +2149,8 @@ struct Interpreter {
 	void registerEventsModule();
 	void registerMathModules();
 	void registerRegexModule();
+	void registerJsonModule(); // src/stdlib/json.cpp
+	void registerStdlib2Modules(); // src/stdlib/stdlib2.cpp: Process, Hash, Encoding, Csv, Itertools, Collections
 	void registerBuiltins();
 	void registerFfi();
 	LValue resolveLValue(Expr *e);

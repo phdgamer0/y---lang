@@ -11,7 +11,6 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <regex>
 #include <thread>
 #ifndef _WIN32
 #include <unistd.h>
@@ -121,6 +120,10 @@ bool OsExists(const std::string &loc, const std::string &name) {
 	std::ifstream f(fullPath);
 	return f.good();
 }
+bool OsExistsPath(const std::string &path) {
+	std::error_code ec;
+	return fs::exists(path, ec);
+}
 bool OsIsDir(const std::string &path) {
 	std::error_code ec;
 	return fs::is_directory(path, ec);
@@ -176,53 +179,4 @@ std::string SysColor(const std::string &text, const std::string &color, int l, i
 	return "\033[" + code + "m" + text + "\033[0m";
 }
 
-// ---- Regex
-// libstdc++ sometimes reports the wrong reason (a leading '*' says "Mismatched '(' and ')'"): trust only what the pattern shows
-static std::string regexMessage(const std::string &pattern, const std::regex_error &e) {
-	if ((e.code() == std::regex_constants::error_paren && pattern.find_first_of("()") == std::string::npos) || (e.code() == std::regex_constants::error_badrepeat && !pattern.empty() && std::string("*+?{").find(pattern[0]) != std::string::npos)) // libc++ names this one correctly
-		return "Regex error: invalid pattern '" + pattern + "' (for example nothing before a repeat like '*')";
-	for (size_t i = pattern.find("(?"); i != std::string::npos; i = pattern.find("(?", i + 1))
-		if (i + 2 < pattern.size() && std::string(":=!<").find(pattern[i + 2]) == std::string::npos)
-			return "Regex error: unsupported syntax '(?" + std::string(1, pattern[i + 2]) + "...' in '" + pattern + "' (inline flags such as (?i) are not supported; only (?: (?= (?! groups are)";
-	return std::string("Regex error: ") + e.what();
-}
-bool RegexMatch(const std::string &pattern, const std::string &subject, int l, int c) {
-	try {
-		std::regex re(pattern);
-		return std::regex_match(subject, re);
-	} catch (const std::regex_error &e) {
-		fail("RuntimeError", regexMessage(pattern, e), l, c);
-	}
-}
-std::vector<std::string> RegexSearch(const std::string &pattern, const std::string &subject, int l, int c) {
-	try {
-		std::regex re(pattern);
-		std::smatch m;
-		std::vector<std::string> results;
-		if (std::regex_search(subject, m, re))
-			for (auto &match : m) results.push_back(match.str());
-		return results;
-	} catch (const std::regex_error &e) {
-		fail("RuntimeError", regexMessage(pattern, e), l, c);
-	}
-}
-std::vector<std::string> RegexFindAll(const std::string &pattern, const std::string &subject, int l, int c) {
-	try {
-		std::regex re(pattern);
-		std::sregex_iterator next(subject.begin(), subject.end(), re), end;
-		std::vector<std::string> results;
-		for (; next != end; ++next) results.push_back(next->str());
-		return results;
-	} catch (const std::regex_error &e) {
-		fail("RuntimeError", regexMessage(pattern, e), l, c);
-	}
-}
-std::string RegexReplace(const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c) {
-	try {
-		std::regex re(pattern);
-		return std::regex_replace(subject, re, repl);
-	} catch (const std::regex_error &e) {
-		fail("RuntimeError", regexMessage(pattern, e), l, c);
-	}
-}
 } // namespace ylt

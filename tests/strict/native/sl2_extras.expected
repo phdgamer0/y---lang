@@ -1,0 +1,16 @@
+9 10 0
+true
+1797762600.0 2001
+/a.txt
+/sub/b.txt
+/sub/c.log
+/sub/deep/d.txt
+star /a.txt
+starstar /a.txt
+starstar /sub/b.txt
+starstar /sub/deep/d.txt
+question /sub/c.log
+true
+false
+Program finished successfully in X seconds with code 0
+rc=0

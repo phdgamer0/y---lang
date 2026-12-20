@@ -107,6 +107,31 @@ else()
     set(REPLXX_LIBRARY replxx)
 endif()
 
+# PCRE2 (the Regex engine, with JIT): a system copy when there is one, else fetched and built static like replxx
+find_library(PCRE2_LIBRARY NAMES pcre2-8)
+find_path(PCRE2_INCLUDE_DIR NAMES pcre2.h)
+if(PCRE2_LIBRARY AND PCRE2_INCLUDE_DIR AND NOT YLANG_FETCH_PCRE2)
+    message(STATUS "Found PCRE2 locally")
+    set(PCRE2_LINK ${PCRE2_LIBRARY})
+else()
+    message(STATUS "PCRE2 not found locally, fetching via CMake...")
+    set(PCRE2_BUILD_PCRE2GREP OFF CACHE BOOL "" FORCE)
+    set(PCRE2_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(PCRE2_SUPPORT_JIT ON CACHE BOOL "" FORCE)
+    set(PCRE2_STATIC_PIC ON CACHE BOOL "" FORCE)
+    set(BUILD_SHARED_LIBS_SAVED ${BUILD_SHARED_LIBS})
+    set(BUILD_SHARED_LIBS OFF)
+    FetchContent_Declare(
+        pcre2
+        URL https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.44/pcre2-10.44.tar.gz
+    )
+    FetchContent_MakeAvailable(pcre2)
+    set(BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS_SAVED})
+    set(PCRE2_LINK pcre2-8-static)
+    set(PCRE2_INCLUDE_DIR ${pcre2_BINARY_DIR} ${pcre2_SOURCE_DIR}/src)
+    set(PCRE2_STATIC_DEFINE PCRE2_STATIC)
+endif()
+
 
 
 # Core Source files (everything except main/yrun)
@@ -170,6 +195,9 @@ set(CORE_SOURCES
     src/stdlib/serial.cpp
     src/stdlib/time.cpp
     src/stdlib/lib_typed.cpp
+    src/stdlib/regex_pcre.cpp
+    src/stdlib/stdlib2.cpp
+    src/stdlib/json.cpp
 )
 
 # Native tasks (Linux x86-64 and arm64, macOS; include/ylang/task_platform.hpp): the task runtime and its strict glue live in libylang_core, so every native program links them
@@ -191,6 +219,10 @@ else()
 endif()
 set_target_properties(ylang_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ylang_core PUBLIC include/ylang include src ${replxx_SOURCE_DIR}/include)
+target_include_directories(ylang_core PRIVATE ${PCRE2_INCLUDE_DIR})
+if(PCRE2_STATIC_DEFINE)
+    target_compile_definitions(ylang_core PRIVATE ${PCRE2_STATIC_DEFINE})
+endif()
 
 add_executable(ymm src/yrun.cpp)
 if(MSVC)
@@ -220,11 +252,13 @@ target_include_directories(ymm PRIVATE include/ylang include src)
 if(WIN32)
     target_link_libraries(ylang_core PRIVATE
         ${REPLXX_LIBRARY}
+        ${PCRE2_LINK}
     )
     target_link_libraries(ylang_core PUBLIC ws2_32)
 else()
     target_link_libraries(ylang_core PRIVATE
         ${REPLXX_LIBRARY}
+        ${PCRE2_LINK}
     )
     target_link_libraries(ylang_core PUBLIC
         m

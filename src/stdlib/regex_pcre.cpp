@@ -1,0 +1,255 @@
+// Regex engine of the built-in Regex module: PCRE2 (JIT), shared by the VM, the strict native backend and the old native backend (they all call ylt::Regex*).
+// Patterns are compiled once per thread and cached; subjects are bytes (put `(*UTF)` at the start of a pattern for Unicode).
+#include "ylang/lib_typed.hpp"
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
+
+namespace ylt {
+namespace {
+struct Code {
+	pcre2_code *search = nullptr, *full = nullptr; // full: anchored at both ends, compiled on first use
+	std::string pattern;
+	uint32_t groups = 0;
+	std::vector<std::pair<std::string, uint32_t>> names;
+	~Code() {
+		pcre2_code_free(search);
+		pcre2_code_free(full);
+	}
+};
+using CodeP = std::shared_ptr<Code>;
+struct MatchData {
+	pcre2_match_data *md;
+	explicit MatchData(const pcre2_code *c) : md(pcre2_match_data_create_from_pattern(c, nullptr)) {}
+	~MatchData() { pcre2_match_data_free(md); }
+	MatchData(const MatchData &) = delete;
+	MatchData &operator=(const MatchData &) = delete;
+};
+[[noreturn]] void bad(const std::string &pattern, int code, PCRE2_SIZE off, int l, int c) {
+	if (code == 109) // "quantifier does not follow a repeatable item"
+		fail("RuntimeError", "Regex error: invalid pattern '" + pattern + "' (for example nothing before a repeat like '*')", l, c);
+	PCRE2_UCHAR buf[256];
+	pcre2_get_error_message(code, buf, sizeof buf);
+	fail("RuntimeError", "Regex error: " + std::string((const char *)buf) + " at position " + std::to_string((size_t)off) + " of '" + pattern + "'", l, c);
+}
+pcre2_code *compileRaw(const std::string &pattern, uint32_t extra, int l, int c) {
+	int err = 0;
+	PCRE2_SIZE off = 0;
+	pcre2_code *code = pcre2_compile((PCRE2_SPTR)pattern.data(), pattern.size(), extra, &err, &off, nullptr);
+	if (!code) bad(pattern, err, off, l, c);
+	pcre2_jit_compile(code, PCRE2_JIT_COMPLETE); // no JIT on this platform: the interpreter runs it
+	return code;
+}
+CodeP compiled(const std::string &pattern, int l, int c) {
+	thread_local std::unordered_map<std::string, CodeP> cache;
+	thread_local CodeP lastP;
+	if (lastP && lastP->pattern == pattern) return lastP;
+	auto it = cache.find(pattern);
+	if (it != cache.end()) return lastP = it->second;
+	if (cache.size() >= 512) {
+		cache.clear();
+		lastP.reset();
+	}
+	auto cd = std::make_shared<Code>();
+	cd->pattern = pattern;
+	cd->search = compileRaw(pattern, 0, l, c);
+	pcre2_pattern_info(cd->search, PCRE2_INFO_CAPTURECOUNT, &cd->groups);
+	uint32_t n = 0, sz = 0;
+	pcre2_pattern_info(cd->search, PCRE2_INFO_NAMECOUNT, &n);
+	pcre2_pattern_info(cd->search, PCRE2_INFO_NAMEENTRYSIZE, &sz);
+	PCRE2_SPTR tab = nullptr;
+	pcre2_pattern_info(cd->search, PCRE2_INFO_NAMETABLE, &tab);
+	for (uint32_t i = 0; i < n; i++, tab += sz) cd->names.push_back({std::string((const char *)tab + 2), (uint32_t)((tab[0] << 8) | tab[1])});
+	std::sort(cd->names.begin(), cd->names.end(), [](const auto &a, const auto &b) { return a.second < b.second; }); // the name table is alphabetical: want pattern order
+	cache[pattern] = cd;
+	return lastP = cd;
+}
+bool exec(pcre2_code *code, MatchData &m, const std::string &s, size_t from, uint32_t opts) {
+	return pcre2_match(code, (PCRE2_SPTR)s.data(), s.size(), from, opts, m.md, nullptr) >= 0;
+}
+void spansOf(const Code &cd, MatchData &m, std::vector<long long> &out) {
+	PCRE2_SIZE *ov = pcre2_get_ovector_pointer(m.md);
+	out.clear();
+	for (uint32_t g = 0; g <= cd.groups; g++) {
+		bool set = ov[2 * g] != PCRE2_UNSET;
+		out.push_back(set ? (long long)ov[2 * g] : -1);
+		out.push_back(set ? (long long)ov[2 * g + 1] : -1);
+	}
+}
+// every match, in order (after an empty match the next search forbids an empty match at the same place)
+template <class F>
+void each(const Code &cd, const std::string &s, size_t limit, F &&f) {
+	MatchData m(cd.search);
+	std::vector<long long> sp;
+	size_t pos = 0, n = 0;
+	uint32_t opts = 0;
+	while (pos <= s.size() && n < limit && exec(cd.search, m, s, pos, opts)) {
+		spansOf(cd, m, sp);
+		f(sp);
+		n++;
+		size_t e = (size_t)sp[1];
+		opts = e == (size_t)sp[0] ? PCRE2_NOTEMPTY_ATSTART : 0;
+		pos = e;
+	}
+}
+std::string grp(const std::string &s, const std::vector<long long> &sp, size_t g) { return sp[2 * g] < 0 ? std::string() : s.substr((size_t)sp[2 * g], (size_t)(sp[2 * g + 1] - sp[2 * g])); }
+// the replacement text: $1..$99 groups, $& the match, $` before, $' after, $<name>, $$ a dollar sign (anything else after $ is kept as written)
+void expand(const Code &cd, const std::string &s, const std::vector<long long> &sp, const std::string &repl, std::string &out) {
+	size_t ng = cd.groups;
+	for (size_t i = 0; i < repl.size(); i++) {
+		char ch = repl[i];
+		if (ch != '$' || i + 1 >= repl.size()) {
+			out += ch;
+			continue;
+		}
+		char n = repl[i + 1];
+		if (n == '$') { out += '$'; i++; }
+		else if (n == '&') { out += grp(s, sp, 0); i++; }
+		else if (n == '`') { out += s.substr(0, (size_t)sp[0]); i++; }
+		else if (n == '\'') { out += s.substr((size_t)sp[1]); i++; }
+		else if (n >= '0' && n <= '9') {
+			size_t g = (size_t)(n - '0'), used = 1;
+			if (i + 2 < repl.size() && repl[i + 2] >= '0' && repl[i + 2] <= '9' && g * 10 + (size_t)(repl[i + 2] - '0') <= ng) {
+				g = g * 10 + (size_t)(repl[i + 2] - '0');
+				used = 2;
+			}
+			if (g >= 1 && g <= ng) { out += grp(s, sp, g); i += used; }
+			else out += ch;
+		} else if (n == '<') {
+			size_t e = repl.find('>', i + 2);
+			bool done = false;
+			if (e != std::string::npos) {
+				std::string nm = repl.substr(i + 2, e - i - 2);
+				for (auto &p : cd.names)
+					if (p.first == nm) { out += grp(s, sp, p.second); i = e; done = true; break; }
+			}
+			if (!done) out += ch;
+		} else out += ch;
+	}
+}
+} // namespace
+
+bool RegexMatch(const std::string &pattern, const std::string &subject, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	if (!cd->full) cd->full = compileRaw(pattern, PCRE2_ANCHORED | PCRE2_ENDANCHORED, l, c);
+	MatchData m(cd->full);
+	return exec(cd->full, m, subject, 0, 0);
+}
+std::vector<std::string> RegexSearch(const std::string &pattern, const std::string &subject, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<std::string> r;
+	each(*cd, subject, 1, [&](const std::vector<long long> &sp) {
+		for (size_t g = 0; g <= cd->groups; g++) r.push_back(grp(subject, sp, g));
+	});
+	return r;
+}
+std::vector<std::string> RegexFindAll(const std::string &pattern, const std::string &subject, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<std::string> r;
+	each(*cd, subject, (size_t)-1, [&](const std::vector<long long> &sp) { r.push_back(grp(subject, sp, 0)); });
+	return r;
+}
+std::vector<std::vector<std::string>> RegexFindIter(const std::string &pattern, const std::string &subject, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<std::vector<std::string>> r;
+	each(*cd, subject, (size_t)-1, [&](const std::vector<long long> &sp) {
+		r.emplace_back();
+		for (size_t g = 0; g <= cd->groups; g++) r.back().push_back(grp(subject, sp, g));
+	});
+	return r;
+}
+std::vector<long long> RegexSpan(const std::string &pattern, const std::string &subject, long long from, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<long long> sp;
+	if (from < 0) from += (long long)subject.size();
+	if (from < 0 || from > (long long)subject.size()) return sp;
+	MatchData m(cd->search);
+	if (exec(cd->search, m, subject, (size_t)from, 0)) spansOf(*cd, m, sp);
+	return sp;
+}
+std::vector<std::vector<long long>> RegexSpans(const std::string &pattern, const std::string &subject, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<std::vector<long long>> r;
+	each(*cd, subject, (size_t)-1, [&](const std::vector<long long> &sp) { r.push_back(sp); });
+	return r;
+}
+std::vector<std::string> RegexNamed(const std::string &pattern, const std::string &subject, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<std::string> r;
+	each(*cd, subject, 1, [&](const std::vector<long long> &sp) {
+		for (auto &nm : cd->names) {
+			r.push_back(nm.first);
+			r.push_back(grp(subject, sp, nm.second));
+		}
+	});
+	return r;
+}
+long long RegexCount(const std::string &pattern, const std::string &subject, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	long long n = 0;
+	each(*cd, subject, (size_t)-1, [&](const std::vector<long long> &) { n++; });
+	return n;
+}
+std::vector<std::string> RegexSplit(const std::string &pattern, const std::string &subject, long long maxsplit, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<std::string> r;
+	size_t last = 0;
+	each(*cd, subject, maxsplit > 0 ? (size_t)maxsplit : (size_t)-1, [&](const std::vector<long long> &sp) {
+		if (sp[1] == sp[0] && ((size_t)sp[0] == 0 || (size_t)sp[0] >= subject.size())) return; // an empty match at either end splits nothing
+		r.push_back(subject.substr(last, (size_t)sp[0] - last));
+		for (size_t g = 1; g <= cd->groups; g++) r.push_back(grp(subject, sp, g)); // captured groups stay in the result, as in Python
+		last = (size_t)sp[1];
+	});
+	r.push_back(subject.substr(last));
+	return r;
+}
+std::string RegexReplace(const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::string out;
+	size_t last = 0;
+	bool plain = repl.find('$') == std::string::npos, any = false;
+	each(*cd, subject, (size_t)-1, [&](const std::vector<long long> &sp) {
+		any = true;
+		out.append(subject, last, (size_t)sp[0] - last);
+		if (plain) out += repl;
+		else expand(*cd, subject, sp, repl, out);
+		last = (size_t)sp[1];
+	});
+	if (!any) return subject;
+	out.append(subject, last, std::string::npos);
+	return out;
+}
+std::string RegexReplaceWith(const std::string &pattern, const std::string &subject, const std::function<std::string(const std::vector<std::string> &)> &f, int l, int c) {
+	CodeP cd = compiled(pattern, l, c);
+	std::vector<std::vector<long long>> all; // collected first: f may use Regex itself
+	each(*cd, subject, (size_t)-1, [&](const std::vector<long long> &sp) { all.push_back(sp); });
+	std::string out;
+	size_t last = 0;
+	std::vector<std::string> gs;
+	for (auto &sp : all) {
+		out.append(subject, last, (size_t)sp[0] - last);
+		gs.clear();
+		for (size_t g = 0; g <= cd->groups; g++) gs.push_back(grp(subject, sp, g));
+		out += f(gs);
+		last = (size_t)sp[1];
+	}
+	out.append(subject, last, std::string::npos);
+	return out;
+}
+std::string RegexEscape(const std::string &s) {
+	std::string r;
+	for (char ch : s) {
+		if (!(isalnum((unsigned char)ch) || ch == '_' || (unsigned char)ch >= 0x80)) r += '\\';
+		r += ch;
+	}
+	return r;
+}
+} // namespace ylt

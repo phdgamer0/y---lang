@@ -241,6 +241,14 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 			if (!isIB(a[i]))
 				throw TypeError(string(fn) + "() needs an int for '" + (i ? "b" : "a") + "', got " + nativeTypeName(a[i]), l, c);
 	};
+	define("Isqrt", [=](Args a, int l, int c) { // Stdlib 2: floor(sqrt(n)) exactly, for any int that is not a BigInt
+		if (a[0].iVal < 0)
+			throw ValueError("Math.Isqrt() needs a number that is not negative", l, c);
+		unsigned long long n = (unsigned long long)a[0].iVal, r = (unsigned long long)std::sqrt((double)n);
+		while (r * r > n) r--;
+		while ((r + 1) * (r + 1) <= n) r++;
+		return Value::Int((long long)r);
+	}, "n:i");
 	define("Gcd", [=](Args a, int l, int c) {
 		if (a[0].type == ValueType::INT && a[1].type == ValueType::INT)
 			return fromU(gcdU(absU(a[0].iVal), absU(a[1].iVal)));

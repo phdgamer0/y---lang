@@ -1,0 +1,16 @@
+true true false
+["12-34", "12", "34"] ["1", "2", "2"]
+world hello -a-b-c-
+true ["b", "b"]
+[3, 6, 3, 6] [] [2, 3]
+[[1, 2], [3, 4]] [["ab", "a", "b"], ["a", "a", ""]]
+{"year" : "2026", "month" : "12"}
+["a", "b", "c", "d"] ["a", "-", "b-c"] 3
+a\.b\*c a11b2222
+Regex error: missing closing parenthesis at position 2 of '(a'
+Regex error: invalid pattern '*' (for example nothing before a repeat like '*')
+true false true
+not found
+0
+Program finished successfully in X seconds with code 0
+rc=0

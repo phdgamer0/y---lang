@@ -1,0 +1,24 @@
+#mode=strict import Os import Time import Random import Math import Regex
+
+define function main() -> None: {
+   println(Math.Isqrt(99), Math.Isqrt(100), Math.Isqrt(0))
+   Random.Seed(7)
+   let const a := Random.RandFloat()
+   Random.Seed(7)
+   println(a === Random.RandFloat())
+   println(Time.Parse("2026-12-20 10:30:00", "%Y-%m-%d %H:%M:%S"), Time.Format(Time.Parse("2001-09-09", "%Y-%m-%d"), "%Y"))
+   ~ walk and glob in a directory the test makes and removes again
+   let const root := Os.Cwd() + "/sl2_glob_tmp"
+   Os.MkDir(root + "/sub/deep")
+   Os.Make(root, "a.txt")
+   Os.Make(root + "/sub", "b.txt")
+   Os.Make(root + "/sub", "c.log")
+   Os.Make(root + "/sub/deep", "d.txt")
+   for p in Os.Walk(root) do: { println(Regex.replace(".*sl2_glob_tmp", p, "")) }
+   for p in Os.Glob(root + "/*.txt") do: { println("star", Regex.replace(".*sl2_glob_tmp", p, "")) }
+   for p in Os.Glob(root + "/**/*.txt") do: { println("starstar", Regex.replace(".*sl2_glob_tmp", p, "")) }
+   for p in Os.Glob(root + "/sub/?.log") do: { println("question", Regex.replace(".*sl2_glob_tmp", p, "")) }
+   println(Os.MTime(root + "/a.txt") > 1.0e9)
+   Os.RmDir(root, true)
+   println(Os.Exists(root, "a.txt"))
+}
