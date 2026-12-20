@@ -732,8 +732,9 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 	}
 	ffi_cif varCif;
 	ffi_cif *cif = &f.cif;
+	std::vector<ffi_type *> all; // must outlive the call: the cif points into it
 	if (var) {
-		std::vector<ffi_type *> all = f.argT;
+		all = f.argT;
 		all.insert(all.end(), varT.begin(), varT.end());
 		if (ffi_prep_cif_var(&varCif, FFI_DEFAULT_ABI, (unsigned)P.size(), (unsigned)all.size(), f.retT, all.data()) != FFI_OK)
 			fail("extern " + f.sig.symbol + "(): libffi cannot describe this call", l, c);

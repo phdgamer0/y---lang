@@ -2317,6 +2317,21 @@ exists, `ymm fix file.ymm` applies the suggestion.
 False alarm: A program that imports names with `import *` can get names from anywhere,
 so ymm stops reporting this lint for it. Names created only at run time cannot be seen.
 )TXT"},
+		{"ffi-raw-pointer", R"TXT(A raw `ptr`, or a variadic call such as printf, is memory-unsafe: nothing checks that the address is alive or that the format string matches its arguments. The rule of thumb is to keep such calls inside a class that owns the resource and frees it in `__destruct__`, so the rest of the program only sees safe methods. Functions with only numbers, strings and buffers (cos, strlen) never trigger it.
+
+Example:
+    extern "c": {
+       define function malloc(n: c_size) -> ptr
+    }
+    define function main() -> None: {
+       let p = malloc(16)
+    }
+
+ymm says: 'malloc' returns a raw ptr: wrap it in a class method
+
+How to fix:
+Move the call into a method of a class that owns the pointer and releases it in __destruct__.
+)TXT"},
 		{"shadowed-builtin", R"TXT(A declaration (variable, parameter, function, class or global) has the name of a
 built-in function or class, such as list, length, string or max. While it exists, calls
 to the built-in reach your value instead, and `list(...)` fails with an error about

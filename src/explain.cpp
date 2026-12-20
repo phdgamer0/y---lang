@@ -52,6 +52,7 @@ const std::vector<LintInfo> &lintTable() {
 		{"never-changed", "a variable, parameter, loop variable or `as` binding that is only read could be const"},
 		{"removed-file-name", "a PascalCase FileStream name (Open, SafeOpen, Read, Write, ...) that was renamed to snake_case"},
 		{"unmutated-ref-capture", "a `<<@a>>` capture that the closure never changes: write `<<@const a>>`"},
+		{"ffi-raw-pointer", "a call of an extern function that takes or returns a raw `ptr` (or is variadic) outside a class method"},
 	};
 	return table;
 }
