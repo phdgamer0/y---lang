@@ -6,6 +6,7 @@
 #include "ylang/task_rt.hpp"
 #include <cstdint>
 #include <deque>
+#include <algorithm>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -61,7 +62,10 @@ template <class T> struct Ref {
 };
 
 // ---- Task[R] -----------------------------------------------------------------------------------------------------------
+struct ScopeMark;
 struct TaskBase : RcBase {
+	ScopeMark *scope = nullptr; // the innermost ScopeMark of the spawning task when it spawned (null: none)
+	~TaskBase();
 	ys::Handle h;
 	long id = 0;
 	std::string name;
@@ -71,6 +75,22 @@ struct TaskBase : RcBase {
 	void settle(int line, int col); // join the OS-level handle once: fills err / was_cancelled; throws CancelledError only when the joiner itself is cancelled
 	void scope_end();           // the last handle died: join (cancel first when the scope is unwinding); throws the task's error
 };
+// A block that holds task handles: `return`, `break` and `continue` that leave it set `early` first, so the handles die by cancelling their task, then joining it.
+extern ScopeMark *g_scope_top; // the running task's innermost mark (saved and restored at every task switch)
+struct ScopeMark {
+	ScopeMark *prev;
+	bool early = false;
+	std::vector<TaskBase *> tasks;
+	ScopeMark() : prev(g_scope_top) { g_scope_top = this; }
+	ScopeMark(const ScopeMark &) = delete;
+	~ScopeMark() {
+		g_scope_top = prev;
+		for (TaskBase *t : tasks) t->scope = nullptr;
+	}
+};
+inline TaskBase::~TaskBase() {
+	if (scope) scope->tasks.erase(std::remove(scope->tasks.begin(), scope->tasks.end(), this), scope->tasks.end());
+}
 template <class R> struct TaskSt : TaskBase {
 	std::optional<R> val;
 };
@@ -114,6 +134,8 @@ void error_from(const std::exception_ptr &e, int line, int col); // rethrows e a
 template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0) {
 	auto *s = new TaskSt<R>();
 	Task<R> keep(s);
+	s->scope = g_scope_top;
+	if (s->scope) s->scope->tasks.push_back(s);
 	s->id = next_task_id();
 	s->name = "task " + std::to_string(s->id);
 	std::function<void()> fn = [s, f = std::move(f)]() mutable {

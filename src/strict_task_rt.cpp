@@ -35,6 +35,9 @@ Info::~Info() { infos().erase(this); }
 ys::TaskLocal<Info> g_info;
 Info &me() { return g_info.get(); }
 
+}
+ScopeMark *g_scope_top = nullptr;
+namespace {
 long g_next_id = 0;
 double g_grace = 5.0;
 uint64_t g_rng = 0x9E3779B97F4A7C15ull;
@@ -51,6 +54,7 @@ struct Saved {
 	long depth = 1, soft = 0;
 	char *floor = nullptr;
 	std::vector<const std::vector<const char *> *> tries;
+	ScopeMark *scope = nullptr;
 };
 Saved g_sched;
 bool g_first = true;
@@ -60,12 +64,14 @@ void load(Saved &s) {
 	ys::soft_depth = s.soft;
 	ys::stack_floor = s.floor;
 	ys::try_regs.swap(s.tries);
+	g_scope_top = s.scope;
 }
 void store(Saved &s) {
 	s.depth = ys::depth;
 	s.soft = ys::soft_depth;
 	s.floor = ys::stack_floor;
 	ys::try_regs.swap(s.tries);
+	s.scope = g_scope_top;
 }
 void hook_enter(void *&st) {
 	store(g_sched); // the scheduler's own values wait while the task runs (store/load swap try_regs)
@@ -250,6 +256,7 @@ void TaskBase::scope_end() {
 		try { settle(0, 0); } catch (...) {}
 		return;
 	}
+	if (scope && scope->early) h.cancel(); // `return` / `break` / `continue` left the scope: cancel, then join
 	settle(0, 0);
 	if (err && !failure_seen) {
 		failure_seen = true;

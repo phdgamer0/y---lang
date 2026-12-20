@@ -355,6 +355,8 @@ std::string concElem(TypeP t, bool allowNone) {
 	default: return "";
 	}
 }
+static bool concHeldKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::FX || k == K::HD; }
+static bool concCopiedKind(K k) { return concHeldKind(k) || k == K::G; } // what a task gets as its own copy (a list of lists / strings is deep-copied)
 bool concHandleOk(TypeP t) {
 	if (!kNativeTasks) return false;
 	if (t->name == "selecth") return true;
@@ -4228,8 +4230,21 @@ public:
 	std::string ind(int n) { return std::string(4 * n, ' '); }
 
 	std::vector<std::pair<const std::vector<Stmt *> *, size_t>> blkPos; // the statement being emitted in each enclosing block
+	struct ScopeMk { std::string name; size_t loopDepth; };
+	std::vector<ScopeMk> smStack; // the ys::tk::ScopeMark objects of the blocks being emitted (task handles live there: an early exit marks them)
+	static bool taskHandleType(TypeP t) { return t && ((t->k == TK::Class && t->name == "task") || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Class && t->args[0]->name == "task")); }
 	void block(const std::vector<Stmt *> &ss, std::string &out, int depth) {
-		for (size_t i = 0; i < ss.size(); i++) { blkPos.push_back({&ss, i}); stmt(ss[i], out, depth); blkPos.pop_back(); }
+		const size_t smBase = smStack.size();
+		bool smDone = false;
+		for (size_t i = 0; i < ss.size(); i++) {
+			if (gSpawnTicks && !smDone && ss[i]->type == StmtType::LET && taskHandleType(static_cast<LetStmt *>(ss[i])->sty)) {
+				smDone = true;
+				smStack.push_back({"_sm" + std::to_string(++uniq), loops.size()});
+				out += ind(depth) + "ys::tk::ScopeMark " + smStack.back().name + ";\n";
+			}
+			blkPos.push_back({&ss, i}); stmt(ss[i], out, depth); blkPos.pop_back();
+		}
+		smStack.resize(smBase);
 	}
 	// a reference to an element of a list held in a field stays a C++ reference into the vector: it is sound while nothing can resize or replace that vector, so from the
 	// statement after the binding to the last one that mentions the alias there may be no user code, no resizing method, no store into a list place
@@ -5948,6 +5963,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (j == 0) unsup("continue outside a loop", line, col);
 			t = j - 1;
 		}
+		for (auto &sm : smStack) if (kind == 'r' || sm.loopDepth > t) out += I + sm.name + ".early = true;\n"; // the handles of the scopes this jump leaves die by cancelling their tasks
 		for (size_t m = fins.size(); m-- > 0;) {
 			FinCtx &f = fins[m];
 			if (kind != 'r' && t >= f.depth) continue; // the target loop is inside this try
@@ -10982,8 +10998,9 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
 			if (spawnLam) { // a task owns copies; a handle (Channel, Mutex, Atomic, Task) and a `let const` value (`@const x`) are shared, which a copy of the handle / of the constant is
-				if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::FX || k == K::HD) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
+				if (!concCopiedKind(k) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
 				if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW;
+				if (k == K::G) w.second = CopyMode::DEEP; // the task owns a deep copy
 			}
 			if (k == K::X || k == K::N || k == K::NL || (k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC)
 				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
@@ -11055,6 +11072,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	FnInfo *savedCur = cur;
 	size_t savedLo = hideLo, savedHi = hideHi;
 	auto savedLoops = loops;
+	auto savedSm = smStack;
+	smStack.clear();
 	auto savedFins = fins;
 	auto savedRef = refNames;
 	auto savedErr = errVars;
@@ -11152,6 +11171,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	hideLo = savedLo;
 	hideHi = savedHi;
 	loops = savedLoops;
+	smStack = savedSm;
 	fins = savedFins;
 	refNames = savedRef;
 	errVars = savedErr;
@@ -12473,7 +12493,6 @@ static std::string prettyCpp(const std::string &s) {
 // ======================================================================================================= native tasks
 // spawn, Task / Channel / Mutex / Atomic methods, select, sleep / yield (docs/concurrency.md, "Native tasks"). The values a task holds are copied when they cross: the closure of a
 // task is built from init-captures (a copy of each scalar, string and flat list), a handle (Channel, Mutex, Atomic, Task) is shared.
-static bool concHeldKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::FX || k == K::HD; }
 bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 	if (c->callee) return false;
 	const std::string &n = c->name;
@@ -12533,6 +12552,12 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 	std::string R = concElem(tt->args[0], true);
 	if (n == "__spawn_block") {
 		auto *lam = static_cast<LambdaExpr *>(c->args.at(0));
+		bool retRef = false;
+		visitStmts(lam->body, [&](Stmt *st) { if (st->type == StmtType::RETURN) { Expr *rv = static_cast<ReturnStmt *>(st)->value; if (rv && rv->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(rv)->mode == CopyMode::REF) retRef = true; } }, [](Expr *) {});
+		if (retRef) { // a task cannot return a reference: TransferError when the task runs, raised in the joiner
+			out = Em{"ys::tk::spawn<" + R + ">([]() -> " + (R == "ys::tk::Unit" ? std::string("void") : R) + " { ys::raise(\"TransferError\", " + quote("a task cannot return a reference: the variable belongs to the task and dies with it (return the value, not '@')") + ", " + L + "); }, " + L + ")", K::HD, false, c->sty};
+			return true;
+		}
 		bool saved = spawnLam;
 		spawnLam = true;
 		Em f = ex(lam);
@@ -12553,8 +12578,10 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 		sk.line = c->line;
 		sk.col = c->col;
 		K ak = kindOf(a0->sty);
-		Em e = concHeldKind(ak) ? Em{convE(a0, ak, sk, a0->sty), ak, false, a0->sty} : ex(a0);
-		if (e.big || !concHeldKind(e.k)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take int, float, bool, str, flat lists of them and handles)", c->line, c->col);
+		Em e;
+		if (ak == K::G) { auto *dx = new OwnershipExpr(CopyMode::DEEP, a0); dx->sty = a0->sty; dx->line = a0->line; dx->col = a0->col; e = ex(dx); } // a list of lists / strings: the task gets a deep copy
+		else e = concHeldKind(ak) ? Em{convE(a0, ak, sk, a0->sty), ak, false, a0->sty} : ex(a0);
+		if (e.big || !concCopiedKind(e.k)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take int, float, bool, str, flat lists of them and handles)", c->line, c->col);
 		ev.push_back(e);
 		srcs.push_back(a0);
 	}
