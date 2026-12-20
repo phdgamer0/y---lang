@@ -63,6 +63,12 @@ static const ContextHooks *g_hooks = nullptr;
 static bool (*g_quiesce)() = nullptr;
 
 enum State : uint8_t { READY, RUNNING, BLOCKED, SLEEPING, IOWAIT, DONE };
+// The state is written under the scheduler lock by wakers on other workers and read by the owning worker right after a switch: relaxed atomics (the ordering that matters comes from the lock).
+struct AState {
+	std::atomic<State> a{READY};
+	operator State() const { return a.load(std::memory_order_relaxed); }
+	AState &operator=(State s) { a.store(s, std::memory_order_relaxed); return *this; }
+};
 
 struct Ctx {
 #ifdef YS_CTX_UCONTEXT
@@ -110,7 +116,7 @@ struct Task {
 	std::pair<int64_t, uint64_t> tkey{0, 0};
 	int io_fd = -1;
 	uint32_t io_events = 0;
-	State state = READY;
+	AState state;
 	std::atomic<bool> cancelled{false}; // read without the scheduler lock by tick_slow / check_cancel
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
 	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
