@@ -1,0 +1,11 @@
+~ System.stdin with input piped in (tests/run.sh pipes "first", "second", "third"): read_line, lines, read and the EOFError at the end
+import System
+
+define function main(): {
+   let reader = System.stdin
+   println("read_line:", reader.read_line())
+   println("input() shares the same buffer:", input())
+   println("lines:", reader.lines())
+   try: { reader.read_line() } catch EOFError as _x do: { println("EOFError at the end of input") }
+   println("read at the end:", length(reader.read()))
+}

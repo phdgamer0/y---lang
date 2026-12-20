@@ -130,6 +130,10 @@ if [ -n "$($to "$ymm" --quiet "$impd/sub/prog.ymm" 2>&1 >/dev/null </dev/null)" 
 	echo "FAIL driver: the finished line should go to stderr, and --quiet / YMM_QUIET should drop it"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
 rm -rf "$impd"
+# D172: System.stdin with input piped in (the programs of tests/*.ymm run with an empty stdin)
+if [ "$(printf 'first\nsecond\nthird\nfourth\n' | $to "$ymm" --quiet "$here/stdin_streams/std_streams_in.ymm" 2>&1; echo "rc=$?")" != "$(cat "$here/stdin_streams/std_streams_in.expected")" ]; then
+	echo "FAIL driver: System.stdin with piped input differs from stdin_streams/std_streams_in.expected"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
 # --int-overflow=raise|wrap: native code only (a plain int that leaves 64 bits raises OverflowError / wraps); needs a C++ compiler, so it is skipped without one
 if [ -z "${YMM_NO_TRANSPILE:-}" ] && command -v g++ >/dev/null 2>&1; then # YMM_NO_TRANSPILE: the MSVC job (its ymm refuses -t)
 	iot="$(mktemp -d)"

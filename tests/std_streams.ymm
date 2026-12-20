@@ -1,0 +1,27 @@
+~ System.stdout / System.stderr / System.stdin, and Os.Run (stdout, stderr and exit status of a command) (D172)
+import System
+import Os
+
+define function main(): {
+   let out = System.stdout
+   let err = System.stderr
+   println("println first")
+   out.write("write, ")
+   out.write("then more")
+   out.write_line("")
+   out.write_line("write_line: one write per call")
+   print("print ")
+   out.write("and write ")
+   println("and println, in the order of the calls")
+   err.write_line("to stderr")
+   out.flush()
+   err.flush()
+   let o, e, code = Os.Run("echo hello; echo oops 1>&2; exit 3")
+   println(o.trimmed(), "|", e.trimmed(), "|", code)
+   let o2, e2, code2 = Os.Run("echo fine")
+   println(o2.trimmed(), length(e2), code2)
+   println(Os.Exec("echo exec still gives stdout").trimmed())
+   let reader = System.stdin ~ nothing is piped in here: standard input is at its end
+   try: { reader.read_line() } catch EOFError as _x do: { println("EOFError at the end of input") }
+   println(length(reader.lines()), length(reader.read()))
+}

@@ -3,6 +3,9 @@
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
 #include "ylang/lib_typed.hpp"
+#include "ylang/conc.hpp"
+#include <iostream>
+#include <sstream>
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -249,6 +252,40 @@ void Interpreter::registerIoModules() {
 #endif
 			return Value::String(result);
 		}, "command:s");
+		// D172: Os.Run(command) -> (out, err, code): what the command printed on stdout and on stderr, and its exit status (Exec keeps returning stdout only)
+		define("Run", [](const vector<Value> &args, int l, int c) {
+			if (args.size() != 1)
+				throw ArgumentError("Run() expects 1 argument (command)", l, c);
+			string cmd = valueToString(args[0]);
+			std::error_code ec;
+			static unsigned counter = 0;
+			fs::path errFile = fs::temp_directory_path(ec) / ("ymm_run_" + std::to_string(ylt::SysProcessId()) + "_" + std::to_string(++counter) + ".err");
+			string out, err;
+			char buffer[512];
+#ifdef _WIN32
+			FILE *pipe = _popen(("(" + cmd + ") 2>\"" + errFile.string() + "\"").c_str(), "r");
+#else
+			FILE *pipe = popen(("(" + cmd + ") 2>'" + errFile.string() + "'").c_str(), "r");
+#endif
+			if (!pipe)
+				throw RuntimeError("popen() failed!", l, c);
+			size_t n;
+			while ((n = fread(buffer, 1, sizeof buffer, pipe)) > 0)
+				out.append(buffer, n);
+#ifdef _WIN32
+			long long code = _pclose(pipe);
+#else
+			long long code = exitStatus(pclose(pipe));
+#endif
+			{
+				std::ifstream in(errFile, std::ios::binary);
+				std::ostringstream ss;
+				ss << in.rdbuf();
+				err = ss.str();
+			}
+			fs::remove(errFile, ec);
+			return Value::Tuple({Value::String(out), Value::String(err), Value::Int(code)});
+		}, "command:s");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;
@@ -358,6 +395,94 @@ void Interpreter::registerIoModules() {
 #endif
 			return Value::String(string(1, ch));
 		}, "");
+		// D172: System.stdin / stdout / stderr, objects like a FileStream handle: stdout and stderr write(text), write_line(text) and flush(); stdin has
+		// read_line() (EOFError at the end, like input()), read() and lines(). They go through the same std::cout / std::cin that print, println and input
+		// use, so the order of everything written is the order of the calls; each call is one write (a whole line is never split).
+		{
+			static std::shared_ptr<ClassObject> outCls, inCls;
+			static Value outV, errV, inV;
+			if (!outCls) {
+				outCls = std::make_shared<ClassObject>("OutStream");
+				outCls->mro.push_back(outCls.get());
+				inCls = std::make_shared<ClassObject>("InStream");
+				inCls->mro.push_back(inCls.get());
+				auto fdOf = [](const vector<Value> &args) { return static_cast<InstanceObject *>(args[0].ref.get())->fields["fd"].asInt(); };
+				auto put = [fdOf](const vector<Value> &args, const string &text) {
+					if (fdOf(args) == 2) {
+						std::cerr.write(text.data(), (std::streamsize)text.size()); // cerr is tied to cout: the text written before is out first
+						std::cerr.flush();
+					} else
+						std::cout.write(text.data(), (std::streamsize)text.size());
+				};
+				auto method = [](std::shared_ptr<ClassObject> &cls, const string &name, const char *spec, NativeFunc f) {
+					cls->methods[name] = ClassObject::MethodInfo{Value::Native(guardNative("System." + string(cls->name) + "." + name, spec, f)), AccessLevel::PUBLIC};
+				};
+				method(outCls, "write", "self:a, cls:a, text:a", [put](const vector<Value> &args, int, int) -> Value {
+					put(args, valueToString(args[2]));
+					return Value::None();
+				});
+				method(outCls, "write_line", "self:a, cls:a, ?text:a", [put](const vector<Value> &args, int, int) -> Value {
+					put(args, (args.size() > 2 ? valueToString(args[2]) : string()) + "\n");
+					return Value::None();
+				});
+				method(outCls, "flush", "self:a, cls:a", [fdOf](const vector<Value> &args, int, int) -> Value {
+					if (fdOf(args) == 2)
+						std::cerr.flush();
+					else
+						std::cout.flush();
+					return Value::None();
+				});
+				method(inCls, "read_line", "self:a, cls:a", [](const vector<Value> &, int l, int c) -> Value {
+					std::cout.flush();
+					if (g_concActive && !concStdinBuffered())
+						concWaitFd(0, false, l, c);
+					if (std::cin.fail())
+						std::cin.clear();
+					string line;
+					if (!std::getline(std::cin, line))
+						throw EOFError("input ended: no more lines to read", l, c);
+					return Value::String(line);
+				});
+				method(inCls, "read", "self:a, cls:a", [](const vector<Value> &, int l, int c) -> Value {
+					std::cout.flush();
+					if (g_concActive && !concStdinBuffered())
+						concWaitFd(0, false, l, c);
+					if (std::cin.fail())
+						std::cin.clear();
+					std::ostringstream all;
+					all << std::cin.rdbuf();
+					std::cin.clear();
+					return Value::String(all.str());
+				});
+				method(inCls, "lines", "self:a, cls:a", [](const vector<Value> &, int l, int c) -> Value {
+					std::cout.flush();
+					if (g_concActive && !concStdinBuffered())
+						concWaitFd(0, false, l, c);
+					if (std::cin.fail())
+						std::cin.clear();
+					vector<Value> out;
+					string line;
+					while (std::getline(std::cin, line))
+						out.push_back(Value::String(line));
+					std::cin.clear();
+					return Value::List(out);
+				});
+				auto make = [](std::shared_ptr<ClassObject> &cls, int fd) {
+					auto inst = std::make_shared<InstanceObject>(cls.get());
+					inst->fields["fd"] = Value::Int(fd);
+					Value v;
+					v.type = ValueType::INSTANCE;
+					v.ref = inst;
+					return v;
+				};
+				inV = make(inCls, 0);
+				outV = make(outCls, 1);
+				errV = make(outCls, 2);
+			}
+			moduleNamespace->staticFields["stdin"] = inV;
+			moduleNamespace->staticFields["stdout"] = outV;
+			moduleNamespace->staticFields["stderr"] = errV;
+		}
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;

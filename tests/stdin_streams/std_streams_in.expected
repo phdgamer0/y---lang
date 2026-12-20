@@ -1,0 +1,6 @@
+read_line: first
+input() shares the same buffer: second
+lines: ["third", "fourth"]
+EOFError at the end of input
+read at the end: 0
+rc=0

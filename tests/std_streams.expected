@@ -1,0 +1,12 @@
+println first
+write, then more
+write_line: one write per call
+print and write and println, in the order of the calls
+to stderr
+hello | oops | 3
+fine 0 0
+exec still gives stdout
+EOFError at the end of input
+0 0
+Program finished successfully in X seconds with code 0
+rc=0
