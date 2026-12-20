@@ -1,0 +1,14 @@
+#mode=strict
+~ y-ffi-gen end to end: bindings generated from genlib.h (only the scalar part: structs, handles and callbacks are not native yet), strings, out-parameters, constants. VM and native print the same.
+import gl_add, gl_scale, gl_name, gl_count, gl_is_even, gl_divmod, gl_next_color from "genlib_scalar_bindings.ymm"
+import GL_VERSION, GL_MAX, GL_RATIO, GL_FLAG_READ, GL_FLAG_WRITE, GL_RED, GL_GREEN, GL_BLUE from "genlib_scalar_bindings.ymm"
+
+define function main() -> None: {
+   println(gl_add(2, 40), gl_scale(1.5, float32(4.0)), gl_name(), gl_count("banana", int8(97)))
+   println(gl_is_even(10), gl_is_even(7))
+   let rem : int32 = 0
+   let const q : int32 = gl_divmod(17, 5, @rem)
+   println(q, rem)
+   println(gl_next_color(GL_RED), gl_next_color(GL_GREEN), gl_next_color(GL_BLUE), GL_GREEN)
+   println(GL_VERSION, GL_MAX, GL_RATIO, GL_FLAG_READ || GL_FLAG_WRITE)
+}

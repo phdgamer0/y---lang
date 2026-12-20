@@ -120,3 +120,38 @@ found by `find_library` (`vcpkg install libffi:x64-windows` with the toolchain f
 A strict program that uses scalars, `bool`, `str`, `str | None`, `owned_str`, `ptr` and `@scalar` out-parameters is built natively: each function is a direct call through a
 function pointer that `dlsym` finds when the program starts (the same `ImportError`, at the same point), and the `Ffi` module is the VM's own code. Not yet native (the
 transpiler refuses with the reason; `ymm file.ymm` runs it in the VM): structs, callbacks, `bytes`, lists, varargs, `ptr | None`. `--ffi=link` (link-time binding) is not built.
+
+## Generating declarations: y-ffi-gen
+
+Writing `extern` blocks by hand is slow and a wrong signature crashes the process, so `tools/y-ffi-gen/y-ffi-gen.ymm` reads a C header and prints the declarations. It is a y-- program (strict mode, about 1600 lines: a tokenizer, a recursive descent parser for the declaration subset of C, a mapper to y-- types), not part of `ymm`, and it runs on the VM or built natively (`ymm -t tools/y-ffi-gen/y-ffi-gen.ymm -o y-ffi-gen`).
+
+```
+ymm tools/y-ffi-gen/y-ffi-gen.ymm -- <header.h | '<system.h>'> --lib <name> [--prefix X] [--only REGEX]
+                                     [-I dir]... [-D NAME[=value]]... [-o out.ymm] [--cc compiler] [--dynamic]
+```
+
+* It runs the system C preprocessor (`$CC`, else `cc`, `gcc`, `clang`) with `-E -dD` and your `-I` / `-D`; so it needs a POSIX shell and a C compiler, and the macros are read from the same run.
+* `--lib` is the name written in `extern "name":`. `--only REGEX` keeps the functions, constants and structs whose name matches (a system header needs it: `'<math.h>' --lib m --only '^(cos|sin|pow)$'`). `--prefix gl_` strips the prefix from function and constant names and keeps the C name in `as "gl_add"`. Without `--only` only the declarations of the header itself and of the headers in its folder are kept (not `<stdint.h>`).
+* The output goes to stdout or to `-o`: the generated-file comment, `extern struct` declarations, one `extern "lib": { ... }` block, then the constants. It starts with `#mode=strict` and passes the strict checker. Use the names in a program with `import f, g, CONST from "bindings.ymm"`.
+* `--dynamic`: no `#mode` line, and C varargs functions are declared. A strict file cannot declare `...` (the checker says `S0004 untyped-parameter`; a gap in the language, not in the tool), so in a strict output such a function is a skipped comment that holds the declaration to copy into a dynamic file.
+
+What it maps (C to y--):
+
+| C | y-- |
+|---|---|
+| `int`, `unsigned`, `short`, `long long`, `signed char`, `unsigned char`, `intN_t`, `uintN_t` | `int32`, `uint32`, `int16`, `int64`, `int8`, `uint8`, `intN`, `uintN` |
+| `long`, `unsigned long`, `size_t`, `ssize_t`, `wchar_t`, `intptr_t`, plain `char` | `c_long`, `c_ulong`, `c_size`, `c_ssize`, `c_wchar`, `c_ssize`, `c_char` |
+| `float`, `double`, `_Bool` / `bool`, `void` result | `float32`, `float64`, `bool`, `None` |
+| `const char *`; `char *` parameter / result | `str`; `str` (comment: a buffer the callee writes is not `str`) / `str \| None` (comment: ownership) |
+| `void *`, `T **`, pointer fields and results | `ptr`; a pointer result or parameter of a struct is `ptr[Name]` |
+| `const T *` parameter / `T *` parameter (scalar) | `list[T]` / `@T` (both with a review comment) |
+| `struct S *` parameter | `@S`, but `ptr[S]` when some function of the header returns an `S *` (a handle) |
+| function pointer (also through a typedef) parameter | `callback(a0: T, ...) -> R` (comment about `retained`); as a field or result: `ptr` |
+| `struct` (typedef'd or tagged, nested, `T x[N]`, `packed`, `aligned(N)`) | `extern struct` with the same fields; the `packed(1)` / `align(N)` attributes become `packed(1):` / `align(N):` |
+| a struct that is only declared, or whose layout cannot be written | `extern struct Name` (opaque), with a comment when fields were skipped |
+| `enum` | typed constants (`let const RED : int32 = 0`), not a y-- `Enum`: C enumerators are integers that cross the ABI, and `int32` passes to an `int32` parameter as it is |
+| `#define N <integer expression / float / string literal>` | `let const N : int32 \| int64 \| float64 \| str`; the integer evaluator knows `+ - * / % << >> & \| ^ ~ ! && \|\|`, comparisons, casts, other macros and enumerators |
+
+Skipped with a `~ y-ffi-gen: skipped ...` line (inside the extern block for functions, after it for macros): bit-fields and unions (the struct becomes opaque), flexible array members, `long double`, `_Complex`, `__int128`, `_Float128`, macros with parameters, expression macros that are not constants, integers beyond 63 bits, strings with `\x` escapes, inline or static functions with a body, variables (`extern int x;`: `extern` declares functions only), unknown type names (the rest of the header is still read), `sizeof` in a constant. `__attribute__((...))`, `__asm__`, `__extension__`, `restrict`, `volatile` are ignored; an `__asm__("name")` label becomes `as "name"`. `#pragma pack` is not followed (the output says so). Names that are y-- keywords get a trailing underscore (`in` becomes `in_ ... as "in"`); a leading `__` is stripped from parameter names.
+
+The result is meant to be read: every guess (an array, an out-parameter, who frees a `char *`) is marked with `~ review:`. Tests: `tests/ffi_gen/run.sh` (header cases with expected files, `<math.h>` / `<string.h>` / `<stdlib.h>` checks, an end-to-end run of generated bindings against a built C library on the VM and native, and the tool built with `ymm -t`).

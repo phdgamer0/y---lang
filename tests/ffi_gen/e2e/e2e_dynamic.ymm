@@ -1,0 +1,6 @@
+~ y-ffi-gen --dynamic end to end: a C varargs function can only be declared in a dynamic file.
+import gl_add, gl_sum_var, GL_MAX from "genlib_bindings_dyn.ymm"
+
+define function main() -> None: {
+   println(gl_add(1, 2), gl_sum_var(int32(3), int32(10), int32(20), int32(30)), GL_MAX)
+}

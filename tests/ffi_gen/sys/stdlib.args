@@ -1,0 +1,1 @@
+<stdlib.h> --lib c --only ^(atoi|qsort|EXIT_SUCCESS)$
