@@ -1,0 +1,112 @@
+# Native multi-worker task runtime (design)
+
+Status: design of 2026-12-20 (owner GO for the multi-worker native runtime, D177). Scope: `ymm -t` programs of `#mode=strict` on Linux x86-64
+(and the other native-task platforms through the same code). The VM stays single worker. Read `docs/concurrency.md` ("Native tasks", "Concurrency 1.2")
+and `docs/longtail.md` ("Concurrency 1.2") first; this file says what changes.
+
+## 1. Rulings that bind the design
+
+* workers = hardware threads by default; `--workers N` (compile time, baked in) / `YMM_WORKERS=N` or `YS_TASK_FLAGS=workers=N` (run time) override;
+  `--deterministic` forces 1 worker and stays reproducible (the seeded run queue and the virtual clock are untouched by this work).
+* Semantics equal the single-worker VM for every program that is deterministic there. Data races are excluded by the transfer rules: only `Mutex`, `RwLock`,
+  `Atomic`, `Channel`, `Task` handles and `let const` values cross between tasks; everything else is copied (or moved from a value nobody else holds).
+* Refcount: measure; a shared-bit count; all-atomic is an internal milestone only. TSan clean for the runtime files. FFI handles pinned to the opening thread.
+  A program without `spawn` must not get slower.
+
+## 2. Core idea: tasks are pinned to the worker that starts them
+
+A task runs its whole life on ONE worker thread. It can be placed on any worker *before it first runs* (spawn placement, stealing of tasks that have not started),
+and it is woken on its own worker afterwards (a wake from another worker puts it in that worker's inbox). Consequences:
+
+1. Everything the runtime keeps "per task, saved at a switch" (strict_rt's `depth`, `stack_floor`, try registrations, scope marks, `disp_depth`, `nest_depth`, `hk_stack`,
+   `OeqGuard::active`) simply becomes `thread_local` plus the existing enter/leave hooks, which already swap them between the tasks of one worker. No compiler
+   hazard of a cached TLS address across a migrating switch (that is what free migration of stackful tasks would cost: every `thread_local` access in every
+   inlined function would be suspect). The price is that a ready task cannot move to an idle worker: balance comes from placement at spawn and from stealing
+   tasks that have not started. Work that is spawned as many independent tasks (parallel map, worker pools, pipelines) balances; one long task that blocks on a worker
+   with a busy queue waits its turn there. Documented limit, revisit with migration only if a measurement asks for it.
+2. Values do not move between workers except by the transfer rules: the refcounts of ordinary values (`sp`, `op`, cells) stay non-atomic. They are touched by one
+   worker at a time (a result or a message is handed over under the scheduler lock, which orders the accesses). The shared-bit scheme the owner asked for is
+   therefore only needed for what is *shared*: runtime handles (section 6) and `let const` data, which natively is **copied per task** (a `@const` capture of
+   a list is a deep copy: unobservable because the value is const; costs memory for huge constants; shared-bit sharing is the follow-up).
+3. Registries that assume one thread (objects with destructors, the cycle collector, the slab pool, the GC counters, the VM bridge) are per worker or gated (section 5).
+
+## 3. Scheduler
+
+Per worker (`Worker`, thread-local pointer): run queues (low / normal / high, taken high first, every 61st decision from the lowest, as now), timers and deadlines
+(`std::map`), an `epoll` set (or the `poll(2)` list in `YS_IO_POLL`) with an eventfd (a pipe in portable mode) that other workers write to for a nudge, its own
+stack pool, its live list. The scheduler context (`Sched::ctx`) lives on the worker's own thread stack.
+
+Shared (all under ONE lock, `g_lock`, a `std::mutex` taken only when more than one worker runs): wait lists and everything hanging on them (channel, mutex, rwlock
+state, join states), task states (`READY/RUNNING/BLOCKED/...`), the inboxes, the global counters (live tasks, idle workers), the `Info` registry of strict_task_rt
+(deadlock search, priority inheritance). User code never runs under the lock; the runtime operations (`send`, `recv`, `lock`, `join`, `select`, `spawn`,
+`yield`, timers) take it for their short bookkeeping and release it while a task is parked: `park()` switches to the scheduler, which drops the lock after the
+switch completed (so a waker cannot see a half-parked task) and the task takes it again when it resumes. One worker: no lock at all (`g_mt` is false: one load and a
+branch per operation, measured).
+
+* **Wake across workers**: `wake(t)` unlinks `t` from its wait list/timer/epoll under the lock and appends it to `t->home` run queue (the home worker is the one that started
+  it); if that worker is idle it is nudged through its eventfd.
+* **Spawn placement**: round robin over workers starting at the spawner's neighbour, skipping workers whose queue is longer than the shortest by more than a small
+  margin (cheap approximation of least loaded). **Stealing (step c)**: a worker with an empty queue takes a task that has not started from another worker's queue
+  (priority order kept: a stolen task is taken from the highest non-empty level).
+* **Priorities** are per worker queues; inheritance (`set_task_prio`) moves a queued task inside its home worker. Global priority across workers is best effort: a high
+  task is preferred on its own worker, and stealing prefers high; documented.
+* **Timers, deadlines (`cancel_after`), `sleep`, `block_on_until`**: in the home worker's maps; a worker that sleeps in `epoll_wait` computes its timeout from its own
+  timers; changing a timer of a task on another worker (`cancel_after`, cancel) nudges it.
+* **I/O poller**: each worker polls the descriptors of its own tasks (`wait_fd`): no shared poller, no thundering herd.
+* **Deadlock detection with N workers**: a worker that finds nothing to do takes the lock and checks the whole process: every worker has an empty queue and inbox, no
+  timer, no deadline, no I/O waiter, no worker is running a task. Only then does it call the quiesce hook (which wakes the victim with the DeadlockError). A worker that
+  is merely idle while another runs a task sleeps; the last one to go idle runs the check. `live == 0` ends all workers.
+* **Cancellation**: `cancelled` is an atomic flag (read without the lock by `tick_slow`/`check_cancel`), set under the lock together with the wake. `cancel_all` at the end
+  drains every worker's tasks: each worker cancels its own, the root worker waits for `live == 0`.
+* **Root and exit**: the root task is task 1 on worker 0 (the process's main thread, on its 1 GB body stack as now). Workers 1..N-1 are `std::thread`s started at `run()` and
+  joined when the root is done and every task is reaped.
+* **`Thread.start`** is a task (D175): with several workers it may run in parallel with its starter, which is what a thread is for, and it is joined at scope exit like
+  every task. Decision for the owner: a dedicated OS thread per `Thread.start` is *not* built: the pool already is the OS threads, and a long blocking call in a
+  `Thread.start` task would block its worker (the same as any task). FFI affinity (`ThreadAffinityError`) remains pinned to the starting worker: an FFI handle records its
+  worker id; with pinned tasks a task never moves, so the check is "same worker id", and a handle opened in one task used from a task of another worker raises it.
+
+## 4. Per-worker, per-task, shared: strict_rt globals
+
+| global | today | with workers |
+|---|---|---|
+| `g_budget`, `g_stack_limit` (task_rt) | plain globals | `thread_local` (constant initialised `inline`, so access is one `%fs:` load) |
+| `ys::depth`, `soft_depth`, `stack_floor`, `try_regs`, `g_scope_top`, `disp_depth`, `nest_depth` | per program, saved per task by the hooks | `thread_local` per worker, still swapped per task by the hooks (the tasks of one worker still share the thread's copy) |
+| `hk_stack`, `OeqGuard::active` | already `thread_local` | per worker; a task that blocks inside a `__copy__` / `===` of objects still sees its neighbour's entries (unchanged, documented); objects cannot be task values |
+| `g_pend`, `g_disp_line/col`, `g_clone_line/col`, `gPendErr` | globals | `thread_local` (diagnostic positions and a pending warning belong to the running code) |
+| slab pool `heads[]` | global free lists | `thread_local`; a block freed on another worker joins that worker's list (memory migrates, never shared) |
+| `gc_ticks/gc_limit`, `DReg`/`CReg` registries, `gDseq/gCseq` | global | registries `thread_local` per worker (objects never leave their worker); sequence numbers from one atomic counter so the exit order (newest first) is global; the survivors of a finished worker move to a process list under a lock that `run_exit_destructors` also visits |
+| VM bridge (`boot()`, `ys::V`, dict/set/union/vector values) | one interpreter | NOT thread safe: a program whose generated code uses the bridge runs with ONE worker (`ys::tk::run_main(..., mt_ok=false)`, decided by the emitter from the code it produced) |
+| `stdout` | `fwrite` | stdio locks per call; `println` builds the line first and writes once (kept) |
+| strict_task_rt: `infos()`, `g_dl_secs`, `g_next_id`, `g_rng`, `g_sched` hooks state | globals | under `g_lock` (ids atomic); `g_sched` and `g_first` per worker; `g_rng` per worker |
+| `Sched S` of task_rt | one global | `Worker` per thread (`thread_local Worker *W`) + the shared part under `g_lock` |
+| stack pool, `in_guard()` | one pool, chunk vector | per worker pool; the chunk table for the SIGSEGV guard check is one process wide append-only array with an atomic count (the handler reads it) |
+
+## 5. Eligibility ("mt_ok")
+
+A native program runs several workers only if everything its generated code can reach is audited. The emitter marks a program `mt_ok` unless its C++ uses the VM bridge
+types (`ys::V`, `ys::Dict`, `ys::Set`, `ys::Un`, `ys::Num`, `ys::Vec`, `ys::Fn` values held by the VM, FileStream, bytes, json), bigint (`ys::I` with a heap part), `input()`, or
+classes with `__destruct__` / cycle registration. Such a program prints no warning and simply runs on one worker (output identical, no speedup). `--workers N` forced above 1 on a
+program that is not `mt_ok` is a note on stderr, not an error. The list shrinks as the runtime is audited (it is the single place to extend).
+
+## 6. Refcounts and memory ordering
+
+* Ordinary values (`sp`, `op`, `CellBox`): non-atomic, unchanged, (pinned tasks + copy at the crossing, section 2). The hand-over of a result/message happens-before its
+  use through `g_lock` (release on unlock, acquire on lock).
+* Runtime handles (`RcBase::rc`: Channel, Mutex, RwLock, Atomic, Task state): the count is `std::atomic<int>`; `g_mt` false: relaxed load + store (a plain increment), true:
+  `fetch_add` relaxed / `fetch_sub` acq_rel. `JoinState::refs` the same. `Handle` copies outside the lock are therefore safe.
+* `Atomic[T]` is a `std::atomic<T>` (seq_cst; add/sub by CAS loop for the overflow check) and takes no lock.
+* `Mutex[T]`/`RwLock[T]` payload is reached by the holder outside the lock; lock hand-over is the acquire/release pair (`g_lock`).
+* `cancelled`, `deadline_hit`, `done` flags read outside the lock are atomics (relaxed for flags that only prompt a slow path under the lock, acquire/release for `done`).
+* Measurements decide whether anything more is built: section "Measured" at the end (filled in by the implementation).
+
+## 7. Stack allocation
+
+Per worker pool of slots (`mmap` chunk of 256 slots, guard page, headroom), the chunk table global for the guard check. A task's slot comes from the pool of the worker
+that *spawns* it and is returned to the pool of the worker that *reaps* it (slots migrate between pools; chunks stay mapped for the life of the process).
+Guard slots (`--guard-slots`, 20000) are one process wide atomic counter. `YS_ASAN` fake-stack handles stay per Ctx.
+
+## 8. Steps
+
+(a) thread_local per-worker state, `Worker` struct, one worker, no behaviour change (perf equal). (b) N workers, `g_lock`, inbox wakes, placement, TSan clean.
+(c) stealing of unstarted tasks, per worker idle sleep. (d) refcount: measured, decision below. (e) `--workers`, `YMM_WORKERS`, default hardware threads, `--deterministic` 1.
+Stress runner and speedups: `tests/native_rt/stress.sh`, numbers at the end of this file.
