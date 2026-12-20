@@ -228,6 +228,13 @@ else()
     endif()
 endif()
 
+# Native task runtime (Linux x86-64 only; every other platform keeps VM tasks)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    enable_language(ASM)
+    add_library(ylang_task_rt STATIC src/task_rt.cpp src/ctx_switch_x86_64.S)
+    target_include_directories(ylang_task_rt PUBLIC include/ylang)
+endif()
+
 # Link the main executable to the core library
 target_link_libraries(ymm PUBLIC ylang_core ${REPLXX_LIBRARY})
 

@@ -1420,3 +1420,15 @@ Owner rulings 2026-12-20.
 - Found: the loop back-edge budget counter (`-DYLANG_BACKEDGE_BUDGET`, off by default) costs +1.5-3.6% instructions, about +1% cycles, on the tightest loops.
 - Left (phase 2): code-object caches, class epoch / env shape stamps, destructor registry, native `strict_rt` thread-locals, a tick on calls (loops only now).
 - Checks (merged with feature-transpiler 7793a9f4): `tests/run.sh` 343/0 + strict 255/0 (the first run hit "Disk quota exceeded" in two native builds; re-run clean), `tests/strict/native/run.sh` all pass, `strict_examples_check --all` 3989 rows 0 verification failures, `strict_native_all` 2515 programs 0 runtime_diff (1 compiler timeout on a 1.3 MB program that times out on the base too), fuzz 300 programs clean, corpus 3958 programs with 2 runtime_diff (`ch04/generic_first`, `ch09/super_lexical`: the same on a plain `feature-transpiler` build, not from this change), `strict_sanitize` 1004 clean.
+
+## Native task runtime
+
+Branch `conc/native-rt`. Runtime foundation only (`docs/concurrency-proposal.md` section 8); the emitter does not use it yet.
+
+- Linux x86-64 only. arm64 `.S` is assembled with clang but never run and not in CMake. MSVC, macOS: header errors on purpose, CMake skips the target.
+- Guard pages only for the first 20000 live stacks (VMA limit 65530); beyond that the emitter must call `ys::stack_check()` in function prologues.
+- A slot keeps what a deep task touched until more than 1024 slots are free (then `madvise`).
+- `Cancelled` thrown while a destructor runs during unwinding terminates; blocking in destructors is not supported yet (shielded cleanup is a later design item).
+- The runtime's own error texts (`DeadlockError`, `ClosedError`) are placeholders until the language names them.
+- Multi-worker: the scheduler globals (`S`, `g_budget`, `g_stack_limit`) become per-worker; tasks, wait lists and join states do not change. The accessors need the compiler barrier from the prototype trap 2 then.
+- Not measured: arm64, an idle machine, 1M simultaneously blocked tasks (4 GB).

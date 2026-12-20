@@ -1,0 +1,437 @@
+// Unit tests and measurements for the native task runtime (include/ylang/task_rt.hpp).
+// One process per test: `test_native_rt NAME`. tests/native_rt/run.sh builds and runs them all.
+#include "task_rt.hpp"
+
+#include <fcntl.h>
+#include <sys/epoll.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+static int g_fail = 0;
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); g_fail++; } } while (0)
+
+static double secs() {
+	return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+static long rss_kb() {
+	FILE *f = fopen("/proc/self/status", "r");
+	char l[256];
+	long v = -1;
+	while (f && fgets(l, sizeof l, f)) if (!strncmp(l, "VmRSS:", 6)) v = atol(l + 6);
+	if (f) fclose(f);
+	return v;
+}
+
+// ---- tests ------------------------------------------------------------------------------------------------
+static void t_basic() {
+	int n = 0;
+	ys::run([&] {
+		auto h = ys::spawn([&] { n += 1; ys::yield(); n += 10; });
+		ys::yield();
+		h.join();
+		n += 100;
+	});
+	CHECK(n == 111);
+}
+
+static void t_throughput() {
+	const long total = 1000000, batch = 1024;
+	long count = 0;
+	double t0 = secs();
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (long done = 0; done < total; done += batch) {
+			for (long i = 0; i < batch; i++) hs.push_back(ys::spawn([&count] { count++; }));
+			for (auto &h : hs) h.join();
+			hs.clear();
+		}
+	});
+	double dt = secs() - t0;
+	CHECK(count >= total);
+	printf("  1M short tasks: %.2f M tasks/s (%.0f ns per spawn+run+join)\n", double(count) / dt / 1e6, dt / double(count) * 1e9);
+	ys::Stats s = ys::stats();
+	printf("  stacks mapped %llu (slots reused)\n", (unsigned long long)s.stacks_mapped);
+	CHECK(s.stacks_mapped <= 2048);
+}
+
+static void t_switch_cost() {
+	const long n = 2000000;
+	double dt = 0;
+	ys::run([&] {
+		auto other = ys::spawn([&] { for (long i = 0; i < n; i++) ys::yield(); });
+		double t0 = secs();
+		for (long i = 0; i < n; i++) ys::yield();
+		other.join();
+		dt = secs() - t0;
+	});
+	// each yield is task -> scheduler -> task: two switches
+	printf("  yield: %.1f ns per yield (two switches), %.1f ns per switch\n", dt / double(2 * n) * 1e9, dt / double(4 * n) * 1e9);
+}
+
+static void t_memory() {
+	const int n = 100000;
+	ys::WaitList wl;
+	long before = rss_kb(), mid = 0;
+	double t0 = 0, t1 = 0;
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		hs.reserve(n);
+		t0 = secs();
+		for (int i = 0; i < n; i++) hs.push_back(ys::spawn([&] { ys::block_on(wl); }));
+		ys::yield(); // let every task start and block
+		t1 = secs();
+		mid = rss_kb();
+		CHECK(ys::stats().live == size_t(n) + 1);
+		ys::wake_all(wl);
+		for (auto &h : hs) h.join();
+	});
+	printf("  100k blocked tasks: %.0f bytes RSS per task, spawn+first run %.0f ns per task\n", double(mid - before) * 1024 / n, (t1 - t0) / n * 1e9);
+}
+
+static void t_pingpong() {
+	const int n = 200000;
+	ys::Channel<int> a(1), b(1);
+	long sum = 0;
+	double dt = 0;
+	ys::run([&] {
+		auto h = ys::spawn([&] { for (int i = 0; i < n; i++) b.send(a.recv() + 1); });
+		double t0 = secs();
+		for (int i = 0; i < n; i++) {
+			a.send(i);
+			sum += b.recv();
+		}
+		h.join();
+		dt = secs() - t0;
+	});
+	CHECK(sum == (long)n * (n - 1) / 2 + n);
+	printf("  ping-pong over channels: %.0f ns per round trip\n", dt / n * 1e9);
+}
+
+static void t_channel_close() {
+	ys::Channel<int> c(2);
+	std::vector<int> got;
+	bool closed_seen = false, send_closed = false;
+	ys::run([&] {
+		auto prod = ys::spawn([&] { for (int i = 0; i < 5; i++) c.send(i); c.close(); });
+		try {
+			for (;;) got.push_back(c.recv());
+		} catch (const ys::ClosedError &) { closed_seen = true; }
+		prod.join();
+		try { c.send(1); } catch (const ys::ClosedError &) { send_closed = true; }
+	});
+	CHECK((got == std::vector<int>{0, 1, 2, 3, 4}));
+	CHECK(closed_seen && send_closed);
+}
+
+static void t_timers() {
+	std::vector<int> order;
+	double t0 = secs(), dt = 0;
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int ms : {60, 20, 40, 10, 30}) hs.push_back(ys::spawn([&, ms] { ys::sleep_ns(ms * 1000000LL); order.push_back(ms); }));
+		for (auto &h : hs) h.join();
+		dt = secs() - t0;
+	});
+	CHECK((order == std::vector<int>{10, 20, 30, 40, 60}));
+	CHECK(dt > 0.058 && dt < 0.2);
+	printf("  5 timers up to 60 ms finished in %.1f ms, in order\n", dt * 1000);
+	// a runnable task keeps running while the other sleeps
+	long spins = 0;
+	ys::run([&] {
+		auto s = ys::spawn([&] { ys::sleep_ns(20000000); });
+		while (!s.done()) { spins++; ys::yield(); }
+		s.join();
+	});
+	CHECK(spins > 10);
+}
+
+static void t_virtual_clock() {
+	ys::set_deterministic(7);
+	double t0 = secs();
+	std::vector<int> order;
+	int64_t v = 0;
+	ys::run([&] {
+		auto a = ys::spawn([&] { ys::sleep_ns(5000000000LL); order.push_back(5); });
+		auto b = ys::spawn([&] { ys::sleep_ns(2000000000LL); order.push_back(2); });
+		a.join(); b.join();
+		v = ys::now_ns();
+	});
+	CHECK(secs() - t0 < 1.0);
+	CHECK((order == std::vector<int>{2, 5}));
+	CHECK(v >= 5000000000LL);
+	printf("  7 s of virtual sleeps took %.1f ms of real time\n", (secs() - t0) * 1000);
+}
+
+static std::string trace_for(uint64_t seed) {
+	ys::set_deterministic(seed);
+	std::string tr;
+	ys::Channel<int> ch(1);
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int id = 0; id < 6; id++)
+			hs.push_back(ys::spawn([&, id] {
+				for (int i = 0; i < 5; i++) {
+					tr += char('a' + id);
+					ys::yield();
+				}
+				if (id % 2) ch.send(id); else { try { ch.recv(); } catch (...) {} }
+				tr += char('A' + id);
+			}));
+		for (auto &h : hs) h.join();
+	});
+	return tr;
+}
+static void t_deterministic() {
+	std::string a = trace_for(42), b = trace_for(42), c = trace_for(43), d = trace_for(1234);
+	CHECK(a == b);
+	CHECK(a != c || a != d);
+	CHECK(a.size() == 36);
+	printf("  seed 42: %s\n  seed 42: %s\n  seed 43: %s\n", a.c_str(), b.c_str(), c.c_str());
+}
+
+static void t_fifo_order() { // without a seed the order is plain FIFO
+	std::string tr;
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int id = 0; id < 3; id++) hs.push_back(ys::spawn([&, id] { for (int i = 0; i < 2; i++) { tr += char('a' + id); ys::yield(); } }));
+		for (auto &h : hs) h.join();
+	});
+	CHECK(tr == "abcabc");
+}
+
+struct Boom : std::runtime_error { using std::runtime_error::runtime_error; };
+static void t_exceptions() {
+	bool got = false, other_ok = false;
+	std::string msg;
+	ys::run([&] {
+		auto bad = ys::spawn([] { ys::yield(); throw Boom("boom in task"); });
+		auto good = ys::spawn([&] { ys::yield(); other_ok = true; });
+		try { bad.join(); } catch (const Boom &e) { got = true; msg = e.what(); }
+		good.join();
+	});
+	CHECK(got && other_ok && msg == "boom in task");
+	// the root's own exception comes out of run()
+	bool root_thrown = false;
+	try { ys::run([] { throw Boom("root"); }); } catch (const Boom &) { root_thrown = true; }
+	CHECK(root_thrown);
+	// a task yielding inside a catch block must not corrupt another task's exception state
+	std::string r;
+	ys::run([&] {
+		auto a = ys::spawn([&] {
+			try { throw Boom("A"); }
+			catch (const Boom &) {
+				ys::yield(); ys::yield();
+				try { throw; } catch (const Boom &e) { r += e.what(); }
+			}
+		});
+		auto b = ys::spawn([&] {
+			ys::yield();
+			try { throw Boom("B"); } catch (const Boom &e) { r += e.what(); ys::yield(); }
+		});
+		a.join(); b.join();
+	});
+	CHECK(r == "BA" || r == "AB");
+	CHECK(r.size() == 2);
+	// deep unwinding across many frames on a task stack
+	struct R { static int f(int d) { if (d == 0) throw Boom("deep"); return f(d - 1) + 1; } };
+	bool deep = false;
+	ys::run([&] { try { R::f(100); } catch (const Boom &) { deep = true; } });
+	CHECK(deep);
+}
+
+struct Dtor { int *c; ~Dtor() { ++*c; } };
+static void t_deadlock() {
+	int unwound = 0;
+	ys::Channel<int> a(1), b(1);
+	bool dead = false;
+	std::string what;
+	try {
+		ys::run([&] {
+			auto t1 = ys::spawn([&] { Dtor d{&unwound}; b.send(a.recv()); });
+			auto t2 = ys::spawn([&] { Dtor d{&unwound}; a.send(b.recv()); });
+			t1.join(); t2.join();
+		});
+	} catch (const ys::DeadlockError &e) { dead = true; what = e.what(); }
+	CHECK(dead);
+	CHECK(unwound == 2); // blocked tasks were unwound, destructors ran
+	printf("  %s\n", what.c_str());
+	// no deadlock while a timer is pending
+	bool fine = true;
+	try { ys::run([] { auto h = ys::spawn([] { ys::sleep_ns(5000000); }); h.join(); }); } catch (...) { fine = false; }
+	CHECK(fine);
+}
+
+static void t_cancel() {
+	int cleaned = 0;
+	bool slept = false, recvd = false, spun = false;
+	ys::Channel<int> never(1);
+	ys::run([&] {
+		auto s = ys::spawn([&] { Dtor d{&cleaned}; try { ys::sleep_ns(10000000000LL); } catch (const ys::Cancelled &) { slept = true; throw; } });
+		auto r = ys::spawn([&] { Dtor d{&cleaned}; try { never.recv(); } catch (const ys::Cancelled &) { recvd = true; throw; } });
+		auto b = ys::spawn([&] { Dtor d{&cleaned}; try { for (;;) ys::task_tick(); } catch (const ys::Cancelled &) { spun = true; throw; } });
+		ys::yield(); ys::yield();
+		double t0 = secs();
+		s.cancel(); r.cancel(); b.cancel();
+		for (ys::Handle *h : {&s, &r, &b}) {
+			try { h->join(); CHECK(false); } catch (const ys::Cancelled &) {}
+		}
+		CHECK(secs() - t0 < 1.0);
+	});
+	CHECK(slept && recvd && spun && cleaned == 3);
+}
+
+static void t_tick() {
+	ys::set_budget(1000);
+	long a = 0, b = 0;
+	bool stop = false;
+	ys::run([&] {
+		auto h = ys::spawn([&] { for (int i = 0; i < 50; i++) { b++; ys::yield(); } stop = true; });
+		while (!stop) { a++; ys::task_tick(); } // never calls yield: only the tick lets `h` run
+		h.join();
+	});
+	CHECK(b == 50 && a > 0);
+	// one task alone: the tick must be cheap (no switch)
+	ys::Stats s0 = ys::stats();
+	double dt = 0;
+	long n = 400000000;
+	ys::run([&] { double t0 = secs(); volatile long x = 0; for (long i = 0; i < n; i++) { x = x + 1; ys::task_tick(); } dt = secs() - t0; });
+	CHECK(ys::stats().switches - s0.switches == 1);
+	printf("  task_tick in a loop with one task: %.2f ns per iteration (loop body is one add)\n", dt / double(n) * 1e9);
+}
+
+static void t_tls() {
+	static ys::TaskLocal<int> v;
+	static int dtors = 0;
+	struct D { int x = 0; ~D() { ++dtors; } };
+	static ys::TaskLocal<D> d;
+	std::vector<int> seen;
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int id = 1; id <= 3; id++) hs.push_back(ys::spawn([&, id] { *v = id * 10; d->x = id; ys::yield(); ys::yield(); seen.push_back(*v + d->x); }));
+		for (auto &h : hs) h.join();
+		*v = 5; // the root task has its own
+		CHECK(*v == 5);
+	});
+	CHECK((seen == std::vector<int>{11, 22, 33}));
+	CHECK(dtors == 3);
+}
+
+static void t_fd() {
+	int p[2];
+	CHECK(pipe2(p, O_NONBLOCK) == 0);
+	std::string got;
+	ys::run([&] {
+		auto r = ys::spawn([&] {
+			ys::wait_fd(p[0], EPOLLIN);
+			char buf[16];
+			ssize_t n = read(p[0], buf, sizeof buf);
+			got.assign(buf, size_t(n));
+		});
+		ys::sleep_ns(10000000);
+		CHECK(got.empty());
+		CHECK(write(p[1], "hi", 2) == 2);
+		r.join();
+	});
+	CHECK(got == "hi");
+	close(p[0]); close(p[1]);
+}
+
+static int depth(int n) { volatile char pad[256]; pad[0] = char(n); return n == 0 ? pad[0] : depth(n - 1) + pad[0] + 1; }
+static void t_recursion_ok() {
+	int r = 0;
+	ys::run([&] { auto h = ys::spawn([&] { r = depth(100); }); h.join(); });
+	CHECK(r > 0);
+}
+
+static int forever(int n) { volatile char pad[512]; pad[0] = char(n); return forever(n + 1) + pad[0]; }
+static void t_guard_child() {
+	ys::run([&] { auto h = ys::spawn([] { forever(0); }); h.join(); });
+	puts("NOT REACHED");
+}
+static void t_guard(const char *self) {
+	std::string cmd = std::string(self) + " guard_child 2>&1; echo \"status=$?\"";
+	FILE *p = popen(cmd.c_str(), "r");
+	std::string out;
+	char buf[256];
+	while (p && fgets(buf, sizeof buf, p)) out += buf;
+	if (p) pclose(p);
+	printf("  child output: %s", out.c_str());
+	CHECK(out.find("RecursionError: Maximum recursion depth exceeded (task stack of 64 KB") != std::string::npos);
+	CHECK(out.find("status=1") != std::string::npos);
+	CHECK(out.find("NOT REACHED") == std::string::npos);
+}
+
+static void t_stack_size() {
+	ys::set_task_stack(256 * 1024);
+	int r = 0;
+	ys::run([&] { auto h = ys::spawn([&] { r = depth(500); }); h.join(); }); // 500 * ~300 B fits 256 KB, not 64 KB? both fit: check the flag path
+	CHECK(r > 0);
+	bool late = false;
+	try { ys::set_task_stack(1 << 20); } catch (const std::logic_error &) { late = true; }
+	CHECK(late);
+}
+
+static void t_unjoined_and_misuse() {
+	bool threw = false;
+	try { ys::yield(); } catch (const std::logic_error &) { threw = true; }
+	CHECK(threw);
+	// spawn before run
+	int n = 0;
+	auto h = ys::spawn([&] { n = 1; });
+	ys::run([&] { ys::yield(); });
+	CHECK(n == 1 && h.done());
+}
+
+static void t_many_live() { // more live stacks than guarded slots: the pool still works, software limit applies
+	ys::set_guard_slots(100);
+	ys::WaitList wl;
+	int woke = 0;
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int i = 0; i < 1000; i++) hs.push_back(ys::spawn([&] { ys::block_on(wl); woke++; }));
+		ys::yield();
+		ys::wake_all(wl);
+		for (auto &h : hs) h.join();
+	});
+	CHECK(woke == 1000);
+}
+
+int main(int argc, char **argv) {
+	struct T { const char *name; void (*fn)(); };
+	static const T tests[] = {
+		{"basic", t_basic}, {"fifo_order", t_fifo_order}, {"throughput", t_throughput}, {"switch_cost", t_switch_cost},
+		{"memory", t_memory}, {"pingpong", t_pingpong}, {"channel_close", t_channel_close}, {"timers", t_timers},
+		{"virtual_clock", t_virtual_clock}, {"deterministic", t_deterministic}, {"exceptions", t_exceptions},
+		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd},
+		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
+		{"many_live", t_many_live},
+	};
+	if (argc < 2) {
+		fprintf(stderr, "usage: %s NAME | list\n", argv[0]);
+		return 2;
+	}
+	std::string name = argv[1];
+	if (name == "list") {
+		for (auto &t : tests) printf("%s\n", t.name);
+		puts("guard");
+		return 0;
+	}
+	if (name == "guard") t_guard(argv[0]);
+	else if (name == "guard_child") t_guard_child();
+	else {
+		bool found = false;
+		for (auto &t : tests) if (name == t.name) { found = true; t.fn(); }
+		if (!found) { fprintf(stderr, "no test %s\n", name.c_str()); return 2; }
+	}
+	printf("%s %s\n", g_fail ? "FAIL" : "ok  ", name.c_str());
+	return g_fail ? 1 : 0;
+}

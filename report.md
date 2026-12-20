@@ -2280,3 +2280,10 @@ Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md
 - Timings: `list[int]` 1000 x 3000 calls 0.059 -> 0.023 s; n=10 x 200000 0.302 -> 0.147 s; `list[str]` 0.048 -> 0.021 s; dict[str,int] 1000 0.145 -> 0.121 s (validation of each entry remains); summing body unchanged (loop dominates). Untyped parameters are copied too (the ruling's premise was not true); unchanged.
 - `__construct__(...) -> None` is accepted by the VM (the instance is not checked against a declared None); strict checker, strict native and old native already agreed. Book: three `-> None` constructor examples in ch04, all strict error examples (no run-time effect).
 - Tests: `typed_args_readonly`, `ctor_return_none` (VM, old native, strict native). Details: `docs/longtail.md` "Fixes 13".
+
+## Native task runtime (D163)
+
+- Branch `conc/native-rt`: the native side of the concurrency plan, runtime only. `include/ylang/task_rt.hpp`, `src/task_rt.cpp`, `src/ctx_switch_x86_64.S`, CMake target `ylang_task_rt`, tests in `tests/native_rt/` (20 tests, `run.sh` and `run.sh asan`).
+- Stackful tasks on 64 KB virtual stacks with a guard page, hand asm switch, single worker, seeded deterministic mode with a virtual clock, epoll+timerfd timers and fd waits, `Channel<T>`, cancellation, deadlock detection by quiescence, `TaskLocal<T>`, `task_tick()` hook, exceptions caught at the task entry and rethrown at join.
+- Numbers: 18.8 ns per switch, 37.6 ns per yield, 9.9 M short tasks/s on one core, 4.1 KB per blocked task, 103 ns per channel round trip. ASan+UBSan clean. Linux x86-64 only; other platforms get a compile-time "native tasks not available on this platform yet".
+- Details and open points: `docs/concurrency-proposal.md` section 8, `docs/longtail.md` "Native task runtime".
