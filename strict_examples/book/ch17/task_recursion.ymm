@@ -1,0 +1,6 @@
+#mode=strict define function down(const n: int) -> int: { return down(n + 1) + 1 }
+define function main() -> None: {
+   let t := spawn down(0)
+   try: { t.join() } catch RecursionError do: { println("task recursion limit") }
+   println("main fine")
+}

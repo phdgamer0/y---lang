@@ -1,0 +1,15 @@
+#mode=strict define function main() -> None: {
+   let c := Channel[int]()
+   let t := spawn<<@c>>: {
+      try: { c.recv() } finally do: {
+         for const i in range(0, 5) do: {
+            println("cleanup step", i)
+            sleep(0.3)
+         }
+      }
+   }
+   yield()
+   t.cancel()
+   println(t.join())
+   println("main done")
+}

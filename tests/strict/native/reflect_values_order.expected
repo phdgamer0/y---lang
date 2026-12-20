@@ -1,0 +1,13 @@
+[11, 99, 5, 3, 4.5, "child", true, "c", 7]
+{"zeta" : 11, "alpha" : 99, "secret" : 5, "mid" : 3, "beta" : 4.5, "name" : "child", "flag" : true, "KC" : "c", "KB" : 7}
+{11 : "zeta", 99 : "alpha", 5 : "secret", 3 : "mid", 4.5 : "beta", "child" : "name", true : "flag", "c" : "KC", 7 : "KB"}
+{"public" : {"instance" : {"zeta" : 11, "alpha" : 99, "mid" : 3, "beta" : 4.5, "name" : child, "flag" : true}, "class" : {"KC" : c, "KB" : 7}}, "private" : {"instance" : {"secret" : 5, "hid" : 1}, "class" : {"KP" : 3}}, "protected" : {"instance" : {:}, "class" : {:}}}
+["c", 7]
+{"KC" : c, "KB" : 7}
+[2, 3, 7] {"zeta" : 3, "alpha" : 4, "KB" : 7}
+{"public" : {"instance" : {"zeta" : 4, "alpha" : 5}, "class" : {"KB" : 7}}, "private" : {"instance" : {"secret" : 5}, "class" : {"KP" : 3}}, "protected" : {"instance" : {:}, "class" : {:}}}
+[1] {"public" : {"instance" : {"pub" : 1}, "class" : {:}}, "private" : {"instance" : {"priv" : 2}, "class" : {:}}, "protected" : {"instance" : {"prot" : 3}, "class" : {:}}}
+{"zeta" : 11, "alpha" : 99, "mid" : 3, "beta" : 4.5, "name" : child, "flag" : true}
+dictionary
+Program finished successfully in X seconds with code 0
+rc=0

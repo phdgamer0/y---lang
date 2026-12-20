@@ -1,0 +1,20 @@
+#mode=strict
+
+define function to_str(const n: int) -> str: { return "<" + string(n) + ">" }
+define function half(const n: int) -> float: { return n / 2 }
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function map[U](const f: function[(T) -> U]) -> Box[U]: { return Box[U](f(self.value)) }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const b := Box[int](10)
+   let const s := b.map(to_str)
+   let const h := b.map[float](half)
+   println(s.value, h.value)
+   println(typeof(s.value), typeof(h.value))
+}

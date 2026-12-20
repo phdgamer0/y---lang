@@ -1,0 +1,13 @@
+
+
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function pair_of[K, V](const k: K, const v: V) -> tuple[K, V]: { return (k, v) }
+
+define function main() -> None: {
+   let const n: int = first([3, 4])
+   let const s := first(["a", "b"])
+   let const m := first[int]([9])
+   let const p := pair_of("x", 1.5)
+   println(n, s, m, p)
+   println(typeof(n), typeof(s), typeof(p))
+}

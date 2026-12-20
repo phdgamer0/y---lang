@@ -1,0 +1,26 @@
+#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+   #protected:
+   #private:
+}
+
+define class Pair[K, V]: {
+   #public:
+      define function __construct__(const k: K, const v: V) -> object: {
+         let self.key: K = k
+         let self.value: V = v
+      }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const a := Box(1)
+   let const p := Pair("k", 3)
+   let const w := Box([4, 5])
+   println(a.value, p.key, p.value, w.value)
+   println(typeof(a.value), typeof(p.key), typeof(w.value))
+}

@@ -1,0 +1,10 @@
+#mode=strict define function child(const name: str) -> None: { println("child", name) }
+define function work() -> None: {
+   let _a := spawn child("a")
+   let _b := spawn child("b")
+   println("work body done")
+}
+define function main() -> None: {
+   work()
+   println("after work")
+}

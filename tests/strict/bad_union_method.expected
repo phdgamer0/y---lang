@@ -1,0 +1,30 @@
+error[S0017 type-mismatch]: cannot call 'same': argument 1 ('x') is str but the parameter is int
+  --> bad_union_method.Y:26:13
+   |
+26 |    println(u.same("s"))
+   |             ^
+   = help: the definition is same(x: int) -> int
+
+error[S0020 no-such-member]: '.diff()' on a value of the union type A | B: the alternatives have different methods; narrow it first: `if x is A: { ... }` or `if x is A as v: { ... }`
+  --> bad_union_method.Y:27:14
+   |
+27 |    println(u.diff(1))
+   |              ^^^^ A | B
+   = help: narrow the value first: `if x is A: { ... }` or `if x is A as v: { ... }`
+
+error[S0020 no-such-member]: '.only_a()' on a value of the union type A | B: the alternatives have different methods; narrow it first: `if x is A: { ... }` or `if x is A as v: { ... }`
+  --> bad_union_method.Y:28:14
+   |
+28 |    println(u.only_a())
+   |              ^^^^^^ A | B
+   = help: narrow the value first: `if x is A: { ... }` or `if x is A as v: { ... }`
+
+error[S0020 no-such-member]: '.hidden()' on a value of the union type A | B: the alternatives have different methods; narrow it first: `if x is A: { ... }` or `if x is A as v: { ... }`
+  --> bad_union_method.Y:29:14
+   |
+29 |    println(u.hidden())
+   |              ^^^^^^ A | B
+   = help: narrow the value first: `if x is A: { ... }` or `if x is A as v: { ... }`
+
+error: could not compile bad_union_method.Y (4 errors)
+rc=1

@@ -1,0 +1,30 @@
+#mode=strict
+~ a method of a union of classes is called without narrowing only when every class has it with one signature
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 1 }
+      define function same(const x: int) -> int: { return x }
+      define function diff(const x: int) -> int: { return x }
+      define function only_a() -> int: { return 1 }
+   #private:
+      define function hidden() -> int: { return 1 }
+   #protected:
+}
+define class B: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 2 }
+      define function same(const x: int) -> int: { return x + 1 }
+      define function diff(const x: str) -> int: { return 1 }
+      define function hidden() -> int: { return 2 }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let const u: A | B = A()
+   println(u.same(1))
+   println(u.same("s"))
+   println(u.diff(1))
+   println(u.only_a())
+   println(u.hidden())
+}

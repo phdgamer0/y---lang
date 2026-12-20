@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-782cee17.js";
+            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-a46c433f.js"></script>
+        <script src="toc-c652d217.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -260,6 +260,7 @@
 </tbody>
 </table>
 </div>
+<p>Six more error types belong to concurrency (Chapter 17) and are not in the table above, which was counted before they existed: <code>ClosedError</code> (E0066, -3530000), <code>TransferError</code> (E0067, -3540000), <code>DeadlockError</code> (E0068, -3550000), <code>TaskFailedError</code> (E0069, -3560000) and <code>AggregateError</code> (E0070, -3570000) all inherit <code>RuntimeError</code>; <code>CancelledError</code> (E0071, -3580000) inherits <code>Error</code> directly, so <code>catch RuntimeError</code> does not catch it.</p>
 <p>Some pairs of names deserve care.</p>
 <ul>
 <li><code>LookupError</code> is the parent of <code>IndexError</code> (a list index) and <code>KeyError</code> (a dictionary key). Catch <code>LookupError</code> to treat the two the same way.</li>

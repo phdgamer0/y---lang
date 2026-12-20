@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let c := Channel[str]()
+   println(c.capacity(), c.len())
+   println(c.try_send("x"))
+   let t := spawn<<@c>>: { println("sending") c.send("hello") println("sent") }
+   println("received", c.recv())
+   t.join()
+}

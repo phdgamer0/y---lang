@@ -1,0 +1,26 @@
+define class A: {
+   #public:
+      define function hi(): { return "A.hi" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function hi(): { return "B.hi" }
+      define function lexical(): { return self.__super__ }
+      define function by_class(): { return obj.__super__ }
+      define function peer(other): { return other.__super__ }
+   #protected:
+   #private:
+}
+define class C: inherits B: {
+   #public:
+   #protected:
+   #private:
+}
+define function main(): {
+   let const c = C()
+   println(c.__super__, B().lexical(), c.lexical())
+   println(c.by_class())
+   println(c.peer(c), c.peer(C()))
+}

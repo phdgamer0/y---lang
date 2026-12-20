@@ -894,10 +894,19 @@ book/ch04/float_lit400.ymm	dynamic-by-purpose	no	deliberate error test: the orig
 book/ch04/float_range.ymm	strict	yes	
 book/ch04/fn_values.ymm	strict	yes	
 book/ch04/fn_values_bad.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0031: abs has several signatures, no function value in strict)
+book/ch04/generic_bound.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 39:18
+book/ch04/generic_bound_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'acc': found int, expected T (the original catches an error and prints it)
+book/ch04/generic_ctor.ymm	strict	yes	
+book/ch04/generic_ctor_bad.ymm	dynamic-by-purpose	no	deliberate error test: Box() with nothing to infer its type argument from (S0023)
 book/ch04/generic_dynamic.ymm	strict	yes	
 book/ch04/generic_errors.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0043 generic-operation on T, plus the bare Stack and wrong type-argument count)
 book/ch04/generic_first.ymm	strict	yes	
+book/ch04/generic_float.ymm	strict	yes	
+book/ch04/generic_import.ymm	strict	yes	
+book/ch04/generic_import_ns.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'first' is not defined (the original catches an error and prints it)
+book/ch04/generic_methods.ymm	strict	yes	
 book/ch04/generic_stack.ymm	strict	yes	
+book/ch04/genlib.ymm	strict	yes	
 book/ch04/int_basic.ymm	strict	yes	
 book/ch04/int_big.ymm	strict	yes	
 book/ch04/int_bigback.ymm	dynamic-by-purpose	no	`small = n - 2**70 + 5`: bigint expression that is an int at run time; strict types it bigint
@@ -937,7 +946,7 @@ book/ch04/pair_type.ymm	strict	yes
 book/ch04/print_pair.ymm	strict	yes	
 book/ch04/project_stock.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '<' does not work on str and int (the original catches an error and prints it)
 book/ch04/q.ymm	strict	yes	
-book/ch04/reflect_json.ymm	strict	no	field of type json at 14:25
+book/ch04/reflect_json.ymm	strict	yes	
 book/ch04/scope_blocks.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'y' is not defined (the original catches an error and prints it)
 book/ch04/scope_clash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch04/scope_dup.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('total' is defined twice with the same parameters) [after a missing annotation the checker also reports it]
@@ -3921,6 +3930,49 @@ book/ch16/try2.ymm	strict	yes
 book/ch16/trycatch.ymm	strict	yes	
 book/ch16/typed.ymm	strict	yes	
 book/ch16/while.ymm	strict	yes	
+book/ch17/aggregate_order.ymm	failed	no	checker: error[S0020 no-such-member]: class 'AggregateError' has no field 'errors'
+book/ch17/atomic_ops.ymm	strict	no	variable type atomic at 2:4
+book/ch17/cancel_basic.ymm	strict	no	variable type channel at 2:4
+book/ch17/cancel_scope_error.ymm	strict	no	variable type channel at 3:7
+book/ch17/cancel_shield.ymm	strict	no	variable type channel at 2:4
+book/ch17/cancel_sticky.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type
+book/ch17/capture_const.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type
+book/ch17/capture_copy.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type
+book/ch17/channel_closed.ymm	strict	no	variable type channel at 2:4
+book/ch17/channel_pipeline.ymm	failed	no	checker: error[S0032 bad-subscript]: class 'channel' cannot be looped over: it has no __traverse__
+book/ch17/channel_timeout.ymm	failed	no	checker: error[S0019 bad-call]: the built-in method 'recv' does not take named arguments in a strict file
+book/ch17/cleanup_grace.ymm	strict	no	variable type channel at 2:4
+book/ch17/copy_hook.ymm	failed	no	checker: error[S0005 missing-return-type]: '__copy__' has no return type [the traced run never reached it]
+book/ch17/deadlock_join.ymm	strict	no	variable type channel at 2:4
+book/ch17/deadlock_lock.ymm	failed	no	checker: error[S0025 missing-return-value]: 'main' is declared `-> str` but can reach its end without returning a value
+book/ch17/deadlock_quiet.ymm	strict	no	variable type channel at 2:4
+book/ch17/filestream_local.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
+book/ch17/join_twice.ymm	strict	no	variable type task at 3:4
+book/ch17/lambda_transfer.ymm	strict	no	variable type task at 3:4
+book/ch17/lost_update.ymm	strict	no	variable type atomic at 2:4
+book/ch17/lost_update_fixed.ymm	strict	no	variable type atomic at 2:4
+book/ch17/many_tasks.ymm	failed	no	checker: error[S0018 unknown-name]: unknown type 'Task' in the type of 'ts'
+book/ch17/mutex_guard.ymm	failed	no	checker: error[S0018 unknown-name]: unknown type 'Task' in the type of 'ts'
+book/ch17/native_refused.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'println' has several signatures: it cannot be used as a value in a strict file
+book/ch17/preempt_cancel.ymm	strict	no	variable type task at 7:4
+book/ch17/println_lines.ymm	strict	no	variable type task at 5:4
+book/ch17/rendezvous.ymm	strict	no	variable type channel at 2:4
+book/ch17/return_ref.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type
+book/ch17/same_seed.ymm	strict	no	variable type task at 5:4
+book/ch17/scope_join.ymm	strict	no	variable type task at 3:4
+book/ch17/select_basic.ymm	strict	no	variable type channel at 2:4
+book/ch17/select_send.ymm	strict	no	__copy__ outside the matched shapes: an object with the hook passed to a built-in, a function value or a constructor without a body at 11:8
+book/ch17/spawn_block.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type
+book/ch17/spawn_call.ymm	strict	no	variable type task at 6:4
+book/ch17/strict_conc.ymm	strict	no	variable type task at 6:4
+book/ch17/task_error.ymm	strict	no	variable type task at 3:4
+book/ch17/task_failed_error.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of '__construct__' has no type [the traced run saw: function]
+book/ch17/task_methods.ymm	strict	no	variable type task at 3:4
+book/ch17/task_recursion.ymm	strict	no	variable type task at 3:4
+book/ch17/transfer_ref.ymm	strict	no	variable type task at 4:7
+book/ch17/unjoined_failure.ymm	strict	no	variable type task at 4:7
+book/ch17/virtual_clock.ymm	skip	no	original times out (60 s)
+book/ch17/worker_pool.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 example programs/analog_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/bank_account_simulation.ymm	strict	yes	
 example programs/base_conversion.ymm	strict	yes	

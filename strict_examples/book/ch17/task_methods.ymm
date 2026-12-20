@@ -1,0 +1,7 @@
+#mode=strict define function slow() -> str: { sleep(0.05) return "done" }
+define function main() -> None: {
+   let t := spawn slow()
+   println(t.id, t.name, t.done())
+   println(t.join(), t.done(), t.cancelled())
+   println(current_task().name)
+}

@@ -1,0 +1,6 @@
+#mode=strict define function boom() -> None: { throw ValueError, "bad input" }
+define function main() -> None: {
+   let t := spawn boom()
+   try: { t.join() } catch ValueError as e do: { println("caught ValueError:", e.message) }
+   println(t.done())
+}

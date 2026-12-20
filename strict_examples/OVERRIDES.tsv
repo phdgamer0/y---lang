@@ -252,3 +252,4 @@ book/ch14/filestream_permission.ymm	library	FileStream.Permission(...) as a cons
 book/ch14/serial_device.ymm	skip	needs a serial device (hardware dependent: without one the original ends with RuntimeError: Failed to open port)
 book/ch14/serial_pty.ymm	skip	needs a pseudo-terminal pair from the OS (environment dependent: here the original ends with IndexError)
 book/ch04/class_twice_dynamic.ymm	dynamic-by-purpose	deliberate error test: defines a class twice in a dynamic file (W0011, then NameError at run time; strict refuses: S0034)
+book/ch04/generic_ctor_bad.ymm	dynamic-by-purpose	deliberate error test: Box() with nothing to infer its type argument from (S0023)

@@ -1,0 +1,9 @@
+#mode=strict
+import first, Stack from "genlib.ymm"
+
+define function main() -> None: {
+   println(first[int]([1, 2]), first(["a", "b"]))
+   let s := Stack[str]()
+   s.push("x").push("y")
+   println(s.pop())
+}

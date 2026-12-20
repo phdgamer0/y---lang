@@ -1,0 +1,7 @@
+#mode=strict define function boom() -> None: { throw ValueError, "nobody joined me" }
+define function main() -> None: {
+   try: {
+      let _t := spawn boom()
+      println("scope body done")
+   } catch ValueError as e do: { println("caught at scope exit:", e.message) }
+}

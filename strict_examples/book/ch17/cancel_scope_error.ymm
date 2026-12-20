@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   try: {
+      let c := Channel[int](1)
+      let _t := spawn<<@c>>: { try: { c.recv() } finally do: { println("child cleanup") } }
+      yield()
+      throw ValueError, "scope failed"
+   } catch ValueError as e do: { println("caught:", e.message) }
+}

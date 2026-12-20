@@ -978,6 +978,27 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		err("no-such-member", "a function value has no method '" + m->method + "'", m->line, m->col, m->method, "");
 		return tInvalid();
 	}
+	if (ot->k == TK::Union && !ot->hasNone() && !ot->args.empty()) { // ruling 2026-12-20: a method call without narrowing when every class of the union has exactly this method (same parameters and result)
+		std::vector<std::shared_ptr<FuncInfo>> first;
+		bool ok = true;
+		auto sig = [](const FuncInfo &f) {
+			std::string s = f.ret ? f.ret->str() : "";
+			for (auto &p : f.params)
+				s += "|" + p.name + ":" + (p.type ? p.type->str() : "") + (p.hasDefault ? "=" : "") + (p.variadic ? "*" : "") + (p.kwargs ? "**" : "") + (p.isRef ? "@" : "") + (p.isConst ? "c" : "");
+			return s;
+		};
+		for (TypeP a : ot->args) {
+			std::string where;
+			auto *ms = a->k == TK::Class && findClass(a->name) && !strictOpaqueClass(a->name) ? findMethods(a->name, m->method, &where) : nullptr;
+			ok = ok && ms && ms->size() == 1 && (*ms)[0]->decl && (*ms)[0]->decl->typeParams.empty() && accessible((*ms)[0]->access, where) && (first.empty() || sig(*first[0]) == sig(*(*ms)[0]));
+			if (!ok)
+				break;
+			if (first.empty())
+				first = *ms;
+		}
+		if (ok && !first.empty())
+			return strictUserCall(*this, m, m->args, first, "'" + m->method + "'", Resolved::Method, nullptr);
+	}
 	if (ot->k == TK::Union || ot->k == TK::None) {
 		for (auto *a : m->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
