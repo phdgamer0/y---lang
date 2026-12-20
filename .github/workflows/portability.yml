@@ -34,14 +34,14 @@ jobs:
 
       - name: Deps (Ubuntu)
         if: startsWith(matrix.name, 'ubuntu')
-        run: sudo apt-get update && sudo apt-get install -y g++ cmake ninja-build libx11-dev libxtst-dev zlib1g-dev libzstd-dev
+        run: sudo apt-get update && sudo apt-get install -y g++ cmake ninja-build libx11-dev libxtst-dev zlib1g-dev libzstd-dev libffi-dev
       - name: Deps (Fedora)
         if: matrix.name == 'fedora'
-        run: dnf install -y gcc-c++ cmake ninja-build git libX11-devel libXtst-devel diffutils ccache
+        run: dnf install -y gcc-c++ cmake ninja-build git libX11-devel libXtst-devel diffutils ccache libffi-devel
       - name: Deps (macOS)
         if: matrix.name == 'macos'
         run: |
-          brew install ninja coreutils
+          brew install ninja coreutils libffi
           # macOS has no `timeout`: without it a hung program hangs the whole job instead of failing one test
           mkdir -p "$HOME/tbin" && ln -sf "$(brew --prefix coreutils)/bin/gtimeout" "$HOME/tbin/timeout"
           echo "$HOME/tbin" >> "$GITHUB_PATH"
@@ -51,7 +51,7 @@ jobs:
           msystem: UCRT64
           install: >-
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-            git diffutils python mingw-w64-ucrt-x86_64-ccache
+            git diffutils python mingw-w64-ucrt-x86_64-ccache mingw-w64-ucrt-x86_64-libffi mingw-w64-ucrt-x86_64-pkgconf
 
       - name: Compiler cache
         # only the files a push changed are compiled again; the cache key moves on with every run, restore takes the newest
@@ -83,6 +83,11 @@ jobs:
           YMM_TEST_SKIP: ${{ matrix.name == 'windows-msys2' && 'filestream_flags filestream_handle filestream_path ok_filestream_types ok_filestream_proto' || '' }}
           YMM_CHECK_TIMEOUT: 60  # native test programs on the slower runners (Windows) sometimes need more than the default 10 s
         run: bash tests/run.sh build/release/ymm
+
+      - name: FFI tests (libffi found at configure time; skipped by the script otherwise)
+        # Linux x86-64 is the verified platform; the others report their failures without turning the job red until they have been seen to pass once
+        continue-on-error: ${{ matrix.name != 'ubuntu' }}
+        run: bash tests/ffi/run.sh build/release/ymm
 
       - name: Concurrency conformance (pending tests are reported, not failures)
         run: bash tests/concurrency/run.sh build/release/ymm

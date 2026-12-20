@@ -246,7 +246,7 @@ if(NOT YLANG_FFI STREQUAL "OFF")
         target_link_libraries(ylang_core PUBLIC ${YLANG_LIBFFI_LINK_LIBRARIES})
         set(YLANG_HAVE_LIBFFI ON)
     else()
-        find_path(YLANG_FFI_INCLUDE ffi.h)
+        find_path(YLANG_FFI_INCLUDE ffi.h PATH_SUFFIXES ffi libffi) # macOS: <SDK>/usr/include/ffi/ffi.h
         find_library(YLANG_FFI_LIB NAMES ffi libffi)
         if(YLANG_FFI_INCLUDE AND YLANG_FFI_LIB)
             target_include_directories(ylang_core PRIVATE ${YLANG_FFI_INCLUDE})

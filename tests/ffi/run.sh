@@ -53,7 +53,9 @@ for f in "$here"/*.ymm; do
 		fail=$((fail + 1))
 		continue
 	fi
-	if head -1 "$name.ymm" | grep -q "^#mode=strict" && [ "${name#bad_}" = "$name" ] && ! head -3 "$name.ymm" | grep -q "no-native"; then
+	native=1
+	case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) native=0 ;; esac # the native comparison is checked on Linux and macOS (the Windows toolchain is not verified here)
+	if [ $native = 1 ] && head -1 "$name.ymm" | grep -q "^#mode=strict" && [ "${name#bad_}" = "$name" ] && ! head -3 "$name.ymm" | grep -q "no-native"; then
 		if ! $to "$ymm" -t "$name.ymm" </dev/null >"$work/$name.build" 2>&1; then
 			echo "FAIL $name (native): ymm -t refused it"
 			head -8 "$work/$name.build"
