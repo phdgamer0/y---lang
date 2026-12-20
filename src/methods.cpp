@@ -6,6 +6,7 @@
 #include "types.hpp"
 #include "methods_ext.hpp"
 #include "ylang/stdlib_args.hpp"
+#include "ylang/str_twins.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -46,6 +47,10 @@ static const std::vector<string> &methodNames(const string &kind) {
 	for (auto &n : extMethodNames(kind))
 		if (std::find(all.begin(), all.end(), n) == all.end())
 			all.push_back(n);
+	if (kind == "string")
+		for (auto &kv : strTwins()) // the non-mutating twins (include/ylang/str_twins.hpp)
+			if (std::find(all.begin(), all.end(), kv.first) == all.end())
+				all.push_back(kv.first);
 	return merged[kind] = all;
 }
 
@@ -148,6 +153,16 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		target = Value::String(static_cast<StringObject *>(target.ref.get())->value);
 		target.isConst = wasConst;
 		target.isLocked = wasLocked;
+	}
+	if (target.type == ValueType::STRING) { // D172: `s.uppered()` is `upper` on a copy of s: a new string, s stays as it is
+		std::string original = strTwinOriginal(m->method);
+		if (!original.empty()) {
+			ValueExpr copyOf(Value::String(static_cast<StringObject *>(target.ref.get())->value));
+			MethodCallExpr onCopy(&copyOf, original, m->args);
+			onCopy.line = m->line;
+			onCopy.col = m->col;
+			return this->Resolve_methods(&onCopy);
+		}
 	}
 	// a Warning must not abort the method: it is printed and the call carries on
 	auto warnAndReturn = [&](const LangError &w) {

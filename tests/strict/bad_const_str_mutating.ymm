@@ -1,0 +1,12 @@
+#mode=strict
+~ a mutating str method on a const string is refused at compile time (ConstError at run time otherwise); the hint names the non-mutating twin
+define function shout(const s: str) -> str: {
+   return s.upper()
+}
+
+define function main() -> None: {
+   let const name: str = "ada"
+   name.replace("a", "o")
+   name.trim()
+   println(name.upper(false), name.uppered(), shout(name))
+}

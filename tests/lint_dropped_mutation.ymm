@@ -1,0 +1,62 @@
+~ W0048 dropped-mutation: a collection parameter that the function only changes is a copy, the caller's collection stays as it was; no warning when it is read, returned, stored, passed on or taken by reference
+define class Box: {
+   #public:
+      define function __construct__(): { let self.items = [] }
+      define function keep(xs): { self.items = xs }
+   #private:
+   #protected:
+}
+define function lost_append(items, x): {
+   items.append(x)
+}
+define function lost_store(d, k): {
+   d[k] = 1
+   delete d["old"]
+}
+define function lost_sort(xs): {
+   xs.sort()
+   xs.reverse()
+}
+define function returned(items, x): {
+   items.append(x)
+   return items
+}
+define function read_after(items, x): {
+   items.append(x)
+   println(length(items))
+}
+define function by_reference(@items, x): {
+   items.append(x)
+}
+define function passed_on(items, x): {
+   items.append(x)
+   lost_sort(items)
+}
+define function stored(b, items, x): {
+   items.append(x)
+   b.keep(items)
+}
+define function only_reads(items): {
+   return length(items)
+}
+define function reassigned(items, x): {
+   items = [x]
+   items.append(x)
+}
+define function main(): {
+   let a = [3, 1, 2]
+   lost_append(a, 4)
+   lost_sort(a)
+   println(a)
+   let d = {"old": 1}
+   lost_store(d, "new")
+   println(d)
+   a = returned(a, 5)
+   read_after(a, 6)
+   by_reference(@a, 7)
+   passed_on(a, 8)
+   println(a, only_reads(a))
+   let b = Box()
+   stored(b, a, 9)
+   reassigned(a, 1)
+}

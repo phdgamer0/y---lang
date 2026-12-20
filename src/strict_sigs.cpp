@@ -232,7 +232,7 @@ std::string SType::str() const {
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
 	case TK::Class:
 		if (!args.empty() && (name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic")) return (name == "rwlock" ? std::string("RwLock") : std::string(1, (char)(name[0] - 32)) + name.substr(1)) + "[" + args[0]->str() + "]";
-		return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : gStrictClassDisplay ? gStrictClassDisplay(name) : name; // the FileStream types are written with a capital
+		return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : name == "outstream" ? "OutStream" : name == "instream" ? "InStream" : gStrictClassDisplay ? gStrictClassDisplay(name) : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return name.empty() ? "class" : "class[" + name + "]";
 	case TK::Enum: return name;
 	case TK::Var: return name;
@@ -559,6 +559,7 @@ static const char *kRows = R"ROWS(
 .bool(any) -> bool
 .bigint(any) -> bigint
 .int8(any) -> int8
+.c_char(any) -> int8
 .int16(any) -> int16
 .int32(any) -> int32
 .int64(any) -> int64
@@ -841,6 +842,51 @@ str.ascii() -> int
 str.repeat(int) -> str
 str.reserve(int) -> str
 str.resize(int) -> str
+# non-mutating twins of the methods above (include/ylang/str_twins.hpp): a new string, the receiver stays
+str.uppered() -> str
+str.lowered() -> str
+str.capitalized() -> str
+str.casefolded() -> str
+str.swapcased() -> str
+str.titled() -> str
+str.reversed() -> str
+str.sorted() -> str
+str.sorted(bool) -> str
+str.stripped(str?) -> str
+str.lstripped(str?) -> str
+str.rstripped(str?) -> str
+str.trimmed(str?) -> str
+str.trimmed_left(str?) -> str
+str.trimmed_right(str?) -> str
+str.centered(int, str?) -> str
+str.ljusted(int, str?) -> str
+str.rjusted(int, str?) -> str
+str.padded_left(int, str?) -> str
+str.padded_right(int, str?) -> str
+str.zfilled(int) -> str
+str.replaced(str, str) -> str
+str.replaced_first(str, str) -> str
+str.replaced_last(str, str) -> str
+str.removed(str) -> str
+str.removed_prefix(str) -> str
+str.removed_suffix(str) -> str
+str.inserted(int, str) -> str
+str.appended(str) -> str
+str.indented(int) -> str
+str.indented(int, str) -> str
+str.dedented() -> str
+str.wrapped(int) -> str
+str.truncated(int) -> str
+str.truncated(int, str) -> str
+str.repeated(int) -> str
+str.squeezed() -> str
+str.snake_cased() -> str
+str.kebab_cased() -> str
+str.camel_cased() -> str
+str.slugged() -> str
+str.escaped() -> str
+str.unescaped() -> str
+str.resized(int) -> str
 str.count(str) -> int
 str.count(str, int, int) -> int
 str.index(str) -> int
@@ -1198,6 +1244,15 @@ vector[T].map(function[(T) -> U]) -> list[U]
 @System.Color(str, str) -> str
 @System.Beep(num, num) -> None
 @System.ReadKey() -> str
+# the standard streams (D172): System.stdout / System.stderr are an OutStream, System.stdin an InStream
+outstream.write(str) -> None
+outstream.write_line(str) -> None
+outstream.write_line() -> None
+outstream.flush() -> None
+instream.read_line() -> str
+instream.read() -> str
+instream.lines() -> list[str]
+@Os.Run(str) -> tuple[str, str, int]
 # ---- module Events (synthetic keyboard and mouse input; a no-op without X11/XTest)
 @Events.key_down(int) -> None
 @Events.key_up(int) -> None
@@ -1412,6 +1467,7 @@ static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstant
 		{"FileStream.Whence", {{"START", tInt()}, {"CURRENT", tInt()}, {"END", tInt()}}},
 		{"FileStream.Permission", {{"OWNER_READ", tClass("permission")}, {"OWNER_WRITE", tClass("permission")}, {"OWNER_EXEC", tClass("permission")}, {"OWNER_ALL", tClass("permission")}, {"GROUP_READ", tClass("permission")}, {"GROUP_WRITE", tClass("permission")}, {"GROUP_EXEC", tClass("permission")}, {"GROUP_ALL", tClass("permission")}, {"OTHERS_READ", tClass("permission")}, {"OTHERS_WRITE", tClass("permission")}, {"OTHERS_EXEC", tClass("permission")}, {"OTHERS_ALL", tClass("permission")}, {"ALL", tClass("permission")}, {"SETUID", tClass("permission")}, {"SETGID", tClass("permission")}, {"STICKY", tClass("permission")}, {"NONE", tClass("permission")}}},
 		{"Ffi", {{"null", tFixed("ptr")}}},
+		{"System", {{"stdin", tClass("instream")}, {"stdout", tClass("outstream")}, {"stderr", tClass("outstream")}}},
 		{"Math", {{"PI", tFloat()}, {"E", tFloat()}, {"PHI", tFloat()}, {"G", tFloat()}, {"G_EARTH", tFloat()}, {"EPSILON_0", tFloat()}, {"PLANCK_H", tFloat()}, {"TAU", tFloat()}, {"NAN", tFloat()}, {"INF", tFloat()}}},
 	};
 	return m;
@@ -1427,7 +1483,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 }
 bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic" || name == "selecth"; }
+bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "outstream" || name == "instream" || name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic" || name == "selecth"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1542,6 +1598,7 @@ struct RowParser {
 		if (n == "path") return tClass("path");
 		if (n == "permission") return tClass("permission");
 		if (n == "serial") return tClass("serial");
+		if (n == "outstream" || n == "instream") return tClass(n.c_str());
 		if (n == "dict") return tDict(a[0], a[1]);
 		if (n == "pair") return tPair(a[0], a[1]);
 		if (n == "tuple") return varTuple ? tVarTuple(a[0]) : tTuple(a);

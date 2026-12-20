@@ -1891,7 +1891,8 @@ enum class OpCode : uint8_t {
 	OP_JUMP_SET_AND, // hi lo: `a & b`: a set goes on, any other falsy value jumps (it is the result), a truthy one goes on
 	OP_SET_OR, // [a, b] -> union when both are sets, else `a or b` (a when truthy, else b)
 	OP_SET_AND, // [a, b] -> intersection when both are sets, else `a and b` (b when a is truthy, else a)
-	OP_SET_XOR // [a, b] -> symmetric difference when a is a set (b must be one: TypeError), else `a xor b`
+	OP_SET_XOR, // [a, b] -> symmetric difference when a is a set (b must be one: TypeError), else `a xor b`
+	OP_WIDE // hi, then an instruction: its name operand (a constant index) is hi*256 + the operand byte (more than 256 names in one function; format version 5 / 6)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {

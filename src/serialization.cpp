@@ -83,7 +83,7 @@ Chunk *loadCompiled(std::istream &is, CompiledSource &src) {
 		throw std::runtime_error("not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`");
 	uint32_t version = rdv<uint32_t>(is);
 	if (!ymcVersionKnown(version))
-		throw std::runtime_error("compiled with bytecode format version " + std::to_string(version) + " but this ymm reads versions " + std::to_string(YMC_FORMAT_VERSION) + " to " + std::to_string(YMC_FORMAT_VERSION_FLAGS_CAPS) + ": recompile it from the .ymm source with `ymm -c`");
+		throw std::runtime_error("compiled with bytecode format version " + std::to_string(version) + " but this ymm reads versions " + std::to_string(YMC_FORMAT_VERSION) + " to " + std::to_string(YMC_FORMAT_VERSION_FLAGS_WIDE) + ": recompile it from the .ymm source with `ymm -c`");
 	g_ymcVersion = version;
 	src.path = loadString(is);
 	src.size = rdv<uint64_t>(is);

@@ -12,7 +12,7 @@ OpCode mnemonicToOp(const std::string &mn) {
 		std::unordered_map<std::string, OpCode> t;
 		for (int i = 0; i <= (int)OpCode::OP_BUILD_LIST_CONST; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
-		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_SET_XOR; i++)
+		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_WIDE; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -84,6 +84,8 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_JUMP_IF_NOT_LT:
 	case OpCode::OP_TRY_ENTER:
 		return 4;
+	case OpCode::OP_WIDE: // hi, the instruction, and that instruction's own operands
+		return i + 2 < code.size() ? 2 + operandBytes(code, i + 2) : 2;
 	case OpCode::OP_CATCH: // count, then one constant index per caught type
 		return 1 + at(i + 1);
 	case OpCode::OP_SWITCH_TABLE: // min constant, count, then a 2-byte offset per entry
@@ -642,7 +644,7 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 			std::stringstream vs(vtext);
 			bool parsed = (vs >> v) && vs.peek() == EOF;
 			if (!parsed || v < 0 || !ymcVersionKnown((uint64_t)v))
-				throw std::runtime_error("assembly format version " + (parsed ? std::to_string(v) : "'" + vtext + "'") + " is not supported (this ymm reads versions " + std::to_string(YMC_FORMAT_VERSION) + " to " + std::to_string(YMC_FORMAT_VERSION_FLAGS_CAPS) + "): recompile from the .ymm source");
+				throw std::runtime_error("assembly format version " + (parsed ? std::to_string(v) : "'" + vtext + "'") + " is not supported (this ymm reads versions " + std::to_string(YMC_FORMAT_VERSION) + " to " + std::to_string(YMC_FORMAT_VERSION_FLAGS_WIDE) + "): recompile from the .ymm source");
 			sawVersion = true;
 			bodyStart = is.tellg();
 			continue;
@@ -871,7 +873,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		size_t i = work.back();
 		work.pop_back();
 		const int d = depthAt[i];
-		const OpCode op = (OpCode)code[i];
+		const OpCode op = (OpCode)code[i] == OpCode::OP_WIDE && i + 2 < N ? (OpCode)code[i + 2] : (OpCode)code[i]; // a wide name operand changes no stack effect
 		const size_t n = operandBytes(code, i);
 		const long long next = (long long)(i + 1 + n);
 		int pops = 0, pushes = 0, need = 0, slotAt = -1, slotSlack = 0;
@@ -1093,7 +1095,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_XOR)
+		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_WIDE)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);
@@ -1106,44 +1108,61 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 				bad(i, "constant " + std::to_string(idx) + " in " + opToMnemonic(op) + " has the wrong type");
 		};
 		auto constIdx = [&](size_t k) { constAt(code[k], ValueType::NOTYPE, true); };
-		auto nameIdx = [&](size_t k) { constAt(code[k], ValueType::STRING, false); };
+		size_t wideHi = 0; // OP_WIDE: the high byte of the wrapped instruction's name operand
+		auto nameIdx = [&](size_t k) { constAt(wideHi + code[k], ValueType::STRING, false); };
+		size_t at0 = i; // where the instruction being checked starts (past an OP_WIDE prefix)
+		if (op == OpCode::OP_WIDE) {
+			if (i + 2 >= code.size() || code[i + 2] > (uint8_t)OpCode::OP_WIDE || (code[i + 2] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i + 2] < (uint8_t)OpCode::OP_JUMP_SET_OR) || (OpCode)code[i + 2] == OpCode::OP_WIDE)
+				bad(i, "OP_WIDE is not followed by an instruction");
+			switch ((OpCode)code[i + 2]) {
+			case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:
+			case OpCode::OP_SET_PROPERTY: case OpCode::OP_INVOKE: case OpCode::OP_DEBUG_NAME: case OpCode::OP_REF_VAR:
+			case OpCode::OP_REF_PROPERTY: case OpCode::OP_INC_PROPERTY: case OpCode::OP_CLASS_FIELD: case OpCode::OP_CHECK_TYPE:
+				break;
+			default:
+				bad(i, "OP_WIDE before an instruction without a name operand");
+			}
+			wideHi = (size_t)code[i + 1] << 8;
+			op = (OpCode)code[i + 2];
+			at0 = i + 2;
+		}
 		switch (op) {
 		case OpCode::OP_CONSTANT:
-			constIdx(i + 1);
+			constIdx(at0 + 1);
 			break;
 		case OpCode::OP_CONSTANT_LONG:
-			constAt((code[i + 1] << 8) | code[i + 2], ValueType::NOTYPE, true);
+			constAt((code[at0 + 1] << 8) | code[at0 + 2], ValueType::NOTYPE, true);
 			break;
 		case OpCode::OP_BUILD_LIST_CONST:
-			constAt((code[i + 1] << 8) | code[i + 2], ValueType::LIST, false);
+			constAt((code[at0 + 1] << 8) | code[at0 + 2], ValueType::LIST, false);
 			break;
 		case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:
 		case OpCode::OP_SET_PROPERTY: case OpCode::OP_INVOKE: case OpCode::OP_DEBUG_NAME: case OpCode::OP_REF_VAR:
 		case OpCode::OP_REF_PROPERTY: case OpCode::OP_INC_PROPERTY:
-			nameIdx(i + 1);
+			nameIdx(at0 + 1);
 			break;
 		case OpCode::OP_CLASS_FIELD:
-			nameIdx(i + 2);
+			nameIdx(at0 + 2);
 			break;
 		case OpCode::OP_DEFINE_REF: case OpCode::OP_SET_REF:
-			nameIdx(i + 1);
-			if ((OpCode)code[i + 2] == OpCode::OP_REF_VAR)
-				nameIdx(i + 3);
+			nameIdx(at0 + 1);
+			if ((OpCode)code[at0 + 2] == OpCode::OP_REF_VAR)
+				nameIdx(at0 + 3);
 			break;
 		case OpCode::OP_CHECK_TYPE:
-			if (code[i + 1] >= c->typeSpecs.size() || !c->typeSpecs[code[i + 1]])
+			if (code[at0 + 1] >= c->typeSpecs.size() || !c->typeSpecs[code[at0 + 1]])
 				bad(i, "type spec index out of range");
-			nameIdx(i + 2);
+			nameIdx(at0 + 2);
 			break;
 		case OpCode::OP_CATCH:
-			for (size_t k = 0; k < code[i + 1]; k++)
-				nameIdx(i + 2 + k);
+			for (size_t k = 0; k < code[at0 + 1]; k++)
+				nameIdx(at0 + 2 + k);
 			break;
 		case OpCode::OP_JUMP_IF_NOT_LT:
-			constAt(code[i + 2], ValueType::INT, false);
+			constAt(code[at0 + 2], ValueType::INT, false);
 			break;
 		case OpCode::OP_SWITCH_TABLE:
-			constAt(code[i + 1], ValueType::INT, false);
+			constAt(code[at0 + 1], ValueType::INT, false);
 			break;
 		default:
 			break;

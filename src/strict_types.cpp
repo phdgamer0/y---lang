@@ -249,8 +249,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			return tInvalid();
 		}
 		ClassData *cd = findClass(s->className);
-		if (!cd && (s->className == "Path" || s->className == "Permission" || s->className == "Serial")) // the library handle types (a user class of the same name wins)
-			return tClass(s->className == "Path" ? "path" : s->className == "Permission" ? "permission" : "serial");
+		if (!cd && (s->className == "Path" || s->className == "Permission" || s->className == "Serial" || s->className == "OutStream" || s->className == "InStream")) // the library handle types (a user class of the same name wins)
+			return tClass(s->className == "Path" ? "path" : s->className == "Permission" ? "permission" : s->className == "OutStream" ? "outstream" : s->className == "InStream" ? "instream" : "serial");
 		if (!cd) { // a library class or enum: `KitTest.Buffer`, or `Buffer` after `import KitTest {Buffer}`
 			std::string q = s->className;
 			if (q.find('.') == std::string::npos) {
@@ -722,6 +722,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	auto tokens = tokenize(pragma.cleaned);
 	Parser parser(tokens);
 	parser.checkFallOff = false; // the strict checker reports it
+	parser.strictFile = true;
 	while (!parser.isAtEnd())
 		if (Stmt *st = parser.parseStmtRecovering())
 			mod->program.push_back(st);
@@ -807,6 +808,7 @@ void vmParseModuleOrThrow(const std::string &file, const std::string &source) {
 		lexSourcePath = savedLexPath;
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
+		parser.strictFile = pragma.strict;
 		while (!parser.isAtEnd()) parser.parseStmtRecovering();
 		if (!pragma.errors.empty()) throw pragma.errors.front();
 		if (!lexErrors.empty()) { LangError first = lexErrors.front(); throw first; }

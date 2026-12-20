@@ -1,0 +1,37 @@
+error[S0026 const-write]: 'mark' changes its receiver, which is const (ConstError at run time)
+  --> bad_const_derived.Y:31:9
+   |
+31 |       f.mark()
+   |         ^^^^ const
+   = help: 'f' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where 'f' is declared
+
+error[S0026 const-write]: 'tag' changes its receiver, which is const (ConstError at run time)
+  --> bad_const_derived.Y:32:9
+   |
+32 |       f.tag("x")
+   |         ^^^ const
+   = help: 'f' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where 'f' is declared
+
+error[S0026 const-write]: 'bump' changes its receiver, which is const (ConstError at run time)
+  --> bad_const_derived.Y:33:9
+   |
+33 |       f.bump()
+   |         ^^^^ const
+   = help: 'f' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where 'f' is declared
+
+error[S0026 const-write]: 'touch_main' changes its receiver, which is const (ConstError at run time)
+  --> bad_const_derived.Y:36:6
+   |
+36 |    h.touch_main()
+   |      ^^^^^^^^^^ const
+   = help: 'h' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where 'h' is declared
+
+error[S0026 const-write]: 'mark' changes its receiver, which is const (ConstError at run time)
+  --> bad_const_derived.Y:41:6
+   |
+41 |    f.mark()
+   |      ^^^^ const
+   = help: 'f' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where 'f' is declared
+
+error: could not compile bad_const_derived.Y (5 errors)
+rc=1

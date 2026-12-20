@@ -1,0 +1,1373 @@
+~ more than 256 names and constants in one function: OP_WIDE name operands (globals, fields, methods, dict keys), also through -c and -c -h
+define class Big: {
+   #public:
+      let obj.f0 = 0
+      let obj.f1 = 1
+      let obj.f2 = 2
+      let obj.f3 = 3
+      let obj.f4 = 4
+      let obj.f5 = 5
+      let obj.f6 = 6
+      let obj.f7 = 7
+      let obj.f8 = 8
+      let obj.f9 = 9
+      let obj.f10 = 10
+      let obj.f11 = 11
+      let obj.f12 = 12
+      let obj.f13 = 13
+      let obj.f14 = 14
+      let obj.f15 = 15
+      let obj.f16 = 16
+      let obj.f17 = 17
+      let obj.f18 = 18
+      let obj.f19 = 19
+      let obj.f20 = 20
+      let obj.f21 = 21
+      let obj.f22 = 22
+      let obj.f23 = 23
+      let obj.f24 = 24
+      let obj.f25 = 25
+      let obj.f26 = 26
+      let obj.f27 = 27
+      let obj.f28 = 28
+      let obj.f29 = 29
+      let obj.f30 = 30
+      let obj.f31 = 31
+      let obj.f32 = 32
+      let obj.f33 = 33
+      let obj.f34 = 34
+      let obj.f35 = 35
+      let obj.f36 = 36
+      let obj.f37 = 37
+      let obj.f38 = 38
+      let obj.f39 = 39
+      let obj.f40 = 40
+      let obj.f41 = 41
+      let obj.f42 = 42
+      let obj.f43 = 43
+      let obj.f44 = 44
+      let obj.f45 = 45
+      let obj.f46 = 46
+      let obj.f47 = 47
+      let obj.f48 = 48
+      let obj.f49 = 49
+      let obj.f50 = 50
+      let obj.f51 = 51
+      let obj.f52 = 52
+      let obj.f53 = 53
+      let obj.f54 = 54
+      let obj.f55 = 55
+      let obj.f56 = 56
+      let obj.f57 = 57
+      let obj.f58 = 58
+      let obj.f59 = 59
+      let obj.f60 = 60
+      let obj.f61 = 61
+      let obj.f62 = 62
+      let obj.f63 = 63
+      let obj.f64 = 64
+      let obj.f65 = 65
+      let obj.f66 = 66
+      let obj.f67 = 67
+      let obj.f68 = 68
+      let obj.f69 = 69
+      let obj.f70 = 70
+      let obj.f71 = 71
+      let obj.f72 = 72
+      let obj.f73 = 73
+      let obj.f74 = 74
+      let obj.f75 = 75
+      let obj.f76 = 76
+      let obj.f77 = 77
+      let obj.f78 = 78
+      let obj.f79 = 79
+      let obj.f80 = 80
+      let obj.f81 = 81
+      let obj.f82 = 82
+      let obj.f83 = 83
+      let obj.f84 = 84
+      let obj.f85 = 85
+      let obj.f86 = 86
+      let obj.f87 = 87
+      let obj.f88 = 88
+      let obj.f89 = 89
+      let obj.f90 = 90
+      let obj.f91 = 91
+      let obj.f92 = 92
+      let obj.f93 = 93
+      let obj.f94 = 94
+      let obj.f95 = 95
+      let obj.f96 = 96
+      let obj.f97 = 97
+      let obj.f98 = 98
+      let obj.f99 = 99
+      let obj.f100 = 100
+      let obj.f101 = 101
+      let obj.f102 = 102
+      let obj.f103 = 103
+      let obj.f104 = 104
+      let obj.f105 = 105
+      let obj.f106 = 106
+      let obj.f107 = 107
+      let obj.f108 = 108
+      let obj.f109 = 109
+      let obj.f110 = 110
+      let obj.f111 = 111
+      let obj.f112 = 112
+      let obj.f113 = 113
+      let obj.f114 = 114
+      let obj.f115 = 115
+      let obj.f116 = 116
+      let obj.f117 = 117
+      let obj.f118 = 118
+      let obj.f119 = 119
+      let obj.f120 = 120
+      let obj.f121 = 121
+      let obj.f122 = 122
+      let obj.f123 = 123
+      let obj.f124 = 124
+      let obj.f125 = 125
+      let obj.f126 = 126
+      let obj.f127 = 127
+      let obj.f128 = 128
+      let obj.f129 = 129
+      let obj.f130 = 130
+      let obj.f131 = 131
+      let obj.f132 = 132
+      let obj.f133 = 133
+      let obj.f134 = 134
+      let obj.f135 = 135
+      let obj.f136 = 136
+      let obj.f137 = 137
+      let obj.f138 = 138
+      let obj.f139 = 139
+      let obj.f140 = 140
+      let obj.f141 = 141
+      let obj.f142 = 142
+      let obj.f143 = 143
+      let obj.f144 = 144
+      let obj.f145 = 145
+      let obj.f146 = 146
+      let obj.f147 = 147
+      let obj.f148 = 148
+      let obj.f149 = 149
+      let obj.f150 = 150
+      let obj.f151 = 151
+      let obj.f152 = 152
+      let obj.f153 = 153
+      let obj.f154 = 154
+      let obj.f155 = 155
+      let obj.f156 = 156
+      let obj.f157 = 157
+      let obj.f158 = 158
+      let obj.f159 = 159
+      let obj.f160 = 160
+      let obj.f161 = 161
+      let obj.f162 = 162
+      let obj.f163 = 163
+      let obj.f164 = 164
+      let obj.f165 = 165
+      let obj.f166 = 166
+      let obj.f167 = 167
+      let obj.f168 = 168
+      let obj.f169 = 169
+      let obj.f170 = 170
+      let obj.f171 = 171
+      let obj.f172 = 172
+      let obj.f173 = 173
+      let obj.f174 = 174
+      let obj.f175 = 175
+      let obj.f176 = 176
+      let obj.f177 = 177
+      let obj.f178 = 178
+      let obj.f179 = 179
+      let obj.f180 = 180
+      let obj.f181 = 181
+      let obj.f182 = 182
+      let obj.f183 = 183
+      let obj.f184 = 184
+      let obj.f185 = 185
+      let obj.f186 = 186
+      let obj.f187 = 187
+      let obj.f188 = 188
+      let obj.f189 = 189
+      let obj.f190 = 190
+      let obj.f191 = 191
+      let obj.f192 = 192
+      let obj.f193 = 193
+      let obj.f194 = 194
+      let obj.f195 = 195
+      let obj.f196 = 196
+      let obj.f197 = 197
+      let obj.f198 = 198
+      let obj.f199 = 199
+      let obj.f200 = 200
+      let obj.f201 = 201
+      let obj.f202 = 202
+      let obj.f203 = 203
+      let obj.f204 = 204
+      let obj.f205 = 205
+      let obj.f206 = 206
+      let obj.f207 = 207
+      let obj.f208 = 208
+      let obj.f209 = 209
+      let obj.f210 = 210
+      let obj.f211 = 211
+      let obj.f212 = 212
+      let obj.f213 = 213
+      let obj.f214 = 214
+      let obj.f215 = 215
+      let obj.f216 = 216
+      let obj.f217 = 217
+      let obj.f218 = 218
+      let obj.f219 = 219
+      let obj.f220 = 220
+      let obj.f221 = 221
+      let obj.f222 = 222
+      let obj.f223 = 223
+      let obj.f224 = 224
+      let obj.f225 = 225
+      let obj.f226 = 226
+      let obj.f227 = 227
+      let obj.f228 = 228
+      let obj.f229 = 229
+      let obj.f230 = 230
+      let obj.f231 = 231
+      let obj.f232 = 232
+      let obj.f233 = 233
+      let obj.f234 = 234
+      let obj.f235 = 235
+      let obj.f236 = 236
+      let obj.f237 = 237
+      let obj.f238 = 238
+      let obj.f239 = 239
+      let obj.f240 = 240
+      let obj.f241 = 241
+      let obj.f242 = 242
+      let obj.f243 = 243
+      let obj.f244 = 244
+      let obj.f245 = 245
+      let obj.f246 = 246
+      let obj.f247 = 247
+      let obj.f248 = 248
+      let obj.f249 = 249
+      let obj.f250 = 250
+      let obj.f251 = 251
+      let obj.f252 = 252
+      let obj.f253 = 253
+      let obj.f254 = 254
+      let obj.f255 = 255
+      let obj.f256 = 256
+      let obj.f257 = 257
+      let obj.f258 = 258
+      let obj.f259 = 259
+      let obj.f260 = 260
+      let obj.f261 = 261
+      let obj.f262 = 262
+      let obj.f263 = 263
+      let obj.f264 = 264
+      let obj.f265 = 265
+      let obj.f266 = 266
+      let obj.f267 = 267
+      let obj.f268 = 268
+      let obj.f269 = 269
+      define function __construct__(): {
+         let self.q: int = 7
+      }
+   #private:
+   #protected:
+}
+let const v0 = 0
+let const v1 = 1
+let const v2 = 2
+let const v3 = 3
+let const v4 = 4
+let const v5 = 5
+let const v6 = 6
+let const v7 = 7
+let const v8 = 8
+let const v9 = 9
+let const v10 = 10
+let const v11 = 11
+let const v12 = 12
+let const v13 = 13
+let const v14 = 14
+let const v15 = 15
+let const v16 = 16
+let const v17 = 17
+let const v18 = 18
+let const v19 = 19
+let const v20 = 20
+let const v21 = 21
+let const v22 = 22
+let const v23 = 23
+let const v24 = 24
+let const v25 = 25
+let const v26 = 26
+let const v27 = 27
+let const v28 = 28
+let const v29 = 29
+let const v30 = 30
+let const v31 = 31
+let const v32 = 32
+let const v33 = 33
+let const v34 = 34
+let const v35 = 35
+let const v36 = 36
+let const v37 = 37
+let const v38 = 38
+let const v39 = 39
+let const v40 = 40
+let const v41 = 41
+let const v42 = 42
+let const v43 = 43
+let const v44 = 44
+let const v45 = 45
+let const v46 = 46
+let const v47 = 47
+let const v48 = 48
+let const v49 = 49
+let const v50 = 50
+let const v51 = 51
+let const v52 = 52
+let const v53 = 53
+let const v54 = 54
+let const v55 = 55
+let const v56 = 56
+let const v57 = 57
+let const v58 = 58
+let const v59 = 59
+let const v60 = 60
+let const v61 = 61
+let const v62 = 62
+let const v63 = 63
+let const v64 = 64
+let const v65 = 65
+let const v66 = 66
+let const v67 = 67
+let const v68 = 68
+let const v69 = 69
+let const v70 = 70
+let const v71 = 71
+let const v72 = 72
+let const v73 = 73
+let const v74 = 74
+let const v75 = 75
+let const v76 = 76
+let const v77 = 77
+let const v78 = 78
+let const v79 = 79
+let const v80 = 80
+let const v81 = 81
+let const v82 = 82
+let const v83 = 83
+let const v84 = 84
+let const v85 = 85
+let const v86 = 86
+let const v87 = 87
+let const v88 = 88
+let const v89 = 89
+let const v90 = 90
+let const v91 = 91
+let const v92 = 92
+let const v93 = 93
+let const v94 = 94
+let const v95 = 95
+let const v96 = 96
+let const v97 = 97
+let const v98 = 98
+let const v99 = 99
+let const v100 = 100
+let const v101 = 101
+let const v102 = 102
+let const v103 = 103
+let const v104 = 104
+let const v105 = 105
+let const v106 = 106
+let const v107 = 107
+let const v108 = 108
+let const v109 = 109
+let const v110 = 110
+let const v111 = 111
+let const v112 = 112
+let const v113 = 113
+let const v114 = 114
+let const v115 = 115
+let const v116 = 116
+let const v117 = 117
+let const v118 = 118
+let const v119 = 119
+let const v120 = 120
+let const v121 = 121
+let const v122 = 122
+let const v123 = 123
+let const v124 = 124
+let const v125 = 125
+let const v126 = 126
+let const v127 = 127
+let const v128 = 128
+let const v129 = 129
+let const v130 = 130
+let const v131 = 131
+let const v132 = 132
+let const v133 = 133
+let const v134 = 134
+let const v135 = 135
+let const v136 = 136
+let const v137 = 137
+let const v138 = 138
+let const v139 = 139
+let const v140 = 140
+let const v141 = 141
+let const v142 = 142
+let const v143 = 143
+let const v144 = 144
+let const v145 = 145
+let const v146 = 146
+let const v147 = 147
+let const v148 = 148
+let const v149 = 149
+let const v150 = 150
+let const v151 = 151
+let const v152 = 152
+let const v153 = 153
+let const v154 = 154
+let const v155 = 155
+let const v156 = 156
+let const v157 = 157
+let const v158 = 158
+let const v159 = 159
+let const v160 = 160
+let const v161 = 161
+let const v162 = 162
+let const v163 = 163
+let const v164 = 164
+let const v165 = 165
+let const v166 = 166
+let const v167 = 167
+let const v168 = 168
+let const v169 = 169
+let const v170 = 170
+let const v171 = 171
+let const v172 = 172
+let const v173 = 173
+let const v174 = 174
+let const v175 = 175
+let const v176 = 176
+let const v177 = 177
+let const v178 = 178
+let const v179 = 179
+let const v180 = 180
+let const v181 = 181
+let const v182 = 182
+let const v183 = 183
+let const v184 = 184
+let const v185 = 185
+let const v186 = 186
+let const v187 = 187
+let const v188 = 188
+let const v189 = 189
+let const v190 = 190
+let const v191 = 191
+let const v192 = 192
+let const v193 = 193
+let const v194 = 194
+let const v195 = 195
+let const v196 = 196
+let const v197 = 197
+let const v198 = 198
+let const v199 = 199
+let const v200 = 200
+let const v201 = 201
+let const v202 = 202
+let const v203 = 203
+let const v204 = 204
+let const v205 = 205
+let const v206 = 206
+let const v207 = 207
+let const v208 = 208
+let const v209 = 209
+let const v210 = 210
+let const v211 = 211
+let const v212 = 212
+let const v213 = 213
+let const v214 = 214
+let const v215 = 215
+let const v216 = 216
+let const v217 = 217
+let const v218 = 218
+let const v219 = 219
+let const v220 = 220
+let const v221 = 221
+let const v222 = 222
+let const v223 = 223
+let const v224 = 224
+let const v225 = 225
+let const v226 = 226
+let const v227 = 227
+let const v228 = 228
+let const v229 = 229
+let const v230 = 230
+let const v231 = 231
+let const v232 = 232
+let const v233 = 233
+let const v234 = 234
+let const v235 = 235
+let const v236 = 236
+let const v237 = 237
+let const v238 = 238
+let const v239 = 239
+let const v240 = 240
+let const v241 = 241
+let const v242 = 242
+let const v243 = 243
+let const v244 = 244
+let const v245 = 245
+let const v246 = 246
+let const v247 = 247
+let const v248 = 248
+let const v249 = 249
+let const v250 = 250
+let const v251 = 251
+let const v252 = 252
+let const v253 = 253
+let const v254 = 254
+let const v255 = 255
+let const v256 = 256
+let const v257 = 257
+let const v258 = 258
+let const v259 = 259
+let const v260 = 260
+let const v261 = 261
+let const v262 = 262
+let const v263 = 263
+let const v264 = 264
+let const v265 = 265
+let const v266 = 266
+let const v267 = 267
+let const v268 = 268
+let const v269 = 269
+define function main(): {
+   let total = 0
+   total += v0
+   total += v1
+   total += v2
+   total += v3
+   total += v4
+   total += v5
+   total += v6
+   total += v7
+   total += v8
+   total += v9
+   total += v10
+   total += v11
+   total += v12
+   total += v13
+   total += v14
+   total += v15
+   total += v16
+   total += v17
+   total += v18
+   total += v19
+   total += v20
+   total += v21
+   total += v22
+   total += v23
+   total += v24
+   total += v25
+   total += v26
+   total += v27
+   total += v28
+   total += v29
+   total += v30
+   total += v31
+   total += v32
+   total += v33
+   total += v34
+   total += v35
+   total += v36
+   total += v37
+   total += v38
+   total += v39
+   total += v40
+   total += v41
+   total += v42
+   total += v43
+   total += v44
+   total += v45
+   total += v46
+   total += v47
+   total += v48
+   total += v49
+   total += v50
+   total += v51
+   total += v52
+   total += v53
+   total += v54
+   total += v55
+   total += v56
+   total += v57
+   total += v58
+   total += v59
+   total += v60
+   total += v61
+   total += v62
+   total += v63
+   total += v64
+   total += v65
+   total += v66
+   total += v67
+   total += v68
+   total += v69
+   total += v70
+   total += v71
+   total += v72
+   total += v73
+   total += v74
+   total += v75
+   total += v76
+   total += v77
+   total += v78
+   total += v79
+   total += v80
+   total += v81
+   total += v82
+   total += v83
+   total += v84
+   total += v85
+   total += v86
+   total += v87
+   total += v88
+   total += v89
+   total += v90
+   total += v91
+   total += v92
+   total += v93
+   total += v94
+   total += v95
+   total += v96
+   total += v97
+   total += v98
+   total += v99
+   total += v100
+   total += v101
+   total += v102
+   total += v103
+   total += v104
+   total += v105
+   total += v106
+   total += v107
+   total += v108
+   total += v109
+   total += v110
+   total += v111
+   total += v112
+   total += v113
+   total += v114
+   total += v115
+   total += v116
+   total += v117
+   total += v118
+   total += v119
+   total += v120
+   total += v121
+   total += v122
+   total += v123
+   total += v124
+   total += v125
+   total += v126
+   total += v127
+   total += v128
+   total += v129
+   total += v130
+   total += v131
+   total += v132
+   total += v133
+   total += v134
+   total += v135
+   total += v136
+   total += v137
+   total += v138
+   total += v139
+   total += v140
+   total += v141
+   total += v142
+   total += v143
+   total += v144
+   total += v145
+   total += v146
+   total += v147
+   total += v148
+   total += v149
+   total += v150
+   total += v151
+   total += v152
+   total += v153
+   total += v154
+   total += v155
+   total += v156
+   total += v157
+   total += v158
+   total += v159
+   total += v160
+   total += v161
+   total += v162
+   total += v163
+   total += v164
+   total += v165
+   total += v166
+   total += v167
+   total += v168
+   total += v169
+   total += v170
+   total += v171
+   total += v172
+   total += v173
+   total += v174
+   total += v175
+   total += v176
+   total += v177
+   total += v178
+   total += v179
+   total += v180
+   total += v181
+   total += v182
+   total += v183
+   total += v184
+   total += v185
+   total += v186
+   total += v187
+   total += v188
+   total += v189
+   total += v190
+   total += v191
+   total += v192
+   total += v193
+   total += v194
+   total += v195
+   total += v196
+   total += v197
+   total += v198
+   total += v199
+   total += v200
+   total += v201
+   total += v202
+   total += v203
+   total += v204
+   total += v205
+   total += v206
+   total += v207
+   total += v208
+   total += v209
+   total += v210
+   total += v211
+   total += v212
+   total += v213
+   total += v214
+   total += v215
+   total += v216
+   total += v217
+   total += v218
+   total += v219
+   total += v220
+   total += v221
+   total += v222
+   total += v223
+   total += v224
+   total += v225
+   total += v226
+   total += v227
+   total += v228
+   total += v229
+   total += v230
+   total += v231
+   total += v232
+   total += v233
+   total += v234
+   total += v235
+   total += v236
+   total += v237
+   total += v238
+   total += v239
+   total += v240
+   total += v241
+   total += v242
+   total += v243
+   total += v244
+   total += v245
+   total += v246
+   total += v247
+   total += v248
+   total += v249
+   total += v250
+   total += v251
+   total += v252
+   total += v253
+   total += v254
+   total += v255
+   total += v256
+   total += v257
+   total += v258
+   total += v259
+   total += v260
+   total += v261
+   total += v262
+   total += v263
+   total += v264
+   total += v265
+   total += v266
+   total += v267
+   total += v268
+   total += v269
+   println(total)
+   let d = {"z": 0}
+   d["k0"] = 0
+   d["k1"] = 1
+   d["k2"] = 2
+   d["k3"] = 3
+   d["k4"] = 4
+   d["k5"] = 5
+   d["k6"] = 6
+   d["k7"] = 7
+   d["k8"] = 8
+   d["k9"] = 9
+   d["k10"] = 10
+   d["k11"] = 11
+   d["k12"] = 12
+   d["k13"] = 13
+   d["k14"] = 14
+   d["k15"] = 15
+   d["k16"] = 16
+   d["k17"] = 17
+   d["k18"] = 18
+   d["k19"] = 19
+   d["k20"] = 20
+   d["k21"] = 21
+   d["k22"] = 22
+   d["k23"] = 23
+   d["k24"] = 24
+   d["k25"] = 25
+   d["k26"] = 26
+   d["k27"] = 27
+   d["k28"] = 28
+   d["k29"] = 29
+   d["k30"] = 30
+   d["k31"] = 31
+   d["k32"] = 32
+   d["k33"] = 33
+   d["k34"] = 34
+   d["k35"] = 35
+   d["k36"] = 36
+   d["k37"] = 37
+   d["k38"] = 38
+   d["k39"] = 39
+   d["k40"] = 40
+   d["k41"] = 41
+   d["k42"] = 42
+   d["k43"] = 43
+   d["k44"] = 44
+   d["k45"] = 45
+   d["k46"] = 46
+   d["k47"] = 47
+   d["k48"] = 48
+   d["k49"] = 49
+   d["k50"] = 50
+   d["k51"] = 51
+   d["k52"] = 52
+   d["k53"] = 53
+   d["k54"] = 54
+   d["k55"] = 55
+   d["k56"] = 56
+   d["k57"] = 57
+   d["k58"] = 58
+   d["k59"] = 59
+   d["k60"] = 60
+   d["k61"] = 61
+   d["k62"] = 62
+   d["k63"] = 63
+   d["k64"] = 64
+   d["k65"] = 65
+   d["k66"] = 66
+   d["k67"] = 67
+   d["k68"] = 68
+   d["k69"] = 69
+   d["k70"] = 70
+   d["k71"] = 71
+   d["k72"] = 72
+   d["k73"] = 73
+   d["k74"] = 74
+   d["k75"] = 75
+   d["k76"] = 76
+   d["k77"] = 77
+   d["k78"] = 78
+   d["k79"] = 79
+   d["k80"] = 80
+   d["k81"] = 81
+   d["k82"] = 82
+   d["k83"] = 83
+   d["k84"] = 84
+   d["k85"] = 85
+   d["k86"] = 86
+   d["k87"] = 87
+   d["k88"] = 88
+   d["k89"] = 89
+   d["k90"] = 90
+   d["k91"] = 91
+   d["k92"] = 92
+   d["k93"] = 93
+   d["k94"] = 94
+   d["k95"] = 95
+   d["k96"] = 96
+   d["k97"] = 97
+   d["k98"] = 98
+   d["k99"] = 99
+   d["k100"] = 100
+   d["k101"] = 101
+   d["k102"] = 102
+   d["k103"] = 103
+   d["k104"] = 104
+   d["k105"] = 105
+   d["k106"] = 106
+   d["k107"] = 107
+   d["k108"] = 108
+   d["k109"] = 109
+   d["k110"] = 110
+   d["k111"] = 111
+   d["k112"] = 112
+   d["k113"] = 113
+   d["k114"] = 114
+   d["k115"] = 115
+   d["k116"] = 116
+   d["k117"] = 117
+   d["k118"] = 118
+   d["k119"] = 119
+   d["k120"] = 120
+   d["k121"] = 121
+   d["k122"] = 122
+   d["k123"] = 123
+   d["k124"] = 124
+   d["k125"] = 125
+   d["k126"] = 126
+   d["k127"] = 127
+   d["k128"] = 128
+   d["k129"] = 129
+   d["k130"] = 130
+   d["k131"] = 131
+   d["k132"] = 132
+   d["k133"] = 133
+   d["k134"] = 134
+   d["k135"] = 135
+   d["k136"] = 136
+   d["k137"] = 137
+   d["k138"] = 138
+   d["k139"] = 139
+   d["k140"] = 140
+   d["k141"] = 141
+   d["k142"] = 142
+   d["k143"] = 143
+   d["k144"] = 144
+   d["k145"] = 145
+   d["k146"] = 146
+   d["k147"] = 147
+   d["k148"] = 148
+   d["k149"] = 149
+   d["k150"] = 150
+   d["k151"] = 151
+   d["k152"] = 152
+   d["k153"] = 153
+   d["k154"] = 154
+   d["k155"] = 155
+   d["k156"] = 156
+   d["k157"] = 157
+   d["k158"] = 158
+   d["k159"] = 159
+   d["k160"] = 160
+   d["k161"] = 161
+   d["k162"] = 162
+   d["k163"] = 163
+   d["k164"] = 164
+   d["k165"] = 165
+   d["k166"] = 166
+   d["k167"] = 167
+   d["k168"] = 168
+   d["k169"] = 169
+   d["k170"] = 170
+   d["k171"] = 171
+   d["k172"] = 172
+   d["k173"] = 173
+   d["k174"] = 174
+   d["k175"] = 175
+   d["k176"] = 176
+   d["k177"] = 177
+   d["k178"] = 178
+   d["k179"] = 179
+   d["k180"] = 180
+   d["k181"] = 181
+   d["k182"] = 182
+   d["k183"] = 183
+   d["k184"] = 184
+   d["k185"] = 185
+   d["k186"] = 186
+   d["k187"] = 187
+   d["k188"] = 188
+   d["k189"] = 189
+   d["k190"] = 190
+   d["k191"] = 191
+   d["k192"] = 192
+   d["k193"] = 193
+   d["k194"] = 194
+   d["k195"] = 195
+   d["k196"] = 196
+   d["k197"] = 197
+   d["k198"] = 198
+   d["k199"] = 199
+   d["k200"] = 200
+   d["k201"] = 201
+   d["k202"] = 202
+   d["k203"] = 203
+   d["k204"] = 204
+   d["k205"] = 205
+   d["k206"] = 206
+   d["k207"] = 207
+   d["k208"] = 208
+   d["k209"] = 209
+   d["k210"] = 210
+   d["k211"] = 211
+   d["k212"] = 212
+   d["k213"] = 213
+   d["k214"] = 214
+   d["k215"] = 215
+   d["k216"] = 216
+   d["k217"] = 217
+   d["k218"] = 218
+   d["k219"] = 219
+   d["k220"] = 220
+   d["k221"] = 221
+   d["k222"] = 222
+   d["k223"] = 223
+   d["k224"] = 224
+   d["k225"] = 225
+   d["k226"] = 226
+   d["k227"] = 227
+   d["k228"] = 228
+   d["k229"] = 229
+   d["k230"] = 230
+   d["k231"] = 231
+   d["k232"] = 232
+   d["k233"] = 233
+   d["k234"] = 234
+   d["k235"] = 235
+   d["k236"] = 236
+   d["k237"] = 237
+   d["k238"] = 238
+   d["k239"] = 239
+   d["k240"] = 240
+   d["k241"] = 241
+   d["k242"] = 242
+   d["k243"] = 243
+   d["k244"] = 244
+   d["k245"] = 245
+   d["k246"] = 246
+   d["k247"] = 247
+   d["k248"] = 248
+   d["k249"] = 249
+   d["k250"] = 250
+   d["k251"] = 251
+   d["k252"] = 252
+   d["k253"] = 253
+   d["k254"] = 254
+   d["k255"] = 255
+   d["k256"] = 256
+   d["k257"] = 257
+   d["k258"] = 258
+   d["k259"] = 259
+   d["k260"] = 260
+   d["k261"] = 261
+   d["k262"] = 262
+   d["k263"] = 263
+   d["k264"] = 264
+   d["k265"] = 265
+   d["k266"] = 266
+   d["k267"] = 267
+   d["k268"] = 268
+   d["k269"] = 269
+   println(length(d), d["k269"])
+   let xs = [0.5]
+   xs.append(0.5)
+   xs.append(1.5)
+   xs.append(2.5)
+   xs.append(3.5)
+   xs.append(4.5)
+   xs.append(5.5)
+   xs.append(6.5)
+   xs.append(7.5)
+   xs.append(8.5)
+   xs.append(9.5)
+   xs.append(10.5)
+   xs.append(11.5)
+   xs.append(12.5)
+   xs.append(13.5)
+   xs.append(14.5)
+   xs.append(15.5)
+   xs.append(16.5)
+   xs.append(17.5)
+   xs.append(18.5)
+   xs.append(19.5)
+   xs.append(20.5)
+   xs.append(21.5)
+   xs.append(22.5)
+   xs.append(23.5)
+   xs.append(24.5)
+   xs.append(25.5)
+   xs.append(26.5)
+   xs.append(27.5)
+   xs.append(28.5)
+   xs.append(29.5)
+   xs.append(30.5)
+   xs.append(31.5)
+   xs.append(32.5)
+   xs.append(33.5)
+   xs.append(34.5)
+   xs.append(35.5)
+   xs.append(36.5)
+   xs.append(37.5)
+   xs.append(38.5)
+   xs.append(39.5)
+   xs.append(40.5)
+   xs.append(41.5)
+   xs.append(42.5)
+   xs.append(43.5)
+   xs.append(44.5)
+   xs.append(45.5)
+   xs.append(46.5)
+   xs.append(47.5)
+   xs.append(48.5)
+   xs.append(49.5)
+   xs.append(50.5)
+   xs.append(51.5)
+   xs.append(52.5)
+   xs.append(53.5)
+   xs.append(54.5)
+   xs.append(55.5)
+   xs.append(56.5)
+   xs.append(57.5)
+   xs.append(58.5)
+   xs.append(59.5)
+   xs.append(60.5)
+   xs.append(61.5)
+   xs.append(62.5)
+   xs.append(63.5)
+   xs.append(64.5)
+   xs.append(65.5)
+   xs.append(66.5)
+   xs.append(67.5)
+   xs.append(68.5)
+   xs.append(69.5)
+   xs.append(70.5)
+   xs.append(71.5)
+   xs.append(72.5)
+   xs.append(73.5)
+   xs.append(74.5)
+   xs.append(75.5)
+   xs.append(76.5)
+   xs.append(77.5)
+   xs.append(78.5)
+   xs.append(79.5)
+   xs.append(80.5)
+   xs.append(81.5)
+   xs.append(82.5)
+   xs.append(83.5)
+   xs.append(84.5)
+   xs.append(85.5)
+   xs.append(86.5)
+   xs.append(87.5)
+   xs.append(88.5)
+   xs.append(89.5)
+   xs.append(90.5)
+   xs.append(91.5)
+   xs.append(92.5)
+   xs.append(93.5)
+   xs.append(94.5)
+   xs.append(95.5)
+   xs.append(96.5)
+   xs.append(97.5)
+   xs.append(98.5)
+   xs.append(99.5)
+   xs.append(100.5)
+   xs.append(101.5)
+   xs.append(102.5)
+   xs.append(103.5)
+   xs.append(104.5)
+   xs.append(105.5)
+   xs.append(106.5)
+   xs.append(107.5)
+   xs.append(108.5)
+   xs.append(109.5)
+   xs.append(110.5)
+   xs.append(111.5)
+   xs.append(112.5)
+   xs.append(113.5)
+   xs.append(114.5)
+   xs.append(115.5)
+   xs.append(116.5)
+   xs.append(117.5)
+   xs.append(118.5)
+   xs.append(119.5)
+   xs.append(120.5)
+   xs.append(121.5)
+   xs.append(122.5)
+   xs.append(123.5)
+   xs.append(124.5)
+   xs.append(125.5)
+   xs.append(126.5)
+   xs.append(127.5)
+   xs.append(128.5)
+   xs.append(129.5)
+   xs.append(130.5)
+   xs.append(131.5)
+   xs.append(132.5)
+   xs.append(133.5)
+   xs.append(134.5)
+   xs.append(135.5)
+   xs.append(136.5)
+   xs.append(137.5)
+   xs.append(138.5)
+   xs.append(139.5)
+   xs.append(140.5)
+   xs.append(141.5)
+   xs.append(142.5)
+   xs.append(143.5)
+   xs.append(144.5)
+   xs.append(145.5)
+   xs.append(146.5)
+   xs.append(147.5)
+   xs.append(148.5)
+   xs.append(149.5)
+   xs.append(150.5)
+   xs.append(151.5)
+   xs.append(152.5)
+   xs.append(153.5)
+   xs.append(154.5)
+   xs.append(155.5)
+   xs.append(156.5)
+   xs.append(157.5)
+   xs.append(158.5)
+   xs.append(159.5)
+   xs.append(160.5)
+   xs.append(161.5)
+   xs.append(162.5)
+   xs.append(163.5)
+   xs.append(164.5)
+   xs.append(165.5)
+   xs.append(166.5)
+   xs.append(167.5)
+   xs.append(168.5)
+   xs.append(169.5)
+   xs.append(170.5)
+   xs.append(171.5)
+   xs.append(172.5)
+   xs.append(173.5)
+   xs.append(174.5)
+   xs.append(175.5)
+   xs.append(176.5)
+   xs.append(177.5)
+   xs.append(178.5)
+   xs.append(179.5)
+   xs.append(180.5)
+   xs.append(181.5)
+   xs.append(182.5)
+   xs.append(183.5)
+   xs.append(184.5)
+   xs.append(185.5)
+   xs.append(186.5)
+   xs.append(187.5)
+   xs.append(188.5)
+   xs.append(189.5)
+   xs.append(190.5)
+   xs.append(191.5)
+   xs.append(192.5)
+   xs.append(193.5)
+   xs.append(194.5)
+   xs.append(195.5)
+   xs.append(196.5)
+   xs.append(197.5)
+   xs.append(198.5)
+   xs.append(199.5)
+   xs.append(200.5)
+   xs.append(201.5)
+   xs.append(202.5)
+   xs.append(203.5)
+   xs.append(204.5)
+   xs.append(205.5)
+   xs.append(206.5)
+   xs.append(207.5)
+   xs.append(208.5)
+   xs.append(209.5)
+   xs.append(210.5)
+   xs.append(211.5)
+   xs.append(212.5)
+   xs.append(213.5)
+   xs.append(214.5)
+   xs.append(215.5)
+   xs.append(216.5)
+   xs.append(217.5)
+   xs.append(218.5)
+   xs.append(219.5)
+   xs.append(220.5)
+   xs.append(221.5)
+   xs.append(222.5)
+   xs.append(223.5)
+   xs.append(224.5)
+   xs.append(225.5)
+   xs.append(226.5)
+   xs.append(227.5)
+   xs.append(228.5)
+   xs.append(229.5)
+   xs.append(230.5)
+   xs.append(231.5)
+   xs.append(232.5)
+   xs.append(233.5)
+   xs.append(234.5)
+   xs.append(235.5)
+   xs.append(236.5)
+   xs.append(237.5)
+   xs.append(238.5)
+   xs.append(239.5)
+   xs.append(240.5)
+   xs.append(241.5)
+   xs.append(242.5)
+   xs.append(243.5)
+   xs.append(244.5)
+   xs.append(245.5)
+   xs.append(246.5)
+   xs.append(247.5)
+   xs.append(248.5)
+   xs.append(249.5)
+   xs.append(250.5)
+   xs.append(251.5)
+   xs.append(252.5)
+   xs.append(253.5)
+   xs.append(254.5)
+   xs.append(255.5)
+   xs.append(256.5)
+   xs.append(257.5)
+   xs.append(258.5)
+   xs.append(259.5)
+   xs.append(260.5)
+   xs.append(261.5)
+   xs.append(262.5)
+   xs.append(263.5)
+   xs.append(264.5)
+   xs.append(265.5)
+   xs.append(266.5)
+   xs.append(267.5)
+   xs.append(268.5)
+   xs.append(269.5)
+   println(length(xs), xs[270])
+   println(Big.f269, Big.f0)
+   let const b = Big()
+   println(b.q, b.f5)
+   let i = 0
+   while i < 3 do: { i += 1 }
+   println(i)
+}

@@ -1,0 +1,22 @@
+uppered: [  Hello, wORld  ] -> [  HELLO, WORLD  ]
+lowered: [  Hello, wORld  ] -> [  hello, world  ]
+titled: [  Hello, wORld  ] -> [  Hello, World  ]
+reversed: [  Hello, wORld  ] -> [  dlROw ,olleH  ]
+sorted: [banana] -> [aaabnn]
+stripped: [  Hello, wORld  ] -> [Hello, wORld]
+trimmed: [  Hello, wORld  ] -> [Hello, wORld]
+trimmed_left: [  Hello, wORld  ] -> [Hello, wORld  ]
+centered: [ab] -> [**ab**]
+padded_left: [7] -> [007]
+replaced: [a-b-c] -> [a+b+c]
+replaced_last: [a-b-c] -> [a-b+c]
+removed_prefix: [prefix_name] -> [name]
+inserted: [ac] -> [abc]
+appended: [ab] -> [abcd]
+repeated: [ab] -> [ababab]
+truncated: [abcdefghij] -> [abc...]
+receiver unchanged: true
+CONST konst const
+ABC abc ABC
+Program finished successfully in X seconds with code 0
+rc=0

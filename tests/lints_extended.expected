@@ -76,7 +76,7 @@ warning[W0022 inplace-result]: 'upper' also changes 's' itself
    |
 24 |    let t = s.upper()
    |            ^
-   = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
+   = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy; a string also has the twin `uppered()`, which returns a new string and leaves 's' alone
    = suggestion: work on a copy: `($s).upper(...)`
 24 ~    let t = ($s).upper()
 

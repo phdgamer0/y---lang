@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'st' is never changed
+  --> lint_never_changed_as.Y:21:39
+   |
+21 | define function only_reads_through_as(st): {
+   |                                       ^^ only read
+   = help: write `const st` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const st`
+21 ~ define function only_reads_through_as(const st): {
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> lint_never_changed_as.Y:22:32
+   |
+22 |    if st.fields[0] is Field as g: { println(g.name) }
+   |                                ^ only read
+   = help: bind it with `as const g`
+   = suggestion: make it const: `const g`
+22 ~    if st.fields[0] is Field as const g: { println(g.name) }
+
+warning: lint_never_changed_as.Y (2 warnings)
+a
+1
+Program finished successfully in X seconds with code 0
+rc=0

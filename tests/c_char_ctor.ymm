@@ -1,0 +1,9 @@
+~ c_char('a') / c_char(97): a C char is an int8 holding the byte (D172)
+define function main(): {
+   let const a = c_char('a')
+   println(a, typeof(a), c_char(98), c_char(), c_char(-1))
+   println(c_char('\n'), c_char(' '))
+   try: { c_char("ab") } catch ValueError as e do: { println("ValueError:", e.message) }
+   try: { c_char(200) } catch OverflowError as _e do: { println("OverflowError") }
+   try: { c_char("") } catch ValueError as _e do: { println("ValueError for the empty string") }
+}

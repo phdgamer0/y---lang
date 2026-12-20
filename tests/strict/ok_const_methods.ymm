@@ -1,0 +1,34 @@
+#mode=strict
+~ methods that only read can be called on const receivers; methods that write are called on names that are not const (the checker refuses the other case, see bad_const_derived)
+define class Counter: {
+   #public:
+      define function __construct__(n: str) -> object: {
+         let self.name: str = n
+         let self.count: int = 0
+         let self.log: list[str] = []
+      }
+      define function bump() -> None: { self.count += 1 }
+      define function note(s: str) -> None: { self.log.append(s) }
+      define function label() -> str: { return self.name + ":" + string(self.count) }
+      define function lines() -> int: { return length(self.log) }
+   #private:
+   #protected:
+}
+
+define function show(const cs: list[Counter]) -> None: {
+   for const c in cs do: {
+      println(c.label(), c.lines())
+   }
+}
+
+define function main() -> None: {
+   let cs: list[Counter] = [Counter("a"), Counter("b")]
+   for c in cs do: {
+      c.bump()
+      c.note("seen")
+   }
+   cs[0].bump()
+   show(cs)
+   let const k: Counter = Counter("k")
+   println(k.label())
+}

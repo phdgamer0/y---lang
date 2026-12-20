@@ -53,6 +53,7 @@ const std::vector<LintInfo> &lintTable() {
 		{"removed-file-name", "a PascalCase FileStream name (Open, SafeOpen, Read, Write, ...) that was renamed to snake_case"},
 		{"unmutated-ref-capture", "a `<<@a>>` capture that the closure never changes: write `<<@const a>>`"},
 		{"ffi-raw-pointer", "a call of an extern function that takes or returns a raw `ptr` (or is variadic) outside a class method"},
+		{"dropped-mutation", "a list, set or dict parameter that the function only changes: the caller's collection stays as it was (the parameter is a copy)"},
 	};
 	return table;
 }

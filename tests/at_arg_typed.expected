@@ -1,3 +1,25 @@
+warning[W0048 dropped-mutation]: 'x' is a copy: the change made with .append() is lost when 'ap' returns
+ --> at_arg_typed.Y:2:46
+  |
+2 | define function ap(x: list[int]) -> None: { x.append(0) }
+  |                                              ^ the caller's collection is not changed
+  = help: return it (`return x`) and use the result, take it by reference (`@x`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'x' is a copy: the change made with .append() is lost when 'ap2' returns
+ --> at_arg_typed.Y:3:36
+  |
+3 | define function ap2(x) -> None: { x.append(0) }
+  |                                    ^ the caller's collection is not changed
+  = help: return it (`return x`) and use the result, take it by reference (`@x`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'd' is a copy: the change made with an element store is lost when 'ad' returns
+ --> at_arg_typed.Y:4:41
+  |
+4 | define function ad(d: dict) -> None: { d["k"] = 1 }
+  |                                         ^ the caller's collection is not changed
+  = help: return it (`return d`) and use the result, take it by reference (`@d`), or keep it in a field
+
+warning: at_arg_typed.Y (3 warnings)
 [1, 0]
 [1, 0, 0]
 [1, 0, 0]

@@ -2084,6 +2084,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_SET_AND";
 	case OpCode::OP_SET_XOR:
 		return "OP_SET_XOR";
+	case OpCode::OP_WIDE:
+		return "OP_WIDE";
 	case OpCode::OP_UNPACK_DICT_REF:
 		return "OP_UNPACK_DICT_REF";
 	case OpCode::OP_SPREAD_ARG:

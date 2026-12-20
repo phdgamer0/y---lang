@@ -193,6 +193,7 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm -c -h file.ymm           compile to the readable file.yb\n"
 		 << "       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile\n"
 		 << "       ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)\n"
+		 << "       ymm --quiet file.ymm        no \"Program finished successfully\" line on stderr (also YMM_QUIET=1)\n"
 		 << "       ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising\n"
 		 << "       ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint\n"
 		 << "                                    (default, the VM's rule), raises OverflowError, or wraps (two's complement); `bigint` variables are unchanged\n"
@@ -223,6 +224,7 @@ struct ASTCleaner {
 	}
 };
 
+static bool g_quiet = false; // --quiet / YMM_QUIET: no "Program finished successfully" line
 // Runs the top-level code, then main() if the program defines one. Shared by .ymm, .ymc and .yb.
 static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scriptArgs) {
 	auto start = std::chrono::steady_clock::now();
@@ -284,7 +286,10 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 	concFinishMain(); // tasks nobody joined end here; a failure among them is raised
 	runExitDestructors(); // before the "finished" line
 	std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
-	std::cout << "Program finished successfully in " << elapsed.count() << " seconds with code 0\n";
+	if (!g_quiet) { // the status line goes to stderr, after the program's own stdout is out (so a pipe sees them in order)
+		std::cout.flush();
+		std::cerr << "Program finished successfully in " << elapsed.count() << " seconds with code 0\n";
+	}
 	vm.globals->clear();
 }
 
@@ -316,6 +321,7 @@ static int fixCommand(const std::string &path, bool dryRun) {
 		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
+		parser.strictFile = pragma.strict;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd())
@@ -503,6 +509,7 @@ int main(int argc, char *argv[]) {
 	unsigned long long detSeed = 0, detLast = 0;
 	std::string taskFlagsStr; // --task-stack=.. --task-budget=.. --cleanup-grace=.. as written (baked into native programs that use tasks)
 	std::vector<std::string> scriptArgs;
+	if (const char *q = std::getenv("YMM_QUIET")) g_quiet = *q && std::string(q) != "0";
 
 	// flags only before the script path; everything after it belongs to the script
 	for (int i = 1; i < argc; i++) {
@@ -527,6 +534,8 @@ int main(int argc, char *argv[]) {
 			humanReadable = true;
 		} else if (scriptArgs.empty() && (arg == "-t" || arg == "--transpile")) {
 			transpileToCpp = true;
+		} else if (scriptArgs.empty() && (arg == "--quiet" || arg == "-q")) {
+			g_quiet = true;
 		} else if (scriptArgs.empty() && arg == "--release") {
 			releaseBuild = true;
 		} else if (scriptArgs.empty() && arg.compare(0, 15, "--int-overflow=") == 0) {
@@ -744,6 +753,7 @@ int main(int argc, char *argv[]) {
 			VM vm;
 			Interpreter interp;
 			setupVM(vm, interp);
+			vm.moduleDir = std::filesystem::path(scriptArgs[0]).parent_path().string(); // D172: imports are looked up next to the program first
 			runProgram(*chunk, vm, scriptArgs);
 			return 0;
 		}
@@ -757,6 +767,7 @@ int main(int argc, char *argv[]) {
 		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
+		parser.strictFile = pragma.strict;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd()) {
@@ -1160,6 +1171,7 @@ int main(int argc, char *argv[]) {
 		}
 		VM vm;
 		setupVM(vm, interp);
+		vm.moduleDir = std::filesystem::path(scriptArgs[0]).parent_path().string(); // D172: imports are looked up next to the program first
 		runProgram(chunk, vm, scriptArgs);
 	} catch (const LangError &e) {
 		std::cout.flush(); // the program's own output first, then the error

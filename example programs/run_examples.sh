@@ -39,7 +39,7 @@ for f in *.ymm; do
 	if grep -q '^~ needs:' "$f"; then skip=$((skip + 1)); continue; fi
 	# files the repository ignores are private scratch programs, not examples
 	if git check-ignore -q "$f" 2>/dev/null; then continue; fi
-	$to "$ymm" "$f" >"$raw" 2>"$err" </dev/null; rc=$?
+	$to "$ymm" --quiet "$f" >"$raw" 2>"$err" </dev/null; rc=$?
 	out="$(clean < "$raw")"
 	if [ $update = 1 ]; then
 		printf '%s\n' "$out" > "$name.expected"

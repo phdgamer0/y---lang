@@ -347,6 +347,24 @@ void Interpreter::registerBuiltins() {
 		}),
 			false);
 	}
+	// c_char('a') / c_char(97): a C `char` (the type alias c_char is int8): a one-byte string gives its byte, a number must fit
+	env->set("c_char", Value::Native([](const vector<Value> &args, int l, int c) {
+		checkArgs("c_char", args, 0, 1, l, c);
+		const uint8_t k = fwFromName("int8");
+		if (args.empty())
+			return Value::Fixed(k, 0);
+		Value v = args[0];
+		while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+			v = *v.get_ptr_safe();
+		if (v.type == ValueType::STRING) {
+			const std::string &s = v.asString();
+			if (s.size() != 1)
+				throw ValueError("c_char() needs a string of exactly one byte (a one-character ASCII string), not " + std::to_string(s.size()) + " bytes", l, c);
+			return Value::Fixed(k, (long long)(int8_t)(unsigned char)s[0]);
+		}
+		return fixedConvert(k, v);
+	}),
+		false);
 	env->set("float", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("float", args, 0, 1, l, c);
 		if (args.empty())

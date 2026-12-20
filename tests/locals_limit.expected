@@ -1,0 +1,8 @@
+error[E0033 RangeError]: Too many local variables in one function (limit 256 at the same time, temporaries count too; '_w256' is the first one over it)
+   --> locals_limit.Y:259:4
+    |
+259 |    let const _w256 = 256
+    |    ^^^
+
+error: could not compile locals_limit.Y (1 error)
+rc=1

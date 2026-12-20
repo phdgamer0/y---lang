@@ -83,7 +83,9 @@ void Parser::expandExtern() {
 		while (peek().type != TokenType::RPAREN) {
 			if (match(TokenType::DOT_DOT_DOT)) {
 				varargs = true;
-				sigParams += (sigParams.empty() ? "" : ", ") + string("*args");
+				// D172: a strict file types the variadic arguments (C needs their exact width, so a plain int or float is refused): any fixed-width number, bool, str or ptr
+				sigParams += (sigParams.empty() ? "" : ", ") + string("*args") +
+					(strictFile ? string(": int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float32 | float64 | bool | str | ptr") : string());
 				callArgs += ", *args";
 				break;
 			}

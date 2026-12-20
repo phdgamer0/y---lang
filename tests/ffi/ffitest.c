@@ -120,3 +120,17 @@ EXPORT void ft_fire_from_thread(EventFn f) { pthread_t t; pthread_create(&t, NUL
 /* variadic */
 EXPORT int32_t ft_sum_var(int32_t n, ...) { va_list ap; va_start(ap, n); int32_t s = 0; for (int32_t i = 0; i < n; i++) s += va_arg(ap, int32_t); va_end(ap); return s; }
 EXPORT double ft_avg_var(int32_t n, ...) { va_list ap; va_start(ap, n); double s = 0; for (int32_t i = 0; i < n; i++) s += va_arg(ap, double); va_end(ap); return n ? s / n : 0; }
+
+/* a plain C char (D172: c_char('a') / c_char(97)) */
+EXPORT int32_t ft_char_code(char c) { return (int32_t)(unsigned char)c; }
+EXPORT char ft_next_char(char c) { return (char)(c + 1); }
+/* a variadic function with mixed argument types: a tag string (i = int32, d = double, s = string), then one argument per tag; returns the sum (a string counts its length) */
+EXPORT double ft_mixed_var(const char *tags, ...) {
+	va_list ap; va_start(ap, tags); double s = 0;
+	for (const char *t = tags; *t; t++) {
+		if (*t == 'i') s += va_arg(ap, int32_t);
+		else if (*t == 'd') s += va_arg(ap, double);
+		else if (*t == 's') s += (double)strlen(va_arg(ap, const char *));
+	}
+	va_end(ap); return s;
+}

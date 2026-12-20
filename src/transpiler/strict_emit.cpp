@@ -188,7 +188,7 @@ K kindOf(TypeP t) {
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
 	case TK::Class: if (t->name == "task" || t->name == "channel" || t->name == "mutex" || t->name == "atomic" || t->name == "selecth") return concHandleOk(t) ? K::HD : K::X;
-		return t->name == "file" || t->name == "serial" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+		return t->name == "file" || t->name == "serial" || t->name == "outstream" || t->name == "instream" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if ([&] { // 8L: `file | str` (a library fallback result): the VM's own value, held as a ys::V
 			bool ok = t->args.size() >= 2, anyFile = false;
 			for (auto *a : t->args) { if (a->k == TK::Class && a->name == "file") anyFile = true; else if (!(a->k == TK::Str || a->k == TK::None)) ok = false; }
@@ -5906,8 +5906,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::SWITCH: switchStmt(static_cast<SwitchStmt *>(s), out, d); return;
 		case StmtType::SKIP: {
 			auto *sk = static_cast<SkipStmt *>(s);
-			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
+			if (!loops.empty() && loops.back().skipStep.empty() && n && !n->isFloat && n->val == 1) { // D172: a plain `skip` in a while / do-while / for loop is `continue`
+				emitJump('c', I, out, "", s->line, s->col);
+				return;
+			}
+			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			if (!n || n->isFloat || n->val < 1 || (n->val >= 1073741824.0 && !loops.back().rng.empty())) { // a literal that large in a range loop would overflow `ii += is * n`
 				// S25: a computed (or negative) count on a loop over a list-like value: the VM's counter is clamped to 0 below and saturates above (ys::skip_idx)
 				const std::string &ss = loops.back().skipStep;
@@ -7659,7 +7663,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string v = "ys::get_mod(" + quote(g->object->sty->name) + ", " + quote(g->name) + ")";
 			Em r = fromV(v, e->sty, e->line, e->col);
 			// a constant: read it once
-			r.c = "([]() { static const " + (k == K::FX ? cppT(e->sty) : std::string(cppOf(k))) + " _c = " + (k == K::I ? "ys::to_int(" + r.c + ", ys::S_TYPED, \"\", 0, 0)" : r.c) + "; return _c; })()";
+			r.c = "([]() { static const " + (k == K::FX ? cppT(e->sty) : k == K::RG ? std::string("ys::V") : std::string(cppOf(k))) + " _c = " + (k == K::I ? "ys::to_int(" + r.c + ", ys::S_TYPED, \"\", 0, 0)" : r.c) + "; return _c; })()";
 			r.big = false;
 			return r;
 		}

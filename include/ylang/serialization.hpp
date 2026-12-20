@@ -43,10 +43,15 @@ constexpr uint32_t YMC_FORMAT_VERSION = 1;
 constexpr uint32_t YMC_FORMAT_VERSION_FLAGS = 2;
 constexpr uint32_t YMC_FORMAT_VERSION_CAPS = 3;
 constexpr uint32_t YMC_FORMAT_VERSION_FLAGS_CAPS = 4;
+// Versions 5 and 6 (D172; written only by a program with more than 256 names and constants in one function, others stay byte-identical): 5 = 3 and
+// 6 = 4, and the code may hold OP_WIDE (the high byte of the next instruction's name operand).
+constexpr uint32_t YMC_FORMAT_VERSION_WIDE = 5;
+constexpr uint32_t YMC_FORMAT_VERSION_FLAGS_WIDE = 6;
+inline bool g_ymcNeedsWide = false; // set by the compiler: an OP_WIDE was emitted in this process
 inline bool g_ymcNeedsCaps = false; // set by the compiler: a closure with captures or a `spawn` was compiled in this process
-inline uint32_t ymcVersionFor(bool flags) { return flags ? (g_ymcNeedsCaps ? YMC_FORMAT_VERSION_FLAGS_CAPS : YMC_FORMAT_VERSION_FLAGS) : (g_ymcNeedsCaps ? YMC_FORMAT_VERSION_CAPS : YMC_FORMAT_VERSION); }
-inline bool ymcVersionKnown(uint64_t v) { return v >= YMC_FORMAT_VERSION && v <= YMC_FORMAT_VERSION_FLAGS_CAPS; }
-inline bool ymcVersionHasFlags(uint64_t v) { return v == YMC_FORMAT_VERSION_FLAGS || v == YMC_FORMAT_VERSION_FLAGS_CAPS; }
+inline uint32_t ymcVersionFor(bool flags) { if (g_ymcNeedsWide) return flags ? YMC_FORMAT_VERSION_FLAGS_WIDE : YMC_FORMAT_VERSION_WIDE; return flags ? (g_ymcNeedsCaps ? YMC_FORMAT_VERSION_FLAGS_CAPS : YMC_FORMAT_VERSION_FLAGS) : (g_ymcNeedsCaps ? YMC_FORMAT_VERSION_CAPS : YMC_FORMAT_VERSION); }
+inline bool ymcVersionKnown(uint64_t v) { return v >= YMC_FORMAT_VERSION && v <= YMC_FORMAT_VERSION_FLAGS_WIDE; }
+inline bool ymcVersionHasFlags(uint64_t v) { return v == YMC_FORMAT_VERSION_FLAGS || v == YMC_FORMAT_VERSION_FLAGS_CAPS || v == YMC_FORMAT_VERSION_FLAGS_WIDE; }
 inline bool ymcVersionHasCaps(uint64_t v) { return v >= YMC_FORMAT_VERSION_CAPS; }
 // the .ymm a compiled file came from: lets errors quote the source line while the file is unchanged
 struct CompiledSource {

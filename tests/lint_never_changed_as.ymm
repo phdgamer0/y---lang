@@ -1,0 +1,29 @@
+~ W0044 never-changed: a name whose `as` binding is changed is not "only read" (the binding shares the object); a pure read still gets the hint
+define class Field: {
+   #public:
+      define function __construct__(n): {
+         let self.name = n
+         let self.seen = 0
+      }
+      define function mark(): { self.seen += 1 }
+   #private:
+   #protected:
+}
+define class Holder: {
+   #public:
+      define function __construct__(): { let self.fields = [Field("a"), Field("b")] }
+   #private:
+   #protected:
+}
+define function changes_through_as(st): {
+   if st.fields[0] is Field as g: { g.mark() }
+}
+define function only_reads_through_as(st): {
+   if st.fields[0] is Field as g: { println(g.name) }
+}
+define function main(): {
+   let h = Holder()
+   changes_through_as(h)
+   only_reads_through_as(h)
+   println(h.fields[0].seen)
+}

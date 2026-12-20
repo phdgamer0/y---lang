@@ -1,0 +1,26 @@
+#mode=strict
+~ System.stdout / stderr / stdin and Os.Run in a strict program (D172): typed, and the native program prints what the VM prints
+import System
+import Os
+
+define function say(const out: OutStream, const text: str) -> None: {
+   out.write_line(text)
+}
+
+define function main() -> None: {
+   let const out: OutStream = System.stdout
+   println("println first")
+   out.write("write, ")
+   out.write("then more")
+   out.write_line("")
+   say(out, "through a function")
+   print("print ")
+   out.write("and write ")
+   println("and println, in the order of the calls")
+   out.flush()
+   let o, e, code = Os.Run("echo hello; echo oops 1>&2; exit 3")
+   println(o.trimmed(), "|", e.trimmed(), "|", code)
+   let const reader: InStream = System.stdin
+   try: { reader.read_line() } catch EOFError as _x do: { println("EOFError at the end of input") }
+   println(length(reader.lines()), length(reader.read()))
+}

@@ -1,0 +1,32 @@
+#mode=strict
+~ the non-mutating twins of the str methods in a strict program (D172): a new string, the receiver stays; the native program prints what the VM prints
+define function show(const label: str, const s: str, const t: str) -> None: {
+   println(f"{label}: [{s}] -> [{t}]")
+}
+
+define function main() -> None: {
+   let s: str = "  Hello, wORld  "
+   show("uppered", s, s.uppered())
+   show("lowered", s, s.lowered())
+   show("titled", s, s.titled())
+   show("reversed", s, s.reversed())
+   show("sorted", "banana", "banana".sorted())
+   show("stripped", s, s.stripped())
+   show("trimmed", s, s.trimmed())
+   show("trimmed_left", s, s.trimmed_left())
+   show("centered", "ab", "ab".centered(6, "*"))
+   show("padded_left", "7", "7".padded_left(3, "0"))
+   show("replaced", "a-b-c", "a-b-c".replaced("-", "+"))
+   show("replaced_last", "a-b-c", "a-b-c".replaced_last("-", "+"))
+   show("removed_prefix", "prefix_name", "prefix_name".removed_prefix("prefix_"))
+   show("inserted", "ac", "ac".inserted(1, "b"))
+   show("appended", "ab", "ab".appended("cd"))
+   show("repeated", "ab", "ab".repeated(3))
+   show("truncated", "abcdefghij", "abcdefghij".truncated(6))
+   println("receiver unchanged:", s === "  Hello, wORld  ")
+   let const k: str = "const"
+   println(k.uppered(), k.replaced("c", "k"), k)
+   let mutable: str = "abc"
+   mutable.upper()
+   println(mutable, mutable.lowered(), mutable)
+}

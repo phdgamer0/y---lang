@@ -9,8 +9,8 @@ extern "callbacks": {
    define function apply(f: callback(a0: int32) -> int32, x: int32) -> int32   ~ review: callback: add `retained` when the library keeps the pointer after the call returns
    define function apply_named(h: callback(a0: int32) -> int32, x: int32) -> int32   ~ review: callback: add `retained` when the library keeps the pointer after the call returns
    define function worker(start: callback(a0: ptr) -> ptr, arg: ptr) -> ptr   ~ review: callback: add `retained` when the library keeps the pointer after the call returns
-   ~ y-ffi-gen: skipped log_msg: C varargs cannot be declared in a strict file (S0004), use --dynamic or declare it by hand in a dynamic file: define function log_msg(fmt: str, ...) -> int32
-   ~ y-ffi-gen: skipped sum_all: C varargs cannot be declared in a strict file (S0004), use --dynamic or declare it by hand in a dynamic file: define function sum_all(count: int32, ...) -> int32
+   define function log_msg(fmt: str, ...) -> int32
+   define function sum_all(count: int32, ...) -> int32
    define function walk(visit: callback(name: str, depth: int32) -> int32, root: str) -> int32   ~ review: callback: add `retained` when the library keeps the pointer after the call returns
    define function get_handler() -> ptr
    define function pick_op(which: int32) -> ptr
