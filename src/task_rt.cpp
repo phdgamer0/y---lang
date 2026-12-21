@@ -129,6 +129,7 @@ struct Task {
 	Task *next = nullptr, *prev = nullptr;
 	Sched *home = nullptr;  // the worker that runs this task for its whole life (decided before it first runs; a task that has not started may be stolen)
 	bool started = false;
+	int64_t t_start = 0;    // several workers: when it first ran (the service time sample at its end)
 	bool pinned = false;    // never stolen: a Thread.start thread's task and every task it spawns stay on the thread's own worker
 	int64_t born = 0;       // several workers: when it was spawned (real clock): a task is only stolen after it waited kStealAge unstarted
 	WaitList *wq = nullptr;                 // the scheduler-lock list this task waits on (changed under the scheduler lock)
@@ -196,6 +197,7 @@ struct Sched {
 	std::deque<Task *> rq_lo, rq_hi;
 	std::vector<Task *> lrq; // several workers: tasks woken by a task of this same worker (a hand-off between two tasks of one worker needs no lock); only this worker's thread touches it while `busy`, the scheduler loop drains it into the queues
 	uint64_t decisions = 0;
+	uint32_t sample = 0; // counts the tasks that start here (every 8th is timed for G.svc_ns)
 	std::map<std::pair<int64_t, uint64_t>, Task *, TimerLess> dls; // cancel_after deadlines
 	Task *cur = nullptr, *live_head = nullptr;
 	size_t live = 0;
@@ -236,6 +238,7 @@ struct Shared {
 	bool det = false, running = false, root_done = false, draining = false, deadlock = false, gave_up = false;
 	int budget = 10000;
 	Task *root = nullptr;
+	std::atomic<int64_t> svc_ns{0}; // several workers: moving average of the time from a task's first run to its end (0: no task has ended yet)
 	std::atomic<size_t> live{0}; // tasks alive in all workers
 	int nworkers_cfg = 1, nworkers = 1;
 	std::vector<Sched *> workers; // [0] is the main worker, then the pool, then the live Thread.start workers (changed under the scheduler lock); the pool is kept between runs
@@ -247,7 +250,20 @@ struct Shared {
 Shared G;
 Sched g_main0;
 YS_TLS Sched *W = &g_main0;
-std::mutex g_mu;
+// The scheduler lock: a spin lock (test-and-test-and-set, a pause between looks, a yield when the holder seems to be descheduled). Its critical sections are a few dozen instructions; with a
+// futex-based std::mutex the 11 other workers of a spawn-heavy program fell asleep on it and woke each other through the kernel (800,000 futex calls for 100,000 tiny tasks).
+struct SMutex {
+	std::atomic<uint8_t> f{0};
+	void lock() {
+		for (int spins = 0;; spins++) {
+			if (f.load(std::memory_order_relaxed) == 0 && f.exchange(1, std::memory_order_acquire) == 0) return;
+			if (spins < 512) cpu_relax();
+			else std::this_thread::yield();
+		}
+	}
+	void unlock() { f.store(0, std::memory_order_release); }
+};
+SMutex g_mu;
 YS_TLS bool t_held = false;
 void lock_mu() { if (g_mt && !t_held) { g_mu.lock(); t_held = true; } }
 void unlock_mu() { if (g_mt && t_held) { t_held = false; g_mu.unlock(); } }
@@ -276,6 +292,17 @@ int64_t real_now() {
 	timespec ts;
 	clock_gettime(CLOCK_MONOTONIC, &ts);
 	return int64_t(ts.tv_sec) * 1000000000 + ts.tv_nsec;
+#endif
+}
+
+// The age of a task (steal / pick policy, milliseconds): the kernel's coarse clock (a few ns instead of ~25, resolution 1 to 4 ms) where there is one.
+int64_t coarse_now() {
+#if defined(CLOCK_MONOTONIC_COARSE) && !defined(YS_CTX_FIBER)
+	timespec ts;
+	clock_gettime(CLOCK_MONOTONIC_COARSE, &ts);
+	return int64_t(ts.tv_sec) * 1000000000 + ts.tv_nsec;
+#else
+	return real_now();
 #endif
 }
 
@@ -791,6 +818,10 @@ void ys_task_boot(Task *t) {
 		}
 	JoinState *js = t->js;
 	js->deadline_hit = t->deadline_hit;
+	if (g_mt && t->t_start) { // service time of the tasks that end: thieves leave tiny tasks where they are (steal_worth_it)
+		const int64_t sample = real_now() - t->t_start, old = G.svc_ns.load(std::memory_order_relaxed);
+		G.svc_ns.store(old ? (old * 7 + sample) / 8 : sample, std::memory_order_relaxed);
+	}
 	js->task = nullptr;
 	if (js->refs.load(std::memory_order_acquire) == 1) report_unjoined(js);
 	js->done.store(true, std::memory_order_release);
@@ -866,7 +897,7 @@ Task *pick() {
 	}
 	size_t n = q->size();
 	if (G.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
-	if (g_mt && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && real_now() - q->front()->born < local_age_ns()) {
+	if (g_mt && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && coarse_now() - q->front()->born < local_age_ns()) {
 		// several workers: a task that has not started yet waits a few milliseconds for an idle worker to take it (steal()); this worker goes on with a started one meanwhile.
 		// Without that, the worker that spawned a batch starts all of it itself, one task per preemption turn, and the tasks stay pinned to it.
 		Task *b = q->back(); // the task that just yielded or was woken sits at the back
@@ -897,10 +928,19 @@ void move_to_this_worker(Sched *v, Task *t) { // t leaves the live list of v for
 }
 // Takes a batch: the oldest tasks of the victim's queue that waited long enough, up to `kBatch` and at most half of those, the first is returned to run and the others join this worker's queue
 // (a thief that took one tiny task per lock hold would fight the spawner for the lock; scanning from the front finds the old tasks, the back holds the youngest).
+// A task that has not started is only worth another worker when tasks of this program run longer than a hand-off costs: the moving average of the tasks that ended (`svc_ns`) must be
+// above YS_STEAL_MIN_US (default 50 us), or no task has ended yet. 100,000 tiny tasks spawned in a loop are all "old" after 10 ms because their spawner is busy spawning, and twelve thieves
+// that fought it for the scheduler lock ran them slower than the spawner alone.
+bool steal_worth_it() {
+	static const int64_t min_svc = [] { const char *e = std::getenv("YS_STEAL_MIN_US"); return (e ? std::atoll(e) : 50) * 1000; }();
+	const int64_t svc = G.svc_ns.load(std::memory_order_relaxed);
+	return svc == 0 || svc >= min_svc;
+}
 Task *steal() {
+	if (!steal_worth_it()) return nullptr;
 	constexpr size_t kBatch = 32, kScan = 256;
 	const size_t n = G.workers.size();
-	const int64_t now = real_now(), age = steal_age_ns();
+	const int64_t now = coarse_now(), age = steal_age_ns();
 	W->young_wait = 0;
 	for (size_t k = 1; k < n; k++) {
 		Sched *v = G.workers[(size_t(W->id) + k) % n];
@@ -942,9 +982,9 @@ Task *steal() {
 // The running worker has a task that waited unstarted for steal_age_ns() at the front of its queue: wake an idle worker to take it (lock held). Called at a preemption turn and before a switch-in,
 // so a worker that is busy with one task still hands out the rest of a batch; a batch of tiny tasks finishes before it is old enough.
 void kick_idle() {
-	if (W->runq.empty()) return;
+	if (W->runq.empty() || !steal_worth_it()) return;
 	Task *f = W->runq.front();
-	if (f->started || real_now() - f->born < steal_age_ns()) return;
+	if (f->started || coarse_now() - f->born < steal_age_ns()) return;
 	for (Sched *o : G.workers)
 		if (o != W && !o->busy && !o->solo) { nudge(o); return; }
 }
@@ -1010,6 +1050,7 @@ void loop() {
 		}
 		if (!t) t = pick();
 		t->state = RUNNING;
+		if (g_mt && !t->started && (++w->sample & 7) == 0) t->t_start = real_now(); // one task in eight is timed
 		t->started = true;
 		w->cur = t;
 		w->busy = true;
@@ -1343,7 +1384,7 @@ static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool
 	W->st.spawned++;
 	t->state = READY;
 	queue_push(home, t); // not make_ready: a new task goes to the shared queue at once (the lock is held), where an idle worker can see it
-	if (g_mt) t->born = real_now();
+	if (g_mt) t->born = coarse_now();
 	return js;
 }
 
