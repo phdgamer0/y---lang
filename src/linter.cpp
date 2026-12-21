@@ -1395,6 +1395,7 @@ struct ConstLint {
 		string fixOld, fixNew;
 		int fixLine = 0, fixCol = 0;
 		int seq = 0;
+		bool plainColl = false; // a parameter written as a list / dict / set / tuple / str: iterating it cannot run user code (a Channel or an iterator object could)
 	};
 	const std::unordered_set<string> &builtins;
 	std::vector<Diagnostic> &out;
@@ -1837,8 +1838,10 @@ struct ConstLint {
 			bool allConst = !f->loopVars.empty() && !userMethods.count("__next__") && !userMethods.count("__iter__") && !userMethods.count("__traverse__"); // an iterated object may run user code that changes it; D189: `for const v in xs` yields read-only elements: the loop cannot change xs
 			for (size_t k = 0; k < f->loopVars.size(); k++)
 				allConst = allConst && k < f->isConst.size() && f->isConst[k] && !(k < f->isRef.size() && f->isRef[k] && !f->isConst[k]);
-			for (auto *c : f->collections)
-				ex(c, !allConst);
+			for (auto *c : f->collections) {
+				D *cd = c && c->type == ExprType::VAR ? find(static_cast<VarExpr *>(c)->name) : nullptr;
+				ex(c, !(allConst && cd && cd->plainColl));
+			}
 			scopes.emplace_back();
 			for (size_t k = 0; k < f->loopVars.size(); k++) {
 				bool isRef = k < f->isRef.size() && f->isRef[k];
@@ -2006,6 +2009,8 @@ struct ConstLint {
 			D *d = declare(p.name, p.line, p.col, 1);
 			if (!d)
 				continue;
+			if (p.spec && (p.spec->base == ValueType::LIST || p.spec->base == ValueType::DICT || p.spec->base == ValueType::SET || p.spec->base == ValueType::TUPLE || p.spec->base == ValueType::STRING))
+				d->plainColl = true;
 			if (p.isConst || p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || p.line <= 0)
 				d->written = true;
 			else {
