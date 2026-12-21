@@ -1,0 +1,30 @@
+#mode=strict
+let const N: int = 8
+let n: int = 8
+
+define function main() -> None: {
+   let a: bitset[n] = bitset[8]()
+   let b: bitset[0] = bitset[1]()
+   let c: bitset[N] = bitset[N]()
+   let d: bitset[16] = bitset[16]()
+   let e: bitset[100] = bitset[100]()
+   c[8] = true
+   c[-9] = true
+   c.set(9)
+   c.append(1)
+   c.nothing()
+   println(c && d)
+   println(c || e)
+   println(c + c)
+   println(c * 2)
+   println(c << 1.5)
+   println(c[1:3])
+   println(e.to_uint64())
+   let f: bitset[N] = bitset[N].from_uint64("x")
+   let g: list[bitset[N]] = [c]
+   let h: list[bool] = c
+   let i: bitset[N] = [true, false]
+   c[0] = 1
+   println(c === d, c < c, c == c)
+   println(c.set())
+}

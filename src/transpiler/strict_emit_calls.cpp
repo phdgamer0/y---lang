@@ -1178,6 +1178,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 }
 
 Em Emitter::callExpr(CallExpr *c) {
+	if (c->nativeSpec) return nativeCtor(c); // D187: `bitset[N]()` / `ordered_map[K, V]()`
 	{ Em cr; if (concCallEmit(c, cr)) return cr; }
 	if (c->res && c->res->kind == Resolved::FunctionValue) return callValue(c);
 	if (c->callee) unsup("call of a value", c->line, c->col);
@@ -1718,6 +1719,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (!m->res && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) return nsCall(m);
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
+	if (m->res->kind == Resolved::BuiltinMethod && (m->res->owner == "stack_array" || m->res->owner == "bitset" || m->res->owner == "ordered_map")) return containerMethod(m); // D187
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
 	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) {
 		// LT1: resize runs through the VM's own method (its Warning is printed by the VM); only when no catch of the program can take that Warning. reserve depends on the VM's capacity: refused

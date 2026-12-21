@@ -423,6 +423,10 @@ static bool isEmptyLiteral(Expr *e) {
 }
 
 TypeP StrictTc::list(ListExpr *e, TypeP expected) {
+	if (expected && isStackArray(expected))
+		return stackLiteral(e, expected);
+	if (expected && (isBitset(expected) || isSpan(expected)))
+		expected = nullptr; // a list literal is a list: the assignment reports the mismatch
 	if (expected && expected->k == TK::Json)
 		expected = tList(tJson()); // a list literal where json is wanted holds json values
 	TypeP want = expected && expected->k == TK::List ? expected->args[0] : nullptr;
@@ -451,6 +455,12 @@ TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 		}
 		TypeP t = expr(x, want);
 		if (t->k == TK::Invalid) {
+			bad = true;
+			continue;
+		}
+		if (isStackArray(t) || isBitset(t) || isOrdered(t)) {
+			err("native-collection", "a " + t->str() + " cannot be an element of a list: version 1 keeps stack_array, bitset and ordered_map out of collections (the sharing rule would need a heap cell per element)", x->line, x->col, "", t->str())
+				.helps.push_back("use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of a constant size of plain numbers");
 			bad = true;
 			continue;
 		}
@@ -510,6 +520,12 @@ TypeP StrictTc::setLit(SetExpr *e, TypeP expected) {
 	return bad || !el ? tInvalid() : tSet(el);
 }
 TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
+	if (expected && isOrdered(expected)) {
+		for (auto &kv : e->items) { expr(kv.first); expr(kv.second); }
+		err("type-mismatch", "a dict literal is a dict, not an " + expected->str() + ": make the map with `ordered_map[K, V]()` and fill it with `m[k] = v`", e->line, e->col, "", "dict literal")
+			.helps.push_back("an ordered_map keeps its keys sorted; a dict keeps insertion order");
+		return tInvalid();
+	}
 	if (expected && expected->k == TK::Json)
 		expected = tDict(tStr(), tJson());
 	TypeP wk = expected && expected->k == TK::Dict ? expected->args[0] : nullptr;
@@ -644,7 +660,7 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 	} else if (c->typeToken == TokenType::LBRACKET || c->typeToken == TokenType::LBRACE) {
 		if (et->k != TK::Invalid) {
 			result = c->typeToken == TokenType::LBRACKET ? tList(et) : tSet(et);
-			if (wantEl && strictAssignable(et, wantEl) && expected->k == (c->typeToken == TokenType::LBRACKET ? TK::List : TK::Set))
+			if (wantEl && strictAssignable(et, wantEl) && expected->k == (c->typeToken == TokenType::LBRACKET ? TK::List : TK::Set) && expected->name.empty())
 				result = expected;
 		}
 	} else if (et->k != TK::Invalid) {
@@ -677,6 +693,10 @@ TypeP StrictTc::index(IndexExpr *e) {
 		e->index->sty = tSlice();
 		if (base->k == TK::Invalid)
 			return base;
+		if (isStackArray(base) || isBitset(base) || isSpan(base) || isOrdered(base)) {
+			err("native-operation", "a " + base->str() + " cannot be sliced (a slice has a run-time length)", e->line, e->col, "", base->str()).helps.push_back("use `a.to_list()[a:b]` for a copy");
+			return tInvalid();
+		}
 		if (base->k == TK::Class) { // a class with `__at__(s: slice)`: the VM hands it the slice object
 			auto *ms = findMethods(base->name, "__at__");
 			if (ms)
@@ -708,8 +728,15 @@ TypeP StrictTc::index(IndexExpr *e) {
 	TypeP idx = expr(e->index, base->k == TK::Dict ? base->args[0] : nullptr);
 	if (base->k == TK::Invalid)
 		return base;
-	if (idx->k == TK::Range && (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector || base->k == TK::Bytes))
+	if (isStackArray(base) || isBitset(base))
+		stackIndexCheck(e, base);
+	if (idx->k == TK::Range && (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector || base->k == TK::Bytes)) {
+		if (isStackArray(base) || isBitset(base) || isSpan(base)) {
+			err("native-operation", "a " + base->str() + " cannot be sliced (a slice has a run-time length)", e->line, e->col, "", base->str()).helps.push_back("use `a.to_list()[a..b]` for a copy");
+			return tInvalid();
+		}
 		return base; // `xs[0..mid]` is a slice by a range
+	}
 	switch (base->k) {
 	case TK::List:
 	case TK::Vector:
@@ -1243,6 +1270,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	};
 	if (L->k == TK::Invalid || R->k == TK::Invalid)
 		return tInvalid();
+	if (isBitset(L) || isBitset(R) || isOrdered(L) || isOrdered(R)) // D187: the operators of the native bitset / ordered_map
+		if (TypeP nr = nativeBinary(op, L, R, node)) return nr;
 	if (L->k == TK::Var && !varHas(L).empty()) { // `t += x` with `[T: has __plus__]`
 		if (TypeP h = hasOperation(op, L, R, node, !quiet)) return h;
 	}
@@ -1430,6 +1459,10 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			int r = std::max(numRank(L), numRank(R));
 			return r == 3 ? tFloat() : r == 2 ? tBigInt() : tInt();
 		}
+		if ((isStackArray(L) || isStackArray(R) || isBitset(L) || isBitset(R)) && (L->k == TK::List && R->k == TK::List)) {
+			err("native-operation", "a " + (isStackArray(L) || isBitset(L) ? L : R)->str() + " has a fixed size: `+` would make a longer one", node ? node->line : 0, node ? node->col : 0, "", "fixed size").helps.push_back("convert with `a.to_list()` and add lists");
+			return tInvalid();
+		}
 		if (L->k == TK::List && R->k == TK::List)
 			return L == R ? L : bad("the lists have different element types (" + L->args[0]->str() + " and " + R->args[0]->str() + ")");
 		if (L->k == TK::Bytes && R->k == TK::Bytes)
@@ -1467,8 +1500,13 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		}
 		if (L->k == TK::Str && (R->k == TK::Int || R->k == TK::Bool))
 			return tStr();
-		if (L->k == TK::List && (R->k == TK::Int || R->k == TK::Bool))
+		if (L->k == TK::List && (R->k == TK::Int || R->k == TK::Bool)) {
+			if (isStackArray(L) || isBitset(L)) {
+				err("native-operation", "a " + L->str() + " has a fixed size: `*` would make a longer one", node ? node->line : 0, node ? node->col : 0, "", "fixed size").helps.push_back("`[v] * N` makes a stack_array where one is expected; use `a.to_list()` for lists");
+				return tInvalid();
+			}
 			return L;
+		}
 		if ((L->k == TK::Bytes && R->k == TK::Int) || (R->k == TK::Bytes && L->k == TK::Int))
 			return tBytes();
 		if (L->k == TK::Vector && R->k == TK::Vector) // vector * vector is the dot product: a number
@@ -1538,6 +1576,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 }
 
 TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
+	if (expected && isStackArray(expected) && b->op == TokenType::STAR && !b->unary && b->left && b->left->type == ExprType::LIST && static_cast<ListExpr *>(b->left)->elements.size() == 1)
+		return stackRepeat(b, expected); // `[v] * N` (the form `[0] * 4`)
 	// unary forms
 	if (b->op == TokenType::NOT) {
 		TypeP t = unbound(expr(b->right));
@@ -1556,6 +1596,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		if (t->k == TK::Int || t->k == TK::Bool)
 			return tInt();
 		if (t->k == TK::BigInt)
+			return t;
+		if (isBitset(t))
 			return t;
 		if (t->k == TK::Class) {
 			if (auto *ms = findMethods(t->name, "__invert__")) {

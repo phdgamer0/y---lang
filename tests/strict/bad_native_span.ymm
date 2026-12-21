@@ -1,0 +1,37 @@
+#mode=strict
+let g: list[int] = [1, 2, 3]
+
+define function reads(@const xs: span[int]) -> int: { return xs[0] }
+
+define function appends(@xs: span[int], @out: list[int]) -> None: { out.append(xs[0]) }
+
+define function grows_global(@const xs: span[int]) -> None: { g.append(xs[0]) }
+
+define function helper(@out: list[int]) -> None: { out.pop() }
+
+define function via_helper(@const xs: span[int], @out: list[int]) -> None: { helper(@out) }
+
+define function own_list(@const xs: span[int]) -> int: {
+   let mine: list[int] = []
+   mine.append(xs[0])
+   return length(mine)
+}
+
+define function no_ref(xs: span[int]) -> int: { return xs[0] }
+
+define function writes_const(@const xs: span[int]) -> None: { xs[0] = 1 }
+
+define function method_on_span(@xs: span[int]) -> None: { xs.append(1) }
+
+define function reassign(@xs: span[int]) -> None: { xs = [1] }
+
+define function bad_return(@const xs: span[int]) -> span[int]: { return xs }
+
+let loose: span[int] = g
+
+define function main() -> None: {
+   let l: list[int] = [1, 2]
+   let a: stack_array[int, 2] = [1, 2]
+   let f: list[float] = [1.0]
+   println(reads(@l), reads(@a), reads(@f))
+}

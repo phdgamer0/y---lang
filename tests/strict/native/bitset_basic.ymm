@@ -1,0 +1,59 @@
+#mode=strict
+~ bitset[N]: a fixed set of bits, inline, value semantics (docs/native-types.md)
+let const N: int = 16
+let const W: int = N * 4
+
+let table: bitset[W] = bitset[W]()
+
+define function pop(const b: bitset[16]) -> int: {
+   return b.count()
+}
+
+define function touch(@b: bitset[16], const i: int) -> None: {
+   b[i] = not b[i]
+}
+
+define function make() -> bitset[16]: {
+   let r: bitset[N] = bitset[N]()
+   r.set(1)
+   r.set(15)
+   return r
+}
+
+define function main() -> None: {
+   let k: int = 16
+   let a: bitset[N] = bitset[N]()
+   println(a, a.any(), a.none(), a.all(), a.count(), length(a))
+   a[3] = true
+   a.set(5)
+   a.flip(5)
+   a.set(7)
+   a.reset(7)
+   a.flip(9)
+   println(a, a[3], a[4], a.count(), a.any(), a.none())
+   let b: bitset[N] = a             ~ a copy
+   b.flip_all()
+   println(a, b, a === b, a !== b, pop(b))
+   touch(a, 0)
+   println(a, a[0], a[-k])
+   let const m: bitset[N] = make()
+   println(m && a, m || a, m ^^ a, !!m)
+   println(m << 3, m >> 1, m << 16, m >> 20)
+   let c: bitset[N] = a.copy()
+   c[0] = false
+   println(a === c, a.to_uint64(), bitset[N].from_uint64(1000), bitset[8].from_uint64(255).all())
+   let n: int = 0
+   for const bit in a do: { if bit: { n += 1 } }
+   println(n, a.count() === n)
+   table.set(40)
+   table.set(63)
+   println(table.count(), table.to_uint64(), string(table))
+   let big: bitset[100] = bitset[100]()
+   big.set(99)
+   println(big.count(), big[99], big)
+   try: { println(a[k]) } catch IndexError as e do: { println(e.message) }
+   try: { a[-k - 1] = true } catch IndexError as e do: { println(e.message) }
+   try: { println(bitset[8].from_uint64(256)) } catch OverflowError as e do: { println(e.message) }
+   try: { println(m << -1) } catch ValueError as e do: { println(e.message) }
+   try: { a.flip(k) } catch IndexError as e do: { println(e.message) }
+}

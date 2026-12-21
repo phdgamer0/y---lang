@@ -1,0 +1,72 @@
+#mode=strict
+~ stack_array in more places: globals, fields, returns, ternaries, loops with references, library calls through to_list
+let const SIDE: int = 3
+let const CELLS: int = SIDE * SIDE
+
+let board: stack_array[int, CELLS] = [0] * CELLS
+let weights: stack_array[float, 3] = [0.5, 1.5, 2.5]
+let mutable_name: stack_array[int, 2] = [7, 8]
+
+define class Grid: {
+   #public:
+      let self.cells: stack_array[int, 9] = [0] * 9
+      let self.tag: str = "grid"
+      define function put(const r: int, const c: int, const v: int) -> None: {
+         self.cells[r * 3 + c] = v
+      }
+      define function get(const r: int, const c: int) -> int: {
+         return self.cells[r * 3 + c]
+      }
+      define function row(const r: int) -> stack_array[int, 3]: {
+         return [self.cells[r * 3], self.cells[r * 3 + 1], self.cells[r * 3 + 2]]
+      }
+   #private:
+   #protected:
+}
+
+define function dot(const a: stack_array[float, 3], const b: stack_array[float, 3]) -> float: {
+   let s: float = 0.0
+   for let i = 0 if i < 3 then i++ do: { s += a[i] * b[i] }
+   return s
+}
+
+define function scale(@v: stack_array[float, 3], const k: float) -> None: {
+   for @x in v do: { x *= k }
+}
+
+define function first_or(const a: stack_array[int, 2], const flag: bool) -> int: {
+   return a[0] if flag else a[1]
+}
+
+define function main() -> None: {
+   for let i = 0 if i < CELLS then i++ do: { board[i] = i * i }
+   println(board)
+   let g: Grid = Grid()
+   g.put(1, 1, 5)
+   g.put(2, 0, 9)
+   println(g.get(1, 1), g.get(2, 0), g.row(2), g.cells)
+   let w: stack_array[float, 3] = weights
+   scale(w, 2.0)
+   println(weights, w, dot(weights, w))
+   println(first_or(mutable_name, true), first_or(mutable_name, false))
+   mutable_name = [1, 2]
+   println(mutable_name)
+   let other: stack_array[int, 2] = mutable_name
+   other[0] = 50
+   mutable_name = other
+   println(mutable_name, other)
+   let total: int = 0
+   for const v in board.to_list() do: { total += v }
+   println(total, sum(board.to_list()), max(board.to_list()))
+   let acc: stack_array[int, 3] = [0, 0, 0]
+   for let r = 0 if r < SIDE then r++ do: {
+      let const row: stack_array[int, 3] = g.row(r)
+      for let c = 0 if c < SIDE then c++ do: { acc[c] += row[c] }
+   }
+   println(acc)
+   let const t: stack_array[bool, 3] = [true, false, true]
+   let count: int = 0
+   for let i = 0 if i < 3 then i++ do: { if t[i]: { count += 1 } }
+   println(count, typeof(t), typeof(w))
+   println(string(w), string(acc) + "!")
+}

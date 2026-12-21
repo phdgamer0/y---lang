@@ -1,0 +1,84 @@
+#mode=strict
+~ stack_array[T, N]: fixed size, inline storage, value semantics (docs/native-types.md)
+let const N: int = 4
+let const TABLE_SIZE: int = N * 2
+
+let table: stack_array[int, TABLE_SIZE] = [0] * TABLE_SIZE
+
+define function total(a: stack_array[int, 4]) -> int: {
+   let s: int = 0
+   for const x in a do: { s += x }
+   return s
+}
+
+define function bump(@a: stack_array[int, 4]) -> None: {
+   for let i = 0 if i < length(a) then i++ do: { a[i] += 10 }
+}
+
+define function by_value(a: stack_array[int, 4]) -> int: {
+   a[0] = 999                       ~ the caller's array is not changed
+   return a[0]
+}
+
+define function peek(@const a: stack_array[int, 4], const i: int) -> int: {
+   return a[i]
+}
+
+define function make(k: int) -> stack_array[int, 4]: {
+   let r: stack_array[int, 4] = [k, k + 1, k + 2, k + 3]
+   return r
+}
+
+define class Particle: {
+   #public:
+      let self.pos: stack_array[float, 3] = [0.0, 0.0, 0.0]
+      let self.vel: stack_array[float, 3] = [1.0, 2.0, 3.0]
+      define function step(const dt: float) -> None: {
+         for let i = 0 if i < 3 then i++ do: {
+            self.pos[i] += self.vel[i] * dt
+         }
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let a: stack_array[int, 4] = [1, 2, 3, 4]
+   let b: stack_array[float, N] = [0.5] * N
+   println(a, b, length(a), length(b))
+   a[0] = 9
+   a[-1] *= 2
+   b[2] += 1.25
+   println(a, b, a[-2], a[3])
+   let c: stack_array[int, 4] = a             ~ a copy
+   c[1] = 100
+   println(a, c, a === c, a !== c)
+   let const d: stack_array[int, 4] = c
+   println(c === d)
+   println(total(a), by_value(a), a)
+   bump(a)
+   println(a, peek(a, 2), peek(a, -1))
+   let m: stack_array[int, 4] = make(5)
+   println(m, make(0))
+   table[3] = 7
+   table[TABLE_SIZE - 1] = 8
+   println(table, length(table))
+   let p: Particle = Particle()
+   p.step(0.5)
+   p.step(0.5)
+   println(p.pos, p.vel)
+   a.fill(3)
+   println(a)
+   m.reverse()
+   println(m)
+   let s: stack_array[int, 4] = [4, 1, 3, 2]
+   s.sort()
+   println(s)
+   s.swap(0, 3)
+   println(s, s.to_list(), s.copy() === s)
+   println(3 is in s, 9 is in s)
+   let total2: int = 0
+   for const x in s do: { total2 += x }
+   for let i = 0 if i < length(s) then i++ do: { total2 += s[i] * i }
+   println(total2)
+}

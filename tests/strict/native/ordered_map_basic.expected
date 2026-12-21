@@ -1,0 +1,21 @@
+OrderedMap({10: "ten", 20: "twenty", 30: "thirty"}) 3 ten true false none
+[10, 20, 25, 30] ["TEN", "twenty", "twenty-five", "thirty"] [(10, "TEN"), (20, "twenty"), (25, "twenty-five"), (30, "thirty")]
+10 30 25 30 None
+25 None 10
+[(10, "TEN"), (20, "twenty"), (25, "twenty-five")] [] [(10, "TEN"), (20, "twenty"), (25, "twenty-five"), (30, "thirty")]
+4 5 1
+twenty-five 3 OrderedMap({10: "TEN", 20: "twenty", 30: "thirty"})
+(10, "TEN") (30, "thirty") OrderedMap({20: "twenty"})
+OrderedMap({}) 0
+1 10 20 25 30 
+OrderedMap({"apple": 1, "pear": 2}) ["apple", "pear"]
+OrderedMap({-1.5: 2.0, 2.0: 3.0, 2.5: 1.0}) 6.0 2.0
+OrderedMap({"a": false, "b": true}) false a
+OrderedMap: key not found: 7
+OrderedMap: key not found: 7
+OrderedMap: the map is empty
+OrderedMap: the map is empty
+OrderedMap: a nan key has no place in the order
+OrderedMap: a nan key has no place in the order
+Program finished successfully in X seconds with code 0
+rc=0

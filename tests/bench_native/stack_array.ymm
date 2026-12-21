@@ -1,0 +1,107 @@
+#mode=strict
+~ benchmark: a 3-vector kernel with a stack_array (inline) against the same code on list[float] (one heap block per vector)
+~ and on Collections.FixedArray[float] (a library class: an object, and a list inside it).
+~ run natively: ymm -t native_types_stack_array.ymm -o bench && ./bench
+import Time
+import FixedArray from Collections
+
+define function cross(const a: stack_array[float, 3], const b: stack_array[float, 3]) -> stack_array[float, 3]: {
+   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+define function cross_list(const a: list[float], const b: list[float]) -> list[float]: {
+   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+define function kernel_stack(const n: int) -> float: {
+   let acc: stack_array[float, 3] = [0.0, 0.0, 0.0]
+   let v: stack_array[float, 3] = [1.0, 0.5, 0.25]
+   for let i = 0 if i < n then i++ do: {
+      let const c: stack_array[float, 3] = cross(v, [0.1, 0.2, 0.3 + 0.0000001 * i])
+      acc[0] += c[0]
+      acc[1] += c[1]
+      acc[2] += c[2]
+   }
+   return acc[0] + acc[1] + acc[2]
+}
+
+define function kernel_list(const n: int) -> float: {
+   let acc: list[float] = [0.0, 0.0, 0.0]
+   let v: list[float] = [1.0, 0.5, 0.25]
+   for let i = 0 if i < n then i++ do: {
+      let const c: list[float] = cross_list(v, [0.1, 0.2, 0.3 + 0.0000001 * i])
+      acc[0] += c[0]
+      acc[1] += c[1]
+      acc[2] += c[2]
+   }
+   return acc[0] + acc[1] + acc[2]
+}
+
+define function cross_fa(const a: FixedArray[float], const b: FixedArray[float]) -> FixedArray[float]: {
+   let r: FixedArray[float] = FixedArray[float](3, 0.0)
+   r[0] = a[1] * b[2] - a[2] * b[1]
+   r[1] = a[2] * b[0] - a[0] * b[2]
+   r[2] = a[0] * b[1] - a[1] * b[0]
+   return r
+}
+
+define function kernel_fa(const n: int) -> float: {
+   let acc: FixedArray[float] = FixedArray[float](3, 0.0)
+   let v: FixedArray[float] = FixedArray[float](3, 0.0)
+   v[0] = 1.0
+   v[1] = 0.5
+   v[2] = 0.25
+   for let i = 0 if i < n then i++ do: {
+      let w: FixedArray[float] = FixedArray[float](3, 0.0)
+      w[0] = 0.1
+      w[1] = 0.2
+      w[2] = 0.3 + 0.0000001 * i
+      let const c: FixedArray[float] = cross_fa(v, w)
+      acc[0] = acc[0] + c[0]
+      acc[1] = acc[1] + c[1]
+      acc[2] = acc[2] + c[2]
+   }
+   return acc[0] + acc[1] + acc[2]
+}
+
+~ a table lookup loop: a 256-entry stack_array against a list
+define function table_stack(const n: int) -> int: {
+   let t: stack_array[int, 256] = [0] * 256
+   for let i = 0 if i < 256 then i++ do: { t[i] = (i * 7 + 3) % 256 }
+   let x: int = 1
+   let s: int = 0
+   for let i = 0 if i < n then i++ do: {
+      x = t[x]
+      s += x
+   }
+   return s
+}
+
+define function table_list(const n: int) -> int: {
+   let t: list[int] = [0] * 256
+   for let i = 0 if i < 256 then i++ do: { t[i] = (i * 7 + 3) % 256 }
+   let x: int = 1
+   let s: int = 0
+   for let i = 0 if i < n then i++ do: {
+      x = t[x]
+      s += x
+   }
+   return s
+}
+
+define function main() -> None: {
+   let n: int = 3000000
+   let const t0 := Time.Now()
+   println("stack_array cross", kernel_stack(n))
+   let const t1 := Time.Now()
+   println("list cross", kernel_list(n))
+   let const t2 := Time.Now()
+   println("FixedArray cross", kernel_fa(n))
+   let const t3 := Time.Now()
+   println("stack_array table", table_stack(n * 10))
+   let const t4 := Time.Now()
+   println("list table", table_list(n * 10))
+   let const t5 := Time.Now()
+   println("seconds: stack_array cross", t1 - t0, "list cross", t2 - t1, "FixedArray cross", t3 - t2)
+   println("seconds: stack_array table", t4 - t3, "list table", t5 - t4)
+}

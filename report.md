@@ -2639,6 +2639,104 @@ Corpus (tests/strictify/corpus.py, all rows): 2564 rows, 2498 pass of 2562 = 97.
 ### Book places
 4.x const objects (const follows the object through `let`, `=`, `+=`, returns and elements; rebinding the name is allowed; strict refuses the write at compile time, S0026 text "the variable holds a const object"), 4.x const parameters / `total[T]` accumulation, 10.x or appendix S0026, the strictify chapter (parameters come out `const`; `ymm --quiet strictify f.ymm` passes the flag on), appendix on ymm subcommands (`fix` flags).
 
+## Native container types (D187)
+
+Branch `types/native-containers` from 75c2dc6e. Design: `docs/strict-native-types-design.md` (status table at the top); user doc: `docs/native-types.md`; cheat sheet section "Native container types".
+
+| type | parser | checker | VM | native | state |
+|---|---|---|---|---|---|
+| `stack_array[T, N]` | `TypeSpec::nativeKind` / `sizeExpr` | S0063 .. S0070 | a list (length fixed by the checker) | `ys::SA<T, N>` (a `std::array`, no heap) | **done**, tested |
+| `span[T]` | same | S0071, S0072 (resize-free pass over the call graph) | a reference to the list | `ys::Span<T>` (pointer + length) | **done** for a whole list / stack_array (`for @x in s` too); no slice argument |
+| `bitset[N]` | `TypeSpec` (INSTANCE of `NativeBitSet`) and the constructors `bitset[N]()`, `bitset[N].from_uint64(x)` (`CallExpr::nativeSpec`) | S0063, S0065, S0066, S0067, S0069, S0070 | `Collections.NativeBitSet` (`src/stdymm/nativebitset.ymm`: a `BitSet` with `__copy__`), operators and `__traverse__` of the library class | `ys::BS<N>` over `std::bitset<N>` | **done**, tested |
+| `ordered_map[K, V]` | `TypeSpec` (INSTANCE of `NativeOrderedMap`, K and V in `typeArgs`) and `ordered_map[K, V]()` | S0064, S0066, S0068, S0069 | `Collections.NativeOrderedMap` (in `orderedmap.ymm`: an `OrderedMap` with `__copy__`, `lower_or_none`, `upper_or_none`) | `ys::OM<K, V>` over `std::map` (kind K::D, so `m[k]`, `is in`, `for`, `length` use the dict paths with `OM` overloads) | **done**, tested |
+
+How it fits the existing code: a native type is the list / dict type with a tag in `SType::name` (`tStack`, `tSpan`, ... in `src/strict_sigs.cpp`), so it is a type of its own for assignability and unification (a `list[T]` never fits a `stack_array[T, N]`; the library functions that want a list refuse it) while indexing, `for`, `length`, `===`, printing and the error messages are the list's. The emitter gives it the kind of the plain list (`LI`, `LF`, `LB`, `LX`), so all list code runs on it, and only `cppT` (`ys::SA` / `ys::Span`), the literal forms and the five methods are written in the new `src/transpiler/strict_emit_containers.cpp` (96 lines; the other emitter files got one-line hooks). `ys::SA` converts to and from `std::vector<T>`, so a helper written for lists still compiles (as a copy) and no emitted program needed a special case beyond the table in `docs/native-types.md`.
+
+### Part 2 (bitset, ordered_map): what was built
+Merge first: `git merge 877905e9` (feature-transpiler with generics v5.1 D186) into `types/native-containers`; one conflict, in `report.md` (both sections kept); no code conflict. `tests/strict/native/run.sh` passed again after the merge (stack_array and span unchanged).
+
+* **VM side**: no new VM object. The parser turns the type `bitset[N]` into an INSTANCE type of the class `NativeBitSet` and `ordered_map[K, V]` into one of `NativeOrderedMap` (K and V kept in `typeArgs` for the checker), and the constructors into calls of those classes (`bitset[N]()` is `NativeBitSet(N)`, `bitset[N].from_uint64(x)` is `NativeBitSet(N).from_uint64(x)`). The two classes are the library classes plus `__copy__`, so a binding copies (the native types are values; `Collections.BitSet` / `OrderedMap` keep sharing and are unchanged). The embedded-module pass (`src/std_ymm.cpp`) adds the import when it sees `bitset[` / `ordered_map[`; one import statement per file now (a generic class imported twice was "defined twice"), and every embedded file is written to the cache folder at once (`nativebitset.ymm` imports `bitset.ymm` by name). `NativeOrderedMap` has to live in `orderedmap.ymm` (an imported generic may inherit only from a generic of its own module).
+* **Added to the library classes**: `BitSet.to_uint64()`, `from_uint64(v)`, `__traverse__` (so `for bit in b` works), `blank()` (the operators build their result with it, so a `NativeBitSet` stays one); `NativeOrderedMap.lower_or_none` / `upper_or_none` (the checker renames the call `m.lower_bound(k)` to them in the AST, because an override must keep the result type and `lower_bound` of the library raises KeyError where the native type answers `None`).
+* **Native side**: `ys::BS<N>` (index with the library's negative-index rule, `Ref` proxy for stores, operators, `fmt_lb` hook for printing `0b...`), `ys::OM<K, V>` (a `std::map` with a nan check in `operator[]`; `dat`, `dhas_key`, `dsnap`, `fmt_d` overloads so the dict code paths of the emitter work; `om_*` helpers for the methods; error texts are the library classes'). `-t` / `--emit-cpp` do not import the VM classes (`g_stdNativeContainers`), so the library classes' `__copy__` with inheritance (not in the native subset) never reaches the emitter.
+* **Checker**: `nativeCtor`, `nativeBinary` (operators of a bitset, `is in` of an ordered_map), constructors, `from_uint64`, a list or dict literal where a bitset / ordered_map is wanted is a type mismatch, `for k, v in m` is refused (S0066), the keys are int, float, str and the values int, float, bool, str.
+
+### Codes added (positional in `src/strict_check.cpp`, after S0062; the design's S0101 .. S0113 collide with it)
+S0063 `native-size` (design S0105), S0064 `native-element`, S0065 `native-index` (S0109), S0066 `native-operation` (S0111; also slice, `+`, `*`, methods outside the set), S0067 `native-too-big` (S0112), S0068 `native-key` (S0113; reachable and tested since part 2), S0069 `native-collection`, S0070 `native-size-mismatch`, S0071 `span-position`, S0072 `span-resize` (S0107). No new E or W codes (a native type in a dynamic file is the existing E0008 SyntaxError). Part 2 appended no code: the bitset and ordered_map errors use S0063 .. S0070 (S0070 `native-size-mismatch` also covers two bitsets of different N). Also: E0008 for `bitset[8](5)` and `bitset[8].nope()` (syntax).
+
+### Tests
+`tests/strict/native/stack_array_{basic,types,errors,more,forms}.ymm`, `span_basic.ymm` (VM = native, `.expected` from the VM, strict-native required); `tests/strict/bad_native_stack_array.ymm`, `bad_native_span.ymm` (17 and 10 checker errors); `tests/bench_native/stack_array.ymm` (benchmark). Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan): the six native programs are clean.
+Part 2: `tests/strict/native/{bitset_basic,bitset_more,ordered_map_basic,ordered_map_more,span_loops}.ymm` (VM = native), `tests/strict/bad_native_bitset.ymm` (23 checker errors), `bad_native_bitset_syntax.ymm`, `bad_native_ordered_map.ymm` (33), benchmarks `tests/bench_native/bitset.ymm`, `ordered_map.ymm`.
+
+### Checks (my build, `/tmp/b_D`, no LTO; `YMM_JOBS=2 scripts/checks_for_change.sh 75c2dc6e`, all rc 0)
+* `tests/run.sh`: 378 passed, 0 failed (it calls `tests/strict/run.sh` and `libs/run.sh` as programs; in this checkout those two files are not executable (mode 644 in git), so the sub-runs report "permission denied" there: `bash tests/strict/run.sh` was run directly: 317 passed, 0 failed; `bash tests/strict/native/run.sh`: all programs pass, the 7 new ones included).
+* `tests/concurrency/run.sh`: 59 passed; native lane: 45 same, 7 refused (as before).
+* `scripts/strict_examples_check.py -j 2 --all`: 4041 rows checked, 0 verification failures.
+* `scripts/strict_native_all.py`: 2535 programs, 2491 pass; the 5 others are not about these types: 1 compiler timeout (`ch01/p5/l3`, machine loaded), 3 schedule-dependent concurrency programs (`ch17/deadlock_lock`, `println_lines`, `same_seed`), 2 VM-side (timeout, endless output) are skips. `scripts/strict_fuzz.py` (5 modes x 60 programs, seed 4242): 0 differences.
+* Corpus (`transpile_check.py`, old transpiler): 3941 pass, 64 unsupported, 12 runtime_diff, 1 timeout, 94 vm_skip; the old transpiler and the VM sources are untouched by this change, and this run was not compared with a baseline run.
+* `scripts/strict_manifest_native.py -j 1`: rows 4041, changed 0, strict 2623, native yes 2553, problems 0 (the manifest is unchanged).
+* Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan) on the 6 new native programs: clean.
+* VM perf, `tests/bench/run.sh` (best of 3, user seconds): `src/vm*.cpp`, `compiler.cpp`, `interpreter.cpp`, `objects.cpp`, `methods.cpp` are unchanged by this branch (`git diff` empty), so the VM does the same work; the parser gained one branch in type parsing. Measured with the main checkout's release binary (LTO, built earlier) against this branch's no-LTO build, on a machine with load 9 to 15: after / before = builtin_methods 2.05 / 1.67, call_loop 0.29 / 0.31, dunder_add 0.85 / 0.75, field_read 0.14 / 0.13, field_write 0.20 / 0.15, general_fib 0.59 / 0.35, general_loop 1.52 / 0.86, list_sum 0.23 / 0.20, loop_nested 0.52 / 0.49, loop_typed 0.96 / 1.02, loop_untyped 0.56 / 0.63, loop_while 0.29 / 0.54, method_call 0.79 / 0.69, method_inherit 0.82 / 0.56, module_call 0.75 / 0.42, private_fields 1.23 / 0.73, str_concat 0.42 / 0.45. The differences go both ways and are LTO and load, not code; a same-build before/after was not made (a second full build did not fit).
+
+### Benchmark (`tests/bench_native/stack_array.ymm`, `ymm -t`, native, 3 million iterations of a 3-vector cross product that builds and returns a new vector; 30 million lookups in a 256-entry table; three runs, machine loaded)
+| | stack_array[float, 3] | list[float] | Collections.FixedArray[float] |
+|---|---|---|---|
+| cross product loop | 0.0037 .. 0.0054 s | 0.044 .. 0.059 s | 0.91 .. 1.49 s |
+| 256-entry table, 30 M lookups | 0.036 s | 0.036 s | not measured |
+
+A stack_array is about 10 times faster than a list where a small array is built and dropped in a loop (no heap block, the compiler keeps it in registers) and about 250 times faster than the library class (an object with a list inside, a method call per element). An index into a long-lived array costs the same as for a list (the same one compare for the bounds). The VM runs a stack_array as a list, so it is not faster there.
+
+### Benchmark, part 2 (native `-O2`, g++, three runs, machine loaded)
+| | native type | list / dict | library class |
+|---|---|---|---|
+| sieve to 1 000 000 (`tests/bench_native/bitset.ymm`) | `bitset[N]` 0.0036 s | `list[bool]` 0.0081 s | `Collections.BitSet` 0.024 s |
+| 3 million 64-bit mask operations | `bitset[64]` 0.0088 s | not measured | not measured |
+| 5 000 random inserts + lookups (`ordered_map.ymm`) | `ordered_map` 0.0010 s | `dict` 0.00017 s | `Collections.OrderedMap` 0.76 s |
+| 500 000 random inserts + lookups | `ordered_map` 0.47 s | `dict` 0.029 s | not run (O(n) insert) |
+
+A bitset is 2.3 times faster than a `list[bool]` (and 1/8 of the memory) and 6.7 times faster than the library class; an ordered_map is about 700 times faster than the library class natively and 6 to 16 times slower than a dict, as the design predicted (`std::map`, 10 times a hash). On the VM neither is faster than the library classes (it runs them).
+
+### Checks, part 2 (my build `/tmp/b_D2`, no LTO; `YMM_JOBS=2 scripts/checks_for_change.sh 877905e9`: exit 0, all rc 0)
+* `tests/run.sh`: 379 passed, 0 failed. `bash tests/strict/run.sh`: 322 passed, 0 failed (the 3 new bad_ files and the changed `bad_native_stack_array.expected`, whose S0069 text now names ordered_map). `bash tests/strict/native/run.sh`: all programs pass (run twice: after the merge, 7 stack_array / span programs; at the end with the 5 new ones).
+* `tests/concurrency/run.sh`: 59 passed; native lane 45 same, 7 refused (as before).
+* `scripts/strict_examples_check.py -j 2 --all`: 4041 rows, 0 verification failures. `scripts/strict_manifest_native.py -j 1`: rows 4041, changed 0, strict 2623, native yes 2553, problems 0 (unchanged).
+* `scripts/strict_native_all.py`: no failing row in the script's tail (the skips are the stdin readers, one VM timeout, one endless output); `scripts/strict_fuzz.py` (5 modes x 60, seed 4242): 0 differences.
+* Corpus (`transpile_check.py`, old transpiler): 3942 pass, 64 unsupported, 13 runtime_diff, 93 vm_skip, 23 by_nature; part 1 had 3941 / 64 / 12. The runtime_diff rows are `ch01/p6/many_args`, `ch04/const_rebind`, `ch04/generic_bound`, `ch04/generic_float_slots`, `ch13/use_shapes`, `ch15/perf3`, `ch16/big/{bigcall,biglist}`, `ch16/bugs/call_300_args`, `ch17/native_{par_map,print,recursion,same_seed}`; none uses these types. The `generic_*` and `const_rebind` rows come from the merged generics v5.1 (D186); a baseline run of 877905e9 alone was not made.
+* Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan) on `bitset_basic`, `bitset_more`, `ordered_map_basic`, `ordered_map_more`, `span_loops`: clean 5.
+
+### Decided, owner to review (part 2)
+1. **VM runs the library classes through subclasses with `__copy__`** (`NativeBitSet`, `NativeOrderedMap`) instead of adding `__copy__` to `BitSet` / `OrderedMap`: the dynamic library classes keep their sharing behaviour; the native types are values like `stack_array` (D3 of the design).
+2. **Negative bitset indexes count from the end** (the library class does; the design said `IndexError`); a constant index outside `-N .. N-1` is S0065.
+3. **`ordered_map` keys: int, float, str only; values: int, float, bool, str.** The VM's `OrderedMap.less` tests `is int` / `is float` / `is str`, so bool and fixed-width keys cannot work there; fixed-width values need an emitter kind that `std::map` of the dict code does not have yet.
+4. **`lower_bound` / `upper_bound` return `K | None`** natively and on the VM (through the checker renaming the method to `lower_or_none` / `upper_or_none` in the AST); the library's own `lower_bound` (KeyError when none) is unchanged. `remove(k)` returns the removed value (the written checker code said None).
+5. **No `===` / `<` on ordered_map, no `delete m[k]`, no `for k, v in m`** (the dict-style loop; `for k in m` and `items()` are there): refused with S0066.
+6. **printing**: `OrderedMap({k: v})` and `0b...`, the library classes' text, not a dict-like text; `typeof` of both is the VM's `"instance"`, not folded.
+7. **`bitset[N].from_uint64(x)`** is a constructor spelled as a method of the type; it is also callable on a variable (`b.from_uint64(5)` loads the bits). A value with a bit at or above N is `OverflowError`.
+8. **Operator operand order**: `a && f()` between bitsets emits `ys::bs_and(a, f())`: C++ does not fix the order of the two argument expressions; with side effects in both operands the order may differ from the VM (not seen in tests; same caveat as other binary helpers).
+9. Previous decisions of part 1 (below) stand, except 11, which is obsolete.
+
+### Decided, owner to review
+1. **No `import ... from Native`.** The design wrote it; the fixed-width types were built without one, and an import-scoped type name would complicate the parser. The four names are type names in strict files (a class of the same name hides them). The design's S0100 .. S0102 are unused.
+2. **Dynamic files**: a syntax error (E0008) saying the type needs `#mode=strict`; the library classes are the dynamic-mode answer.
+3. **A native type is the list / dict type with a tag**, so the VM needs no new object and nothing can differ at run time. `typeof(a)` is `"list"` (the design said `"stack_array"`; a different answer would need a VM change for no use).
+4. **Elements: numbers and bool only**; no stack_array of stack_array (matrix) in this version.
+5. **No conversions between list and stack_array**, in either direction, and the list functions refuse a stack_array (`a.to_list()` copies). The design allowed `stack_array[T, N](xs)` as optional; left out.
+6. **Methods**: `fill reverse sort swap to_list copy` (the design's `fill(v, false)` / `sort(false)` copy flags are not built). `sort` is `std::stable_sort` natively; the VM's `std::sort` gives the same result for numbers; a float array holding `nan` may order differently (not tested).
+7. **A constant index is also folded through `let const`**, so `let const i = 7` then `a[i]` is S0065 (a compile error, as the design wants for provable errors); a test that wants the run-time error uses a variable.
+8. **span**: whole list or array only (no `@xs[a:b]`, because the VM copies slices; the design said to restrict the feature rather than let VM and native differ); the call writes `@x` also for an `@const` parameter (the call form of the existing language; `@const x` at a call is a syntax error); the resize-free pass treats a call through a function value as resizing and treats a local `let` as owned unless it is initialised with `@`.
+9. **Sizes**: local variable or parameter at most 64 KiB (checked for `let`s; a by-value parameter is not checked), global or field at most 16 MiB; the design's per-function 16 KiB sum for recursive functions is not checked.
+10. **Literal with an int expression that can overflow**: inside a `let` or `return` it raises the VM's TypeError text, elsewhere (an argument) it stays on the VM (`ymm -t` says why).
+11. (obsolete after part 2) The `bitset` / `ordered_map` checker code was unreachable; it is now reachable and tested.
+
+### What is left
+1. `s.sub(a, b)` and `@xs[a:b]` of a span: not built; the VM copies a slice, so a view that aliases storage cannot be the same on both sides until the VM has views (a `sub` that copies would be a list, not a span).
+2. `stack_array[T, N](list)`: not built (needs a VM builtin that checks the length: a ValueError text both sides share; the native `ys::SA(std::vector)` constructor does not check).
+3. stack_array of stack_array; `T.MAX` / `T.BITS` in a size.
+4. `ordered_map`: bool and fixed-width keys, list / object values, `===`, `delete m[k]`, `for k, v in m`. `bitset` / `ordered_map` / `stack_array` in collections (S0069), `typeof`.
+5. Pre-existing, found while benchmarking: a native strict program that calls a method or indexes a generic library class (`Collections.OrderedMap[int, int]`) with an `x % 1000000` expression that can outgrow 64 bits dies at run time with `NameError: Undefined variable 'OrderedMap_int_int'` (the VM-bridged path); a typed `let k: int = ...` avoids it. Not from this change.
+
+### Book places
+Chapter on lists / fixed containers: a "fixed-size arrays" section (4.x, `stack_array`: size in the type, copy on assignment, `[v] * N`, constant-index error S0065); chapter on functions and references (5.x): `@xs: span[T]` as the parameter that takes a list or an array, the resize-free rule and its error; chapter on collections (4.x, after the library classes `BitSet` and `OrderedMap`): a "native bitset" and "native ordered map" box (`bitset[N]`, `ordered_map[K, V]`, copy on assignment, the sieve, `lower_bound`, the nan rule); chapter on strict mode and the native backend (13/14): the table of the four native types, "same output on VM and native" and why (a list underneath), the benchmark; appendix error codes: S0063 .. S0072 (appendix B / explain) and the grammar summary (appendix E: `stack_array[T, N]`, `span[T]` in type position); the library-classes section of `docs/collections-2.md` should point to this page.
+
 ## Generics v5.1 (D186)
 
 - Branch `generics/v51` from `f3f7631d`; two commits (the bare-name removal, then 5a everywhere). User text `docs/generics.md` ("Version 5.1", "v5.1 decisions", the Limits list), `docs/modules.md`, one line in `docs/agent-cheatsheet.md`. The VM is untouched apart from one NameError help line (below); no new E / S / W code.

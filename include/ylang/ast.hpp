@@ -73,6 +73,7 @@ struct CallExpr : Expr {
 	Value *cachedFunc = nullptr;
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // `first[int](xs)`, `Stack[int]()`: explicit type arguments (the VM ignores them)
 	Expr *callee = nullptr; // a call on an expression (fns[0](x), (lambda)(x), f(x)(y)); name is empty then
+	std::shared_ptr<TypeSpec> nativeSpec; // `bitset[N]()` / `ordered_map[K, V]()` (D187): the written type; the call is of NativeBitSet / NativeOrderedMap for the VM
 	CallExpr *spawnInner = nullptr; // `spawn f(x)`: the plain call the strict checker resolved (the native backend emits it inside the task)
 	CallExpr(const string &n, const vector<Expr *> &a, vector<CopyMode> &m)
 		 : Expr(ExprType::CALL), name(n), args(a), modes(m) {}
@@ -169,6 +170,10 @@ struct TypeSpec {
 	vector<string> has;	 // generics 4: `[T: has __plus__ and __less__]`: the operator methods a type argument must support (a constraint spec only, checker only)
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]
+	// strict native containers (D187, docs/native-types.md): `stack_array[T, N]` / `span[T]` / `bitset[N]` / `ordered_map[K, V]`. base is LIST (stack_array, span, bitset) or DICT (ordered_map), so the VM runs them as the plain
+	// container; the checker reads nativeKind (and sizeExpr: the written N, folded by the checker). Not stored in .ymc/.yb.
+	string nativeKind;
+	Expr *sizeExpr = nullptr;
 	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
 	bool hasSig = false;
 	bool warnPlain = false; // a typed `let` of a fixed-width type whose value is not a literal: a plain int or float stored in it warns (ruling 14, 2026-12-14); not stored in .ymc/.yb

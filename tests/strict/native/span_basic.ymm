@@ -1,0 +1,61 @@
+#mode=strict
+~ span[T]: one function for a list[T] and a stack_array[T, N], no copy (a view of the caller's storage; parameters only)
+define function total(@const xs: span[int]) -> int: {
+   let s: int = 0
+   for const x in xs do: { s += x }
+   return s
+}
+
+define function scale(@xs: span[float], const k: float) -> None: {
+   for let i = 0 if i < length(xs) then i++ do: { xs[i] *= k }
+}
+
+define function fill_ramp(@xs: span[int]) -> None: {
+   for let i = 0 if i < length(xs) then i++ do: { xs[i] = i * i }
+}
+
+define function largest(@const xs: span[int]) -> int: {
+   let best: int = xs[0]
+   for let i = 1 if i < length(xs) then i++ do: { if xs[i] > best: { best = xs[i] } }
+   return best
+}
+
+define function both(@const xs: span[int]) -> int: {
+   return total(@xs) * 10 + largest(@xs)
+}
+
+define function bump_all(@xs: span[int]) -> None: {
+   fill_ramp(@xs)
+   for let i = 0 if i < length(xs) then i++ do: { xs[i] += 1 }
+}
+
+define function copy_out(@const xs: span[int]) -> list[int]: {
+   return xs.to_list()
+}
+
+define function main() -> None: {
+   let items: list[int] = [4, 9, 2, 7]
+   let fixed: stack_array[int, 5] = [1, 2, 3, 4, 5]
+   println(total(@items), total(@fixed), largest(@items), largest(@fixed))
+   println(both(@items), both(@fixed))
+   let fs: list[float] = [1.0, 2.0, 3.0]
+   let fa: stack_array[float, 2] = [0.5, 1.5]
+   scale(@fs, 2.0)
+   scale(@fa, 4.0)
+   println(fs, fa)
+   fill_ramp(@items)
+   bump_all(@fixed)
+   println(items, fixed)
+   println(copy_out(@fixed), length(copy_out(@items)))
+   let empty: list[int] = []
+   items.append(100)
+   items.append(200)
+   println(total(@items), length(items))
+   try: {
+      println(largest(@empty))
+   } catch IndexError as e do: {
+      println("largest of nothing:", e.message)
+   }
+   let const bytes2: stack_array[uint8, 3] = [10, 20, 30]
+   println(bytes2)
+}

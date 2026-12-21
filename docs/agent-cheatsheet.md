@@ -207,6 +207,28 @@ define function main() -> None: {
 }
 ```
 
+## Native container types (strict files only; `docs/native-types.md`)
+
+```ymm
+let const N: int = 4                                   ~ the size must be a literal or a `let const` (S0063)
+define function total(@const xs: span[int]) -> int: {   ~ span: a view of a list OR a stack_array, parameters only, written with @
+   let s: int = 0
+   for const x in xs do: { s += x }
+   return s
+}
+define function main() -> None: {
+   let a: stack_array[int, N] = [1, 2, 3, 4]            ~ exactly N elements; `[0] * N` also; inline storage, copied on `let b = a`
+   a[0] = 9                                             ~ a constant index outside 0..N-1 is S0065; others raise IndexError like a list
+   println(a, length(a), total(@a), a.to_list())        ~ call a span parameter with `@x` (the list or array variable)
+}
+```
+
+* `stack_array[T, N]`: T is int, float, bool, int8 .. uint64, float32, float64 (not str, objects, collections: S0064). Methods: `fill reverse sort swap to_list copy`. No `append`, `+`, `*`, slice (S0066). Not an element of a list/set/dict/tuple (S0069). Not a `list[T]` (type mismatch): `a.to_list()` for the library functions (`sum`, `sorted`, ...). Local at most 64 KiB (S0067).
+* `span[T]`: only a parameter type (S0071), written `@xs: span[T]` (elements writable) or `@const xs: span[T]`. It may not resize any list it did not create, directly or through the functions it calls (S0072). No slices.
+* `bitset[N]`: N bits inline, copied on assignment. `bitset[N]()` (zero), `bitset[N].from_uint64(x)`; `b[i]`, `b[i] = true`, `&& || ^^ !! << >> === !==` (same N only), `set reset flip flip_all count any all none copy to_uint64`; prints `0b...`. A constant index outside the set is S0065.
+* `ordered_map[K, V]`: sorted by key (int, float, str keys; int, float, bool, str values), `ordered_map[K, V]()`, `m[k]`, `m[k] = v`, `k is in m`, `for k in m`, `get keys values items first_key last_key lower_bound upper_bound range pop_first pop_last remove clear copy`. Key rule S0068. A dict is faster when the order does not matter.
+* Both copy on assignment, are not collection elements (S0069) and are not `list` / `dict` (S0017). In a dynamic file all four are a syntax error.
+
 ## Limits and quirks
 
 * At most **256 locals plus temporaries in one function** (RangeError E0033): a 300-element list literal inside a function fails; build long tables with `append` in a loop or split them over several functions.

@@ -1,0 +1,76 @@
+error[S0072 span-resize]: 'appends' has a span parameter, so it must not resize a list it does not own: a call of .append() at line 6
+ --> bad_native_span.Y:6:17
+  |
+6 | define function appends(@xs: span[int], @out: list[int]) -> None: { out.append(xs[0]) }
+  |                 ^^^^^^^ span parameter
+  = help: the view points into the list's storage, so the list cannot change length while the call runs; split the function in two (one that takes the span, one that appends)
+
+error[S0072 span-resize]: 'grows_global' has a span parameter, so it must not resize a list it does not own: a call of .append() at line 8
+ --> bad_native_span.Y:8:17
+  |
+8 | define function grows_global(@const xs: span[int]) -> None: { g.append(xs[0]) }
+  |                 ^^^^^^^^^^^^ span parameter
+  = help: the view points into the list's storage, so the list cannot change length while the call runs; split the function in two (one that takes the span, one that appends)
+
+warning[W0024 unused-parameter]: parameter 'xs' is never read
+  --> bad_native_span.Y:12:35
+   |
+12 | define function via_helper(@const xs: span[int], @out: list[int]) -> None: { helper(@out) }
+   |                                   ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+error[S0072 span-resize]: 'via_helper' has a span parameter, so it must not resize a list it does not own: it calls helper, which does it (a call of .pop() at line 10)
+  --> bad_native_span.Y:12:17
+   |
+12 | define function via_helper(@const xs: span[int], @out: list[int]) -> None: { helper(@out) }
+   |                 ^^^^^^^^^^ span parameter
+   = help: the view points into the list's storage, so the list cannot change length while the call runs; split the function in two (one that takes the span, one that appends)
+
+error[S0071 span-position]: the span parameter 'xs' must be written with the reference mark: `@xs: span[T]` (elements writable) or `@const xs: span[T]` (read only)
+  --> bad_native_span.Y:20:24
+   |
+20 | define function no_ref(xs: span[int]) -> int: { return xs[0] }
+   |                        ^^ a view is a reference
+
+error[S0026 const-write]: cannot assign to 'xs': it is const (ConstError at run time)
+  --> bad_native_span.Y:22:65
+   |
+22 | define function writes_const(@const xs: span[int]) -> None: { xs[0] = 1 }
+   |                                                                 ^ const
+   = help: drop `const` from the declaration, or keep the value as it is
+
+error[S0072 span-resize]: a span cannot change the length of the list it views: it has no 'append'
+  --> bad_native_span.Y:24:62
+   |
+24 | define function method_on_span(@xs: span[int]) -> None: { xs.append(1) }
+   |                                                              ^^^^^^ fixed length
+
+error[S0072 span-resize]: a span parameter cannot be assigned: it is a view of the caller's list (change its elements, not the view)
+  --> bad_native_span.Y:26:53
+   |
+26 | define function reassign(@xs: span[int]) -> None: { xs = [1] }
+   |                                                     ^^ span
+
+error[S0071 span-position]: a span[T] is only a parameter type: it is a view that cannot outlive the call
+  --> bad_native_span.Y:28:39
+   |
+28 | define function bad_return(@const xs: span[int]) -> span[int]: { return xs }
+   |                                       ^^^^ in the type of the result of 'bad_return'
+   = help: write it as a parameter: `define function f(@const xs: span[int]) -> int`; a local copy is a list[T] or a stack_array[T, N]
+
+error[S0071 span-position]: a span[T] is only a parameter type: it is a view that cannot outlive the call
+  --> bad_native_span.Y:30:12
+   |
+30 | let loose: span[int] = g
+   |            ^^^^ in the type of 'loose'
+   = help: write it as a parameter: `define function f(@const xs: span[int]) -> int`; a local copy is a list[T] or a stack_array[T, N]
+
+error[S0017 type-mismatch]: cannot call 'reads': argument 1 ('xs') is list[float] but the parameter is span[int]
+  --> bad_native_span.Y:36:34
+   |
+36 |    println(reads(@l), reads(@a), reads(@f))
+   |                                  ^^^^^
+   = help: the definition is reads(xs: span[int]) -> int
+
+error: could not compile bad_native_span.Y (10 errors, 1 warning)
+rc=1

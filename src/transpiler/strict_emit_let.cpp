@@ -1344,7 +1344,7 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 			val = cellInit ? val0 : "ys::mkc<" + ty + ">(" + val0 + ")";
 			ty = "ys::Cp<" + ty + ">";
 		}
-		if (global && k == K::D && !(constNames.count(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst)) unsup("dict held in a global variable (a function could change it while a caller reads it)", line, col);
+		if (global && k == K::D && !isOrdered(sty) && !(constNames.count(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst)) unsup("dict held in a global variable (a function could change it while a caller reads it)", line, col);
 		if (global && dyn) dynGlobals.push_back(vi.cpp);
 		if (global && (k == K::O || k == K::LO)) objGlobals.push_back(vi.cpp);
 		if (global) {

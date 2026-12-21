@@ -1,0 +1,232 @@
+warning[W0001 unused-variable]: 'a' is never read
+ --> bad_native_bitset.Y:6:8
+  |
+6 |    let a: bitset[n] = bitset[8]()
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a`
+6 ~    let _a: bitset[n] = bitset[8]()
+
+error[S0063 native-size]: the size of bitset must be a constant integer >= 1 (a literal, or a `let const` name, with + - * // %)
+ --> bad_native_bitset.Y:6:11
+  |
+6 |    let a: bitset[n] = bitset[8]()
+  |           ^^^^^^ in the type of 'a'
+  = help: C++ needs the size in the type (`std::array<T, N>`): `let const N: int = 4` then `stack_array[int, N]`; for a size known only at run time use `list[T]`
+
+warning[W0001 unused-variable]: 'b' is never read
+ --> bad_native_bitset.Y:7:8
+  |
+7 |    let b: bitset[0] = bitset[1]()
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_b`
+7 ~    let _b: bitset[0] = bitset[1]()
+
+error[S0063 native-size]: the size of bitset must be a constant integer >= 1 (a literal, or a `let const` name, with + - * // %)
+ --> bad_native_bitset.Y:7:11
+  |
+7 |    let b: bitset[0] = bitset[1]()
+  |           ^^^^^^ in the type of 'b'
+  = help: C++ needs the size in the type (`std::array<T, N>`): `let const N: int = 4` then `stack_array[int, N]`; for a size known only at run time use `list[T]`
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> bad_native_bitset.Y:9:8
+  |
+9 |    let d: bitset[16] = bitset[16]()
+  |        ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+9 ~    let const d: bitset[16] = bitset[16]()
+
+error[S0065 native-index]: the index 8 is outside bitset[8] (0 .. 7): it would always raise IndexError
+  --> bad_native_bitset.Y:11:6
+   |
+11 |    c[8] = true
+   |      ^ out of range
+
+error[S0065 native-index]: the index -9 is outside bitset[8] (0 .. 7): it would always raise IndexError
+  --> bad_native_bitset.Y:12:6
+   |
+12 |    c[-9] = true
+   |      ^ out of range
+
+error[S0065 native-index]: the bit index 9 is outside bitset[8] (0 .. 7; negative counts from the end): it would always raise IndexError
+  --> bad_native_bitset.Y:13:10
+   |
+13 |    c.set(9)
+   |          ^ out of range
+
+error[S0066 native-operation]: a bitset has the methods set, reset, flip, flip_all, count, any, all, none, copy, to_uint64 and from_uint64; 'append' is not one of them
+  --> bad_native_bitset.Y:14:6
+   |
+14 |    c.append(1)
+   |      ^^^^^^ no such method
+
+error[S0066 native-operation]: a bitset has the methods set, reset, flip, flip_all, count, any, all, none, copy, to_uint64 and from_uint64; 'nothing' is not one of them
+  --> bad_native_bitset.Y:15:6
+   |
+15 |    c.nothing()
+   |      ^^^^^^^ no such method
+
+error[S0070 native-size-mismatch]: this needs two bitsets of one size, found bitset[8] and bitset[16]
+  --> bad_native_bitset.Y:16:14
+   |
+16 |    println(c && d)
+   |              ^^ different types
+
+error[S0070 native-size-mismatch]: this needs two bitsets of one size, found bitset[8] and bitset[100]
+  --> bad_native_bitset.Y:17:14
+   |
+17 |    println(c || e)
+   |              ^^ different types
+
+error[S0066 native-operation]: a bitset has the operators && || ^^ !! << >> === !== (and the methods set, reset, flip, count, ...), not '+'
+  --> bad_native_bitset.Y:18:14
+   |
+18 |    println(c + c)
+   |              ^ not available
+
+error[S0066 native-operation]: a bitset has the operators && || ^^ !! << >> === !== (and the methods set, reset, flip, count, ...), not '*'
+  --> bad_native_bitset.Y:19:14
+   |
+19 |    println(c * 2)
+   |              ^ not available
+
+error[S0066 native-operation]: a bitset shifts by an int: `bits << 2`
+  --> bad_native_bitset.Y:20:14
+   |
+20 |    println(c << 1.5)
+   |              ^^ not available
+
+error[S0066 native-operation]: a bitset[8] cannot be sliced (a slice has a run-time length)
+  --> bad_native_bitset.Y:21:13
+   |
+21 |    println(c[1:3])
+   |             ^ bitset[8]
+   = help: use `a.to_list()[a:b]` for a copy
+
+error[S0066 native-operation]: to_uint64 needs a bitset of at most 64 bits, this is bitset[100]
+  --> bad_native_bitset.Y:22:14
+   |
+22 |    println(e.to_uint64())
+   |              ^^^^^^^^^ too wide
+
+warning[W0001 unused-variable]: 'f' is never read
+  --> bad_native_bitset.Y:23:8
+   |
+23 |    let f: bitset[N] = bitset[N].from_uint64("x")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+23 ~    let _f: bitset[N] = bitset[N].from_uint64("x")
+
+error[S0017 type-mismatch]: cannot load into a bitset[8]: found str, expected uint64
+  --> bad_native_bitset.Y:23:45
+   |
+23 |    let f: bitset[N] = bitset[N].from_uint64("x")
+   |                                             ^^^ str
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> bad_native_bitset.Y:24:8
+   |
+24 |    let g: list[bitset[N]] = [c]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+24 ~    let _g: list[bitset[N]] = [c]
+
+error[S0069 native-collection]: a bitset[8] cannot be an element of a collection: version 1 keeps stack_array, bitset and ordered_map out of list, set, dict and tuple (the sharing rule would need a heap cell per element)
+  --> bad_native_bitset.Y:24:4
+   |
+24 |    let g: list[bitset[N]] = [c]
+   |    ^^^ in the type of 'g'
+   = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers
+
+error[S0069 native-collection]: a bitset[8] cannot be an element of a list: version 1 keeps stack_array, bitset and ordered_map out of collections (the sharing rule would need a heap cell per element)
+  --> bad_native_bitset.Y:24:30
+   |
+24 |    let g: list[bitset[N]] = [c]
+   |                              ^ bitset[8]
+   = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of a constant size of plain numbers
+
+warning[W0001 unused-variable]: 'h' is never read
+  --> bad_native_bitset.Y:25:8
+   |
+25 |    let h: list[bool] = c
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_h`
+25 ~    let _h: list[bool] = c
+
+error[S0017 type-mismatch]: cannot initialise 'h': found bitset[8], expected list[bool]
+  --> bad_native_bitset.Y:25:24
+   |
+25 |    let h: list[bool] = c
+   |                        ^ bitset[8]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'i' is never read
+  --> bad_native_bitset.Y:26:8
+   |
+26 |    let i: bitset[N] = [true, false]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_i`
+26 ~    let _i: bitset[N] = [true, false]
+
+error[S0017 type-mismatch]: cannot initialise 'i': found list[bool], expected bitset[8]
+  --> bad_native_bitset.Y:26:23
+   |
+26 |    let i: bitset[N] = [true, false]
+   |                       ^ list[bool]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot assign to the element: found int, expected bool
+  --> bad_native_bitset.Y:27:11
+   |
+27 |    c[0] = 1
+   |           ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0070 native-size-mismatch]: this needs two bitsets of one size, found bitset[8] and bitset[16]
+  --> bad_native_bitset.Y:28:14
+   |
+28 |    println(c === d, c < c, c == c)
+   |              ^^^ different types
+
+warning[W0005 self-comparison]: 'c' is compared with itself
+  --> bad_native_bitset.Y:28:23
+   |
+28 |    println(c === d, c < c, c == c)
+   |                       ^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0066 native-operation]: a bitset has the operators && || ^^ !! << >> === !== (and the methods set, reset, flip, count, ...), not '<'
+  --> bad_native_bitset.Y:28:23
+   |
+28 |    println(c === d, c < c, c == c)
+   |                       ^ not available
+
+warning[W0005 self-comparison]: 'c' is compared with itself
+  --> bad_native_bitset.Y:28:30
+   |
+28 |    println(c === d, c < c, c == c)
+   |                              ^^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0066 native-operation]: a bitset has the operators && || ^^ !! << >> === !== (and the methods set, reset, flip, count, ...), not '=='
+  --> bad_native_bitset.Y:28:30
+   |
+28 |    println(c === d, c < c, c == c)
+   |                              ^^ not available
+
+error[S0019 bad-call]: 'set' of a bitset takes 1 argument, not 0
+  --> bad_native_bitset.Y:29:14
+   |
+29 |    println(c.set())
+   |              ^^^ wrong number of arguments
+
+error: could not compile bad_native_bitset.Y (24 errors, 9 warnings)
+rc=1

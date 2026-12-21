@@ -183,6 +183,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		}
 		return tUnion(alts);
 	}
+	if (!s->nativeKind.empty())
+		return nativeSpec(s, line, col, what);
 	switch (s->base) {
 	case ValueType::LIST:
 	case ValueType::SET:
@@ -192,6 +194,12 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		std::vector<TypeP> el;
 		for (auto &a : s->args)
 			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
+		for (TypeP x : el)
+			if (isStackArray(x) || isBitset(x) || isOrdered(x)) {
+				err("native-collection", "a " + x->str() + " cannot be an element of a collection: version 1 keeps stack_array, bitset and ordered_map out of list, set, dict and tuple (the sharing rule would need a heap cell per element)", line, col, "", "in the type of " + what)
+					.helps.push_back("use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers");
+				return tInvalid();
+			}
 		TypeP e = tUnion(el);
 		return s->base == ValueType::LIST ? tList(e) : s->base == ValueType::SET ? tSet(e) : tVector(e);
 	}
@@ -420,7 +428,11 @@ static std::shared_ptr<FuncInfo> makeInfo(StrictTc &ck, FuncStmt *f, const std::
 	for (auto &p : f->params) {
 		ParamInfo pi;
 		pi.name = p.name;
+		ck.allowSpan = true;
 		pi.type = p.spec || p.written ? ck.resolveSpec(p.spec.get(), p.type, true, p.line, p.col, "parameter '" + p.name + "' of '" + f->name + "'") : tInvalid();
+		ck.allowSpan = false;
+		if (isSpan(pi.type) && p.mode != CopyMode::REF)
+			ck.err("span-position", "the span parameter '" + p.name + "' must be written with the reference mark: `@" + p.name + ": span[T]` (elements writable) or `@const " + p.name + ": span[T]` (read only)", p.line, p.col, p.name, "a view is a reference");
 		pi.hasDefault = p.defaultValue != nullptr;
 		pi.variadic = p.isVariadic;
 		pi.kwargs = p.isKwargs;
@@ -1474,6 +1486,19 @@ void StrictTc::checkLet(LetStmt *l) {
 	} else
 		t = tInvalid();
 	l->sty = t;
+	if (!field) { // a local `let const N = 4` can size a stack_array too; a plain `let N` of the same name hides it
+		long long cv;
+		if (l->isConst && l->value && foldInt(l->value, cv))
+			constInts[nm] = cv;
+		else
+			constInts.erase(nm);
+		bool local = !(fn.name.empty() && scopes.size() == 1);
+		if (local && (isStackArray(t) || isBitset(t))) {
+			long long bytes = isBitset(t) ? (nativeSize(t) + 7) / 8 : nativeSize(t) * (t->args[0]->k == TK::Fixed ? std::max(1, fwBits(fwFromName(t->args[0]->name)) / 8) : t->args[0]->k == TK::Bool ? 1 : 8);
+			if (bytes > 65536)
+				err("native-too-big", t->str() + " is " + std::to_string(bytes) + " bytes: a local variable may hold at most 65536 (a global or a field up to 16 MiB; or use list[T])", l->line, l->col, nm, "too big for the stack");
+		}
+	}
 	VarInfo vi;
 	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 	vi.type = t;
@@ -1693,6 +1718,8 @@ void StrictTc::checkAssign(AssignStmt *a) {
 		if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
 			if ((vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global) && vi->type)
 				target = vi->type; // the declared type, not the narrowed one
+	if (isSpan(target) && a->target && a->target->type == ExprType::VAR)
+		err("span-resize", "a span parameter cannot be assigned: it is a view of the caller's list (change its elements, not the view)", a->target->line, a->target->col, "", "span");
 	std::string cw;
 	if (a->target && isConstTarget(a->target, &cw)) {
 		const bool held = lastConstHeld;
@@ -1886,7 +1913,9 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 			vars[0] = e;
 		} else {
 			// `for k, v in d`: key and value; `for a, b in pairs`: the parts of each tuple
-			if (ct->k == TK::Dict) {
+			if (isOrdered(ct)) {
+				err("native-operation", "an ordered_map loops over its keys: `for k in m`, or `for kv in m.items()` for the pairs", col->line, col->col, "", ct->str());
+			} else if (ct->k == TK::Dict) {
 				if (vars.size() == 2) {
 					vars[0] = ct->args[0];
 					vars[1] = ct->args[1];
@@ -2562,6 +2591,14 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 	}
 	scopes.clear();
 	narrows.clear();
+	constInts.clear();
+	for (Stmt *st : prog) // `let const N = 4` at the top level: the names a stack_array / bitset size may use (docs/native-types.md)
+		if (st && st->type == StmtType::LET) {
+			auto *l = static_cast<LetStmt *>(st);
+			long long v;
+			if (l->isConst && l->value && foldInt(l->value, v))
+				constInts[l->name] = v;
+		}
 	push();
 	collect(prog);
 	// global functions, classes and built-ins are looked up by name
@@ -2663,6 +2700,7 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			inImported = false;
 		}
 	}
+	spanResizeCheck(prog);
 	if (!importedMsg.empty()) {
 		const GenericDecl *gd = gen::decl(importedWhat);
 		err("generic-unsupported", "the generic '" + importedWhat + "' imported from \"" + (gd ? gd->importPath : std::string()) + "\" does not check in this file: " + importedMsg, gd ? gd->importLine : 1, gd ? gd->importCol : 1, importedWhat, "imported generic")

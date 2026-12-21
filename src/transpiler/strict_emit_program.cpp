@@ -285,7 +285,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")) + " of " + f->name, f->line, f->col);
 			bool tinyDicts = fi.ret == K::D; // 8L: every `return` gives a dict literal of at most one entry: re-inserting its keys cannot change the order
 			if (tinyDicts) visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN) { Expr *v = static_cast<ReturnStmt *>(st)->value; if (!v || v->type != ExprType::DICT || static_cast<DictExpr *>(v)->items.size() > 1) tinyDicts = false; } }, [](Expr *) {});
-			if (fi.ret == K::D && !tinyDicts) unsup("function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order)", f->line, f->col);
+			if (fi.ret == K::D && !tinyDicts && !isOrdered(f->retSty)) unsup("function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order)", f->line, f->col);
 			prepFn(fi);
 			fns[f] = fi;
 		}
@@ -309,7 +309,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			if (fi.ret == K::VC || fi.ret == K::TL) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
 					if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
-					if (fi.ret == K::D && f->name != "__to_dict__") unsup("method returning a dict (see functions)", f->line, f->col);
+					if (fi.ret == K::D && f->name != "__to_dict__" && !isOrdered(f->retSty)) unsup("method returning a dict (see functions)", f->line, f->col);
 					for (auto &prev : bySig[k]) if (prev.first == ci && prev.second->name == f->name) unsup("two methods named " + f->name + " with the same signature in one class (the VM keeps the last)", f->line, f->col);
 					bySig[k].push_back({ci, f});
 				}
@@ -1275,9 +1275,10 @@ bool Emitter::globalElemRet(const FuncStmt *f, Expr *v) {
 
 void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 		visit(e, [&](Expr *x) {
-			if (x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
+			if (x->type == ExprType::METHOD_CALL && !(x->res && x->res->kind == Resolved::BuiltinMethod && (x->res->owner == "bitset" || x->res->owner == "ordered_map"))) unsup("call in a top-level initialiser", x->line, x->col);
 			if (x->type != ExprType::CALL) return;
 			auto *c = static_cast<CallExpr *>(x);
+			if (c->nativeSpec) return; // `bitset[N]()`
 			if (!mainTop || !at || !c->res) unsup("call in a top-level initialiser", x->line, x->col);
 			auto k = c->res->kind;
 			if (k == Resolved::Builtin || k == Resolved::ModuleFunction) return;
@@ -1501,6 +1502,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 			if (!lt) unsup("variadic parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 			return cppT(lt) + " v_" + p.name; // the callee owns a copy of the arguments
 		}
+		if (isSpan(p.sty)) return nativeCpp(p.sty) + " v_" + p.name; // D187: a view (pointer and length), passed by value
 		std::string t = cppK(k, p.sty);
 		bool boxed = isCellKind(k) && boxedNames.count(p.name);
 		if (p.mode == CopyMode::DEEP && k == K::G && deepScalarList(p.sty) && !boxed && !capBoxParam(p)) { /* 8D: the callee copies the cells at the top of its body (prologue) */ }

@@ -1,0 +1,35 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.x: int = 0 }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let a: ordered_map[tuple[int, int], str] = ordered_map[tuple[int, int], str]()
+   let b: ordered_map[list[int], int] = ordered_map[list[int], int]()
+   let c: ordered_map[bool, int] = ordered_map[bool, int]()
+   let d: ordered_map[str, list[int]] = ordered_map[str, list[int]]()
+   let e: ordered_map[str, P] = ordered_map[str, P]()
+   let m: ordered_map[str, int] = ordered_map[str, int]()
+   let lit: ordered_map[str, int] = {"a": 1}
+   m[1] = 2
+   m["a"] = "x"
+   m.append(3)
+   m.nothing()
+   m.get("a")
+   m.lower_bound(1)
+   m.range("a")
+   m.remove(1)
+   println(m + m, m < m, m === m, m == m)
+   for k, v in m do: { println(k, v) }
+   let l: list[ordered_map[str, int]] = [m]
+   let dd: dict[str, ordered_map[str, int]] = {"k": m}
+   let n: dict[str, int] = m
+   println(sum(m), sorted(m))
+   println(m[1:2])
+   let t: str = m.first_key(1)
+   let u: int = m.keys()
+   let first: int = m.pop_first()
+}

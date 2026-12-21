@@ -1,0 +1,75 @@
+#mode=strict
+~ benchmark: ordered_map[int, int] (std::map) against Collections.OrderedMap (a library class: two sorted lists, O(n) insert) and dict[int, int] (a hash, no order).
+~ run natively: ymm -t ordered_map.ymm -o bench && ./bench
+import Time
+import OrderedMap from Collections
+
+define function next_key(const x: int) -> int: { return (x * 1103515245 + 12345) % 2147483648 }
+
+define function fill_native(const n: int) -> int: {
+   let m: ordered_map[int, int] = ordered_map[int, int]()
+   let x: int = 7
+   for let i = 0 if i < n then i++ do: {
+      x = next_key(x)
+      let k: int = x % 1000000
+      m[k] = i
+   }
+   let s: int = 0
+   for let i = 0 if i < n then i++ do: {
+      x = next_key(x)
+      let k: int = x % 1000000
+      s += m.get(k, 0) % 7
+   }
+   return length(m) + s
+}
+
+define function fill_lib(const n: int) -> int: {
+   let m: OrderedMap[int, int] = OrderedMap[int, int]()
+   let x: int = 7
+   for let i = 0 if i < n then i++ do: {
+      x = next_key(x)
+      let k: int = x % 1000000
+      m[k] = i
+   }
+   let s: int = 0
+   for let i = 0 if i < n then i++ do: {
+      x = next_key(x)
+      let k: int = x % 1000000
+      s += m.get(k, 0) % 7
+   }
+   return length(m) + s
+}
+
+define function fill_dict(const n: int) -> int: {
+   let m: dict[int, int] = {}
+   let x: int = 7
+   for let i = 0 if i < n then i++ do: {
+      x = next_key(x)
+      let k: int = x % 1000000
+      m[k] = i
+   }
+   let s: int = 0
+   for let i = 0 if i < n then i++ do: {
+      x = next_key(x)
+      let k: int = x % 1000000
+      if k is in m: { s += 1 }
+   }
+   return length(m) + s
+}
+
+define function main() -> None: {
+   let n: int = 5000
+   let const t0 := Time.Now()
+   println("ordered_map", fill_native(n))
+   let const t1 := Time.Now()
+   println("Collections.OrderedMap", fill_lib(n))
+   let const t2 := Time.Now()
+   println("dict", fill_dict(n))
+   let const t3 := Time.Now()
+   println("ordered_map 500000", fill_native(500000))
+   let const t4 := Time.Now()
+   println("dict 500000", fill_dict(500000))
+   let const t5 := Time.Now()
+   println("seconds (n = 5000): ordered_map", t1 - t0, "Collections.OrderedMap", t2 - t1, "dict", t3 - t2)
+   println("seconds (n = 500000): ordered_map", t4 - t3, "dict", t5 - t4)
+}

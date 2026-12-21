@@ -1,0 +1,35 @@
+#mode=strict
+~ stack_array element types: float, bool, fixed-width integers, float32
+define function main() -> None: {
+   let f: stack_array[float, 3] = [1.5, 2.5, 3.5]
+   let flags: stack_array[bool, 4] = [true, false, true, false]
+   let raw: stack_array[uint8, 4] = [1, 2, 250, 4]
+   let const small: stack_array[int16, 3] = [-5, 0, 32767]
+   let single: stack_array[float32, 2] = [0.5, 0.25]
+   let const wide: stack_array[int64, 2] = [1, 2]
+   println(f, flags, raw, small, single, wide)
+   flags[1] = true
+   raw[0] += 5
+   single[1] = single[0] + single[1]
+   println(flags, raw, single, length(raw))
+   let z: stack_array[uint8, 5] = [0] * 5
+   let const raw2: stack_array[uint8, 5] = [0, 0, 0, 0, 255]
+   let const off: stack_array[bool, 4] = [false] * 4
+   z[4] = 255
+   println(z, z === raw2, flags !== off)
+   try: {
+      raw[2] += 10
+   } catch OverflowError as e do: {
+      println("overflow:", e.message)
+   }
+   let total: float = 0.0
+   for const x in f do: { total += x }
+   println(total)
+   let on: int = 0
+   for const b in flags do: { if b: { on += 1 } }
+   println(on)
+   let zeros: stack_array[float, 4] = [0.0] * 4
+   zeros.fill(2.5)
+   zeros.reverse()
+   println(zeros)
+}

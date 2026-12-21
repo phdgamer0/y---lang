@@ -497,6 +497,8 @@ TypeP StrictTc::classHookResult(CallExpr *c) {
 }
 
 TypeP StrictTc::call(CallExpr *c, TypeP expected) {
+	if (c->nativeSpec)
+		return nativeCtor(c);
 	if (c->callee) {
 		TypeP ft = expr(c->callee);
 		if (ft->k == TK::Func)
@@ -1260,6 +1262,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 }
 
 TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
+	if (isStackArray(recv)) return stackMethod(m, recv);
+	if (isBitset(recv)) return bitsetMethod(m, recv);
+	if (isOrdered(recv)) return orderedMethod(m, recv);
+	if (isSpan(recv)) return spanMethod(m, recv);
 	std::string key = strictScopeKey(recv);
 	if (key == "channel" && (m->method == "send" || m->method == "recv")) { // `timeout: seconds` (docs/concurrency.md)
 		std::vector<Expr *> plain;

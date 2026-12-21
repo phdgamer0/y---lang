@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 
 namespace {
@@ -25,6 +26,8 @@ const Export kExports[] = {
     {"Collections", "OrderedMap", "orderedmap.ymm"},
     {"Collections", "CappedList", "cappedlist.ymm"},
     {"Collections", "BitSet", "bitset.ymm"},
+    {"Collections", "NativeBitSet", "nativebitset.ymm"},
+    {"Collections", "NativeOrderedMap", "orderedmap.ymm"},
     {"Collections", "FixedArray", "fixedarray.ymm"},
     {"Time", "Date", "datetime.ymm"},
     {"Time", "DateTime", "datetime.ymm"},
@@ -67,13 +70,18 @@ std::string stdYmmFile(const std::string &file) {
 	std::string body = text;
 	if (fs::file_size(target, ec) == body.size() && !ec) return target.string();
 	fs::create_directories(dir, ec);
-	fs::path part = dir / (file + ".part" + std::to_string((unsigned long long)(size_t)&body));
-	{
-		std::ofstream out(part, std::ios::binary);
-		out << body;
+	for (const StdSrc *s = kStdYmm; s->file; s++) { // every module is written: nativebitset.ymm imports bitset.ymm by its file name
+		std::string b = s->text;
+		fs::path tgt = dir / s->file;
+		if (fs::file_size(tgt, ec) == b.size() && !ec) continue;
+		fs::path part = dir / (std::string(s->file) + ".part" + std::to_string((unsigned long long)(size_t)&b));
+		{
+			std::ofstream out(part, std::ios::binary);
+			out << b;
+		}
+		fs::rename(part, tgt, ec); // atomic: parallel runs see the whole file or none
+		if (ec) fs::remove(part, ec);
 	}
-	fs::rename(part, target, ec); // atomic: parallel runs see the whole file or none
-	if (ec) fs::remove(part, ec);
 	return fs::exists(target, ec) ? target.string() : "";
 }
 
@@ -137,6 +145,8 @@ void rewriteStdImports(std::vector<Token> &t) {
 				i += 3;
 				continue;
 			}
+		if (t[i].type == TokenType::IDENTIFIER && (t[i].value == "bitset" || t[i].value == "ordered_map") && i + 1 < t.size() && t[i + 1].type == TokenType::LBRACKET && (i == 0 || t[i - 1].type != TokenType::DOT) && !g_stdNativeContainers)
+			need.insert(t[i].value == "bitset" ? "Collections.NativeBitSet" : "Collections.NativeOrderedMap"); // the strict native types run on these classes (D187)
 		out.push_back(t[i]);
 		i++;
 	}
@@ -161,14 +171,21 @@ void rewriteStdImports(std::vector<Token> &t) {
 	for (auto &e : kExports)
 		if (files.count(e.file)) need.insert(std::string(e.module) + "." + e.name);
 	std::vector<Token> head;
+	std::map<std::string, std::vector<std::string>> perFile; // one import statement per file: a generic class imported twice would be defined twice
 	for (auto &mn : need) {
 		size_t dot = mn.find('.');
 		const Export *e = findExport(mn.substr(0, dot), mn.substr(dot + 1));
-		std::string path = stdYmmFile(e->file);
+		perFile[e->file].push_back(e->name);
+	}
+	for (auto &pf : perFile) {
+		std::string path = stdYmmFile(pf.first);
 		if (path.empty()) continue;
 		auto mk = [&](TokenType ty, const std::string &v) { head.push_back(Token{ty, v, 1, 1, {}}); };
 		mk(TokenType::IMPORT, "import");
-		mk(TokenType::IDENTIFIER, e->name);
+		for (size_t i = 0; i < pf.second.size(); i++) {
+			if (i) mk(TokenType::COMMA, ",");
+			mk(TokenType::IDENTIFIER, pf.second[i]);
+		}
 		mk(TokenType::FROM, "from");
 		mk(TokenType::STRING, path);
 	}

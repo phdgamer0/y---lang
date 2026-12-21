@@ -458,7 +458,8 @@ struct Linter {
 			}
 			if (c->callee)
 				expr(c->callee);
-			else {
+			else if (c->nativeSpec) { // `bitset[N]()`: the constructor of a native type; its class is the VM's business
+			} else {
 				use(c->name, e->line, e->col);
 				callCheck(c, e->line, e->col);
 			}

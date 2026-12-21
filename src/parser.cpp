@@ -1351,6 +1351,33 @@ Expr *Parser::parsePrimary() {
 			expr = setPos(new BoolExpr(true), tokens[pos - 1]);
 		} else if (match(TokenType::FALSE)) {
 			expr = setPos(new BoolExpr(false), tokens[pos - 1]);
+		} else if (peek().type == TokenType::IDENTIFIER && (peek().value == "bitset" || peek().value == "ordered_map") && strictFile && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::LBRACKET && !classNames.count(peek().value) && !genericNames.count(peek().value)) {
+			// `bitset[N]()`, `bitset[N].from_uint64(x)`, `ordered_map[K, V]()` (D187): the constructor of a native container; the VM builds the library class
+			Token nameTok = peek();
+			auto spec = parseTypeSpec(false, false);
+			bool bits = nameTok.value == "bitset";
+			vector<Expr *> cargs;
+			if (bits)
+				cargs.push_back(spec->sizeExpr);
+			Expr *loadArg = nullptr;
+			if (bits && match(TokenType::DOT)) {
+				Token m = consume(TokenType::IDENTIFIER, "Expected 'from_uint64' after 'bitset[N].'");
+				if (m.value != "from_uint64")
+					throw SyntaxError("a bitset has the constructor from_uint64, not '" + m.value + "'", m.line, m.col);
+				consume(TokenType::LPAREN, "Expected '(' after from_uint64");
+				loadArg = parseExpr();
+			} else {
+				consume(TokenType::LPAREN, "Expected '(' after the type of a native container");
+				if (peek().type != TokenType::RPAREN)
+					throw SyntaxError("the constructor of " + nameTok.value + " takes no arguments", peek().line, peek().col);
+			}
+			consume(TokenType::RPAREN, "Expected ')' to close the constructor of a native container");
+			vector<CopyMode> modes(cargs.size(), CopyMode::SHALLOW);
+			auto *call = new CallExpr(bits ? "NativeBitSet" : "NativeOrderedMap", cargs, modes);
+			call->nativeSpec = spec;
+			expr = setPos(call, nameTok);
+			if (loadArg)
+				expr = setPos(new MethodCallExpr(expr, "from_uint64", {loadArg}), nameTok);
 		} else if (match(TokenType::IDENTIFIER)) {
 			expr = setPos(new VarExpr(tokens[pos - 1].value), tokens[pos - 1]);
 		} else if (match(TokenType::LPAREN)) {
@@ -1803,6 +1830,34 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 				advance();
 				t += "." + advance().value;
 			}
+		}
+		if ((t == "stack_array" || t == "span" || t == "bitset" || t == "ordered_map") && !classNames.count(t) && !genericNames.count(t)) { // the strict native containers (D187)
+			if (!strictFile)
+				throw SyntaxError("'" + t + "' is a native container type: it needs a '#mode=strict' file", nameTok.line, nameTok.col)
+					.help("put `#mode=strict` on the first line, or use list / dict / Collections.FixedArray / Collections.BitSet / Collections.OrderedMap in a dynamic file");
+			a->nativeKind = t;
+			consume(TokenType::LBRACKET, "Expected '[' after '" + t + "'");
+			if (t == "bitset") {
+				a->base = ValueType::INSTANCE; // the VM runs a bitset as the library class (src/stdymm/bitset.ymm); the copy hook gives it the value semantics
+				a->className = "NativeBitSet";
+				a->sizeExpr = parseExpr();
+			} else if (t == "ordered_map") {
+				a->base = ValueType::INSTANCE; // the VM runs it as the library class (src/stdymm/orderedmap.ymm)
+				a->className = "NativeOrderedMap";
+				a->typeArgs.push_back(parseTypeSpec(false, true)); // the VM checks only the class; the strict checker reads K and V here
+				consume(TokenType::COMMA, "ordered_map[K, V] takes a key type and a value type");
+				a->typeArgs.push_back(parseTypeSpec(false, true));
+			} else {
+				a->base = ValueType::LIST;
+				a->args.push_back(parseTypeSpec(false, false));
+				if (t == "stack_array") {
+					consume(TokenType::COMMA, "stack_array[T, N] takes an element type and a size");
+					a->sizeExpr = parseExpr();
+				}
+			}
+			consume(TokenType::RBRACKET, "Expected ']' after the type arguments of " + t);
+			alts.push_back(a);
+			continue;
 		}
 		try {
 			a->base = typeNameToValueType(t, nameTok);
