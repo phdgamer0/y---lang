@@ -1,0 +1,14 @@
+#mode=strict
+define function average(const values: list[int]) -> float: {
+   let total := 0
+   for const v in values do: {
+      total += v
+   }
+   return total / length(values)
+}
+
+define function main() -> None: {
+   let nums := [3, 5, 10]
+   let name := "scores"
+   println(name, average(nums))
+}

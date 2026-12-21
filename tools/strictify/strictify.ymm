@@ -404,7 +404,7 @@ define class Types: {
       }
 
       ~ one type from several observations (None joins as `T | None`), or ""
-      define function many(obs: list[str]) -> str: {
+      define function many(const obs: list[str]) -> str: {
          let cur : str = ""
          let sawNone : bool = false
          for const o in obs do: {
@@ -422,7 +422,7 @@ define class Types: {
       }
 
       ~ several plain types with no common one: their union (at most 4 members)
-      define function union(obs: list[str]) -> str: {
+      define function union(const obs: list[str]) -> str: {
          let ms : list[str] = []
          for const o in obs do: {
             for const p in splitTop(o, "|") do: {
@@ -553,7 +553,7 @@ define class Edit: {
    #private:
 }
 
-define function applyEdits(const tc: list[str], edits: list[Edit]) -> str: {
+define function applyEdits(const tc: list[str], const edits: list[Edit]) -> str: {
    let byKey : dict[int, Edit] = {}
    let keys : list[int] = []
    for const e in edits do: {
@@ -1401,7 +1401,7 @@ define class Repair: {
          else: { self.guesses[line] = what + " (no value was seen)" }
       }
 
-      define function count(errs: list[Diag], d: Diag) -> int: {
+      define function count(const errs: list[Diag], d: Diag) -> int: {
          let n : int = 0
          for const e in errs do: {
             if e.same(d): { n += 1 }
@@ -1411,7 +1411,7 @@ define class Repair: {
 
       ~ the candidate text with the fewest errors among those that remove an error like d; "" when none does
       ~ the first `sure` candidates come from what the run saw or from the text; the others are guesses and must lower the error count
-      define function pick(errs: list[Diag], d: Diag, texts: list[str], const sure: int) -> str: {
+      define function pick(errs: list[Diag], d: Diag, const texts: list[str], const sure: int) -> str: {
          let const before : int = self.count(errs, d)
          let bestText : str = ""
          let bestN : int = 1000000
@@ -1431,7 +1431,7 @@ define class Repair: {
          return bestText
       }
 
-      define function cands(extra: list[str], tail: list[str]) -> list[str]: {
+      define function cands(const extra: list[str], const tail: list[str]) -> list[str]: {
          let out : list[str] = []
          for const x in extra do: {
             if x is not in out: { out.append(x) }
@@ -1721,7 +1721,7 @@ define function dropMainCall(const text: str) -> str: {
 define function constParams(const text: str, const ws: list[Diag]) -> str: {
    let lines : list[str] = text.split("\n")
    ~ the checker lists them in source order: go right to left, so a column stays valid after an insertion on the same line
-   let order : list[Diag] = ws.reversed()
+   let const order : list[Diag] = ws.reversed()
    for const w in order do: {
       if w.line < 1 or w.line > length(lines): { continue }
       let const ln : str = lines[w.line - 1]

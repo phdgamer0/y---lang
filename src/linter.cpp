@@ -1834,8 +1834,11 @@ struct ConstLint {
 		}
 		case StmtType::FOR_EACH: {
 			auto *f = static_cast<ForEachStmt *>(s);
+			bool allConst = !f->loopVars.empty(); // D189: `for const v in xs` yields read-only elements: the loop cannot change xs
+			for (size_t k = 0; k < f->loopVars.size(); k++)
+				allConst = allConst && k < f->isConst.size() && f->isConst[k] && !(k < f->isRef.size() && f->isRef[k] && !f->isConst[k]);
 			for (auto *c : f->collections)
-				ex(c, true);
+				ex(c, !allConst);
 			scopes.emplace_back();
 			for (size_t k = 0; k < f->loopVars.size(); k++) {
 				bool isRef = k < f->isRef.size() && f->isRef[k];
