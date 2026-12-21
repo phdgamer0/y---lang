@@ -37,11 +37,18 @@ jobs:
           msystem: UCRT64
           install: >-
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-            git diffutils python mingw-w64-ucrt-x86_64-ccache mingw-w64-ucrt-x86_64-libffi mingw-w64-ucrt-x86_64-pkgconf
+            git diffutils python mingw-w64-ucrt-x86_64-ccache mingw-w64-ucrt-x86_64-libffi mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-gdb
 
       - name: Runtime tests (tests/native_rt, fibers backend)
         # the runtime on its own first: a failure here is the backend, not the language
         run: bash tests/native_rt/run.sh plain
+
+      - name: Diagnose a failing runtime test (backtrace under gdb)
+        if: failure()
+        run: |
+          exe=/tmp/nrt_tests/test_plain.exe
+          "$exe" basic; echo "rc=$?"
+          gdb -batch -ex run -ex bt -ex "info registers rip" --args "$exe" basic 2>&1 | tail -40
 
       - name: Stack overflow guard (RecursionError from a vectored exception handler)
         run: |
