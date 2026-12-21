@@ -1,0 +1,53 @@
+#mode=strict
+~ more forms: swaps, multi-assignment, increments, comparison, inferred declarations, references into elements, nested calls
+define function ident(a: stack_array[int, 3]) -> stack_array[int, 3]: { return a }
+
+define function pick(const a: stack_array[int, 3], const b: stack_array[int, 3], const first: bool) -> stack_array[int, 3]: {
+   return a if first else b
+}
+
+define function fill_from(@dst: stack_array[int, 4], const src: stack_array[int, 4]) -> None: {
+   for let i = 0 if i < 4 then i++ do: { dst[i] = src[i] * 2 }
+}
+
+define function main() -> None: {
+   let a: stack_array[int, 3] = [3, 1, 2]
+   let t: int = a[0]
+   a[0] = a[1]
+   a[1] = t
+   println(a)
+   a.swap(0, 2)
+   println(a)
+   a[1]++
+   a[2] += 5
+   a[0] -= 1
+   println(a)
+   let b := ident(a)
+   b[0] = 77
+   println(a, b, a < b, a > b, a === b)
+   let const c := pick(a, b, false)
+   println(c, pick(a, b, true))
+   let d: stack_array[int, 4] = [0] * 4
+   fill_from(d, [1, 2, 3, 4])
+   println(d)
+   let const n: int = 2
+   println(d[n], d[n + 1], d[-n], d[length(d) - 1])
+   let const big: int = 4611686018427387904
+   println(d[big % 4])
+   let fl: stack_array[float, 2] = [1.5, 2.5]
+   fl[0] = fl[1] * 2.0
+   fl[1] = float(a[2])
+   println(fl, fl[0] + fl[1])
+   let i: int = 0
+   while i < 3 do: {
+      a[i] = a[i] * 10
+      i += 1
+   }
+   println(a)
+   println(a.to_list() + [1], length(a))
+   let const e: stack_array[int, 3] = [10, 20, 30]
+   println(a === e, a !== e)
+   if a === e: { println("equal") } else: { println("different") }
+   let const words: list[str] = ["x", "y", "z"]
+   for let k = 0 if k < 3 then k++ do: { println(words[k], e[k]) }
+}

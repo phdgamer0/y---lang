@@ -1803,6 +1803,35 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 				t += "." + advance().value;
 			}
 		}
+		if ((t == "stack_array" || t == "span" || t == "bitset" || t == "ordered_map") && !classNames.count(t) && !genericNames.count(t)) { // the strict native containers (D187)
+			if (!strictFile)
+				throw SyntaxError("'" + t + "' is a native container type: it needs a '#mode=strict' file", nameTok.line, nameTok.col)
+					.help("put `#mode=strict` on the first line, or use list / dict / Collections.FixedArray / Collections.BitSet / Collections.OrderedMap in a dynamic file");
+			a->nativeKind = t;
+			consume(TokenType::LBRACKET, "Expected '[' after '" + t + "'");
+			if (t == "bitset") {
+				a->base = ValueType::LIST;
+				a->sizeExpr = parseExpr();
+				auto b = std::make_shared<TypeSpec>();
+				b->base = ValueType::BOOL;
+				a->args.push_back(b);
+			} else if (t == "ordered_map") {
+				a->base = ValueType::DICT;
+				a->args.push_back(parseTypeSpec(false, true));
+				consume(TokenType::COMMA, "ordered_map[K, V] takes a key type and a value type");
+				a->args.push_back(parseTypeSpec(false, true));
+			} else {
+				a->base = ValueType::LIST;
+				a->args.push_back(parseTypeSpec(false, false));
+				if (t == "stack_array") {
+					consume(TokenType::COMMA, "stack_array[T, N] takes an element type and a size");
+					a->sizeExpr = parseExpr();
+				}
+			}
+			consume(TokenType::RBRACKET, "Expected ']' after the type arguments of " + t);
+			alts.push_back(a);
+			continue;
+		}
 		try {
 			a->base = typeNameToValueType(t, nameTok);
 			if (a->base == ValueType::FIXED)

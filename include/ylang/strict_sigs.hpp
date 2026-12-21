@@ -22,6 +22,16 @@ bool strictJsonFits(TypeP t); // a value of this type is JSON-shaped (assignable
 TypeP tRangeOf(TypeP elem);
 TypeP tAny(const std::string &name = ""); // signature patterns only: "" any value, T K V U W type variables, num, iter, seq, sized
 TypeP tList(TypeP e);
+// native containers (D187, docs/native-types.md): a list / dict type with a tag in `name`, so it is a different interned type from list[T] / dict[K, V]
+TypeP tStack(TypeP e, long long n);	  // stack_array[T, N]
+TypeP tSpan(TypeP e);					  // span[T]
+TypeP tBitset(long long n);				  // bitset[N] (a list of bool underneath)
+TypeP tOrdered(TypeP k, TypeP v);		  // ordered_map[K, V]
+bool isStackArray(TypeP t);
+bool isSpan(TypeP t);
+bool isBitset(TypeP t);
+bool isOrdered(TypeP t);
+long long nativeSize(TypeP t);			  // N of a stack_array / bitset
 TypeP tSet(TypeP e);
 TypeP tVector(TypeP e);
 TypeP tDict(TypeP k, TypeP v);

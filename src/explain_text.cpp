@@ -672,6 +672,139 @@ ymm says: 'square' is private in the module "geometry.ymm"
 How to fix:
 Use a public name of the module, or move the helper above `#public:` in the module if importers should use it.
 )TXT"},
+		{"native-size", R"TXT(The size of a stack_array[T, N] or a bitset[N] is part of its type (the C++ `std::array<T, N>`), so it must be known when the program is written: an integer literal, or a `let const` name, combined with + - * // % and parentheses. A parameter, a variable that changes or `length(xs)` is not a constant. The size is at least 1.
+
+Example:
+    #mode=strict
+    let n: int = 4
+    let a: stack_array[int, n] = [1, 2, 3, 4]
+
+ymm says: the size of stack_array must be a constant integer >= 1
+
+How to fix:
+Write `let const N: int = 4` and `stack_array[int, N]`, or use a list[int] when the size is only known at run time.
+)TXT"},
+		{"native-element", R"TXT(stack_array and span hold plain numbers: int, float, bool, int8 .. uint64, float32, float64. An ordered_map holds int, float, bool, str or fixed-width values and has keys with a total order. Strings, lists, objects and other collections are handle types (the VM shares them), which a block of inline storage cannot hold.
+
+Example:
+    #mode=strict
+    let names: stack_array[str, 3] = ["a", "b", "c"]
+
+ymm says: stack_array holds numbers and bool, not str
+
+How to fix:
+Use list[str] for strings, or a class with fields for a record.
+)TXT"},
+		{"native-index", R"TXT(An index that is a constant (a literal, or a `let const` name) and lies outside a stack_array or a bitset would raise IndexError every time it runs, so strict mode reports it before the program runs. Negative indexes count from the end (-N .. -1) for a stack_array; a bitset index is 0 .. N-1.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let a: stack_array[int, 4] = [1, 2, 3, 4]
+        println(a[4])
+    }
+
+ymm says: the index 4 is outside stack_array[int, 4] (0 .. 3)
+
+How to fix:
+Use an index inside the array, or make the array bigger.
+)TXT"},
+		{"native-operation", R"TXT(A stack_array, bitset, span or ordered_map has a fixed set of operations. A stack_array and a bitset have a fixed size: no append, pop, insert, extend, clear, remove or resize, no `+` or `*` that would make a longer one, and no slice (a slice has a run-time length). A method outside the type's own list is refused. The other list functions take a list: `a.to_list()` makes a copy.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let a: stack_array[int, 4] = [1, 2, 3, 4]
+        a.append(5)
+    }
+
+ymm says: a stack_array has a fixed size: it has no 'append'
+
+How to fix:
+Use list[int] for a container that grows, or `a.to_list()` to work on a copy as a list.
+)TXT"},
+		{"native-too-big", R"TXT(A stack_array or bitset lives inline: in the stack frame of a function, inside an object, or in static storage. A local variable may hold at most 65536 bytes (the program's stack is large but a call chain multiplies the frame), a global or a field at most 16 MiB.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let big: stack_array[int, 100000] = [0] * 100000
+    }
+
+ymm says: stack_array[int, 100000] is 800000 bytes: a local variable may hold at most 65536
+
+How to fix:
+Use a list[int] (it lives on the heap), or make the array a global.
+)TXT"},
+		{"native-key", R"TXT(An ordered_map keeps its keys sorted, so a key type needs a total order: int, float (a nan key raises ValueError), bool, str or a fixed-width number. A tuple does not qualify: y-- compares tuples by their first element only, so two different tuples can be equal keys.
+
+Example:
+    #mode=strict
+    let m: ordered_map[tuple[int, int], int] = {}
+
+ymm says: an ordered_map key needs a total order
+
+How to fix:
+Use dict[tuple[int, int], int] (it hashes) or a str key.
+)TXT"},
+		{"native-collection", R"TXT(Putting a variable in a list, set, dict or tuple shares it (owner's rule), which for a stack_array or bitset would need one heap cell per element and lose the point of the type (inline storage). Version 1 keeps them out of collections.
+
+Example:
+    #mode=strict
+    let rows: list[stack_array[int, 3]] = []
+
+ymm says: a stack_array[int, 3] cannot be an element of a collection
+
+How to fix:
+Use a class with the fields, one flat list[int] indexed 3 * i + k, or a stack_array of plain numbers of a constant size.
+)TXT"},
+		{"native-size-mismatch", R"TXT(A stack_array holds exactly N elements, and a list literal or `[v] * N` written where one is wanted must have N.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let a: stack_array[int, 4] = [1, 2, 3]
+    }
+
+ymm says: this list has 3 elements, stack_array[int, 4] holds exactly 4
+
+How to fix:
+Write all 4 elements, or `[0] * 4` for four equal ones.
+)TXT"},
+		{"span-position", R"TXT(A span[T] is a view of a list or a stack_array that cannot outlive the call: it is only a parameter type, written with the reference mark, `@xs: span[T]` (elements writable, length fixed) or `@const xs: span[T]` (read only). It cannot be a variable, a field, an element type or a result type.
+
+Example:
+    #mode=strict
+    let s: span[int] = [1, 2, 3]
+
+ymm says: span[int] is only a parameter type
+
+How to fix:
+Pass the list or array to a function that takes `@const xs: span[int]`.
+)TXT"},
+		{"span-resize", R"TXT(A function with a span parameter must not resize a list it did not create, directly or through the functions it calls: the view points into the list's storage, and a resize could move it. Reading, writing elements, sorting and reversing are fine; append, pop, insert, extend, clear, remove and assigning a whole list are not.
+
+Example:
+    #mode=strict
+    define function f(@const xs: span[int], @out: list[int]) -> None: { out.append(xs[0]) }
+
+ymm says: 'f' has a span parameter, so it must not resize a list it does not own
+
+How to fix:
+Split it in two: one function that takes the span, one that appends.
+)TXT"},
+		{"span-argument", R"TXT(A span parameter is a reference, so the call writes the reference mark: `f(@xs)` for `@xs: span[T]`, `f(@const xs)` for `@const xs: span[T]`. The argument is a list[T] or a stack_array[T, N] variable (or a span parameter being passed on), not a temporary and not a slice.
+
+Example:
+    #mode=strict
+    define function total(@const xs: span[int]) -> int: { return 0 }
+    define function main() -> None: { println(total([1, 2, 3])) }
+
+ymm says: the argument of a span parameter must be a variable
+
+How to fix:
+Store the list in a variable first and pass `@const xs`.
+)TXT"},
 		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. Generic functions and methods may be overloaded when the VM can tell the overloads apart (different numbers of parameters, or parameters of different kinds: list, dict, str, number, class). They do not have: an overload the VM could not tell apart from a generic (`f[T](x: T)` next to `f(x: str)`), a generic class defined twice, a generic nested function, one function value for several generic functions, an imported generic whose body needs a name only its module has.
 
 Example:

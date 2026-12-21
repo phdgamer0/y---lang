@@ -86,6 +86,25 @@ static TypeP cont(TK k, std::vector<TypeP> a) {
 	return intern(t);
 }
 TypeP tList(TypeP e) { return cont(TK::List, {e}); }
+static TypeP tagged(TK k, std::vector<TypeP> a, const std::string &name) {
+	for (TypeP x : a)
+		if (x->k == TK::Invalid)
+			return tInvalid();
+	SType t;
+	t.k = k;
+	t.args = std::move(a);
+	t.name = name;
+	return intern(t);
+}
+TypeP tStack(TypeP e, long long n) { return tagged(TK::List, {e}, "stack_array:" + std::to_string(n)); }
+TypeP tSpan(TypeP e) { return tagged(TK::List, {e}, "span"); }
+TypeP tBitset(long long n) { return tagged(TK::List, {tBool()}, "bitset:" + std::to_string(n)); }
+TypeP tOrdered(TypeP k, TypeP v) { return tagged(TK::Dict, {k, v}, "ordered"); }
+bool isStackArray(TypeP t) { return t && t->k == TK::List && t->name.compare(0, 12, "stack_array:") == 0; }
+bool isSpan(TypeP t) { return t && t->k == TK::List && t->name == "span"; }
+bool isBitset(TypeP t) { return t && t->k == TK::List && t->name.compare(0, 7, "bitset:") == 0; }
+bool isOrdered(TypeP t) { return t && t->k == TK::Dict && t->name == "ordered"; }
+long long nativeSize(TypeP t) { return t ? atoll(t->name.c_str() + t->name.find(':') + 1) : 0; }
 TypeP tSet(TypeP e) { return cont(TK::Set, {e}); }
 TypeP tVector(TypeP e) { return cont(TK::Vector, {e}); }
 TypeP tDict(TypeP k, TypeP v) { return cont(TK::Dict, {k, v}); }
@@ -241,10 +260,14 @@ std::string SType::str() const {
 	case TK::Json: return "json";
 	case TK::Slice: return "slice";
 	case TK::Range: return args.empty() ? "range" : list("range[");
-	case TK::List: return list("list[");
+	case TK::List:
+		if (name.compare(0, 12, "stack_array:") == 0) return "stack_array[" + args[0]->str() + ", " + name.substr(12) + "]";
+		if (name == "span") return "span[" + args[0]->str() + "]";
+		if (name.compare(0, 7, "bitset:") == 0) return "bitset[" + name.substr(7) + "]";
+		return list("list[");
 	case TK::Set: return list("set[");
 	case TK::Vector: return list("vector[");
-	case TK::Dict: return list("dict[");
+	case TK::Dict: return name == "ordered" ? list("ordered_map[") : list("dict[");
 	case TK::Pair: return list("pair[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
 	case TK::Class:
@@ -334,6 +357,8 @@ bool strictAssignable(TypeP from, TypeP to) {
 	}
 	if (from->k == TK::Int && (to->k == TK::Float || to->k == TK::BigInt))
 		return true;
+	if (isSpan(to) && from->k == TK::List && (from->name.empty() || isStackArray(from) || isSpan(from)) && from->args[0] == to->args[0]) // a list, a stack_array or a span goes where a span is wanted
+		return true;
 	if (from->k == TK::Range && to->k == TK::Range)
 		return to->args.empty() || (!from->args.empty() && from->args[0] == to->args[0]);
 	if (from->k == TK::Class && to->k == TK::Class) {
@@ -420,7 +445,9 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 			return a->isNum() || a->k == TK::Fixed;
 		if (n == "sized")
 			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || a->k == TK::Bytes || a->k == TK::Pair || (a->k == TK::Class && a->name == "file");
-		if (n == "iter" || n == "seq" || n == "cont") {
+ 		if (n == "iter" || n == "seq" || n == "cont") {
+			if (isStackArray(a) || isBitset(a) || isSpan(a) || isOrdered(a)) // the library functions want a list: `a.to_list()` (docs/native-types.md)
+				return false;
 			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
 				return false;
 			if (n == "cont" && a->k != TK::List && a->k != TK::Tuple && a->k != TK::Set && a->k != TK::Range) // `pair(...)` takes containers, not a str or a dict (TypeError in the VM)
@@ -468,6 +495,8 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 	case TK::Pair:
 	case TK::Tuple:
 		if (a->k != p->k)
+			return false;
+		if ((p->k == TK::List || p->k == TK::Dict) && a->name != p->name) // stack_array / span / bitset / ordered_map are not the plain list / dict of a signature
 			return false;
 		if (p->k == TK::Tuple && p->flex) { // tuple[T, ...]: a tuple of any length whose elements all fit T
 			for (TypeP e : a->args)

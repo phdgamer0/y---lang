@@ -535,6 +535,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::LIST: {
 		auto *l = static_cast<ListExpr *>(e);
+		if (isStackArray(e->sty)) return stackLit(l);
 		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
 			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
 			K k = kindOf(e->sty);
@@ -1297,6 +1298,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 }
 
 Em Emitter::binExpr(BinExpr *b) {
+	if (b->sty && isStackArray(b->sty) && b->op == TokenType::STAR && b->left && b->left->type == ExprType::LIST) return stackRep(b); // `[v] * N` (D187)
 	// S23: an operand written `@a` is the value of a (scalar variable): `@a + 1`, `-@a`, `@a === 1`
 	for (Expr **opd : {&b->left, &b->right})
 		if (*opd && (*opd)->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(*opd)->mode == CopyMode::REF) {

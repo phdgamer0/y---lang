@@ -2024,6 +2024,8 @@ template <class S> inline Lst<S> deep(const Lst<S> &v, DMemo &m) { return Lst<S>
 template <class S> inline V vof(const Lst<S> &x) { return vof(static_cast<const std::vector<S> &>(x)); }
 } // namespace ys
 
+#include "strict_native_rt.hpp" // stack_array / span / bitset / ordered_map (D187)
+
 // ---------------------------------------------------------------------------------------------------- FFI (docs/ffi.md): extern functions are called directly
 namespace ys {
 namespace ffi_rt {

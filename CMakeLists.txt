@@ -162,6 +162,7 @@ set(CORE_SOURCES
     src/strict_expr.cpp
     src/strict_calls.cpp
     src/strict_narrow.cpp
+    src/strict_native.cpp
     src/strict_generic.cpp
     src/strict_conc.cpp
     src/strict_rt.cpp
@@ -173,6 +174,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_expr.cpp
     src/transpiler/strict_emit_calls.cpp
     src/transpiler/strict_emit_conc.cpp
+    src/transpiler/strict_emit_containers.cpp
     src/explain.cpp
     src/explain_text.cpp
     src/lexer.cpp

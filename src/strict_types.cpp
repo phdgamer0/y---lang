@@ -183,6 +183,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		}
 		return tUnion(alts);
 	}
+	if (!s->nativeKind.empty())
+		return nativeSpec(s, line, col, what);
 	switch (s->base) {
 	case ValueType::LIST:
 	case ValueType::SET:
@@ -192,6 +194,12 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		std::vector<TypeP> el;
 		for (auto &a : s->args)
 			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
+		for (TypeP x : el)
+			if (isStackArray(x) || isBitset(x)) {
+				err("native-collection", "a " + x->str() + " cannot be an element of a collection: version 1 keeps stack_array and bitset out of list, set, dict and tuple (the sharing rule would need a heap cell per element)", line, col, "", "in the type of " + what)
+					.helps.push_back("use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers");
+				return tInvalid();
+			}
 		TypeP e = tUnion(el);
 		return s->base == ValueType::LIST ? tList(e) : s->base == ValueType::SET ? tSet(e) : tVector(e);
 	}
@@ -1466,6 +1474,19 @@ void StrictTc::checkLet(LetStmt *l) {
 	} else
 		t = tInvalid();
 	l->sty = t;
+	if (!field) { // a local `let const N = 4` can size a stack_array too; a plain `let N` of the same name hides it
+		long long cv;
+		if (l->isConst && l->value && foldInt(l->value, cv))
+			constInts[nm] = cv;
+		else
+			constInts.erase(nm);
+		bool local = !(fn.name.empty() && scopes.size() == 1);
+		if (local && (isStackArray(t) || isBitset(t))) {
+			long long bytes = isBitset(t) ? (nativeSize(t) + 7) / 8 : nativeSize(t) * (t->args[0]->k == TK::Fixed ? std::max(1, fwBits(fwFromName(t->args[0]->name)) / 8) : t->args[0]->k == TK::Bool ? 1 : 8);
+			if (bytes > 65536)
+				err("native-too-big", t->str() + " is " + std::to_string(bytes) + " bytes: a local variable may hold at most 65536 (a global or a field up to 16 MiB; or use list[T])", l->line, l->col, nm, "too big for the stack");
+		}
+	}
 	VarInfo vi;
 	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 	vi.type = t;
@@ -2554,6 +2575,14 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 	}
 	scopes.clear();
 	narrows.clear();
+	constInts.clear();
+	for (Stmt *st : prog) // `let const N = 4` at the top level: the names a stack_array / bitset size may use (docs/native-types.md)
+		if (st && st->type == StmtType::LET) {
+			auto *l = static_cast<LetStmt *>(st);
+			long long v;
+			if (l->isConst && l->value && foldInt(l->value, v))
+				constInts[l->name] = v;
+		}
 	push();
 	collect(prog);
 	// global functions, classes and built-ins are looked up by name

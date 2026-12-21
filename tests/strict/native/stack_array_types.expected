@@ -1,0 +1,9 @@
+[1.5, 2.5, 3.5] [true, false, true, false] [1, 2, 250, 4] [-5, 0, 32767] [0.5, 0.25] [1, 2]
+[true, true, true, false] [6, 2, 250, 4] [0.5, 0.75] 4
+[0, 0, 0, 0, 255] true true
+overflow: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
+7.5
+3
+[2.5, 2.5, 2.5, 2.5]
+Program finished successfully in X seconds with code 0
+rc=0

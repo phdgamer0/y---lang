@@ -1,0 +1,25 @@
+#mode=strict
+let const N: int = 4
+let n: int = 4
+
+define function takes_list(xs: list[int]) -> None: { println(xs) }
+
+define function main() -> None: {
+   let a: stack_array[int, 4] = [1, 2, 3]
+   let b: stack_array[int, n] = [1, 2, 3, 4]
+   let c: stack_array[int, 0] = [1]
+   let d: stack_array[str, 2] = ["a", "b"]
+   let e: stack_array[int, N] = [0] * 5
+   let f: stack_array[int, N] = [1, 2, 3, 4]
+   f[4] = 1
+   f[-5] = 1
+   f.append(5)
+   let g: stack_array[int, 4] = f + f
+   let h: list[int] = f
+   takes_list(f)
+   let s: list[int] = f[1:3]
+   let big: stack_array[int, 100000] = [0] * 100000
+   let nested: list[stack_array[int, 4]] = [f]
+   f.nothing()
+   f[0] = 1.5
+}

@@ -229,6 +229,16 @@ struct StrictTc {
 	TypeP binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool inplace = false);
 	TypeP magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace);
 	TypeP list(ListExpr *e, TypeP expected);
+	// ---- native containers (src/strict_native.cpp)
+	std::map<std::string, long long> constInts; // `let const N = 4` names with a constant integer value: the size of a stack_array / bitset
+	bool foldInt(Expr *e, long long &out);
+	TypeP nativeSpec(const TypeSpec *s, int line, int col, const std::string &what);
+	TypeP stackLiteral(ListExpr *e, TypeP expected);
+	TypeP stackRepeat(BinExpr *b, TypeP expected);
+	void stackIndexCheck(IndexExpr *e, TypeP base);
+	TypeP stackMethod(MethodCallExpr *m, TypeP recv);
+	TypeP bitsetMethod(MethodCallExpr *m, TypeP recv);
+	TypeP orderedMethod(MethodCallExpr *m, TypeP recv);
 	TypeP setLit(SetExpr *e, TypeP expected);
 	TypeP dictLit(DictExpr *e, TypeP expected);
 	TypeP tupleLit(TupleExpr *e, TypeP expected);

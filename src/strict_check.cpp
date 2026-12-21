@@ -69,6 +69,17 @@ const std::vector<LintInfo> &strictTable() {
 		{"module-main", "a `main()` in a `#module` file: a module is imported, a program has the main"},
 		{"module-name", "`#module name` where the name is not the file name"},
 		{"private-name", "a name under `#private:` of a module used by a file that imports it"},
+		{"native-size", "the size of a stack_array or bitset that is not a constant integer >= 1"},
+		{"native-element", "an element, key or value type a native container (stack_array, span, ordered_map) does not hold"},
+		{"native-index", "a constant index outside a stack_array or bitset"},
+		{"native-operation", "an operation a native container does not have (a resize, a slice, a concatenation, a method outside its set)"},
+		{"native-too-big", "a stack_array or bitset bigger than the limit (16 MiB; 64 KiB for a local variable)"},
+		{"native-key", "an ordered_map key type that has no total order (a tuple, a list, an object)"},
+		{"native-collection", "a stack_array or bitset put in a list, set, dict, tuple or ordered_map (version 1 keeps them out of collections)"},
+		{"native-size-mismatch", "a literal whose length is not the size of the stack_array it initialises"},
+		{"span-position", "a span[T] anywhere but a parameter type"},
+		{"span-resize", "a function with a span parameter that resizes a list it did not create (directly or through calls)"},
+		{"span-argument", "a span parameter called without `@` / `@const` at the call, or with a slice or a temporary"},
 	};
 	return table;
 }
