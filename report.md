@@ -2483,20 +2483,60 @@ Chapter 17 (concurrency): every sentence that says native tasks run on one worke
 
 ## Concurrency 1.3 (D181)
 
-- Branch `conc/v13` (from 40dc3cfe), library repo `y-lib-httplib` dev and main (Socket 0.2.0). User text: `docs/concurrency.md` "Concurrency 1.3"; open items: `docs/longtail.md` "Concurrency 1.3".
-- **Done:** detached tasks (`spawn detached<<f(x)>>` and the capture-list block form; VM and native strict; tests `detached_dynamic`, `native/detached_basic`, native_rt `detached`); library wait hook `concWaitFdFor` / `concCanYield`; `SocketError` (E-code -3300500, child of IOError, errno in `e.code`); Socket library: yields in tasks, helper-thread DNS, `read` / `read_line` / `write` / `accept(timeout)`, `connect_tls`, `is_tls`; the strictify hint and line number in the VM-only `ymm -t` refusal; `--workers N` accepted by the VM (one worker, note on stderr); fix of the shared-error race (`ys::clone_error`, native_rt `error_shared`).
-- **Not done:** VM multi-worker (flag only), Windows native tasks (no mingw here, no CI job added), worker performance items, parallel Task.each/map/fold, the "items is deeply copied" note (the strict checker has no warning channel), FFI pinning (trivially true). New S-codes: none. New E-code: SocketError.
-- **Checks run:** tests/concurrency (57 pass), native lane for the new programs (same as VM, 4 workers same lines), tests/native_rt plain, library tests socket, sockets, socket_io, server, upload pass on vm, ymc and native (http and tls fail before and after my change: the sibling liby-crypto build is stale against the headers), library tests/vmonly.sh ok. **Not run:** tests/run.sh, tests/strict, strict manifests, checks_for_change, tsan / asan / portable / stress, perf before/after (no VM hot-path file changed: vm.cpp, compiler, objects untouched).
+- Branch `conc/v13` (from 40dc3cfe), library repo `y-lib-httplib` dev and main (Socket 0.2.0). User text: `docs/concurrency.md` "Concurrency 1.3"; open items: `docs/longtail.md` "Concurrency 1.3"; worker design and numbers: `docs/concurrency-workers.md` section 11.
+- **Done, first session:** detached tasks (`spawn detached<<f(x)>>`, VM and native strict); library wait hook `concWaitFdFor` / `concCanYield`; `SocketError` (E-code -3300500, child of IOError, errno in `e.code`); Socket library 0.2.0 (yields in tasks, helper-thread DNS, `read` / `read_line` / `write` / `accept(timeout)`, `connect_tls`, `is_tls`); the strictify hint and line number in the VM-only `ymm -t` refusal; `--workers N` accepted by the VM (one worker, note on stderr); the shared-error race fix (`ys::clone_error`).
+- **Done, second session (this one):**
+  1. The checks the first session skipped were run; two real failures were found and fixed: TSan and ASan both failed `tests/native_rt/run.sh ... strict error_shared` on the branch as it was (every joiner of one task re-recorded the outcome: a race on `err`; a joiner's `wait_on` pointer outlived the joined task's `Info`: a use after free in the deadlock search). Fixed in `src/strict_task_rt.cpp`.
+  2. Native worker placement and stealing (`src/task_rt.cpp`): child starts on its parent's worker, steal age 10 ms, kick of idle workers at preemption turns, a worker that spawned a batch does not start the batch itself for up to 200 ms. Numbers below.
+  3. Parallel native `Task.each/map/fold` (chunks, one per worker, for lambdas with no captures): 4.80x on 12 workers.
+  4. W0049 `copied-task-items`: the typed warning channel of the strict checker (`StrictOptions::warnings`).
+  5. Windows native tasks: fibers backend + CI job, **untested until CI is green**.
+  6. VM multi-worker: **not built** (see Not done).
+- **Not done:** VM multi-worker (`--workers N` stays accepted and ignored: nothing of the atomic counts or of the open VM rows was changed; a part would not be safe); per-object channel/mutex locks and a same-worker channel fast path (not built, reasons in `docs/concurrency-workers.md` section 11); the goal "no worse than 1 worker" for `pipeline` (0.90x), `mutex_contention` (0.50x), `spawn_only` (0.91x); parallel `Task.each/map/fold` for functions that capture something; Windows pipes / console in `wait_fd`; FFI pinning (trivially true).
+- **Codes added:** W0049 `copied-task-items` (appended to `lintTable()` in `src/explain.cpp`, text in `src/explain_text.cpp`; the other two agents (D179, D180) also append W / S codes: renumber on merge if they took W0049). No new S-code, no new E-code in this session (SocketError was the first session's).
+- **Tests added:** `tests/warn_task_items` (W0049), `tests/strict/native/task_map_parallel` (parallel Task.map / fold / each, an element that raises, same output as the VM), `tests/native_rt/bench/par_each_map.ymm`, the Windows variant of `t_fd` in `tests/native_rt/test_native_rt.cpp`, a Windows mode in `tests/native_rt/run.sh`.
+
+### Checks (run 2026-12-21 on branch `conc/v13`, binary built in /tmp/b_c13b, 2 jobs)
+
+| check | result |
+|---|---|
+| `tests/run.sh` | 376 passed, 0 failed |
+| `tests/strict/run.sh` | 292 passed, 0 failed |
+| `tests/concurrency/run.sh` | 57 passed, 0 failed |
+| `tests/concurrency/native.sh` | 43 same as the VM, 0 differ, 7 refused; parallel lane (4 workers) 42 same, 1 schedule-dependent (`deadlock_lock`); was 39 same before the placement change |
+| `scripts/strict_manifest_native.py` | 4041 rows, 0 changed, 0 problems |
+| `scripts/strict_examples_check.py -j 2 --all` | 4041 rows checked, 0 verification failures |
+| `scripts/checks_for_change.sh 40dc3cfe` | exit 0 (vm, checker, native, strict tests chosen: corpus, fuzz, strict native lanes) |
+| `tests/native_rt/run.sh` plain / portable / tsan / asan / arm64 | all pass (arm64 assemble check only) |
+| `tests/native_rt/stress.sh` plain 3 rounds, tsan 2, asan 2 (x 5 worker counts) | 48 programs clean each, 0 failed, 8 skipped |
+| VM perf, tests/bench, base against branch | 0.86x to 1.05x, noise (no VM file changed) |
+
+On the branch as the first session left it (HEAD 2c9619bd, same checks on an unmodified copy of its sources): `tests/native_rt/run.sh tsan` and `asan` FAILED (`strict error_shared`, see Done 1); plain and portable passed. The other checks were first run on the final tree, not on 2c9619bd, because the first attempt shared a worktree whose headers were being edited; the one clean baseline run of `tests/run.sh` and the strict suites with the 2c9619bd binary (installed layout) showed only layout failures of the harness, not code failures.
+
+### Performance
+
+VM (tests/bench, best of 5 wall seconds, HEAD 2c9619bd build against this branch; no VM file was changed, only the strict checker, the native runtime and `yrun.cpp`): all 17 programs between 0.86x and 1.05x of the base, the machine at load average 4 to 10 (noise: loop_while 0.86, general_loop 1.05).
+Native runtime, `tests/native_rt/bench.sh` (1 worker against 12 workers, best of 3, machine shared and loaded, so speedups are lower bounds):
+
+| program | 1 worker | 12 workers before (D177) | 12 workers now | speedup now (before) |
+|---|---|---|---|---|
+| par_map | 1.11 s | 0.233 s | 0.268 s | 4.15x (4.40x) |
+| par_each_map | 0.84 s | no parallel version | 0.174 s | 4.80x |
+| pipeline | 0.172 s | 0.279 s | 0.191 s | 0.90x (0.58x) |
+| mutex_contention | 0.007 s | 0.244 s | 0.013 s | 0.50x (0.02x) |
+| spawn_only | 2.17 s | 2.455 s | 2.39 s | 0.91x (0.83x) |
+| no_spawn | 0.065 s | 0.062 s | 0.065 s | 1.00x |
 
 ### Decided overnight, owner to review
 
-1. `spawn detached<<...>>` also takes the capture-list block form; no `at low` for it. Detached tasks are children of nobody; only the end of main cancels them. Errors print as `error in detached task N: Type: message`.
-2. Per-call timeouts are positional `timeout?` arguments on the new methods, not `timeout:` keywords.
-3. `SocketError.code` is errno (the getaddrinfo code for DNS, 0 for TLS without an errno). Timeouts stay TimeoutError.
-4. `Socket.select` yields by polling in 2 ms steps. The library is not ABI-bumped: an old ymm with the new library fails when the new function is called.
-5. The http and tls library tests could not be checked (stale liby-crypto).
-6. `--workers N` in the VM is accepted and ignored with a stderr note.
+1. **Placement policy.** Spawn puts the child on the parent's worker. Idle workers steal tasks that waited unstarted for 10 ms (`YS_STEAL_US`); a busy worker does not start a fresh task while it has a started one, for up to 200 ms (`YS_LOCAL_US`). Chosen because it is the only policy that kept `par_map` at 4x while taking tiny-task, pipeline and mutex programs close to one worker. Price: a fresh task behind a CPU-bound started task on a busy worker may start up to 200 ms late; a batch of short CPU tasks spreads only after 10 ms. Both are environment knobs; say if 200 ms is too much (50 ms halves the par_map speedup on a loaded machine).
+2. **Parallel `Task.each/map/fold` only for lambdas without captures** (and trivially copyable closures): closures that capture handles or values would be copied in several workers and share non-atomic reference counts. Such calls keep the plain loop (same output). `fold` now calls its combine function when it runs in chunks (associative, `init` the identity: the documented contract).
+3. **W0049 is a warning, not an error, and is produced by the typed pass only** (through `StrictOptions::warnings`, so `ymm lint` and the other callers of `strictCheckAll` do not see it). In `--release` it is an error like every warning. It fires for list / set / dict `items` with non-scalar elements that are not a `let const` variable.
+4. **Windows backend uses `CreateFiberEx` stacks** (the OS gives each fiber a guard page and grows it) instead of the runtime's VirtualAlloc pool, a vectored handler for `EXCEPTION_STACK_OVERFLOW`, `WSAPoll` + a loopback socket pair for waits and the nudge (sockets only), MinGW only, behind `-DYLANG_WIN_FIBERS=ON` (default OFF) and `-DYS_WIN_FIBERS` in the headers; `ymm -t` on Windows refuses concurrency unless it was compiled with it. IOCP was not chosen: WSAPoll maps one to one onto the existing poll(2) path.
+5. **VM multi-worker not started.** A correct, tested subset is not possible: a second VM thread needs the atomic counts, all the cache rows and the interpreter globals at once. The flag stays accepted and ignored. What is left, in order, is in `docs/longtail.md`.
+6. **Per-object locks not built**; after the placement change the remaining overhead is the uncontended global lock (about 40 ns per operation), which per-object locks would not remove from a channel operation (it still takes the channel's own lock).
+7. First-session decisions stay as listed in git history: `spawn detached<<...>>` takes the capture-list form, no `at low` for it; per-call timeouts are positional; `SocketError.code` is errno; `Socket.select` polls in 2 ms steps while it yields; the http and tls library tests could not be checked (stale liby-crypto); `--workers N` in the VM prints a note and runs one worker.
 
 ### Book places
 
-Chapter 17: detached tasks; sentences that say there is one worker. Chapter 14.12 (Socket): tasks, read_line, TLS, SocketError.
+Chapter 17: detached tasks; the sentences that say there is one worker; native placement (a child starts on its parent's worker; parallel `Task.map/fold` for capture-free lambdas); W0049 next to `Task.each/map/fold`; Windows native tasks (experimental). Chapter 14.12 (Socket): tasks, read_line, TLS, SocketError. The W-code table appendix (W0049).
