@@ -2875,3 +2875,14 @@ Codes: none added.
 | `scripts/strict_sanitize.py` on the 2 new native tests | clean 2 |
 | `YMM_JOBS=2 scripts/checks_for_change.sh 6d813ac0` | first run found the W0044 side effects above (fixed); strict native all, fuzz (5 x 60), corpus: no new failure; not re-run end to end after the fixes (about 2 hours), the lanes that failed were re-run singly |
 | VM perf | not measured: no VM hot path changed (checker, linter, emitter, `yrun.cpp` fallback only) |
+
+## CI fixes (D193)
+
+Round 1 (runs 50864862080 Portability, 50864862267 MSVC on 28fb6ac5):
+| Job | Cause | Fix |
+|---|---|---|
+| ymm on windows-msvc, windows-msvc native (preview), windows-msys2 | `src/stdlib/stdlib2.cpp` (Windows Process.Child): `TRUE` undeclared (the token enum shadows/undefs the Win32 macro) | pass `1` for the BOOL fields |
+| ymm on macos | `src/task_rt.cpp`: `<ucontext.h>` needs `_XOPEN_SOURCE`; `__cxa_get_globals` not declared by the SDK cxxabi.h | on `__APPLE__` define `_XOPEN_SOURCE 600` + `_DARWIN_C_SOURCE` before includes; declare `__cxa_get_globals` |
+| windows-tasks.yml | only ran on main, `ci/**`, `conc/**` pushes, so never ran on feature-transpiler | added `feature-transpiler` to push branches |
+
+Later rounds: see below if present.

@@ -1,9 +1,16 @@
 // Native task runtime: see include/ylang/task_rt.hpp. Where there are no native tasks (task_platform.hpp) this file is empty.
+#ifdef __APPLE__
+#define _XOPEN_SOURCE 600 // <ucontext.h> refuses to compile without it
+#define _DARWIN_C_SOURCE 1 // ... and this keeps the rest of the BSD/macOS API (MAP_ANON, ...) visible
+#endif
 #include "task_platform.hpp"
 #ifdef YS_NATIVE_TASKS
 #include "task_rt.hpp"
 
 #include <cxxabi.h>
+#ifdef __APPLE__
+namespace __cxxabiv1 { extern "C" void *__cxa_get_globals() noexcept; } // libc++abi exports it, the SDK header does not declare it
+#endif
 #include <errno.h>
 #include <signal.h>
 #include <time.h>

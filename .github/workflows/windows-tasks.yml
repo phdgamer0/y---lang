@@ -4,7 +4,7 @@ name: Windows native tasks
 # Written without a Windows machine: this job is its first test. Until it is green the backend is experimental and off by default (cmake -DYLANG_WIN_FIBERS=ON).
 on:
   push:
-    branches: [ main, 'ci/**', 'conc/**' ]
+    branches: [ main, feature-transpiler, 'ci/**', 'conc/**' ]
   pull_request:
     paths:
       - 'src/task_rt.cpp'

@@ -327,7 +327,7 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 	auto start = std::chrono::steady_clock::now();
 	auto elapsed = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
 #ifdef _WIN32
-	SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+	SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, 1};
 	HANDLE inR, inW, outR, outW, errR, errW;
 	CreatePipe(&inR, &inW, &sa, 0);
 	CreatePipe(&outR, &outW, &sa, 0);
@@ -366,7 +366,7 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 	si.hStdOutput = outW;
 	si.hStdError = errW;
 	PROCESS_INFORMATION pi{};
-	BOOL ok = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, TRUE, 0, env.empty() ? nullptr : &envBlock[0], cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
+	BOOL ok = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, 1, 0, env.empty() ? nullptr : &envBlock[0], cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
 	CloseHandle(inR); CloseHandle(outW); CloseHandle(errW);
 	if (!ok) {
 		CloseHandle(inW); CloseHandle(outR); CloseHandle(errR);
@@ -697,7 +697,7 @@ void Interpreter::registerStdlib2Modules() {
 			string exe = ylt::ProcessWhich(argv[0]);
 			if (exe.empty()) fail("FileNotFoundError", "Process.spawn: program not found: '" + argv[0] + "'", l, c);
 #ifdef _WIN32
-			SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+			SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, 1};
 			HANDLE inR = nullptr, inW = nullptr, outR = nullptr, outW = nullptr, errR = nullptr, errW = nullptr;
 			auto closeAll = [&] { for (HANDLE h : {inR, inW, outR, outW, errR, errW}) if (h) CloseHandle(h); };
 			if (!CreatePipe(&inR, &inW, &sa, 65536) || !CreatePipe(&outR, &outW, &sa, 65536) || !CreatePipe(&errR, &errW, &sa, 65536)) {
@@ -716,7 +716,7 @@ void Interpreter::registerStdlib2Modules() {
 			si.hStdOutput = outW;
 			si.hStdError = errW;
 			PROCESS_INFORMATION pi{};
-			BOOL ok = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, TRUE, 0, env.empty() ? nullptr : &envBlock[0], cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
+			BOOL ok = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, 1, 0, env.empty() ? nullptr : &envBlock[0], cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
 			CloseHandle(inR); CloseHandle(outW); CloseHandle(errW);
 			if (!ok) {
 				CloseHandle(inW); CloseHandle(outR); CloseHandle(errR);
