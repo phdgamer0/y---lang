@@ -205,6 +205,7 @@ struct FnInfo {
 	bool retFldElem = false; // ... and some return is an element of a field list: the reference is only as good as the list (not resized while the binding is used)
 	bool retGlob = false; // a function that hands back a global variable by C++ reference (a global never dies; `g = [7]` assigns in place, so a binding sees it)
 	bool retRef = false; // S23: the function hands back one of its reference parameters: the C++ function returns it by reference
+	bool refTwin = false; // generics v5.1 (5a for methods): a method of a generic class instance that hands back a field of `this` (`return self.value`): a second C++ method `<name>__ref` returns it by reference (an in-place method, an index base or a store target works on the field itself, as on the VM)
 	bool cellTwin = false; // generics v5 (5a): an instance whose result the VM shares with a list (`return xs[0]`): a second C++ function `<name>__cell` returns the element cell (ys::Cp<T>)
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
@@ -410,31 +411,45 @@ public:
 	// the very string or list of a list (`return xs[0]`) would then be shared there by the VM. A result that is only passed on, printed or combined is a copy.
 	std::set<std::string> riskyResults;
 	bool twinShared(Expr *rv);
-	// the call expression `e` when it calls a function that has a cell twin
-	CallExpr *twinCallOf(Expr *e) {
-		if (!e || e->type != ExprType::CALL || !e->res || e->res->kind != Resolved::UserFunction) return nullptr;
+	// the call (a function call or a method call) `e` when it calls a function or method that has a cell twin (cellOnly) or any twin (a cell or a reference twin)
+	Expr *twinCallOf(Expr *e, bool cellOnly = true) {
+		if (!e || !e->res) return nullptr;
+		if (e->type == ExprType::CALL ? e->res->kind != Resolved::UserFunction : !(e->type == ExprType::METHOD_CALL && e->res->kind == Resolved::Method)) return nullptr;
 		auto it = fns.find(e->res->decl);
-		return it != fns.end() && it->second.cellTwin ? static_cast<CallExpr *>(e) : nullptr;
+		if (it == fns.end()) return nullptr;
+		return it->second.cellTwin || (!cellOnly && it->second.refTwin) ? e : nullptr;
 	}
-	std::string twinCell(CallExpr *c);
-	// `body` emits an expression whose receiver / base is the twin call held in `slot`: the call is made once, its cell is held for the expression and the receiver is a name for the element itself
+	// a position that takes a cell: a twin call, or `a if c else b` / `a and b` / `a or b` with such a call in it (the VM hands back the chosen operand itself)
+	bool cellShape(Expr *e, bool cellOnly = true) {
+		if (!e) return false;
+		if (twinCallOf(e, cellOnly)) return true;
+		if (e->type == ExprType::TERNARY) return cellShape(static_cast<TernaryExpr *>(e)->trueBranch, cellOnly) || cellShape(static_cast<TernaryExpr *>(e)->falseBranch, cellOnly);
+		if (e->type == ExprType::BINARY) { auto *b = static_cast<BinExpr *>(e); return (b->op == TokenType::AND || b->op == TokenType::OR) && b->left && !b->bar && (cellShape(b->left, cellOnly) || cellShape(b->right, cellOnly)); }
+		return false;
+	}
+	std::string twinCell(Expr *c);
+	// the C++ that binds the shared object of `e` (a twin call or a shape with one) to the reference `vc`: a cell version holds the cell, a reference version the field itself
+	std::string twinBind(Expr *e, const std::string &vc);
+	// `body` emits an expression whose receiver / base is the twin call (or shape) held in `slot`: the call is made once, its object is held for the expression and the receiver is a name for it
 	template <class F> Em withTwinRecv(Expr *&slot, F body) {
-		CallExpr *tc = twinCallOf(slot);
-		if (!tc) return body();
-		std::string cell = twinCell(tc), cn = tmp(), nm = "__tw" + std::to_string(++uniq);
-		K tk = kindOf(tc->sty);
-		if (!(isList(tk) || tk == K::G || tk == K::S)) unsup("a generic call whose result the VM shares, of this type", tc->line, tc->col);
+		Expr *tc = twinCallOf(slot, false);
+		if (!tc && !cellShape(slot)) return body();
+		Expr *tcx = slot;
+		K tk = kindOf(tcx->sty);
+		if (!(isList(tk) || tk == K::G || tk == K::S)) unsup("a generic call whose result the VM shares, of this type", tcx->line, tcx->col);
+		std::string nm = "__tw" + std::to_string(++uniq);
 		push();
-		std::string vc = declare(nm, tk, false, tc->line, tc->col, tc->sty).cpp;
+		std::string vc = declare(nm, tk, false, tcx->line, tcx->col, tcx->sty).cpp;
+		std::string bind = twinBind(tcx, vc);
 		auto *v = new VarExpr(nm);
-		v->sty = tc->sty; v->line = tc->line; v->col = tc->col;
+		v->sty = tcx->sty; v->line = tcx->line; v->col = tcx->col;
 		Expr *saved = slot;
 		slot = v;
 		Em r;
 		try { r = body(); } catch (...) { slot = saved; pop(); throw; }
 		slot = saved;
 		pop();
-		r.c = "\001 auto " + cn + " = " + cell + "; auto &" + vc + " = *" + cn + "; " + r.c + "; })";
+		r.c = "\001 " + bind + r.c + "; })";
 		return r;
 	}
 	std::set<const Expr *> twinOk; // twin calls whose position keeps no sharing (a value copy is what the VM gives there too)
@@ -605,10 +620,13 @@ public:
 	}
 	std::vector<std::string> appendsOf(const std::vector<Stmt *> &body);
 	bool cellMode = false; // generics v5 (5a): emitting the `__cell` twin of an instance (it returns the element cell)
+	bool shapeAny = false; // handle() of a `?:` / `and` / `or` whose branches are shared elements (not only twin calls): set while a cell twin returns one
+	bool refMode = false; // generics v5.1: emitting the `__ref` twin of a method (it returns the field of `this` by reference)
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
 	void emitFunc(FnInfo &fi) {
 		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
-		if (fi.cellTwin && !cellMode && !fi.cls) { emitFunc0(fi); cellMode = true; try { emitFunc0(fi); } catch (...) { cellMode = false; throw; } cellMode = false; return; }
+		if (fi.cellTwin && !cellMode && !refMode) { emitFunc0(fi); cellMode = true; try { emitFunc0(fi); } catch (...) { cellMode = false; throw; } cellMode = false; return; }
+		if (fi.refTwin && !cellMode && !refMode) { emitFunc0(fi); refMode = true; try { emitFunc0(fi); } catch (...) { refMode = false; throw; } refMode = false; return; }
 		emitFunc0(fi);
 	}
 	void emitFunc0(FnInfo &fi);

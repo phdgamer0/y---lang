@@ -1,0 +1,42 @@
+#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(v: T) -> object: { let self.value: T = v }
+      define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+define class Holder[T]: {
+   #public:
+      define function __construct__(v: T) -> object: { let self.items: list[T] = [v, v] }
+      define function first() -> T: { return self.items[0] }
+      define function nth(const i: int) -> T: { return self.items[i] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Box[list[int]]([1, 2])
+   b.get().append(3)
+   println(b.get())
+   b.get()[0] = 9
+   println(b.get())
+   let h := Holder[list[int]]([5])
+   h.first().append(6)
+   h.nth(1).append(7)
+   println(h.first(), h.nth(1))
+   let l := [h.first(), [0]]
+   l[0].append(8)
+   println(h.first(), l)
+   let hh := Holder[list[int]]([1])
+   let dd: dict[str, list[int]] = {"k": hh.first()}
+   dd["k"].append(2)
+   let pp := hh.first() if true else hh.nth(1)
+   pp.append(77)
+   (hh.first() or hh.nth(1)).append(3)
+   println(hh.first(), dd, pp)
+   h.nth(1)[0] = 100
+   println(h.first())
+   let hs := Holder[str]("ab ")
+   hs.nth(0).upper()
+   println(hs.first())
+}

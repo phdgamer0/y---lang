@@ -451,6 +451,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::TERNARY: {
 		auto *t = static_cast<TernaryExpr *>(e);
+		if ((isList(kindOf(e->sty)) || kindOf(e->sty) == K::G || kindOf(e->sty) == K::S) && cellShape(e, false)) return Em{"(*" + handle(e, e->sty) + ")", kindOf(e->sty), false, e->sty}; // generics v5.1: a copy of the branch taken
 		Em a = ex(t->trueBranch), b = ex(t->falseBranch);
 		K k = kindOf(e->sty);
 		if (k == K::X && e->sty && e->sty->k == TK::Union && e->sty->args.size() == 2 && ((e->sty->args[0]->k == TK::Int && e->sty->args[1]->k == TK::BigInt) || (e->sty->args[0]->k == TK::BigInt && e->sty->args[1]->k == TK::Int)) && a.k == K::I && b.k == K::I) {
@@ -702,12 +703,15 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		std::string rev;
 		size_t n = 0;
 		for (auto &kv : dl->items) {
-			Em k = ex(kv.first), v = ex(kv.second);
+			bool cellV = dictCell(e->sty->args[1]) && !objKey(e->sty->args[0]) && cellShape(kv.second, false); // generics v5.1: the value is taken as a cell below
+			Em k = ex(kv.first), v = cellV ? Em() : ex(kv.second);
 			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
 			std::string tk = r + "k" + std::to_string(n), tv = r + "v" + std::to_string(n);
 			if (objKey(e->sty->args[0])) { if (!k.ty || cppT(k.ty) != cppT(e->sty->args[0])) unsup("dict keyed by objects built from another class", e->line, e->col); s += " " + cppKey(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";"; rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));"; n++; continue; }
 			if (dictCell(e->sty->args[1])) {
-				if (kv.second->type == ExprType::VAR && e->sty->args[1]->k == TK::List) { // 8H: the variable's own cell (it is boxed: computeBoxed)
+				if (cellShape(kv.second, false)) { // generics v5.1: a generic call whose result the VM shares is the dict's very list
+					s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = " + handle(kv.second, e->sty->args[1]) + ";";
+				} else if (kv.second->type == ExprType::VAR && e->sty->args[1]->k == TK::List) { // 8H: the variable's own cell (it is boxed: computeBoxed)
 					s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = " + handle(kv.second, e->sty->args[1]) + ";";
 				} else {
 				if (!(kv.second->type == ExprType::LIST || kv.second->type == ExprType::DICT || kv.second->type == ExprType::COMPREHENSION)) unsup("dict literal whose list or dict value is not a fresh list or dict (the VM shares it)", e->line, e->col);
@@ -1142,12 +1146,26 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 		if (o->mode == CopyMode::REF) unsup("reference expression", x->line, x->col);
 		return "ys::mkc<" + T + ">(" + ex(x).c + ")";
 	}
-	case ExprType::TERNARY: unsup("conditional in a list element", x->line, x->col);
+	case ExprType::TERNARY: {
+		if (!shapeAny && !cellShape(x, false)) unsup("conditional in a list element", x->line, x->col);
+		auto *t = static_cast<TernaryExpr *>(x); // generics v5.1: `[a if c else b]` with a generic call whose result the VM shares: the element is the cell of the branch taken
+		return "(" + condOf(t->condition) + " ? " + handle(t->trueBranch, et) + " : " + handle(t->falseBranch, et) + ")";
+	}
 	case ExprType::GET: if (x->res && (x->res->kind == Resolved::BoundMethod || x->res->kind == Resolved::UnboundMethod || x->res->kind == Resolved::ModuleFunction)) break; // a function value: the list takes a copy
 		unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}
-	if (CallExpr *tc = twinCallOf(x)) { // generics v5 (5a): the instance hands back the very cell the VM would share
+	if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR) && (shapeAny || cellShape(x, false)) && !static_cast<BinExpr *>(x)->bar) {
+		// generics v5.1: `a and b` / `a or b` yield one of the operands itself: the cell of the one taken (the left operand is evaluated once)
+		auto *b = static_cast<BinExpr *>(x);
+		std::string t = tmp();
+		Em lt{"(*" + t + ")", kindOf(et), false, et};
+		bool isAnd = b->op == TokenType::AND;
+		std::string rc = handle(b->right, et);
+		return "[&]() -> ys::Cp<" + T + "> { ys::Cp<" + T + "> " + t + " = " + handle(b->left, et) + "; if (" + truthy(lt) + ") return " + (isAnd ? rc : t) + "; return " + (isAnd ? t : rc) + "; }()";
+	}
+	if (Expr *tc = twinCallOf(x, false)) { // generics v5 (5a): the instance hands back the very cell the VM would share
+		if (fns[tc->res->decl].refTwin) unsup("a field of an object (not a shared cell) returned by a method, put where the VM shares it", x->line, x->col);
 		if (cppT(fns[tc->res->decl].retTy) != T) unsup("a generic call whose result the VM shares, put in a list of another type", x->line, x->col);
 		return twinCell(tc);
 	}
@@ -1159,7 +1177,7 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 }
 
 Em Emitter::indexExpr(IndexExpr *ix) {
-	if (twinCallOf(ix->base) && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) return withTwinRecv(ix->base, [&] { return indexExpr(ix); });
+	if ((twinCallOf(ix->base, false) || cellShape(ix->base)) && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) return withTwinRecv(ix->base, [&] { return indexExpr(ix); });
 	std::string where = loc(ix);
 	if (ix->base->sty && ix->base->sty->k == TK::Module && ix->base->sty->name.compare(0, 5, "file:") == 0 && ix->index->type == ExprType::STRING) { // LT8I: `ns["name"]` reads the module's variable / function like `ns.name`
 		GetExpr g(ix->base, static_cast<StringExpr *>(ix->index)->val);
@@ -1527,6 +1545,7 @@ Em Emitter::binExpr(BinExpr *b) {
 	}
 	if (b->op == TokenType::AND || b->op == TokenType::OR) {
 		K rk = kindOf(b->sty);
+		if (rk != K::B && !b->bar && (isList(rk) || rk == K::G || rk == K::S) && cellShape(b, false)) return Em{"(*" + handle(b, b->sty) + ")", rk, false, b->sty}; // generics v5.1: a copy of the operand taken (a `let` or an argument copies it as on the VM)
 		if (rk != K::B) {
 			// `x and y` is y when x is truthy, else x; `x or y` the other way round (probed): the result is one of the operands, not a bool
 			auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::O; };

@@ -1,0 +1,27 @@
+#mode=strict
+define function first[T](xs: list[T]) -> T: { return xs[0] }
+define function plain(xs: list[list[int]]) -> list[int]: { return first(xs) }
+define function main() -> None: {
+   let xs: list[list[int]] = [[1, 2], [3]]
+   let ys: list[list[int]] = [[8]]
+   let d: dict[str, list[int]] = {"k": first(xs)}
+   d["k"].append(10)
+   println(xs, d)
+   let const c := true
+   (first(xs) if c else first(ys)).append(11)
+   println(xs, ys)
+   let e := first(xs) or first(ys)
+   e.append(12)
+   println(xs)
+   first(ys).append(1)
+   (first(xs) and first(ys)).append(13)
+   println(xs, ys)
+   plain(xs).append(14)
+   println(xs)
+   let t := [plain(xs), [0]]
+   t[0].append(15)
+   println(xs, t)
+   let tt := [first(xs) if c else first(ys), [0]]
+   tt[0].append(16)
+   println(xs, ys)
+}
