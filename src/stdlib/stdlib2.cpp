@@ -294,7 +294,8 @@ string ProcessWhich(const string &name) {
 	if (!pe) return "";
 #ifdef _WIN32
 	const char sepc = ';';
-	vector<string> exts = {"", ".exe", ".cmd", ".bat", ".com"};
+	// a bare name finds the program, not an extension-less file of the same name (MSYS2 and Git put scripts like `cmd` on PATH: CreateProcess fails with error 193)
+	vector<string> exts = name.find('.') != string::npos ? vector<string>{"", ".exe", ".cmd", ".bat", ".com"} : vector<string>{".exe", ".cmd", ".bat", ".com", ""};
 #else
 	const char sepc = ':';
 	vector<string> exts = {""};
