@@ -126,6 +126,7 @@ define class NativeOrderedMap[K: int | float | str, V]: inherits OrderedMap[K, V
          r.vs = self.vs.copy()
          return r
       }
+      define function copy() -> object: { return self.__copy__() }
       define function lower_or_none(const k: K) -> json: {
          let i := self.lower_index(k)
          if i >= length(self.ks): { return None }

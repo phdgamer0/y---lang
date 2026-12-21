@@ -4,5 +4,5 @@ also an FFIError
 2.0
 3.0
 1.0
-other thread: extern cos() was opened in thread 1 and is pinned to it; it was called from thread 7
+other thread: extern cos() was opened in thread 1 and thread 6 and is pinned to them; it was called from thread 7
 Program finished successfully in X seconds with code 0

@@ -1,0 +1,17 @@
+#mode=strict
+~ D189 item 4: a generic class whose constructor stores a list[T] as a field, used with T = list[int], is refused by the strict native backend ("list-of-strings field
+~ initialised from a non-literal"); the old backend then has to run the same program (it used to die with NameError: Undefined variable 'Rows_list_int')
+define class Rows[T]: {
+   #public:
+      define function __construct__(items: list[T]) -> object: { let self.items: list[T] = items }
+      define function count() -> int: { return length(self.items) }
+      define function at(const i: int) -> T: { return self.items[i] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2], [3]]
+   let r := Rows[list[int]](a)
+   let s := Rows[int]([4, 5, 6])
+   println(r.count(), r.at(1), s.count(), s.at(2))
+}

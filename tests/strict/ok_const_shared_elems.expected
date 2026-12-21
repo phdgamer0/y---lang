@@ -1,0 +1,16 @@
+dict store: ConstError
+[[8], [9]] {"p" : [8]}
+literal: ConstError
+[[8], [9]] [[8]]
+append: ConstError
+[[8], [9]] [[8]]
+index store: ConstError
+[[8], [9]] [[9]]
+const variable in a literal: ConstError
+[1] [[1]]
+returned parameter: ConstError
+[1] [[1]]
+method returning a const field: ConstError
+[4] [[4]]
+Program finished successfully in X seconds with code 0
+rc=0

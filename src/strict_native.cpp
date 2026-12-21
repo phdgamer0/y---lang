@@ -295,6 +295,12 @@ TypeP StrictTc::bitsetMethod(MethodCallExpr *m, TypeP recv) {
 	}
 	if (name == "from_uint64") { // `bitset[N].from_uint64(x)`: the value of x as the bits
 		if (!args(1)) return tInvalid();
+		auto *ctor = m->object->type == ExprType::CALL ? static_cast<CallExpr *>(m->object) : nullptr;
+		if (!ctor || !ctor->nativeSpec) { // on a variable the VM's library method would change it in place, the native one makes a new value: only the constructor form exists
+			for (auto *a : m->args) expr(a);
+			err("native-operation", "from_uint64 builds a new bitset: write `bitset[" + std::to_string(n) + "].from_uint64(x)`, it is not a method of a variable", m->line, m->col, name, "constructor only");
+			return tInvalid();
+		}
 		TypeP u = tFixed("uint64");
 		TypeP t = expr(m->args[0], u);
 		if (t->k != TK::Invalid && !strictAssignable(t, u))

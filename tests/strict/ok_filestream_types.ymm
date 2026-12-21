@@ -20,7 +20,7 @@ define function mode_of(p: Path) -> Permission: {
    return p.permissions()
 }
 
-define function open_all(names: list[str]) -> list[file]: {
+define function open_all(const names: list[str]) -> list[file]: {
    let handles: list[file] = []
    for const n in names do: {
       handles.append(FileStream.open(n, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE))

@@ -615,7 +615,11 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 	if (it == g_foreign.end()) fail("the extern declaration was not bound: its `extern` block has not run yet", l, c);
 	Foreign &f = *it->second;
 	if (!f.openedBy.count(0) && !f.openedBy.count(concThreadId()))
-		throw ThreadAffinityError("extern " + f.sig.symbol + "() was opened in " + f.openedBy.begin()->second + " and is pinned to it; it was called from " + concThreadName(), l, c);
+	{ // every thread whose `extern` block bound this declaration (two blocks with the same text share it), not only the first
+		std::string who;
+		for (auto &kv : f.openedBy) who += (who.empty() ? "" : " and ") + kv.second;
+		throw ThreadAffinityError("extern " + f.sig.symbol + "() was opened in " + who + " and is pinned to " + (f.openedBy.size() == 1 ? "it" : "them") + "; it was called from " + concThreadName(), l, c);
+	}
 	const auto &P = f.sig.params;
 	size_t nargs = args.size() - 1;
 	bool var = f.sig.varargs;

@@ -2337,6 +2337,9 @@ Example:
 
 ymm says: ThreadAffinityError: extern cos() was opened in thread 1 and is pinned to it; it was called from main
 
+The names count every `Thread.start` and `spawn` of the run in the order they were started (`thread 1`, `task 2`, ... as in the traces of failed tasks); `main` is the main program.
+Two `extern` blocks with the same text bind the same declaration: it names all the threads that ran one ("opened in thread 1 and thread 2").
+
 How to fix:
 Call the function from the thread that opened it (do the work there and send the result through a Channel), or move the `extern` block out of the thread so it is not pinned.
 

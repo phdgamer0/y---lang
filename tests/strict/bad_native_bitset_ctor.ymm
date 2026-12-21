@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let b: bitset[8] = bitset[8]()
+   b.from_uint64(5)
+   println(b)
+}

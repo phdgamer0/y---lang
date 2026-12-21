@@ -77,7 +77,7 @@ define function main() -> None: {
 * Anywhere else (a variable, a field, a result, an element type) a span is S0071 `span-position`; a span parameter written without `@` is S0071 too.
 * **The resize-free rule (S0072 `span-resize`)**: a function with a span parameter must not, directly or through the functions it calls, resize a list it did not create (`append`, `pop`, `insert`, `extend`, `clear`, `remove`, `resize`, `delete xs[i]`, assigning a whole list to a name it does not own, a slice assignment). A list the function makes itself (a local `let`) is its own. A call through a function value counts as resizing. The rule is checked for the whole program (the call graph), costs nothing at run time and is conservative: split a function that both takes a span and appends to another list.
 * **VM and native**: the VM passes the list itself (a span parameter is a reference parameter of a list), so a write through the span changes the caller's list; natively `ys::Span<T>` is a pointer and a length into the list's (or the array's) storage. The rule above is what makes the two the same: the viewed list cannot change length while the call runs.
-* **Not built**: the slice argument `@xs[a:b]` (the VM copies a slice, so a view of one would not alias; refused until the VM has views), `s.sub(a, b)`, `for @x in s`.
+* **Not built**: the slice argument `@xs[a:b]` (the VM copies a slice, so a view of one would not alias; S0071 `span-position` "a slice cannot be passed as a span" at the call, pass the whole list and the bounds), `s.sub(a, b)`, `for @x in s`.
 
 ## bitset[N]
 
@@ -99,7 +99,7 @@ define function main() -> None: {
 ```
 
 * **Size**: as for `stack_array` (S0063 / S0067): an integer literal or a `let const` name, at least 1, at most 16 MiB (a local variable at most 64 KiB, `bitset[524288]`).
-* **Construction**: `bitset[N]()` (all zero) and `bitset[N].from_uint64(x)` (the bits of the `uint64` x; a bit at or above N is `OverflowError`). Any other argument is a syntax error.
+* **Construction**: `bitset[N]()` (all zero) and `bitset[N].from_uint64(x)` (the bits of the `uint64` x; a bit at or above N is `OverflowError`). Any other argument is a syntax error. `from_uint64` is the constructor form only: `b.from_uint64(5)` on a variable is S0066 (the VM's library method would change `b`, the native one makes a new value).
 * **Index**: `b[i]` (a bool), `b[i] = v` (v must be a bool); a negative index counts from the end; a constant index outside `-N .. N-1` is S0065, any other bad index raises `IndexError: BitSet index out of range` (the library class's text).
 * **Operators**: `&& || ^^` between two bitsets of the same N (a different N is S0070), `!!b`, `b << k`, `b >> k` (logical: bits shifted out are dropped, a negative count is `ValueError`), `===` and `!==`; and the compound `&&= ||= ^^= <<= >>=`. `+ * < ==` and slices are S0066. A bitset is not a `list[bool]` (S0017) and not an element of a collection (S0069).
 * **Methods**: `set(i) reset(i) flip(i)` (an index outside the set: S0065 for a constant, else `IndexError`), `flip_all()`, `count()`, `any() all() none()`, `copy()`, `to_uint64()` (N at most 64: S0066 otherwise), `from_uint64(x)`.

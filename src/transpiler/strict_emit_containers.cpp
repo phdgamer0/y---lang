@@ -127,7 +127,7 @@ Em Emitter::containerMethod(MethodCallExpr *m) {
 		if (lk == K::LI && ex(x).big && !safeInt(x)) unsup("fill with an int expression that can overflow", x->line, x->col);
 		std::string v = lk == K::LX ? convE(x, K::FX, sk, et) : convE(x, elemOf(lk), sk);
 		if (lk == K::LB) v = "(ys::B8)(" + v + ")";
-		return Em{"\001 " + o + ".fill(" + nativeElemCpp(et) + "(" + v + ")); (" + o + "); })", lk, false, rt};
+		return Em{"\001 " + o + ".fill(" + "static_cast<" + nativeElemCpp(et) + ">(" + v + ")); (" + o + "); })", lk, false, rt};
 	}
 	if (n == "reverse") return Em{"\001 std::reverse(" + o + ".begin(), " + o + ".end()); (" + o + "); })", lk, false, rt};
 	if (n == "sort") return Em{"\001 std::stable_sort(" + o + ".begin(), " + o + ".end()); (" + o + "); })", lk, false, rt};

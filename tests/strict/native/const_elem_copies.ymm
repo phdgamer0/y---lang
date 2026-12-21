@@ -1,0 +1,17 @@
+#mode=strict
+~ D189: a `let` of an element of a const list is a copy (writable); only putting it in another collection shares it (refused natively, see ok_const_shared_elems)
+define function first(const xs: list[list[int]]) -> list[int]: { return xs[0] }
+define function grow(const xs: list[list[int]]) -> list[int]: {
+   let r: list[int] = first(xs)
+   r.append(1)
+   let e := xs[1]
+   e.append(7)
+   let out: list[list[int]] = [$xs[0]]
+   out[0].append(5)
+   out.append([length(xs)])
+   return r + e + out[0] + out[1]
+}
+define function main() -> None: {
+   let xs: list[list[int]] = [[8], [9]]
+   println(grow(xs), xs)
+}

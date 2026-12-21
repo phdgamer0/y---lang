@@ -1,0 +1,71 @@
+#mode=strict
+~ every stack_array method with every element type (fill used to emit `long long(7LL)`, an invalid cast), bitset and ordered_map methods
+define function main() -> None: {
+   let a: stack_array[int, 3] = [3, 1, 2]
+   a.fill(7)
+   println(a)
+   a[0] = 1
+   a.reverse()
+   a.swap(0, 2)
+   println(a, a.to_list(), a.copy())
+   let f: stack_array[float, 3] = [3.0, 1.0, 2.0]
+   f.fill(1)
+   println(f)
+   f[0] = 0.5
+   f.sort()
+   println(f)
+   let b: stack_array[bool, 2] = [false, false]
+   b.fill(true)
+   println(b)
+   let u: stack_array[uint8, 3] = [1, 2, 3]
+   u.fill(200)
+   u.swap(0, 1)
+   println(u, u.to_list())
+   let i16: stack_array[int16, 2] = [1, 2]
+   i16.fill(-7)
+   println(i16)
+   let i64: stack_array[int64, 2] = [1, 2]
+   i64.fill(9)
+   i64.reverse()
+   println(i64)
+   let i32: stack_array[int32, 2] = [4, 2]
+   i32.sort()
+   i32.fill(5)
+   println(i32)
+   let f32: stack_array[float32, 2] = [0.5, 0.25]
+   f32.fill(0.125)
+   println(f32)
+   let by: stack_array[byte, 2] = [1, 2]
+   by.fill(255)
+   println(by)
+   let const k: int = 4
+   a.fill(k * 2)
+   println(a)
+
+   let bs: bitset[10] = bitset[10]()
+   bs.set(1)
+   bs.set(3)
+   bs.flip(3)
+   bs.flip(4)
+   bs.reset(1)
+   println(bs, bs.count(), bs.any(), bs.all(), bs.none(), bs.to_uint64(), bs.copy())
+   bs.flip_all()
+   bs = bitset[10].from_uint64(5)
+   println(bs)
+
+   let mi: ordered_map[int, int] = ordered_map[int, int]()
+   mi[3] = 30
+   mi[1] = 10
+   mi[2] = 20
+   println(mi.first_key(), mi.last_key(), mi.get(9, -1), mi.keys(), mi.values(), mi.items(), mi.range(1, 3), mi.lower_bound(2), mi.upper_bound(2))
+   println(mi.pop_first(), mi.pop_last(), mi.remove(2), length(mi), mi.copy())
+   mi.clear()
+   let mf: ordered_map[float, str] = ordered_map[float, str]()
+   mf[2.5] = "b"
+   mf[1.5] = "a"
+   println(mf.first_key(), mf.get(2.5, "z"), mf.values())
+   let ms: ordered_map[str, float] = ordered_map[str, float]()
+   ms["x"] = 1.5
+   ms["a"] = 2.5
+   println(ms.first_key(), ms.items(), ms.get("q", 0.0))
+}

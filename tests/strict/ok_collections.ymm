@@ -1,6 +1,6 @@
 #mode=strict
 ~ collections: literals, empty literals with a declared type, index and slice, comprehensions, built-in methods
-define function total(xs: list[int]) -> int: {
+define function total(const xs: list[int]) -> int: {
    let t := 0
    for const x in xs do: { t += x }
    return t

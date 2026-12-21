@@ -355,6 +355,7 @@ public:
 	bool freshListReturns(FuncStmt *f);
 	static bool hasListAlt(const SType *t);
 	bool ownedReturns(FuncStmt *f);
+	static bool returnsConstParam(const FuncStmt *f); // D189
 	bool freshListExpr(Expr *e);
 	bool descDefines(const CInfo *c, const std::string &n); // a subclass of c (not c) defines n
 	FnInfo *dunderOn(TypeP t, const std::string &n);
