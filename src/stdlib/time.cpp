@@ -3,6 +3,7 @@
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
 #include "ylang/lib_typed.hpp"
+#include <cmath>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
@@ -81,6 +82,21 @@ void Interpreter::registerTimeModule() {
 			parts[Value::String("min")] = Value::Int(t->tm_min);
 			parts[Value::String("sec")] = Value::Int(t->tm_sec);
 			return Value::Dict(parts);
+		}, "timestamp:n");
+		// D188: seconds east of UTC that the machine's local time has at `timestamp` (DST included; the TZ variable is read at each call)
+		define("UtcOffset", [](const vector<Value> &args, int l, int c) {
+			time_t raw = (time_t)std::floor(args[0].asFloat());
+			struct tm *t = std::localtime(&raw);
+			if (!t)
+				throw ValueError("UtcOffset() timestamp is out of range", l, c);
+			std::tm lt = *t;
+			lt.tm_isdst = 0;
+#ifdef _WIN32
+			time_t asUtc = _mkgmtime(&lt);
+#else
+			time_t asUtc = timegm(&lt);
+#endif
+			return Value::Int((long long)(asUtc - raw));
 		}, "timestamp:n");
 		Value modVal;
 		modVal.type = ValueType::CLASS;

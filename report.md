@@ -2652,3 +2652,38 @@ Corpus (tests/strictify/corpus.py, all rows): 2564 rows, 2498 pass of 2562 = 97.
 - **Checks** (binary in `/tmp/b_C`, 2 jobs): `tests/run.sh` 378 passed 0 failed; `tests/strict/run.sh` 312 passed 0 failed; `scripts/strict_manifest_native.py` rows 4041, changed 0, problems 0 (native yes 2553: no corpus row used a refused 5a shape); `scripts/strict_examples_check.py -j 2 --all` 4041 rows, 0 verification failures; `strict_sanitize.py` clean on the four generic_cell tests; `YMM_JOBS=2 scripts/checks_for_change.sh f3f7631d` exit 0: `tests/run.sh` 378 passed, concurrency 59 passed, native lane 45 same / 7 refused (known), parallel lane 44 same (`deadlock_lock` order-dependent as before), `tests/strict/native/run.sh` all pass, `strict_examples_check --all` 4041 rows 0 failures, `strict_native_all`, fuzz (5 modes x 60) and the book-example corpus only with the usual skips (reads stdin, timeout, endless output, library not installed). Not done: byte-identity of the emitted C++ for unaffected tests against the base build (no second build of the base was made; the manifest and the native test folder compare outputs, not C++ text).
 - **Decided, owner to review:** (1) methods: element-cell twin plus a field-reference twin, only for instances of a generic class (a plain class keeps the old refusal; the code is class-agnostic and the condition is one line if you want it wider). (2) A field returned by a method cannot be put in a list, dict, `?:` or `and` / `or` natively (refused with a reason); string fields are refused for in-place methods. (3) The error for the bare name reuses S0018 (no new code). (4) The VM keeps the NameError and gets only the help line. (5) `import Stack from "m.ymm"` / `import *` still bring the bare name.
 - **Book places** (`../ylang-book-work/BOOK.md`, not edited; no example in `ylang-book-work/examples` fails: checked with `ymm -c` on every example that imports a `.ymm` in the namespace form): 4.5.18 (BOOK.md ~15329) the paragraph "The bare class name `Stack` still works after a namespace import ..." is now wrong (bare name is an error); the 5a limit (version 5 says dict value, `?:`, `and` / `or`, plain-function return and generic-class methods still refuse: now done natively, the remaining refusals are the field-in-list, string-field and unusual-argument cases above); the "generic methods / generic class" limits text; `ch04/generic_import_ns.ymm` and `ch04/generic_import_ns2.ymm` already use only `genlib.X`; the copy in `docs/book/s4_5.html` (~1826, "a generic from the namespace form") is generated from the book and was left as it is.
+## Time offsets + Process (D188)
+
+Branch `stdlib/time-process` from 75c2dc6e. Binary built in /tmp/b_E (2 jobs).
+
+### Done
+1. **DateTime offsets** (`src/stdymm/datetime.ymm`, `docs/collections-2.md` "Offsets and local time"). A `DateTime` is an instant plus a fixed offset in minutes east of UTC (new last constructor parameter `offset = 0`, `|offset| < 1440` else `ValueError`). The fields are the wall clock of that offset; `to_micros()`, `to_epoch()`, `-`, `<`, `===` use the instant. New: `utc_offset_minutes()`, `utc_offset()`, `with_offset(m)`, `to_utc()`, `local()`, `iso_offset()`, `iso_local()`, `%z` in `format`, `datetime_parse_iso(text)` (ISO 8601: `Z`, `+hh:mm`, `-hh:mm`, `+hhmm`, `+hh`; `T` or a space; 1..6 fraction digits), `datetime_local_now()`, `datetime_at(secs, offset = 0)`, `datetime_from_micros(us, offset = 0)`. `plus` keeps the offset. Every old call works (an offset of 0 prints as before, with no suffix).
+2. **`local()`** uses a new native function `Time.UtcOffset(timestamp) -> int` (seconds east of UTC at that instant, DST included; `src/stdlib/time.cpp`, sig row in `src/strict_sigs.cpp`; `localtime` + `timegm` / `_mkgmtime`, so the `TZ` variable is read at each call). No tz database, no named zones.
+3. **Process `close()`** kills a child that still runs (SIGKILL, then a blocking `waitpid`) and reaps it. `Process.free` in `src/stdlib/stdlib2.cpp`. Documented in `child.ymm`, `docs/collections-2.md`, `docs/stdlib-2.md`, the cheat sheet.
+4. **Windows `Process.start` / `Child`** behind `_WIN32` in `stdlib2.cpp`: `CreateProcessA` + three anonymous pipes (`PeekNamedPipe` for non-blocking reads, 64 KB pipes), `poll` / `wait(timeout)` through `WaitForSingleObject`, `kill` = `TerminateProcess` (exit status 1, the signal number is ignored), `write` in 4 KB chunks with the output pumped between, `close_stdin`, `read`, `read_err`, `read_line`, `close` (kills and reaps). The POSIX code path is textually unchanged except that the `#ifdef _WIN32` stubs around `poll`, `wait` and `read` were removed (they share the platform-neutral `pumpChild` / `reapChild`). **Untested until CI.** CI: the `Windows native tasks` job (MSYS2, builds `ymm`) got a step that runs `tests/windows/process_child.ymm` (cmd / sort / ping based, prints `all ok`), and its path filter now includes `stdlib2.cpp`, `child.ymm` and `tests/windows/**`.
+
+### Tests
+`tests/strict/native/stdlib_datetime_offset` (fixed offsets, ISO parse and errors, `local()` with `Os.SetEnv("TZ", ...)` using POSIX rule strings, so no machine zone is involved) and `stdlib_process_close` (`kill -0 pid` after `close()`: a zombie would still answer, so it proves the reap). Both: native output equals the VM output, strict-native yes, clean under `scripts/strict_sanitize.py`.
+
+### Checks (binary /tmp/b_E, 2 jobs)
+| check | result |
+|---|---|
+| `tests/run.sh` | 378 passed, 0 failed |
+| `tests/strict/run.sh` | 316 passed, 0 failed |
+| `scripts/strict_manifest_native.py` | 4041 rows, 0 changed, 0 problems |
+| `scripts/strict_examples_check.py -j 2 --all` | 4041 rows checked, 0 verification failures |
+| `scripts/strict_sanitize.py` on the 2 new native tests | clean 2 |
+| `YMM_JOBS=2 scripts/checks_for_change.sh 75c2dc6e` | exit 0 (vm, checker, strict-tests lanes: corpus, strict native lanes) |
+
+### Decided, owner to review
+1. **Offset unit is minutes** (an `int`), not seconds: ISO 8601 `+hh:mm` has no seconds, and a historic local offset with seconds is rounded to the minute by `local()`.
+2. **`iso()` is unchanged for UTC** (no `Z`), so old output and tests stay the same; a non-zero offset adds `+03:00`. `iso_offset()` always writes the offset (`Z` for 0). A parsed text with `Z` and one with no suffix both give offset 0 (naive text is read as UTC, as before).
+3. **Equality compares the instant**: `DateTime(..., 13, ..., 180) === DateTime(..., 10, ...)` is true. `Date` is unchanged (no offset).
+4. **`local()` of a UTC-zone machine has offset 0** and prints without a suffix.
+5. **`close()` kills with SIGKILL**, not SIGTERM first: it is the only way to be sure the reap does not block. A child that must shut down gracefully needs `kill()` + `wait()` before `close()`. Grandchildren are not killed.
+6. **Windows `kill(signal)` ignores the number**; the status of a killed child is 1.
+7. `ProcessRun` (Windows branch, already in CI) was left alone; the new quoting and environment-block helpers (`winCommandLine`, `winEnvBlock`) duplicate its logic instead of refactoring code I cannot compile here. Merge them once CI is green.
+8. No new E / S / W codes.
+
+### Book places
+Chapter 14 (standard library): the Time section (DateTime offsets, `local()`, ISO parsing and formatting, "no named zones", the `TZ` variable) and the Process section (`close()` kills, Windows support and its CI status, `kill` on Windows).

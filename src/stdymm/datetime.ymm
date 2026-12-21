@@ -3,7 +3,8 @@ import Math
 import Time
 ~ Time.Date, Time.DateTime, Time.TimeDelta: calendar values (proleptic Gregorian calendar, UTC, microsecond resolution) built on integers,
 ~ so the VM and the native backend agree. Weekdays count from Monday = 0. Helper functions: date_from_days, date_today, datetime_at,
-~ datetime_now, datetime_parse (on top of Time.Parse). There is no time zone: every value is UTC.
+~ datetime_now, datetime_parse (on top of Time.Parse). D188: a DateTime has a fixed UTC offset (minutes east, 0 = UTC) and can be converted to the
+~ machine's local time (local()); there is no time zone database and no named zone. Comparison, subtraction and to_micros() work on the instant.
 
 define function days_from_civil(const year: int, const month: int, const day: int) -> int: {
    let y: int = year
@@ -56,8 +57,20 @@ define function month_name(const m: int) -> str: {
    let r: str = names[m - 1]
    return r
 }
-~ strftime-like: %Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %% (the rest of the text stays)
-define function format_parts(const fmt: str, const y: int, const mo: int, const d: int, const h: int, const mi: int, const s: int, const us: int) -> str: {
+~ "+03:00" / "-05:30"; zulu: "Z" for 0; colon = false gives "+0300"
+define function offset_text(const minutes: int, const colon: bool, const zulu: bool) -> str: {
+   if minutes === 0 and zulu: { return "Z" }
+   let sign: str = "+"
+   let m: int = minutes
+   if minutes < 0: {
+      sign = "-"
+      m = -minutes
+   }
+   if colon: { return sign + pad_num(m // 60, 2) + ":" + pad_num(m % 60, 2) }
+   return sign + pad_num(m // 60, 2) + pad_num(m % 60, 2)
+}
+~ strftime-like: %Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %z %% (the rest of the text stays); %z is +hhmm (offset in minutes: `off`)
+define function format_parts(const fmt: str, const y: int, const mo: int, const d: int, const h: int, const mi: int, const s: int, const us: int, const off: int = 0) -> str: {
    let wd: int = (days_from_civil(y, mo, d) + 3) % 7
    let doy: int = days_from_civil(y, mo, d) - days_from_civil(y, 1, 1) + 1
    let out: list[str] = []
@@ -94,6 +107,7 @@ define function format_parts(const fmt: str, const y: int, const mo: int, const 
       elif f === "A": { out.append(day_name(wd)) }
       elif f === "b": { out.append(month_name(mo)[0:3]) }
       elif f === "B": { out.append(month_name(mo)) }
+      elif f === "z": { out.append(offset_text(off, false, false)) }
       elif f === "%": { out.append("%") }
       else: { out.append("%" + f) }
    }
@@ -192,7 +206,7 @@ define class Date: {
 
 define class DateTime: {
    #public:
-      define function __construct__(const year: int = 1970, const month: int = 1, const day: int = 1, const hour: int = 0, const minute: int = 0, const second: int = 0, const micro: int = 0) -> object: {
+      define function __construct__(const year: int = 1970, const month: int = 1, const day: int = 1, const hour: int = 0, const minute: int = 0, const second: int = 0, const micro: int = 0, const offset: int = 0) -> object: {
          if month < 1 or month > 12: { throw ValueError("DateTime: month must be 1..12, got " + string(month)) }
          if day < 1 or day > days_in_month(year, month): { throw ValueError("DateTime: day " + string(day) + " is not in " + pad_num(year, 4) + "-" + pad_num(month, 2)) }
          if hour < 0 or hour > 23 or minute < 0 or minute > 59 or second < 0 or second > 59 or micro < 0 or micro > 999999: { throw ValueError("DateTime: the time of day is out of range") }
@@ -203,22 +217,47 @@ define class DateTime: {
          let self.minute: int = minute
          let self.second: int = second
          let self.micro: int = micro
+         if offset <= -1440 or offset >= 1440: { throw ValueError("DateTime: the UTC offset must be within 23:59 of UTC, got " + string(offset) + " minutes") }
+         let self.offset: int = offset
       }
-      ~ microseconds since 1970-01-01 00:00:00 UTC
-      define function to_micros() -> int: {
+      ~ the wall clock as microseconds (the fields as if they were UTC)
+      define function wall_micros() -> int: {
          return ((days_from_civil(self.year, self.month, self.day) * 24 + self.hour) * 60 + self.minute) * 60000000 + self.second * 1000000 + self.micro
+      }
+      ~ microseconds since 1970-01-01 00:00:00 UTC (the instant: the offset is taken off)
+      define function to_micros() -> int: { return self.wall_micros() - self.offset * 60000000 }
+      ~ minutes east of UTC (0 for UTC)
+      define function utc_offset_minutes() -> int: { return self.offset }
+      define function utc_offset() -> TimeDelta: { return TimeDelta(0, 0, self.offset) }
+      ~ the same instant with another offset (minutes east): with_offset(180) shows it as +03:00
+      define function with_offset(const minutes: int) -> DateTime: { return datetime_from_micros(self.to_micros(), minutes) }
+      define function to_utc() -> DateTime: { return datetime_from_micros(self.to_micros(), 0) }
+      ~ the same instant on the machine's local clock (its offset at that instant, DST included, rounded to the minute; the TZ variable decides)
+      define function local() -> DateTime: {
+         let secs: int = self.to_micros() // 1000000
+         let off: int = Time.UtcOffset(float(secs))
+         return datetime_from_micros(self.to_micros(), (off + 30) // 60)
       }
       ~ seconds since the epoch, like Time.Now()
       define function to_epoch() -> float: { return float(self.to_micros()) / 1000000.0 }
       define function date() -> Date: { return Date(self.year, self.month, self.day) }
       define function weekday() -> int: { return (days_from_civil(self.year, self.month, self.day) + 3) % 7 }
-      define function plus(const d: TimeDelta) -> DateTime: { return datetime_from_micros(self.to_micros() + d.total_micros()) }
+      ~ moves the instant, keeps the offset
+      define function plus(const d: TimeDelta) -> DateTime: { return datetime_from_micros(self.to_micros() + d.total_micros(), self.offset) }
+      ~ "2026-12-21T13:05:09.000250"; a non-zero offset adds "+03:00" (UTC has no suffix, as before D188)
       define function iso() -> str: {
+         let text: str = self.iso_local()
+         if self.offset !== 0: { text += offset_text(self.offset, true, false) }
+         return text
+      }
+      ~ always with the offset: "...Z" for UTC, "...+03:00" otherwise (ISO 8601, what datetime_parse_iso reads)
+      define function iso_offset() -> str: { return self.iso_local() + offset_text(self.offset, true, true) }
+      define function iso_local() -> str: {
          let text: str = pad_num(self.year, 4) + "-" + pad_num(self.month, 2) + "-" + pad_num(self.day, 2) + "T" + pad_num(self.hour, 2) + ":" + pad_num(self.minute, 2) + ":" + pad_num(self.second, 2)
          if self.micro !== 0: { text += "." + pad_num(self.micro, 6) }
          return text
       }
-      define function format(const fmt: str) -> str: { return format_parts(fmt, self.year, self.month, self.day, self.hour, self.minute, self.second, self.micro) }
+      define function format(const fmt: str) -> str: { return format_parts(fmt, self.year, self.month, self.day, self.hour, self.minute, self.second, self.micro, self.offset) }
       define function __plus__(const d: TimeDelta) -> DateTime: { return self.plus(d) }
       define function __minus__(const o: DateTime) -> TimeDelta: { return TimeDelta(0, 0, 0, 0, 0, self.to_micros() - o.to_micros()) }
       define function __less__(const o: DateTime) -> bool: { return self.to_micros() < o.to_micros() }
@@ -238,16 +277,78 @@ define function date_from_days(const days: int) -> Date: {
    let p: tuple[int, int, int] = civil_from_days(days)
    return Date(p[0], p[1], p[2])
 }
-define function datetime_from_micros(const us: int) -> DateTime: {
-   let days: int = us // 86400000000
-   let rest: int = us - days * 86400000000
+~ the DateTime that shows the instant `us` (microseconds since the epoch, UTC) on a clock `offset` minutes east of UTC
+define function datetime_from_micros(const us: int, const offset: int = 0) -> DateTime: {
+   let wall: int = us + offset * 60000000
+   let days: int = wall // 86400000000
+   let rest: int = wall - days * 86400000000
    let p: tuple[int, int, int] = civil_from_days(days)
    let secs: int = rest // 1000000
-   return DateTime(p[0], p[1], p[2], secs // 3600, (secs % 3600) // 60, secs % 60, rest % 1000000)
+   return DateTime(p[0], p[1], p[2], secs // 3600, (secs % 3600) // 60, secs % 60, rest % 1000000, offset)
 }
 ~ the DateTime of `secs` seconds since the epoch (UTC), rounded to the microsecond
-define function datetime_at(const secs: float) -> DateTime: { return datetime_from_micros(int(Math.Floor(secs * 1000000.0 + 0.5))) }
+define function datetime_at(const secs: float, const offset: int = 0) -> DateTime: { return datetime_from_micros(int(Math.Floor(secs * 1000000.0 + 0.5)), offset) }
 define function datetime_now() -> DateTime: { return datetime_at(Time.Now()) }
+~ now on the machine's local clock
+define function datetime_local_now() -> DateTime: { return datetime_now().local() }
 define function date_today() -> Date: { return datetime_now().date() }
 ~ Time.Parse(text, fmt) as a DateTime (UTC); ValueError when the text does not match
 define function datetime_parse(const text: str, const fmt: str) -> DateTime: { return datetime_at(Time.Parse(text, fmt)) }
+
+define function digits_at(const text: str, const at: int, const n: int) -> int: {
+   if at + n > length(text): { throw ValueError("datetime_parse_iso: the text ends too early: '" + text + "'") }
+   let part: str = text[at:at + n]
+   for const ch in part do: {
+      if "0123456789".find(ch) < 0: { throw ValueError("datetime_parse_iso: a digit was expected at position " + string(at) + " of '" + text + "'") }
+   }
+   return int(part)
+}
+define function char_is(const text: str, const at: int, const want: str) -> bool: { return at < length(text) and text[at] === want }
+~ ISO 8601: 2026-12-21T13:05:09[.ffffff][Z | +hh:mm | -hh:mm | +hhmm | +hh] (a space may stand for the T; no suffix = UTC). ValueError on anything else.
+define function datetime_parse_iso(const text: str) -> DateTime: {
+   let year: int = digits_at(text, 0, 4)
+   if not char_is(text, 4, "-"): { throw ValueError("datetime_parse_iso: '-' expected at position 4 of '" + text + "'") }
+   let month: int = digits_at(text, 5, 2)
+   if not char_is(text, 7, "-"): { throw ValueError("datetime_parse_iso: '-' expected at position 7 of '" + text + "'") }
+   let day: int = digits_at(text, 8, 2)
+   if not (char_is(text, 10, "T") or char_is(text, 10, " ")): { throw ValueError("datetime_parse_iso: 'T' expected at position 10 of '" + text + "'") }
+   let hour: int = digits_at(text, 11, 2)
+   if not char_is(text, 13, ":"): { throw ValueError("datetime_parse_iso: ':' expected at position 13 of '" + text + "'") }
+   let minute: int = digits_at(text, 14, 2)
+   if not char_is(text, 16, ":"): { throw ValueError("datetime_parse_iso: ':' expected at position 16 of '" + text + "'") }
+   let second: int = digits_at(text, 17, 2)
+   let at: int = 19
+   let micro: int = 0
+   if char_is(text, at, "."): {
+      at += 1
+      let start: int = at
+      while at < length(text) and "0123456789".find(text[at]) >= 0 do: { at += 1 }
+      let n: int = at - start
+      if n < 1 or n > 6: { throw ValueError("datetime_parse_iso: 1 to 6 fraction digits expected in '" + text + "'") }
+      micro = digits_at(text, start, n)
+      for const _i in 0..(6 - n) do: { micro *= 10 }
+   }
+   let offset: int = 0
+   if at < length(text): {
+      if text[at] === "Z": { at += 1 }
+      elif text[at] === "+" or text[at] === "-": {
+         let sign: int = 1
+         if text[at] === "-": { sign = -1 }
+         let oh: int = digits_at(text, at + 1, 2)
+         at += 3
+         let om: int = 0
+         if char_is(text, at, ":"): {
+            om = digits_at(text, at + 1, 2)
+            at += 3
+         }
+         elif at < length(text): {
+            om = digits_at(text, at, 2)
+            at += 2
+         }
+         if om > 59: { throw ValueError("datetime_parse_iso: the offset minutes must be 0..59 in '" + text + "'") }
+         offset = sign * (oh * 60 + om)
+      }
+      if at !== length(text): { throw ValueError("datetime_parse_iso: unexpected text at position " + string(at) + " of '" + text + "'") }
+   }
+   return DateTime(year, month, day, hour, minute, second, micro, offset)
+}

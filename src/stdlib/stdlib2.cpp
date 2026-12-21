@@ -492,7 +492,8 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 
 // ------------------------------------------------------------------ spawned processes (Process.spawn ... Process.free)
 // A table of children, each with its three pipes. Output is pumped into per-child buffers whenever the program looks at the child
-// (poll, wait, read), so a child that writes a lot never blocks on a full pipe while the program waits for it. POSIX only.
+// (poll, wait, read), so a child that writes a lot never blocks on a full pipe while the program waits for it. POSIX: fork / exec / poll(2).
+// Windows (D188, written without a Windows machine: untested until CI): CreateProcess + anonymous pipes, PeekNamedPipe to read without blocking.
 namespace {
 struct Child {
 	long long pid = 0;
@@ -500,6 +501,10 @@ struct Child {
 	string outBuf, errBuf;
 	bool exited = false;
 	int status = 0;
+#ifdef _WIN32
+	// fin / fout / ferr are 1 while the pipe is open and -1 once closed (so the code shared with POSIX tests `>= 0`); the handles are below
+	HANDLE hProc = nullptr, hIn = nullptr, hOut = nullptr, hErr = nullptr;
+#endif
 };
 std::mutex childLock;
 std::map<long long, Child> children;
@@ -533,6 +538,75 @@ bool reapChild(Child &ch, bool block) {
 	if (r < 0) ch.status = 0;
 	else ch.status = WIFEXITED(st) ? WEXITSTATUS(st) : (WIFSIGNALED(st) ? -WTERMSIG(st) : 0);
 	return true;
+}
+#else
+// moves what is readable now (waiting at most `ms` for it) from the child's pipes into its buffers
+void pumpChild(Child &ch, int ms) {
+	if (ch.fout < 0 && ch.ferr < 0) { if (ms > 0) Sleep((DWORD)ms); return; }
+	auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+	char buf[65536];
+	while (true) {
+		bool got = false;
+		auto drain = [&](int &flag, HANDLE &h, string &into) {
+			if (flag < 0) return;
+			DWORD avail = 0, k = 0;
+			if (!PeekNamedPipe(h, nullptr, 0, nullptr, &avail, nullptr)) { CloseHandle(h); h = nullptr; flag = -1; return; } // the child closed its end
+			if (avail == 0) return;
+			if (ReadFile(h, buf, avail < sizeof buf ? avail : (DWORD)sizeof buf, &k, nullptr) && k > 0) { into.append(buf, k); got = true; }
+			else { CloseHandle(h); h = nullptr; flag = -1; }
+		};
+		drain(ch.fout, ch.hOut, ch.outBuf);
+		drain(ch.ferr, ch.hErr, ch.errBuf);
+		if (got || ms <= 0 || (ch.fout < 0 && ch.ferr < 0) || std::chrono::steady_clock::now() >= deadline) return;
+		Sleep(2);
+	}
+}
+bool reapChild(Child &ch, bool block) {
+	if (ch.exited) return true;
+	if (WaitForSingleObject(ch.hProc, block ? INFINITE : 0) != WAIT_OBJECT_0) return false;
+	DWORD code = 0;
+	GetExitCodeProcess(ch.hProc, &code);
+	ch.exited = true;
+	ch.status = (int)code;
+	return true;
+}
+// the command line of CreateProcess: every argument quoted by the rules of CommandLineToArgvW
+string winCommandLine(const string &exe, const vector<string> &argv) {
+	string cmd;
+	for (size_t i = 0; i < argv.size(); i++) {
+		string a = i == 0 ? exe : argv[i];
+		bool q = a.empty() || a.find_first_of(" \t\"") != string::npos;
+		if (i) cmd += ' ';
+		if (!q) { cmd += a; continue; }
+		cmd += '"';
+		size_t bs = 0;
+		for (char ch : a) {
+			if (ch == '\\') { bs++; continue; }
+			if (ch == '"') cmd += string(bs * 2 + 1, '\\');
+			else cmd += string(bs, '\\');
+			bs = 0;
+			cmd += ch;
+		}
+		cmd += string(bs * 2, '\\');
+		cmd += '"';
+	}
+	return cmd;
+}
+// the environment block: the inherited variables (those not overridden, names compared without case) then the new ones
+string winEnvBlock(const vector<string> &env) {
+	string block;
+	for (char **e = environ; e && *e; e++) {
+		string kv = *e, key = kv.substr(0, kv.find('='));
+		bool over = false;
+		for (auto &x : env) {
+			string k2 = x.substr(0, x.find('='));
+			if (k2.size() == key.size() && _strnicmp(k2.c_str(), key.c_str(), key.size()) == 0) over = true;
+		}
+		if (!over) { block += kv; block += '\0'; }
+	}
+	for (auto &x : env) { block += x; block += '\0'; }
+	block += '\0';
+	return block;
 }
 #endif
 Child &childOf(const Value &h, const char *what, int l, int c) {
@@ -615,11 +689,6 @@ void Interpreter::registerStdlib2Modules() {
 
 		// ---- handles: spawn, poll / wait / kill, the three streams, free. A handle is an int; the strict class Process.Child wraps it.
 		define("spawn", [](const vector<Value> &a, int l, int c) {
-#ifdef _WIN32
-			(void)a;
-			fail("IOError", "Process.spawn: process handles are not available on Windows yet (use Process.run)", l, c);
-			return Value::Int(0);
-#else
 			auto argv = strsOf(a[0], "Process.spawn", l, c);
 			string cwd = a.size() > 1 ? a[1].asString() : "";
 			vector<string> env;
@@ -627,6 +696,42 @@ void Interpreter::registerStdlib2Modules() {
 			if (argv.empty()) fail("ValueError", "Process.spawn: the argument list is empty", l, c);
 			string exe = ylt::ProcessWhich(argv[0]);
 			if (exe.empty()) fail("FileNotFoundError", "Process.spawn: program not found: '" + argv[0] + "'", l, c);
+#ifdef _WIN32
+			SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+			HANDLE inR = nullptr, inW = nullptr, outR = nullptr, outW = nullptr, errR = nullptr, errW = nullptr;
+			auto closeAll = [&] { for (HANDLE h : {inR, inW, outR, outW, errR, errW}) if (h) CloseHandle(h); };
+			if (!CreatePipe(&inR, &inW, &sa, 65536) || !CreatePipe(&outR, &outW, &sa, 65536) || !CreatePipe(&errR, &errW, &sa, 65536)) {
+				closeAll();
+				fail("IOError", "Process.spawn: pipe failed", l, c);
+			}
+			SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0); // the parent's ends are not inherited
+			SetHandleInformation(outR, HANDLE_FLAG_INHERIT, 0);
+			SetHandleInformation(errR, HANDLE_FLAG_INHERIT, 0);
+			string cmd = winCommandLine(exe, argv);
+			string envBlock = env.empty() ? string() : winEnvBlock(env);
+			STARTUPINFOA si{};
+			si.cb = sizeof si;
+			si.dwFlags = STARTF_USESTDHANDLES;
+			si.hStdInput = inR;
+			si.hStdOutput = outW;
+			si.hStdError = errW;
+			PROCESS_INFORMATION pi{};
+			BOOL ok = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, TRUE, 0, env.empty() ? nullptr : &envBlock[0], cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
+			CloseHandle(inR); CloseHandle(outW); CloseHandle(errW);
+			if (!ok) {
+				CloseHandle(inW); CloseHandle(outR); CloseHandle(errR);
+				fail("IOError", "Process.spawn: cannot start '" + argv[0] + "' (error " + std::to_string((unsigned long)GetLastError()) + ")", l, c);
+			}
+			CloseHandle(pi.hThread);
+			Child ch;
+			ch.pid = pi.dwProcessId;
+			ch.hProc = pi.hProcess; ch.hIn = inW; ch.hOut = outR; ch.hErr = errR;
+			ch.fin = ch.fout = ch.ferr = 1;
+			std::lock_guard<std::mutex> g(childLock);
+			long long id = nextChild++;
+			children[id] = std::move(ch);
+			return Value::Int(id);
+#else
 			int pin[2], pout[2], perr[2], pexec[2];
 			if (pipe(pin) || pipe(pout) || pipe(perr) || pipe(pexec)) fail("IOError", string("Process.spawn: pipe failed: ") + std::strerror(errno), l, c);
 			fcntl(pexec[1], F_SETFD, FD_CLOEXEC);
@@ -686,23 +791,14 @@ void Interpreter::registerStdlib2Modules() {
 		}, "handle:i");
 		// the exit status when the child has ended, None while it runs
 		define("poll", [](const vector<Value> &a, int l, int c) {
-#ifdef _WIN32
-			(void)a; (void)l; (void)c;
-			return Value::None();
-#else
 			std::lock_guard<std::mutex> g(childLock);
 			Child &ch = childOf(a[0], "Process.poll", l, c);
 			pumpChild(ch, 0);
 			if (!reapChild(ch, false)) return Value::None();
 			return Value::Int(ch.status);
-#endif
 		}, "handle:i");
 		// waits for the end (timeout > 0: TimeoutError after that many seconds, the child keeps running); the status as poll
 		define("wait", [](const vector<Value> &a, int l, int c) {
-#ifdef _WIN32
-			(void)a; (void)l; (void)c;
-			return Value::Int(0);
-#else
 			double timeout = a.size() > 1 ? a[1].asFloat() : 0.0;
 			auto start = std::chrono::steady_clock::now();
 			while (true) {
@@ -718,27 +814,32 @@ void Interpreter::registerStdlib2Modules() {
 				if (timeout > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() >= timeout)
 					fail("TimeoutError", "Process.wait: the process did not end in time", l, c);
 			}
-#endif
 		}, "handle:i, ?timeout:n");
 		define("kill", [](const vector<Value> &a, int l, int c) {
-#ifdef _WIN32
-			(void)a; (void)l; (void)c;
-#else
 			std::lock_guard<std::mutex> g(childLock);
 			Child &ch = childOf(a[0], "Process.kill", l, c);
+#ifdef _WIN32
+			if (!reapChild(ch, false)) TerminateProcess(ch.hProc, 1); // no signals on Windows: the signal number is ignored, the exit status is 1
+#else
 			if (!reapChild(ch, false)) ::kill((pid_t)ch.pid, a.size() > 1 ? (int)a[1].asInt() : SIGTERM);
 #endif
 			return Value::None();
 		}, "handle:i, ?signal:i");
 		define("write", [](const vector<Value> &a, int l, int c) {
-#ifdef _WIN32
-			(void)a; (void)l; (void)c;
-#else
 			std::lock_guard<std::mutex> g(childLock);
 			Child &ch = childOf(a[0], "Process.write", l, c);
 			if (ch.fin < 0) fail("IOError", "Process.write: the input of this process is closed", l, c);
 			string text = a[1].asString();
 			size_t at = 0;
+#ifdef _WIN32
+			// shortcut: WriteFile blocks while the child does not read and its 64 KB input pipe is full; chunks of 4 KB with the output pumped in between
+			while (at < text.size()) {
+				DWORD w = 0, want = (DWORD)std::min<size_t>(4096, text.size() - at);
+				if (!WriteFile(ch.hIn, text.data() + at, want, &w, nullptr)) fail("IOError", "Process.write: the process does not take input any more", l, c);
+				at += w;
+				pumpChild(ch, 0);
+			}
+#else
 			while (at < text.size()) {
 				ssize_t w = write(ch.fin, text.data() + at, text.size() - at);
 				if (w < 0 && errno == EINTR) continue;
@@ -750,21 +851,17 @@ void Interpreter::registerStdlib2Modules() {
 			return Value::None();
 		}, "handle:i, text:s");
 		define("close_stdin", [](const vector<Value> &a, int l, int c) {
-#ifndef _WIN32
 			std::lock_guard<std::mutex> g(childLock);
 			Child &ch = childOf(a[0], "Process.close_stdin", l, c);
-			if (ch.fin >= 0) { close(ch.fin); ch.fin = -1; }
+#ifdef _WIN32
+			if (ch.fin >= 0) { CloseHandle(ch.hIn); ch.hIn = nullptr; ch.fin = -1; }
 #else
-			(void)a; (void)l; (void)c;
+			if (ch.fin >= 0) { close(ch.fin); ch.fin = -1; }
 #endif
 			return Value::None();
 		}, "handle:i");
 		// the output the child has written since the last read: stdout (stream 1) or stderr (2); block: wait for some output or the end of the stream
 		define("read", [](const vector<Value> &a, int l, int c) {
-#ifdef _WIN32
-			(void)a; (void)l; (void)c;
-			return Value::String("");
-#else
 			long long which = a[1].asInt();
 			bool block = a.size() > 2 && a[2].asBool();
 			if (which != 1 && which != 2) fail("ValueError", "Process.read: the stream is 1 (stdout) or 2 (stderr)", l, c);
@@ -780,7 +877,6 @@ void Interpreter::registerStdlib2Modules() {
 					return Value::String(r);
 				}
 			}
-#endif
 		}, "handle:i, stream:i, ?block:b");
 		// true while the stream may still produce output
 		define("stream_open", [](const vector<Value> &a, int l, int c) {
@@ -790,19 +886,23 @@ void Interpreter::registerStdlib2Modules() {
 			return Value::Bool(which == 1 ? (ch.fout >= 0 || !ch.outBuf.empty()) : (ch.ferr >= 0 || !ch.errBuf.empty()));
 		}, "handle:i, stream:i");
 		define("free", [](const vector<Value> &a, int, int) {
-#ifndef _WIN32
 			std::lock_guard<std::mutex> g(childLock);
 			auto it = children.find(a[0].asInt());
 			if (it != children.end()) {
 				Child &ch = it->second;
+#ifdef _WIN32
+				for (HANDLE *h : {&ch.hIn, &ch.hOut, &ch.hErr})
+					if (*h) { CloseHandle(*h); *h = nullptr; }
+				ch.fin = ch.fout = ch.ferr = -1;
+				if (!reapChild(ch, false)) { TerminateProcess(ch.hProc, 1); reapChild(ch, true); } // D188: a child that still runs is killed and reaped
+				CloseHandle(ch.hProc);
+#else
 				for (int *fd : {&ch.fin, &ch.fout, &ch.ferr})
 					if (*fd >= 0) { close(*fd); *fd = -1; }
-				reapChild(ch, false); // a child that still runs is left to the system
+				if (!reapChild(ch, false)) { ::kill((pid_t)ch.pid, SIGKILL); reapChild(ch, true); } // D188: a child that still runs is killed and reaped (no orphan)
+#endif
 				children.erase(it);
 			}
-#else
-			(void)a;
-#endif
 			return Value::None();
 		}, "handle:i");
 	});

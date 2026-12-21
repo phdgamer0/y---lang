@@ -1249,6 +1249,7 @@ vector[T].map(function[(T) -> U]) -> list[U]
 @Time.Format(num, str) -> str
 @Time.Local(num) -> dict[str, int]
 @Time.Parse(str, str) -> float
+@Time.UtcOffset(num) -> int
 # ---- module Os, rest
 @Os.Make(str, str) -> None
 @Os.Remove(str, bool?) -> None

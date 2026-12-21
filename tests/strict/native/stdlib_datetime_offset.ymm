@@ -1,0 +1,39 @@
+#mode=strict
+import Os
+import DateTime, TimeDelta, datetime_at, datetime_parse_iso from Time
+
+define function main() -> None: {
+   ~ fixed offsets: the fields are the wall clock, to_micros() the instant
+   let a := DateTime(2026, 12, 21, 13, 5, 9, 250, 180)
+   let b := DateTime(2026, 12, 21, 10, 5, 9, 250)
+   println(a, a.iso_offset(), a.utc_offset_minutes(), a.utc_offset(), b, b.iso_offset())
+   println(a === b, a < b, a >= b, a - b, a.to_epoch() === b.to_epoch(), a.to_micros())
+   let c := DateTime(2026, 12, 21, 8, 0, 0, 0, -330)
+   println(c, c.to_utc(), c.with_offset(60), c.with_offset(-330) === c, c.format("%Y-%m-%d %H:%M %z"))
+   println(c < a, c + TimeDelta(0, 20), (c + TimeDelta(0, 20)).utc_offset_minutes(), a.weekday(), a.date())
+   println(DateTime(2026, 12, 31, 23, 30, 0, 0, 120).to_utc(), DateTime(2026, 1, 1, 0, 30, 0, 0, 120).to_utc(), datetime_at(0.0, -60))
+
+   ~ ISO 8601 text
+   for const t in ["2026-12-21T13:05:09Z", "2026-12-21T13:05:09.5+03:00", "2026-12-21 13:05:09-0530", "2026-12-21T13:05:09+02", "2026-12-21T13:05:09", "2026-12-21T13:05:09.123456789"] do: {
+      try: {
+         let p := datetime_parse_iso(t)
+         println(t, "->", p, p.iso_offset(), p.to_micros())
+      } catch ValueError as err do: { println(t, "->", err.message) }
+   }
+   for const t in ["2026-12-21", "2026-13-21T00:00:00", "2026-12-21T25:00:00", "2026-12-21T13:05:09+0575", "2026-12-21T13:05:09+24:00", "2026-12-21T13:05:09Zx", "2026-12-21T13:05"] do: {
+      try: { println(datetime_parse_iso(t)) } catch ValueError as err do: { println(err.message) }
+   }
+   let r := datetime_parse_iso(a.iso_offset())
+   println(r === a, r.utc_offset_minutes())
+   try: { println(DateTime(2026, 1, 1, 0, 0, 0, 0, 1440)) } catch ValueError as err do: { println(err.message) }
+
+   ~ local(): the TZ variable decides (POSIX rule strings, no database needed)
+   Os.SetEnv("TZ", "XYZ-3")
+   let u := DateTime(2026, 7, 1, 12, 0, 0)
+   let l := u.local()
+   println(l, l.utc_offset_minutes(), l === u, l.to_utc())
+   Os.SetEnv("TZ", "ABC5:30")
+   println(u.local(), u.local().iso_offset())
+   Os.SetEnv("TZ", "UTC0")
+   println(u.local(), u.local().utc_offset_minutes())
+}
