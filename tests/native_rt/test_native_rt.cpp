@@ -405,6 +405,131 @@ static void t_many_live() { // more live stacks than guarded slots: the pool sti
 	CHECK(woke == 1000);
 }
 
+// ---- several workers (docs/concurrency-workers.md) ------------------------------------------------------------------------
+static const int kW = 4;
+static void t_mt_spawn() { // many independent tasks: all results right, more than one worker took part
+	ys::set_workers(kW);
+	std::atomic<int> seen[kW];
+	for (auto &x : seen) x = 0;
+	std::atomic<long> total{0};
+	int nw = 0;
+	ys::run([&] {
+		nw = ys::workers();
+		std::vector<ys::Handle> hs;
+		for (int i = 0; i < 400; i++)
+			hs.push_back(ys::spawn([&, i] {
+				long s = 0;
+				for (int k = 0; k < 200000; k++) { s += (k ^ i) & 7; ys::task_tick(); }
+				total += s;
+				seen[ys::current_worker()]++;
+			}));
+		for (auto &h : hs) h.join();
+	});
+	int used = 0;
+	for (auto &x : seen) used += x > 0;
+	long want = 0;
+	for (int i = 0; i < 400; i++) for (int k = 0; k < 200000; k++) want += (k ^ i) & 7;
+	CHECK(total == want);
+	CHECK(nw == kW);
+	CHECK(used > 1);
+	printf("  %d workers, %d took tasks\n", nw, used);
+}
+static void t_mt_channel() { // producers and consumers on different workers
+	ys::set_workers(kW);
+	ys::Channel<int> c(4);
+	std::atomic<long> sum{0};
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int p = 0; p < 4; p++) hs.push_back(ys::spawn([&, p] { for (int i = 0; i < 5000; i++) c.send(p * 5000 + i); }));
+		for (int q = 0; q < 4; q++) hs.push_back(ys::spawn([&] { for (int i = 0; i < 5000; i++) sum += c.recv(); }));
+		for (auto &h : hs) h.join();
+	});
+	long want = 0;
+	for (int i = 0; i < 20000; i++) want += i;
+	CHECK(sum == want);
+}
+static void t_mt_pingpong() { // two tasks that wake each other across workers
+	ys::set_workers(2);
+	ys::Channel<int> a(1), b(1);
+	long sum = 0;
+	ys::run([&] {
+		auto h = ys::spawn([&] { for (int i = 0; i < 20000; i++) b.send(a.recv() + 1); });
+		for (int i = 0; i < 20000; i++) { a.send(i); sum += b.recv(); }
+		h.join();
+	});
+	CHECK(sum == 20000L * 19999 / 2 + 20000);
+}
+static void t_mt_timers() { // sleeping tasks on every worker wake in order, a deadline cancels across workers
+	ys::set_workers(kW);
+	std::atomic<int> woke{0};
+	bool cancelled = false;
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int i = 0; i < 16; i++) hs.push_back(ys::spawn([&, i] { ys::sleep_ns((16 - i) * 2000000LL); woke++; }));
+		auto d = ys::spawn([&] { try { ys::sleep_ns(10000000000LL); } catch (const ys::Cancelled &) { cancelled = true; throw; } });
+		ys::sleep_ns(1000000);
+		d.cancel_after(5000000);
+		for (auto &h : hs) h.join();
+		try { d.join(); } catch (const ys::Cancelled &) {}
+	});
+	CHECK(woke == 16 && cancelled);
+}
+static void t_mt_deadlock() { // every worker idle and every task blocked: the deadlock is found
+	ys::set_workers(kW);
+	ys::Channel<int> a(1), b(1);
+	bool dead = false;
+	try {
+		ys::run([&] {
+			auto t1 = ys::spawn([&] { b.send(a.recv()); });
+			auto t2 = ys::spawn([&] { a.send(b.recv()); });
+			t1.join(); t2.join();
+		});
+	} catch (const ys::DeadlockError &) { dead = true; }
+	CHECK(dead);
+	bool fine = true;
+	try { ys::run([] { auto h = ys::spawn([] { ys::sleep_ns(20000000); }); h.join(); }); } catch (...) { fine = false; }
+	CHECK(fine);
+}
+static void t_mt_cancel() { // cancel a task spinning on another worker
+	ys::set_workers(kW);
+	std::atomic<bool> started{false};
+	bool spun = false;
+	ys::run([&] {
+		auto b = ys::spawn([&] { try { started = true; for (;;) ys::task_tick(); } catch (const ys::Cancelled &) { spun = true; throw; } });
+		while (!started) ys::yield();
+		b.cancel();
+		try { b.join(); CHECK(false); } catch (const ys::Cancelled &) {}
+	});
+	CHECK(spun);
+}
+static void t_mt_det() { // --deterministic: one worker whatever was asked, same output
+	std::string a, b;
+	for (int r = 0; r < 2; r++) {
+		ys::set_workers(kW);
+		ys::set_deterministic(7);
+		std::string &out = r ? b : a;
+		ys::run([&] {
+			CHECK(ys::workers() == 1);
+			std::vector<ys::Handle> hs;
+			for (int i = 0; i < 6; i++) hs.push_back(ys::spawn([&, i] { for (int k = 0; k < 3; k++) { out += char('a' + i); ys::yield(); } }));
+			for (auto &h : hs) h.join();
+		});
+	}
+	CHECK(a == b && a.size() == 18);
+}
+static void t_mt_many() { // many tasks that block and wake across workers
+	ys::set_workers(kW);
+	ys::WaitList wl;
+	std::atomic<int> woke{0};
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int i = 0; i < 2000; i++) hs.push_back(ys::spawn([&] { ys::block_on(wl); woke++; }));
+		while (woke < 2000) { ys::wake_all(wl); ys::sleep_ns(1000000); } // a task that has not parked yet is woken by a later round
+		for (auto &h : hs) h.join();
+	});
+	CHECK(woke == 2000);
+}
+
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {
@@ -414,6 +539,8 @@ int main(int argc, char **argv) {
 		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd},
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
+		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_timers", t_mt_timers},
+		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many},
 	};
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s NAME | list\n", argv[0]);

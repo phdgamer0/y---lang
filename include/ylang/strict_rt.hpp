@@ -30,6 +30,14 @@
 #include <unordered_set>
 #include <vector>
 #include "ylang/ordtable.hpp"
+// Per-worker state (docs/concurrency-workers.md): the globals a running program owns (call depth, stack floor, try registrations, ...) are thread_local: with several
+// workers every worker thread has its own copy, and the task switch hooks (strict_task_rt.cpp) swap them between the tasks of one worker. A task never changes worker
+// once it runs. `initial-exec`: one `%fs:` load, no __tls_get_addr call, although libylang_core is a shared library.
+#if defined(__GNUC__) || defined(__clang__)
+#define YS_TLS thread_local __attribute__((tls_model("initial-exec")))
+#else
+#define YS_TLS thread_local
+#endif
 #include "ylang/lib_typed.hpp"
 #include "ylang/fixed_kinds.hpp"
 #include <cfloat>
@@ -123,7 +131,7 @@ template <class T> T raise_v(const char *type, const std::string &msg, int line 
 [[noreturn]] void throw_val(const Error &e, int line, int col); // `throw e`: an error never thrown (line 0) takes the position of the throw, a caught one keeps its own
 Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col);
 // S16: `throw Warning, "m"`: a handler of an active try that takes it gets it, else it is shown on stderr and execution goes on (the VM looks at the try blocks of every frame)
-extern std::vector<const std::vector<const char *> *> try_regs;
+extern thread_local std::vector<const std::vector<const char *> *> try_regs;
 struct TryReg {
 	explicit TryReg(const std::vector<const char *> *c) { try_regs.push_back(c); }
 	~TryReg() { try_regs.pop_back(); }
@@ -142,13 +150,13 @@ template <class V> void list_resize(V &v, i64 n, const char *spec, int line, int
 	if (shrinks) warn_plain("DeprecationWarning", "Using a value smaller than the length of the container might cause loss of data...", line, col);
 }
 // objects.cpp instanceText: more than 100 nested conversions of an object to text raise this RecursionError
-extern thread_local int disp_depth;
+inline YS_TLS int disp_depth = 0;
 struct DispGuard {
 	DispGuard() { if (__builtin_expect(disp_depth > 100, 0)) raise("RecursionError", "__display__ calls itself without end (the object is converted to text inside its own __display__)", 0, 0); ++disp_depth; }
 	~DispGuard() { --disp_depth; }
 };
 void dtor_failed(const char *cls, const Error &e); // an error inside __destruct__: shown as a Warning, execution goes on
-extern bool g_pend; // a destructor failed under a `catch` that takes a Warning: raised at the end of the try or as a function returns (the VM's raisePendingWarning)
+inline YS_TLS bool g_pend = false; // a destructor failed under a `catch` that takes a Warning: raised at the end of the try or as a function returns (the VM's raisePendingWarning)
 void pend_raise();
 inline void pend_check() { if (__builtin_expect(g_pend, 0)) pend_raise(); }
 struct PendGuard { // declared first in a function: it dies after the locals, so a destructor that failed as the function returned is raised in the caller's try
@@ -184,10 +192,11 @@ void flush();
 [[noreturn]] void exit_program(i64 code, int line, int col); // `exit(n)`: output flushed, no finally block runs (the VM's exit)
 
 // ---------------------------------------------------------------------------------------------------- frames
+long default_soft_depth(); // min(max_depth, 20000): every worker thread starts with it
 extern long max_depth; // 20,000 unless YMM_MAX_DEPTH says otherwise (read at start-up)
-extern long depth; // starts at 1: the VM counts the frame of the script itself
-extern char *stack_floor; // the lowest address the program may use (set when the body starts)
-extern long soft_depth; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
+inline YS_TLS long depth = 1; // starts at 1: the VM counts the frame of the script itself
+inline YS_TLS char *stack_floor = nullptr; // the lowest address the program may use (set when the body starts)
+inline YS_TLS long soft_depth = 20000; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
 // a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
 __attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
 struct Frame {
@@ -198,7 +207,7 @@ struct Frame {
 	~Frame() { --depth; }
 };
 // the file whose code is running when it is not the main program (an imported strict module): errors raised there name it, as the VM does
-extern const char *gCurFile;
+inline YS_TLS const char *gCurFile = nullptr;
 struct FileScope {
 	const char *saved;
 	explicit FileScope(const char *f) : saved(gCurFile) { gCurFile = f; }
@@ -724,7 +733,7 @@ std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bo
 #endif
 namespace slab {
 constexpr size_t kMax = 256;
-inline void *heads[kMax / 8 + 1];
+inline YS_TLS void *heads[kMax / 8 + 1]; // per worker: a block freed on another worker joins that worker's list
 __attribute__((noinline, cold)) void *refill(size_t cls); // carves a new block into the list of `cls`, returns the first chunk
 inline void *alloc(size_t n) {
 	size_t c = (n + 7) >> 3;
@@ -1635,7 +1644,7 @@ struct CReg {
 	virtual void ys_ckids(std::vector<Obj *> &) = 0; // the objects held directly (a handle each)
 	virtual void ys_cclear() = 0; // let go of every handle
 };
-extern long gc_ticks, gc_limit;
+inline YS_TLS long gc_ticks = 0, gc_limit = 50000;
 inline void gc_tick() { ++gc_ticks; }
 void gc_collect();
 inline void gc_poll() { if (__builtin_expect(gc_ticks > gc_limit, 0)) gc_collect(); }
@@ -1667,7 +1676,7 @@ struct ErrObj : Obj {
 void warn_obj(const op<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
 inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
 // LT3: where the `$` that is copying objects stands: a __clone__ that returns nothing raises its TypeError there
-inline int g_clone_line = 0, g_clone_col = 0;
+inline YS_TLS int g_clone_line = 0, g_clone_col = 0;
 inline void clone_at(int line, int col) { g_clone_line = line; g_clone_col = col; }
 template <class T> inline op<T> err_init(op<T> o) { return o; }
 template <class T> inline op<T> err_init(op<T> o, std::string m) { o->f_message = std::move(m); return o; }
@@ -1714,7 +1723,7 @@ template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool
 	return true;
 }
 template <class T> inline std::string fmt_o(const op<T> &p) { return p ? p->ys_str() : std::string("None"); }
-inline int g_disp_line = 0, g_disp_col = 0; // the print site of the object being shown (a __display__ / __inspect__ that returns a non-string raises there)
+inline YS_TLS int g_disp_line = 0, g_disp_col = 0; // the print site of the object being shown (a __display__ / __inspect__ that returns a non-string raises there)
 inline void disp_at(int line, int col) { g_disp_line = line; g_disp_col = col; }
 template <class T> inline std::string lstr_o(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); }
 inline std::string fmt_otup(const std::vector<std::string> &v) { std::string r = "("; for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i]; } return r + (v.size() == 1 ? ",)" : ")"); } // 8H: a tuple literal of objects, printed (the elements are the text inside a printed list)
@@ -1739,7 +1748,7 @@ template <class... U> inline std::string fmt_g(const Lst<Cp<std::variant<U...>>>
 	return r + "]";
 }
 // the VM's NestGuard: a `$` copy of a chain of 1000 or more objects (the VM counts the copied one too) raises RecursionError (a long linked list would use up the C stack)
-inline thread_local int nest_depth = 0;
+inline YS_TLS int nest_depth = 0;
 struct NestGuard {
 	NestGuard() { if (++nest_depth > 999) { --nest_depth; raise("RecursionError", "Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0); } }
 	~NestGuard() { --nest_depth; }

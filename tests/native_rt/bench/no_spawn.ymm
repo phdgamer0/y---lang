@@ -1,0 +1,10 @@
+#mode=strict define function fib(const n: int) -> int: {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+define function main() -> None: {
+   println(fib(36))
+   let s : int = 0
+   for const i in range(0, 50000000) do: { s = s + (i * i) % 7 }
+   println(s)
+}

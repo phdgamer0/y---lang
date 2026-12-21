@@ -18,7 +18,7 @@ vmonly="$here/native_vm_only.txt"
 to=""; command -v timeout >/dev/null && to="timeout 60"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-pass=0 fail=0 refused=0 vmo=0
+pass=0 fail=0 refused=0 vmo=0 parok=0 parbad=""
 norm() { sed -E "/^Program finished successfully in /d; s/\r\$//; s/in [0-9.e+-]+ seconds/in X seconds/; s#$work/[^ ]*/##g"; }
 names="$*"
 [ -z "$names" ] && names="$(ls "$src" "$src2" | grep '\.ymm$' | sed 's/\.ymm$//')"
@@ -38,12 +38,19 @@ for name in $names; do
 		echo "REFUSED $name: ${reason:-$(printf '%s\n' "$b" | tail -2 | head -1 | cut -c1-150)}"
 		refused=$((refused + 1)); cd "$here" || exit 1; continue
 	fi
-	nat="$($to "$work/$name/prog" </dev/null 2>&1; echo "rc=$?")"
+	# exact lane: ONE worker (the VM's own order of tasks); parallel lane: several workers, the multiset of output lines and the exit status must be the VM's
+	nat="$(YMM_WORKERS=1 $to "$work/$name/prog" </dev/null 2>&1; echo "rc=$?")"
 	nat="$(printf '%s\n' "$nat" | norm)"
+	par="$(YMM_WORKERS=${NATIVE_WORKERS:-4} $to "$work/$name/prog" </dev/null 2>&1; echo "rc=$?")"
+	par="$(printf '%s\n' "$par" | norm | sort)"
 	cd "$here" || exit 1
 	if [ "$vm" = "$nat" ]; then pass=$((pass + 1)); else
 		echo "FAIL $name"; printf '%s\n' "$nat" | diff - <(printf '%s\n' "$vm") | head -8; fail=$((fail + 1))
 	fi
+	if [ "$(printf '%s\n' "$vm" | sort)" = "$par" ]; then parok=$((parok + 1)); else
+		parbad="$parbad $name"; if [ -n "${VERBOSE:-}" ]; then echo "PARALLEL-DIFF $name"; printf '%s\n' "$par" | diff - <(printf '%s\n' "$vm" | sort) | head -6; fi
+	fi
 done
 echo "concurrency native lane: $pass same as the VM, $fail differ, $refused refused, $vmo vm-only"
+echo "parallel lane (${NATIVE_WORKERS:-4} workers, same lines in any order): $parok same${parbad:+, order- or schedule-dependent:$parbad}"
 [ $fail = 0 ]

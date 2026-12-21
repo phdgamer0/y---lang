@@ -349,6 +349,18 @@ static const bool kNativeTasks = true;
 static const bool kNativeTasks = false;
 #endif
 bool gSpawnTicks = false; // the source mentions `spawn`: every loop turn runs ys::tk::tick() (the back-edge budget, counted only while another task could run)
+// Several workers (docs/concurrency-workers.md, section "Eligibility"): a program whose generated code reaches runtime parts that are not audited for threads (the VM bridge behind ys::V / Dict / Set /
+// Un / Num / Vec / Bytes, big integers, the destructor and cycle registries, input) is marked `mt-unsafe` and runs on one worker. Conservative: a textual scan of the generated C++.
+static bool mtUnsafeCode(const std::string &cpp) {
+	static const std::set<std::string> bad = {"V", "Dict", "Set", "Un", "Num", "Vec", "Bytes", "DReg", "CReg", "IOwn", "I", "IT", "Big", "Memo", "input", "run_exit_destructors", "gc_poll", "gc_tick", "ErrObj", "ffi_rt", "exit_program"};
+	for (size_t i = cpp.find("ys::"); i != std::string::npos; i = cpp.find("ys::", i + 4)) {
+		size_t j = i + 4;
+		while (j < cpp.size() && (std::isalnum((unsigned char)cpp[j]) || cpp[j] == '_')) j++;
+		std::string id = cpp.substr(i + 4, j - i - 4);
+		if (bad.count(id) || id.rfind("slow_", 0) == 0 || id.rfind("big_", 0) == 0) return true;
+	}
+	return false;
+}
 std::string gTaskFlags; // `--task-stack=..` etc. as given to `ymm -t`: baked into the program
 // the C++ type of the value a task result / channel element / mutex value of static type t is held as ("" when the native backend cannot hold it)
 std::string concElem(TypeP t, bool allowNone) {
@@ -2820,7 +2832,7 @@ public:
 		}
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
-		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags) << "); }\n";
+		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) ? " mt-unsafe" : "")) << "); }\n";
 		else o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
@@ -11051,6 +11063,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 				if (!concCopiedKind(k) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
 				if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW;
 				if (k == K::G) w.second = CopyMode::DEEP; // the task owns a deep copy
+				if (k == K::LI || k == K::LF || k == K::LB || k == K::LX) w.second = CopyMode::DEEP; // several workers: a shared list would share its non-atomic count; a `@const` list is a copy per task (unobservable: it is const)
 			}
 			if (k == K::X || k == K::N || k == K::NL || (k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC)
 				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);

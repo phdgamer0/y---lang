@@ -31,9 +31,7 @@ extern "C" const int YS_RC_MARKER = 0;
 
 namespace ys {
 long max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n >= 100 && n <= 5000000 ? n : 20000L; }(); // the VM accepts 100 .. 5,000,000 and keeps 20,000 for anything else
-char *stack_floor = nullptr;
-long soft_depth = max_depth < 20000 ? max_depth : 20000L;
-long depth = 1;
+long default_soft_depth() { return max_depth < 20000 ? max_depth : 20000L; }
 static std::string gScript = "program.ymm";
 
 // ------------------------------------------------------------------------------------------------ errors
@@ -86,7 +84,6 @@ static void sweep_if_uncaught(const Error &e);
 	r.obj = o;
 	ythrow(r);
 }
-const char *gCurFile = nullptr;
 void warn_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
 	if (o->f_line <= 0) o->f_line = line;
@@ -126,7 +123,7 @@ Error make_error(const char *type, const std::string &msg, bool has_code, long l
 	if (gCurFile) e.file = gCurFile;
 	return wrap(e);
 }
-std::vector<const std::vector<const char *> *> try_regs;
+thread_local std::vector<const std::vector<const char *> *> try_regs;
 void warn_or_raise(const char *type, const std::string &msg, int line, int col) {
 	LangError le = makeError(type, msg, line, col);
 	if (gCurFile) le.file = gCurFile;
@@ -1134,7 +1131,6 @@ DReg::DReg(const DReg &) { dseq = ++gDseq; dregs()[dseq] = this; }
 DReg::~DReg() { dregs().erase(dseq); }
 static std::vector<CReg *> &cregs() { static std::vector<CReg *> v; return v; }
 static unsigned long long gCseq = 0;
-long gc_ticks = 0, gc_limit = 50000;
 CReg::CReg() { cseq = ++gCseq; cidx = cregs().size(); cregs().push_back(this); }
 CReg::CReg(const CReg &) { cseq = ++gCseq; cidx = cregs().size(); cregs().push_back(this); }
 CReg::~CReg() { auto &v = cregs(); v[cidx] = v.back(); v[cidx]->cidx = cidx; v.pop_back(); }
@@ -1239,7 +1235,6 @@ void run_exit_destructors() { // the native objects, then the VM's own survivors
 	::runExitDestructors();
 }
 // ------------------------------------------------------------------------------------------------ the program
-thread_local int disp_depth = 0;
 i64 exit_code(I x, int line, int col) {
 	if (!x.b) return x.v;
 	raise("ValueError", "exit() status must be between 0 and 255, got " + slow_str(x), line, col);
@@ -1252,7 +1247,6 @@ void exit_program(i64 code, int line, int col) {
 	_exit((int)code);
 }
 // an error inside __destruct__: the VM shows it as a Warning and goes on (vm_ops.cpp runDestructor)
-bool g_pend = false;
 static std::unique_ptr<Error> gPendErr;
 void dtor_failed(const char *cls, const Error &e) {
 	const LangError &l = le(e);
@@ -1292,6 +1286,7 @@ struct MainArgs {
 static int runBody(void (*body)(), size_t room) {
 	char probe;
 	stack_floor = &probe - room;
+	soft_depth = default_soft_depth();
 	int rc = 0;
 	try {
 		body();

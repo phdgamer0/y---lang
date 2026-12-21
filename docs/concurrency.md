@@ -199,7 +199,7 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 
 * Native builds: a file that is not `#mode=strict`, and any file on a platform without native tasks (Windows today), is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`, `RwLock[...]`: "VM-only"). Strict files: see "Native tasks" for what is native and what is still refused.
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* More than one worker, detached tasks; Windows native tasks (fibers).
+* More than one worker in the VM (the VM stays single worker, owner ruling), detached tasks; Windows native tasks (fibers). Native programs have several workers, see "Native workers".
 
 ## Native tasks
 
@@ -233,7 +233,7 @@ Differences from the VM, all documented here on purpose:
   only for a task that blocks inside a copy hook.
 
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* More than one worker (1.1: native only; the VM stays single worker), detached tasks. A real parallel `Task.each/map/fold`, preemption by priority inside a running task, a `Thread` that is an OS thread.
+* Native: several workers exist since the multi-worker runtime (section "Native workers"); a real parallel `Task.each/map/fold` (still a plain loop in the calling task), preemption by priority inside a running task, detached tasks, a `Thread` that is an OS thread of its own (`Thread.start` is a task that may run on any worker).
 
 ## Concurrency 1.2 (native 1.1 API, platform backends)
 
@@ -250,4 +250,24 @@ Differences from the VM, all documented here on purpose:
 Status: arm64 is only assembled (`tests/native_rt/run.sh arm64`, clang cross assemble; no qemu-user or arm64 machine here), macOS is only run through the portable mode on Linux; the arm64 and macOS CI jobs have to confirm them. `swapcontext` saves the signal mask with a system call, so the macOS switch is slower than the assembly ones (measured in `portable` mode on Linux: 250 ns against 20 ns per switch, a channel ping-pong 882 ns against 104 ns).
 **TSan:** `tests/native_rt/run.sh tsan` builds the runtime tests with ThreadSanitizer (ucontext switch, so TSan sees the stack switches); clean except for two stress tests it skips (`throughput`, `memory`: 100k tasks). One worker means there is nothing to race yet; the target is there for the multi-worker runtime.
 
-**Not done in 1.2** (multi-worker native runtime, `--workers N`, real OS threads for `Thread.start`, thread-safe channels, the shared-bit reference count, FFI handle pinning, Windows fibers): see `docs/longtail.md`, "Concurrency 1.2".
+**Not done in 1.2**: Windows fibers, arm64 and macOS CI runs. The multi-worker runtime (`--workers`, thread-safe channels, TSan) is the next section; what is left of it is in `docs/longtail.md`, "Concurrency workers".
+
+## Native workers
+
+Design and measurements: `docs/concurrency-workers.md`. A native program (`ymm -t`, strict, Linux x86-64 / arm64 / macOS backends) runs its tasks on several worker threads.
+
+* **How many.** The number of hardware threads by default. `ymm -t --workers=N prog.ymm` bakes `N` into the program (0 = hardware threads), `YMM_WORKERS=N` or `YS_TASK_FLAGS=workers=N` overrides it when the program runs.
+  `--deterministic=SEED` always runs one worker (the seeded run queue, the virtual clock and the seeded `select` are unchanged and reproducible). The VM stays single worker.
+* **Pinned tasks.** A task runs on one worker for its whole life: it is placed (round robin over the workers) when it is spawned, and a worker that has nothing to run steals a task that has *not started yet*
+  (never the main task). A task that wakes (channel, lock, join, timer, I/O) wakes on its own worker. So everything a task saves at a switch (call depth, stack floor, try registrations, scope marks) is per worker, and ordinary values
+  (lists, strings, objects) never need atomic reference counts: they are only touched by one worker at a time, and what crosses is copied or handed over under the scheduler lock. Reference counts of the runtime handles
+  (`Channel`, `Mutex`, `RwLock`, `Atomic`, `Task`) are atomic once more than one worker runs, plain increments with one. A `@const` capture of a list is a copy per task natively.
+* **Parallelism.** CPU-bound tasks (a parallel map written as tasks, a worker pool) run in parallel. Communication is serialised by one scheduler lock (short critical sections, user code never runs under it) with a short spin before a
+  worker sleeps: a program that is bound by channel or mutex traffic (a pipeline of tiny messages, 8 tasks hammering one `Mutex`) gets no speedup and can be slower than with `YMM_WORKERS=1`; use `--workers=1` for it (see the numbers in `docs/concurrency-workers.md`).
+* **What changes against the VM.** The output of tasks that print is in the order the tasks happen to run: `println` from two tasks may interleave per line in any order (a single `println` is one write). Priority levels (`at low|normal|high`) order the *runnable
+  tasks of one worker*, inheritance works across workers but the ordering is not global. Which task closes a deadlock cycle (and so gets the `DeadlockError`) depends on the timing. `Thread.start` is a task like any other (it may run in parallel with its starter; it is
+  not an OS thread of its own: a blocking foreign call in it blocks its worker). A program that is deterministic in the VM because tasks only switch at waits is only guaranteed to produce the same *lines* in some order; `tests/concurrency/native.sh` checks the exact output with one worker and the sorted lines with several.
+* **Programs that stay on one worker.** The emitter marks a program `mt-unsafe` when its generated C++ reaches runtime parts that are not audited for threads: the VM bridge (`ys::V`, dicts, sets, unions, vectors, bytes, FileStream, json), big integers, classes with `__destruct__` or
+  reference cycles, `input()`, `exit()`, FFI. It runs on one worker with the same output (`YS_WORKERS_NOTE=1` prints a note when `--workers` asked for more). The list is one function, `mtUnsafeCode` in `src/transpiler/strict_emit.cpp`.
+* **Tests.** `tests/native_rt/run.sh [plain|portable|tsan|asan]` (runtime and strict task layer on 2 to 4 workers), `tests/native_rt/stress.sh [plain|tsan|asan] ROUNDS` (every strict task program of ch17, `tests/concurrency/native` and the benchmarks, many rounds, 2 to N workers, instrumented runtime),
+  `tests/native_rt/bench.sh` (speedups), `tests/concurrency/native.sh` (exact with one worker, same lines with four).

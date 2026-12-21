@@ -7,12 +7,15 @@
 #include <errno.h>
 #include <signal.h>
 #include <sys/mman.h>
+#include <pthread.h>
 #include <time.h>
 #include <unistd.h>
 #ifdef YS_IO_POLL
+#include <fcntl.h>
 #include <poll.h>
 #else
 #include <sys/epoll.h>
+#include <sys/eventfd.h>
 #include <sys/timerfd.h>
 #endif
 #ifdef YS_CTX_UCONTEXT
@@ -30,7 +33,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <new>
+#include <thread>
 #include <vector>
 
 #if defined(__SANITIZE_ADDRESS__)
@@ -52,13 +58,18 @@ extern "C" void ys_ctx_entry();
 
 namespace ys {
 
-int g_budget = 10000;
-bool g_prio_used = false;
-char *g_stack_limit = nullptr;
+std::atomic<bool> g_prio_used{false};
+bool g_mt = false; // more than one worker is running: the scheduler lock is taken
 static const ContextHooks *g_hooks = nullptr;
 static bool (*g_quiesce)() = nullptr;
 
 enum State : uint8_t { READY, RUNNING, BLOCKED, SLEEPING, IOWAIT, DONE };
+// The state is written under the scheduler lock by wakers on other workers and read by the owning worker right after a switch: relaxed atomics (the ordering that matters comes from the lock).
+struct AState {
+	std::atomic<State> a{READY};
+	operator State() const { return a.load(std::memory_order_relaxed); }
+	AState &operator=(State s) { a.store(s, std::memory_order_relaxed); return *this; }
+};
 
 struct Ctx {
 #ifdef YS_CTX_UCONTEXT
@@ -81,10 +92,13 @@ constexpr size_t kChunkSlots = 256;
 
 } // namespace
 
+namespace { struct Sched; }
+
 struct JoinState {
 	Task *task = nullptr;
-	int refs = 2; // the task and the handle
-	bool done = false, observed = false, deadline_hit = false;
+	std::atomic<int> refs{2}; // the task and the handle
+	std::atomic<bool> done{false}; // release by the finishing task, acquire by whoever looks without the lock
+	bool observed = false, deadline_hit = false;
 	std::exception_ptr exc;
 	WaitList waiters;
 };
@@ -92,6 +106,8 @@ struct JoinState {
 struct Task {
 	Ctx ctx; // first member: boot() receives the Task
 	Task *next = nullptr, *prev = nullptr;
+	Sched *home = nullptr;  // the worker that runs this task for its whole life (decided before it first runs; a task that has not started may be stolen)
+	bool started = false;
 	WaitList *wq = nullptr;
 	Task *anext = nullptr, *aprev = nullptr; // all live tasks
 	std::function<void()> fn;
@@ -101,8 +117,8 @@ struct Task {
 	std::pair<int64_t, uint64_t> tkey{0, 0};
 	int io_fd = -1;
 	uint32_t io_events = 0;
-	State state = READY;
-	bool cancelled = false;
+	AState state;
+	std::atomic<bool> cancelled{false}; // read without the scheduler lock by tick_slow / check_cancel
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
 	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
 	bool timed_out = false; // block_on_until: the timer fired before a wake
@@ -125,21 +141,33 @@ struct Chunk {
 	size_t bytes;
 };
 
-struct Pool {
-	size_t stack = 64 * 1024, guard_slots = 20000, guarded = 0, hot_keep = 1024;
-	size_t slot_bytes = 0, mapped = 0;
+struct Pool { // one per worker: free slots and the chunks this worker mapped (slots migrate between pools: a task's slot goes back to the pool of the worker that reaps it)
+	size_t hot_keep = 1024;
 	std::vector<char *> freel;
-	std::vector<Chunk> chunks;
 	size_t fresh = kChunkSlots; // used slots in the newest chunk
-	bool started = false;
+	char *chunk = nullptr;      // the newest chunk of this worker
 };
 
 struct TimerLess {
 	bool operator()(const std::pair<int64_t, uint64_t> &a, const std::pair<int64_t, uint64_t> &b) const { return a < b; }
 };
 
+// Process-wide configuration of the pool (set before the first task) and the chunk table the SIGSEGV guard check reads: append-only, the count is atomic.
+struct PoolCfg {
+	size_t stack = 64 * 1024, guard_slots = 20000, slot_bytes = 0;
+	std::atomic<size_t> guarded{0};
+	bool started = false;
+};
+PoolCfg PC;
+constexpr size_t kMaxChunks = 16384;
+Chunk g_chunks[kMaxChunks];
+std::atomic<size_t> g_nchunks{0};
+
+// One per worker: the scheduler of that worker thread. The run queues, timers and I/O waiters of the tasks pinned to it. Everything that other workers may touch
+// (the queues, timers, `sleeping`, `busy`, live list) is protected by the scheduler lock when several workers run.
 struct Sched {
 	Ctx ctx;
+	int id = 0;
 	std::deque<Task *> runq; // the normal level (the only queue of a program that never uses `at`)
 	std::deque<Task *> rq_lo, rq_hi;
 	uint64_t decisions = 0;
@@ -148,29 +176,55 @@ struct Sched {
 	size_t live = 0;
 	std::map<std::pair<int64_t, uint64_t>, Task *, TimerLess> timers;
 	uint64_t timer_seq = 1;
-	int epfd = -1, tfd = -1;
+	int epfd = -1, tfd = -1, wfd = -1, wfd2 = -1; // wfd: where other workers nudge this one (eventfd; the read end of a pipe with YS_IO_POLL), wfd2 the write end of that pipe
 	size_t io_waiters = 0;
 #ifdef YS_IO_POLL
 	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
 #endif
-	bool det = false, running = false, root_done = false, draining = false, deadlock = false;
+	std::atomic<uint32_t> hint{0}; // bumped when another worker queues a task here: a worker that spins before it sleeps looks at it
+	bool sleeping = false, busy = false; // idle in poll_io (a nudge is needed) / running a task
 	uint64_t rng = 0;
 	int64_t vclock = 0;
-	int budget = 10000;
-	Task *root = nullptr;
 	uint32_t iter = 0;
 	Pool pool;
 	Stats st;
+	char *altstack = nullptr;
 	~Sched() {
 		if (epfd >= 0) close(epfd);
 		if (tfd >= 0) close(tfd);
-		for (auto &c : pool.chunks) munmap(c.base, c.bytes);
+		if (wfd >= 0) close(wfd);
+		if (wfd2 >= 0) close(wfd2);
+		free(altstack);
 	}
 };
-Sched S;
+
+// Shared by all workers; fields other than the configuration are protected by the scheduler lock.
+struct Shared {
+	bool det = false, running = false, root_done = false, draining = false, deadlock = false, gave_up = false;
+	int budget = 10000;
+	Task *root = nullptr;
+	std::atomic<size_t> live{0}; // tasks alive in all workers
+	int nworkers_cfg = 1, nworkers = 1;
+	std::vector<Sched *> workers; // [0] is the main worker; the others are kept between runs
+	size_t rr = 0;
+};
+Shared G;
+Sched g_main0;
+YS_TLS Sched *W = &g_main0;
+std::mutex g_mu;
+YS_TLS bool t_held = false;
+void lock_mu() { if (g_mt && !t_held) { g_mu.lock(); t_held = true; } }
+void unlock_mu() { if (g_mt && t_held) { t_held = false; g_mu.unlock(); } }
+struct Lk { // the scheduler lock for the scope (reentrant per thread; a no-op with one worker)
+	bool took = false;
+	Lk() { if (g_mt && !t_held) { g_mu.lock(); t_held = true; took = true; } }
+	~Lk() { if (took && t_held) { t_held = false; g_mu.unlock(); } }
+	Lk(const Lk &) = delete;
+	Lk &operator=(const Lk &) = delete;
+};
 
 uint64_t next_rand() {
-	uint64_t z = (S.rng += 0x9E3779B97F4A7C15ull);
+	uint64_t z = (W->rng += 0x9E3779B97F4A7C15ull);
 	z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
 	z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
 	return z ^ (z >> 31);
@@ -209,15 +263,17 @@ void default_hook(size_t bytes) {
 }
 
 bool in_guard(uintptr_t a) {
-	for (auto &c : S.pool.chunks) {
+	size_t n = g_nchunks.load(std::memory_order_acquire);
+	for (size_t i = 0; i < n; i++) {
+		const Chunk &c = g_chunks[i];
 		uintptr_t b = reinterpret_cast<uintptr_t>(c.base);
-		if (a >= b && a < b + c.bytes) return (a - b) % S.pool.slot_bytes < kGuard;
+		if (a >= b && a < b + c.bytes) return (a - b) % PC.slot_bytes < kGuard;
 	}
 	return false;
 }
 
 void segv(int sig, siginfo_t *si, void *uc) {
-	if (in_guard(reinterpret_cast<uintptr_t>(si->si_addr))) overflow(S.pool.stack);
+	if (in_guard(reinterpret_cast<uintptr_t>(si->si_addr))) overflow(PC.stack);
 	if (g_old_segv.sa_flags & SA_SIGINFO) {
 		g_old_segv.sa_sigaction(sig, si, uc);
 	} else if (g_old_segv.sa_handler != SIG_DFL && g_old_segv.sa_handler != SIG_IGN) {
@@ -227,14 +283,17 @@ void segv(int sig, siginfo_t *si, void *uc) {
 	}
 }
 
-void install_handler() {
+void thread_altstack(Sched *w) { // the alternate signal stack is per thread: every worker thread needs its own for the guard-page handler
 	stack_t old;
 	if (sigaltstack(nullptr, &old) == 0 && (old.ss_flags & SS_DISABLE)) {
 		stack_t ss{};
-		ss.ss_sp = g_altstack;
-		ss.ss_size = sizeof g_altstack;
+		if (w == &g_main0) { ss.ss_sp = g_altstack; ss.ss_size = sizeof g_altstack; }
+		else { w->altstack = static_cast<char *>(malloc(64 * 1024)); ss.ss_sp = w->altstack; ss.ss_size = 64 * 1024; }
 		sigaltstack(&ss, nullptr);
 	}
+}
+void install_handler() {
+	thread_altstack(&g_main0);
 	struct sigaction sa{};
 	sa.sa_sigaction = segv;
 	sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER;
@@ -244,17 +303,16 @@ void install_handler() {
 
 // ---- stack pool -----------------------------------------------------------------------------------------
 void pool_init() {
-	Pool &p = S.pool;
-	if (!p.started) {
-		p.started = true;
-		p.slot_bytes = p.stack + kGuard + kHeadroom;
+	if (!PC.started) {
+		PC.started = true;
+		PC.slot_bytes = PC.stack + kGuard + kHeadroom;
 		install_handler();
 	}
 }
 char *g_next_slot = nullptr; // run(root, slot, bytes): the root task runs on this region instead of a pooled stack
 size_t g_next_bytes = 0;
 char *pool_alloc() {
-	Pool &p = S.pool;
+	Pool &p = W->pool;
 	pool_init();
 	if (!p.freel.empty()) {
 		char *s = p.freel.back();
@@ -262,7 +320,7 @@ char *pool_alloc() {
 		return s;
 	}
 	if (p.fresh == kChunkSlots) {
-		size_t bytes = kChunkSlots * p.slot_bytes;
+		size_t bytes = kChunkSlots * PC.slot_bytes;
 		void *m = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
 		if (m == MAP_FAILED) {
 			perror("ys: mmap task stacks");
@@ -271,28 +329,32 @@ char *pool_alloc() {
 #ifdef MADV_NOHUGEPAGE
 		madvise(m, bytes, MADV_NOHUGEPAGE); // THP would commit 2 MB per touched stack
 #endif
-		p.chunks.push_back({static_cast<char *>(m), bytes});
+		size_t k = g_nchunks.load(std::memory_order_relaxed);
+		if (k >= kMaxChunks) { fprintf(stderr, "ys: too many task stack chunks\n"); abort(); }
+		g_chunks[k] = {static_cast<char *>(m), bytes}; // chunks are mapped by the spawning worker: one at a time under the scheduler lock, or by the one worker
+		g_nchunks.store(k + 1, std::memory_order_release);
+		p.chunk = static_cast<char *>(m);
 		p.fresh = 0;
 	}
-	char *s = p.chunks.back().base + p.slot_bytes * p.fresh++;
-	if (p.guarded < p.guard_slots && mprotect(s, kGuard, PROT_NONE) == 0) p.guarded++;
-	S.st.stacks_mapped++;
+	char *s = p.chunk + PC.slot_bytes * p.fresh++;
+	if (PC.guarded.load(std::memory_order_relaxed) < PC.guard_slots && mprotect(s, kGuard, PROT_NONE) == 0) PC.guarded.fetch_add(1, std::memory_order_relaxed);
+	W->st.stacks_mapped++;
 	return s;
 }
 
 void pool_release(char *s) {
-	Pool &p = S.pool;
+	Pool &p = W->pool;
 #ifdef YS_ASAN
-	ASAN_UNPOISON_MEMORY_REGION(s + kGuard, p.slot_bytes - kGuard); // dead frames leave stale redzones
+	ASAN_UNPOISON_MEMORY_REGION(s + kGuard, PC.slot_bytes - kGuard); // dead frames leave stale redzones
 #endif
 	// shortcut: a hot slot keeps whatever a deep task touched; trim only beyond hot_keep free slots
-	if (p.freel.size() >= p.hot_keep) madvise(s + kGuard, p.slot_bytes - kGuard, MADV_DONTNEED);
+	if (p.freel.size() >= p.hot_keep) madvise(s + kGuard, PC.slot_bytes - kGuard, MADV_DONTNEED);
 	p.freel.push_back(s);
 }
 
 // ---- switching --------------------------------------------------------------------------------------------
 #ifdef YS_CTX_UCONTEXT
-Task *g_boot = nullptr; // the task whose first switch-in is under way (ucontext entry functions take no pointer)
+thread_local Task *g_boot = nullptr; // the task whose first switch-in is under way (ucontext entry functions take no pointer)
 #endif
 void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 	EhGlobals saved = *eh(); // __cxa globals are per thread, not per task: a yield inside a catch block must not leak
@@ -315,17 +377,35 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 	(void)dead;
 }
 
+void nudge(Sched *w) { // tell a worker that something changed for it (a task queued, the end of the program): it leaves its spin or its sleep in poll_io (the scheduler lock is held)
+	w->hint.fetch_add(1, std::memory_order_relaxed);
+	if (!w->sleeping) return;
+#ifdef YS_IO_POLL
+	char c = 1;
+	ssize_t r = write(w->wfd2, &c, 1);
+#else
+	uint64_t one = 1;
+	ssize_t r = write(w->wfd, &one, sizeof one);
+#endif
+	(void)r;
+}
+void nudge_all() { for (Sched *w : G.workers) if (w != W) nudge(w); }
+// The task runs on its home worker (the one that first runs it); a wake from another worker queues it there and nudges that worker.
 void make_ready(Task *t) {
 	t->state = READY;
-	if (!g_prio_used) S.runq.push_back(t);
-	else (t->prio == 1 ? S.runq : t->prio == 2 ? S.rq_hi : S.rq_lo).push_back(t);
+	Sched *h = t->home;
+	if (!g_prio_used.load(std::memory_order_relaxed)) h->runq.push_back(t);
+	else (t->prio == 1 ? h->runq : t->prio == 2 ? h->rq_hi : h->rq_lo).push_back(t);
+	if (h != W) nudge(h);
 }
-bool runq_empty() { return S.runq.empty() && (!g_prio_used || (S.rq_lo.empty() && S.rq_hi.empty())); }
-bool tm_empty() { return S.timers.empty() && S.dls.empty(); }
+bool sq_empty(Sched *s) { return s->runq.empty() && s->rq_lo.empty() && s->rq_hi.empty(); }
+bool runq_empty() { return W->runq.empty() && (!g_prio_used.load(std::memory_order_relaxed) || (W->rq_lo.empty() && W->rq_hi.empty())); }
+bool tm_empty() { return W->timers.empty() && W->dls.empty(); }
+bool tm_empty_of(Sched *s) { return s->timers.empty() && s->dls.empty(); }
 int64_t tm_next() { // the earliest wait timer or deadline (not empty)
-	if (S.dls.empty()) return S.timers.begin()->first.first;
-	if (S.timers.empty()) return S.dls.begin()->first.first;
-	return std::min(S.timers.begin()->first.first, S.dls.begin()->first.first);
+	if (W->dls.empty()) return W->timers.begin()->first.first;
+	if (W->timers.empty()) return W->dls.begin()->first.first;
+	return std::min(W->timers.begin()->first.first, W->dls.begin()->first.first);
 }
 
 void wl_push(WaitList &wl, Task *t) {
@@ -346,57 +426,76 @@ void wl_unlink(Task *t) {
 // Pull a parked task out of whatever it waits on and make it runnable.
 void wake(Task *t) {
 	if (t->wq) wl_unlink(t);
-	if (t->state == SLEEPING) S.timers.erase(t->tkey);
+	Sched *h = t->home;
+	if (t->state == SLEEPING) h->timers.erase(t->tkey);
 	if (t->state == IOWAIT) {
 #ifdef YS_IO_POLL
-		S.iow.erase(std::remove(S.iow.begin(), S.iow.end(), t), S.iow.end());
+		h->iow.erase(std::remove(h->iow.begin(), h->iow.end(), t), h->iow.end());
 #else
-		epoll_ctl(S.epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+		epoll_ctl(h->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
 #endif
-		S.io_waiters--;
+		h->io_waiters--;
 	}
 	make_ready(t);
 }
 
+// Switch to the scheduler. The scheduler lock is dropped for the switch and taken again when the task resumes. Dropping it before the switch completes is safe:
+// only this worker can run the task, and it is still busy switching.
 void park() {
-	Task *t = S.cur;
-	do_switch(t->ctx, S.ctx);
-	if (t->cancelled && !t->shield) throw Cancelled();
+	Task *t = W->cur;
+	const bool had = t_held;
+	if (had) unlock_mu();
+	do_switch(t->ctx, W->ctx);
+	if (had) lock_mu();
+	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
 }
 
 Task *need_task(const char *what) {
-	if (!S.cur) throw std::logic_error(std::string("ys::") + what + " outside a task");
-	return S.cur;
+	if (!W->cur) throw std::logic_error(std::string("ys::") + what + " outside a task");
+	return W->cur;
 }
 
 // ---- timers and IO ----------------------------------------------------------------------------------------
+char g_wake_tag; // epoll data of the nudge eventfd
 #ifdef YS_IO_POLL
-void ensure_epoll() {}
+void ensure_epoll() { // only the nudge pipe
+	if (W->wfd >= 0) return;
+	int fds[2];
+	if (pipe(fds) != 0) { perror("ys: pipe"); abort(); }
+	for (int i = 0; i < 2; i++) { fcntl(fds[i], F_SETFL, O_NONBLOCK); fcntl(fds[i], F_SETFD, FD_CLOEXEC); }
+	W->wfd = fds[0];
+	W->wfd2 = fds[1];
+}
 #else
 void ensure_epoll() {
-	if (S.epfd >= 0) return;
-	S.epfd = epoll_create1(EPOLL_CLOEXEC);
-	S.tfd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+	if (W->epfd >= 0) return;
+	W->epfd = epoll_create1(EPOLL_CLOEXEC);
+	W->wfd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+	epoll_event we{};
+	we.events = EPOLLIN;
+	we.data.ptr = &g_wake_tag;
+	epoll_ctl(W->epfd, EPOLL_CTL_ADD, W->wfd, &we);
+	W->tfd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
 	epoll_event ev{};
 	ev.events = EPOLLIN;
 	ev.data.ptr = nullptr; // null = the timerfd
-	epoll_ctl(S.epfd, EPOLL_CTL_ADD, S.tfd, &ev);
+	epoll_ctl(W->epfd, EPOLL_CTL_ADD, W->tfd, &ev);
 }
 #endif
 
 void cancel_task(Task *t);
 void fire_timers() {
-	int64_t n = S.det ? S.vclock : real_now();
-	while (!S.dls.empty() && S.dls.begin()->first.first <= n) { // a deadline cancels its task (as Handle::cancel, but the error is a DeadlineError)
-		Task *t = S.dls.begin()->second;
-		S.dls.erase(S.dls.begin());
+	int64_t n = G.det ? W->vclock : real_now();
+	while (!W->dls.empty() && W->dls.begin()->first.first <= n) { // a deadline cancels its task (as Handle::cancel, but the error is a DeadlineError)
+		Task *t = W->dls.begin()->second;
+		W->dls.erase(W->dls.begin());
 		t->has_dl = false;
 		t->deadline_hit = true;
 		cancel_task(t);
 	}
-	while (!S.timers.empty() && S.timers.begin()->first.first <= n) {
-		Task *t = S.timers.begin()->second;
-		S.timers.erase(S.timers.begin());
+	while (!W->timers.empty() && W->timers.begin()->first.first <= n) {
+		Task *t = W->timers.begin()->second;
+		W->timers.erase(W->timers.begin());
 		if (t->wq) {
 			wl_unlink(t); // block_on_until: the timer wins
 			t->timed_out = true;
@@ -407,40 +506,51 @@ void fire_timers() {
 
 #ifdef YS_IO_POLL
 void poll_io(int timeout_ms) {
-	std::vector<pollfd> fds(S.iow.size());
-	for (size_t i = 0; i < S.iow.size(); i++) {
-		fds[i].fd = S.iow[i]->io_fd;
-		fds[i].events = (short)(((S.iow[i]->io_events & 1u) ? POLLIN : 0) | ((S.iow[i]->io_events & 4u) ? POLLOUT : 0)); // the numbers are the epoll ones: 1 in, 4 out
+	ensure_epoll();
+	std::vector<pollfd> fds(W->iow.size() + 1);
+	fds[W->iow.size()].fd = W->wfd;
+	fds[W->iow.size()].events = POLLIN;
+	fds[W->iow.size()].revents = 0;
+	for (size_t i = 0; i < W->iow.size(); i++) {
+		fds[i].fd = W->iow[i]->io_fd;
+		fds[i].events = (short)(((W->iow[i]->io_events & 1u) ? POLLIN : 0) | ((W->iow[i]->io_events & 4u) ? POLLOUT : 0)); // the numbers are the epoll ones: 1 in, 4 out
 		fds[i].revents = 0;
 	}
 	int n;
 	do n = poll(fds.data(), (nfds_t)fds.size(), timeout_ms); while (n < 0 && errno == EINTR);
 	if (n <= 0) return;
+	if (fds[W->iow.size()].revents) { char b[64]; while (read(W->wfd, b, sizeof b) > 0) {} }
 	std::vector<Task *> still;
-	for (size_t i = 0; i < fds.size(); i++) {
-		Task *t = S.iow[i];
+	for (size_t i = 0; i < W->iow.size(); i++) {
+		Task *t = W->iow[i];
 		if (!fds[i].revents) { still.push_back(t); continue; }
 		t->io_events = (uint32_t)(((fds[i].revents & POLLIN) ? 1u : 0u) | ((fds[i].revents & POLLOUT) ? 4u : 0u) | ((fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) ? 8u | 16u : 0u));
-		S.io_waiters--;
+		W->io_waiters--;
 		make_ready(t);
 	}
-	S.iow.swap(still);
+	W->iow.swap(still);
 }
 #else
 void poll_io(int timeout_ms) {
 	epoll_event evs[32];
 	int n;
-	do n = epoll_wait(S.epfd, evs, 32, timeout_ms); while (n < 0 && errno == EINTR);
+	do n = epoll_wait(W->epfd, evs, 32, timeout_ms); while (n < 0 && errno == EINTR);
 	for (int i = 0; i < n; i++) {
 		if (!evs[i].data.ptr) {
 			uint64_t x;
-			ssize_t r = read(S.tfd, &x, sizeof x);
+			ssize_t r = read(W->tfd, &x, sizeof x);
+			(void)r;
+			continue;
+		}
+		if (evs[i].data.ptr == &g_wake_tag) {
+			uint64_t x;
+			ssize_t r = read(W->wfd, &x, sizeof x);
 			(void)r;
 			continue;
 		}
 		Task *t = static_cast<Task *>(evs[i].data.ptr);
 		t->io_events = evs[i].events;
-		S.io_waiters--;
+		W->io_waiters--;
 		make_ready(t);
 	}
 }
@@ -449,39 +559,49 @@ void poll_io(int timeout_ms) {
 // Non-blocking look at timers and IO.
 void poll_now() {
 	if (!tm_empty()) fire_timers();
-	if (S.io_waiters) poll_io(0);
+	if (W->io_waiters) poll_io(0);
 }
 
 // Nothing is runnable: wait for the earliest timer or an IO event.
 void idle_wait() {
-	if (S.det) {
-		if (S.io_waiters) {
+	if (G.det) {
+		if (W->io_waiters) {
 			poll_io(0);
 			if (!runq_empty()) return;
 		}
 		if (!tm_empty()) {
-			S.vclock = std::max(S.vclock, tm_next()); // virtual clock: jump, never sleep
+			W->vclock = std::max(W->vclock, tm_next()); // virtual clock: jump, never sleep
 			fire_timers();
 			return;
 		}
 		poll_io(-1);
 		return;
 	}
+	// Sleep: the scheduler lock is dropped while this worker waits; `sleeping` (set under the lock) tells a waker that a nudge is needed, so a task queued for this
+	// worker after the emptiness check that led here is not missed (the nudge makes the wait return at once).
+	ensure_epoll();
 #ifdef YS_IO_POLL
 	int to = -1;
 	if (!tm_empty()) to = (int)std::min<int64_t>(std::max<int64_t>((tm_next() - real_now() + 999999) / 1000000, 0), 1 << 30); // rounded up: never wake early
+	W->sleeping = true;
+	unlock_mu();
 	poll_io(to);
+	lock_mu();
+	W->sleeping = false;
 	fire_timers();
 #else
-	ensure_epoll();
 	itimerspec its{};
 	if (!tm_empty()) {
 		int64_t w = std::max<int64_t>(tm_next(), 1);
 		its.it_value.tv_sec = w / 1000000000;
 		its.it_value.tv_nsec = w % 1000000000;
 	}
-	timerfd_settime(S.tfd, TFD_TIMER_ABSTIME, &its, nullptr);
+	timerfd_settime(W->tfd, TFD_TIMER_ABSTIME, &its, nullptr);
+	W->sleeping = true;
+	unlock_mu();
 	poll_io(-1);
+	lock_mu();
+	W->sleeping = false;
 	fire_timers();
 #endif
 }
@@ -498,8 +618,16 @@ void report_unjoined(JoinState *js) {
 		fprintf(stderr, "ys: a task nobody joined failed\n");
 	}
 }
+int refs_dec(JoinState *js) { // one worker: no other thread can touch the count, a plain decrement
+	if (!g_mt) { int v = js->refs.load(std::memory_order_relaxed) - 1; js->refs.store(v, std::memory_order_relaxed); return v + 1; }
+	return js->refs.fetch_sub(1, std::memory_order_acq_rel);
+}
 void js_release(JoinState *js) {
-	if (--js->refs == 0) delete js;
+	if (refs_dec(js) == 1) delete js;
+}
+void live_add(int d) {
+	if (!g_mt) { G.live.store(G.live.load(std::memory_order_relaxed) + d, std::memory_order_relaxed); return; }
+	G.live.fetch_add(d, std::memory_order_acq_rel);
 }
 
 void ys_task_boot(Task *t) {
@@ -507,8 +635,8 @@ void ys_task_boot(Task *t) {
 	const void *bo;
 	size_t sz;
 	__sanitizer_finish_switch_fiber(nullptr, &bo, &sz); // the scheduler's stack, learned from the first switch
-	S.ctx.lo = static_cast<char *>(const_cast<void *>(bo));
-	S.ctx.size = sz;
+	W->ctx.lo = static_cast<char *>(const_cast<void *>(bo));
+	W->ctx.size = sz;
 #endif
 	*eh() = EhGlobals{nullptr, 0};
 	try {
@@ -517,7 +645,8 @@ void ys_task_boot(Task *t) {
 		t->js->exc = std::current_exception();
 	}
 	t->fn = nullptr; // closure state dies on the task's own stack
-	if (t->has_dl) { S.dls.erase(t->dkey); t->has_dl = false; }
+	lock_mu(); // the scheduler lock for the bookkeeping below; dropped before the last switch (this task never returns)
+	if (t->has_dl) { W->dls.erase(t->dkey); t->has_dl = false; }
 	for (size_t i = 0; i < t->tls.size(); i++)
 		if (t->tls[i]) {
 			void *p = t->tls[i];
@@ -525,18 +654,21 @@ void ys_task_boot(Task *t) {
 			tls_destroy(int(i), p);
 		}
 	JoinState *js = t->js;
-	js->done = true;
 	js->deadline_hit = t->deadline_hit;
 	js->task = nullptr;
-	if (js->refs == 1) report_unjoined(js);
+	if (js->refs.load(std::memory_order_acquire) == 1) report_unjoined(js);
+	js->done.store(true, std::memory_order_release);
 	wake_all(js->waiters);
-	if (t == S.root) S.root_done = true;
+	if (t == G.root) { G.root_done = true; if (g_mt) nudge_all(); }
 	js_release(js);
-	(t->aprev ? t->aprev->anext : S.live_head) = t->anext;
+	(t->aprev ? t->aprev->anext : W->live_head) = t->anext;
 	if (t->anext) t->anext->aprev = t->aprev;
-	S.live--;
+	W->live--;
+	live_add(-1);
+	if (G.live.load(std::memory_order_relaxed) == 0 && g_mt) nudge_all(); // the last task: every worker leaves its loop
 	t->state = DONE;
-	do_switch(t->ctx, S.ctx, true);
+	unlock_mu();
+	do_switch(t->ctx, W->ctx, true);
 	abort();
 }
 
@@ -552,72 +684,133 @@ void reap(Task *t) {
 }
 
 void cancel_task(Task *t) {
-	t->cancelled = true;
+	t->cancelled.store(true, std::memory_order_relaxed);
 	if (t->state == BLOCKED || t->state == SLEEPING || t->state == IOWAIT) wake(t);
 }
 
 void cancel_all() {
 	// Tasks that run now may spawn or finish, so collect first.
 	std::vector<Task *> all;
-	for (Task *t = S.live_head; t; t = t->anext) all.push_back(t);
+	for (Sched *w : G.workers)
+		for (Task *t = w->live_head; t; t = t->anext) all.push_back(t);
 	for (Task *t : all) cancel_task(t);
 }
 
 Task *pick() {
-	std::deque<Task *> *q = &S.runq;
+	std::deque<Task *> *q = &W->runq;
 	if (g_prio_used) { // high before normal before low; every 61st decision takes from the lowest non-empty level, so nothing starves
-		std::deque<Task *> *qs[3] = {&S.rq_lo, &S.runq, &S.rq_hi};
+		std::deque<Task *> *qs[3] = {&W->rq_lo, &W->runq, &W->rq_hi};
 		int lvl = -1;
-		if (++S.decisions % 61 == 0)
+		if (++W->decisions % 61 == 0)
 			for (int i = 0; i < 3 && lvl < 0; i++) if (!qs[i]->empty()) lvl = i;
 		for (int i = 2; i >= 0 && lvl < 0; i--) if (!qs[i]->empty()) lvl = i;
 		q = qs[lvl];
 	}
 	size_t n = q->size();
-	if (S.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
+	if (G.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
 	Task *t = q->front();
 	q->pop_front();
 	return t;
 }
 
-void loop() {
-	for (;;) {
-		if (S.live == 0) return;
-		if (S.root_done && !S.draining) {
-			S.draining = true;
-			cancel_all();
+// Work stealing (a worker with nothing to run): only a task that has not started can move (it has touched no thread-local state yet); the highest level first.
+// A task with a pending deadline stays (the deadline is in its home's map).
+Task *steal() {
+	const size_t n = G.workers.size();
+	for (size_t k = 1; k < n; k++) {
+		Sched *v = G.workers[(size_t(W->id) + k) % n];
+		std::deque<Task *> *qs[3] = {&v->rq_hi, &v->runq, &v->rq_lo};
+		for (auto *q : qs) {
+			size_t seen = 0;
+			for (auto it = q->rbegin(); it != q->rend() && seen < 64; ++it, ++seen) {
+				Task *t = *it;
+				if (t->started || t->has_dl || t->state != READY || t == G.root) continue; // the root stays on worker 0 (the main thread, its big stack)
+				q->erase(std::next(it).base());
+				(t->aprev ? t->aprev->anext : v->live_head) = t->anext; // moves to this worker's live list
+				if (t->anext) t->anext->aprev = t->aprev;
+				v->live--;
+				t->aprev = nullptr;
+				t->anext = W->live_head;
+				if (W->live_head) W->live_head->aprev = t;
+				W->live_head = t;
+				W->live++;
+				t->home = W;
+				return t;
+			}
 		}
+	}
+	return nullptr;
+}
+
+// Every worker has nothing queued, no timer, no deadline, no I/O waiter and runs no task (the caller is the worker that just ran dry).
+bool all_quiet() {
+	for (Sched *w : G.workers)
+		if (!sq_empty(w) || !tm_empty_of(w) || w->io_waiters || (w != W && w->busy)) return false;
+	return true;
+}
+
+void loop() {
+	Sched *const w = W; // a worker thread never changes: the tasks pinned to it do not either
+	Task *last = nullptr;
+	for (;;) {
+		if (last) { // the task that just switched out: reap it before the next decision (only this worker touches a finished task)
+			if (last->state == DONE) reap(last);
+			last = nullptr;
+		}
+		lock_mu();
+		w->busy = false;
+		if (G.live.load(std::memory_order_acquire) == 0 || G.gave_up) { unlock_mu(); return; }
+		if (G.root_done && !G.draining) {
+			G.draining = true;
+			cancel_all();
+			if (g_mt) nudge_all();
+		}
+		Task *t = nullptr;
 		if (runq_empty()) {
 			poll_now();
-			if (runq_empty()) {
-				if (tm_empty() && S.io_waiters == 0) {
-					if (g_quiesce && !S.draining && g_quiesce()) continue; // the host woke a task with a DeadlockError
-					if (S.deadlock) return; // cancelled tasks blocked again: give up rather than spin
-					S.deadlock = true;
+			if (runq_empty() && g_mt) t = steal();
+			if (!t && runq_empty()) {
+				if (all_quiet()) {
+					if (g_quiesce && !G.draining && g_quiesce()) { unlock_mu(); continue; } // the host woke a task with a DeadlockError
+					if (G.deadlock) { G.gave_up = true; if (g_mt) nudge_all(); unlock_mu(); return; } // cancelled tasks blocked again: give up rather than spin
+					G.deadlock = true;
 					cancel_all();
+					if (g_mt) nudge_all();
 				} else {
+					if (g_mt && !w->sleeping) { // spin a little before sleeping: a wake from another worker usually comes within microseconds (a sleep costs two system calls and a thread wake-up)
+						const uint32_t h0 = w->hint.load(std::memory_order_relaxed);
+						unlock_mu();
+						bool got = false;
+						for (int i = 0; i < 3000 && !(got = w->hint.load(std::memory_order_relaxed) != h0); i++) cpu_relax();
+						lock_mu();
+						if (got || w->hint.load(std::memory_order_relaxed) != h0) continue; // work arrived (the lock stays held: the loop top does not take it twice); a push between the last look and the lock is caught here
+					}
 					idle_wait();
 				}
+				unlock_mu();
 				continue;
 			}
-		} else if ((++S.iter & 31) == 0 && (!tm_empty() || S.io_waiters)) {
+		} else if ((++w->iter & 31) == 0 && (!tm_empty() || w->io_waiters)) {
 			poll_now();
 		}
-		Task *t = pick();
+		if (!t) t = pick();
 		t->state = RUNNING;
-		S.cur = t;
+		t->started = true;
+		w->cur = t;
+		w->busy = true;
+		w->st.switches++;
+		unlock_mu();
 		g_stack_limit = t->limit;
-		g_budget = S.budget;
-		S.st.switches++;
+		g_budget = G.budget;
 		if (g_hooks) g_hooks->enter(t->user);
-		do_switch(S.ctx, t->ctx);
-		S.cur = nullptr;
+		do_switch(w->ctx, t->ctx);
+		w->cur = nullptr;
 		g_stack_limit = nullptr;
 		if (g_hooks) {
 			g_hooks->leave(t->user);
 			if (t->state == DONE) g_hooks->destroy(t->user);
 		}
-		if (t->state == DONE) reap(t);
+		last = t;
 	}
 }
 
@@ -640,31 +833,43 @@ MainTls &main_tls() {
 } // namespace
 
 void tls_destroy(int key, void *p) { tls_dtors()[key](p); }
+bool sched_lock_slow() {
+	if (t_held) return false;
+	g_mu.lock();
+	t_held = true;
+	return true;
+}
+void sched_unlock_slow() { unlock_mu(); }
+bool sched_release_if_held() { bool h = t_held; unlock_mu(); return h; }
 
 // ---- public API ---------------------------------------------------------------------------------------------
 void set_task_stack(size_t bytes) {
-	if (S.pool.started) throw std::logic_error("ys::set_task_stack after the first task");
-	S.pool.stack = std::max<size_t>(16384, (bytes + 4095) & ~size_t(4095));
+	if (PC.started) throw std::logic_error("ys::set_task_stack after the first task");
+	PC.stack = std::max<size_t>(16384, (bytes + 4095) & ~size_t(4095));
 }
-void set_guard_slots(size_t n) { S.pool.guard_slots = n; }
+void set_guard_slots(size_t n) { PC.guard_slots = n; }
+void set_workers(int n) { G.nworkers_cfg = n; }
+int workers() { return G.nworkers; }
+int current_worker() { return W->id; }
 void set_deterministic(uint64_t seed) {
-	S.det = true;
-	S.rng = seed;
-	S.vclock = 0;
+	G.det = true;
+	W->rng = seed;
+	W->vclock = 0;
 }
 void set_context_hooks(const ContextHooks *h) { g_hooks = h; }
-void set_budget(int n) { S.budget = std::max(1, n); }
+void set_budget(int n) { G.budget = std::max(1, n); }
 void set_stack_overflow_hook(StackOverflowHook h) { g_hook = h; }
-void stack_overflow_now() { overflow(S.pool.stack); }
+void stack_overflow_now() { overflow(PC.stack); }
 
-bool in_task() { return S.cur != nullptr; }
+bool in_task() { return W->cur != nullptr; }
 bool task_deadline_hit(Task *t) { return t && t->deadline_hit; }
 int task_prio(Task *t) { return t->prio; }
 int task_base_prio(Task *t) { return t->base; }
-void set_task_prio(Task *t, int p) { // inheritance: the level a task runs at now (a queued one moves to the new level's queue)
+void set_task_prio(Task *t, int p) { // inheritance: the level a task runs at now (a queued one moves to the new level's queue of its home worker)
+	Lk lk;
 	if (t->prio == p) return;
 	if (t->state == READY) {
-		std::deque<Task *> &q = t->prio == 1 ? S.runq : t->prio == 2 ? S.rq_hi : S.rq_lo;
+		std::deque<Task *> &q = t->prio == 1 ? t->home->runq : t->prio == 2 ? t->home->rq_hi : t->home->rq_lo;
 		auto it = std::find(q.begin(), q.end(), t);
 		if (it != q.end()) q.erase(it);
 		t->prio = (int8_t)p;
@@ -673,28 +878,30 @@ void set_task_prio(Task *t, int p) { // inheritance: the level a task runs at no
 	}
 	t->prio = (int8_t)p;
 }
-bool cancelled() { return S.cur && S.cur->cancelled; }
+bool cancelled() { return W->cur && W->cur->cancelled.load(std::memory_order_relaxed); }
 void check_cancel() {
-	if (S.cur && S.cur->cancelled && !S.cur->shield) throw Cancelled();
+	if (W->cur && W->cur->cancelled.load(std::memory_order_relaxed) && !W->cur->shield) throw Cancelled();
 }
 void set_shield(bool on) {
-	if (S.cur) S.cur->shield = on;
+	if (W->cur) W->cur->shield = on;
 }
-bool cancel_pending() { return S.cur && S.cur->cancelled; }
-Task *current_task_ptr() { return S.cur; }
+bool cancel_pending() { return W->cur && W->cur->cancelled.load(std::memory_order_relaxed); }
+Task *current_task_ptr() { return W->cur; }
 void wake_task(Task *t) {
+	Lk lk;
 	if (t->state == BLOCKED || t->state == SLEEPING || t->state == IOWAIT) wake(t);
 }
 void set_quiesce_hook(bool (*h)()) { g_quiesce = h; }
-int64_t now_ns() { return S.det ? S.vclock : real_now(); }
+int64_t now_ns() { return G.det ? W->vclock : real_now(); }
 
 void sync_point() {
-	if (S.det && S.cur && (next_rand() & 3) == 0) yield(); // design 12.1: default switch chance 1/4
+	if (G.det && W->cur && (next_rand() & 3) == 0) yield(); // design 12.1: default switch chance 1/4
 }
 
 void yield() {
 	Task *t = need_task("yield");
 	check_cancel();
+	Lk lk;
 	if (runq_empty()) poll_now();
 	if (runq_empty()) return;
 	make_ready(t);
@@ -704,15 +911,17 @@ void yield() {
 void block_on(WaitList &wl) {
 	Task *t = need_task("block_on");
 	check_cancel();
+	Lk lk;
 	wl_push(wl, t);
 	t->state = BLOCKED;
 	park();
 }
 bool wake_one(WaitList &wl) {
+	Lk lk;
 	Task *t = wl.head;
 	if (!t) return false;
 	wl_unlink(t);
-	if (t->state == SLEEPING) S.timers.erase(t->tkey); // block_on_until
+	if (t->state == SLEEPING) t->home->timers.erase(t->tkey); // block_on_until
 	make_ready(t);
 	return true;
 }
@@ -726,8 +935,9 @@ void sleep_ns(int64_t ns) {
 	sync_point();
 	check_cancel();
 	if (ns <= 0) return yield();
-	t->tkey = {now_ns() + ns, S.timer_seq++};
-	S.timers[t->tkey] = t;
+	Lk lk;
+	t->tkey = {now_ns() + ns, W->timer_seq++};
+	W->timers[t->tkey] = t;
 	t->state = SLEEPING;
 	park();
 }
@@ -736,9 +946,10 @@ bool block_on_until(WaitList &wl, int64_t deadline_ns) {
 	Task *t = need_task("block_on_until");
 	check_cancel();
 	t->timed_out = false;
+	Lk lk;
 	wl_push(wl, t);
-	t->tkey = {deadline_ns, S.timer_seq++};
-	S.timers[t->tkey] = t;
+	t->tkey = {deadline_ns, W->timer_seq++};
+	W->timers[t->tkey] = t;
 	t->state = SLEEPING;
 	park();
 	return t->timed_out;
@@ -747,44 +958,52 @@ bool block_on_until(WaitList &wl, int64_t deadline_ns) {
 uint32_t wait_fd(int fd, uint32_t events) {
 	Task *t = need_task("wait_fd");
 	check_cancel();
+	Lk lk;
 #ifdef YS_IO_POLL
 	t->io_events = events;
-	S.iow.push_back(t);
+	W->iow.push_back(t);
 #else
 	ensure_epoll();
 	epoll_event ev{};
 	ev.events = events | EPOLLONESHOT;
 	ev.data.ptr = t;
-	if (epoll_ctl(S.epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(S.epfd, EPOLL_CTL_MOD, fd, &ev) != 0))
+	if (epoll_ctl(W->epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(W->epfd, EPOLL_CTL_MOD, fd, &ev) != 0))
 		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(errno));
 #endif
 	t->io_fd = fd;
 	t->state = IOWAIT;
-	S.io_waiters++;
+	W->io_waiters++;
 	park();
 	return t->io_events;
 }
 
 void tick_slow() {
-	g_budget = S.budget;
-	Task *t = S.cur;
+	g_budget = G.budget;
+	Task *t = W->cur;
 	if (!t) return;
-	if (t->cancelled && !t->shield) throw Cancelled();
-	if (runq_empty() && tm_empty() && S.io_waiters == 0) return; // alone: nothing else could run
+	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
+	{
+		Lk lk;
+		if (runq_empty() && tm_empty() && W->io_waiters == 0) return; // alone on this worker: nothing else could run here
+	}
 	yield();
 }
 
 Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
+	Lk lk; // placement, the pool's chunk table, the live lists and the run queues
+	Sched *home = W;
+	if (g_mt) home = G.workers[G.rr++ % G.workers.size()]; // round robin; a worker that runs dry steals tasks that have not started
 	bool custom = g_next_slot != nullptr;
 	char *slot = custom ? g_next_slot : pool_alloc();
-	uintptr_t top = reinterpret_cast<uintptr_t>(slot) + (custom ? g_next_bytes : S.pool.slot_bytes);
+	uintptr_t top = reinterpret_cast<uintptr_t>(slot) + (custom ? g_next_bytes : PC.slot_bytes);
 	g_next_slot = nullptr;
 	uintptr_t a = (top - sizeof(Task)) & ~uintptr_t(63);
 	Task *t = new (reinterpret_cast<void *>(a)) Task();
 	t->fn = std::move(fn);
-	t->base = t->prio = (int8_t)(prio >= 0 ? prio : S.cur ? S.cur->base : 1); // a child starts at its parent's own level, not a boosted one
-	if (t->base != 1) g_prio_used = true;
+	t->base = t->prio = (int8_t)(prio >= 0 ? prio : W->cur ? W->cur->base : 1); // a child starts at its parent's own level, not a boosted one
+	if (t->base != 1) g_prio_used.store(true, std::memory_order_relaxed);
+	t->home = home;
 	t->pooled = !custom;
 	t->slot = slot;
 	t->limit = slot + kGuard + kHeadroom;
@@ -818,11 +1037,12 @@ Handle spawn(std::function<void()> fn, int prio) {
 	w[7] = reinterpret_cast<uint64_t>(&ys_ctx_entry);
 	t->ctx.sp = w;
 #endif
-	t->anext = S.live_head;
-	if (S.live_head) S.live_head->aprev = t;
-	S.live_head = t;
-	S.live++;
-	S.st.spawned++;
+	t->anext = home->live_head;
+	if (home->live_head) home->live_head->aprev = t;
+	home->live_head = t;
+	home->live++;
+	live_add(1);
+	W->st.spawned++;
 	make_ready(t);
 	return Handle(js);
 }
@@ -836,12 +1056,28 @@ void run(std::function<void()> root, char *slot, size_t bytes) {
 	}
 	run(std::move(root));
 }
+namespace {
+void (*g_thread_init)() = nullptr;
+void worker_thread(Sched *w) {
+	W = w;
+	thread_altstack(w);
+	if (g_thread_init) g_thread_init();
+	loop();
+}
+} // namespace
+void set_thread_init_hook(void (*h)()) { g_thread_init = h; }
+
 void run(std::function<void()> root) {
-	if (S.running) throw std::logic_error("ys::run is not reentrant");
-	S.running = true;
-	S.root_done = S.draining = S.deadlock = false;
+	if (G.running) throw std::logic_error("ys::run is not reentrant");
+	G.running = true;
+	G.root_done = G.draining = G.deadlock = G.gave_up = false;
+	W = &g_main0;
+	G.workers.assign(1, &g_main0);
+	g_main0.id = 0;
 	std::exception_ptr exc;
+	std::vector<std::thread> threads;
 	{
+		pool_init();
 		Handle h = spawn([&] {
 			try {
 				root();
@@ -849,13 +1085,25 @@ void run(std::function<void()> root) {
 				exc = std::current_exception();
 			}
 		});
-		S.root = S.live_head; // newest task
+		G.root = W->live_head; // newest task
+		int n = G.det ? 1 : G.nworkers_cfg > 0 ? G.nworkers_cfg : (int)std::max(1u, std::thread::hardware_concurrency());
+		if (n > 256) n = 256;
+		G.nworkers = n;
+		static std::vector<std::unique_ptr<Sched>> extra; // the other workers' schedulers are kept between runs (their stack pools are reused)
+		while ((int)extra.size() < n - 1) { extra.push_back(std::make_unique<Sched>()); extra.back()->id = (int)extra.size(); }
+		for (int i = 0; i < n - 1; i++) G.workers.push_back(extra[(size_t)i].get());
+		if (n > 1) {
+			g_mt = true;
+			for (int i = 1; i < n; i++) threads.emplace_back(worker_thread, G.workers[(size_t)i]);
+		}
 		loop();
+		for (auto &th : threads) th.join();
+		g_mt = false;
 	}
-	S.root = nullptr;
-	S.running = false;
-	bool dead = S.deadlock;
-	size_t left = S.live;
+	G.root = nullptr;
+	G.running = false;
+	bool dead = G.deadlock;
+	size_t left = G.live.load();
 	if (left) { // loop gave up with tasks alive: their stacks are lost, do not run again
 		fprintf(stderr, "ys: %zu tasks could not be unwound\n", left);
 		abort();
@@ -865,9 +1113,16 @@ void run(std::function<void()> root) {
 }
 
 Stats stats() {
-	Stats s = S.st;
-	s.stacks_free = S.pool.freel.size();
-	s.live = S.live;
+	Stats s{};
+	size_t n = std::max<size_t>(1, G.workers.size());
+	for (size_t i = 0; i < n; i++) {
+		Sched *w = G.workers.empty() ? &g_main0 : G.workers[i];
+		s.spawned += w->st.spawned;
+		s.switches += w->st.switches;
+		s.stacks_mapped += w->st.stacks_mapped;
+		s.stacks_free += w->pool.freel.size();
+		s.live += w->live;
+	}
 	return s;
 }
 
@@ -882,32 +1137,42 @@ Handle &Handle::operator=(Handle &&o) noexcept {
 }
 Handle::~Handle() {
 	if (!js_) return;
-	if (js_->done) report_unjoined(js_);
+	Lk lk;
+	if (js_->done.load(std::memory_order_acquire)) report_unjoined(js_);
 	js_release(js_);
 }
 void Handle::cancel_after(int64_t ns) {
+	Lk lk;
 	if (!js_ || !js_->task) return;
 	Task *t = js_->task;
-	if (t->has_dl) { S.dls.erase(t->dkey); t->has_dl = false; }
+	Sched *h = t->home;
+	if (t->has_dl) { h->dls.erase(t->dkey); t->has_dl = false; }
 	if (ns <= 0) return;
-	t->dkey = {now_ns() + ns, S.timer_seq++};
-	S.dls[t->dkey] = t;
+	t->dkey = {now_ns() + ns, h->timer_seq++};
+	h->dls[t->dkey] = t;
 	t->has_dl = true;
+	if (h != W) nudge(h); // its timer wait must be recomputed
 }
-bool Handle::deadline_hit() const { return js_ && (js_->task ? js_->task->deadline_hit : js_->deadline_hit); }
-Task *Handle::task_ptr() const { return js_ ? js_->task : nullptr; }
-bool Handle::done() const { return js_ && js_->done; }
+bool Handle::deadline_hit() const { Lk lk; return js_ && (js_->task ? js_->task->deadline_hit : js_->deadline_hit); }
+Task *Handle::task_ptr() const { Lk lk; return js_ ? js_->task : nullptr; }
+bool Handle::done() const { return js_ && js_->done.load(std::memory_order_acquire); }
 WaitList &Handle::waiters() { return js_->waiters; }
 void Handle::join() {
 	if (!js_) throw std::logic_error("ys::Handle::join on an empty handle");
 	need_task("join");
 	check_cancel();
-	while (!js_->done) block_on(js_->waiters);
+	Lk lk;
+	while (!js_->done.load(std::memory_order_acquire)) block_on(js_->waiters);
 	js_->observed = true;
 	if (js_->exc) std::rethrow_exception(js_->exc);
 }
 void Handle::cancel() {
-	if (js_ && js_->task) cancel_task(js_->task);
+	Lk lk;
+	if (js_ && js_->task) {
+		Task *t = js_->task;
+		cancel_task(t);
+		if (t->home != W) nudge(t->home);
+	}
 }
 
 // ---- task-local storage -----------------------------------------------------------------------------------
@@ -916,7 +1181,7 @@ int tls_register(TlsDtor d) {
 	return int(tls_dtors().size() - 1);
 }
 void *&tls_slot(int key) {
-	std::vector<void *> &v = S.cur ? S.cur->tls : main_tls().v;
+	std::vector<void *> &v = W->cur ? W->cur->tls : main_tls().v;
 	if (size_t(key) >= v.size()) v.resize(size_t(key) + 1, nullptr);
 	return v[size_t(key)];
 }

@@ -39,6 +39,7 @@ ctxo=""
 if [ "$mode" != portable ] && [ "$mode" != tsan ]; then $cxx $flags -c src/ctx_switch_x86_64.S -o "$out/ctx_$mode.o" && ctxo="$out/ctx_$mode.o"; fi
 $cxx $flags -Iinclude/ylang -c src/task_rt.cpp -o "$out/task_rt_$mode.o" &&
 	$cxx $flags -Iinclude/ylang tests/native_rt/test_native_rt.cpp "$out/task_rt_$mode.o" $ctxo -o "$exe" || { echo "build failed"; exit 1; }
+explicit=$#
 tests=("$@")
 [ ${#tests[@]} -eq 0 ] && tests=($("$exe" list))
 if [ "$mode" = tsan ]; then # the two stress tests map 100k+ tasks: TSan's shadow memory and bigger frames do not fit the 64 KB task stacks / address space
@@ -48,5 +49,15 @@ bad=0
 for t in "${tests[@]}"; do
 	if ! timeout 120 "$exe" "$t"; then echo "FAILED: $t"; bad=1; fi
 done
+# the strict task layer (Channel, Mutex, RwLock, Atomic, select, join, cancel) on several workers: src/strict_task_rt.cpp with a stub of the strict runtime
+if [ $explicit -eq 0 ]; then
+	sexe=$out/test_strict_$mode
+	$cxx $flags -Iinclude -Iinclude/ylang -c tests/native_rt/test_strict_tk.cpp -o "$out/stk_test_$mode.o" &&
+		$cxx $flags -Iinclude -Iinclude/ylang -c src/strict_task_rt.cpp -o "$out/stk_rt_$mode.o" &&
+		$cxx $flags "$out/stk_test_$mode.o" "$out/stk_rt_$mode.o" "$out/task_rt_$mode.o" $ctxo -o "$sexe" || { echo "strict test build failed"; exit 1; }
+	for t in $("$sexe" list); do
+		if ! timeout 120 "$sexe" "$t"; then echo "FAILED: strict $t"; bad=1; fi
+	done
+fi
 [ $bad -eq 0 ] && echo "all native_rt tests passed ($mode)"
 exit $bad

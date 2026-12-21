@@ -1,0 +1,27 @@
+#mode=strict define function main() -> None: {
+   let a := Channel[int](64)
+   let b := Channel[int](64)
+   let c := Channel[int](64)
+   let s1 := spawn<<@a, @b>>: {
+      for const n in a do: { b.send(n * 3 + 1) }
+      b.close()
+   }
+   let s2 := spawn<<@b, @c>>: {
+      for const n in b do: {
+         let x : int = n
+         for i in range(0, 200) do: { x = (x * 31 + i) % 1000003 }
+         c.send(x)
+      }
+      c.close()
+   }
+   let src := spawn<<@a>>: {
+      for const i in range(0, 200000) do: { a.send(i) }
+      a.close()
+   }
+   let total : int = 0
+   for const v in c do: { total = total + v }
+   println(total)
+   s1.join()
+   s2.join()
+   src.join()
+}
