@@ -25,6 +25,8 @@ static bool hasVars(TypeP t) {
 }
 static bool isNamedArg(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; }
 
+static bool isSliceOf(Expr *e) { return e && e->type == ExprType::INDEX && static_cast<IndexExpr *>(e)->index && static_cast<IndexExpr *>(e)->index->type == ExprType::SLICE; }
+
 // bind the arguments of a call to the parameters of `fi`; false with `problem` set when the call cannot fit
 bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<TypeP> &argTypes, std::string &problem, std::vector<int> *map) {
 	size_t np = fi.params.size();
@@ -136,6 +138,10 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 		if (fi.params[k].isRef && !fi.params[k].isConst && !lvalue(a)) { // `@const x` takes a plain value too (the VM binds a temporary)
 			problem = "'" + fi.params[k].name + "' is a reference parameter (@" + fi.params[k].name + "): pass a variable";
 			return false;
+		}
+		if (fi.params[k].type && isSpan(fi.params[k].type) && (isSliceOf(a) || (a->type == ExprType::OWNERSHIP && isSliceOf(static_cast<OwnershipExpr *>(a)->expr)))) { // the `@` of an argument is in the call's copy modes, not in the expression
+			err("span-position", "a slice cannot be passed as a span: the VM copies a slice, so the callee would not see the caller's list (a view of a slice is not built)", a->line, a->col, "", "slice as a span")
+				.helps.push_back("pass the whole list `@xs`, or give the callee the bounds: `f(@xs, 1, 3)`");
 		}
 		bound[k] = 1;
 		if (map)

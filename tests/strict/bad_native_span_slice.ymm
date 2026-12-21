@@ -1,0 +1,10 @@
+#mode=strict
+define function total(@const xs: span[int]) -> int: {
+   let t := 0
+   for const x in xs do: { t += x }
+   return t
+}
+define function main() -> None: {
+   let items: list[int] = [1, 2, 3, 4]
+   println(total(@items[1:3]))
+}

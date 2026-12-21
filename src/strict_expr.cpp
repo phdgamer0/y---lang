@@ -119,6 +119,11 @@ TypeP StrictTc::expr(Expr *e, TypeP expected) {
 	if (!t)
 		t = tInvalid();
 	e->sty = t;
+	if ((e->type == ExprType::INDEX || e->type == ExprType::GET) && (t->k == TK::List || t->k == TK::Dict || t->k == TK::Set)) { // D189 (not marked: a const list *variable* or a const object put in a collection, `const x: T` pushed into a Stack[T] is everywhere: the remaining gaps)
+		std::string cw;
+		if (isConstTarget(e, &cw))
+			gConstShared.insert(e);
+	}
 	if (callCanMutate(e))
 		killPaths();
 	if (dumping && !quiet && !curFn.empty() && e->type != ExprType::OMIT_MARKER_EXPR)

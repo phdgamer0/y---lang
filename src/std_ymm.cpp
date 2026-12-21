@@ -34,6 +34,7 @@ const Export kExports[] = {
     {"Time", "TimeDelta", "datetime.ymm"},
     {"Time", "date_from_days", "datetime.ymm"},
     {"Time", "date_today", "datetime.ymm"},
+    {"Time", "datetime_from_micros", "datetime.ymm"},
     {"Time", "datetime_at", "datetime.ymm"},
     {"Time", "datetime_now", "datetime.ymm"},
     {"Time", "datetime_parse", "datetime.ymm"},

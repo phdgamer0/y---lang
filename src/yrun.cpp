@@ -976,12 +976,12 @@ int main(int argc, char *argv[]) {
 			// strict files whose every construct is inside the native subset skip the old backend (src/transpiler/strict_emit.cpp)
 			std::string nativeCpp, nativeWhy;
 			bool nativeStrict = false;
+			std::vector<Stmt *> monoProgram; // generics (docs/generics.md): the program with one ordinary class / function per instance
+			bool hasGenerics = false;
 			if (pragma.strict) {
 				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
 				else onBigStack([&] {
 					gFxRelease = releaseBuild; gIntOverflow = intOverflow; gPrettyCpp = emitOnly;
-					std::vector<Stmt *> monoProgram; // generics (docs/generics.md): the program with one ordinary class / function per instance
-					bool hasGenerics = false;
 					for (Stmt *t : program)
 						if (t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()))) hasGenerics = true;
 						else if (t && t->type == StmtType::IMPORT && static_cast<ImportStmt *>(t)->libName.find(".ymm") != std::string::npos) hasGenerics = true; // also the namespace form (generics 4) // generics may come in from a module
@@ -1087,9 +1087,11 @@ int main(int argc, char *argv[]) {
 					if (t.type == TokenType::IDENTIFIER && (t.value == "__copy__" || t.value == "__ref__"))
 						transpiler.unsupportedAt("`" + t.value + "` (the native backends do not run the binding hooks at every argument, loop variable and store yet)", t.line, t.col);
 			}
+			// D189: the strict pass above rewrote `program` in place to the instance names (`Rows_list_int`) whose classes only exist in monoProgram: the old backend takes that one
+			std::vector<Stmt *> &oldProgram = hasGenerics && !monoProgram.empty() ? monoProgram : program;
 			if (!nativeStrict) onBigStack([&] {
-				transpiler.prePass(program);
-				for (Stmt *stmt : program)
+				transpiler.prePass(oldProgram);
+				for (Stmt *stmt : oldProgram)
 					transpiler.transpileStmt(stmt);
 			});
 			if (!nativeStrict && !transpiler.unsupported.empty()) {

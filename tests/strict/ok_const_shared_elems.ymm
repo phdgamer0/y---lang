@@ -1,0 +1,63 @@
+#mode=strict
+~ D189 item 3: a list / dict / object reached through a const source and stored in a collection stays const (the VM shares it): changing it later is a ConstError.
+~ The native backend cannot keep the mark, so these shapes are refused there (the old backend runs them): same output on every route.
+define class Holder: {
+   #public:
+      define function __construct__(const v: list[int]) -> object: { let const self.items: list[int] = v }
+      define function get() -> list[int]: { return self.items }
+   #protected:
+   #private:
+}
+define function first(const xs: list[list[int]]) -> list[int]: { return xs[0] }
+define function same(const ys: list[int]) -> list[int]: { return ys }
+
+define function via_dict(const xs: list[list[int]]) -> None: {
+   let d: dict[str, list[int]] = {}
+   d["p"] = first(xs)
+   try: { d["p"].append(10) } catch ConstError as _e do: { println("dict store: ConstError") }
+   println(xs, d)
+}
+define function via_literal(const xs: list[list[int]]) -> None: {
+   let l: list[list[int]] = [first(xs)]
+   try: { l[0].append(10) } catch ConstError as _e do: { println("literal: ConstError") }
+   println(xs, l)
+}
+define function via_append(const xs: list[list[int]]) -> None: {
+   let l: list[list[int]] = []
+   l.append(xs[0])
+   try: { l[0].append(10) } catch ConstError as _e do: { println("append: ConstError") }
+   println(xs, l)
+}
+define function via_index_store(const xs: list[list[int]]) -> None: {
+   let l: list[list[int]] = [[1]]
+   l[0] = xs[1]
+   try: { l[0].append(10) } catch ConstError as _e do: { println("index store: ConstError") }
+   println(xs, l)
+}
+define function via_const_var(const ys: list[int]) -> None: {
+   let l: list[list[int]] = [ys]
+   try: { l[0].append(10) } catch ConstError as _e do: { println("const variable in a literal: ConstError") }
+   println(ys, l)
+}
+define function via_returned_param(const ys: list[int]) -> None: {
+   let l: list[list[int]] = [same(ys)]
+   try: { l[0].append(10) } catch ConstError as _e do: { println("returned parameter: ConstError") }
+   println(ys, l)
+}
+define function via_method(const h: Holder) -> None: {
+   let l: list[list[int]] = []
+   l.append(h.get())
+   try: { l[0].append(10) } catch ConstError as _e do: { println("method returning a const field: ConstError") }
+   println(h.get(), l)
+}
+define function main() -> None: {
+   let xs: list[list[int]] = [[8], [9]]
+   let ys: list[int] = [1]
+   via_dict(xs)
+   via_literal(xs)
+   via_append(xs)
+   via_index_store(xs)
+   via_const_var(ys)
+   via_returned_param(ys)
+   via_method(Holder([4]))
+}

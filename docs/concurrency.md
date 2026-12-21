@@ -130,7 +130,7 @@ println(t.join())
 ```
 * In the VM `Thread.start` is a task on the one worker with the class `Thread` (`t.name` is `thread N`): same API as `Task` (`join done cancel cancelled cancel_after timed_out`), same transfer rules, joined at scope exit.
   Natively (`ymm -t`) it is a real OS thread of its own (Concurrency 1.4, section "Native workers"): it runs beside the pool, a long C call or an OS sleep in it blocks only that thread, and it sends, receives, locks and joins like a task.
-  FFI affinity: an `extern` block that runs in a `Thread.start` thread (or in a task that thread spawned) binds its functions to that thread; calling one from another thread raises `ThreadAffinityError` (a child of `FFIError`, `ymm explain ThreadAffinityError`, E0076).
+  FFI affinity: an `extern` block that runs in a `Thread.start` thread (or in a task that thread spawned) binds its functions to that thread; calling one from another thread raises `ThreadAffinityError` (a child of `FFIError`, `ymm explain ThreadAffinityError`, E0076). The thread names in the message count every `Thread.start` and `spawn` of the run in start order (`thread 1`, `task 2`, ...: the names the traces of failed tasks use); two `extern` blocks with the same text bind the same declaration, so the message lists every thread that ran one ("opened in thread 1 and thread 6").
   The VM checks it, with the thread identity of the task (a thread's task and the tasks it spawns share it); natively `extern` blocks are top level and bound at program start, so nothing there can be pinned. See `docs/ffi.md`.
 
 Strict files: `RwLock[T]` (`read()`, `write()` give `T`; `try_read()`, `try_write()` give `T | None`), `Thread[R]`, `t.cancel_after(num | None)`, `t.timed_out()`, `spawn f(x) at high`,

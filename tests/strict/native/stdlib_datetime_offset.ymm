@@ -1,6 +1,6 @@
 #mode=strict
 import Os
-import DateTime, TimeDelta, datetime_at, datetime_parse_iso from Time
+import DateTime, TimeDelta, datetime_at, datetime_from_micros, datetime_parse_iso from Time
 
 define function main() -> None: {
    ~ fixed offsets: the fields are the wall clock, to_micros() the instant
@@ -11,7 +11,7 @@ define function main() -> None: {
    let c := DateTime(2026, 12, 21, 8, 0, 0, 0, -330)
    println(c, c.to_utc(), c.with_offset(60), c.with_offset(-330) === c, c.format("%Y-%m-%d %H:%M %z"))
    println(c < a, c + TimeDelta(0, 20), (c + TimeDelta(0, 20)).utc_offset_minutes(), a.weekday(), a.date())
-   println(DateTime(2026, 12, 31, 23, 30, 0, 0, 120).to_utc(), DateTime(2026, 1, 1, 0, 30, 0, 0, 120).to_utc(), datetime_at(0.0, -60))
+   println(DateTime(2026, 12, 31, 23, 30, 0, 0, 120).to_utc(), DateTime(2026, 1, 1, 0, 30, 0, 0, 120).to_utc(), datetime_at(0.0, -60), datetime_from_micros(1766322309250000, 180), datetime_from_micros(-1))
 
    ~ ISO 8601 text
    for const t in ["2026-12-21T13:05:09Z", "2026-12-21T13:05:09.5+03:00", "2026-12-21 13:05:09-0530", "2026-12-21T13:05:09+02", "2026-12-21T13:05:09", "2026-12-21T13:05:09.123456789"] do: {

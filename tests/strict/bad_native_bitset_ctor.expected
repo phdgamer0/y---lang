@@ -1,0 +1,8 @@
+error[S0066 native-operation]: from_uint64 builds a new bitset: write `bitset[8].from_uint64(x)`, it is not a method of a variable
+ --> bad_native_bitset_ctor.Y:4:6
+  |
+4 |    b.from_uint64(5)
+  |      ^^^^^^^^^^^ constructor only
+
+error: could not compile bad_native_bitset_ctor.Y (1 error)
+rc=1

@@ -1090,10 +1090,26 @@ bool Emitter::isPlace(Expr *x) {
 	return false;
 }
 
+// a function with a `return` of a value the checker marked const-shared (an element or field of a const value, a const field) or of a const list parameter itself: the VM's result keeps the const mark
+bool Emitter::returnsConstParam(const FuncStmt *f) {
+	bool any = false;
+	visitStmts(f->body, [&](Stmt *st) {
+		if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
+		Expr *v = static_cast<ReturnStmt *>(st)->value;
+		if (gConstShared.count(v)) any = true;
+		else if (v->type == ExprType::VAR && v->sty && (v->sty->k == TK::List || v->sty->k == TK::Dict || v->sty->k == TK::Set) && f->typeParams.empty()) // `return xs` of a const parameter: the VM's result keeps the mark
+			for (auto &p : f->params)
+				if (p.isConst && p.mode != CopyMode::REF && p.name == static_cast<VarExpr *>(v)->name) any = true;
+	}, [](Expr *) {});
+	return any;
+}
+
 // the std::shared_ptr a list element takes for the expression x (element type et): the VM puts the very object into the list when x is a
 // variable or an element, and a fresh object otherwise (probed in docs/strict-mode-log-s4.md)
 std::string Emitter::handle(Expr *x, TypeP et) {
 	std::string T = cppT(et);
+	if (gConstShared.count(x)) unsup("a list, dict or set reached through a const value, put where the VM shares it and keeps it const (ConstError on a later change)", x->line, x->col);
+	if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res && x->res->decl && returnsConstParam(x->res->decl)) unsup("a call that returns a const value (a const parameter, field or an element of one), put where the VM shares it and keeps it const", x->line, x->col);
 	if (kindOf(et) == K::T) {
 		Em v = ex(x);
 		if (v.k != K::T || !v.ty || cppT(v.ty) != T) unsup("list element tuple of another type", x->line, x->col);
