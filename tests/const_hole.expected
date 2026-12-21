@@ -1,0 +1,24 @@
+let then = ConstError
+let then = (method) ConstError
+fresh changed
+1 2 99
+plain = ConstError
+plain = again ConstError
+returned const ConstError
+assigned returned const ConstError
++= ConstError
+acc + b 15
+after + (fresh result) changed
+10
+list element ConstError
+dict element ConstError
+1 2
+0 ConstError
+1 changed
+2 ConstError
+3 changed
+5
+13 8
+6
+Program finished successfully in X seconds with code 0
+rc=0

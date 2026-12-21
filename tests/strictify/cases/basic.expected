@@ -1,10 +1,10 @@
 #mode=strict
 ~ a small dynamic program: functions, lets, an empty list that is filled later
-define function add(a: int, b: int) -> int: {
+define function add(const a: int, const b: int) -> int: {
    return a + b
 }
 
-define function greet(name: str, times: int = 2) -> str: {
+define function greet(const name: str, times: int = 2) -> str: {
    let out := ""
    for i in range(0, times) do: {
       out = out + "hi " + name + "; "

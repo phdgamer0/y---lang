@@ -1,0 +1,26 @@
+#mode=strict
+~ D184: rebinding a name that holds a const object is allowed, a plain object cleared the mark in the same block
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __plus__(const o: Box) -> Box: { return Box(self.n + o.n) }
+   #protected:
+   #private:
+}
+define function pick(const a: Box, const b: Box) -> int: {
+   let best := a
+   best = b
+   best = Box(1)
+   best.n = 5
+   let cur := a
+   for const k in 1..4 do: {
+      cur = b
+      cur = Box(k)
+   }
+   cur = Box(8)
+   cur.n = 9
+   return best.n + cur.n + a.n + b.n
+}
+define function main() -> None: {
+   println(pick(Box(1), Box(2)))
+}

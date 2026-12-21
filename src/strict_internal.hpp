@@ -67,6 +67,8 @@ struct VarInfo {
 	std::string module;					 // Kind Module / Import: module name
 	bool isRefParam = false;
 	bool readGuard = false;  // `let r = rw.read()`: a const view of the value in a RwLock (a write is the S-code read-guard-write)
+	bool holdsConst = false; // D184: a non-const variable of a class type that may hold a const object (bound or assigned from a const source): a property write or mutating method through it is a ConstError
+	int declScopes = 0;		 // scopes.size() where it was declared: an assignment at that depth sets/clears holdsConst, a nested one only sets it
 	bool constInner = false; // 8L: a copy of a const list / dict whose inner lists, strings and objects stay const (the VM raises ConstError on a write into one)
 };
 
@@ -243,6 +245,7 @@ struct StrictTc {
 	TypeP concSelect(MethodCallExpr *m, TypeP r);
 	bool concStatic(MethodCallExpr *m, TypeP *out); // Task.each / map / fold and Thread.start (src/strict_conc.cpp)
 	TypeP concSpawn(Expr *callee, std::vector<Expr *> &rest, std::vector<CopyMode> &modes, Expr *node, const char *cls, const char *given);
+	bool lastConstHeld = false;		 // set by isConstTarget: the const it found is a variable that holds a const object (D184)
 	bool lastConstWasGuard = false; // set by isConstTarget: the const it found is a RwLock read guard
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case (a `when ch.recv() as x` binding)
 	TypeP call(CallExpr *c, TypeP expected);
@@ -274,6 +277,7 @@ struct StrictTc {
 	bool bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<TypeP> &argTypes, std::string &problem, std::vector<int> *map);
 	bool lvalue(Expr *e);
 	bool isConstTarget(Expr *e, std::string *what, bool recv = false);
+	bool constSource(Expr *e); // D184: the value of `e` is a const object of a class type (const name, element or field of one, a variable that holds one, a call returning a const parameter)
 	bool methodMutatesSelf(const std::string &cls, const std::string &name, std::set<std::string> &visiting); // D172: a method that provably writes to `self` (a const receiver refuses it at run time)
 	bool typeMatchesLiteralContext(Expr *e, TypeP want);
 	Resolved *newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl = nullptr, int ov = 0, const std::string &sig = "");

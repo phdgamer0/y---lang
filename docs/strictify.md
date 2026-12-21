@@ -23,7 +23,7 @@ Options:
 | `--keep-lines` | pragma on line 1 (in place of a blank or comment line, else in front of the code) so no line number moves; the default puts the pragma on a line of its own |
 | `--timeout N` | seconds the program may run while it is probed (default 30) |
 | `--ymm PATH` | the `ymm` to run (default: the one that started `ymm strictify`) |
-| `--quiet` | no summary on standard error |
+| `--quiet` | no summary on standard error (also accepted before the subcommand: `ymm --quiet strictify f.ymm`) |
 
 Exit status: 0 when every file converted and passes `ymm -c`, 1 when a file still fails the checker (or the behaviour check found a difference), 2 for a usage error.
 
@@ -51,6 +51,7 @@ A type that is a guess (a function that never ran) is marked `~ strictify: revie
 - It only knows what the run showed. Run the program with the inputs that reach every function (a program that reads standard input sees an empty one), or accept the review marks.
 - A library module (no `main`, only functions) is not run on its own, so its functions are typed from the text and the checker alone. Convert the program that imports it first and the module afterwards by hand, or give the module a small `main` that calls each function.
 - Function-typed parameters and returns (`function[(int) -> int]`), `*args` / `**kwargs`, dictionaries that start empty and are filled by `d[k] = v`, and programs that need a class from a dynamic module the converted file cannot import are left to review marks.
+- A parameter the checker proves is never changed (W0044) gets `const`, so the result has no such warnings (kept only if the result still passes the checker and prints the same).
 - It does not change what a program does: the strict checker may refuse a program that is dynamic on purpose (a deliberate `TypeError`, a name that changes type). Those stay dynamic.
 
 ## Where the tool is found

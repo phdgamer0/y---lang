@@ -1,5 +1,5 @@
 #mode=strict
-define function find(items: list[int], wanted: int) -> int | None: {
+define function find(items: list[int], const wanted: int) -> int | None: {
    let at := 0
    for it in items do: {
       if it === wanted: { return at }
@@ -8,7 +8,7 @@ define function find(items: list[int], wanted: int) -> int | None: {
    return None
 }
 
-define function half(x: int | float) -> float: {
+define function half(const x: int | float) -> float: {
    return x / 2
 }
 

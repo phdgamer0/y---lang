@@ -1,0 +1,17 @@
+#mode=strict
+~ `acc += b` runs __plus_eq__ on the object acc holds; if that object is const, it is a ConstError (D184)
+define class Acc: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __plus_eq__(const o: Acc) -> Acc: { self.n += o.n return self }
+   #protected:
+   #private:
+}
+define function run(const a: Acc, const b: Acc) -> int: {
+   let acc := a
+   acc += b
+   return acc.n
+}
+define function main() -> None: {
+   println(run(Acc(1), Acc(2)))
+}

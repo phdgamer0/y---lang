@@ -2608,3 +2608,33 @@ tests/run.sh 377 passed 0 failed (includes the strict suite and tests/strict/nat
 
 ### Book places
 17.x `Task.fold` (init applied once), 17.15.2 (the `--task-budget` advice: the default now spreads long tasks; the 1.9x with a huge budget is the old behaviour), 17.15.3 (plain `int` no longer pins a program to one worker; `bigint` variables still do), 7.9 (nothing: the design was right), 4.x const objects (`let acc = constParam` can be rebound), 14.x Regex.replace (`$0`, `$5`), fixed-width `===` with a plain literal, 15.x modules (S0062 for dynamic modules), the `ymm --quiet strictify` form.
+
+## Const marking + strictify (D184)
+
+Branch `fix/const-strictify` from f3f7631d.
+
+### 1. The const hole
+Cause: the const mark was the value's `isConst` flag. `let x = name` got the D183 `frozen` mark (extra `SET_FLAGS 0x04`), but every other way a const object reached a variable dropped it: a plain `best = b` (`storeLocal` keeps the slot's own `isConst`), `let e = xs[0]`, `let r = f(a)` with `f` returning its const parameter. Native had no mark at all, so `best.n = 99` changed the caller's object.
+
+| | VM | strict / native |
+|---|---|---|
+| fix | `shallowCopyTop` (the copy every binding and plain assignment makes) turns a const INSTANCE into `frozen` (const view, rebindable name); the extra `SET_FLAGS 0x04` of D183 is gone (one instruction less per `let x = name`); assigning a non-const value copies `frozen = false` | the checker marks a class-typed variable `holdsConst` when it is bound or assigned from a const source (const name, a variable that holds one, element / field of a const value, a call of a function that returns its `const` parameter); `best.n = ...`, a mutating method through it, and `acc += b` with a mutating `__plus_eq__` are `S0026 const-write` ("the variable holds a const object") |
+| non-const assignment | clears | clears when it is in the same block as the declaration; inside an `if` / loop it does not (see decisions) |
+
+Tests: `tests/const_hole` (VM: the repro, plain `=`, returned const, `+=`, list / dict elements, loop rebinding between const and non-const, fresh object after `acc + b`, ordinary aliasing still shares); `tests/strict/bad_const_held_{assign,method,return,plus_eq}`, `ok_const_held_rebind` (+ native `const_held_rebind`: rebinding, clearing, `total[T]` with a class and with ints, same output natively). `tests/const_object_rebind` and `generic_const_start` unchanged and green.
+
+### 2. strictify
+(a) `src/yrun.cpp`: the flags before `strictify` follow it to the tool (`ymm --quiet strictify f` is quiet; an unknown global flag is the tool's usage error, exit 2); `fix` takes `--dry-run` anywhere before the file and ignores `--quiet`; `explain` has no use for flags and drops them. (b) `tools/strictify/strictify.ymm`: after the result passes the checker, the W0044 warnings that name a parameter are applied as `const` (right to left); kept only if the new text has no checker errors, no W0044 left, and prints what the original prints (skipped with `--no-verify`).
+Tests: `tests/strictify/run.sh` (4 new checks, 4 `.expected` files now carry `const`).
+Corpus (tests/strictify/corpus.py, all rows): 2564 rows, 2498 pass of 2562 = 97.5% (the doc rate; the pre-change tool was not re-run, its documented rate is the same).
+
+### Decided, owner to review
+1. Native / strict is a static check, flow-insensitive across blocks: `holdsConst` is set by an assignment from a const source anywhere, but cleared only by an assignment in the same block as the declaration. A program that is correct on the VM because it rebinds to a fresh object in a branch before writing, is refused (S0026). A write textually before the const assignment inside a loop is not seen.
+2. Native sources recognised: const names, variables that hold one, `xs[i]` / `o.f` of a const value, and a call whose callee is a single user function containing `return p` of a `const` parameter p. A method returning const state, or a return through a local, is not tracked (VM still catches those at run time).
+3. Objects only (class types). Strings, lists and dicts are copied on binding, so they never needed the mark.
+4. Not changed: a plain parameter that receives a const object still has the object's own const flag, so rebinding such a parameter inside the callee is still ConstError on the VM (existing behaviour, a separate question).
+5. `fix`: `--quiet` before the subcommand is accepted and ignored; any other leading flag is ignored too (only strictify can reject one).
+6. No new diagnostic codes.
+
+### Book places
+4.x const objects (const follows the object through `let`, `=`, `+=`, returns and elements; rebinding the name is allowed; strict refuses the write at compile time, S0026 text "the variable holds a const object"), 4.x const parameters / `total[T]` accumulation, 10.x or appendix S0026, the strictify chapter (parameters come out `const`; `ymm --quiet strictify f.ymm` passes the flag on), appendix on ymm subcommands (`fix` flags).

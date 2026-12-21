@@ -1176,8 +1176,8 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 				std::string cw;
 				std::set<std::string> visiting;
 				if (m->method != "__construct__" && isConstTarget(m->object, &cw, true) && methodMutatesSelf(ot->name, m->method, visiting))
-					err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)", m->line, m->col, m->method, "const")
-						.helps.push_back("'" + cw + "' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where '" + cw + "' is declared");
+					err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)" + (lastConstHeld ? " (the variable holds a const object)" : ""), m->line, m->col, m->method, "const")
+						.helps.push_back(lastConstHeld ? "'" + cw + "' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`" : "'" + cw + "' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where '" + cw + "' is declared");
 			}
 			bool genericMethod = !m->typeArgs.empty();
 			for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());

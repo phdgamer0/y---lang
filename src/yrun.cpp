@@ -475,7 +475,8 @@ int main(int argc, char *argv[]) {
 #ifdef _MSC_VER
 	if (std::getenv("YMM_CRASH_TRACE")) ymmInstallCrashTrace();
 #endif
-	// global flags before a subcommand (`ymm --quiet strictify f.ymm`): the subcommand moves to the front, the flags are dropped
+	// global flags before a subcommand (`ymm --quiet strictify f.ymm`): the subcommand moves to the front and the flags follow it, so
+	// `strictify` sees them (`--quiet`; an unknown one is its usage error) and `fix` sees `--dry-run`; `explain` has no use for flags
 	std::vector<char *> reordered;
 	{
 		int k = 1;
@@ -484,7 +485,10 @@ int main(int argc, char *argv[]) {
 			std::string w = argv[k];
 			if (w == "strictify" || w == "explain" || w == "fix") {
 				reordered.push_back(argv[0]);
-				for (int i = k; i < argc; i++) reordered.push_back(argv[i]);
+				reordered.push_back(argv[k]);
+				if (w != "explain")
+					for (int i = 1; i < k; i++) reordered.push_back(argv[i]);
+				for (int i = k + 1; i < argc; i++) reordered.push_back(argv[i]);
 				reordered.push_back(nullptr);
 				argc = (int)reordered.size() - 1;
 				argv = reordered.data();
@@ -506,12 +510,19 @@ int main(int argc, char *argv[]) {
 	}
 	if (std::string(argv[1]) == "strictify") return strictifyCommand(argc, argv);
 	if (std::string(argv[1]) == "fix") {
-		bool dry = argc > 2 && std::string(argv[2]) == "--dry-run";
-		if (argc < (dry ? 4 : 3)) {
+		bool dry = false;
+		const char *file = nullptr;
+		for (int i = 2; i < argc; i++) {
+			std::string a = argv[i];
+			if (a == "--dry-run") dry = true;
+			else if (a == "--quiet") {} // fix prints only its result
+			else if (!file) file = argv[i];
+		}
+		if (!file) {
 			std::cerr << "usage: ymm fix [--dry-run] file.ymm\n";
 			return 1;
 		}
-		return fixCommand(argv[dry ? 3 : 2], dry);
+		return fixCommand(file, dry);
 	}
 
 	bool compileOnly = false;
