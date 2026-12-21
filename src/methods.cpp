@@ -2055,7 +2055,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			// otherwise at the current position: reads and writes share one file position
 			if (!(f->stream << msg))
 				throw PermissionError("Failed to write to file", m->line, m->col);
-			f->stream.flush();
+			if (!f->buffered)
+				f->stream.flush();
 			return Value::None();
 		}
 		if (m->method == "clear") {

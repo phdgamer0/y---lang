@@ -1,0 +1,101 @@
+#mode=strict
+~ Random.Generator(seed): a random number generator with its own state, apart from the global Random.Seed. xoshiro128** on four
+~ 32-bit words (every step stays inside int, so there is no overflow), seeded from `seed` by a mixer. The same seed gives the same
+~ sequence on every platform and in the VM and the native backend. Not for cryptography.
+define class Generator: {
+   #public:
+      define function __construct__(const seed: int = 0) -> object: {
+         let self.seed_value: int = seed
+         let self.s0: int = 0
+         let self.s1: int = 0
+         let self.s2: int = 0
+         let self.s3: int = 0
+         self.reseed(seed)
+      }
+      ~ a 32-bit mixer (Thomas Mueller's hash: every product stays below 2**63)
+      define function mix(const v: int) -> int: {
+         let x: int = v % 4294967296
+         x = ((x >> 16) ^^ x) * 73244475 % 4294967296
+         x = ((x >> 16) ^^ x) * 73244475 % 4294967296
+         return (x >> 16) ^^ x
+      }
+      define function reseed(const seed: int) -> None: {
+         self.seed_value = seed
+         let lo: int = seed % 4294967296
+         let hi: int = (seed // 4294967296) % 4294967296
+         self.s0 = self.mix(lo + 1640531527)
+         self.s1 = self.mix(hi + 3281063054 + self.s0)
+         self.s2 = self.mix(lo + hi + 4921594581 + self.s1)
+         self.s3 = self.mix(lo + 2 * hi + 6562126108 + self.s2)
+         if self.s0 === 0 and self.s1 === 0 and self.s2 === 0 and self.s3 === 0: { self.s0 = 1 }
+      }
+      define function rotl(const x: int, const k: int) -> int: {
+         return ((x << k) || (x >> (32 - k))) && 4294967295
+      }
+      ~ the next 32 random bits, as an int 0 .. 4294967295
+      define function next_u32() -> int: {
+         let result: int = self.rotl(self.s1 * 5 % 4294967296, 7) * 9 % 4294967296
+         let t: int = (self.s1 << 9) && 4294967295
+         self.s2 = self.s2 ^^ self.s0
+         self.s3 = self.s3 ^^ self.s1
+         self.s1 = self.s1 ^^ self.s2
+         self.s0 = self.s0 ^^ self.s3
+         self.s2 = self.s2 ^^ t
+         self.s3 = self.rotl(self.s3, 11)
+         return result
+      }
+      ~ a float in [0, 1) with 53 random bits
+      define function next_float() -> float: {
+         let a: int = self.next_u32() >> 5
+         let b: int = self.next_u32() >> 6
+         return float(a * 67108864 + b) / 9007199254740992.0
+      }
+      ~ an int in 0 .. n - 1 without bias (n from 1 to 2**53)
+      define function below(const n: int) -> int: {
+         if n < 1 or n > 9007199254740992: { throw ValueError("Generator.below: n must be from 1 to 2**53") }
+         if n <= 4294967296: {
+            let limit: int = 4294967296 - 4294967296 % n
+            let u: int = self.next_u32()
+            while u >= limit do: { u = self.next_u32() }
+            return u % n
+         }
+         let m: int = 9007199254740992
+         let limit2: int = m - m % n
+         let w: int = (self.next_u32() >> 5) * 67108864 + (self.next_u32() >> 6)
+         while w >= limit2 do: { w = (self.next_u32() >> 5) * 67108864 + (self.next_u32() >> 6) }
+         return w % n
+      }
+      ~ an int in lo .. hi, both included
+      define function randint(const lo: int, const hi: int) -> int: {
+         if hi < lo: { throw ValueError("Generator.randint: hi is below lo") }
+         return lo + self.below(hi - lo + 1)
+      }
+      define function uniform(const lo: float, const hi: float) -> float: {
+         return lo + (hi - lo) * self.next_float()
+      }
+      ~ a random order of 0 .. n - 1 (Fisher-Yates). Shuffle a list xs with `[xs[i] for i in g.permutation(length(xs))]`,
+      ~ pick one element with `xs[g.below(length(xs))]` (generic methods are not available natively, so there is no choice()/shuffle())
+      define function permutation(const n: int) -> list[int]: {
+         let r: list[int] = [i for i in 0..n]
+         for let i = n - 1 if i > 0 then i-- do: {
+            let j: int = self.below(i + 1)
+            let t: int = r[i]
+            r[i] = r[j]
+            r[j] = t
+         }
+         return r
+      }
+      ~ a copy of the state: the copy and the original produce the same numbers from here on
+      define function copy() -> Generator: {
+         let g := Generator(0)
+         g.seed_value = self.seed_value
+         g.s0 = self.s0
+         g.s1 = self.s1
+         g.s2 = self.s2
+         g.s3 = self.s3
+         return g
+      }
+      define function __to_string__() -> str: { return "Generator(seed=" + string(self.seed_value) + ")" }
+   #protected:
+   #private:
+}

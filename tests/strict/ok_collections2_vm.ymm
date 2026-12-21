@@ -1,0 +1,42 @@
+#mode=strict
+~ Collections round 2, the parts the strict native backend refuses (it says why): list values that are changed in place after the read,
+~ str values read back from an OrderedMap. The VM runs them all.
+import DefaultDict, OrderedMap, Deque, CappedList from Collections
+
+define function empty() -> list[str]: { return [] }
+define function zero() -> int: { return 0 }
+
+define function main() -> None: {
+   let groups := DefaultDict[int, list[str]](empty)
+   groups[1].append("x")
+   groups[1].append("y")
+   groups[2].append("z")
+   println(groups, groups.get(9, []), length(groups), groups.keys(), groups.values())
+   println(groups.remove(1), groups, 1 is in groups, 2 is in groups)
+   let m := OrderedMap[str, str]()
+   m["b"] = "two"
+   m["a"] = "one"
+   m["c"] = "three"
+   println(m, m["a"], m.get("zz", "none"), m.items(), m.range("a", "c"))
+   println(m.pop_last(), m)
+   println(m.has_lower_bound("b"), m.lower_bound("a"), m.has_lower_bound("z"))
+   try: { println(m.lower_bound("z")) } catch KeyError as e do: { println(e.message) }
+   try: { m.remove("q") } catch KeyError as e do: { println(e.message) }
+   let d := Deque[list[int]]()
+   d.push_back([1, 2])
+   d.push_front([0])
+   d[0].append(5)
+   println(d, d.pop_back(), d)
+   let words := Deque[str](2)
+   words.push_back("a")
+   words.push_back("b")
+   words.push_back("c")
+   println(words, words.pop_front(), words.peek_back())
+   let c := CappedList[str](2)
+   c.append("p")
+   c.extend(["q"])
+   try: { c.extend(["r"]) } catch OverflowError as e do: { println(e.message, c) }
+   let counts := DefaultDict[str, int](zero)
+   for const w in ["a", "b", "a"] do: { counts[w] = counts[w] + 1 }
+   println(counts, counts.remove("a"), counts)
+}

@@ -1,0 +1,13 @@
+DefaultDict({1: ["x", "y"], 2: ["z"]}) [] 2 [1, 2] [["x", "y"], ["z"]]
+["x", "y"] DefaultDict({2: ["z"]}) false true
+OrderedMap({"a": "one", "b": "two", "c": "three"}) one none [("a", "one"), ("b", "two"), ("c", "three")] [("a", "one"), ("b", "two")]
+("c", "three") OrderedMap({"a": "one", "b": "two"})
+true a false
+OrderedMap: no key >= "z"
+OrderedMap: key not found: "q"
+Deque([[0, 5]]) [1, 2] Deque([[0, 5]])
+Deque(["c"]) b c
+CappedList is full (capacity 2) CappedList(2, ["p", "q"])
+DefaultDict({"b": 1}) 2 DefaultDict({"b": 1})
+Program finished successfully in X seconds with code 0
+rc=0

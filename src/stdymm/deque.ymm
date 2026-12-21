@@ -1,0 +1,122 @@
+#mode=strict
+~ Collections.Deque[T]: a double-ended queue. Two lists (the front one reversed) with a cursor at the bottom of each, so
+~ push and pop at both ends are amortised O(1) and d[i] is O(1). Deque[T](maxlen) with maxlen > 0 is a ring buffer:
+~ a push at one end drops the element at the other end when the deque is full.
+define class Deque[T]: {
+   #public:
+      define function __construct__(const maxlen: int = 0) -> object: {
+         if maxlen < 0: { throw ValueError("Deque: maxlen must not be negative") }
+         let self.maxlen: int = maxlen
+         let self.front: list[T] = []
+         let self.back: list[T] = []
+         let self.fh: int = 0
+         let self.bh: int = 0
+      }
+      define function __count__() -> int: {
+         return length(self.front) - self.fh + length(self.back) - self.bh
+      }
+      define function is_empty() -> bool: { return self.__count__() === 0 }
+      define function is_full() -> bool: { return self.maxlen > 0 and self.__count__() >= self.maxlen }
+      define function push_back(x: T) -> None: {
+         self.back.append(x)
+         if self.maxlen > 0 and self.__count__() > self.maxlen: { self.pop_front() }
+      }
+      define function push_front(x: T) -> None: {
+         self.front.append(x)
+         if self.maxlen > 0 and self.__count__() > self.maxlen: { self.pop_back() }
+      }
+      define function pop_front() -> T: {
+         if length(self.front) > self.fh: { return self.front.pop() }
+         if length(self.back) === self.bh: { throw IndexError("pop from an empty Deque") }
+         let x: T = self.back[self.bh]
+         self.bh += 1
+         if self.bh >= 32 and self.bh * 2 >= length(self.back): {
+            self.back = self.back[self.bh:]
+            self.bh = 0
+         }
+         return x
+      }
+      define function pop_back() -> T: {
+         if length(self.back) > self.bh: { return self.back.pop() }
+         if length(self.front) === self.fh: { throw IndexError("pop from an empty Deque") }
+         let x: T = self.front[self.fh]
+         self.fh += 1
+         if self.fh >= 32 and self.fh * 2 >= length(self.front): {
+            self.front = self.front[self.fh:]
+            self.fh = 0
+         }
+         return x
+      }
+      define function peek_front() -> T: {
+         if self.__count__() === 0: { throw IndexError("peek of an empty Deque") }
+         let x: T = self.__at__(0)
+         return x
+      }
+      define function peek_back() -> T: {
+         if self.__count__() === 0: { throw IndexError("peek of an empty Deque") }
+         let x: T = self.__at__(-1)
+         return x
+      }
+      define function __at__(const i: int) -> T: {
+         let n := self.__count__()
+         let k := i
+         if k < 0: { k += n }
+         if k < 0 or k >= n: { throw IndexError("Deque index out of range") }
+         let nf := length(self.front) - self.fh
+         if k < nf: { return self.front[length(self.front) - 1 - k] }
+         return self.back[self.bh + k - nf]
+      }
+      define function __put__(const i: int, x: T) -> None: {
+         let n := self.__count__()
+         let k := i
+         if k < 0: { k += n }
+         if k < 0 or k >= n: { throw IndexError("Deque index out of range") }
+         let nf := length(self.front) - self.fh
+         if k < nf: { self.front[length(self.front) - 1 - k] = x } else: { self.back[self.bh + k - nf] = x }
+      }
+      define function extend(const xs: list[T]) -> None: {
+         for const x in xs do: { self.push_back(x) }
+      }
+      define function clear() -> None: {
+         self.front = []
+         self.back = []
+         self.fh = 0
+         self.bh = 0
+      }
+      define function rotate(const n: int) -> None: {
+         let c := self.__count__()
+         if c < 2: { return }
+         let k := n % c
+         while k > 0 do: {
+            self.push_front(self.pop_back())
+            k -= 1
+         }
+         while k < 0 do: {
+            self.push_back(self.pop_front())
+            k += 1
+         }
+      }
+      define function to_list() -> list[T]: {
+         let r: list[T] = []
+         for let i = length(self.front) - 1 if i >= self.fh then i-- do: { r.append(self.front[i]) }
+         for let i = self.bh if i < length(self.back) then i++ do: { r.append(self.back[i]) }
+         return r
+      }
+      define function __traverse__() -> list[T]: {
+         let r: list[T] = []
+         for let i = length(self.front) - 1 if i >= self.fh then i-- do: { r.append(self.front[i]) }
+         for let i = self.bh if i < length(self.back) then i++ do: { r.append(self.back[i]) }
+         return r
+      }
+      define function __has__(x: T) -> bool: {
+         for const y in self.to_list() do: { if y === x: { return true } }
+         return false
+      }
+      define function __to_string__() -> str: {
+         let parts: list[str] = []
+         for const y in self.to_list() do: { parts.append(repr(y)) }
+         return "Deque([" + parts.join(", ") + "])"
+      }
+   #protected:
+   #private:
+}

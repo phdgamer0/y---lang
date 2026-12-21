@@ -133,7 +133,7 @@ define function main() -> None: {
 }
 ```
 
-Operators: `and or not`, bit ops `& | ^^ << >>` (`^` and `|` on bools are logical xor/or), `**`, `//` (int division), `/` (always float), `%`, `x is int`, `x is in d` (key / member), `is not`.
+Operators: `and or not`, integer bit ops are `&& || ^^ !! << >>` (`&`, `|`, `^` are *logical*: `6 & 3` is `3`, `6 ^ 3` is `false`), `**`, `//` (int division), `/` (always float), `%`, `x is int`, `x is in d` (key / member), `is not`.
 Calls: keyword arguments `f(1, c = 9)`; `*xs` and `**d` spread. Errors: `Error`, `ValueError`, `TypeError`, `IndexError`, `KeyError`, `IOError`, `FileNotFoundError`, `EOFError`, `TimeoutError`, `ConstError`, `OverflowError`, `DivisionByZeroError`; user errors: `define class AppError: inherits Error: {...}`; `ymm explain` lists all.
 
 ## Which methods change the receiver (the biggest trap)
@@ -160,8 +160,9 @@ Streams: `System.stdout`, `System.stderr` are `OutStream`: `write(str)`, `write_
 `Env(name) -> str | None`, `SetEnv(name, value)`. Commands: `Exec(cmd) -> str` (stdout only, no status), `Console(cmd) -> int` (output goes to the terminal, returns the exit code), `Run(cmd) -> tuple[str, str, int]` (stdout, stderr, status; through the shell).
 
 **Process** (no shell, no kwargs): `Process.run(args: list[str], input = "", cwd = "", timeout = 0.0, env = []) -> tuple[str, str, int]`, `Process.which(name) -> str | None`.
+A running child: `let c := Process.start(args, cwd = "", env = [])` -> `Process.Child`: `c.poll() -> int | None`, `c.is_running()`, `c.wait(timeout = 0.0) -> int`, `c.kill(signal = 15)`, `c.write(text)`, `c.close_stdin()`, `c.read(block = false) -> str`, `c.read_err(block = false)`, `c.read_line() -> str`, `c.has_output()`, `c.finish() -> tuple[str, str, int]`, `c.close()`, `c.pid()`.
 
-**FileStream** (`import FileStream`): `FileStream.open(path, *flags) -> file`; flags are ints OR-ed by listing them: `FileStream.Direction.READ | WRITE | READ_WRITE | APPEND | CREATE | TRUNCATE | EXCLUSIVE`, `FileStream.Mode.TEXT | BINARY`;
+**FileStream** (`import FileStream`): `FileStream.open(path, *flags) -> file`; flags are ints OR-ed by listing them: `FileStream.Direction.READ | WRITE | READ_WRITE | APPEND | CREATE | TRUNCATE | EXCLUSIVE`, `FileStream.Mode.TEXT | BINARY | BUFFERED` (BUFFERED: `write` does not flush per call);
 `safe_open(path) -> file | None`. File methods: `read() -> str`, `read_lines() -> list[str]`, `read_line() -> str | None`, `write(any)` (`write(x, true)` empties the file first), `write_bytes`, `read_bytes(n?)`, `seek(n[, whence])`, `tell()`, `rewind()`, `eof()`, `size()`, `flush()`, `close()`, `truncate(n?)`, `path()`, `remove()`.
 Write a file: `FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)`; read: `FileStream.open(p, FileStream.Direction.READ)`. Always `close()`.
 
@@ -172,7 +173,8 @@ Write a file: `FileStream.open(p, FileStream.Direction.WRITE, FileStream.Directi
 **Random**: `RandFloat() -> float`, `RandChoice(iter[T]) -> T` (a random int: `RandChoice(range(lo, hi))`), `Sample(xs, n)`, `Shuffle(xs) -> copy` (does not shuffle in place), `Seed(int)`.
 **Math** (`Math.PI E TAU INF NAN`): `Sqrt Floor Ceil Trunc Sin Cos Tan Arctan Atan2 Log Log2 Log10 Exp Hypot Cbrt Sgn(num)`, `Abs`, `Isqrt(int)`, `Gcd Lcm Factorial Comb Perm Fib IsPrime Clamp(x, lo, hi)`, `Mean Median Variance StdDev Product(iter)`. `Floor` and `Ceil` return `int`, `Sqrt` a `float`.
 **Hash**: `sha256 sha1 md5(text)` hex, `crc32 fast(text) -> int`, `sha256_file md5_file(path)`. **Encoding**: `base64_encode(text, url_safe?) base64_decode hex_encode hex_decode url_encode url_decode` (`ValueError` on bad input).
-**Csv**: `parse(text, sep = ",") -> list[list[str]]`, `stringify(rows, sep?)`. **Json**: `parse(str) -> json`, `stringify(json, indent?)`. **Itertools**: `chain product zip_longest combinations(xs, k) permutations windows(xs, n) group_runs`. **Collections**: `counter(xs) -> dict[T, int]`, `most_common(d, n?) -> list[tuple[T, int]]`, `bisect_left bisect_right`.
+**Csv**: `parse(text, sep = ",") -> list[list[str]]`, `stringify(rows, sep?)`. **Json**: `parse(str) -> json`, `stringify(json, indent?)`. **Itertools**: `chain product zip_longest combinations(xs, k) permutations windows(xs, n) group_runs`. **Collections**: `counter(xs) -> dict[T, int]`, `most_common(d, n?) -> list[tuple[T, int]]`, `bisect_left bisect_right`; classes (docs/collections-2.md; `import Deque, DefaultDict from Collections` or `Collections.Deque[int]()`): `Deque[T](maxlen = 0)` (`push_back push_front pop_back pop_front peek_back peek_front extend rotate clear to_list`, `d[i]`, `length(d)`, `x is in d`), `DefaultDict[K, V](factory)`, `OrderedMap[K: int | float | str, V]` (sorted; `first_key last_key pop_first pop_last lower_bound range items`), `CappedList[T](capacity)`, `BitSet(n)` (`&& || ^^ !! << >>`), `FixedArray[T](n, fill)` (copies when bound).
+**Time classes**: `import Date, DateTime, TimeDelta, datetime_now, datetime_at, datetime_parse from Time` (UTC, microseconds; `d2 - d1` is a `TimeDelta`, `dt + delta`, `iso()`, `format("%Y-%m-%d %H:%M:%S")`, `weekday()` Monday = 0). **Random.Generator(seed)**: `next_u32() next_float() below(n) randint(lo, hi) uniform(lo, hi) permutation(n) copy()`, same sequence for a seed everywhere.
 
 ```ymm
 #mode=strict
@@ -214,7 +216,8 @@ define function main() -> None: {
 * `ymm file.ymm` prints `Program finished ...` to **stderr** unless `--quiet`; diagnostics have the form `error[S0017 type-mismatch]: msg` then `--> file:line:col`.
 * A `switch` case without `break`/`return` repeats forever (observed, not documented); `then do` is only a parser marker.
 * Run-time type errors for typed variables come in several message formats; only some name the variable.
-* No `Deque`, `DefaultDict`, spawned process handles, datetime objects; `str.join` does not exist.
+* `str.join` does not exist. A generic container instance whose element is a `str` or `list` that the program changes in place after reading it back (`groups[k].append(x)`) runs on the VM; `ymm -t` refuses it and says why.
+* `let const` names are matched by name over the whole native program: a `let const r` of a list or str anywhere can refuse an unrelated `return r` (observed; `docs/collections-2.md`).
 
 ## Common errors and fixes
 

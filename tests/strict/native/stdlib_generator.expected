@@ -1,0 +1,9 @@
+Generator(seed=42) 693631443 693631443 true
+[6, 3, 3, 6, 1, 6, 4, 5]
+true 331415236674
+true 334005907 2499420476 2555140098
+[3, 5, 1, 4, 2, 6] 6
+[998, 1026, 976]
+Generator.below: n must be from 1 to 2**53
+Program finished successfully in X seconds with code 0
+rc=0

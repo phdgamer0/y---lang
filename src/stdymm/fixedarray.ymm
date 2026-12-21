@@ -1,0 +1,67 @@
+#mode=strict
+~ Collections.FixedArray[T](n, fill): an array of exactly n elements (n >= 1) that cannot grow or shrink. It copies when it is bound
+~ (`let b := a`, a by-value parameter, a return), as the design of `stack_array` asks (docs/strict-native-types-design.md, 5.3); the
+~ elements of a copy stay shared when they are objects. Index errors are IndexError, negative indexes count from the end.
+~ This is a library class (heap storage, n known at run time), not the `stack_array[T, N]` type of the design.
+define class FixedArray[T]: {
+   #public:
+      define function __construct__(const n: int, fill: T) -> object: {
+         if n < 1: { throw ValueError("FixedArray: the size must be at least 1") }
+         let self.items: list[T] = []
+         for let i = 0 if i < n then i++ do: { self.items.append(fill) }
+      }
+      define function __copy__() -> FixedArray[T]: {
+         let r := FixedArray[T](length(self.items), self.items[0])
+         for let i = 0 if i < length(self.items) then i++ do: { r.items[i] = self.items[i] }
+         return r
+      }
+      define function copy() -> FixedArray[T]: { return self.__copy__() }
+      define function __count__() -> int: { return length(self.items) }
+      define function check(const i: int) -> int: {
+         let k: int = i
+         if k < 0: { k += length(self.items) }
+         if k < 0 or k >= length(self.items): { throw IndexError("FixedArray index out of range") }
+         return k
+      }
+      define function __at__(const i: int) -> T: { return self.items[self.check(i)] }
+      define function __put__(const i: int, x: T) -> None: { self.items[self.check(i)] = x }
+      define function fill(x: T) -> None: {
+         for let i = 0 if i < length(self.items) then i++ do: { self.items[i] = x }
+      }
+      ~ replaces every element from a list of the same length
+      define function set_all(const xs: list[T]) -> None: {
+         if length(xs) !== length(self.items): { throw ValueError("FixedArray.set_all: " + string(length(xs)) + " values for " + string(length(self.items)) + " elements") }
+         for let i = 0 if i < length(xs) then i++ do: { self.items[i] = xs[i] }
+      }
+      define function reverse() -> None: {
+         let n: int = length(self.items)
+         for let i = 0 if i < n // 2 then i++ do: {
+            let t: T = self.items[i]
+            self.items[i] = self.items[n - 1 - i]
+            self.items[n - 1 - i] = t
+         }
+      }
+      define function to_list() -> list[T]: {
+         let r: list[T] = []
+         for let i = 0 if i < length(self.items) then i++ do: { r.append(self.items[i]) }
+         return r
+      }
+      define function __has__(x: T) -> bool: {
+         for let i = 0 if i < length(self.items) then i++ do: { if self.items[i] === x: { return true } }
+         return false
+      }
+      define function __identical__(const o: FixedArray[T]) -> bool: {
+         if length(o.items) !== length(self.items): { return false }
+         for let i = 0 if i < length(self.items) then i++ do: { if self.items[i] !== o.items[i]: { return false } }
+         return true
+      }
+      define function __distinct__(const o: FixedArray[T]) -> bool: { return not self.__identical__(o) }
+      define function __traverse__() -> list[T]: { return [x for x in self.items] }
+      define function __to_string__() -> str: {
+         let parts: list[str] = []
+         for let i = 0 if i < length(self.items) then i++ do: { parts.append(repr(self.items[i])) }
+         return "[" + parts.join(", ") + "]"
+      }
+   #protected:
+   #private:
+}

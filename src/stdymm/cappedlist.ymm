@@ -1,0 +1,57 @@
+#mode=strict
+~ Collections.CappedList[T]: a list with a fixed capacity (Rust ArrayVec, C++ static_vector). An append, insert or extend that
+~ would pass the capacity raises OverflowError and changes nothing. The capacity is set by the constructor.
+define class CappedList[T]: {
+   #public:
+      define function __construct__(const capacity: int) -> object: {
+         if capacity < 0: { throw ValueError("CappedList: the capacity must not be negative") }
+         let self.cap: int = capacity
+         let self.items: list[T] = []
+      }
+      define function capacity() -> int: { return self.cap }
+      define function is_full() -> bool: { return length(self.items) >= self.cap }
+      define function is_empty() -> bool: { return length(self.items) === 0 }
+      define function __count__() -> int: { return length(self.items) }
+      define function append(x: T) -> None: {
+         if length(self.items) >= self.cap: { throw OverflowError("CappedList is full (capacity " + string(self.cap) + ")") }
+         self.items.append(x)
+      }
+      define function extend(const xs: list[T]) -> None: {
+         if length(self.items) + length(xs) > self.cap: { throw OverflowError("CappedList is full (capacity " + string(self.cap) + ")") }
+         for const x in xs do: { self.items.append(x) }
+      }
+      define function insert(const i: int, x: T) -> None: {
+         if length(self.items) >= self.cap: { throw OverflowError("CappedList is full (capacity " + string(self.cap) + ")") }
+         self.items.insert(i, x)
+      }
+      define function pop() -> T: {
+         if length(self.items) === 0: { throw IndexError("pop from an empty CappedList") }
+         return self.items.pop()
+      }
+      define function pop_at(const i: int) -> T: {
+         if i < -length(self.items) or i >= length(self.items): { throw IndexError("CappedList index out of range") }
+         return self.items.pop(i)
+      }
+      define function clear() -> None: { self.items = [] }
+      define function __at__(const i: int) -> T: {
+         if i < -length(self.items) or i >= length(self.items): { throw IndexError("CappedList index out of range") }
+         return self.items[i]
+      }
+      define function __put__(const i: int, x: T) -> None: {
+         if i < -length(self.items) or i >= length(self.items): { throw IndexError("CappedList index out of range") }
+         self.items[i] = x
+      }
+      define function __has__(x: T) -> bool: {
+         for const y in self.items do: { if y === x: { return true } }
+         return false
+      }
+      define function to_list() -> list[T]: { return self.items.copy() }
+      define function __traverse__() -> list[T]: { return [x for x in self.items] }
+      define function __to_string__() -> str: {
+         let parts: list[str] = []
+         for const y in self.items do: { parts.append(repr(y)) }
+         return "CappedList(" + string(self.cap) + ", [" + parts.join(", ") + "])"
+      }
+   #protected:
+   #private:
+}

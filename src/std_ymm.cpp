@@ -1,0 +1,175 @@
+// Embedded y-- standard modules (see include/ylang/std_ymm.hpp). The texts live in src/stdymm/*.ymm; CMake turns them into std_ymm_data.inc.
+#include "ylang/std_ymm.hpp"
+#include "ylang/lexer.hpp"
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <set>
+
+namespace {
+struct StdSrc {
+	const char *file;
+	const char *text;
+};
+const StdSrc kStdYmm[] = {
+#include "std_ymm_data.inc"
+    {nullptr, nullptr}};
+
+struct Export {
+	const char *module, *name, *file;
+};
+// module.name -> the embedded file that defines it
+const Export kExports[] = {
+    {"Collections", "Deque", "deque.ymm"},
+    {"Collections", "DefaultDict", "defaultdict.ymm"},
+    {"Collections", "OrderedMap", "orderedmap.ymm"},
+    {"Collections", "CappedList", "cappedlist.ymm"},
+    {"Collections", "BitSet", "bitset.ymm"},
+    {"Collections", "FixedArray", "fixedarray.ymm"},
+    {"Time", "Date", "datetime.ymm"},
+    {"Time", "DateTime", "datetime.ymm"},
+    {"Time", "TimeDelta", "datetime.ymm"},
+    {"Time", "date_from_days", "datetime.ymm"},
+    {"Time", "date_today", "datetime.ymm"},
+    {"Time", "datetime_at", "datetime.ymm"},
+    {"Time", "datetime_now", "datetime.ymm"},
+    {"Time", "datetime_parse", "datetime.ymm"},
+    {"Random", "Generator", "generator.ymm"},
+    {"Process", "Child", "child.ymm"},
+    {"Process", "start", "child.ymm"},
+};
+const Export *findExport(const std::string &mod, const std::string &name) {
+	for (auto &e : kExports)
+		if (mod == e.module && name == e.name) return &e;
+	return nullptr;
+}
+bool isStdModule(const std::string &mod) {
+	for (auto &e : kExports)
+		if (mod == e.module) return true;
+	return false;
+}
+} // namespace
+
+std::string stdYmmFile(const std::string &file) {
+	namespace fs = std::filesystem;
+	const char *text = nullptr;
+	for (const StdSrc *s = kStdYmm; s->file; s++)
+		if (file == s->file) text = s->text;
+	if (!text) return "";
+	unsigned long long h = 1469598103934665603ULL; // the cache folder is named after the content, so an older ymm never reads a newer module
+	for (const StdSrc *s = kStdYmm; s->file; s++)
+		for (const char *p = s->text; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211ULL;
+	std::error_code ec;
+	fs::path dir = fs::temp_directory_path(ec) / ("ymm-std-" + std::to_string(h));
+	fs::path target = dir / file;
+	std::string body = text;
+	if (fs::file_size(target, ec) == body.size() && !ec) return target.string();
+	fs::create_directories(dir, ec);
+	fs::path part = dir / (file + ".part" + std::to_string((unsigned long long)(size_t)&body));
+	{
+		std::ofstream out(part, std::ios::binary);
+		out << body;
+	}
+	fs::rename(part, target, ec); // atomic: parallel runs see the whole file or none
+	if (ec) fs::remove(part, ec);
+	return fs::exists(target, ec) ? target.string() : "";
+}
+
+void rewriteStdImports(std::vector<Token> &t) {
+	std::set<std::string> need; // "Module.Name" of the classes to import from their embedded file
+	std::vector<Token> out;
+	out.reserve(t.size());
+	for (size_t i = 0; i < t.size();) {
+		if (t[i].type == TokenType::IMPORT) { // import a, B, c from Module
+			size_t k = i + 1;
+			std::vector<size_t> names;
+			bool star = false;
+			while (k < t.size() && (t[k].type == TokenType::IDENTIFIER || t[k].type == TokenType::STAR || t[k].type == TokenType::COMMA)) {
+				if (t[k].type == TokenType::IDENTIFIER) names.push_back(k);
+				if (t[k].type == TokenType::STAR) star = true;
+				k++;
+			}
+			if (k + 1 < t.size() && t[k].type == TokenType::FROM && t[k + 1].type == TokenType::IDENTIFIER && isStdModule(t[k + 1].value) && (k + 2 >= t.size() || t[k + 2].type != TokenType::STRING)) {
+				const std::string mod = t[k + 1].value;
+				std::vector<size_t> keep;
+				for (size_t n : names) {
+					if (findExport(mod, t[n].value)) need.insert(mod + "." + t[n].value);
+					else keep.push_back(n);
+				}
+				if (star)
+					for (auto &e : kExports)
+						if (mod == e.module) need.insert(mod + "." + e.name);
+				if (names.size() == keep.size() && !star) { // nothing of ours: copy as is
+					for (size_t j = i; j <= k + 1; j++) out.push_back(t[j]);
+				} else if (!keep.empty() || star) {
+					out.push_back(t[i]);
+					bool first = true;
+					if (star) {
+						Token s = t[i];
+						s.type = TokenType::STAR;
+						s.value = "*";
+						out.push_back(s);
+						first = false;
+					}
+					for (size_t n : keep) {
+						if (!first) {
+							Token c = t[n];
+							c.type = TokenType::COMMA;
+							c.value = ",";
+							out.push_back(c);
+						}
+						out.push_back(t[n]);
+						first = false;
+					}
+					out.push_back(t[k]);
+					out.push_back(t[k + 1]);
+				} // else: the whole statement was ours, drop it
+				i = k + 2;
+				continue;
+			}
+		}
+		if (t[i].type == TokenType::IDENTIFIER && i + 2 < t.size() && t[i + 1].type == TokenType::DOT && t[i + 2].type == TokenType::IDENTIFIER && (i == 0 || t[i - 1].type != TokenType::DOT) && isStdModule(t[i].value))
+			if (findExport(t[i].value, t[i + 2].value)) { // Module.Name -> Name
+				need.insert(t[i].value + "." + t[i + 2].value);
+				out.push_back(t[i + 2]);
+				i += 3;
+				continue;
+			}
+		out.push_back(t[i]);
+		i++;
+	}
+	if (need.empty()) return;
+	{ // `import Collections` whose every use was a class we moved: the import would only warn "unused"
+		std::set<std::string> mods;
+		for (auto &mn : need) mods.insert(mn.substr(0, mn.find('.')));
+		for (auto &m : mods) {
+			int uses = 0;
+			for (size_t i = 0; i < out.size(); i++)
+				if (out[i].type == TokenType::IDENTIFIER && out[i].value == m && !(i > 0 && (out[i - 1].type == TokenType::IMPORT || out[i - 1].type == TokenType::FROM))) uses++;
+			if (uses) continue;
+			for (size_t i = 0; i + 1 < out.size(); i++)
+				if (out[i].type == TokenType::IMPORT && out[i + 1].type == TokenType::IDENTIFIER && out[i + 1].value == m && (i + 2 >= out.size() || (out[i + 2].type != TokenType::COMMA && out[i + 2].type != TokenType::FROM))) {
+					out.erase(out.begin() + i, out.begin() + i + 2);
+					break;
+				}
+		}
+	}
+	std::set<std::string> files; // a file is imported whole: a function of it may return one of its classes
+	for (auto &mn : need) files.insert(findExport(mn.substr(0, mn.find('.')), mn.substr(mn.find('.') + 1))->file);
+	for (auto &e : kExports)
+		if (files.count(e.file)) need.insert(std::string(e.module) + "." + e.name);
+	std::vector<Token> head;
+	for (auto &mn : need) {
+		size_t dot = mn.find('.');
+		const Export *e = findExport(mn.substr(0, dot), mn.substr(dot + 1));
+		std::string path = stdYmmFile(e->file);
+		if (path.empty()) continue;
+		auto mk = [&](TokenType ty, const std::string &v) { head.push_back(Token{ty, v, 1, 1, {}}); };
+		mk(TokenType::IMPORT, "import");
+		mk(TokenType::IDENTIFIER, e->name);
+		mk(TokenType::FROM, "from");
+		mk(TokenType::STRING, path);
+	}
+	out.insert(out.begin(), head.begin(), head.end());
+	t.swap(out);
+}

@@ -1,0 +1,76 @@
+#mode=strict
+import Process
+~ Process.Child and Process.start(args, cwd = "", env = []): a program that runs while the y-- program goes on (no shell; args[0] is searched on
+~ PATH; POSIX only, Windows raises IOError). Its three streams are pipes: write to its stdin, read its stdout and stderr (what it wrote so far, or
+~ block for more), poll or wait for its end, kill it. status as Process.run: the exit code, -n when signal n ended it.
+define class Child: {
+   #public:
+      define function __construct__(const args: list[str], const cwd: str = "", const env: list[str] = []) -> object: {
+         let self.handle: int = 0
+         let self.freed: bool = true
+         let self.pending: str = ""
+         self.handle = Process.spawn(args, cwd, env)
+         self.freed = false
+      }
+      define function pid() -> int: { return Process.pid(self.handle) }
+      ~ the exit status when it has ended, None while it runs
+      define function poll() -> int | None: { return Process.poll(self.handle) }
+      define function is_running() -> bool: { return Process.poll(self.handle) === None }
+      ~ waits for the end (timeout > 0: TimeoutError after that many seconds, the process keeps running)
+      define function wait(const timeout: float = 0.0) -> int: { return Process.wait(self.handle, timeout) }
+      ~ sends signal 15 (or `signal`) when it still runs
+      define function kill(const signal: int = 15) -> None: { Process.kill(self.handle, signal) }
+      define function write(const text: str) -> None: { Process.write(self.handle, text) }
+      ~ the program reads end of input
+      define function close_stdin() -> None: { Process.close_stdin(self.handle) }
+      ~ the stdout written since the last read ("" when none yet); block = true waits for some or for the end
+      define function read(const block: bool = false) -> str: {
+         let text: str = self.pending + Process.read(self.handle, 1, block)
+         self.pending = ""
+         return text
+      }
+      define function read_err(const block: bool = false) -> str: { return Process.read(self.handle, 2, block) }
+      ~ true while stdout may still deliver something
+      define function has_output() -> bool: { return self.pending !== "" or Process.stream_open(self.handle, 1) }
+      ~ one line of stdout without its newline, waiting for it. At the end of the output it returns what is left ("" when nothing:
+      ~ test has_output() to tell the end from a blank line)
+      define function read_line() -> str: {
+         while true do: {
+            let at: int = self.pending.find("\n")
+            if at >= 0: {
+               let line: str = self.pending[0:at]
+               self.pending = self.pending[at + 1:]
+               return line
+            }
+            let chunk: str = Process.read(self.handle, 1, true)
+            if chunk === "": {
+               let rest: str = self.pending
+               self.pending = ""
+               return rest
+            }
+            self.pending += chunk
+         }
+         return ""
+      }
+      ~ waits for the end and returns (all stdout, all stderr, status)
+      define function finish() -> tuple[str, str, int]: {
+         let out: str = self.pending
+         self.pending = ""
+         let err: str = ""
+         let status: int = Process.wait(self.handle, 0.0)
+         while Process.stream_open(self.handle, 1) do: { out += Process.read(self.handle, 1, true) }
+         while Process.stream_open(self.handle, 2) do: { err += Process.read(self.handle, 2, true) }
+         return (out, err, status)
+      }
+      ~ closes the pipes and forgets the handle (the process itself is not stopped; no destructor does it, because the native backend takes no __destruct__ in a module)
+      define function close() -> None: {
+         if not self.freed: {
+            self.freed = true
+            Process.free(self.handle)
+         }
+      }
+   #protected:
+   #private:
+}
+
+define function start(const args: list[str], const cwd: str = "", const env: list[str] = []) -> Child: { return Child(args, cwd, env) }

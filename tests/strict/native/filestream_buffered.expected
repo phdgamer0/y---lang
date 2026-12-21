@@ -1,0 +1,7 @@
+per-write: 5
+buffered before flush: 0
+after flush: 13
+after close: 16
+0123456789abcxyz
+Program finished successfully in X seconds with code 0
+rc=0

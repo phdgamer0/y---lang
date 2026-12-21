@@ -1,0 +1,22 @@
+DefaultDict({"a": 3, "b": 1, "c": 1}) 3 true false
+0 4 ["a", "b", "c", "q"] [3, 1, 1, 0]
+a b c q 
+OrderedMap({"apple": 5, "fig": 1, "pear": 3}) apple pear fig false
+[("fig", 1)] 1 3 true
+("apple", 5) 3 OrderedMap({"fig": 1})
+OrderedMap: key not found: "nope"
+OrderedMap({-1.0: 1, 2.5: 2}) [-1.0, 2.5]
+OrderedMap: a nan key has no place in the order
+fig 1
+[("fig", 1)]
+CappedList(3, [1, 2, 3]) true 1 3
+CappedList is full (capacity 3)
+3 CappedList(3, [1, 2])
+[9, 1, 2] true
+3 true false true false 70
+0b00010110 22 0b01011000 0b00000101 0b00000100
+0b11101001 5 true
+BitSet index out of range
+0b001000 0b111101 0b111101 0b010110 0b100100 0b001010 true true
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,31 @@
+#mode=strict
+import Process
+
+define function main() -> None: {
+   let c := Process.start(["sh", "-c", "echo one; echo two; echo err 1>&2; read x; echo got $x; exit 3"])
+   println(c.is_running())
+   println(c.read_line(), c.read_line())
+   c.write("hello\n")
+   println(c.read_line())
+   println(c.wait(), c.poll(), c.is_running())
+   println(c.read_err().trimmed(), c.has_output())
+   c.close()
+
+   let d := Process.Child(["cat"])
+   d.write("abc\ndef")
+   d.close_stdin()
+   let out, err, st = d.finish()
+   println(out, err, st)
+
+   let s := Process.start(["sleep", "30"])
+   try: { s.wait(0.2) } catch TimeoutError as _e do: { println("timeout") }
+   println(s.poll())
+   s.kill()
+   println(s.wait(), s.poll())
+   let big := Process.start(["sh", "-c", "i=0; while [ $i -lt 20000 ]; do echo line$i; i=$((i+1)); done"])
+   let o2, _e2, s2 = big.finish()
+   println(length(o2.lines()), s2)
+   try: { Process.start(["no-such-program-xyz"]) } catch FileNotFoundError as _e do: { println("not found") }
+   let w := Process.start(["pwd"], "/tmp")
+   println(w.read_line(), w.wait())
+}

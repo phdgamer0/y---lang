@@ -19,6 +19,7 @@
 #include <cstring>
 #include <filesystem>
 #include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -488,6 +489,59 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 }
 } // namespace ylt
 
+
+// ------------------------------------------------------------------ spawned processes (Process.spawn ... Process.free)
+// A table of children, each with its three pipes. Output is pumped into per-child buffers whenever the program looks at the child
+// (poll, wait, read), so a child that writes a lot never blocks on a full pipe while the program waits for it. POSIX only.
+namespace {
+struct Child {
+	long long pid = 0;
+	int fin = -1, fout = -1, ferr = -1;
+	string outBuf, errBuf;
+	bool exited = false;
+	int status = 0;
+};
+std::mutex childLock;
+std::map<long long, Child> children;
+long long nextChild = 1;
+#ifndef _WIN32
+// moves what is readable now (waiting at most `ms` for it) from the child's pipes into its buffers
+void pumpChild(Child &ch, int ms) {
+	struct pollfd fds[2];
+	int n = 0, iOut = -1, iErr = -1;
+	if (ch.fout >= 0) { iOut = n; fds[n++] = {ch.fout, POLLIN, 0}; }
+	if (ch.ferr >= 0) { iErr = n; fds[n++] = {ch.ferr, POLLIN, 0}; }
+	if (n == 0) { if (ms > 0) usleep((useconds_t)ms * 1000); return; }
+	int r = poll(fds, (nfds_t)n, ms);
+	if (r <= 0) return;
+	char buf[65536];
+	auto drain = [&](int idx, int &fd, string &into) {
+		if (idx < 0 || !(fds[idx].revents & (POLLIN | POLLHUP | POLLERR))) return;
+		ssize_t k = read(fd, buf, sizeof buf);
+		if (k > 0) into.append(buf, (size_t)k);
+		else if (k == 0 || errno != EINTR) { close(fd); fd = -1; }
+	};
+	drain(iOut, ch.fout, ch.outBuf);
+	drain(iErr, ch.ferr, ch.errBuf);
+}
+bool reapChild(Child &ch, bool block) {
+	if (ch.exited) return true;
+	int st = 0;
+	pid_t r = waitpid((pid_t)ch.pid, &st, block ? 0 : WNOHANG);
+	if (r == 0) return false;
+	ch.exited = true;
+	if (r < 0) ch.status = 0;
+	else ch.status = WIFEXITED(st) ? WEXITSTATUS(st) : (WIFSIGNALED(st) ? -WTERMSIG(st) : 0);
+	return true;
+}
+#endif
+Child &childOf(const Value &h, const char *what, int l, int c) {
+	auto it = children.find(h.asInt());
+	if (it == children.end()) ylt::fail("ValueError", string(what) + ": not an open process handle (already freed?)", l, c);
+	return it->second;
+}
+} // namespace
+
 // ------------------------------------------------------------------ the modules
 namespace {
 using ylt::fail;
@@ -558,6 +612,199 @@ void Interpreter::registerStdlib2Modules() {
 			string p = ylt::ProcessWhich(a[0].asString());
 			return p.empty() ? Value::None() : Value::String(p);
 		}, "name:s");
+
+		// ---- handles: spawn, poll / wait / kill, the three streams, free. A handle is an int; the strict class Process.Child wraps it.
+		define("spawn", [](const vector<Value> &a, int l, int c) {
+#ifdef _WIN32
+			(void)a;
+			fail("IOError", "Process.spawn: process handles are not available on Windows yet (use Process.run)", l, c);
+			return Value::Int(0);
+#else
+			auto argv = strsOf(a[0], "Process.spawn", l, c);
+			string cwd = a.size() > 1 ? a[1].asString() : "";
+			vector<string> env;
+			if (a.size() > 2) env = strsOf(a[2], "Process.spawn env", l, c);
+			if (argv.empty()) fail("ValueError", "Process.spawn: the argument list is empty", l, c);
+			string exe = ylt::ProcessWhich(argv[0]);
+			if (exe.empty()) fail("FileNotFoundError", "Process.spawn: program not found: '" + argv[0] + "'", l, c);
+			int pin[2], pout[2], perr[2], pexec[2];
+			if (pipe(pin) || pipe(pout) || pipe(perr) || pipe(pexec)) fail("IOError", string("Process.spawn: pipe failed: ") + std::strerror(errno), l, c);
+			fcntl(pexec[1], F_SETFD, FD_CLOEXEC);
+			for (int fd : {pin[1], pout[0], perr[0], pexec[0]}) fcntl(fd, F_SETFD, FD_CLOEXEC); // not inherited by later children
+			vector<char *> av;
+			for (size_t i = 0; i < argv.size(); i++) av.push_back(const_cast<char *>(i == 0 ? exe.c_str() : argv[i].c_str()));
+			av.push_back(nullptr);
+			vector<string> envStore;
+			vector<char *> ev;
+			bool ownEnv = !env.empty();
+			if (ownEnv) {
+				for (char **e = environ; e && *e; e++) {
+					string kv = *e, key = kv.substr(0, kv.find('='));
+					bool over = false;
+					for (auto &x : env)
+						if (x.compare(0, key.size() + 1, key + "=") == 0) over = true;
+					if (!over) envStore.push_back(kv);
+				}
+				for (auto &x : env) envStore.push_back(x);
+				for (auto &x : envStore) ev.push_back(const_cast<char *>(x.c_str()));
+				ev.push_back(nullptr);
+			}
+			fflush(nullptr);
+			pid_t pid = fork();
+			if (pid < 0) fail("IOError", string("Process.spawn: fork failed: ") + std::strerror(errno), l, c);
+			if (pid == 0) {
+				dup2(pin[0], 0); dup2(pout[1], 1); dup2(perr[1], 2);
+				for (int fd : {pin[0], pin[1], pout[0], pout[1], perr[0], perr[1], pexec[0]}) close(fd);
+				if (!cwd.empty() && chdir(cwd.c_str()) != 0) { int e = errno; ssize_t w = write(pexec[1], &e, sizeof e); (void)w; _exit(127); }
+				execve(av[0], av.data(), ownEnv ? ev.data() : environ);
+				int e = errno;
+				ssize_t w = write(pexec[1], &e, sizeof e);
+				(void)w;
+				_exit(127);
+			}
+			close(pin[0]); close(pout[1]); close(perr[1]); close(pexec[1]);
+			int childErr = 0;
+			ssize_t got = read(pexec[0], &childErr, sizeof childErr);
+			close(pexec[0]);
+			if (got == (ssize_t)sizeof childErr) {
+				waitpid(pid, nullptr, 0);
+				close(pin[1]); close(pout[0]); close(perr[0]);
+				fail(childErr == ENOENT ? "FileNotFoundError" : "IOError", "Process.spawn: cannot start '" + argv[0] + "': " + std::strerror(childErr), l, c);
+			}
+			signal(SIGPIPE, SIG_IGN);
+			Child ch;
+			ch.pid = pid; ch.fin = pin[1]; ch.fout = pout[0]; ch.ferr = perr[0];
+			std::lock_guard<std::mutex> g(childLock);
+			long long id = nextChild++;
+			children[id] = std::move(ch);
+			return Value::Int(id);
+#endif
+		}, "args:a, ?cwd:s, ?env:a");
+		define("pid", [](const vector<Value> &a, int l, int c) {
+			std::lock_guard<std::mutex> g(childLock);
+			return Value::Int(childOf(a[0], "Process.pid", l, c).pid);
+		}, "handle:i");
+		// the exit status when the child has ended, None while it runs
+		define("poll", [](const vector<Value> &a, int l, int c) {
+#ifdef _WIN32
+			(void)a; (void)l; (void)c;
+			return Value::None();
+#else
+			std::lock_guard<std::mutex> g(childLock);
+			Child &ch = childOf(a[0], "Process.poll", l, c);
+			pumpChild(ch, 0);
+			if (!reapChild(ch, false)) return Value::None();
+			return Value::Int(ch.status);
+#endif
+		}, "handle:i");
+		// waits for the end (timeout > 0: TimeoutError after that many seconds, the child keeps running); the status as poll
+		define("wait", [](const vector<Value> &a, int l, int c) {
+#ifdef _WIN32
+			(void)a; (void)l; (void)c;
+			return Value::Int(0);
+#else
+			double timeout = a.size() > 1 ? a[1].asFloat() : 0.0;
+			auto start = std::chrono::steady_clock::now();
+			while (true) {
+				{
+					std::lock_guard<std::mutex> g(childLock);
+					Child &ch = childOf(a[0], "Process.wait", l, c);
+					pumpChild(ch, 20);
+					if (reapChild(ch, false)) {
+						for (int k = 0; k < 4 && (ch.fout >= 0 || ch.ferr >= 0); k++) pumpChild(ch, 5); // what the child wrote last
+						return Value::Int(ch.status);
+					}
+				}
+				if (timeout > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() >= timeout)
+					fail("TimeoutError", "Process.wait: the process did not end in time", l, c);
+			}
+#endif
+		}, "handle:i, ?timeout:n");
+		define("kill", [](const vector<Value> &a, int l, int c) {
+#ifdef _WIN32
+			(void)a; (void)l; (void)c;
+#else
+			std::lock_guard<std::mutex> g(childLock);
+			Child &ch = childOf(a[0], "Process.kill", l, c);
+			if (!reapChild(ch, false)) ::kill((pid_t)ch.pid, a.size() > 1 ? (int)a[1].asInt() : SIGTERM);
+#endif
+			return Value::None();
+		}, "handle:i, ?signal:i");
+		define("write", [](const vector<Value> &a, int l, int c) {
+#ifdef _WIN32
+			(void)a; (void)l; (void)c;
+#else
+			std::lock_guard<std::mutex> g(childLock);
+			Child &ch = childOf(a[0], "Process.write", l, c);
+			if (ch.fin < 0) fail("IOError", "Process.write: the input of this process is closed", l, c);
+			string text = a[1].asString();
+			size_t at = 0;
+			while (at < text.size()) {
+				ssize_t w = write(ch.fin, text.data() + at, text.size() - at);
+				if (w < 0 && errno == EINTR) continue;
+				if (w < 0) fail("IOError", string("Process.write: ") + std::strerror(errno), l, c);
+				at += (size_t)w;
+				if (at < text.size()) pumpChild(ch, 0); // keep the child's output flowing so it can read more
+			}
+#endif
+			return Value::None();
+		}, "handle:i, text:s");
+		define("close_stdin", [](const vector<Value> &a, int l, int c) {
+#ifndef _WIN32
+			std::lock_guard<std::mutex> g(childLock);
+			Child &ch = childOf(a[0], "Process.close_stdin", l, c);
+			if (ch.fin >= 0) { close(ch.fin); ch.fin = -1; }
+#else
+			(void)a; (void)l; (void)c;
+#endif
+			return Value::None();
+		}, "handle:i");
+		// the output the child has written since the last read: stdout (stream 1) or stderr (2); block: wait for some output or the end of the stream
+		define("read", [](const vector<Value> &a, int l, int c) {
+#ifdef _WIN32
+			(void)a; (void)l; (void)c;
+			return Value::String("");
+#else
+			long long which = a[1].asInt();
+			bool block = a.size() > 2 && a[2].asBool();
+			if (which != 1 && which != 2) fail("ValueError", "Process.read: the stream is 1 (stdout) or 2 (stderr)", l, c);
+			while (true) {
+				std::lock_guard<std::mutex> g(childLock);
+				Child &ch = childOf(a[0], "Process.read", l, c);
+				string &buf = which == 1 ? ch.outBuf : ch.errBuf;
+				int &fd = which == 1 ? ch.fout : ch.ferr;
+				if (buf.empty() && fd >= 0) pumpChild(ch, block ? 20 : 0);
+				if (!buf.empty() || !block || fd < 0) {
+					string r;
+					r.swap(buf);
+					return Value::String(r);
+				}
+			}
+#endif
+		}, "handle:i, stream:i, ?block:b");
+		// true while the stream may still produce output
+		define("stream_open", [](const vector<Value> &a, int l, int c) {
+			std::lock_guard<std::mutex> g(childLock);
+			Child &ch = childOf(a[0], "Process.stream_open", l, c);
+			long long which = a[1].asInt();
+			return Value::Bool(which == 1 ? (ch.fout >= 0 || !ch.outBuf.empty()) : (ch.ferr >= 0 || !ch.errBuf.empty()));
+		}, "handle:i, stream:i");
+		define("free", [](const vector<Value> &a, int, int) {
+#ifndef _WIN32
+			std::lock_guard<std::mutex> g(childLock);
+			auto it = children.find(a[0].asInt());
+			if (it != children.end()) {
+				Child &ch = it->second;
+				for (int *fd : {&ch.fin, &ch.fout, &ch.ferr})
+					if (*fd >= 0) { close(*fd); *fd = -1; }
+				reapChild(ch, false); // a child that still runs is left to the system
+				children.erase(it);
+			}
+#else
+			(void)a;
+#endif
+			return Value::None();
+		}, "handle:i");
 	});
 	mod("Hash", [](const Def &define) {
 		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(a[0].asString())); }, "data:s");
