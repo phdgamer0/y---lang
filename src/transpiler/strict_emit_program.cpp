@@ -840,7 +840,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			if (dupField.count(l)) continue;
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
 			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t f_" + l->name.substr(5) + "{};\n"; continue; } // a field of type None (8G): only None fits
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
+			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 			if (trackedOwners.count(ci.name)) {

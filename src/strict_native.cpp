@@ -63,6 +63,25 @@ static long long elemBytes(TypeP t) {
 	return 8;
 }
 
+long long nativeBytes(TypeP t) {
+	if (isBitset(t))
+		return (nativeSize(t) + 7) / 8;
+	if (isStackArray(t))
+		return nativeSize(t) * nativeBytes(t->args[0]);
+	return elemBytes(t);
+}
+
+// a row (a stack_array) put into a matrix by a variable, a field, an element or a call is a copy: the VM would put the very list there
+void StrictTc::matrixCopy(Expr *&x, TypeP want) {
+	if (!x || !isStackArray(want) || x->type == ExprType::LIST || x->type == ExprType::OWNERSHIP || (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::STAR && static_cast<BinExpr *>(x)->left && static_cast<BinExpr *>(x)->left->type == ExprType::LIST))
+		return;
+	auto *o = new OwnershipExpr(CopyMode::DEEP, x);
+	o->line = x->line;
+	o->col = x->col;
+	o->sty = x->sty;
+	x = o;
+}
+
 // ---- the types
 TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::string &what) {
 	const std::string &kind = s->nativeKind;
@@ -72,7 +91,7 @@ TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::stri
 		return tInvalid();
 	}
 	auto elemOk = [&](TypeP e) {
-		return e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || (e->k == TK::Fixed && e->name != "ptr");
+		return e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || (e->k == TK::Fixed && e->name != "ptr") || (kind == "stack_array" && isStackArray(e)); // a matrix: a stack_array of stack_arrays (D191)
 	};
 	long long n = 0;
 	if (kind == "stack_array" || kind == "bitset") {
@@ -93,14 +112,14 @@ TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::stri
 		if (e->k == TK::Invalid)
 			return e;
 		if (!elemOk(e)) {
-			err("native-element", kind + " holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64), not " + e->str(), line, col, kind, "in the type of " + what)
+			err("native-element", kind + " holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64)" + (kind == "stack_array" ? " or another stack_array (a matrix)" : "") + ", not " + e->str(), line, col, kind, "in the type of " + what)
 				.helps.push_back("the elements are plain data stored inline; for strings, objects or collections use list[T]");
 			return tInvalid();
 		}
 		if (kind == "span")
 			return tSpan(e);
-		if (n * elemBytes(e) > 16LL * 1024 * 1024) {
-			err("native-too-big", "stack_array[" + e->str() + ", " + std::to_string(n) + "] is " + std::to_string(n * elemBytes(e)) + " bytes: the limit is 16 MiB (use list[T])", line, col, kind, "in the type of " + what);
+		if (n * nativeBytes(e) > 16LL * 1024 * 1024) {
+			err("native-too-big", "stack_array[" + e->str() + ", " + std::to_string(n) + "] is " + std::to_string(n * nativeBytes(e)) + " bytes: the limit is 16 MiB (use list[T])", line, col, kind, "in the type of " + what);
 			return tInvalid();
 		}
 		return tStack(e, n);
@@ -130,10 +149,11 @@ TypeP StrictTc::stackLiteral(ListExpr *e, TypeP expected) {
 	if ((long long)e->elements.size() != n)
 		err("native-size-mismatch", "this list has " + std::to_string(e->elements.size()) + " element" + (e->elements.size() == 1 ? "" : "s") + ", " + expected->str() + " holds exactly " + std::to_string(n), e->line, e->col, "", "wrong length")
 			.helps.push_back("a stack_array has a fixed size: write " + std::to_string(n) + " elements, or `[v] * " + std::to_string(n) + "`");
-	for (auto *x : e->elements) {
+	for (auto *&x : e->elements) {
 		TypeP t = expr(x, want);
 		if (t->k != TK::Invalid && !strictAssignable(t, want))
 			mismatch("put this in a " + expected->str(), t, want, x);
+		matrixCopy(x, want);
 	}
 	return expected;
 }
@@ -147,6 +167,7 @@ TypeP StrictTc::stackRepeat(BinExpr *b, TypeP expected) {
 		if (t->k != TK::Invalid && !strictAssignable(t, want))
 			mismatch("put this in a " + expected->str(), t, want, x);
 	}
+	b->rowRepeat = isStackArray(want); // a matrix: the VM copies the row N times (`[row] * N` would put the one list N times)
 	b->left->sty = tList(want);
 	TypeP rt = expr(b->right);
 	long long n = 0;
@@ -427,7 +448,27 @@ bool strictIsResizingMethod(const std::string &n) {
 
 
 // ---- `bitset[N]()` / `ordered_map[K, V]()`: the constructors (the parser made a CallExpr with the written type)
-TypeP StrictTc::nativeCtor(CallExpr *c) { return nativeSpec(c->nativeSpec.get(), c->line, c->col, "this constructor"); }
+TypeP StrictTc::nativeCtor(CallExpr *c) {
+	TypeP t = nativeSpec(c->nativeSpec.get(), c->line, c->col, "this constructor");
+	if (c->nativeSpec->nativeKind != "stack_array")
+		return t;
+	// `stack_array[T, N](xs)` (D191): a copy of a list[T], the length checked at run time (ValueError)
+	if (c->args.size() != 1) {
+		for (auto *a : c->args) expr(a);
+		err("bad-call", "a conversion to a stack_array takes one list", c->line, c->col, "stack_array", "wrong number of arguments");
+		return tInvalid();
+	}
+	if (t->k == TK::Invalid) {
+		expr(c->args[0]);
+		return t;
+	}
+	TypeP want = tList(t->args[0]);
+	TypeP at = expr(c->args[0], want);
+	if (at->k != TK::Invalid && !(at->k == TK::List && !isStackArray(at) && !isSpan(at) && !isBitset(at) && at->args[0] == t->args[0]))
+		mismatch("convert to a " + t->str() + " (it takes a " + want->str() + ")", at, want, c->args[0]);
+	c->nativeTag = t->str();
+	return t;
+}
 
 // ---- operators of bitset (`&& || ^^ << >> === !==`) and ordered_map (`k is in m`); nullptr: not ours
 TypeP StrictTc::nativeBinary(TokenType op, TypeP L, TypeP R, BinExpr *node) {
@@ -455,12 +496,19 @@ TypeP StrictTc::nativeBinary(TokenType op, TypeP L, TypeP R, BinExpr *node) {
 		}
 	}
 	if (isOrdered(L) || isOrdered(R)) {
+		if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) { // D191: the same keys and values
+			if (L != R) {
+				err("native-operation", "`===` between ordered maps needs one type on both sides, found " + L->str() + " and " + R->str(), line, col, "", "different types");
+				return tInvalid();
+			}
+			return tBool();
+		}
 		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && isOrdered(R)) {
 			if (L->k != TK::Invalid && !strictAssignable(L, R->args[0]))
 				mismatch("look this key up in a " + R->str(), L, R->args[0], node ? node->left : nullptr);
 			return tBool();
 		}
-		return refuse("an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '" + std::string(opText(op)) + "' is not one of them");
+		return refuse("an ordered_map has the operations m[k], m[k] = v, `delete m[k]`, `m === n`, `k is in m`, length(m), `for k in m`, `for k, v in m` and its methods; '" + std::string(opText(op)) + "' is not one of them");
 	}
 	return nullptr;
 }

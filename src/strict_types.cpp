@@ -1495,7 +1495,7 @@ void StrictTc::checkLet(LetStmt *l) {
 			constInts.erase(nm);
 		bool local = !(fn.name.empty() && scopes.size() == 1);
 		if (local && (isStackArray(t) || isBitset(t))) {
-			long long bytes = isBitset(t) ? (nativeSize(t) + 7) / 8 : nativeSize(t) * (t->args[0]->k == TK::Fixed ? std::max(1, fwBits(fwFromName(t->args[0]->name)) / 8) : t->args[0]->k == TK::Bool ? 1 : 8);
+			long long bytes = nativeBytes(t);
 			if (bytes > 65536)
 				err("native-too-big", t->str() + " is " + std::to_string(bytes) + " bytes: a local variable may hold at most 65536 (a global or a field up to 16 MiB; or use list[T])", l->line, l->col, nm, "too big for the stack");
 		}
@@ -1732,6 +1732,7 @@ void StrictTc::checkAssign(AssignStmt *a) {
 	}
 	if (a->op == TokenType::ASSIGN || a->op == TokenType::COLON_EQ) {
 		TypeP vt = expr(a->value, target);
+		if (a->target && a->target->type == ExprType::INDEX && isStackArray(target) && isStackArray(static_cast<IndexExpr *>(a->target)->base->sty)) matrixCopy(a->value, target); // D191: a row stored into a matrix is a copy
 		if (target->k != TK::Invalid && a->value && a->target && !quiet) { // generics 4: an int stored into a `T` field / element that is float in this instance
 			bool viaT = false;
 			for (Expr *x = a->target; x && !viaT;) {
@@ -1914,8 +1915,17 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 			vars[0] = e;
 		} else {
 			// `for k, v in d`: key and value; `for a, b in pairs`: the parts of each tuple
+			if (isOrdered(ct) && vars.size() == 2) { // D191: `for k, v in m` loops over `m.items()` (a snapshot, in key order; the VM and the native backend both see the call)
+				auto *mc = new MethodCallExpr(f->collections[0], "items", {});
+				mc->line = col->line;
+				mc->col = col->col;
+				f->collections[0] = mc;
+				ct = expr(mc);
+			} else if (isOrdered(ct)) {
+				err("native-operation", "an ordered_map loops over its keys (`for k in m`) or its pairs (`for k, v in m`), not " + std::to_string(vars.size()) + " variables", col->line, col->col, "", ct->str());
+			}
 			if (isOrdered(ct)) {
-				err("native-operation", "an ordered_map loops over its keys: `for k in m`, or `for kv in m.items()` for the pairs", col->line, col->col, "", ct->str());
+				// (reported above)
 			} else if (ct->k == TK::Dict) {
 				if (vars.size() == 2) {
 					vars[0] = ct->args[0];

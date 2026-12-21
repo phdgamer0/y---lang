@@ -22,6 +22,13 @@ template <class T, size_t N> struct SA : std::array<T, N> {
 	SA(const std::vector<T> &v) : Base{} { std::copy_n(v.begin(), std::min(v.size(), N), this->begin()); } // the checker made the lengths equal
 	operator std::vector<T>() const { return std::vector<T>(this->begin(), this->end()); }
 };
+[[noreturn]] __attribute__((cold)) void raise_sa_len(const char *type, size_t have, size_t want, int line, int col); // ValueError "stack_array[int, 4]: the list has 3 elements, not 4"
+template <class T, size_t N, class L> inline SA<T, N> sa_from(const L &v, const char *type, int line, int col) { // `stack_array[T, N](xs)`: a copy of the list, the length checked
+	if (__builtin_expect(v.size() != N, 0)) raise_sa_len(type, v.size(), N, line, col);
+	SA<T, N> r;
+	std::copy_n(v.begin(), N, r.begin());
+	return r;
+}
 template <class T, size_t N> inline SA<T, N> sa_rep(const T &v) { SA<T, N> r; r.fill(v); return r; } // `[v] * N`
 
 template <class T, size_t N> inline T &at(SA<T, N> &v, i64 i, int line, int col) { return v[at_idx(i, N, line, col)]; }
@@ -145,6 +152,11 @@ template <class K, class V> inline V &dat(OM<K, V> &d, const K &k, int line, int
 	return it->second;
 }
 template <class K, class V> inline V dat(OM<K, V> &&d, const K &k, int line, int col) { return dat(d, k, line, col); }
+template <class K, class V> inline void ddel(OM<K, V> &d, const K &k, int line, int col) { // `delete m[k]`: KeyError like remove
+	auto it = d.find(om_chk(k, line, col));
+	if (it == d.end()) raise_om_key(om_repr(k), line, col);
+	d.erase(it);
+}
 template <class K, class V> inline void om_put(OM<K, V> &d, const K &k, const V &v, int line, int col) { d[om_chk(k, line, col)] = v; }
 template <class K, class V> inline bool om_has(const OM<K, V> &d, const K &k, int line, int col) { return d.find(om_chk(k, line, col)) != d.end(); }
 template <class K, class V> inline V om_get(const OM<K, V> &d, const K &k, const V &dflt, int line, int col) { auto it = d.find(om_chk(k, line, col)); return it == d.end() ? dflt : it->second; }
@@ -193,6 +205,18 @@ template <class T, size_t N> inline std::string fmt_list(const SA<T, N> &v) {
 	return r + "]";
 }
 } // namespace fx
+template <class X> struct is_sa_t : std::false_type {};
+template <class T, size_t N> struct is_sa_t<SA<T, N>> : std::true_type {};
+template <class T, size_t N> inline std::string fmt_mat(const SA<T, N> &m) { // a stack_array of numbers or of stack_arrays (a matrix) prints as nested lists (D191)
+	if constexpr (is_sa_t<T>::value) {
+		std::string r = "[";
+		for (size_t i = 0; i < N; i++) r += (i ? ", " : "") + fmt_mat(m[i]);
+		return r + "]";
+	} else if constexpr (std::is_same_v<T, double>) return fmt_lf(std::vector<double>(m.begin(), m.end()));
+	else if constexpr (std::is_same_v<T, long long>) return fmt_li(std::vector<long long>(m.begin(), m.end()));
+	else if constexpr (std::is_same_v<T, B8>) return fmt_lb(std::vector<B8>(m.begin(), m.end()));
+	else return fx::fmt_list(m);
+}
 template <class T, size_t N> inline void sa_swap(SA<T, N> &v, i64 i, i64 j, int line, int col) { std::swap(v[at_idx(i, N, line, col)], v[at_idx(j, N, line, col)]); }
 
 } // namespace ys

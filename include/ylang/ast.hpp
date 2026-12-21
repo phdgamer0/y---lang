@@ -49,6 +49,7 @@ struct BinExpr : Expr {
 	Expr *left, *right;
 	TokenType op;
 	bool unary = false; // `-x` is parsed as `0 - x`; this marks it so a class can answer with __negative__
+	bool rowRepeat = false; // `[row] * N` for a matrix (a stack_array of stack_arrays, D191): the VM builds N separate copies of the row
 	bool bar = false; // `|` / `&` / `^` (not the words): on two sets union / intersection / symmetric difference; a set on the left with a non-set right is a TypeError, otherwise `or` / `and` / `xor`
 	BinExpr(Expr *l, Expr *r, TokenType o)
 		 : Expr(ExprType::BINARY), left(l), right(r), op(o) {}
@@ -74,6 +75,7 @@ struct CallExpr : Expr {
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // `first[int](xs)`, `Stack[int]()`: explicit type arguments (the VM ignores them)
 	Expr *callee = nullptr; // a call on an expression (fns[0](x), (lambda)(x), f(x)(y)); name is empty then
 	std::shared_ptr<TypeSpec> nativeSpec; // `bitset[N]()` / `ordered_map[K, V]()` (D187): the written type; the call is of NativeBitSet / NativeOrderedMap for the VM
+	string nativeTag; // D191, set by the strict checker. `typeof(x)` of a native container: its name ("stack_array", "span", "bitset", "ordered_map"), the VM answers it. `stack_array[T, N](list)`: the written type, for the error text
 	CallExpr *spawnInner = nullptr; // `spawn f(x)`: the plain call the strict checker resolved (the native backend emits it inside the task)
 	CallExpr(const string &n, const vector<Expr *> &a, vector<CopyMode> &m)
 		 : Expr(ExprType::CALL), name(n), args(a), modes(m) {}

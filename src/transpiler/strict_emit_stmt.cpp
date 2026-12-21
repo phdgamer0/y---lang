@@ -1054,6 +1054,17 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				out += I + "}\n";
 				return;
 			}
+			if (base.k == K::M) { // `m[i] = row` (D191): the row is copied in (the index, then the value, then the store looks the slot up)
+				if (a->op != TokenType::ASSIGN) unsup("compound assignment on a row of a matrix", a->line, a->col);
+				Em idx = ex(ix->index);
+				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
+				TypeP rt = base.ty->args[0];
+				std::string iv = tmp(), vv = tmp(), where = std::to_string(a->line) + ", " + std::to_string(a->col);
+				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
+				out += I + "    " + cppT(rt) + " " + vv + " = " + ex(a->value).c + ";\n";
+				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + vv + ";\n" + I + "}\n";
+				return;
+			}
 			if (!isList(base.k)) unsup("element assignment on this type", a->line, a->col);
 			K ek = elemOf(base.k);
 			Sink sk{"ys::S_ELEM", "", a->line, a->col};
@@ -1957,6 +1968,21 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		push();
 		VarInfo &vi = declare(name, vk, vk == K::I, f->line, f->col);
 		out += I + "        " + (vk == K::I ? "long long " : "double ") + vi.cpp + " = " + (vk == K::I ? "(long long)" : "") + cc + "c;\n";
+		loops.push_back({ii + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
+	if (c.k == K::M && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1) { // a matrix (D191): the variable is a copy of the row, the matrix is read live (its size cannot change)
+		TypeP rt = c.ty->args[0];
+		if (vk != kindOf(rt)) unsup("matrix loop variable type", f->line, f->col);
+		out += I + "{\n" + I + "    auto &&" + cc + " = " + c.c + ";\n";
+		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
+		push();
+		VarInfo &vi = declare(name, vk, false, f->line, f->col, rt);
+		out += I + "        " + cppT(rt) + " " + vi.cpp + " = " + cc + "[" + ii + "];\n";
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();

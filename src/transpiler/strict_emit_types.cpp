@@ -169,6 +169,7 @@ K kindOf(TypeP t) {
 	if (!t) return K::X;
 	if (isWideUnion(t) || isFxUnion(t) || libList(t) || jsonT(t)) return K::RG;
 	if (isIntBig(t)) return K::I;
+	if (isStackArray(t) && isStackArray(t->args[0])) return K::M; // a matrix (D191)
 	switch (t->k) {
 	case TK::Int: return K::I;
 	case TK::BigInt: return K::I; // an expression of type bigint is an int that may hold a BigInt; its PLACES (variables, parameters, results) are held as ys::I / ys::IOwn (bigT)

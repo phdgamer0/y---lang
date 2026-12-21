@@ -1,0 +1,152 @@
+error[S0065 native-index]: the index 2 is outside stack_array[stack_array[float, 3], 2] (0 .. 1): it would always raise IndexError
+ --> bad_native_matrix.Y:5:14
+  |
+5 |    println(m[2][0])                                                     ~ S0065: the row index
+  |              ^ out of range
+
+error[S0065 native-index]: the index 3 is outside stack_array[float, 3] (0 .. 2): it would always raise IndexError
+ --> bad_native_matrix.Y:6:17
+  |
+6 |    println(m[0][3])                                                     ~ S0065: the column index
+  |                 ^ out of range
+
+error[S0065 native-index]: the index -3 is outside stack_array[stack_array[float, 3], 2] (0 .. 1): it would always raise IndexError
+ --> bad_native_matrix.Y:7:6
+  |
+7 |    m[-3][0] = 1.0                                                       ~ S0065
+  |      ^ out of range
+
+warning[W0001 unused-variable]: 'bad_rows' is never read
+ --> bad_native_matrix.Y:8:8
+  |
+8 |    let bad_rows: stack_array[stack_array[float, 3], 2] = [[1.0, 2.0], [4.0, 5.0, 6.0]]   ~ S0070 (the first row)
+  |        ^^^^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_bad_rows`
+8 ~    let _bad_rows: stack_array[stack_array[float, 3], 2] = [[1.0, 2.0], [4.0, 5.0, 6.0]]   ~ S0070 (the first row)
+
+error[S0070 native-size-mismatch]: this list has 2 elements, stack_array[float, 3] holds exactly 3
+ --> bad_native_matrix.Y:8:59
+  |
+8 |    let bad_rows: stack_array[stack_array[float, 3], 2] = [[1.0, 2.0], [4.0, 5.0, 6.0]]   ~ S0070 (the first row)
+  |                                                           ^ wrong length
+  = help: a stack_array has a fixed size: write 3 elements, or `[v] * 3`
+
+warning[W0001 unused-variable]: 'too_big' is never read
+ --> bad_native_matrix.Y:9:8
+  |
+9 |    let too_big: stack_array[stack_array[float, 100], 100] = [[0.0] * 100] * 100          ~ S0067: 80000 bytes on the sta...
+  |        ^^^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_too_big`
+9 ~    let _too_big: stack_array[stack_array[float, 100], 100] = [[0.0] * 100] * 100          ~ S0067: 80000 bytes on the st...
+
+error[S0067 native-too-big]: stack_array[stack_array[float, 100], 100] is 80000 bytes: a local variable may hold at most 65536 (a global or a field up to 16 MiB; or use list[T])
+ --> bad_native_matrix.Y:9:8
+  |
+9 |    let too_big: stack_array[stack_array[float, 100], 100] = [[0.0] * 100] * 100          ~ S0067: 80000 bytes on the sta...
+  |        ^^^^^^^ too big for the stack
+
+warning[W0001 unused-variable]: 'rows' is never read
+  --> bad_native_matrix.Y:10:8
+   |
+10 |    let rows: list[stack_array[float, 3]] = []                          ~ S0069
+   |        ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rows`
+10 ~    let _rows: list[stack_array[float, 3]] = []                          ~ S0069
+
+error[S0069 native-collection]: a stack_array[float, 3] cannot be an element of a collection: version 1 keeps stack_array, bitset and ordered_map out of list, set, dict and tuple (the sharing rule would need a heap cell per element)
+  --> bad_native_matrix.Y:10:4
+   |
+10 |    let rows: list[stack_array[float, 3]] = []                          ~ S0069
+   |    ^^^ in the type of 'rows'
+   = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers
+
+error[S0023 cannot-infer-type]: the element type of `[]` cannot be inferred
+  --> bad_native_matrix.Y:10:44
+   |
+10 |    let rows: list[stack_array[float, 3]] = []                          ~ S0069
+   |                                            ^ empty list
+   = help: write the type where the list is stored: `let xs: list[int] = []`, or pass it where a `list[int]` is expected
+
+warning[W0001 unused-variable]: 'mixed' is never read
+  --> bad_native_matrix.Y:12:8
+   |
+12 |    let mixed: stack_array[stack_array[float, 3], 2] = ints              ~ S0017
+   |        ^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_mixed`
+12 ~    let _mixed: stack_array[stack_array[float, 3], 2] = ints              ~ S0017
+
+error[S0017 type-mismatch]: cannot initialise 'mixed': found stack_array[stack_array[int, 3], 2], expected stack_array[stack_array[float, 3], 2]
+  --> bad_native_matrix.Y:12:55
+   |
+12 |    let mixed: stack_array[stack_array[float, 3], 2] = ints              ~ S0017
+   |                                                       ^^^^ stack_array[stack_array[int, 3], 2]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'strs' is never read
+  --> bad_native_matrix.Y:13:8
+   |
+13 |    let strs: stack_array[stack_array[str, 3], 2] = [[""] * 3] * 2       ~ S0064
+   |        ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_strs`
+13 ~    let _strs: stack_array[stack_array[str, 3], 2] = [[""] * 3] * 2       ~ S0064
+
+error[S0064 native-element]: stack_array holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64) or another stack_array (a matrix), not str
+  --> bad_native_matrix.Y:13:14
+   |
+13 |    let strs: stack_array[stack_array[str, 3], 2] = [[""] * 3] * 2       ~ S0064
+   |              ^^^^^^^^^^^ in the type of 'strs'
+   = help: the elements are plain data stored inline; for strings, objects or collections use list[T]
+
+error[S0066 native-operation]: a stack_array has a fixed size: it has no 'append'
+  --> bad_native_matrix.Y:14:9
+   |
+14 |    m[0].append(1.0)                                                     ~ S0066
+   |         ^^^^^^ fixed size
+   = help: use list[T] for a container that grows, or `a.to_list()` for a copy as a list
+
+error[S0066 native-operation]: a stack_array[stack_array[float, 3], 2] has a fixed size: `+` would make a longer one
+  --> bad_native_matrix.Y:15:14
+   |
+15 |    println(m + m)                                                       ~ S0066
+   |              ^ fixed size
+   = help: convert with `a.to_list()` and add lists
+
+warning[W0001 unused-variable]: 'from_l' is never read
+  --> bad_native_matrix.Y:17:8
+   |
+17 |    let from_l: stack_array[int, 2] = stack_array[int, 2](l)             ~ S0017: a list[float] is not a list[int]
+   |        ^^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_from_l`
+17 ~    let _from_l: stack_array[int, 2] = stack_array[int, 2](l)             ~ S0017: a list[float] is not a list[int]
+
+error[S0017 type-mismatch]: cannot convert to a stack_array[int, 2] (it takes a list[int]): found list[float], expected list[int]
+  --> bad_native_matrix.Y:17:58
+   |
+17 |    let from_l: stack_array[int, 2] = stack_array[int, 2](l)             ~ S0017: a list[float] is not a list[int]
+   |                                                          ^ list[float]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'wrong' is never read
+  --> bad_native_matrix.Y:18:8
+   |
+18 |    let wrong: stack_array[int, 2] = [1, 2, 3]                           ~ S0070 stays a compile error
+   |        ^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_wrong`
+18 ~    let _wrong: stack_array[int, 2] = [1, 2, 3]                           ~ S0070 stays a compile error
+
+error[S0070 native-size-mismatch]: this list has 3 elements, stack_array[int, 2] holds exactly 2
+  --> bad_native_matrix.Y:18:37
+   |
+18 |    let wrong: stack_array[int, 2] = [1, 2, 3]                           ~ S0070 stays a compile error
+   |                                     ^ wrong length
+   = help: a stack_array has a fixed size: write 2 elements, or `[v] * 2`
+
+error: could not compile bad_native_matrix.Y (13 errors, 7 warnings)
+rc=1

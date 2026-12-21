@@ -1,0 +1,7 @@
+stack_array list bitset ordered_map
+span span
+stack_array stack_array list bitset ordered_map list
+stack_array bitset instance integer
+true true
+Program finished successfully in X seconds with code 0
+rc=0

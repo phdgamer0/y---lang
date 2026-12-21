@@ -31,6 +31,7 @@ bool isStackArray(TypeP t);
 bool isSpan(TypeP t);
 bool isBitset(TypeP t);
 bool isOrdered(TypeP t);
+long long nativeBytes(TypeP t);			  // bytes of a stack_array (nested ones too) / bitset
 long long nativeSize(TypeP t);			  // N of a stack_array / bitset
 TypeP tSet(TypeP e);
 TypeP tVector(TypeP e);

@@ -146,6 +146,7 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 		case K::LX: return "ys::fx::fmt_list(" + v.c + ")";
 		case K::LI: return "ys::fmt_li(" + v.c + ")";
 		case K::LF: return "ys::fmt_lf(" + v.c + ")";
+			case K::M: return "ys::fmt_mat(" + v.c + ")";
 			case K::LB: return "ys::fmt_lb(" + v.c + ")";
 			case K::G: return "ys::fmt_g(" + v.c + ")";
 			case K::D: return "ys::fmt_d(" + v.c + ")";
@@ -1022,7 +1023,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + g->name + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name, fk, false, e->sty};
@@ -1085,6 +1086,7 @@ bool Emitter::isPlace(Expr *x) {
 		auto *ix = static_cast<IndexExpr *>(x);
 		if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
 		if (ix->base->sty && kindOf(ix->base->sty) == K::D && dictCell(ix->base->sty->args[1])) return isPlace(ix->base);
+		if (ix->base->sty && kindOf(ix->base->sty) == K::M) return isPlace(ix->base); // a row of a matrix is a C++ reference into it (D191)
 		return ix->base->sty && kindOf(ix->base->sty) == K::G && isPlace(ix->base);
 	}
 	return false;
@@ -1301,6 +1303,11 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		return Em{"ys::tget<" + std::to_string(at) + ">(" + base.c + ")", kindOf(et), false, et};
 	}
 	Em idx = ex(ix->index);
+	if (base.k == K::M) { // a matrix (D191): `m[i]` is the row, a C++ reference to it (a read of the element of a row goes on through `[j]`)
+		if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
+		TypeP rt = base.ty->args[0];
+		return Em{"ys::at(" + base.c + ", " + idx.c + ", " + where + ")", kindOf(rt), false, rt};
+	}
 	if (base.k == K::D) {
 		TypeP vt = base.ty->args[1];
 		if (keyUnion(base.ty->args[0]) && idx.k != K::U && !idx.big) { Sink uk{"ys::S_TYPED", "", ix->line, ix->col}; idx = Em{conv(idx, K::U, uk, ix->line, ix->col, base.ty->args[0]), K::U, false, base.ty->args[0]}; } // 8L: a key into a dict keyed by a union
@@ -1817,6 +1824,10 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	}
 	if (L.k == K::FX || R.k == K::FX) return fxBinary(op, L, R, lEff, rEff, rexpr, lexpr, line, col);
 	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
+	if (((isOrdered(L.ty) && isOrdered(R.ty)) || (L.k == K::M && R.k == K::M)) && L.ty && R.ty && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && cppT(L.ty) == cppT(R.ty)) { // D191: `===` of two ordered maps (the same keys and values) or two matrices
+		std::string a = tmp(), b2 = tmp();
+		return Em{"\001 auto " + a + " = " + L.c + "; auto " + b2 + " = " + R.c + "; " + (op == TokenType::STRICT_EQ ? "" : "!") + "(" + a + " == " + b2 + "); })", K::B};
+	}
 	if (L.k == K::D && R.k == K::D && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) { // `===` of two dicts of scalars: the VM's own comparison of the two tables
 		std::string a = tmp(), b2 = tmp();
 		return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};

@@ -234,6 +234,7 @@ struct StrictTc {
 	bool foldInt(Expr *e, long long &out);
 	TypeP nativeSpec(const TypeSpec *s, int line, int col, const std::string &what);
 	TypeP stackLiteral(ListExpr *e, TypeP expected);
+	void matrixCopy(Expr *&x, TypeP want); // D191: a row put into a matrix is a copy (the VM would share the list)
 	TypeP stackRepeat(BinExpr *b, TypeP expected);
 	void stackIndexCheck(IndexExpr *e, TypeP base);
 	TypeP stackMethod(MethodCallExpr *m, TypeP recv);

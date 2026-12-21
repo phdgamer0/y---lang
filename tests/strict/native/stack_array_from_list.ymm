@@ -1,0 +1,36 @@
+#mode=strict
+~ stack_array[T, N](some_list): a copy, the length checked at run time (D191)
+let const N: int = 3
+
+define function make(const xs: list[int]) -> stack_array[int, 3]: {
+   return stack_array[int, N](xs)
+}
+
+define function sum3(const a: stack_array[int, 3]) -> int: { return a[0] + a[1] + a[2] }
+
+define function main() -> None: {
+   let l: list[int] = [4, 5, 6]
+   let a: stack_array[int, 3] = stack_array[int, 3](l)
+   l[0] = 99
+   a[1] = 50
+   println(a, l)                              ~ a copy: the list and the array are apart
+   println(sum3(make(l)), sum3(make([1, 2, 3])))
+   let const f: stack_array[float, 2] = stack_array[float, 2]([0.5, 1.5])
+   println(f, typeof(f))
+   let const u: stack_array[uint8, 2] = stack_array[uint8, 2]([uint8(7), uint8(9)])
+   println(u)
+   let const b: stack_array[bool, 2] = stack_array[bool, 2]([true, false])
+   println(b)
+   let const c: stack_array[int, 3] = stack_array[int, 3](a.to_list())
+   println(c === a)
+   let pieces: list[int] = [1, 2]
+   try: { println(stack_array[int, 3](pieces)) } catch ValueError as e do: { println("ValueError:", e.message) }
+   pieces.append(3)
+   println(stack_array[int, 3](pieces))
+   pieces.append(4)
+   try: { println(make(pieces)) } catch ValueError as e do: { println("ValueError:", e.message) }
+   let empty: list[int] = []
+   try: { println(stack_array[int, 1](empty)) } catch ValueError as e do: { println("ValueError:", e.message) }
+   let one: list[float] = [2.5]
+   println(stack_array[float, 1](one))
+}

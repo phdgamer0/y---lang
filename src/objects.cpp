@@ -54,6 +54,9 @@ Value shallowCopy(const Value &v) {
 	case ValueType::LIST: {
 		auto *oldObj = static_cast<ListObject *>(v.ref.get());
 		Value out = Value::List(oldObj->elements);
+		if (oldObj->elemSpec && !oldObj->elemSpec->args.empty() && oldObj->elemSpec->args[0]->nativeKind == "stack_array") // a matrix (D191): the rows are values, copied with it
+			for (auto &row : static_cast<ListObject *>(out.ref.get())->elements)
+				row = shallowCopy(row);
 		if (v.isConst)
 			for (auto &e : static_cast<ListObject *>(out.ref.get())->elements)
 				if (isSharedMutable(e))

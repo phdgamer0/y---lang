@@ -474,6 +474,7 @@ size_t at_idx_big(I i, size_t n, int line, int col) {
 [[noreturn]] void raise_om_key(const std::string &repr, int line, int col) { raise("KeyError", "OrderedMap: key not found: " + repr, line, col); }
 [[noreturn]] void raise_om_empty(int line, int col) { raise("KeyError", "OrderedMap: the map is empty", line, col); }
 [[noreturn]] void raise_om_nan(int line, int col) { raise("ValueError", "OrderedMap: a nan key has no place in the order", line, col); }
+[[noreturn]] void raise_sa_len(const char *type, size_t have, size_t want, int line, int col) { raise("ValueError", std::string(type) + ": the list has " + std::to_string(have) + " element" + (have == 1 ? "" : "s") + ", not " + std::to_string(want), line, col); }
 [[noreturn]] void raise_bitset_shift(int line, int col) { raise("ValueError", "BitSet: negative shift", line, col); }
 [[noreturn]] void raise_bitset_fit(unsigned long long v, size_t n, int line, int col) { raise("OverflowError", "BitSet: " + std::to_string(v) + " does not fit " + std::to_string(n) + " bits", line, col); }
 bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col) {

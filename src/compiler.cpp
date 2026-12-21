@@ -2654,6 +2654,26 @@ void ByteCodeCompiler::compile(Expr *e) {
 			auto c = static_cast<CallExpr *>(e);
 			if (isCTLE)
 				throw CTLEAbort(); // No function calls allowed in compile-time loops yet!
+			if (c->nativeSpec && c->name == "stack_array" && c->args.size() == 1) { // D191: `stack_array[T, N](xs)` is `__sa_from(xs, N, "stack_array[T, N]")` (N is the written size expression)
+				vector<CopyMode> m(3, CopyMode::SHALLOW);
+				auto *call = new CallExpr("__sa_from", {c->args[0], c->nativeSpec->sizeExpr, new StringExpr(c->nativeTag)}, m);
+				call->line = c->line;
+				call->col = c->col;
+				call->args[2]->line = c->line;
+				call->args[2]->col = c->col;
+				compile(call);
+				break;
+			}
+			if (!c->nativeTag.empty() && !c->callee && c->name == "typeof" && c->args.size() == 1) { // D191: the strict checker named a native container: `__nativetypeof("span", x)` evaluates x and answers the name
+				vector<CopyMode> m(2, CopyMode::SHALLOW);
+				auto *call = new CallExpr("__nativetypeof", {new StringExpr(c->nativeTag), c->args[0]}, m);
+				call->line = c->line;
+				call->col = c->col;
+				call->args[0]->line = c->line;
+				call->args[0]->col = c->col;
+				compile(call);
+				break;
+			}
 			if (c->name == "super") {
 				if (!c->args.empty())
 					throw ArgumentError("super() takes no arguments", c->line,
@@ -2973,6 +2993,14 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		Value foldedResult;
 		if (tryExtractConstant(b, foldedResult)) {
 			emitConstant(foldedResult, b->line, b->col);
+			return;
+		}
+		if (b->rowRepeat && b->left && b->left->type == ExprType::LIST && static_cast<ListExpr *>(b->left)->elements.size() == 1) { // D191: `__sa_rep(row, N)`
+			vector<CopyMode> m(2, CopyMode::SHALLOW);
+			auto *call = new CallExpr("__sa_rep", {static_cast<ListExpr *>(b->left)->elements[0], b->right}, m);
+			call->line = b->line;
+			call->col = b->col;
+			compile(call);
 			return;
 		}
 		if (b->op == TokenType::MINUS && b->unary) {

@@ -1,0 +1,48 @@
+#mode=strict
+~ ordered_map: `===` / `!==`, `delete m[k]`, `for k, v in m` (D191)
+define function show(const m: ordered_map[str, int]) -> None: {
+   for const k, v in m do: { print(k, "=", v, " ") }
+   println()
+}
+
+define function main() -> None: {
+   let a: ordered_map[str, int] = ordered_map[str, int]()
+   a["pear"] = 3
+   a["apple"] = 5
+   a["fig"] = 1
+   let b: ordered_map[str, int] = a
+   println(a === b, a !== b)
+   b["fig"] = 2
+   println(a === b, a !== b)
+   b["fig"] = 1
+   println(a === b)
+   b["kiwi"] = 7
+   println(a === b)
+   delete b["kiwi"]
+   println(a === b, length(b))
+   delete a["apple"]
+   println(a, length(a), a === b)
+   show(a)
+   show(b)
+   for k, v in a do: {
+      a[k] = v * 10                   ~ the loop runs over a snapshot
+      if k === "fig": { a["zzz"] = 0 }
+   }
+   println(a)
+   let e1: ordered_map[int, float] = ordered_map[int, float]()
+   let e2: ordered_map[int, float] = ordered_map[int, float]()
+   println(e1 === e2)
+   e1[1] = 0.5
+   e2[1] = 0.5
+   println(e1 === e2, e1 !== e2)
+   e2[2] = 1.5
+   println(e1 === e2)
+   for k, v in e2 do: { println(k, v) }
+   for const k, v in e1 do: { println(k, v + 1.0) }
+   try: { delete a["nope"] } catch KeyError as ex do: { println(ex.message) }
+   try: { println(b["nope"]) } catch KeyError as ex do: { println(ex.message) }
+   try: { delete e1[99] } catch Error as ex do: { println(ex.message) }
+   let const key: str = "pear"
+   delete a[key]
+   println(a, length(a))
+}
