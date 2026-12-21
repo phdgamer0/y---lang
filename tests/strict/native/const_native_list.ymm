@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let const zs: list[int] = [5]
+   let outer: list[list[int]] = [zs]
+   try: { outer[0].append(6) } catch ConstError as e do: { println("list variable:", e.message) }
+   println(zs, outer)
+}

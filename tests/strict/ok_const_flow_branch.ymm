@@ -1,0 +1,45 @@
+#mode=strict
+~ D190: the const mark follows the path: a name rebound to a fresh object inside a branch may be written there
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+define function branchy(const a: Box, const flag: bool) -> int: {
+   let acc := a
+   if flag: {
+      acc = Box(20)
+      acc.bump()
+   }
+   return acc.n
+}
+define function both(const a: Box, const b: Box, const flag: bool) -> int: {
+   let acc := a
+   if flag: { acc = b }
+   else: { acc = Box(5) }
+   if flag: { acc = Box(7) }
+   else: { acc = Box(8) }
+   acc.bump()
+   return acc.n
+}
+define function looped(const a: Box) -> int: {
+   let acc := a
+   for const k in 1..3 do: {
+      acc = Box(k)
+      acc.bump()
+   }
+   return acc.n
+}
+define function tried(const a: Box) -> int: {
+   let acc := a
+   try: { acc = Box(1) }
+   catch Error as _e do: { acc = Box(2) }
+   acc.bump()
+   return acc.n
+}
+define function main() -> None: {
+   let p := Box(1)
+   println(branchy(p, true), branchy(p, false), both(p, Box(3), true), both(p, Box(3), false), looped(p), tried(p), p.n)
+}

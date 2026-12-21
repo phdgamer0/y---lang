@@ -1,0 +1,29 @@
+#mode=strict
+~ D190: lists of lists (shared cells) and lists of objects (object handles): the const bit sits in the low bit of the handle, so every access masks it; this measures that cost (no const value is stored here)
+define class P: {
+   #public:
+      define function __construct__(x: int): { let self.x: int = x }
+      define function bump() -> None: { self.x = self.x + 1 }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let rows: list[list[int]] = []
+   for const i in 0..2000 do: { rows.append([i, i + 1, i + 2]) }
+   let objs: list[P] = []
+   for const i in 0..2000 do: { objs.append(P(i)) }
+   let total := 0
+   for const r in 0..300 do: {
+      for const i in 0..2000 do: {
+         rows[i][1] = rows[i][1] + 1
+         rows[i].append(r)
+         rows[i].pop()
+         let o := objs[i]
+         o.x = o.x + rows[i][0]
+         o.bump()
+         total += o.x + rows[i][2]
+      }
+   }
+   println(total)
+}

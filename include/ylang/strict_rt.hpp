@@ -79,27 +79,36 @@ struct Obj;
 // like `sp`. The count is changed through op_inc / op_dec, defined once Obj is.
 inline void op_inc(Obj *o);
 inline void op_dec(Obj *o);
+// D190: a class whose handles can carry the const bit (the emitter specialises this for every user class of a program that stores or returns a const value); other handles
+// are plain pointers, so a program without const values pays nothing for the bit
+template <class T> struct cvt : std::false_type {};
 template <class T> class op {
-	T *p_ = nullptr;
+	T *p_ = nullptr; // with cvt<T>: the low bit marks a const view (D190): the reference came from a const source, a write through it raises ConstError; the object itself is not marked
+	static T *un(T *p) { if constexpr (cvt<T>::value) return reinterpret_cast<T *>(reinterpret_cast<uintptr_t>(p) & ~uintptr_t(1)); else return p; }
+	static T *tg(T *p) { if constexpr (cvt<T>::value) return reinterpret_cast<T *>(reinterpret_cast<uintptr_t>(p) | uintptr_t(1)); else return p; }
+	template <class U> static T *mv(op<U> &o) { bool c = o.cv(); T *r = o.release_raw(); return c ? tg(r) : r; }
 public:
 	typedef T element_type;
 	op() = default;
 	op(std::nullptr_t) {}
 	explicit op(T *p) : p_(p) { if (p_) op_inc(p_); }
-	op(const op &o) : p_(o.p_) { if (p_) op_inc(p_); }
+	op(const op &o) : p_(o.p_) { if (p_) op_inc(un(p_)); }
 	op(op &&o) noexcept : p_(o.p_) { o.p_ = nullptr; }
-	template <class U, class = std::enable_if_t<std::is_convertible<U *, T *>::value>> op(const op<U> &o) : p_(o.get()) { if (p_) op_inc(p_); }
-	template <class U, class = std::enable_if_t<std::is_convertible<U *, T *>::value>> op(op<U> &&o) noexcept : p_(o.release_raw()) {}
-	~op() { if (p_) op_dec(p_); }
-	op &operator=(const op &o) { T *n = o.p_; if (n) op_inc(n); T *old = p_; p_ = n; if (old) op_dec(old); return *this; }
-	op &operator=(op &&o) noexcept { if (this != &o) { T *old = p_; p_ = o.p_; o.p_ = nullptr; if (old) op_dec(old); } return *this; }
-	op &operator=(std::nullptr_t) { T *old = p_; p_ = nullptr; if (old) op_dec(old); return *this; }
-	T *get() const { return p_; }
-	T *operator->() const { return p_; }
-	T &operator*() const { return *p_; }
-	explicit operator bool() const { return p_ != nullptr; }
-	void reset() { T *old = p_; p_ = nullptr; if (old) op_dec(old); }
-	T *release_raw() { T *r = p_; p_ = nullptr; return r; }
+	template <class U, class = std::enable_if_t<std::is_convertible<U *, T *>::value>> op(const op<U> &o) : p_(o.cv() ? tg(o.get()) : o.get()) { if (p_) op_inc(un(p_)); }
+	template <class U, class = std::enable_if_t<std::is_convertible<U *, T *>::value>> op(op<U> &&o) noexcept : p_(mv(o)) {}
+	~op() { if (p_) op_dec(un(p_)); }
+	op &operator=(const op &o) { T *n = o.p_; if (n) op_inc(un(n)); T *old = p_; p_ = n; if (old) op_dec(un(old)); return *this; }
+	op &operator=(op &&o) noexcept { if (this != &o) { T *old = p_; p_ = o.p_; o.p_ = nullptr; if (old) op_dec(un(old)); } return *this; }
+	op &operator=(std::nullptr_t) { T *old = p_; p_ = nullptr; if (old) op_dec(un(old)); return *this; }
+	T *get() const { return un(p_); }
+	T *operator->() const { return un(p_); }
+	T &operator*() const { return *un(p_); }
+	explicit operator bool() const { return un(p_) != nullptr; }
+	void reset() { T *old = p_; p_ = nullptr; if (old) op_dec(un(old)); }
+	T *release_raw() { T *r = un(p_); p_ = nullptr; return r; }
+	bool cv() const { if constexpr (cvt<T>::value) return (reinterpret_cast<uintptr_t>(p_) & 1) != 0; else return false; }
+	op cview() const { op r(*this); if (r.p_) r.p_ = tg(r.p_); return r; } // the same object as a const view
+	op plain() const { return op(un(p_)); }
 	unsigned long use_count() const;
 };
 template <class T, class U> inline bool operator==(const op<T> &a, const op<U> &b) { return a.get() == b.get(); }
@@ -127,6 +136,29 @@ struct Error {
 template <class T> T raise_as(const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); } // an expression that raises
 template <class T> T raise_v(const char *type, const std::string &msg, int line = 0, int col = 0) { raise(type, msg, line, col); } // an expression of type T that raises
 [[noreturn]] void rethrow(const Error &e);
+// D190: const views. A write through a reference that carries the const bit raises the VM's ConstError (the texts are the VM's). Emitted only in a program that stores a const value in a collection or returns one.
+template <class T> inline op<T> ctag(const op<T> &p) { return p.cview(); }
+template <class T> inline const op<T> &wo(const op<T> &p, const char *prop, int line, int col) { // `p.prop = v`
+	if (__builtin_expect(p.cv(), 0)) raise("ConstError", std::string("Cannot change property '") + prop + "' of a const object", line, col);
+	return p;
+}
+template <class T> inline const op<T> &wm(const op<T> &p, const char *method, int line, int col) { // a method that changes its receiver
+	if (__builtin_expect(p.cv(), 0)) raise("ConstError", std::string("Cannot call mutating method '") + method + "' on const object", line, col);
+	return p;
+}
+template <class T> inline const op<T> &wmx(const op<T> &p, const char *msg, int line, int col) { // a method that writes to self: the VM raises where the write is
+	if (__builtin_expect(p.cv(), 0)) raise("ConstError", msg, line, col);
+	return p;
+}
+template <class T> inline T *wmx(T *p, const char *, int, int) { return p; }
+// a raw pointer is an object that lives on the stack or is borrowed: never a const view
+template <class T> inline T *wo(T *p, const char *, int, int) { return p; }
+template <class T> inline T *wm(T *p, const char *, int, int) { return p; }
+template <class T> inline T *wcv(T *p, int, int) { return p; }
+template <class T> inline const op<T> &wcv(const op<T> &p, int line, int col) { // `o.items[i] = v` where o is a const view
+	if (__builtin_expect(p.cv(), 0)) raise("ConstError", "Cannot modify a const value", line, col);
+	return p;
+}
 // LT1: a built-in error made as a value (`ValueError("m")`, `ValueError("m", 42)`)
 [[noreturn]] void throw_val(const Error &e, int line, int col); // `throw e`: an error never thrown (line 0) takes the position of the throw, a caught one keeps its own
 Error clone_error(const Error &e);
@@ -762,28 +794,31 @@ template <class T> struct CellBox {
 #endif
 };
 template <class T> class Cp {
-	CellBox<T> *b_ = nullptr;
+	CellBox<T> *b_ = nullptr; // the low bit marks a const view (D190), see op
 	template <class U> friend class Cp;
 	template <class U, class... A> friend Cp<U> mkcell(A &&...);
+	static CellBox<T> *un(CellBox<T> *p) { return reinterpret_cast<CellBox<T> *>(reinterpret_cast<uintptr_t>(p) & ~uintptr_t(1)); }
 	explicit Cp(CellBox<T> *b) : b_(b) { ++b_->rc; }
-	void drop() { if (b_ && --b_->rc == 0) delete b_; }
+	void drop() { CellBox<T> *b = un(b_); if (b && --b->rc == 0) delete b; }
 public:
 	typedef T element_type;
 	Cp() = default;
 	Cp(std::nullptr_t) {}
-	Cp(const Cp &o) : b_(o.b_) { if (b_) ++b_->rc; }
+	Cp(const Cp &o) : b_(o.b_) { if (b_) ++un(b_)->rc; }
 	Cp(Cp &&o) noexcept : b_(o.b_) { o.b_ = nullptr; }
 	~Cp() { drop(); }
-	Cp &operator=(const Cp &o) { CellBox<T> *n = o.b_; if (n) ++n->rc; CellBox<T> *old = b_; b_ = n; if (old && --old->rc == 0) delete old; return *this; }
-	Cp &operator=(Cp &&o) noexcept { if (this != &o) { CellBox<T> *old = b_; b_ = o.b_; o.b_ = nullptr; if (old && --old->rc == 0) delete old; } return *this; }
-	T *get() const { return b_ ? &b_->v : nullptr; }
-	T *operator->() const { return &b_->v; }
-	T &operator*() const { return b_->v; }
+	Cp &operator=(const Cp &o) { CellBox<T> *n = o.b_; if (n) ++un(n)->rc; CellBox<T> *old = b_; b_ = n; if (old && --un(old)->rc == 0) delete un(old); return *this; }
+	Cp &operator=(Cp &&o) noexcept { if (this != &o) { CellBox<T> *old = b_; b_ = o.b_; o.b_ = nullptr; if (old && --un(old)->rc == 0) delete un(old); } return *this; }
+	T *get() const { CellBox<T> *b = un(b_); return b ? &b->v : nullptr; }
+	T *operator->() const { return &un(b_)->v; }
+	T &operator*() const { return un(b_)->v; }
 	explicit operator bool() const { return b_ != nullptr; }
-	unsigned long use_count() const { return b_ ? (unsigned long)b_->rc : 0; }
-	const void *id() const { return b_; }
-	CellBox<T> *raw() const { return b_; }
+	unsigned long use_count() const { return b_ ? (unsigned long)un(b_)->rc : 0; }
+	const void *id() const { return un(b_); }
+	CellBox<T> *raw() const { return un(b_); }
 	static Cp from_raw(CellBox<T> *b) { return Cp(b); }
+	bool cv() const { return (reinterpret_cast<uintptr_t>(b_) & 1) != 0; }
+	Cp cview() const { Cp r(*this); if (r.b_) r.b_ = reinterpret_cast<CellBox<T> *>(reinterpret_cast<uintptr_t>(r.b_) | 1); return r; }
 };
 template <class T> inline T &cell_ref(Cp<T> &x) { return *x; }
 // 8F: `let r = @l[i][j]` of a local list of lists: r names element j of the row that l[i] held. The row is a shared cell (Cp) that r keeps; r is dead when the slot
@@ -812,6 +847,15 @@ template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new 
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
 template <class T> inline ys::Cp<T> mkc(T v) { return ys::mkcell<T>(std::move(v)); }
+template <class T> inline Cp<T> ctag(const Cp<T> &p) { return p.cview(); }
+template <class T> inline const Cp<T> &wcm(const Cp<T> &c, const char *method, int line, int col) { // `l.append(v)` on a list held by a cell
+	if (__builtin_expect(c.cv(), 0)) raise("ConstError", std::string("Cannot call mutating method '") + method + "' on const object", line, col);
+	return c;
+}
+template <class T> inline const Cp<T> &wci(const Cp<T> &c, int line, int col) { // `l[i] = v` on a list held by a cell
+	if (__builtin_expect(c.cv(), 0)) raise("ConstError", "Cannot modify a const value", line, col);
+	return c;
+}
 // A list whose elements can run a destructor (objects, cells holding them): they die first to last on every platform, like the VM (libc++'s std::vector destroys back to front)
 template <class S> struct Lst : std::vector<S> {
 	using B = std::vector<S>;
@@ -1614,7 +1658,7 @@ inline void op_dec(Obj *o) {
 		delete o;
 	}
 }
-template <class T> inline unsigned long op<T>::use_count() const { return p_ ? static_cast<const Obj *>(p_)->rc : 0; }
+template <class T> inline unsigned long op<T>::use_count() const { return p_ ? static_cast<const Obj *>(un(p_))->rc : 0; }
 // ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
 // destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the
 // user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.

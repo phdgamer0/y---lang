@@ -1,0 +1,4 @@
+list variable: Cannot call mutating method 'append' on const object
+[5] [[5]]
+Program finished successfully in X seconds with code 0
+rc=0

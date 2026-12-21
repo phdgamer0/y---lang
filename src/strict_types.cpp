@@ -1516,7 +1516,6 @@ void StrictTc::checkLet(LetStmt *l) {
 		if (src && src->isConst && el && (el->k == TK::List || el->k == TK::Str || el->k == TK::Class))
 			vi.constInner = true;
 	}
-	vi.declScopes = (int)scopes.size();
 	if (!l->isConst && t->k == TK::Class && l->value && constSource(l->value))
 		vi.holdsConst = true;
 	declare(nm, vi);
@@ -1678,6 +1677,79 @@ static bool returnsConstParam(const FuncInfo &f) {
 	return any;
 }
 
+std::map<VarInfo *, bool> StrictTc::constMarks() {
+	std::map<VarInfo *, bool> m;
+	for (auto &sc : scopes)
+		for (auto &kv : sc)
+			if (kv.second.holdsConst) m[&kv.second] = true;
+	return m;
+}
+void StrictTc::setConstMarks(const std::map<VarInfo *, bool> &m) {
+	for (auto &sc : scopes)
+		for (auto &kv : sc)
+			kv.second.holdsConst = m.count(&kv.second) > 0;
+}
+void StrictTc::cfBegin(ConstFlow &f) { f.base = constMarks(); }
+void StrictTc::cfBranch(ConstFlow &f) { setConstMarks(f.base); }
+void StrictTc::cfEndBranch(ConstFlow &f, bool leavesFunction) {
+	if (leavesFunction) { f.anyExit = true; return; }
+	f.hasFall = true;
+	for (auto &kv : constMarks()) f.joined[kv.first] = true;
+}
+void StrictTc::cfEnd(ConstFlow &f, bool allCovered) {
+	if (!allCovered) for (auto &kv : f.base) f.joined[kv.first] = true;
+	setConstMarks(f.hasFall || !allCovered ? f.joined : f.base);
+}
+static bool leavesFunction(const std::vector<Stmt *> &b) { return !b.empty() && (b.back()->type == StmtType::RETURN || b.back()->type == StmtType::THROW); }
+// a loop body: marks an assignment inside it sets reach the writes before it on the next iteration, so the body is checked again with them (diagnostics are one per position)
+void StrictTc::loopConst(const std::function<void()> &body) {
+	auto entry = constMarks();
+	std::set<VarInfo *> ever, *outer = constEver;
+	constEver = &ever;
+	body();
+	std::set<VarInfo *> live; // variables declared inside the body are gone
+	for (auto &sc : scopes) for (auto &kv : sc) live.insert(&kv.second);
+	for (auto it = ever.begin(); it != ever.end();) it = live.count(*it) ? std::next(it) : ever.erase(it);
+	bool again = false;
+	for (VarInfo *v : ever) if (!entry.count(v)) again = true;
+	if (again) {
+		auto start = entry;
+		for (VarInfo *v : ever) start[v] = true;
+		setConstMarks(start);
+		body();
+	}
+	constEver = outer;
+	if (outer) outer->insert(ever.begin(), ever.end());
+	auto end = constMarks(); // the loop may run zero times or stop anywhere: what was const before or got set inside stays const
+	for (auto &kv : entry) end[kv.first] = true;
+	for (VarInfo *v : ever) end[v] = true;
+	setConstMarks(end);
+}
+
+bool StrictTc::constSrcAny(Expr *e) {
+	if (!e || !e->sty)
+		return false;
+	if (e->sty->k == TK::Class)
+		return constSource(e);
+	std::string cw;
+	if (e->type == ExprType::VAR) {
+		VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name);
+		return vi && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function && vi->kind != VarInfo::Module && vi->kind != VarInfo::Import && vi->isConst && !vi->readGuard;
+	}
+	if (e->type == ExprType::INDEX || e->type == ExprType::GET)
+		return isConstTarget(e, &cw);
+	if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee) {
+		VarInfo *vi = lookup(static_cast<CallExpr *>(e)->name);
+		return vi && vi->kind == VarInfo::Function && vi->funcs.size() == 1 && returnsConstParam(*vi->funcs[0]);
+	}
+	if (e->type == ExprType::METHOD_CALL) { // `h.get()` on a const receiver where get returns state of self
+		auto *m = static_cast<MethodCallExpr *>(e);
+		TypeP ot = m->object ? m->object->sty : nullptr;
+		return ot && ot->k == TK::Class && constSrcAny(m->object) && methodReturnsSelfState(ot->name, m->method);
+	}
+	return false;
+}
+
 bool StrictTc::constSource(Expr *e) {
 	if (!e || !e->sty || e->sty->k != TK::Class)
 		return false;
@@ -1694,6 +1766,11 @@ bool StrictTc::constSource(Expr *e) {
 	if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee) {
 		VarInfo *vi = lookup(static_cast<CallExpr *>(e)->name);
 		return vi && vi->kind == VarInfo::Function && vi->funcs.size() == 1 && returnsConstParam(*vi->funcs[0]);
+	}
+	if (e->type == ExprType::METHOD_CALL) {
+		auto *m = static_cast<MethodCallExpr *>(e);
+		TypeP ot = m->object ? m->object->sty : nullptr;
+		return ot && ot->k == TK::Class && constSrcAny(m->object) && methodReturnsSelfState(ot->name, m->method);
 	}
 	return false;
 }
@@ -1760,7 +1837,8 @@ void StrictTc::checkAssign(AssignStmt *a) {
 			if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
 				if (!vi->isConst && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function) { // D184: the variable now holds a const object, or (same block as its declaration) a plain one
 					const bool src = constSource(a->value);
-					vi->holdsConst = src || (vi->holdsConst && vi->declScopes != (int)scopes.size());
+					vi->holdsConst = src; // D190: the mark follows the path (branches fork and join it, loops run the body again)
+					if (src && constEver) constEver->insert(vi);
 				}
 		if (a->target && a->target->type == ExprType::VAR && target->k != TK::Invalid)
 			if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
@@ -1952,14 +2030,24 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 	for (auto &n : assigned)
 		killNarrow(n);
 	fn.loopDepth++;
-	block(f->body, false);
+	loopConst([&] { block(f->body, false); });
 	fn.loopDepth--;
 	pop();
 }
 
 void StrictTc::checkTry(TryStmt *t) {
+	ConstFlow cf;
+	cfBegin(cf);
+	std::set<VarInfo *> ever, *outerEver = constEver;
+	constEver = &ever;
 	block(t->tryBlock);
+	constEver = outerEver;
+	if (outerEver) outerEver->insert(ever.begin(), ever.end());
+	cfEndBranch(cf, false);
+	auto atCatch = cf.base; // a catch starts wherever in the try block the error came from
+	for (VarInfo *v : ever) atCatch[v] = true;
 	for (auto &c : t->catches) {
+		setConstMarks(atCatch);
 		push();
 		TypeP bt = tClass("Error");
 		std::vector<TypeP> alts;
@@ -1994,22 +2082,33 @@ void StrictTc::checkTry(TryStmt *t) {
 				dumpLocals[curFn].push_back({c.line, "catch " + c.binding + ": " + bt->str()});
 		}
 		block(c.body, false);
+		cfEndBranch(cf, leavesFunction(c.body));
 		pop();
 	}
+	setConstMarks(cf.joined);
 	block(t->elseBlock);
+	for (auto &kv : constMarks()) cf.joined[kv.first] = true;
+	cfEnd(cf, true);
 	block(t->finallyBlock);
 }
 
 void StrictTc::checkSwitch(SwitchStmt *s) {
 	TypeP tt = expr(s->target);
+	ConstFlow cf;
+	cfBegin(cf);
 	for (auto &c : s->cases) {
 		TypeP ct = expr(c.value, tt);
 		if (tt->k != TK::Invalid && ct->k != TK::Invalid && ct != tt && !(tt->isNum() && ct->isNum()) && !(ct->k == TK::Range && tt->isNum()) && !strictAssignable(ct, tt) && !strictAssignable(tt, ct))
 			err("type-mismatch", "this case is a " + ct->str() + " but the switch value is a " + tt->str(), c.value->line, c.value->col, "", ct->str())
 				.helps.push_back("a case that can never match: the VM compares by value and type");
+		cfBranch(cf);
 		block(c.body);
+		cfEndBranch(cf, leavesFunction(c.body));
 	}
+	cfBranch(cf);
 	block(s->defaultBody);
+	cfEndBranch(cf, leavesFunction(s->defaultBody));
+	cfEnd(cf, !s->defaultBody.empty());
 }
 
 void StrictTc::doReturn(ReturnStmt *r) {
@@ -2106,7 +2205,10 @@ void StrictTc::stmt(Stmt *s) {
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(i->condition, pos, neg);
 		std::vector<Narrow> pathsBefore = narrows; // the field narrowings that hold when the condition is false (the body ran only on the true side)
+		ConstFlow cf;
+		cfBegin(cf);
 		narrowedBlock(i->body, i->condition, pos);
+		cfEndBranch(cf, leavesFunction(i->body));
 		std::map<std::string, TypeP> chainNeg = neg;
 		bool allTerminate = terminates(i->body);
 		std::vector<size_t> deadElif; // generics 3: an `elif x is Circle` that cannot be taken in this instance
@@ -2125,7 +2227,9 @@ void StrictTc::stmt(Stmt *s) {
 			if (dec == 1) finalElif = ei;
 			std::map<std::string, TypeP> p2, n2;
 			narrowFor(e.first, p2, n2);
+			cfBranch(cf);
 			narrowedBlock(e.second, e.first, p2);
+			cfEndBranch(cf, leavesFunction(e.second));
 			for (auto &kv : n2)
 				chainNeg[kv.first] = kv.second;
 			pop();
@@ -2141,10 +2245,13 @@ void StrictTc::stmt(Stmt *s) {
 		if (!i->elseBody.empty() && !elseChecked) {
 			push();
 			applyNarrow(chainNeg);
+			cfBranch(cf);
 			block(i->elseBody, false);
+			cfEndBranch(cf, leavesFunction(i->elseBody));
 			pop();
 			allTerminate = allTerminate && terminates(i->elseBody);
 		}
+		cfEnd(cf, !i->elseBody.empty());
 		// `if x is None: return` : the rest of the block sees x as not None
 		if (i->elseBody.empty() && i->elifs.empty() && terminates(i->body)) {
 			// the body never falls through: what it changed (a store to a field, a call) did not happen on the path that continues
@@ -2194,7 +2301,7 @@ void StrictTc::stmt(Stmt *s) {
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(w->condition, pos, neg);
 		fn.loopDepth++;
-		narrowedBlock(w->body, w->condition, pos);
+		loopConst([&] { narrowedBlock(w->body, w->condition, pos); });
 		fn.loopDepth--;
 		break;
 	}
@@ -2206,7 +2313,7 @@ void StrictTc::stmt(Stmt *s) {
 		for (auto &n : assigned)
 			killNarrow(n);
 		fn.loopDepth++;
-		block(w->body);
+		loopConst([&] { block(w->body); });
 		fn.loopDepth--;
 		checkCondition(w->condition);
 		break;
@@ -2224,9 +2331,11 @@ void StrictTc::stmt(Stmt *s) {
 			killNarrow(n);
 		checkCondition(f->condition);
 		fn.loopDepth++;
-		block(f->body);
-		for (Stmt *st : f->steps)
-			stmt(st);
+		loopConst([&] {
+			block(f->body);
+			for (Stmt *st : f->steps)
+				stmt(st);
+		});
 		fn.loopDepth--;
 		pop();
 		break;
@@ -2350,7 +2459,6 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 		vi.type = p.isVariadic ? tVarTuple(pt) : p.isKwargs ? tDict(tStr(), pt) : pt;
 		vi.isConst = p.isConst;
 		vi.isRefParam = p.mode == CopyMode::REF;
-		vi.declScopes = (int)scopes.size();
 		declare(p.name, vi);
 		header += (i ? ", " : "") + p.name + ": " + vi.type->str();
 	}

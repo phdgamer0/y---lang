@@ -1,0 +1,19 @@
+#mode=strict
+define function first(const xs: list[list[int]]) -> list[int]: { return xs[0] }
+
+define function fill(const xs: list[list[int]]) -> None: {
+   let l: list[list[int]] = [xs[1]]
+   try: { l[0].append(10) } catch ConstError as e do: { println("stored in a list:", e.message) }
+   let c: list[int] = first(xs)
+   c.append(1)
+   println(xs, l, c)
+}
+
+define function main() -> None: {
+   let xs: list[list[int]] = [[8], [9]]
+   let d: dict[str, list[int]] = {}
+   d["p"] = first(xs)
+   try: { d["p"].append(10) } catch ConstError as e do: { println("stored in a dict:", e.message) }
+   fill(xs)
+   println(xs, d)
+}

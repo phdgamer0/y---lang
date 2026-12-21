@@ -1028,6 +1028,71 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 	return any;
 }
 
+bool StrictTc::methodReturnsSelfState(const std::string &cls, const std::string &name) {
+	std::string where;
+	auto *ms = findMethods(cls, name, &where);
+	if (!ms || ms->empty())
+		return false;
+	bool any = false;
+	for (auto &mi : *ms) {
+		if (!mi->decl) continue;
+		sw::visitStmts(mi->decl->body, [&](Stmt *s) {
+			if (s->type != StmtType::RETURN) return;
+			Expr *v = static_cast<ReturnStmt *>(s)->value;
+			if (v && (v->type == ExprType::GET || v->type == ExprType::INDEX) && rootedAtSelf(v)) any = true;
+		}, [&](Expr *) {});
+	}
+	return any;
+}
+
+// D190: the first write to `self` in the body of the method, in source order, as the VM words its ConstError (the call site of a const view raises it, where the VM would raise it inside)
+bool StrictTc::firstSelfMutation(const std::string &cls, const std::string &name, std::set<std::string> &visiting, MutInfo &out) {
+	std::string where;
+	auto *ms = findMethods(cls, name, &where);
+	if (!ms || ms->empty() || !(*ms)[0]->decl)
+		return false;
+	if (!visiting.insert(where + "." + name).second)
+		return false;
+	static const std::set<std::string> mutatingBuiltin = {"append", "extend", "insert", "pop", "remove", "clear", "sort", "reverse", "add", "discard", "update", "setdefault", "popitem", "push", "fill", "swap", "shuffle", "resize"};
+	bool found = false;
+	auto target = [&](Expr *t, int line, int col) {
+		if (found || !t || t->type == ExprType::VAR || !rootedAtSelf(t)) return;
+		found = true;
+		out.line = line;
+		out.col = col;
+		if (t->type == ExprType::GET && static_cast<GetExpr *>(t)->object->type == ExprType::VAR) out.msg = "Cannot change property '" + static_cast<GetExpr *>(t)->name + "' of a const object";
+		else out.msg = "Cannot modify a const value";
+	};
+	sw::visitStmts((*ms)[0]->decl->body, [&](Stmt *s) {
+		if (found) return;
+		if (s->type == StmtType::ASSIGN) target(static_cast<AssignStmt *>(s)->target, s->line, s->col);
+		else if (s->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(s)->targets) target(t, s->line, s->col);
+	}, [&](Expr *x) {
+		if (found) return;
+		if (x->type == ExprType::INC_DEC) target(static_cast<IncDecExpr *>(x)->expr, x->line, x->col);
+		else if (x->type == ExprType::METHOD_CALL) {
+			auto *c = static_cast<MethodCallExpr *>(x);
+			Expr *direct = nullptr;
+			if (c->object && c->object->type == ExprType::VAR && static_cast<VarExpr *>(c->object)->name == "self") {
+				std::set<std::string> v2 = visiting;
+				MutInfo in;
+				if (methodMutatesSelf(cls, c->method, v2)) {
+					v2 = visiting;
+					if (firstSelfMutation(cls, c->method, v2, in)) { out = in; found = true; }
+				}
+			} else if (c->object && c->object->type == ExprType::GET && rootedAtSelf(c->object, &direct) && direct == c->object && static_cast<GetExpr *>(c->object)->object->type == ExprType::VAR) {
+				const FieldInfo *f = findField(cls, static_cast<GetExpr *>(c->object)->name);
+				if (f && f->type && (f->type->k == TK::List || f->type->k == TK::Set || f->type->k == TK::Dict || f->type->k == TK::Vector) && mutatingBuiltin.count(c->method)) {
+					out = MutInfo{"Cannot call mutating method '" + c->method + "' on const object", x->line, x->col};
+					found = true;
+				}
+			}
+		}
+	});
+	visiting.erase(where + "." + name);
+	return found;
+}
+
 TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 	if (m->object && m->object->type == ExprType::CALL && !static_cast<CallExpr *>(m->object)->callee && static_cast<CallExpr *>(m->object)->name == "super")
 		return superCall(m);
@@ -1191,6 +1256,15 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 				if (m->method != "__construct__" && isConstTarget(m->object, &cw, true) && methodMutatesSelf(ot->name, m->method, visiting))
 					err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)" + (lastConstHeld ? " (the variable holds a const object)" : ""), m->line, m->col, m->method, "const")
 						.helps.push_back(lastConstHeld ? "'" + cw + "' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`" : "'" + cw + "' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where '" + cw + "' is declared");
+			}
+			if (m->method != "__construct__") {
+				std::set<std::string> visiting;
+				MutInfo mi;
+				if (methodMutatesSelf(ot->name, m->method, visiting)) {
+					visiting.clear();
+					if (!firstSelfMutation(ot->name, m->method, visiting, mi)) mi = MutInfo{"Cannot call mutating method '" + m->method + "' on const object", m->line, m->col};
+					gMutCalls[m] = mi;
+				}
 			}
 			bool genericMethod = !m->typeArgs.empty();
 			for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());

@@ -238,7 +238,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		else {
 			if (Expr *tc = (cur->cellTwin || cur->refTwin) ? twinCallOf(r->value, false) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
-			emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
+			emitJump('r', I, out, cur->ret == K::O ? ctagIf(r->value, convE(r->value, cur->ret, sk, cur->retTy)) : convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
 		}
 		tupSinkExpr = nullptr;
 		compSinkExpr = nullptr;
@@ -863,7 +863,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + g->name + " = true, " + go + ")->f_" + g->name : go + "->ys_ck_" + g->name + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->f_" + g->name;
 			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
-			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk, tg->sty) + ";\n";
+			if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : convE(a->value, fk, sk, tg->sty)) + ";\n";
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};
@@ -874,7 +874,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		}
 		if (tg->type == ExprType::INDEX) {
 			auto *ix = static_cast<IndexExpr *>(tg);
-			Em base = ex(ix->base);
+			Em base;
+			{ WCtx wsv = wctx; if (constTags) wctx = WCtx{true, "", a->line, a->col, true}; base = ex(ix->base); wctx = wsv; } // D190
 			if (ix->index->type == ExprType::RANGE && a->op == TokenType::ASSIGN && (base.k == K::LI || base.k == K::LF || base.k == K::LB) && ix->base->type == ExprType::VAR && loops.empty()) {
 				// LT2: `xs[a..b] = ys` / `xs[a...b] = ys` with literal non-negative bounds on a local list of scalars: the elements [a, b) (clamped to the length; an empty or
 				// reversed span inserts at a) are replaced by those of ys (probed: negative bounds and a step behave otherwise and stay refused)
@@ -942,7 +943,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				// the index and the value first, then the store looks the slot up: the value may change the list (a held C++ reference would dangle)
 				std::string iv = tmp(), vv = tmp();
 				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
-				out += I + "    auto " + vv + " = " + convE(a->value, K::O, sk) + ";\n";
+				out += I + "    auto " + vv + " = " + convO(a->value, sk) + ";\n";
 				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ") = " + vv + ";\n" + I + "}\n";
 				return;
 			}

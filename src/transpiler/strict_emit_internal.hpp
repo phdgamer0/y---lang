@@ -325,6 +325,13 @@ public:
 	}
 	bool cellInit = false; // finishLet: the value is already the cell of a boxed variable
 	void computeBoxed(const std::vector<Stmt *> &program);
+	void computeConstTags(const std::vector<Stmt *> &program); // D190: does the program store or return a const source (then references carry a const bit and writes check it)
+	bool constTags = false;
+	std::string ctagIf(Expr *x, const std::string &c) { return constTags && gConstSrc.count(x) ? "ys::ctag(" + c + ")" : c; }
+	std::string convO(Expr *x, const Sink &sk);
+	std::string handleRaw(Expr *x, TypeP et); // an object expression put where the VM shares it (a list, a field, a return): a const source keeps its const bit
+	struct WCtx { bool on = false; std::string method; int line = 0, col = 0; bool index = false; } wctx; // D190: the expression being emitted is the target of a write (method or element / property store)
+	std::string wrapW(Expr *x, const std::string &c); // `c` (an object or a cell reference that is part of a write target) checked for the const bit
 
 	// ---------------------------------------------------------------------------------------------- program
 	std::map<std::string, CInfo> classes;

@@ -1862,7 +1862,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (rv && rv->borrowed) recvBorrow = 2; // already a raw pointer
 			else recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn) ? 1 : 0;
 		}
-		return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp, fi.ret);
+		{
+			if (constTags && gMutCalls.count(m)) recvBorrow = 0;
+			std::string rc = objRef(m->object);
+			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + rc + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
+			return bindCall(fi, m->args, m->line, m->col, rc, fi.cpp, fi.ret);
+		}
 	}
 	for (auto *a : m->args)
 		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to a method", m->line, m->col);
@@ -1949,7 +1954,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{r + "0)", K::N};
 		}
 	}
-	Em recv = ex(m->object);
+	Em recv;
+	{ // D190: an in-place method: the chain of the receiver is checked for the const bit
+		WCtx wsv = wctx;
+		if (constTags && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') wctx = WCtx{true, m->method, m->line, m->col, false};
+		recv = ex(m->object);
+		wctx = wsv;
+	}
 	if (recv.k == K::FX) return fxMethod(m, recv);
 	if (recv.k == K::VC) return vecMethod(m, recv);
 	if (recv.k == K::LO) {
@@ -1957,11 +1968,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP et = recv.ty->args[0];
 		bool lv = isPlace(m->object), dc = m == discardExpr;
 		Sink sk{"ys::S_ELEM", "", m->line, m->col};
-		if (lv && dc && mn == "append" && m->args.size() == 1) return Em{"(" + recv.c + ".push_back(" + convE(m->args[0], K::O, sk) + "), 0)", K::N};
+		if (lv && dc && mn == "append" && m->args.size() == 1) return Em{"(" + recv.c + ".push_back(" + convO(m->args[0], sk) + "), 0)", K::N};
 		if (lv && dc && mn == "insert" && m->args.size() == 2) {
 			Em i = ex(m->args[0]);
 			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);
-			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + cppT(et) + "(" + convE(m->args[1], K::O, sk) + "), " + where + "), 0)", K::N};
+			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + cppT(et) + "(" + convO(m->args[1], sk) + "), " + where + "), 0)", K::N};
 		}
 		if (lv && dc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
 		if (lv && dc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};

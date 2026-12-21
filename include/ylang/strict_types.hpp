@@ -43,6 +43,11 @@ typedef const SType *TypeP;
 // What a call or an operator was resolved to. S3 reads this from Expr::res.
 // D189: expressions (`xs[i]`, `o.f`) whose value is a list, dict, set or object reached through a const source: the VM keeps the shared value const when it is stored in a collection, the native backend cannot, so it refuses to share it
 inline std::set<const Expr *> gConstShared;
+// D190: values that are const sources (a const name or one that may hold a const value, an element / field of one, a call returning a const parameter): where one is stored in a collection or returned, the native
+// reference gets the const bit (a later write through the collection raises the VM's ConstError); calls of methods that provably write to `self` (the receiver is checked for the bit)
+inline std::set<const Expr *> gConstSrc;
+struct MutInfo { std::string msg; int line = 0, col = 0; }; // the ConstError the VM raises where the method first writes to self
+inline std::map<const Expr *, MutInfo> gMutCalls;
 
 struct Resolved {
 	enum Kind {

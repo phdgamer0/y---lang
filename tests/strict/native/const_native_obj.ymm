@@ -1,0 +1,13 @@
+#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const it := Item(1)
+   let items: list[Item] = [it]
+   try: { items[0].n = 5 } catch ConstError as e do: { println("object in a list:", e.message) }
+   println(it.n, items[0].n)
+}

@@ -1,0 +1,18 @@
+#mode=strict
+~ D190: const if either path leaves it const (the join)
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+define function join(const a: Box, const flag: bool) -> int: {
+   let acc := Box(1)
+   if flag: { acc = a }
+   acc.bump()
+   return acc.n
+}
+define function main() -> None: {
+   println(join(Box(1), true))
+}

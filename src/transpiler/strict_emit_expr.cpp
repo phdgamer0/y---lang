@@ -31,7 +31,10 @@ std::string Emitter::vecElemV(const Em &e, char want, int line, int col) { // th
 Em Emitter::ex(Expr *e, bool discard) {
 		if (!rawEm.empty()) if (auto rw = rawEm.find(e); rw != rawEm.end()) return rw->second;
 		if (e->sty && objKeyed(e->sty) && !soOk.count(e)) unsup("a set of objects or a dict keyed by objects used other than through a `let` literal, length, `is in`, a loop, an index or a print", e->line, e->col);
+		WCtx wsave = wctx; // D190: only the chain of variables, fields and elements of a write target is checked for the const bit, not what it calls or indexes with
+		if (wctx.on && e->type != ExprType::VAR && e->type != ExprType::GET && e->type != ExprType::INDEX) wctx.on = false;
 		Em r = ex0(e, discard);
+		wctx = wsave;
 		if (!r.ty) r.ty = e->sty;
 		if (!hookAt.empty()) if (auto h = hookAt.find(e); h != hookAt.end() && h->second != 3 && r.k == K::O) r.c = std::string(h->second == 1 ? "ys::hk_held(" : "ys::hk_fresh(") + r.c + ")"; // __copy__ (checkHooks)
 		return r;
@@ -283,10 +286,16 @@ bool Emitter::mayBeNull(Expr *x) {
 
 	// the receiver of a field access: a null handle raises the VM's AttributeError (kind: 'g' read, 's' store; the position the VM reports)
 std::string Emitter::guardObj(Expr *x, char kind, const std::string &name, int line, int col) {
-		if (!mayBeNull(x)) return objRef(x);
+		auto chk = [&](const std::string &c) { // D190: a write through a reference with the const bit raises ConstError
+			if (!constTags || c == "this") return c;
+			if (kind == 's') return "ys::wo(" + c + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
+			if (wctx.on) return wctx.index ? "ys::wcv(" + c + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + c + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")";
+			return c;
+		};
+		if (!mayBeNull(x)) return chk(objRef(x));
 		std::string at = std::to_string(line) + ", " + std::to_string(col);
-		if (kind == 's') return "ys::nn_set(" + ex(x).c + ", " + at + ")";
-		return "ys::nn_get(" + ex(x).c + ", " + quote(name) + ", " + at + ")";
+		if (kind == 's') return "ys::nn_set(" + chk(ex(x).c) + ", " + at + ")";
+		return "ys::nn_get(" + chk(ex(x).c) + ", " + quote(name) + ", " + at + ")";
 	}
 
 bool Emitter::simpleObj(Expr *x) { // a variable, self or a chain of fields / elements of those: evaluating it has no effect
@@ -553,7 +562,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (k == K::LO) {
 				Sink sk{"ys::S_ELEM", "", e->line, e->col};
 				std::string s2 = cppT(e->sty) + "{";
-				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convE(l->elements[i], K::O, sk);
+				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convO(l->elements[i], sk);
 				return Em{gcT(s2 + "}"), k, false, e->sty};
 			}
 			if (k == K::G) {
@@ -1107,8 +1116,12 @@ bool Emitter::returnsConstParam(const FuncStmt *f) {
 // the std::shared_ptr a list element takes for the expression x (element type et): the VM puts the very object into the list when x is a
 // variable or an element, and a fresh object otherwise (probed in docs/strict-mode-log-s4.md)
 std::string Emitter::handle(Expr *x, TypeP et) {
+	std::string r = handleRaw(x, et);
+	return ctagIf(x, r); // D190: a const source put in a collection keeps its const bit
+}
+std::string Emitter::handleRaw(Expr *x, TypeP et) {
 	std::string T = cppT(et);
-	if (gConstShared.count(x)) unsup("a list, dict or set reached through a const value, put where the VM shares it and keeps it const (ConstError on a later change)", x->line, x->col);
+	if (!constTags && gConstShared.count(x)) unsup("a list, dict or set reached through a const value, put where the VM shares it and keeps it const (ConstError on a later change)", x->line, x->col);
 	if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res && x->res->decl && returnsConstParam(x->res->decl)) unsup("a call that returns a const value (a const parameter, field or an element of one), put where the VM shares it and keeps it const", x->line, x->col);
 	if (kindOf(et) == K::T) {
 		Em v = ex(x);
@@ -1300,7 +1313,12 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (base.k == K::TO && kindOf(et) == K::O && !toIdxOk.count(ix)) unsup("an object element of a tuple used other than to read a field or compare identity (the VM's tuple makes it const)", ix->line, ix->col);
 		return Em{"ys::tget<" + std::to_string(at) + ">(" + base.c + ")", kindOf(et), false, et};
 	}
-	Em idx = ex(ix->index);
+	Em idx;
+	{ WCtx wsv = wctx; wctx.on = false; idx = ex(ix->index); wctx = wsv; }
+	auto wcell = [&](const std::string &cell) { // D190: a cell that is part of a write target
+		if (!constTags || !wctx.on) return cell;
+		return wctx.index ? "ys::wci(" + cell + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wcm(" + cell + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")";
+	};
 	if (base.k == K::D) {
 		TypeP vt = base.ty->args[1];
 		if (keyUnion(base.ty->args[0]) && idx.k != K::U && !idx.big) { Sink uk{"ys::S_TYPED", "", ix->line, ix->col}; idx = Em{conv(idx, K::U, uk, ix->line, ix->col, base.ty->args[0]), K::U, false, base.ty->args[0]}; } // 8L: a key into a dict keyed by a union
@@ -1308,7 +1326,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (effectful(ix->base) && effectful(ix->index)) unsup("dict index with effects on both sides", ix->line, ix->col);
 		Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
 		if (objKey(base.ty->args[0])) { if (dictCell(vt) || bigT(vt)) unsup("dict keyed by objects with this value type", ix->line, ix->col); return Em{"ys::dat(" + base.c + ", " + cppKey(base.ty->args[0]) + "(" + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + "), " + where + ")", kindOf(vt), false, vt}; }
-		if (dictCell(vt)) return Em{"(*ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + ", " + where + "))", kindOf(vt), false, vt};
+		if (dictCell(vt)) return Em{"(*" + wcell("ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + ", " + where + ")") + ")", kindOf(vt), false, vt};
 		if (bigT(vt)) return Em{"ys::num_I(ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + ", " + where + "))", K::I, true, vt};
 		return Em{"ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + ", " + where + ")", kindOf(vt), false, vt};
 	}
@@ -1319,7 +1337,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		TypeP et = base.ty->args[0];
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
 		if (kindOf(et) == K::T || kindOf(et) == K::NM || kindOf(et) == K::U) return Em{"ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et}; // an immutable element is read as a value: the cell may go before the value is used
-		return Em{"ys::dr(" + atR(base.c, iv, where, ix, idx.big) + ")", kindOf(et), false, et};
+		return Em{"ys::dr(" + wcell(atR(base.c, iv, where, ix, idx.big)) + ")", kindOf(et), false, et};
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
 	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::FX, false, base.ty->args[0]}; }

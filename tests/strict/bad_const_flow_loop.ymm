@@ -1,0 +1,19 @@
+#mode=strict
+~ D190: a mark set later in the loop body applies to the write on the next iteration
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function loop(const a: Box) -> int: {
+   let acc := Box(1)
+   for const k in 1..3 do: {
+      acc.n = k
+      acc = a
+   }
+   return acc.n
+}
+define function main() -> None: {
+   println(loop(Box(1)))
+}

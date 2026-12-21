@@ -407,6 +407,38 @@ void Emitter::computeSO(const std::vector<Stmt *> &program) {
 		});
 	}
 
+void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
+	auto src = [&](Expr *x) { return x && gConstSrc.count(x) > 0; };
+	auto scanE = [&](Expr *e) {
+		if (constTags) return;
+		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (src(el)) constTags = true;
+		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (src(kv.second)) constTags = true;
+		if (e->type == ExprType::METHOD_CALL) {
+			auto *m = static_cast<MethodCallExpr *>(e);
+			if ((m->method == "append" || m->method == "insert" || m->method == "add" || m->method == "push") && !m->args.empty() && src(m->args.back())) constTags = true;
+		}
+	};
+	auto scanS = [&](Stmt *st) {
+		if (constTags) return;
+		if (st->type == StmtType::RETURN && src(static_cast<ReturnStmt *>(st)->value)) constTags = true;
+		else if (st->type == StmtType::ASSIGN) {
+			auto *a = static_cast<AssignStmt *>(st);
+			if (a->op == TokenType::ASSIGN && a->target && a->target->type != ExprType::VAR && src(a->value)) constTags = true;
+		} else if (st->type == StmtType::LET) {
+			auto *l = static_cast<LetStmt *>(st);
+			if (l->name.find('.') != std::string::npos && src(l->value)) constTags = true;
+		}
+	};
+	for (Stmt *st : program) {
+		if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, scanS, scanE);
+		else if (st->type == StmtType::CLASS) {
+			auto *cs = static_cast<ClassStmt *>(st);
+			for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+				for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, scanS, scanE);
+		}
+	}
+}
+
 void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 		auto mark = [&](Expr *x) {
 			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) boxedNames.insert(static_cast<VarExpr *>(x)->name);
@@ -1176,7 +1208,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 				} else if (x->type == ExprType::LIST) {
 					for (Expr *a : static_cast<ListExpr *>(x)->elements) {
 						chk(a);
-						if (a->type == ExprType::INDEX && constCell(static_cast<IndexExpr *>(a)->base)) bad(a);
+						if (!constTags && a->type == ExprType::INDEX && constCell(static_cast<IndexExpr *>(a)->base)) bad(a); // D190: with const views the element keeps the const bit
 					}
 				}
 			});

@@ -2875,3 +2875,39 @@ Codes: none added.
 | `scripts/strict_sanitize.py` on the 2 new native tests | clean 2 |
 | `YMM_JOBS=2 scripts/checks_for_change.sh 6d813ac0` | first run found the W0044 side effects above (fixed); strict native all, fuzz (5 x 60), corpus: no new failure; not re-run end to end after the fixes (about 2 hours), the lanes that failed were re-run singly |
 | VM perf | not measured: no VM hot path changed (checker, linter, emitter, `yrun.cpp` fallback only) |
+
+## Native const + flow-aware check (D190)
+
+Branch `fix/const-native` from 2717258d. Build `/tmp/b_F` (2 jobs; the LTO link needs a TMPDIR on the root disk when `/tmp` is full).
+
+### 1. Native const: strict refuses the write, not the storing
+Owner ruling: storing a const list / dict / set / object in a collection (or returning it through a local) stays on the strict native backend; a later write through the collection or alias is `S0026` when the checker sees it and a run-time `ConstError` (the VM's text) otherwise. The D189 refusal in `Emitter::handle()` is gone for everything that is a variable, element or field (it remains for call results, see "left").
+
+| part | what |
+|---|---|
+| runtime (`include/ylang/strict_rt.hpp`) | the const bit is the low pointer bit of `ys::op<T>` (objects) and `ys::Cp<T>` (list / dict cells): per reference, like the VM's `Value::isConst` (the object stays writable through its own name). Copies keep it, `ys::ctag(x)` sets it, `cv()` reads it, `get()` / `->` / `*` / the count operations mask it. `wo` (property store), `wm` / `wmx` (method that changes its receiver), `wcm` / `wci` / `wcv` (element and in-place list method on a cell, an element store into a list held by an object) raise the VM's ConstError with its texts; raw pointers (stack objects) pass through |
+| checker | `gConstSrc` (`include/ylang/strict_types.hpp`): the expressions that are const sources (const name or one that holds a const value, element / field of one, call returning a const parameter, method call on a const receiver whose method returns `self.f`); `gMutCalls`: calls of methods that provably write to `self` with the text and position of the first write (`StrictTc::firstSelfMutation`) |
+| emitter | `computeConstTags`: only a program that stores a const source in a list / dict / field, appends one, or returns one gets `constTags`; then `ctagIf` wraps the store sites (`handle`, list-of-objects literal / append / insert / `l[i] =`, field store, return of a class value) and `wrapW`-style checks go where a write target is built (`guardObj` for `o.f = v`, receiver chains of in-place methods through `WCtx`, `bindCall` receiver of a method in `gMutCalls`). Programs without a const store emit no check and no tag |
+
+Shapes (VM = native, tests): const list variable in a list or dict (`const_native_list`, `const_native_more`), const object in a list (`const_native_obj`), `Stack[T].push(const x)` then a write through the stack (`const_native_more`), object returned through a local (`const_native_local`), a method returning const state of a const receiver (`const_native_state`), an element of a const container (`const_native_state`), const object passed to a function that appends it to a collection, then a write through the collection and a write through the original name (`const_native_more`: the original stays writable, the sharing is visible).
+
+### 2. Flow-aware const check
+`holdsConst` is kept per path (`ConstFlow` in `src/strict_types.cpp`): it forks at `if` / `elif` / `else`, `switch` cases and `try` / `catch`, and joins where the paths meet (const if either path leaves it const; a branch that ends in `return` / `throw` does not reach the join). A loop body is checked again with the marks its own assignments set (`loopConst`), so a mark set later in the body applies to an earlier write on the next iteration; diagnostics are one per position, so the second pass adds only the new ones. A variable rebound to a fresh object inside a branch may be written there (D184 decision 1 is gone). Tests: `ok_const_flow_branch`, `bad_const_flow_join`, `bad_const_flow_loop`.
+
+### 3. strictify: `let const`
+`tools/strictify/strictify.ymm` applies the W0044 warnings that name a `let` local like those that name a parameter (insert `const ` after `let `), same verify step (no checker errors, no W0044 left, output equal). `tests/strictify/cases` (3 `.expected` files now carry `let const`).
+
+### Codes
+None added (E last E0076, S last S0072, W last W0049).
+
+### Decided, owner to review
+1. The const bit is per reference, in the low pointer bit (not a bit in the object or the control block): a per-object bit would make an object const for good when some function stored it through a `const` parameter, and the VM keeps it writable through its other names (`mine.n = 12` after `keep(mine)` in `const_native_more`).
+2. The bit costs one mask per handle access in every native program (not only const ones). Measured (`tests/bench_native/cells_objects.ymm`, list of lists and list of objects, 600k iterations, `perf stat`, same generated C++ compiled with the old and the new header): instructions 46.4M -> 49.4M (+6.5%), cycles:u 25.8-26.1M -> 26.5-27.3M (about +2 to +5%, machine load 60). A cheaper form I could not find: a flag in the cell header is per object, a side table is slower, a separate handle type for const programs breaks the library ABI.
+3. A method that writes to `self` called through a const reference raises at the call site, not inside: the text and position are those of the first write in the method (static scan in source order), but output the method prints before that write is not printed natively (the VM prints it, then raises). Only provable writes count (the checker's `methodMutatesSelf` rules).
+4. Writes to `self` inside a method are not checked (the call site did); an object reached through a field of a const view (`self.child.n = 1`) is not marked.
+5. The result of a method on a receiver that is const only at run time (a tagged handle from a collection) does not inherit the bit; a statically const receiver does.
+6. Left on the old backend (it raises the same ConstError): a call whose result is a const list or element stored in a collection (`d[k] = first(xs)`: the VM shares the very list, the native call returns a copy), a method that returns a list held by the object put in a collection, and the copy of a whole const collection of lists, strings or objects (`let c = constXs`). `const_stored_elem` (book) is the first of these: it is `tests/strict/ok_const_stored_elem` (VM = old backend), not a native test.
+7. Message for a write through a collection whose element was stored with `append(x)` of a `const x` is the VM's `Cannot change property` / `Cannot call mutating method`; the positions are those of the write.
+
+### Book places
+4.x const (a const value stored in a collection keeps its mark: `[zs]`, `items.append(x)`; strict refuses the write, native raises the same ConstError; flow-aware S0026: a name rebound to a fresh object in a branch may be written there, a mark set later in a loop applies to the next iteration), the strictify chapter (locals come out `let const`), appendix on S0026.

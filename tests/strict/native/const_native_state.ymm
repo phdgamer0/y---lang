@@ -1,0 +1,36 @@
+#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(n: int): {
+         let self.n: int = n
+      }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(i: Item): {
+         let self.item: Item = i
+         let self.nums: list[int] = [1, 2]
+      }
+      define function get() -> Item: { return self.item }
+      define function nums_of() -> list[int]: { return self.nums }
+   #protected:
+   #private:
+}
+define function show(const h: Holder) -> None: {
+   let l: list[Item] = [h.get()]
+   try: { l[0].n = 6 } catch ConstError as e do: { println("method result in list:", e.message) }
+   println(h.item.n, h.nums)
+}
+define function main() -> None: {
+   let h := Holder(Item(1))
+   show(h)
+   let const ch: list[Item] = [Item(2)]
+   let items: list[Item] = [ch[0]]
+   try: { items[0].n = 9 } catch ConstError as e do: { println("elem of const list:", e.message) }
+   let const cl: list[list[int]] = [[1], [2]]
+   let rows: list[list[int]] = [cl[1]]
+   try: { rows[0].append(9) } catch ConstError as e do: { println("row of const list:", e.message) }
+   println(ch[0].n, cl)
+}
