@@ -79,7 +79,6 @@ const std::vector<LintInfo> &strictTable() {
 		{"native-size-mismatch", "a literal whose length is not the size of the stack_array it initialises"},
 		{"span-position", "a span[T] anywhere but a parameter type"},
 		{"span-resize", "a function with a span parameter that resizes a list it did not create (directly or through calls)"},
-		{"span-argument", "a span parameter called without `@` / `@const` at the call, or with a slice or a temporary"},
 	};
 	return table;
 }

@@ -18,6 +18,7 @@ std::string nativeElemCpp(TypeP el) {
 
 std::string nativeCpp(TypeP t) {
 	if (isStackArray(t)) return "ys::SA<" + nativeElemCpp(t->args[0]) + ", " + std::to_string(nativeSize(t)) + ">";
+	if (isSpan(t)) return "ys::Span<" + nativeElemCpp(t->args[0]) + ">";
 	unsup("native container " + t->str(), 0, 0);
 }
 

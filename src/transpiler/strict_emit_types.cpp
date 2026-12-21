@@ -279,7 +279,7 @@ std::string cppKey(TypeP t) { return objKey(t) ? "ys::OKey<C_" + t->name + ">" :
 bool objKeyed(TypeP t) { return t && ((t->k == TK::Set && t->args.size() == 1 && objKey(t->args[0])) || (t->k == TK::Dict && t->args.size() == 2 && objKey(t->args[0]))); }
 
 std::string cppT(TypeP t) {
-	if (isStackArray(t)) return nativeCpp(t); // D187
+	if (isStackArray(t) || isSpan(t)) return nativeCpp(t); // D187
 	switch (kindOf(t)) {
 	case K::P: return "std::optional<" + cppT(optInner(t)) + ">";
 	case K::D: return "ys::Dict<" + cppKey(t->args[0]) + ", " + (dictCell(t->args[1]) ? "ys::Cp<" + cppT(t->args[1]) + ">" : cppT(t->args[1])) + ">";

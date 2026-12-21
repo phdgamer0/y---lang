@@ -3,6 +3,7 @@
 #pragma once
 #ifndef YLANG_STRICT_NATIVE_RT_HPP
 #define YLANG_STRICT_NATIVE_RT_HPP
+#include "msvc_compat.hpp" // the GCC builtins used below
 #include <array>
 #include <vector>
 
@@ -35,7 +36,39 @@ template <class T, size_t N> inline T &at_w(SA<T, N> &v, i64 i, int line, int co
 	return v[(size_t)i];
 }
 template <class T, size_t N> inline T &at_w(SA<T, N> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
+// span[T]: a view of a list or a stack_array, only ever a parameter; the checker keeps the viewed list from being resized while the call runs
+template <class T> struct Span {
+	T *p = nullptr;
+	size_t n = 0;
+	Span(std::vector<T> &v) : p(v.data()), n(v.size()) {}
+	Span(const std::vector<T> &v) : p(const_cast<T *>(v.data())), n(v.size()) {} // an @const span: the checker allows no write
+	template <size_t N> Span(SA<T, N> &a) : p(a.data()), n(N) {}
+	template <size_t N> Span(const SA<T, N> &a) : p(const_cast<T *>(a.data())), n(N) {}
+	size_t size() const { return n; }
+	T *begin() const { return p; }
+	T *end() const { return p + n; }
+	T *data() const { return p; }
+	T &operator[](size_t i) const { return p[i]; }
+	operator std::vector<T>() const { return std::vector<T>(p, p + n); }
+};
+template <class T> inline T &at(const Span<T> &v, i64 i, int line, int col) { return v.p[at_idx(i, v.n, line, col)]; }
+template <class T> inline T &at(const Span<T> &v, I i, int line, int col) { return v.p[at_idx_big(i, v.n, line, col)]; }
+template <class T> inline T &atu(const Span<T> &v, i64 i) { return v.p[(size_t)i]; }
+template <class T> inline T &at_w(const Span<T> &v, i64 i, int line, int col) {
+	if (__builtin_expect((uint64_t)i >= (uint64_t)v.n, 0)) {
+		if (i < 0) i += (i64)v.n;
+		if ((uint64_t)i >= (uint64_t)v.n) raise_index_w(line, col);
+	}
+	return v.p[(size_t)i];
+}
+template <class T> inline T &at_w(const Span<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
 namespace fx {
+template <class T> inline std::string fmt_list(const Span<T> &v) {
+	using B = base_t<T>;
+	std::string r = "[";
+	for (size_t i = 0; i < v.n; i++) { if (i) r += ", "; r += fmt<B>((B)v[i]); }
+	return r + "]";
+}
 template <class T, size_t N> inline std::string fmt_list(const SA<T, N> &v) {
 	using B = base_t<T>;
 	std::string r = "[";

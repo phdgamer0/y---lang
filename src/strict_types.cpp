@@ -427,7 +427,11 @@ static std::shared_ptr<FuncInfo> makeInfo(StrictTc &ck, FuncStmt *f, const std::
 	for (auto &p : f->params) {
 		ParamInfo pi;
 		pi.name = p.name;
+		ck.allowSpan = true;
 		pi.type = p.spec || p.written ? ck.resolveSpec(p.spec.get(), p.type, true, p.line, p.col, "parameter '" + p.name + "' of '" + f->name + "'") : tInvalid();
+		ck.allowSpan = false;
+		if (isSpan(pi.type) && p.mode != CopyMode::REF)
+			ck.err("span-position", "the span parameter '" + p.name + "' must be written with the reference mark: `@" + p.name + ": span[T]` (elements writable) or `@const " + p.name + ": span[T]` (read only)", p.line, p.col, p.name, "a view is a reference");
 		pi.hasDefault = p.defaultValue != nullptr;
 		pi.variadic = p.isVariadic;
 		pi.kwargs = p.isKwargs;
@@ -1706,6 +1710,8 @@ void StrictTc::checkAssign(AssignStmt *a) {
 		if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
 			if ((vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global) && vi->type)
 				target = vi->type; // the declared type, not the narrowed one
+	if (isSpan(target) && a->target && a->target->type == ExprType::VAR)
+		err("span-resize", "a span parameter cannot be assigned: it is a view of the caller's list (change its elements, not the view)", a->target->line, a->target->col, "", "span");
 	std::string cw;
 	if (a->target && isConstTarget(a->target, &cw)) {
 		const bool held = lastConstHeld;
@@ -2684,6 +2690,7 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			inImported = false;
 		}
 	}
+	spanResizeCheck(prog);
 	if (!importedMsg.empty()) {
 		const GenericDecl *gd = gen::decl(importedWhat);
 		err("generic-unsupported", "the generic '" + importedWhat + "' imported from \"" + (gd ? gd->importPath : std::string()) + "\" does not check in this file: " + importedMsg, gd ? gd->importLine : 1, gd ? gd->importCol : 1, importedWhat, "imported generic")

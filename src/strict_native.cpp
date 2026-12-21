@@ -66,8 +66,13 @@ static long long elemBytes(TypeP t) {
 // ---- the types
 TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::string &what) {
 	const std::string &kind = s->nativeKind;
-	if (kind != "stack_array") { // not built yet: the parser knows the names, the VM and the native backend do not
-		err("unsupported-in-strict", kind + " is not built yet (version 1 of the native types has stack_array)", line, col, kind, "not built yet");
+	if (kind != "stack_array" && kind != "span") { // not built yet: the parser knows the names, the VM and the native backend do not
+		err("unsupported-in-strict", kind + " is not built yet (version 1 of the native types has stack_array and span)", line, col, kind, "not built yet");
+		return tInvalid();
+	}
+	if (kind == "span" && !allowSpan) {
+		err("span-position", "a span[T] is only a parameter type: it is a view that cannot outlive the call", line, col, kind, "in the type of " + what)
+			.helps.push_back("write it as a parameter: `define function f(@const xs: span[int]) -> int`; a local copy is a list[T] or a stack_array[T, N]");
 		return tInvalid();
 	}
 	auto elemOk = [&](TypeP e) {
@@ -399,7 +404,7 @@ TypeP StrictTc::orderedMethod(MethodCallExpr *m, TypeP recv) {
 
 // ---- span: the callee side of the resize-free rule (design 6.4)
 // A function with a span parameter must not resize a list it did not create, transitively. The first resizing call found is reported.
-static const char *const kResizing[] = {"append", "pop", "insert", "extend", "clear", "remove", "resize", "reserve", "shuffle", "rotate", "unique", "remove_all", "remove_if", "retain", "dedup", "compact", "insert_sorted", "repeat", "intersperse", "interleave", "MaxHeapify", "MinHeapify", "MaxHeapPop", "MinHeapPop", "MaxHeapPush", "MinHeapPush", "sort_by"};
+static const char *const kResizing[] = {"append", "pop", "insert", "extend", "clear", "remove", "resize", "reserve", "shuffle", "rotate", "unique", "remove_all", "remove_if", "retain", "dedup", "compact", "insert_sorted", "repeat", "intersperse", "interleave", "MaxHeapify", "MinHeapify", "MaxHeapPop", "MinHeapPop", "MaxHeapPush", "MinHeapPush"};
 bool strictIsResizingMethod(const std::string &n) {
 	for (auto *r : kResizing)
 		if (n == r)

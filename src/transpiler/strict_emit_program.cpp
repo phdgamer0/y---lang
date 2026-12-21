@@ -1467,6 +1467,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 			if (!lt) unsup("variadic parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 			return cppT(lt) + " v_" + p.name; // the callee owns a copy of the arguments
 		}
+		if (isSpan(p.sty)) return nativeCpp(p.sty) + " v_" + p.name; // D187: a view (pointer and length), passed by value
 		std::string t = cppK(k, p.sty);
 		bool boxed = isCellKind(k) && boxedNames.count(p.name);
 		if (p.mode == CopyMode::DEEP && k == K::G && deepScalarList(p.sty) && !boxed && !capBoxParam(p)) { /* 8D: the callee copies the cells at the top of its body (prologue) */ }

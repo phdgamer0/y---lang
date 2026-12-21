@@ -239,6 +239,9 @@ struct StrictTc {
 	TypeP stackMethod(MethodCallExpr *m, TypeP recv);
 	TypeP bitsetMethod(MethodCallExpr *m, TypeP recv);
 	TypeP orderedMethod(MethodCallExpr *m, TypeP recv);
+	TypeP spanMethod(MethodCallExpr *m, TypeP recv);
+	bool allowSpan = false; // while the parameter types of a function are resolved: the only place a span[T] may be written
+	void spanResizeCheck(const std::vector<Stmt *> &prog); // the resize-free rule of span (docs/native-types.md)
 	TypeP setLit(SetExpr *e, TypeP expected);
 	TypeP dictLit(DictExpr *e, TypeP expected);
 	TypeP tupleLit(TupleExpr *e, TypeP expected);

@@ -793,18 +793,6 @@ ymm says: 'f' has a span parameter, so it must not resize a list it does not own
 How to fix:
 Split it in two: one function that takes the span, one that appends.
 )TXT"},
-		{"span-argument", R"TXT(A span parameter is a reference, so the call writes the reference mark: `f(@xs)` for `@xs: span[T]`, `f(@const xs)` for `@const xs: span[T]`. The argument is a list[T] or a stack_array[T, N] variable (or a span parameter being passed on), not a temporary and not a slice.
-
-Example:
-    #mode=strict
-    define function total(@const xs: span[int]) -> int: { return 0 }
-    define function main() -> None: { println(total([1, 2, 3])) }
-
-ymm says: the argument of a span parameter must be a variable
-
-How to fix:
-Store the list in a variable first and pass `@const xs`.
-)TXT"},
 		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. Generic functions and methods may be overloaded when the VM can tell the overloads apart (different numbers of parameters, or parameters of different kinds: list, dict, str, number, class). They do not have: an overload the VM could not tell apart from a generic (`f[T](x: T)` next to `f(x: str)`), a generic class defined twice, a generic nested function, one function value for several generic functions, an imported generic whose body needs a name only its module has.
 
 Example:
