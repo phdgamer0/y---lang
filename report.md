@@ -2911,3 +2911,23 @@ None added (E last E0076, S last S0072, W last W0049).
 
 ### Book places
 4.x const (a const value stored in a collection keeps its mark: `[zs]`, `items.append(x)`; strict refuses the write, native raises the same ConstError; flow-aware S0026: a name rebound to a fresh object in a branch may be written there, a mark set later in a loop applies to the next iteration), the strictify chapter (locals come out `let const`), appendix on S0026.
+
+### Checks (build `/tmp/b_F`, release flags, 2 jobs; `YMM_JOBS=2 scripts/checks_for_change.sh 2717258d`, all rc 0)
+| check | result |
+|---|---|
+| `tests/run.sh` | 379 passed, 0 failed |
+| `tests/strict/run.sh` | 328 passed, 0 failed (new: `ok_const_flow_branch`, `bad_const_flow_join`, `bad_const_flow_loop`, `ok_const_stored_elem`) |
+| `tests/strict/native/run.sh` | all programs pass (new: `const_native_list`, `const_native_obj`, `const_native_local`, `const_native_more`, `const_native_state`; VM = native, strict-native required) |
+| `tests/strictify/run.sh` | 18 of 18 (3 `.expected` files carry `let const`) |
+| `tests/strictify/corpus.py -j 2` | 2562 rows, 2498 pass = 97.5% (unchanged); 64 failures are the same classes as before (checker S0017 / S0004 / S0023, 12 output differs, 1 tool timeout) |
+| `tests/concurrency/run.sh` | 59 passed; native lane 47 same, 0 differ, 7 refused |
+| `scripts/strict_examples_check.py -j 2 --all` | 4041 rows, 0 verification failures |
+| `scripts/strict_manifest_native.py` | 4041 rows, changed 0, native yes 2553, problems 0: no row flipped to native (no manifest row was refused for a const value) |
+| `scripts/strict_native_all.py` | 2553 programs, 2491 pass; the others as before (1 compiler timeout `ch01/p5/l3`, 3 schedule-dependent `ch17`, 2 VM skips, 37 read stdin) |
+| fuzz (5 modes x 60, seed 4242) | 300 pass, 0 differ |
+| corpus (`transpile_check.py`, old transpiler) | 3992 pass, 65 unsupported, 12 runtime_diff, 95 vm_skip, 1 compiler timeout (counts differ from D187: the example set grew) |
+| `scripts/strict_sanitize.py` (ASan + UBSan) | the 5 new native programs: clean |
+| VM perf | not measured: `src/vm.cpp`, `compiler.cpp`, `interpreter.cpp`, `objects.cpp`, `methods.cpp` and `objects.hpp` are unchanged (`git diff` empty), the VM has its own flag |
+| native perf (instructions:u of the same generated C++ compiled against the old and the new `strict_rt.hpp`, `-O3`) | after `cvt<T>` gating of `op` (programs without a const store pay no handle mask): object programs 1.000 (`object_tree` 71.9M -> 71.9M, `linked_list` 118.9M -> 118.9M, `method_calls` 54.6M, `state_machine` 15.0M, `list_build_sum` 32.1M all equal); cell programs (`Cp` is masked in every program: the library shares the type): `matrix_nested` 69.0M -> 72.4M (+5.1%), `list_tuples` 105.3M -> 109.5M (+4.0%), `particles` +3.8%, `dict_lists` +1.8%, `string_list` +1.4%, `cells_objects` (new, `tests/bench_native`) 46.4M -> 47.0M (+1.3%). Cycles are less (a few percent on the cells kernel, machine load 60, wall time not usable) |
+
+Perf decision: the const bit of a list or dict cell (`ys::Cp`) costs one mask per cell access in every native program, about 1 to 5% instructions on programs that are all cell traffic. Not gated: `Cp<std::vector<..>>` types are instantiated by the shared library too, so a program-only variant would break the ABI. Object handles are gated per class (`ys::cvt<C_X>`, emitted when the program stores or returns a const value). If the owner wants the cell cost gone, the alternative is a const flag per list in a side bitmap (loses `let t := outer[0]` const views).
