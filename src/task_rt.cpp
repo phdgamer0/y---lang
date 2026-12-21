@@ -48,6 +48,7 @@ using pollfd = WSAPOLLFD;
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <condition_variable>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -246,6 +247,13 @@ struct Shared {
 	bool threads_cfg = false;     // the program uses Thread.start: it gets OS threads (and the scheduler lock is on whatever the worker count)
 	std::vector<Sched *> solo_free; // finished Thread.start workers, reused (their stack pools stay)
 	std::atomic<int> solos{0};      // Thread.start workers whose thread has not finished
+	// The pool's threads (workers 1 .. n-1) are not started with run(): a program that is over in a few ms never pays for 11 threads. The first spawn arms a watchdog thread that starts them once
+	// an unstarted task could be old enough to steal (steal age), and kick_idle() starts them earlier when it finds such a task at a preemption turn.
+	bool pool_pending = false, wd_armed = false, wd_stop = false;
+	std::vector<std::thread> pool_thr;
+	std::thread wd;
+	std::mutex wd_mu;
+	std::condition_variable wd_cv;
 };
 Shared G;
 Sched g_main0;
@@ -981,10 +989,13 @@ Task *steal() {
 
 // The running worker has a task that waited unstarted for steal_age_ns() at the front of its queue: wake an idle worker to take it (lock held). Called at a preemption turn and before a switch-in,
 // so a worker that is busy with one task still hands out the rest of a batch; a batch of tiny tasks finishes before it is old enough.
+void start_pool_threads();
+void arm_watchdog();
 void kick_idle() {
 	if (W->runq.empty() || !steal_worth_it()) return;
 	Task *f = W->runq.front();
 	if (f->started || coarse_now() - f->born < steal_age_ns()) return;
+	if (G.pool_pending) { start_pool_threads(); return; } // the new workers look for work as soon as they run
 	for (Sched *o : G.workers)
 		if (o != W && !o->busy && !o->solo) { nudge(o); return; }
 }
@@ -1382,6 +1393,7 @@ static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool
 	home->live++;
 	live_add(1);
 	W->st.spawned++;
+	if (G.pool_pending && !G.wd_armed) arm_watchdog();
 	t->state = READY;
 	queue_push(home, t); // not make_ready: a new task goes to the shared queue at once (the lock is held), where an idle worker can see it
 	if (g_mt) t->born = coarse_now();
@@ -1413,6 +1425,24 @@ void worker_thread(Sched *w) {
 #ifdef YS_CTX_FIBER
 	ConvertFiberToThread();
 #endif
+}
+void start_pool_threads() { // the scheduler lock is held; workers [1, nworkers) are the pool
+	G.pool_pending = false;
+	for (int i = 1; i < G.nworkers; i++) G.pool_thr.emplace_back(worker_thread, G.workers[(size_t)i]);
+}
+void watchdog_main() {
+	{
+		std::unique_lock<std::mutex> lk(G.wd_mu);
+		G.wd_cv.wait_for(lk, std::chrono::nanoseconds(steal_age_ns() + 2000000), [] { return G.wd_stop; });
+		if (G.wd_stop) return;
+	}
+	lock_mu(); // this thread is no worker: the lock is all it takes
+	if (G.pool_pending && G.running && G.live.load(std::memory_order_relaxed) > 0) start_pool_threads();
+	unlock_mu();
+}
+void arm_watchdog() { // the scheduler lock is held
+	G.wd_armed = true;
+	G.wd = std::thread(watchdog_main);
 }
 } // namespace
 void set_thread_init_hook(void (*h)()) { g_thread_init = h; }
@@ -1467,7 +1497,6 @@ void run(std::function<void()> root) {
 	G.workers.assign(1, &g_main0);
 	g_main0.id = 0;
 	std::exception_ptr exc;
-	std::vector<std::thread> threads;
 	{
 		pool_init();
 		Handle h = spawn([&] {
@@ -1485,10 +1514,18 @@ void run(std::function<void()> root) {
 		while ((int)extra.size() < n - 1) { extra.push_back(std::make_unique<Sched>()); extra.back()->id = (int)extra.size(); }
 		for (int i = 0; i < n - 1; i++) G.workers.push_back(extra[(size_t)i].get());
 		if (n > 1 || (G.threads_cfg && !G.det)) g_mt = true; // Thread.start threads need the locks even when the pool is one worker
-		if (n > 1)
-			for (int i = 1; i < n; i++) threads.emplace_back(worker_thread, G.workers[(size_t)i]);
+		G.pool_pending = n > 1; // the threads start when a task could be old enough to be stolen (watchdog_main, kick_idle)
+		G.wd_armed = G.wd_stop = false;
 		loop();
-		for (auto &th : threads) th.join();
+		{
+			std::lock_guard<std::mutex> lk(G.wd_mu);
+			G.wd_stop = true;
+		}
+		G.wd_cv.notify_all();
+		if (G.wd.joinable()) G.wd.join();
+		for (auto &th : G.pool_thr) th.join(); // (started by the watchdog or kick_idle; nothing starts them any more)
+		G.pool_thr.clear();
+		G.pool_pending = false;
 		while (G.solos.load(std::memory_order_acquire) > 0) std::this_thread::yield(); // a thread that is still in its body (a long C call): every task is done, so it ends soon
 		for (auto &s : solo_store()) if (s->thr.joinable()) s->thr.join();
 		g_mt = false;
