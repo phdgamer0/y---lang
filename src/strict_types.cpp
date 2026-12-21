@@ -741,7 +741,8 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	auto it = modules.find(path);
 	if (it != modules.end())
 		return it->second;
-	std::string dir = file.find('/') == std::string::npos ? "" : file.substr(0, file.rfind('/') + 1);
+	size_t dirEnd = file.find_last_of("/\\"); // Windows paths use a backslash
+	std::string dir = dirEnd == std::string::npos ? "" : file.substr(0, dirEnd + 1);
 	std::string full = path.size() && path[0] == '/' ? path : dir + path;
 	if (auto g = gModulesByFile.find(full); g != gModulesByFile.end()) { // one module object per file: every importer sees the same declarations (the native backend emits it once)
 		modules[path] = g->second;

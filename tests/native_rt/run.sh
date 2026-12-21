@@ -49,7 +49,7 @@ $cxx $flags -Iinclude/ylang -c src/task_rt.cpp -o "$out/task_rt_$mode.o" &&
 	$cxx $flags -Iinclude/ylang tests/native_rt/test_native_rt.cpp "$out/task_rt_$mode.o" $ctxo -o "$exe" $libs || { echo "build failed"; exit 1; }
 explicit=$#
 tests=("$@")
-[ ${#tests[@]} -eq 0 ] && tests=($("$exe" list))
+[ ${#tests[@]} -eq 0 ] && tests=($("$exe" list | tr -d "\r"))
 if [ "$mode" = tsan ] || [ $win = 1 ]; then # the two stress tests map 100k+ tasks: TSan's shadow memory and bigger frames do not fit the 64 KB task stacks / address space
 	keep=(); for t in "${tests[@]}"; do case "$t" in throughput|memory) echo "skip $t (tsan)";; *) keep+=("$t");; esac; done; tests=("${keep[@]}")
 fi
@@ -63,7 +63,7 @@ if [ $explicit -eq 0 ]; then
 	$cxx $flags -Iinclude -Iinclude/ylang -c tests/native_rt/test_strict_tk.cpp -o "$out/stk_test_$mode.o" &&
 		$cxx $flags -Iinclude -Iinclude/ylang -c src/strict_task_rt.cpp -o "$out/stk_rt_$mode.o" &&
 		$cxx $flags "$out/stk_test_$mode.o" "$out/stk_rt_$mode.o" "$out/task_rt_$mode.o" $ctxo -o "$sexe" $libs || { echo "strict test build failed"; exit 1; }
-	for t in $("$sexe" list); do
+	for t in $("$sexe" list | tr -d "\r"); do
 		if ! timeout 120 "$sexe" "$t"; then echo "FAILED: strict $t"; bad=1; fi
 	done
 fi

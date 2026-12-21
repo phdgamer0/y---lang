@@ -16,7 +16,12 @@ flag="--expected --strict"
 fail=0
 log="$(mktemp)"
 cd "$here"
+# Windows: programs the native backend cannot take there. task_map_parallel, thread_os_ffi_overlap: native tasks need Linux x86-64 / macOS (the backend reports VM-only);
+# native_methods_all_types: the cl.exe build has no __int128, so no range proofs (strict_range.hpp) and `fill(k * 2)` may overflow
+winskip=""
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) winskip=" task_map_parallel thread_os_ffi_overlap native_methods_all_types " ;; esac
 for f in *.ymm; do
+	case "$winskip" in *" ${f%.ymm} "*) continue ;; esac
 	rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
 	if [ "$rep" != "strict-native: yes" ]; then echo "FAIL native/${f%.ymm}: not on the native backend ($rep)"; fail=$((fail + 1)); fi
 done

@@ -10,6 +10,6 @@ define function main() -> None: {
    println(Regex.replace_with("\\d+", "a1b22", define lambda function(g): { return "<" + g[0] + ">" }))
    println(Regex.escape("a.b*c"), Regex.find_iter("(a)(b)?", "ab a"))
    println(Regex.match("(?i)abc", "ABC"))
-   println(Os.Exists("/tmp"), Os.Exists("/tmp/nonexist_zz"))
+   println(Os.Exists("."), Os.Exists("/tmp/nonexist_zz"))
    Os.Remove("/tmp/nonexist_zz", true)
 }
