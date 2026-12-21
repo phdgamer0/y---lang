@@ -110,6 +110,7 @@ bool hasOpKnown(const std::string &name); // generics 4: an operator method a `h
 const char *opText(TokenType op); // the operator as written (generics 4 messages)
 struct StrictTc {
 	std::vector<Diagnostic> out;
+	std::vector<Diagnostic> warns; // warnings of the typed pass (W0049): not errors, returned through StrictOptions::warnings
 	std::string file;
 	std::map<std::string, std::shared_ptr<ClassData>> classes;
 	std::map<std::string, std::vector<std::shared_ptr<FuncInfo>>> funcs;

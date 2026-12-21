@@ -211,6 +211,25 @@ bool StrictTc::concStatic(MethodCallExpr *m, TypeP *out) {
 	TypeP r = sigCall("@Task", m->method, "Task." + m->method, m->args, nullptr, m, &found, Resolved::ModuleFunction, "Task", false);
 	if (!found)
 		err("no-signature", "'Task." + m->method + "' has no strict signature", m->line, m->col, m->method, "no signature");
+	else if (!quiet && !inImported && !m->args.empty()) { // W0049: items that are not a let const and hold more than numbers or strings are deep-copied once
+		Expr *it = m->args[0];
+		TypeP t = it->sty;
+		std::function<bool(TypeP)> plain = [&](TypeP e) { return !e || e->k == TK::Invalid || e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || e->k == TK::Str || e->k == TK::None; };
+		bool heavy = t && (t->k == TK::List || t->k == TK::Set || t->k == TK::Vector || t->k == TK::Dict) && std::any_of(t->args.begin(), t->args.end(), [&](TypeP a) { return !plain(a); });
+		VarInfo *vi = it->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(it)->name) : nullptr;
+		bool shared = it->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(it)->mode == CopyMode::REF;
+		if (heavy && !shared && !(vi && vi->isConst)) {
+			Diagnostic d;
+			d.severity = Severity::Warning;
+			d.kind = "copied-task-items";
+			d.title = "'items' is deeply copied for Task." + m->method + ": the tasks get their own copy of every element";
+			d.line = it->line;
+			d.col = it->col;
+			d.label = t->str();
+			d.helps.push_back("declare it `let const` to share it without a copy");
+			warns.push_back(d);
+		}
+	}
 	*out = r;
 	return true;
 }

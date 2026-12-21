@@ -2479,6 +2479,21 @@ parameter by reference (`define function add_item(@items, x)` and call `add_item
 data in a field of an object. The lint is silent when the name is used in any other way (read, returned,
 stored, passed on, captured), so a parameter used as scratch space is not reported.
 )TXT"},
+		{"copied-task-items", R"TXT(Task.each, Task.map and Task.fold run their function on helper tasks. A task owns its data, so the
+list, set or dict given as `items` is deep-copied once for the helpers, unless it is a `let const` value, which they
+share. A list of numbers or strings is cheap to copy; a list of lists or of objects is copied element by element.
+The warning appears only in strict files, only when the elements are not plain numbers, strings or booleans.
+
+Example:
+    let rows: list[list[int]] = load()
+    let sums := Task.map(rows, lambda(const r: list[int]) -> int: { return sum(r) })
+
+ymm says: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+
+How to fix:
+Declare the collection `let const rows` and pass it as it is: the helpers read the same data and nothing is copied.
+If the copy is what you want, keep the code: the warning changes nothing at run time.
+)TXT"},
 		{"shadowed-builtin", R"TXT(A declaration (variable, parameter, function, class or global) has the name of a
 built-in function or class, such as list, length, string or max. While it exists, calls
 to the built-in reach your value instead, and `list(...)` fails with an error about

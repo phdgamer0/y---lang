@@ -2629,6 +2629,8 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		if (opts.dumpOut)
 			*opts.dumpOut = ck.renderDump();
 		for (auto &d : ck.out) result.push_back(d);
+		if (opts.warnings)
+			for (auto &d : ck.warns) opts.warnings->push_back(d);
 		break;
 	}
 	if (opts.monoOut)

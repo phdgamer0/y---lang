@@ -1,0 +1,17 @@
+#mode=strict
+~ W0049 copied-task-items: items that are not a let const and hold lists or objects are deep-copied for Task.each/map/fold
+define function total(const xs: list[int]) -> int: {
+   let s := 0
+   for const x in xs do: { s += x }
+   return s
+}
+define function main() -> None: {
+   let rows: list[list[int]] = [[1, 2], [3, 4], [5]]
+   let const sums := Task.map(rows, define lambda function<<>>(const r: list[int]) -> int: { return total(r) })
+   println(sums)
+   let const shared: list[list[int]] = [[1, 2], [3, 4]]
+   let const sums2 := Task.map(shared, define lambda function<<>>(const r: list[int]) -> int: { return total(r) })
+   println(sums2)
+   let flat: list[int] = [1, 2, 3]
+   println(Task.map(flat, define lambda function<<>>(x: int) -> int: { return x * x }))
+}

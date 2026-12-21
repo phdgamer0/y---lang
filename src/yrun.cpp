@@ -847,7 +847,11 @@ int main(int argc, char *argv[]) {
 				sopts.dumpOut = &typeDump;
 			}
 			capchk::desugarNestedCaptures(program, true); // nested `define function f<<...>>` becomes a local closure value
+			std::vector<Diagnostic> strictWarnings;
+			sopts.warnings = &strictWarnings;
 			auto strictErrors = strictCheckAll(program, sopts);
+			for (auto &w : strictWarnings)
+				diags.push_back(std::move(w)); // typed warnings (W0049): shown with the lints, never stop the run
 			if (dumpTypes) {
 				std::cout << typeDump;
 				if (strictErrors.empty())
@@ -1111,6 +1115,9 @@ int main(int argc, char *argv[]) {
 				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
 				std::vector<std::string> cmd = {cxx ? cxx : "c++", "-std=c++17", "-O3", "-w", "-fPIE", "-ffp-contract=off", "-DYLANG_NO_HEAVY_INCLUDES", "-I" + (instInc / "ylang").string(), "-I" + instInc.string(),
 					outCpp.string(), "-o", outBinPath.string(), "-pthread"};
+#ifdef YS_WIN_FIBERS
+				cmd.push_back("-DYS_WIN_FIBERS"); // the same task backend as this ymm (include/ylang/task_platform.hpp)
+#endif
 #if defined(__linux__)
 				for (const char *f : {"-no-pie", "-rdynamic"}) cmd.push_back(f);
 #endif
