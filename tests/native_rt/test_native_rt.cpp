@@ -106,7 +106,7 @@ static void t_memory() {
 static void t_pingpong() {
 	const int n = 200000;
 	ys::Channel<int> a(1), b(1);
-	long sum = 0;
+	long long sum = 0;
 	double dt = 0;
 	ys::run([&] {
 		auto h = ys::spawn([&] { for (int i = 0; i < n; i++) b.send(a.recv() + 1); });
@@ -118,7 +118,7 @@ static void t_pingpong() {
 		h.join();
 		dt = secs() - t0;
 	});
-	CHECK(sum == (long)n * (n - 1) / 2 + n);
+	CHECK(sum == (long long)n * (n - 1) / 2 + n);
 	printf("  ping-pong over channels: %.0f ns per round trip\n", dt / n * 1e9);
 }
 
