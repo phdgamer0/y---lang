@@ -684,7 +684,7 @@ ymm says: the size of stack_array must be a constant integer >= 1
 How to fix:
 Write `let const N: int = 4` and `stack_array[int, N]`, or use a list[int] when the size is only known at run time.
 )TXT"},
-		{"native-element", R"TXT(stack_array and span hold plain numbers: int, float, bool, int8 .. uint64, float32, float64. An ordered_map holds int, float, bool, str or fixed-width values and has keys with a total order. Strings, lists, objects and other collections are handle types (the VM shares them), which a block of inline storage cannot hold.
+		{"native-element", R"TXT(stack_array and span hold plain numbers: int, float, bool, int8 .. uint64, float32, float64. An ordered_map holds int, float, bool or str values (version 1) and has keys with a total order. Strings, lists, objects and other collections are handle types (the VM shares them), which a block of inline storage cannot hold.
 
 Example:
     #mode=strict
@@ -695,7 +695,7 @@ ymm says: stack_array holds numbers and bool, not str
 How to fix:
 Use list[str] for strings, or a class with fields for a record.
 )TXT"},
-		{"native-index", R"TXT(An index that is a constant (a literal, or a `let const` name) and lies outside a stack_array or a bitset would raise IndexError every time it runs, so strict mode reports it before the program runs. Negative indexes count from the end (-N .. -1) for a stack_array; a bitset index is 0 .. N-1.
+		{"native-index", R"TXT(An index that is a constant (a literal, or a `let const` name) and lies outside a stack_array or a bitset would raise IndexError every time it runs, so strict mode reports it before the program runs. Negative indexes count from the end (-N .. -1), for a stack_array and a bitset alike.
 
 Example:
     #mode=strict
@@ -736,18 +736,18 @@ ymm says: stack_array[int, 100000] is 800000 bytes: a local variable may hold at
 How to fix:
 Use a list[int] (it lives on the heap), or make the array a global.
 )TXT"},
-		{"native-key", R"TXT(An ordered_map keeps its keys sorted, so a key type needs a total order: int, float (a nan key raises ValueError), bool, str or a fixed-width number. A tuple does not qualify: y-- compares tuples by their first element only, so two different tuples can be equal keys.
+		{"native-key", R"TXT(An ordered_map keeps its keys sorted, so a key type needs a total order: int, float (a nan key raises ValueError) or str. A tuple does not qualify: y-- compares tuples by their first element only, so two different tuples can be equal keys.
 
 Example:
     #mode=strict
-    let m: ordered_map[tuple[int, int], int] = {}
+    let m: ordered_map[tuple[int, int], int] = ordered_map[tuple[int, int], int]()
 
 ymm says: an ordered_map key needs a total order
 
 How to fix:
 Use dict[tuple[int, int], int] (it hashes) or a str key.
 )TXT"},
-		{"native-collection", R"TXT(Putting a variable in a list, set, dict or tuple shares it (owner's rule), which for a stack_array or bitset would need one heap cell per element and lose the point of the type (inline storage). Version 1 keeps them out of collections.
+		{"native-collection", R"TXT(Putting a variable in a list, set, dict or tuple shares it (owner's rule), which for a stack_array, bitset or ordered_map would need one heap cell per element and lose the point of the type (inline storage). Version 1 keeps them out of collections.
 
 Example:
     #mode=strict
@@ -758,7 +758,7 @@ ymm says: a stack_array[int, 3] cannot be an element of a collection
 How to fix:
 Use a class with the fields, one flat list[int] indexed 3 * i + k, or a stack_array of plain numbers of a constant size.
 )TXT"},
-		{"native-size-mismatch", R"TXT(A stack_array holds exactly N elements, and a list literal or `[v] * N` written where one is wanted must have N.
+		{"native-size-mismatch", R"TXT(A stack_array holds exactly N elements, and a list literal or `[v] * N` written where one is wanted must have N. The operators && || ^^ and === !== of two bitsets need the same N as well (a bitset[8] and a bitset[16] are different types).
 
 Example:
     #mode=strict

@@ -114,8 +114,8 @@ template <size_t N> inline BS<N> bs_not(const BS<N> &a) { BS<N> r; r.b = ~a.b; r
 [[noreturn]] __attribute__((cold)) void raise_bitset_shift(int line, int col); // ValueError "BitSet: negative shift"
 template <size_t N> inline BS<N> bs_shl(const BS<N> &a, i64 k, int line, int col) { if (k < 0) raise_bitset_shift(line, col); BS<N> r; if ((uint64_t)k < N) r.b = a.b << (size_t)k; return r; }
 template <size_t N> inline BS<N> bs_shr(const BS<N> &a, i64 k, int line, int col) { if (k < 0) raise_bitset_shift(line, col); BS<N> r; if ((uint64_t)k < N) r.b = a.b >> (size_t)k; return r; }
-template <size_t N> inline void bs_set(BS<N> &a, i64 i, bool v, int line, int col) { a.b.set(bs_idx<N>(i, line, col), v); }
-template <size_t N> inline void bs_flip(BS<N> &a, i64 i, int line, int col) { a.b.flip(bs_idx<N>(i, line, col)); }
+template <size_t N, class Ix> inline void bs_set(BS<N> &a, Ix i, bool v, int line, int col) { a.b.set(bs_idx<N>(i, line, col), v); }
+template <size_t N, class Ix> inline void bs_flip(BS<N> &a, Ix i, int line, int col) { a.b.flip(bs_idx<N>(i, line, col)); }
 [[noreturn]] __attribute__((cold)) void raise_bitset_fit(unsigned long long v, size_t n, int line, int col); // OverflowError "BitSet: v does not fit n bits"
 template <size_t N> inline BS<N> bs_from(unsigned long long v, int line, int col) { if (N < 64 && (v >> N) != 0) raise_bitset_fit(v, N, line, col); return BS<N>(v); }
 template <size_t N> inline std::string fmt_bs(const BS<N> &v) { return "0b" + v.b.to_string(); }

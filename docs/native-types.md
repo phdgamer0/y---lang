@@ -1,6 +1,6 @@
 # Native container types (strict mode)
 
-Status (D187): **`stack_array[T, N]` and `span[T]` are built** (parser, checker, VM, native). `bitset[N]` and `ordered_map[K, V]` are parsed and refused by the checker with "not built yet"; see "What is left" at the end. The design is `docs/strict-native-types-design.md` (sections 5 to 7); this page says what exists and how it behaves.
+Status (D187): **all four types are built** (parser, checker, VM, native): `stack_array[T, N]`, `span[T]`, `bitset[N]`, `ordered_map[K, V]`; see "What is left" at the end. The design is `docs/strict-native-types-design.md` (sections 5 to 7); this page says what exists and how it behaves.
 
 These types exist **only in `#mode=strict` files**. In a dynamic file the parser says `'stack_array' is a native container type: it needs a '#mode=strict' file`. Dynamic code has the library classes of `docs/collections-2.md` (`Collections.FixedArray`, `BitSet`, `OrderedMap`), which stay as they are.
 
@@ -79,14 +79,67 @@ define function main() -> None: {
 * **VM and native**: the VM passes the list itself (a span parameter is a reference parameter of a list), so a write through the span changes the caller's list; natively `ys::Span<T>` is a pointer and a length into the list's (or the array's) storage. The rule above is what makes the two the same: the viewed list cannot change length while the call runs.
 * **Not built**: the slice argument `@xs[a:b]` (the VM copies a slice, so a view of one would not alias; refused until the VM has views), `s.sub(a, b)`, `for @x in s`.
 
+## bitset[N]
+
+A fixed set of N bits, `1/8` byte per bit, copied when it is assigned, passed by value or returned. Natively a `std::bitset<N>`; on the VM the library class `Collections.NativeBitSet` (a `BitSet` that copies on every binding).
+
+```ymm
+#mode=strict
+let const N: int = 16
+define function main() -> None: {
+   let a: bitset[N] = bitset[N]()                 ~ all zero
+   a[3] = true
+   a.set(5)
+   a.flip(5)
+   let b: bitset[N] = a                            ~ a copy
+   b.flip_all()
+   println(a, b, a && b, a || b, a ^^ b, !!a, a << 2, a >> 1)   ~ printed as 0b0000000000001000 (bit 0 is the rightmost digit)
+   println(a.count(), a.any(), a.none(), a.all(), a === b, bitset[8].from_uint64(170).to_uint64())
+}
+```
+
+* **Size**: as for `stack_array` (S0063 / S0067): an integer literal or a `let const` name, at least 1, at most 16 MiB (a local variable at most 64 KiB, `bitset[524288]`).
+* **Construction**: `bitset[N]()` (all zero) and `bitset[N].from_uint64(x)` (the bits of the `uint64` x; a bit at or above N is `OverflowError`). Any other argument is a syntax error.
+* **Index**: `b[i]` (a bool), `b[i] = v` (v must be a bool); a negative index counts from the end; a constant index outside `-N .. N-1` is S0065, any other bad index raises `IndexError: BitSet index out of range` (the library class's text).
+* **Operators**: `&& || ^^` between two bitsets of the same N (a different N is S0070), `!!b`, `b << k`, `b >> k` (logical: bits shifted out are dropped, a negative count is `ValueError`), `===` and `!==`; and the compound `&&= ||= ^^= <<= >>=`. `+ * < ==` and slices are S0066. A bitset is not a `list[bool]` (S0017) and not an element of a collection (S0069).
+* **Methods**: `set(i) reset(i) flip(i)` (an index outside the set: S0065 for a constant, else `IndexError`), `flip_all()`, `count()`, `any() all() none()`, `copy()`, `to_uint64()` (N at most 64: S0066 otherwise), `from_uint64(x)`.
+* **Also**: `length(b)` is N, `for bit in b` runs over bits 0 .. N-1, `string(b)` and f-strings give the `0b...` text. `typeof(b)` is not specified (the VM says `instance`).
+* **Speed**: `tests/bench_native/bitset.ymm`, a sieve to 1 000 000 and 3 million 64-bit mask operations, native `-O2`: bitset 0.0036 s, `list[bool]` 0.0081 s, `Collections.BitSet` 0.024 s (see `report.md`).
+
+## ordered_map[K, V]
+
+A map sorted by key (the key order is `<`), O(log n) lookup, insert and delete. Natively a `std::map`; on the VM the library class `Collections.NativeOrderedMap` (an `OrderedMap` that copies on every binding). Use `dict` unless the order matters: a dict is 6 to 16 times faster.
+
+```ymm
+#mode=strict
+define function main() -> None: {
+   let m: ordered_map[str, int] = ordered_map[str, int]()
+   m["pear"] = 3
+   m["apple"] = 5
+   m["fig"] = 1
+   for const k in m do: { println(k, m[k]) }                 ~ apple 5, fig 1, pear 3: key order
+   println(m, m.first_key(), m.last_key(), m.lower_bound("b"), m.upper_bound("pear"), m.range("a", "g"))
+   let c: ordered_map[str, int] = m                            ~ a copy
+   println(c.remove("fig"), length(c), length(m), "fig" is in m)
+}
+```
+
+* **Types**: the key is `int`, `float` or `str` (S0068 otherwise: a tuple compares by its first element only, a list or an object has no order, `bool` and fixed-width keys are not in version 1); the value is `int`, `float`, `bool` or `str` (S0064 otherwise). Not an element of a collection (S0069).
+* **Construction**: `ordered_map[K, V]()`. A dict literal is not one (`let m: ordered_map[str, int] = {}` is S0017).
+* **Operations**: `m[k]` (a missing key is `KeyError: OrderedMap: key not found: k`), `m[k] = v`, `m[k] += v`, `k is in m`, `length(m)`, `for k in m` (the keys in order; the loop runs over a snapshot, so the body may change the map), `string(m)` and printing (`OrderedMap({"a": 1, "b": 2})`). Not built: `===`, `<`, `delete m[k]` (use `remove`), `for k, v in m` (use `for kv in m.items()`), slices.
+* **Methods**: `get(k, default)`, `keys() values() items()` (lists, in key order), `first_key() last_key()` (`KeyError: OrderedMap: the map is empty`), `lower_bound(k)` (the first key >= k) and `upper_bound(k)` (the first key > k), both `K | None`; `range(lo, hi)` (the `(key, value)` pairs with `lo <= key < hi`), `pop_first() pop_last()` (a `(key, value)` tuple), `remove(k)` (returns the value), `clear()`, `copy()`.
+* **nan**: a `float` key that is nan is `ValueError: OrderedMap: a nan key has no place in the order` for every operation.
+* **Speed**: `tests/bench_native/ordered_map.ymm`, random int keys, native `-O2`: 5 000 inserts and lookups: `ordered_map` 0.0010 s, `Collections.OrderedMap` 0.76 s, `dict` 0.00017 s; 500 000: `ordered_map` 0.47 s, `dict` 0.029 s.
+
 ## What is left
 
-| type | state |
+| item | state |
 |---|---|
-| `bitset[N]` | parsed; the checker has its rules written (S0063, S0065, S0066, S0069 apply) but they are untested, and the type is refused; VM and native not built. Plan: the VM runs the library class `Collections.BitSet` (the parser turns `bitset[N]()` into its constructor), the native backend a `std::bitset<N>` behind `ys::BS<N>`; see section 7.2 of the design |
-| `ordered_map[K, V]` | parsed; the checker has its method set and key rule written (S0068, untested), and the type is refused; VM and native not built. Plan: the VM runs `Collections.OrderedMap`, native a `std::map`; section 7.1 of the design |
-| `span[T]` slices | `@xs[a:b]`, `s.sub(a, b)`, `for @x in s` are not built |
-| stack_array of stack_array | not in this version |
+| `for @x in s` over a span, `s.sub(a, b)`, `@xs[a:b]` | not built (a slice would have to alias storage; the VM copies slices) |
+| stack_array of stack_array (matrix) | not in this version |
 | `stack_array[T, N](list)` conversion, `T.MAX` / `T.BITS` in a size | not in this version |
+| `bitset` / `ordered_map` in a collection or as a field of an object that is `$`-copied by the VM | not in this version (S0069 for the collections) |
+| `ordered_map` with `bool` / fixed-width keys, values that are lists / objects, `===`, `delete m[k]` | not in this version |
+| `typeof` of a bitset / ordered_map | VM says `instance`, not specified |
 
-Until they are built, use `Collections.BitSet` and `Collections.OrderedMap`.
+The dynamic-mode answer to the four types stays the library classes (`Collections.FixedArray`, `BitSet`, `OrderedMap`).

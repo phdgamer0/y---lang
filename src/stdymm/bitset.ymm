@@ -159,12 +159,3 @@ define class BitSet: {
    #protected:
    #private:
 }
-
-~ The class the strict type `bitset[N]` runs on: a BitSet with the value semantics of the native type (a binding copies).
-define class NativeBitSet: inherits BitSet: {
-   #public:
-      define function blank() -> BitSet: { return NativeBitSet(self.n) }
-      define function __copy__() -> BitSet: { return self.copy() }
-   #protected:
-   #private:
-}

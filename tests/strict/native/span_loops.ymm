@@ -1,0 +1,33 @@
+#mode=strict
+~ span[T]: `for @x in s` changes the viewed elements; `for x in s` reads them; a stack_array and a list go through the same function
+define function scale(@xs: span[int], const k: int) -> None: {
+   for @x in xs do: { x *= k }
+}
+
+define function shift(@xs: span[float], const d: float) -> None: {
+   for @x in xs do: { x += d }
+}
+
+define function total(@const xs: span[int]) -> int: {
+   let s: int = 0
+   for const x in xs do: { s += x }
+   return s
+}
+
+define function clear_flags(@flags: span[bool]) -> None: {
+   for @f in flags do: { f = false }
+}
+
+define function main() -> None: {
+   let a: list[int] = [1, 2, 3]
+   let b: stack_array[int, 3] = [4, 5, 6]
+   scale(@a, 2)
+   scale(@b, 3)
+   println(a, b, total(@a), total(@b))
+   let f: stack_array[float, 2] = [0.5, 1.5]
+   shift(@f, 1.0)
+   println(f)
+   let flags: list[bool] = [true, true, false]
+   clear_flags(@flags)
+   println(flags)
+}

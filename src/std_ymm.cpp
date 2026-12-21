@@ -26,7 +26,7 @@ const Export kExports[] = {
     {"Collections", "OrderedMap", "orderedmap.ymm"},
     {"Collections", "CappedList", "cappedlist.ymm"},
     {"Collections", "BitSet", "bitset.ymm"},
-    {"Collections", "NativeBitSet", "bitset.ymm"},
+    {"Collections", "NativeBitSet", "nativebitset.ymm"},
     {"Collections", "NativeOrderedMap", "orderedmap.ymm"},
     {"Collections", "FixedArray", "fixedarray.ymm"},
     {"Time", "Date", "datetime.ymm"},
@@ -68,13 +68,18 @@ std::string stdYmmFile(const std::string &file) {
 	std::string body = text;
 	if (fs::file_size(target, ec) == body.size() && !ec) return target.string();
 	fs::create_directories(dir, ec);
-	fs::path part = dir / (file + ".part" + std::to_string((unsigned long long)(size_t)&body));
-	{
-		std::ofstream out(part, std::ios::binary);
-		out << body;
+	for (const StdSrc *s = kStdYmm; s->file; s++) { // every module is written: nativebitset.ymm imports bitset.ymm by its file name
+		std::string b = s->text;
+		fs::path tgt = dir / s->file;
+		if (fs::file_size(tgt, ec) == b.size() && !ec) continue;
+		fs::path part = dir / (std::string(s->file) + ".part" + std::to_string((unsigned long long)(size_t)&b));
+		{
+			std::ofstream out(part, std::ios::binary);
+			out << b;
+		}
+		fs::rename(part, tgt, ec); // atomic: parallel runs see the whole file or none
+		if (ec) fs::remove(part, ec);
 	}
-	fs::rename(part, target, ec); // atomic: parallel runs see the whole file or none
-	if (ec) fs::remove(part, ec);
 	return fs::exists(target, ec) ? target.string() : "";
 }
 

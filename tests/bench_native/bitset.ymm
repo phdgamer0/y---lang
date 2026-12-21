@@ -1,0 +1,70 @@
+#mode=strict
+~ benchmark: a sieve of Eratosthenes on bitset[N] against list[bool] and Collections.BitSet (a library class: an object with a list of words inside).
+~ run natively: ymm -t bitset.ymm -o bench && ./bench
+import Time
+import BitSet from Collections
+
+let const LIMIT: int = 1000000
+
+let sieve_bits: bitset[LIMIT] = bitset[LIMIT]()
+
+define function sieve_bitset() -> int: {
+   let count: int = 0
+   for let i = 2 if i < LIMIT then i++ do: {
+      if not sieve_bits[i]: {
+         count += 1
+         for let j = i * i if j < LIMIT then j += i do: { sieve_bits[j] = true }
+      }
+   }
+   return count
+}
+
+define function sieve_list() -> int: {
+   let flags: list[bool] = [false] * LIMIT
+   let count: int = 0
+   for let i = 2 if i < LIMIT then i++ do: {
+      if not flags[i]: {
+         count += 1
+         for let j = i * i if j < LIMIT then j += i do: { flags[j] = true }
+      }
+   }
+   return count
+}
+
+define function sieve_lib() -> int: {
+   let flags: BitSet = BitSet(LIMIT)
+   let count: int = 0
+   for let i = 2 if i < LIMIT then i++ do: {
+      if not flags[i]: {
+         count += 1
+         for let j = i * i if j < LIMIT then j += i do: { flags[j] = true }
+      }
+   }
+   return count
+}
+
+~ whole-set operations: 64 bits, the population count of many combined masks
+define function masks(const n: int) -> int: {
+   let a: bitset[64] = bitset[64].from_uint64(0)
+   let b: bitset[64] = bitset[64].from_uint64(0)
+   let total: int = 0
+   for let i = 0 if i < n then i++ do: {
+      a.flip(i % 64)
+      b.flip((i * 7) % 64)
+      total += (a ^^ (b << 1)).count()
+   }
+   return total
+}
+
+define function main() -> None: {
+   let const t0 := Time.Now()
+   println("bitset primes", sieve_bitset())
+   let const t1 := Time.Now()
+   println("list[bool] primes", sieve_list())
+   let const t2 := Time.Now()
+   println("Collections.BitSet primes", sieve_lib())
+   let const t3 := Time.Now()
+   println("bitset masks", masks(3000000))
+   let const t4 := Time.Now()
+   println("seconds: bitset", t1 - t0, "list[bool]", t2 - t1, "Collections.BitSet", t3 - t2, "masks", t4 - t3)
+}
