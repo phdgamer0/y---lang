@@ -1,0 +1,23 @@
+error[S0026 const-write]: cannot assign to 'r': it is const (ConstError at run time) (the variable holds a const object)
+  --> bad_const_held_return.Y:13:5
+   |
+13 |    r.n = 5
+   |     ^ const
+   = help: 'r' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error[S0026 const-write]: cannot assign to 'mine': it is const (ConstError at run time) (the variable holds a const object)
+  --> bad_const_held_return.Y:16:8
+   |
+16 |    mine.n = 6
+   |        ^ const
+   = help: 'mine' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error[S0026 const-write]: cannot assign to 'e': it is const (ConstError at run time) (the variable holds a const object)
+  --> bad_const_held_return.Y:19:5
+   |
+19 |    e.n = 7
+   |     ^ const
+   = help: 'e' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error: could not compile bad_const_held_return.Y (3 errors)
+rc=1

@@ -810,6 +810,12 @@ void VM::run(Chunk &chunk) {
 			}
 		}
 		Value v = pop();
+		// const-ness belongs to the object, not to the name (ruling D184): a binding or a plain assignment of a const object keeps the object const
+		// (no property write, no mutating method) but the variable is rebindable, so the const view travels as `frozen`
+		if (v.type == ValueType::INSTANCE && v.isConst) {
+			v.isConst = false;
+			v.frozen = true;
+		}
 		// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
 		if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
 			v.isLocked = false;

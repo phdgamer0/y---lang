@@ -1,0 +1,9 @@
+error[S0026 const-write]: '+=' changes its receiver, which is const (ConstError at run time) (the variable holds a const object)
+  --> bad_const_held_plus_eq.Y:12:8
+   |
+12 |    acc += b
+   |        ^^ const
+   = help: 'acc' is const: use `acc = acc + ...` (a new object) or work on a copy `$x`
+
+error: could not compile bad_const_held_plus_eq.Y (1 error)
+rc=1

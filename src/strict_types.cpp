@@ -1483,6 +1483,9 @@ void StrictTc::checkLet(LetStmt *l) {
 		if (src && src->isConst && el && (el->k == TK::List || el->k == TK::Str || el->k == TK::Class))
 			vi.constInner = true;
 	}
+	vi.declScopes = (int)scopes.size();
+	if (!l->isConst && t->k == TK::Class && l->value && constSource(l->value))
+		vi.holdsConst = true;
 	declare(nm, vi);
 	if (declared && vt && !l->asNarrow)
 		narrowStore(nm, l->line, l->col, declared, vt);
@@ -1574,11 +1577,17 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 	// a write through a `const` name, a const field or a const parameter
 	Expr *r = rootOf(t);
 	lastConstWasGuard = false;
+	lastConstHeld = false;
 	if (t && t->type == ExprType::VAR) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(t)->name);
 		if (vi && vi->isConst) {
 			*what = static_cast<VarExpr *>(t)->name;
 			lastConstWasGuard = vi->readGuard;
+			return true;
+		}
+		if (vi && recv && vi->holdsConst) { // a method call through a variable that holds a const object
+			*what = static_cast<VarExpr *>(t)->name;
+			lastConstHeld = true;
 			return true;
 		}
 		return false;
@@ -1610,6 +1619,48 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 			lastConstWasGuard = vi->readGuard;
 			return true;
 		}
+		if (vi && vi->holdsConst && t->type == ExprType::GET) { // `best.n = 1` where best may hold a const object
+			*what = static_cast<VarExpr *>(r)->name;
+			lastConstHeld = true;
+			return true;
+		}
+	}
+	return false;
+}
+
+// a call of a user function that returns one of its `const` parameters as it is
+static bool returnsConstParam(const FuncInfo &f) {
+	if (!f.decl)
+		return false;
+	bool any = false;
+	sw::visitStmts(f.decl->body, [&](Stmt *s) {
+		if (s->type != StmtType::RETURN)
+			return;
+		Expr *v = static_cast<ReturnStmt *>(s)->value;
+		if (v && v->type == ExprType::VAR)
+			for (auto &p : f.params)
+				if (p.isConst && p.name == static_cast<VarExpr *>(v)->name)
+					any = true;
+	}, [&](Expr *) {});
+	return any;
+}
+
+bool StrictTc::constSource(Expr *e) {
+	if (!e || !e->sty || e->sty->k != TK::Class)
+		return false;
+	std::string cw;
+	if (e->type == ExprType::VAR) {
+		VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name);
+		return vi && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function && (vi->isConst || vi->holdsConst);
+	}
+	if (e->type == ExprType::INDEX || e->type == ExprType::GET) {
+		Expr *r = rootOf(e);
+		VarInfo *vi = r && r->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(r)->name) : nullptr;
+		return (vi && vi->holdsConst && vi->kind != VarInfo::Class) || isConstTarget(e, &cw);
+	}
+	if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee) {
+		VarInfo *vi = lookup(static_cast<CallExpr *>(e)->name);
+		return vi && vi->kind == VarInfo::Function && vi->funcs.size() == 1 && returnsConstParam(*vi->funcs[0]);
 	}
 	return false;
 }
@@ -1636,8 +1687,12 @@ void StrictTc::checkAssign(AssignStmt *a) {
 				target = vi->type; // the declared type, not the narrowed one
 	std::string cw;
 	if (a->target && isConstTarget(a->target, &cw)) {
-		err("const-write", "cannot assign to '" + cw + "': it is const (ConstError at run time)", a->target->line, a->target->col, "", "const")
-			.helps.push_back("drop `const` from the declaration, or keep the value as it is");
+		const bool held = lastConstHeld;
+		Diagnostic &d = err("const-write", "cannot assign to '" + cw + "': it is const (ConstError at run time)" + (held ? " (the variable holds a const object)" : ""), a->target->line, a->target->col, "", "const");
+		if (held)
+			d.helps.push_back("'" + cw + "' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`");
+		else
+			d.helps.push_back("drop `const` from the declaration, or keep the value as it is");
 	}
 	if (a->op == TokenType::ASSIGN || a->op == TokenType::COLON_EQ) {
 		TypeP vt = expr(a->value, target);
@@ -1666,6 +1721,12 @@ void StrictTc::checkAssign(AssignStmt *a) {
 			std::string nm = a->target->type == ExprType::GET ? "field '" + static_cast<GetExpr *>(a->target)->name + "'" : "the element";
 			checkAgainst(a->value, target, "assign to " + nm);
 		}
+		if (a->target && a->target->type == ExprType::VAR && target->k == TK::Class)
+			if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
+				if (!vi->isConst && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function) { // D184: the variable now holds a const object, or (same block as its declaration) a plain one
+					const bool src = constSource(a->value);
+					vi->holdsConst = src || (vi->holdsConst && vi->declScopes != (int)scopes.size());
+				}
 		if (a->target && a->target->type == ExprType::VAR && target->k != TK::Invalid)
 			if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
 				if (vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global)
@@ -1695,6 +1756,13 @@ void StrictTc::checkAssign(AssignStmt *a) {
 	}
 	if (target->k == TK::Invalid || vt->k == TK::Invalid)
 		return;
+	if (a->op == TokenType::PLUS_EQ && a->target && a->target->type == ExprType::VAR && target->k == TK::Class) { // D184: `acc += b` of an object runs __plus_eq__ on the object itself
+		std::string cw;
+		std::set<std::string> visiting;
+		if (isConstTarget(a->target, &cw, true) && methodMutatesSelf(target->name, "__plus_eq__", visiting))
+			err("const-write", "'+=' changes its receiver, which is const (ConstError at run time)" + std::string(lastConstHeld ? " (the variable holds a const object)" : ""), a->line, a->col, "", "const")
+				.helps.push_back("'" + cw + "' is const: use `" + cw + " = " + cw + " + ...` (a new object) or work on a copy `$x`");
+	}
 	TypeP res = binaryTypes(binop, target, vt, nullptr, true);
 	if (res->k == TK::Invalid)
 		return;
@@ -2245,6 +2313,7 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 		vi.type = p.isVariadic ? tVarTuple(pt) : p.isKwargs ? tDict(tStr(), pt) : pt;
 		vi.isConst = p.isConst;
 		vi.isRefParam = p.mode == CopyMode::REF;
+		vi.declScopes = (int)scopes.size();
 		declare(p.name, vi);
 		header += (i ? ", " : "") + p.name + ": " + vi.type->str();
 	}

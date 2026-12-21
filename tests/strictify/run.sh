@@ -52,6 +52,14 @@ printf 'define function main(): {\n  println("hi")\n}\nmain()\n' > "$T/opts/mc.y
 (cd "$T/opts" && "$YMM" --quiet strictify mc.ymm -o mc_out.ymm >/dev/null 2>&1) || { echo "FAIL main() call: exit status (or global flag before strictify)"; fail=$((fail + 1)); }
 grep -q '^main()' "$T/opts/mc_out.ymm" && { echo "FAIL main() call was kept"; fail=$((fail + 1)); }
 (cd "$T/opts" && "$YMM" -c mc_out.ymm >/dev/null 2>&1) || { echo "FAIL main() call: result does not compile"; fail=$((fail + 1)); }
-total=$((total + 7))
+# D184: a global flag before the subcommand reaches the tool (`--quiet` silences it; an unknown one is its usage error, exit 2); params never changed are const
+q=$(cd "$T/opts" && "$YMM" --quiet strictify mc.ymm -o mc_q.ymm 2>&1 >/dev/null)
+[ -z "$q" ] || { echo "FAIL --quiet before strictify was dropped: $q"; fail=$((fail + 1)); }
+(cd "$T/opts" && "$YMM" --bogus strictify mc.ymm -o mc_b.ymm >/dev/null 2>&1); [ $? = 2 ] || { echo "FAIL global flag before strictify was dropped (unknown flag accepted)"; fail=$((fail + 1)); }
+printf 'define function add(a, b): {\n  return a + b\n}\ndefine function main(): {\n  print(add(1, 2))\n}\n' > "$T/opts/cp.ymm"
+(cd "$T/opts" && "$YMM" strictify --quiet cp.ymm -o cp_out.ymm >/dev/null 2>&1)
+grep -q 'add(const a: int, const b: int)' "$T/opts/cp_out.ymm" || { echo "FAIL strictify did not mark unchanged parameters const"; fail=$((fail + 1)); }
+(cd "$T/opts" && "$YMM" -c cp_out.ymm 2>&1 | grep -q W0044) && { echo "FAIL strictify output has W0044"; fail=$((fail + 1)); }
+total=$((total + 11))
 echo "strictify: $((total - fail)) of $total passed"
 [ $fail = 0 ]

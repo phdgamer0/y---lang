@@ -887,6 +887,7 @@ define class Diag: {
          let self.msg : str = msg
          let self.line : int = line
          let self.col : int = col
+         let self.hint : str = ""
       }
 
       define function same(const o: Diag) -> bool: {
@@ -896,15 +897,16 @@ define class Diag: {
    #private:
 }
 
-define function parseDiags(const out: str) -> list[Diag]: {
+~ the diagnostics of one kind ("error" or "warning") in the checker's output; a warning's `hint` is the text of its help lines
+define function parseKind(const out: str, const kind: str) -> list[Diag]: {
    let res : list[Diag] = []
    let const lines : list[str] = out.split("\n")
    let i : int = 0
    while i < length(lines) do: {
       let const ln : str = lines[i]
-      if ln.startswith("error[") and i + 1 < length(lines): {
+      if ln.startswith(kind + "[") and i + 1 < length(lines): {
          let const close : int = ln.find("]")
-         let const head : list[str] = ln[6:close].split(" ")
+         let const head : list[str] = ln[length(kind) + 1:close].split(" ")
          let const msg : str = ln[close + 3:]
          let const loc : str = trimmed(lines[i + 1])
          if loc.startswith("-->"): {
@@ -912,13 +914,23 @@ define function parseDiags(const out: str) -> list[Diag]: {
             if length(parts) >= 3: {
                let const li : int = int(parts[length(parts) - 2])
                let const co : int = int(parts[length(parts) - 1])
-               res.append(Diag(head[0], head[1] if length(head) > 1 else "", msg, li, co))
+               let d : Diag = Diag(head[0], head[1] if length(head) > 1 else "", msg, li, co)
+               let j : int = i + 2
+               while j < length(lines) and trimmed(lines[j]) !== "" do: {
+                  d.hint += lines[j] + "\n"
+                  j += 1
+               }
+               res.append(d)
             }
          }
       }
       i += 1
    }
    return res
+}
+
+define function parseDiags(const out: str) -> list[Diag]: {
+   return parseKind(out, "error")
 }
 
 define class Runner: {
@@ -953,6 +965,22 @@ define class Runner: {
             removeIf(self.dir + "/__sfy_err.txt")
          }
          return [out, err]
+      }
+
+      ~ the W0044 warnings of a text that name a parameter: `const` is missing in front of it (line, col of the name)
+      define function unchangedParams(text: str) -> list[Diag]: {
+         let const name : str = "__sfy_chk.ymm"
+         let const p : str = self.dir + "/" + name
+         writeFile(p, text)
+         self.runs += 1
+         let const out : str = Os.Exec(f"cd {shq(self.dir)} && {shq(self.ymm)} -c {shq(name)} 2>&1 < /dev/null")
+         removeIf(p)
+         removeIf(self.dir + "/__sfy_chk.ymc")
+         let res : list[Diag] = []
+         for const d in parseKind(out, "warning") do: {
+            if d.code === "W0044" and d.hint.contains("in the parameter list"): { res.append(d) }
+         }
+         return res
       }
 
       ~ the errors the strict checker reports for a text
@@ -1689,6 +1717,20 @@ define function dropMainCall(const text: str) -> str: {
    return out.join("\n")
 }
 
+~ `const` in front of every parameter the checker proves is never changed (W0044), so the result has no such warnings
+define function constParams(const text: str, const ws: list[Diag]) -> str: {
+   let lines : list[str] = text.split("\n")
+   ~ the checker lists them in source order: go right to left, so a column stays valid after an insertion on the same line
+   let order : list[Diag] = ws.reversed()
+   for const w in order do: {
+      if w.line < 1 or w.line > length(lines): { continue }
+      let const ln : str = lines[w.line - 1]
+      if w.col < 1 or w.col > length(ln) + 1: { continue }
+      lines[w.line - 1] = ln[0:w.col - 1] + "const " + ln[w.col - 1:]
+   }
+   return lines.join("\n")
+}
+
 define function convertFile(o: Options, path: str) -> Outcome: {
    let res : Outcome = Outcome()
    let const text : str = dropMainCall(readFile(path))
@@ -1728,6 +1770,18 @@ define function convertFile(o: Options, path: str) -> Outcome: {
          fixed = next
       }
       left = runner.errors(fixed)
+   }
+   if length(left) === 0 and not res.differs: {
+      let const ws : list[Diag] = runner.unchangedParams(fixed)
+      if length(ws) > 0: {
+         let const marked : str = constParams(fixed, ws)
+         let ok : bool = length(runner.errors(marked)) === 0 and length(runner.unchangedParams(marked)) === 0
+         if ok and not o.noVerify: {
+            let const want2 : str = stripFinished(runner.runFull(text, "__sfy_new.ymm")[0])
+            ok = stripFinished(runner.runFull(marked, "__sfy_new.ymm")[0]) === want2
+         }
+         if ok: { fixed = marked }
+      }
    }
    res.errors = length(left)
    let notes : dict[int, str] = {}

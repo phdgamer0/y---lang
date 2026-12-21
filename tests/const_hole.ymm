@@ -1,0 +1,83 @@
+~ the const mark follows the object: every binding or assignment from a const source keeps the object const (property writes and
+~ mutating methods raise ConstError), the variable itself can be rebound; a non-const value clears the mark
+define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function bump(): { self.n += 1 }
+      define function __plus__(const o): { return Box(self.n + o.n) }
+      define function __plus_eq__(const o): { self.n += o.n return self }
+   #protected:
+   #private:
+}
+define function tryWrite(b, const label): {
+   try: { b.n = 99 println(label, "changed") } catch ConstError do: { println(label, "ConstError") }
+}
+define function tryBump(b, const label): {
+   try: { b.bump() println(label, "bumped") } catch ConstError do: { println(label, "ConstError") }
+}
+define function pick(const a, const b): {
+   let best = a
+   best = b
+   tryWrite(best, "let then =")
+   tryBump(best, "let then = (method)")
+   best = Box(1)
+   tryWrite(best, "fresh")
+   println(a.n, b.n, best.n)
+}
+define function plainAssign(const a, const b): {
+   let best = Box(0)
+   best = a
+   tryWrite(best, "plain =")
+   best = b
+   tryWrite(best, "plain = again")
+}
+define function ident(const p): { return p }
+define function viaReturn(const a): {
+   let r = ident(a)
+   tryWrite(r, "returned const")
+   let s = Box(0)
+   s = ident(a)
+   tryWrite(s, "assigned returned const")
+}
+define function compound(const a, const b): {
+   let acc = a
+   try: { acc += b println("+= changed") } catch ConstError do: { println("+= ConstError") }
+   acc = acc + b
+   println("acc + b", acc.n)
+   tryWrite(acc, "after + (fresh result)")
+   println(a.n)
+}
+define function fromContainer(const xs, const d): {
+   let e = xs[0]
+   tryWrite(e, "list element")
+   let f = Box(0)
+   f = d["k"]
+   tryWrite(f, "dict element")
+   println(xs[0].n, d["k"].n)
+}
+define function loopRebind(const c): {
+   let cur = Box(0)
+   for let i = 0 if i < 4 then i++ do: {
+      if i % 2 === 0: { cur = c } else: { cur = Box(i) }
+      try: { cur.n = 7 println(i, "changed") } catch ConstError do: { println(i, "ConstError") }
+   }
+   println(c.n)
+}
+define function total(const xs, const start): {
+   let acc = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+define function main(): {
+   pick(Box(1), Box(2))
+   plainAssign(Box(1), Box(2))
+   viaReturn(Box(3))
+   compound(Box(10), Box(5))
+   fromContainer([Box(1)], {"k": Box(2)})
+   loopRebind(Box(5))
+   println(total([Box(1), Box(2)], Box(10)).n, total([1, 2], 5))
+   let mine = Box(4)
+   let alias = mine
+   alias.n = 6
+   println(mine.n)
+}

@@ -210,7 +210,7 @@ define function main() -> None: {
 ## Limits and quirks
 
 * At most **256 locals plus temporaries in one function** (RangeError E0033): a 300-element list literal inside a function fails; build long tables with `append` in a loop or split them over several functions.
-* A strict program may not call itself `main()` at top level (E0008, with a hint; the dynamic mode gives the same error); `ymm strictify` blanks such a line, a hand-written file must leave it out. Global flags may come before a subcommand: `ymm --quiet strictify f.ymm`.
+* A strict program may not call itself `main()` at top level (E0008, with a hint; the dynamic mode gives the same error); `ymm strictify` blanks such a line, a hand-written file must leave it out. Global flags may come before a subcommand and are passed on to it: `ymm --quiet strictify f.ymm`. A name bound or assigned from a const object keeps the object const (rebinding the name is fine, `best.n = 1` is S0026).
 * `#mode=strict` must come before any code (S0016); only comments may precede it; `ymm strictify --keep-lines` keeps line numbers when it adds the pragma.
 * Imported files (`import "f.ymm"`, `import a, B from "f.ymm"`, called as `f.a()`) must be strict too (S0030). Imported functions are const and an import is scoped to its block (owner rules, not re-run for this sheet).
 * `ymm file.ymm` prints `Program finished ...` to **stderr** unless `--quiet`; diagnostics have the form `error[S0017 type-mismatch]: msg` then `--> file:line:col`.
@@ -231,7 +231,7 @@ define function main() -> None: {
 | S0024 | `T \| None` used as `T` (`m + 1`, `m.x`) | `if m is int: { ... }` or `if m !== None: { ... }` |
 | S0023 | type of `let r := f()` cannot be inferred (a union) | write it: `let r: int \| None = f()` |
 | S0020 | no such method/field (`xs.length()`, `s.size()`) | check the tables above; `length(xs)` |
-| S0026 | write to a const (variable, parameter, or mutating str method on a const) | drop `const`, or `($s).m()` / the twin method |
+| S0026 | write to a const (variable, parameter, mutating str method on a const, or a property write / mutating method through a variable that was bound or assigned from a const object) | drop `const`, or `($s).m()` / the twin method |
 | S0027 | library function without a strict signature | use another function, or the library has no strict description yet |
 | S0030 | import of a file that is not strict | add `#mode=strict` there |
 | E0008 | syntax: a top-level statement, `main()` called at top level, `from` as a name, `let a, b = ...` with a typed or const name (use `:=`) | move it into `main`, rename, use `:=` |

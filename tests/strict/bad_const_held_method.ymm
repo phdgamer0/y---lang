@@ -1,0 +1,18 @@
+#mode=strict
+~ a name bound from a const value keeps the object const: a mutating method through it is a ConstError (D184)
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define function pick(const a: Box, const b: Box) -> int: {
+   let best := a
+   best = b
+   best.bump()
+   return best.n
+}
+define function main() -> None: {
+   println(pick(Box(1), Box(2)))
+}

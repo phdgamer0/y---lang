@@ -1,0 +1,16 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function pick(const a: Box, const b: Box) -> int: {
+   let best := a
+   best = b
+   best.n = 99
+   return best.n
+}
+define function main() -> None: {
+   println(pick(Box(1), Box(2)))
+}

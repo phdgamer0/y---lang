@@ -1,0 +1,21 @@
+#mode=strict
+~ a function that returns its const parameter hands back a const object (D184); an element of a const list too
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function ident(const p: Box) -> Box: { return p }
+define function main() -> None: {
+   let a := Box(1)
+   let r := ident(a)
+   r.n = 5
+   let mine := Box(0)
+   mine = ident(a)
+   mine.n = 6
+   let const xs: list[Box] = [Box(2)]
+   let e := xs[0]
+   e.n = 7
+   println(r.n, mine.n, e.n)
+}
