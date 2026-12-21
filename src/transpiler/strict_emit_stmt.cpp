@@ -225,8 +225,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!fins.empty()) unsup("a returned element cell inside try with finally", s->line, s->col);
 			Expr *rv = r->value;
 			std::string cellE;
-			if (CallExpr *tc = twinCallOf(rv)) cellE = twinCell(tc);
-			else if (rv->type == ExprType::INDEX && twinShared(rv)) {
+			if (Expr *tc = twinCallOf(rv)) cellE = twinCell(tc);
+			else if (rv->type == ExprType::TERNARY || rv->type == ExprType::BINARY) { // generics v5.1: `a if c else b` / `a or b` of shared results: the cell of the operand taken
+				if (twinShared(rv)) { shapeAny = true; try { cellE = handle(rv, cur->retTy); } catch (...) { shapeAny = false; throw; } shapeAny = false; } else cellE = "ys::mkc<" + cppK(cur->ret, cur->retTy) + ">(" + convE(rv, cur->ret, sk, cur->retTy) + ")";
+			} else if (rv->type == ExprType::INDEX && twinShared(rv)) {
 				Em v = ex(rv);
 				if (v.c.compare(0, 7, "ys::dr(") != 0 || v.c.back() != ')') unsup("an element returned as a cell (this form of index)", s->line, s->col);
 				cellE = v.c.substr(7, v.c.size() - 8);
@@ -235,7 +237,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			emitJump('r', I, out, cellE, s->line, s->col);
 		}
 		else {
-			if (CallExpr *tc = cur->cellTwin ? twinCallOf(r->value) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
+			if (Expr *tc = (cur->cellTwin || cur->refTwin) ? twinCallOf(r->value, false) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
 			emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
 		}
 		tupSinkExpr = nullptr;
@@ -663,14 +665,15 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;
-		if (tg->type == ExprType::INDEX && twinCallOf(static_cast<IndexExpr *>(tg)->base) && static_cast<IndexExpr *>(tg)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(tg)->index->type != ExprType::SLICE) { // generics v5 (5a): `first(xs)[0] = 5` stores into the element the call hands back
+		if (tg->type == ExprType::INDEX && (twinCallOf(static_cast<IndexExpr *>(tg)->base, false) || cellShape(static_cast<IndexExpr *>(tg)->base)) && static_cast<IndexExpr *>(tg)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(tg)->index->type != ExprType::SLICE) { // generics v5 (5a): `first(xs)[0] = 5` stores into the element the call hands back
 			auto *ix = static_cast<IndexExpr *>(tg);
-			CallExpr *tc = twinCallOf(ix->base);
-			std::string cell = twinCell(tc), cn = tmp(), nm = "__tw" + std::to_string(++uniq), inner;
+			Expr *tc = ix->base;
+			std::string nm = "__tw" + std::to_string(++uniq), inner;
 			K tk = kindOf(tc->sty);
 			if (!(isList(tk) || tk == K::G)) unsup("a generic call whose result the VM shares, of this type", tc->line, tc->col);
 			push();
 			std::string vc = declare(nm, tk, false, tc->line, tc->col, tc->sty).cpp;
+			std::string bind = twinBind(tc, vc);
 			auto *v = new VarExpr(nm);
 			v->sty = tc->sty; v->line = tc->line; v->col = tc->col;
 			Expr *saved = ix->base;
@@ -678,7 +681,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			try { assign(a, inner, d + 1); } catch (...) { ix->base = saved; pop(); throw; }
 			ix->base = saved;
 			pop();
-			out += I + "{\n" + I + "    auto " + cn + " = " + cell + ";\n" + I + "    auto &" + vc + " = *" + cn + ";\n" + inner + I + "}\n";
+			out += I + "{\n" + I + "    " + bind + "\n" + inner + I + "}\n";
 			return;
 		}
 		if (tg->type == ExprType::VAR) {
@@ -911,8 +914,12 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (objKey(kt) && (dictCell(vt) || bigT(vt))) unsup("dict keyed by objects with this value type", a->line, a->col);
 				out += I + "{\n" + I + "    " + cppKey(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col, kt) + ";\n";
 				if (dictCell(vt)) {
+					if (a->op == TokenType::ASSIGN && cellShape(a->value, false)) { // generics v5.1: `d[k] = first(xs)`: the dict holds the very list
+						out += I + "    ys::Cp<" + cppT(vt) + "> " + val + " = " + handle(a->value, vt) + ";\n";
+					} else {
 					if (a->op != TokenType::ASSIGN || !(a->value->type == ExprType::LIST || a->value->type == ExprType::DICT || a->value->type == ExprType::COMPREHENSION)) unsup("store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it)", a->line, a->col);
 					out += I + "    ys::Cp<" + cppT(vt) + "> " + val + " = ys::mkc<" + cppT(vt) + ">(" + convE(a->value, vk, vsk, vt) + ");\n";
+					}
 				} else if (a->op == TokenType::ASSIGN) {
 					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
 				} else {

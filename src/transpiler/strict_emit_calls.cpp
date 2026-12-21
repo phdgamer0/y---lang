@@ -1207,7 +1207,7 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
-		if (it->second.cellTwin && twinKept.count(c) && !twinOk.count(c)) unsup("a generic call whose result the VM shares, kept here (a returned call, an element of a literal, an operand of and / or ...)", c->line, c->col);
+		if ((it->second.cellTwin || it->second.refTwin) && twinKept.count(c) && !twinOk.count(c)) unsup("a generic call whose result the VM shares, kept here (a returned call, an element of a literal, an operand of and / or ...)", c->line, c->col);
 		if (nameErrCalls.count(c) && !bigT(c->sty) && it->second.ret != K::X)
 			return Em{"ys::raise_as<" + cppK(it->second.ret, c->sty) + ">(\"NameError\", " + quote("Undefined variable '" + c->name + "'") + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", it->second.ret, false, c->sty};
 		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name)) {
@@ -1696,7 +1696,7 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
-	if (twinCallOf(m->object) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
+	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
 	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
 	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
 		std::vector<CopyMode> md;
@@ -1797,6 +1797,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		auto it = fns.find(m->res->decl);
 		if (it == fns.end() || !it->second.cls) unsup("method outside the file", m->line, m->col);
 		FnInfo &fi = it->second;
+		if ((fi.cellTwin || fi.refTwin) && twinKept.count(m) && !twinOk.count(m)) unsup("a method call whose result the VM shares, kept here (a returned call, an element of a literal, an operand of and / or ...)", m->line, m->col);
 		if (m->res->kind == Resolved::SuperCall) {
 			if (!cur || !cur->cls || cur->cls->mro.size() < 2) unsup("super() outside a derived class", m->line, m->col);
 			if (cur->cls->fam) { // cooperative: the class after the defining one in the MRO of the object's run-time class

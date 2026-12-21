@@ -289,17 +289,6 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			prepFn(fi);
 			fns[f] = fi;
 		}
-		// generics v5 (5a): an instance whose result the VM shares with a list gets a cell twin (a result that is another twin's result is shared too: repeat until nothing changes)
-		for (bool again = true; again;) {
-			again = false;
-			for (FuncStmt *f : funcs) {
-				FnInfo &fi = fns[f];
-				if (fi.cellTwin || f->genericOrigin.empty() || !riskyResults.count(f->name) || !isCellKind(fi.ret) || bigT(f->retSty) || fi.retRef || fi.retFld || fi.retGlob || fi.retElem >= 0 || f->returnsRef || f->isCached || !f->ffiKey.empty()) continue;
-				bool sh = false;
-				visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN && twinShared(static_cast<ReturnStmt *>(st)->value)) sh = true; }, [](Expr *) {});
-				if (sh) { fi.cellTwin = true; again = true; }
-			}
-		}
 		// methods and constructors
 		std::map<std::string, std::vector<std::pair<CInfo *, FuncStmt *>>> bySig;
 		for (CInfo *ci : classOrder) {
@@ -350,6 +339,49 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			bool any = false;
 			for (auto &x : kv.second) any = any || fns[x.second].wide;
 			if (any) for (auto &x : kv.second) fns[x.second].wide = true;
+		}
+		// generics v5 (5a) and v5.1: a function (an instance, or a plain function that returns a generic call) or a method of a generic class instance whose result the VM shares with a list gets a
+		// cell twin (a result that is another twin's result is shared too: repeat until nothing changes). A method that hands back a field of `this` gets a reference twin.
+		{
+			auto twinable = [&](FuncStmt *f, FnInfo &fi) {
+				return !fi.cellTwin && !fi.refTwin && riskyResults.count(f->name) && isCellKind(fi.ret) && !bigT(f->retSty) && !fi.retRef && !fi.retFld && !fi.retGlob && fi.retElem < 0 && !f->returnsRef && !f->isCached && f->ffiKey.empty() && !fi.wide && !fi.isVirtual && !fi.isCtor;
+			};
+			for (bool more = true; more;) {
+				more = false;
+				for (FuncStmt *f : funcs) {
+					FnInfo &fi = fns[f];
+					if (!twinable(f, fi) || (f->genericOrigin.empty() && !mods.empty())) continue;
+					bool sh = false;
+					visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN && twinShared(static_cast<ReturnStmt *>(st)->value)) sh = true; }, [](Expr *) {});
+					if (sh) { fi.cellTwin = true; more = true; }
+				}
+				for (CInfo *ci : classOrder) {
+					if (!ci->decl || ci->decl->genericOrigin.empty() || ci->fam) continue;
+					for (FuncStmt *f : ci->methods) {
+						FnInfo &fi = fns[f];
+						if (!twinable(f, fi)) continue;
+						bool sh = false;
+						visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN && twinShared(static_cast<ReturnStmt *>(st)->value)) sh = true; }, [](Expr *) {});
+						if (sh) { fi.cellTwin = true; more = true; }
+					}
+				}
+			}
+			for (CInfo *ci : classOrder) {
+				if (!ci->decl || ci->decl->genericOrigin.empty() || ci->fam) continue;
+				for (FuncStmt *f : ci->methods) {
+					FnInfo &fi = fns[f];
+					if (!twinable(f, fi)) continue;
+					bool allFld = true, anyRet = false;
+					visitStmts(f->body, [&](Stmt *st) {
+						if (st->type != StmtType::RETURN) return;
+						anyRet = true;
+						Expr *rv = static_cast<ReturnStmt *>(st)->value;
+						bool ok = rv && rv->type == ExprType::GET && static_cast<GetExpr *>(rv)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name == "self" && rv->sty && kindOf(rv->sty) == fi.ret && cppK(fi.ret, rv->sty) == cppK(fi.ret, fi.retTy);
+						if (!ok) allFld = false;
+					}, [](Expr *) {});
+					if (anyRet && allFld && fi.ret != K::S) fi.refTwin = true; // (a string field: the VM does not edit it in place consistently, the refusal stays)
+				}
+			}
 		}
 		for (CInfo *ci : classOrder) {
 			std::vector<FuncStmt *> cts = effectiveCtors(ci);
@@ -835,6 +867,8 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "(" + fi.params + ");\n";
+			if (fi.cellTwin) st += "    ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + fi.params + ");\n"; // generics v5.1: the twins of a method
+			if (fi.refTwin) st += "    " + cppK(fi.ret, fi.retTy) + " &" + fi.cpp + "__ref(" + fi.params + ");\n";
 			if (fi.retFld && fi.isVirtual) unsup("a method returning a reference that is overridden", f->line, f->col);
 		}
 		if (ci.fam) { // every method is virtual in a family; a class that does not define the winner of the MRO forwards to it (C++ needs one final overrider)

@@ -534,6 +534,11 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			return tInvalid();
 		}
 		VarInfo *plain = lookup(name);
+		if (!plain && bareNamespaceClass(gd, name, c->line, c->col)) {
+			for (auto *a : c->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			return tInvalid();
+		}
 		if (!plain && !gd->isClass && gen::overloads(gname).size() > 1)
 			return genericOverloadCall(c, gen::overloads(gname), expected);
 		if (!plain)

@@ -1,0 +1,6 @@
+~ `import "m.ymm"` gives the namespace only: the bare name of the module is not defined (generics 5.1), and the error says where it is
+import "module_alias_lib.ymm"
+define function main(): {
+   println(module_alias_lib.f())
+   println(f())
+}

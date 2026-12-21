@@ -1,0 +1,41 @@
+#mode=strict
+define function first[T](xs: list[T]) -> T: { return xs[0] }
+define function pick[T](xs: list[T], const i: int) -> T: { return xs[i] }
+define function choose[T](xs: list[T], const c: bool) -> T: { return xs[0] if c else xs[1] }
+define function viaplain(xs: list[list[int]]) -> list[int]: { return pick(xs, 1) }
+define class Bag[T]: {
+   #public:
+      define function __construct__(a: T, b: T) -> object: { let self.items: list[T] = [a, b] let self.name: str = "bag" }
+      define function get(const i: int) -> T: { return self.items[i] }
+      define function label() -> str: { return self.name }
+      define function top() -> T: { return pick(self.items, 0) }
+   #protected:
+   #private:
+}
+let n: int = 0
+define function side() -> int: { n += 1 return 0 }
+define function main() -> None: {
+   let xs: list[list[int]] = [[1], [2], [3]]
+   choose(xs, false).append(20)
+   choose(xs, true).append(10)
+   println(xs)
+   viaplain(xs).append(33)
+   println(xs)
+   let bg := Bag[list[int]]([1], [2])
+   bg.get(side()).append(7)
+   bg.top().append(8)
+   println(bg.get(0), bg.get(1), n)
+   let ss := Bag[str]("a", "b")
+   ss.get(1).upper()
+   println(ss.get(1), ss.label())
+   let ws := [bg.get(0), bg.top()]
+   ws[1].append(9)
+   println(bg.get(0), ws)
+   bg.get(side())[0] = 50
+   println(bg.get(0), n)
+   let d: dict[str, list[int]] = {}
+   d["a"] = bg.get(1)
+   d["a"].append(4)
+   println(bg.get(1), d)
+   println(first(xs)[0])
+}
