@@ -46,7 +46,9 @@ jobs:
       - name: Diagnose a failing runtime test (backtrace under gdb)
         if: failure()
         run: |
+          set +e
           exe=/tmp/nrt_tests/test_plain.exe
+          ls -l "$exe"; ldd "$exe" | head -20
           "$exe" basic; echo "rc=$?"
           gdb -batch -ex run -ex bt -ex "info registers rip" --args "$exe" basic 2>&1 | tail -40
 
