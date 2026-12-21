@@ -55,7 +55,7 @@ if [ "$mode" = tsan ] || [ $win = 1 ]; then # the two stress tests map 100k+ tas
 fi
 bad=0
 for t in "${tests[@]}"; do
-	if ! timeout 120 "$exe" "$t"; then echo "FAILED: $t"; bad=1; fi
+	timeout 120 "$exe" "$t"; rc=$?; if [ $rc != 0 ]; then echo "FAILED: $t (exit $rc)"; bad=1; fi
 done
 # the strict task layer (Channel, Mutex, RwLock, Atomic, select, join, cancel) on several workers: src/strict_task_rt.cpp with a stub of the strict runtime
 if [ $explicit -eq 0 ]; then
@@ -64,7 +64,7 @@ if [ $explicit -eq 0 ]; then
 		$cxx $flags -Iinclude -Iinclude/ylang -c src/strict_task_rt.cpp -o "$out/stk_rt_$mode.o" &&
 		$cxx $flags "$out/stk_test_$mode.o" "$out/stk_rt_$mode.o" "$out/task_rt_$mode.o" $ctxo -o "$sexe" $libs || { echo "strict test build failed"; exit 1; }
 	for t in $("$sexe" list | tr -d "\r"); do
-		if ! timeout 120 "$sexe" "$t"; then echo "FAILED: strict $t"; bad=1; fi
+		timeout 120 "$sexe" "$t"; rc=$?; if [ $rc != 0 ]; then echo "FAILED: strict $t (exit $rc)"; bad=1; fi
 	done
 fi
 [ $bad -eq 0 ] && echo "all native_rt tests passed ($mode)"
