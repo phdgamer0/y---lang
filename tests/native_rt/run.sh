@@ -13,10 +13,11 @@ if [ "${1:-}" = tsan ] || [ "${1:-}" = asan ] || [ "${1:-}" = plain ] || [ "${1:
 out=${NRT_OUT:-/tmp/nrt_tests}
 mkdir -p "$out"
 cxx=${CXX:-c++}
+to="timeout 120"
 ext=""
 exe=$out/test_$mode
 win=0
-case "$(uname -s)" in MINGW* | MSYS*) win=1; ext=.exe; exe=$exe.exe ;; esac # timeout(1) does not find a program without its .exe # Windows (MSYS2 MinGW g++): the fibers backend, plain mode only (untested until the Windows CI job is green)
+case "$(uname -s)" in MINGW* | MSYS*) win=1; to=""; ext=.exe; exe=$exe.exe ;; esac # Windows (MSYS2 MinGW g++): the fibers backend, plain mode only (untested until the Windows CI job is green)
 if [ $win = 1 ]; then
 	[ "$mode" = plain ] || { echo "only the plain mode runs on Windows: skipped"; exit 0; }
 elif [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]; then echo "native tasks not available on this platform yet: skipped"; exit 0; fi
@@ -56,7 +57,7 @@ if [ "$mode" = tsan ] || [ $win = 1 ]; then # the two stress tests map 100k+ tas
 fi
 bad=0
 for t in "${tests[@]}"; do
-	timeout 120 "$exe" "$t"; rc=$?; if [ $rc != 0 ]; then echo "FAILED: $t (exit $rc)"; bad=1; fi
+	$to "$exe" "$t"; rc=$?; if [ $rc != 0 ]; then echo "FAILED: $t (exit $rc)"; bad=1; fi
 done
 # the strict task layer (Channel, Mutex, RwLock, Atomic, select, join, cancel) on several workers: src/strict_task_rt.cpp with a stub of the strict runtime
 if [ $explicit -eq 0 ]; then
@@ -65,7 +66,7 @@ if [ $explicit -eq 0 ]; then
 		$cxx $flags -Iinclude -Iinclude/ylang -c src/strict_task_rt.cpp -o "$out/stk_rt_$mode.o" &&
 		$cxx $flags "$out/stk_test_$mode.o" "$out/stk_rt_$mode.o" "$out/task_rt_$mode.o" $ctxo -o "$sexe" $libs || { echo "strict test build failed"; exit 1; }
 	for t in $("$sexe" list | tr -d "\r"); do
-		timeout 120 "$sexe" "$t"; rc=$?; if [ $rc != 0 ]; then echo "FAILED: strict $t (exit $rc)"; bad=1; fi
+		$to "$sexe" "$t"; rc=$?; if [ $rc != 0 ]; then echo "FAILED: strict $t (exit $rc)"; bad=1; fi
 	done
 fi
 [ $bad -eq 0 ] && echo "all native_rt tests passed ($mode)"
