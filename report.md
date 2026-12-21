@@ -2891,7 +2891,7 @@ Round 2 (after run 50908645507 / 50908645671, Windows-only leftovers; macOS and 
 | Windows native tasks | `tests/native_rt/run.sh`: the test exe prints CRLF on Windows, so the names read from `list` carried a `\r` ("no test basic") | `tr -d "\r"` on both `list` outputs |
 | MSVC strict | `StrictTc::loadModule` (src/strict_types.cpp) found the importer's directory with `/` only: `nativebitset.ymm` could not import `bitset.ymm` from the temp dir | `find_last_of("/\\")` |
 | MSVC tests/run.sh | `stdlib2_regex` used `Os.Exists("/tmp")` | test uses `Os.Exists(".")` |
-| MSVC tests/run.sh | `std_streams` runs `echo a; echo b 1>&2; exit 3` through cmd.exe | skipped on MSVC (YMM_TEST_SKIP, reason in msvc.yml) |
+| MSVC and msys2 tests/run.sh | `std_streams` runs `echo a; echo b 1>&2; exit 3` through cmd.exe | skipped on both (YMM_TEST_SKIP, reason in msvc.yml) |
 | MSVC strict native report | `task_map_parallel`, `thread_os_ffi_overlap`: native tasks are Linux/macOS only; `native_methods_all_types`: cl.exe has no `__int128`, so no range proofs and `fill(k * 2)` is refused | skipped on Windows in tests/strict/native/run.sh (reason in the script) |
 
 Note: tests/strict/native/run.sh reported INFRASTRUCTURE ERROR (scratch disk full) locally while other agents filled /tmp; with YMM_CHECK_SCRATCH on the repo disk it passes.
