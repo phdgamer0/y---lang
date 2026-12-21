@@ -2875,3 +2875,41 @@ Codes: none added.
 | `scripts/strict_sanitize.py` on the 2 new native tests | clean 2 |
 | `YMM_JOBS=2 scripts/checks_for_change.sh 6d813ac0` | first run found the W0044 side effects above (fixed); strict native all, fuzz (5 x 60), corpus: no new failure; not re-run end to end after the fixes (about 2 hours), the lanes that failed were re-run singly |
 | VM perf | not measured: no VM hot path changed (checker, linter, emitter, `yrun.cpp` fallback only) |
+
+## Native type extras (D191)
+
+Branch `types/native-extras` from 2717258d (feature-transpiler after Fixes 16). Build `/tmp/b_G` (no LTO, 2 jobs). Docs: `docs/native-types.md` (new sections "Matrices" and "Span slices"), `docs/strict-native-types-design.md` (status rows), `docs/agent-cheatsheet.md`.
+
+| # | item | state | how |
+|---|---|---|---|
+| 1 | `typeof` of the four types | **done**, VM = native | the checker sets `CallExpr::nativeTag` ("stack_array", "span", "bitset", "ordered_map") on a `typeof(x)` whose argument has such a type; the compiler turns the call into `__nativetypeof(tag, x)` (evaluates x, answers the tag), the emitter writes `((void)(x), "tag")` |
+| 2 | ordered_map `===` / `!==`, `delete m[k]`, `for k, v in m` | **done**, VM = native | `===`: `__equals__` / `__identical__` / `__distinct__` in `NativeOrderedMap`, `==` of the `std::map` natively; `delete`: `__delete__` in the class (calls `remove`: same KeyError text), `ys::ddel(OM&)`; `for k, v in m`: the checker replaces the iterable by `m.items()` in the AST (a snapshot in key order, as `for k in m`) |
+| 3 | `stack_array[T, N](list)` | **done**, VM = native | parser: a call node with `nativeSpec` of kind stack_array; checker: the argument must be a `list[T]` of the same element type (S0017 otherwise); VM: `__sa_from(list, N, "stack_array[T, N]")` copies and checks; native: `ys::sa_from<T, N>`. Error `ValueError: stack_array[int, 3]: the list has 2 elements, not 3` on both. A constant-length literal mismatch is still S0070 |
+| 4 | matrices | **done**, VM = native | `stack_array[stack_array[float, 3], 3]` (any depth). Native: `ys::SA<ys::SA<double,3>,3>` inline, new emitter kind `K::M` (index gives a C++ reference to the row, so `m[i][j]` read / write / compound use the existing list paths on the row). VM value semantics: `shallowCopy` of a list whose element spec is a stack_array copies the rows too; `[row] * N` becomes `__sa_rep(row, N)` (N separate rows); a row put in by a variable / field / element / call is wrapped in `$` by the checker (`matrixCopy`). Size limit counts all levels (`nativeBytes`). Supported: index, store, compound store, `m[i] = row`, `m[i].fill(..)`, `length`, `for row in m` (a copy of the row), `===`, printing, copy on `let` / argument / return, fields, globals, 3-D |
+| 5 | span slices `@xs[a:b]`, `s.sub(a, b)` | **not built**, S0071 stays | the VM has no view object; the prototype (a y-- class over `[base]`) aliases correctly for index / store / length / read loops, but `for @x in s` writes are lost, `s.sub` on a plain-list span needs a built-in that makes a library class instance, the span parameter is typed LIST in the VM, and the native argument form is missing. Details in `docs/native-types.md` "Span slices" |
+
+Codes: none added (S0063 .. S0072 cover everything; S0071 keeps its slice message).
+
+### Tests
+`tests/strict/native/native_typeof`, `ordered_map_extras`, `stack_array_from_list`, `matrix_basic`, `matrix_more` (VM = native, `.expected` from the VM, strict-native required); `tests/strict/bad_native_matrix` (13 checker errors). Changed expected files: `stack_array_more.expected` (`typeof` now `stack_array`), `bad_native_stack_array.expected` (S0064 text names the matrix), `bad_native_ordered_map.expected` (the S0066 text lists the new operations; `m === m` is no longer an error).
+
+### Decided, owner to review
+1. `typeof` is answered by a compile-time tag (not by a VM type): a native container passed through a generic `T` or stored as `json` cannot happen (S0069 / S0064), so the static type is always known. `typeof(@s)` stays "Reference".
+2. The conversion error is `ValueError`, text `stack_array[T, N]: the list has K elements, not N`.
+3. `for k, v in m` is a rewrite to `m.items()`: it costs one list of tuples per loop (natively and on the VM). `for k, v, w in m` stays S0066.
+4. Matrix element = any stack_array (rows of one type); a matrix of a span or of a bitset is not built. A matrix row is not shared when put in a matrix: the checker copies (`$`), unlike a plain list (owner's sharing rule is for collections; the matrix is a value type).
+5. `typeof(m[0])` of a matrix is `"stack_array"` (the row).
+6. Item 5 left refused (the owner's fallback); `for @row in m` over a matrix is not built (refused by the emitter: the program falls back to the VM-correct old backend).
+7. `cellType()` (the const-alias check of the native backend) no longer counts a stack_array of stack_arrays as cells: a matrix is inline.
+
+### Book places
+15.x native types: typeof names, `stack_array[T, N](list)` with its ValueError, matrices (section new), ordered_map `===` / `delete` / `for k, v` (the "not built" list shrinks), span slices still S0071 with the reason.
+
+### Checks (build `/tmp/b_G`, no LTO, 2 jobs; `YMM_JOBS=2 scripts/checks_for_change.sh 2717258d`)
+* `tests/strict/run.sh`: 325 passed, 0 failed (final run; `STRICT_NATIVE=0`, the native part ran apart). Inside the `checks_for_change` run `tests/run.sh` reported 378 passed, 1 failed: the one is the native sub-run of `tests/strict/native/run.sh`, "INFRASTRUCTURE ERROR: scratch disk full: /tmp" (the RAM disk, shared with other agents' builds, filled for a moment); the same suite run on its own in the other lane: all programs pass.
+* `tests/concurrency/run.sh`: 59 passed; native lane: 47 same, 0 differ, 7 refused; parallel lane 46 same.
+* `scripts/strict_examples_check.py -j 2 --all`: 4041 rows, 0 verification failures. `scripts/strict_native_all.py`: 2535 programs, 2491 pass, the rest are skips (37 read stdin, 1 VM timeout, 1 endless output ...). `scripts/strict_fuzz.py` (5 modes x 60, seed 4242): 0 differences.
+* Corpus (`transpile_check.py`, old transpiler + book examples): 3991 pass, 65 unsupported, 15 runtime_diff, 94 vm_skip, 23 by_nature. The runtime_diff rows are the known ones (`ch04/const_follow`, `const_native_*`, `generic_float_slots`, `ch13/use_shapes`, `ch16/big/{bigcall,biglist}`, `ch01/p6/many_args`, `ch17/native_print` ...); none uses these types.
+* Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan) on `native_typeof`, `ordered_map_extras`, `stack_array_from_list`, `matrix_basic`, `matrix_more`: clean 5.
+* `scripts/strict_manifest_native.py -j 1`: rows 4041, changed 0, strict 2623, native yes 2553, problems 0 (unchanged).
+* One change came after the long run: `src/yrun.cpp` now refuses the old-backend fallback for a program that contains `stack_array[stack_array` (the old backend keeps the rows shared; before this a matrix program the strict backend refused, e.g. `for @row in m`, ran wrongly under `ymm -t`). After it: `tests/strict/run.sh` 325 / 0, and the 6 native programs of this change plus `stack_array_more` pass again VM = native.

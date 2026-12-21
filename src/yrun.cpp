@@ -1069,6 +1069,12 @@ int main(int argc, char *argv[]) {
 						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: " + (pragma.strict ? "the strict native backend refuses this program (" + nativeWhy + "); the old backend has no int8 .. float64" : "the old native backend has no int8 .. float64; a `#mode=strict` file can use them natively") + ")", t.line, t.col);
 				}
 			}
+			if (!nativeStrict && pragma.strict) { // a matrix (D191, `stack_array[stack_array[..]..]`): the old backend would keep the rows as shared lists, the VM and the strict backend copy them
+				std::vector<Token> toks = tokenize(code);
+				for (size_t i = 0; i + 2 < toks.size(); i++)
+					if (toks[i].type == TokenType::IDENTIFIER && toks[i].value == "stack_array" && toks[i + 1].type == TokenType::LBRACKET && toks[i + 2].type == TokenType::IDENTIFIER && toks[i + 2].value == "stack_array")
+						strictRefusal(toks[i].line, toks[i].col);
+			}
 			if (!nativeStrict) { // the packed `bytes` type (and the read_bytes that returns one): the old native backend has no object for it; the strict native backend takes it for reads (docs/bytes-type.md)
 				std::vector<Token> toks = tokenize(code);
 				for (size_t i = 0; i < toks.size(); i++) {
