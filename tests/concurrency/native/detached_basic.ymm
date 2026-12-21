@@ -1,0 +1,22 @@
+#mode=strict
+~ spawn detached<<f(x)>>: no handle, nobody joins it. A failure goes to stderr and the program continues; a detached task still alive when main ends gets CancelledError (its finally runs).
+define function ticker(const label: str, const n: int) -> None: {
+   for const i in 0..n do: { println(label, i) yield() }
+}
+define function boom() -> None: { throw ValueError("boom") }
+define function forever() -> None: {
+   try: {
+      let n := 0
+      while n >= 0 do: { sleep(0.01) n += 1 }
+   } finally do: { println("forever: cleanup") }
+}
+define function main() -> None: {
+   spawn detached<<ticker("a", 3)>>
+   spawn detached<<boom()>>
+   spawn detached<<forever()>>
+   let hits := Atomic[int](0)
+   spawn detached<<@hits>>: { hits.add(5) }
+   sleep(0.1)
+   println("hits", hits.load())
+   println("main done")
+}

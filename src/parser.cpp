@@ -1055,11 +1055,35 @@ Expr *Parser::parsePrimary() {
 			const Token &nx = tokens[pos + 1];
 			if (nx.type == TokenType::BITWISE_SHL || nx.type == TokenType::IDENTIFIER)
 				ByteCodeCompiler::programSpawns = g_ymcNeedsCaps = true;
-			if (nx.type == TokenType::BITWISE_SHL) {
+			// `spawn detached<<f(args)>>` and `spawn detached<<caps>>: { body }`: a task nobody joins (no handle; the value is None)
+			bool detached = nx.type == TokenType::IDENTIFIER && nx.value == "detached" && pos + 2 < tokens.size() && tokens[pos + 2].type == TokenType::BITWISE_SHL;
+			if (detached) {
+				advance();
+				advance();
+				if (pos + 2 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && tokens[pos + 2].type == TokenType::LPAREN) {
+					advance(); // the `<<`
+					Expr *target = parsePrimary();
+					consume(TokenType::BITWISE_SHR, "Expected '>>' after the call (`spawn detached<<work(5)>>`)");
+					auto *tc = dynamic_cast<CallExpr *>(target);
+					if (!tc)
+						throw SyntaxError("`spawn detached<<...>>` needs a function call (`spawn detached<<work(5)>>`)", startTok.line, startTok.col);
+					vector<Expr *> sargs;
+					vector<CopyMode> smodes;
+					sargs.push_back(tc->callee ? tc->callee : static_cast<Expr *>(setPos(new VarExpr(tc->name), startTok)));
+					smodes.push_back(CopyMode::SHALLOW);
+					for (size_t i = 0; i < tc->args.size(); i++) {
+						sargs.push_back(tc->args[i]);
+						smodes.push_back(i < tc->modes.size() ? tc->modes[i] : CopyMode::SHALLOW);
+					}
+					return setPos(new CallExpr("__spawn_detached", sargs, smodes), startTok);
+				}
+				pos--; // back on the `<<` of a capture list: the block form below
+			}
+			if (nx.type == TokenType::BITWISE_SHL || detached) {
 				advance();
 				vector<CaptureSpec> caps;
 				parseCaptureList(caps);
-				int prio = parseSpawnPriority();
+				int prio = detached ? -1 : parseSpawnPriority();
 				consume(TokenType::COLON, "Expected ':' before the task body (`spawn<<captures>>: { ... }`)");
 				const size_t bodyStart = pos;
 				vector<Stmt *> body = parseBlock();
@@ -1079,7 +1103,7 @@ Expr *Parser::parsePrimary() {
 					sargs.insert(sargs.begin(), setPos(new NumberExpr((double)prio, false, std::to_string(prio)), startTok));
 					smodes.insert(smodes.begin(), CopyMode::SHALLOW);
 				}
-				return setPos(new CallExpr(prio >= 0 ? "__spawn_block_at" : "__spawn_block", sargs, smodes), startTok);
+				return setPos(new CallExpr(detached ? "__spawn_block_detached" : prio >= 0 ? "__spawn_block_at" : "__spawn_block", sargs, smodes), startTok);
 			}
 			if (nx.type == TokenType::IDENTIFIER) {
 				advance();

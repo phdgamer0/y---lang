@@ -1,0 +1,21 @@
+~ native: refused
+~ spawn detached<<f(x)>> and spawn detached<<caps>>: { body } in a file that is not strict: no handle (the value is None), an error goes to stderr and the program goes on,
+~ a detached task still running when main ends gets CancelledError (its finally runs)
+define function work(const label, const n): {
+   for const i in range(n) do: {
+      println(label, i)
+      yield()
+   }
+}
+define function boom(): { throw ValueError("boom") }
+define function main(): {
+   let const r = spawn detached<<work("a", 2)>>
+   println(r)
+   spawn detached<<boom()>>
+   spawn detached<<>>: {
+      try: { sleep(60) } finally do: { println("cleanup ran") }
+   }
+   spawn detached<<>>: { }
+   sleep(0.05)
+   println("main done")
+}

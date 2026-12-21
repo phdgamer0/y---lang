@@ -1002,7 +1002,7 @@ int main(int argc, char *argv[]) {
 						gen = true; // Task.each / Task.map / Task.fold, Thread.start
 					if (gen) {
 						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
-						transpiler.unsupportedAt("concurrency (`" + t.value + "`: RwLock, Task.each/map/fold, Thread.start) is VM-only for a file that is not `#mode=strict`; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: RwLock, Task.each/map/fold, Thread.start) is VM-only for a file that is not `#mode=strict`; line " + std::to_string(t.line) + " is the first construct that blocks a native build; run `ymm strictify "  + path + "` to get a strict copy that builds natively, or run the program with `ymm "  + path + "`", t.line, t.col);
 					}
 				}
 			}
@@ -1017,7 +1017,7 @@ int main(int argc, char *argv[]) {
 					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && n.type == TokenType::LBRACKET;
 					if (sp || sel || gen) {
 						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
-						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively on Linux x86-64); run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively); line " + std::to_string(t.line) + " is the first construct that blocks a native build; run `ymm strictify "  + path + "` to get a strict copy that builds natively, or run the program with `ymm "  + path + "`", t.line, t.col);
 					}
 				}
 			}

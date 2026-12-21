@@ -353,6 +353,11 @@ void TaskBase::scope_end() {
 }
 void error_from(const std::exception_ptr &e, int, int) { std::rethrow_exception(e); }
 
+void report_detached(const std::string &name, const std::string &what) {
+	fflush(stdout);
+	fprintf(stderr, "error in detached %s: %s\n", name.c_str(), what.c_str());
+}
+
 ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio) {
 	long id = owner->id;
 	std::string name = owner->name;

@@ -1,0 +1,8 @@
+None
+a 0
+error in detached task 2: ValueError: boom
+a 1
+main done
+cleanup ran
+Program finished successfully in X seconds with code 0
+rc=0

@@ -2180,6 +2180,24 @@ Let it unwind, or catch it to clean up. Raise the deadline, or make the work fas
 To catch it: try: { ... } catch DeadlineError as e do: { ... }
 Also caught by: CancelledError. Not caught by: Error.
 )TXT"},
+		{"SocketError", R"TXT(SocketError is an IOError that the Socket library raises when a network call fails: a connection that is refused or reset, a host name
+that cannot be found, an address already in use, a TLS handshake that fails. `e.code` is the system's error number (errno, 0 when there is none, for example for a TLS
+failure) and `e.message` its text. A call that runs out of its time (`timeout:`, `set_timeout`) raises TimeoutError, a task that is cancelled gets CancelledError.
+
+Example:
+    import Socket
+    define function main(): {
+        try: { Socket.connect_tcp("127.0.0.1", 1) } catch SocketError as e do: { println("refused", e.code) }
+    }
+
+ymm says: refused 111 (on Linux, when nothing listens on that port)
+
+How to fix:
+Check the address and port, that the server runs, and the firewall. Retry a connection that was reset.
+
+To catch it: try: { ... } catch SocketError as e do: { ... }
+Also caught by: IOError, RuntimeError, Error.
+)TXT"},
 		{"MemoryError", R"TXT(MemoryError means memory ran out or a size limit was passed. ymm raises it for absurd
 sizes, such as repeating a string so many times the result cannot exist, and when one
 chunk would need more than 65535 constants.

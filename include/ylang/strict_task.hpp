@@ -166,6 +166,28 @@ template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int pr
 	s->h = spawn_core(std::move(fn), s, prio);
 	return keep;
 }
+// `spawn detached<<f(x)>>`: no handle, nothing joins it. A failure is printed to stderr and the program goes on; when main ends the runtime cancels
+// what is still running (its `finally` runs) and drains it.
+void report_detached(const std::string &name, const std::string &what);
+template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, bool thread = false) {
+	ys::SchedLock lk_;
+	long id = next_task_id();
+	std::string name = std::string(thread ? "thread " : "task ") + std::to_string(id);
+	ys::Handle h = ys::spawn([id, name, f = std::move(f)]() mutable {
+		set_id(id, name);
+		try {
+			f();
+		} catch (const ys::Error &e) {
+			if (e.is("CancelledError")) return; // cancelled when main ended (its finally has run): nobody asks how it ended
+			report_detached(name, e.type() + ": " + e.message());
+		} catch (const ys::Cancelled &) {
+			return;
+		} catch (const std::exception &e) {
+			report_detached(name, e.what());
+		}
+	}, prio);
+	(void)h; // the handle is dropped: the task runs on by itself
+}
 inline Unit TaskH::join(int line, int col) {
 	TaskBase *b = s_;
 	b->settle(line, col);

@@ -348,6 +348,7 @@ static const bool kNativeTasks = true;
 #else
 static const bool kNativeTasks = false;
 #endif
+bool gDetachedSpawn = false; // concCallEmit: the spawn being emitted is `spawn detached<<...>>`
 bool gSpawnTicks = false; // the source mentions `spawn`: every loop turn runs ys::tk::tick() (the back-edge budget, counted only while another task could run)
 // Several workers (docs/concurrency-workers.md, section "Eligibility"): a program whose generated code reaches runtime parts that are not audited for threads (the VM bridge behind ys::V / Dict / Set /
 // Un / Num / Vec / Bytes, big integers, the destructor and cycle registries, input) is marked `mt-unsafe` and runs on one worker. Conservative: a textual scan of the generated C++.
@@ -12583,6 +12584,8 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 		n = n.substr(0, n.size() - 3);
 	}
 	if (isThread) n = "__spawn_block";
+	const bool isDetached = n == "__spawn_detached" || n == "__spawn_block_detached";
+	if (isDetached) n = n == "__spawn_detached" ? "__spawn" : "__spawn_block";
 	bool spawnC = n == "__spawn" || n == "__spawn_block";
 	bool ctor = (n == "Channel" || n == "Mutex" || n == "RwLock" || n == "Atomic") && c->sty && c->sty->k == TK::Class;
 	bool glob = (n == "sleep" || n == "yield" || n == "current_task") && c->res && c->res->kind == Resolved::Builtin;
@@ -12635,6 +12638,21 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 	}
 	// spawn
 	TypeP tt = c->sty;
+	if (isDetached) { // no handle: the checker typed it `None`, the task's own result type does not matter
+		gDetachedSpawn = true;
+		struct Reset { ~Reset() { gDetachedSpawn = false; } } reset_;
+		const std::string tailD = ", " + prioArg;
+		if (n == "__spawn_block") {
+			auto *lam = static_cast<LambdaExpr *>(cargsAll.at(0));
+			bool saved = spawnLam;
+			spawnLam = true;
+			Em f = ex(lam);
+			spawnLam = saved;
+			out = Em{"[&]() { ys::tk::spawn_detached(" + f.c + ", " + L + tailD + "); }()", K::N};
+			return true;
+		}
+		return spawnNamedEmit(c->spawnInner, c->sty, "ys::tk::Unit", c->line, c->col, L, tailD, out);
+	}
 	if (!tt || tt->k != TK::Class || kindOf(tt) != K::HD) unsup("spawn of a task whose result type is not held natively (int, float, bool, str, flat lists of them, None)", c->line, c->col);
 	std::string R = concElem(tt->args[0], true);
 	const std::string spawnTail = ", " + prioArg + (isThread ? ", true" : "");
@@ -12703,7 +12721,8 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 	Em r = callExpr(syn);
 	pop();
 	std::string body = kindOf(in->sty) == K::N ? r.c + ";" : "return " + r.c + ";";
-	out = Em{"ys::tk::spawn<" + R + ">([" + caps + "]() mutable { " + body + " }, " + L + spawnTail + ")", K::HD, false, styT};
+	if (gDetachedSpawn) out = Em{"[&]() { ys::tk::spawn_detached([" + caps + "]() mutable { " + body + " }, " + L + spawnTail + "); }()", K::N};
+	else out = Em{"ys::tk::spawn<" + R + ">([" + caps + "]() mutable { " + body + " }, " + L + spawnTail + ")", K::HD, false, styT};
 	return true;
 }
 
