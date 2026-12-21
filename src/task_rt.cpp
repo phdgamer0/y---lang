@@ -871,7 +871,7 @@ void reap(Task *t) {
 #ifdef YS_CTX_FIBER
 	void *fib = t->ctx.fib;
 	t->~Task();
-	::operator delete(t);
+	::operator delete(t, std::align_val_t(64)); // matches the aligned new in spawn: on Windows plain free() of an _aligned_malloc block corrupts the heap
 	DeleteFiber(fib); // the task finished on its fiber; this runs on the scheduler's
 #else
 	char *slot = t->slot;
