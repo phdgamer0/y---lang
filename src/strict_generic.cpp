@@ -23,6 +23,7 @@ struct State {
 	std::map<std::string, ClassStmt *> plainClasses;   // the top-level classes of the program (a generic method instance is added to one)
 	std::map<std::string, std::set<std::string>> methodNames; // class -> method names taken
 	bool methodGenerics = false;
+	std::map<std::string, std::string> bare; // generics 5: `first` -> `m.first` for a generic function of a namespace-imported module: the module's own generics call each other by the bare name
 	std::map<const Stmt *, std::vector<std::string>> importedAt; // an import statement -> the generics it brought in
 	std::set<std::string> usedNames;
 	bool seen = false;
@@ -329,6 +330,10 @@ bool materialize() {
 }
 std::shared_ptr<void> save() { return std::make_shared<State>(S()); }
 void restore(const std::shared_ptr<void> &saved) { S() = *static_cast<State *>(saved.get()); }
+std::string bareAlias(const std::string &name) {
+	auto it = S().bare.find(name);
+	return it == S().bare.end() ? std::string() : it->second;
+}
 bool isImported(const std::string &generic) {
 	auto it = S().decls.find(generic);
 	return it != S().decls.end() && it->second.imported;
@@ -361,8 +366,10 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 		} else
 			continue;
 		bool isPriv = hide && hide->count(g.name); // a `#private:` generic of the module: instances may call it, the importer's own code may not
+		const std::string written = g.name;
 		if (!alias.empty() && !g.isClass) g.name = alias + "." + g.name; // the namespace form: a generic function is called `m.first` (a generic class keeps its name, file-wide as in a named import)
 		g.userName = g.name;
+		if (!alias.empty() && !g.isClass && !st.bare.count(written)) st.bare[written] = g.userName;
 		int ord = ordinal[g.userName]++;
 		if (ord > 0 && !g.isClass) g.name += "#" + std::to_string(ord + 1);
 		auto have = st.decls.find(g.name);

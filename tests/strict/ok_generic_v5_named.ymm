@@ -1,0 +1,8 @@
+#mode=strict
+~ generics v5: a named import of generics; the helper class Node is not imported, the instances still use the module's
+import head_twice, shown, make_node, Holder from "mod_gen_v5.ymm"
+define function main() -> None: {
+   println(head_twice([4, 5]), shown([1.5, 2.5]), make_node(1000))
+   let h := Holder("q")
+   println(h.tag(), h.head(["z"]))
+}

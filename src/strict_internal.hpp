@@ -162,6 +162,7 @@ struct StrictTc {
 	void push();
 	void pop();
 	VarInfo *lookup(const std::string &n);
+	std::map<std::string, std::shared_ptr<ClassData>> hiddenClasses; // generics 5: the classes of an imported module: found (before the importing file's own) only while an instance of an imported generic is checked
 	std::map<std::string, VarInfo> hiddenFuncs; // generics 4: the functions of an imported module that its generics may call, visible only while an instance of an imported generic is checked
 	// closures: the variables a capture list takes from the scope around (typed like the original); declared as locals of the function that captures
 	std::vector<std::pair<std::string, VarInfo>> captureVars(const std::vector<CaptureSpec> &caps, const std::vector<ParamSpec> &params, std::vector<Stmt *> &body, int line, int col);
@@ -188,6 +189,7 @@ struct StrictTc {
 	void checkAssign(AssignStmt *a);
 	void checkMultiAssign(MultiAssignStmt *m);
 	void checkImport(ImportStmt *i);
+	void hideModuleClasses(const StrictModule &mod);
 	void checkForEach(ForEachStmt *f);
 	void checkTry(TryStmt *t);
 	void checkSwitch(SwitchStmt *s);

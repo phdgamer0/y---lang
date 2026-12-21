@@ -1,0 +1,6 @@
+#mode=strict
+import "mod_v5_private.ymm"
+define function main() -> None: {
+   let c := mod_v5_private.Counter(1)
+   println(c.bump("x"))
+}

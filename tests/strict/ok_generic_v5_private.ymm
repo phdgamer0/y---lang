@@ -1,0 +1,6 @@
+#mode=strict
+~ generics v5: the instances of a #module's generics use its #private: helper class (this file cannot name it)
+import "mod_v5_private.ymm"
+define function main() -> None: {
+   println(mod_v5_private.describe(5), mod_v5_private.twice_described("a"))
+}
