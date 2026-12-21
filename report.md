@@ -2695,6 +2695,14 @@ A stack_array is about 10 times faster than a list where a small array is built 
 
 A bitset is 2.3 times faster than a `list[bool]` (and 1/8 of the memory) and 6.7 times faster than the library class; an ordered_map is about 700 times faster than the library class natively and 6 to 16 times slower than a dict, as the design predicted (`std::map`, 10 times a hash). On the VM neither is faster than the library classes (it runs them).
 
+### Checks, part 2 (my build `/tmp/b_D2`, no LTO; `YMM_JOBS=2 scripts/checks_for_change.sh 877905e9`: exit 0, all rc 0)
+* `tests/run.sh`: 379 passed, 0 failed. `bash tests/strict/run.sh`: 322 passed, 0 failed (the 3 new bad_ files and the changed `bad_native_stack_array.expected`, whose S0069 text now names ordered_map). `bash tests/strict/native/run.sh`: all programs pass (run twice: after the merge, 7 stack_array / span programs; at the end with the 5 new ones).
+* `tests/concurrency/run.sh`: 59 passed; native lane 45 same, 7 refused (as before).
+* `scripts/strict_examples_check.py -j 2 --all`: 4041 rows, 0 verification failures. `scripts/strict_manifest_native.py -j 1`: rows 4041, changed 0, strict 2623, native yes 2553, problems 0 (unchanged).
+* `scripts/strict_native_all.py`: no failing row in the script's tail (the skips are the stdin readers, one VM timeout, one endless output); `scripts/strict_fuzz.py` (5 modes x 60, seed 4242): 0 differences.
+* Corpus (`transpile_check.py`, old transpiler): 3942 pass, 64 unsupported, 13 runtime_diff, 93 vm_skip, 23 by_nature; part 1 had 3941 / 64 / 12. The runtime_diff rows are `ch01/p6/many_args`, `ch04/const_rebind`, `ch04/generic_bound`, `ch04/generic_float_slots`, `ch13/use_shapes`, `ch15/perf3`, `ch16/big/{bigcall,biglist}`, `ch16/bugs/call_300_args`, `ch17/native_{par_map,print,recursion,same_seed}`; none uses these types. The `generic_*` and `const_rebind` rows come from the merged generics v5.1 (D186); a baseline run of 877905e9 alone was not made.
+* Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan) on `bitset_basic`, `bitset_more`, `ordered_map_basic`, `ordered_map_more`, `span_loops`: clean 5.
+
 ### Decided, owner to review (part 2)
 1. **VM runs the library classes through subclasses with `__copy__`** (`NativeBitSet`, `NativeOrderedMap`) instead of adding `__copy__` to `BitSet` / `OrderedMap`: the dynamic library classes keep their sharing behaviour; the native types are values like `stack_array` (D3 of the design).
 2. **Negative bitset indexes count from the end** (the library class does; the design said `IndexError`); a constant index outside `-N .. N-1` is S0065.
