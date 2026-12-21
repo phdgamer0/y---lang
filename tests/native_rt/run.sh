@@ -13,9 +13,10 @@ if [ "${1:-}" = tsan ] || [ "${1:-}" = asan ] || [ "${1:-}" = plain ] || [ "${1:
 out=${NRT_OUT:-/tmp/nrt_tests}
 mkdir -p "$out"
 cxx=${CXX:-c++}
+ext=""
 exe=$out/test_$mode
 win=0
-case "$(uname -s)" in MINGW* | MSYS*) win=1 ;; esac # Windows (MSYS2 MinGW g++): the fibers backend, plain mode only (untested until the Windows CI job is green)
+case "$(uname -s)" in MINGW* | MSYS*) win=1; ext=.exe; exe=$exe.exe ;; esac # timeout(1) does not find a program without its .exe # Windows (MSYS2 MinGW g++): the fibers backend, plain mode only (untested until the Windows CI job is green)
 if [ $win = 1 ]; then
 	[ "$mode" = plain ] || { echo "only the plain mode runs on Windows: skipped"; exit 0; }
 elif [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]; then echo "native tasks not available on this platform yet: skipped"; exit 0; fi
@@ -59,7 +60,7 @@ for t in "${tests[@]}"; do
 done
 # the strict task layer (Channel, Mutex, RwLock, Atomic, select, join, cancel) on several workers: src/strict_task_rt.cpp with a stub of the strict runtime
 if [ $explicit -eq 0 ]; then
-	sexe=$out/test_strict_$mode
+	sexe=$out/test_strict_$mode$ext
 	$cxx $flags -Iinclude -Iinclude/ylang -c tests/native_rt/test_strict_tk.cpp -o "$out/stk_test_$mode.o" &&
 		$cxx $flags -Iinclude -Iinclude/ylang -c src/strict_task_rt.cpp -o "$out/stk_rt_$mode.o" &&
 		$cxx $flags "$out/stk_test_$mode.o" "$out/stk_rt_$mode.o" "$out/task_rt_$mode.o" $ctxo -o "$sexe" $libs || { echo "strict test build failed"; exit 1; }
