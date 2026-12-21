@@ -2638,3 +2638,39 @@ Corpus (tests/strictify/corpus.py, all rows): 2564 rows, 2498 pass of 2562 = 97.
 
 ### Book places
 4.x const objects (const follows the object through `let`, `=`, `+=`, returns and elements; rebinding the name is allowed; strict refuses the write at compile time, S0026 text "the variable holds a const object"), 4.x const parameters / `total[T]` accumulation, 10.x or appendix S0026, the strictify chapter (parameters come out `const`; `ymm --quiet strictify f.ymm` passes the flag on), appendix on ymm subcommands (`fix` flags).
+
+## Time offsets + Process (D188)
+
+Branch `stdlib/time-process` from 75c2dc6e. Binary built in /tmp/b_E (2 jobs).
+
+### Done
+1. **DateTime offsets** (`src/stdymm/datetime.ymm`, `docs/collections-2.md` "Offsets and local time"). A `DateTime` is an instant plus a fixed offset in minutes east of UTC (new last constructor parameter `offset = 0`, `|offset| < 1440` else `ValueError`). The fields are the wall clock of that offset; `to_micros()`, `to_epoch()`, `-`, `<`, `===` use the instant. New: `utc_offset_minutes()`, `utc_offset()`, `with_offset(m)`, `to_utc()`, `local()`, `iso_offset()`, `iso_local()`, `%z` in `format`, `datetime_parse_iso(text)` (ISO 8601: `Z`, `+hh:mm`, `-hh:mm`, `+hhmm`, `+hh`; `T` or a space; 1..6 fraction digits), `datetime_local_now()`, `datetime_at(secs, offset = 0)`, `datetime_from_micros(us, offset = 0)`. `plus` keeps the offset. Every old call works (an offset of 0 prints as before, with no suffix).
+2. **`local()`** uses a new native function `Time.UtcOffset(timestamp) -> int` (seconds east of UTC at that instant, DST included; `src/stdlib/time.cpp`, sig row in `src/strict_sigs.cpp`; `localtime` + `timegm` / `_mkgmtime`, so the `TZ` variable is read at each call). No tz database, no named zones.
+3. **Process `close()`** kills a child that still runs (SIGKILL, then a blocking `waitpid`) and reaps it. `Process.free` in `src/stdlib/stdlib2.cpp`. Documented in `child.ymm`, `docs/collections-2.md`, `docs/stdlib-2.md`, the cheat sheet.
+4. **Windows `Process.start` / `Child`** behind `_WIN32` in `stdlib2.cpp`: `CreateProcessA` + three anonymous pipes (`PeekNamedPipe` for non-blocking reads, 64 KB pipes), `poll` / `wait(timeout)` through `WaitForSingleObject`, `kill` = `TerminateProcess` (exit status 1, the signal number is ignored), `write` in 4 KB chunks with the output pumped between, `close_stdin`, `read`, `read_err`, `read_line`, `close` (kills and reaps). The POSIX code path is textually unchanged except that the `#ifdef _WIN32` stubs around `poll`, `wait` and `read` were removed (they share the platform-neutral `pumpChild` / `reapChild`). **Untested until CI.** CI: the `Windows native tasks` job (MSYS2, builds `ymm`) got a step that runs `tests/windows/process_child.ymm` (cmd / sort / ping based, prints `all ok`), and its path filter now includes `stdlib2.cpp`, `child.ymm` and `tests/windows/**`.
+
+### Tests
+`tests/strict/native/stdlib_datetime_offset` (fixed offsets, ISO parse and errors, `local()` with `Os.SetEnv("TZ", ...)` using POSIX rule strings, so no machine zone is involved) and `stdlib_process_close` (`kill -0 pid` after `close()`: a zombie would still answer, so it proves the reap). Both: native output equals the VM output, strict-native yes, clean under `scripts/strict_sanitize.py`.
+
+### Checks (binary /tmp/b_E, 2 jobs)
+| check | result |
+|---|---|
+| `tests/run.sh` | 378 passed, 0 failed |
+| `tests/strict/run.sh` | 316 passed, 0 failed |
+| `scripts/strict_manifest_native.py` | 4041 rows, 0 changed, 0 problems |
+| `scripts/strict_examples_check.py -j 2 --all` | 4041 rows checked, 0 verification failures |
+| `scripts/strict_sanitize.py` on the 2 new native tests | clean 2 |
+| `YMM_JOBS=2 scripts/checks_for_change.sh 75c2dc6e` | exit 0 (vm, checker, strict-tests lanes: corpus, strict native lanes) |
+
+### Decided, owner to review
+1. **Offset unit is minutes** (an `int`), not seconds: ISO 8601 `+hh:mm` has no seconds, and a historic local offset with seconds is rounded to the minute by `local()`.
+2. **`iso()` is unchanged for UTC** (no `Z`), so old output and tests stay the same; a non-zero offset adds `+03:00`. `iso_offset()` always writes the offset (`Z` for 0). A parsed text with `Z` and one with no suffix both give offset 0 (naive text is read as UTC, as before).
+3. **Equality compares the instant**: `DateTime(..., 13, ..., 180) === DateTime(..., 10, ...)` is true. `Date` is unchanged (no offset).
+4. **`local()` of a UTC-zone machine has offset 0** and prints without a suffix.
+5. **`close()` kills with SIGKILL**, not SIGTERM first: it is the only way to be sure the reap does not block. A child that must shut down gracefully needs `kill()` + `wait()` before `close()`. Grandchildren are not killed.
+6. **Windows `kill(signal)` ignores the number**; the status of a killed child is 1.
+7. `ProcessRun` (Windows branch, already in CI) was left alone; the new quoting and environment-block helpers (`winCommandLine`, `winEnvBlock`) duplicate its logic instead of refactoring code I cannot compile here. Merge them once CI is green.
+8. No new E / S / W codes.
+
+### Book places
+Chapter 14 (standard library): the Time section (DateTime offsets, `local()`, ISO parsing and formatting, "no named zones", the `TZ` variable) and the Process section (`close()` kills, Windows support and its CI status, `kill` on Windows).
