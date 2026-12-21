@@ -1135,6 +1135,7 @@ void Emitter::prepFn(FnInfo &fi) {
 	// literal that holds `l[0]`): a change through the copy raises ConstError. The native copy shares the cells and allows it. Not matched: refused (S15, n25)
 bool Emitter::cellType(TypeP t) {
 		if (!t) return false;
+		if (isStackArray(t)) return false; // a matrix is held inline (D191): its rows are values, not shared cells
 		auto cell = [](TypeP a) { return a && (a->k == TK::List || a->k == TK::Dict || a->k == TK::Set || a->k == TK::Str || a->k == TK::Class || a->k == TK::Vector || a->k == TK::Union); };
 		if (t->k == TK::List) return t->args.size() && cell(t->args[0]);
 		if (t->k == TK::Dict) return t->args.size() > 1 && cell(t->args[1]);

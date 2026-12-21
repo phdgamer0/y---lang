@@ -64,7 +64,7 @@ warning[W0001 unused-variable]: 'd' is never read
    = suggestion: mark it as unused on purpose: `_d`
 11 ~    let _d: stack_array[str, 2] = ["a", "b"]
 
-error[S0064 native-element]: stack_array holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64), not str
+error[S0064 native-element]: stack_array holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64) or another stack_array (a matrix), not str
   --> bad_native_stack_array.Y:11:11
    |
 11 |    let d: stack_array[str, 2] = ["a", "b"]

@@ -181,7 +181,7 @@ error[S0017 type-mismatch]: cannot remove this key from the map: found int, expe
    |             ^ int
    = help: the only implicit conversion is int to float (and int to bigint)
 
-error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '+' is not one of them
+error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `delete m[k]`, `m === n`, `k is in m`, length(m), `for k in m`, `for k, v in m` and its methods; '+' is not one of them
   --> bad_native_ordered_map.Y:25:14
    |
 25 |    println(m + m, m < m, m === m, m == m)
@@ -194,7 +194,7 @@ warning[W0005 self-comparison]: 'm' is compared with itself
    |                     ^
    = help: the result never depends on the value; compare it with something else
 
-error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '<' is not one of them
+error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `delete m[k]`, `m === n`, `k is in m`, length(m), `for k in m`, `for k, v in m` and its methods; '<' is not one of them
   --> bad_native_ordered_map.Y:25:21
    |
 25 |    println(m + m, m < m, m === m, m == m)
@@ -207,12 +207,6 @@ warning[W0005 self-comparison]: 'm' is compared with itself
    |                            ^^^
    = help: the result never depends on the value; compare it with something else
 
-error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '===' is not one of them
-  --> bad_native_ordered_map.Y:25:28
-   |
-25 |    println(m + m, m < m, m === m, m == m)
-   |                            ^^^ not available
-
 warning[W0005 self-comparison]: 'm' is compared with itself
   --> bad_native_ordered_map.Y:25:37
    |
@@ -220,17 +214,11 @@ warning[W0005 self-comparison]: 'm' is compared with itself
    |                                     ^^
    = help: the result never depends on the value; compare it with something else
 
-error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '==' is not one of them
+error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `delete m[k]`, `m === n`, `k is in m`, length(m), `for k in m`, `for k, v in m` and its methods; '==' is not one of them
   --> bad_native_ordered_map.Y:25:37
    |
 25 |    println(m + m, m < m, m === m, m == m)
    |                                     ^^ not available
-
-error[S0066 native-operation]: an ordered_map loops over its keys: `for k in m`, or `for kv in m.items()` for the pairs
-  --> bad_native_ordered_map.Y:26:16
-   |
-26 |    for k, v in m do: { println(k, v) }
-   |                ^ ordered_map[str, int]
 
 warning[W0001 unused-variable]: 'l' is never read
   --> bad_native_ordered_map.Y:27:8
@@ -357,5 +345,5 @@ error[S0017 type-mismatch]: cannot initialise 'first': found tuple[str, int], ex
    |                      ^ tuple[str, int]
    = help: the only implicit conversion is int to float (and int to bigint)
 
-error: could not compile bad_native_ordered_map.Y (33 errors, 15 warnings)
+error: could not compile bad_native_ordered_map.Y (31 errors, 15 warnings)
 rc=1

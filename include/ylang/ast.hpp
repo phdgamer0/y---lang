@@ -49,6 +49,7 @@ struct BinExpr : Expr {
 	Expr *left, *right;
 	TokenType op;
 	bool unary = false; // `-x` is parsed as `0 - x`; this marks it so a class can answer with __negative__
+	bool rowRepeat = false; // `[row] * N` for a matrix (a stack_array of stack_arrays, D191): the VM builds N separate copies of the row
 	bool bar = false; // `|` / `&` / `^` (not the words): on two sets union / intersection / symmetric difference; a set on the left with a non-set right is a TypeError, otherwise `or` / `and` / `xor`
 	BinExpr(Expr *l, Expr *r, TokenType o)
 		 : Expr(ExprType::BINARY), left(l), right(r), op(o) {}

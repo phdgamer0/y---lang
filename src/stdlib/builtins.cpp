@@ -856,6 +856,13 @@ void Interpreter::registerBuiltins() {
 		return Value::List(std::vector<Value>(el.begin(), el.end()));
 	}),
 		false);
+	env->set("__sa_rep", Value::Native([](const vector<Value> &args, int, int) { // `[row] * N` of a matrix (D191): N separate copies of the row
+		std::vector<Value> rows;
+		for (long long i = 0; i < args[1].asInt(); i++)
+			rows.push_back(deepCopy(args[0]));
+		return Value::List(rows);
+	}),
+		false);
 	env->set("typeof", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("typeof", args, 1, 1, l, c);
 		switch (args[0].type) {

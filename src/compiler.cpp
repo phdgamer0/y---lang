@@ -2995,6 +2995,14 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 			emitConstant(foldedResult, b->line, b->col);
 			return;
 		}
+		if (b->rowRepeat && b->left && b->left->type == ExprType::LIST && static_cast<ListExpr *>(b->left)->elements.size() == 1) { // D191: `__sa_rep(row, N)`
+			vector<CopyMode> m(2, CopyMode::SHALLOW);
+			auto *call = new CallExpr("__sa_rep", {static_cast<ListExpr *>(b->left)->elements[0], b->right}, m);
+			call->line = b->line;
+			call->col = b->col;
+			compile(call);
+			return;
+		}
 		if (b->op == TokenType::MINUS && b->unary) {
 			compile(b->right);
 			emitByte(OpCode::OP_NEGATE, b->line, b->col);

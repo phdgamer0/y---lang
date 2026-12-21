@@ -205,6 +205,18 @@ template <class T, size_t N> inline std::string fmt_list(const SA<T, N> &v) {
 	return r + "]";
 }
 } // namespace fx
+template <class X> struct is_sa_t : std::false_type {};
+template <class T, size_t N> struct is_sa_t<SA<T, N>> : std::true_type {};
+template <class T, size_t N> inline std::string fmt_mat(const SA<T, N> &m) { // a stack_array of numbers or of stack_arrays (a matrix) prints as nested lists (D191)
+	if constexpr (is_sa_t<T>::value) {
+		std::string r = "[";
+		for (size_t i = 0; i < N; i++) r += (i ? ", " : "") + fmt_mat(m[i]);
+		return r + "]";
+	} else if constexpr (std::is_same_v<T, double>) return fmt_lf(std::vector<double>(m.begin(), m.end()));
+	else if constexpr (std::is_same_v<T, long long>) return fmt_li(std::vector<long long>(m.begin(), m.end()));
+	else if constexpr (std::is_same_v<T, B8>) return fmt_lb(std::vector<B8>(m.begin(), m.end()));
+	else return fx::fmt_list(m);
+}
 template <class T, size_t N> inline void sa_swap(SA<T, N> &v, i64 i, i64 j, int line, int col) { std::swap(v[at_idx(i, N, line, col)], v[at_idx(j, N, line, col)]); }
 
 } // namespace ys

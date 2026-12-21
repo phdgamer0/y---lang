@@ -7,6 +7,7 @@ namespace ysemit {
 
 // the C++ element type of a stack_array / span of element type `el`
 std::string nativeElemCpp(TypeP el) {
+	if (isStackArray(el)) return nativeCpp(el); // a matrix: the row type
 	switch (kindOf(tList(el))) {
 	case K::LI: return "long long";
 	case K::LF: return "double";
@@ -28,6 +29,11 @@ std::string nativeCpp(TypeP t) {
 Em Emitter::stackLit(ListExpr *l) {
 	TypeP t = l->sty;
 	TypeP et = t->args[0];
+	if (isStackArray(et)) { // a matrix: the rows are stack_arrays (literals, or copies of variables: the checker wrapped those in `$`)
+		std::string s = nativeCpp(t) + "(";
+		for (size_t i = 0; i < l->elements.size(); i++) s += (i ? ", " : "") + ex(l->elements[i]).c;
+		return Em{s + ")", K::M, false, t};
+	}
 	K lk = kindOf(tList(et));
 	Sink sk{"ys::S_ELEM", "", l->line, l->col};
 	if (lk == K::LI) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; the typed let / return / argument then fails with the VM's message
@@ -56,6 +62,7 @@ Em Emitter::stackLit(ListExpr *l) {
 Em Emitter::stackRep(BinExpr *b) {
 	TypeP t = b->sty;
 	TypeP et = t->args[0];
+	if (isStackArray(et)) return Em{"ys::sa_rep<" + nativeCpp(et) + ", " + std::to_string(nativeSize(t)) + ">(" + ex(static_cast<ListExpr *>(b->left)->elements[0]).c + ")", K::M, false, t};
 	K lk = kindOf(tList(et));
 	auto *lit = static_cast<ListExpr *>(b->left);
 	Expr *x = lit->elements[0];

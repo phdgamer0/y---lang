@@ -1,0 +1,19 @@
+#mode=strict
+~ matrices and the conversion from a list: what the checker refuses (D191)
+define function main() -> None: {
+   let m: stack_array[stack_array[float, 3], 2] = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
+   println(m[2][0])                                                     ~ S0065: the row index
+   println(m[0][3])                                                     ~ S0065: the column index
+   m[-3][0] = 1.0                                                       ~ S0065
+   let bad_rows: stack_array[stack_array[float, 3], 2] = [[1.0, 2.0], [4.0, 5.0, 6.0]]   ~ S0070 (the first row)
+   let too_big: stack_array[stack_array[float, 100], 100] = [[0.0] * 100] * 100          ~ S0067: 80000 bytes on the stack
+   let rows: list[stack_array[float, 3]] = []                          ~ S0069
+   let ints: stack_array[stack_array[int, 3], 2] = [[0] * 3] * 2
+   let mixed: stack_array[stack_array[float, 3], 2] = ints              ~ S0017
+   let strs: stack_array[stack_array[str, 3], 2] = [[""] * 3] * 2       ~ S0064
+   m[0].append(1.0)                                                     ~ S0066
+   println(m + m)                                                       ~ S0066
+   let l: list[float] = [1.0, 2.0]
+   let from_l: stack_array[int, 2] = stack_array[int, 2](l)             ~ S0017: a list[float] is not a list[int]
+   let wrong: stack_array[int, 2] = [1, 2, 3]                           ~ S0070 stays a compile error
+}

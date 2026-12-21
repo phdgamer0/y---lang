@@ -63,6 +63,25 @@ static long long elemBytes(TypeP t) {
 	return 8;
 }
 
+long long nativeBytes(TypeP t) {
+	if (isBitset(t))
+		return (nativeSize(t) + 7) / 8;
+	if (isStackArray(t))
+		return nativeSize(t) * nativeBytes(t->args[0]);
+	return elemBytes(t);
+}
+
+// a row (a stack_array) put into a matrix by a variable, a field, an element or a call is a copy: the VM would put the very list there
+void StrictTc::matrixCopy(Expr *&x, TypeP want) {
+	if (!x || !isStackArray(want) || x->type == ExprType::LIST || x->type == ExprType::OWNERSHIP || (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::STAR && static_cast<BinExpr *>(x)->left && static_cast<BinExpr *>(x)->left->type == ExprType::LIST))
+		return;
+	auto *o = new OwnershipExpr(CopyMode::DEEP, x);
+	o->line = x->line;
+	o->col = x->col;
+	o->sty = x->sty;
+	x = o;
+}
+
 // ---- the types
 TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::string &what) {
 	const std::string &kind = s->nativeKind;
@@ -72,7 +91,7 @@ TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::stri
 		return tInvalid();
 	}
 	auto elemOk = [&](TypeP e) {
-		return e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || (e->k == TK::Fixed && e->name != "ptr");
+		return e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || (e->k == TK::Fixed && e->name != "ptr") || (kind == "stack_array" && isStackArray(e)); // a matrix: a stack_array of stack_arrays (D191)
 	};
 	long long n = 0;
 	if (kind == "stack_array" || kind == "bitset") {
@@ -93,14 +112,14 @@ TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::stri
 		if (e->k == TK::Invalid)
 			return e;
 		if (!elemOk(e)) {
-			err("native-element", kind + " holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64), not " + e->str(), line, col, kind, "in the type of " + what)
+			err("native-element", kind + " holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64)" + (kind == "stack_array" ? " or another stack_array (a matrix)" : "") + ", not " + e->str(), line, col, kind, "in the type of " + what)
 				.helps.push_back("the elements are plain data stored inline; for strings, objects or collections use list[T]");
 			return tInvalid();
 		}
 		if (kind == "span")
 			return tSpan(e);
-		if (n * elemBytes(e) > 16LL * 1024 * 1024) {
-			err("native-too-big", "stack_array[" + e->str() + ", " + std::to_string(n) + "] is " + std::to_string(n * elemBytes(e)) + " bytes: the limit is 16 MiB (use list[T])", line, col, kind, "in the type of " + what);
+		if (n * nativeBytes(e) > 16LL * 1024 * 1024) {
+			err("native-too-big", "stack_array[" + e->str() + ", " + std::to_string(n) + "] is " + std::to_string(n * nativeBytes(e)) + " bytes: the limit is 16 MiB (use list[T])", line, col, kind, "in the type of " + what);
 			return tInvalid();
 		}
 		return tStack(e, n);
@@ -130,10 +149,11 @@ TypeP StrictTc::stackLiteral(ListExpr *e, TypeP expected) {
 	if ((long long)e->elements.size() != n)
 		err("native-size-mismatch", "this list has " + std::to_string(e->elements.size()) + " element" + (e->elements.size() == 1 ? "" : "s") + ", " + expected->str() + " holds exactly " + std::to_string(n), e->line, e->col, "", "wrong length")
 			.helps.push_back("a stack_array has a fixed size: write " + std::to_string(n) + " elements, or `[v] * " + std::to_string(n) + "`");
-	for (auto *x : e->elements) {
+	for (auto *&x : e->elements) {
 		TypeP t = expr(x, want);
 		if (t->k != TK::Invalid && !strictAssignable(t, want))
 			mismatch("put this in a " + expected->str(), t, want, x);
+		matrixCopy(x, want);
 	}
 	return expected;
 }
@@ -147,6 +167,7 @@ TypeP StrictTc::stackRepeat(BinExpr *b, TypeP expected) {
 		if (t->k != TK::Invalid && !strictAssignable(t, want))
 			mismatch("put this in a " + expected->str(), t, want, x);
 	}
+	b->rowRepeat = isStackArray(want); // a matrix: the VM copies the row N times (`[row] * N` would put the one list N times)
 	b->left->sty = tList(want);
 	TypeP rt = expr(b->right);
 	long long n = 0;

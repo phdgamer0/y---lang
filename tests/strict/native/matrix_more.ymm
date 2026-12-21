@@ -1,0 +1,72 @@
+#mode=strict
+~ matrices: loops over rows and elements, a board in a class, a global, row-wise helpers, errors (D191)
+let const W: int = 4
+let const H: int = 3
+
+let board: stack_array[stack_array[int, 4], 3] = [[0] * 4] * 3
+
+define class Grid: {
+   #public:
+      define function __construct__() -> object: {
+         let self.cells: stack_array[stack_array[int, 4], 3] = [[0] * 4] * 3
+         let self.moves: int = 0
+      }
+      define function put(const r: int, const c: int, const v: int) -> None: {
+         self.cells[r][c] = v
+         self.moves += 1
+      }
+      define function row_sum(const r: int) -> int: {
+         let s: int = 0
+         for const x in self.cells[r] do: { s += x }
+         return s
+      }
+      define function snapshot() -> stack_array[stack_array[int, 4], 3]: { return self.cells }
+   #protected:
+   #private:
+}
+
+define function total(const m: stack_array[stack_array[int, 4], 3]) -> int: {
+   let s: int = 0
+   for const row in m do: {
+      for const x in row do: { s += x }
+   }
+   return s
+}
+
+define function transpose(const m: stack_array[stack_array[int, 4], 3]) -> stack_array[stack_array[int, 3], 4]: {
+   let t: stack_array[stack_array[int, 3], 4] = [[0] * 3] * 4
+   for let r = 0 if r < H then r++ do: {
+      for let c = 0 if c < W then c++ do: { t[c][r] = m[r][c] }
+   }
+   return t
+}
+
+define function fill_row(@m: stack_array[stack_array[int, 4], 3], const r: int, const v: int) -> None: { m[r].fill(v) }
+
+define function main() -> None: {
+   for let r = 0 if r < H then r++ do: {
+      for let c = 0 if c < W then c++ do: { board[r][c] = r * 10 + c }
+   }
+   println(board, total(board))
+   println(transpose(board))
+   let g := Grid()
+   g.put(1, 2, 5)
+   g.put(2, 3, 7)
+   g.put(2, 0, -1)
+   let const snap: stack_array[stack_array[int, 4], 3] = g.snapshot()
+   g.put(0, 0, 9)
+   println(g.cells, snap, g.moves, g.row_sum(2), total(g.cells), total(snap))
+   fill_row(@board, 1, 8)
+   println(board[1], board[1] === snap[1])
+   let copy: stack_array[stack_array[int, 4], 3] = board
+   copy[2].reverse()
+   copy[0].sort()
+   println(copy[2], copy[0], board[2], board[0])
+   for row in copy do: { row[0] = 1000 }                      ~ the loop variable is a copy
+   println(copy[0][0], copy === board, copy !== board)
+   let acc: int = 0
+   for let r = 0 if r < length(board) then r++ do: {
+      for let c = 0 if c < length(board[r]) then c++ do: { acc += board[r][c] * (c + 1) }
+   }
+   println(acc, string(board[0]), f"{board[2]}")
+}
