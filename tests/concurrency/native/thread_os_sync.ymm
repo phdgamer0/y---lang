@@ -1,0 +1,59 @@
+#mode=strict
+~ Thread.start threads talk to the rest of the program through channels, a mutex and an atomic. Natively each thread is an OS thread of its own (docs/concurrency-workers.md, "OS threads");
+~ in the VM it is a task: the output is the same.
+define function producer(out: Channel[int], const first: int, const count: int) -> int: {
+   for const i in range(first, first + count) do: { out.send(i) }
+   return count
+}
+define function squarer(src: Channel[int], out: Channel[int]) -> int: {
+   let n : int = 0
+   for const v in src do: {
+      out.send(v * v)
+      n = n + 1
+   }
+   out.close()
+   return n
+}
+define function main() -> None: {
+   let raw := Channel[int](4)
+   let squares := Channel[int](4)
+   let hits := Atomic[int](0)
+   let acc := Mutex[int](0)
+   let p1 := Thread.start(producer, @raw, 0, 50)
+   let p2 := Thread.start(producer, @raw, 100, 50)
+   let sq := Thread.start(squarer, @raw, @squares)
+   let counter := Thread.start<<@squares, @hits, @acc>>: {
+      let seen : int = 0
+      for const v in squares do: {
+         hits.add(1)
+         let g := acc.lock()
+         g = g + v
+         seen = seen + 1
+      }
+      return seen
+   }
+   println(p1.join() + p2.join())
+   raw.close()
+   println(sq.join())
+   println(counter.join())
+   println(hits.load())
+   println(acc.lock())
+   ~ a thread that starts tasks of its own, and a task that joins a thread
+   let outer := Thread.start<<>>: {
+      let kids : list[Task[int]] = []
+      for const i in range(0, 5) do: { kids.append(spawn<<i>>: { return i * 10 }) }
+      let total : int = 0
+      for k in kids do: { total = total + k.join() }
+      return total
+   }
+   let waiter := spawn<<@outer>>: { return outer.join() + 1 }
+   println(waiter.join())
+   ~ cancelling a thread that waits
+   let idle := Channel[int](0)
+   let sleeper := Thread.start<<@idle>>: {
+      try: { idle.recv() } catch ClosedError do: { return -1 }
+      return 0
+   }
+   idle.close()
+   println(sleeper.join())
+}

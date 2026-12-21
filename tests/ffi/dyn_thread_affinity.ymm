@@ -1,0 +1,41 @@
+~ An `extern` block that runs in a Thread.start thread binds its functions to that thread (ThreadAffinityError from another one); a block outside any thread is not pinned.
+extern "m": {
+   define function floor(x: float64) -> float64
+}
+define function open_lib(): {
+   extern "m": {
+      define function cos(x: float64) -> float64
+   }
+   return cos
+}
+define function use_here(): {
+   extern "m": {
+      define function sin(x: float64) -> float64
+   }
+   return sin(0.0)
+}
+define function call_floor(): {
+   return floor(2.5)
+}
+define function child_calls(const f): {
+   return f(0.0)
+}
+define function opens_and_spawns(): {
+   extern "m": {
+      define function exp(x: float64) -> float64
+   }
+   let kid = spawn exp(0.0)
+   return kid.join()
+}
+define function main(): {
+   let t = Thread.start(open_lib)
+   let const f = t.join()
+   try: { f(0.0) } catch ThreadAffinityError as e do: { println("main:", e.message) }
+   try: { f(0.0) } catch FFIError as _e do: { println("also an FFIError") }
+   println(Thread.start(use_here).join())
+   println(Thread.start(call_floor).join())
+   println(floor(3.5))
+   println(Thread.start(opens_and_spawns).join())
+   let u = Thread.start(open_lib)
+   try: { println(Thread.start(child_calls, u.join()).join()) } catch ThreadAffinityError as e do: { println("other thread:", e.message) }
+}

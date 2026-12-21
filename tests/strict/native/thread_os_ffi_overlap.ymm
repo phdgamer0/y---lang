@@ -1,0 +1,19 @@
+#mode=strict
+extern "c": {
+   define function usleep(us: uint32) -> int32
+}
+define function napper(const us: uint32, const who: int, @out: Channel[int]) -> int: {
+   let const r := usleep(us)
+   out.send(who)
+   return who + int(r)
+}
+define function main() -> None: {
+   let out := Channel[int](4)
+   let const slow: uint32 = 400000
+   let const fast: uint32 = 100000
+   let a := Thread.start(napper, slow, 1, @out)
+   let b := Thread.start(napper, fast, 2, @out)
+   println(out.recv())
+   println(out.recv())
+   println(a.join() + b.join())
+}

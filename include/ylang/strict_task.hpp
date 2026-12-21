@@ -34,6 +34,9 @@ void sleep_s(double seconds, int line, int col);
 void yield_(int line, int col);
 void block(ys::WaitList &wl, const char *what, int line, int col);                      // park (CancelledError, DeadlockError converted)
 bool block_until(ys::WaitList &wl, double seconds, const char *what, int line, int col); // true = timed out
+// the same for a list guarded by an ObjLock (a Channel's lists; the caller holds the lock(s): they are given back while parked and held again on return, also when it throws)
+void block(ys::WaitList &wl, const ys::ObjLocks &ls, const char *what, int line, int col);
+bool block_until(ys::WaitList &wl, const ys::ObjLocks &ls, double seconds, const char *what, int line, int col);
 void tick_slow();
 inline void tick() { if (__builtin_expect(--ys::g_budget < 0, 0)) tick_slow(); }
 int run_main(const char *script, void (*body)(), const char *flags);
@@ -79,6 +82,7 @@ template <class T> struct Ref {
 struct ScopeMark;
 struct TaskBase : RcBase {
 	ScopeMark *scope = nullptr; // the innermost ScopeMark of the spawning task when it spawned (null: none)
+	size_t scope_idx = 0;       // its place in scope->tasks (removal is a swap with the last entry: a scope that holds 100k tasks must not pay a linear erase per task)
 	~TaskBase();
 	ys::Handle h;
 	long id = 0;
@@ -105,7 +109,12 @@ struct ScopeMark {
 };
 inline TaskBase::~TaskBase() {
 	ys::SchedLock lk_;
-	if (scope) scope->tasks.erase(std::remove(scope->tasks.begin(), scope->tasks.end(), this), scope->tasks.end());
+	if (scope) {
+		auto &v = scope->tasks;
+		TaskBase *last = v.back();
+		v.pop_back();
+		if (last != this) { v[scope_idx] = last; last->scope_idx = scope_idx; }
+	}
 }
 template <class R> struct TaskSt : TaskBase {
 	std::optional<R> val;
@@ -147,7 +156,7 @@ public:
 	TaskSt<R> *st() const { return static_cast<TaskSt<R> *>(s_); }
 	R join(int line, int col);
 };
-ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio);
+ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool thread = false); // thread: an OS thread of its own when the program has them (ys::spawn_thread)
 void set_deadline_secs(long id, double secs);
 void error_from(const std::exception_ptr &e, int line, int col); // rethrows e as a ys::Error
 // prio: 0 low, 1 normal, 2 high, -1 the spawning task's own level (`spawn f(x) at low`); thread: a `Thread.start` task (named "thread N")
@@ -156,14 +165,14 @@ template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int pr
 	Task<R> keep(s);
 	ys::SchedLock lk_;
 	s->scope = g_scope_top;
-	if (s->scope) s->scope->tasks.push_back(s);
+	if (s->scope) { s->scope_idx = s->scope->tasks.size(); s->scope->tasks.push_back(s); }
 	s->id = next_task_id();
 	s->name = std::string(thread ? "thread " : "task ") + std::to_string(s->id);
 	std::function<void()> fn = [s, f = std::move(f)]() mutable {
 		if constexpr (std::is_void_v<decltype(f())>) f();
 		else s->val = f();
 	};
-	s->h = spawn_core(std::move(fn), s, prio);
+	s->h = spawn_core(std::move(fn), s, prio, thread);
 	return keep;
 }
 // `spawn detached<<f(x)>>`: no handle, nothing joins it. A failure is printed to stderr and the program goes on; when main ends the runtime cancels
@@ -173,7 +182,7 @@ template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, boo
 	ys::SchedLock lk_;
 	long id = next_task_id();
 	std::string name = std::string(thread ? "thread " : "task ") + std::to_string(id);
-	ys::Handle h = ys::spawn([id, name, f = std::move(f)]() mutable {
+	auto body = [id, name, f = std::move(f)]() mutable {
 		set_id(id, name);
 		try {
 			f();
@@ -185,7 +194,8 @@ template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, boo
 		} catch (const std::exception &e) {
 			report_detached(name, e.what());
 		}
-	}, prio);
+	};
+	ys::Handle h = thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
 	(void)h; // the handle is dropped: the task runs on by itself
 }
 inline Unit TaskH::join(int line, int col) {
@@ -215,14 +225,25 @@ template <class R> R Task<R>::join(int line, int col) {
 
 // ---- Channel[T] ---------------------------------------------------------------------------------------------------------
 struct ChanBase : RcBase {
+	// `mu` guards everything below (several workers; docs/concurrency-workers.md, "Per-object locks"); the select lists of `selw` are scheduler-lock lists of the selecting tasks
+	ys::ObjLock mu;
 	size_t cap = 0;
 	bool closed = false;
 	ys::WaitList sendq, recvq, ackq;
 	std::vector<ys::WaitList *> selw; // selects waiting on this channel
+	ChanBase() { sendq.olk = recvq.olk = ackq.olk = &mu; }
 	void notify() { for (auto *w : selw) ys::wake_all(*w); }
+
 	virtual size_t size() const = 0;
 	virtual bool recv_ready() const = 0;
 	virtual bool send_ready() const = 0;
+};
+struct Ls1 { // the one lock of a plain channel operation, for the block calls (the array lives on the caller's stack for as long as the task is parked)
+	ys::ObjLock *p;
+	ys::ObjLocks ls;
+	explicit Ls1(ChanBase &c) : p(&c.mu), ls{&p, 1} {}
+	Ls1(const Ls1 &) = delete;
+	Ls1 &operator=(const Ls1 &) = delete;
 };
 template <class T> struct ChanSt : ChanBase {
 	std::deque<T> q;
@@ -243,25 +264,16 @@ public:
 	ChanSt<T> *st() const { return s_.get(); }
 	// send: blocks while full; a rendezvous channel (capacity 0) waits until a receiver took the value
 	void send(T v, int line = 0, int col = 0) {
-		ys::SchedLock lk_;
-		sync();
 		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
+		sync();
+		Ls1 l_(c);
 		for (;;) {
 			if (c.closed) raise_closed(false, line, col);
 			if (c.q.size() < (c.cap ? c.cap : 1)) break;
-			block(c.sendq, "Channel.send", line, col);
+			block(c.sendq, l_.ls, "Channel.send", line, col);
 		}
-		c.q.push_back(std::move(v));
-		uint64_t ticket = ++c.pushed;
-		const bool taken_at_once = !c.cap && !c.recvq.empty(); // a receiver already waits: the value is handed over, the sender runs on
-		ys::wake_one(c.recvq);
-		c.notify();
-		if (!c.cap && !taken_at_once) {
-			while (c.popped < ticket) {
-				if (c.closed) raise_closed(false, line, col);
-				block(c.ackq, "Channel.send", line, col);
-			}
-		}
+		push_(std::move(v), l_, line, col, false, 0);
 	}
 	void send_t(T v, double seconds, int line, int col) {
 		if (!send_timeout(std::move(v), seconds, line, col)) raise_timeout("send", seconds, line, col);
@@ -273,28 +285,36 @@ public:
 		return tmp;
 	}
 	bool send_timeout(T v, double seconds, int line, int col) { // false = timed out
-		ys::SchedLock lk_;
-		sync();
 		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
+		sync();
+		Ls1 l_(c);
 		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
 		for (;;) {
 			if (c.closed) raise_closed(false, line, col);
 			if (c.q.size() < (c.cap ? c.cap : 1)) break;
-			if (block_until(c.sendq, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col)) return false;
+			if (block_until(c.sendq, l_.ls, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col)) return false;
 		}
+		return push_(std::move(v), l_, line, col, true, dl);
+	}
+	// the channel is locked and has room: queue the value, wake a receiver; a rendezvous send then waits until it was taken (`timed`: until the deadline `dl`)
+	bool push_(T v, Ls1 &l_, int line, int col, bool timed, int64_t dl) {
+		ChanSt<T> &c = *s_;
 		c.q.push_back(std::move(v));
 		uint64_t ticket = ++c.pushed;
+		const bool taken_at_once = !c.cap && !c.recvq.empty(); // a receiver already waits: the value is handed over, the sender runs on
 		ys::wake_one(c.recvq);
 		c.notify();
-		if (!c.cap)
+		if (!c.cap && (timed || !taken_at_once)) {
 			while (c.popped < ticket) {
 				if (c.closed) raise_closed(false, line, col);
-				if (block_until(c.ackq, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col)) return true;
+				if (timed) { if (block_until(c.ackq, l_.ls, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col)) return true; }
+				else block(c.ackq, l_.ls, "Channel.send", line, col);
 			}
+		}
 		return true;
 	}
-	T take_() { // the queue is not empty
-		ys::SchedLock lk_;
+	T take_() { // the channel is locked and the queue is not empty
 		ChanSt<T> &c = *s_;
 		T v = std::move(c.q.front());
 		c.q.pop_front();
@@ -304,41 +324,58 @@ public:
 		c.notify();
 		return v;
 	}
-	std::optional<T> recv_or_end(int line = 0, int col = 0) { // `for v in ch`: nullopt when the channel is closed and empty
-		ys::SchedLock lk_;
-		sync();
+	// the select's cases: every channel of the select is locked, and the case was ready (a send case on a rendezvous channel has a receiver waiting, so it never waits for the ack)
+	T recv_locked(int line = 0, int col = 0) {
 		ChanSt<T> &c = *s_;
+		if (!c.q.empty()) return take_();
+		raise_closed(true, line, col);
+	}
+	void send_locked(T v, int line = 0, int col = 0) {
+		ChanSt<T> &c = *s_;
+		if (c.closed) raise_closed(false, line, col);
+		c.q.push_back(std::move(v));
+		++c.pushed;
+		ys::wake_one(c.recvq);
+		c.notify();
+	}
+	std::optional<T> recv_or_end(int line = 0, int col = 0) { // `for v in ch`: nullopt when the channel is closed and empty
+		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
+		sync();
+		Ls1 l_(c);
 		for (;;) {
 			if (!c.q.empty()) return take_();
 			if (c.closed) return std::nullopt;
-			block(c.recvq, "Channel.recv", line, col);
+			block(c.recvq, l_.ls, "Channel.recv", line, col);
 		}
 	}
 	T recv(int line = 0, int col = 0) {
-		ys::SchedLock lk_;
-		sync();
 		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
+		sync();
+		Ls1 l_(c);
 		for (;;) {
 			if (!c.q.empty()) return take_();
 			if (c.closed) raise_closed(true, line, col);
-			block(c.recvq, "Channel.recv", line, col);
+			block(c.recvq, l_.ls, "Channel.recv", line, col);
 		}
 	}
 	bool recv_timeout(T &out, double seconds, int line, int col) { // false = timed out
-		ys::SchedLock lk_;
-		sync();
 		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
+		sync();
+		Ls1 l_(c);
 		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
 		for (;;) {
 			if (!c.q.empty()) { out = take_(); return true; }
 			if (c.closed) raise_closed(true, line, col);
-			if (block_until(c.recvq, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.recv", line, col)) return false;
+			if (block_until(c.recvq, l_.ls, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.recv", line, col)) return false;
 		}
 	}
 	bool try_send(T v, int line = 0, int col = 0) {
-		ys::SchedLock lk_;
-		sync();
 		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
+		sync();
 		if (c.closed) return false;
 		if (c.cap ? c.q.size() >= c.cap : (c.recvq.empty() || !c.q.empty())) return false;
 		c.q.push_back(std::move(v));
@@ -348,23 +385,23 @@ public:
 		return true;
 	}
 	std::optional<T> try_recv() {
-		ys::SchedLock lk_;
-		sync();
 		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
+		sync();
 		if (c.q.empty()) return std::nullopt;
 		return take_();
 	}
 	void close() {
-		ys::SchedLock lk_;
 		ChanSt<T> &c = *s_;
+		ys::ObjGuard g_(c.mu);
 		c.closed = true;
 		ys::wake_all(c.sendq);
 		ys::wake_all(c.recvq);
 		ys::wake_all(c.ackq);
 		c.notify();
 	}
-	bool is_closed() const { ys::SchedLock lk_; return s_->closed; }
-	long long len() const { ys::SchedLock lk_; return (long long)s_->q.size(); }
+	bool is_closed() const { ys::ObjGuard g_(s_->mu); return s_->closed; }
+	long long len() const { ys::ObjGuard g_(s_->mu); return (long long)s_->q.size(); }
 	long long capacity() const { return (long long)s_->cap; }
 };
 
@@ -387,12 +424,12 @@ public:
 	template <class T> void recv(const Channel<T> &c) {
 		auto slot = std::make_shared<std::optional<T>>();
 		Channel<T> ch = c;
-		cases_.push_back({c.st(), false, [ch, slot]() mutable { *slot = ch.recv(); }, slot});
+		cases_.push_back({c.st(), false, [ch, slot]() mutable { *slot = ch.recv_locked(); }, slot});
 	}
 	template <class T> void send(const Channel<T> &c, T v) { // evaluated once; copied into the channel only when the case is chosen
 		auto slot = std::make_shared<T>(std::move(v));
 		Channel<T> ch = c;
-		cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send(*slot); }, slot});
+		cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(*slot); }, slot});
 	}
 	template <class T> T value(size_t i) { return **static_cast<std::optional<T> *>(cases_[i].slot.get()); }
 	int wait(int line, int col); // the index of the case to run, or cases.size() for else / after
@@ -400,10 +437,14 @@ public:
 
 // ---- Mutex[T] / Atomic[T] -------------------------------------------------------------------------------------------------
 struct MutexBase : RcBase {
-	std::atomic<bool> locked{false}; // read without the scheduler lock by a spinning waiter
-	void *owner = nullptr;
+	// Several workers: an uncontended lock / unlock is one atomic operation each and takes no lock (docs/concurrency-workers.md, "Per-object locks"). `waiters` counts the tasks inside
+	// lock_slow(); unlock() takes the scheduler lock only when it is not 0. `q` is a scheduler-lock list.
+	std::atomic<bool> locked{false};
+	std::atomic<void *> owner{nullptr}; // the Info of the holder (null for an instant after a fast lock, and when free)
+	std::atomic<int> waiters{0};
 	ys::WaitList q;
 	void lock(int line, int col);
+	void lock_slow(int line, int col);
 	void unlock();
 };
 template <class T> struct MutexSt : MutexBase {
@@ -561,8 +602,21 @@ template <class R, class V, class F> std::vector<R> task_map(const std::vector<V
 	return out;
 }
 template <class A, class V, class F, class G> A task_fold(const std::vector<V> &items, A init, F f, G combine, bool pure = false) {
-	// `init` is applied exactly once (to the first chunk): the other chunks start from their first element, which needs the element type to be the accumulator type; any other fold runs the plain loop
-	const size_t n = items.size(), chunks = std::is_same<A, V>::value ? task_chunks<F>(n, pure) : 1;
+	// The chunks are folded from `init` and their partial results combined in order, which equals the sequential fold when `combine` is associative and `init` is its identity (or at least
+	// combine(init, init) === init, which is checked below). A float accumulator is never split (re-association changes rounding: the result must equal the VM's), nor is a fold whose `init`
+	// is not such an element (a sum that starts at 100): both run the plain loop. The check calls `combine` once; an error in it only means "do not split".
+	const size_t n = items.size();
+	size_t chunks = 1;
+	if constexpr (std::is_integral<A>::value || std::is_same<A, std::string>::value) {
+		chunks = task_chunks<F>(n, pure);
+		if (chunks > 1) {
+			try {
+				if (!(combine(init, init) == init)) chunks = 1;
+			} catch (...) {
+				chunks = 1;
+			}
+		}
+	}
 	if (chunks == 1) { // the combine function is only checked: with one chunk it is never called
 		A acc = std::move(init);
 		for (const V &x : items) acc = f(acc, x);
@@ -572,12 +626,10 @@ template <class A, class V, class F, class G> A task_fold(const std::vector<V> &
 	std::vector<ys::Handle> hs;
 	for (size_t c = 0; c < chunks; c++) {
 		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
-		hs.push_back(ys::spawn([&items, &part = parts[c], init, f, lo, hi, c]() mutable {
-			if constexpr (std::is_same<A, V>::value) {
-				A acc = c == 0 ? init : A(items[lo]);
-				for (size_t i = c == 0 ? lo : lo + 1; i < hi; i++) acc = f(acc, items[i]);
-				part = std::move(acc);
-			}
+		hs.push_back(ys::spawn([&items, &part = parts[c], init, f, lo, hi]() mutable {
+			A acc = init;
+			for (size_t i = lo; i < hi; i++) acc = f(acc, items[i]);
+			part = std::move(acc);
 		}));
 	}
 	task_join_chunks(hs);

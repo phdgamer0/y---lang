@@ -32,7 +32,7 @@ san=""; [ $mode = tsan ] && san="-fsanitize=thread"; [ $mode = asan ] && san="-f
 ctxo=""
 if [ $mode = plain ] || [ $mode = asan ]; then c++ $flags -c "$root/src/ctx_switch_x86_64.S" -o "$out/ctx.o" && ctxo="$out/ctx.o"; fi
 if [ $mode != plain ]; then # the runtime files instrumented too
-	rtflags="$flags -DREPLXX_STATIC -DYLANG_HAS_XTEST -DYLANG_HAVE_FFI -I/tmp/b_cw/_deps/replxx-src/include"
+	rtflags="$flags -DREPLXX_STATIC -DYLANG_HAS_XTEST -DYLANG_HAVE_FFI -I${NRT_REPLXX_INC:-/tmp/b_cw/_deps/replxx-src/include}"
 	for f in strict_rt task_rt strict_task_rt; do
 		[ -f "$out/$f.o" ] || c++ $rtflags $inc -c "$root/src/$f.cpp" -o "$out/$f.o" || { echo "building $f failed"; exit 1; }
 	done

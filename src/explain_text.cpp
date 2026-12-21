@@ -2198,6 +2198,30 @@ Check the address and port, that the server runs, and the firewall. Retry a conn
 To catch it: try: { ... } catch SocketError as e do: { ... }
 Also caught by: IOError, RuntimeError, Error.
 )TXT"},
+		{"ThreadAffinityError", R"TXT(ThreadAffinityError is an FFIError that means a foreign function was called from a thread other than the one it is pinned to. An `extern` block that runs inside a
+`Thread.start` thread opens its library there: the functions it declares belong to that thread (some C libraries, such as OpenGL or audio back ends, only work on the thread that
+created their context). The thread, and the tasks it spawns, may call them; the main program and every other thread get this error. An `extern` block outside any thread is not
+pinned.
+
+Example:
+    define function open_lib() -> function: {
+        extern "m": { define function cos(x: float64) -> float64 }
+        return cos
+    }
+    define function main(): {
+        let t = Thread.start(open_lib)
+        let f = t.join()
+        f(0.0)
+    }
+
+ymm says: ThreadAffinityError: extern cos() was opened in thread 1 and is pinned to it; it was called from main
+
+How to fix:
+Call the function from the thread that opened it (do the work there and send the result through a Channel), or move the `extern` block out of the thread so it is not pinned.
+
+To catch it: try: { ... } catch ThreadAffinityError as e do: { ... }
+Also caught by: FFIError, SystemError, RuntimeError, Error.
+)TXT"},
 		{"MemoryError", R"TXT(MemoryError means memory ran out or a size limit was passed. ymm raises it for absurd
 sizes, such as repeating a string so many times the result cannot exist, and when one
 chunk would need more than 65535 constants.
