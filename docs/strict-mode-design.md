@@ -1539,3 +1539,7 @@ Sources:
 - A dict prints in table order, not insertion order (`{"bob" : 25, "ann" : 31}` after inserting `ann` then `bob`).
 - `"a" + 1` is `"a1"`; `"ab" * 3` is `"ababab"`.
 - The current transpiler emits `Env` access even for fully typed programs (section 1.2).
+
+## Const values stored in collections (D189)
+
+On the VM a list, dict or set reached through a const value (`xs[0]` of a `const` parameter, a const field, the result of a function that returns one) keeps its const mark when it is put into another collection (`d[k] = f(xs)`, `[f(xs)]`, `l.append(xs[0])`, `l[i] = xs[1]`): a later `d[k].append(..)` is a `ConstError`. The native backend holds such an element as a shared cell without the mark, so a program that stores one is not taken by it: `--strict-report` says `strict-native: no: a list, dict or set reached through a const value, put where the VM shares it and keeps it const`, and `-t` builds it with the old backend, which raises the same ConstError. A `let` of such a value is a copy and stays native. Not covered (the VM raises, the native build does not): a const list *variable* itself (`[ys]`, `l.append(ys)` with `const ys`), a const object put in a collection, a const string element.
