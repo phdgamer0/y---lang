@@ -1351,33 +1351,43 @@ Expr *Parser::parsePrimary() {
 			expr = setPos(new BoolExpr(true), tokens[pos - 1]);
 		} else if (match(TokenType::FALSE)) {
 			expr = setPos(new BoolExpr(false), tokens[pos - 1]);
-		} else if (peek().type == TokenType::IDENTIFIER && (peek().value == "bitset" || peek().value == "ordered_map") && strictFile && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::LBRACKET && !classNames.count(peek().value) && !genericNames.count(peek().value)) {
+		} else if (peek().type == TokenType::IDENTIFIER && (peek().value == "bitset" || peek().value == "ordered_map" || peek().value == "stack_array") && strictFile && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::LBRACKET && !classNames.count(peek().value) && !genericNames.count(peek().value)) {
 			// `bitset[N]()`, `bitset[N].from_uint64(x)`, `ordered_map[K, V]()` (D187): the constructor of a native container; the VM builds the library class
 			Token nameTok = peek();
 			auto spec = parseTypeSpec(false, false);
 			bool bits = nameTok.value == "bitset";
-			vector<Expr *> cargs;
-			if (bits)
-				cargs.push_back(spec->sizeExpr);
-			Expr *loadArg = nullptr;
-			if (bits && match(TokenType::DOT)) {
-				Token m = consume(TokenType::IDENTIFIER, "Expected 'from_uint64' after 'bitset[N].'");
-				if (m.value != "from_uint64")
-					throw SyntaxError("a bitset has the constructor from_uint64, not '" + m.value + "'", m.line, m.col);
-				consume(TokenType::LPAREN, "Expected '(' after from_uint64");
-				loadArg = parseExpr();
+			if (nameTok.value == "stack_array") { // `stack_array[T, N](xs)` (D191): a copy of the list, its length checked at run time
+				consume(TokenType::LPAREN, "Expected '(' after the type: `stack_array[T, N](a_list)`");
+				Expr *src = parseExpr();
+				consume(TokenType::RPAREN, "Expected ')' to close the conversion to a stack_array");
+				vector<CopyMode> m1(1, CopyMode::SHALLOW);
+				auto *conv = new CallExpr("stack_array", {src}, m1);
+				conv->nativeSpec = spec;
+				expr = setPos(conv, nameTok);
 			} else {
-				consume(TokenType::LPAREN, "Expected '(' after the type of a native container");
-				if (peek().type != TokenType::RPAREN)
-					throw SyntaxError("the constructor of " + nameTok.value + " takes no arguments", peek().line, peek().col);
+				vector<Expr *> cargs;
+				if (bits)
+					cargs.push_back(spec->sizeExpr);
+				Expr *loadArg = nullptr;
+				if (bits && match(TokenType::DOT)) {
+					Token m = consume(TokenType::IDENTIFIER, "Expected 'from_uint64' after 'bitset[N].'");
+					if (m.value != "from_uint64")
+						throw SyntaxError("a bitset has the constructor from_uint64, not '" + m.value + "'", m.line, m.col);
+					consume(TokenType::LPAREN, "Expected '(' after from_uint64");
+					loadArg = parseExpr();
+				} else {
+					consume(TokenType::LPAREN, "Expected '(' after the type of a native container");
+					if (peek().type != TokenType::RPAREN)
+						throw SyntaxError("the constructor of " + nameTok.value + " takes no arguments", peek().line, peek().col);
+				}
+				consume(TokenType::RPAREN, "Expected ')' to close the constructor of a native container");
+				vector<CopyMode> modes(cargs.size(), CopyMode::SHALLOW);
+				auto *call = new CallExpr(bits ? "NativeBitSet" : "NativeOrderedMap", cargs, modes);
+				call->nativeSpec = spec;
+				expr = setPos(call, nameTok);
+				if (loadArg)
+					expr = setPos(new MethodCallExpr(expr, "from_uint64", {loadArg}), nameTok);
 			}
-			consume(TokenType::RPAREN, "Expected ')' to close the constructor of a native container");
-			vector<CopyMode> modes(cargs.size(), CopyMode::SHALLOW);
-			auto *call = new CallExpr(bits ? "NativeBitSet" : "NativeOrderedMap", cargs, modes);
-			call->nativeSpec = spec;
-			expr = setPos(call, nameTok);
-			if (loadArg)
-				expr = setPos(new MethodCallExpr(expr, "from_uint64", {loadArg}), nameTok);
 		} else if (match(TokenType::IDENTIFIER)) {
 			expr = setPos(new VarExpr(tokens[pos - 1].value), tokens[pos - 1]);
 		} else if (match(TokenType::LPAREN)) {

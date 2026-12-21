@@ -22,6 +22,13 @@ template <class T, size_t N> struct SA : std::array<T, N> {
 	SA(const std::vector<T> &v) : Base{} { std::copy_n(v.begin(), std::min(v.size(), N), this->begin()); } // the checker made the lengths equal
 	operator std::vector<T>() const { return std::vector<T>(this->begin(), this->end()); }
 };
+[[noreturn]] __attribute__((cold)) void raise_sa_len(const char *type, size_t have, size_t want, int line, int col); // ValueError "stack_array[int, 4]: the list has 3 elements, not 4"
+template <class T, size_t N, class L> inline SA<T, N> sa_from(const L &v, const char *type, int line, int col) { // `stack_array[T, N](xs)`: a copy of the list, the length checked
+	if (__builtin_expect(v.size() != N, 0)) raise_sa_len(type, v.size(), N, line, col);
+	SA<T, N> r;
+	std::copy_n(v.begin(), N, r.begin());
+	return r;
+}
 template <class T, size_t N> inline SA<T, N> sa_rep(const T &v) { SA<T, N> r; r.fill(v); return r; } // `[v] * N`
 
 template <class T, size_t N> inline T &at(SA<T, N> &v, i64 i, int line, int col) { return v[at_idx(i, N, line, col)]; }
@@ -145,6 +152,11 @@ template <class K, class V> inline V &dat(OM<K, V> &d, const K &k, int line, int
 	return it->second;
 }
 template <class K, class V> inline V dat(OM<K, V> &&d, const K &k, int line, int col) { return dat(d, k, line, col); }
+template <class K, class V> inline void ddel(OM<K, V> &d, const K &k, int line, int col) { // `delete m[k]`: KeyError like remove
+	auto it = d.find(om_chk(k, line, col));
+	if (it == d.end()) raise_om_key(om_repr(k), line, col);
+	d.erase(it);
+}
 template <class K, class V> inline void om_put(OM<K, V> &d, const K &k, const V &v, int line, int col) { d[om_chk(k, line, col)] = v; }
 template <class K, class V> inline bool om_has(const OM<K, V> &d, const K &k, int line, int col) { return d.find(om_chk(k, line, col)) != d.end(); }
 template <class K, class V> inline V om_get(const OM<K, V> &d, const K &k, const V &dflt, int line, int col) { auto it = d.find(om_chk(k, line, col)); return it == d.end() ? dflt : it->second; }

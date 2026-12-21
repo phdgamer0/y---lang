@@ -427,7 +427,27 @@ bool strictIsResizingMethod(const std::string &n) {
 
 
 // ---- `bitset[N]()` / `ordered_map[K, V]()`: the constructors (the parser made a CallExpr with the written type)
-TypeP StrictTc::nativeCtor(CallExpr *c) { return nativeSpec(c->nativeSpec.get(), c->line, c->col, "this constructor"); }
+TypeP StrictTc::nativeCtor(CallExpr *c) {
+	TypeP t = nativeSpec(c->nativeSpec.get(), c->line, c->col, "this constructor");
+	if (c->nativeSpec->nativeKind != "stack_array")
+		return t;
+	// `stack_array[T, N](xs)` (D191): a copy of a list[T], the length checked at run time (ValueError)
+	if (c->args.size() != 1) {
+		for (auto *a : c->args) expr(a);
+		err("bad-call", "a conversion to a stack_array takes one list", c->line, c->col, "stack_array", "wrong number of arguments");
+		return tInvalid();
+	}
+	if (t->k == TK::Invalid) {
+		expr(c->args[0]);
+		return t;
+	}
+	TypeP want = tList(t->args[0]);
+	TypeP at = expr(c->args[0], want);
+	if (at->k != TK::Invalid && !(at->k == TK::List && !isStackArray(at) && !isSpan(at) && !isBitset(at) && at->args[0] == t->args[0]))
+		mismatch("convert to a " + t->str() + " (it takes a " + want->str() + ")", at, want, c->args[0]);
+	c->nativeTag = t->str();
+	return t;
+}
 
 // ---- operators of bitset (`&& || ^^ << >> === !==`) and ordered_map (`k is in m`); nullptr: not ours
 TypeP StrictTc::nativeBinary(TokenType op, TypeP L, TypeP R, BinExpr *node) {
@@ -455,12 +475,19 @@ TypeP StrictTc::nativeBinary(TokenType op, TypeP L, TypeP R, BinExpr *node) {
 		}
 	}
 	if (isOrdered(L) || isOrdered(R)) {
+		if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) { // D191: the same keys and values
+			if (L != R) {
+				err("native-operation", "`===` between ordered maps needs one type on both sides, found " + L->str() + " and " + R->str(), line, col, "", "different types");
+				return tInvalid();
+			}
+			return tBool();
+		}
 		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && isOrdered(R)) {
 			if (L->k != TK::Invalid && !strictAssignable(L, R->args[0]))
 				mismatch("look this key up in a " + R->str(), L, R->args[0], node ? node->left : nullptr);
 			return tBool();
 		}
-		return refuse("an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '" + std::string(opText(op)) + "' is not one of them");
+		return refuse("an ordered_map has the operations m[k], m[k] = v, `delete m[k]`, `m === n`, `k is in m`, length(m), `for k in m`, `for k, v in m` and its methods; '" + std::string(opText(op)) + "' is not one of them");
 	}
 	return nullptr;
 }

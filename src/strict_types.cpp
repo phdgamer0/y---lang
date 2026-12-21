@@ -1913,8 +1913,17 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 			vars[0] = e;
 		} else {
 			// `for k, v in d`: key and value; `for a, b in pairs`: the parts of each tuple
+			if (isOrdered(ct) && vars.size() == 2) { // D191: `for k, v in m` loops over `m.items()` (a snapshot, in key order; the VM and the native backend both see the call)
+				auto *mc = new MethodCallExpr(f->collections[0], "items", {});
+				mc->line = col->line;
+				mc->col = col->col;
+				f->collections[0] = mc;
+				ct = expr(mc);
+			} else if (isOrdered(ct)) {
+				err("native-operation", "an ordered_map loops over its keys (`for k in m`) or its pairs (`for k, v in m`), not " + std::to_string(vars.size()) + " variables", col->line, col->col, "", ct->str());
+			}
 			if (isOrdered(ct)) {
-				err("native-operation", "an ordered_map loops over its keys: `for k in m`, or `for kv in m.items()` for the pairs", col->line, col->col, "", ct->str());
+				// (reported above)
 			} else if (ct->k == TK::Dict) {
 				if (vars.size() == 2) {
 					vars[0] = ct->args[0];

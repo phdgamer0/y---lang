@@ -1,0 +1,27 @@
+#mode=strict
+~ typeof of the four native containers: the real names, on the VM and natively (D191)
+define class Holder: {
+   #public:
+      define function __construct__() -> object: {
+         let self.bits: bitset[8] = bitset[8]()
+         let self.arr: stack_array[int, 2] = [1, 2]
+      }
+   #protected:
+   #private:
+}
+
+define function name_of(@const xs: span[int]) -> str: { return typeof(xs) }
+define function mk() -> stack_array[float, 2]: { return [1.5, 2.5] }
+
+define function main() -> None: {
+   let a: stack_array[int, 3] = [1, 2, 3]
+   let l: list[int] = [1, 2, 3]
+   let b: bitset[16] = bitset[16]()
+   let m: ordered_map[str, int] = ordered_map[str, int]()
+   println(typeof(a), typeof(l), typeof(b), typeof(m))
+   println(name_of(@a), name_of(@l))
+   println(typeof(mk()), typeof(a.copy()), typeof(a.to_list()), typeof(b.copy()), typeof(m.copy()), typeof(m.keys()))
+   let const h := Holder()
+   println(typeof(h.arr), typeof(h.bits), typeof(h), typeof(a[0]))
+   println(typeof(a) === "stack_array", typeof(b) !== "list")
+}

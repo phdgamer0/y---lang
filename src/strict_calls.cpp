@@ -706,6 +706,10 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 	bool found = true;
 	size_t before = out.size();
 	TypeP r = sigCall("", name, "'" + name + "'", c->args, nullptr, c, &found, Resolved::Builtin, "", false);
+	if (name == "typeof" && c->args.size() == 1 && c->args[0]->sty) { // D191: a native container has its own name (the VM holds it as a list / instance)
+		TypeP at = c->args[0]->sty;
+		c->nativeTag = isStackArray(at) ? "stack_array" : isSpan(at) ? "span" : isBitset(at) ? "bitset" : isOrdered(at) ? "ordered_map" : "";
+	}
 	if (out.size() > before) { // a built-in handed an object: the VM runs the object's hook (`__less__`, `__to_list__`, `__count__`)
 		if (TypeP h = classHookResult(c)) {
 			out.resize(before);

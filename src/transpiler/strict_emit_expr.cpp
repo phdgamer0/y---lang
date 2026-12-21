@@ -1817,6 +1817,10 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	}
 	if (L.k == K::FX || R.k == K::FX) return fxBinary(op, L, R, lEff, rEff, rexpr, lexpr, line, col);
 	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
+	if (isOrdered(L.ty) && isOrdered(R.ty) && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && cppT(L.ty) == cppT(R.ty)) { // D191: `===` of two ordered maps: the same keys and values
+		std::string a = tmp(), b2 = tmp();
+		return Em{"\001 auto " + a + " = " + L.c + "; auto " + b2 + " = " + R.c + "; " + (op == TokenType::STRICT_EQ ? "" : "!") + "(" + a + " == " + b2 + "); })", K::B};
+	}
 	if (L.k == K::D && R.k == K::D && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) { // `===` of two dicts of scalars: the VM's own comparison of the two tables
 		std::string a = tmp(), b2 = tmp();
 		return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};

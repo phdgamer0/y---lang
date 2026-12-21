@@ -127,6 +127,18 @@ define class NativeOrderedMap[K: int | float | str, V]: inherits OrderedMap[K, V
          return r
       }
       define function copy() -> object: { return self.__copy__() }
+      ~ `===` / `!==` (D191): the same keys with the same values
+      define function __equals__(const o: OrderedMap[K, V]) -> bool: {
+         if length(self.ks) !== length(o.ks): { return false }
+         for let i = 0 if i < length(self.ks) then i++ do: {
+            if self.ks[i] !== o.ks[i] or self.vs[i] !== o.vs[i]: { return false }
+         }
+         return true
+      }
+      define function __identical__(const o: OrderedMap[K, V]) -> bool: { return self.__equals__(o) }
+      define function __distinct__(const o: OrderedMap[K, V]) -> bool: { return not self.__equals__(o) }
+      ~ `delete m[k]` (D191): the key goes away; KeyError when it is not there
+      define function __delete__(const k: K) -> None: { self.remove(k) }
       define function lower_or_none(const k: K) -> json: {
          let i := self.lower_index(k)
          if i >= length(self.ks): { return None }

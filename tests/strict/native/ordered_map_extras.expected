@@ -1,0 +1,21 @@
+true false
+false true
+true
+false
+true 3
+OrderedMap({"fig": 1, "pear": 3}) 2 false
+fig = 1  pear = 3  
+apple = 5  fig = 1  pear = 3  
+OrderedMap({"fig": 10, "pear": 30, "zzz": 0})
+true
+true false
+false
+1 0.5
+2 1.5
+1 1.5
+OrderedMap: key not found: "nope"
+OrderedMap: key not found: "nope"
+OrderedMap: key not found: 99
+OrderedMap({"fig": 10, "zzz": 0}) 2
+Program finished successfully in X seconds with code 0
+rc=0

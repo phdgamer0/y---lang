@@ -848,6 +848,14 @@ void Interpreter::registerBuiltins() {
 		return Value::Bool(ylang_tt::valueIsType(args[0], args[1].asString()));
 	}),
 		false);
+	env->set("__nativetypeof", Value::Native([](const vector<Value> &args, int, int) { return args[0]; }), false); // typeof of a strict native container (D191): (name, value)
+	env->set("__sa_from", Value::Native([](const vector<Value> &args, int l, int c) { // `stack_array[T, N](xs)` (D191): (list, N, "stack_array[T, N]") -> a copy of the list, its length checked
+		auto &el = static_cast<ListObject *>(args[0].ref.get())->elements;
+		if ((long long)el.size() != args[1].asInt())
+			throw ValueError(args[2].asString() + ": the list has " + std::to_string(el.size()) + " element" + (el.size() == 1 ? "" : "s") + ", not " + std::to_string(args[1].asInt()), l, c);
+		return Value::List(std::vector<Value>(el.begin(), el.end()));
+	}),
+		false);
 	env->set("typeof", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("typeof", args, 1, 1, l, c);
 		switch (args[0].type) {

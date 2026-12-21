@@ -1523,6 +1523,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		bool atArg = c->args.size() == 1 && c->modes.size() == 1 && c->modes[0] == CopyMode::REF && c->args[0]->type == ExprType::VAR;
 		if (atArg && n == "typeof") return Em{"std::string(\"Reference\")", K::S}; // S24: probed: `typeof(@x)` is "Reference" for any variable
 		if (atArg && n == "isLocked") return Em{"false", K::B}; // a reference is not a locked variable
+		if (n == "typeof" && c->args.size() == 1 && !c->nativeTag.empty()) { Em v = ex(c->args[0]); return Em{"((void)(" + v.c + "), std::string(\"" + c->nativeTag + "\"))", K::S}; }
 		if (n == "typeof" && c->args.size() == 1) {
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && ((c->args[0]->sty && c->args[0]->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(c->args[0])->name)) || (static_cast<VarExpr *>(c->args[0])->name == "Math" && !classes.count("Math")))) return Em{"std::string(\"class\")", K::S}; // LT1: a class (or the Math module) as a value
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && c->args[0]->sty && c->args[0]->sty->k == TK::Module) return Em{std::string(c->args[0]->sty->name.compare(0, 5, "file:") == 0 ? "std::string(\"dictionary\")" : "std::string(\"class\")"), K::S}; // a library module value

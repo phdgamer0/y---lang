@@ -69,6 +69,10 @@ Em Emitter::stackRep(BinExpr *b) {
 // `bitset[N]()` / `ordered_map[K, V]()`
 Em Emitter::nativeCtor(CallExpr *c) {
 	TypeP t = c->sty;
+	if (isStackArray(t)) { // `stack_array[T, N](xs)` (D191): a copy of the list, the length checked at run time
+		Em v = ex(c->args[0]);
+		return Em{"ys::sa_from<" + nativeElemCpp(t->args[0]) + ", " + std::to_string(nativeSize(t)) + ">(" + v.c + ", " + quote(t->str()) + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", kindOf(tList(t->args[0])), false, t};
+	}
 	return Em{nativeCpp(t) + "()", kindOf(t), false, t};
 }
 
