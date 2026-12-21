@@ -24,7 +24,7 @@ while IFS= read -r f; do
 	case "$f" in
 	src/strict_task_rt.cpp | include/ylang/strict_task.hpp | src/task_rt.cpp | include/ylang/task_rt.hpp | src/ctx_switch_*) native=1 ntask=1 ;; # the native task runtime: the native lane and the runtime's own tests
 	tests/native_rt/*) ntask=1 ;;
-	src/strict_rt.cpp | include/ylang/strict_rt.hpp | src/transpiler/strict_emit.cpp | include/ylang/strict_emit.hpp) native=1 ;;
+	src/strict_rt.cpp | include/ylang/strict_rt.hpp | src/transpiler/strict_emit*.cpp | src/transpiler/strict_emit_internal.hpp | include/ylang/strict_emit.hpp) native=1 ;;
 	src/strict_* | include/ylang/strict_*) checker=1 ;;
 	tests/strict/*) strict_tests=1 ;;
 	tests/transpile/bench/*) ;; # benchmark programs: scripts/strict_bench.py measures them, no check reads them

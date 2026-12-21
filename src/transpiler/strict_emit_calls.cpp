@@ -1,0 +1,2251 @@
+// Emitter calls: comprehensions, argument binding, class / function / lambda values, library calls, method calls.
+// Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
+#include "strict_emit_internal.hpp"
+
+namespace ysemit {
+
+Em Emitter::compExpr(CompExpr *c) {
+	if (c->typeToken == TokenType::LPAREN && !c->valueExpr && c->sty && c->sty->k == TK::Tuple && c->sty->flex && c->sty->args.size() == 1) { // `(x for ...)`: a tuple of any length, built as the list and held as the VM's tuple
+		TypeP el = c->sty->args[0];
+		if (!(el->k == TK::Int || el->k == TK::Float || el->k == TK::Bool || el->k == TK::Str) || bigT(el)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+		TypeP saved = c->sty;
+		c->typeToken = TokenType::LBRACKET;
+		c->sty = tList(el);
+		Em r = compExpr(c);
+		c->typeToken = TokenType::LPAREN;
+		c->sty = saved;
+		return Em{"ys::tup_from(" + r.c + ")", K::RG, false, saved};
+	}
+	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
+	K rk = kindOf(c->sty);
+	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
+		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && (bigT(c->sty->args[1]) || dictCell(c->sty->args[1]) || kindOf(c->sty->args[1]) == K::NM || kindOf(c->sty->args[1]) == K::U))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	struct Cl { std::string var; Expr *it; Expr *cond; };
+	std::vector<Cl> cls;
+	auto names = [](const std::string &v) {
+		std::vector<std::string> r;
+		std::string cur;
+		for (char ch : v + ",") {
+			if (ch == ',') { if (!cur.empty()) r.push_back(cur); cur.clear(); }
+			else if (ch != ' ') cur += ch;
+		}
+		return r;
+	};
+	cls.push_back({c->varName, c->iterable, nullptr});
+	if (c->filter) cls.push_back({"", nullptr, c->filter});
+	for (auto &cl : c->rest) cls.push_back({cl.var, cl.iterable, cl.cond});
+	size_t nv = 0;
+	for (auto &cl : cls) if (!cl.var.empty()) nv += names(cl.var).size();
+	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
+	std::string r = tmp();
+	std::string out = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+	bool ovf = false;
+	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
+	// the loops, from the outside in; the innermost body pushes the element
+	std::function<void(size_t, size_t, std::string &, int)> gen = [&](size_t i, size_t vi, std::string &o, int d) {
+		if (i == cls.size()) {
+			if (rk == K::D) { // the key is evaluated first, then the value; the store is `d[k] = v`
+				TypeP kt = c->sty->args[0], vt = c->sty->args[1];
+				Em k = ex(c->expression), v = ex(c->valueExpr);
+				if ((k.big && !safeInt(c->expression)) || (v.big && !safeInt(c->valueExpr))) unsup("dict comprehension with an int expression that can overflow", c->line, c->col);
+				std::string tk = tmp(), tv = tmp();
+				o += ind(d) + "{ " + cppT(kt) + " " + tk + " = " + conv(k, kindOf(kt), dsk, c->line, c->col) + "; " + cppT(vt) + " " + tv + " = " + conv(v, kindOf(vt), dsk, c->line, c->col) + "; " + r + "[std::move(" + tk + ")] = std::move(" + tv + "); }\n";
+			} else if (rk == K::SE) {
+				Em k = ex(c->expression);
+				if (k.big && !safeInt(c->expression)) unsup("set comprehension with an int expression that can overflow", c->line, c->col);
+				o += ind(d) + r + ".insert(" + conv(k, kindOf(c->sty->args[0]), dsk, c->line, c->col) + ");\n";
+			} else if (rk == K::LO) {
+				Sink sk{"ys::S_ELEM", "", c->line, c->col};
+				o += ind(d) + r + ".push_back(" + convE(c->expression, K::O, sk) + ");\n";
+			} else if (rk == K::G) {
+				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
+			} else {
+				K ek = elemOf(rk);
+				Sink sk{"ys::S_ELEM", "", c->line, c->col};
+				if (ek == K::I) {
+					Em ee = ex(c->expression);
+					if (ee.big && !safeInt(c->expression)) {
+						if (compFast) { // typed fast pass: an overflow throws ys::CompOvf and the whole comprehension is redone with BigInts
+							Sink fsk{"ys::S_COMP", "", c->line, c->col};
+							o += ind(d) + r + ".push_back(" + convE(c->expression, K::I, fsk) + ");\n";
+							return;
+						}
+						if (c != compSinkExpr) unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
+						ovf = true; // the list holds ys::I: patched in where it is declared and returned
+						o += ind(d) + r + ".push_back(" + ee.c + ");\n";
+						return;
+					}
+				}
+				std::string v = convE(c->expression, ek, sk);
+				o += ind(d) + r + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + ");\n";
+			}
+			return;
+		}
+		if (cls[i].var.empty()) {
+			o += ind(d) + "if (" + condOf(cls[i].cond) + ") {\n";
+			gen(i + 1, vi, o, d + 1);
+			o += ind(d) + "}\n";
+			return;
+		}
+		std::vector<std::string> vn = names(cls[i].var);
+		auto *f = new ForEachStmt(vn, {cls[i].it}, {});
+		f->line = c->line; f->col = c->col;
+		f->varStys.assign(c->varStys.begin() + vi, c->varStys.begin() + vi + vn.size());
+		size_t nvn = vn.size();
+		compBodies[f] = [&, i, vi, nvn](std::string &o2, int d2) { gen(i + 1, vi + nvn, o2, d2); };
+		forEach(f, o, d);
+		compBodies.erase(f);
+		delete f;
+	};
+	gen(0, 0, out, 1);
+	if (ovf && !compSinkPrint && !compSinkSum && !getenv("YS_NO_PROOFS") && compPure(c)) {
+		// Perf 1: the typed vector<i64> is filled with checked arithmetic (reserved when the size is known); the first overflow throws ys::CompOvf
+		// and the same loops run again with BigInts (the old code), so the error text of the VM is kept. The expressions have no calls, so running them twice is invisible.
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		std::string slowBody = out.substr(decl.size()), slowVar = r;
+		std::string fv = tmp(), fo;
+		r = fv;
+		compFast = true;
+		gen(0, 0, fo, 2);
+		compFast = false;
+		return Em{"\001 std::vector<long long> " + fv + ";\n" + reserveHint(c, fv) + "    try {\n" + fo + "    } catch (const ys::CompOvf &) {\n        std::vector<ys::I> " + slowVar + ";\n" + slowBody + "        return ys::comp_li(std::move(" + slowVar + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + ");\n    }\n    " + fv + "; })", rk, false, c->sty};
+	}
+	if (ovf) {
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		out = "\001 std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
+		if (compSinkSum) { compSumDone = true; return Em{out + "ys::sum_vi(" + r + "); })", K::I, true}; }
+		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
+		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
+	}
+	if ((isList(rk) || rk == K::G || rk == K::LO) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		out.insert(decl.size(), reserveHint(c, r));
+	}
+	out += r + "; })";
+	return Em{out, rk, false, c->sty};
+}
+
+Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int col, const std::string &recv, const std::string &name, K retK) {
+		auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
+		Guard gd = guard; // taken before the arguments are emitted: they may be calls themselves
+		guard = Guard();
+		int borrow = gd.on ? 0 : recvBorrow;
+		recvBorrow = 0;
+		FuncStmt *fd = fi.f;
+		size_t np = fd->params.size();
+		std::vector<Expr *> bound(np, nullptr);
+		std::vector<size_t> evalOrder; // parameters in the order their arguments are written
+		size_t pos = 0;
+		size_t vIdx = np; // the variadic parameter (always the last one natively)
+		for (size_t k = 0; k < np; k++) if (fd->params[k].isVariadic) vIdx = k;
+		size_t kIdx = np; // the keyword-collecting parameter
+		for (size_t k = 0; k < np; k++) if (fd->params[k].isKwargs) kIdx = k;
+		size_t nfix = vIdx < np ? vIdx : kIdx < np ? kIdx : np;
+		std::vector<Expr *> extras;
+		struct Kw { std::string name; Expr *e; bool spread; };
+		std::vector<Kw> kwNamed; // the keywords of the call in the order written; a `**{literal}` stands for its entries
+		std::set<std::string> kwSeen;
+		std::set<std::string> fixedNames, namedFixed;
+		Expr *rtSpread = nullptr; // a `**dict` bound at run time
+		for (size_t k = 0; k < np; k++) if (!fd->params[k].isKwargs && !fd->params[k].isVariadic) fixedNames.insert(fd->params[k].name);
+		for (Expr *a : cargs) {
+			if (a->type == ExprType::SPREAD && static_cast<SpreadExpr *>(a)->isDict) {
+				// a dict literal with string-literal keys that name no parameter and do not repeat is bound now; any other `**dict` is bound at run time (8M)
+				Expr *de = static_cast<SpreadExpr *>(a)->expr;
+				bool known = kIdx < np && de->type == ExprType::DICT;
+				if (known) {
+					std::set<std::string> tmpSeen = kwSeen;
+					for (auto &it : static_cast<DictExpr *>(de)->items) {
+						if (it.first->type != ExprType::STRING) { known = false; break; }
+						const std::string &kn = static_cast<StringExpr *>(it.first)->val;
+						if (fixedNames.count(kn) || !tmpSeen.insert(kn).second) { known = false; break; }
+					}
+				}
+				if (!known) {
+					if (rtSpread || vIdx < np || fi.cls) unsup("spread argument", line, col);
+					rtSpread = de;
+					continue;
+				}
+				for (auto &it : static_cast<DictExpr *>(de)->items) kwSeen.insert(static_cast<StringExpr *>(it.first)->val);
+				if (kwNamed.empty()) evalOrder.push_back(kIdx);
+				kwNamed.push_back({"", de, true});
+				continue;
+			}
+			if (a->type == ExprType::SPREAD && vIdx == np) unsup("spread argument", line, col);
+			if (named(a)) {
+				auto *bn = static_cast<BinExpr *>(a);
+				if (bn->left->type != ExprType::STRING) unsup("named argument", line, col);
+				const std::string &pn = static_cast<StringExpr *>(bn->left)->val;
+				size_t k = 0;
+				for (; k < np; k++) if (fd->params[k].name == pn) break;
+				if (bn->right->type == ExprType::OMIT_MARKER_EXPR) unsup("omit as a named argument", line, col);
+				if (k == np || k == vIdx || k == kIdx) {
+					if (kIdx == np || (k < np && (k == vIdx || k == kIdx))) unsup("unknown parameter name", line, col);
+					if (!kwSeen.insert(pn).second) unsup("argument given twice", line, col);
+					if (rtSpread) unsup("a named argument after a spread dict", line, col);
+					if (kwNamed.empty()) evalOrder.push_back(kIdx);
+					kwNamed.push_back({pn, bn->right, false});
+					continue;
+				}
+				if (bound[k]) unsup("argument given twice", line, col);
+				if (rtSpread) unsup("a named argument after a spread dict", line, col);
+				namedFixed.insert(pn);
+				bound[k] = bn->right;
+				evalOrder.push_back(k);
+			} else {
+				if (a->type == ExprType::SPREAD && pos < nfix) unsup("spread argument", line, col);
+				if (pos >= nfix) {
+					if (vIdx == np) unsup("too many arguments", line, col);
+					if (extras.empty()) evalOrder.push_back(vIdx);
+					extras.push_back(a);
+					continue;
+				}
+				if (a->type == ExprType::OMIT_MARKER_EXPR) { pos++; continue; } // `omit`: the parameter takes its default
+				evalOrder.push_back(pos);
+				bound[pos++] = a;
+			}
+		}
+		std::string kwPre, kwD, kwFixed; // 8M: the run-time binding of a `**dict` (VM order: repeated / unknown keys, then each parameter in turn)
+		if (rtSpread) {
+			for (Expr *a : cargs) if (a->type == ExprType::OMIT_MARKER_EXPR) unsup("omit next to a spread dict", line, col);
+			Em de = ex(rtSpread);
+			if (de.k != K::D || !de.ty || de.ty->k != TK::Dict || de.ty->args.size() != 2 || de.ty->args[0]->k != TK::Str) unsup("spread dict of another type", line, col);
+			K vk = kindOf(de.ty->args[1]);
+			std::string vt = cppT(de.ty->args[1]), dt = cppT(de.ty);
+			if (!(vk == K::I || vk == K::F || vk == K::B || vk == K::S) || bigT(de.ty->args[1])) unsup("spread dict of another type", line, col);
+			for (size_t q = 0; q < np; q++) {
+				const ParamSpec &pq = fd->params[q];
+				if (bound[q] && effectful(bound[q])) unsup("a spread dict next to an argument with effects", line, col);
+				if (q == kIdx) { TypeP kd = kwargsDict(pq); if (!kd || cppT(kd) != dt) unsup("spread dict of another type", line, col); continue; }
+				if (!pq.sty || pq.mode != CopyMode::SHALLOW || cppT(pq.sty) != vt || bigT(pq.sty)) unsup("spread dict of another type", line, col);
+				kwFixed += (kwFixed.empty() ? "" : ", ") + quote(pq.name);
+			}
+			if (effectful(rtSpread)) unsup("a spread dict with effects", line, col);
+			std::string loc = std::to_string(line) + ", " + std::to_string(col);
+			kwD = tmp();
+			kwPre = "auto " + kwD + " = " + de.c + "; ";
+			std::string named;
+			for (auto &pn : namedFixed) named += (named.empty() ? "" : ", ") + quote(pn);
+			for (auto &kn : kwNamed) named += (named.empty() ? "" : ", ") + quote(kn.name);
+			kwPre += "ys::kw_check(" + kwD + ", " + quote(dn(fd->name)) + ", {" + kwFixed + "}, {" + named + "}, " + (kIdx < np ? "true" : "false") + ", " + loc + "); ";
+			for (size_t q = 0; q < np; q++) {
+				const ParamSpec &pq = fd->params[q];
+				if (q == kIdx) continue;
+				if (bound[q]) { if (!namedFixed.count(pq.name)) kwPre += "ys::kw_nodup(" + kwD + ", " + quote(pq.name) + ", " + loc + "); "; continue; }
+				std::string pv = tmp();
+				kwPre += "const " + vt + " *" + pv + " = ys::kw_find(" + kwD + ", " + quote(pq.name) + "); ";
+				std::string dflt;
+				if (pq.defaultValue) {
+					Expr *dv = pq.defaultValue;
+					if (dv->type != ExprType::NUMBER && dv->type != ExprType::STRING && dv->type != ExprType::BOOL) unsup("a spread dict next to a default that is not a literal", line, col);
+					Em dm = ex(dv);
+					if (dm.k != vk || dm.big) unsup("a spread dict next to a default of another kind", line, col);
+					dflt = conv(dm, vk, Sink{"ys::S_PARAM", pq.name, line, col}, line, col, pq.sty);
+				} else
+					kwPre += "if (!" + pv + ") ys::raise(\"MissingArgumentError\", " + quote("Missing required argument '" + pq.name + "'") + ", " + loc + "); ";
+				auto *sv = new VarExpr("_kv" + pv);
+				sv->sty = pq.sty; sv->line = line; sv->col = col;
+				rawEm[sv] = Em{pq.defaultValue ? "(" + pv + " ? *" + pv + " : (" + vt + ")(" + dflt + "))" : "(*" + pv + ")", vk, false, pq.sty};
+				bound[q] = sv;
+				evalOrder.push_back(q);
+			}
+		}
+		if (kIdx < np) {
+			// the keywords that name no other parameter, in the order written (the VM inserts them in that order into a fresh dict)
+			std::vector<Expr *> kvals;
+			for (auto &kn : kwNamed) kvals.push_back(kn.e);
+			auto *le = new ListExpr(kvals);
+			le->line = line; le->col = col;
+			bound[kIdx] = le; // stands for the values: effects and order
+		}
+		bool spreadV = false;
+		if (vIdx < np) {
+			TypeP lt = variadicList(fd->params[vIdx]);
+			if (!lt) unsup("variadic parameter", line, col);
+			bool spread = false;
+			for (Expr *a : extras) spread |= a->type == ExprType::SPREAD;
+			if (spread) {
+				K lk = kindOf(lt);
+				if (extras.size() != 1 || static_cast<SpreadExpr *>(extras[0])->isDict || !(lk == K::LI || lk == K::LF || lk == K::LB || (lk == K::G && lt->args.size() == 1 && lt->args[0]->k == TK::Str))) unsup("spread argument", line, col);
+				bound[vIdx] = static_cast<SpreadExpr *>(extras[0])->expr;
+				spreadV = true;
+			} else {
+				auto *le = new ListExpr(extras);
+				le->line = line; le->col = col; le->sty = lt;
+				bound[vIdx] = le;
+			}
+		}
+struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; bool keep = false, cp = false; }; // keep: bound as it is (no temporary copy); cp: copied before the call
+		std::vector<Arg> args(np);
+		for (size_t i = 0; i < np; i++) {
+			const ParamSpec &p = fd->params[i];
+			Arg &ar = args[i];
+			ar.want = kindOf(p.sty);
+			ar.wantTy = p.sty;
+			if (i == vIdx) { ar.wantTy = variadicList(p); ar.want = kindOf(ar.wantTy); }
+			if (i == kIdx) { ar.wantTy = kwargsDict(p); ar.want = kindOf(ar.wantTy); }
+			ar.sk = Sink{"ys::S_PARAM", p.name, line, col};
+			bool dyn = false; // the default comes from the run-time class (ar.e is set)
+			if (!bound[i]) {
+				if (!p.defaultValue) unsup("missing argument", line, col);
+				if (fi.cls && !fi.isCtor) { // the VM takes the default of the method that runs: an override with another default is not matched through the static type (S15 n04)
+					auto same = [](Expr *a, Expr *b) {
+						if (!a || !b) return a == b;
+						if (a->type != b->type) return false;
+						if (a->type == ExprType::STRING) return static_cast<StringExpr *>(a)->val == static_cast<StringExpr *>(b)->val;
+						if (a->type == ExprType::NUMBER) return static_cast<NumberExpr *>(a)->raw == static_cast<NumberExpr *>(b)->raw && static_cast<NumberExpr *>(a)->val == static_cast<NumberExpr *>(b)->val;
+						if (a->type == ExprType::BOOL) return static_cast<BoolExpr *>(a)->value == static_cast<BoolExpr *>(b)->value;
+						if (a->type == ExprType::VAR) return static_cast<VarExpr *>(a)->name == static_cast<VarExpr *>(b)->name;
+						return false;
+					};
+					for (CInfo *oc : classOrder)
+						for (FuncStmt *g : oc->methods)
+							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue)) {
+								const bool superCall = recv.empty() && name.find("::") != std::string::npos;
+								bool simpleRecv = !recv.empty() && recv != "this" && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_()>.-") == std::string::npos;
+								if (!dfltDiff(fd, i) || (!simpleRecv && recv != "this" && !superCall)) unsup("a method whose override has another default value for a parameter", line, col);
+								std::string rc = superCall ? "this" : gd.on ? "ys::nn_call(" + recv + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recv;
+								size_t qq = name.rfind("::"); // a super().m() call is bound to its class: that class's default
+								ar.e = Em{rc + "->" + (qq == std::string::npos ? std::string() : name.substr(0, qq + 2)) + "ys_dflt_" + fd->name + "_" + std::to_string(i) + "()", ar.want, false, p.sty};
+								dyn = true;
+							}
+				}
+				bool notConst = false;
+				visit(p.defaultValue, [&](Expr *x) {
+					if ((x->type == ExprType::VAR && !(static_cast<VarExpr *>(x)->name == "None" && x->sty && x->sty->k == TK::None)) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) notConst = true;
+				});
+				if (notConst) {
+					// LT1: a default that reads earlier parameters or globals (evaluated at the call, in the callee): the expression is rebuilt over the call's own arguments and the
+					// global names. Only pure trees (literals, names, operators), no effect anywhere in the arguments, no name that is also a parameter of the callee except an earlier one
+					std::function<bool(Expr *)> pure = [&](Expr *x) -> bool {
+						if (!x) return false;
+						switch (x->type) {
+						case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: return true;
+						case ExprType::BINARY: return pure(static_cast<BinExpr *>(x)->left) && pure(static_cast<BinExpr *>(x)->right);
+						default: return false;
+						}
+					};
+					for (size_t q = 0; q < np; q++) if (bound[q] && q != i && !pure(bound[q])) unsup("default value that is not a constant (an argument with effects)", line, col);
+					std::function<Expr *(Expr *)> sub = [&](Expr *x) -> Expr * {
+						if (x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL) return x;
+						if (x->type == ExprType::BINARY) {
+							auto *b = static_cast<BinExpr *>(x);
+							auto *nb = new BinExpr(sub(b->left), sub(b->right), b->op);
+							nb->unary = b->unary; nb->line = b->line; nb->col = b->col; nb->sty = b->sty; nb->res = b->res;
+							return nb;
+						}
+						if (x->type != ExprType::VAR) unsup("default value that is not a constant", line, col);
+						const std::string &vn = static_cast<VarExpr *>(x)->name;
+						if (vn == "None" && x->sty && x->sty->k == TK::None) return x;
+						for (size_t q = 0; q < np; q++) {
+							if (fd->params[q].name != vn) continue;
+							Expr *a = q < i ? bound[q] : nullptr;
+							if (!a || fd->params[q].isVariadic || fd->params[q].isKwargs || fd->params[q].mode != CopyMode::SHALLOW || !a->sty || !fd->params[q].sty || cppT(a->sty) != cppT(fd->params[q].sty) || bigT(a->sty) || bigT(fd->params[q].sty)) unsup("default value that is not a constant", line, col);
+							K ak = kindOf(a->sty);
+							if (ak != K::I && ak != K::F && ak != K::B && ak != K::S) unsup("default value that is not a constant", line, col);
+							return a;
+						}
+						VarInfo *gv = find(vn);
+						auto git = scopes[0].find(vn);
+						if (!gv || git == scopes[0].end() || gv != &git->second || gv->boxed || gv->dyn || gv->isAlias || !x->sty || bigT(x->sty)) unsup("default value that is not a constant", line, col);
+						K gk = kindOf(x->sty);
+						if (gk != K::I && gk != K::F && gk != K::B && gk != K::S) unsup("default value that is not a constant", line, col);
+						return x;
+					};
+					if (fi.cls) unsup("default value that is not a constant (a method)", line, col);
+					bound[i] = sub(p.defaultValue);
+				} else
+				bound[i] = p.defaultValue;
+			}
+			if (dyn) continue;
+			Expr *x = bound[i];
+			if (p.mode == CopyMode::REF && p.isConst && ar.want == K::U && !bigT(p.sty) && fi.leaf && !fi.cls && !capBoxParam(p)) { // 8J: a const reference to a union: a leaf callee only reads it, so a converted copy is the same
+				Expr *xx = x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF ? static_cast<OwnershipExpr *>(x)->expr : x;
+				Em v = ex(xx);
+				if (v.big) unsup("bigint argument to a union parameter", line, col);
+				std::string t = tmp();
+				ar.refDecl = cppT(p.sty) + " " + t + " = " + conv(v, K::U, ar.sk, line, col, p.sty) + "; ";
+				ar.ref = true;
+				ar.refName = t;
+				continue;
+			}
+			if (p.mode == CopyMode::REF) {
+				// a plain (or `$`) argument of a METHOD call to an `@` parameter is a copy in the VM: the caller keeps its value (S15 n17); not matched
+				// (a plain function call binds a reference by itself when the callee declared `@`; a method call does not)
+				bool passRef = false; // a reference parameter of the caller handed on as it is: the VM passes the reference
+				if (x->type == ExprType::VAR && cur && cur->f) for (auto &cp : cur->f->params) if (cp.name == static_cast<VarExpr *>(x)->name && cp.mode == CopyMode::REF) passRef = true;
+				// measured: with a plain argument a scalar or string is a copy, a list / dict / set is shared by in-place changes but not by an assignment to the parameter
+				bool contParam = isList(ar.want) || ar.want == K::G || ar.want == K::D || ar.want == K::SE;
+				if (contParam && !reassigns(fd->body, p.name)) passRef = true;
+				bool atMark = x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF;
+				if (atMark) x = static_cast<OwnershipExpr *>(x)->expr;
+				bool scalarP = ar.want == K::I || ar.want == K::F || ar.want == K::S;
+				// S23: a plain argument of a method to an `@` scalar parameter, and any value that is not a place, is a copy: the callee changes a temporary
+				bool copyArg = !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET) || (fi.cls && !fi.isCtor && !passRef && !atMark);
+				if (copyArg) {
+					if (!scalarP || bigT(p.sty)) {
+						if (fi.cls && !fi.isCtor && !passRef && !atMark) unsup("argument to a reference parameter that is not written with @", line, col);
+						unsup("reference argument that is not a variable", line, col);
+					}
+					Em v = ex(x);
+					if (v.k != ar.want || v.big) unsup("reference argument of another type", line, col);
+					std::string t = tmp();
+					ar.refDecl = cppK(ar.want, p.sty) + " " + t + " = " + conv(v, ar.want, ar.sk, line, col, p.sty) + "; ";
+					ar.ref = true;
+					ar.refName = t;
+					continue;
+				}
+				if (x->type == ExprType::INDEX || x->type == ExprType::GET) { // S23: `@l[i]` of a local list of ints / floats, `@o.f` of an object field: a C++ reference that lives for the call
+					if (!scalarP || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
+					if (x->type == ExprType::INDEX) {
+						auto *ix = static_cast<IndexExpr *>(x);
+						if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(ar.want == K::I || ar.want == K::F || ar.want == K::S)) unsup("reference argument that is not a variable", line, col);
+						const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
+						VarInfo *lv = find(ln);
+						bool dictArg = lv && lv->k == K::D && (ar.want == K::I || ar.want == K::F) && lv->ty && lv->ty->args.size() == 2 && kindOf(lv->ty->args[1]) == ar.want && !bigT(lv->ty->args[1]); // LT8A: `@d[k]` of a local dict
+						K lk = dictArg ? K::D : ar.want == K::I ? K::LI : ar.want == K::S ? K::G : K::LF; // LT8A: a string element is a cell: `std::string &`
+						if (lv && ar.want == K::S && (!lv->ty || lv->ty->k != TK::List || lv->ty->args.size() != 1 || kindOf(lv->ty->args[0]) != K::S)) unsup("reference into this list", line, col);
+						if (!lv || lv->k != lk || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || !lv->aliasOk || !cur || !cur->f) unsup("reference into this list", line, col);
+						for (auto &cp : cur->f->params) if (cp.name == ln) unsup("reference into this list", line, col);
+						bool bad = false; // the callee can reach the list only through another name of it: an `@` / alias of it, or a lambda
+						// 8D: `let w = @l` names the list but the callee reaches it only when w or l is an argument of this very call
+						std::set<std::string> names{ln};
+						std::set<Expr *> letAt;
+						visitStmts(cur->f->body, [&](Stmt *st) {
+							if (st->type != StmtType::LET) return;
+							Expr *lv0 = static_cast<LetStmt *>(st)->value;
+							if (lv0 && lv0->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(lv0)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(lv0)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(lv0)->expr)->name == ln) {
+								names.insert(static_cast<LetStmt *>(st)->name);
+								letAt.insert(lv0);
+							}
+						}, [](Expr *) {});
+						if (fi.cls) letAt.clear();
+						else for (size_t q = 0; q < bound.size(); q++) if (q != i && bound[q]) {
+							std::set<Expr *> baseOk; // `l[2]` reads or names an element: it does not hand the list over
+							visit(bound[q], [&](Expr *y) { if (y->type == ExprType::INDEX) baseOk.insert(static_cast<IndexExpr *>(y)->base); });
+							visit(bound[q], [&](Expr *y) { if (y->type == ExprType::VAR && names.count(static_cast<VarExpr *>(y)->name) && !baseOk.count(y)) bad = true; });
+						}
+						visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *y) {
+							if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF && !letAt.count(y)) { Expr *t = static_cast<OwnershipExpr *>(y)->expr; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == ln) bad = true; }
+							if (y->type == ExprType::LAMBDA) bad = true;
+							const std::vector<Expr *> *as = nullptr;
+							if (y->type == ExprType::CALL && y->res && y->res->decl) as = &static_cast<CallExpr *>(y)->args;
+							else if (y->type == ExprType::METHOD_CALL && y->res && y->res->decl) as = &static_cast<MethodCallExpr *>(y)->args;
+							if (as) for (size_t q = 0; q < as->size() && q < y->res->decl->params.size(); q++) if (y->res->decl->params[q].mode == CopyMode::REF && (*as)[q]->type == ExprType::VAR && static_cast<VarExpr *>((*as)[q])->name == ln) bad = true;
+						});
+						if (bad) unsup("reference into a list that the function changes, passes on or reassigns", line, col);
+						Em idx = ex(ix->index);
+						if (dictArg) {
+							if (idx.k != kindOf(lv->ty->args[0]) || idx.big) unsup("dict key of this kind", line, col);
+							std::string t = tmp();
+							ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::dref_arg(" + lv->cpp + ", " + conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, line, col, lv->ty->args[0]) + ", " + loc(ix) + "); ";
+							ar.refName = t;
+							ar.ref = true;
+							continue;
+						}
+						if (idx.k != K::I) unsup("reference index of this type", line, col);
+						std::string t = tmp();
+						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want == K::S ? "*" : "") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + "); ";
+						ar.refName = t;
+					} else {
+						auto *g = static_cast<GetExpr *>(x);
+						StaticRef sr;
+						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || narrowedOpt(g) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
+						if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", line, col);
+						ar.refName = objRef(g->object) + "->f_" + g->name;
+					}
+					ar.ref = true;
+					continue;
+				}
+				if (constNames.count(static_cast<VarExpr *>(x)->name) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
+				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
+				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
+				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
+				ar.ref = true;
+				ar.refName = vi->cpp;
+				if (ar.want == K::O && vi->ty && p.sty && cppT(vi->ty) != cppT(p.sty)) { // a derived-class variable for an `@p: Base` parameter: the C++ reference cannot bind to another pointer type
+					if (reassigns(fd->body, p.name)) unsup("a derived-class variable passed to a reference parameter that the function reassigns", line, col);
+					std::string t = tmp(); // the callee only works on the object, so a base pointer to the same object does as well as the variable
+					ar.refDecl = cppT(p.sty) + " " + t + " = " + vi->cpp + "; ";
+					ar.refName = t;
+				}
+				continue;
+			}
+			if (i == kIdx) {
+				std::string items;
+				K ek = kindOf(p.sty);
+				std::string dt = cppT(ar.wantTy);
+				for (auto &kn : kwNamed) {
+					if (kn.spread) {
+						Em de = ex(kn.e);
+						if (de.k != K::D || cppT(de.ty) != dt) unsup("spread dict of another type", line, col);
+						items += "ys::kw_add(_kw, " + de.c + "); ";
+					} else
+						items += "ys::kw_add(_kw, " + quote(kn.name) + ", " + conv(ex(kn.e), ek, Sink{"ys::S_PARAM", p.name, line, col}, line, col, p.sty) + "); ";
+				}
+				if (!kwD.empty()) items += "ys::kw_rest(_kw, " + kwD + ", {" + kwFixed + "}); ";
+				ar.e = Em{"\001 " + dt + " _kw; " + items + "std::move(_kw); })", K::D, false, ar.wantTy};
+				continue;
+			}
+			ar.e = ex(x);
+			if (p.mode == CopyMode::DEEP && (ar.want == K::O || ar.want == K::LO) && i != vIdx && i != kIdx) { // LT3: the callee gets its own copy (the `__clone__` hook runs once per object at the call)
+				for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q])) unsup("a `$` parameter next to an argument with effects (the order of the copy is not matched)", line, col);
+				if (ar.e.k != ar.want || !ar.e.ty || cppT(ar.e.ty) != cppT(p.sty)) unsup("a `$` parameter given a value of another type", line, col);
+				ar.e.c = "(ys::clone_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::dp(" + ar.e.c + "))";
+			}
+			if (spreadV && i == vIdx) ar.e.c = "ys::spread_check(" + ar.e.c + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
+			if (i < fi.cref.size() && fi.cref[i] && x->type == ExprType::VAR && ar.e.k == ar.want && !ar.e.big) {
+				// the callee takes a list or string by `const &` and only reads it: a local variable is bound as it is (no copy per call). A copy is kept when the callee can write
+				// the variable through another name: a global, a boxed / aliased / referenced variable, an `@x` among the arguments, or an argument with effects that mentions it
+				const std::string &vn = static_cast<VarExpr *>(x)->name;
+				VarInfo *vi = find(vn);
+				bool safe = vi && !vi->global && !vi->boxed && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !vi->constRef && vi->k == ar.want;
+				for (size_t q = 0; q < np && safe; q++) {
+					if (!bound[q]) continue;
+					bool atMe = false, mentions = false;
+					visit(bound[q], [&](Expr *y) {
+						if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) atMe = true;
+						if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == vn) mentions = true;
+					});
+					if (atMe && mentions) safe = false;
+					if (q != i && mentions && effectful(bound[q])) safe = false;
+				}
+				if (safe) ar.keep = true; else ar.cp = true;
+			} else if (i < fi.cref.size() && fi.cref[i] && x->type == ExprType::LIST && plainConstLit(x) && ar.e.k == ar.want && !ar.e.big && !ar.e.c.empty() && ar.e.c[0] != '\001' && !getenv("YS_NO_PROOFS")) {
+				// D149: a literal list of constants for a parameter the callee only reads (`const &`): built once per call site, not per call
+				ar.e.c = hoistStatic(ar.e.c);
+				ar.keep = true;
+			}
+		}
+		int eff = 0;
+		bool anyBig = false;
+		for (size_t i = 0; i < np; i++) {
+			if (args[i].ref) continue;
+			if (effectful(bound[i])) eff++;
+			if (args[i].e.big) anyBig = true;
+		}
+		bool anyDecl = false;
+		for (auto &ar : args) if (!ar.refDecl.empty()) anyDecl = true;
+		bool temps = eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
+		std::string pre, call;
+		std::string recvT = recv;
+		if (!recv.empty() && recv != "this") { recvT = tmp(); }
+		call = (recv.empty() ? name : ((gd.on ? "ys::nn_call(" + recvT + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recvT) + "->" + name)) + "(";
+		if (temps) {
+			if (!recv.empty() && recv != "this") pre += borrow == 2 ? "auto *" + recvT + " = " + recv + "; " : borrow ? "auto *" + recvT + " = " + recv + ".get(); " : "auto " + recvT + " = " + recv + "; ";
+			std::vector<bool> seen(np, false);
+			for (size_t k : evalOrder) seen[k] = true;
+			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
+			// the one argument that can raise or have an effect is a native-int expression: it is evaluated and converted (a failed store is the VM's TypeError at the call) in one go
+			auto trivial = [&](Expr *x) { return x && (x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::BOOL || x->type == ExprType::STRING); };
+			int effArgs = 0; // the arguments other than the one: none of them may raise while it is being evaluated
+			for (size_t i = 0; i < np; i++) if (!args[i].ref && !trivial(bound[i])) effArgs++;
+			for (size_t i : evalOrder) {
+				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
+				Em &e = args[i].e;
+				if (args[i].keep) continue;
+				std::string t = tmp();
+				if (effArgs == 1 && !trivial(bound[i]) && args[i].want == K::I && !bigT(args[i].wantTy) && ftOk(e)) {
+					pre += "long long " + t + " = " + conv(e, K::I, args[i].sk, line, col, args[i].wantTy) + "; ";
+					e = Em{t, K::I};
+					continue;
+				}
+				std::string ty = e.k == K::NL ? "std::nullptr_t" : e.big ? "ys::IT" : e.k == K::B ? "bool" : e.k == K::I ? "long long" : e.k == K::F ? "double" : cppK(e.k, e.ty);
+				pre += ty + " " + t + " = " + e.c + "; ";
+				e.c = t;
+			}
+			std::vector<std::string> conv2(np);
+			for (size_t i = 0; i < np; i++) {
+				if (args[i].ref) continue;
+				std::string cv = conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy);
+				if (args[i].e.big || args[i].want != args[i].e.k) {
+					std::string t = tmp();
+					pre += cppK(args[i].want, args[i].wantTy) + " " + t + " = " + cv + "; ";
+					cv = t;
+				}
+				conv2[i] = cv;
+			}
+			for (size_t i = 0; i < np; i++) call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv2[i]);
+		} else {
+			for (size_t i = 0; i < np; i++)
+				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : args[i].cp ? cppK(args[i].want, args[i].wantTy) + "(" + conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy) + ")" : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
+		}
+		call += ")";
+		Em r;
+		r.k = retK;
+		if (bigT(fi.retTy)) { r.big = true; r.ty = fi.retTy; }
+		if (!temps && !recv.empty() && recv != "this") call = recv + call.substr(recvT.size());
+		r.c = temps ? "\001 " + kwPre + pre + call + "; })" : kwPre.empty() ? call : "\001 " + kwPre + call + "; })";
+		if (fi.wide && fi.ret != K::NM) { // the method returns ys::Num; the declared result is narrower
+			if (fi.ret == K::F) r.c = "ys::num_f(" + r.c + ")";
+			else if (fi.ret == K::I) { r.c = "ys::num_I(" + r.c + ")"; r.big = true; }
+			else unsup("wide result", line, col);
+		}
+		return r;
+}
+
+// `f(args)` through a function value (a variable, a parameter, or the result of another call)
+// LT8A: `kind(args)` where `kind: class[T]`: the class is known at run time only. One branch per class that is T or inherits it; each builds its own object with
+// the constructor it runs (the VM binds the arguments to that constructor). A constructor whose parameters the argument types cannot meet raises the VM's TypeError.
+// 8F: does the call `(args)` meet constructor `f` exactly? 1: yes (arity with defaults, every argument of the parameter's own plain type); 0: no (arity, or an argument that
+// can never fit: a string for a number, another class); -1: the VM's scoring would decide (conversions, variadic parameters, unions)
+int Emitter::fitOf(FuncStmt *f, const std::vector<Expr *> &args) {
+	size_t np = f->params.size(), nreq = 0;
+	const bool var = np && f->params.back().isVariadic;
+	const size_t fixed = var ? np - 1 : np;
+	for (size_t i = 0; i < np; i++) { auto &p = f->params[i]; if (p.isKwargs || (p.isVariadic && i + 1 != np)) return -1; if (!p.defaultValue && !p.isVariadic) nreq++; }
+	for (auto *a : args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) return -1;
+	if ((!var && args.size() > np) || args.size() < nreq) return 0;
+	auto plain = [](const SType *t) { return t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Str; };
+	for (size_t i = 0; i < args.size(); i++) {
+		const ParamSpec &pp = i < fixed ? f->params[i] : f->params.back();
+		const SType *pt = pp.sty, *at = args[i]->sty;
+		if (!pt || !at || pp.mode != CopyMode::SHALLOW) return -1;
+		if (pt->k == at->k && plain(pt)) continue;
+		if (pt->k == TK::Class && at->k == TK::Class && pt->name == at->name) continue;
+		if (plain(pt) && plain(at) && (pt->k == TK::Str) != (at->k == TK::Str)) return 0;
+		if ((pt->k == TK::Class && plain(at)) || (plain(pt) && at->k == TK::Class)) return 0;
+		return -1;
+	}
+	return 1;
+}
+
+Em Emitter::classCall(CallExpr *c, const Em &fv) {
+	const SType *ct = c->sty ? classOfType(c->sty) : nullptr;
+	if (!ct || !classes.count(ct->name)) unsup("call of a class value of this type", c->line, c->col);
+	CInfo &tc = classes[ct->name];
+	for (auto *a : c->args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to a class value", c->line, c->col);
+	std::vector<FuncStmt *> tcts = effectiveCtors(&tc);
+	std::string k = tmp(), body = "[&]() -> " + cppT(c->sty) + " {\n    ys::Cls " + k + " = " + fv.c + ";\n";
+	auto vmT = [](const SType *t) -> std::string { return t->k == TK::Int ? "int()" : t->k == TK::Float ? "float()" : t->k == TK::Bool ? "bool()" : t->k == TK::Str ? "string()" : ""; };
+	for (CInfo *ci : classOrder) {
+		if (!isAncestor(&tc, ci)) continue;
+		std::vector<FuncStmt *> cts = effectiveCtors(ci);
+		FuncStmt *d = cts.empty() ? nullptr : cts[0];
+		std::string code;
+		bool chosen = false; // 8F: overloaded constructors (or one with defaults that the call leaves out): the one the argument types meet exactly
+		if (cts.size() > 1 || (cts.size() == 1 && cts != tcts && fitOf(cts[0], c->args) == 1)) {
+			FuncStmt *pick = nullptr;
+			int nfit = 0;
+			for (FuncStmt *f : cts) { int ft = fitOf(f, c->args); if (ft == 1) { pick = f; nfit++; } else if (ft < 0) unsup("class value whose constructors are overloaded (a call that fits them in a way the VM scores)", c->line, c->col); }
+			if (nfit != 1) unsup("class value whose constructors are overloaded (no one overload meets the arguments exactly)", c->line, c->col);
+			d = pick;
+			chosen = true;
+		}
+		if (chosen || cts == tcts) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
+		else { // another constructor: only a clear type mismatch (or a match by type) is known here
+			size_t np = d ? d->params.size() : 0;
+			const bool var = d && !d->params.empty() && d->params.back().isVariadic; // 8F: a trailing `*xs` takes the rest
+			std::string bad, badType = "TypeError";
+			if (c->args.size() != np || var) { // 8D: the VM's arity errors (the arguments are evaluated first)
+				size_t nreq = 0;
+				if (d) for (size_t pi = 0; pi < d->params.size(); pi++) { auto &pp = d->params[pi]; if (pp.isKwargs || (pp.isVariadic && pi + 1 != d->params.size())) unsup("class value: a subclass constructor with this parameter", c->line, c->col); if (!pp.defaultValue && !pp.isVariadic) nreq++; }
+				if (!var && c->args.size() > np) { bad = "Too many arguments: '__construct__' takes " + std::to_string(np) + " but " + std::to_string(c->args.size()) + " were given"; badType = "TooManyArgumentsError"; }
+				else if (c->args.size() < nreq) { bad = "Missing required argument '" + d->params[c->args.size()].name + "'"; badType = "MissingArgumentError"; }
+				if (!bad.empty()) np = 0;
+				else np = c->args.size(); // 8F: defaults fill the rest
+			}
+			for (size_t i = 0; i < np && bad.empty(); i++) {
+				const ParamSpec &pp = (var && i + 1 >= d->params.size()) ? d->params.back() : d->params[i];
+				const SType *pt = pp.sty, *at = c->args[i]->sty;
+				if (!pt || !at || pp.isKwargs || pp.mode != CopyMode::SHALLOW) unsup("class value: a subclass constructor with this parameter", c->line, c->col);
+				if (pt->k == at->k && pt->k != TK::Class) continue;
+				if (vmT(pt).empty() || vmT(at).empty() || (pt->k == TK::Float && at->k == TK::Int) || (pt->k == TK::Int && at->k == TK::Bool) || (pt->k == TK::Float && at->k == TK::Bool)) unsup("class value: a subclass constructor that takes other types", c->line, c->col);
+				bad = "Type mismatch for '" + pp.name + "': expected " + vmT(pt) + ", got " + vmT(at);
+			}
+			if (bad.empty()) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
+			else {
+				for (auto *a : c->args) code += "(void)(" + ex(a).c + "); ";
+				code += "ys::raise(\"" + badType + "\", " + quote(bad) + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "); return {};";
+			}
+		}
+		if (code.find('\001') != std::string::npos) unsup("class value call with arguments that need statements", c->line, c->col);
+		body += "    if (" + k + " == &ys_cid_" + ci->name + ") { " + code + " }\n";
+	}
+	body += "    ys::raise(\"TypeError\", \"not a class\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "); return {};\n}()";
+	return Em{body, K::O, false, c->sty};
+}
+
+Em Emitter::callValue(CallExpr *c) {
+	Em fv;
+	if (c->callee) fv = ex(c->callee);
+	else {
+		VarInfo *vi = find(c->name);
+		if (!vi || (vi->k != K::FN && vi->k != K::CL)) unsup("call of this name", c->line, c->col);
+		fv = Em{vi->cpp, vi->k, false, vi->ty};
+	}
+	if (fv.k == K::CL) return classCall(c, fv);
+	if (fv.k != K::FN || !fv.ty || fv.ty->args.size() != c->args.size()) unsup("call of this value", c->line, c->col);
+	std::vector<Em> as;
+	int eff = 0;
+	// `f(@v)`: the value's second callable (`fp`) takes a pointer to every argument; the `@` arguments are the caller's variables, the others temporaries.
+	// A function with no `@` parameter ignores the mark (the VM binds a plain parameter by value), so its `fp` is empty and the call runs as `f(v)`.
+	std::vector<bool> atArg(c->args.size(), false);
+	bool anyAt = false;
+	for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) {
+		if (c->modes[i] == CopyMode::SHALLOW) continue;
+		if (c->modes[i] != CopyMode::REF) unsup("a deep-copy argument to a function value", c->line, c->col);
+		Expr *x = c->args[i];
+		VarInfo *av = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr;
+		K ak = kindOf(fv.ty->args[i]);
+		if (!av || av->k != ak || !(ak == K::I || ak == K::F || ak == K::B || ak == K::S) || bigT(fv.ty->args[i]) || av->boxed || av->dyn || av->typedBig || av->constRef || av->eref || av->isAlias || av->capBoxed || constNames.count(static_cast<VarExpr *>(x)->name) || !x->sty || cppT(x->sty) != cppT(fv.ty->args[i]))
+			unsup("an @ argument to a function value that is not a plain variable of the parameter's type", c->line, c->col);
+		atArg[i] = true;
+		anyAt = true;
+	}
+	for (size_t i = 0; i < c->args.size(); i++) {
+		if (c->args[i]->type == ExprType::BINARY && static_cast<BinExpr *>(c->args[i])->op == TokenType::COLON) unsup("named argument to a function value", c->line, c->col);
+		Em a = ex(c->args[i]);
+		if (a.big && !safeInt(c->args[i])) unsup("int argument that can overflow, to a function value (the error names the parameter)", c->line, c->col);
+		if (effectful(c->args[i])) eff++;
+		as.push_back(a);
+	}
+	bool temps = eff >= 2 || (c->callee && eff >= 1);
+	if (anyAt) { // the pointer form; falls back to the by-value call when the function has no `@` parameter
+		std::string fn = tmp(), pre2 = "const auto &" + fn + " = " + fv.c + "; ", pa, va;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			TypeP want = fv.ty->args[i];
+			Sink sk{"ys::S_PARAM", "", c->line, c->col};
+			if (atArg[i]) { std::string n = as[i].c; pa += (i ? ", " : "") + ("&" + n); va += (i ? ", " : "") + n; continue; }
+			std::string t = tmp();
+			pre2 += cppT(want) + " " + t + " = " + conv(as[i], kindOf(want), sk, c->line, c->col, want) + "; ";
+			pa += (i ? ", " : "") + ("&" + t);
+			va += (i ? ", " : "") + t;
+		}
+		return Em{"\001 " + pre2 + "" + fn + ".fp ? " + fn + ".fp(" + pa + ") : " + fn + "(" + va + "); })", kindOf(fv.ty->ret), false, fv.ty->ret};
+	}
+	std::string pre, call = "(" + fv.c + ")(";
+	std::vector<std::string> cv(c->args.size());
+	for (size_t i = 0; i < c->args.size(); i++) {
+		TypeP want = fv.ty->args[i];
+		Sink sk{"ys::S_PARAM", "", c->line, c->col};
+		cv[i] = conv(as[i], kindOf(want), sk, c->line, c->col, want);
+		if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
+	}
+	for (size_t i = 0; i < cv.size(); i++) call += (i ? ", " : "") + cv[i];
+	call += ")";
+	return Em{temps ? "\001 " + pre + call + "; })" : call, kindOf(fv.ty->ret), false, fv.ty->ret};
+}
+
+// a named function used as a value
+Em Emitter::namedFnValue(const std::string &name, Expr *e) {
+	if (rebound.count(name)) return Em{"gfn_" + name, K::FN, false, e->sty}; // LT2: the current binding of a rebound function
+	return namedFnValueRaw(name, e);
+}
+
+Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
+	FnInfo *found = nullptr;
+	int n = 0;
+	for (auto &kv : fns)
+		if (!kv.second.cls && kv.second.f->name == name) { found = &kv.second; n++; }
+	if (n == 0 && e->sty && e->sty->k == TK::Func && kindOf(e->sty) == K::FN && !classes.count(name)) { // a built-in function (abs, println ...) used as a value: a lambda that calls the VM's own function
+		std::string ps, as;
+		for (size_t i = 0; i < e->sty->args.size(); i++) {
+			K ak = kindOf(e->sty->args[i]);
+			if (!(ak == K::I || ak == K::F || ak == K::B || ak == K::S || (ak == K::NM && e->sty->args[i]->k == TK::Union) || (ak == K::RG && e->sty->args[i]->k == TK::Any))) unsup("function value from '" + name + "' (argument of this type)", e->line, e->col);
+			ps += (i ? ", " : "") + (ak == K::S || ak == K::RG || ak == K::NM ? "const " + cppT(e->sty->args[i]) + " &" : cppT(e->sty->args[i])) + " a" + std::to_string(i);
+			as += (i ? ", " : "") + (ak == K::RG ? "a" + std::to_string(i) : vOf(Em{"a" + std::to_string(i), ak, false, e->sty->args[i]}, e->line, e->col));
+		}
+		K rk = kindOf(e->sty->ret);
+		if (!(rk == K::N || rk == K::I || rk == K::F || rk == K::B || rk == K::S)) unsup("function value from '" + name + "' (result of this type)", e->line, e->col);
+		bool lib = e->res && e->res->kind == Resolved::ModuleFunction;
+		std::string call = lib ? "ys::call_mod(" + quote(e->res->owner) + ", " + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")" : "ys::call_func(" + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+		std::string R = rk == K::N ? "void" : cppT(e->sty->ret);
+		std::string body = rk == K::N ? call + ";" : rk == K::I ? "return ys::as_int(" + call + ", ys::S_RETURN, \"" + name + "\", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ");" : "return " + fromV(call, e->sty->ret, e->line, e->col).c + ";";
+		return Em{cppT(e->sty) + "{[](" + ps + ") -> " + R + " { " + body + " }, " + quote(name) + ", ys::fn_id_native(" + quote((lib ? "lib:" + e->res->owner + "." : std::string("builtin:")) + name) + ")}", K::FN, false, e->sty};
+	}
+	if (n != 1) unsup("function value from '" + name + "' (not one function of that name)", e->line, e->col);
+	bool anyRef = false;
+	for (auto &p : found->f->params) {
+		if (p.isVariadic || p.isKwargs) unsup("function value with a variadic parameter", e->line, e->col);
+		if (p.mode == CopyMode::REF) {
+			K pk = kindOf(p.sty);
+			if (!(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(p.sty) || constRefP.count(&p)) unsup("function value with a reference parameter of type " + (p.sty ? p.sty->str() : std::string("?")), e->line, e->col);
+			anyRef = true;
+		}
+	}
+	if (kindOf(e->sty) != K::FN || cppT(e->sty->ret) != cppT(found->f->retSty) || e->sty->args.size() != found->f->params.size()) unsup("function value of another type", e->line, e->col);
+	for (size_t i = 0; i < e->sty->args.size(); i++) if (cppT(e->sty->args[i]) != cppT(found->f->params[i].sty)) unsup("function value of another type", e->line, e->col);
+	std::string T = cppT(e->sty), ps, as;
+	for (size_t i = 0; i < e->sty->args.size(); i++) {
+		K ak = kindOf(e->sty->args[i]);
+		ps += (i ? ", " : "") + (ak == K::I || ak == K::F || ak == K::B ? cppT(e->sty->args[i]) : "const " + cppT(e->sty->args[i]) + " &") + " a" + std::to_string(i);
+		as += (i ? ", " : "") + std::string("a") + std::to_string(i);
+	}
+	std::string R = kindOf(e->sty->ret) == K::N ? "void" : cppT(e->sty->ret);
+	if (anyRef) { // the lambda takes the reference parameters as C++ references; the Fn runs it on copies (`f(v)`) or on the caller's variables (`f(@v)`)
+		std::string rps;
+		for (size_t i = 0; i < e->sty->args.size(); i++) rps += (i ? ", " : "") + cppT(e->sty->args[i]) + (found->f->params[i].mode == CopyMode::REF ? " &" : " ") + "a" + std::to_string(i);
+		return Em{"ys::FnRefMaker<" + T.substr(7, T.size() - 8) + ">::make([](" + rps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + "))", K::FN, false, e->sty};
+	}
+	return Em{T + "{[](" + ps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + ")}", K::FN, false, e->sty};
+}
+
+// `t.get` (a function bound to t) and `T.get` (the instance is the first argument) as values: a lambda built here, checked by hand, that calls the method.
+// The bound one captures the receiver variable (shared, as the VM's bound method holds the object); the result remembers what the VM calls it (`bound method`).
+Em Emitter::methodValue(GetExpr *g) {
+	const Resolved *r = g->res;
+	bool bound = r->kind == Resolved::BoundMethod;
+	TypeP ft = g->sty;
+	if (!ft || ft->k != TK::Func || !r->decl) unsup("method value of this type", g->line, g->col);
+	for (auto &p : r->decl->params)
+		if (p.isVariadic || p.isKwargs || p.defaultValue || p.mode == CopyMode::REF) unsup("method value of a method with a variadic, default or reference parameter", g->line, g->col);
+	if (bound && g->object->type != ExprType::VAR) unsup("bound method of a receiver that is not a variable", g->line, g->col);
+	if (bound && static_cast<VarExpr *>(g->object)->name == "self") unsup("bound method of self", g->line, g->col);
+	std::vector<ParamSpec> ps;
+	std::vector<Expr *> callArgs;
+	Expr *recv = nullptr;
+	for (size_t i = 0; i < ft->args.size(); i++) {
+		ParamSpec p;
+		p.name = "ys_bm" + std::to_string(i);
+		p.isConst = true;
+		p.written = true;
+		p.sty = ft->args[i];
+		p.line = g->line; p.col = g->col;
+		ps.push_back(p);
+		auto *ve = new VarExpr(p.name);
+		ve->sty = ft->args[i]; ve->line = g->line; ve->col = g->col;
+		if (!bound && i == 0) recv = ve; else callArgs.push_back(ve);
+	}
+	if (bound) recv = g->object;
+	auto *mc = new MethodCallExpr(recv, g->name, callArgs);
+	auto *rs = new Resolved(*r);
+	rs->kind = Resolved::Method;
+	mc->res = rs; mc->sty = ft->ret; mc->line = g->line; mc->col = g->col;
+	Stmt *body;
+	if (ft->ret && ft->ret->k == TK::None) body = new ExprStmt(mc); else body = new ReturnStmt(mc);
+	body->line = g->line; body->col = g->col;
+	auto *l = new LambdaExpr(ps, ValueType::NOTYPE, {}, false, {body}, false);
+	l->line = g->line; l->col = g->col;
+	l->sty = ft; l->retSty = ft->ret; l->retWritten = true;
+	if (bound) {
+		CaptureSpec c;
+		c.name = static_cast<VarExpr *>(g->object)->name;
+		c.line = g->line; c.col = g->col;
+		l->captures.push_back(c);
+		l->hasCaptures = true;
+	}
+	Em v = lambdaExpr(l);
+	std::string nm = quote(bound ? r->owner + "." + g->name : g->name);
+	return Em{(bound ? "ys::mark_bound(" : "ys::mark_named(") + v.c + ", " + nm + ")", v.k, v.big, v.ty};
+}
+
+// `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals
+Em Emitter::lambdaExpr(LambdaExpr *l) {
+	// capture list (ruling 6): resolved against the variables this lambda can see; each one becomes a C++ init-capture (see the end of this function)
+	struct Cap { std::string name, cname, cinit, ctype; VarInfo vi; CopyMode mode = CopyMode::SHALLOW; bool persist = false, byBox = false, byRef = false; };
+	std::vector<Cap> caps;
+	if (l->hasCaptures) {
+		std::set<std::string> taken;
+		for (auto &p : l->params) taken.insert(p.name);
+		std::vector<std::pair<std::string, CopyMode>> want;
+		for (auto &c : l->captures) if (!c.wildcard) { want.push_back({c.name, c.mode}); taken.insert(c.name); }
+		for (auto &c : l->captures) if (c.wildcard) { // `*`: every name the body uses that is a variable here (names the body declares itself stay its own)
+			std::set<std::string> declared, used;
+			visitStmts(l->body, [&](Stmt *st) {
+				if (st->type == StmtType::LET) declared.insert(static_cast<LetStmt *>(st)->name);
+				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared.insert(n);
+				else if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared.insert(n);
+				else if (st->type == StmtType::TRY) for (auto &ct : static_cast<TryStmt *>(st)->catches) if (!ct.binding.empty()) declared.insert(ct.binding);
+			}, [&](Expr *x) { if (x->type == ExprType::VAR) used.insert(static_cast<VarExpr *>(x)->name); });
+			for (auto &n : used) if (!taken.count(n) && !declared.count(n) && find(n)) { want.push_back({n, c.mode}); taken.insert(n); }
+		}
+		static const std::vector<Stmt *> noBody;
+		const bool local = lamLocal(cur && cur->f ? cur->f->body : noBody, l); // a closure that only lives here may hold plain C++ references; any other one holds a heap box
+		for (auto &w : want) {
+			VarInfo *vi = find(w.first);
+			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
+			K k = vi->k;
+			if (spawnLam) { // a task owns copies; a handle (Channel, Mutex, Atomic, Task) and a `let const` value (`@const x`) are shared, which a copy of the handle / of the constant is
+				if (!concCopiedKind(k) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
+				if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW;
+				if (k == K::G) w.second = CopyMode::DEEP; // the task owns a deep copy
+				if (k == K::LI || k == K::LF || k == K::LB || k == K::LX) w.second = CopyMode::DEEP; // several workers: a shared list would share its non-atomic count; a `@const` list is a copy per task (unobservable: it is const)
+			}
+			if (k == K::X || k == K::N || k == K::NL || (k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC)
+				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
+			if (vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
+				unsup("capture of '" + w.first + "' (a reference, a cell shared with a list, a big int or a list with element references is not captured natively)", l->line, l->col);
+			Cap c;
+			c.name = w.first;
+			c.vi = *vi;
+			c.mode = w.second;
+			c.cname = "c_" + w.first + "_" + std::to_string(++uniq);
+			c.ctype = cppK(k, vi->ty);
+			if (w.second == CopyMode::REF) {
+				if (vi->global) continue; // a global is visible in the body as it is
+				if (local) { c.byRef = true; c.cinit = "&" + vi->cpp; }
+				else {
+					if (!vi->capBoxed) unsup("a capture by reference (`@`) of '" + w.first + "' in a closure that may outlive the function: only a plain `let` variable or a by-value parameter can be held in a heap box", l->line, l->col);
+					c.byBox = true;
+					c.cinit = c.cname + " = " + vi->box;
+				}
+			} else {
+				// a copy made when the closure is made. A list, dict, set or list of objects is one object that every call (and every copy of the closure value) shares, as the VM's captured value;
+				// a number, string, tuple, optional, function or object handle is copied again at the start of each call.
+				c.persist = (k == K::RG && vi->ty && vi->ty->k == TK::Bytes) || k == K::LI || k == K::LF || k == K::LB || k == K::LX || k == K::G || k == K::LO || k == K::D || k == K::SE;
+				auto *ve = new VarExpr(w.first);
+				ve->sty = vi->ty ? vi->ty : k == K::I ? tInt() : k == K::F ? tFloat() : k == K::B ? tBool() : k == K::S ? tStr() : nullptr; // a plain scalar local keeps no type in its VarInfo
+				ve->line = l->line;
+				ve->col = l->col;
+				Expr *src = ve;
+				if (w.second == CopyMode::DEEP) {
+					auto *oe = new OwnershipExpr(CopyMode::DEEP, ve);
+					oe->sty = ve->sty;
+					oe->line = l->line;
+					oe->col = l->col;
+					src = oe;
+				}
+				Em ce = ex(src);
+				c.cinit = c.cname + " = " + (c.persist ? "std::make_shared<" + c.ctype + ">(" + ce.c + ")" : ce.c);
+			}
+			caps.push_back(c);
+		}
+		// a captured list that the body rebinds (`c = ...`) would keep the new list between calls; the VM resets it at every call
+		std::set<std::string> rebound;
+		visitStmts(l->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR) rebound.insert(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name); }, [](Expr *) {});
+		for (auto &c : caps) if (c.persist && rebound.count(c.name)) unsup("a captured " + (c.vi.ty ? c.vi.ty->str() : std::string("container")) + " that the closure assigns as a whole (`" + c.name + " = ...`)", l->line, l->col);
+	}
+	TypeP ft = l->sty;
+	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
+	if (l->isCached) checkCached(l->params, l->retSty, false, l->line, l->col);
+	if (l->returnsRef) unsup("lambda returning a reference", l->line, l->col);
+	bool lamRef = false;
+	for (auto &p : l->params) {
+		if (p.isVariadic || p.isKwargs || p.defaultValue) unsup("lambda with a variadic or default parameter", l->line, l->col);
+		if (p.mode == CopyMode::REF) {
+			K pk = kindOf(p.sty);
+			if (!(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(p.sty)) unsup("lambda with a reference parameter of type " + (p.sty ? p.sty->str() : std::string("?")), l->line, l->col);
+			lamRef = true;
+		}
+	}
+	auto *fs = new FuncStmt("", l->params, {}, l->body, ValueType::NOTYPE, false, false);
+	fs->line = l->line; fs->col = l->col;
+	fs->retSty = l->retSty;
+	FnInfo fi;
+	fi.f = fs;
+	fi.ret = kindOf(l->retSty);
+	fi.retTy = l->retSty;
+	fi.leaf = !hasCalls(fs);
+	if (fi.ret == K::X || fi.ret == K::D) unsup("lambda result type " + l->retSty->str(), l->line, l->col);
+	// the state of the enclosing function: the body starts afresh, with the globals only
+	FnInfo *savedCur = cur;
+	size_t savedLo = hideLo, savedHi = hideHi;
+	auto savedLoops = loops;
+	auto savedSm = smStack;
+	smStack.clear();
+	auto savedFins = fins;
+	auto savedRef = refNames;
+	auto savedErr = errVars;
+	int savedZero = zeroSign, savedTry = tryDepth;
+	auto savedTryCatches = tryCatches;
+	auto savedCapBox = capBox;
+	tryCatches.clear();
+	Expr *savedDiscard = discardExpr;
+	Guard savedGuard = guard;
+	hideLo = 1;
+	hideHi = scopes.size();
+	loops.clear();
+	fins.clear();
+	errVars.clear();
+	refNames.clear();
+	guard = Guard();
+	auto mut = mutatedNames(fs->body);
+	capBox = capBoxScan(fs->body);
+	for (auto &n : capRefNames(fs->body, true)) refNames.insert(n);
+	visitStmts(fs->body, [](Stmt *) {}, [&](Expr *x) {
+		auto name = [&](Expr *e) {
+			if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr;
+			if (e && e->type == ExprType::VAR) refNames.insert(static_cast<VarExpr *>(e)->name);
+		};
+		if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) name(x);
+		const std::vector<Expr *> *args = nullptr;
+		if (x->type == ExprType::CALL && x->res && x->res->decl) args = &static_cast<CallExpr *>(x)->args;
+		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->decl) args = &static_cast<MethodCallExpr *>(x)->args;
+		if (args)
+			for (size_t i = 0; i < args->size() && i < x->res->decl->params.size(); i++)
+				if (x->res->decl->params[i].mode == CopyMode::REF) name((*args)[i]);
+	});
+	push();
+	std::string ps, prologue;
+	for (size_t i = 0; i < l->params.size(); i++) {
+		const ParamSpec &p = l->params[i];
+		K k = kindOf(p.sty);
+		if (k == K::X || k == K::N || k == K::TO || objKeyed(p.sty) || !p.sty || bigT(p.sty)) unsup("lambda parameter type", l->line, l->col);
+		VarInfo v;
+		v.cpp = "v_" + p.name;
+		v.k = k;
+		v.ty = p.sty;
+		bool scalar = k == K::I || k == K::F || k == K::B;
+		v.boxed = isCellKind(k) && boxedNames.count(p.name);
+		std::string t = cppT(p.sty);
+		if (p.mode == CopyMode::REF) {
+			ps += (i ? ", " : "") + t + " &v_" + p.name;
+			v.aliasOk = true;
+			v.viaRef = true;
+			v.locked = true;
+		} else if (scalar) ps += (i ? ", " : "") + t + " v_" + p.name;
+		else {
+			ps += (i ? ", " : "") + std::string("const ") + t + " &pi_" + p.name;
+			if (v.boxed) prologue += "        auto v_" + p.name + " = ys::mkc<" + t + ">(pi_" + p.name + ");\n";
+			else if (mut.count(p.name)) prologue += "        " + t + " v_" + p.name + " = pi_" + p.name + ";\n";
+			else prologue += "        const " + t + " &v_" + p.name + " = pi_" + p.name + ";\n";
+		}
+		scopes.back()[p.name] = v;
+	}
+	std::string introducer;
+	for (auto &c : caps) {
+		introducer += (introducer.empty() ? "" : ", ") + c.cinit;
+		VarInfo v = c.vi; // typed like the original; a copy is a new variable of the closure, per call
+		v.global = false;
+		v.capBoxed = false;
+		v.box.clear();
+		if (c.byRef) v.cpp = c.vi.cpp; // the same C++ variable
+		else if (c.byBox) { // the variable lives in a heap box that the closure holds
+			v.cpp = "v_" + c.name;
+			v.capBoxed = true;
+			v.box = c.cname;
+			prologue += "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n";
+		} else {
+			v.cpp = "v_" + c.name;
+			prologue += c.persist ? "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
+		}
+		scopes.back()[c.name] = v;
+	}
+	cur = &fi;
+	zeroSign = 0;
+	tryDepth = 0;
+	std::string body;
+	block(fs->body, body, 3);
+	pop();
+	std::string R = fi.ret == K::N ? "void" : cppK(fi.ret, fi.retTy);
+	std::string code = (lamRef ? "ys::FnRefMaker<" + cppT(ft).substr(7, cppT(ft).size() - 8) + ">::make([" : cppT(ft) + "{[") + introducer + "](" + ps + ") -> " + R + " {\n";
+	std::string inner;
+	inner += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
+	inner += prologue + body;
+	if (fi.ret == K::P) inner += "        return std::nullopt;\n";
+	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
+	code += l->isCached ? memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
+	code += lamRef ? "    }, \"\", std::make_shared<int>(0))" : "    }, \"\", std::make_shared<int>(0)}";
+	cur = savedCur;
+	hideLo = savedLo;
+	hideHi = savedHi;
+	loops = savedLoops;
+	smStack = savedSm;
+	fins = savedFins;
+	refNames = savedRef;
+	errVars = savedErr;
+	zeroSign = savedZero;
+	tryDepth = savedTry;
+	tryCatches = savedTryCatches;
+	capBox = savedCapBox;
+	discardExpr = savedDiscard;
+	guard = savedGuard;
+	return Em{code, K::FN, false, ft};
+}
+
+// ---- library calls (S21): a typed C++ entry point (include/ylang/lib_typed.hpp, the code the VM's library runs too) when the arguments are plain
+// scalars, else the boxed ys::call_mod. Argument letters: n = a number (an int that is not a BigInt is converted to double, as the VM's valueToFloat does),
+// F float, I int (not a BigInt), S string, B bool. Result letters: F I S B N (none), V = list[str] from a vector of std::string. `l` = the entry also takes the
+// position of the call (it can raise).
+namespace {
+struct TypedLib { const char *key, *args; char ret; const char *fn; bool pos; };
+const TypedLib typedLibs[] = {
+	{"Math.Sqrt", "n", 'F', "ylt::Sqrt", true}, {"Math.Cbrt", "n", 'F', "ylt::Cbrt", false}, {"Math.Sgn", "n", 'I', "ylt::Sgn", true}, {"Math.Sign", "n", 'I', "ylt::Sign", false},
+	{"Math.RadToDeg", "n", 'F', "ylt::RadToDeg", false}, {"Math.DegToRad", "n", 'F', "ylt::DegToRad", false},
+	{"Math.MapRange", "nnnnn", 'F', "ylt::MapRange", false}, {"Math.RoundToPower", "Fn", 'F', "ylt::RoundToPower", false},
+	{"Math.Sin", "n", 'F', "ylt::Sin", false}, {"Math.Cos", "n", 'F', "ylt::Cos", false}, {"Math.Tan", "n", 'F', "ylt::Tan", false},
+	{"Math.Sinh", "n", 'F', "ylt::Sinh", false}, {"Math.Cosh", "n", 'F', "ylt::Cosh", false}, {"Math.Tanh", "n", 'F', "ylt::Tanh", false},
+	{"Math.Arcsin", "n", 'F', "ylt::Arcsin", false}, {"Math.Arccos", "n", 'F', "ylt::Arccos", false}, {"Math.Arctan", "n", 'F', "ylt::Arctan", false},
+	{"Math.Arcsinh", "n", 'F', "ylt::Arcsinh", false}, {"Math.Arccosh", "n", 'F', "ylt::Arccosh", false}, {"Math.Arctanh", "n", 'F', "ylt::Arctanh", false},
+	{"Math.Atan2", "nn", 'F', "ylt::Atan2", false}, {"Math.Log", "n", 'F', "ylt::Log", true}, {"Math.Log2", "n", 'F', "ylt::Log2", true}, {"Math.Log10", "n", 'F', "ylt::Log10", true},
+	{"Math.Exp", "n", 'F', "ylt::Exp", false}, {"Math.Hypot", "nn", 'F', "ylt::Hypot", false}, {"Math.Lerp", "nnn", 'F', "ylt::Lerp", false},
+	{"Math.IsPrime", "I", 'B', "ylt::IsPrime", false}, {"Math.Clamp", "III", 'I', "ylt::ClampI", true}, {"Math.Clamp", "FFF", 'F', "ylt::ClampF", true},
+	{"Math.ConvertToBase", "SII", 'S', "ylt::ConvertToBase", true},
+	{"Time.Now", "", 'F', "ylt::TimeNow", false}, {"Time.Clock", "", 'F', "ylt::TimeClock", false}, {"Time.Sleep", "n", 'N', "ylt::TimeSleep", true},
+	{"Time.Format", "nS", 'S', "ylt::TimeFormat", true},
+	{"Os.Exists", "SS", 'B', "ylt::OsExists", false}, {"Os.IsDir", "S", 'B', "ylt::OsIsDir", false}, {"Os.IsFile", "S", 'B', "ylt::OsIsFile", false},
+	{"Os.FileSize", "S", 'I', "ylt::OsFileSize", true}, {"Os.Cwd", "", 'S', "ylt::OsCwd", false},
+	{"System.ProcessId", "", 'I', "ylt::SysProcessId", false}, {"System.Platform", "", 'S', "ylt::SysPlatform", false}, {"System.Color", "SS", 'S', "ylt::SysColor", true},
+	{"Regex.match", "SS", 'B', "ylt::RegexMatch", true}, {"Regex.replace", "SSS", 'S', "ylt::RegexReplace", true},
+	{"Regex.search", "SS", 'V', "ylt::RegexSearch", true}, {"Regex.find_all", "SS", 'V', "ylt::RegexFindAll", true},
+	{"Random.RandFloat", "", 'F', "ylt::RandFloat", false},
+};
+} // namespace
+
+Em Emitter::libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
+	if (owner == "System" && name == "Exit" && !dtorClasses.empty()) { // the VM destroys the survivors before it leaves (its own registry is empty here): the native sweep first, after the status check
+		if (args.size() > 1 || (args.size() == 1 && !(args[0]->type == ExprType::NUMBER && !static_cast<NumberExpr *>(args[0])->isFloat && static_cast<NumberExpr *>(args[0])->val >= 0 && static_cast<NumberExpr *>(args[0])->val <= 255))) unsup("System.Exit with a status that is not a literal 0..255 in a file with destructors", line, col);
+		Em r = libCall0(owner, name, args, sty, line, col);
+		r.c = "(ys::run_exit_destructors(), " + r.c + ")";
+		return r;
+	}
+	return libCall0(owner, name, args, sty, line, col);
+}
+
+Em Emitter::libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
+	std::vector<Em> ems;
+	std::string refDecls, refBack; // `f(@x)`: a reference out-parameter of a library function: x goes in a VM value, the function writes it, x reads it back
+	for (auto *a : args) {
+		if (a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF) {
+			Expr *t = static_cast<OwnershipExpr *>(a)->expr;
+			Em place = t->type == ExprType::VAR ? ex(t) : Em{"", K::X};
+			if (!(place.k == K::I || place.k == K::F || place.k == K::B || place.k == K::S) || place.big || !t->sty) unsup("reference argument of this kind to a library function", a->line, a->col);
+			std::string tv = tmp();
+			refDecls += "ys::V " + tv + " = " + vOf(place, a->line, a->col) + "; ";
+			Sink sk{"ys::S_TYPED", "", a->line, a->col};
+			refBack += place.c + " = " + conv(fromV(tv, t->sty, a->line, a->col), place.k, sk, a->line, a->col, t->sty) + "; ";
+			ems.push_back(Em{"ys::make_ref(" + tv + ")", K::RG});
+			continue;
+		}
+		ems.push_back(ex(a));
+	}
+	const std::string where = std::to_string(line) + ", " + std::to_string(col);
+	const std::string key = owner + "." + name;
+	static const bool boxedOnly = getenv("YMM_STRICT_BOXED_LIB") != nullptr; // benchmarks: the S20 path, every library call through ys::call_mod
+	for (const TypedLib &t : typedLibs) {
+		if (boxedOnly || !refDecls.empty()) break;
+		if (key != t.key || strlen(t.args) != ems.size()) continue;
+		std::vector<std::string> tv(ems.size()); // the typed argument
+		std::vector<bool> big(ems.size(), false);
+		bool ok = true, anyBig = false;
+		int impure = 0;
+		for (size_t i = 0; i < ems.size() && ok; i++) {
+			const Em &e = ems[i];
+			char L = t.args[i];
+			if ((L == 'n' || L == 'I') && e.k == K::I && e.big) { big[i] = true; anyBig = true; }
+			else if (L == 'n' && e.k == K::F) tv[i] = e.c;
+			else if (L == 'n' && e.k == K::I) tv[i] = "(double)(" + e.c + ")";
+			else if (L == 'F' && e.k == K::F) tv[i] = e.c;
+			else if (L == 'I' && e.k == K::I) tv[i] = e.c;
+			else if (L == 'S' && e.k == K::S) tv[i] = e.c;
+			else ok = false;
+			bool leaf = args[i]->type == ExprType::NUMBER || args[i]->type == ExprType::STRING || args[i]->type == ExprType::VAR;
+			if (!leaf) impure++;
+		}
+		if (!ok) continue;
+		if (impure > 1 && !anyBig) continue; // C++ does not order the arguments of a call: at most one may be an expression that can have effects (the big path binds them in order)
+		std::string decls, cond, boxedList;
+		if (anyBig) { // an int that may be a BigInt: bind every argument in order; a small value takes the typed entry, a BigInt the VM's function
+			for (size_t i = 0; i < ems.size(); i++) {
+				std::string nm = tmp();
+				if (big[i]) {
+					decls += "ys::IT " + nm + "(" + ems[i].c + "); ";
+					cond += (cond.empty() ? "" : " && ") + std::string("!") + nm + ".i.b";
+					tv[i] = t.args[i] == 'n' ? "(double)" + nm + ".i.v" : nm + ".i.v";
+					boxedList += (i ? ", " : "") + std::string("ys::V::of((ys::I)") + nm + ")";
+				} else {
+					decls += "auto " + nm + " = " + ems[i].c + "; ";
+					Em named = ems[i];
+					named.c = nm;
+					boxedList += (i ? ", " : "") + vOf(named, line, col);
+					if (t.args[i] == 'n' && ems[i].k == K::I) tv[i] = "(double)" + nm;
+					else tv[i] = nm;
+				}
+			}
+		}
+		std::string list;
+		for (size_t i = 0; i < tv.size(); i++) list += (i ? ", " : "") + tv[i];
+		if (t.pos) list += std::string(list.empty() ? "" : ", ") + where;
+		std::string call = std::string(t.fn) + "(" + list + ")";
+		Em r;
+		switch (t.ret) {
+		case 'F': r.k = K::F; r.c = call; break;
+		case 'I': r.k = K::I; r.c = anyBig ? "ys::mk(" + call + ")" : call; r.big = anyBig; break;
+		case 'B': r.k = K::B; r.c = call; break;
+		case 'S': r.k = K::S; r.c = call; break;
+		case 'N': r.k = K::N; r.c = "((void)" + call + ")"; break;
+		case 'V': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::string>>") continue; r.k = K::G; r.c = "ys::strvec(" + call + ")"; break;
+		}
+		if (kindOf(sty) != r.k) continue;
+		if (anyBig) {
+			Em bx = fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + boxedList + "}, " + where + ")", sty, line, col);
+			r.c = "\001 " + decls + "(" + cond + ") ? " + r.c + " : " + bx.c + "; })";
+			r.big = bx.big;
+		}
+		return r;
+	}
+	std::string list;
+	for (size_t i = 0; i < ems.size(); i++) list += (i ? ", " : "") + vOf(ems[i], line, col);
+	Em res = fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + list + "}, " + where + ")", sty, line, col);
+	if (refDecls.empty()) return res;
+	if (res.k == K::N) return Em{"((void)\001 " + refDecls + res.c + "; " + refBack + "0; }))", K::N};
+	std::string rn = tmp();
+	return Em{"\001 " + refDecls + "auto " + rn + " = " + res.c + "; " + refBack + rn + "; })", res.k, res.big, res.ty};
+}
+
+Em Emitter::callExpr(CallExpr *c) {
+	{ Em cr; if (concCallEmit(c, cr)) return cr; }
+	if (c->res && c->res->kind == Resolved::FunctionValue) return callValue(c);
+	if (c->callee) unsup("call of a value", c->line, c->col);
+	if (!c->res) unsup("unresolved call", c->line, c->col);
+	if (c->res->kind != Resolved::UserFunction && c->res->kind != Resolved::ImportedFunction && c->res->kind != Resolved::Constructor)
+		for (auto *a : c->args)
+			if (a->type == ExprType::SPREAD) unsup("spread argument", c->line, c->col);
+	auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
+	std::string where = loc(c);
+	// an `@x` written at the call belongs to the callee's `@` parameter only (for any other the VM aliases or types the argument in ways the types do not show:
+	// `typeof(@s)`, checker finding F4); a deep-copy argument to an `@` parameter is a copy. Not matched: refused (S15)
+	unsigned refMask = 0; // S24: `f(@x)` for a plain scalar parameter: the VM binds the caller's variable; the call goes to a copy of f whose parameter is a reference
+	for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) {
+		if (c->modes[i] == CopyMode::SHALLOW) continue;
+		if (c->res->kind == Resolved::Builtin && c->name == "swap") continue; // handled below
+		if (c->res->kind == Resolved::Builtin && c->modes[i] == CopyMode::REF && c->args.size() == 1 && c->args[0]->type == ExprType::VAR && find(static_cast<VarExpr *>(c->args[0])->name) && (c->name == "typeof" || c->name == "isConst" || c->name == "isLocked")) continue; // S24: handled below
+		bool refParam = c->res->decl && i < c->res->decl->params.size() && c->res->decl->params[i].mode == CopyMode::REF;
+		if (c->modes[i] == CopyMode::REF && !refParam && c->res->kind == Resolved::UserFunction && c->res->decl && i < c->res->decl->params.size() && i < 31) {
+			const ParamSpec &pp = c->res->decl->params[i];
+			K pk = kindOf(pp.sty);
+			if (pp.mode == CopyMode::DEEP) continue; // `$x` copies whatever is passed: the mark does nothing
+			if (pp.mode == CopyMode::SHALLOW && !pp.isVariadic && !pp.isKwargs && (pk == K::I || pk == K::F || pk == K::B || pk == K::S || isList(pk) || pk == K::D || pk == K::SE || pk == K::O) && !bigT(pp.sty) && c->args[i]->type != ExprType::SPREAD) { refMask |= 1u << i; continue; }
+		}
+		if ((c->modes[i] == CopyMode::REF) != refParam) unsup(c->modes[i] == CopyMode::REF ? "an @ argument to a parameter that is not a reference parameter" : "a deep-copy argument to a reference parameter", c->line, c->col);
+	}
+	switch (c->res->kind) {
+	case Resolved::UserFunction: case Resolved::ImportedFunction: {
+		auto it = fns.find(c->res->decl);
+		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
+		if (it->second.cellTwin && twinKept.count(c) && !twinOk.count(c)) unsup("a generic call whose result the VM shares, kept here (a returned call, an element of a literal, an operand of and / or ...)", c->line, c->col);
+		if (nameErrCalls.count(c) && !bigT(c->sty) && it->second.ret != K::X)
+			return Em{"ys::raise_as<" + cppK(it->second.ret, c->sty) + ">(\"NameError\", " + quote("Undefined variable '" + c->name + "'") + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", it->second.ret, false, c->sty};
+		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name)) {
+			// LT2: `f(*xs)` with xs a list of ints or floats and a function of plain parameters of that type: the length is checked at run time as the VM's binder does
+			FuncStmt *fd = it->second.f;
+			Expr *se = static_cast<SpreadExpr *>(c->args[0])->expr;
+			Em lst = ex(se);
+			bool okk = (lst.k == K::LI || lst.k == K::LF) && !fd->params.empty() && !fd->isCached;
+			for (auto &p : fd->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || p.defaultValue || bigT(p.sty) || kindOf(p.sty) != (lst.k == K::LI ? K::I : K::F)) okk = false;
+			if (okk && ( it->second.wide || bigT(fd->retSty) || !(it->second.ret == K::I || it->second.ret == K::F || it->second.ret == K::B || it->second.ret == K::S || it->second.ret == K::N))) okk = false;
+			if (okk) {
+			std::string sp = tmp(), names, as;
+			for (size_t i = 0; i < fd->params.size(); i++) { names += (i ? ", " : "") + quote(fd->params[i].name); as += (i ? ", " : "") + sp + "[" + std::to_string(i) + "]"; }
+			std::string at = std::to_string(c->line) + ", " + std::to_string(c->col), np = std::to_string(fd->params.size());
+			return Em{"\001 auto " + sp + " = " + lst.c + "; static const char *const " + sp + "n[] = {" + names + "}; if (" + sp + ".size() < " + np + ") ys::raise(\"MissingArgumentError\", std::string(\"Missing required argument '\") + " + sp + "n[" + sp + ".size()] + \"'\", " + at + "); if (" + sp + ".size() > " + np + ") ys::raise(\"TooManyArgumentsError\", \"Too many arguments: '" + fd->name + "' takes " + np + " but \" + std::to_string(" + sp + ".size()) + \" were given\", " + at + "); " + it->second.cpp + "(" + as + "); })", it->second.ret, false, c->sty};
+			}
+		}
+		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name) && !refMask) {
+			// 8J: `f(*xs)` of a function with defaults and / or a variadic tail: one call per length, the binder's own errors for a length that does not fit
+			FuncStmt *fd = it->second.f;
+			Expr *se = static_cast<SpreadExpr *>(c->args[0])->expr;
+			Em lst = ex(se);
+			K ek = lst.k == K::LI ? K::I : lst.k == K::LF ? K::F : lst.k == K::LB ? K::B : K::X;
+			bool ok = ek != K::X && !fd->params.empty() && !fd->isCached && !(it->second.wide || bigT(fd->retSty));
+			size_t nfix = 0, req = 0;
+			bool hasVar = false;
+			for (auto &p : fd->params) {
+				if (p.isKwargs || p.mode != CopyMode::SHALLOW || bigT(p.sty)) { ok = false; break; }
+				if (p.isVariadic) { hasVar = true; TypeP lt = variadicList(p); if (!lt || kindOf(lt) != lst.k) ok = false; continue; }
+				if (hasVar || kindOf(p.sty) != ek) ok = false;
+				nfix++;
+				if (!p.defaultValue) req = nfix;
+			}
+			K rk = it->second.ret;
+			if (ok && !(rk == K::I || rk == K::F || rk == K::B || rk == K::S || rk == K::N)) ok = false;
+			if (ok && (hasVar || req < nfix)) { // (the all-plain shape is the LT2 block above)
+				std::string sp = tmp(), at = std::to_string(c->line) + ", " + std::to_string(c->col);
+				const char *ect = ek == K::I ? "long long" : ek == K::F ? "double" : "bool";
+				std::string R = rk == K::N ? "void" : cppK(rk, c->sty);
+				std::string pre = "\001 auto " + sp + " = " + lst.c + ";";
+				push();
+				std::vector<Expr *> av;
+				for (size_t i = 0; i < nfix; i++) {
+					std::string nm = "__sp" + std::to_string(i) + "_" + sp;
+					VarInfo &vi = declare(nm, ek, false, c->line, c->col, fd->params[i].sty);
+					pre += std::string(" ") + ect + " " + vi.cpp + " = " + sp + ".size() > " + std::to_string(i) + " ? (" + ect + ")" + sp + "[" + std::to_string(i) + "] : (" + ect + ")0;";
+					auto *v = new VarExpr(nm);
+					v->sty = fd->params[i].sty; v->line = c->line; v->col = c->col;
+					av.push_back(v);
+				}
+				Expr *tailSp = nullptr;
+				if (hasVar) {
+					TypeP lt = nullptr;
+					for (auto &p : fd->params) if (p.isVariadic) lt = variadicList(p);
+					std::string nm = "__tl_" + sp;
+					VarInfo &vi = declare(nm, lst.k, false, c->line, c->col, lt);
+					pre += " " + cppT(lt) + " " + vi.cpp + "(" + sp + ".size() > " + std::to_string(nfix) + " ? " + sp + ".begin() + " + std::to_string(nfix) + " : " + sp + ".end(), " + sp + ".end());";
+					auto *v = new VarExpr(nm);
+					v->sty = lt; v->line = c->line; v->col = c->col;
+					tailSp = new SpreadExpr(v, false);
+					tailSp->sty = lt; tailSp->line = c->line; tailSp->col = c->col;
+				}
+				auto call = [&](size_t n, bool tail) {
+					std::vector<Expr *> args(av.begin(), av.begin() + n);
+					if (tail) args.push_back(tailSp);
+					Em e = bindCall(it->second, args, c->line, c->col, "", it->second.cpp, it->second.ret);
+					return rk == K::N ? "(void)(" + e.c + ")" : e.c;
+				};
+				auto raiseE = [&](const std::string &ty, const std::string &msg) { return "ys::raise_as<" + R + ">(\"" + ty + "\", " + msg + ", " + at + ")"; };
+				std::string chain;
+				std::string names;
+				for (auto &p : fd->params) if (!p.isVariadic) names += (names.empty() ? "" : ", ") + quote(p.name);
+				for (size_t n = 0; n < nfix; n++) {
+					std::string br = n < req ? raiseE("MissingArgumentError", "std::string(\"Missing required argument '" + fd->params[n].name + "'\")") : call(n, false);
+					chain += sp + ".size() == " + std::to_string(n) + " ? " + (rk == K::N && n < req ? "(void)" : "") + "(" + br + ") : ";
+				}
+				if (hasVar) chain += call(nfix, true);
+				else chain += sp + ".size() == " + std::to_string(nfix) + " ? " + call(nfix, false) + " : " + raiseE("TooManyArgumentsError", "std::string(\"Too many arguments: '" + fd->name + "' takes " + std::to_string(nfix) + " but \") + std::to_string(" + sp + ".size()) + \" were given\"");
+				pop();
+				return Em{pre + " " + chain + "; })", rk, false, c->sty};
+			}
+		}
+		unsigned cmask = 0; // LT1: a const variable given to a plain scalar reference parameter
+		if (it->second.f && !refMask) for (size_t i = 0; i < c->args.size() && i < it->second.f->params.size() && i < 31; i++) {
+			Expr *x = c->args[i];
+			if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
+			const ParamSpec &pp = it->second.f->params[i];
+			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR || !constNames.count(static_cast<VarExpr *>(x)->name)) continue;
+			K pk = kindOf(pp.sty);
+			auto bi = binds.find(static_cast<VarExpr *>(x)->name);
+			VarInfo *cv = find(static_cast<VarExpr *>(x)->name);
+			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || !cv || cv->constRef || cv->k != pk || !(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(pp.sty) || pp.isVariadic || pp.isKwargs || cv->boxed || cv->dyn) unsup("a const variable passed with @ (the VM raises ConstError)", c->line, c->col);
+			cmask |= 1u << i;
+		}
+		if (refMask) {
+			FnInfo *v = refVariant(it->second, refMask, c->line, c->col);
+			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
+		}
+		if (cmask) {
+			FnInfo *v = constVariant(it->second, cmask, c->line, c->col);
+			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
+		}
+		if (!it->second.cls && it->second.f && rebound.count(it->second.f->name)) return bindCall(it->second, c->args, c->line, c->col, "", "gfn_" + it->second.f->name, it->second.ret); // LT2
+		return bindCall(it->second, c->args, c->line, c->col, "", it->second.cpp, it->second.ret);
+	}
+	case Resolved::Magic: {
+		auto it = fns.find(c->res->decl);
+		if (it == fns.end() || !it->second.cls) unsup("__call__ outside the file", c->line, c->col);
+		std::string recv;
+		if (c->callee) {
+			if (!classOfType(c->callee->sty)) unsup("call of this value", c->line, c->col);
+			recv = objRef(c->callee);
+		} else {
+			VarInfo *vi = find(c->name);
+			if (!vi || vi->k != K::O) unsup("call of this name", c->line, c->col);
+			recv = vi->cpp;
+		}
+		return bindCall(it->second, c->args, c->line, c->col, recv, it->second.cpp, it->second.ret);
+	}
+	case Resolved::Constructor: {
+		auto ci = classes.find(c->res->owner);
+		if (ci == classes.end() && !c->callee && isBuiltinErr(c->res->owner) && !isWarnName(c->res->owner) && c->args.size() <= 2) { // LT1: `ValueError("m")` / `ValueError("m", 42)` as a value
+			std::string msg = "std::string()", code = "0";
+			bool hasCode = c->args.size() == 2;
+			for (auto *a : c->args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to an error constructor", c->line, c->col);
+			if (!c->args.empty()) { Em m = ex(c->args[0]); if (m.k != K::S) unsup("error message that is not a string", c->line, c->col); msg = fmtAny(m, c->line, c->col); }
+			if (hasCode) { Em n = ex(c->args[1]); if (n.k != K::I || n.big) unsup("error code that is not a small int", c->line, c->col); code = n.c; }
+			return Em{"ys::make_error(" + quote(c->res->owner) + ", " + msg + ", " + (hasCode ? "true" : "false") + ", " + code + ", 0, 0)", K::ER};
+		}
+		if (ci == classes.end()) unsup("constructor of a class outside the file", c->line, c->col);
+		FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
+		return newObject(ci->second, d, c->args, c->line, c->col);
+	}
+	case Resolved::Builtin: {
+		const std::string &n = c->res->name;
+		if (n == "dict" && !c->args.empty() && named(c->args[0])) { // `dict("a": 1)`: the dict literal {"a": 1}
+			std::vector<std::pair<Expr *, Expr *>> items;
+			for (auto *a : c->args) {
+				if (!named(a)) unsup("named argument to a built-in", c->line, c->col);
+				items.push_back({static_cast<BinExpr *>(a)->left, static_cast<BinExpr *>(a)->right});
+			}
+			DictExpr de(items);
+			de.line = c->line; de.col = c->col; de.sty = c->sty;
+			return ex(&de);
+		}
+		for (auto *a : c->args)
+			if (named(a)) unsup("named argument to a built-in", c->line, c->col);
+		if (n == "pair" || (n == "dict" && !c->args.empty() && c->args[0]->sty && c->args[0]->sty->k == TK::Pair)) { // the VM's own opaque pair object; `dict(pair(...), ...)` builds the dict there and reads it back
+			std::string as;
+			for (size_t i = 0; i < c->args.size(); i++) as += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);
+			std::string call = "ys::call_func(" + quote(n) + ", {" + as + "}, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")";
+			if (n == "pair") return Em{call, K::RG, false, c->sty};
+			return fromV(call, c->sty, c->line, c->col);
+		}
+		if (n == "vector") return vecCall(c);
+		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
+		if (n == "println" || n == "print") {
+			std::string s = "\001 ", post;
+			const std::string lb = tmp(); // A10: the items of the line go through one buffer; an item whose formatting can run user code flushes it first, so the order of output is unchanged
+			const std::string sep = lb + ".sp(); ", fl = lb + ".flush(); ";
+			for (size_t i = 0; i < c->args.size(); i++) {
+				if (VarInfo *ev = erefOf(c->args[i])) { // a reference that can die prints NoType (S20)
+					std::string t = tmp();
+					K ek = ev->k;
+					s += "auto " + t + " = " + ev->cpp + (isList(ek) && ev->ty ? ".ref(); " : ".val(); "); // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
+					post += (i ? sep : "") + fl + "ys::out(" + fmtAny(Em{t, ek, false, ev->ty}, c->line, c->col) + "); ";
+					continue;
+				}
+				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
+				if (c->args[i]->type == ExprType::VAR && c->args[i]->sty && c->args[i]->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(c->args[i])->name) && classes.count(static_cast<VarExpr *>(c->args[i])->name)) { // LT1: a class prints as <class 'Name'>
+					post += (i ? sep : "") + lb + ".s(std::string(" + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
+					continue;
+				}
+				printArg = c->args[i];
+				printSiblings = &c->args;
+				Em v = ex(c->args[i]);
+				printArg = nullptr;
+				printSiblings = nullptr;
+				compSinkExpr = nullptr;
+				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
+				std::string t = tmp();
+				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
+				// a string is copied too unless a later argument calls a method on a string (an in-place change shows in the earlier argument: `fuzz_regress`); `s += x` makes a new string (fuzz --s15)
+				bool strShared = false;
+				if (v.k == K::S) for (size_t j = i + 1; j < c->args.size(); j++)
+					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
+				if (v.k == K::N && v.ty && v.ty->k == TK::None && !v.c.empty()) { // a call that returns nothing: it runs now, the value printed is None
+					s += "(void)(" + v.c + "); ";
+					post += (i ? sep : "") + lb + ".s(std::string(\"None\")); ";
+					continue;
+				}
+				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
+				bool plain = v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S; // formatting these cannot run user code
+				std::string item = fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col);
+				if (v.k == K::I && !v.big) post += (i ? sep : "") + lb + ".i(" + t + "); ";
+				else if (plain) post += (i ? sep : "") + lb + ".s(" + item + "); ";
+				else post += (i ? sep : "") + fl + "ys::out(" + item + "); ";
+			}
+			s += "ys::LB " + lb + "; " + post;
+			s += n == "println" ? lb + ".nl(); " : fl;
+			s += "})";
+			return Em{s, K::N};
+		}
+		if (n == "length" && c->args.size() == 1) {
+			Em v = ex(c->args[0]);
+			if (v.k == K::S || isList(v.k) || v.k == K::G || v.k == K::LO || v.k == K::D || v.k == K::SE || v.k == K::LX) return Em{"((long long)(" + v.c + ").size())", K::I};
+			if (v.k == K::T || v.k == K::TO) return Em{"ys::tlen(" + v.c + ")", K::I};
+			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};
+			if (v.k == K::TL) return Em{"((void)(" + v.c + "), (long long)" + std::to_string(v.ty->args.size()) + ")", K::I};
+			if (v.k == K::RG) return fromV("ys::call_func(\"length\", {" + v.c + "}, " + where + ")", c->sty, c->line, c->col);
+			if (v.k == K::O && v.ty) if (FnInfo *th = dunderOn(v.ty, "__count__")) { // the class's __count__: an int that is not negative and fits in 64 bits
+				K rk = kindOf(th->f->retSty);
+				const char *tn = rk == K::F ? "float" : rk == K::S ? "string" : rk == K::B ? "bool" : nullptr;
+				if (rk != K::I && !tn) unsup("__count__ that does not return an int", th->f->line, th->f->col);
+				if (rk == K::I && bigT(th->f->retSty)) unsup("__count__ that returns a bigint", th->f->line, th->f->col);
+				std::string o = tmp(), call = o + "->" + th->cpp + "()";
+				if (rk != K::I) return Em{"\001 auto " + o + " = (" + v.c + "); (void)(" + call + "); (ys::raise(\"TypeError\", " + quote(std::string("__count__ must return an int, not ") + tn) + ", " + where + "), 0LL); })", K::I};
+				return Em{"\001 auto " + o + " = (" + v.c + "); long long _n = " + call + "; if (_n < 0) ys::raise(\"ValueError\", \"__count__ must return a non-negative int that fits in 64 bits\", " + where + "); _n; })", K::I};
+			}
+			unsup("length of this type", c->line, c->col);
+		}
+		if ((n == "int" || n == "float" || n == "bool" || n == "string") && c->args.size() == 1) {
+			Em v = ex(c->args[0]);
+			if (n == "string") return Em{fmtAny(v, c->line, c->col), K::S};
+			if (n == "bool") return Em{truthy(v), K::B};
+			if (v.k == K::FX) { // a plain number with the same value (a uint64 past int64 is a BigInt)
+				uint8_t fk = fxK(v.ty);
+				if (n == "float") return Em{fk == FW_U64 ? "ys::tof(ys::fx::u64_to_I(" + v.c + "))" : "(double)(" + v.c + ")", K::F};
+				if (fwIsFloat(fk)) return Em{"ys::d2i((double)(" + v.c + "), " + where + ")", K::I, true};
+				if (fk == FW_U64) return n == "int" ? Em{"ys::int_of(ys::fx::u64_to_I(" + v.c + "), " + where + ")", K::I, true} : Em{"ys::fx::u64_to_I(" + v.c + ")", K::I, true};
+				return Em{"(long long)(" + v.c + ")", K::I};
+			}
+			if (v.k == K::O && (n == "int" || n == "float")) { // the class's own __to_int__ / __to_float__ (the VM insists on an int / a number)
+				FnInfo *th = v.ty ? dunderOn(v.ty, n == "int" ? "__to_int__" : "__to_float__") : nullptr;
+				if (!th) unsup(n + "() of an object without the hook", c->line, c->col);
+				K rk = kindOf(th->f->retSty);
+				std::string o = tmp();
+				std::string call = o + "->" + th->cpp + "()";
+				if (n == "int" ? !(rk == K::I) : !(rk == K::I || rk == K::F)) { // the VM runs the hook, then refuses its result
+					const char *tn = rk == K::F ? "float" : rk == K::S ? "string" : rk == K::B ? "bool" : nullptr;
+					if (!tn || (n == "float" && rk == K::B)) unsup(std::string("__to_") + n + "__ that does not return " + (n == "int" ? "an int" : "a number"), th->f->line, th->f->col);
+					return Em{"\001 auto " + o + " = (" + v.c + "); (void)(" + call + "); (ys::raise(\"TypeError\", " + quote(std::string("__to_") + n + "__ must return " + (n == "int" ? "an int" : "a number") + ", not " + tn) + ", " + where + "), " + (n == "int" ? "0LL" : "0.0") + "); })", n == "int" ? K::I : K::F};
+				}
+				bool big = rk == K::I && bigT(th->f->retSty);
+				if (n == "float" && rk == K::I) call = big ? "ys::tof(" + call + ")" : "(double)(" + call + ")";
+				Em r{"\001 auto " + o + " = (" + v.c + "); " + call + "; })", n == "int" ? K::I : K::F};
+				if (n == "int") { r.big = big; if (big) r.ty = th->f->retSty; }
+				return r;
+			}
+			if (n == "float") {
+				if (v.k == K::I || v.k == K::F || v.k == K::B) return Em{asDouble(v), K::F};
+				if (v.k == K::S) return Em{"ys::as_f(ys::call_func(\"float\", {ys::V::of(" + v.c + ")}, " + where + "))", K::F};
+				unsup("float() of this type", c->line, c->col);
+			}
+			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ")", K::I, true} : v;
+			if (v.k == K::B) return Em{"(long long)(" + v.c + ")", K::I};
+			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
+			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};
+			if (v.k == K::LI || v.k == K::LF || v.k == K::LB || v.k == K::G || v.k == K::N || v.k == K::NL || v.k == K::T || v.k == K::D || v.k == K::TL) // 8H: the VM's own TypeError ("Cannot cast ... to int")
+				return Em{"ys::as_I(ys::call_func(\"int\", {" + vOf(v, c->line, c->col) + "}, " + where + "))", K::I, true};
+			unsup("int() of this type", c->line, c->col);
+		}
+		if ((n == "list" || n == "set" || n == "tuple" || n == "dict") && c->args.size() == 1 && !c->callee && c->sty && c->args[0]->sty && kindOf(c->args[0]->sty) == K::O && c->args[0]->sty->k == TK::Class) { // LT8B: the class's own __to_list__ / __to_set__ / __to_tuple__ / __to_dict__: its result is the value (declared as the type the checker gives the call)
+			FnInfo *th = dunderOn(c->args[0]->sty, "__to_" + n + "__");
+			if (th && th->f->params.empty() && th->f->retSty && cppT(th->f->retSty) == cppT(c->sty) && kindOf(c->sty) != K::X) {
+				Em v = ex(c->args[0]);
+				std::string o = tmp();
+				return Em{"\001 auto " + o + " = (" + v.c + "); " + o + "->" + th->cpp + "(); })", kindOf(c->sty), false, c->sty};
+			}
+		}
+		if (n == "set" && c->args.empty() && c->sty && kindOf(c->sty) == K::SE) return Em{cppT(c->sty) + "()", K::SE, false, c->sty}; // an empty set, typed by the checker
+		if (n == "list" && c->args.size() == 1 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->sty && kindOf(c->sty) == K::LI && !c->callee) { // list(obj) of an object whose __traverse__ is an iterator
+			std::string pre;
+			Em lst;
+			if (kindOf(c->args[0]->sty) == K::O && travIter(c->args[0], c->line, c->col, "", pre, lst) && lst.k == K::LI) return Em{"\001 " + pre + lst.c + "; })", K::LI, false, c->sty};
+		}
+		if (n == "list" && c->args.size() == 1 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->sty && (kindOf(c->sty) == K::G || isList(kindOf(c->sty))) && !c->callee && kindOf(c->args[0]->sty) == K::O && !mayBeNull(c->args[0])) { // 8L: list(obj) of an object whose __traverse__ returns a list: a copy of that list (the cells are shared)
+			const SType *ct = classOfType(c->args[0]->sty);
+			FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
+			if (tf && fns.count(tf) && tf->params.empty() && tf->retSty && kindOf(tf->retSty) == kindOf(c->sty) && cppT(tf->retSty) == cppT(c->sty) && !descDefines(&classes[ct->name], "__traverse__")) {
+				Em r = bindCall(fns[tf], {}, c->line, c->col, objRef(c->args[0]), fns[tf].cpp, fns[tf].ret);
+				return Em{cppT(c->sty) + "(" + r.c + ")", kindOf(c->sty), false, c->sty};
+			}
+		}
+		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::RANGE && kindOf(c->sty) == K::LI) { // list(a..b)
+			auto *r = static_cast<RangeExpr *>(c->args[0]);
+			if (!r->startInclusive || !r->start || !r->end) unsup("list() of an open or start-exclusive range", c->line, c->col);
+			Em a = ex(r->start), b = ex(r->end);
+			if (a.k != K::I || b.k != K::I) unsup("range bound", c->line, c->col);
+			Em st{"ys::mk(1)", K::I, true};
+			if (r->step) { Em s2 = ex(r->step); if (s2.k != K::I) unsup("range step", c->line, c->col); st = Em{asI(s2), K::I, true}; }
+			return Em{"ys::range_list(" + asI(a) + ", " + asI(b) + ", " + st.c + ", " + (r->endInclusive ? "true" : "false") + ", " + where + ")", K::LI};
+		}
+		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::CALL && kindOf(c->sty) == K::LI) { // list(range(a, b, s)) (S16)
+			auto *rc = static_cast<CallExpr *>(c->args[0]);
+			if (rc->name == "range" && !rc->callee && rc->res && rc->res->kind == Resolved::Builtin && rc->args.size() >= 1 && rc->args.size() <= 3) {
+				for (auto *x : rc->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", c->line, c->col);
+				std::vector<Em> as;
+				for (auto *x : rc->args) { as.push_back(ex(x)); if (as.back().k != K::I) unsup("range bound", c->line, c->col); }
+				std::string A = as.size() == 1 ? "ys::mk(0)" : asI(as[0]), B = as.size() == 1 ? asI(as[0]) : asI(as[1]), S = as.size() == 3 ? asI(as[2]) : "ys::mk(1)";
+				return Em{"ys::range_list(" + A + ", " + B + ", " + S + ", false, " + where + ", true)", K::LI};
+			}
+		}
+		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::G && kindOf(c->sty) == K::G && cppT(c->args[0]->sty) == cppT(c->sty)) { // list(x) of a list of lists: a new list that shares the elements, as in the VM (the bridge below copies them)
+			Em a0 = ex(c->args[0]);
+			if (a0.k == K::G) return Em{"(" + a0.c + ")", K::G, false, c->sty};
+		}
+		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::SE && kindOf(c->args[0]->sty->args[0]) == K::I && kindOf(c->sty) == K::LI) { // list(set[int]): the elements in the table's order (sets are unordered)
+			Em a0 = ex(c->args[0]);
+			if (a0.k == K::SE) return Em{"ys::ssnap(" + a0.c + ")", K::LI};
+		}
+		bool atArg = c->args.size() == 1 && c->modes.size() == 1 && c->modes[0] == CopyMode::REF && c->args[0]->type == ExprType::VAR;
+		if (atArg && n == "typeof") return Em{"std::string(\"Reference\")", K::S}; // S24: probed: `typeof(@x)` is "Reference" for any variable
+		if (atArg && n == "isLocked") return Em{"false", K::B}; // a reference is not a locked variable
+		if (n == "typeof" && c->args.size() == 1) {
+			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && ((c->args[0]->sty && c->args[0]->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(c->args[0])->name)) || (static_cast<VarExpr *>(c->args[0])->name == "Math" && !classes.count("Math")))) return Em{"std::string(\"class\")", K::S}; // LT1: a class (or the Math module) as a value
+			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && c->args[0]->sty && c->args[0]->sty->k == TK::Module) return Em{std::string(c->args[0]->sty->name.compare(0, 5, "file:") == 0 ? "std::string(\"dictionary\")" : "std::string(\"class\")"), K::S}; // a library module value
+			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
+			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : ev->k == K::O ? "instance" : isList(ev->k) ? "list" : "boolean") + "\"))", K::S};
+			Em v = ex(c->args[0]);
+			if (v.k == K::FX) return Em{"((void)(" + v.c + "), std::string(\"" + fwName(fxK(v.ty)) + "\"))", K::S};
+			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};
+			if (v.k == K::ER) return Em{"std::string(\"instance\")", K::S};
+			if (v.k == K::T) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
+			if (v.k == K::D) return Em{"((void)(" + v.c + "), std::string(\"dictionary\"))", K::S};
+			if (v.k == K::SE) return Em{"((void)(" + v.c + "), std::string(\"set\"))", K::S};
+			if (v.k == K::FN) return Em{"ys::typeof_fn(" + v.c + ")", K::S};
+			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
+			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
+			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Pair || v.ty->k == TK::Slice || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
+		}
+		if (n == "abs" && c->args.size() == 1) {
+			Em v = ex(c->args[0]);
+			if (v.k == K::I || v.k == K::B) return Em{"ys::iabs(" + asIntLike(v) + ")", K::I, true};
+		}
+		if ((n == "isConst" || n == "isLocked") && c->args.size() == 1 && c->args[0]->type == ExprType::VAR) {
+			const std::string &vn = static_cast<VarExpr *>(c->args[0])->name;
+			auto it = binds.find(vn);
+			if (anyLambda || it == binds.end() || it->second.n != 1 || it->second.odd) unsup(n + " of a name that is not bound exactly once by a let, a parameter or a loop variable", c->line, c->col);
+			if (n == "isConst") if (VarInfo *cv = find(vn)) if (cv->constRef) return Em{"true", K::B};
+			return Em{(n == "isConst" ? it->second.isConst : it->second.locked) ? "true" : "false", K::B};
+		}
+		if (n == "exit") { // the VM leaves at once: no finally block runs, the status is the argument (0..255, else ValueError); the survivors with a __destruct__ are destroyed first (ys::exit_program)
+			if (c->args.size() > 1) unsup("exit with several arguments", c->line, c->col);
+			if (c->args.empty()) return Em{"ys::exit_program(0, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			Em v = ex(c->args[0]);
+			if (v.k == K::I && v.big && safeInt(c->args[0])) { v.c = "(" + v.c + ").v"; v.big = false; } // LT1: an int expression that cannot leave 64 bits
+			if (v.k == K::I && v.big) return Em{"ys::exit_program(ys::exit_code(" + asI(v) + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "), " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N}; // LT7: a checked sum such as `x + 20`
+			if (v.k != K::I) unsup("exit with a status of this type", c->line, c->col);
+			return Em{"ys::exit_program(" + v.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+		}
+		if (n == "swap" && !c->callee && c->args.size() == 2) { // swap(@a, @b) of two plain variables or two elements of local scalar lists (S16)
+			std::string sides[2];
+			{ // LT1: an argument without @ is the VM's TypeError (probed with variables and literals: no effect comes first)
+				bool noRef = c->modes.size() != 2, simple = true;
+				for (int i = 0; i < 2; i++) {
+					ExprType at = c->args[i]->type;
+					if (!(at == ExprType::VAR || at == ExprType::NUMBER || at == ExprType::STRING || at == ExprType::BOOL)) simple = false;
+					if (c->modes.size() == 2 && c->modes[i] != CopyMode::REF) noRef = true;
+				}
+				if (noRef && simple)
+					return Em{"ys::raise(\"TypeError\", \"swap requires references. use swap(@a, @b)\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			}
+			if (c->modes.size() == 2 && c->modes[0] == CopyMode::REF && c->modes[1] == CopyMode::REF && c->args[0]->type == ExprType::VAR && c->args[1]->type == ExprType::VAR) { // a name bound once, by `let const`: the swap is a ConstError
+				auto isC = [&](Expr *a) { auto it = binds.find(static_cast<VarExpr *>(a)->name); return it != binds.end() && it->second.n == 1 && it->second.isConst && !it->second.odd && find(static_cast<VarExpr *>(a)->name); };
+				if (isC(c->args[0]) || isC(c->args[1])) return Em{"ys::raise(\"ConstError\", \"cannot swap constants\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			}
+			for (int i = 0; i < 2; i++) {
+				Expr *a = c->args[i];
+				if (c->modes.size() != 2 || c->modes[i] != CopyMode::REF) unsup("swap of this argument", c->line, c->col);
+				Expr *t = a;
+				if (t->type == ExprType::VAR) {
+					VarInfo *vi = find(static_cast<VarExpr *>(t)->name);
+					K k = vi ? vi->k : K::X;
+					if (!vi || vi->boxed || vi->dyn || vi->typedBig || vi->bound != INFINITY || constNames.count(static_cast<VarExpr *>(t)->name) || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("swap of this variable", c->line, c->col);
+					if (vi->ty && vi->ty->k == TK::Union) unsup("swap of this variable", c->line, c->col);
+					sides[i] = vi->cpp;
+				} else if (t->type == ExprType::INDEX) {
+					auto *ix = static_cast<IndexExpr *>(t);
+					if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || ix->base->type != ExprType::VAR) unsup("swap of this element", c->line, c->col);
+					VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
+					if (!lv || lv->boxed || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB) || constNames.count(static_cast<VarExpr *>(ix->base)->name)) unsup("swap of this element", c->line, c->col);
+					Em idx = ex(ix->index);
+					if (idx.k != K::I || idx.big) unsup("swap of this element", c->line, c->col);
+					sides[i] = "ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ")";
+				} else unsup("swap of this argument", c->line, c->col);
+			}
+			return Em{"(std::swap(" + sides[0] + ", " + sides[1] + "), 0)", K::N};
+		}
+		static const std::set<std::string> banned = {"swap", "isConst", "isLocked", "cppCompile"};
+		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
+			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
+			Em av = ex(c->args[0]);
+			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL || (av.k == K::RG && jsonT(av.ty)))) unsup("built-in function repr of this type", c->line, c->col);
+			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
+		}
+		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);
+		if ((n == "max" || n == "min") && c->args.size() >= 2 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->args[0]->sty->k == TK::Class) { // LT7: objects of one class ordered by __less__; the first of equals wins (probed)
+			TypeP ot = c->args[0]->sty;
+			FnInfo *lt = dunderOn(ot, "__less__");
+			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
+			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
+			for (Expr *a : c->args) if (!a->sty || a->sty->k != TK::Class || a->sty->name != ot->name) pure = false;
+			if (!pure) unsup(n + " of objects whose class has no plain __less__", c->line, c->col);
+			std::string items;
+			for (size_t i = 0; i < c->args.size(); i++) items += (i ? ", " : "") + ex(c->args[i]).c;
+			return Em{std::string("ys::pick_") + n + "([](const " + cppT(ot) + " &a, const " + cppT(ot) + " &b) { return a->C_" + lt->cls->name + "::" + lt->cpp + "(b); }, std::initializer_list<" + cppT(ot) + ">{" + items + "})", K::O, false, ot};
+		}
+		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
+		std::string list;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			const bool sumComp = n == "sum" && c->args.size() == 1 && c->args[0]->type == ExprType::COMPREHENSION;
+			const Expr *oldSink = compSinkExpr;
+			const bool oldPrint = compSinkPrint, oldSum = compSinkSum;
+			if (sumComp) { compSinkExpr = c->args[0]; compSinkPrint = false; compSinkSum = true; }
+			Em av = ex(c->args[i]);
+			if (sumComp) { compSinkExpr = oldSink; compSinkPrint = oldPrint; compSinkSum = oldSum; }
+			if (compSumDone) { compSumDone = false; return av; }
+			if (av.k == K::RG && !rangeKnown(c->args[i])) unsup("range of unknown element type passed to " + n + "()", c->line, c->col);
+			if (c->args[i]->sty && c->args[i]->sty->k == TK::Bytes && !(n == "list" || n == "sorted" || n == "sum" || n == "bytes" || n == "repr" || n == "string")) unsup("bytes passed to " + n + "()", c->line, c->col);
+			if (av.k == K::VC) { // LT3: only the folds whose result kind follows from the element kind
+				if (!(n == "sum" || n == "max" || n == "min") || c->args.size() != 1) unsup("vector passed to " + n + "()", c->line, c->col);
+				noMixed(c->args[i]);
+				if (n == "sum" && av.ty && av.ty->args[0]->k == TK::Float) unsup("sum of a float vector (an empty one gives the int 0)", c->line, c->col);
+			}
+			list += (i ? ", " : "") + vOf(av, c->line, c->col);
+		}
+		return fromV("ys::call_func(" + quote(n) + ", {" + list + "}, " + where + ")", c->sty, c->line, c->col);
+	}
+	case Resolved::ModuleFunction: { // `import Hypot, Gcd from Math` / `import * from Random`: the plain name calls the library function, as `Math.Hypot(...)` does
+		for (auto *a : c->args)
+			if (named(a)) unsup("named argument to a library function", c->line, c->col);
+		return libCall(c->res->owner, c->res->name, c->args, c->sty, c->line, c->col);
+	}
+	default: unsup("call kind", c->line, c->col);
+	}
+}
+
+// `f.fn(args)` / `f.Class(args)` on the namespace `f` of `import "f.ymm"` (also through `let const d := @f`): the checker leaves no resolved target (the VM looks the name up at run time);
+// the module's one function / class of that name is the target, called as a plain call
+Em Emitter::nsCall(MethodCallExpr *m) {
+	const std::string path = m->object->sty->name.substr(5);
+	auto mit = modId.find(path);
+	if (mit == modId.end() || mit->second < 0) unsup("namespace call into a module that is not loaded", m->line, m->col);
+	if (m->method == "keys" && m->args.empty()) { // LT8K: the names in definition order (the VM's module dictionary keeps it); other top-level statements add names this does not model
+		std::vector<std::string> names;
+		auto add = [&](std::string n) {
+			size_t q = n.find("__ymod");
+			if (q != std::string::npos) n.resize(q);
+			if (mods[mit->second].privateNames.count(n)) return;
+			if (std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
+		};
+		if (!mods[mit->second].keysOk) unsup("keys() of a module with this top-level statement", m->line, m->col);
+		for (auto &kn : mods[mit->second].keyNames) add(kn);
+		if (!m->sty || kindOf(m->sty) != K::G) unsup("keys() of a module of this type", m->line, m->col);
+		std::string lit;
+		for (auto &n : names) lit += std::string(lit.empty() ? "" : ", ") + "ys::mkcell<std::string>(" + quote(n) + ")";
+		return Em{cppT(m->sty) + "{" + lit + "}", K::G, false, m->sty};
+	}
+	for (Expr *a : m->args)
+		if (a->type == ExprType::OWNERSHIP || a->type == ExprType::SPREAD) unsup("@ / $ / spread argument of a namespace call", m->line, m->col);
+	FuncStmt *fd = nullptr;
+	ClassStmt *cd = nullptr;
+	int hits = 0;
+	for (Stmt *st : mods[mit->second].program) {
+		if (st->type == StmtType::FUNC && static_cast<FuncStmt *>(st)->name == m->method) { fd = static_cast<FuncStmt *>(st); hits++; }
+		else if (st->type == StmtType::CLASS && static_cast<ClassStmt *>(st)->name == m->method) { cd = static_cast<ClassStmt *>(st); hits++; }
+	}
+	if (hits != 1) unsup(hits ? "namespace call of an overloaded name" : "namespace call of a name the module does not define", m->line, m->col);
+	std::vector<CopyMode> modes(m->args.size(), CopyMode::SHALLOW);
+	CallExpr c(m->method, m->args, modes);
+	c.line = m->line; c.col = m->col; c.sty = m->sty;
+	Resolved r;
+	if (fd) { r.kind = Resolved::UserFunction; r.name = fd->name; r.decl = fd; }
+	else {
+		auto ci = classes.find(cd->name);
+		if (ci == classes.end()) unsup("namespace call of a class that is not native", m->line, m->col);
+		std::vector<FuncStmt *> cts = effectiveCtors(&ci->second);
+		if (cts.size() > 1) unsup("namespace call of a class with several constructors", m->line, m->col);
+		r.kind = Resolved::Constructor; r.owner = cd->name; r.decl = cts.empty() ? nullptr : cts[0];
+	}
+	c.res = &r;
+	return callExpr(&c);
+}
+
+Em Emitter::methodCall(MethodCallExpr *m) {
+	if (twinCallOf(m->object) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
+	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
+	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
+		std::vector<CopyMode> md;
+		CallExpr tmp(m->res->decl ? m->res->decl->name : m->method, m->args, md);
+		tmp.line = m->line;
+		tmp.col = m->col;
+		tmp.sty = m->sty;
+		tmp.res = m->res;
+		return callExpr(&tmp);
+	}
+	if (m->res && m->res->kind == Resolved::Constructor && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4.1: `m.Stack[int]()`: the instance of the module's generic class is a class of this file
+		std::vector<CopyMode> md;
+		CallExpr tmp(m->res->owner, m->args, md);
+		tmp.line = m->line;
+		tmp.col = m->col;
+		tmp.sty = m->sty;
+		tmp.res = m->res;
+		return callExpr(&tmp);
+	}
+	if (!m->res && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) return nsCall(m);
+	if (!m->res) unsup("unresolved method call", m->line, m->col);
+	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
+	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) {
+		// LT1: resize runs through the VM's own method (its Warning is printed by the VM); only when no catch of the program can take that Warning. reserve depends on the VM's capacity: refused
+		if (m->method == "reserve") unsup("resize / reserve (the VM raises a Warning)", m->line, m->col);
+		for (const char *w : {"DeprecationWarning", "Warning", "Error"}) if (catchNames.count(w)) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col);
+		for (auto &n : catchNames) { std::vector<std::string> lin = errLineage(n); if (std::find(lin.begin(), lin.end(), "DeprecationWarning") != lin.end()) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col); }
+	}
+	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
+	// float.clamp(lo, hi) with an int bound: the VM returns the bound itself (an int) when it clamps, the checker says float (S15, found by the manifest rerun)
+	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float && m->args.size() == 2 && m == printArg
+		&& (m->args[0]->sty && m->args[0]->sty->k != TK::Float || m->args[1]->sty && m->args[1]->sty->k != TK::Float)) { // 8L: printed at once: the VM's own method, its result (the bound as it is, an int) formatted by the VM
+		Em r = ex(m->object), lo = ex(m->args[0]), hi = ex(m->args[1]);
+		if (r.k != K::F || !(lo.k == K::I || lo.k == K::F) || !(hi.k == K::I || hi.k == K::F) || lo.big || hi.big) unsup("float.clamp with these bounds", m->line, m->col);
+		return Em{"\001 ys::V _r = ys::V::f(" + r.c + "); ys::V::str(ys::call_method(_r, \"clamp\", {" + vOf(lo, m->line, m->col) + ", " + vOf(hi, m->line, m->col) + "}, " + std::to_string(m->line) + ", " + std::to_string(m->col) + ")); })", K::S};
+	}
+	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float)
+		for (auto *a : m->args) if (a->sty && a->sty->k != TK::Float) unsup("float.clamp with a bound that is not a float (the VM returns the bound as it is)", m->line, m->col);
+	std::string where = loc(m);
+	for (auto *a : m->args)
+		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);
+	if (m->object->type == ExprType::VAR && m->object->sty && m->object->sty->k == TK::ClassObj && enumMembers.count(static_cast<VarExpr *>(m->object)->name) && !classes.count(static_cast<VarExpr *>(m->object)->name)) {
+		// Color.name(v), names(), values(), has(v), count(), value(s): the VM's enum helpers (probed in docs/strict-mode-log-s6.md)
+		const std::string en = static_cast<VarExpr *>(m->object)->name;
+		auto &mem = enumMembers[en];
+		bool isStr = !mem.empty() && mem[0].second.isStr;
+		bool mixedEnum = false;
+		for (auto &x : mem) if (x.second.isF || x.second.isStr != isStr) mixedEnum = true;
+		if (mixedEnum && (m->method == "items" || m->method == "values") && m->args.empty()) { // 8L: a float or mixed enum: the VM's list of values (printing only; no scalar kind)
+			auto vl = [&](const EnumVal &v) { return v.isStr ? "ys::V::s(" + strLit(v.s) + ")" : v.isF ? "ys::V::f(" + floatLit(v.d) + ")" : "ys::V::i(" + intLit(v.i) + ")"; };
+			std::string r = "[&] { ys::V l = ys::V::newlist(); ";
+			for (auto &x : mem) r += "ys::V::push(l, " + (m->method == "items" ? "ys::V::tup({ys::V::s(" + strLit(x.first) + "), " + vl(x.second) + "})" : vl(x.second)) + "); ";
+			return Em{r + "return l; }()", K::RG, false, m->sty};
+		}
+		for (auto &x : mem) if (x.second.isStr != isStr || x.second.isF) unsup("enum with mixed member types", m->line, m->col);
+		auto lit = [&](const EnumVal &v) { return isStr ? strLit(v.s) : intLit(v.i); };
+		std::string vals, pairsNV, pairsVN, names;
+		for (auto &x : mem) {
+			vals += (vals.empty() ? "" : ", ") + lit(x.second);
+			names += (names.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(x.first) + ")";
+			pairsVN += (pairsVN.empty() ? "" : ", ") + std::string("{") + lit(x.second) + ", " + strLit(x.first) + "}";
+			pairsNV += (pairsNV.empty() ? "" : ", ") + std::string("{") + strLit(x.first) + ", " + lit(x.second) + "}";
+		}
+		std::string vt = isStr ? "std::string" : "long long";
+		const std::string &mn = m->method;
+		auto arg1 = [&](K want) { if (m->args.size() != 1) unsup("enum helper arguments", m->line, m->col); Em a = ex(m->args[0]); if (a.k != want || a.big) unsup("enum helper argument", m->line, m->col); return a; };
+		if (mn == "count" && m->args.empty()) return Em{intLit((long long)mem.size()), K::I};
+		if (mn == "items" && m->args.empty()) {
+			std::string tt = "std::tuple<std::string, " + vt + ">", r;
+			for (auto &x : mem) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<") + tt + ">(" + tt + "{" + strLit(x.first) + ", " + lit(x.second) + "})";
+			return Em{"std::vector<ys::Cp<" + tt + ">>{" + r + "}", K::G, false, m->sty};
+		}
+		if (mn == "names" && m->args.empty()) return Em{"std::vector<ys::Cp<std::string>>{" + names + "}", K::G, false, m->sty};
+		if (mn == "values" && m->args.empty()) {
+			if (isStr) return Em{"std::vector<ys::Cp<std::string>>{" + [&] { std::string r; for (auto &x : mem) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + lit(x.second) + ")"; return r; }() + "}", K::G, false, m->sty};
+			return Em{"std::vector<long long>{" + vals + "}", K::LI};
+		}
+		if (mn == "name") { Em a = arg1(isStr ? K::S : K::I); return Em{"ys::enum_name(std::vector<std::pair<" + vt + ", const char *>>{" + [&] { std::string r; for (auto &x : mem) r += (r.empty() ? "" : ", ") + std::string("{") + lit(x.second) + ", " + quote(x.first) + "}"; return r; }() + "}, " + a.c + ", " + quote(en) + ", " + where + ")", K::S}; }
+		if (mn == "has") { Em a = arg1(isStr ? K::S : K::I); return Em{"ys::enum_has(std::vector<" + vt + ">{" + vals + "}, " + a.c + ")", K::B}; }
+		if (mn == "value") { Em a = arg1(K::S); return Em{"ys::enum_value(std::vector<std::pair<std::string, " + vt + ">>{" + pairsNV + "}, " + a.c + ", " + quote(en) + ", " + where + ")", isStr ? K::S : K::I}; }
+		unsup("enum helper " + mn, m->line, m->col);
+	}
+	if (m->res->kind == Resolved::SuperCall && m->method == "__construct__" && cur && cur->cls && cur->isCtor && isErrC(cur->cls) && !cur->cls->par && (!m->res->decl || !fns.count(m->res->decl))) {
+		// the built-in Error constructor: (message[, code])
+		if (m->args.empty() || m->args.size() > 2) unsup("Error constructor with this many arguments", m->line, m->col);
+		Em msg = ex(m->args[0]);
+		if (msg.k != K::S) unsup("error message that is not a string", m->line, m->col);
+		std::string r = "\001 this->f_message = " + msg.c + ";";
+		if (m->args.size() == 2) {
+			if (m->args[1]->type == ExprType::BINARY && static_cast<BinExpr *>(m->args[1])->op == TokenType::COLON) unsup("named argument to an error constructor", m->line, m->col);
+			Em code = ex(m->args[1]);
+			if (code.k != K::I || code.big) unsup("error code that is not a plain int", m->line, m->col);
+			r += " this->f_code = " + code.c + ";";
+		}
+		return Em{r + " })", K::N};
+	}
+	if (m->res->kind == Resolved::Method || m->res->kind == Resolved::SuperCall) {
+		auto it = fns.find(m->res->decl);
+		if (it == fns.end() || !it->second.cls) unsup("method outside the file", m->line, m->col);
+		FnInfo &fi = it->second;
+		if (m->res->kind == Resolved::SuperCall) {
+			if (!cur || !cur->cls || cur->cls->mro.size() < 2) unsup("super() outside a derived class", m->line, m->col);
+			if (cur->cls->fam) { // cooperative: the class after the defining one in the MRO of the object's run-time class
+				CInfo *X = cur->cls;
+				std::vector<std::pair<FuncStmt *, std::vector<int>>> targets; // the method each run-time class reaches, grouped
+				for (CInfo *R : classOrder) {
+					size_t at = 0;
+					while (at < R->mro.size() && R->mro[at] != X) at++;
+					if (at == R->mro.size()) continue;
+					FuncStmt *hit = nullptr;
+					for (size_t j = at + 1; j < R->mro.size() && !hit; j++) {
+						if (m->method == "__construct__") { if (R->mro[j]->ctors.size() > 1) unsup("super() constructor call reaching a class with several constructors", m->line, m->col); if (!R->mro[j]->ctors.empty()) hit = R->mro[j]->ctors[0]; }
+						else for (FuncStmt *f : R->mro[j]->methods) if (f->name == m->method) { hit = f; break; }
+					}
+					if (!hit) unsup("super() call that no class after this one in the MRO of a subclass defines", m->line, m->col);
+					bool found = false;
+					for (auto &t : targets) if (t.first == hit) { t.second.push_back(R->cid); found = true; }
+					if (!found) targets.push_back({hit, {R->cid}});
+				}
+				std::string code;
+				K rk = K::X;
+				for (size_t i = 0; i < targets.size(); i++) {
+					FnInfo &tf = fns[targets[i].first];
+					if (i && (tf.cpp != fns[targets[0].first].cpp || tf.ret != fns[targets[0].first].ret || tf.wide != fns[targets[0].first].wide)) unsup("super() reaching methods with different signatures in different subclasses", m->line, m->col);
+					Em c = bindCall(tf, m->args, m->line, m->col, isAncestor(tf.cls, X) ? std::string() : "dynamic_cast<C_" + tf.cls->name + " *>(this)", "C_" + tf.cls->name + "::" + tf.cpp, tf.ret); // a sibling class: reached through the object
+					rk = c.k;
+					if (targets.size() == 1) return c;
+					std::string cond;
+					for (int id : targets[i].second) cond += (cond.empty() ? "" : " || ") + std::string("this->ys_cid() == ") + std::to_string(id);
+					code += i + 1 == targets.size() ? c.c + std::string(targets.size() - 1, ')') : "(" + cond + ") ? " + c.c + " : (";
+				}
+				return Em{"(" + code + ")", rk, false, nullptr};
+			}
+			return bindCall(fi, m->args, m->line, m->col, "", "C_" + fi.cls->name + "::" + fi.cpp, fi.ret);
+		}
+		if (m->object->sty && m->object->sty->k == TK::Union && !m->object->sty->hasNone() && kindOf(m->object->sty) == K::U && isClassUnion(m->object->sty)) { // a method every class of the union has (checked, same signature): one call per alternative of the variant
+			const std::string u = tmp();
+			std::string chain;
+			Em last;
+			size_t n = m->object->sty->args.size();
+			for (size_t i = 0; i < n; i++) {
+				TypeP a = m->object->sty->args[i];
+				FuncStmt *f = a->k == TK::Class && classes.count(a->name) ? findDunder(&classes[a->name], m->method) : nullptr;
+				if (!f || !fns.count(f)) unsup("method call on a union whose class has no such method here", m->line, m->col);
+				FnInfo &fa = fns[f];
+				if (fa.ret != fi.ret || fa.wide != fi.wide) unsup("method call on a union whose classes return different kinds", m->line, m->col);
+				last = bindCall(fa, m->args, m->line, m->col, "std::get<" + std::to_string(i) + ">(" + u + ")", fa.cpp, fa.ret);
+				chain += i + 1 == n ? "return " + last.c + "; " : "if (" + u + ".index() == " + std::to_string(i) + ") return " + last.c + "; ";
+			}
+			Em r = last;
+			r.c = "[&]() { auto &&" + u + " = " + ex(m->object).c + "; " + chain + "}()";
+			return r;
+		}
+		if (!classOfType(m->object->sty)) unsup("method call on this receiver", m->line, m->col);
+		if (mayBeNull(m->object)) guard = Guard{true, m->method, m->line, m->col + 1}; // the VM reports the position of the method name, one past the dot
+		if (m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name != "self") {
+			const std::string &rn = static_cast<VarExpr *>(m->object)->name;
+			VarInfo *rv = find(rn);
+			// a local that is not global, boxed, captured, an alias, or passed as `@name`: only this function's own statements can rebind it, and none runs while the arguments are evaluated
+			if (rv && rv->borrowed) recvBorrow = 2; // already a raw pointer
+			else recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn) ? 1 : 0;
+		}
+		return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp, fi.ret);
+	}
+	for (auto *a : m->args)
+		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to a method", m->line, m->col);
+	if (m->res->kind == Resolved::ModuleFunction) {
+		return libCall(m->res->owner, m->res->name, m->args, m->sty, m->line, m->col);
+	}
+	std::string staticCls; // the class a class-called method belongs to: `A.f()`, or `self.__super__.f()` (the VM's `__super__` is lexical: the parent of the class that wrote the method, so the checker's static type is the target)
+	if (m->object->type == ExprType::VAR && classes.count(static_cast<VarExpr *>(m->object)->name)) staticCls = static_cast<VarExpr *>(m->object)->name;
+	else if (m->object->type == ExprType::GET && static_cast<GetExpr *>(m->object)->name == "__super__" && m->object->sty && m->object->sty->k == TK::ClassObj && classes.count(m->object->sty->name) && cur && cur->cls) staticCls = m->object->sty->name;
+	if (m->res->kind == Resolved::StaticMethod && !staticCls.empty() && fns.count(m->res->decl)) {
+		// LT2: `Util.area(2)`: the method runs with `obj` = the named class and no instance; native: on a throw-away object of that class when the body touches neither `self` nor a method of `obj`
+		FnInfo &fi = fns[m->res->decl];
+		CInfo &ci = classes[staticCls];
+		bool bad = !fi.cls || fi.isCtor || m->res->decl->name == "__destruct__";
+		if (!bad && fi.f->body.size() == 1 && fi.f->body[0]->type == StmtType::RETURN && static_cast<ReturnStmt *>(fi.f->body[0])->value && static_cast<ReturnStmt *>(fi.f->body[0])->value->type == ExprType::VAR
+			&& static_cast<VarExpr *>(static_cast<ReturnStmt *>(fi.f->body[0])->value)->name == "self" && m->args.empty() && m->sty && m->sty->k == TK::Union) { // 8F: an instance method called on the class runs with self = None: `return self` gives None (probed)
+			for (CInfo *x : ci.mro) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
+			if (!bad) return Em{"nullptr", K::NL};
+		}
+		for (CInfo *x : ci.mro) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
+		if (!bad) {
+			bool usesSelf = false;
+			visitStmts(fi.f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self") usesSelf = true;
+				if (x->type == ExprType::METHOD_CALL) { Expr *o = static_cast<MethodCallExpr *>(x)->object; if (o->type == ExprType::VAR && static_cast<VarExpr *>(o)->name == "obj") usesSelf = true; if (x->res && x->res->kind == Resolved::SuperCall) usesSelf = true; }
+			});
+			bad = usesSelf;
+		}
+		if (bad) unsup("class-called method that uses self or obj methods", m->line, m->col);
+		return bindCall(fi, m->args, m->line, m->col, "ys::omk<C_" + ci.name + ">()", fi.cpp, fi.ret);
+	}
+	if (m->res->kind == Resolved::FunctionValue) { // `obj.f(x)` where the field f holds a function: read the field, call the value
+		const SType *ct = classOfType(m->object->sty);
+		TypeP fty = nullptr;
+		if (ct && classes.count(ct->name))
+			for (LetStmt *l : allFields(classes[ct->name])) if (l->name == "self." + m->method) fty = l->sty;
+		if (!fty || fty->k != TK::Func) unsup("call of a field of this type", m->line, m->col);
+		GetExpr g(m->object, m->method);
+		g.line = m->line; g.col = m->col; g.sty = fty;
+		std::vector<CopyMode> noModes;
+		CallExpr ce("", m->args, noModes);
+		ce.callee = &g; ce.line = m->line; ce.col = m->col; ce.sty = m->sty; ce.res = m->res;
+		return callValue(&ce);
+	}
+	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
+	if (m->object->type == ExprType::VAR && m->res && !m->res->sig.empty()) { // S23: a method that changes a const reference raises ConstError
+		VarInfo *cr = find(static_cast<VarExpr *>(m->object)->name);
+		if (cr && cr->constRef) {
+			bool inPlace = m->res->sig[0] == '!' || (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value));
+			if (inPlace) {
+				K rk2 = m->sty ? kindOf(m->sty) : K::N;
+				std::string rz = "ys::raise(\"ConstError\", " + quote("Cannot call mutating method '" + m->method + "' on const object") + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + ")";
+				if (rk2 == K::N) return Em{rz, K::N};
+				if (rk2 == K::S || rk2 == K::LI || rk2 == K::LF || rk2 == K::LB || rk2 == K::G || rk2 == K::I || rk2 == K::F || rk2 == K::B)
+					return Em{"ys::raise_v<" + cppK(rk2, m->sty) + ">" + rz.substr(9), rk2, false, m->sty}; // never returns; the value is discarded or the program ends first
+				unsup("in-place method on a const reference with a result", m->line, m->col);
+			}
+		}
+	}
+	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
+	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
+		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
+	if (m->object->type == ExprType::INDEX && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::TL && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') return tlMutCall(m);
+	if (m == discardExpr && m->object->type == ExprType::METHOD_CALL && m->res->kind == Resolved::BuiltinMethod) { // `s.add(1).add(2)`: every add / remove / discard of a set gives the set back; run as statements, innermost first
+		auto setOp = [](Expr *x) { auto *c = x->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(x) : nullptr; return c && c->args.size() == 1 && c->res && c->res->kind == Resolved::BuiltinMethod && (c->method == "add" || c->method == "remove" || c->method == "discard") ? c : nullptr; };
+		std::vector<MethodCallExpr *> chain;
+		Expr *o = m;
+		while (setOp(o)) { chain.push_back(setOp(o)); o = setOp(o)->object; }
+		if (chain.size() > 1 && isPlace(o) && o->sty && kindOf(o->sty) == K::SE) {
+			Em recv = ex(o);
+			TypeP et = recv.ty->args[0];
+			K ek = kindOf(et);
+			std::string r = "(";
+			for (size_t i = chain.size(); i-- > 0;) {
+				MethodCallExpr *c = chain[i];
+				Em a = ex(c->args[0]);
+				if (a.k != ek || (a.big && !safeInt(c->args[0]))) unsup("set element of this kind", c->line, c->col);
+				Sink sk{"ys::S_TYPED", "", c->line, c->col};
+				std::string v = conv(a, ek, sk, c->line, c->col, et);
+				if (c->method == "add") r += recv.c + ".insert(" + v + "), ";
+				else if (c->method == "discard") r += recv.c + ".erase(" + v + "), ";
+				else r += "ys::sremove(" + recv.c + ", " + v + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "), ";
+			}
+			return Em{r + "0)", K::N};
+		}
+	}
+	Em recv = ex(m->object);
+	if (recv.k == K::FX) return fxMethod(m, recv);
+	if (recv.k == K::VC) return vecMethod(m, recv);
+	if (recv.k == K::LO) {
+		const std::string &mn = m->method;
+		TypeP et = recv.ty->args[0];
+		bool lv = isPlace(m->object), dc = m == discardExpr;
+		Sink sk{"ys::S_ELEM", "", m->line, m->col};
+		if (lv && dc && mn == "append" && m->args.size() == 1) return Em{"(" + recv.c + ".push_back(" + convE(m->args[0], K::O, sk) + "), 0)", K::N};
+		if (lv && dc && mn == "insert" && m->args.size() == 2) {
+			Em i = ex(m->args[0]);
+			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);
+			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + cppT(et) + "(" + convE(m->args[1], K::O, sk) + "), " + where + "), 0)", K::N};
+		}
+		if (lv && dc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
+		if (lv && dc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};
+		if (lv && mn == "pop" && m->args.empty()) return Em{"ys::list_pop(" + recv.c + ", " + where + ")", K::O, false, et};
+		if (lv && mn == "pop" && m->args.size() == 1) {
+			Em i = ex(m->args[0]);
+			if (i.k != K::I || i.big) unsup("pop index", m->line, m->col);
+			return Em{"ys::list_pop_at_o(" + recv.c + ", " + i.c + ", " + where + ")", K::O, false, et};
+		}
+		if ((mn == "index" || mn == "count") && m->args.size() == 1) { // 8H: the first object equal to the argument (the class's own equality), evaluated left to right
+			Em x = ex(m->args[0]);
+			if (x.k != K::O || !x.ty || cppT(x.ty) != cppT(et)) unsup("list method " + mn + " with this argument", m->line, m->col);
+			return Em{"ys::list_" + mn + "_o(" + recv.c + ", " + x.c + ")", K::I};
+		}
+		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::LO, false, recv.ty};
+		if (mn == "map" && m->args.size() == 1) { // the function runs on each object, in order; the objects are shared, not boxed
+			Em f = ex(m->args[0]);
+			K rk = kindOf(m->sty);
+			if (f.k != K::FN || !f.ty || f.ty->args.size() != 1 || cppT(f.ty->args[0]) != cppT(et) || !(isList(rk) || rk == K::G) || cppT(m->sty->args[0]) != cppT(f.ty->ret)) unsup("map on a list of objects with this function", m->line, m->col);
+			if (rk == K::G && (kindOf(m->sty->args[0]) != K::NM && kindOf(m->sty->args[0]) != K::T)) unsup("map on a list of objects returning cells", m->line, m->col);
+			return Em{"ys::list_map<" + cppT(m->sty) + ">(" + recv.c + ", " + f.c + ")", rk, false, m->sty};
+		}
+		if (lv && dc && mn == "sort" && m->args.empty()) { // LT7: a stable sort by the class's own __less__ (a hook without calls: its order of evaluation cannot be seen)
+			FnInfo *lt = dunderOn(et, "__less__");
+			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
+			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
+			if (!pure) unsup("list method sort on a list of objects whose __less__ is missing or has calls", m->line, m->col);
+			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->C_" + lt->cls->name + "::" + lt->cpp + "(b); }), 0)", K::N};
+		}
+		unsup("list method " + mn + " on a list of objects", m->line, m->col);
+	}
+	if (recv.k == K::SE) { // add / remove / discard as statements on a variable or field (the VM's setAdd is an insert; a loop runs over a snapshot)
+		const std::string &mn = m->method;
+		TypeP et = recv.ty->args[0];
+		K ek = kindOf(et);
+		if ((mn == "add" || mn == "remove" || mn == "discard") && m->args.size() == 1 && isPlace(m->object) && m == discardExpr) {
+			Em a = ex(m->args[0]);
+			if (a.k != ek || (a.big && !safeInt(m->args[0]))) unsup("set element of this kind", m->line, m->col);
+			Sink sk{"ys::S_TYPED", "", m->line, m->col};
+			std::string v = conv(a, ek, sk, m->line, m->col, et);
+			if (mn == "add") return Em{"(" + recv.c + ".insert(" + v + "), 0)", K::N};
+			if (mn == "discard") return Em{"(" + recv.c + ".erase(" + v + "), 0)", K::N};
+			return Em{"(ys::sremove(" + recv.c + ", " + v + ", " + where + "), 0)", K::N};
+		}
+		static const std::map<std::string, std::string> algebra = {{"union", "ys::set_union"}, {"intersection", "ys::set_inter"}, {"difference", "ys::set_diff"}, {"symmetric_difference", "ys::set_symdiff"}};
+		static const std::map<std::string, std::string> tests = {{"issubset", "ys::set_subset"}, {"is_subset", "ys::set_subset"}, {"issuperset", "ys::set_superset"}, {"is_superset", "ys::set_superset"}, {"isdisjoint", "ys::set_disjoint"}, {"is_disjoint", "ys::set_disjoint"}};
+		auto al = algebra.find(mn);
+		auto ts = tests.find(mn);
+		if ((al != algebra.end() || ts != tests.end()) && m->args.size() == 1) { // the VM's own loops, in the same order (methods.cpp, methods_ext_misc.cpp)
+			if (effectful(m->object) && effectful(m->args[0])) unsup("set method with two effectful operands", m->line, m->col);
+			Em a = ex(m->args[0]);
+			if (a.k != K::SE || cppT(a.ty) != cppT(recv.ty)) unsup("set method with a set of another type", m->line, m->col);
+			if (al != algebra.end()) return Em{al->second + "(" + recv.c + ", " + a.c + ")", K::SE, false, recv.ty};
+			return Em{ts->second + "(" + recv.c + ", " + a.c + ")", K::B};
+		}
+		if (mn == "to_list" && m->args.empty()) {
+			K rk = kindOf(m->sty);
+			if (!(rk == K::G || rk == K::LI)) unsup("set to_list() of this type", m->line, m->col);
+			return Em{"ys::set_to_list<" + cppT(m->sty) + ">(" + recv.c + ")", rk, false, m->sty};
+		}
+		if (mn == "clear" && m->args.empty() && isPlace(m->object)) return Em{"(ys::set_clear(" + recv.c + "), 0)", K::N}; // LT2: emptied the VM's way (moved out, then cleared: the table starts over)
+		if (mn == "pop" && m->args.empty() && isPlace(m->object) && (ek == K::I || ek == K::S) && !bigT(et)) return Em{"ys::set_pop(" + recv.c + ", " + where + ")", ek, false, et}; // LT2: the VM takes the first element of its table
+		if (mn == "join" && m->args.size() <= 1 && ek == K::S) { // LT2: the elements in the table's order, a str separator
+			std::string sep = "std::string()";
+			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::S) unsup("set join with a separator that is not a str", m->line, m->col); sep = a.c; }
+			return Em{"ys::set_join(" + recv.c + ", " + sep + ")", K::S};
+		}
+		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
+		if ((mn == "min" || mn == "max" || mn == "sum") && m->args.empty() && (ek == K::I || ek == K::S) && !bigT(et) && m->sty && kindOf(m->sty) == ek) { // the VM's own method on a set built from the elements
+			std::string t = tmp(), loc2 = std::to_string(m->line) + ", " + std::to_string(m->col);
+			Em r = fromV("ys::call_method(" + t + ", " + quote(mn) + ", {}, " + loc2 + ")", m->sty, m->line, m->col);
+			return Em{"\001 ys::V " + t + " = ys::call_func(\"set\", {ys::vof(" + (ek == K::S ? "[&]() { std::vector<ys::Cp<std::string>> v_; for (auto &e_ : " + recv.c + ") v_.push_back(ys::mkc<std::string>(e_)); return v_; }()" : "std::vector<" + cppT(et) + ">((" + recv.c + ").begin(), (" + recv.c + ").end())") + ")}, " + loc2 + "); " + r.c + "; })", r.k, r.big, r.ty};
+		}
+		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::SE, false, recv.ty}; // the VM copies the hash table itself (same order); `$s` re-inserts (scopy)
+		unsup("set method " + mn, m->line, m->col);
+	}
+	if (recv.k == K::D) {
+		const std::string &mn = m->method;
+		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
+		K kk = kindOf(kt), vk = kindOf(vt);
+		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
+		if (dictCell(vt) && mn != "keys") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
+		const bool unionVals = (vk == K::NM || vk == K::U) && !isClassUnion(vt); // 8L: the VM's own method on a dict of scalar unions (merge, invert, has_value ...)
+		if ((vk == K::NM || vk == K::U) && mn != "keys" && !(unionVals && mn != "get" && mn != "values" && mn != "items" && mn != "sorted_by_value" && mn != "clear")) unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
+		Sink sk{"ys::S_PARAM", "", m->line, m->col};
+		if (mn == "keys" && m->args.empty()) {
+			K rk = kindOf(m->sty);
+			if (!(rk == K::G || rk == K::LI)) unsup("dict keys() of this type", m->line, m->col);
+			return Em{"ys::dkeys<" + cppT(m->sty) + ">(" + recv.c + ")", rk, false, m->sty};
+		}
+		if (mn == "values" && m->args.empty()) {
+			K rk = kindOf(m->sty);
+			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::LO)) unsup("dict values() of this type", m->line, m->col);
+			return Em{"ys::dvalues<" + (rk == K::LB ? std::string("std::vector<ys::B8>") : cppT(m->sty)) + ">(" + recv.c + ")", rk, false, m->sty};
+		}
+		if (mn == "items" && m->args.empty()) {
+			if (kindOf(m->sty) != K::G || m->sty->args.size() != 1 || kindOf(m->sty->args[0]) != K::T) unsup("dict items() of this type", m->line, m->col);
+			return Em{"ys::ditems<" + cppT(m->sty) + ">(" + recv.c + ")", K::G, false, m->sty};
+		}
+		if ((mn == "sorted_keys" || mn == "sorted_by_value") && m->args.size() <= 1 && (vk == K::I || vk == K::F || vk == K::B || vk == K::S || (vk == K::FN && mn == "sorted_keys"))) { // stable sort, then reversed when asked
+			std::string rv = "false";
+			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::B) unsup("dict " + mn + " argument", m->line, m->col); rv = a.c; }
+			K rk = kindOf(m->sty);
+			if (mn == "sorted_keys" && (rk == K::G || rk == K::LI)) return Em{"ys::dsorted_keys<" + cppT(m->sty) + ">(" + recv.c + ", " + rv + ")", rk, false, m->sty};
+			if (mn == "sorted_by_value" && rk == K::G) return Em{"ys::dsorted_by_value<" + cppT(m->sty) + ">(" + recv.c + ", " + rv + ")", rk, false, m->sty};
+		}
+		if (mn == "clear" && m->args.empty() && isPlace(m->object) && m == discardExpr) return Em{"(ys::dclear(" + recv.c + "), 0)", K::N};
+		if (mn == "get" && (m->args.size() == 1 || m->args.size() == 2)) {
+			Em k = ex(m->args[0]);
+			if (k.k != kk || k.big) unsup("dict get() with this key", m->line, m->col);
+			if (m->args.size() == 2) {
+				if (kindOf(m->sty) != vk) unsup("dict get() with a default of another type", m->line, m->col);
+				Em dv = ex(m->args[1]);
+				if (dv.big && !safeInt(m->args[1])) unsup("dict get() with a default that can overflow", m->line, m->col);
+				std::string r = tmp(), tk = tmp(), td = tmp();
+				return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
+			}
+			if (kindOf(m->sty) == K::O && vt->k == TK::Class) { std::string r = tmp(), tk = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + ", " + cppT(vt) + "()); })", K::O, false, m->sty}; } // a missing key: the null handle
+			if (kindOf(m->sty) != K::P) unsup("dict get() result type", m->line, m->col);
+			std::string r = tmp(), tk = tmp();
+			return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
+		}
+		if ((kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S || unionVals) && !bigT(kt)) { // any other method of a dict of scalars: the VM's own, on a copy of the dict, read back when it changes the dict
+			bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+			if (mutating && !isPlace(m->object)) unsup("in-place dict method on a temporary", m->line, m->col);
+			std::string list;
+			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+			std::string call = "ys::mcall(" + (mutating ? recv.c : "static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + ")") + ", " + quote(mn) + ", {" + list + "}, " + where + ")";
+			if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+			if (mutating && unionVals && m == discardExpr) return Em{"((void)" + call + ")", K::N}; // 8L: the result (the dict itself) is dropped
+			return fromV(call, m->sty, m->line, m->col);
+		}
+		unsup("dict method " + mn, m->line, m->col);
+	}
+	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG || recv.k == K::T) { // (a tuple too: the VM's own method on a copy) a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
+		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable
+			if (!isPlace(m->object)) unsup("in-place bytes method on a temporary", m->line, m->col);
+			std::string list;
+			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+			std::string call = "ys::call_method((" + recv.c + ").v, " + quote(m->method) + ", {" + list + "}, " + where + ")";
+			if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+			if (m->sty && m->sty->k == TK::Bytes) { // `-> self`: only as a statement (a bound result would have to be a copy)
+				if (m != discardExpr) unsup("the result of an in-place bytes method that returns the bytes", m->line, m->col);
+				return Em{"((void)" + call + ")", K::N};
+			}
+			return fromV(call, m->sty, m->line, m->col);
+		}
+		if (mutating) unsup("in-place method on a number", m->line, m->col);
+		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		std::string list;
+		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+		std::string rv = tmp();
+		std::string call = "\001 ys::V " + rv + " = " + (recv.k == K::NM ? "ys::vof(" + recv.c + ")" : recv.k == K::RG ? recv.c : "ys::V::of(" + recv.c + ")") + "; ys::call_method(" + rv + ", " + quote(m->method) + ", {" + list + "}, " + where + "); })";
+		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+		return fromV(call, m->sty, m->line, m->col);
+	}
+	if (recv.k == K::LX) {
+		const std::string &mn = m->method;
+		TypeP et = recv.ty->args[0];
+		bool lv = isPlace(m->object), dc = m == discardExpr;
+		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		if (lv && dc && mn == "append" && m->args.size() == 1) {
+			Sink sk{"ys::S_ELEM", "", m->line, m->col};
+			return Em{"(" + recv.c + ".push_back(" + convE(m->args[0], K::FX, sk, et) + "), 0)", K::N};
+		}
+		if (mutating && !lv) unsup("in-place list method on a temporary", m->line, m->col);
+		std::string list;
+		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+		std::string call = "ys::mcall(" + (mutating ? recv.c : "static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + ")") + ", " + quote(mn) + ", {" + list + "}, " + where + ")";
+		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+		return fromV(call, m->sty, m->line, m->col);
+	}
+	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
+	bool dictStr = false; // 8H: `d["k"].upper()` edits the stored string; dat() of a plain (non-const) dict variable is the string itself
+	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) {
+		Expr *db = static_cast<IndexExpr *>(m->object)->base;
+		VarInfo *dv = db->type == ExprType::VAR ? find(static_cast<VarExpr *>(db)->name) : nullptr;
+		if (!dv || dv->k != K::D || dv->global || dv->boxed || dv->isAlias || dv->eref || constNames.count(static_cast<VarExpr *>(db)->name) || m->object->sty->k != TK::Str) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
+		dictStr = true;
+	}
+	if (m->object->type == ExprType::GET && recv.k == K::S && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
+	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')))
+		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
+	bool lvalue = isPlace(m->object) || dictStr;
+	bool disc = m == discardExpr;
+	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
+		auto *in = static_cast<MethodCallExpr *>(m->object);
+		bool chain = in->res && in->res->kind != Resolved::Method && m->object->sty && m->object->sty->k == TK::Str;
+		while (chain && in->object->type == ExprType::METHOD_CALL) { // a longer chain: down to the variable
+			in = static_cast<MethodCallExpr *>(in->object);
+			chain = in->res && in->res->kind != Resolved::Method && in->sty && in->sty->k == TK::Str;
+		}
+		if (chain && in->object->type == ExprType::VAR && in->object->sty && in->object->sty->k == TK::Str && isPlace(in->object)) {
+			Em base = ex(in->object);
+			if (base.k == K::S) { recv.c = "(" + recv.c + ", " + base.c + ")"; lvalue = true; }
+		}
+	}
+	if (recv.k == K::G) {
+		const std::string &mn = m->method;
+		TypeP et = recv.ty->args[0];
+		K ek = kindOf(et);
+		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		if (lvalue && disc && mn == "append" && m->args.size() == 1) return Em{"(" + recv.c + ".push_back(" + handle(m->args[0], et) + "), 0)", K::N};
+		if (lvalue && disc && mn == "insert" && m->args.size() == 2) {
+			Em i = ex(m->args[0]);
+			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);
+			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + handle(m->args[1], et) + ", " + where + "), 0)", K::N};
+		}
+		if (lvalue && disc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
+		if (lvalue && disc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};
+		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && isClassUnion(et)) { // LT8K: a list of a union of objects: a stable sort, the left operand's own __less__ (hooks without calls: the order of evaluation cannot be seen)
+			std::string chain;
+			for (size_t i = 0; i < et->args.size(); i++) {
+				if (et->args[i]->k == TK::None) unsup("sort of a union of objects that holds None", m->line, m->col);
+				FnInfo *lt = dunderOn(et->args[i], "__less__");
+				bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1 && lt->f->params[0].sty && classOfType(lt->f->params[0].sty) && classRelated(et->args[i]->name, classOfType(lt->f->params[0].sty)->name);
+				if (pure) pure = readsOnly(lt->f);
+				if (!pure) unsup("list method sort on a union of objects whose __less__ is missing or has calls", m->line, m->col);
+				chain += "if (a->index() == " + std::to_string(i) + ") return std::get<" + std::to_string(i) + ">(*a)->C_" + lt->cls->name + "::" + lt->cpp + "(std::visit([](const auto &y) -> " + cppT(lt->f->params[0].sty) + " { return y; }, *b)); ";
+			}
+			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const ys::Cp<" + cppT(et) + "> &a, const ys::Cp<" + cppT(et) + "> &b) -> bool { " + chain + "return false; }), 0)", K::N};
+		}
+		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && !hasListAlt(et) && !bigT(et)) return Em{"(ys::list_sort_vm(" + recv.c + ", " + where + "), 0)", K::N}; // LT8I: a list of scalar unions: the VM's own sort (its order of comparisons, its TypeError)
+		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::S) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N};
+		if (lvalue && disc && mn == "sort" && m->args.empty() && (ek == K::LI || ek == K::LF || ek == K::LB)) return Em{"(ys::list_sort_cells(" + recv.c + "), 0)", K::N}; // LT-B5: a list of lists: the cells are moved, compared element by element
+		if (lvalue && disc && mn == "sort" && m->args.size() == 3 && (ek == K::LI || ek == K::LF || ek == K::LB)) { // a list of lists with a comparator (docs/longtail.md batch 3)
+			Em rv = ex(m->args[0]), mv = ex(m->args[1]), fn = ex(m->args[2]);
+			if (rv.k != K::B || mv.k != K::B || fn.k != K::FN) unsup("sort of a list of lists with these arguments", m->line, m->col);
+			return Em{"(ys::list_sort_cells_cmp(" + recv.c + ", " + fn.c + ", " + rv.c + ", " + mv.c + "), 0)", K::N};
+		}
+		if (lvalue && disc && mn == "extend" && m->args.size() == 1) {
+			Em o = ex(m->args[0]);
+			if (o.k != K::G) unsup("extend with this type", m->line, m->col);
+			return Em{"(ys::list_extend_c(" + recv.c + ", " + o.c + "), 0)", K::N};
+		}
+		if (lvalue && mn == "pop" && m->args.empty() && bigT(et)) return Em{"ys::num_I(ys::dr(ys::list_pop(" + recv.c + ", " + where + ")))", K::I, true, et};
+		if (lvalue && mn == "pop" && m->args.size() == 1 && !bigT(et) && (ek == K::S || ek == K::T || ek == K::NM || ek == K::U)) {
+			Em i = ex(m->args[0]);
+			if (i.k != K::I || i.big) unsup("pop index", m->line, m->col);
+			return Em{"ys::dr(ys::list_pop_at(" + recv.c + ", " + i.c + ", " + where + "))", ek, false, et}; // a copy, as pop() returns
+		}
+		if (lvalue && mn == "pop" && m->args.empty()) return Em{"ys::dr(ys::list_pop(" + recv.c + ", " + where + "))", ek, false, et}; // the VM returns a copy
+		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
+		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
+		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
+		const bool onceUse = m == printArg || forColls.count(m) > 0; // a temporary list read once (printed, looped over): nothing can see the shared element strings later
+		if (lvalue && mn == "reverse" && m->args.empty() && (disc || onceUse) && !bigT(et)) // 8L: the cells swap places in the receiver; the value (the receiver itself) is only printed or dropped
+			return disc ? Em{"(std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()), 0)", K::N} : Em{"\001 std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()); " + cppT(recv.ty ? recv.ty : m->sty) + "(" + recv.c + "); })", K::G, false, recv.ty ? recv.ty : m->sty};
+		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort" && (lvalue || onceUse)) && !(onceUse && !lvalue)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
+		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
+		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }
+		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
+		if (kindOf(m->sty) == K::G && !freshRows && !((disc || onceUse) && ek == K::S && mn == "sort") && !onceUse && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
+		std::string list;
+		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
+		if (m->sty && m->sty->k == TK::None) return Em{tpre.empty() ? "((void)" + call + ")" : "\001 " + tpre + "(void)" + call + "; })", K::N};
+		if (!tpre.empty()) { Em r = fromV(call, m->sty, m->line, m->col); r.c = "\001 " + tpre + r.c + "; })"; return r; }
+		return fromV(call, m->sty, m->line, m->col);
+	}
+	if (isList(recv.k) && lvalue && disc && m->method == "append" && m->args.size() == 1) {
+		K ek = elemOf(recv.k);
+		Sink sk{"ys::S_ELEM", "", m->line, m->col};
+		std::string v = convE(m->args[0], ek, sk);
+		return Em{"(" + recv.c + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + "), 0)", K::N};
+	}
+	if (isList(recv.k) && lvalue && m->method == "resize" && m->args.size() == 1 && m->object->type == ExprType::VAR) { // LT1: the VM's checks in its order; the list must be typed (a `:=` list may be untyped)
+		VarInfo *vi = find(static_cast<VarExpr *>(m->object)->name);
+		if (!vi || (vi->locked && !vi->viaRef) || vi->boxed || vi->isAlias || vi->eref || bigT(m->object->sty)) unsup("resize of a list that may be untyped", m->line, m->col);
+		Em n = ex(m->args[0]);
+		if (n.k != K::I || n.big) unsup("resize with this size", m->line, m->col);
+		K ek = elemOf(recv.k);
+		std::string spec = std::string("list()[") + (ek == K::I ? "int()" : ek == K::F ? "float()" : "bool()") + "]";
+		return Em{"(ys::list_resize(" + recv.c + ", " + n.c + ", " + quote(spec) + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N};
+	}
+	if (isList(recv.k) && lvalue && disc && m->method == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
+	if (isList(recv.k) && lvalue && m->method == "pop" && m->args.empty() && kindOf(m->sty) == elemOf(recv.k)) {
+		K ek = elemOf(recv.k);
+		std::string c = "ys::list_pop(" + recv.c + ", " + where + ")";
+		return Em{ek == K::B ? "(bool)" + c : c, ek};
+	}
+	std::string list;
+	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
+	if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+	return fromV(call, m->sty, m->line, m->col);
+}
+
+} // namespace ysemit

@@ -165,7 +165,14 @@ set(CORE_SOURCES
     src/strict_generic.cpp
     src/strict_conc.cpp
     src/strict_rt.cpp
-    src/transpiler/strict_emit.cpp
+    src/transpiler/strict_emit_types.cpp
+    src/transpiler/strict_emit_analysis.cpp
+    src/transpiler/strict_emit_program.cpp
+    src/transpiler/strict_emit_let.cpp
+    src/transpiler/strict_emit_stmt.cpp
+    src/transpiler/strict_emit_expr.cpp
+    src/transpiler/strict_emit_calls.cpp
+    src/transpiler/strict_emit_conc.cpp
     src/explain.cpp
     src/explain_text.cpp
     src/lexer.cpp

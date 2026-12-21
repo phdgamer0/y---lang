@@ -1,0 +1,888 @@
+// Private header of the strict native emitter (`#mode=strict`): the types, the shared helpers and the Emitter class.
+// The emitter was one file of 13,190 lines; it is split into src/transpiler/strict_emit_*.cpp (D182), which all include this header.
+// Nothing here is part of the library's public interface (the public entry points are in include/ylang/strict_emit.hpp).
+#pragma once
+#include "ylang/task_platform.hpp" // YS_NATIVE_TASKS
+#include "ylang/strict_emit.hpp"
+#include "ylang/strict_types.hpp"
+#include "ylang/type_test.hpp"
+#include "ylang/strict_sigs.hpp" // strictEnumUnder
+#include "ylang/strict_types.hpp" // strictModuleSource
+#include "strict_range.hpp" // value ranges: which checks a function can drop
+#include "ylang/ffi.hpp" // extern functions: the declaration key
+#include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
+#include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <cstring>
+#include <deque>
+#include <functional>
+#include <map>
+#include <unordered_map>
+#include <set>
+#include <sstream>
+#include <unordered_map>
+
+namespace ysemit {
+
+class Emitter;
+
+
+struct Unsup {
+	std::string what;
+	int line, col;
+};
+[[noreturn]] void unsup(const std::string &what, int line, int col);
+
+enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX, HD }; // HD: a native task handle (Task[R], Channel[T], Mutex[T], Atomic[T]: ys::tk::*, include/ylang/strict_task.hpp) // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+
+extern std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
+extern std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
+extern std::set<std::string> gHashCls; // 8J: classes usable as a set element / dict key (no base, scalar fields, no dunder that changes equality, copy or death): the VM hashes and compares them by their fields
+extern std::map<std::string, std::vector<std::string>> gClassParents;
+bool classRelated(const std::string &a, const std::string &b);
+const SType *classOfType(TypeP t);
+
+// a class of a library with a signature file (src/strict_libs.cpp): the VM's own instance, held as a ys::V and used through the VM (docs/libraries.md)
+bool libClassType(TypeP t);
+K kindOf(TypeP t);
+bool tkName(const std::string &n);
+uint8_t fxK(TypeP t);
+std::string fxCpp(uint8_t k);
+// a built-in (non-Warning) error type by name: the type of a parameter, a field or a variable that holds such an error (the VM's error object, a ys::Error)
+bool builtinErrType(const std::string &n);
+// a dict value that is a list of ints, floats, bools or strings is held as a shared cell (std::shared_ptr to the vector): `d[k].append(x)` changes the list the dict holds,
+// `let l: list[int] = d[k]` and a list argument copy it, a list literal or a store into a dict keeps the very list (probed: docs/strict-mode-log-s11.md)
+bool dictCell(TypeP vt);
+bool flatListT(TypeP a);
+bool tupleAlt(TypeP a);
+bool isScalarUnion(TypeP t);
+bool isClassUnion(TypeP t);
+bool isIntBig(TypeP t);
+bool bigT(TypeP t);
+bool hasMember(TypeP t, TK k);
+bool isNumUnion(TypeP t);
+// the scalar type T of `T | None` (int, float, bool, str, enum), else null
+TypeP optInner(TypeP t);
+// `uint8 | bigint`, `int16 | uint32 | bigint`: a fixed-width integer that widens to the next kind and finally to a bigint at run time (docs/strict-mode-log-fixed.md); held as the VM's own value in a ys::V, every operator goes through ys::binop
+bool isWideUnion(TypeP t);
+bool isFxUnion(TypeP t);
+bool keyUnion(TypeP t);
+bool tupKey(TypeP t);
+bool libList(TypeP t);
+// `json`, `list[json]`, `dict[str, json]` (docs/json-type.md): the VM's own value held as a ys::V; narrowing (`is dict as d`) and reads go through the VM
+bool jsonT(TypeP t);
+extern bool gUsesConc; // the program uses native tasks: it includes ylang/strict_task.hpp and runs in the task scheduler
+bool concHandleOk(TypeP t);
+K kindOf(TypeP t);
+bool isList(K k);
+bool isCellKind(K k);
+// the C++ type of a value of static type t (an element of a list is stored as std::shared_ptr of this when it is a string or a list)
+// a type that holds a class instance at any depth: its list must die front to back (ys::Lst; libc++'s vector destroys back to front)
+bool holdsObj(const TypeP &t);
+std::string cppT(TypeP t);
+std::string concCppT(TypeP t);
+bool objKey(TypeP t);
+std::string cppKey(TypeP t);
+bool objKeyed(TypeP t);
+std::string cppT(TypeP t);
+// ---- native tasks: the C++ types of the handles (docs/concurrency.md, "Native tasks")
+bool tkName(const std::string &n);
+#ifdef YS_NATIVE_TASKS
+static const bool kNativeTasks = true;
+#else
+static const bool kNativeTasks = false;
+#endif
+extern bool gDetachedSpawn; // concCallEmit: the spawn being emitted is `spawn detached<<...>>`
+extern bool gSpawnTicks; // the source mentions `spawn`: every loop turn runs ys::tk::tick() (the back-edge budget, counted only while another task could run)
+// Several workers (docs/concurrency-workers.md, section "Eligibility"): a program whose generated code reaches runtime parts that are not audited for threads (the VM bridge behind ys::V / Dict / Set /
+// Un / Num / Vec / Bytes, big integers, the destructor and cycle registries, input) is marked `mt-unsafe` and runs on one worker. Conservative: a textual scan of the generated C++.
+bool mtUnsafeCode(const std::string &cpp);
+extern std::string gTaskFlags; // `--task-stack=..` etc. as given to `ymm -t`: baked into the program
+// the C++ type of the value a task result / channel element / mutex value of static type t is held as ("" when the native backend cannot hold it)
+std::string concElem(TypeP t, bool allowNone);
+bool concHeldKind(K k);
+bool concCopiedKind(K k);
+bool concHandleOk(TypeP t);
+std::string concCppT(TypeP t);
+const char *cppOf(K k);
+K elemOf(K k);
+const char *elemCpp(K k);
+
+// generics: an instance is emitted as `Stack_int`; the program sees the name it wrote (`Stack`)
+extern std::map<std::string, std::string> gMonoDisplay;
+std::string dn(const std::string &s);
+std::string quote(const std::string &s);
+std::string strLit(const std::string &s);
+// c is exactly one strLit(...): its quoted text (with the quotes) and its length; false for any other expression text (A12, A13)
+bool asStrLit(const std::string &c, std::string &q, size_t &n);
+// `place += text` where a literal text is appended without a temporary string
+std::string strAppend(const std::string &place, const std::string &text);
+
+
+// the value the VM compiler folds a literal-only expression to (nullopt: not literal-only, or the fold raises: the VM then computes it at run time)
+bool foldConst(Expr *e, Value &out);
+
+std::string intLit(long long v);
+
+// the shape of an int expression built from + - * % // over native ints: it can be evaluated in plain 64-bit arithmetic with an overflow flag, and only
+// when the flag is set (a BigInt appears somewhere) through the generic ys::I code (docs/longtail.md, native speed 2)
+struct FT {
+	char op = 0; // 0: a leaf (a native int expression `leaf`), or one of + - * % /
+	std::string leaf, where; // where: "line, col" of a % or // (its zero-divide error)
+	std::shared_ptr<FT> a, b;
+};
+
+struct Em {
+	std::string c;
+	K k = K::X;
+	bool big = false; // int-typed: c is a ys::I (may hold a BigInt); otherwise native
+	TypeP ty = nullptr; // the static type (set by ex for every expression)
+	std::shared_ptr<FT> ft; // big: how c was built (valid only while ftc === c)
+	std::string ftc;
+};
+
+struct Sink {
+	const char *kind = "ys::S_TYPED";
+	std::string name;
+	int line = 0, col = 0;
+	bool raw = false; // name is a C++ expression (const char *), not a text
+	std::string args() const { // LT2: a module variable renamed apart from the file's (`count__ymod1`) shows its written name
+		std::string shown = name;
+		if (!raw) { size_t at = shown.find("__ymod"); if (at != std::string::npos) shown.resize(at); }
+		return std::string(kind) + ", " + (raw ? name : quote(shown)) + ", " + std::to_string(line) + ", " + std::to_string(col);
+	}
+};
+
+bool plainConstLit(Expr *e);
+struct VarInfo {
+	std::string cpp;
+	K k;
+	TypeP ty = nullptr;
+	bool boxed = false;	 // a string or list variable that is put in a list: held as a std::shared_ptr so the element and the name are one object
+	bool locked = false; // declared with `:=` (the VM keeps the first value's type)
+	bool global = false;
+	bool refElem = false; // a `for @v in xs` variable: the element of a list (a failed store words its error as the list does)
+	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
+	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
+	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
+	std::string constLit; // `let const xs = [plain constants]` (local): the C++ initialiser, hoisted into a function-local static where `x is in xs` tests it (D154)
+	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
+	bool viaRef = false; // a reference parameter or a `let r := @x`: a failed store says "...locked variable via reference" (S16)
+	bool isAlias = false; // a `let r = @x` variable: a C++ reference to x
+	std::string home;	  // an alias: the C++ name of the variable whose storage it names (empty: not an alias)
+	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
+	std::string elemKey;  // 8D: `let q = @l[<int literal>]`: "l[3]" (a later `q = @l[3]` rebinds q to the same place: nothing happens)
+	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
+	bool vref = false;	  // 8F: a plain scalar local that `r = @y` / `r = @b.f` binds to another place: a ys::VRef (eref is set too, so a read is .val())
+	std::string alive;	  // 8F: a scalar local that such an `r = @y` names: the C++ name of its ys::AliveG (the reference dies with the scope)
+	std::string gcnt;	  // a local scalar list that has such references: the C++ name of its generation counter (bumped after each statement in bumpAfter)
+	std::string constMsg; // S24: the ConstError text of a write when it is not "Cannot assign to const reference" (the variable of `for @v in <tuple>`)
+	bool constRef = false; // S23: a reference to a const variable (or to an element of a const list): a write through it raises ConstError
+	bool vmixed = false; // LT3: a vector whose element kinds may differ from the checker's type (mixed ints and floats, empty): only printed, measured and searched
+	std::string vrefVec, vrefIdx; // LT3: the variable of `for @e in v`: a local copy of the element, written back to the vector at every assignment
+	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
+	bool borrowed = false; // a local handle of a handle-pure function held as a raw pointer (computePure)
+	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
+	std::string box;
+	std::vector<std::pair<size_t, std::string>> tlSyncs; // 8H: a tuple of lists whose list variables the function changes: (index, the variable); every read of the tuple first copies the variables into it
+};
+
+struct CInfo;
+struct FnInfo {
+	FuncStmt *f = nullptr;
+	std::string cpp;
+	K ret = K::N;
+	TypeP retTy = nullptr;
+	bool leaf = false;
+	CInfo *cls = nullptr;	// a method or constructor of this class
+	bool isCtor = false;
+	bool isVirtual = false;
+	int retElem = -1; // S24: every `return` is `@l[e]` / `l[e]` of this reference parameter (a list of scalars): a second C++ function `<name>__slot` returns the index
+	bool retFld = false; // a method that hands back a member of `this` (a field, or an element of a field list) by C++ reference; the caller keeps the object alive (ys::op) for the binding
+	bool retFldElem = false; // ... and some return is an element of a field list: the reference is only as good as the list (not resized while the binding is used)
+	bool retGlob = false; // a function that hands back a global variable by C++ reference (a global never dies; `g = [7]` assigns in place, so a binding sees it)
+	bool retRef = false; // S23: the function hands back one of its reference parameters: the C++ function returns it by reference
+	bool cellTwin = false; // generics v5 (5a): an instance whose result the VM shares with a list (`return xs[0]`): a second C++ function `<name>__cell` returns the element cell (ys::Cp<T>)
+	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
+	std::string params;		// the C++ parameter list
+	std::vector<std::string> argNames; // the parameters' C++ names, in order (forwarding)
+	std::vector<bool> cref; // per parameter: a list or string the callee only reads, taken as `const &` (the caller binds its variable as it is)
+};
+struct CInfo {
+	ClassStmt *decl = nullptr;
+	std::string name, parent; // parent: a user class or ""
+	std::string errRoot; // the built-in error type this class (the root of its chain) inherits, else ""
+	CInfo *par = nullptr;
+	std::vector<CInfo *> parents; // every user parent (par is set only for exactly one)
+	std::vector<CInfo *> mro;	// C3 linearisation, the class first (the VM's computeMRO); a single-inheritance chain is the par chain
+	bool fam = false;		// part of an inheritance family with a multiple-inheritance class: virtual bases, run-time class id, cooperative super()
+	int cid = 0;
+	std::vector<LetStmt *> fields;
+	std::vector<LetStmt *> statics; // `let obj.f = literal` in the class body (S13)
+	std::vector<LetStmt *> cfields; // `let self.x` statements at the top of a constructor body: the field exists once the statement ran
+	std::vector<FuncStmt *> methods; // includes constructors
+	std::vector<FuncStmt *> ctors;
+	int depth = 0;
+	bool skipSuper = false; // 8G: its constructors do not call super().__construct__: the ancestors' fields do not exist (until a store makes one)
+	std::map<FuncStmt *, std::string> factories; // constructor decl (null: none) -> C++ factory name
+};
+
+class Emitter {
+public:
+public:
+	std::string globals, protos, defs, top;
+	std::set<std::string> rebound; // LT2: top-level functions that a function body assigns another function to (`greet = shout`): held as a global ys::Fn `gfn_<name>`, every call and read goes through it
+	std::string gfnDefs;
+	std::vector<std::string> dynGlobals; // global ys::IOwn variables: freed when y_top ends (the process may leave without running static destructors)
+	std::map<const FuncStmt *, FnInfo> fns;
+	// a deque: pushing a scope while a VarInfo* is held (a lambda body inside an assignment) must not move the other scopes; MSVC copies the maps when a vector grows (its std::map move is not noexcept), which left the pointer dangling
+	std::deque<std::map<std::string, VarInfo>> scopes;
+	std::vector<std::string> blockNames; // for same-scope redeclaration detection
+	FnInfo *cur = nullptr;
+	int uniq = 0;
+	bool hasMain = false;
+	FuncStmt *mainF = nullptr;
+	std::string vmTypeName(TypeP t, FuncStmt *f);
+	std::string mainCall(FuncStmt *f, const std::string &script);
+	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; std::set<std::string> privateNames; std::vector<std::string> keyNames; bool keysOk = true; };
+	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
+	std::map<std::string, int> modId;
+	std::map<const FuncStmt *, std::string> funcFile; // the functions and methods of imported modules -> the file name an error there shows
+	// finds the strict modules imported anywhere in `prog` (top level, function and method bodies), nested ones first
+	// the first top-level import of a module that is still being loaded: the VM raises CircularImportError there, while the program starts
+	const StrictBadModule *badHit = nullptr; // the first top-level import of a file that does not parse: the VM raises its SyntaxError there
+	std::string badLib;
+	int badLine = 0, badCol = 0;
+	bool cycHit = false;
+	std::string cycLib;
+	int cycLine = 0, cycCol = 0;
+	void loadModules(const std::vector<Stmt *> &prog, int line, int col);
+	// an import of a strict module file: validates the names and returns the call that runs the module's top level
+	std::set<LetStmt *> splitVars; // module variables that the importer got its own copy of (see splitImportedVars)
+	std::string fileImport(ImportStmt *im, bool scoped);
+	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; std::string rng; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
+	std::vector<LoopCtx> loops;
+	// try with finally: a return / break / continue inside it sets a flag and jumps to the end of the try, the finally block runs, then the jump goes on
+	struct FinCtx { std::string id; size_t depth; bool ret = false, brk = false, cnt = false; std::string retT; };
+	std::vector<FinCtx> fins;
+	int tryDepth = 0;
+	std::vector<std::vector<std::string>> tryCatches; // the catch types of the try blocks whose BODY is being emitted (this function only): a Warning thrown there is caught for sure (S15)
+	bool anyWarnThrow = false; // the file has a throw of a Warning
+	std::set<std::string> catchNames; // LT1: every type named by a catch anywhere in the program ("Error" for a catch without a type)
+	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
+	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
+	std::string fxLit(NumberExpr *n, TypeP t);
+	std::string floatLit(double d);
+	std::string tmp() { return "_t" + std::to_string(++uniq); }
+
+	// ---------------------------------------------------------------------------------------------- scopes
+	void push() { scopes.emplace_back(); }
+	void pop() { scopes.pop_back(); }
+	size_t hideLo = 0, hideHi = 0; // scopes [hideLo, hideHi) belong to a function around the lambda being emitted: invisible (a lambda sees its parameters and the globals)
+	VarInfo *find(const std::string &n);
+	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
+	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
+	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr);
+	static void kids(Expr *e, const std::function<void(Expr *)> &f);
+	static void visit(Expr *e, const std::function<void(Expr *)> &f) {
+		if (!e) return;
+		f(e);
+		kids(e, [&](Expr *k) { visit(k, f); });
+	}
+	static void visitStmts(const std::vector<Stmt *> &ss, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef) {
+		for (Stmt *s : ss) visitStmt(s, sf, ef);
+	}
+	static void visitStmt(Stmt *s, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef);
+	double mag(Expr *e);
+	bool safeInt(Expr *e) { return mag(e) <= 4.0e18; }
+	bool readsOnly(FuncStmt *f, int depth = 0);
+	bool effectful(Expr *e);
+
+	// 8J: an element of a tuple of objects is const for the VM (a write through it raises ConstError) unless the tuple came from `$`; the native tuple has no such flag, so an object element
+	// may only be READ through (`t[0].n`, `t[0] is x`); anything else (a call on it, a store, a binding, a reference) is refused
+	std::set<Expr *> toIdxOk;
+	void computeTO(const std::vector<Stmt *> &program);
+
+	// 8J: a set of objects or a dict keyed by objects is emitted only in a few shapes (a `let` from a literal, `length`, `is in`, a loop, an index read, a store `d[k] = v`, `println`): every
+	// expression of such a type must be one of these uses, else the function is refused (the VM keeps a stale hash when an element changes; the other operations are not probed)
+	std::set<Expr *> soOk;
+	void computeSO(const std::vector<Stmt *> &program);
+
+	// the names whose value is put into a list as the same object (docs/strict-mode-log-s4.md, aliasing table)
+	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
+		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
+		K ek = kindOf(v->sty->args[0]);
+		return ek == K::LI || ek == K::LF || ek == K::LB;
+	}
+	bool cellInit = false; // finishLet: the value is already the cell of a boxed variable
+	void computeBoxed(const std::vector<Stmt *> &program);
+
+	// ---------------------------------------------------------------------------------------------- program
+	std::map<std::string, CInfo> classes;
+	std::vector<CInfo *> classOrder; // parents first
+	std::map<std::string, int> sigIds;
+	std::vector<std::string> objGlobals; // global object variables: released when y_top ends (a long chain would overflow the small main stack at exit)
+
+	std::string sigKey(const FuncStmt *f) {
+		std::string k = f->name + "(";
+		for (auto &p : f->params) k += (p.sty ? p.sty->str() : std::string("?")) + (p.mode == CopyMode::REF ? "@," : ",");
+		return k + ")";
+	}
+	bool isAncestor(const CInfo *a, const CInfo *d) { for (const CInfo *x : d->mro) if (x == a) return true; return false; }
+	static bool topCallsSuperCtor(const FuncStmt *f);
+	static bool hasInspect(const CInfo &ci) {
+		for (const CInfo *x : ci.mro)
+			for (FuncStmt *f : x->methods) if (f->name == "__inspect__") return true;
+		return false;
+	}
+	static bool allowedMagic(const std::string &n);
+	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
+		for (const CInfo *x : c->mro)
+			for (FuncStmt *f : x->methods) if (f->name == n) return f;
+		return nullptr;
+	}
+	std::string fallOff(FuncStmt *f, const FnInfo &fi, const char *ind);
+	bool travIter(Expr *col, int line, int cl, const std::string &I, std::string &out, Em &c);
+	bool freshListReturns(FuncStmt *f);
+	static bool hasListAlt(const SType *t);
+	bool ownedReturns(FuncStmt *f);
+	bool freshListExpr(Expr *e);
+	bool descDefines(const CInfo *c, const std::string &n); // a subclass of c (not c) defines n
+	FnInfo *dunderOn(TypeP t, const std::string &n);
+	struct EnumVal { bool isStr = false, isF = false; long long i = 0; double d = 0; std::string s; };
+	std::map<std::string, std::vector<std::pair<std::string, EnumVal>>> enumMembers; // enum class -> its members (inherited ones first)
+	std::map<std::string, ClassStmt *> enumDecls;
+	void collectEnum(ClassStmt *c);
+	void computeHashCls(const std::vector<Stmt *> &program);
+	void collectClasses(const std::vector<Stmt *> &program);
+	std::set<LetStmt *> dupField; // a field a derived class declares again at the ancestor's type: no second C++ member
+	bool kindOnlyScalar(TypeP t) { K k = kindOf(t); return k == K::I || k == K::F || k == K::B || k == K::S; }
+	std::vector<LetStmt *> allFields(const CInfo &ci) { std::vector<LetStmt *> r = ci.fields; r.insert(r.end(), ci.cfields.begin(), ci.cfields.end()); return r; }
+	bool narrowedOpt(GetExpr *g);
+	bool isErrC(const CInfo *c) { for (const CInfo *x : c->mro) if (!x->errRoot.empty()) return true; return false; } // a class inheriting a built-in error (directly or through user classes)
+	Em newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, int line, int col);
+	void collectCtorFields(CInfo &ci, FuncStmt *f);
+	// static fields: the nearest class (from ci up) that declares `let obj.name`
+	LetStmt *staticDecl(CInfo *ci, const std::string &name) {
+		for (CInfo *x : ci->mro)
+			for (LetStmt *l : x->statics) if (l->name == "obj." + name) return l;
+		return nullptr;
+	}
+	std::vector<std::string> staticNames(CInfo *ci); // every static field visible in ci (declared there or in an ancestor)
+	struct StaticRef { CInfo *cls = nullptr; LetStmt *decl = nullptr; int mode = 0; std::string name; }; // mode 0: `obj.f` in a method, 1: `Class.f`, 2: `instance.f`
+	bool staticRefOf(GetExpr *g, StaticRef &r);
+	bool ancHasDtor(CInfo *ci) { for (size_t xi = 1; xi < ci->mro.size(); xi++) for (FuncStmt *f : ci->mro[xi]->methods) if (f->name == "__destruct__") return true; return false; }
+	bool ancHasCtor(CInfo *ci) { for (size_t xi = 1; xi < ci->mro.size(); xi++) if (!ci->mro[xi]->ctors.empty()) return true; return false; }
+	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
+	std::vector<FuncStmt *> effectiveCtors(CInfo *ci) {
+		for (CInfo *x : ci->mro) if (!x->ctors.empty()) return x->ctors;
+		return {};
+	}
+	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
+	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam);
+	static bool plainParamElem(const FuncStmt *f, Expr *v);
+	static bool returnsAtRef(const FuncStmt *f);
+	bool returnsMemberOrGlobal(FnInfo &fi);
+	void prepFn(FnInfo &fi);
+	// the VM keeps `self` alive for the whole call; a native method keeps it alive when the body can drop the last other reference to it
+	// (it runs user code, or stores into an object or object-list place)
+	// A method needs no guard when every call of its name has a receiver that something else holds for the whole call: a local variable that is never
+	// passed as `@name` (the callee cannot reassign it), `self` (alive by the same argument one frame up), a super call, a fresh constructor result.
+	// docs/strict-mode-log-s11.md. Off when the file imports strict modules (their calls were not scanned).
+	std::set<std::string> constNames; // names declared `let const` anywhere: an in-place method on such a variable raises in the VM (ConstError), the native code would run it
+	static bool cellType(TypeP t);
+	bool constCell(Expr *x);
+	void checkConstAlias(const std::vector<Stmt *> &program);
+	void computeConsts(const std::vector<Stmt *> &program);
+	// isConst(x) / isLocked(x) of a plain name (S13): answered at compile time when the name is bound exactly once in the whole program by a `let`, a parameter or a
+	// loop variable. Measured on the VM (docs/strict-mode-log-s13.md): isConst is `let const`; isLocked is `:=` (also with const) or a parameter; a loop variable is neither.
+	struct BindInfo { int n = 0; bool isConst = false, locked = false, odd = false; };
+	std::map<std::string, BindInfo> binds;
+	bool anyLambda = false;
+	void computeBinds(const std::vector<Stmt *> &program);
+	bool keepOpt = false;
+	std::set<std::string> unsafeKeep;
+	// names of functions / methods whose result is, somewhere, kept as the value of a variable, a list element, a receiver ...: a result that is
+	// the very string or list of a list (`return xs[0]`) would then be shared there by the VM. A result that is only passed on, printed or combined is a copy.
+	std::set<std::string> riskyResults;
+	bool twinShared(Expr *rv);
+	// the call expression `e` when it calls a function that has a cell twin
+	CallExpr *twinCallOf(Expr *e) {
+		if (!e || e->type != ExprType::CALL || !e->res || e->res->kind != Resolved::UserFunction) return nullptr;
+		auto it = fns.find(e->res->decl);
+		return it != fns.end() && it->second.cellTwin ? static_cast<CallExpr *>(e) : nullptr;
+	}
+	std::string twinCell(CallExpr *c);
+	// `body` emits an expression whose receiver / base is the twin call held in `slot`: the call is made once, its cell is held for the expression and the receiver is a name for the element itself
+	template <class F> Em withTwinRecv(Expr *&slot, F body) {
+		CallExpr *tc = twinCallOf(slot);
+		if (!tc) return body();
+		std::string cell = twinCell(tc), cn = tmp(), nm = "__tw" + std::to_string(++uniq);
+		K tk = kindOf(tc->sty);
+		if (!(isList(tk) || tk == K::G || tk == K::S)) unsup("a generic call whose result the VM shares, of this type", tc->line, tc->col);
+		push();
+		std::string vc = declare(nm, tk, false, tc->line, tc->col, tc->sty).cpp;
+		auto *v = new VarExpr(nm);
+		v->sty = tc->sty; v->line = tc->line; v->col = tc->col;
+		Expr *saved = slot;
+		slot = v;
+		Em r;
+		try { r = body(); } catch (...) { slot = saved; pop(); throw; }
+		slot = saved;
+		pop();
+		r.c = "\001 auto " + cn + " = " + cell + "; auto &" + vc + " = *" + cn + "; " + r.c + "; })";
+		return r;
+	}
+	std::set<const Expr *> twinOk; // twin calls whose position keeps no sharing (a value copy is what the VM gives there too)
+	std::set<const Expr *> twinKept; // twin calls in a position that keeps the very object (a list element, an operand of and / or, a stored value ...): only the sites that take the cell may emit them
+	bool allRisky = false;
+	void computeRisky(const std::vector<Stmt *> &program);
+	void computeKeepOpt(const std::vector<Stmt *> &program);
+	// ---------------------------------------------------------------------------------------------- handle-pure functions, borrowed handles
+	// A function is handle-pure when nothing it runs can change which objects exist or what an object place holds: no store into an object place (a scalar field
+	// or element store is fine), no object created, no user hook run (operators and printing on objects, `$`, constructors), and every call it makes goes to a
+	// handle-pure function (per method NAME: an override is another function of that name). While such a function runs the object graph is frozen, so an
+	// object reachable from `self` (or from a parameter nobody reassigns) stays alive for the whole call: a local that only walks that graph (`cur = cur.next`)
+	// can be a raw pointer instead of a counted handle, and the function needs no keep-alive guard.
+	const std::vector<Stmt *> *progPtr = nullptr;
+	std::set<const FuncStmt *> pureFns;
+	std::set<std::string> pureMethodNames;
+	bool pureDone = false;
+	std::set<std::string> pGlobals;
+	std::map<std::string, std::vector<const FuncStmt *>> pByName;
+	std::function<bool(Expr *, const FuncStmt *)> pExprOk;
+	std::function<bool(const std::vector<Stmt *> &, const FuncStmt *, const std::set<std::string> &)> pBlockOk;
+	static bool isPlainCls(const SType *t) { return t && classOfType(t) && kindOf(t) == K::O; }
+	std::set<std::string> borrowSet; // the locals of the function being emitted that are raw pointers
+	static bool scalarKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::FX; }
+	static bool scalarListKind(K k) { return k == K::LI || k == K::LF || k == K::LB; }
+	void computePure();
+	// ---------------------------------------------------------------------------------------------- escape analysis 1 (docs/longtail.md "Escape analysis 1")
+	// A local `let c := C(args)` that provably never leaves its function lives on the C++ stack (no allocation, no count traffic; the variable is a raw pointer to it).
+	// The rule is syntactic: every mention of `c` is `c.field` (a scalar, string or object field, read or written) or `c.m(...)` where m returns a scalar and lets
+	// `self` escape nowhere (same rule, checked in m's body); `c` is declared once and never rebound; the class has no inheritance, no `__` method but the constructor
+	// (no __destruct__, __copy__, __clone__, __display__...), is not an error class, and the file has no cycle collector. Anything else keeps the heap object.
+	std::set<std::string> stackSet; // the locals of the function being emitted that are stack objects
+	bool escMentions(Expr *e, const std::string &n); // total: an unknown or unwalked node counts as a mention
+	static Expr *escRoot(Expr *e) {
+		while (e && (e->type == ExprType::GET || e->type == ExprType::INDEX)) e = e->type == ExprType::GET ? static_cast<GetExpr *>(e)->object : static_cast<IndexExpr *>(e)->base;
+		return e;
+	}
+	static bool escValueKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::O; }
+	bool escBodyOk(const std::vector<Stmt *> &body, const std::string &n, bool selfMode, const Stmt *decl, std::set<const FuncStmt *> &seen);
+	bool escSelfSafe(const FuncStmt *f, std::set<const FuncStmt *> &seen); // the body lets `self` go nowhere (a cycle of calls is assumed safe: it only adds uses that are checked once)
+	std::set<std::string> stackObjects(FuncStmt *f);
+	bool onlyWalkUses(const std::vector<Stmt *> &body, const std::string &n);
+	std::set<std::string> borrowNames(FuncStmt *f, FnInfo &fi);
+	bool needsKeep(FuncStmt *f);
+	bool hasCalls(FuncStmt *f);
+	void renameModuleVar(ModInfo &m, const std::string n, const std::vector<Stmt *> &fileProg, bool allowImport = false);
+
+	std::set<AssignStmt *> topRebind; // LT3: assignments that stand for a top-level `let` of a name the file already declared
+	bool run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp);
+
+	// __copy__ (ruling 3 of 2026-12-14): a plain binding of an object that something else holds runs the hook. Native: a `let`, a `=` to a variable, a by-value argument of a user function /
+	// method / constructor and the loop variable of `for x in list` (ys::hk_held: always, the source is a variable, a field or an element; ys::hk_fresh: the result of a call, only when
+	// something else holds it, the VM's use_count test). A binding anywhere else (a field or element store, append / insert / extend, `@`, `*args`, a lambda, a comprehension) is refused.
+	// `__ref__` stays refused. A class with the hook is in no hierarchy.
+	std::set<std::string> copyClasses;
+	std::map<const Expr *, int> hookAt; // 1: ys::hk_held, 2: ys::hk_fresh
+	bool hookedT(TypeP t) { const SType *c = t ? classOfType(t) : nullptr; return c && copyClasses.count(c->name); }
+	bool hookMentions(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (copyClasses.count(n)) return true; return false; }
+	// LT-B3: `__ref__` whose every `return` is `self`: `@x` is then the plain reference plus the hook's side effects, which run at each `@x`. The hook is called before the statement
+	// `let r = @x` / `f(@x, pure args)` / `o.m(@x, pure args)` (the only places taken); `@x` anywhere else, or a hook that may return another object, is refused.
+	std::map<Stmt *, std::vector<VarExpr *>> refHookStmts;
+	std::set<Expr *> pendingRefs;
+	bool refGeneral = false; // some `__ref__` may return another object: `let r = @x` then binds a reference to the variable when the hook returned x's object, else to the hook's result (a run-time choice)
+	FuncStmt *refHookOf(const std::string &cls);
+	void checkRefHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);
+	bool dfltDiff(FuncStmt *f, size_t i);
+	void checkHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);
+
+	// __destruct__ (ruling 2 of 2026-12-14, docs/strict-mode-log-rulings.md): the objects are shared_ptr owned like the VM's refcount, so a local dies at its scope end
+	// (reverse declaration order), a returned object in the caller, a reassigned one at the assignment: the same events as the VM. What C++ does differently is
+	// handled by the runtime (survivors at `exit` / the end of the program, newest first: DReg; fields newest first: release_kids) or refused here:
+	// a class in a hierarchy, `self` used as a value, a cycle of holders (the VM collects it later), try/finally, a temporary in the middle of an expression
+	// (the VM destroys it as soon as nothing holds it, C++ at the end of the statement), a destructor that can fail in a file with a catch of Error / Warning.
+	std::string gcT(const std::string &c) { return gcOn ? "(ys::gc_tick(), " + c + ")" : c; } // a new list is an allocation the VM counts toward its next collection
+	std::set<std::string> cycClasses; // holder classes that can reach themselves through their fields (registered with the cycle collector)
+	bool pendOn = false; // pending-warning points: the end of a try body, the end of a function
+	bool gcOn = false; // the file has such a class: loops, functions and constructors poll the collector, list literals and objects tick it
+	std::set<std::string> dtorClasses, holderClasses; // classes with a __destruct__; classes that can hold such an object (directly or through fields)
+	void typeClasses(TypeP t, std::set<std::string> &out, int depth = 0) {
+		if (!t || depth > 12) return;
+		if (t->k == TK::Class) out.insert(t->name);
+		for (TypeP a : t->args) typeClasses(a, out, depth + 1);
+	}
+	bool dtorHolds(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (holderClasses.count(n)) return true; return false; }
+	bool dtorDirect(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (dtorClasses.count(n)) return true; return false; }
+	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);
+	void emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d);
+
+	bool usesLibs = false; // a library with a signature file is imported: its objects are the VM's, their __destruct__ runs through the VM
+	bool libImport(ImportStmt *im) {
+		if (!strictLibrary(im->libName)) return false;
+		usesLibs = true;
+		return true;
+	}
+	void topStmt(Stmt *s);
+	// S25: a call in a top-level initialiser of the main file. The VM runs the top level in order: what the call reaches (by name: every function of that name,
+	// every constructor of a class, every magic method) must already be defined, and every global it names must already be declared (otherwise the VM raises
+	// NameError and the native program would read the zero-initialised global).
+	const std::vector<Stmt *> *mainTop = nullptr;
+	// S25: a function defined in a function body (no capture list): hoisted to a plain function. The VM defines it when the statement runs and only the code of the enclosing
+	// function can call it (probed: another function's call of the name is a NameError), so it must be a direct statement of the body and every call of it must come after
+	// the `define` inside that body.
+	std::set<FuncStmt *> nestedOk;
+	void hoistNested(const std::vector<Stmt *> &program, std::vector<FuncStmt *> &funcs);
+	// S25: a global list of ints / floats that no code of the program ever resizes, reassigns, aliases or passes on: its elements never move, so `return @g[i]` can hand
+	// out a C++ reference (every mention is an index, a length / print / println argument or a method that does not change the list)
+	std::vector<FuncStmt *> rootFuncs;
+	const std::vector<Stmt *> *progRef = nullptr;
+	std::map<std::string, bool> frozenCache;
+	bool globalListFrozen(const std::string &g);
+	bool globalElemRet(const FuncStmt *f, Expr *v);
+	std::set<const CallExpr *> nameErrCalls; // top-level initialiser calls of a function defined later: NameError when run
+	void checkNoCalls(Expr *e, Stmt *at = nullptr);
+	static void usedNames(const std::vector<Stmt *> &body, std::set<std::string> &out); // every variable name a body mentions, nested closures included
+	static std::set<std::string> capRefNames(const std::vector<Stmt *> &body, bool withConst);
+	static std::set<std::string> capWritten(const std::vector<Stmt *> &body) { return capRefNames(body, false); }
+	static bool lamLocal(const std::vector<Stmt *> &body, LambdaExpr *l);
+	// the variables of this body that a closure which may outlive the call holds by reference: they are declared in a heap box
+	std::set<std::string> capBox;
+	std::set<std::string> capBoxScan(const std::vector<Stmt *> &body);
+	bool capBoxParam(const ParamSpec &p) { return capBox.count(p.name) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && !bigT(p.sty) && !(isCellKind(kindOf(p.sty)) && boxedNames.count(p.name)); }
+	bool strPlainWrites(const std::vector<Stmt *> &body, const std::string &n);
+	std::set<std::string> mutatedNames(const std::vector<Stmt *> &body);
+	TypeP kwargsDict(const ParamSpec &p); // `**kw: T` is a dict[str, T] (run-time dict, insertion order of the call's keywords)
+	bool dictScalar(TypeP t) { // dict[int | str, int | float | bool | str]: a table of plain values
+		if (!t || t->k != TK::Dict || t->args.size() != 2 || bigT(t->args[0]) || bigT(t->args[1])) return false;
+		K kk = kindOf(t->args[0]), vk = kindOf(t->args[1]);
+		return (kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S);
+	}
+	TypeP variadicList(const ParamSpec &p) {
+		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
+		K k = kindOf(p.sty);
+		return (k == K::I || k == K::F || k == K::B || k == K::S || (k == K::U && kindOf(tList(p.sty)) == K::G)) ? tList(p.sty) : nullptr; // LT8B: a union of scalars / lists: a list of shared cells
+	}
+	std::set<Expr *> varTuple; // S23: a variadic parameter that is an argument of println / print / typeof: shown as the tuple it is in the VM
+	void variadicGuard(FuncStmt *f, const std::string &name, TypeP lt);
+	std::string paramDecl(const ParamSpec &p, const std::set<std::string> &mut, int line, int col);
+
+	static bool deepScalarList(TypeP t) { // list[str], list[list[int]], ...: shared cells without objects
+		if (!t || t->k != TK::List || t->args.size() != 1) return false;
+		TypeP e = t->args[0];
+		return e && (e->k == TK::Str || e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || deepScalarList(e));
+	}
+	std::set<std::string> intRangeVars; // S21: const range variables whose bounds are all ints (the checker types every element of a range as int; a float range would print floats)
+	bool intRangeExpr(Expr *e);
+	// S22: the checker types a range's elements from its bounds (`range[int]` / `range[float]`); a declared `range` (no element type) is still refused where its elements matter
+	bool rangeKnown(Expr *e) { if (e->type == ExprType::METHOD_CALL && (static_cast<MethodCallExpr *>(e)->method == "reverse" || static_cast<MethodCallExpr *>(e)->method == "copy") && rangeKnown(static_cast<MethodCallExpr *>(e)->object)) return true; /* 8L: a reversed range keeps its bounds' type */ return (e->sty && (e->sty->k == TK::Class || e->sty->k == TK::Bytes)) || (e->sty && e->sty->k == TK::Range && !e->sty->args.empty()) || intRangeExpr(e); }
+	// S24: the copy of a plain function whose parameters in `mask` are reference parameters (for the call sites that write `@` there)
+	std::map<std::pair<const FuncStmt *, unsigned>, FuncStmt *> variantF;
+	std::vector<FuncStmt *> pendingVariants;
+	FnInfo *refVariant(FnInfo &base, unsigned mask, int line, int col);
+	// LT1: the copy of a plain function whose reference parameters in `mask` are bound to a const variable of the caller: reads work, a write raises ConstError
+	std::set<const ParamSpec *> constRefP; // LT1: the reference parameters (of a constVariant copy) bound to a const variable of the caller
+	FnInfo *constVariant(FnInfo &base, unsigned mask, int line, int col);
+	// speed 3b: value-range facts (strict_range.hpp), accumulated over the functions emitted so far (the nodes are unique to their function)
+	rng::Facts rf;
+	bool proofsOn = std::getenv("YS_NO_PROOFS") == nullptr;
+	std::map<const void *, std::string> verFlags; // B8: accesses a counted loop proved inside the list once, before the loop: IndexExpr -> the name of its flag
+	std::map<const FuncStmt *, std::pair<int, long long>> recInfo; // B4: functions whose depth is bounded by a decreasing int parameter: (parameter, lowest value at a self call)
+	std::map<std::string, std::set<size_t>> refPosMap;
+	bool refPosBuilt = false;
+	void computeFacts(FuncStmt *f);
+	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx);
+	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix);
+	// --int-overflow=raise|wrap: both operands are plain native ints (a `bigint` or an operand that can already be a BigInt keeps the generic path)
+	bool intModeOn(const Em &L, const Em &R, TypeP lt, TypeP rt) {
+		return gIntOverflow && L.k == K::I && R.k == K::I && !L.big && !R.big && lt && rt && lt->k == TK::Int && rt->k == TK::Int;
+	}
+	std::vector<std::string> appendsOf(const std::vector<Stmt *> &body);
+	bool cellMode = false; // generics v5 (5a): emitting the `__cell` twin of an instance (it returns the element cell)
+	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
+	void emitFunc(FnInfo &fi) {
+		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
+		if (fi.cellTwin && !cellMode && !fi.cls) { emitFunc0(fi); cellMode = true; try { emitFunc0(fi); } catch (...) { cellMode = false; throw; } cellMode = false; return; }
+		emitFunc0(fi);
+	}
+	void emitFunc0(FnInfo &fi);
+	std::string typeWord(K k, TypeP t = nullptr);
+
+	// ---------------------------------------------------------------------------------------------- statements
+	std::string ind(int n) { return std::string(4 * n, ' '); }
+
+	std::vector<std::pair<const std::vector<Stmt *> *, size_t>> blkPos; // the statement being emitted in each enclosing block
+	struct ScopeMk { std::string name; size_t loopDepth; };
+	std::vector<ScopeMk> smStack; // the ys::tk::ScopeMark objects of the blocks being emitted (task handles live there: an early exit marks them)
+	static bool taskHandleType(TypeP t) { return t && ((t->k == TK::Class && tkName(t->name)) || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Class && tkName(t->args[0]->name))); }
+	void block(const std::vector<Stmt *> &ss, std::string &out, int depth);
+	bool elemRefSafe(const std::string &alias);
+	void scoped(const std::vector<Stmt *> &ss, std::string &out, int depth) {
+		push();
+		block(ss, out, depth);
+		pop();
+	}
+	std::string conv(Em e, K want, const Sink &sk, int line, int col, TypeP wty = nullptr);
+	// LT8B: a list into a union with a list member: a new cell holding a copy (a let, a parameter, a result copy the container), or with `share` the shared cell
+	// of a variable / element (a list literal, append: the VM puts the very object there)
+	std::string unList(Expr *x, TypeP wty, bool share) {
+		for (auto *m : wty->args)
+			if (flatListT(m) && cppT(m) == cppT(x->sty)) return cppT(wty) + "(std::in_place_type<" + altCpp(m) + ">, " + (share ? handle(x, m) : "ys::mkc<" + cppT(m) + ">(" + ex(x).c + ")") + ")";
+		unsup("list of another type into a union", x->line, x->col);
+	}
+	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr);
+
+	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
+	static std::string altCpp(TypeP a) { return tupleAlt(a) ? cppT(a) : flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class ? "ys::op<C_" + a->name + ">" : a->k == TK::BigInt ? "ys::Num" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
+	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
+	static bool jsonPure(Expr *x);
+	Em tagTest(const StrictTest &t, int line, int col);
+	void prepAs(const std::vector<Stmt *> &body);
+	void asLet(LetStmt *l, std::string &out, bool global);
+	LetStmt *letNow = nullptr;
+	void stackLet(LetStmt *l, std::string &out);
+	void letStmt(LetStmt *l, std::string &out, bool global);
+	// `let r = @x` (S16): r is another name of the local variable x (a C++ reference), for a plain variable of the same function that stays alive as long as r
+	// (no `delete`, which strict refuses for names) and is never rebound by `r = @y`. A reference to an element or a field, or to a variable that can die first, is refused.
+	// `let r = @l[i]` of a local list of int / float / bool (S16): r is the element, a C++ reference into the vector. The VM's reference dies when the list shrinks or is
+	// replaced; so every mention of `l` in the function must be one that keeps the vector as it is (an index, println / length, a method that is not in place), and the
+	// function calls no user code (a list that came in by sharing could change under it).
+	// S20: a local scalar list that has `@l[i]` references and statements that shrink or reorder it (the VM kills those references): the statements that
+	// bump the list's generation get `++counter` after them (bumpAfter). The list must be mentioned only as an index base, a print / length argument,
+	// a method receiver, `l += x`, and its initialiser must be a fresh value (so no other code can change it). Else the counter is not made and the
+	// reference falls to the old rule (refused when the list changes).
+	// 8F: the scalar locals of a function that `r = @y` / `r = @b.f` rebinds (targets) and the locals such a statement names (srcs). A function with a lambda or a nested
+	// function gets no entry; a target also used as `@r`, `r += x`, `r++`, a loop variable, a multi-assignment target or a parameter is dropped.
+	struct VRefInfo { std::set<std::string> targets, srcs; };
+	std::map<FuncStmt *, VRefInfo> vrefCache;
+	VRefInfo &vrefInfo(FuncStmt *f);
+	VarInfo *erefOf(Expr *e) {
+		if (!e || e->type != ExprType::VAR) return nullptr;
+		VarInfo *v = find(static_cast<VarExpr *>(e)->name);
+		return v && v->eref ? v : nullptr;
+	}
+	static Expr *refArgVar(CallExpr *c, int i);
+	std::map<Stmt *, std::vector<std::string>> bumpAfter;
+	std::map<Stmt *, std::array<std::string, 4>> rebindHold; // 8D: `l = ...` in a reference loop over l: holds, cur, list, list type
+	std::map<Stmt *, std::string> guardBefore; // 8D: C++ text emitted before a statement (the dead-reference test of a dict reference loop)
+	std::map<Stmt *, std::pair<std::string, std::string>> rebindList; // `l = ...` of a list with references: counter, list
+	std::map<std::string, std::vector<Stmt *>> bumpStmts; // counter name -> the statements that bump it
+	void listBumps(VarInfo &vi, const std::string &ln, std::string &out);
+	void erefCheck(LetStmt *l, const std::string &ln, VarInfo *lv);
+	void elemERef(LetStmt *l, IndexExpr *ix, VarInfo *lv, std::string &out);
+	bool quietBody(const std::vector<Stmt *> &body);
+	bool growSafeBody(const std::vector<Stmt *> &body, const std::string &ln, const std::string &vn, const std::vector<Stmt *> &fbody);
+	bool erefLoopOk(ForEachStmt *f);
+	bool rebindOnlyBody(const std::vector<Stmt *> &body, const std::string &ln, std::set<Stmt *> &out);
+	bool badRefIndex(Expr *e);
+	std::string refIndexRaise(Expr *e) {
+		return "ys::raise(\"TypeError\", \"List index must be an integer\", " + loc(static_cast<OwnershipExpr *>(e)->expr) + ")";
+	}
+	static std::string elemKeyOf(Expr *e);
+	void nestedAlias(LetStmt *l, OwnershipExpr *o, std::string &out);
+	void elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out);
+	bool constRefUsesOk(const std::string &name, K k);
+	void fieldAlias(LetStmt *l, GetExpr *g, std::string &out);
+	void aliasLet(LetStmt *l, std::string &out, bool global);
+	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr);
+	void multiLet(MultiLetStmt *l, std::string &out, bool global);
+	std::string condOf(Expr *e);
+	std::string truthy(const Em &v);
+	void stmt(Stmt *s, std::string &out, int d);
+	void stmt0(Stmt *s, std::string &out, int d);
+	bool hasJump(const std::vector<Stmt *> &ss);
+	void emitJump(char kind, const std::string &I, std::string &out, const std::string &rv, int line, int col);
+	void tryStmt(TryStmt *t, std::string &out, int d);
+	std::set<std::string> errVars;
+	bool isBuiltinErr(const std::string &n) {
+		static const std::set<std::string> names = {"Error", "RuntimeError", "TypeError", "ValueError", "IndexError", "LookupError", "KeyError", "DivisionByZeroError", "MathError",
+			"AssertionError", "RecursionError", "RangeError", "ArgumentError", "EmptyContainerError", "FormatError", "OverflowError", "CastError", "NameError", "NotImplementedError", "InvalidStateError", "MemoryError", "IOError", "ConstError", "OwnershipError"};
+		return names.count(n) > 0 || findErrorType(n) != nullptr;
+	}
+	bool isWarnName(const std::string &n);
+	std::vector<std::string> errLineage(const std::string &n); // the class, its user ancestors, the built-in ones
+	void throwStmt(ThrowStmt *t, std::string &out, int d);
+	std::string incCheck(IncDecExpr *inc, const std::string &I);
+	AssignStmt *incToAssign(IncDecExpr *inc);
+	std::string varAssignExpr(AssignStmt *a);
+	void assign(AssignStmt *a, std::string &out, int d);
+	Em compound(AssignStmt *a, const Em &cur2);
+	void multiAssign(MultiAssignStmt *m, std::string &out, int d);
+	void forStmt(ForStmt *f, std::string &out, int d);
+
+	void forEach(ForEachStmt *f, std::string &out, int d);
+	// ---- LT3 vectors
+	std::set<Expr *> mixedVec;
+	TypeP vecTarget = nullptr;
+	Expr *printArg = nullptr;
+	std::vector<Expr *> *printSiblings = nullptr; // the arguments of the println that printArg is one of
+	std::set<Expr *> forColls; // the collection expressions of the for loops met so far
+	bool isMixed(Expr *x);
+	void noMixed(Expr *x) { if (isMixed(x)) unsup("a vector whose element kinds the checker types differently (mixed ints and floats, empty, a 2D cross product)", x->line, x->col); }
+	bool vecPure(Expr *x); // no call that could change a vector or a variable
+	static char vecChar(TypeP t) { return t && t->k == TK::Vector && t->args[0]->k == TK::Int ? 'I' : 'F'; }
+	std::string vecElemV(const Em &e, char want, int line, int col); // the VM value of an element; want: 'I' / 'F' (the declared element type), 0: as it is
+	Em incObj(IncDecExpr *inc, bool value = false);
+	Em tlLit(TupleExpr *t);
+	std::string tlLetName;
+	bool tlLetOk = false; // 8H: the tuple literal being emitted is the whole value of a `let` (it may share changing list variables)
+	std::vector<std::pair<size_t, std::string>> tlPend;
+	bool tlUsesOk(const std::string &name, const std::string &list, const std::vector<Stmt *> &body);
+	Em tlMutCall(MethodCallExpr *m);
+	Em tlBinary(BinExpr *b);
+	Em vecLit(VectorExpr *v);
+	Em vecCall(CallExpr *c);
+	Em vecBinary(BinExpr *b);
+	Em vecMethod(MethodCallExpr *m, const Em &recv);
+	void vecLoop(ForEachStmt *f, std::string &out, int d);
+	void vecAssign(AssignStmt *a, std::string &out, int d);
+	std::string callUser(CallExpr *c, int line, int col);
+
+	// ---------------------------------------------------------------------------------------------- expressions
+	Expr *retLit = nullptr; // the list literal of the `return` being emitted (8M: a local dict in it dies with the call, so the list may own it)
+	std::map<Expr *, Em> rawEm; // synthetic argument expressions of a run-time `**dict` binding (bindCall): their C++ text is known already
+	Em ex(Expr *e, bool discard = false);
+	Em ex0(Expr *e, bool discard);
+	Em compExpr(CompExpr *c);
+	Em lambdaExpr(LambdaExpr *l);
+	Em methodValue(GetExpr *g);
+	// a tuple literal that is the value of a `return` or of a typed `let`: an int element that outgrows 64 bits makes the VM raise a tuple type mismatch with a text
+	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
+	// S25 (D81 b): an int comprehension whose element can outgrow 64 bits. The VM keeps the BigInt in an untyped list: a typed `let` / `return` of it raises a type mismatch that
+	// names the element types, `println` shows the BigInt. Only those three places are matched (compSinkExpr); anywhere else the comprehension stays refused.
+	bool compFast = false; // Perf 1: compExpr is writing the typed pass of an int comprehension that can overflow
+	bool compPure(CompExpr *c); // no call, lambda, increment or comprehension anywhere in it: evaluating it twice cannot be seen
+	std::string reserveHint(CompExpr *c, const std::string &r);
+	const Expr *compSinkExpr = nullptr;
+	std::string compSinkPre;
+	int compSinkLine = 0, compSinkCol = 0;
+	bool compSinkPrint = false;
+	bool compSinkSum = false, compSumDone = false; // 8L: `sum([int expression that can overflow for ...])`: the list of BigInts is summed on the spot
+	const Expr *tupSinkExpr = nullptr;
+	std::string tupSinkPre;
+	int tupSinkLine = 0, tupSinkCol = 0;
+	std::string vmTypeWord(TypeP t);
+	Em namedFnValue(const std::string &name, Expr *e);
+	Em namedFnValueRaw(const std::string &name, Expr *e);
+	Em callValue(CallExpr *c);
+	Em classCall(CallExpr *c, const Em &fv);
+	int fitOf(FuncStmt *f, const std::vector<Expr *> &args);
+	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
+	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
+	void wrapBody(const std::string &body0, std::string &out, int d) {
+		const std::string body = (gcOn ? ind(d) + "ys::gc_poll();\n" : std::string()) + (gSpawnTicks ? ind(d) + "ys::tk::tick();\n" : std::string()) + body0;
+		if (loops.back().label.empty()) { out += body; return; }
+		out += ind(d) + "{\n" + body + ind(d) + "}\n" + ind(d) + loops.back().label + ": ;\n";
+	}
+	void bodyOf(ForEachStmt *f, std::string &out, int d) {
+		auto it = compBodies.find(f);
+		if (it != compBodies.end()) it->second(out, d);
+		else { std::string b; push(); block(f->body, b, d); pop(); wrapBody(b, out, d); }
+	}
+	void switchStmt(SwitchStmt *sw, std::string &out, int d);
+	static std::string vmTypeName(TypeP t, int line, int col); // the VM's typeName of the value a hook returned
+	int nonStrHookV = -1;
+	bool nonStrHook(); // some class has a __display__ / __to_string__ / __inspect__ that does not return a string: the print site is kept for the VM's TypeError
+	std::string fmtAny(const Em &v, int line, int col);
+	// evaluates v and throws the value away; a BigInt box it holds is freed
+	std::string dropOf(const Em &v) { return v.big ? "ys::drop(" + v.c + ")" : "(void)(" + v.c + ")"; }
+	std::string asI(const Em &v) { return v.big ? v.c : "ys::mk(" + v.c + ")"; }
+	std::string asIntLike(const Em &v) { // an int-like operand (int, bool) as ys::I
+		if (v.k == K::B) return "ys::mk((long long)(" + v.c + "))";
+		return asI(v);
+	}
+	std::string asDouble(const Em &v) {
+		if (v.k == K::F) return v.c;
+		if (v.k == K::B) return "(double)(" + v.c + ")";
+		return v.big ? "ys::tof(" + v.c + ")" : "(double)(" + v.c + ")";
+	}
+	Em binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt);
+	std::shared_ptr<FT> ftOf(const Em &e);
+	// the value of a decimal literal leaf such as `3LL` (0 when the leaf is anything else)
+	static long long litVal(const std::string &l) {
+		if (l.size() < 3 || l.size() > 12 || l.compare(l.size() - 2, 2, "LL") != 0 || l[0] < '1' || l[0] > '9') return 0;
+		for (size_t i = 0; i + 2 < l.size(); i++) if (l[i] < '0' || l[i] > '9') return 0;
+		return std::stoll(l.substr(0, l.size() - 2));
+	}
+	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre); // every leaf into a temporary, left to right
+	std::string ftGen(const FT &f);
+	std::string ftFast(const FT &f);
+	// the operands es (int expressions with a shape) evaluated left to right into native ints with one overflow flag; `fin(fast names, generic code of each)` builds the use of
+	// the values; when the flag is set the generic ys::I code computes it instead (`fin` is then given the generic code twice as many times)
+	// the generic recompute of an expression after an overflow, out of line (A3): its calls and temporaries stay out of the fast path's registers and layout; it only names value temporaries
+	std::string cold(const std::string &gen) { return "([=]() __attribute__((noinline, cold)) { return " + gen + "; })()"; }
+	std::string ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen);
+	std::string ftSink(const Em &e, const std::string &args, bool rawName);
+	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where);
+	bool ftOk(const Em &e) { return e.k == K::I && e.big && e.ft && e.ftc == e.c; }
+	Em binExpr(BinExpr *b);
+	Em fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col);
+	Em fxCall(CallExpr *c, uint8_t k);
+	Em fxMethod(MethodCallExpr *m, Em recv);
+	Em callExpr(CallExpr *c);
+	Em bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int col, const std::string &recv, const std::string &name, K retK);
+	Em nsCall(MethodCallExpr *m);
+	std::string objRef(Expr *x) {
+		if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self" && cur && cur->cls) return "this";
+		return "(" + ex(x).c + ")";
+	}
+	// can the handle x be None at run time (declared `C | None`)? The checker narrows plain variables, and a `f(@x)` call can still clear one
+	// Only a plain name can be narrowed (every other `C | None` access is refused by the checker), and a narrowed name can only become None behind the
+	// checker's back when a call clears it through `@name`, or when it is a global another function resets: those get the guard, the rest do not (speed).
+	std::set<std::string> refNames; // the names the current function passes as `@name`
+	std::set<std::string> trackedOwners; // 8G: classes whose fields may be missing (an ancestor of a class whose constructor skips super().__construct__)
+	bool trackedF(TypeP ty, const std::string &fname);
+	bool trackedName(const std::string &fname) {
+		for (auto &o : trackedOwners) for (LetStmt *l : allFields(classes[o])) if (l->name == "self." + fname) return true;
+		return false;
+	}
+	std::set<std::string> copyNone; // classes whose __copy__ returns None: a variable bound with the hook is null
+	bool mayBeNull(Expr *x);
+	std::string guardObj(Expr *x, char kind, const std::string &name, int line, int col);
+	struct Guard { bool on = false; std::string name; int line = 0, col = 0; } guard; // set by methodCall for the next bindCall
+	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
+	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
+	Em methodCall(MethodCallExpr *m);
+	bool spawnLam = false; // the lambda being emitted is the body of a `spawn<<..>>`: its captures are copies (a handle is shared)
+	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case
+	bool concCallEmit(CallExpr *c, Em &out);
+	bool concMethodEmit(MethodCallExpr *m, Em &out);
+	bool spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int line, int col, const std::string &L, const std::string &spawnTail, Em &out);
+	bool concStaticEmit(MethodCallExpr *m, Em &out);
+	bool concGetEmit(GetExpr *g, Em &out);
+	bool concLetEmit(LetStmt *l, std::string &out, bool global);
+	Em indexExpr(IndexExpr *ix);
+	std::string handle(Expr *x, TypeP et);
+	bool isPlace(Expr *x);
+	std::string vOf(const Em &v, int line, int col);
+	Em fromV(const std::string &v, TypeP t, int line, int col);
+	std::string loc(Expr *e) { return std::to_string(e->line) + ", " + std::to_string(e->col); }
+	Em libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
+	Em libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
+	// FFI (docs/ffi.md): `extern` functions are direct calls through function pointers that are resolved when the program starts (src/transpiler/ffi_emit.inc)
+	std::set<uint64_t> ffiDeclared;
+	void ffiPrepare(const std::vector<Stmt *> &prog);
+	void ffiTop(LetStmt *l);
+	std::string ffiBody(FuncStmt *f);
+};
+
+// helpers defined after the class in the original file, used from more than one translation unit
+bool plainConstLit(Expr *e);
+std::string hoistStatic(const std::string &c);
+bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const std::set<Stmt *> *skip = nullptr);
+bool readOnlyBody(const std::vector<Stmt *> &body);
+size_t skipLit(const std::string &s, size_t i);
+std::string lowerStmtExprs(const std::string &s);
+std::string prettyCpp(const std::string &s);
+std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val);
+std::string ffiCType(const ffi::Type &t);
+bool ffiNative(const ffi::Sig &s, std::string &why);
+
+} // namespace ysemit

@@ -1,0 +1,499 @@
+// Kinds and C++ type names of the strict emitter: kindOf, cppT, literal and string helpers, constant folding, shared globals.
+// Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
+#include "strict_emit_internal.hpp"
+
+namespace ysemit {
+
+
+[[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
+
+std::map<std::string, K> gEnumKind;
+
+std::set<std::string> gUserClasses;
+
+std::set<std::string> gHashCls;
+
+std::map<std::string, std::vector<std::string>> gClassParents;
+
+bool classRelated(const std::string &a, const std::string &b) { // one descends from the other (or they are the same class)
+	std::function<bool(const std::string &, const std::string &, int)> up = [&](const std::string &x, const std::string &y, int d) {
+		if (x == y) return true;
+		auto it = gClassParents.find(x);
+		if (it == gClassParents.end() || d > 50) return false;
+		for (auto &p : it->second) if (up(p, y, d + 1)) return true;
+		return false;
+	};
+	return up(a, b, 0) || up(b, a, 0);
+}
+
+const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or `C | None`
+	if (!t) return nullptr;
+	if (t->k == TK::Class && gUserClasses.count(t->name)) return t;
+	if (t->k == TK::Union && t->args.size() == 2) {
+		const SType *c = nullptr;
+		bool none = false;
+		for (auto *a : t->args) {
+			if (a->k == TK::None) none = true;
+			else if (a->k == TK::Class && gUserClasses.count(a->name)) c = a;
+		}
+		if (none && c) return c;
+	}
+	return nullptr;
+}
+
+bool libClassType(TypeP t) { return t && t->k == TK::Class && t->name.find('.') != std::string::npos && strictOpaqueClass(t->name); }
+
+uint8_t fxK(TypeP t) { return t && t->k == TK::Fixed ? fwFromName(t->name) : (uint8_t)FW_NONE; }
+
+std::string fxCpp(uint8_t k) {
+	switch (k) {
+	case FW_I8: return "int8_t"; case FW_I16: return "int16_t"; case FW_I32: return "int32_t"; case FW_I64: return "long long";
+	case FW_U8: return "uint8_t"; case FW_U16: return "uint16_t"; case FW_U32: return "uint32_t"; case FW_U64: return "unsigned long long";
+	case FW_F32: return "float"; case FW_F64: return "double";
+	case FW_PTR: return "ys::fx::Ptr";
+	default: return "?";
+	}
+}
+
+bool builtinErrType(const std::string &n) {
+	if (gUserClasses.count(n) || n == "Warning") return false;
+	for (const ErrorTypeInfo *e = findErrorType(n); e; e = e->parent[0] ? findErrorType(e->parent) : nullptr) {
+		if (std::string(e->name) == "Warning") return false;
+		if (std::string(e->name) == "Error") return true;
+	}
+	return false;
+}
+
+bool dictCell(TypeP vt) {
+	if (vt && vt->k == TK::Dict && vt->args.size() == 2) { // LT-B5: a dict of dicts: the inner dict (int / str keys, scalar values) is a shared cell too
+		TK k = vt->args[0]->k, v = vt->args[1]->k;
+		if (!(k == TK::Int || k == TK::Str)) return false;
+		if (v == TK::List && vt->args[1]->args.size() == 1) { TK e = vt->args[1]->args[0]->k; return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str; } // inner lists: the inner dict holds list cells too
+		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str;
+	}
+	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
+	TK e = vt->args[0]->k;
+	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
+}
+
+bool flatListT(TypeP a) { // (8M: also a dict[str, scalar] member)
+	if (a && a->k == TK::Dict && a->args.size() == 2 && a->args[0]->k == TK::Str) return a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str;
+	return a && a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool);
+} // LT8B: a list member of a union is a shared cell (ys::Cp) in the variant
+
+bool tupleAlt(TypeP a) { return a && a->k == TK::Tuple && !a->flex && !a->args.empty() && kindOf(a) == K::T; } // LT8E: a tuple member of a union is the std::tuple itself (a tuple is immutable: no cell)
+
+bool isScalarUnion(TypeP t) { // int, float, bool, str, flat lists, tuples and None only, two or more of them (a std::variant, S17)
+	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
+	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None || a->k == TK::BigInt || flatListT(a) || tupleAlt(a))) return false; // 8L: a bigint member is a ys::Num alternative
+	return true;
+}
+
+bool isClassUnion(TypeP t) { // two or more user classes that are unrelated to each other, and maybe None (a std::variant of handles, S18); LT8K: or one class and scalars (int, float, bool, str)
+	if (!t || t->k != TK::Union) return false;
+	std::vector<TypeP> cs;
+	int scal = 0;
+	for (auto *a : t->args) {
+		if (a->k == TK::None) continue;
+		if (a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str) { scal++; continue; }
+		if (!(a->k == TK::Class && gUserClasses.count(a->name))) return false;
+		cs.push_back(a);
+	}
+	if (cs.empty() || (cs.size() < 2 && !scal)) return false;
+	for (size_t i = 0; i < cs.size(); i++) for (size_t j = i + 1; j < cs.size(); j++) if (classRelated(cs[i]->name, cs[j]->name)) return false;
+	return true;
+}
+
+bool isIntBig(TypeP t) { return t && t->k == TK::Union && t->args.size() == 2 && ((t->args[0]->k == TK::Int && t->args[1]->k == TK::BigInt) || (t->args[0]->k == TK::BigInt && t->args[1]->k == TK::Int)); } // LT8B: `int | bigint` holds what a bigint holds
+
+bool bigT(TypeP t) { return t && (t->k == TK::BigInt || isIntBig(t)); }
+
+bool hasMember(TypeP t, TK k) { if (!t) return false; if (t->k == k) return true; if (t->k == TK::Union) for (auto *a : t->args) if (a->k == k) return true; return false; }
+
+bool isNumUnion(TypeP t) { return t && t->k == TK::Union && t->args.size() == 2 && ((t->args[0]->k == TK::Int && t->args[1]->k == TK::Float) || (t->args[0]->k == TK::Float && t->args[1]->k == TK::Int)); }
+
+TypeP optInner(TypeP t) {
+	if (!t || t->k != TK::Union || t->args.size() != 2) return nullptr;
+	TypeP x = nullptr;
+	bool none = false;
+	for (auto *a : t->args) {
+		if (a->k == TK::None) none = true;
+		else x = a;
+	}
+	if (!none || !x) return nullptr;
+	K k = kindOf(x);
+	return (x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str || k == K::FX || (x->k == TK::Enum && (k == K::I || k == K::S))) ? x : nullptr;
+}
+
+bool isWideUnion(TypeP t) {
+	if (!t || t->k != TK::Union) return false;
+	bool big = false, fx = false;
+	for (auto *a : t->args) {
+		if (a->k == TK::BigInt) big = true;
+		else if (a->k == TK::Fixed && fxK(a) != FW_NONE && !fwIsFloat(fxK(a))) fx = true;
+		else return false;
+	}
+	return big && fx;
+}
+
+bool isFxUnion(TypeP t) { // two or more fixed-width kinds, maybe None: held as the VM's own value, stores go through its enforceType
+	if (!t || t->k != TK::Union) return false;
+	int n = 0;
+	for (auto *a : t->args) {
+		if (a->k == TK::Fixed && fxK(a) != FW_NONE) n++;
+		else if (a->k != TK::None) return false;
+	}
+	return n >= 2;
+}
+
+bool keyUnion(TypeP t) { // 8L: a dict key of several scalar kinds (int, float, bool, str, tuples of ints / strings): a std::variant, equal only within one alternative like the VM's keys
+	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
+	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Tuple && !a->flex && !a->args.empty() && [&] { for (auto *x : a->args) if (!(x->k == TK::Int || x->k == TK::Str)) return false; return true; }()))) return false;
+	return true;
+}
+
+bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set element (std::tuple: hashed and compared by every element)
+	if (!t || t->k != TK::Tuple || t->flex || t->args.empty()) return false;
+	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Str)) return false;
+	return true;
+}
+
+bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && libClassType(t->args[0]); } // list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
+
+bool jsonT(TypeP t) { return t && (t->k == TK::Json || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Dict && jsonT(t->args[1])) || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Json) || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Json)); }
+
+bool gUsesConc = false;
+
+K kindOf(TypeP t) {
+	if (!t) return K::X;
+	if (isWideUnion(t) || isFxUnion(t) || libList(t) || jsonT(t)) return K::RG;
+	if (isIntBig(t)) return K::I;
+	switch (t->k) {
+	case TK::Int: return K::I;
+	case TK::BigInt: return K::I; // an expression of type bigint is an int that may hold a BigInt; its PLACES (variables, parameters, results) are held as ys::I / ys::IOwn (bigT)
+	case TK::Float: return K::F;
+	case TK::Fixed: return fxK(t) != FW_NONE ? K::FX : K::X;
+	case TK::Bool: return K::B;
+	case TK::Str: return K::S;
+	case TK::None: return K::N;
+	case TK::Class: if (tkName(t->name) || t->name == "channel" || t->name == "mutex" || t->name == "rwlock" || t->name == "atomic" || t->name == "selecth") return concHandleOk(t) ? K::HD : K::X;
+		return t->name == "file" || t->name == "serial" || t->name == "outstream" || t->name == "instream" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Union: if ([&] { // 8L: `file | str` (a library fallback result): the VM's own value, held as a ys::V
+			bool ok = t->args.size() >= 2, anyFile = false;
+			for (auto *a : t->args) { if (a->k == TK::Class && a->name == "file") anyFile = true; else if (!(a->k == TK::Str || a->k == TK::None)) ok = false; }
+			return ok && anyFile;
+		}()) return K::RG;
+		if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
+		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
+	case TK::Slice: return K::RG; // `x[a:b:c]` handed to `__at__(s: slice)`: the VM's own slice object
+	case TK::Pair: return K::RG; // `pair(keys, values)`: the VM's own opaque object, held as a ys::V
+	case TK::Any: return t->name == "sized" ? K::RG : K::X; // `let f = length`: the parameter is any sized value, held as the VM's own value
+	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
+	case TK::Func: {
+		if (!t->ret || bigT(t->ret)) return K::X;
+		for (auto *a : t->args) if (bigT(a)) return K::X;
+		K r = kindOf(t->ret);
+		if (r == K::X || r == K::NL || r == K::VC || r == K::TL) return K::X;
+		for (auto *a : t->args) { K ak = kindOf(a); if (ak == K::X || ak == K::N || ak == K::NL || ak == K::ER || ak == K::VC || ak == K::TL) return K::X; }
+		return K::FN;
+	}
+	case TK::Vector: return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float) ? K::VC : K::X;
+	case TK::ClassObj: return t->name.empty() || gUserClasses.count(t->name) ? K::CL : K::X; /* 8D: a bare `class` too */ // LT8A: `class[T]` / a class name as a value (ys::Cls, a pointer to the class's ys::ClassId)
+	case TK::Bytes: return K::RG; // the VM's own BytesObject held as a ys::V; every operation on it goes through the VM, and nothing that changes one is emitted (docs/bytes-type.md)
+	case TK::Range: return K::RG; // S21: a range value is the VM's own RangeObject, held as a ys::V; every operation on it goes through the VM
+	case TK::Set:
+		if (t->args.size() == 1 && t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) return K::SE; // 8J: a set of objects (ys::OKey)
+		if (t->args.size() == 1 && t->args[0]->k == TK::List && t->args[0]->args.size() == 1 && (t->args[0]->args[0]->k == TK::Int || t->args[0]->args[0]->k == TK::Float || t->args[0]->args[0]->k == TK::Bool)) return K::SE; // a set of lists of scalars: elements are copies, hashed by content
+		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || tupKey(t->args[0])) ? K::SE : K::X;
+	case TK::Tuple: {
+		if (!t->flex && !t->args.empty()) { // 8J: scalars and objects, at least one object (ys::OT: its members die front to back)
+			bool objs = false, ok = true;
+			for (auto *a : t->args) {
+				if (a->k == TK::Class && a->name != "object" && classOfType(a)) objs = true;
+				else if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) ok = false;
+			}
+			if (objs && ok) return K::TO;
+		}
+		if (!t->flex && !t->args.empty()) { // LT3: scalars and lists of scalars, at least one list
+			bool lists = false, ok = true;
+			for (auto *a : t->args) {
+				if (a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool)) lists = true;
+				else if (a->k == TK::Dict && a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && (a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str)) lists = true; // 8L: a dict of scalars (a fresh one) next to a list
+				else if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) ok = false;
+			}
+			if (lists && ok) return K::TL;
+		}
+		if (t->flex) return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool || t->args[0]->k == TK::Str || (t->args[0]->k == TK::Tuple && (kindOf(t->args[0]) == K::RG || kindOf(t->args[0]) == K::T))) ? K::RG : K::X; // a tuple of any length of scalars: the VM's own tuple held as a ys::V (like a range). // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
+		for (auto *a : t->args)
+			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || kindOf(a) == K::FX || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
+		return K::T;
+	}
+	case TK::Dict:
+		{
+			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
+			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0]) || tupKey(t->args[0]) || (t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) || keyUnion(t->args[0])) &&
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || (t->args[1]->k == TK::Func && kindOf(t->args[1]) == K::FN) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Class && classOfType(t->args[1])) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL))) return K::D; // (a dict of objects: the values are handles)
+		}
+		return K::X;
+	case TK::List:
+		if (t->args.size() == 1) {
+			if (t->args[0]->k == TK::None) return K::RG; // 8L: a list of None (a map whose function returns nothing): the VM's own list, held as a ys::V
+			if (t->args[0]->k == TK::Fixed) { uint8_t fk = fxK(t->args[0]); return fk == FW_NONE ? K::X : K::LX; } // (int64 / float64 elements are ys::fx::I64 / F64: a vector<long long> / vector<double> is the plain int / float list type)
+			if (classOfType(t->args[0])) return K::LO;
+			if (t->args[0]->k == TK::Class && kindOf(t->args[0]) == K::HD) return K::G; // a list of tasks / channels: shared cells of handles
+			if (t->args[0]->k == TK::Enum) { K e = kindOf(t->args[0]); return e == K::I ? K::LI : e == K::S ? K::G : K::X; }
+			if (t->args[0]->k == TK::Int) return K::LI;
+			if (t->args[0]->k == TK::Float) return K::LF;
+			if (t->args[0]->k == TK::Bool) return K::LB;
+			if (t->args[0]->k == TK::Str) return K::G;
+			if (t->args[0]->k == TK::ClassObj && kindOf(t->args[0]) == K::CL) return K::G; // 8D: a class value in a list: an immutable cell of a ys::Cls
+			if (t->args[0]->k == TK::Func && kindOf(t->args[0]) == K::FN) return K::G; // a closure in a list: the element is a shared cell holding the std::function
+			if (isClassUnion(t->args[0])) return K::G; // LT8K: a list of a union of objects: shared cells of a variant of handles
+			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || bigT(t->args[0])) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
+			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
+			if (t->args[0]->k == TK::List) {
+				K e = kindOf(t->args[0]);
+				if (e == K::LI || e == K::LF || e == K::LB || e == K::G || e == K::LO) return K::G;
+			}
+		}
+		return K::X;
+	default: return K::X;
+	}
+}
+
+bool isList(K k) { return k == K::LI || k == K::LF || k == K::LB; } // flat lists of scalars
+
+bool isCellKind(K k) { return k == K::S || k == K::LX || k == K::LI || k == K::LF || k == K::LB || k == K::G; } // objects the VM shares when they are put in a list
+
+bool holdsObj(const TypeP &t) {
+	if (!t) return false;
+	if (t->k == TK::Class) return true;
+	for (auto &a : t->args) if (holdsObj(a)) return true;
+	return false;
+}
+
+bool objKey(TypeP t) { return t && t->k == TK::Class && gHashCls.count(t->name); }
+
+std::string cppKey(TypeP t) { return objKey(t) ? "ys::OKey<C_" + t->name + ">" : cppT(t); } // 8J: the element of a set / key of a dict
+
+bool objKeyed(TypeP t) { return t && ((t->k == TK::Set && t->args.size() == 1 && objKey(t->args[0])) || (t->k == TK::Dict && t->args.size() == 2 && objKey(t->args[0]))); }
+
+std::string cppT(TypeP t) {
+	switch (kindOf(t)) {
+	case K::P: return "std::optional<" + cppT(optInner(t)) + ">";
+	case K::D: return "ys::Dict<" + cppKey(t->args[0]) + ", " + (dictCell(t->args[1]) ? "ys::Cp<" + cppT(t->args[1]) + ">" : cppT(t->args[1])) + ">";
+	case K::SE: return "ys::Set<" + cppKey(t->args[0]) + ">";
+	case K::TO: {
+		std::string r = "ys::OT<";
+		for (size_t i = 0; i < t->args.size(); i++) r += (i ? ", " : "") + cppT(t->args[i]);
+		return r + ">";
+	}
+	case K::T: {
+		std::string r = "std::tuple<";
+		for (size_t i = 0; i < t->args.size(); i++) r += (i ? ", " : "") + cppT(t->args[i]);
+		return r + ">";
+	}
+	case K::FX: return fxCpp(fxK(t));
+	case K::HD: return concCppT(t);
+	case K::LX: return "std::vector<ys::fx::Elem<" + fxCpp(fxK(t->args[0])) + ">>";
+	case K::NM: return "ys::Num";
+	case K::ER: return "ys::Error";
+	case K::CL: return "ys::Cls";
+	case K::RG: return t && t->k == TK::Bytes ? "ys::Bytes" : "ys::V";
+	case K::VC: return "ys::Vec";
+	case K::TL: return "ys::V";
+	case K::U: { // one std::variant per union: the alternatives in the checker's fixed order (int | str and str | int are one type), None = std::monostate
+		std::string r = "std::variant<";
+		for (size_t i = 0; i < t->args.size(); i++) {
+			TK a = t->args[i]->k;
+			r += (i ? ", " : "") + (tupleAlt(t->args[i]) ? cppT(t->args[i]) : flatListT(t->args[i]) ? "ys::Cp<" + cppT(t->args[i]) + ">" : a == TK::Class ? "ys::op<C_" + t->args[i]->name + ">" : a == TK::BigInt ? std::string("ys::Num") : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
+		}
+		return r + ">";
+	}
+	case K::FN: {
+		std::string r = "ys::Fn<" + (kindOf(t->ret) == K::N ? std::string("void") : cppT(t->ret)) + "(";
+		for (size_t i = 0; i < t->args.size(); i++) {
+			K ak = kindOf(t->args[i]);
+			r += (i ? ", " : "") + (ak == K::I || ak == K::F || ak == K::B ? cppT(t->args[i]) : "const " + cppT(t->args[i]) + " &");
+		}
+		return r + ")>";
+	}
+	case K::O: return t && t->k == TK::Class && t->name == "object" ? "ys::op<ys::Obj>" : "ys::op<C_" + classOfType(t)->name + ">"; // `object()`: any instance, held as the common base handle
+	case K::LO: return "ys::Lst<ys::op<C_" + classOfType(t->args[0])->name + ">>";
+	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
+	case K::F: return "double";
+	case K::B: return "bool";
+	case K::S: return "std::string";
+	case K::LI: return "std::vector<long long>";
+	case K::LF: return "std::vector<double>";
+	case K::LB: return "std::vector<ys::B8>";
+	case K::G: return (holdsObj(t->args[0]) ? "ys::Lst<ys::Cp<" : "std::vector<ys::Cp<") + cppT(t->args[0]) + ">>";
+	default: return "?";
+	}
+}
+
+bool tkName(const std::string &n) { return n == "task" || n == "thread"; } // `Thread[R]` is a task handle too
+
+bool gDetachedSpawn = false;
+
+bool gSpawnTicks = false;
+
+bool mtUnsafeCode(const std::string &cpp) {
+	static const std::set<std::string> bad = {"V", "Dict", "Set", "Un", "Num", "Vec", "Bytes", "DReg", "CReg", "IOwn", "I", "IT", "Big", "Memo", "input", "run_exit_destructors", "gc_poll", "gc_tick", "ErrObj", "ffi_rt", "exit_program"};
+	for (size_t i = cpp.find("ys::"); i != std::string::npos; i = cpp.find("ys::", i + 4)) {
+		size_t j = i + 4;
+		while (j < cpp.size() && (std::isalnum((unsigned char)cpp[j]) || cpp[j] == '_')) j++;
+		std::string id = cpp.substr(i + 4, j - i - 4);
+		if (bad.count(id) || id.rfind("slow_", 0) == 0 || id.rfind("big_", 0) == 0) return true;
+	}
+	return false;
+}
+
+std::string gTaskFlags;
+
+std::string concElem(TypeP t, bool allowNone) {
+	if (!t) return "";
+	if (t->k == TK::None) return allowNone ? "ys::tk::Unit" : "";
+	if (bigT(t)) return "";
+	switch (kindOf(t)) {
+	case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: case K::FX: return cppT(t);
+	default: return "";
+	}
+}
+
+bool concHeldKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::FX || k == K::HD; }
+
+bool concCopiedKind(K k) { return concHeldKind(k) || k == K::G; } // what a task gets as its own copy (a list of lists / strings is deep-copied)
+
+bool concHandleOk(TypeP t) {
+	if (!kNativeTasks) return false;
+	if (t->name == "selecth") return true;
+	if (tkName(t->name) && (t->args.empty() || t->args[0]->k == TK::Any)) return true; // a bare `Task`: ys::tk::TaskH
+	if (t->args.size() != 1) return false;
+	TypeP a = t->args[0];
+	if (tkName(t->name)) return !concElem(a, true).empty();
+	if (t->name == "atomic") return a->k == TK::Bool || (a->k == TK::Int && !bigT(a)) || (a->k == TK::Fixed && kindOf(a) == K::FX && cppT(a) != "float" && cppT(a) != "double");
+	return !concElem(a, false).empty();
+}
+
+std::string concCppT(TypeP t) {
+	gUsesConc = true;
+	if (t->name == "selecth") return "ys::tk::Select";
+	if (tkName(t->name) && (t->args.empty() || t->args[0]->k == TK::Any)) return "ys::tk::TaskH";
+	std::string e = concElem(t->args[0], tkName(t->name));
+	const char *n = tkName(t->name) ? "Task" : t->name == "channel" ? "Channel" : t->name == "mutex" ? "Mutex" : t->name == "rwlock" ? "RwLock" : "Atomic";
+	return std::string("ys::tk::") + n + "<" + (t->name == "atomic" ? cppT(t->args[0]) : e) + ">";
+}
+
+const char *cppOf(K k) {
+	switch (k) {
+	case K::I: return "long long";
+	case K::F: return "double";
+	case K::B: return "bool";
+	case K::S: return "std::string";
+	case K::N: return "void";
+	case K::LI: return "std::vector<long long>";
+	case K::LF: return "std::vector<double>";
+	case K::LB: return "std::vector<ys::B8>";
+	case K::FX: case K::LX: unsup("internal: a fixed-width kind reached a code path that has no C++ type for it", 0, 0); // (the type needs the static type: cppT)
+	default: return "?";
+	}
+}
+
+K elemOf(K k) { return k == K::LI ? K::I : k == K::LF ? K::F : K::B; }
+
+const char *elemCpp(K k) { return k == K::LI ? "long long" : k == K::LF ? "double" : "ys::B8"; }
+
+std::map<std::string, std::string> gMonoDisplay;
+
+std::string dn(const std::string &s) {
+	auto it = gMonoDisplay.find(s);
+	if (it != gMonoDisplay.end()) return it->second;
+	size_t dot = s.find('.');
+	if (dot != std::string::npos) {
+		auto j = gMonoDisplay.find(s.substr(0, dot));
+		if (j != gMonoDisplay.end()) return j->second + s.substr(dot);
+	}
+	return s;
+}
+
+std::string quote(const std::string &s) {
+	std::string r = "\"";
+	char buf[8];
+	for (unsigned char c : s) {
+		if (c == '"' || c == '\\') { r += '\\'; r += (char)c; }
+		else if (c == '\n') r += "\\n";
+		else if (c == '\r') r += "\\r";
+		else if (c == '\t') r += "\\t";
+		else if (c < 32 || c >= 127 || c == '?') { snprintf(buf, sizeof buf, "\\%03o", c); r += buf; }
+		else r += (char)c;
+	}
+	return r + "\"";
+}
+
+std::string strLit(const std::string &s) { return "std::string(" + quote(s) + ", " + std::to_string(s.size()) + ")"; }
+
+bool asStrLit(const std::string &c, std::string &q, size_t &n) {
+	static const char pre[] = "std::string(\"";
+	if (c.compare(0, sizeof pre - 1, pre) != 0) return false;
+	size_t i = sizeof pre - 1;
+	while (i < c.size() && c[i] != '"') i += c[i] == '\\' ? 2 : 1;
+	if (i >= c.size()) return false;
+	q = c.substr(sizeof pre - 2, i + 1 - (sizeof pre - 2));
+	std::string rest = c.substr(i + 1);
+	if (rest.size() < 4 || rest.compare(0, 2, ", ") != 0 || rest.back() != ')') return false;
+	std::string d = rest.substr(2, rest.size() - 3);
+	if (d.empty() || d.find_first_not_of("0123456789") != std::string::npos) return false;
+	n = std::stoul(d);
+	return true;
+}
+
+std::string strAppend(const std::string &place, const std::string &text) {
+	std::string q; size_t n;
+	if (asStrLit(text, q, n)) return place + ".append(" + q + ", " + std::to_string(n) + ")";
+	return place + " += " + text;
+}
+
+bool foldConst(Expr *e, Value &out) {
+	try {
+		switch (e->type) {
+		case ExprType::NUMBER: {
+			auto *n = static_cast<NumberExpr *>(e);
+			if (n->isFloat) { out = Value::Float(n->val); return true; }
+			std::string raw;
+			for (char ch : n->raw) if (ch != '_') raw += ch;
+			if (raw.empty()) { out = Value::Int((long long)n->val); return true; }
+			errno = 0;
+			char *end = nullptr;
+			long long v = strtoll(raw.c_str(), &end, 0);
+			if (errno != 0 || (end && *end)) return false;
+			out = Value::Int(v);
+			return true;
+		}
+		case ExprType::BINARY: {
+			auto *b = static_cast<BinExpr *>(e);
+			if (!b->left) return false;
+			switch (b->op) {
+			case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::SLASH: case TokenType::FLOOR_DIV: case TokenType::MOD:
+			case TokenType::POW: break;
+			default: return false;
+			}
+			Value l, r;
+			if (!foldConst(b->left, l) || !foldConst(b->right, r)) return false;
+			if (b->unary && b->op == TokenType::MINUS && r.type == ValueType::FLOAT) { out = Value::Float(-r.fVal); return true; } // IEEE negation: -0.0 stays -0.0
+			out = EvaluateConstBinary(b->op, l, r);
+			return true;
+		}
+		default: return false;
+		}
+	} catch (...) {
+		return false;
+	}
+}
+
+std::string intLit(long long v) {
+	if (v == INT64_MIN) return "(-9223372036854775807LL - 1)";
+	return v < 0 ? "(" + std::to_string(v) + "LL)" : std::to_string(v) + "LL";
+}
+
+} // namespace ysemit

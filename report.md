@@ -2554,3 +2554,21 @@ Native runtime, `tests/native_rt/bench.sh` (1 worker against 12 workers, best of
 ### Book places
 
 Chapter 17: detached tasks; the sentences that say there is one worker; native placement (a child starts on its parent's worker; parallel `Task.map/fold` for capture-free lambdas); W0049 next to `Task.each/map/fold`; Windows native tasks (experimental). Chapter 14.12 (Socket): tasks, read_line, TLS, SocketError. The W-code table appendix (W0049).
+
+## strict_emit split (D182)
+
+`src/transpiler/strict_emit.cpp` (13,190 lines) is now eight translation units plus one private header, all built into `ylang_core`. Code moved verbatim; the only edits are signatures (in-class member bodies of 6 lines or more became `Emitter::name` definitions, with the declaration left in the class), `static` / anonymous-namespace dropped on helpers shared between files, and everything lives in `namespace ysemit`. The emitted C++ is byte-identical (5,808 `--emit-cpp` runs compared, 0 differences).
+
+| File | Holds |
+|---|---|
+| `strict_emit_internal.hpp` | `Unsup`, kind enum `K`, `Em`/`Sink`/`VarInfo`/`FnInfo`/`CInfo`, shared declarations, the `Emitter` class (data members, nested types, small inline members, declarations) |
+| `strict_emit_types.cpp` | `kindOf`, `cppT`, union / list predicates, literal and string helpers, `foldConst`, shared globals |
+| `strict_emit_analysis.cpp` | module loading, scopes, purity / escape / ownership / ref analyses, class collection, `prepFn` |
+| `strict_emit_program.cpp` | `run`, hook and destructor checks, `emitClass`, `topStmt`, captures, parameters, `emitFunc`, `lowerStmtExprs` / `prettyCpp`, `strictEmitCpp` |
+| `strict_emit_let.cpp` | `conv`, `let` and the alias forms, `multiLet`, `as` |
+| `strict_emit_stmt.cpp` | `stmt0`, try / throw, assignment, for / switch, `forEach` |
+| `strict_emit_expr.cpp` | `ex0`, indexing, binary operators, fixed-width arithmetic, tuples, vectors |
+| `strict_emit_calls.cpp` | comprehensions, `bindCall`, class / function / lambda values, `libCall` + `typedLibs`, `callExpr`, `methodCall` |
+| `strict_emit_conc.cpp` | native tasks (spawn, channels, locks) and FFI extern blocks |
+
+Docs that name `strict_emit.cpp` (the design logs `docs/strict-mode-log-*.md`, `docs/closures.md`, `docs/macros.md`, `docs/native-refs.md`, ...) still say the old file name; none give line numbers, so they are left as history.
