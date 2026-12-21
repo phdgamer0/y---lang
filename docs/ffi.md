@@ -80,6 +80,13 @@ bool, ptr and str (str only as a parameter). An error raised in a callback canno
 returns. A callback called from a thread other than the one that made the foreign call prints `FFIError: the callback ... was called from a thread that does not own the
 interpreter` and aborts the process.
 
+### Threads and pinned handles
+
+`Thread.start` threads and FFI (docs/concurrency.md). Native programs: the tasks of a program that calls C run on one worker (a library is not known to be thread safe), a `Thread.start` thread is an OS thread of its own, so a blocking C call in it does not stop the rest.
+In the VM, an `extern` block that runs inside a `Thread.start` thread (or inside a task that thread spawned) *opens its library there*: the functions it declares are pinned to that thread, and a call from any other thread raises `ThreadAffinityError` (a child of `FFIError`: `catch FFIError` sees it, `ymm explain ThreadAffinityError`).
+A declaration that was also bound outside a thread (a top-level block, the main program) is not pinned. Two threads that run the same function each open their own copy. Natively the check cannot fire: `extern` blocks are top level and are bound at program start (a block inside a function is refused by the native backend), so no native handle belongs to a thread.
+`tests/ffi/dyn_thread_affinity`.
+
 ### errno
 
 `-> int32 errno` captures `errno` (Windows: `GetLastError()`) right after the call; read it with `Ffi.errno()` and `Ffi.strerror(n)`.

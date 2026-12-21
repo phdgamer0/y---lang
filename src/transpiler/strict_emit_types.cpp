@@ -163,6 +163,7 @@ bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && l
 bool jsonT(TypeP t) { return t && (t->k == TK::Json || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Dict && jsonT(t->args[1])) || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Json) || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Json)); }
 
 bool gUsesConc = false;
+bool gUsesThreads = false; // `Thread.start` appears: the runtime may give such a thread an OS thread of its own (docs/concurrency-workers.md, "OS threads")
 
 K kindOf(TypeP t) {
 	if (!t) return K::X;
@@ -339,7 +340,7 @@ bool gDetachedSpawn = false;
 bool gSpawnTicks = false;
 
 bool mtUnsafeCode(const std::string &cpp) {
-	static const std::set<std::string> bad = {"V", "Dict", "Set", "Un", "Num", "Vec", "Bytes", "DReg", "CReg", "IOwn", "I", "Big", "Memo", "input", "run_exit_destructors", "gc_poll", "gc_tick", "ErrObj", "ffi_rt", "exit_program"};
+	static const std::set<std::string> bad = {"V", "Dict", "Set", "Un", "Num", "Vec", "Bytes", "DReg", "CReg", "IOwn", "I", "Big", "Memo", "input", "run_exit_destructors", "gc_poll", "gc_tick", "ErrObj", "exit_program"};
 	for (size_t i = cpp.find("ys::"); i != std::string::npos; i = cpp.find("ys::", i + 4)) {
 		size_t j = i + 4;
 		while (j < cpp.size() && (std::isalnum((unsigned char)cpp[j]) || cpp[j] == '_')) j++;
@@ -348,6 +349,10 @@ bool mtUnsafeCode(const std::string &cpp) {
 	}
 	return false;
 }
+
+// A program that calls C (`ffi_rt`) keeps its tasks on one worker, as before: a C library is not known to be thread safe, and the pool of workers would call it from several threads at once. Its
+// `Thread.start` threads are OS threads of their own all the same (a thread is where a library handle is pinned, docs/ffi.md).
+bool usesFfi(const std::string &cpp) { return cpp.find("ys::ffi_rt::") != std::string::npos; }
 
 std::string gTaskFlags;
 

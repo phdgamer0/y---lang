@@ -74,6 +74,8 @@ bool tupKey(TypeP t);
 bool libList(TypeP t);
 // `json`, `list[json]`, `dict[str, json]` (docs/json-type.md): the VM's own value held as a ys::V; narrowing (`is dict as d`) and reads go through the VM
 bool jsonT(TypeP t);
+extern bool gUsesThreads; // a `Thread.start` was emitted
+bool usesFfi(const std::string &cpp); // the generated code calls C (extern): its tasks stay on one worker, its threads are real
 extern bool gUsesConc; // the program uses native tasks: it includes ylang/strict_task.hpp and runs in the task scheduler
 bool concHandleOk(TypeP t);
 K kindOf(TypeP t);

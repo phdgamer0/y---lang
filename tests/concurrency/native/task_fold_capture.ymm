@@ -1,0 +1,29 @@
+#mode=strict
+~ Task.map / fold / each with lambdas that capture scalars (int, float, str): natively they run in chunks on several workers, and the output is the VM's.
+define function main() -> None: {
+   let items : list[int] = []
+   for const i in range(0, 3000) do: { items.append(i) }
+   let const k : int = 3
+   let const scale : float = 0.5
+   let const tag : str = "id"
+   let const a := Task.map(items, define lambda function<<k>>(x: int) -> int: { return x * k + 1 })
+   println(length(a), a[10], a[2999])
+   let const b := Task.map(items, define lambda function<<scale>>(x: int) -> float: { return float(x) * scale })
+   println(length(b), b[3], b[2999])
+   let const c := Task.map(items, define lambda function<<tag, k>>(x: int) -> int: { return length(tag) * k + x })
+   println(c[0], c[2999])
+   ~ a sum written as acc + g(x): every chunk folds from init, the partial sums are combined in order
+   let const s1 := Task.fold(items, 0, define lambda function<<k>>(acc: int, x: int) -> int: { return acc + x % k }, define lambda function<<>>(p: int, q: int) -> int: { return p + q })
+   println(s1)
+   ~ init is not an identity of combine: the plain loop, the VM's value
+   let const s2 := Task.fold(items, 100, define lambda function<<k>>(acc: int, x: int) -> int: { return acc + x * k }, define lambda function<<>>(p: int, q: int) -> int: { return p + q })
+   println(s2)
+   ~ a float accumulator is never split (the rounding must be the VM's)
+   let const f1 := Task.fold(items, 0.0, define lambda function<<scale>>(acc: float, x: int) -> float: { return acc + float(x) * scale * 0.1 }, define lambda function<<>>(p: float, q: float) -> float: { return p + q })
+   println(f1)
+   ~ a string accumulator: "" is the identity of +
+   let small : list[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+   let const t1 := Task.fold(small, "", define lambda function<<tag>>(acc: str, x: int) -> str: { return acc + tag + string(x) }, define lambda function<<>>(p: str, q: str) -> str: { return p + q })
+   println(t1)
+   Task.each(items, define lambda function<<k>>(x: int) -> None: { let _n : int = x + k })
+}

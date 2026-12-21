@@ -28,4 +28,7 @@ void concWaitFd(int fd, bool forWrite, int line, int col);
 int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col);
 bool concCanYield(); // true when concWaitFdFor would park the task
 bool concStdinBuffered(); // stdin has bytes in the C buffer: a read will not block
+// the `Thread.start` thread the running task belongs to (its own task or one it spawned): id 0 / name "main" when none. An FFI handle opened in a thread is pinned to it.
+int concThreadId();
+std::string concThreadName();
 #endif

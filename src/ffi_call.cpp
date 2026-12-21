@@ -5,6 +5,7 @@
 #include "objects.hpp"
 #include "types.hpp"
 #include "ylang/bytes_kit.hpp"
+#include "ylang/conc.hpp" // concThreadId: the Thread.start thread an extern handle is pinned to
 #include "ylang/ffi.hpp"
 #include "ylang/fixed.hpp"
 #include <cerrno>
@@ -137,6 +138,9 @@ struct Foreign {
 	void *fn = nullptr;
 	void *freeFn = nullptr; // `-> owned_str free "name"`
 	std::string libName;
+	// The threads whose `extern` block bound this declaration (0: a block that ran outside any Thread.start thread). A declaration that only threads bound is pinned to them: a call from another
+	// thread is a ThreadAffinityError; one that was also bound outside a thread (a top-level block, the main program) is free to use anywhere.
+	std::map<int, std::string> openedBy;
 #ifdef YLANG_HAVE_FFI
 	ffi_cif cif;
 	std::vector<ffi_type *> argT;
@@ -308,6 +312,9 @@ Value bindForeign(const std::vector<Value> &args, int l, int c) {
 	uint64_t h = (uint64_t)deref(args[0]).iVal;
 	const std::string &key = deref(args[1]).asString();
 	auto f = std::make_shared<Foreign>();
+	auto prev = g_foreign.find(h);
+	if (prev != g_foreign.end()) f->openedBy = prev->second->openedBy; // the same declaration bound again (by another thread, or the same one)
+	f->openedBy[concThreadId()] = concThreadName();
 	if (!ffi::parseKey(key, f->sig)) fail("a damaged extern declaration", l, c);
 	checkSig(f->sig, l, c);
 #ifndef YLANG_HAVE_FFI
@@ -607,6 +614,8 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 	auto it = g_foreign.find(h);
 	if (it == g_foreign.end()) fail("the extern declaration was not bound: its `extern` block has not run yet", l, c);
 	Foreign &f = *it->second;
+	if (!f.openedBy.count(0) && !f.openedBy.count(concThreadId()))
+		throw ThreadAffinityError("extern " + f.sig.symbol + "() was opened in " + f.openedBy.begin()->second + " and is pinned to it; it was called from " + concThreadName(), l, c);
 	const auto &P = f.sig.params;
 	size_t nargs = args.size() - 1;
 	bool var = f.sig.varargs;

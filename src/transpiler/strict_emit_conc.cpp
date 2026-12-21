@@ -19,7 +19,7 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 		cargsAll.erase(cargsAll.begin());
 		n = n.substr(0, n.size() - 3);
 	}
-	if (isThread) n = "__spawn_block";
+	if (isThread) { n = "__spawn_block"; gUsesThreads = true; }
 	const bool isDetached = n == "__spawn_detached" || n == "__spawn_block_detached";
 	if (isDetached) n = n == "__spawn_detached" ? "__spawn" : "__spawn_block";
 	bool spawnC = n == "__spawn" || n == "__spawn_block";
@@ -177,6 +177,7 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	const std::string L = loc(m);
 	const std::string cls = static_cast<VarExpr *>(m->object)->name;
 	if (cls == "Thread") {
+		gUsesThreads = true;
 		TypeP tt = m->sty;
 		if (!tt || tt->k != TK::Class || kindOf(tt) != K::HD || !m->spawnInner) unsup("Thread.start of a function value (only `Thread.start(name, args)` of a named function is native)", m->line, m->col);
 		return spawnNamedEmit(m->spawnInner, tt, concElem(tt->args[0], true), m->line, m->col, L, ", -1, true", out);
@@ -192,11 +193,41 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	if (items.big) unsup("Task." + mn + " over big ints", m->line, m->col);
 	std::string V = elemCpp(ik);
 	std::vector<std::string> fs;
-	bool pure = true; // every function given is a lambda with an empty capture list: it keeps no state of its own, so the chunks of a parallel run may each hold a copy
+	// every function given is a lambda whose captures (if any) are scalars (int, float, bool, str, fixed-width numbers) that it reads only: it keeps no state of its own, so the chunks of a
+	// parallel run may each hold a copy (or, for `@const x`, read the caller's variable: the caller waits in the call). A list, dict, object, cell or `@x` capture keeps the plain loop.
+	auto scalarCaps = [&](LambdaExpr *l) {
+		std::set<std::string> names;
+		bool wild = false;
+		for (auto &c : l->captures) {
+			if (c.mode == CopyMode::REF && !c.isConst) return false;
+			if (c.wildcard) wild = true;
+			else names.insert(c.name);
+		}
+		if (wild) { // `*`: every name the body uses that is a variable here
+			std::set<std::string> declared, used;
+			for (auto &p : l->params) declared.insert(p.name);
+			visitStmts(l->body, [&](Stmt *st) {
+				if (st->type == StmtType::LET) declared.insert(static_cast<LetStmt *>(st)->name);
+				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared.insert(n);
+				else if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared.insert(n);
+				else if (st->type == StmtType::TRY) for (auto &ct : static_cast<TryStmt *>(st)->catches) if (!ct.binding.empty()) declared.insert(ct.binding);
+			}, [&](Expr *x) { if (x->type == ExprType::VAR) used.insert(static_cast<VarExpr *>(x)->name); });
+			for (auto &n : used) if (!declared.count(n) && find(n)) names.insert(n);
+		}
+		for (auto &n : names) {
+			VarInfo *vi = find(n);
+			if (!vi) return false;
+			if (vi->global) continue; // a global is visible as it is (as for a capture-free lambda)
+			const K k = vi->k;
+			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::FX) || (k == K::I && bigT(vi->ty)) || vi->boxed || vi->typedBig) return false;
+		}
+		return true;
+	};
+	bool pure = true;
 	for (size_t i = 1; i < a.size(); i++)
 		if (!(mn == "fold" && i == 1)) {
 			fs.push_back(ex(a[i]).c);
-			pure = pure && a[i]->type == ExprType::LAMBDA && static_cast<LambdaExpr *>(a[i])->captures.empty();
+			pure = pure && a[i]->type == ExprType::LAMBDA && scalarCaps(static_cast<LambdaExpr *>(a[i]));
 		}
 	const std::string pr = pure ? ", true" : "";
 	if (mn == "each") { out = Em{"ys::tk::task_each(" + items.c + ", " + fs[0] + pr + ")", K::N, false, m->sty}; return true; }

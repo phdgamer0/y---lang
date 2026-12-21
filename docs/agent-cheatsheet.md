@@ -218,6 +218,7 @@ define function main() -> None: {
 * `k: int64`: `k % 5 === 0` is always false (`===` needs equal kinds, a plain literal is an `int`): compare with `int64(0)` or convert with `int(...)`.
 * Run-time type errors for typed variables come in several message formats; only some name the variable.
 * `str.join` does not exist. A generic container instance whose element is a `str` or `list` that the program changes in place after reading it back (`groups[k].append(x)`) runs on the VM; `ymm -t` refuses it and says why.
+* Concurrency (`docs/concurrency.md`): `ymm -t` runs tasks on all hardware threads; `Thread.start` is a real OS thread there (a task in the VM); a `Task.fold` that is split needs `combine(init, init) === init` (else it runs as a plain loop, same result); a program of very many tiny tasks or one hot `Mutex` is faster with `YMM_WORKERS=1`.
 * `let const` names are matched by name over the whole native program: a `let const r` of a list or str anywhere can refuse an unrelated `return r` (observed; `docs/collections-2.md`).
 
 ## Common errors and fixes

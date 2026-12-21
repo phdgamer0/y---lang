@@ -128,6 +128,8 @@ struct TaskRec {
 	MutexRec *waitMtx = nullptr; // the Mutex / RwLock this one waits for: its holders are the edges (they change at every hand-off)
 	RwRec *waitRw = nullptr;
 	bool waitIsLock = false;
+	int threadId = 0;         // the `Thread.start` thread this task belongs to: its own id for the thread's task, inherited by every task it spawns (0: none). FFI handles opened in a thread are pinned to it
+	std::string threadName;   // "thread N" of that thread, for the error text
 	int basePrio = 1, effPrio = 1; // 0 low, 1 normal, 2 high: the base level and the level after inheritance (docs/concurrency-1.1-design.md 4.3)
 	// cancel_after: one deadline timer per task
 	std::multimap<std::pair<double, uint64_t>, TaskRec *>::iterator dlIt;
@@ -1359,7 +1361,8 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 	auto rec = std::make_shared<TaskRec>();
 	rec->id = s.nextId++;
 	rec->name = std::string(thread ? "thread " : "task ") + std::to_string(++s.spawnSeq);
-	// TODO(ffi): a library handle opened inside a Thread.start thread is pinned to it (ThreadAffinityError on another thread): record the opening task here once FFI handles exist
+	if (thread) { rec->threadId = rec->id; rec->threadName = rec->name; } // FFI handles opened in this thread are pinned to it (ffi_call.cpp)
+	else if (s.cur) { rec->threadId = s.cur->threadId; rec->threadName = s.cur->threadName; }
 	rec->line = l;
 	rec->basePrio = rec->effPrio = prio >= 0 ? prio : s.cur->basePrio; // a child starts at its parent's base level, not at a boosted one
 	if (rec->basePrio != 1)
@@ -2541,3 +2544,15 @@ bool concStdinBuffered() {
 }
 // a y-- function called from a native library function (Regex.replace_with): runs in a nested VM like Task.each does
 Value callFunctionFromNative(const Value &fn, const std::vector<Value> &args, int l, int c) { return callFn(fn, args, l, c); }
+
+// the Thread.start thread the running task belongs to (0, "main" when none): where an FFI handle opened now is pinned (src/ffi_call.cpp)
+int concThreadId() {
+	if (!g_concActive) return 0;
+	Sched &s = S();
+	return s.cur ? s.cur->threadId : 0;
+}
+std::string concThreadName() {
+	if (!g_concActive) return "main";
+	Sched &s = S();
+	return s.cur && s.cur->threadId ? s.cur->threadName : "main";
+}

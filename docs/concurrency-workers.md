@@ -60,10 +60,7 @@ branch per operation, measured).
   drains every worker's tasks: each worker cancels its own, the root worker waits for `live == 0`.
 * **Root and exit**: the root task is task 1 on worker 0 (the process's main thread, on its 1 GB body stack as now). Workers 1..N-1 are `std::thread`s started at `run()` and
   joined when the root is done and every task is reaped.
-* **`Thread.start`** is a task (D175): with several workers it may run in parallel with its starter, which is what a thread is for, and it is joined at scope exit like
-  every task. Decision for the owner: a dedicated OS thread per `Thread.start` is *not* built: the pool already is the OS threads, and a long blocking call in a
-  `Thread.start` task would block its worker (the same as any task). FFI affinity (`ThreadAffinityError`) remains pinned to the starting worker: an FFI handle records its
-  worker id; with pinned tasks a task never moves, so the check is "same worker id", and a handle opened in one task used from a task of another worker raises it.
+* **`Thread.start`**: in D177 a task (it may run in parallel with its starter; a long blocking call in it blocks its worker; the owner's ruling of 1.4 replaced this). Since 1.4 (D185) natively an OS thread of its own: section 13. The VM keeps it a task.
 
 ## 4. Per-worker, per-task, shared: strict_rt globals
 
@@ -118,7 +115,7 @@ Stress runner and speedups: `tests/native_rt/stress.sh`, numbers at the end of t
   Stealing takes tasks that have not started (never the root, never one with a deadline), highest level first, scanning at most 64 entries per queue. Deadlock detection (`all_quiet`) looks at every worker under the lock.
 * `include/ylang/strict_task.hpp`, `src/strict_task_rt.cpp`: `SchedLock` at the start of every channel / select / mutex / rwlock / join / scope operation, `RcBase` counts atomic only when `g_mt`, `Atomic[T]` is `std::atomic<T>` (CAS loops for the overflow checks), `MutexBase::locked` atomic with a short spin before parking.
 * `strict_rt.hpp`: `depth`, `soft_depth`, `stack_floor`, `try_regs`, `g_pend`, `gc_ticks/limit`, `gCurFile`, the clone/display positions, `nest_depth`, `disp_depth` and the slab free lists are `thread_local` (initial-exec).
-* Not built: per-worker registries for `DReg` / `CReg` (programs with destructors or cycles stay on one worker), the shared-bit refcount (not needed: see 10), per-object locks (one global scheduler lock, see the numbers), parallel `Task.each/map/fold`, migration of started tasks.
+* Not built in D177: per-worker registries for `DReg` / `CReg` (programs with destructors or cycles stay on one worker), the shared-bit refcount (not needed: see 10), per-object locks (built in 1.4: section 12), parallel `Task.each/map/fold` (1.3; widened in 1.4: section 14), migration of started tasks.
 * The emitter bakes `mt-unsafe` into the flags of programs whose generated C++ mentions the VM bridge, big ints, destructor/cycle registries, `input`, `exit`, FFI (`mtUnsafeCode`).
 
 ## 10. Measured (this machine: 12 hardware threads, shared with two other builds, so the speedups are lower bounds)
@@ -159,9 +156,7 @@ tiny task, every channel hand-off of a pipeline and every contender of a hot mut
   never told the sleeping workers that the rest of a batch was waiting.
 * **pick()**: while the front of the queue is a task that has not started (younger than `YS_LOCAL_US`, 2 s; 200 ms before Fixes 15) and the back is a started one (the task that just yielded or was woken), the worker takes the started one. Without it the worker that spawned a
   batch starts every task of it itself, one per preemption turn, and they are all pinned to it before any other worker looked (tasks never move once started). The price: a task that waits behind a CPU-bound started task on a busy worker starts up to 2 s late. (With 200 ms, 8 CPU-bound tasks of 0.37 s each took 2.6 s on 2 workers instead of 1.5 s: at 200 ms the first worker started the rest of the batch itself, one per turn, and they stayed pinned there while the second worker ran one task; with 2 s the second worker steals them one by one as it frees up.)
-* Not built, with reasons: per-object channel / mutex locks (a wake from another worker needs the home worker's queue and the park protocol that drops the global lock at the switch; the placement change removed most cross-worker traffic of these programs, what is left is the
-  uncontended lock cost), a same-worker channel fast path (one would have to know that no task of another worker holds the channel; a task cannot know that without a shared-bit count), a "single worker until the first steal" mode (a task parked inside a
-  `SchedLock` scope when the flag flips would resume unlocked).
+* Not built in 1.3, with reasons (1.4 built the first two, section 12): per-object channel / mutex locks (a wake from another worker needs the home worker's queue and the park protocol that drops the global lock at the switch), a same-worker channel fast path (one would have to know that no task of another worker holds the channel), a "single worker until the first steal" mode (a task parked inside a `SchedLock` scope when the flag flips would resume unlocked; still not built).
 
 Measured with `tests/native_rt/bench.sh` (12 hardware threads, the machine shared with two other agents and load average 8 to 10, so speedups are lower bounds; 1 worker against 12, best of 3):
 
@@ -182,3 +177,73 @@ not hand-offs. Use `--workers=1` for such programs. The effect of the policy on 
 `ys::tk::task_each/map/fold` (`include/ylang/strict_task.hpp`): with `ys::workers() > 1`, called from a task, `n >= 2` and a function the emitter marked `pure` (a lambda with an empty capture list) or a trivially copyable closure, the list is cut into
 `min(workers, n)` chunks, each a `ys::spawn` of its own that the caller joins in order before it returns (`task_join_chunks`: the first failure in order is rethrown after the others were cancelled and awaited, with the shield on, because they read the caller's `items`).
 `map` writes one result vector per chunk and concatenates; `fold` folds every chunk from `init` and combines the partials in order with the combine function. Anything else, one worker and `--deterministic` run the plain loop.
+
+## 12. Per-object locks (Concurrency 1.4, D185)
+
+D181 measured the global scheduler lock as the cost that was left of `pipeline`, `mutex_contention` and `spawn_only`. 1.4 replaces it on the hot paths. The lock order is **ObjLock, then the scheduler lock**; a task never takes an ObjLock while it holds the scheduler lock (the
+two places that look at a parked task from under the scheduler lock, cancel and the timers, do not touch object lists: see "who owns a wake" below).
+
+* **`Channel`: an `ObjLock` of its own** (`ChanBase::mu`, a spin lock: `include/ylang/task_rt.hpp`; taken only while several workers run, like `SchedLock`). It guards the queue, the counters, the `closed` flag and the three wait lists (`sendq`, `recvq`, `ackq`, whose `WaitList::olk`
+  points at it) and the channel's list of waiting selects. `send` / `recv` / `try_*` / `close` / `len` take it and nothing else: an operation that neither parks nor wakes never touches the scheduler lock. A wake (`wake_one`) of a task that is parked on a plain wait *on the waking
+  task's own worker* takes no lock either (see "same worker" below). A park gives back every ObjLock it holds (`block_on_ols`: the locks are dropped at the switch and taken again, in address order, when the task resumes) and the Info bookkeeping of the DeadlockError text uses atomics, so a plain
+  channel wait takes the scheduler lock zero times.
+* **`select`** takes the locks of all its channels (sorted by address, duplicates once), looks at the cases, fires the chosen one with the `*_locked` variants of `recv` / `send` (the case was ready, a send case on a rendezvous channel has its receiver waiting, so nothing blocks), and parks with all of them given
+  back. Its own wait list is a scheduler-lock list (a notifying channel wakes it from under that channel's lock only).
+* **`Mutex`: no lock in the uncontended case.** `lock()` is one compare-and-swap of `locked`, `unlock()` one exchange; `unlock()` then reads `waiters` (seq_cst on both sides: a task that saw the lock held has counted itself before it looked) and takes the scheduler lock only when it is not zero, to wake the first parked
+  waiter. The slow path (`lock_slow`: spin, cycle search, park on `q`) is the old code under the scheduler lock. With task priorities in use (`g_prio_used`) both go the slow way (inheritance needs the lock).
+* **Who owns a wake.** A parked task is claimed by a compare-and-swap of its state (`BLOCKED` / `SLEEPING` / `IOWAIT` to `READY`): the waker, the timer, a cancel and the deadlock search can all try at once and exactly one wins. The winner queues the task. A task that is woken by a timer or a cancel is still in
+  the wait list of its channel: it takes itself off when it resumes (it holds the channel's lock again by then), and a waker that pops a task it can no longer claim goes on to the next waiter. A task declares itself blocked with a seq_cst store and looks at its cancel flag once more; a cancel that saw it running only set the flag.
+* **Same worker.** `make_ready` of a task whose home worker is the calling thread's puts it on a private list (`Sched::lrq`) that only that worker touches while it runs; the scheduler loop moves it to the run queue at its next decision (`pick`). A hand-off between two tasks of one worker (the common case of a
+  pipeline and of `spawn` + `join`, since a child starts on its parent's worker) therefore costs no lock and no atomic. Spawned tasks still go to the shared queue at once (thieves must see them).
+* **Kept on the global lock, and why.** `RwLock`: its state (`readers`, `writer`, the waiter queue) is read by the deadlock search under the scheduler lock, a hand-off grants the lock to a chosen waiter, and it is not the hot path of any benchmark; `Task` join / scope end / `cancel`: they are task-handle state shared with the
+  Info registry and the cancel logic; spawn, the run queues, timers, I/O waits, the Info registry (`infos()`), priority inheritance: scheduler state. `Atomic[T]` never had a lock.
+* **The scheduler lock is a spin lock** now (test-and-test-and-set with a pause, a yield after a few hundred looks; its sections are a few dozen instructions). With `std::mutex`, 100,000 tiny tasks made 800,000 futex calls (the other 11 workers fell asleep on the lock and woke each other through the kernel).
+* **Stealing.** A thief takes tasks only when the moving average of the tasks that ended (first run to end, one task in eight is timed) is above `YS_STEAL_MIN_US` (default 50 us), or when none has ended yet: 100,000 tiny tasks spawned in a loop are all "old" after 10 ms because their spawner is busy spawning, and twelve thieves that fight it for the lock run them slower than the spawner alone.
+  The age of a task uses the kernel's coarse clock (resolution 1 to 4 ms, a few ns per read).
+* **Also in 1.4:** the scope that holds the tasks of a block erased a finished task from its list with a linear `std::remove` (100,000 tasks in one list made `spawn_only` quadratic: 2.0 s on one worker); a swap with the last entry makes it O(1) (0.23 s). A thief takes a batch (at most 32, at most half of
+  the old unstarted tasks) from the **front** of the victim's queue, where the old ones are, in one lock hold (it scanned 64 entries from the back, which hold the youngest, and took one task per lock hold). Polling for I/O no longer queues tasks while it holds no lock.
+
+## 13. OS threads for `Thread.start` (Concurrency 1.4, D185)
+
+Native `Thread.start(f, args)` / `Thread.start<<...>>: { ... }` is a real OS thread (`ys::spawn_thread`). The VM keeps it a task (one worker).
+
+* One `Sched` per thread, not in the pool (`Sched::solo`): its thread runs the thread's task and the tasks that task spawns, and ends when they are all done; the `Sched` (with its stack pool) is kept and reused by the next `Thread.start`. A long C call or an OS sleep inside the thread blocks that thread only.
+  The thread's task is a task like every other: it sends and receives on channels, locks mutexes, joins and is joined, is cancelled, through the same lists and the same home-queue wake (a waker on another worker queues it on the thread's `Sched` and nudges its eventfd).
+* **Pinned.** The thread's task and every task it spawns are `pinned`: nobody steals them, so a task of a thread never runs on a pool worker (its FFI handles stay with its OS thread); the thread's own loop never steals. `Task.each/map/fold` called inside a thread runs its chunks on the thread (they are its tasks).
+* **When it is a thread.** The emitter bakes `threads` into the flags of a program that contains `Thread.start`. At run time: not under `--deterministic` (a task, reproducible as before), not in a program marked `mt-unsafe`. The scheduler lock is on from the start (`g_mt`) even with `--workers=1`, because a thread exists beside the pool.
+  The pool size is the same as before (hardware threads, `--workers`, `YMM_WORKERS`).
+* **FFI programs.** A program that calls C (`extern`) is no longer `mt-unsafe`: it gets the flag `ffi`, which keeps its *pool* at one worker (a C library is not known to be thread safe; the pool would call it from several threads) and lets its `Thread.start` threads be OS threads. So the one thing an FFI program can
+  do in parallel is what the owner asked for: a thread that blocks in a library call. `YS_WORKERS_NOTE=1` prints a note when `--workers` asked for more.
+* **Pinning of FFI handles.** In the VM an `extern` block that runs in a `Thread.start` thread (or in a task that thread spawned) binds its own functions to that thread; calling one from another thread raises `ThreadAffinityError` (a child of `FFIError`, E0076). A block outside any thread is not pinned. Natively `extern` blocks
+  are top level and are bound at program start on the main thread (a block inside a function is refused by the native backend), so no native handle can be pinned and the error cannot happen there.
+* The thread's end is part of `run()`: the program ends when the root and every task, thread tasks included, are done; a thread stuck in a C call keeps the program alive (as `Thread.join` at the end would).
+
+## 14. Parallel `Task.each` / `map` / `fold`, captures (Concurrency 1.4, D185)
+
+Built in 1.3 for lambdas with an empty capture list. Now also for lambdas whose captures are only scalars (`int`, `float`, `bool`, `str`, fixed-width numbers) that they read: each chunk holds its own copy of the closure, so copying the captured scalars is invisible. A `@const x` capture of a scalar is read from the caller's variable (the
+caller waits in the call). A capture of a list, dict, object, cell, or an `@x` that the lambda can write, keeps the plain loop. The emitter decides (`scalarCaps` in `src/transpiler/strict_emit_conc.cpp`) and passes `pure`.
+* `fold`: the D183 rule "init is applied once" is kept in its effect (the result equals the VM's), but the implementation changed. A chunk after the first started from its first element, which is wrong for a fold function that is not `acc + x` (`acc + g(x)` gave 33935 on 12 workers and 11982 in the VM: `tests/native_rt/bench/par_each_map` was
+  printing different lines). Now every chunk is folded from `init` and the partial results are combined in order, which equals the sequential fold when `combine(init, init) === init` (checked once before the split: a sum starting at 0, a product at 1, `""` for concatenation, `max` of non-negative values); any other `init` (a sum that starts at 100) runs the plain loop, same result. A **float accumulator** is never split (re-association changes the rounding: the output must equal the VM's).
+  `map` and `each` are as before. Test: `tests/concurrency/native/task_fold_init`, `task_fold_capture`.
+
+### Measured in 1.4 (`tests/native_rt/bench.sh`; before = f3f7631d built in its own tree, after = this branch; best of 3 wall seconds; 12 hardware threads, the machine shared with other builds, so speedups are lower bounds)
+
+| program | old 1 | old 2 | old 4 | old 12 | new 1 | new 2 | new 4 | new 12 | 12 / 1 old | 12 / 1 new |
+|---|---|---|---|---|---|---|---|---|---|---|
+| mutex_contention | 0.006 | 0.012 | 0.013 | 0.013 | 0.005 | 0.007 | 0.007 | 0.007 | 0.46x | 0.63x |
+| mutex_heavy | 0.035 | 0.220 | 0.410 | 1.444 | 0.021 | 0.050 | 0.102 | 0.215 | 0.02x | 0.10x |
+| no_spawn | 0.063 | 0.063 | 0.064 | 0.063 | 0.063 | 0.064 | 0.064 | 0.063 | 1.00x | 1.00x |
+| par_capture | 0.563 | 0.563 | 0.564 | 0.558 | 0.557 | 0.434 | 0.235 | 0.131 | 1.01x | 4.24x |
+| par_each_map | 0.833 | 0.706 | 0.379 | 0.177 | 0.834 | 0.711 | 0.379 | 0.201 | 4.71x | 4.15x |
+| par_map | 1.059 | 0.553 | 0.488 | 0.258 | 1.081 | 0.557 | 0.374 | 0.261 | 4.10x | 4.15x |
+| pipeline | 0.168 | 0.184 | 0.184 | 0.184 | 0.166 | 0.172 | 0.173 | 0.173 | 0.91x | 0.96x |
+| spawn_only | 2.094 | 2.266 | 2.319 | 2.331 | 0.250 | 0.311 | 0.316 | 0.326 | 0.90x | 0.76x |
+
+Reading it: `old N` / `new N` are N workers (`YMM_WORKERS=N`); the last two columns are the 1 worker time divided by the 12 worker time (above 1 is a speedup; the goal was "not below 1" for everything that is not CPU bound).
+
+* `par_map`, `par_each_map`, `par_capture` (CPU bound): 4.1x to 4.2x on 12 workers, kept; `par_capture` (lambdas with scalar captures) did not scale at all before (1.0x). The output of `par_each_map` is now the same for every worker count (before: 33935 against 11982, see section 14).
+* `pipeline` 0.91x to 0.96x, `no_spawn` 1.00x: the work is serial or absent; the rest is the cost of being thread safe.
+* `mutex_contention` (a 4 ms program: 8 tasks, 160,000 lock / unlock) 0.46x to 0.63x: the gap is about 3 ms, the two atomic operations of every lock / unlock pair (about 15 ns each pair) that the plain stores of the one-worker path do not pay.
+* `mutex_heavy` (the same with 1.6 million operations) 0.02x to 0.10x: eight tasks on twelve workers fight over one cache line (about 130 ns per lock against 12 ns on one worker). A program whose whole work is one hot mutex is serial; more workers can only lose. `--workers=1` is the answer for it.
+* `spawn_only` (100,000 tiny tasks): the time on one worker fell from 2.1 s to 0.25 s (the quadratic scope list); on 12 workers it is 0.33 s, 0.76x of the one-worker time (0.90x before, but of a time 8 times larger). Every spawn, finish and scheduling decision takes the scheduler lock, and libstdc++'s `shared_ptr` counts are atomic as soon as a second thread exists.
+

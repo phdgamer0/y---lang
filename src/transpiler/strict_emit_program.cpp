@@ -428,7 +428,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
-		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) ? " mt-unsafe" : "")) << "); }\n";
+		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) ? " mt-unsafe" : "") + (usesFfi(o.str()) ? " ffi" : "") + (gUsesThreads ? " threads" : "")) << "); }\n";
 		else o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
@@ -1786,6 +1786,7 @@ void strictSetTaskFlags(const std::string &flags, bool usesSpawn) { gTaskFlags =
 
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why) {
 	gUsesConc = false;
+	gUsesThreads = false;
 	Emitter em;
 	try {
 		if (!em.run(program, scriptName, cpp)) return false;

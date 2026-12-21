@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 // ---- stubs of the strict runtime ---------------------------------------------------------------------------------------
@@ -188,6 +189,114 @@ static void t_detached() { // detached tasks: nobody joins them, a failure is re
 	});
 	CHECK(g_finished == 1 && g_cleaned == 1); // the sleeping one was cancelled when main ended and its destructor ran
 }
+// ---- per-object locks (docs/concurrency-workers.md, "Per-object locks") ------------------------------------------------------------
+// timed receives while senders race: a wake, a timer and a cancel all try to claim the same parked task
+static void t_chan_timed() {
+	prog("workers=4", [] {
+		ys::tk::Channel<long long> c(2, 0, 0);
+		ys::tk::Atomic<long long> got(0), timeouts(0);
+		std::vector<ys::tk::Task<Unit>> ts;
+		for (int p = 0; p < 2; p++) ts.push_back(ys::tk::spawn<Unit>([c, p]() mutable { for (int i = 0; i < 1500; i++) { if (i % 100 == 0) ys::tk::sleep_s(0.0005, 0, 0); c.send(1, 0, 0); } (void)p; return Unit{}; }));
+		for (int q = 0; q < 3; q++) ts.push_back(ys::tk::spawn<Unit>([c, got, timeouts]() mutable {
+			for (;;) {
+				long long v = 0;
+				if (!c.recv_timeout(v, 0.0003, 0, 0)) { timeouts.add(1, 0, 0); if (got.load() >= 3000) break; continue; }
+				got.add(v, 0, 0);
+			}
+			return Unit{};
+		}));
+		for (auto &t : ts) t.join(0, 0);
+		CHECK(got.load() == 3000);
+	});
+}
+// tasks blocked in recv / send / select / a timed recv are cancelled while other tasks feed and drain the same channels
+static void t_chan_cancel() {
+	prog("workers=4", [] {
+		for (int round = 0; round < 20; round++) {
+			ys::tk::Channel<long long> a(1, 0, 0), b(1, 0, 0), full(1, 0, 0);
+			full.send(1, 0, 0);
+			std::vector<ys::tk::Task<Unit>> ts;
+			ts.push_back(ys::tk::spawn<Unit>([a]() mutable { a.recv(0, 0); return Unit{}; }));
+			ts.push_back(ys::tk::spawn<Unit>([full]() mutable { full.send(2, 0, 0); return Unit{}; }));
+			ts.push_back(ys::tk::spawn<Unit>([a, b]() mutable { ys::tk::Select sel(false, false, 0); sel.recv(a); sel.recv(b); sel.wait(0, 0); return Unit{}; }));
+			ts.push_back(ys::tk::spawn<Unit>([b]() mutable { long long v; b.recv_timeout(v, 5.0, 0, 0); return Unit{}; }));
+			ys::tk::sleep_s(0.001 * (round % 4), 0, 0);
+			auto feeder = ys::tk::spawn<Unit>([a, b]() mutable { for (int i = 0; i < 3; i++) { a.try_send(i, 0, 0); b.try_send(i, 0, 0); ys::tk::yield_(0, 0); } return Unit{}; });
+			for (auto &t : ts) t.cancel();
+			int cancelled = 0, done = 0;
+			for (auto &t : ts) { try { t.join(0, 0); done++; } catch (const ys::Error &e) { if (e.is("CancelledError")) cancelled++; } }
+			feeder.join(0, 0);
+			CHECK(done + cancelled <= 4);
+		}
+	});
+}
+// every receiver sees every value exactly once with a closed channel at the end (close wakes everyone parked on the object's lists)
+static void t_chan_close() {
+	prog("workers=4", [] {
+		ys::tk::Channel<long long> c(3, 0, 0);
+		ys::tk::Atomic<long long> total(0), ends(0);
+		std::vector<ys::tk::Task<Unit>> ts;
+		for (int q = 0; q < 6; q++) ts.push_back(ys::tk::spawn<Unit>([c, total, ends]() mutable {
+			for (;;) { auto v = c.recv_or_end(0, 0); if (!v) break; total.add(*v, 0, 0); }
+			ends.add(1, 0, 0);
+			return Unit{};
+		}));
+		for (int i = 1; i <= 5000; i++) c.send(i, 0, 0);
+		c.close();
+		for (auto &t : ts) t.join(0, 0);
+		CHECK(total.load() == 5000LL * 5001 / 2 && ends.load() == 6);
+	});
+}
+// a hot mutex: the fast path (one atomic) and the slow path (a parked waiter that unlock() must find) interleave
+static void t_mutex_hot() {
+	prog("workers=4", [] {
+		ys::tk::Mutex<long long> m(0);
+		std::vector<ys::tk::Task<Unit>> ts;
+		for (int k = 0; k < 8; k++) ts.push_back(ys::tk::spawn<Unit>([m, k]() { for (int i = 0; i < 20000; i++) { ys::tk::Guard<long long> g(m, 0, 0); g.ref() += 1; if ((i + k) % 5000 == 0) ys::tk::yield_(0, 0); if (i % 2000 == 0) ys::tk::sleep_s(0.0001, 0, 0); } return Unit{}; }));
+		for (auto &t : ts) t.join(0, 0);
+		ys::tk::Guard<long long> g(m, 0, 0);
+		CHECK(g.ref() == 160000);
+	});
+}
+// a Thread.start thread is an OS thread of its own: it runs beside its starter, may block the thread, uses channels and a mutex, its children stay on it
+static std::atomic<long> g_tid_main, g_tid_thread, g_tid_child;
+static void t_thread_os() {
+	prog("workers=1 threads", [] {
+		g_tid_main = (long)std::hash<std::thread::id>()(std::this_thread::get_id());
+		ys::tk::Channel<long long> c(2, 0, 0), back(0, 0, 0);
+		ys::tk::Mutex<long long> m(0);
+		auto th = ys::tk::spawn<long long>([c, back, m]() mutable {
+			g_tid_thread = (long)std::hash<std::thread::id>()(std::this_thread::get_id());
+			auto kid = ys::tk::spawn<long long>([]() { g_tid_child = (long)std::hash<std::thread::id>()(std::this_thread::get_id()); return 5LL; });
+			long long s = kid.join(0, 0);
+			std::this_thread::sleep_for(std::chrono::milliseconds(60)); // a blocking call: only this thread waits
+			for (;;) { auto v = c.recv_or_end(0, 0); if (!v) break; s += *v; ys::tk::Guard<long long> g(m, 0, 0); g.ref() += *v; }
+			back.send(s, 0, 0);
+			return s;
+		}, 0, 0, -1, true);
+		long long mine = 0;
+		for (int i = 1; i <= 50; i++) { c.send(i, 0, 0); mine += i; }
+		c.close();
+		long long r = back.recv(0, 0);
+		CHECK(r == 5 + mine && th.join(0, 0) == r);
+		CHECK(g_tid_thread != g_tid_main);
+		CHECK(g_tid_child == g_tid_thread);
+		ys::tk::Guard<long long> g(m, 0, 0);
+		CHECK(g.ref() == mine);
+	});
+}
+// many short threads, started and joined in turn and in a crowd (the finished ones' workers are reused)
+static void t_thread_many() {
+	prog("workers=2 threads", [] {
+		long long total = 0;
+		for (int round = 0; round < 3; round++) {
+			std::vector<ys::tk::Task<long long>> ts;
+			for (int i = 0; i < 40; i++) ts.push_back(ys::tk::spawn<long long>([i]() { return (long long)i * i; }, 0, 0, -1, true));
+			for (auto &t : ts) total += t.join(0, 0);
+		}
+		CHECK(total == 3 * (39LL * 40 * 79 / 6));
+	});
+}
 static void t_det() {
 	std::string a, b;
 	for (int r = 0; r < 2; r++) {
@@ -205,7 +314,8 @@ static void t_det() {
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {{"channel", t_channel}, {"rendezvous", t_rendezvous}, {"mutex", t_mutex}, {"rwlock", t_rwlock}, {"atomic", t_atomic}, {"select", t_select},
-		{"cancel", t_cancel}, {"join_many", t_join_many}, {"error", t_error}, {"error_shared", t_error_shared}, {"detached", t_detached}, {"det", t_det}};
+		{"cancel", t_cancel}, {"join_many", t_join_many}, {"error", t_error}, {"error_shared", t_error_shared}, {"detached", t_detached}, {"det", t_det},
+		{"chan_timed", t_chan_timed}, {"chan_cancel", t_chan_cancel}, {"chan_close", t_chan_close}, {"mutex_hot", t_mutex_hot}, {"thread_os", t_thread_os}, {"thread_many", t_thread_many}};
 	if (argc < 2) return 2;
 	std::string name = argv[1];
 	if (name == "list") { for (auto &t : tests) printf("%s\n", t.name); return 0; }

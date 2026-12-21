@@ -50,9 +50,12 @@ struct DeadlockError : std::runtime_error {
 struct Task;
 struct JoinState;
 
-// Intrusive FIFO of blocked tasks (a task waits on at most one list).
+struct ObjLock;
+// Intrusive FIFO of blocked tasks (a task waits on at most one list). A list is guarded either by the scheduler lock (`olk` null) or, for the hot lists of a Channel, by the
+// object's own ObjLock, which the caller of block_on_ols / wake_one / wake_all holds (several workers; with one worker nothing is locked).
 struct WaitList {
 	Task *head = nullptr, *tail = nullptr;
+	ObjLock *olk = nullptr;
 	bool empty() const { return !head; }
 };
 
@@ -85,10 +88,34 @@ bool sched_lock_slow();
 void sched_unlock_slow();
 struct SchedLock {
 	bool took = false;
-	SchedLock() { if (__builtin_expect(g_mt, 0)) took = sched_lock_slow(); }
+	explicit SchedLock(bool take = true) { if (take && __builtin_expect(g_mt, 0)) took = sched_lock_slow(); }
 	~SchedLock() { if (took) sched_unlock_slow(); }
 	SchedLock(const SchedLock &) = delete;
 	SchedLock &operator=(const SchedLock &) = delete;
+};
+
+// The lock of one runtime object (a Channel): a spin lock that is taken only while several workers run (like SchedLock). Lock order: ObjLock, then the scheduler lock; a task that
+// parks gives back every ObjLock it holds (block_on_ols) and takes them again, then the scheduler lock, when it resumes. Several ObjLocks are taken in address order.
+struct ObjLock {
+	std::atomic<uint8_t> f{0};
+	void lock() { if (__builtin_expect(g_mt, 0)) lock_slow(); }
+	void unlock() { if (__builtin_expect(g_mt, 0)) f.store(0, std::memory_order_release); }
+	ObjLock() = default;
+	ObjLock(const ObjLock &) = delete;
+	ObjLock &operator=(const ObjLock &) = delete;
+private:
+	void lock_slow();
+};
+struct ObjLocks { // the locks a parking task gives back (sorted by address, no duplicates)
+	ObjLock *const *v;
+	size_t n;
+};
+struct ObjGuard {
+	ObjLock &l;
+	explicit ObjGuard(ObjLock &x) : l(x) { l.lock(); }
+	~ObjGuard() { l.unlock(); }
+	ObjGuard(const ObjGuard &) = delete;
+	ObjGuard &operator=(const ObjGuard &) = delete;
 };
 
 inline void cpu_relax() {
@@ -129,12 +156,16 @@ public:
 	Task *task_ptr() const; // the running task, null once it is done
 private:
 	friend Handle spawn(std::function<void()>, int);
+	friend Handle spawn_thread(std::function<void()>, int);
 	explicit Handle(JoinState *j) : js_(j) {}
 	JoinState *js_ = nullptr;
 };
 
 // Start a task. Allowed before run() (it starts when run() does) and from inside any task.
 Handle spawn(std::function<void()> fn, int prio = -1); // prio: 0 low, 1 normal, 2 high; -1 = the spawning task's own level
+// `Thread.start`: the task gets an OS thread of its own (see set_threads); a task it spawns stays on that thread. Without set_threads(true), under --deterministic and outside run() it is spawn().
+Handle spawn_thread(std::function<void()> fn, int prio = -1);
+void set_threads(bool on);                      // before run(): the program may call spawn_thread (the scheduler lock is then on even with one worker)
 // Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and
 // drained. Rethrows the root's exception; throws DeadlockError on quiescence.
 void run(std::function<void()> root);
@@ -164,7 +195,10 @@ void sync_point();                               // deterministic mode: seeded c
 void block_on(WaitList &wl);                     // park on a list (throws Cancelled if woken by cancel)
 // Park on a list with a deadline (now_ns() based); returns true when the deadline fired, false when a wake came first.
 bool block_on_until(WaitList &wl, int64_t deadline_ns);
-bool wake_one(WaitList &wl);
+// The same for a list guarded by ObjLocks (`wl.olk` is one of them; the caller holds all of them): they are given back while parked and held again on return, also when it throws.
+void block_on_ols(WaitList &wl, const ObjLocks &ls);
+bool block_on_until_ols(WaitList &wl, const ObjLocks &ls, int64_t deadline_ns);
+bool wake_one(WaitList &wl); // a list with an `olk`: the caller holds it
 void wake_all(WaitList &wl);
 
 // Preemption hook for loop back-edges and calls. One decrement and a branch; the slow path runs once per budget

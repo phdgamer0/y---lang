@@ -23,9 +23,9 @@ namespace {
 struct Info { // what the DeadlockError text and CancelledError need to know about the running task
 	long id = 0;
 	std::string name = "main";
-	const char *what = nullptr;
-	int line = 0;
-	bool blocked = false;
+	std::atomic<const char *> what{nullptr}; // atomics: a plain channel wait writes them without the scheduler lock
+	std::atomic<int> line{0};
+	std::atomic<bool> blocked{false};
 	bool shielded = false;
 	int64_t shield_deadline = 0;
 	std::string deadlock_msg;
@@ -49,7 +49,7 @@ Info &me() { return g_info.get(); }
 
 // the tasks a blocked task waits for: the joined task, the holder of a Mutex, the holders of a RwLock
 void targets(Info *w, std::vector<Info *> &out) {
-	if (w->wait_mx) { if (w->wait_mx->locked && w->wait_mx->owner) out.push_back(static_cast<Info *>(w->wait_mx->owner)); }
+	if (w->wait_mx) { if (w->wait_mx->locked.load() && w->wait_mx->owner.load()) out.push_back(static_cast<Info *>(w->wait_mx->owner.load())); }
 	else if (w->wait_rw) {
 		if (w->wait_rw->writer) out.push_back(static_cast<Info *>(w->wait_rw->writer));
 		else for (void *r : w->wait_rw->readers) out.push_back(static_cast<Info *>(r));
@@ -158,7 +158,7 @@ std::string blocked_list() {
 		if (i->blocked) v.push_back(i);
 	std::sort(v.begin(), v.end(), [](Info *a, Info *b) { return a->id < b->id; });
 	std::string r;
-	for (Info *i : v) r += (r.empty() ? "" : "; ") + i->name + " (line " + std::to_string(i->line) + ") in " + i->what;
+	for (Info *i : v) r += (r.empty() ? "" : "; ") + i->name + " (line " + std::to_string(i->line.load()) + ") in " + i->what.load();
 	return r;
 }
 bool on_quiesce() {
@@ -179,21 +179,24 @@ void after_wake(Info &i, int line, int col) {
 		ys::raise("DeadlockError", m, line, col);
 	}
 }
-bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int line, int col) {
-	ys::SchedLock lk_; // a park drops the lock and takes it again
+bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int line, int col, const ys::ObjLocks *ls = nullptr) {
+	// A wait on a Channel's list (`ls`): the object locks are held and no scheduler lock is needed here, the fields of Info below are only read by others under it when this task is not
+	// running (a deadlock search runs when every worker is idle; the cycle search reads `blocked`, which is atomic). Every other wait takes the scheduler lock for its whole length (a park drops it and takes it again).
+	ys::SchedLock lk_(ls == nullptr);
 	Info &i = me();
-	i.what = what;
-	i.line = line;
-	i.blocked = true;
+	i.what.store(what, std::memory_order_relaxed);
+	i.line.store(line, std::memory_order_relaxed);
+	i.blocked.store(true, std::memory_order_release);
 	bool to = false;
 	std::vector<Info *> tg;
 	if (ys::g_prio_used && i.tp) {
+		ys::SchedLock pl_;
 		targets(&i, tg);
 		for (Info *y : tg) prio_raise(y, ys::task_prio(i.tp));
 	}
 	struct Lower { // this wait is over (woken, timed out, cancelled): what the holders held for it ends
 		std::vector<Info *> &tg;
-		~Lower() { if (!tg.empty()) for (Info *y : tg) if (infos().count(y) && y->tp && ys::task_prio(y->tp) > ys::task_base_prio(y->tp)) prio_recompute(y); }
+		~Lower() { if (!tg.empty()) { ys::SchedLock l_; for (Info *y : tg) if (infos().count(y) && y->tp && ys::task_prio(y->tp) > ys::task_base_prio(y->tp)) prio_recompute(y); } }
 	} lower{tg};
 	try {
 		if (i.shielded) { // a handler of a CancelledError may block, but only up to --cleanup-grace seconds
@@ -207,14 +210,15 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 				ys::set_shield(false);
 				ys::raise("CancelledError", "cleanup did not finish within " + num(g_grace) + " s: " + i.name + " is blocked in " + what, line, 0);
 			}
-			to = ys::block_on_until(wl, dl);
+			to = ls ? ys::block_on_until_ols(wl, *ls, dl) : ys::block_on_until(wl, dl);
 			if (to && !(timed && now + (int64_t)(secs * 1e9) <= i.shield_deadline)) {
 				i.blocked = false;
 				i.shielded = false;
 				ys::set_shield(false);
 				ys::raise("CancelledError", "cleanup did not finish within " + num(g_grace) + " s: " + i.name + " is blocked in " + what, line, 0);
 			}
-		} else if (timed) to = ys::block_on_until(wl, ys::now_ns() + (int64_t)(secs * 1e9));
+		} else if (timed) to = ls ? ys::block_on_until_ols(wl, *ls, ys::now_ns() + (int64_t)(secs * 1e9)) : ys::block_on_until(wl, ys::now_ns() + (int64_t)(secs * 1e9));
+		else if (ls) ys::block_on_ols(wl, *ls);
 		else ys::block_on(wl);
 	} catch (const ys::Cancelled &) {
 		i.blocked = false;
@@ -241,6 +245,8 @@ long current_id() { return me().id; }
 void raise_closed(bool empty, int line, int col) { ys::raise("ClosedError", empty ? "channel is closed and empty" : "channel is closed", line, col); }
 void block(ys::WaitList &wl, const char *what, int line, int col) { wait_core(wl, false, 0, what, line, col); }
 bool block_until(ys::WaitList &wl, double seconds, const char *what, int line, int col) { return wait_core(wl, true, seconds, what, line, col); }
+void block(ys::WaitList &wl, const ys::ObjLocks &ls, const char *what, int line, int col) { wait_core(wl, false, 0, what, line, col, &ls); }
+bool block_until(ys::WaitList &wl, const ys::ObjLocks &ls, double seconds, const char *what, int line, int col) { return wait_core(wl, true, seconds, what, line, col, &ls); }
 void sleep_s(double seconds, int line, int col) {
 	sync();
 	if (!(seconds > 0)) { yield_(line, col); return; }
@@ -304,7 +310,7 @@ std::string cycle_message(const std::vector<Info *> &first, bool is_lock, int li
 	if (!found) return "";
 	Info *target = path[0];
 	std::string msg = "task '" + m.name + "' (line " + std::to_string(line) + ") " + (is_lock ? "waits for a lock held by task '" : "waits to join task '") + target->name + "'";
-	if (target->blocked) msg += " (line " + std::to_string(target->line) + ")";
+	if (target->blocked) msg += " (line " + std::to_string(target->line.load()) + ")";
 	for (size_t i = 1; i < path.size(); i++)
 		msg += std::string(", which ") + (path[i - 1]->wait_is_lock ? "waits for a lock held by task '" : "waits to join task '") + path[i]->name + "'";
 	return msg;
@@ -375,19 +381,31 @@ void report_detached(const std::string &name, const std::string &what) {
 	fprintf(stderr, "error in detached %s: %s\n", name.c_str(), what.c_str());
 }
 
-ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio) {
+ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool thread) {
 	long id = owner->id;
 	std::string name = owner->name;
-	return ys::spawn([fn = std::move(fn), id, name]() {
+	auto body = [fn = std::move(fn), id, name]() {
 		set_id(id, name);
 		fn();
-	}, prio);
+	};
+	return thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
 }
 
 int Select::wait(int line, int col) {
-	ys::SchedLock lk_;
 	sync();
 	const int n = (int)cases_.size();
+	// Every channel of the select is locked (in address order) while the cases are looked at and the chosen one fires; a wait gives all of them back. The select's own wait list is a
+	// scheduler-lock list: a channel's notify() wakes it from under that channel's lock only.
+	std::vector<ys::ObjLock *> lk;
+	for (auto &c : cases_) lk.push_back(&c.ch->mu);
+	std::sort(lk.begin(), lk.end());
+	lk.erase(std::unique(lk.begin(), lk.end()), lk.end());
+	struct All {
+		std::vector<ys::ObjLock *> &v;
+		explicit All(std::vector<ys::ObjLock *> &x) : v(x) { for (auto *l : v) l->lock(); }
+		~All() { for (size_t i = v.size(); i-- > 0;) v[i]->unlock(); }
+	} all(lk);
+	const ys::ObjLocks ls{lk.data(), lk.size()};
 	auto ready = [&] {
 		std::vector<int> r;
 		for (int i = 0; i < n; i++)
@@ -413,24 +431,47 @@ int Select::wait(int line, int col) {
 	for (;;) {
 		if (has_after_) {
 			double left = (double)(dl - ys::now_ns()) / 1e9;
-			if (left <= 0 || block_until(sw, left, "select", line, col)) {
+			if (left <= 0 || block_until(sw, ls, left, "select", line, col)) {
 				auto r2 = ready();
 				return r2.empty() ? n : go(r2);
 			}
-		} else block(sw, "select", line, col);
+		} else block(sw, ls, "select", line, col);
 		r = ready();
 		if (!r.empty()) return go(r);
 	}
 }
 
 void MutexBase::lock(int line, int col) {
+	if (!ys::g_prio_used.load(std::memory_order_relaxed)) {
+		if (!ys::g_mt) { // one worker: tasks switch only at waits, plain stores are enough
+			if (!locked.load(std::memory_order_relaxed)) { locked.store(true, std::memory_order_relaxed); owner.store(&me(), std::memory_order_relaxed); return; }
+		} else {         // several workers: one compare-and-swap, then a short spin without any lock (the holder is usually on another core and lets go within nanoseconds)
+			bool e = false;
+			if (locked.compare_exchange_strong(e, true, std::memory_order_acquire)) { owner.store(&me(), std::memory_order_relaxed); return; }
+			for (int i = 0; i < 400; i++) {
+				ys::cpu_relax();
+				if (locked.load(std::memory_order_relaxed)) continue;
+				e = false;
+				if (locked.compare_exchange_strong(e, true, std::memory_order_acquire)) { owner.store(&me(), std::memory_order_relaxed); return; }
+			}
+		}
+	}
+	lock_slow(line, col);
+}
+void MutexBase::lock_slow(int line, int col) {
 	ys::SchedLock lk_;
 	Info &i = me();
+	struct Wait { // counted while this task may park: unlock() takes the scheduler lock to wake it only when someone is counted
+		std::atomic<int> &w;
+		explicit Wait(std::atomic<int> &x) : w(x) { w.fetch_add(1, std::memory_order_seq_cst); }
+		~Wait() { w.fetch_sub(1, std::memory_order_relaxed); }
+	} wait_(waiters);
 	int spins = 0;
-	while (locked) {
+	while (locked.load(std::memory_order_relaxed) || locked.exchange(true, std::memory_order_acquire)) {
 		if (spins < 4) { spins++; ys::spin_wait(300, [this] { return !locked.load(std::memory_order_relaxed); }); continue; } // held for a few instructions: wait here instead of parking (the lock was dropped meanwhile: look again)
-		if (owner == &i) ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") locks a Mutex it already holds", line, col);
-		Info *h = static_cast<Info *>(owner);
+		Info *h = static_cast<Info *>(owner.load(std::memory_order_relaxed));
+		if (!h) { ys::cpu_relax(); continue; } // a holder that has locked but not yet written its name
+		if (h == &i) ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") locks a Mutex it already holds", line, col);
 		std::string cyc = cycle_message({h}, true, line);
 		if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
 		i.wait_on = h;
@@ -439,13 +480,27 @@ void MutexBase::lock(int line, int col) {
 		struct Clear { Info &i; ~Clear() { i.wait_on = nullptr; i.wait_mx = nullptr; } } clear{i};
 		block(q, "Mutex.lock", line, col);
 	}
-	locked = true;
-	owner = &i;
+	owner.store(&i, std::memory_order_relaxed);
 }
 void MutexBase::unlock() {
+	if (!ys::g_prio_used.load(std::memory_order_relaxed)) {
+		if (!ys::g_mt) { // one worker
+			owner.store(nullptr, std::memory_order_relaxed);
+			locked.store(false, std::memory_order_relaxed);
+			if (q.head) ys::wake_one(q);
+			return;
+		}
+		// several workers: release, then look for a parked waiter (seq_cst on both sides: a waiter that saw the lock held has counted itself before it looked)
+		owner.store(nullptr, std::memory_order_relaxed);
+		locked.exchange(false, std::memory_order_seq_cst);
+		if (waiters.load(std::memory_order_seq_cst) == 0) return;
+		ys::SchedLock lk_;
+		ys::wake_one(q);
+		return;
+	}
 	ys::SchedLock lk_;
-	locked = false;
-	owner = nullptr;
+	owner.store(nullptr, std::memory_order_relaxed);
+	locked.store(false, std::memory_order_seq_cst);
 	ys::wake_one(q);
 	if (ys::g_prio_used) { // the releasing task loses what the waiters gave it
 		Info &m = me();
@@ -539,7 +594,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		std::istringstream in(g_flags);
 		std::string tok;
 		int workers = -1; // -1: hardware threads
-		bool mt_ok = true;
+		bool mt_ok = true, ffi = false, threads = false;
 		if (const char *e = std::getenv("YMM_WORKERS")) workers = std::atoi(e);
 		while (in >> tok) {
 			size_t eq = tok.find('=');
@@ -549,9 +604,13 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "cleanup-grace") g_grace = std::atof(v.c_str());
 			else if (k == "workers") workers = std::atoi(v.c_str());
 			else if (k == "mt-unsafe") mt_ok = false; // the emitter: this program's code reaches runtime parts that are not audited for several workers
+			else if (k == "ffi") ffi = true;          // it calls C: its tasks share one worker (a C library is not known to be thread safe), its Thread.start threads are real
+			else if (k == "threads") threads = true;  // it has Thread.start
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }
 		}
 		g_default_soft = ys::soft_depth;
+		if (ffi && mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)\n"); workers = 1; }
+		ys::set_threads(threads && mt_ok && !g_det);
 		if (!mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program uses runtime parts that are not thread safe: running on one worker\n"); workers = 1; }
 		ys::set_workers(workers < 0 ? 0 : workers);
 		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });

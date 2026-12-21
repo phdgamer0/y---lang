@@ -13,6 +13,7 @@
 #endif
 
 #include <atomic>
+#include <thread>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -483,6 +484,27 @@ static void t_mt_channel() { // producers and consumers on different workers
 	for (int i = 0; i < 20000; i++) want += i;
 	CHECK(sum == want);
 }
+static void t_mt_thread() { // spawn_thread: the task runs on an OS thread of its own (also with one pool worker), blocking there does not stop the pool, its children stay on it
+	ys::set_workers(1);
+	ys::set_threads(true);
+	std::thread::id main_id = std::this_thread::get_id(), thr_id, kid_id;
+	std::atomic<int> pool_ran{0};
+	long got = 0;
+	ys::Channel<int> c(2);
+	ys::run([&] {
+		ys::Handle th = ys::spawn_thread([&] {
+			thr_id = std::this_thread::get_id();
+			ys::Handle kid = ys::spawn([&] { kid_id = std::this_thread::get_id(); });
+			kid.join();
+			std::this_thread::sleep_for(std::chrono::milliseconds(80)); // blocks this thread only
+			for (int i = 0; i < 100; i++) got += c.recv();
+		});
+		for (int i = 0; i < 100; i++) { c.send(i); if (i == 3) pool_ran++; }
+		th.join();
+	});
+	ys::set_threads(false);
+	CHECK(thr_id != main_id && kid_id == thr_id && pool_ran == 1 && got == 4950);
+}
 static void t_mt_pingpong() { // two tasks that wake each other across workers
 	ys::set_workers(2);
 	ys::Channel<int> a(1), b(1);
@@ -574,7 +596,7 @@ int main(int argc, char **argv) {
 		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd},
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
-		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_timers", t_mt_timers},
+		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_thread", t_mt_thread}, {"mt_timers", t_mt_timers},
 		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many},
 	};
 	if (argc < 2) {

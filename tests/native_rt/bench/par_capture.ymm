@@ -1,0 +1,19 @@
+#mode=strict define function heavy(const x: int, const rounds: int) -> int: {
+   let s : int = x
+   for i in range(0, rounds) do: { s = (s * 31 + i) % 1000003 }
+   return s
+}
+define function main() -> None: {
+   let items : list[int] = []
+   for const i in range(0, 4000) do: { items.append(i) }
+   let const rounds : int = 20000
+   let const seed : int = 7
+   ~ lambdas that capture scalars: split into chunks on several workers since 1.4 (D185)
+   let ys := Task.map(items, define lambda function<<rounds, seed>>(x: int) -> int: { return heavy(x + seed, rounds) })
+   let total : int = 0
+   for const v in ys do: { total = total + v }
+   println(total)
+   let folded := Task.fold(items, 0, define lambda function<<rounds>>(acc: int, x: int) -> int: { return acc + heavy(x, rounds) % 7 },
+                                     define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+   println(folded)
+}
