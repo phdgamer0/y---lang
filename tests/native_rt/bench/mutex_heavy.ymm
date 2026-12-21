@@ -1,0 +1,15 @@
+#mode=strict define function main() -> None: {
+   let m := Mutex[int](0)
+   let ts : list[Task] = []
+   for i in range(0, 8) do: {
+      ts.append(spawn<<@m>>: {
+         for j in range(0, 200000) do: {
+            let n := m.lock()
+            n = n + 1
+         }
+      })
+   }
+   for t in ts do: { t.join() }
+   let const g : int = m.lock()
+   println(g)
+}

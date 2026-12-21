@@ -442,9 +442,19 @@ int Select::wait(int line, int col) {
 }
 
 void MutexBase::lock(int line, int col) {
-	if (ys::g_mt && !ys::g_prio_used.load(std::memory_order_relaxed)) { // several workers: the lock is one compare-and-swap
-		bool e = false;
-		if (locked.compare_exchange_strong(e, true, std::memory_order_acquire)) { owner.store(&me(), std::memory_order_relaxed); return; }
+	if (!ys::g_prio_used.load(std::memory_order_relaxed)) {
+		if (!ys::g_mt) { // one worker: tasks switch only at waits, plain stores are enough
+			if (!locked.load(std::memory_order_relaxed)) { locked.store(true, std::memory_order_relaxed); owner.store(&me(), std::memory_order_relaxed); return; }
+		} else {         // several workers: one compare-and-swap, then a short spin without any lock (the holder is usually on another core and lets go within nanoseconds)
+			bool e = false;
+			if (locked.compare_exchange_strong(e, true, std::memory_order_acquire)) { owner.store(&me(), std::memory_order_relaxed); return; }
+			for (int i = 0; i < 400; i++) {
+				ys::cpu_relax();
+				if (locked.load(std::memory_order_relaxed)) continue;
+				e = false;
+				if (locked.compare_exchange_strong(e, true, std::memory_order_acquire)) { owner.store(&me(), std::memory_order_relaxed); return; }
+			}
+		}
 	}
 	lock_slow(line, col);
 }
@@ -473,7 +483,14 @@ void MutexBase::lock_slow(int line, int col) {
 	owner.store(&i, std::memory_order_relaxed);
 }
 void MutexBase::unlock() {
-	if (ys::g_mt && !ys::g_prio_used.load(std::memory_order_relaxed)) { // several workers: release, then look for a parked waiter (seq_cst on both sides: a waiter that saw the lock held is counted)
+	if (!ys::g_prio_used.load(std::memory_order_relaxed)) {
+		if (!ys::g_mt) { // one worker
+			owner.store(nullptr, std::memory_order_relaxed);
+			locked.store(false, std::memory_order_relaxed);
+			if (q.head) ys::wake_one(q);
+			return;
+		}
+		// several workers: release, then look for a parked waiter (seq_cst on both sides: a waiter that saw the lock held has counted itself before it looked)
 		owner.store(nullptr, std::memory_order_relaxed);
 		locked.exchange(false, std::memory_order_seq_cst);
 		if (waiters.load(std::memory_order_seq_cst) == 0) return;
