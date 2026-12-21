@@ -1,0 +1,41 @@
+error[S0018 unknown-name]: 'Stack' is in the namespace 'mod_generics': write mod_generics.Stack
+ --> bad_generic_ns_bare.Y:3:25
+  |
+3 | define function fill(s: Stack[int]) -> None: { s.push(1) }
+  |                         ^^^^^ not declared
+  = help: the module was imported as `import "mod_generics.Y"`, so its names are reached through `mod_generics`: `mod_generics.Stack`, or import the name itself: `import Stack from "mod_generics.Y"`
+
+warning[W0044 never-changed]: 't' is never changed
+ --> bad_generic_ns_bare.Y:5:8
+  |
+5 |    let t := Stack[str]()
+  |        ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+5 ~    let const t := Stack[str]()
+
+warning[W0002 undefined-name]: 'Stack' is not defined
+ --> bad_generic_ns_bare.Y:5:13
+  |
+5 |    let t := Stack[str]()
+  |             ^^^^^ not found in this scope
+  = help: define it with `let Stack = ...` before this line
+
+error[S0018 unknown-name]: 'Stack' is in the namespace 'mod_generics': write mod_generics.Stack
+ --> bad_generic_ns_bare.Y:5:13
+  |
+5 |    let t := Stack[str]()
+  |             ^^^^^ not declared
+  = help: the module was imported as `import "mod_generics.Y"`, so its names are reached through `mod_generics`: `mod_generics.Stack`, or import the name itself: `import Stack from "mod_generics.Y"`
+
+warning[W0044 never-changed]: 'u' is never changed
+ --> bad_generic_ns_bare.Y:6:8
+  |
+6 |    let u: mod_generics.Stack[int] = mod_generics.Stack()
+  |        ^ only read
+  = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const u`
+6 ~    let const u: mod_generics.Stack[int] = mod_generics.Stack()
+
+error: could not compile bad_generic_ns_bare.Y (2 errors, 3 warnings)
+rc=1

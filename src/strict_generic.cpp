@@ -377,6 +377,7 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 		auto have = st.decls.find(g.name);
 		if (have != st.decls.end()) {
 			if (have->second.imported) have->second.decl = s; // the module was parsed again for a new pass
+			if (have->second.imported && g.isClass && alias.empty()) have->second.nsAlias.clear(); // a named import of the class also makes the bare name legal
 			auto &lst = st.importedAt[importStmt];
 			if (have->second.imported && std::find(lst.begin(), lst.end(), g.name) == lst.end()) lst.push_back(g.name);
 			continue;
@@ -385,6 +386,7 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 		if (ord > 0 && !st.decls.count(g.userName)) continue;  // the first of the set was not taken
 		g.decl = s;
 		g.imported = true;
+		if (g.isClass) g.nsAlias = alias;
 		g.priv = isPriv;
 		g.importPath = path;
 		g.importLine = line;

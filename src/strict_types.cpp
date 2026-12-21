@@ -245,6 +245,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->className.empty() || s->className == "object")
 			return tClass("object");
 		if (const GenericDecl *g = gen::decl(s->className); g && g->isClass && !findClass(s->className)) { // Stack[int]
+			if (!s->nsQual && bareNamespaceClass(g, s->className, line, col)) return tInvalid();
 			if (s->typeArgs.size() < g->minArgs() || s->typeArgs.size() > g->tparams.size()) {
 				err("generic-arity", "'" + g->name + "' takes " + std::to_string(g->minArgs()) + (g->minArgs() == g->tparams.size() ? "" : " to " + std::to_string(g->tparams.size())) + " type argument(s): write " + g->name + "[" + g->tparams[0] + (g->tparams.size() > 1 ? ", ..." : "") + "]", line, col, g->name, "in the type of " + what);
 				return tInvalid();
@@ -917,6 +918,13 @@ bool StrictTc::privateDynName(const std::string &name, const std::string &lib, i
 	if (!p || !p->count(name)) return false;
 	err("private-name", "'" + name + "' is private in the module \"" + lib + "\"", line, col, name, "private")
 		.helps.push_back("a name under `#private:` is for the module's own code: use a public name, or move '" + name + "' above `#private:` in the module");
+	return true;
+}
+
+bool StrictTc::bareNamespaceClass(const GenericDecl *g, const std::string &name, int line, int col) {
+	if (!g || !g->isClass || g->nsAlias.empty() || inImported) return false;
+	err("unknown-name", "'" + name + "' is in the namespace '" + g->nsAlias + "': write " + g->nsAlias + "." + name, line, col, name, "not declared")
+		.helps.push_back("the module was imported as `import \"" + g->importPath + "\"`, so its names are reached through `" + g->nsAlias + "`: `" + g->nsAlias + "." + name + "`, or import the name itself: `import " + name + " from \"" + g->importPath + "\"`");
 	return true;
 }
 

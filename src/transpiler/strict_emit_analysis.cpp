@@ -1228,18 +1228,39 @@ bool Emitter::twinShared(Expr *rv) {
 		if (!rv) return false;
 		if (rv->type == ExprType::INDEX) { auto *ix = static_cast<IndexExpr *>(rv); return ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE && ix->base->sty && kindOf(ix->base->sty) == K::G; }
 		if (rv->type == ExprType::VAR) return boxedNames.count(static_cast<VarExpr *>(rv)->name) > 0;
-		if (rv->type == ExprType::CALL && rv->res && rv->res->kind == Resolved::UserFunction) { auto it = fns.find(rv->res->decl); return it != fns.end() && it->second.cellTwin; }
+		if ((rv->type == ExprType::CALL && rv->res && rv->res->kind == Resolved::UserFunction) || (rv->type == ExprType::METHOD_CALL && rv->res && rv->res->kind == Resolved::Method)) { auto it = fns.find(rv->res->decl); return it != fns.end() && it->second.cellTwin; }
+		if (rv->type == ExprType::TERNARY) return twinShared(static_cast<TernaryExpr *>(rv)->trueBranch) || twinShared(static_cast<TernaryExpr *>(rv)->falseBranch);
+		if (rv->type == ExprType::BINARY) { auto *b = static_cast<BinExpr *>(rv); return (b->op == TokenType::AND || b->op == TokenType::OR) && !b->bar && b->left && (twinShared(b->left) || twinShared(b->right)); }
 		return false;
 	}
 
-	// the C++ call of the cell twin of `c`'s function (a ys::Cp<T>): the same argument binding as the value call, another name
-std::string Emitter::twinCell(CallExpr *c) {
-		FnInfo &fi = fns[c->res->decl];
+	// the C++ call of the cell twin of `c`'s function or method (a ys::Cp<T>): the same argument binding as the value call, another name
+std::string Emitter::twinCell(Expr *e) {
+		FnInfo &fi = fns[e->res->decl];
+		if (e->type == ExprType::METHOD_CALL) {
+			auto *m = static_cast<MethodCallExpr *>(e);
+			for (auto *a : m->args) if (a->type == ExprType::SPREAD || (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)) unsup("a method call whose result the VM shares, with a spread or named argument", m->line, m->col);
+			for (size_t i = 0; i < m->args.size() && i < fi.f->params.size(); i++) if (fi.f->params[i].mode == CopyMode::REF) unsup("a method call whose result the VM shares, with a reference parameter", m->line, m->col);
+			if (!classOfType(m->object->sty) || mayBeNull(m->object)) unsup("a method call whose result the VM shares, on this receiver", m->line, m->col);
+			return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp + (fi.cellTwin ? "__cell" : "__ref"), fi.ret).c;
+		}
+		auto *c = static_cast<CallExpr *>(e);
 		if (c->callee || rebound.count(fi.f->name)) unsup("a generic call whose result the VM shares, through a function value", c->line, c->col);
 		for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) if (c->modes[i] != CopyMode::SHALLOW) unsup("a generic call whose result the VM shares, with an @ or $ argument", c->line, c->col);
 		for (auto *a : c->args) if (a->type == ExprType::SPREAD) unsup("a generic call whose result the VM shares, with a spread argument", c->line, c->col);
 		for (size_t i = 0; i < c->args.size() && i < fi.f->params.size(); i++) if (fi.f->params[i].mode == CopyMode::REF) unsup("a generic call whose result the VM shares, with a reference parameter", c->line, c->col);
 		return bindCall(fi, c->args, c->line, c->col, "", fi.cpp + "__cell", fi.ret).c;
+	}
+
+std::string Emitter::twinBind(Expr *e, const std::string &vc) {
+		if (Expr *tc = twinCallOf(e, false)) {
+			std::string call = twinCell(tc);
+			if (fns[tc->res->decl].refTwin) return "auto &" + vc + " = " + call + "; ";
+			std::string cn = tmp();
+			return "auto " + cn + " = " + call + "; auto &" + vc + " = *" + cn + "; ";
+		}
+		std::string cn = tmp();
+		return "auto " + cn + " = " + handle(e, e->sty) + "; auto &" + vc + " = *" + cn + "; ";
 	}
 
 void Emitter::computeRisky(const std::vector<Stmt *> &program) {
@@ -1260,7 +1281,7 @@ void Emitter::computeRisky(const std::vector<Stmt *> &program) {
 			if (e && e->type == ExprType::CALL) riskyResults.insert(static_cast<CallExpr *>(e)->name);
 			else if (e && e->type == ExprType::METHOD_CALL) riskyResults.insert(static_cast<MethodCallExpr *>(e)->method);
 		};
-		auto keep = [&](Expr *e) { if (e && e->type == ExprType::CALL) twinKept.insert(e); mark(e); }; // a position that keeps the very object (a receiver, an index base and a field owner are handled where they are emitted)
+		auto keep = [&](Expr *e) { if (e && (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL)) twinKept.insert(e); mark(e); }; // a position that keeps the very object (a receiver, an index base and a field owner are handled where they are emitted)
 		visitStmts(bodies, [&](Stmt *st) {
 			switch (st->type) {
 			// generics 2: `let v := f()` and `v = f()` of a plain variable copy the value in the VM (measured: a later change of v does not reach the list the result came from), so a
@@ -1279,6 +1300,7 @@ void Emitter::computeRisky(const std::vector<Stmt *> &program) {
 			case ExprType::INDEX: keep(static_cast<IndexExpr *>(x)->base); break;
 			case ExprType::GET: mark(static_cast<GetExpr *>(x)->object); break;
 			case ExprType::OWNERSHIP: mark(static_cast<OwnershipExpr *>(x)->expr); break;
+			case ExprType::DICT: for (auto &kv : static_cast<DictExpr *>(x)->items) keep(kv.second); break; // generics v5.1: a dict value is the object itself
 			case ExprType::TERNARY: keep(static_cast<TernaryExpr *>(x)->trueBranch); keep(static_cast<TernaryExpr *>(x)->falseBranch); break;
 			case ExprType::COMPREHENSION: keep(static_cast<CompExpr *>(x)->expression); break;
 			case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); bool lg = b->op == TokenType::AND || b->op == TokenType::OR; if (lg) { keep(b->left); keep(b->right); } else { mark(b->left); mark(b->right); } break; } // `and` / `or` yield an operand itself

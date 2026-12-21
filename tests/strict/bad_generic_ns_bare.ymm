@@ -1,0 +1,8 @@
+#mode=strict
+import "mod_generics.ymm"
+define function fill(s: Stack[int]) -> None: { s.push(1) }
+define function main() -> None: {
+   let t := Stack[str]()
+   let u: mod_generics.Stack[int] = mod_generics.Stack()
+   println(t, u)
+}

@@ -252,6 +252,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		VarInfo *vi = lookup(v->name);
 		if (!vi || (vi->kind == VarInfo::Function && !v->typeArgs.empty()))
 			if (const GenericDecl *gd = gen::decl(v->name)) {
+				if (!vi && bareNamespaceClass(gd, v->name, e->line, e->col)) return tInvalid();
 				if (!gd->isClass && gen::overloads(v->name).size() > 1) { // `f[int]` names the generic with that many type parameters
 					std::vector<const GenericDecl *> same;
 					for (auto *o : gen::overloads(v->name))
