@@ -25,7 +25,7 @@ define function main() -> int: {
    let s := Process.start(["sort"])
    s.write("b\na\n")
    s.close_stdin()
-   let out, _err, st := s.finish()
+   let out, _err, st = s.finish()
    bad += check("write + close_stdin + finish", length(out.lines()) === 2 and out.lines()[0].trimmed() === "a" and out.lines()[1].trimmed() === "b" and st === 0)
    s.close()
 
