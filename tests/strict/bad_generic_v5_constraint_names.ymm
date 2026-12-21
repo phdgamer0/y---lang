@@ -1,0 +1,8 @@
+#mode=strict
+#constraint Bad = has __nope__
+#constraint Num = has __plus__
+define function pick[T: Bad](const a: T) -> T: { return a }
+define function add_all[T: Num](const a: T, const b: T) -> T: { return a * b }
+define function main() -> None: {
+   println(pick(1), add_all("a", "b"))
+}

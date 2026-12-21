@@ -523,7 +523,9 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		if (concCall(c, expected, &cr))
 			return cr;
 	}
-	if (const GenericDecl *gd = gen::decl(name)) {
+	std::string gname = name; // generics 5: inside an instance of an imported generic the bare name of another generic of its module (registered `m.g` for the namespace form)
+	if (inImported && !gen::decl(name) && !lookup(name)) { std::string q = gen::bareAlias(name); if (!q.empty()) gname = q; }
+	if (const GenericDecl *gd = gen::decl(gname)) {
 		if (gd->priv && !inImported) {
 			err("private-name", "'" + name + "' is private in the module \"" + gd->importPath + "\"", c->line, c->col, name, "private")
 				.helps.push_back("a name under `#private:` is for the module's own code: use a public name, or move '" + name + "' above `#private:` in the module");
@@ -532,12 +534,12 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			return tInvalid();
 		}
 		VarInfo *plain = lookup(name);
-		if (!plain && !gd->isClass && gen::overloads(name).size() > 1)
-			return genericOverloadCall(c, gen::overloads(name), expected);
+		if (!plain && !gd->isClass && gen::overloads(gname).size() > 1)
+			return genericOverloadCall(c, gen::overloads(gname), expected);
 		if (!plain)
 			return genericCall(c, *gd, expected);
 		if (!gd->isClass && plain->kind == VarInfo::Function) // a generic function next to a plain one of its name
-			return genericOverloadCall(c, gen::overloads(name), expected);
+			return genericOverloadCall(c, gen::overloads(gname), expected);
 	}
 	if (name == "cppCompile") { // S0013 reports it
 		for (auto *a : c->args)

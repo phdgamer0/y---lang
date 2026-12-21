@@ -1,0 +1,13 @@
+#mode=strict
+#module mod_v5_private
+#public:
+define function describe[T](const x: T) -> str: { let c := Counter(2) return c.bump(string(x)) }
+define function twice_described[T](const x: T) -> str: { return describe(x) + describe(x) }
+#private:
+define class Counter: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function bump(const s: str) -> str: { self.n += 1 return s + string(self.n) }
+   #protected:
+   #private:
+}

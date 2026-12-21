@@ -23,6 +23,7 @@ struct State {
 	std::map<std::string, ClassStmt *> plainClasses;   // the top-level classes of the program (a generic method instance is added to one)
 	std::map<std::string, std::set<std::string>> methodNames; // class -> method names taken
 	bool methodGenerics = false;
+	std::map<std::string, std::string> bare; // generics 5: `first` -> `m.first` for a generic function of a namespace-imported module: the module's own generics call each other by the bare name
 	std::map<const Stmt *, std::vector<std::string>> importedAt; // an import statement -> the generics it brought in
 	std::set<std::string> usedNames;
 	bool seen = false;
@@ -329,6 +330,10 @@ bool materialize() {
 }
 std::shared_ptr<void> save() { return std::make_shared<State>(S()); }
 void restore(const std::shared_ptr<void> &saved) { S() = *static_cast<State *>(saved.get()); }
+std::string bareAlias(const std::string &name) {
+	auto it = S().bare.find(name);
+	return it == S().bare.end() ? std::string() : it->second;
+}
 bool isImported(const std::string &generic) {
 	auto it = S().decls.find(generic);
 	return it != S().decls.end() && it->second.imported;
@@ -354,15 +359,19 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 			g.name = static_cast<ClassStmt *>(s)->name;
 			g.tparams = static_cast<ClassStmt *>(s)->typeParams;
 			g.bounds = static_cast<ClassStmt *>(s)->typeBounds;
+			g.defaults = static_cast<ClassStmt *>(s)->typeDefaults;
 		} else if (s->type == StmtType::FUNC && !static_cast<FuncStmt *>(s)->typeParams.empty() && static_cast<FuncStmt *>(s)->gsrc) {
 			g.name = static_cast<FuncStmt *>(s)->name;
 			g.tparams = static_cast<FuncStmt *>(s)->typeParams;
 			g.bounds = static_cast<FuncStmt *>(s)->typeBounds;
+			g.defaults = static_cast<FuncStmt *>(s)->typeDefaults;
 		} else
 			continue;
 		bool isPriv = hide && hide->count(g.name); // a `#private:` generic of the module: instances may call it, the importer's own code may not
+		const std::string written = g.name;
 		if (!alias.empty() && !g.isClass) g.name = alias + "." + g.name; // the namespace form: a generic function is called `m.first` (a generic class keeps its name, file-wide as in a named import)
 		g.userName = g.name;
+		if (!alias.empty() && !g.isClass && !st.bare.count(written)) st.bare[written] = g.userName;
 		int ord = ordinal[g.userName]++;
 		if (ord > 0 && !g.isClass) g.name += "#" + std::to_string(ord + 1);
 		auto have = st.decls.find(g.name);
@@ -453,10 +462,12 @@ void reset(const std::vector<Stmt *> &prog) {
 			g.name = static_cast<ClassStmt *>(s)->name;
 			g.tparams = static_cast<ClassStmt *>(s)->typeParams;
 			g.bounds = static_cast<ClassStmt *>(s)->typeBounds;
+			g.defaults = static_cast<ClassStmt *>(s)->typeDefaults;
 		} else if (s->type == StmtType::FUNC && !static_cast<FuncStmt *>(s)->typeParams.empty() && static_cast<FuncStmt *>(s)->gsrc) {
 			g.name = static_cast<FuncStmt *>(s)->name;
 			g.tparams = static_cast<FuncStmt *>(s)->typeParams;
 			g.bounds = static_cast<FuncStmt *>(s)->typeBounds;
+			g.defaults = static_cast<FuncStmt *>(s)->typeDefaults;
 		} else
 			continue;
 		g.userName = g.name;
@@ -636,6 +647,7 @@ bool unify(TypeP p, TypeP a, std::map<std::string, TypeP> &b) {
 // ------------------------------------------------------------------ the checker side
 static bool isNamed(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; }
 
+static std::string argCountText(const GenericDecl &g) { return g.minArgs() == g.tparams.size() ? std::to_string(g.tparams.size()) : std::to_string(g.minArgs()) + " to " + std::to_string(g.tparams.size()); }
 bool StrictTc::refuseVar(TypeP t, const std::string &what, Expr *at, const char *kind) {
 	if (!t || t->k != TK::Var) return false;
 	if (std::string(kind) == "generic-narrow") {
@@ -659,13 +671,14 @@ std::vector<std::string> StrictTc::genericParents(ClassStmt *c) {
 			drop[i] = true;
 			continue;
 		}
-		if (c->parentArgs[i].size() != g->tparams.size()) {
-			err("generic-arity", "the parent '" + r[i] + "' takes " + std::to_string(g->tparams.size()) + " type argument(s), got " + std::to_string(c->parentArgs[i].size()), c->line, c->col, r[i], "wrong number of type arguments");
+		if (c->parentArgs[i].size() < g->minArgs() || c->parentArgs[i].size() > g->tparams.size()) {
+			err("generic-arity", "the parent '" + r[i] + "' takes " + argCountText(*g) + " type argument(s), got " + std::to_string(c->parentArgs[i].size()), c->line, c->col, r[i], "wrong number of type arguments");
 			drop[i] = true;
 			continue;
 		}
 		std::vector<TypeP> args;
 		for (auto &ta : c->parentArgs[i]) args.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, c->line, c->col, "a type argument of the parent '" + r[i] + "'"));
+		if (!completeTypeArgs(*g, args, c->line, c->col)) { drop[i] = true; continue; }
 		if (!checkBounds(*g, args, c->line, c->col)) { drop[i] = true; continue; }
 		const GenInst *gi = gen::request(r[i], args);
 		if (gi) {
@@ -780,6 +793,24 @@ bool StrictTc::checkBoundsOf(const std::string &gname, const std::vector<std::st
 	return ok;
 }
 
+TypeP StrictTc::defaultArg(const GenericDecl &g, size_t i, const std::map<std::string, TypeP> &b, int line, int col) {
+	if (i >= g.defaults.size() || !g.defaults[i]) return nullptr;
+	TypeP t = resolveSpec(g.defaults[i].get(), ValueType::NOTYPE, false, line, col, "the default of " + g.tparams[i] + " in '" + g.name + "'");
+	if (t->k == TK::Invalid) return t;
+	return gen::subst(t, b);
+}
+bool StrictTc::completeTypeArgs(const GenericDecl &g, std::vector<TypeP> &targs, int line, int col) {
+	std::map<std::string, TypeP> b;
+	for (size_t i = 0; i < targs.size() && i < g.tparams.size(); i++) b[g.tparams[i]] = targs[i];
+	for (size_t i = targs.size(); i < g.tparams.size(); i++) {
+		TypeP d = defaultArg(g, i, b, line, col);
+		if (!d || d->k == TK::Invalid) return false;
+		targs.push_back(d);
+		b[g.tparams[i]] = d;
+	}
+	return true;
+}
+
 TypeP StrictTc::genericValue(VarExpr *v, const GenericDecl &g) {
 	if (v->typeArgs.empty()) {
 		std::string want = g.name + "[";
@@ -791,12 +822,13 @@ TypeP StrictTc::genericValue(VarExpr *v, const GenericDecl &g) {
 			err("generic-unsupported", "'" + g.name + "' has type parameters: write the type arguments, `" + want + "`", v->line, v->col, g.name, "generic function");
 		return tInvalid();
 	}
-	if (v->typeArgs.size() != g.tparams.size()) {
-		err("generic-arity", "'" + g.name + "' takes " + std::to_string(g.tparams.size()) + " type argument(s), got " + std::to_string(v->typeArgs.size()), v->line, v->col, g.name, "wrong number of type arguments");
+	if (v->typeArgs.size() < g.minArgs() || v->typeArgs.size() > g.tparams.size()) {
+		err("generic-arity", "'" + g.name + "' takes " + argCountText(g) + " type argument(s), got " + std::to_string(v->typeArgs.size()), v->line, v->col, g.name, "wrong number of type arguments");
 		return tInvalid();
 	}
 	std::vector<TypeP> targs;
 	for (auto &ta : v->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, v->line, v->col, "a type argument of '" + g.name + "'"));
+	if (!completeTypeArgs(g, targs, v->line, v->col)) return tInvalid();
 	if (!checkBounds(g, targs, v->line, v->col)) return tInvalid();
 	const GenInst *gi = gen::request(g.name, targs);
 	if (!gi) return tInvalid();
@@ -812,7 +844,7 @@ TypeP StrictTc::genericValue(VarExpr *v, const GenericDecl &g) {
 }
 
 // infers the type arguments of a generic call from its argument types: `fi` is the signature of the checking instance (type parameters opaque)
-bool StrictTc::inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report) {
+bool StrictTc::inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report, const GenericDecl *gd) {
 	std::map<std::string, TypeP> b;
 	std::map<std::string, int> boundBy;
 	quiet++;
@@ -865,8 +897,13 @@ bool StrictTc::inferGeneric(const std::string &gname, const std::vector<std::str
 		auto copy = b;
 		if (gen::unify(fi.ret, expected, copy)) b = copy;
 	}
-	for (auto &tp : tparams) {
+	for (size_t ti = 0; ti < tparams.size(); ti++) {
+		const std::string &tp = tparams[ti];
 		auto it = b.find(tp);
+		if (it == b.end() && gd && ti < gd->defaults.size() && gd->defaults[ti]) { // nothing binds it: its default
+			TypeP d = defaultArg(*gd, ti, b, line, col);
+			if (d && d->k != TK::Invalid) { b[tp] = d; it = b.find(tp); }
+		}
 		if (it == b.end()) {
 			if (report) err("cannot-infer-type", "the type parameter " + tp + " of '" + gname + "' cannot be inferred from this call", line, col, gname, "cannot infer " + tp)
 				.helps.push_back("write the type argument: `" + gname + "[int](...)`");
@@ -885,12 +922,13 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 	};
 	std::vector<TypeP> targs;
 	if (!c->typeArgs.empty()) {
-		if (c->typeArgs.size() != g.tparams.size()) {
-			err("generic-arity", "'" + g.name + "' takes " + std::to_string(g.tparams.size()) + " type argument(s), got " + std::to_string(c->typeArgs.size()), c->line, c->col, g.name, "wrong number of type arguments");
+		if (c->typeArgs.size() < g.minArgs() || c->typeArgs.size() > g.tparams.size()) {
+			err("generic-arity", "'" + g.name + "' takes " + argCountText(g) + " type argument(s), got " + std::to_string(c->typeArgs.size()), c->line, c->col, g.name, "wrong number of type arguments");
 			evalArgs();
 			return tInvalid();
 		}
 		for (auto &ta : c->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, c->line, c->col, "a type argument of '" + g.name + "'"));
+		if (!completeTypeArgs(g, targs, c->line, c->col)) { evalArgs(); return tInvalid(); }
 	} else if (g.isClass) {
 		if (expected && expected->k == TK::Class)
 			if (const GenInst *gi = gen::instOf(expected->name))
@@ -908,7 +946,7 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 					std::vector<std::vector<TypeP>> found;
 					for (auto &cand : *ms) {
 						std::vector<TypeP> t2;
-						if (inferGeneric(g.name, g.tparams, *cand, c->args, nullptr, c->line, c->col, t2, false)) found.push_back(t2);
+						if (inferGeneric(g.name, g.tparams, *cand, c->args, nullptr, c->line, c->col, t2, false, &g)) found.push_back(t2);
 					}
 					if (found.size() == 1) targs = found[0];
 				}
@@ -928,7 +966,7 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 			evalArgs();
 			return tInvalid();
 		}
-		if (!inferGeneric(g.name, g.tparams, *fit->second[0], c->args, expected, c->line, c->col, targs, true)) {
+		if (!inferGeneric(g.name, g.tparams, *fit->second[0], c->args, expected, c->line, c->col, targs, true, &g)) {
 			evalArgs();
 			return tInvalid();
 		}
@@ -984,14 +1022,15 @@ TypeP StrictTc::genericOverloadCall(CallExpr *c, const std::vector<const Generic
 		auto fit = pat ? funcs.find(pat->name) : funcs.end();
 		if (fit == funcs.end() || fit->second.empty()) { pending = true; continue; }
 		defs.push_back(describeFn(*fit->second[0])); // shown through fixText as `name[T](...)`
-		if (!c->typeArgs.empty() && c->typeArgs.size() != g->tparams.size()) continue;
+		if (!c->typeArgs.empty() && (c->typeArgs.size() < g->minArgs() || c->typeArgs.size() > g->tparams.size())) continue;
 		std::vector<TypeP> targs;
 		quiet++;
 		bool ok = true;
 		if (!c->typeArgs.empty()) {
 			for (auto &ta : c->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, c->line, c->col, "a type argument of '" + name + "'"));
+			ok = completeTypeArgs(*g, targs, c->line, c->col);
 		} else
-			ok = inferGeneric(name, g->tparams, *fit->second[0], c->args, expected, c->line, c->col, targs, false);
+			ok = inferGeneric(name, g->tparams, *fit->second[0], c->args, expected, c->line, c->col, targs, false, g);
 		for (TypeP t : targs) ok = ok && t->k != TK::Invalid;
 		ok = ok && checkBounds(*g, targs, c->line, c->col);
 		quiet--;

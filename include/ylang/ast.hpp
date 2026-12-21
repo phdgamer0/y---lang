@@ -355,10 +355,12 @@ struct ReturnStmt : Stmt {
 struct GenericSrc {
 	vector<Token> tokens;
 	std::set<string> classNames, genericNames;
+	std::map<string, std::shared_ptr<TypeSpec>> constraintDefs; // `#constraint Num = has __plus__` of the file: an instance parses `[T: Num]` again
 };
 struct FuncStmt : Stmt {
 	vector<string> typeParams; // `define function first[T](...)`: non-empty = generic (the VM erases them)
 	vector<std::shared_ptr<TypeSpec>> typeBounds; // per type parameter: its constraint (`[T: int | float]`) or null
+	vector<std::shared_ptr<TypeSpec>> typeDefaults; // per type parameter: its default type argument (`[K, V = int]`) or null
 	std::shared_ptr<GenericSrc> gsrc;
 	string genericOrigin; // an instance made from a generic: the name the program wrote
 	vector<CaptureSpec> captures;
@@ -486,6 +488,7 @@ struct ClassStmt : Stmt {
 	string name;
 	vector<string> typeParams; // `define class Stack[T]`
 	vector<std::shared_ptr<TypeSpec>> typeBounds;
+	vector<std::shared_ptr<TypeSpec>> typeDefaults; // `class Map[K, V = int]`
 	std::shared_ptr<GenericSrc> gsrc;
 	string genericOrigin;
 	vector<std::pair<string, int>> erasedMethods; // generics 4: the generic methods an emitted instance does not carry (name, access 0 public / 1 private / 2 protected): reflection lists them like the VM

@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: a generic method cannot have default type arguments
+ --> bad_generic_v5_method_default.Y:5:31
+  |
+5 |       define function map[U = str](const f: function[(T) -> U]) -> U: { return f(self.value) }
+  |                               ^^^
+  = help: write all the type arguments of a method, or let them be inferred; defaults are for generic classes and functions
+
+error: could not compile bad_generic_v5_method_default.Y (1 error)
+rc=1

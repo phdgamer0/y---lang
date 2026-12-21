@@ -1,0 +1,15 @@
+#mode=strict
+~ generics v5: this file has a class Node of its own (another shape); the module's generic uses the module's Node, this file's code its own
+import make_node, Holder from "mod_gen_v5.ymm"
+define class Node: {
+   #public:
+      define function __construct__(const label: str) -> object: { let self.label: str = label }
+      define function show() -> str: { return "mine " + self.label }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(make_node(12345), Node("n").show())
+   let h := Holder(1.5)
+   println(h.tag())
+}

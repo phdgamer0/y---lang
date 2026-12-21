@@ -1595,6 +1595,19 @@ Branch `generics/v41` from `feature-transpiler`, user texts `docs/modules.md` an
 - Tests: `tests/module_*.ymm` (VM), `tests/run.sh` driver checks (module run / -c / .ymc / -t refusals, main, name, plain-file sections), `tests/strict/ok_module_private`, `bad_private_*`, `bad_module_main`, `bad_access_section_plain`, native twins `generic_ns_class`, `generic_none_field`, `tests/strictify/cases/module_sections`, regenerated `tests/ffi_gen/cases/*.expected`.
 
 
+## Generics v5
+
+Branch `generics/v5` from `feature-transpiler` (e5971820), user text `docs/generics.md` ("Version 5", "v5 decisions"), report entry "Generics v5 (D180)". The VM, the compiler and the runtime are untouched.
+
+- 5a (cell twin): `src/transpiler/strict_emit.cpp`. `FnInfo::cellTwin` is decided after the plain functions are prepared (`twinShared`: an element of a list of cells, a boxed variable, or another twin's result; the name must be in `riskyResults`; generic instances that are plain functions only, repeated until nothing changes). `emitFunc` emits the body twice, the second time with `cellMode` (name `<cpp>__cell`, result `ys::Cp<T>`: the shared return is the cell of `ys::at` (the text of the value read without its `ys::dr(...)`), a boxed variable's cell, another twin call, any other value `ys::mkc<T>(value)`). The use sites call `twinCell` (the same `bindCall`, another name): `handle()` (list element), `methodCall` and `indexExpr` through `withTwinRecv` (the call is made once into a named cell, the receiver is a synthetic variable `__twN` bound to `*cell`, the original node is swapped back afterwards), `assign()` for `first(xs)[0] = v`. `twinKept` (filled by `computeRisky`: list elements, receivers, index bases, `?:` branches, comprehension elements, `and` / `or` operands, returned and stored values) makes `callExpr` refuse (never copy) a twin call that no site took; `twinOk` lets the value version of a twin return another twin's value.
+- Helper classes: `StrictTc::hideModuleClasses` (`hiddenClasses`, looked up first by `findClass` while `inImported`, plus `hiddenFuncs` entries of kind Class so `Node(1)` resolves). Namespace-form bare names: `gen::bareAlias` (`State::bare`, filled by `addImported` with an alias), used by the call path in `strict_calls.cpp`.
+- Defaults: `typeDefaults` on `FuncStmt` / `ClassStmt` (parser, both loops; a default may name an earlier parameter: `tvars` grows while the list is parsed), `GenericDecl::defaults` / `minArgs()`, `StrictTc::defaultArg` / `completeTypeArgs`, used by the type position (`resolveSpec`), `genericValue`, `genericCall`, `genericOverloadCall`, `genericParents` and `inferGeneric` (an unbound parameter takes its default).
+- Named constraints: `Parser::parseConstraintLine` / `parseConstraintBody` / `parseTypeBound` (`constraintDefs`, found by a pre-scan in the constructor and copied into `GenericSrc` so an instance parses `[T: Num]` again). A duplicate or a clashing name is recorded in `errors` (not thrown: the line is already consumed).
+- No new E- or S-code (S0042, S0046, S0047 and E0008 carry the new messages).
+- Tests: `ok_generic_cell`, `ok_generic_v5_ns` / `_named` / `_clash` / `_private` / `_defaults` / `_constraints`, `bad_generic_v5_private` / `_defaults` / `_default_order` / `_constraints` / `_constraint_names` / `_method_default`, `refused/generic_cell_returned`, native twins `generic_cell`, `generic_v5_ns` / `_named` / `_defaults` / `_constraints` (module `mod_gen_v5.ymm`, `mod_v5_private.ymm`).
+- Not done: twin for methods of generic classes (the `retFld` path would be the place), `m.g()` of a module inside itself, defaults for generic methods, `f[int]` as a value for a bare name inside an instance of the namespace form.
+
+
 ## Stdlib 2
 
 Branch `stdlib/v2` (D176), owner request 2026-12-20. User text in `docs/stdlib-2.md`.

@@ -1,0 +1,12 @@
+#mode=strict
+~ generics v5: the namespace form of import; the module's generics call each other by the bare name and use the module's helper class
+import "mod_gen_v5.ymm"
+define function main() -> None: {
+   println(mod_gen_v5.head_twice([4, 5]), mod_gen_v5.head_twice(["a", "b"]))
+   println(mod_gen_v5.shown([1, 2, 3]), mod_gen_v5.shown(["x", "y"]))
+   println(mod_gen_v5.make_node(12345), mod_gen_v5.make_node("ab"))
+   let h := mod_gen_v5.Holder(7)
+   println(h.tag(), h.head([8, 9]))
+   let g: mod_gen_v5.Holder[str] = mod_gen_v5.Holder("s")
+   println(g.tag())
+}

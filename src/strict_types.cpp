@@ -237,12 +237,13 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->className.empty() || s->className == "object")
 			return tClass("object");
 		if (const GenericDecl *g = gen::decl(s->className); g && g->isClass && !findClass(s->className)) { // Stack[int]
-			if (s->typeArgs.size() != g->tparams.size()) {
-				err("generic-arity", "'" + g->name + "' takes " + std::to_string(g->tparams.size()) + " type argument(s): write " + g->name + "[" + g->tparams[0] + (g->tparams.size() > 1 ? ", ..." : "") + "]", line, col, g->name, "in the type of " + what);
+			if (s->typeArgs.size() < g->minArgs() || s->typeArgs.size() > g->tparams.size()) {
+				err("generic-arity", "'" + g->name + "' takes " + std::to_string(g->minArgs()) + (g->minArgs() == g->tparams.size() ? "" : " to " + std::to_string(g->tparams.size())) + " type argument(s): write " + g->name + "[" + g->tparams[0] + (g->tparams.size() > 1 ? ", ..." : "") + "]", line, col, g->name, "in the type of " + what);
 				return tInvalid();
 			}
 			std::vector<TypeP> args;
 			for (auto &ta : s->typeArgs) args.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, line, col, what));
+			if (!completeTypeArgs(*g, args, line, col)) return tInvalid();
 			if (!checkBounds(*g, args, line, col)) return tInvalid();
 			const GenInst *gi = gen::request(g->name, args);
 			if (!gi) return tInvalid();
@@ -311,6 +312,10 @@ TypeP StrictTc::specOrNull(const std::shared_ptr<TypeSpec> &s, ValueType t, bool
 
 // ------------------------------------------------------------------ classes
 ClassData *StrictTc::findClass(const std::string &n) {
+	if (inImported && !hiddenClasses.empty()) { // the code of an instance is the module's code: its helper classes are the module's, even when this file has a class of that name
+		auto h = hiddenClasses.find(n);
+		if (h != hiddenClasses.end()) return h->second.get();
+	}
 	auto it = classes.find(n);
 	return it == classes.end() ? nullptr : it->second.get();
 }
@@ -884,6 +889,21 @@ bool StrictTc::privateModuleName(const StrictModule &mod, const std::string &nam
 	return true;
 }
 
+// generics 5: the (non-generic) classes of an imported module are the helper classes of its generics' instances: found by name while an instance is checked, never by the importing file's own code
+void StrictTc::hideModuleClasses(const StrictModule &mod) {
+	for (auto &kv : mod.classes) {
+		if (gen::decl(kv.first) || kv.second->decl == nullptr || !kv.second->decl->typeParams.empty() || !kv.second->decl->genericOrigin.empty()) continue; // a generic or an instance made from one: not a helper
+		if (hiddenClasses.count(kv.first)) continue;
+		hiddenClasses[kv.first] = kv.second;
+		VarInfo hv;
+		hv.kind = VarInfo::Class;
+		hv.cls = kv.first;
+		hv.type = tClassObj(kv.first);
+		hv.isConst = true;
+		hiddenFuncs[kv.first] = hv;
+	}
+}
+
 void StrictTc::checkImport(ImportStmt *s) {
 	const std::string &lib = s->libName;
 	bool isFile = lib.size() > 4 && (lib.compare(lib.size() - 4, 4, ".ymm") == 0 || lib.find('/') != std::string::npos);
@@ -915,6 +935,7 @@ void StrictTc::checkImport(ImportStmt *s) {
 				hv.isConst = true;
 				hiddenFuncs[kv.first] = hv;
 			}
+			hideModuleClasses(*mod);
 			return;
 		}
 		gen::addImported(mod->program, s, s->line, s->col, lib, "", &mod->privateNames); // generics of the module: their instances are made in this file
@@ -927,6 +948,7 @@ void StrictTc::checkImport(ImportStmt *s) {
 			hv.isConst = true;
 			hiddenFuncs[kv.first] = hv;
 		}
+		hideModuleClasses(*mod);
 		std::vector<std::string> names = s->symbols;
 		if (names.size() == 1 && names[0] == "*") {
 			names.clear();

@@ -1,0 +1,1 @@
+strict-native: no: a generic call whose result the VM shares, kept here (a returned call, an element of a literal, an operand of and / or ...)

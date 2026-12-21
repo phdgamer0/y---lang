@@ -1,0 +1,57 @@
+#mode=strict
+~ generics v5 (5a): results the VM shares, kept as list element, receiver, index base, returned call
+define function first[T](xs: list[T]) -> T: { return xs[0] }
+define function pick[T](xs: list[T], const i: int) -> T: { return xs[i] }
+define function last_of[T](xs: list[T]) -> T: { return xs[length(xs) - 1] }
+define function via[T](xs: list[T]) -> T: { return first(xs) }
+define function either[T](xs: list[T], const k: bool) -> T: {
+   if k: { return xs[0] }
+   let fresh: T = xs[0]
+   return fresh
+}
+define function wrap[T](xs: list[T]) -> list[T]: { return [first(xs), last_of(xs)] }
+define function main() -> None: {
+   let xs: list[list[int]] = [[1, 2], [3]]
+   first(xs).append(9)
+   println(xs)
+   let ys := [first(xs), [7]]
+   ys[0].append(5)
+   println(xs, ys)
+   println(first(xs)[0], pick(xs, 1)[0])
+   let ss: list[str] = ["ab", "cd"]
+   println(first(ss).upper())
+   let k := first(xs)
+   k.append(100)
+   println(xs, k)
+   let zz: list[list[str]] = [["a"], ["b"]]
+   pick(zz, 1).append("c")
+   println(zz)
+   let w := [pick(zz, 0), ["q"]]
+   w[0].append("d")
+   println(zz, w)
+   via(xs).append(1)
+   println(xs)
+   let v := [via(xs), last_of(xs)]
+   v[1].append(2)
+   v[0].append(3)
+   println(xs, v)
+   either(xs, true).append(4)
+   either(xs, false).append(5)
+   println(xs)
+   let ww := wrap(xs)
+   ww[0].append(6)
+   println(xs, ww)
+   first(xs)[0] = 55
+   println(xs)
+   let sx: list[str] = ["  pad  ", "x"]
+   first(sx).trim()
+   println(sx)
+   let parts := [first(sx), "z"]
+   parts[0].upper()
+   println(sx, parts)
+   let nested: list[list[list[int]]] = [[[1]], [[2]]]
+   first(first(nested)).append(8)
+   println(nested)
+   pick(pick(nested, 1), 0).append(9)
+   println(nested)
+}

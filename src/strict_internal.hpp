@@ -162,6 +162,7 @@ struct StrictTc {
 	void push();
 	void pop();
 	VarInfo *lookup(const std::string &n);
+	std::map<std::string, std::shared_ptr<ClassData>> hiddenClasses; // generics 5: the classes of an imported module: found (before the importing file's own) only while an instance of an imported generic is checked
 	std::map<std::string, VarInfo> hiddenFuncs; // generics 4: the functions of an imported module that its generics may call, visible only while an instance of an imported generic is checked
 	// closures: the variables a capture list takes from the scope around (typed like the original); declared as locals of the function that captures
 	std::vector<std::pair<std::string, VarInfo>> captureVars(const std::vector<CaptureSpec> &caps, const std::vector<ParamSpec> &params, std::vector<Stmt *> &body, int line, int col);
@@ -188,6 +189,7 @@ struct StrictTc {
 	void checkAssign(AssignStmt *a);
 	void checkMultiAssign(MultiAssignStmt *m);
 	void checkImport(ImportStmt *i);
+	void hideModuleClasses(const StrictModule &mod);
 	void checkForEach(ForEachStmt *f);
 	void checkTry(TryStmt *t);
 	void checkSwitch(SwitchStmt *s);
@@ -242,7 +244,7 @@ struct StrictTc {
 	bool lastConstWasGuard = false; // set by isConstTarget: the const it found is a RwLock read guard
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case (a `when ch.recv() as x` binding)
 	TypeP call(CallExpr *c, TypeP expected);
-	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report);
+	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report, const GenericDecl *gd = nullptr);
 	bool widenErased(Expr *&val, TypeP target); // generics 4: an int (or a literal collection of ints) stored where an instance's `T` is float: the VM keeps the int, so convert here
 	bool hasMissing(TypeP targ, const std::vector<std::string> &has, std::string &missing); // generics 4: the first operator method of `has` the type lacks (false: all there)
 	TypeP hasOperation(TokenType op, TypeP L, TypeP R, BinExpr *at, bool report); // generics 4: `a + b` on type parameters with `has`; null when not such an operand pair
@@ -252,6 +254,8 @@ struct StrictTc {
 	std::string argTypes(std::vector<Expr *> &args);
 	TypeP genericOverloadCall(CallExpr *c, const std::vector<const GenericDecl *> &gds, TypeP expected); // generics 3: several generic functions of one name, or a generic and a plain one
 	TypeP genericValue(VarExpr *v, const GenericDecl &g);
+	TypeP defaultArg(const GenericDecl &g, size_t i, const std::map<std::string, TypeP> &b, int line, int col); // generics 5: the default type argument of parameter i, written types of the earlier ones substituted
+	bool completeTypeArgs(const GenericDecl &g, std::vector<TypeP> &targs, int line, int col); // fills the trailing arguments from their defaults (false: one is invalid)
 	TypeP unbound(TypeP t) { TypeP b = varBound(t); return b ? b : t; } // a constrained type parameter seen as its constraint
 	bool checkBounds(const GenericDecl &g, const std::vector<TypeP> &targs, int line, int col); // false (and an error) when a type argument breaks a constraint
 	bool refuseVar(TypeP t, const std::string &what, Expr *at, const char *kind = "generic-operation"); // a type parameter used in a way version 1 does not allow

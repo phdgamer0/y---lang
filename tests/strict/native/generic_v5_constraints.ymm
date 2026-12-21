@@ -1,0 +1,41 @@
+#mode=strict
+~ generics v5: named constraints (`#constraint Num = has __plus__, __minus__`, then `[T: Num]`, `[T: Num and Ord]`)
+#constraint Num = has __plus__, __minus__
+#constraint Ord = has __less__
+#constraint Plus = has __plus__
+#constraint Small = int | float
+
+define class Vec: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x) }
+      define function __minus__(const o: Vec) -> Vec: { return Vec(self.x - o.x) }
+      define function show() -> str: { return "Vec(" + string(self.x) + ")" }
+   #protected:
+   #private:
+}
+define function span[T: Num](const a: T, const b: T) -> T: { return b - a }
+define function sum2[T: Plus](const a: T, const b: T) -> T: { return a + b }
+define function bigger[T: Ord](const a: T, const b: T) -> T: { if a < b: { return b } return a }
+define function both[T: Num and Ord](const a: T, const b: T) -> T: { if a < b: { return b - a } return a - b }
+define function half[T: Small](const a: T) -> float: { return a / 2 }
+define class Acc[T: Num]: {
+   #public:
+      define function __construct__(const start: T) -> object: { let self.total: T = start }
+      define function add(const x: T) -> Acc[T]: { self.total = self.total + x return self }
+      define function drop(const x: T) -> Acc[T]: { self.total = self.total - x return self }
+      define function get() -> T: { return self.total }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(span(1, 5), span(1.5, 4.0), sum2(2, 3), sum2("a", "b"))
+   println(bigger(3, 9), bigger("x", "b"), both(3, 8), both(2.5, 1.0))
+   println(span(Vec(2), Vec(9)).show(), sum2(Vec(1), Vec(1)).show())
+   println(half(5), half(2.5))
+   let a := Acc(10)
+   a.add(5).drop(3)
+   let v := Acc(Vec(1))
+   v.add(Vec(4))
+   println(a.get(), v.get().show())
+}

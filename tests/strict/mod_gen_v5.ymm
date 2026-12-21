@@ -1,0 +1,23 @@
+#mode=strict
+~ generics v5: a module whose generics use a helper class and each other (by the bare name, with explicit type arguments, overloaded)
+define class Node: {
+   #public:
+      define function __construct__(const v: int) -> object: { let self.v: int = v }
+      define function show() -> str: { return "node " + string(self.v) }
+   #protected:
+   #private:
+}
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function show[T](const x: T) -> str: { return "<" + string(x) + ">" }
+define function show[T](const x: T, const y: T) -> str: { return "<" + string(x) + "," + string(y) + ">" }
+define function head_twice[T](const xs: list[T]) -> list[T]: { return [first(xs), first[T](xs)] }
+define function shown[T](const xs: list[T]) -> str: { return show(first(xs)) + show(first(xs), xs[length(xs) - 1]) }
+define function make_node[T](const x: T) -> str: { let n := Node(length(string(x))) return n.show() }
+define class Holder[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function tag() -> str: { return Node(3).show() + " " + show(self.value) }
+      define function head(const xs: list[T]) -> T: { let h: T = first(xs) return h }
+   #protected:
+   #private:
+}

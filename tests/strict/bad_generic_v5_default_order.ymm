@@ -1,0 +1,10 @@
+#mode=strict
+define class Cell[K = str, V]: {
+   #public:
+      define function __construct__(const k: K) -> object: { let self.key: K = k }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(1)
+}
