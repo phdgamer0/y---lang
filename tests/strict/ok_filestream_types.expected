@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'names' is never changed
+  --> ok_filestream_types.Y:23:26
+   |
+23 | define function open_all(names: list[str]) -> list[file]: {
+   |                          ^^^^^ only read
+   = help: write `const names` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const names`
+23 ~ define function open_all(const names: list[str]) -> list[file]: {
+
+warning: ok_filestream_types.Y (1 warning)
 3 true rws------ 0o4700 rwxrwxrwt
 true true
 Program finished successfully in X seconds with code 0
