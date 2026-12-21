@@ -510,17 +510,72 @@ public:
 template <class T> T read_copy(const RwLock<T> &m, int line, int col) { ReadGuard<T> g(m, line, col); return g.ref(); }
 template <class T> T write_copy(const RwLock<T> &m, int line, int col) { WriteGuard<T> g(m, line, col); return g.ref(); }
 
-// ---- Task.each / Task.map / Task.fold: one worker, so a plain loop in the calling task (docs/concurrency.md, "Concurrency 1.1 API") -------------------
-template <class V, class F> void task_each(const std::vector<V> &items, F f) { for (const V &x : items) f(x); }
+// ---- Task.each / Task.map / Task.fold ---------------------------------------------------------------------------------------------------------------
+// One worker (or called outside a task): a plain loop in the calling task. Several workers: the list is cut into one chunk per worker, each chunk is a task of its own that the
+// calling task joins before it returns (an idle worker takes a chunk only after it waited a while unstarted, so a cheap function never leaves the worker, docs/concurrency-workers.md).
+// Elements are flat (int, float, bool) and read only; the function is copied per chunk (and only a closure that is trivially copyable is split, else the loop stays serial). `fold` needs `combine` associative with `init` as its identity (docs/concurrency.md).
+// The first failing chunk (in order) raises; the others are cancelled and awaited first (they borrow `items`).
+inline void task_join_chunks(std::vector<ys::Handle> &hs) {
+	std::exception_ptr first;
+	for (size_t i = 0; i < hs.size(); i++) {
+		try {
+			hs[i].join();
+		} catch (...) {
+			if (!first) {
+				first = std::current_exception();
+				for (size_t k = i + 1; k < hs.size(); k++) hs[k].cancel();
+				ys::set_shield(true); // the rest must finish: they read `items` of this frame
+			}
+		}
+	}
+	if (first) {
+		ys::set_shield(false);
+		std::rethrow_exception(first);
+	}
+}
+// shortcut: only a function whose closure is trivially copyable (no captured string, list or handle) is split: copying anything else shares reference counts that are not atomic; widen when those are audited
+template <class F> size_t task_chunks(size_t n) { return (!std::is_trivially_copyable<F>::value || ys::workers() <= 1 || n < 2 || !ys::in_task()) ? 1 : std::min<size_t>((size_t)ys::workers(), n); }
+template <class V, class F> void task_each(const std::vector<V> &items, F f) {
+	const size_t n = items.size(), chunks = task_chunks<F>(n);
+	if (chunks == 1) { for (const V &x : items) f(x); return; }
+	std::vector<ys::Handle> hs;
+	for (size_t c = 0; c < chunks; c++) {
+		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
+		hs.push_back(ys::spawn([&items, f, lo, hi]() mutable { for (size_t i = lo; i < hi; i++) f(items[i]); }));
+	}
+	task_join_chunks(hs);
+}
 template <class R, class V, class F> std::vector<R> task_map(const std::vector<V> &items, F f) {
+	const size_t n = items.size(), chunks = task_chunks<F>(n);
 	std::vector<R> out;
-	out.reserve(items.size());
-	for (const V &x : items) out.push_back(f(x));
+	out.reserve(n);
+	if (chunks == 1) { for (const V &x : items) out.push_back(f(x)); return out; }
+	std::vector<std::vector<R>> parts(chunks); // one vector per chunk: neighbouring elements (std::vector<bool> bits) are never written by two workers
+	std::vector<ys::Handle> hs;
+	for (size_t c = 0; c < chunks; c++) {
+		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
+		hs.push_back(ys::spawn([&items, &part = parts[c], f, lo, hi]() mutable { part.reserve(hi - lo); for (size_t i = lo; i < hi; i++) part.push_back(f(items[i])); }));
+	}
+	task_join_chunks(hs);
+	for (auto &p : parts) out.insert(out.end(), p.begin(), p.end());
 	return out;
 }
-template <class A, class V, class F, class G> A task_fold(const std::vector<V> &items, A init, F f, G) { // the combine function is only checked: with one worker it is never called
+template <class A, class V, class F, class G> A task_fold(const std::vector<V> &items, A init, F f, G combine) {
+	const size_t n = items.size(), chunks = task_chunks<F>(n);
+	if (chunks == 1) { // the combine function is only checked: with one chunk it is never called
+		A acc = std::move(init);
+		for (const V &x : items) acc = f(acc, x);
+		return acc;
+	}
+	std::vector<std::optional<A>> parts(chunks);
+	std::vector<ys::Handle> hs;
+	for (size_t c = 0; c < chunks; c++) {
+		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
+		hs.push_back(ys::spawn([&items, &part = parts[c], init, f, lo, hi]() mutable { A acc = init; for (size_t i = lo; i < hi; i++) acc = f(acc, items[i]); part = std::move(acc); }));
+	}
+	task_join_chunks(hs);
 	A acc = std::move(init);
-	for (const V &x : items) acc = f(acc, x);
+	for (auto &p : parts) acc = combine(acc, *p);
 	return acc;
 }
 

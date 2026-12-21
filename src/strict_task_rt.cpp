@@ -2,7 +2,9 @@
 #include "ylang/task_platform.hpp"
 #ifdef YS_NATIVE_TASKS
 #include "ylang/strict_task.hpp"
+#ifndef _WIN32
 #include <sys/mman.h>
+#endif
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -37,7 +39,11 @@ struct Info { // what the DeadlockError text and CancelledError need to know abo
 };
 std::set<Info *> &infos() { static std::set<Info *> s; return s; }
 Info::Info() { ys::SchedLock lk_; tp = ys::current_task_ptr(); infos().insert(this); }
-Info::~Info() { ys::SchedLock lk_; infos().erase(this); }
+Info::~Info() { // a joiner that has not run again since this task ended still points at it: forget the pointer, a deadlock search would read freed memory
+	ys::SchedLock lk_;
+	infos().erase(this);
+	for (Info *o : infos()) if (o->wait_on == this) o->wait_on = nullptr;
+}
 ys::TaskLocal<Info> g_info;
 Info &me() { return g_info.get(); }
 
@@ -321,6 +327,7 @@ void TaskBase::settle(int line, int col) {
 		struct Clear { Info &m; ~Clear() { m.wait_on = nullptr; } } clear{m};
 		while (!h.done()) block(h.waiters(), "Task.join", line, col);
 	}
+	if (joined) return; // another joiner of this task ran first and recorded the outcome: it is written once, readers see it through the scheduler lock
 	joined = true;
 	try {
 		h.join();
@@ -551,9 +558,15 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_context_hooks(&kHooks);
 		ys::set_quiesce_hook(on_quiesce);
 		const size_t sz = (size_t)1 << 30;
+#ifdef YS_CTX_FIBER
+		void *const stk = nullptr; // Windows: the root's fiber reserves the big stack itself
+		const bool have_stk = true;
+#else
 		void *stk = mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+		const bool have_stk = stk != MAP_FAILED;
+#endif
 		try {
-			if (stk == MAP_FAILED) ys::run(g_body);
+			if (!have_stk) ys::run(g_body);
 			else ys::run(g_body, static_cast<char *>(stk), sz);
 		} catch (const ys::DeadlockError &e) {
 			ys::raise("DeadlockError", e.what(), 0, 0);

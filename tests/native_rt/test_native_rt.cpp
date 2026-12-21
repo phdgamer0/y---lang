@@ -2,10 +2,15 @@
 // One process per test: `test_native_rt NAME`. tests/native_rt/run.sh builds and runs them all.
 #include "task_rt.hpp"
 
+#ifdef YS_CTX_FIBER // Windows fibers backend (MinGW): sockets instead of pipes and epoll
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <fcntl.h>
 #include <sys/epoll.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -325,6 +330,35 @@ static void t_tls() {
 	CHECK(dtors == 3);
 }
 
+#ifdef YS_CTX_FIBER
+static void t_fd() { // a connected loopback socket pair; the numbers 1 and 4 are the event bits of wait_fd (in, out)
+	WSADATA d;
+	WSAStartup(MAKEWORD(2, 2), &d);
+	SOCKET ls = socket(AF_INET, SOCK_STREAM, 0), a = socket(AF_INET, SOCK_STREAM, 0);
+	sockaddr_in sa{};
+	sa.sin_family = AF_INET;
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	int len = sizeof sa;
+	CHECK(bind(ls, (sockaddr *)&sa, sizeof sa) == 0 && listen(ls, 1) == 0 && getsockname(ls, (sockaddr *)&sa, &len) == 0 && connect(a, (sockaddr *)&sa, sizeof sa) == 0);
+	SOCKET b = accept(ls, nullptr, nullptr);
+	closesocket(ls);
+	std::string got;
+	ys::run([&] {
+		auto r = ys::spawn([&] {
+			ys::wait_fd((int)b, 1);
+			char buf[16];
+			int n = recv(b, buf, sizeof buf, 0);
+			got.assign(buf, size_t(n));
+		});
+		ys::sleep_ns(10000000);
+		CHECK(got.empty());
+		CHECK(send(a, "hi", 2, 0) == 2);
+		r.join();
+	});
+	CHECK(got == "hi");
+	closesocket(a); closesocket(b);
+}
+#else
 static void t_fd() {
 	int p[2];
 	CHECK(pipe2(p, O_NONBLOCK) == 0);
@@ -344,6 +378,7 @@ static void t_fd() {
 	CHECK(got == "hi");
 	close(p[0]); close(p[1]);
 }
+#endif
 
 static int depth(int n) { volatile char pad[256]; pad[0] = char(n); return n == 0 ? pad[0] : depth(n - 1) + pad[0] + 1; }
 static void t_recursion_ok() {
@@ -549,7 +584,9 @@ int main(int argc, char **argv) {
 	std::string name = argv[1];
 	if (name == "list") {
 		for (auto &t : tests) printf("%s\n", t.name);
-		puts("guard");
+#ifndef YS_CTX_FIBER
+		puts("guard"); // needs a POSIX shell for `$?`
+#endif
 		return 0;
 	}
 	if (name == "guard") t_guard(argv[0]);

@@ -200,6 +200,7 @@ set(CORE_SOURCES
     src/stdlib/json.cpp
 )
 
+option(YLANG_WIN_FIBERS "Windows (MinGW): native tasks on Win32 fibers (experimental, untested until CI is green)" OFF)
 # Native tasks (Linux x86-64 and arm64, macOS; include/ylang/task_platform.hpp): the task runtime and its strict glue live in libylang_core, so every native program links them
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     enable_language(ASM)
@@ -209,6 +210,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "aa
     list(APPEND CORE_SOURCES src/task_rt.cpp src/ctx_switch_aarch64.S src/strict_task_rt.cpp)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND CORE_SOURCES src/task_rt.cpp src/strict_task_rt.cpp) # ucontext + poll: no assembly
+elseif(WIN32 AND NOT MSVC AND YLANG_WIN_FIBERS)
+    list(APPEND CORE_SOURCES src/task_rt.cpp src/strict_task_rt.cpp) # fibers + WSAPoll (include/ylang/task_platform.hpp); untested until the Windows CI job is green
 endif()
 
 # Windows: static, since MinGW can't import data (globals) from a DLL without dllimport annotations
@@ -219,6 +222,9 @@ else()
 endif()
 set_target_properties(ylang_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ylang_core PUBLIC include/ylang include src ${replxx_SOURCE_DIR}/include)
+if(WIN32 AND NOT MSVC AND YLANG_WIN_FIBERS)
+    target_compile_definitions(ylang_core PUBLIC YS_WIN_FIBERS) # ymm and transpiled programs see the same task backend
+endif()
 target_include_directories(ylang_core PRIVATE ${PCRE2_INCLUDE_DIR})
 if(PCRE2_STATIC_DEFINE)
     target_compile_definitions(ylang_core PRIVATE ${PCRE2_STATIC_DEFINE})
@@ -320,6 +326,11 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "aa
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     add_library(ylang_task_rt STATIC src/task_rt.cpp)
     target_include_directories(ylang_task_rt PUBLIC include/ylang)
+elseif(WIN32 AND NOT MSVC AND YLANG_WIN_FIBERS)
+    add_library(ylang_task_rt STATIC src/task_rt.cpp)
+    target_include_directories(ylang_task_rt PUBLIC include/ylang)
+    target_compile_definitions(ylang_task_rt PUBLIC YS_WIN_FIBERS)
+    target_link_libraries(ylang_task_rt PUBLIC ws2_32)
 endif()
 
 # Link the main executable to the core library
