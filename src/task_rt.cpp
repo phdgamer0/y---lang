@@ -862,7 +862,8 @@ void CALLBACK fiber_entry(void *p) {
 	Task *t = static_cast<Task *>(p);
 	char here;
 	t->limit = &here - PC.stack; // the usable stack as set; the fiber reserved kHeadroom and more below it for the unwinder
-	g_stack_limit = t->limit;    // the scheduler sets it again at every switch-in; this one is for the first run
+	SwitchToFiber(W->ctx.fib);   // priming: the scheduler needs t->limit before the first real switch-in (the context hooks read it); it resumes this fiber for real next
+	g_stack_limit = t->limit;
 	ys_task_boot(t);
 }
 #endif
@@ -1075,6 +1076,9 @@ void loop() {
 		if (g_mt) kick_idle();
 		w->st.switches++;
 		unlock_mu();
+#ifdef YS_CTX_FIBER
+		if (!t->limit) SwitchToFiber(t->ctx.fib); // a fresh fiber only learns its stack bounds by running: fiber_entry measures them and switches straight back
+#endif
 		g_stack_limit = t->limit;
 		g_budget = G.budget;
 		if (g_hooks) g_hooks->enter(t->user);
