@@ -12756,12 +12756,18 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	if (items.big) unsup("Task." + mn + " over big ints", m->line, m->col);
 	std::string V = elemCpp(ik);
 	std::vector<std::string> fs;
-	for (size_t i = 1; i < a.size(); i++) if (!(mn == "fold" && i == 1)) fs.push_back(ex(a[i]).c);
-	if (mn == "each") { out = Em{"ys::tk::task_each(" + items.c + ", " + fs[0] + ")", K::N, false, m->sty}; return true; }
+	bool pure = true; // every function given is a lambda with an empty capture list: it keeps no state of its own, so the chunks of a parallel run may each hold a copy
+	for (size_t i = 1; i < a.size(); i++)
+		if (!(mn == "fold" && i == 1)) {
+			fs.push_back(ex(a[i]).c);
+			pure = pure && a[i]->type == ExprType::LAMBDA && static_cast<LambdaExpr *>(a[i])->captures.empty();
+		}
+	const std::string pr = pure ? ", true" : "";
+	if (mn == "each") { out = Em{"ys::tk::task_each(" + items.c + ", " + fs[0] + pr + ")", K::N, false, m->sty}; return true; }
 	K rk = kindOf(m->sty);
 	if (mn == "map") {
 		if (!(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("Task.map giving a list of this element type (native tasks hold flat lists of int, float and bool)", m->line, m->col);
-		out = Em{std::string("ys::tk::task_map<") + elemCpp(rk) + ">(" + items.c + ", " + fs[0] + ")", rk, false, m->sty};
+		out = Em{std::string("ys::tk::task_map<") + elemCpp(rk) + ">(" + items.c + ", " + fs[0] + pr + ")", rk, false, m->sty};
 		return true;
 	}
 	if (!(rk == K::I || rk == K::F || rk == K::B || rk == K::S) || bigT(m->sty)) unsup("Task.fold with an accumulator of this type", m->line, m->col);
@@ -12769,7 +12775,7 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	Em init = ex(a[1]);
 	std::string iv = init.c;
 	if (rk == K::F && init.k == K::I) iv = "(double)(" + iv + ")";
-	out = Em{"ys::tk::task_fold<" + cppT(m->sty) + ">(" + items.c + ", " + iv + ", " + fs[0] + ", " + fs[1] + ")", rk, false, m->sty};
+	out = Em{"ys::tk::task_fold<" + cppT(m->sty) + ">(" + items.c + ", " + iv + ", " + fs[0] + ", " + fs[1] + pr + ")", rk, false, m->sty};
 	return true;
 }
 
