@@ -1034,6 +1034,7 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		auto mit = modules.find(ot->name.substr(5));
 		auto mod = mit == modules.end() ? nullptr : mit->second;
 		if (!mod) {
+			privateDynName(m->method, ot->name.substr(5), m->line, m->col);
 			for (auto *a : m->args)
 				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
 			return tInvalid();

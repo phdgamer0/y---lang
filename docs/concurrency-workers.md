@@ -157,8 +157,8 @@ tiny task, every channel hand-off of a pipeline and every contender of a hot mut
   An idle worker that takes one passes the news on: it nudges one more idle worker if the victim still has tasks queued.
 * **kick_idle()**: the running worker, at a preemption turn (`tick_slow`) and before every switch-in, looks at the front of its queue; an unstarted task older than the steal age wakes one idle worker (nudge). Without it a worker busy with one task
   never told the sleeping workers that the rest of a batch was waiting.
-* **pick()**: while the front of the queue is a task that has not started (younger than `YS_LOCAL_US`, 200 ms) and the back is a started one (the task that just yielded or was woken), the worker takes the started one. Without it the worker that spawned a
-  batch starts every task of it itself, one per preemption turn, and they are all pinned to it before any other worker looked (tasks never move once started). The price: a task that waits behind a CPU-bound started task on a busy worker starts up to 200 ms late.
+* **pick()**: while the front of the queue is a task that has not started (younger than `YS_LOCAL_US`, 2 s; 200 ms before Fixes 15) and the back is a started one (the task that just yielded or was woken), the worker takes the started one. Without it the worker that spawned a
+  batch starts every task of it itself, one per preemption turn, and they are all pinned to it before any other worker looked (tasks never move once started). The price: a task that waits behind a CPU-bound started task on a busy worker starts up to 2 s late. (With 200 ms, 8 CPU-bound tasks of 0.37 s each took 2.6 s on 2 workers instead of 1.5 s: at 200 ms the first worker started the rest of the batch itself, one per turn, and they stayed pinned there while the second worker ran one task; with 2 s the second worker steals them one by one as it frees up.)
 * Not built, with reasons: per-object channel / mutex locks (a wake from another worker needs the home worker's queue and the park protocol that drops the global lock at the switch; the placement change removed most cross-worker traffic of these programs, what is left is the
   uncontended lock cost), a same-worker channel fast path (one would have to know that no task of another worker holds the channel; a task cannot know that without a shared-bit count), a "single worker until the first steal" mode (a task parked inside a
   `SchedLock` scope when the flag flips would resume unlocked).
@@ -175,7 +175,7 @@ Measured with `tests/native_rt/bench.sh` (12 hardware threads, the machine share
 | no_spawn | 0.065 s | 0.062 s | 0.065 s | 1.00x |
 
 The goal "no worse than 1 worker" is met only by `no_spawn`: the three message / lock / spawn programs are at 0.9x, 0.5x and 0.9x. What is left is the cost of the scheduler lock that exists whenever several workers run (a channel operation takes it twice),
-not hand-offs. Use `--workers=1` for such programs. The effect of the policy on latency is the 200 ms above and the 10 ms before a batch spreads: a batch of 24 tasks of 1 ms each runs on one worker for its first 10 ms.
+not hand-offs. Use `--workers=1` for such programs. The effect of the policy on latency is the 2 s above and the 10 ms before a batch spreads: a batch of 24 tasks of 1 ms each runs on one worker for its first 10 ms.
 
 ### Parallel Task.each / map / fold (native)
 

@@ -2572,3 +2572,39 @@ Chapter 17: detached tasks; the sentences that say there is one worker; native p
 | `strict_emit_conc.cpp` | native tasks (spawn, channels, locks) and FFI extern blocks |
 
 Docs that name `strict_emit.cpp` (the design logs `docs/strict-mode-log-*.md`, `docs/closures.md`, `docs/macros.md`, `docs/native-refs.md`, ...) still say the old file name; none give line numbers, so they are left as history.
+
+## Fixes 15 (D183)
+
+Branch `fix/fixes15` from 537522f4. Items 1 to 14 of the overnight list; each has a regression test.
+
+| # | result | cause | fix | test |
+|---|---|---|---|---|
+| 1 | fixed | `Chunk::addConstant` merged two constants that compare equal: two `Channel`s are equal, so `spawn f(@jobs, @results)` passed `jobs` twice (the task started with one channel in both parameters; the block form captures by slot) | `addConstant` merges `INSTANCE` constants only when they are the same object (`include/ylang/objects.hpp`) | `tests/concurrency/spawn_two_channels` |
+| 2 | by design, documented | `===` needs equal kinds (`docs/fixed-width-proto.md`): `int64 === 0` is false on the VM and natively (checked, same output) | docs + cheat sheet trap line; no code change | `tests/strict/native/fixed_eq_plain_literal` |
+| 3 | fixed | after 200 ms (`YS_LOCAL_US`) the first worker started the rest of a batch of CPU-bound tasks itself and pinned them; the second worker only stole one | default `YS_LOCAL_US` 2 s (`src/task_rt.cpp`). 8 tasks of 0.37 s: 2 workers 2.59 s -> 1.39 s, 4 workers 0.74 s (1 worker 2.7 s) | measured (n3), docs/concurrency-workers.md 11 |
+| 4 | fixed | `mtUnsafeCode` flagged `ys::IT`, the temporary of the overflow slow path of `*`, `%`, `+` | `IT` removed from the gate; the slow path (`valBin`, `mkbig`, `big_free` in `src/strict_rt.cpp`) takes a recursive mutex. `I`, `IOwn`, `Num`, `Big` (a bigint that can live in a variable) still make the program mt-unsafe | `tests/concurrency/native/int_overflow_tasks` (native lane, TSan stress clean) |
+| 5 | not a bug | `$0` and a missing group stay literal: `docs/stdlib-2.md` says only `$1`..`$99`, `$&`, `` $` ``, `$'`, `$<name>`, `$$` are replaced | sentence added to the doc | `tests/stdlib2_regex` (unchanged) |
+| 6 | does not reproduce | `SocketError` is in the error table since D181 (E0075); no warning in dynamic or strict files on this build (the book agent probably ran an older ymm) | test added | `tests/strict/ok_catch_socket_error` |
+| 7 | by design | book 7.9: a switch evaluates itself again until `break`/`return`; W0010 `switch-without-exit` already warns in dynamic and strict files | docs only (cheat sheet said "not documented") | existing lint tests |
+| 8 | fixed | a top-level `main()` is E0008 in both modes (same behaviour); the message did not say why, and strictify kept the line | E0008 now says "`main` is called by itself ... remove this call"; `strictify` blanks a top-level `main()` line (keeps line numbers) | `tests/strict/bad_main_call_top`, `tests/strictify/run.sh` |
+| 9 | fixed | a const object stays const through `let acc = constParam`, and the const flag sat on the value, so the variable could not be rebound (ConstError at `acc = acc + x`); dynamic and strict, generic or not; the native build has no such flag | new `Value::frozen` flag: `let x = y` (y a name) of a const object gives a rebindable variable that holds a still-const object (property change and mutating methods still ConstError); `OP_SET_FLAGS` bit 0x04; `isConstView` reads the flag | `tests/const_object_rebind`, `tests/strict/native/generic_const_start` |
+| 10 | fixed | `strictify`, `fix`, `explain` were recognised only as `argv[1]` | `ymm <flags> strictify|fix|explain ...`: the flags before it are dropped (`src/yrun.cpp`) | `tests/strictify/run.sh` |
+| 11 | fixed | a strict importer of a dynamic `#module` did not look at its sections | checker reads the `#private:` names of a dynamic module (`gDynPrivate`): S0062 at `import a, b from "m.ymm"`, `m.name`, `m.name(...)`, `m["name"]` | `tests/strict/bad_private_dyn_named`, `bad_private_dyn_namespace` |
+| 12 | fixed | native parallel `Task.fold` started every chunk from `init` and added `init` again when combining (136 vs 536) | `init` goes only to the first chunk, the others start from their first element; if the element type is not the accumulator type the plain loop runs (`include/ylang/strict_task.hpp`) | `tests/concurrency/native/task_fold_init` |
+| 13 | fixed | `plain()` of W0049 did not list fixed-width ints and bigint | added `TK::Fixed`, `TK::BigInt` (`src/strict_conc.cpp`) | `tests/warn_task_items` |
+| 14 | fixed | the `--workers` note ignored `--quiet` | `!g_quiet` | `tests/concurrency/workers_quiet` |
+
+### Checks (binary built in /tmp/b_f15, 2 jobs; `checks_for_change.sh` itself ran its examples step with -j 12)
+tests/run.sh 377 passed 0 failed (includes the strict suite and tests/strict/native); tests/strictify/run.sh 13 of 13; tests/concurrency/run.sh 59 passed; concurrency native lane 44 same as the VM, 0 differ, 7 refused (known gaps), parallel lane 43 same (`deadlock_lock` order-dependent as before); tests/native_rt/run.sh plain and tsan clean; `stress.sh tsan 3` on the two new native programs clean; strict_sanitize on the new native tests clean; scripts/strict_manifest_native.py: 4041 rows, 0 changed, 0 problems; strict_examples_check --all: 4041 rows, 0 verification failures; scripts/checks_for_change.sh 537522f4 finished with exit 0 (strict_native_all, fuzz, transpile corpus: only the usual "reads stdin / timeout / library not installed" skips). VM perf (tests/bench, best of 3, old build vs new): call_loop 0.26/0.26, general_fib 0.29/0.31, list_sum 0.16/0.17, method_call 0.45/0.47, field_write 0.13/0.14, loop_untyped 0.48/0.48, dunder_add 0.59/0.58, loop_typed 0.53/0.53 s (noise on a shared machine).
+
+### Decided overnight, owner to review
+
+1. Item 3: `YS_LOCAL_US` default 200 ms -> 2 s. A fresh task behind CPU-bound started tasks on a worker with no idle neighbour now waits up to 2 s (was 200 ms) before the busy worker starts it; with an idle worker nothing changes (it steals after 10 ms). Say if you prefer another value (1 s also fixes tasks up to 1 s long).
+2. Item 9: `Value::frozen` (a `bool` in an existing padding byte; `sizeof(Value)` is unchanged). The alternative, rejecting the rebind statically, would have made generic code like `total[T]` unwritable. `let x = y` where `y` is a name costs one extra `SET_FLAGS` instruction in functions (benchmarks unchanged within noise).
+3. Item 4: the `I` family (bigint variables) is still mt-unsafe; only expression temporaries (`IT`) were released. The overflow arithmetic is serialised by a mutex rather than proven thread-safe.
+4. Item 2/5/7: kept as designed and documented, no new codes. A lint for `int64 === plain literal` would be a new W-code; not added.
+5. Item 8: strict gives the same E0008 as dynamic (clearer text); not "accept and ignore", because the dynamic mode refuses too.
+6. Item 12: when the element type differs from the accumulator type the fold stays a plain loop (no speedup, correct result).
+
+### Book places
+17.x `Task.fold` (init applied once), 17.15.2 (the `--task-budget` advice: the default now spreads long tasks; the 1.9x with a huge budget is the old behaviour), 17.15.3 (plain `int` no longer pins a program to one worker; `bigint` variables still do), 7.9 (nothing: the design was right), 4.x const objects (`let acc = constParam` can be rebound), 14.x Regex.replace (`$0`, `$5`), fixed-width `===` with a plain literal, 15.x modules (S0062 for dynamic modules), the `ymm --quiet strictify` form.

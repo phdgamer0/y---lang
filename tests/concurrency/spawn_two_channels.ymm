@@ -1,0 +1,16 @@
+~ spawn f(@a, @b) with two channels of equal contents: the task gets both (they were one constant of the call chunk before)
+define function sq(jobs, results): { for const n in jobs do: { results.send(n * n) } }
+define function main(): {
+   let jobs = Channel[int](4)
+   let results = Channel[int](100)
+   let a = spawn sq(@jobs, @results)
+   let b = spawn sq(@jobs, @results)
+   for const i in 1..9 do: { jobs.send(i) }
+   jobs.close()
+   a.join()
+   b.join()
+   results.close()
+   let s = 0
+   for const r in results do: { s += r }
+   println(s)
+}

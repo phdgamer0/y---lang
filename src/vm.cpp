@@ -20,11 +20,11 @@ static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLO
 
 // const seen through a reference too: `@const x`, a const variable, or a reference into a const value
 static bool isConstView(const Value &v) {
-	if (v.isConst)
+	if (v.isConst || v.frozen)
 		return true;
 	if (v.type == ValueType::REFERENCE) {
 		Value *t = v.get_ptr_safe();
-		return t && t->isConst;
+		return t && (t->isConst || t->frozen);
 	}
 	return false;
 }
@@ -2176,8 +2176,16 @@ void VM::run(Chunk &chunk) {
 						uint8_t flags = *ip++;
 						if (stack.empty())
 							throw UnderflowError("Stack underflow", line, col);
-						stack.back().isConst = (flags & 0x01);
-						stack.back().isLocked = (flags & 0x02);
+						Value &top = stack.back();
+						if (flags & 0x04) { // `let acc = constParam` of an object: the variable is not const, the object stays so
+							if (top.type == ValueType::INSTANCE && top.isConst && !(flags & 0x01)) {
+								top.isConst = false;
+								top.frozen = true;
+							}
+							if (!(flags & 0x03)) DISPATCH();
+						}
+						top.isConst = (flags & 0x01);
+						top.isLocked = (flags & 0x02);
 					}
 					DISPATCH();
 				}

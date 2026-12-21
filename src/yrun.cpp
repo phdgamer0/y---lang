@@ -475,6 +475,22 @@ int main(int argc, char *argv[]) {
 #ifdef _MSC_VER
 	if (std::getenv("YMM_CRASH_TRACE")) ymmInstallCrashTrace();
 #endif
+	// global flags before a subcommand (`ymm --quiet strictify f.ymm`): the subcommand moves to the front, the flags are dropped
+	std::vector<char *> reordered;
+	{
+		int k = 1;
+		while (k < argc && argv[k][0] == '-' && argv[k][1]) k++;
+		if (k > 1 && k < argc) {
+			std::string w = argv[k];
+			if (w == "strictify" || w == "explain" || w == "fix") {
+				reordered.push_back(argv[0]);
+				for (int i = k; i < argc; i++) reordered.push_back(argv[i]);
+				reordered.push_back(nullptr);
+				argc = (int)reordered.size() - 1;
+				argv = reordered.data();
+			}
+		}
+	}
 	if (argc == 1) {
 		runREPL();
 		return 0;
@@ -636,7 +652,7 @@ int main(int argc, char *argv[]) {
 		return runSeedRange(argc, argv, detSeed, detLast);
 	if (detOn)
 		concSetDeterministic(detSeed);
-	if (workersAsked != 1 && !transpileToCpp && !compileOnly)
+	if (workersAsked != 1 && !transpileToCpp && !compileOnly && !g_quiet)
 		std::cerr << "ymm: --workers=" << workersAsked << ": the VM runs tasks on one worker (native builds, `ymm -t`, use the workers); see docs/concurrency.md, Concurrency 1.3\n";
 	std::string path = scriptArgs[0];
 	std::filesystem::path p(path);

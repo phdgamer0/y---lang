@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let const items: list[int] = [1, 2, 3, 4, 5, 6, 7, 8]
+   ~ init is applied once, however many workers cut the list into chunks
+   let const total := Task.fold(items, 100, define lambda function<<>>(acc: int, x: int) -> int: { return acc + x }, define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+   println(total)
+   let const prod := Task.fold(items, 2, define lambda function<<>>(acc: int, x: int) -> int: { return acc * x }, define lambda function<<>>(a: int, b: int) -> int: { return a * b })
+   println(prod)
+   let const text := Task.fold(items, "", define lambda function<<>>(acc: str, x: int) -> str: { return acc + string(x) }, define lambda function<<>>(a: str, b: str) -> str: { return a + b })
+   println(text)
+}

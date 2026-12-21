@@ -1,0 +1,19 @@
+#mode=strict
+~ `let acc: T = start` with a const parameter and a class T that has __plus__: the variable can be rebound (the VM raised ConstError)
+define class V2: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x: int = x }
+      define function __plus__(const o: V2) -> V2: { return V2(self.x + o.x) }
+   #protected:
+   #private:
+}
+define function total[T: has __plus__](const xs: list[T], const start: T) -> T: {
+   let acc: T = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+define function main() -> None: {
+   let xs: list[V2] = [V2(1), V2(2)]
+   println(total(xs, V2(10)).x)
+   println(total([1, 2], 5))
+}

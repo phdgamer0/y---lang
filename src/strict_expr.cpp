@@ -757,6 +757,10 @@ TypeP StrictTc::index(IndexExpr *e) {
 		return base->args[1];
 	case TK::Module: {
 		auto mit = base->name.compare(0, 5, "file:") == 0 ? modules.find(base->name.substr(5)) : modules.end();
+		if (mit != modules.end() && !mit->second && e->index && e->index->type == ExprType::STRING) { // a module that is not strict
+			privateDynName(static_cast<StringExpr *>(e->index)->val, base->name.substr(5), e->index->line, e->index->col);
+			return tInvalid();
+		}
 		if (mit == modules.end() || !mit->second || !e->index || e->index->type != ExprType::STRING) {
 			err("bad-subscript", "a module can only be indexed by a string literal naming one of its names", e->line, e->col, "", base->str());
 			return tInvalid();
@@ -877,8 +881,10 @@ TypeP StrictTc::get(GetExpr *g) {
 	if (ot->k == TK::Module && ot->name.compare(0, 5, "file:") == 0) {
 		auto mit = modules.find(ot->name.substr(5));
 		auto mod = mit == modules.end() ? nullptr : mit->second;
-		if (!mod)
+		if (!mod) {
+			privateDynName(g->name, ot->name.substr(5), g->line, g->col);
 			return tInvalid();
+		}
 		if (privateModuleName(*mod, g->name, ot->name.substr(5), g->line, g->col))
 			return tInvalid();
 		if (mod->globals.count(g->name))

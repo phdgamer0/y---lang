@@ -14,4 +14,6 @@ define function main() -> None: {
    println(sums2)
    let flat: list[int] = [1, 2, 3]
    println(Task.map(flat, define lambda function<<>>(x: int) -> int: { return x * x }))
+   let wide: list[int64] = [int64(1), int64(2)]
+   println(Task.map(wide, define lambda function<<>>(x: int64) -> int64: { return x * int64(2) })) ~ fixed-width ints are numbers: no W0049
 }

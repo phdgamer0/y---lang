@@ -561,7 +561,8 @@ template <class R, class V, class F> std::vector<R> task_map(const std::vector<V
 	return out;
 }
 template <class A, class V, class F, class G> A task_fold(const std::vector<V> &items, A init, F f, G combine, bool pure = false) {
-	const size_t n = items.size(), chunks = task_chunks<F>(n, pure);
+	// `init` is applied exactly once (to the first chunk): the other chunks start from their first element, which needs the element type to be the accumulator type; any other fold runs the plain loop
+	const size_t n = items.size(), chunks = std::is_same<A, V>::value ? task_chunks<F>(n, pure) : 1;
 	if (chunks == 1) { // the combine function is only checked: with one chunk it is never called
 		A acc = std::move(init);
 		for (const V &x : items) acc = f(acc, x);
@@ -571,11 +572,17 @@ template <class A, class V, class F, class G> A task_fold(const std::vector<V> &
 	std::vector<ys::Handle> hs;
 	for (size_t c = 0; c < chunks; c++) {
 		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
-		hs.push_back(ys::spawn([&items, &part = parts[c], init, f, lo, hi]() mutable { A acc = init; for (size_t i = lo; i < hi; i++) acc = f(acc, items[i]); part = std::move(acc); }));
+		hs.push_back(ys::spawn([&items, &part = parts[c], init, f, lo, hi, c]() mutable {
+			if constexpr (std::is_same<A, V>::value) {
+				A acc = c == 0 ? init : A(items[lo]);
+				for (size_t i = c == 0 ? lo : lo + 1; i < hi; i++) acc = f(acc, items[i]);
+				part = std::move(acc);
+			}
+		}));
 	}
 	task_join_chunks(hs);
-	A acc = std::move(init);
-	for (auto &p : parts) acc = combine(acc, *p);
+	A acc = std::move(*parts[0]);
+	for (size_t c = 1; c < chunks; c++) acc = combine(acc, *parts[c]);
 	return acc;
 }
 

@@ -6,6 +6,7 @@
 #define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
 #endif
+#include <mutex>
 #include <unistd.h>
 #include "ylang/strict_rt.hpp"
 #include "ylang/diagnostics.hpp"
@@ -241,9 +242,11 @@ static Boot &boot() {
 }
 
 struct Box { Value v; };
-Big *mkbig(const Value &v) { return reinterpret_cast<Big *>(new Box{v}); }
+// the VM's arithmetic behind the slow path (a BigInt appears only when an int expression overflows) shares allocator and counters with the VM: one task at a time
+static std::recursive_mutex g_bigMu;
+Big *mkbig(const Value &v) { std::lock_guard<std::recursive_mutex> lk(g_bigMu); return reinterpret_cast<Big *>(new Box{v}); }
 static Value &bigv(Big *b) { return reinterpret_cast<Box *>(b)->v; }
-void big_free(Big *b) { delete reinterpret_cast<Box *>(b); }
+void big_free(Big *b) { std::lock_guard<std::recursive_mutex> lk(g_bigMu); delete reinterpret_cast<Box *>(b); }
 static Value toValue(I x) { return x.b ? bigv(x.b) : Value::Int(x.v); }
 static I fromValue(const Value &v0) {
 	Value v = v0;
@@ -274,6 +277,7 @@ static TokenType opToken(int op) {
 	}
 }
 static Value valBin(TokenType t, const Value &a, const Value &b, int line, int col) {
+	std::lock_guard<std::recursive_mutex> lk(g_bigMu);
 	GUARD(line, col, return EvaluateConstBinary(t, a, b););
 	return Value::None();
 }

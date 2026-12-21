@@ -9,5 +9,6 @@ warning: warn_task_items.Y (1 warning)
 [3, 7, 5]
 [3, 7]
 [1, 4, 9]
+[2, 4]
 Program finished successfully in X seconds with code 0
 rc=0

@@ -2073,6 +2073,8 @@ Stmt *Parser::parseStmt() {
 				string hint;
 				if (t == TokenType::FROM)
 					hint = " (to import names write 'import Sin, Cos from Math')";
+				else if (t == TokenType::IDENTIFIER && peek().value == "main" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::LPAREN)
+					hint = " (`main` is called by itself when the program starts: remove this call)";
 				else if (t == TokenType::CONST)
 					hint = " (a global constant is written 'let const NAME = value')";
 				error("Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()" + hint);

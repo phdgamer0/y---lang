@@ -120,8 +120,8 @@ let total = Task.fold(items, 0, define lambda function<<>>(acc: int, x: int) -> 
 ```
 * A blocking call in the calling task (at one worker: a plain loop, no task is created). `items` is a list or tuple: a `let const` one or one of scalars is used as it is, anything else is deep-copied once
   (a `TransferError` for what cannot cross); every element reaches the function as a read-only value (writing to it is `ConstError`). The function is checked like a task's: a closure with an `@` capture of a local is `TransferError`
-  (a sync object or `@const` of a frozen value is fine). A failing element stops the loop and its error is raised. `map` and `fold` results are transferred like a task result. `fold`: the combine function must be associative with `init`
-  its identity (that is what splitting over workers needs); with one worker it is checked but not called.
+  (a sync object or `@const` of a frozen value is fine). A failing element stops the loop and its error is raised. `map` and `fold` results are transferred like a task result. `fold`: `init` is applied exactly once, so any `init` gives the same result on the VM and natively (before Fixes 15 every chunk started from `init`: 136 on one worker, 536 on four). The combine
+  function must be associative and agree with the fold function (`combine(f(init, a), f(b, c)) === f(f(f(init, a), b), c)` for the element type); a chunk after the first starts from its first element, so a split needs the element type to be the accumulator type (otherwise the plain loop runs, same result). With one worker the combine function is checked but not called.
 
 ```
 let t = Thread.start(worker_main, config)      ~ a function call: the arguments are transferred like spawn's
@@ -304,8 +304,8 @@ handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helpe
   An error that carries a user class object is still shared (rare).
 
 * **Native worker placement (1.3).** A spawned child now starts on its parent's worker and stays there unless an idle worker takes it: a task that has waited unstarted for 10 ms (`YS_STEAL_US`) is stolen, and the worker that spawned a batch
-  does not start the batch itself while it has a started task to run (for up to 200 ms, `YS_LOCAL_US`). A batch of tiny tasks, a `spawn` + `join`, a channel pipeline and a hot `Mutex` therefore stay on one worker (no hand-offs, no cache traffic);
-  a batch of CPU-bound tasks spreads over the idle workers once it is old enough. Measured numbers: `docs/concurrency-workers.md`, section 11. A fresh task that waits behind a CPU-bound started task on a busy worker can wait up to 200 ms to start.
+  does not start the batch itself while it has a started task to run (for up to 2 s, `YS_LOCAL_US`; it was 200 ms until Fixes 15, which pinned the tail of a batch of long CPU-bound tasks to the first worker). A batch of tiny tasks, a `spawn` + `join`, a channel pipeline and a hot `Mutex` therefore stay on one worker (no hand-offs, no cache traffic);
+  a batch of CPU-bound tasks spreads over the idle workers once it is old enough. Measured numbers: `docs/concurrency-workers.md`, section 11. A fresh task that waits behind a CPU-bound started task on a busy worker can wait up to 2 s to start.
 * **Parallel `Task.each/map/fold` (native).** With several workers the list is cut into one chunk per worker; each chunk is a task the caller joins before it returns. Only when every function given is a lambda with an empty capture list
   (`<<>>`; the emitter marks it `pure`) or a trivially copyable closure: any other function keeps the plain loop. `fold` calls its combine function (associative, `init` its identity, as always documented). The first failing chunk in order
   raises; the others are cancelled and awaited. Elements are flat (int, float, bool) and read only, so nothing is copied. The VM keeps the plain loop.

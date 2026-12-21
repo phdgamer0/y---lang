@@ -1,0 +1,5 @@
+#mode=strict
+~ SocketError is a library-raised error type known to `catch`
+define function main() -> None: {
+   try: { println("no socket") } catch SocketError as e do: { println(e.message) }
+}
