@@ -1,0 +1,6 @@
+#mode=strict
+#constraint Num = has __plus__, __minus__
+#constraint Num = has __times__
+define function main() -> None: {
+   println(1)
+}

@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: the type parameter 'V' has no default but an earlier one has
+ --> bad_generic_v5_default_order.Y:2:28
+  |
+2 | define class Cell[K = str, V]: {
+  |                            ^
+  = help: give it a default too, or move it before the parameters that have one
+
+error: could not compile bad_generic_v5_default_order.Y (1 error)
+rc=1

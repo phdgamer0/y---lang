@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: the constraint 'Num' is defined twice
+ --> bad_generic_v5_constraints.Y:3:13
+  |
+3 | #constraint Num = has __times__
+  |             ^^^
+  = help: give the second one another name
+
+error: could not compile bad_generic_v5_constraints.Y (1 error)
+rc=1

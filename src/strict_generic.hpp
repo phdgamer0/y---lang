@@ -18,6 +18,8 @@ struct GenericDecl {
 	std::string userName; // the name the program wrote
 	std::vector<std::string> tparams;
 	std::vector<std::shared_ptr<TypeSpec>> bounds; // per type parameter: its constraint or null (generics 2)
+	std::vector<std::shared_ptr<TypeSpec>> defaults; // per type parameter: its default type argument or null (generics 5: `class Map[K, V = int]`)
+	size_t minArgs() const { size_t n = tparams.size(); while (n > 0 && n <= defaults.size() && defaults[n - 1]) n--; return n; } // the type arguments a use must write
 	bool priv = false; // imported from a `#private:` name of the module: only the module's own instances may call it
 	bool imported = false; // declared in an imported module: its instances are made in the importing file (generics 2)
 	std::string importPath;

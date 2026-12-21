@@ -244,7 +244,7 @@ struct StrictTc {
 	bool lastConstWasGuard = false; // set by isConstTarget: the const it found is a RwLock read guard
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case (a `when ch.recv() as x` binding)
 	TypeP call(CallExpr *c, TypeP expected);
-	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report);
+	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report, const GenericDecl *gd = nullptr);
 	bool widenErased(Expr *&val, TypeP target); // generics 4: an int (or a literal collection of ints) stored where an instance's `T` is float: the VM keeps the int, so convert here
 	bool hasMissing(TypeP targ, const std::vector<std::string> &has, std::string &missing); // generics 4: the first operator method of `has` the type lacks (false: all there)
 	TypeP hasOperation(TokenType op, TypeP L, TypeP R, BinExpr *at, bool report); // generics 4: `a + b` on type parameters with `has`; null when not such an operand pair
@@ -254,6 +254,8 @@ struct StrictTc {
 	std::string argTypes(std::vector<Expr *> &args);
 	TypeP genericOverloadCall(CallExpr *c, const std::vector<const GenericDecl *> &gds, TypeP expected); // generics 3: several generic functions of one name, or a generic and a plain one
 	TypeP genericValue(VarExpr *v, const GenericDecl &g);
+	TypeP defaultArg(const GenericDecl &g, size_t i, const std::map<std::string, TypeP> &b, int line, int col); // generics 5: the default type argument of parameter i, written types of the earlier ones substituted
+	bool completeTypeArgs(const GenericDecl &g, std::vector<TypeP> &targs, int line, int col); // fills the trailing arguments from their defaults (false: one is invalid)
 	TypeP unbound(TypeP t) { TypeP b = varBound(t); return b ? b : t; } // a constrained type parameter seen as its constraint
 	bool checkBounds(const GenericDecl &g, const std::vector<TypeP> &targs, int line, int col); // false (and an error) when a type argument breaks a constraint
 	bool refuseVar(TypeP t, const std::string &what, Expr *at, const char *kind = "generic-operation"); // a type parameter used in a way version 1 does not allow

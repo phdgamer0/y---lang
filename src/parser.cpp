@@ -300,6 +300,10 @@ Stmt *Parser::parseStmtRecovering(bool inBlock) {
 			topPrivate = kind.type == TokenType::PRIVATE;
 			return nullptr;
 		}
+		if (!inBlock && classDepth == 0 && peek().type == TokenType::HASHTAG && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && tokens[pos + 1].value == "constraint") {
+			parseConstraintLine(); // a named constraint: not a statement
+			return nullptr;
+		}
 		Stmt *st = parseStmt();
 		if (!inBlock && classDepth == 0 && topPrivate)
 			privateTopNames(st, privateNames);
@@ -410,6 +414,13 @@ Parser::Parser(vector<Token> &t) : tokens(t) {
 			if ((tokens[k].type == TokenType::CLASS || tokens[k].type == TokenType::FUNCTION) && k + 2 < tokens.size() && tokens[k + 1].type == TokenType::IDENTIFIER && tokens[k + 2].type == TokenType::LBRACKET)
 				genericNames.insert(tokens[k + 1].value);
 		}
+	for (size_t i = 0; i + 3 < tokens.size(); i++) // `#constraint Num = has __plus__`: found first, so a generic written above it can use the name
+		if (tokens[i].type == TokenType::HASHTAG && tokens[i + 1].type == TokenType::IDENTIFIER && tokens[i + 1].value == "constraint" && tokens[i + 2].type == TokenType::IDENTIFIER && tokens[i + 3].type == TokenType::ASSIGN) {
+			size_t save = pos;
+			pos = i + 4;
+			try { constraintDefs[tokens[i + 2].value] = parseConstraintBody(); } catch (LangError &) {}
+			pos = save;
+		}
 }
 
 vector<std::shared_ptr<TypeSpec>> Parser::parseTypeArgs() {
@@ -426,6 +437,7 @@ std::shared_ptr<GenericSrc> Parser::captureGeneric(size_t from) {
 	g->tokens.push_back(tokens.back()); // the END token
 	g->classNames = classNames;
 	g->genericNames = genericNames;
+	g->constraintDefs = constraintDefs;
 	return g;
 }
 Stmt *Parser::instantiate(const GenericSrc &src, const std::map<string, std::shared_ptr<TypeSpec>> &bound, const string &name) {
@@ -433,6 +445,7 @@ Stmt *Parser::instantiate(const GenericSrc &src, const std::map<string, std::sha
 	Parser p(toks);
 	p.classNames = src.classNames;
 	p.genericNames = src.genericNames;
+	p.constraintDefs = src.constraintDefs;
 	p.tsubst = bound;
 	p.instName = name;
 	p.checkFallOff = false;
@@ -1655,7 +1668,50 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 
 // type := alt ('|' alt)* ; alt := ('@' | 'const')* name '(' [defaults] ')' ['[' type (',' type)* ']']
 // generics 4: the constraint of a type parameter: a type (`int | float`, `Shape`) or the operators it must support (`has __plus__ and __less__`)
+// generics 5: `#constraint Num = has __plus__, __minus__` (or `= int | float`, `= Shape`) names a constraint; `[T: Num]` uses it, `[T: Num and Ord]` joins two `has` ones
+std::shared_ptr<TypeSpec> Parser::parseConstraintBody() {
+	if (peek().type == TokenType::IDENTIFIER && peek().value == "has" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
+		auto s = std::make_shared<TypeSpec>();
+		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col);
+		advance();
+		do {
+			consume(TokenType::IDENTIFIER, "Expected an operator method name after 'has' (`__plus__`, `__less__`, ...)");
+			s->has.push_back(tokens[pos - 1].value);
+		} while (match(TokenType::COMMA) || match(TokenType::AND));
+		return s;
+	}
+	return parseTypeSpec(false);
+}
+void Parser::parseConstraintLine() {
+	Token hash = advance(); // `#`
+	advance();				 // `constraint`
+	if (peek().type != TokenType::IDENTIFIER)
+		throw SyntaxError("Expected a name after '#constraint'", peek().line, peek().col).help("write `#constraint Num = has __plus__, __minus__`");
+	Token name = advance();
+	if (!match(TokenType::ASSIGN))
+		throw SyntaxError("Expected '=' after the constraint name '" + name.value + "'", peek().line, peek().col).help("write `#constraint " + name.value + " = has __plus__, __minus__` (or `= int | float`, `= Shape`)");
+	auto body = parseConstraintBody(); // the whole line first: an error below leaves the next line parseable
+	if (!seenConstraints.insert(name.value).second) { // recorded, not thrown: the line is already consumed
+		errors.push_back(SyntaxError("the constraint '" + name.value + "' is defined twice", name.line, name.col).help("give the second one another name"));
+		return;
+	}
+	if (classNames.count(name.value) || genericNames.count(name.value) || name.value == "int" || name.value == "float" || name.value == "str" || name.value == "bool") {
+		errors.push_back(SyntaxError("the constraint name '" + name.value + "' is already a type name", name.line, name.col).help("pick a name that is not a class or a type"));
+		return;
+	}
+	constraintDefs[name.value] = body;
+	(void)hash;
+}
 std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
+	if (peek().type == TokenType::IDENTIFIER && constraintDefs.count(peek().value) && !(pos + 1 < tokens.size() && (tokens[pos + 1].type == TokenType::LBRACKET || tokens[pos + 1].type == TokenType::DOT))) {
+		auto s = std::make_shared<TypeSpec>(*constraintDefs[advance().value]);
+		while (!s->has.empty() && peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && constraintDefs.count(tokens[pos + 1].value) && !constraintDefs[tokens[pos + 1].value]->has.empty()) {
+			advance();
+			for (auto &n : constraintDefs[advance().value]->has)
+				if (std::find(s->has.begin(), s->has.end(), n) == s->has.end()) s->has.push_back(n);
+		}
+		return s;
+	}
 	if (peek().type == TokenType::IDENTIFIER && peek().value == "has" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
 		auto s = std::make_shared<TypeSpec>();
 		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col); // where the constraint is written (an error about it points here)
@@ -2262,14 +2318,20 @@ Stmt *Parser::parseStmt() {
 			string className = tokens[pos - 1].value;
 			string genericName = className;
 			vector<string> typeParams;
-			vector<std::shared_ptr<TypeSpec>> typeBounds;
+			vector<std::shared_ptr<TypeSpec>> typeBounds, typeDefaults;
+			const std::set<string> tvarsBefore = tvars;
 			if (match(TokenType::LBRACKET)) { // define class Stack[T]
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
-					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`
+					tvars.insert(typeParams.back()); // a default may name an earlier parameter (`[K, V = K]`); dropped again after the list
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`, `[T: Num]`
+					typeDefaults.push_back(match(TokenType::ASSIGN) ? parseTypeSpec(false) : nullptr); // `[K, V = int]`
+					if (!typeDefaults.back() && typeDefaults.size() > 1 && typeDefaults[typeDefaults.size() - 2])
+						throw SyntaxError("the type parameter '" + typeParams.back() + "' has no default but an earlier one has", tokens[pos - 1].line, tokens[pos - 1].col).help("give it a default too, or move it before the parameters that have one");
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
+				tvars = tvarsBefore;
 			}
 			bool isInstance = !instName.empty() && declFrom == 0;
 			if (isInstance) {
@@ -2356,6 +2418,7 @@ Stmt *Parser::parseStmt() {
 			if (!ffiStructs.empty() && ffiStructs.count(className)) cls->ffiKey = ffiStructs[className];
 			cls->typeParams = typeParams;
 			cls->typeBounds = typeBounds;
+			cls->typeDefaults = typeDefaults;
 			bool anyArgs = false;
 			for (auto &pa : parentArgs) anyArgs |= !pa.empty();
 			if (anyArgs) cls->parentArgs = parentArgs;
@@ -2375,14 +2438,20 @@ Stmt *Parser::parseStmt() {
 			int fnameLine = tokens[pos - 1].line, fnameCol = tokens[pos - 1].col;
 			string genericName = fname;
 			vector<string> typeParams;
-			vector<std::shared_ptr<TypeSpec>> typeBounds;
+			vector<std::shared_ptr<TypeSpec>> typeBounds, typeDefaults;
+			const std::set<string> tvarsBefore = tvars;
 			if (match(TokenType::LBRACKET)) { // define function first[T](...)
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
-					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`
+					tvars.insert(typeParams.back()); // a default may name an earlier parameter (`[K, V = K]`); dropped again after the list
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`, `[T: Num]`
+					typeDefaults.push_back(match(TokenType::ASSIGN) ? parseTypeSpec(false) : nullptr); // `[K, V = int]`
+					if (!typeDefaults.back() && typeDefaults.size() > 1 && typeDefaults[typeDefaults.size() - 2])
+						throw SyntaxError("the type parameter '" + typeParams.back() + "' has no default but an earlier one has", tokens[pos - 1].line, tokens[pos - 1].col).help("give it a default too, or move it before the parameters that have one");
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
+				tvars = tvarsBefore;
 			}
 			bool isInstance = !instName.empty() && declFrom == 0;
 			if (isInstance) {
@@ -2545,6 +2614,7 @@ Stmt *Parser::parseStmt() {
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
 			fn->typeParams = typeParams;
 			fn->typeBounds = typeBounds;
+			fn->typeDefaults = typeDefaults;
 			if (!typeParams.empty()) fn->gsrc = captureGeneric(declFrom);
 			if (isInstance) fn->genericOrigin = genericName;
 			fn->captures = fcaptures;

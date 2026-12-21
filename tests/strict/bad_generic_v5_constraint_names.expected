@@ -1,0 +1,23 @@
+error[S0047 generic-bound]: '__nope__' in the constraint of T is not an operator method
+ --> bad_generic_v5_constraint_names.Y:2:23
+  |
+2 | #constraint Bad = has __nope__
+  |                       ^^^^^^^^ unknown operator method
+  = help: the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__
+
+error[S0043 generic-operation]: '*' on a value of type T: the constraint does not say it has `__times__`
+ --> bad_generic_v5_constraint_names.Y:5:74
+  |
+5 | define function add_all[T: Num](const a: T, const b: T) -> T: { return a * b }
+  |                                                                          ^ T
+  = help: add it to the constraint: `T: has __times__ and __plus__`
+
+error[S0022 operator-type]: '*' does not work on str and str
+ --> bad_generic_v5_constraint_names.Y:5:74
+  |
+5 | define function add_all[T: Num](const a: T, const b: T) -> T: { return a * b }
+  |                                                                          ^ unsupported operands
+  = help: the VM raises TypeError for these operand types
+
+error: could not compile bad_generic_v5_constraint_names.Y (3 errors)
+rc=1

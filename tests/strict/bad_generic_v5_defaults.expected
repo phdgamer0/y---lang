@@ -1,0 +1,34 @@
+error[S0042 generic-arity]: 'Cell' takes 1 to 2 type argument(s): write Cell[K, ...]
+  --> bad_generic_v5_defaults.Y:16:17
+   |
+16 |    let const a: Cell = Cell("k")
+   |                 ^^^^ in the type of 'a'
+
+error[S0042 generic-arity]: 'Cell' takes 1 to 2 type argument(s): write Cell[K, ...]
+  --> bad_generic_v5_defaults.Y:17:17
+   |
+17 |    let const b: Cell[int, int, int] = Cell(1)
+   |                 ^^^^ in the type of 'b'
+
+error[S0042 generic-arity]: 'Cell' takes 1 to 2 type argument(s), got 3
+  --> bad_generic_v5_defaults.Y:18:19
+   |
+18 |    let const c := Cell[str, str, str]("x")
+   |                   ^^^^ wrong number of type arguments
+
+error[S0047 generic-bound]: the type argument str for T of 'Capped' has no `__minus__`: `T: has __plus__ and __minus__` needs `a op b` to work on two values of that type
+  --> bad_generic_v5_defaults.Y:19:17
+   |
+19 |    let const d: Capped = Capped("s")
+   |                 ^^^^^^ breaks the constraint T: has __plus__ and __minus__
+   = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__minus__`)
+
+error[S0047 generic-bound]: the type argument str for T of 'Capped' has no `__minus__`: `T: has __plus__ and __minus__` needs `a op b` to work on two values of that type
+  --> bad_generic_v5_defaults.Y:19:26
+   |
+19 |    let const d: Capped = Capped("s")
+   |                          ^^^^^^ breaks the constraint T: has __plus__ and __minus__
+   = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__minus__`)
+
+error: could not compile bad_generic_v5_defaults.Y (5 errors)
+rc=1

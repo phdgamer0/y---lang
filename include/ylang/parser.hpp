@@ -17,6 +17,10 @@ class Parser {
 	std::set<string> classNames; // `define class X` seen anywhere in the tokens: X is usable as a type
 	std::set<string> genericNames; // `define class X[T]` / `define function f[T]` seen anywhere: `X[int]` in an expression names type arguments
 	std::map<string, std::shared_ptr<TypeSpec>> tbounds; // constraints of those type parameters (`[T: int | float]`)
+	std::map<string, std::shared_ptr<TypeSpec>> constraintDefs; // generics 5: `#constraint Num = has __plus__, __minus__` (found before parsing, so a use may come first)
+	std::shared_ptr<TypeSpec> parseConstraintBody();
+	std::set<string> seenConstraints;
+	void parseConstraintLine(); // `#constraint Name = ...` at the top level
 	std::set<string> tvars;		  // the type parameters of the generic declaration being parsed
 	std::map<string, std::shared_ptr<TypeSpec>> tsubst; // making an instance: type parameter -> the type it is bound to
 	string instName;				  // making an instance: the name of the declaration

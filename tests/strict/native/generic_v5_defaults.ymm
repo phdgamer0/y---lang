@@ -1,0 +1,47 @@
+#mode=strict
+~ generics v5: default type arguments (`class Cell[K, V = int]`, `convert[T, U = str]`)
+define class Cell[K, V = int]: {
+   #public:
+      define function __construct__(const k: K) -> object: { let self.key: K = k let self.items: list[V] = [] }
+      define function add(const v: V) -> Cell[K, V]: { self.items.append(v) return self }
+      define function show() -> str: { return string(self.key) + string(self.items) }
+   #protected:
+   #private:
+}
+define class Pairish[A, B = A]: {
+   #public:
+      define function __construct__(const a: A, const b: B) -> object: { let self.a: A = a let self.b: B = b }
+      define function show() -> str: { return string(self.a) + "/" + string(self.b) }
+   #protected:
+   #private:
+}
+define class Wide: inherits Cell[str]: {
+   #public:
+   #protected:
+   #private:
+}
+define function convert[T, U = str](const x: T, const f: function[(T) -> U]) -> U: { return f(x) }
+define function make_default[T, U = int](const x: T) -> list[U]: { let out: list[U] = [] println(string(x)) return out }
+define function show_cell(const c: Cell[str]) -> str: { return c.show() }
+define function label(const n: int) -> str: { return "n" + string(n) }
+define function main() -> None: {
+   let a := Cell[str]("a")
+   a.add(1).add(2)
+   let b := Cell[str, float]("b")
+   b.add(1.5)
+   let c: Cell[int] = Cell(5)
+   c.add(7)
+   let dd := Cell("k")
+   dd.add(3)
+   println(a.show(), b.show(), c.show(), show_cell(a), dd.show())
+   let p := Pairish[int](3, 4)
+   let q := Pairish[int, str](3, "x")
+   println(p.show(), q.show())
+   let w := Wide("w")
+   w.add(9)
+   println(w.show())
+   println(convert(5, label), convert[int](6, label), convert[int, int](7, define lambda function(const n: int) -> int: { return n * 2 }))
+   let const e: list[int] = make_default(1)
+   let const e2 := make_default[str]("s")
+   println(e, e2)
+}

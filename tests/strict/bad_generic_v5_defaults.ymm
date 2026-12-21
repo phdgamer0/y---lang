@@ -1,0 +1,21 @@
+#mode=strict
+#constraint Num = has __plus__, __minus__
+define class Cell[K, V = int]: {
+   #public:
+      define function __construct__(const k: K) -> object: { let self.key: K = k }
+   #protected:
+   #private:
+}
+define class Capped[T: Num = str]: {
+   #public:
+      define function __construct__(const k: T) -> object: { let self.key: T = k }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const a: Cell = Cell("k")
+   let const b: Cell[int, int, int] = Cell(1)
+   let const c := Cell[str, str, str]("x")
+   let const d: Capped = Capped("s")
+   println(a, b, c, d)
+}

@@ -237,12 +237,13 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->className.empty() || s->className == "object")
 			return tClass("object");
 		if (const GenericDecl *g = gen::decl(s->className); g && g->isClass && !findClass(s->className)) { // Stack[int]
-			if (s->typeArgs.size() != g->tparams.size()) {
-				err("generic-arity", "'" + g->name + "' takes " + std::to_string(g->tparams.size()) + " type argument(s): write " + g->name + "[" + g->tparams[0] + (g->tparams.size() > 1 ? ", ..." : "") + "]", line, col, g->name, "in the type of " + what);
+			if (s->typeArgs.size() < g->minArgs() || s->typeArgs.size() > g->tparams.size()) {
+				err("generic-arity", "'" + g->name + "' takes " + std::to_string(g->minArgs()) + (g->minArgs() == g->tparams.size() ? "" : " to " + std::to_string(g->tparams.size())) + " type argument(s): write " + g->name + "[" + g->tparams[0] + (g->tparams.size() > 1 ? ", ..." : "") + "]", line, col, g->name, "in the type of " + what);
 				return tInvalid();
 			}
 			std::vector<TypeP> args;
 			for (auto &ta : s->typeArgs) args.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, line, col, what));
+			if (!completeTypeArgs(*g, args, line, col)) return tInvalid();
 			if (!checkBounds(*g, args, line, col)) return tInvalid();
 			const GenInst *gi = gen::request(g->name, args);
 			if (!gi) return tInvalid();
