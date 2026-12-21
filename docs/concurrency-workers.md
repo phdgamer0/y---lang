@@ -146,3 +146,39 @@ channels (the lock is the bottleneck of `pipeline`), a spin-then-park mutex that
 slot is `madvise`d beyond 1024 free slots). Use `--workers=1` for such programs until then.
 
 Tests: `tests/native_rt/run.sh` (plain, portable, tsan, asan; 8 runtime and 10 strict-layer multi-worker tests) clean under ThreadSanitizer; `tests/native_rt/stress.sh tsan 4` (45 programs x 4 rounds x 5 worker counts, the runtime files instrumented too) and `stress.sh asan 3`: no race, no hang, no crash, same lines as one worker.
+
+## 11. Placement and stealing (Concurrency 1.3)
+
+Measured first (D177 numbers above): under 12 workers against 1, `pipeline` 0.58x, `mutex_contention` 0.02x, `spawn_only` 0.83x. The cause is the placement of section 3: a spawned task went round robin to another worker, so every
+tiny task, every channel hand-off of a pipeline and every contender of a hot mutex crossed workers. What changed in `src/task_rt.cpp` (nothing in the strict layer):
+
+* **A child starts on its parent's worker** (`spawn` no longer round robins). `Task::born` records when it was spawned (real clock, several workers only).
+* **steal()** takes a task that has not started only when it has waited `steal_age_ns()` (10 ms, `YS_STEAL_US`); a worker that finds only younger tasks spins until the youngest-but-closest one is old enough (`Sched::young_wait`), then looks again.
+  An idle worker that takes one passes the news on: it nudges one more idle worker if the victim still has tasks queued.
+* **kick_idle()**: the running worker, at a preemption turn (`tick_slow`) and before every switch-in, looks at the front of its queue; an unstarted task older than the steal age wakes one idle worker (nudge). Without it a worker busy with one task
+  never told the sleeping workers that the rest of a batch was waiting.
+* **pick()**: while the front of the queue is a task that has not started (younger than `YS_LOCAL_US`, 200 ms) and the back is a started one (the task that just yielded or was woken), the worker takes the started one. Without it the worker that spawned a
+  batch starts every task of it itself, one per preemption turn, and they are all pinned to it before any other worker looked (tasks never move once started). The price: a task that waits behind a CPU-bound started task on a busy worker starts up to 200 ms late.
+* Not built, with reasons: per-object channel / mutex locks (a wake from another worker needs the home worker's queue and the park protocol that drops the global lock at the switch; the placement change removed most cross-worker traffic of these programs, what is left is the
+  uncontended lock cost), a same-worker channel fast path (one would have to know that no task of another worker holds the channel; a task cannot know that without a shared-bit count), a "single worker until the first steal" mode (a task parked inside a
+  `SchedLock` scope when the flag flips would resume unlocked).
+
+Measured with `tests/native_rt/bench.sh` (12 hardware threads, the machine shared with two other agents and load average 8 to 10, so speedups are lower bounds; 1 worker against 12, best of 3):
+
+| program | 1 worker | 12 workers, D177 | 12 workers, now | speedup now (D177) |
+|---|---|---|---|---|
+| par_map (24 CPU-bound tasks) | 1.11 s | 0.233 s | 0.268 s | 4.15x (4.40x) |
+| par_each_map (Task.map / fold / each over 4000 elements) | 0.84 s | no parallel version | 0.174 s | 4.80x |
+| pipeline (3 stages of tiny messages) | 0.172 s | 0.279 s | 0.191 s | 0.90x (0.58x) |
+| mutex_contention (8 tasks, 160k lock/unlock) | 0.007 s | 0.244 s | 0.013 s | 0.50x (0.02x) |
+| spawn_only (100k tiny tasks) | 2.17 s | 2.455 s | 2.39 s | 0.91x (0.83x) |
+| no_spawn | 0.065 s | 0.062 s | 0.065 s | 1.00x |
+
+The goal "no worse than 1 worker" is met only by `no_spawn`: the three message / lock / spawn programs are at 0.9x, 0.5x and 0.9x. What is left is the cost of the scheduler lock that exists whenever several workers run (a channel operation takes it twice),
+not hand-offs. Use `--workers=1` for such programs. The effect of the policy on latency is the 200 ms above and the 10 ms before a batch spreads: a batch of 24 tasks of 1 ms each runs on one worker for its first 10 ms.
+
+### Parallel Task.each / map / fold (native)
+
+`ys::tk::task_each/map/fold` (`include/ylang/strict_task.hpp`): with `ys::workers() > 1`, called from a task, `n >= 2` and a function the emitter marked `pure` (a lambda with an empty capture list) or a trivially copyable closure, the list is cut into
+`min(workers, n)` chunks, each a `ys::spawn` of its own that the caller joins in order before it returns (`task_join_chunks`: the first failure in order is rethrown after the others were cancelled and awaited, with the shield on, because they read the caller's `items`).
+`map` writes one result vector per chunk and concatenates; `fold` folds every chunk from `init` and combines the partials in order with the combine function. Anything else, one worker and `--deterministic` run the plain loop.

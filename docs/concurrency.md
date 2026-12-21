@@ -134,7 +134,7 @@ println(t.join())
 
 Strict files: `RwLock[T]` (`read()`, `write()` give `T`; `try_read()`, `try_write()` give `T | None`), `Thread[R]`, `t.cancel_after(num | None)`, `t.timed_out()`, `spawn f(x) at high`,
 `Task.map` gives `list[R]`, `Task.fold` gives its accumulator type, `Thread.start(f, x)` gives `Thread[R]`; a write through a read guard is S0057 `read-guard-write`.
-Lambdas given to `Task.each/map/fold` go through the same capture checks as `spawn<<>>` (S0048). Not done in the checker: the "items is deeply copied" note.
+Lambdas given to `Task.each/map/fold` go through the same capture checks as `spawn<<>>` (S0048). The "items is deeply copied" note is the warning W0049 (Concurrency 1.3).
 
 ### Read paths and hidden mutation (audit for several workers)
 
@@ -199,7 +199,7 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 
 * Native builds: a file that is not `#mode=strict`, and any file on a platform without native tasks (Windows today), is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`, `RwLock[...]`: "VM-only"). Strict files: see "Native tasks" for what is native and what is still refused.
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* More than one worker in the VM (`--workers N` is accepted and the VM still runs one worker, see "Concurrency 1.3"); Windows native tasks (fibers). Native programs have several workers, see "Native workers".
+* More than one worker in the VM (`--workers N` is accepted and the VM still runs one worker, see "Concurrency 1.3"); Windows native tasks (fibers: written in 1.3, untested until CI is green). Native programs have several workers, see "Native workers".
 
 ## Native tasks
 
@@ -233,7 +233,7 @@ Differences from the VM, all documented here on purpose:
   only for a task that blocks inside a copy hook.
 
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* Native: several workers exist since the multi-worker runtime (section "Native workers"); a real parallel `Task.each/map/fold` (still a plain loop in the calling task), preemption by priority inside a running task, a `Thread` that is an OS thread of its own (`Thread.start` is a task that may run on any worker).
+* Native: several workers exist since the multi-worker runtime (section "Native workers"); a parallel `Task.each/map/fold` (built in 1.3 for functions without captures), preemption by priority inside a running task, a `Thread` that is an OS thread of its own (`Thread.start` is a task that may run on any worker).
 
 ## Concurrency 1.2 (native 1.1 API, platform backends)
 
@@ -242,11 +242,11 @@ Differences from the VM, all documented here on purpose:
 * `spawn f(x) at low|normal|high` and `spawn<<..>> at ..`: three run queues (`rq_lo`, `runq` normal, `rq_hi`), taken high first, every 61st decision from the lowest non-empty one; a child starts at its parent's own level. Inheritance through `Mutex`, `RwLock`, `join` (and the chain of waits) is `prio_raise` / `prio_recompute` in `src/strict_task_rt.cpp` (the VM's rules; the level is lowered again when the wait ends or the lock changes hands). A program that never uses `at` keeps the one queue and a flag check (`g_prio_used`).
   Limit: joining a task that has not started yet lifts that task directly and does not lower it again if the join is cancelled before it ends.
 * `RwLock[T]` for `T` int, float, bool, str and flat lists of them: `let r = rw.read()` is a `const` reference (`ys::tk::ReadGuard`), `rw.write()` a mutable one (`WriteGuard`), both unlock at the end of the scope; in an expression they give a copy. Writer preference, no upgrade (`DeadlockError` with the VM's texts), deadlock cycles through RwLocks, Mutexes and joins are found by one search over the wait graph (`targets()`), a cancelled waiter leaves the queue and gives back a grant it did not use. `try_read()` / `try_write()` (a `T | None` result) are refused natively.
-* `Task.each/map/fold(items, ...)` over a list of int, float or bool, with a result of int, float, bool or a list of those: a plain loop (`ys::tk::task_each/map/fold`); the combine function of `fold` is checked, not called.
+* `Task.each/map/fold(items, ...)` over a list of int, float or bool, with a result of int, float, bool or a list of those: a plain loop (`ys::tk::task_each/map/fold`); the combine function of `fold` is checked, not called (with several workers they run in chunks since 1.3, see there).
 * `Thread.start(f, args)` and `Thread.start<<caps>>: {...}`: a task named `thread N` (same class of handle as a task; one worker, so it is the VM's model).
 * `strict_rt`'s depth counters (`disp_depth`, `nest_depth`) are saved and restored at every task switch (plain loads and stores). The two bookkeeping vectors of copy hooks and `===` (`hk_stack`, `OeqGuard::active`) are not: a task that blocks inside a `__copy__` hook or an equality comparison of objects can still see the other task's entries; objects cannot be task values natively, so this needs a hook that blocks.
 
-**Backends** (`include/ylang/task_platform.hpp`, `YS_NATIVE_TASKS`): Linux x86-64 (hand-written switch, epoll + timerfd, as before), Linux arm64 (`src/ctx_switch_aarch64.S`: AAPCS64 registers, 176-byte frame), macOS (`<ucontext.h>` switch, `poll(2)` for descriptor waits and timers). `-DYS_CTX_UCONTEXT -DYS_IO_POLL` force the macOS backends on Linux: `tests/native_rt/run.sh portable` runs all runtime tests with them (they pass). Windows (fibers) is not written: `ymm -t` refuses concurrency there as before.
+**Backends** (`include/ylang/task_platform.hpp`, `YS_NATIVE_TASKS`): Linux x86-64 (hand-written switch, epoll + timerfd, as before), Linux arm64 (`src/ctx_switch_aarch64.S`: AAPCS64 registers, 176-byte frame), macOS (`<ucontext.h>` switch, `poll(2)` for descriptor waits and timers). `-DYS_CTX_UCONTEXT -DYS_IO_POLL` force the macOS backends on Linux: `tests/native_rt/run.sh portable` runs all runtime tests with them (they pass). Windows (fibers) is written for Concurrency 1.3 but not tested (section "Concurrency 1.3"): without `-DYLANG_WIN_FIBERS=ON`, `ymm -t` refuses concurrency there as before.
 Status: arm64 is only assembled (`tests/native_rt/run.sh arm64`, clang cross assemble; no qemu-user or arm64 machine here), macOS is only run through the portable mode on Linux; the arm64 and macOS CI jobs have to confirm them. `swapcontext` saves the signal mask with a system call, so the macOS switch is slower than the assembly ones (measured in `portable` mode on Linux: 250 ns against 20 ns per switch, a channel ping-pong 882 ns against 104 ns).
 **TSan:** `tests/native_rt/run.sh tsan` builds the runtime tests with ThreadSanitizer (ucontext switch, so TSan sees the stack switches); clean except for two stress tests it skips (`throughput`, `memory`: 100k tasks). One worker means there is nothing to race yet; the target is there for the multi-worker runtime.
 
@@ -303,7 +303,22 @@ handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helpe
 * A failed task joined by several tasks at the same moment (several native workers): each joiner now gets its own copy of the error payload made under the scheduler lock (`ys::clone_error`); before, two threads copied one non-atomic count.
   An error that carries a user class object is still shared (rare).
 
+* **Native worker placement (1.3).** A spawned child now starts on its parent's worker and stays there unless an idle worker takes it: a task that has waited unstarted for 10 ms (`YS_STEAL_US`) is stolen, and the worker that spawned a batch
+  does not start the batch itself while it has a started task to run (for up to 200 ms, `YS_LOCAL_US`). A batch of tiny tasks, a `spawn` + `join`, a channel pipeline and a hot `Mutex` therefore stay on one worker (no hand-offs, no cache traffic);
+  a batch of CPU-bound tasks spreads over the idle workers once it is old enough. Measured numbers: `docs/concurrency-workers.md`, section 11. A fresh task that waits behind a CPU-bound started task on a busy worker can wait up to 200 ms to start.
+* **Parallel `Task.each/map/fold` (native).** With several workers the list is cut into one chunk per worker; each chunk is a task the caller joins before it returns. Only when every function given is a lambda with an empty capture list
+  (`<<>>`; the emitter marks it `pure`) or a trivially copyable closure: any other function keeps the plain loop. `fold` calls its combine function (associative, `init` its identity, as always documented). The first failing chunk in order
+  raises; the others are cancelled and awaited. Elements are flat (int, float, bool) and read only, so nothing is copied. The VM keeps the plain loop.
+* **Checker warning W0049 `copied-task-items`.** In a strict file `Task.each/map/fold(items, ...)` where `items` is a list, set or dict whose elements are not plain numbers, strings or booleans and the argument is not a `let const` variable
+  (or an `@const` reference) is deep-copied for the tasks: the checker says so (a warning, never an error; `ymm explain W0049`). It comes from the typed pass through `StrictOptions::warnings`, so it is shown by `ymm file.ymm` and not by the linter-only commands.
+* **Windows native tasks (fibers) are written, not tested.** `src/task_rt.cpp` has a `YS_CTX_FIBER` backend (`include/ylang/task_platform.hpp`): Win32 fibers (`CreateFiberEx` per task with a reserve of the task stack plus the unwinder's headroom, `SwitchToFiber`;
+  each worker converts its thread with `ConvertThreadToFiber`), `WSAPoll` for descriptor waits and timers (a socket pair on the loopback is the nudge of a sleeping worker), a vectored exception handler for `EXCEPTION_STACK_OVERFLOW` (the same
+  `RecursionError` text and exit status 1), `SetThreadStackGuarantee`. It is compiled in only with `cmake -DYLANG_WIN_FIBERS=ON` (MinGW g++; the define reaches ymm and the programs it builds); without it `ymm -t` still refuses concurrency on Windows
+  as VM-only. The job `.github/workflows/windows-tasks.yml` builds it and runs `tests/native_rt/run.sh plain`, the stack guard check, a native program with spawn / Channel and `tests/concurrency/native.sh`. **Untested until that job is green**:
+  it was written on a Linux machine with a syntax check against stub headers only. Known limits: `wait_fd` takes sockets only (WSAPoll), the guard test of `run.sh` and the `throughput` / `memory` stress tests do not run there, MSVC is not supported (the backend needs `cxxabi.h` and GNU `thread_local`), no `--workers` change to the main thread's 1 GB stack (the root fiber reserves it).
+* **Fixed (found by the sanitizer runs of this session).** Several tasks joining one task at once: every joiner re-recorded the outcome (a data race with the reader of `err`, TSan), and a joiner's `wait_on` pointer could outlive the joined task's `Info` (a use after free in the deadlock search, ASan). `tests/native_rt/run.sh tsan` and `asan` failed on `strict error_shared` before; they pass.
+
 ### What 1.3 did not do (see `docs/longtail.md`, "Concurrency 1.3")
 
-The VM stays on one worker (the cache rows of "Read paths and hidden mutation" are still open), Windows native tasks, the worker-performance items (per-object locks, a same-worker channel fast path, parent-worker placement),
-parallel `Task.each/map/fold`, the "items is deeply copied" checker note, FFI handle pinning.
+* **The VM stays on one worker**, `--workers N` is accepted and ignored (owner ruling: the default stays one worker at today's speed). Not started: the atomic reference counts behind the flag (a second thread turns every `std::shared_ptr` count atomic, 15 to 42 % on object code), and the open rows of "Read paths and hidden mutation" (function memo caches, `OverloadObject::signatureCache`, `Chunk` inline caches and quickening, `DictObject::refreshModule`, the collector's lists, `InstanceObject::fields`), the interpreter's global state (one `Interpreter`, the module loader, the C stack depth counters, `concSchedulerState`) and the VM stack per worker. It is a design task of its own; nothing in this session tried to land a subset, because a subset that runs two VM threads is not safe without all of it.
+* Worker performance, what is still above 1 worker: `pipeline` 0.90x and `spawn_only` 0.91x (every channel / spawn operation still takes the one scheduler lock when several workers run; an uncontended lock costs about 40 ns per operation), `mutex_contention` 0.5x. Per-object locks and a same-worker channel fast path were not built: they need a scheme that is safe against a wake from another worker (`block_on` drops the global lock at the switch) and the measurement shows the lock is not what the placement change left behind. FFI handle pinning stays trivially true.
