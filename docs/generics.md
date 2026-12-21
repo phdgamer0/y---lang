@@ -1,6 +1,6 @@
-# Generics (versions 1 to 4.1)
+# Generics (versions 1 to 5)
 
-A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
+A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
 
 ## Writing a generic
 
@@ -88,7 +88,7 @@ println(first[int]([1]))
 
 * A generic function or class declared in a strict module is imported by name like any other name; its instances are made in the importing file (the module is checked once on its own, with its own generics). The VM is unaffected (erased).
 * The importing file sees every generic of the module that has a name in the `import` list, and (so a generic method or a generic the first one uses can be written) the other generics of that module; names are file-wide, not scoped to a block.
-* An instance is type-checked in the importing file. It may use built-in names, its type parameters and the generics of its own module; a helper *function* of the module is found in the module (version 4, "6. Imports"); a helper class the importing file does not have is refused with one S0046 message at the `import` line (import it too).
+* An instance is type-checked in the importing file. It may use built-in names, its type parameters, the generics of its own module and (version 4, "6. Imports", and version 5) the helper functions and helper classes of the module, found in the module.
 * `import "m.ymm"` (the namespace form) gives access to generic functions as `m.first(xs)` since version 4 (see "6. Imports").
 
 ## Version 3
@@ -209,12 +209,12 @@ import loud from "mod_gen_helper.ymm"           ~ loud calls shout() of its modu
 ```
 
 * **Namespace form**: `m.first(xs)` and `m.first[float](xs)` infer, check and instantiate like a named import; the instance is a function of the importing file (`m_first_int` natively; `m.first[int]` in messages) and a call is the ordinary call of that instance. The VM runs the erased original through the module object as before. Overloaded generic functions of the module work (`m.show(...)`). Generic classes of the module: `m.Stack[int]` as a type and a constructor since version 4.1 (see below); the bare `Stack` still works (class names of a namespace-imported module are file-wide like those of a named import).
-* **Helper functions**: an instance is the module's code, so a name of the module's top level resolves in the module before the importing file's own: an instance of `loud` calls the module's `shout` even when the importing file defines another `shout`, and needs no `import shout`. The helper is visible to instances only: the importing file's own code still needs the import. Not yet: a helper *class* the importer did not import, and a generic of the module called by another generic of the module through the namespace form (qualified names are not visible inside the module's code): both stay the one S0046 at the `import` line, with the name.
+* **Helper functions**: an instance is the module's code, so a name of the module's top level resolves in the module before the importing file's own: an instance of `loud` calls the module's `shout` even when the importing file defines another `shout`, and needs no `import shout`. The helper is visible to instances only: the importing file's own code still needs the import. Helper *classes* of the module and generics of the module called by another generic of the module work since version 5 (see "Version 5").
 * Cost: none at run time; the checker loads the module's function table once per import.
 
-### 5a. Results that the VM shares (not done)
+### 5a. Results that the VM shares (done in version 5)
 
-A generic call whose result is the very string or list of a collection and is kept as a list element, a receiver, an index base or a returned call (`[first(xs), 1]`, `first(xs).append(3)`) still keeps the program on the old backend (`ymm --emit-cpp --strict-report` says why). Making it native needs the instance to return the element cell instead of a value (`ys::Cp<T>`), i.e. a second C++ function per instance and a cell-taking use at the call: the design is in "v4 decisions"; the cheap alternatives (copy on the VM or in the native instance) would change what the VM does today, so they are the owner's call.
+A generic call whose result is the very string or list of a collection and is kept as a list element, a receiver, an index base or a returned call (`[first(xs), 1]`, `first(xs).append(3)`) still keeps the program on the old backend (`ymm --emit-cpp --strict-report` says why). Version 5 builds the cell-returning instance (see "Version 5", item 1); this paragraph is the old problem statement.
 
 ### 7. Names
 
@@ -244,15 +244,89 @@ b.value = 5            ~ a TypeError on the VM before 4.1 ("locked field 'value'
 
 A field typed `T` in a `#mode=strict` file is no longer locked to the type of its first value on the VM: the parser marks the type parameter in strict files (`TypeSpec::strictTvar`) and the compiler does not set the "locked" bit of a field declared `let self.value: T = x`. The checker already enforces `T` statically, so the lock only ever blocked correct programs. Cost: none at run time (one bit at compile time); dynamic files (no pragma) keep the lock. This also settles the `Box[float | None](None)` case of version 4.
 
-### 5a is still open
+### 5a was open in version 4.1
 
-A generic call whose result is the element itself and is kept as a list element, receiver, index base or returned call (`first(xs).append(3)`, `[first(xs), 1]`) is still refused by the strict native backend (it falls back to the old one). The design for the cell-returning instance is in "v4 decisions" and in `report.md` "Generics v4.1 and modules (D178)"; it was not built in this round.
+Built in version 5.
+
+## Version 5
+
+Everything here is decided by the checker or the native emitter. The VM runs the same erased code (no change in the VM, the compiler or the runtime: `tests/bench` before and after is within noise).
+
+### 1. The instance returns the cell (5a)
+
+```
+define function first[T](xs: list[T]) -> T: { return xs[0] }
+let xs: list[list[int]] = [[1, 2], [3]]
+first(xs).append(9)            ~ the VM appends to xs[0]
+let ys := [first(xs), [7]]     ~ ys[0] is xs[0] itself
+first(xs)[0] = 55              ~ a store through the result
+```
+
+The VM hands back the very list (or string) of `xs`; a native instance used to return a copy, so these programs stayed on the old backend ("return of a string or list that is shared with a list"). Now an instance whose result is an element of a list of cells (also a variable that is held in a list, or the shared result of another such instance) gets a second C++ function, `<name>__cell`, that returns the element cell (`ys::Cp<T>`, what `ys::at` gives). The value version stays as it was and is what every ordinary use calls; the cell version is called only where the VM shares:
+
+* as an element of a list literal (`[first(xs), 1]`): the list takes the cell, so `ys[0]` and `xs[0]` are one object;
+* as the receiver of a method (`first(xs).append(3)`, `first(sx).trim()`): the call is made once and the method works on the element;
+* as the base of an index (`first(xs)[0]`, `first(xs)[0] = 5`, `pick(pick(n, 1), 0).append(9)`);
+* as the `return` of another generic instance (`via[T](xs) -> T: { return first(xs) }`): that instance gets a cell version too.
+
+Cost: one more C++ function for an instance that needs it (and only when a call of that name is used in such a position); nothing for any other program, and nothing at run time for the value version. Where a shared result is kept in another position (a dict value, a `?:` branch, an operand of `and` / `or`, a plain function's `return first(xs)`), or comes out of a method of a generic class, the native backend still refuses (the old backend runs it) and `--strict-report` names the position.
+
+### 2. Helper classes of a module
+
+```
+~ m.ymm
+define class Node: { ... }
+define function make[T](const x: T) -> str: { let n := Node(1) ... }
+~ importer
+import make from "m.ymm"           ~ Node is not imported: the instance of make still uses the module's Node
+define class Node: { ... }          ~ this file's own Node (another shape) is untouched
+```
+
+An instance is the module's code, so a class of the module's top level resolves in the module before the importer's own, exactly as helper functions do: the importer needs no `import Node` for the instance, and an importer class of the same name does not hide it. A `#private:` helper class works the same. The importer's own code still needs `import Node` (a private class cannot be imported at all: S0062). Limits: the two classes are told apart by the checker only inside the instance (types are named by class name, so a value of the importer's `Node` passed where the module's `Node` is wanted is not caught); the strict native backend refuses a program whose file and module both declare a class `Node` ("name 'Node' declared by the file and a module", as for any such clash), the VM and the checker accept it.
+
+### 3. Generics of a module calling each other
+
+A generic of module `m` that calls another generic of `m` by its bare name (`first(xs)`, `first[T](xs)`, overloaded `show(x)` / `show(x, y)`) works with the named import (`import firstt from "m.ymm"`, as before) and now with the namespace form (`import "m.ymm"`, `m.firstt(xs)`): the instance finds `first` as `m.first`. Inside the module the generic is always written by its bare name: a module has no name for itself, so `m.first(xs)` in `m.ymm` is an undefined name (the checker says so when the module is checked on its own, the VM has no binding for it).
+
+### 4. Generic methods
+
+Already there since version 2 (see "Generic methods"): `define function map[U](const f: function[(T) -> U]) -> Box[U]` inside `define class Box[T]`, inferred like a generic function, explicit with `b.map[float](f)`, constrained, overloaded since version 3. Nothing to add.
+
+### 5. Default type arguments
+
+```
+define class Cell[K, V = int]: { ... }
+define class Pairish[A, B = A]: { ... }            ~ a default may name an earlier parameter
+define function convert[T, U = str](const x: T, const f: function[(T) -> U]) -> U: { ... }
+let a := Cell[str]("a")          ~ Cell[str, int]
+let b: Cell[str, float] = Cell("k")
+let c := Cell("k")               ~ V is bound by nothing: its default, Cell[str, int]
+class Wide: inherits Cell[str]   ~ also in `inherits`
+```
+
+* `[K, V = int]`: a parameter may have a default (after its constraint: `[T: Num = int]`); once one has a default every later one has one (a syntax error otherwise). A use writes the parameters without a default and may leave out the rest: `Cell[str]`, `convert[int](...)`. A type written with too few or too many type arguments is S0042 and says the range (`takes 1 to 2`).
+* Inference binds first: a parameter that the arguments (or the expected type) bind keeps that type, an unbound one takes its default (`make_default[T, U = int](x)` is `list[int]` unless the context says otherwise); without a default an unbound parameter is the old "cannot infer" error.
+* The default is a type of the usual kind (also `list[int]`, a class, another parameter of the same declaration); it must satisfy the constraint of its parameter (checked at every use, S0047).
+* Not offered: defaults on the type parameters of a generic *method* (a syntax error, the method's parameters are inferred), `ymm` still erases all of it (the VM, the compiled files and dynamic files are untouched).
+* Native: nothing is added, an instance made from a default is the instance of those type arguments (`Cell[str, int]` is the same class as `Cell[str]`).
+
+### 6. Named constraints
+
+```
+#constraint Num = has __plus__, __minus__
+#constraint Ord = has __less__
+#constraint Small = int | float
+define function span[T: Num](const a: T, const b: T) -> T: { return b - a }
+define function spread[T: Num and Ord](const a: T, const b: T) -> T: { ... }
+```
+
+`#constraint Name = <constraint>` names a constraint: `has` followed by operator method names (separated by `,` or `and`), or a type constraint (`int | float`, a class). It goes on a line of its own at the top level, anywhere in the file (a generic above it can use the name). `[T: Num]` is exactly `[T: has __plus__ and __minus__]`; `[T: Num and Ord]` joins two `has` constraints. Everything else about `has` is unchanged (checked structurally at every instantiation, S0047, the same messages; an unknown operator name is reported at the `#constraint` line). The name is local to the file (an imported generic carries its constraint, written out); a second definition of a name is a syntax error, and so is a name that is already a class or a type. Spelling: `#constraint` follows `#module` / `#public:` (a `#` line of the file head or top level); `=` and the `has` list are the existing `has` syntax. Native and VM: nothing changes, the constraint exists only in the checker.
 
 ## Errors
 
 | code | kind | when |
 |---|---|---|
-| S0042 | generic-arity | wrong number of type arguments (also for a method), or a generic class named without them |
+| S0042 | generic-arity | wrong number of type arguments (also for a method; with defaults the message gives the range), or a generic class named without them |
 | S0043 | generic-operation | an operation on a `T` value that its constraint (or, unconstrained, version 1) does not allow; with `has`, an operator the constraint does not name or a mixed operand |
 | S0044 | generic-conflict | the arguments give `T` two types (`same(1, "x")`) |
 | S0045 | generic-narrow | a test on a `T` value that is not a type test the checker can read (collections, fixed-width types and downcasts are accepted since version 4) |
@@ -276,9 +350,9 @@ A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with 
 * constraints by a method with a signature (`has size() -> int`): use a class bound `[S: Shape]` or a function argument.
 * `x is list[int]` (an element type in a test): the VM keeps no element type; test `x is list` and let the instance decide.
 * variance (`Box[Circle]` for `Box[Shape]`): refused with S0058 and the ways out (above).
-* a generic call whose result the VM shares and that is kept as a list element, receiver, index base or returned call keeps the program on the old backend (5a above).
+* a generic call whose result the VM shares (`return xs[0]`), kept in a position other than a list element, a receiver, an index base or a store target or a returned call of another generic instance (a dict value, a plain function's `return first(xs)`, an operand of `and` / `or`, a `?:` branch ...), or returned by a *method* of a generic class, keeps the program on the old backend (`--strict-report` says which).
 * a method that stores into an erased collection (`b.items.append(4)` of a `Box[float]`) keeps the int on the VM: write `4.0`; a `T` field whose first value is `None` locks its type on the VM.
-* a helper class of an imported module that the importer did not import; `m.Stack[int]` as a type in the namespace form.
+* generic methods cannot have default type arguments; a module cannot call its own generics by `m.g()` (a module has no name for itself, the bare `g()` is the form).
 * an `as` binding of a list, dict or fixed-width value stays native-refused (general native limit, not a generic one).
 
 ## v2 decisions (for the owner)
@@ -309,6 +383,15 @@ A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with 
 6. Namespace-form imports reach generic functions (`m.f(xs)`); helper functions of the module resolve in the module for an instance. Helper classes and namespaced generic classes are not done.
 7. Reflection tables and `__class_name__` agree on both backends: the program's own names (`Box`, `map`), a generic method listed once whether or not an instance exists; `__function_count__` is native now (the other count and name tables are still VM-only and keep the program on the old backend instead of producing invalid C++).
 8. 5a (kept generic results the VM shares) is not done: two ways exist and both change an observable: return the element cell from the instance (an extra function per instance), or make the VM copy a generic result at the kept use. Owner: which?
+
+## v5 decisions (for the owner)
+
+1. 5a: the instance returns the element cell (a second C++ function `<name>__cell`), the VM is unchanged. Only generic function instances, not methods of generic classes; any kept position that the four sites do not take is refused natively with a reason (never silently copied).
+2. Helper classes: resolved in the module for the instance, same name in the importer allowed for the checker and the VM, refused by the native backend (existing class-name clash rule).
+3. A module calls its own generics by the bare name in both import forms; `m.g()` inside `m` is not offered (no self name).
+4. Generic methods: already in version 2, nothing built.
+5. Default type arguments `[K, V = int]` for classes and functions (not methods); inference binds first, the default fills the rest; a default may name an earlier parameter.
+6. Named constraints `#constraint Num = has __plus__, __minus__`, used as `[T: Num]` / `[T: Num and Ord]`; also `= int | float` and `= Shape`; file-local.
 
 ## v4.1 decisions (for the owner)
 

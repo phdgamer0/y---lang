@@ -43,7 +43,7 @@ let calls: int = 0
 | `m.keys()` | lists public names only | same, native too |
 
   Decision for `import *`: it never errors for what it leaves out, since it never named anything; the use of the name is the error.
-* **The module's own code still uses its private names.** A function the importer calls runs in the module's scope, so `area` calls `square`. A generic function or class of the module is instantiated in the importing file, and its instance may call the module's private helper functions and generics (the "module helper functions" of generics 4); the importer's own code may not (S0062). Not yet (as before): a private helper *class* used by an instance.
+* **The module's own code still uses its private names.** A function the importer calls runs in the module's scope, so `area` calls `square`. A generic function or class of the module is instantiated in the importing file, and its instance may call the module's private helper functions and generics (the "module helper functions" of generics 4); the importer's own code may not (S0062). A private helper *class* works the same way since generics version 5 (the instance uses the module's class, the importer cannot name it: S0062).
 * Reflection on a module: the module value is a dictionary of its public names, so `m.keys()` and iteration show public names only. Decision: the private names are not reflected on the importer's side; inside the module `__function_names__` and friends are the module's own, so they list everything (the module sees itself).
 * `.ymc` / `.yb`: the compiled file of a module keeps the sections only as source (the importer always loads the `.ymm` text); nothing changes in the bytecode.
 
