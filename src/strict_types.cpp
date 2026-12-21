@@ -195,8 +195,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		for (auto &a : s->args)
 			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
 		for (TypeP x : el)
-			if (isStackArray(x) || isBitset(x)) {
-				err("native-collection", "a " + x->str() + " cannot be an element of a collection: version 1 keeps stack_array and bitset out of list, set, dict and tuple (the sharing rule would need a heap cell per element)", line, col, "", "in the type of " + what)
+			if (isStackArray(x) || isBitset(x) || isOrdered(x)) {
+				err("native-collection", "a " + x->str() + " cannot be an element of a collection: version 1 keeps stack_array, bitset and ordered_map out of list, set, dict and tuple (the sharing rule would need a heap cell per element)", line, col, "", "in the type of " + what)
 					.helps.push_back("use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers");
 				return tInvalid();
 			}
@@ -1913,7 +1913,9 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 			vars[0] = e;
 		} else {
 			// `for k, v in d`: key and value; `for a, b in pairs`: the parts of each tuple
-			if (ct->k == TK::Dict) {
+			if (isOrdered(ct)) {
+				err("native-operation", "an ordered_map loops over its keys: `for k in m`, or `for kv in m.items()` for the pairs", col->line, col->col, "", ct->str());
+			} else if (ct->k == TK::Dict) {
 				if (vars.size() == 2) {
 					vars[0] = ct->args[0];
 					vars[1] = ct->args[1];

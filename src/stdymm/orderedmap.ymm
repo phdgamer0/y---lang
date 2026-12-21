@@ -115,3 +115,28 @@ define class OrderedMap[K: int | float | str, V]: {
    #protected:
    #private:
 }
+
+~ The class the strict type `ordered_map[K, V]` runs on (D187): an OrderedMap with the value semantics of the native type (a binding copies),
+~ `None` where the native type has an optional (lower_or_none, upper_or_none: the checker renames lower_bound / upper_bound to them) and `upper_bound`.
+define class NativeOrderedMap[K: int | float | str, V]: inherits OrderedMap[K, V]: {
+   #public:
+      define function __copy__() -> object: {
+         let r := NativeOrderedMap[K, V]()
+         r.ks = self.ks.copy()
+         r.vs = self.vs.copy()
+         return r
+      }
+      define function lower_or_none(const k: K) -> json: {
+         let i := self.lower_index(k)
+         if i >= length(self.ks): { return None }
+         return self.ks[i]
+      }
+      define function upper_or_none(const k: K) -> json: {
+         let i := self.lower_index(k)
+         while i < length(self.ks) and self.ks[i] === k do: { i += 1 }
+         if i >= length(self.ks): { return None }
+         return self.ks[i]
+      }
+   #protected:
+   #private:
+}

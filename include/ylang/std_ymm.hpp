@@ -6,6 +6,8 @@
 #include <vector>
 
 struct Token;
+// set by `ymm -t` / `--emit-cpp`: the strict types bitset[N] and ordered_map[K, V] are native there, so the classes the VM runs them on (NativeBitSet, NativeOrderedMap) are not imported
+inline bool g_stdNativeContainers = false;
 // the path of an embedded module file ("deque.ymm"), written to the cache folder on first use; "" when there is none
 std::string stdYmmFile(const std::string &file);
 // rewrites `import X from Collections`, `Collections.X` ... for the classes the embedded modules provide

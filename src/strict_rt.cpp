@@ -470,6 +470,12 @@ size_t at_idx_big(I i, size_t n, int line, int col) {
 	return at_idx(i.v, n, line, col);
 }
 [[noreturn]] void raise_index_w(int line, int col) { raise("IndexError", "List assignment index out of range", line, col); }
+[[noreturn]] void raise_bitset_index(int line, int col) { raise("IndexError", "BitSet index out of range", line, col); } // D187: the texts of Collections.BitSet
+[[noreturn]] void raise_om_key(const std::string &repr, int line, int col) { raise("KeyError", "OrderedMap: key not found: " + repr, line, col); }
+[[noreturn]] void raise_om_empty(int line, int col) { raise("KeyError", "OrderedMap: the map is empty", line, col); }
+[[noreturn]] void raise_om_nan(int line, int col) { raise("ValueError", "OrderedMap: a nan key has no place in the order", line, col); }
+[[noreturn]] void raise_bitset_shift(int line, int col) { raise("ValueError", "BitSet: negative shift", line, col); }
+[[noreturn]] void raise_bitset_fit(unsigned long long v, size_t n, int line, int col) { raise("OverflowError", "BitSet: " + std::to_string(v) + " does not fit " + std::to_string(n) + " bits", line, col); }
 bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col) {
 	// the VM builds a range a..b..step first, then slices with lo = a, hi = b (+1 when inclusive)
 	const long long lim = 9007199254740992LL;

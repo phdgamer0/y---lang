@@ -184,14 +184,14 @@ warning[W0001 unused-variable]: 'nested' is never read
    = suggestion: mark it as unused on purpose: `_nested`
 22 ~    let _nested: list[stack_array[int, 4]] = [f]
 
-error[S0069 native-collection]: a stack_array[int, 4] cannot be an element of a collection: version 1 keeps stack_array and bitset out of list, set, dict and tuple (the sharing rule would need a heap cell per element)
+error[S0069 native-collection]: a stack_array[int, 4] cannot be an element of a collection: version 1 keeps stack_array, bitset and ordered_map out of list, set, dict and tuple (the sharing rule would need a heap cell per element)
   --> bad_native_stack_array.Y:22:4
    |
 22 |    let nested: list[stack_array[int, 4]] = [f]
    |    ^^^ in the type of 'nested'
    = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers
 
-error[S0069 native-collection]: a stack_array[int, 4] cannot be an element of a list: version 1 keeps stack_array and bitset out of collections (the sharing rule would need a heap cell per element)
+error[S0069 native-collection]: a stack_array[int, 4] cannot be an element of a list: version 1 keeps stack_array, bitset and ordered_map out of collections (the sharing rule would need a heap cell per element)
   --> bad_native_stack_array.Y:22:45
    |
 22 |    let nested: list[stack_array[int, 4]] = [f]

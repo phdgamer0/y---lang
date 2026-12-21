@@ -1,0 +1,66 @@
+#mode=strict
+~ ordered_map[K, V]: a word counter, a class field, a loop that changes the map, a copy, an event queue
+define class Index: {
+   #public:
+      define function __construct__() -> object: {
+         let self.words: ordered_map[str, int] = ordered_map[str, int]()
+         let self.total: int = 0
+      }
+      define function add(const w: str) -> None: {
+         self.words[w] = self.words.get(w, 0) + 1
+         self.total += 1
+      }
+      define function first() -> str: { return self.words.first_key() }
+   #protected:
+   #private:
+}
+
+define function count_words(const text: str) -> ordered_map[str, int]: {
+   let r: ordered_map[str, int] = ordered_map[str, int]()
+   for const w in text.split(" ") do: {
+      if length(w) > 0: { r[w] = r.get(w, 0) + 1 }
+   }
+   return r
+}
+
+define function drain(@q: ordered_map[int, str]) -> list[str]: {
+   let out: list[str] = []
+   while length(q) > 0 do: {
+      let const e := q.pop_first()
+      out.append(string(e[0]) + ":" + e[1])
+   }
+   return out
+}
+
+define function main() -> None: {
+   let counts := count_words("the cat and the dog and the bird")
+   println(counts)
+   let ix := Index()
+   for const w in ["pear", "apple", "pear", "fig"] do: { ix.add(w) }
+   println(ix.words, ix.total, ix.first())
+   let const snap: ordered_map[str, int] = ix.words
+   ix.add("zebra")
+   println(length(snap), length(ix.words))
+   for const k in counts do: {
+      if counts[k] === 1: { counts.remove(k) }
+   }
+   println(counts, length(counts))
+   let q: ordered_map[int, str] = ordered_map[int, str]()
+   q[50] = "late"
+   q[5] = "early"
+   q[20] = "middle"
+   println(drain(q), length(q))
+   let m: ordered_map[int, int] = ordered_map[int, int]()
+   for let i = 0 if i < 10 then i++ do: { m[(i * 7) % 10] = i }
+   println(m)
+   println(m.range(3, 7), m.lower_bound(4), m.upper_bound(4), m.lower_bound(100))
+   let total: int = 0
+   for const k in m do: { total += k * m[k] }
+   println(total)
+   m[3] += 100
+   m[4] = m[4] * 2
+   println(m[3], m[4], m.get(11, -1))
+   let const e: ordered_map[str, float] = ordered_map[str, float]()
+   println(e, length(e), "x" is in e, "x" is not in e)
+   println(f"{m.first_key()} .. {m.last_key()}")
+}

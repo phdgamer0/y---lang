@@ -1,0 +1,62 @@
+#mode=strict
+~ ordered_map[K, V]: sorted by key, value semantics (docs/native-types.md)
+let scores: ordered_map[str, int] = ordered_map[str, int]()
+
+define function total(const m: ordered_map[float, float]) -> float: {
+   let s: float = 0.0
+   for const k in m do: { s += m[k] }
+   return s
+}
+
+define function add_one(@m: ordered_map[str, int], const k: str) -> None: {
+   m[k] = m.get(k, 0) + 1
+}
+
+define function build() -> ordered_map[int, str]: {
+   let r: ordered_map[int, str] = ordered_map[int, str]()
+   r[30] = "thirty"
+   r[10] = "ten"
+   r[20] = "twenty"
+   return r
+}
+
+define function main() -> None: {
+   let m: ordered_map[int, str] = build()
+   println(m, length(m), m[10], 20 is in m, 25 is in m, m.get(25, "none"))
+   m[25] = "twenty-five"
+   m[10] = "TEN"
+   println(m.keys(), m.values(), m.items())
+   println(m.first_key(), m.last_key(), m.lower_bound(21), m.lower_bound(26), m.lower_bound(31))
+   println(m.upper_bound(20), m.upper_bound(30), m.upper_bound(5))
+   println(m.range(10, 26), m.range(11, 12), m.range(0, 100))
+   let c: ordered_map[int, str] = m             ~ a copy
+   c[1] = "one"
+   println(length(m), length(c), c.first_key())
+   println(m.remove(25), length(m), m)
+   println(m.pop_first(), m.pop_last(), m)
+   m.clear()
+   println(m, length(m))
+   for const k in c do: { print(k, "") }
+   println("")
+   add_one(scores, "pear")
+   add_one(scores, "apple")
+   add_one(scores, "pear")
+   println(scores, scores.keys())
+   let f: ordered_map[float, float] = ordered_map[float, float]()
+   f[2.5] = 1.0
+   f[-1.5] = 2.0
+   f[2.0] = 3.0
+   println(f, total(f), f.lower_bound(0.0))
+   let flags: ordered_map[str, bool] = ordered_map[str, bool]()
+   flags["b"] = true
+   flags["a"] = false
+   println(flags, flags["a"], flags.first_key())
+   try: { println(m[7]) } catch KeyError as e do: { println(e.message) }
+   try: { println(m.remove(7)) } catch KeyError as e do: { println(e.message) }
+   try: { println(m.first_key()) } catch KeyError as e do: { println(e.message) }
+   try: { println(m.pop_last()) } catch KeyError as e do: { println(e.message) }
+   let const inf: float = 1e308 * 10.0
+   let bad: float = inf - inf
+   try: { f[bad] = 1.0 } catch ValueError as e do: { println(e.message) }
+   try: { println(f.get(bad, 0.0)) } catch ValueError as e do: { println(e.message) }
+}

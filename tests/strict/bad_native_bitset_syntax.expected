@@ -1,0 +1,8 @@
+error[E0008 SyntaxError]: the constructor of bitset takes no arguments
+ --> bad_native_bitset_syntax.Y:3:33
+  |
+3 |    let j: bitset[8] = bitset[8](5)
+  |                                 ^
+
+error: could not compile bad_native_bitset_syntax.Y (1 error)
+rc=1

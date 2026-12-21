@@ -425,6 +425,8 @@ static bool isEmptyLiteral(Expr *e) {
 TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 	if (expected && isStackArray(expected))
 		return stackLiteral(e, expected);
+	if (expected && (isBitset(expected) || isSpan(expected)))
+		expected = nullptr; // a list literal is a list: the assignment reports the mismatch
 	if (expected && expected->k == TK::Json)
 		expected = tList(tJson()); // a list literal where json is wanted holds json values
 	TypeP want = expected && expected->k == TK::List ? expected->args[0] : nullptr;
@@ -456,8 +458,8 @@ TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 			bad = true;
 			continue;
 		}
-		if (isStackArray(t) || isBitset(t)) {
-			err("native-collection", "a " + t->str() + " cannot be an element of a list: version 1 keeps stack_array and bitset out of collections (the sharing rule would need a heap cell per element)", x->line, x->col, "", t->str())
+		if (isStackArray(t) || isBitset(t) || isOrdered(t)) {
+			err("native-collection", "a " + t->str() + " cannot be an element of a list: version 1 keeps stack_array, bitset and ordered_map out of collections (the sharing rule would need a heap cell per element)", x->line, x->col, "", t->str())
 				.helps.push_back("use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of a constant size of plain numbers");
 			bad = true;
 			continue;
@@ -518,6 +520,12 @@ TypeP StrictTc::setLit(SetExpr *e, TypeP expected) {
 	return bad || !el ? tInvalid() : tSet(el);
 }
 TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
+	if (expected && isOrdered(expected)) {
+		for (auto &kv : e->items) { expr(kv.first); expr(kv.second); }
+		err("type-mismatch", "a dict literal is a dict, not an " + expected->str() + ": make the map with `ordered_map[K, V]()` and fill it with `m[k] = v`", e->line, e->col, "", "dict literal")
+			.helps.push_back("an ordered_map keeps its keys sorted; a dict keeps insertion order");
+		return tInvalid();
+	}
 	if (expected && expected->k == TK::Json)
 		expected = tDict(tStr(), tJson());
 	TypeP wk = expected && expected->k == TK::Dict ? expected->args[0] : nullptr;
@@ -1262,6 +1270,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	};
 	if (L->k == TK::Invalid || R->k == TK::Invalid)
 		return tInvalid();
+	if (isBitset(L) || isBitset(R) || isOrdered(L) || isOrdered(R)) // D187: the operators of the native bitset / ordered_map
+		if (TypeP nr = nativeBinary(op, L, R, node)) return nr;
 	if (L->k == TK::Var && !varHas(L).empty()) { // `t += x` with `[T: has __plus__]`
 		if (TypeP h = hasOperation(op, L, R, node, !quiet)) return h;
 	}
@@ -1586,6 +1596,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		if (t->k == TK::Int || t->k == TK::Bool)
 			return tInt();
 		if (t->k == TK::BigInt)
+			return t;
+		if (isBitset(t))
 			return t;
 		if (t->k == TK::Class) {
 			if (auto *ms = findMethods(t->name, "__invert__")) {

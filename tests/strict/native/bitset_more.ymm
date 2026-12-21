@@ -1,0 +1,67 @@
+#mode=strict
+~ bitset[N]: a sieve, a class field, compound operators, references, comparisons
+let const LIMIT: int = 64
+
+define class Flags: {
+   #public:
+      define function __construct__() -> object: {
+         let self.bits: bitset[16] = bitset[16]()
+         let self.name: str = "flags"
+      }
+      define function turn(const i: int) -> None: { self.bits.flip(i) }
+      define function ones() -> int: { return self.bits.count() }
+   #protected:
+   #private:
+}
+
+define function sieve() -> bitset[LIMIT]: {
+   let composite: bitset[LIMIT] = bitset[LIMIT]()
+   for let i = 2 if i * i < LIMIT then i++ do: {
+      if not composite[i]: {
+         for let j = i * i if j < LIMIT then j += i do: { composite[j] = true }
+      }
+   }
+   return composite
+}
+
+define function fill_from(@dst: bitset[16], const src: bitset[16]) -> None: {
+   dst = src                       ~ the bits are copied in
+}
+
+define function main() -> None: {
+   let const composite := sieve()
+   let primes: list[int] = []
+   for let i = 2 if i < LIMIT then i++ do: { if not composite[i]: { primes.append(i) } }
+   println(primes, composite.count(), LIMIT - 2 - composite.count())
+   let f := Flags()
+   f.turn(2)
+   f.turn(4)
+   f.turn(2)
+   println(f.bits, f.ones(), f.name)
+   let g: bitset[16] = f.bits
+   g.set(0)
+   println(f.bits, g)
+   let h: bitset[16] = bitset[16]()
+   fill_from(h, g)
+   h.flip(15)
+   println(h, g, h !== g)
+   h &&= g
+   println(h)
+   h ||= bitset[16].from_uint64(768)
+   println(h, h.to_uint64())
+   h ^^= g
+   println(h)
+   h <<= 2
+   h >>= 1
+   println(h)
+   let const x: bitset[8] = bitset[8].from_uint64(170)
+   let const y: bitset[8] = !!x
+   println(x, y, x && y, x || y, (x ^^ y).all(), (x || y) === !!(x && y))
+   let n: int = 0
+   for let i = 0 if i < length(x) then i++ do: { if x[i]: { n += 1 } }
+   println(n, x.count() === n, x[7], x[0], x[-1], x[-8])
+   let flags: bitset[3] = bitset[3]()
+   flags[0] = true
+   flags[2] = flags[0]
+   println(flags, string(flags) + "!", f"{flags} has {flags.count()}")
+}

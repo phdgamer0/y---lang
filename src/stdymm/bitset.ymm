@@ -9,6 +9,8 @@ define class BitSet: {
          let self.words: list[int] = [0] * ((n + 31) // 32)
       }
       define function size() -> int: { return self.n }
+      ~ an empty set of the same size and class (the results of the operators are made with it)
+      define function blank() -> BitSet: { return BitSet(self.n) }
       define function __count__() -> int: { return self.n }
       define function check(const i: int) -> int: {
          let k := i
@@ -54,7 +56,7 @@ define class BitSet: {
       define function none() -> bool: { return self.count() === 0 }
       define function all() -> bool: { return self.count() === self.n }
       define function copy() -> BitSet: {
-         let r := BitSet(self.n)
+         let r := self.blank()
          for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] }
          return r
       }
@@ -63,31 +65,31 @@ define class BitSet: {
       }
       define function intersect(const o: BitSet) -> BitSet: {
          self.same_size(o)
-         let r := BitSet(self.n)
+         let r := self.blank()
          for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] && o.words[w] }
          return r
       }
       define function union_with(const o: BitSet) -> BitSet: {
          self.same_size(o)
-         let r := BitSet(self.n)
+         let r := self.blank()
          for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] || o.words[w] }
          return r
       }
       define function xor_with(const o: BitSet) -> BitSet: {
          self.same_size(o)
-         let r := BitSet(self.n)
+         let r := self.blank()
          for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] ^^ o.words[w] }
          return r
       }
       define function shift_left(const k: int) -> BitSet: {
          if k < 0: { throw ValueError("BitSet: negative shift") }
-         let r := BitSet(self.n)
+         let r := self.blank()
          for let i = 0 if i + k < self.n then i++ do: { if self.__at__(i): { r.set(i + k) } }
          return r
       }
       define function shift_right(const k: int) -> BitSet: {
          if k < 0: { throw ValueError("BitSet: negative shift") }
-         let r := BitSet(self.n)
+         let r := self.blank()
          for let i = k if i < self.n then i++ do: { if self.__at__(i): { r.set(i - k) } }
          return r
       }
@@ -107,6 +109,23 @@ define class BitSet: {
             x = x >> 32
          }
       }
+      ~ the bits as a uint64 (OverflowError when the set has more than 64 bits)
+      define function to_uint64() -> uint64: {
+         if self.n > 64: { throw OverflowError("BitSet: " + string(self.n) + " bits do not fit a uint64") }
+         let v: bigint = 0
+         for let w = length(self.words) - 1 if w >= 0 then w-- do: { v = (v << 32) || self.words[w] }
+         return uint64(v)
+      }
+      ~ sets every bit from v (OverflowError when v has a bit at or above the size); returns the set
+      define function from_uint64(const v: uint64) -> BitSet: {
+         let x: bigint = bigint(v)
+         if self.n < 64 and x >= (1 << self.n): { throw OverflowError("BitSet: " + string(v) + " does not fit " + string(self.n) + " bits") }
+         for let w = 0 if w < length(self.words) then w++ do: {
+            self.words[w] = int(x && 4294967295)
+            x = x >> 32
+         }
+         return self
+      }
       define function __equals__(const o: BitSet) -> bool: {
          if o.n !== self.n: { return false }
          for let w = 0 if w < length(self.words) then w++ do: { if self.words[w] !== o.words[w]: { return false } }
@@ -124,6 +143,12 @@ define class BitSet: {
       }
       define function __identical__(const o: BitSet) -> bool: { return self.__equals__(o) }
       define function __distinct__(const o: BitSet) -> bool: { return not self.__equals__(o) }
+      ~ `for bit in b`: the bits from bit 0 up
+      define function __traverse__() -> list[bool]: {
+         let r: list[bool] = []
+         for let i = 0 if i < self.n then i++ do: { r.append(self.__at__(i)) }
+         return r
+      }
       define function __to_string__() -> str: {
          let digits: list[str] = []
          for let i = self.n - 1 if i >= 0 then i-- do: {
@@ -131,6 +156,15 @@ define class BitSet: {
          }
          return "0b" + digits.join("")
       }
+   #protected:
+   #private:
+}
+
+~ The class the strict type `bitset[N]` runs on: a BitSet with the value semantics of the native type (a binding copies).
+define class NativeBitSet: inherits BitSet: {
+   #public:
+      define function blank() -> BitSet: { return NativeBitSet(self.n) }
+      define function __copy__() -> BitSet: { return self.copy() }
    #protected:
    #private:
 }

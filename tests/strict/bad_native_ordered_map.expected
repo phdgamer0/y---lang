@@ -1,0 +1,361 @@
+warning[W0001 unused-variable]: 'a' is never read
+  --> bad_native_ordered_map.Y:10:8
+   |
+10 |    let a: ordered_map[tuple[int, int], str] = ordered_map[tuple[int, int], str]()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+10 ~    let _a: ordered_map[tuple[int, int], str] = ordered_map[tuple[int, int], str]()
+
+error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not tuple[int, int]
+  --> bad_native_ordered_map.Y:10:11
+   |
+10 |    let a: ordered_map[tuple[int, int], str] = ordered_map[tuple[int, int], str]()
+   |           ^^^^^^^^^^^ in the type of 'a'
+   = help: tuples compare by their first element only, so two different tuples can be equal keys; use dict[tuple, V] (it hashes) or a str key
+
+error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not tuple[int, int]
+  --> bad_native_ordered_map.Y:10:47
+   |
+10 |    let a: ordered_map[tuple[int, int], str] = ordered_map[tuple[int, int], str]()
+   |                                               ^^^^^^^^^^^ in the type of this constructor
+   = help: tuples compare by their first element only, so two different tuples can be equal keys; use dict[tuple, V] (it hashes) or a str key
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> bad_native_ordered_map.Y:11:8
+   |
+11 |    let b: ordered_map[list[int], int] = ordered_map[list[int], int]()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+11 ~    let _b: ordered_map[list[int], int] = ordered_map[list[int], int]()
+
+error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not list[int]
+  --> bad_native_ordered_map.Y:11:11
+   |
+11 |    let b: ordered_map[list[int], int] = ordered_map[list[int], int]()
+   |           ^^^^^^^^^^^ in the type of 'b'
+   = help: use dict[K, V] for other key types
+
+error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not list[int]
+  --> bad_native_ordered_map.Y:11:41
+   |
+11 |    let b: ordered_map[list[int], int] = ordered_map[list[int], int]()
+   |                                         ^^^^^^^^^^^ in the type of this constructor
+   = help: use dict[K, V] for other key types
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> bad_native_ordered_map.Y:12:8
+   |
+12 |    let c: ordered_map[bool, int] = ordered_map[bool, int]()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+12 ~    let _c: ordered_map[bool, int] = ordered_map[bool, int]()
+
+error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not bool
+  --> bad_native_ordered_map.Y:12:11
+   |
+12 |    let c: ordered_map[bool, int] = ordered_map[bool, int]()
+   |           ^^^^^^^^^^^ in the type of 'c'
+   = help: use dict[K, V] for other key types
+
+error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not bool
+  --> bad_native_ordered_map.Y:12:36
+   |
+12 |    let c: ordered_map[bool, int] = ordered_map[bool, int]()
+   |                                    ^^^^^^^^^^^ in the type of this constructor
+   = help: use dict[K, V] for other key types
+
+warning[W0001 unused-variable]: 'd' is never read
+  --> bad_native_ordered_map.Y:13:8
+   |
+13 |    let d: ordered_map[str, list[int]] = ordered_map[str, list[int]]()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d`
+13 ~    let _d: ordered_map[str, list[int]] = ordered_map[str, list[int]]()
+
+error[S0064 native-element]: ordered_map holds int, float, bool or str values (version 1), not list[int]
+  --> bad_native_ordered_map.Y:13:11
+   |
+13 |    let d: ordered_map[str, list[int]] = ordered_map[str, list[int]]()
+   |           ^^^^^^^^^^^ in the type of 'd'
+   = help: a value that is a list, dict or object needs the cell rules of dict: use dict[K, V] or Collections.OrderedMap[K, V]
+
+error[S0064 native-element]: ordered_map holds int, float, bool or str values (version 1), not list[int]
+  --> bad_native_ordered_map.Y:13:41
+   |
+13 |    let d: ordered_map[str, list[int]] = ordered_map[str, list[int]]()
+   |                                         ^^^^^^^^^^^ in the type of this constructor
+   = help: a value that is a list, dict or object needs the cell rules of dict: use dict[K, V] or Collections.OrderedMap[K, V]
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> bad_native_ordered_map.Y:14:8
+   |
+14 |    let e: ordered_map[str, P] = ordered_map[str, P]()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+14 ~    let _e: ordered_map[str, P] = ordered_map[str, P]()
+
+error[S0064 native-element]: ordered_map holds int, float, bool or str values (version 1), not P
+  --> bad_native_ordered_map.Y:14:11
+   |
+14 |    let e: ordered_map[str, P] = ordered_map[str, P]()
+   |           ^^^^^^^^^^^ in the type of 'e'
+   = help: a value that is a list, dict or object needs the cell rules of dict: use dict[K, V] or Collections.OrderedMap[K, V]
+
+error[S0064 native-element]: ordered_map holds int, float, bool or str values (version 1), not P
+  --> bad_native_ordered_map.Y:14:33
+   |
+14 |    let e: ordered_map[str, P] = ordered_map[str, P]()
+   |                                 ^^^^^^^^^^^ in the type of this constructor
+   = help: a value that is a list, dict or object needs the cell rules of dict: use dict[K, V] or Collections.OrderedMap[K, V]
+
+warning[W0001 unused-variable]: 'lit' is never read
+  --> bad_native_ordered_map.Y:16:8
+   |
+16 |    let lit: ordered_map[str, int] = {"a": 1}
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_lit`
+16 ~    let _lit: ordered_map[str, int] = {"a": 1}
+
+error[S0017 type-mismatch]: a dict literal is a dict, not an ordered_map[str, int]: make the map with `ordered_map[K, V]()` and fill it with `m[k] = v`
+  --> bad_native_ordered_map.Y:16:37
+   |
+16 |    let lit: ordered_map[str, int] = {"a": 1}
+   |                                     ^ dict literal
+   = help: an ordered_map keeps its keys sorted; a dict keeps insertion order
+
+error[S0017 type-mismatch]: cannot use this key on a ordered_map[str, int]: found int, expected str
+  --> bad_native_ordered_map.Y:17:6
+   |
+17 |    m[1] = 2
+   |      ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot assign to the element: found str, expected int
+  --> bad_native_ordered_map.Y:18:13
+   |
+18 |    m["a"] = "x"
+   |             ^^^ str
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0066 native-operation]: an ordered_map has the methods get, keys, values, items, first_key, last_key, lower_bound, upper_bound, range, pop_first, pop_last, remove, clear and copy; 'append' is not one of them
+  --> bad_native_ordered_map.Y:19:6
+   |
+19 |    m.append(3)
+   |      ^^^^^^ no such method
+
+error[S0066 native-operation]: an ordered_map has the methods get, keys, values, items, first_key, last_key, lower_bound, upper_bound, range, pop_first, pop_last, remove, clear and copy; 'nothing' is not one of them
+  --> bad_native_ordered_map.Y:20:6
+   |
+20 |    m.nothing()
+   |      ^^^^^^^ no such method
+
+error[S0019 bad-call]: 'get' of an ordered_map takes 2 arguments, not 1
+  --> bad_native_ordered_map.Y:21:6
+   |
+21 |    m.get("a")
+   |      ^^^ wrong number of arguments
+
+error[S0017 type-mismatch]: cannot look up this key in the map: found int, expected str
+  --> bad_native_ordered_map.Y:22:18
+   |
+22 |    m.lower_bound(1)
+   |                  ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0019 bad-call]: 'range' of an ordered_map takes 2 arguments, not 1
+  --> bad_native_ordered_map.Y:23:6
+   |
+23 |    m.range("a")
+   |      ^^^^^ wrong number of arguments
+
+error[S0017 type-mismatch]: cannot remove this key from the map: found int, expected str
+  --> bad_native_ordered_map.Y:24:13
+   |
+24 |    m.remove(1)
+   |             ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '+' is not one of them
+  --> bad_native_ordered_map.Y:25:14
+   |
+25 |    println(m + m, m < m, m === m, m == m)
+   |              ^ not available
+
+warning[W0005 self-comparison]: 'm' is compared with itself
+  --> bad_native_ordered_map.Y:25:21
+   |
+25 |    println(m + m, m < m, m === m, m == m)
+   |                     ^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '<' is not one of them
+  --> bad_native_ordered_map.Y:25:21
+   |
+25 |    println(m + m, m < m, m === m, m == m)
+   |                     ^ not available
+
+warning[W0005 self-comparison]: 'm' is compared with itself
+  --> bad_native_ordered_map.Y:25:28
+   |
+25 |    println(m + m, m < m, m === m, m == m)
+   |                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '===' is not one of them
+  --> bad_native_ordered_map.Y:25:28
+   |
+25 |    println(m + m, m < m, m === m, m == m)
+   |                            ^^^ not available
+
+warning[W0005 self-comparison]: 'm' is compared with itself
+  --> bad_native_ordered_map.Y:25:37
+   |
+25 |    println(m + m, m < m, m === m, m == m)
+   |                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0066 native-operation]: an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '==' is not one of them
+  --> bad_native_ordered_map.Y:25:37
+   |
+25 |    println(m + m, m < m, m === m, m == m)
+   |                                     ^^ not available
+
+error[S0066 native-operation]: an ordered_map loops over its keys: `for k in m`, or `for kv in m.items()` for the pairs
+  --> bad_native_ordered_map.Y:26:16
+   |
+26 |    for k, v in m do: { println(k, v) }
+   |                ^ ordered_map[str, int]
+
+warning[W0001 unused-variable]: 'l' is never read
+  --> bad_native_ordered_map.Y:27:8
+   |
+27 |    let l: list[ordered_map[str, int]] = [m]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_l`
+27 ~    let _l: list[ordered_map[str, int]] = [m]
+
+error[S0069 native-collection]: a ordered_map[str, int] cannot be an element of a collection: version 1 keeps stack_array, bitset and ordered_map out of list, set, dict and tuple (the sharing rule would need a heap cell per element)
+  --> bad_native_ordered_map.Y:27:4
+   |
+27 |    let l: list[ordered_map[str, int]] = [m]
+   |    ^^^ in the type of 'l'
+   = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers
+
+error[S0069 native-collection]: a ordered_map[str, int] cannot be an element of a list: version 1 keeps stack_array, bitset and ordered_map out of collections (the sharing rule would need a heap cell per element)
+  --> bad_native_ordered_map.Y:27:42
+   |
+27 |    let l: list[ordered_map[str, int]] = [m]
+   |                                          ^ ordered_map[str, int]
+   = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of a constant size of plain numbers
+
+warning[W0001 unused-variable]: 'dd' is never read
+  --> bad_native_ordered_map.Y:28:8
+   |
+28 |    let dd: dict[str, ordered_map[str, int]] = {"k": m}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_dd`
+28 ~    let _dd: dict[str, ordered_map[str, int]] = {"k": m}
+
+warning[W0001 unused-variable]: 'n' is never read
+  --> bad_native_ordered_map.Y:29:8
+   |
+29 |    let n: dict[str, int] = m
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_n`
+29 ~    let _n: dict[str, int] = m
+
+error[S0017 type-mismatch]: cannot initialise 'n': found ordered_map[str, int], expected dict[str, int]
+  --> bad_native_ordered_map.Y:29:28
+   |
+29 |    let n: dict[str, int] = m
+   |                            ^ ordered_map[str, int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0028 overload-resolution]: no signature of 'sum' takes (ordered_map[str, int])
+  --> bad_native_ordered_map.Y:30:12
+   |
+30 |    println(sum(m), sorted(m))
+   |            ^^^
+   = help: the signatures are:
+  .sum(iter[int]) -> int
+  .sum(iter[int], *iter[int]) -> int
+  .sum(iter[list[T]]) -> list[T]
+  .sum(bytes) -> int
+  .sum(iter[float]) -> float
+  .sum(iter[float], *iter[float]) -> float
+  .sum(iter[fx]) -> fx
+
+error[S0028 overload-resolution]: no signature of 'sorted' takes (ordered_map[str, int])
+  --> bad_native_ordered_map.Y:30:20
+   |
+30 |    println(sum(m), sorted(m))
+   |                    ^^^^^^
+   = help: the signatures are:
+  .sorted(iter[T]) -> list[T]
+  .sorted(iter[T], bool) -> list[T]
+
+error[S0066 native-operation]: a ordered_map[str, int] cannot be sliced (a slice has a run-time length)
+  --> bad_native_ordered_map.Y:31:13
+   |
+31 |    println(m[1:2])
+   |             ^ ordered_map[str, int]
+   = help: use `a.to_list()[a:b]` for a copy
+
+warning[W0001 unused-variable]: 't' is never read
+  --> bad_native_ordered_map.Y:32:8
+   |
+32 |    let t: str = m.first_key(1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+32 ~    let _t: str = m.first_key(1)
+
+error[S0019 bad-call]: 'first_key' of an ordered_map takes 0 arguments, not 1
+  --> bad_native_ordered_map.Y:32:19
+   |
+32 |    let t: str = m.first_key(1)
+   |                   ^^^^^^^^^ wrong number of arguments
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> bad_native_ordered_map.Y:33:8
+   |
+33 |    let u: int = m.keys()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+33 ~    let _u: int = m.keys()
+
+error[S0017 type-mismatch]: cannot initialise 'u': found list[str], expected int
+  --> bad_native_ordered_map.Y:33:18
+   |
+33 |    let u: int = m.keys()
+   |                  ^ list[str]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'first' is never read
+  --> bad_native_ordered_map.Y:34:8
+   |
+34 |    let first: int = m.pop_first()
+   |        ^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_first`
+34 ~    let _first: int = m.pop_first()
+
+error[S0017 type-mismatch]: cannot initialise 'first': found tuple[str, int], expected int
+  --> bad_native_ordered_map.Y:34:22
+   |
+34 |    let first: int = m.pop_first()
+   |                      ^ tuple[str, int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_native_ordered_map.Y (33 errors, 15 warnings)
+rc=1

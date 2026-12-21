@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <replxx.hxx>
+#include "ylang/std_ymm.hpp"
 #include "ylang/assembler.hpp"
 #include "ylang/fixed_kinds.hpp"
 #include "ylang/compiler.hpp"
@@ -648,6 +649,7 @@ int main(int argc, char *argv[]) {
 			scriptArgs.push_back(arg);
 		}
 	}
+	g_stdNativeContainers = transpileToCpp;
 
 	if (scriptArgs.empty()) {
 		std::cerr << "FATAL ERROR: No input file provided.\n";

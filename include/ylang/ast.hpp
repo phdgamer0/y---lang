@@ -73,6 +73,7 @@ struct CallExpr : Expr {
 	Value *cachedFunc = nullptr;
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // `first[int](xs)`, `Stack[int]()`: explicit type arguments (the VM ignores them)
 	Expr *callee = nullptr; // a call on an expression (fns[0](x), (lambda)(x), f(x)(y)); name is empty then
+	std::shared_ptr<TypeSpec> nativeSpec; // `bitset[N]()` / `ordered_map[K, V]()` (D187): the written type; the call is of NativeBitSet / NativeOrderedMap for the VM
 	CallExpr *spawnInner = nullptr; // `spawn f(x)`: the plain call the strict checker resolved (the native backend emits it inside the task)
 	CallExpr(const string &n, const vector<Expr *> &a, vector<CopyMode> &m)
 		 : Expr(ExprType::CALL), name(n), args(a), modes(m) {}

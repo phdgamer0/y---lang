@@ -66,10 +66,6 @@ static long long elemBytes(TypeP t) {
 // ---- the types
 TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::string &what) {
 	const std::string &kind = s->nativeKind;
-	if (kind != "stack_array" && kind != "span") { // not built yet: the parser knows the names, the VM and the native backend do not
-		err("unsupported-in-strict", kind + " is not built yet (version 1 of the native types has stack_array and span)", line, col, kind, "not built yet");
-		return tInvalid();
-	}
 	if (kind == "span" && !allowSpan) {
 		err("span-position", "a span[T] is only a parameter type: it is a view that cannot outlive the call", line, col, kind, "in the type of " + what)
 			.helps.push_back("write it as a parameter: `define function f(@const xs: span[int]) -> int`; a local copy is a list[T] or a stack_array[T, N]");
@@ -110,17 +106,17 @@ TypeP StrictTc::nativeSpec(const TypeSpec *s, int line, int col, const std::stri
 		return tStack(e, n);
 	}
 	// ordered_map
-	TypeP k = resolveSpec(s->args[0].get(), ValueType::NOTYPE, false, line, col, what);
-	TypeP v = resolveSpec(s->args[1].get(), ValueType::NOTYPE, false, line, col, what);
+	TypeP k = resolveSpec(s->typeArgs[0].get(), ValueType::NOTYPE, false, line, col, what);
+	TypeP v = resolveSpec(s->typeArgs[1].get(), ValueType::NOTYPE, false, line, col, what);
 	if (k->k == TK::Invalid || v->k == TK::Invalid)
 		return tInvalid();
-	if (!(k->k == TK::Int || k->k == TK::Str || k->k == TK::Float || k->k == TK::Bool || (k->k == TK::Fixed && k->name != "ptr"))) {
-		err("native-key", "an ordered_map key needs a total order: int, float, bool, str or a fixed-width number, not " + k->str(), line, col, kind, "in the type of " + what)
+	if (!(k->k == TK::Int || k->k == TK::Str || k->k == TK::Float)) {
+		err("native-key", "an ordered_map key needs a total order: int, float or str, not " + k->str(), line, col, kind, "in the type of " + what)
 			.helps.push_back(k->k == TK::Tuple ? "tuples compare by their first element only, so two different tuples can be equal keys; use dict[tuple, V] (it hashes) or a str key" : "use dict[K, V] for other key types");
 		return tInvalid();
 	}
-	if (!(v->k == TK::Int || v->k == TK::Float || v->k == TK::Bool || v->k == TK::Str || v->k == TK::Fixed)) {
-		err("native-element", "ordered_map holds int, float, bool, str or fixed-width values (version 1), not " + v->str(), line, col, kind, "in the type of " + what)
+	if (!(v->k == TK::Int || v->k == TK::Float || v->k == TK::Bool || v->k == TK::Str)) {
+		err("native-element", "ordered_map holds int, float, bool or str values (version 1), not " + v->str(), line, col, kind, "in the type of " + what)
 			.helps.push_back("a value that is a list, dict or object needs the cell rules of dict: use dict[K, V] or Collections.OrderedMap[K, V]");
 		return tInvalid();
 	}
@@ -178,7 +174,7 @@ void StrictTc::stackIndexCheck(IndexExpr *e, TypeP base) {
 		return;
 	if (neg)
 		v = -v;
-	if (isBitset(base) ? (v < 0 || v >= n) : (v < -n || v >= n))
+	if (v < -n || v >= n)
 		err("native-index", "the index " + std::to_string(v) + " is outside " + base->str() + " (0 .. " + std::to_string(n - 1) + "): it would always raise IndexError", e->index->line, e->index->col, "", "out of range");
 }
 
@@ -261,8 +257,8 @@ TypeP StrictTc::bitsetMethod(MethodCallExpr *m, TypeP recv) {
 		if (t->k != TK::Invalid && strictEnumUnder(t)->k != TK::Int)
 			mismatch("use as a bit index", t, tInt(), a);
 		long long v;
-		if (foldInt(a, v) && (v < 0 || v >= n))
-			err("native-index", "the bit index " + std::to_string(v) + " is outside " + recv->str() + " (0 .. " + std::to_string(n - 1) + "): it would always raise IndexError", a->line, a->col, "", "out of range");
+		if (foldInt(a, v) && (v < -n || v >= n))
+			err("native-index", "the bit index " + std::to_string(v) + " is outside " + recv->str() + " (0 .. " + std::to_string(n - 1) + "; negative counts from the end): it would always raise IndexError", a->line, a->col, "", "out of range");
 	};
 	auto mut = [&] {
 		std::string cw;
@@ -297,6 +293,16 @@ TypeP StrictTc::bitsetMethod(MethodCallExpr *m, TypeP recv) {
 		resolve();
 		return recv;
 	}
+	if (name == "from_uint64") { // `bitset[N].from_uint64(x)`: the value of x as the bits
+		if (!args(1)) return tInvalid();
+		TypeP u = tFixed("uint64");
+		TypeP t = expr(m->args[0], u);
+		if (t->k != TK::Invalid && !strictAssignable(t, u))
+			mismatch("load into a " + recv->str(), t, u, m->args[0]);
+		mut();
+		resolve();
+		return recv;
+	}
 	if (name == "to_uint64") {
 		if (!args(0)) return tInvalid();
 		if (n > 64)
@@ -305,7 +311,7 @@ TypeP StrictTc::bitsetMethod(MethodCallExpr *m, TypeP recv) {
 		return tFixed("uint64");
 	}
 	for (auto *a : m->args) expr(a);
-	err("native-operation", "a bitset has the methods set, reset, flip, flip_all, count, any, all, none, copy and to_uint64; '" + name + "' is not one of them", m->line, m->col, name, "no such method");
+	err("native-operation", "a bitset has the methods set, reset, flip, flip_all, count, any, all, none, copy, to_uint64 and from_uint64; '" + name + "' is not one of them", m->line, m->col, name, "no such method");
 	return tInvalid();
 }
 
@@ -360,10 +366,11 @@ TypeP StrictTc::orderedMethod(MethodCallExpr *m, TypeP recv) {
 		resolve();
 		return tList(pairT);
 	}
-	if (name == "lower_bound" || name == "upper_bound") {
+	if (name == "lower_bound" || name == "upper_bound" || name == "lower_or_none" || name == "upper_or_none") { // (the renamed forms: a second check of the same tree)
 		if (!args(1)) return tInvalid();
 		typed(m->args[0], K, "look up this key in the map");
 		resolve();
+		m->method = name[0] == 'l' ? "lower_or_none" : "upper_or_none"; // the VM's NativeOrderedMap answers None where the library's lower_bound raises KeyError
 		return tOptional(K);
 	}
 	if (name == "range") {
@@ -384,7 +391,7 @@ TypeP StrictTc::orderedMethod(MethodCallExpr *m, TypeP recv) {
 		typed(m->args[0], K, "remove this key from the map");
 		mut();
 		resolve();
-		return tNone();
+		return V;
 	}
 	if (name == "clear") {
 		if (!args(0)) return tInvalid();
@@ -410,4 +417,44 @@ bool strictIsResizingMethod(const std::string &n) {
 		if (n == r)
 			return true;
 	return false;
+}
+
+
+// ---- `bitset[N]()` / `ordered_map[K, V]()`: the constructors (the parser made a CallExpr with the written type)
+TypeP StrictTc::nativeCtor(CallExpr *c) { return nativeSpec(c->nativeSpec.get(), c->line, c->col, "this constructor"); }
+
+// ---- operators of bitset (`&& || ^^ << >> === !==`) and ordered_map (`k is in m`); nullptr: not ours
+TypeP StrictTc::nativeBinary(TokenType op, TypeP L, TypeP R, BinExpr *node) {
+	int line = node ? node->line : 0, col = node ? node->col : 0;
+	auto refuse = [&](const std::string &why) {
+		err("native-operation", why, line, col, "", "not available");
+		return tInvalid();
+	};
+	if (isBitset(L) || isBitset(R)) {
+		TypeP B = isBitset(L) ? L : R;
+		switch (op) {
+		case TokenType::BITWISE_AND: case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR:
+		case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ:
+			if (L != R) {
+				err("native-size-mismatch", "this needs two bitsets of one size, found " + L->str() + " and " + R->str(), line, col, "", "different types");
+				return tInvalid();
+			}
+			return op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ ? tBool() : B;
+		case TokenType::BITWISE_SHL: case TokenType::BITWISE_SHR:
+			if (!isBitset(L) || (R->k != TK::Int && !(R->k == TK::Fixed && !fwIsFloat(fwFromName(R->name)))))
+				return refuse("a bitset shifts by an int: `bits << 2`");
+			return L;
+		default:
+			return refuse("a bitset has the operators && || ^^ !! << >> === !== (and the methods set, reset, flip, count, ...), not '" + std::string(opText(op)) + "'");
+		}
+	}
+	if (isOrdered(L) || isOrdered(R)) {
+		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && isOrdered(R)) {
+			if (L->k != TK::Invalid && !strictAssignable(L, R->args[0]))
+				mismatch("look this key up in a " + R->str(), L, R->args[0], node ? node->left : nullptr);
+			return tBool();
+		}
+		return refuse("an ordered_map has the operations m[k], m[k] = v, `k is in m`, length(m), `for k in m` and its methods; '" + std::string(opText(op)) + "' is not one of them");
+	}
+	return nullptr;
 }

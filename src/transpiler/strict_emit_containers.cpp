@@ -19,6 +19,8 @@ std::string nativeElemCpp(TypeP el) {
 std::string nativeCpp(TypeP t) {
 	if (isStackArray(t)) return "ys::SA<" + nativeElemCpp(t->args[0]) + ", " + std::to_string(nativeSize(t)) + ">";
 	if (isSpan(t)) return "ys::Span<" + nativeElemCpp(t->args[0]) + ">";
+	if (isBitset(t)) return "ys::BS<" + std::to_string(nativeSize(t)) + ">";
+	if (isOrdered(t)) return "ys::OM<" + cppT(t->args[0]) + ", " + cppT(t->args[1]) + ">";
 	unsup("native container " + t->str(), 0, 0);
 }
 
@@ -64,9 +66,52 @@ Em Emitter::stackRep(BinExpr *b) {
 	return Em{"ys::sa_rep<" + nativeElemCpp(et) + ", " + std::to_string(nativeSize(t)) + ">(" + v + ")", lk, false, t};
 }
 
-// the methods of a stack_array (fill, reverse, sort, swap, to_list, copy); the checker resolved them with owner "stack_array"
+// `bitset[N]()` / `ordered_map[K, V]()`
+Em Emitter::nativeCtor(CallExpr *c) {
+	TypeP t = c->sty;
+	return Em{nativeCpp(t) + "()", kindOf(t), false, t};
+}
+
+// the operators of a bitset: `&& || ^^ << >> !! === !==` (nullptr result of the checker's nativeBinary: both operands have the same bitset type)
+bool Emitter::nativeBinEmit(BinExpr *b, Em &out) {
+	if (!b->left && b->op == TokenType::BITWISE_NOT && b->right && isBitset(b->right->sty)) { // `!!x`
+		Em x = ex(b->right);
+		out = Em{"ys::bs_not(" + x.c + ")", K::LB, false, b->right->sty};
+		return true;
+	}
+	if (!b->left || b->unary || !b->left->sty || !b->right->sty || !isBitset(b->left->sty)) return false;
+	switch (b->op) {
+	case TokenType::BITWISE_AND: case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ: case TokenType::BITWISE_SHL: case TokenType::BITWISE_SHR: {
+		Em l = ex(b->left), r = ex(b->right);
+		out = bitsetBinary(b->op, l, r, b->left->sty, b->line, b->col);
+		return true;
+	}
+	default: return false;
+	}
+}
+
+// `a op b` where a is a bitset (also the compound `a &&= b`)
+Em Emitter::bitsetBinary(TokenType op, const Em &l, const Em &r, TypeP bt, int line, int col) {
+	std::string where = std::to_string(line) + ", " + std::to_string(col);
+	switch (op) {
+	case TokenType::BITWISE_AND: return Em{"ys::bs_and(" + l.c + ", " + r.c + ")", K::LB, false, bt};
+	case TokenType::BITWISE_OR: return Em{"ys::bs_or(" + l.c + ", " + r.c + ")", K::LB, false, bt};
+	case TokenType::BITWISE_XOR: return Em{"ys::bs_xor(" + l.c + ", " + r.c + ")", K::LB, false, bt};
+	case TokenType::STRICT_EQ: return Em{"(" + l.c + " == " + r.c + ")", K::B, false, tBool()};
+	case TokenType::STRICT_NEQ: return Em{"(" + l.c + " != " + r.c + ")", K::B, false, tBool()};
+	case TokenType::BITWISE_SHL: case TokenType::BITWISE_SHR:
+		if (r.k != K::I && r.k != K::FX) unsup("a bitset shift by this kind of count", line, col);
+		if (r.big) unsup("a bitset shift by an int that can outgrow 64 bits", line, col);
+		return Em{std::string(op == TokenType::BITWISE_SHL ? "ys::bs_shl(" : "ys::bs_shr(") + l.c + ", (long long)(" + r.c + "), " + where + ")", K::LB, false, bt};
+	default: unsup("operator on a bitset", line, col);
+	}
+}
+
+// the methods of a stack_array (fill, reverse, sort, swap, to_list, copy), of a bitset and of an ordered_map; the checker resolved them with the owner "stack_array" / "bitset" / "ordered_map"
 Em Emitter::containerMethod(MethodCallExpr *m) {
 	TypeP rt = m->object->sty;
+	if (isBitset(rt)) return bitsetMethod(m);
+	if (isOrdered(rt)) return orderedMethod(m);
 	const std::string &n = m->method;
 	TypeP et = rt->args[0];
 	K lk = kindOf(tList(et));
@@ -92,6 +137,72 @@ Em Emitter::containerMethod(MethodCallExpr *m) {
 		return Em{"\001 ys::sa_swap(" + o + ", " + i.c + ", " + j.c + ", " + where + "); (" + o + "); })", lk, false, rt};
 	}
 	unsup("stack_array method " + n, m->line, m->col);
+}
+
+
+// the methods of a bitset
+Em Emitter::bitsetMethod(MethodCallExpr *m) {
+	TypeP rt = m->object->sty;
+	const std::string &n = m->method;
+	Em obj = ex(m->object);
+	std::string where = loc(m);
+	if (n == "copy") return Em{"(" + obj.c + ")", K::LB, false, rt};
+	if (n == "count") return Em{"(long long)(" + obj.c + ").b.count()", K::I, false, tInt()};
+	if (n == "any") return Em{"(" + obj.c + ").b.any()", K::B, false, tBool()};
+	if (n == "none") return Em{"(" + obj.c + ").b.none()", K::B, false, tBool()};
+	if (n == "all") return Em{"(" + obj.c + ").b.all()", K::B, false, tBool()};
+	if (n == "to_uint64") return Em{"(unsigned long long)(" + obj.c + ").b.to_ullong()", K::FX, false, m->sty};
+	if (n == "from_uint64") {
+		Sink sk{"ys::S_ELEM", "", m->line, m->col};
+		std::string v = convE(m->args[0], K::FX, sk, tFixed("uint64"));
+		return Em{"ys::bs_from<" + std::to_string(nativeSize(rt)) + ">(" + v + ", " + where + ")", K::LB, false, rt};
+	}
+	if (!isPlace(m->object)) unsup("a method that changes a bitset that is not a variable, field or element", m->line, m->col);
+	std::string o = obj.c;
+	if (n == "flip_all") return Em{"\001 (" + o + ").b.flip(); (" + o + "); })", K::LB, false, rt};
+	if (n == "set" || n == "reset" || n == "flip") {
+		Em i = ex(m->args[0]);
+		if (i.k != K::I) unsup("a bit index of this kind", m->line, m->col);
+		std::string call = n == "flip" ? "ys::bs_flip(" + o + ", " + i.c + ", " + where + ")" : "ys::bs_set(" + o + ", " + i.c + ", " + (n == "set" ? "true" : "false") + ", " + where + ")";
+		return Em{"\001 " + call + "; (" + o + "); })", K::LB, false, rt};
+	}
+	unsup("bitset method " + n, m->line, m->col);
+}
+
+
+// the methods of an ordered_map (the checker renamed lower_bound / upper_bound to lower_or_none / upper_or_none: the names of the VM's NativeOrderedMap)
+Em Emitter::orderedMethod(MethodCallExpr *m) {
+	TypeP rt = m->object->sty;
+	const std::string &n = m->method;
+	TypeP KT = rt->args[0], VT = rt->args[1];
+	Em obj = ex(m->object);
+	std::string where = loc(m);
+	std::string o = obj.c;
+	auto arg = [&](Expr *x, TypeP t) {
+		K k = kindOf(t);
+		Sink sk{"ys::S_ELEM", "", x->line, x->col};
+		Em e = ex(x);
+		if (k == K::I && e.big && !safeInt(x)) unsup("an ordered_map key or value that is an int expression that can overflow", x->line, x->col);
+		return convE(x, k, sk);
+	};
+	auto res = [&](const std::string &c, TypeP t) { return Em{c, kindOf(t), false, t}; };
+	if (n == "copy") return Em{"(" + o + ")", kindOf(rt), false, rt};
+	if (n == "get") return res("ys::om_get(" + o + ", " + arg(m->args[0], KT) + ", " + arg(m->args[1], VT) + ", " + where + ")", VT);
+	if (n == "first_key") return res("ys::om_first(" + o + ", " + where + ")", KT);
+	if (n == "last_key") return res("ys::om_last(" + o + ", " + where + ")", KT);
+	if (n == "keys" || n == "values" || n == "items") {
+		std::string L = cppT(m->sty);
+		return res("ys::om_" + n + "<" + L + ">(" + o + ")", m->sty);
+	}
+	if (n == "range") return res("ys::om_range<" + cppT(m->sty) + ">(" + o + ", " + arg(m->args[0], KT) + ", " + arg(m->args[1], KT) + ", " + where + ")", m->sty);
+	if (n == "lower_or_none") return res("ys::om_lower(" + o + ", " + arg(m->args[0], KT) + ", " + where + ")", m->sty);
+	if (n == "upper_or_none") return res("ys::om_upper(" + o + ", " + arg(m->args[0], KT) + ", " + where + ")", m->sty);
+	if (!isPlace(m->object)) unsup("a method that changes an ordered_map that is not a variable, field or element", m->line, m->col);
+	if (n == "pop_first") return res("ys::om_pop_first(" + o + ", " + where + ")", m->sty);
+	if (n == "pop_last") return res("ys::om_pop_last(" + o + ", " + where + ")", m->sty);
+	if (n == "remove") return res("ys::om_remove(" + o + ", " + arg(m->args[0], KT) + ", " + where + ")", VT);
+	if (n == "clear") return Em{"(" + o + ".clear(), 0)", K::N};
+	unsup("ordered_map method " + n, m->line, m->col);
 }
 
 } // namespace ysemit

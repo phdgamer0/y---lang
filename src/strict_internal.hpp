@@ -240,6 +240,8 @@ struct StrictTc {
 	TypeP bitsetMethod(MethodCallExpr *m, TypeP recv);
 	TypeP orderedMethod(MethodCallExpr *m, TypeP recv);
 	TypeP spanMethod(MethodCallExpr *m, TypeP recv);
+	TypeP nativeCtor(CallExpr *c);
+	TypeP nativeBinary(TokenType op, TypeP L, TypeP R, BinExpr *node);
 	bool allowSpan = false; // while the parameter types of a function are resolved: the only place a span[T] may be written
 	void spanResizeCheck(const std::vector<Stmt *> &prog); // the resize-free rule of span (docs/native-types.md)
 	TypeP setLit(SetExpr *e, TypeP expected);

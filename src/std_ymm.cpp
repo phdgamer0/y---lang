@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 
 namespace {
@@ -25,6 +26,8 @@ const Export kExports[] = {
     {"Collections", "OrderedMap", "orderedmap.ymm"},
     {"Collections", "CappedList", "cappedlist.ymm"},
     {"Collections", "BitSet", "bitset.ymm"},
+    {"Collections", "NativeBitSet", "bitset.ymm"},
+    {"Collections", "NativeOrderedMap", "orderedmap.ymm"},
     {"Collections", "FixedArray", "fixedarray.ymm"},
     {"Time", "Date", "datetime.ymm"},
     {"Time", "DateTime", "datetime.ymm"},
@@ -135,6 +138,8 @@ void rewriteStdImports(std::vector<Token> &t) {
 				i += 3;
 				continue;
 			}
+		if (t[i].type == TokenType::IDENTIFIER && (t[i].value == "bitset" || t[i].value == "ordered_map") && i + 1 < t.size() && t[i + 1].type == TokenType::LBRACKET && (i == 0 || t[i - 1].type != TokenType::DOT) && !g_stdNativeContainers)
+			need.insert(t[i].value == "bitset" ? "Collections.NativeBitSet" : "Collections.NativeOrderedMap"); // the strict native types run on these classes (D187)
 		out.push_back(t[i]);
 		i++;
 	}
@@ -159,14 +164,21 @@ void rewriteStdImports(std::vector<Token> &t) {
 	for (auto &e : kExports)
 		if (files.count(e.file)) need.insert(std::string(e.module) + "." + e.name);
 	std::vector<Token> head;
+	std::map<std::string, std::vector<std::string>> perFile; // one import statement per file: a generic class imported twice would be defined twice
 	for (auto &mn : need) {
 		size_t dot = mn.find('.');
 		const Export *e = findExport(mn.substr(0, dot), mn.substr(dot + 1));
-		std::string path = stdYmmFile(e->file);
+		perFile[e->file].push_back(e->name);
+	}
+	for (auto &pf : perFile) {
+		std::string path = stdYmmFile(pf.first);
 		if (path.empty()) continue;
 		auto mk = [&](TokenType ty, const std::string &v) { head.push_back(Token{ty, v, 1, 1, {}}); };
 		mk(TokenType::IMPORT, "import");
-		mk(TokenType::IDENTIFIER, e->name);
+		for (size_t i = 0; i < pf.second.size(); i++) {
+			if (i) mk(TokenType::COMMA, ",");
+			mk(TokenType::IDENTIFIER, pf.second[i]);
+		}
 		mk(TokenType::FROM, "from");
 		mk(TokenType::STRING, path);
 	}

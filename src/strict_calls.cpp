@@ -497,6 +497,8 @@ TypeP StrictTc::classHookResult(CallExpr *c) {
 }
 
 TypeP StrictTc::call(CallExpr *c, TypeP expected) {
+	if (c->nativeSpec)
+		return nativeCtor(c);
 	if (c->callee) {
 		TypeP ft = expr(c->callee);
 		if (ft->k == TK::Func)
