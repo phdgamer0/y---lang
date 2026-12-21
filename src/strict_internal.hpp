@@ -288,6 +288,7 @@ struct StrictTc {
 	// ---- modules
 	std::shared_ptr<StrictModule> loadModule(const std::string &path, ImportStmt *at);
 	bool privateDynName(const std::string &name, const std::string &lib, int line, int col); // the same for a module that is not strict
+	bool bareNamespaceClass(const GenericDecl *g, const std::string &name, int line, int col); // generics 5.1: `Stack` written after `import "m.ymm"` (only `m.Stack` names it)
 	bool privateModuleName(const StrictModule &mod, const std::string &name, const std::string &lib, int line, int col); // reports a use of a `#private:` name
 };
 

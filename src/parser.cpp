@@ -1776,6 +1776,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			if (modNames.count(t) && peek().type == TokenType::DOT && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) { // `m.Stack[int]`: a class of the module imported as `import "m.ymm"`
 				advance();
 				t = advance().value;
+				a->nsQual = true;
 			}
 			if (t.size() > 2 && t[0] == 'c' && t[1] == '_') { // c_int, c_long, c_size, ...: the C type of this platform (include/ylang/ffi.hpp)
 				std::string al = ffi::aliasFor(t);
@@ -1822,6 +1823,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 					throw;
 				a->base = ValueType::INSTANCE; // a class name
 				a->className = t;
+				if (!instName.empty()) a->nsQual = true; // the text of an instance is the module's own: its bare class names are right there
 			}
 		}
 		bool hasParens = match(TokenType::LPAREN); // lambdas allowed `-> int` without ()

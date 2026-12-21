@@ -239,6 +239,12 @@ static LangError undefinedName(const string &key, Env *env, int line, int col) {
 			if (kv.first.find('@') == string::npos)
 				names.push_back(kv.first);
 	LangError err = NameError("Undefined variable '" + name + "'", line, col);
+	for (Env *e = env; e; e = e->parent.get()) // `import "m.ymm"` makes the namespace `m` only: a bare name of the module is not defined here
+		for (auto &kv : e->vars)
+			if (kv.second.value.type == ValueType::DICT && isModuleValue(kv.second.value) && static_cast<DictObject *>(kv.second.value.ref.get())->items.count(Value::String(name))) {
+				err.help("'" + name + "' is in the namespace '" + kv.first + "': write " + kv.first + "." + name);
+				return err;
+			}
 	string guess = foreignErrorName(name);
 	if (guess.empty())
 		guess = closestMatch(name, names);

@@ -1,0 +1,19 @@
+warning[W0002 undefined-name]: 'f' is not defined
+ --> module_ns_bare.Y:5:12
+  |
+5 |    println(f())
+  |            ^ not found in this scope
+  = help: define it with `let f = ...` before this line
+
+warning: module_ns_bare.Y (1 warning)
+5
+error[E0013 NameError]: Undefined variable 'f'
+ --> module_ns_bare.Y:5:12  in main()
+  |
+5 |    println(f())
+  |            ^
+  = note: NameError (code -3010000): a name is not defined
+  = help: 'f' is in the namespace 'module_alias_lib': write module_alias_lib.f
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

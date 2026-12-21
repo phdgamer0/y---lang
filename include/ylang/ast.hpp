@@ -162,6 +162,7 @@ struct TypeSpec {
 	string className; // base is INSTANCE: only instances of this class (or a subclass) fit; base is CLASS (`class[Shape]`): only that class or a subclass
 	bool isJson = false; // `json` (2026-12-19): alts are None, bool, int, bigint, float, str, list, dict (all the VM checks); the strict checker knows the type
 	bool fromTvar = false; // an instance's parameter written `T`: the bound type came from a type parameter (generics 3: the VM keeps an int in it, the checker converts at the call)
+	bool nsQual = false; // a class written through its namespace (`m.Stack[int]`): the parser drops the `m.`, the checker needs to know it was there (a bare `Stack` is refused after `import "m.ymm"`)
 	bool strictTvar = false; // `tvar` written in a #mode=strict file: the checker enforces T, so a field of type T is not locked to the type of its first value (`Box(None)` then `b.value = 5`)
 	string tvar;			// a type parameter of the enclosing generic declaration (base is NOTYPE: the VM does not check it)
 	std::shared_ptr<TypeSpec> tbound; // generics 2: the constraint of that type parameter (`[T: int | float]`), checker only

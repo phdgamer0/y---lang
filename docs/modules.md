@@ -57,7 +57,7 @@ let t := gstack.Stack[str]()                     ~ or written
 ```
 
 * `m.Stack[int]` is a type everywhere a type is written, and `m.Stack[int](args)` / `m.Stack(args)` a constructor, in the checker, the VM (type arguments are erased; the call is the module call `m.Stack(args)`) and both native backends (the instance `Stack_int` is a class of the importing file, built from the module's code).
-* The bare name `Stack` still works for a namespace import (the class names of a generic module are file-wide, as for a named import). It was kept: removing it would break `tests/strict/native/generic_namespace.ymm`-style programs and book 4.5.18, which write bare names; it is no longer *needed*, and a later version can refuse it.
+* **After `import "m.ymm"` only `m.Stack` names the class** (generics version 5.1). The bare `Stack` was accepted by the checker in version 4.1 for compatibility and is now an error: `'Stack' is in the namespace 'm': write m.Stack` (S0018 unknown-name; the VM says the same as a NameError help, it never defined the bare name). `import Stack from "m.ymm"` and `import * from "m.ymm"` bring the bare name, as before. Inside the module (and in the instances made from its code) the bare name is still the way to write it.
 * Generic functions through the namespace form (`m.first(xs)`, `m.first[float](xs)`) are unchanged. Their helper functions now resolve in the module for the instance in the namespace form too (it only worked for the named import before).
 
 ## Tools
