@@ -9,6 +9,6 @@ define function average(const values: list[int]) -> float: {
 
 define function main() -> None: {
    let nums := [3, 5, 10]
-   let name := "scores"
+   let const name := "scores"
    println(name, average(nums))
 }

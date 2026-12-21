@@ -13,8 +13,8 @@ define function half(const x: int | float) -> float: {
 }
 
 define function main() -> None: {
-   let hit : int | None = find([4, 5, 6], 5)
-   let miss : int | None = find([4, 5, 6], 9)
+   let const hit : int | None = find([4, 5, 6], 5)
+   let const miss : int | None = find([4, 5, 6], 9)
    println(hit)
    println(miss)
    println(half(3))
