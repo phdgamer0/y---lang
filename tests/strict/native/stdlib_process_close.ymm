@@ -1,0 +1,31 @@
+#mode=strict
+import Process
+
+~ close() on a running child kills it and reaps it: `kill -0 pid` fails afterwards (a zombie would still answer it)
+define function gone(const pid: int) -> bool: {
+   let _po, _pe, st = Process.run(["kill", "-0", string(pid)])
+   return st !== 0
+}
+
+define function main() -> None: {
+   let s := Process.start(["sleep", "30"])
+   let pid := s.pid()
+   println(s.is_running(), gone(pid))
+   s.close()
+   println(gone(pid))
+   s.close()
+
+   let t := Process.start(["sh", "-c", "read x; echo got $x"])
+   let tp := t.pid()
+   t.write("abc\n")
+   println(t.read_line(), t.wait(), t.poll())
+   t.close()
+   println(gone(tp))
+
+   let u := Process.start(["cat"])
+   let up := u.pid()
+   u.write("still open\n")
+   println(u.read_line())
+   u.close()
+   println(gone(up))
+}

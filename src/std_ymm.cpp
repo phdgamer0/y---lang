@@ -34,6 +34,8 @@ const Export kExports[] = {
     {"Time", "datetime_at", "datetime.ymm"},
     {"Time", "datetime_now", "datetime.ymm"},
     {"Time", "datetime_parse", "datetime.ymm"},
+    {"Time", "datetime_parse_iso", "datetime.ymm"},
+    {"Time", "datetime_local_now", "datetime.ymm"},
     {"Random", "Generator", "generator.ymm"},
     {"Process", "Child", "child.ymm"},
     {"Process", "start", "child.ymm"},

@@ -45,17 +45,36 @@ emitter that writes `std::array` / a `y::Span`. This round delivers the *behavio
 
 ## Time: Date, DateTime, TimeDelta
 
-Proleptic Gregorian calendar, UTC, microsecond resolution, built on integers (the algorithms of H. Hinnant), so every platform and both backends print the same.
+Proleptic Gregorian calendar, microsecond resolution (a `DateTime` has a fixed UTC offset since D188, see "Offsets and local time"), built on integers (the algorithms of H. Hinnant), so every platform and both backends print the same.
 
 | name | |
 |---|---|
 | `TimeDelta(days = 0, hours = 0, minutes = 0, seconds = 0, millis = 0, micros = 0)` | a length of time; `total_seconds() total_micros() days_part() seconds_part() micros_part() abs()`, `+ - -x * int`, the comparisons, prints `1 day, 2:03:04` |
 | `Date(year = 1970, month = 1, day = 1)` | `ValueError` for a day that does not exist. `to_days()` (since 1970-01-01), `weekday()` (Monday = 0), `day_of_year() is_leap() plus_days(n) plus_months(n)` (the day is cut to the month: Jan 31 + 1 month = Feb 28/29), `iso() format(fmt)`, `date - date` is a `TimeDelta`, `date + delta` moves whole days, the comparisons, prints `2026-12-21` |
-| `DateTime(year, month, day, hour = 0, minute = 0, second = 0, micro = 0)` | `to_micros() to_epoch()` (seconds as `Time.Now()`), `date() weekday() plus(delta)`, `iso()` (`2026-12-21T13:05:09.000250`), `format(fmt)`, `dt - dt`, `dt + delta`, the comparisons |
-| `date_from_days(n)`, `date_today()`, `datetime_at(secs)`, `datetime_now()`, `datetime_parse(text, fmt)` | constructors; `datetime_parse` is `Time.Parse` (UTC, `ValueError` on a mismatch) turned into a `DateTime` |
+| `DateTime(year, month, day, hour = 0, minute = 0, second = 0, micro = 0, offset = 0)` | `offset` is minutes east of UTC. `to_micros() to_epoch()` (the instant, seconds as `Time.Now()`), `date() weekday() plus(delta)`, `iso()` (`2026-12-21T13:05:09.000250`), `format(fmt)`, `dt - dt`, `dt + delta`, the comparisons (all on the instant); offsets: next section |
+| `date_from_days(n)`, `date_today()`, `datetime_at(secs, offset = 0)`, `datetime_now()`, `datetime_local_now()`, `datetime_parse(text, fmt)`, `datetime_parse_iso(text)` | constructors; `datetime_parse` is `Time.Parse` (UTC, `ValueError` on a mismatch) turned into a `DateTime`; `datetime_parse_iso` reads ISO 8601 with an offset |
 
-`format(fmt)` knows `%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %%` (English names; anything else stays as written). `Time.Format` is not used: it formats in local time, these classes are UTC.
-Not done: time zones, a time-of-day class without a date, week numbers, `strptime` of names (`%b`). The module `Time` keeps its functions (`Now`, `Format`, `Parse`, ...).
+`format(fmt)` knows `%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %z %%` (English names; anything else stays as written). `Time.Format` is not used: it formats in local time, these classes are UTC.
+Not done: named time zones (no tz database), a time-of-day class without a date, week numbers, `strptime` of names (`%b`). The module `Time` keeps its functions (`Now`, `Format`, `Parse`, ...).
+
+### Offsets and local time (D188)
+
+A `DateTime` is an instant plus a fixed offset: the fields (`year` .. `micro`) are the wall clock of that offset, `offset` is minutes east of UTC (`-1439 .. 1439`, else `ValueError`). Everything that compares or subtracts works on the instant, so `DateTime(2026, 12, 21, 13, 0, 0, 0, 180) === DateTime(2026, 12, 21, 10, 0, 0)` is `true` and `a - b` is `0:00:00`.
+
+| | |
+|---|---|
+| `utc_offset_minutes() -> int`, `utc_offset() -> TimeDelta` | the offset |
+| `with_offset(minutes)`, `to_utc()` | the same instant shown on another clock |
+| `local()` | the same instant on the machine's local clock: its UTC offset at that instant (DST included, rounded to the minute). The `TZ` variable decides (it is read at every call); POSIX rule strings such as `XYZ-3` (3 hours east) work without a database |
+| `plus(delta)`, `dt + delta` | move the instant, keep the offset |
+| `iso()` | as before for UTC (no suffix), `...+03:00` for another offset; `iso_offset()` always has it (`...Z` for UTC); `iso_local()` never |
+| `format(fmt)` | `%z` gives `+0300` |
+| `datetime_parse_iso(text)` | `YYYY-MM-DDTHH:MM:SS[.f..][Z or +hh:mm or -hh:mm or +hhmm or +hh]` (a space may stand for `T`; 1 to 6 fraction digits; no suffix means UTC). Anything else is a `ValueError` |
+| `datetime_local_now()`, `datetime_at(secs, offset)` | local now; an epoch time shown with an offset |
+
+`Time.UtcOffset(timestamp) -> int` (native, `src/stdlib/time.cpp`) is the machine's offset in seconds at an epoch time. Weekday, `date()` and `%j` follow the wall clock. A date-only `Date` is unchanged.
+Not done: named zones and a tz database; seconds in an offset (the local offset is rounded to the minute).
+The test `tests/strict/native/stdlib_datetime_offset` sets `TZ` itself with `Os.SetEnv`, so it does not depend on the machine's zone.
 
 ## Random.Generator
 
@@ -65,7 +84,7 @@ There is no `choice` / `shuffle`: a generic method does not compile natively. Us
 
 ## Process handles
 
-`Process.start(args, cwd = "", env = [])` returns a `Process.Child` (also `Process.Child(args, cwd, env)`); no shell, `args[0]` on `PATH`; `FileNotFoundError` / `IOError` as `Process.run`. POSIX (Linux, macOS); on Windows `spawn` raises `IOError` (use `Process.run`).
+`Process.start(args, cwd = "", env = [])` returns a `Process.Child` (also `Process.Child(args, cwd, env)`); no shell, `args[0]` on `PATH`; `FileNotFoundError` / `IOError` as `Process.run`. POSIX (Linux, macOS) and Windows. **The Windows side (`CreateProcess` + anonymous pipes + `PeekNamedPipe`) was written without a Windows machine: untested until CI** (the job `Windows native tasks` runs `tests/windows/process_child.ymm`). On Windows `kill` ignores the signal number (`TerminateProcess`, exit status 1).
 
 | method | |
 |---|---|
@@ -76,7 +95,7 @@ There is no `choice` / `shuffle`: a generic method does not compile natively. Us
 | `read(block = false) -> str`, `read_err(block = false)` | what it wrote since the last read; `block = true` waits for some output or the end of the stream |
 | `read_line() -> str`, `has_output()` | one stdout line without the newline (waits); `has_output()` tells the end of the output from a blank line |
 | `finish() -> (out, err, status)` | waits and collects everything |
-| `close()` | closes the pipes (a destructor would do it, but the native backend takes no `__destruct__` in a module); a running child is left to the system |
+| `close()` | closes the pipes, and **kills a child that still runs (SIGKILL, `TerminateProcess` on Windows) and reaps it**, so no orphan or zombie is left (D188). A destructor would do it, but the native backend takes no `__destruct__` in a module: a child you never `close()` lives until the program ends. Grandchildren it started are not touched. Calling `close()` twice is fine |
 
 The C++ side (`src/stdlib/stdlib2.cpp`): `Process.spawn(args, cwd, env) -> int` and `pid poll wait kill write close_stdin read stream_open free`, all taking the handle (an int). Output is pumped into per-child buffers whenever the program looks at the child (poll, wait, read, write), so a child that writes a lot does not block on a full pipe while the program waits for it.
 
@@ -95,4 +114,4 @@ The native emitter has name-based sharing rules (`docs/native-gap.md`) that fire
 * A generic method of the class (`choice[T]`, `shuffle[T]`) is "method result type T": left out of `Generator`.
 * `__destruct__` inside an imported module is refused: `Process.Child` has `close()` and no destructor.
 
-The tests: `tests/strict/native/collections2_*.ymm`, `stdlib_generator`, `stdlib_datetime`, `stdlib_process_child`, `filestream_buffered` (VM = native); `tests/strict/ok_collections2_vm.ymm` (VM only).
+The tests: `tests/strict/native/collections2_*.ymm`, `stdlib_generator`, `stdlib_datetime`, `stdlib_process_child`, `stdlib_process_close`, `stdlib_datetime_offset`, `filestream_buffered` (VM = native); `tests/strict/ok_collections2_vm.ymm` (VM only).

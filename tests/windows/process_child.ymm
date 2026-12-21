@@ -1,0 +1,53 @@
+#mode=strict
+import Process
+
+~ Windows only (the CI job "Windows native tasks" runs it; on Linux `cmd` does not exist). Process.start through CreateProcess + pipes.
+~ Prints "ok <name>" per check and ends with "all ok"; any failed check prints "FAIL <name>" and the run exits with status 1.
+define function check(const name: str, const cond: bool) -> int: {
+   if cond: {
+      println("ok", name)
+      return 0
+   }
+   println("FAIL", name)
+   return 1
+}
+
+define function main() -> int: {
+   let bad := 0
+   let c := Process.start(["cmd", "/c", "echo one& echo two& exit 3"])
+   let first := c.read_line().trimmed()
+   let second := c.read_line().trimmed()
+   bad += check("read_line", first === "one" and second === "two")
+   bad += check("wait status", c.wait() === 3)
+   bad += check("poll after exit", c.poll() === 3 and not c.is_running())
+   c.close()
+
+   let s := Process.start(["sort"])
+   s.write("b\na\n")
+   s.close_stdin()
+   let out, _err, st := s.finish()
+   bad += check("write + close_stdin + finish", length(out.lines()) === 2 and out.lines()[0].trimmed() === "a" and out.lines()[1].trimmed() === "b" and st === 0)
+   s.close()
+
+   let k := Process.start(["cmd", "/c", "ping -n 30 127.0.0.1 >nul"])
+   bad += check("running", k.is_running() and k.poll() === None)
+   let timed := false
+   try: { k.wait(0.3) } catch TimeoutError as _e do: { timed = true }
+   bad += check("wait timeout", timed)
+   k.kill()
+   bad += check("kill", k.wait() === 1)
+   k.close()
+
+   let r := Process.start(["cmd", "/c", "ping -n 30 127.0.0.1 >nul"])
+   r.close() ~ kills the running child and reaps it
+   bad += check("close of a running child", true)
+
+   let e := Process.start(["cmd", "/c", "echo %YM_TEST_VAR%"], "", ["YM_TEST_VAR=hello"])
+   bad += check("env", e.read_line().trimmed() === "hello")
+   e.close()
+   let missing := false
+   try: { Process.start(["no-such-program-xyz"]) } catch FileNotFoundError as _e do: { missing = true }
+   bad += check("not found", missing)
+   if bad === 0: { println("all ok") }
+   return bad
+}

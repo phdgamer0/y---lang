@@ -12,6 +12,9 @@ on:
       - 'include/ylang/task_*.hpp'
       - 'include/ylang/strict_task.hpp'
       - 'tests/native_rt/**'
+      - 'src/stdlib/stdlib2.cpp'
+      - 'src/stdymm/child.ymm'
+      - 'tests/windows/**'
       - '.github/workflows/windows-tasks.yml'
   workflow_dispatch:
 
@@ -84,3 +87,9 @@ jobs:
 
       - name: Concurrency conformance (native lane)
         run: bash tests/concurrency/native.sh build/release/ymm.exe
+
+      - name: Process.start / Process.Child (CreateProcess + pipes; D188, first run of this code)
+        run: |
+          ./build/release/ymm.exe --quiet tests/windows/process_child.ymm | tee proc.txt
+          grep -qx "all ok" proc.txt
+          ! grep -q FAIL proc.txt

@@ -77,7 +77,7 @@ The `\d+` row is dominated by building 220000 result strings.
 so nothing is quoted or expanded. `input` is written to its stdin; `cwd` is the folder it runs in; `env` is a list of `"NAME=value"` added to the environment;
 `timeout > 0` kills it after that many seconds and raises `TimeoutError`. `status` is the exit code (`-n` when signal `n` ended it). A program that cannot start raises
 `FileNotFoundError` (not found) or `IOError`. `Process.which(name)` -> the path or `None`.
-Handles for a running child (`Process.start`, `Process.Child`; POSIX only) were added in D179: see `docs/collections-2.md`. `Process.run` still returns when the child has ended.
+Handles for a running child (`Process.start`, `Process.Child`; POSIX, and Windows untested until CI since D188) were added in D179: see `docs/collections-2.md`. `child.close()` kills a child that still runs. `Process.run` still returns when the child has ended.
 
 ## Hash, Encoding, Csv
 
