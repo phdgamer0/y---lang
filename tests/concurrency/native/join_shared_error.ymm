@@ -1,0 +1,24 @@
+#mode=strict
+~ one failing task joined by several tasks at the same moment: every joiner gets the error (several workers: each its own copy of the payload)
+define function bad() -> int: {
+   sleep(0.02)
+   throw ValueError("shared failure")
+}
+define function main() -> None: {
+   let t := spawn bad()
+   let hits := Atomic[int](0)
+   let a := spawn<<@t, @hits>>: {
+      try: { t.join() } catch ValueError as e do: { if e.message === "shared failure": { hits.add(1) } }
+   }
+   let b := spawn<<@t, @hits>>: {
+      try: { t.join() } catch ValueError as e do: { if e.message === "shared failure": { hits.add(1) } }
+   }
+   let c := spawn<<@t, @hits>>: {
+      try: { t.join() } catch ValueError as e do: { if e.message === "shared failure": { hits.add(1) } }
+   }
+   a.join()
+   b.join()
+   c.join()
+   try: { t.join() } catch ValueError as _e do: { hits.add(1) }
+   println("joiners that saw it:", hits.load())
+}

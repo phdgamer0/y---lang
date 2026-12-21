@@ -1,0 +1,86 @@
+name: Windows native tasks
+
+# The Win32 fibers backend of the native task runtime (src/task_rt.cpp, include/ylang/task_platform.hpp, docs/concurrency.md "Windows native tasks").
+# Written without a Windows machine: this job is its first test. Until it is green the backend is experimental and off by default (cmake -DYLANG_WIN_FIBERS=ON).
+on:
+  push:
+    branches: [ main, 'ci/**', 'conc/**' ]
+  pull_request:
+    paths:
+      - 'src/task_rt.cpp'
+      - 'src/strict_task_rt.cpp'
+      - 'include/ylang/task_*.hpp'
+      - 'include/ylang/strict_task.hpp'
+      - 'tests/native_rt/**'
+      - '.github/workflows/windows-tasks.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tasks:
+    name: native tasks on windows-msys2 (fibers)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+            git diffutils python mingw-w64-ucrt-x86_64-ccache mingw-w64-ucrt-x86_64-libffi mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Runtime tests (tests/native_rt, fibers backend)
+        # the runtime on its own first: a failure here is the backend, not the language
+        run: bash tests/native_rt/run.sh plain
+
+      - name: Stack overflow guard (RecursionError from a vectored exception handler)
+        run: |
+          g++ -std=c++17 -O2 -w -DYS_WIN_FIBERS -Iinclude/ylang src/task_rt.cpp tests/native_rt/test_native_rt.cpp -o /tmp/nrt.exe -lws2_32 -pthread
+          set +e
+          /tmp/nrt.exe guard_child > guard.txt 2>&1
+          code=$?
+          cat guard.txt
+          test "$code" = 1
+          grep -q "RecursionError: Maximum recursion depth exceeded" guard.txt
+          ! grep -q "NOT REACHED" guard.txt
+
+      - name: Configure ymm with native tasks
+        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release -DYLANG_LTO=OFF -DYLANG_WIN_FIBERS=ON
+
+      - name: Build ymm
+        run: cmake --build b --target ymm --parallel 4
+
+      - name: ymm -t runs tasks (spawn, Channel, Mutex)
+        run: |
+          cat > tasks.ymm <<'EOF'
+          #mode=strict
+          define function sq(const i: int) -> int: { return i * i }
+          define function main() -> None: {
+             let ts : list[Task[int]] = []
+             for const i in range(0, 20) do: { ts.append(spawn sq(i)) }
+             let total : int = 0
+             for t in ts do: { total = total + t.join() }
+             println(total)
+             let c := Channel[int](4)
+             let p := spawn<<@c>>: { for const i in range(0, 10) do: { c.send(i) } c.close() }
+             let s : int = 0
+             for const v in c do: { s = s + v }
+             p.join()
+             println(s)
+          }
+          EOF
+          ./build/release/ymm.exe -t -o tasks.exe tasks.ymm
+          ./tasks.exe | tee out.txt
+          grep -qx 2470 out.txt
+          grep -qx 45 out.txt
+          YMM_WORKERS=1 ./tasks.exe | grep -qx 45
+
+      - name: Concurrency conformance (native lane)
+        run: bash tests/concurrency/native.sh build/release/ymm.exe

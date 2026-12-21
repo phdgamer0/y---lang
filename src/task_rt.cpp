@@ -6,13 +6,29 @@
 #include <cxxabi.h>
 #include <errno.h>
 #include <signal.h>
+#include <time.h>
+#ifdef YS_CTX_FIBER // Windows (MinGW): fibers for the tasks, WSAPoll for descriptor waits and timers, a socket pair for the worker nudge, a vectored exception handler for stack overflow
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0602
+#endif
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <winsock2.h>
+#include <windows.h>
+#include <io.h>
+using nfds_t = ULONG;
+using pollfd = WSAPOLLFD;
+#define poll(fds, n, to) WSAPoll((fds), (n), (to))
+#else
 #include <sys/mman.h>
 #include <pthread.h>
-#include <time.h>
 #include <unistd.h>
+#endif
 #ifdef YS_IO_POLL
+#ifndef YS_CTX_FIBER
 #include <fcntl.h>
 #include <poll.h>
+#endif
 #else
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
@@ -72,6 +88,9 @@ struct AState {
 };
 
 struct Ctx {
+#ifdef YS_CTX_FIBER
+	void *fib = nullptr; // the fiber of a task, or of a worker's scheduler (ConvertThreadToFiber)
+#endif
 #ifdef YS_CTX_UCONTEXT
 	ucontext_t uc;
 	bool fresh = false; // a task that has not run yet: its first switch-in starts ys_task_boot
@@ -108,6 +127,7 @@ struct Task {
 	Task *next = nullptr, *prev = nullptr;
 	Sched *home = nullptr;  // the worker that runs this task for its whole life (decided before it first runs; a task that has not started may be stolen)
 	bool started = false;
+	int64_t born = 0;       // several workers: when it was spawned (real clock): a task is only stolen after it waited kStealAge unstarted
 	WaitList *wq = nullptr;
 	Task *anext = nullptr, *aprev = nullptr; // all live tasks
 	std::function<void()> fn;
@@ -182,6 +202,7 @@ struct Sched {
 	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
 #endif
 	std::atomic<uint32_t> hint{0}; // bumped when another worker queues a task here: a worker that spins before it sleeps looks at it
+	int64_t young_wait = 0; // set by steal(): ns until the youngest-but-closest unstarted task of another worker may be stolen (0: none seen)
 	bool sleeping = false, busy = false; // idle in poll_io (a nudge is needed) / running a task
 	uint64_t rng = 0;
 	int64_t vclock = 0;
@@ -190,10 +211,15 @@ struct Sched {
 	Stats st;
 	char *altstack = nullptr;
 	~Sched() {
+#ifdef YS_CTX_FIBER
+		if (wfd >= 0) closesocket((SOCKET)wfd);
+		if (wfd2 >= 0) closesocket((SOCKET)wfd2);
+#else
 		if (epfd >= 0) close(epfd);
 		if (tfd >= 0) close(tfd);
 		if (wfd >= 0) close(wfd);
 		if (wfd2 >= 0) close(wfd2);
+#endif
 		free(altstack);
 	}
 };
@@ -231,15 +257,24 @@ uint64_t next_rand() {
 }
 
 int64_t real_now() {
+#ifdef YS_CTX_FIBER
+	static const double per_tick = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return 1e9 / (double)f.QuadPart; }();
+	LARGE_INTEGER c;
+	QueryPerformanceCounter(&c);
+	return (int64_t)((double)c.QuadPart * per_tick);
+#else
 	timespec ts;
 	clock_gettime(CLOCK_MONOTONIC, &ts);
 	return int64_t(ts.tv_sec) * 1000000000 + ts.tv_nsec;
+#endif
 }
 
 // ---- stack overflow: guard page fault -> RecursionError text --------------------------------------------
 StackOverflowHook g_hook = nullptr;
+#ifndef YS_CTX_FIBER
 struct sigaction g_old_segv;
 alignas(16) char g_altstack[64 * 1024];
+#endif
 
 void put(const char *s) {
 	size_t n = 0;
@@ -262,6 +297,17 @@ void default_hook(size_t bytes) {
 	_exit(1);
 }
 
+#ifdef YS_CTX_FIBER
+LONG WINAPI seh_overflow(EXCEPTION_POINTERS *ep) { // a fiber stack has its own guard page: running into it is STATUS_STACK_OVERFLOW
+	if (ep->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW) overflow(PC.stack);
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+void thread_altstack(Sched *) { ULONG g = 24 * 1024; SetThreadStackGuarantee(&g); } // room for the handler after the guard page was hit
+void install_handler() {
+	AddVectoredExceptionHandler(1, seh_overflow);
+	thread_altstack(nullptr);
+}
+#else
 bool in_guard(uintptr_t a) {
 	size_t n = g_nchunks.load(std::memory_order_acquire);
 	for (size_t i = 0; i < n; i++) {
@@ -300,6 +346,7 @@ void install_handler() {
 	sigemptyset(&sa.sa_mask);
 	sigaction(SIGSEGV, &sa, &g_old_segv);
 }
+#endif
 
 // ---- stack pool -----------------------------------------------------------------------------------------
 void pool_init() {
@@ -309,6 +356,9 @@ void pool_init() {
 		install_handler();
 	}
 }
+#ifdef YS_CTX_FIBER
+size_t g_root_stack = 0; // run(root, nullptr, bytes): the root task's fiber reserves this much (the main program's big stack)
+#else
 char *g_next_slot = nullptr; // run(root, slot, bytes): the root task runs on this region instead of a pooled stack
 size_t g_next_bytes = 0;
 char *pool_alloc() {
@@ -352,6 +402,8 @@ void pool_release(char *s) {
 	p.freel.push_back(s);
 }
 
+#endif // !YS_CTX_FIBER
+
 // ---- switching --------------------------------------------------------------------------------------------
 #ifdef YS_CTX_UCONTEXT
 thread_local Task *g_boot = nullptr; // the task whose first switch-in is under way (ucontext entry functions take no pointer)
@@ -363,7 +415,10 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 #ifdef YS_ASAN
 	__sanitizer_start_switch_fiber(dead ? nullptr : &from.fake, to.lo, to.size);
 #endif
-#ifdef YS_CTX_UCONTEXT
+#ifdef YS_CTX_FIBER
+	(void)to_sp;
+	SwitchToFiber(to.fib);
+#elif defined(YS_CTX_UCONTEXT)
 	if (to.fresh) { to.fresh = false; g_boot = reinterpret_cast<Task *>(&to); } // Ctx is the first member of Task
 	swapcontext(&from.uc, &to.uc);
 #else
@@ -380,7 +435,10 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 void nudge(Sched *w) { // tell a worker that something changed for it (a task queued, the end of the program): it leaves its spin or its sleep in poll_io (the scheduler lock is held)
 	w->hint.fetch_add(1, std::memory_order_relaxed);
 	if (!w->sleeping) return;
-#ifdef YS_IO_POLL
+#ifdef YS_CTX_FIBER
+	char c = 1;
+	int r = send((SOCKET)w->wfd2, &c, 1, 0);
+#elif defined(YS_IO_POLL)
 	char c = 1;
 	ssize_t r = write(w->wfd2, &c, 1);
 #else
@@ -458,6 +516,29 @@ Task *need_task(const char *what) {
 // ---- timers and IO ----------------------------------------------------------------------------------------
 char g_wake_tag; // epoll data of the nudge eventfd
 #ifdef YS_IO_POLL
+#ifdef YS_CTX_FIBER
+void ensure_epoll() { // the nudge is a connected pair of loopback TCP sockets (WSAPoll waits on sockets only)
+	if (W->wfd >= 0) return;
+	static std::once_flag once;
+	std::call_once(once, [] { WSADATA d; WSAStartup(MAKEWORD(2, 2), &d); });
+	SOCKET ls = socket(AF_INET, SOCK_STREAM, 0), a = socket(AF_INET, SOCK_STREAM, 0);
+	sockaddr_in sa{};
+	sa.sin_family = AF_INET;
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	int len = sizeof sa;
+	if (ls == INVALID_SOCKET || a == INVALID_SOCKET || bind(ls, (sockaddr *)&sa, sizeof sa) != 0 || listen(ls, 1) != 0 || getsockname(ls, (sockaddr *)&sa, &len) != 0 ||
+		 connect(a, (sockaddr *)&sa, sizeof sa) != 0) { fprintf(stderr, "ys: cannot make the worker wake-up sockets\n"); abort(); }
+	SOCKET b = accept(ls, nullptr, nullptr);
+	closesocket(ls);
+	u_long nb = 1;
+	ioctlsocket(a, FIONBIO, &nb);
+	ioctlsocket(b, FIONBIO, &nb);
+	BOOL nd = TRUE;
+	setsockopt(a, IPPROTO_TCP, 1 /* TCP_NODELAY */, (const char *)&nd, sizeof nd);
+	W->wfd = (int)b;  // read end
+	W->wfd2 = (int)a; // write end
+}
+#else
 void ensure_epoll() { // only the nudge pipe
 	if (W->wfd >= 0) return;
 	int fds[2];
@@ -466,6 +547,7 @@ void ensure_epoll() { // only the nudge pipe
 	W->wfd = fds[0];
 	W->wfd2 = fds[1];
 }
+#endif
 #else
 void ensure_epoll() {
 	if (W->epfd >= 0) return;
@@ -508,18 +590,22 @@ void fire_timers() {
 void poll_io(int timeout_ms) {
 	ensure_epoll();
 	std::vector<pollfd> fds(W->iow.size() + 1);
-	fds[W->iow.size()].fd = W->wfd;
+	fds[W->iow.size()].fd = (decltype(fds[0].fd))W->wfd;
 	fds[W->iow.size()].events = POLLIN;
 	fds[W->iow.size()].revents = 0;
 	for (size_t i = 0; i < W->iow.size(); i++) {
-		fds[i].fd = W->iow[i]->io_fd;
+		fds[i].fd = (decltype(fds[i].fd))W->iow[i]->io_fd;
 		fds[i].events = (short)(((W->iow[i]->io_events & 1u) ? POLLIN : 0) | ((W->iow[i]->io_events & 4u) ? POLLOUT : 0)); // the numbers are the epoll ones: 1 in, 4 out
 		fds[i].revents = 0;
 	}
 	int n;
 	do n = poll(fds.data(), (nfds_t)fds.size(), timeout_ms); while (n < 0 && errno == EINTR);
 	if (n <= 0) return;
+#ifdef YS_CTX_FIBER
+	if (fds[W->iow.size()].revents) { char b[64]; while (recv((SOCKET)W->wfd, b, sizeof b, 0) > 0) {} }
+#else
 	if (fds[W->iow.size()].revents) { char b[64]; while (read(W->wfd, b, sizeof b) > 0) {} }
+#endif
 	std::vector<Task *> still;
 	for (size_t i = 0; i < W->iow.size(); i++) {
 		Task *t = W->iow[i];
@@ -675,12 +761,28 @@ void ys_task_boot(Task *t) {
 #ifdef YS_CTX_UCONTEXT
 void uc_entry() { ys_task_boot(g_boot); }
 #endif
+#ifdef YS_CTX_FIBER
+void CALLBACK fiber_entry(void *p) {
+	Task *t = static_cast<Task *>(p);
+	char here;
+	t->limit = &here - PC.stack; // the usable stack as set; the fiber reserved kHeadroom and more below it for the unwinder
+	g_stack_limit = t->limit;    // the scheduler sets it again at every switch-in; this one is for the first run
+	ys_task_boot(t);
+}
+#endif
 
 void reap(Task *t) {
+#ifdef YS_CTX_FIBER
+	void *fib = t->ctx.fib;
+	t->~Task();
+	::operator delete(t);
+	DeleteFiber(fib); // the task finished on its fiber; this runs on the scheduler's
+#else
 	char *slot = t->slot;
 	bool pooled = t->pooled;
 	t->~Task();
 	if (pooled) pool_release(slot);
+#endif
 }
 
 void cancel_task(Task *t) {
@@ -696,6 +798,11 @@ void cancel_all() {
 	for (Task *t : all) cancel_task(t);
 }
 
+int64_t steal_age_ns();
+int64_t local_age_ns() { // how long a task that has not started waits on its own worker while that worker has a started task to run (YS_LOCAL_US overrides)
+	static const int64_t v = [] { const char *e = std::getenv("YS_LOCAL_US"); return (e ? std::atoll(e) : 200000) * 1000; }();
+	return v;
+}
 Task *pick() {
 	std::deque<Task *> *q = &W->runq;
 	if (g_prio_used) { // high before normal before low; every 61st decision takes from the lowest non-empty level, so nothing starves
@@ -708,6 +815,13 @@ Task *pick() {
 	}
 	size_t n = q->size();
 	if (G.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
+	if (g_mt && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && real_now() - q->front()->born < local_age_ns()) {
+		// several workers: a task that has not started yet waits a few milliseconds for an idle worker to take it (steal()); this worker goes on with a started one meanwhile.
+		// Without that, the worker that spawned a batch starts all of it itself, one task per preemption turn, and the tasks stay pinned to it.
+		Task *b = q->back(); // the task that just yielded or was woken sits at the back
+		q->pop_back();
+		return b;
+	}
 	Task *t = q->front();
 	q->pop_front();
 	return t;
@@ -715,8 +829,14 @@ Task *pick() {
 
 // Work stealing (a worker with nothing to run): only a task that has not started can move (it has touched no thread-local state yet); the highest level first.
 // A task with a pending deadline stays (the deadline is in its home's map).
+int64_t steal_age_ns() { // how long a task waits unstarted on its worker before another worker may take it (YS_STEAL_US overrides)
+	static const int64_t v = [] { const char *e = std::getenv("YS_STEAL_US"); return (e ? std::atoll(e) : 10000) * 1000; }();
+	return v;
+}
 Task *steal() {
 	const size_t n = G.workers.size();
+	const int64_t now = real_now(), age = steal_age_ns();
+	W->young_wait = 0;
 	for (size_t k = 1; k < n; k++) {
 		Sched *v = G.workers[(size_t(W->id) + k) % n];
 		std::deque<Task *> *qs[3] = {&v->rq_hi, &v->runq, &v->rq_lo};
@@ -725,6 +845,11 @@ Task *steal() {
 			for (auto it = q->rbegin(); it != q->rend() && seen < 64; ++it, ++seen) {
 				Task *t = *it;
 				if (t->started || t->has_dl || t->state != READY || t == G.root) continue; // the root stays on worker 0 (the main thread, its big stack)
+				if (now - t->born < age) { // too young: tiny tasks finish where they were spawned (a hand-off costs more than they run); this worker looks again when it is old enough
+					const int64_t rest = age - (now - t->born);
+					if (!W->young_wait || rest < W->young_wait) W->young_wait = rest;
+					continue;
+				}
 				q->erase(std::next(it).base());
 				(t->aprev ? t->aprev->anext : v->live_head) = t->anext; // moves to this worker's live list
 				if (t->anext) t->anext->aprev = t->aprev;
@@ -735,11 +860,24 @@ Task *steal() {
 				W->live_head = t;
 				W->live++;
 				t->home = W;
+				if (!q->empty() || !sq_empty(v)) // more waits there: pass the news on, one more sleeping worker comes to look
+					for (Sched *o : G.workers)
+						if (o != W && !o->busy) { nudge(o); break; }
 				return t;
 			}
 		}
 	}
 	return nullptr;
+}
+
+// The running worker has a task that waited unstarted for steal_age_ns() at the front of its queue: wake an idle worker to take it (lock held). Called at a preemption turn and before a switch-in,
+// so a worker that is busy with one task still hands out the rest of a batch; a batch of tiny tasks finishes before it is old enough.
+void kick_idle() {
+	if (W->runq.empty()) return;
+	Task *f = W->runq.front();
+	if (f->started || real_now() - f->born < steal_age_ns()) return;
+	for (Sched *o : G.workers)
+		if (o != W && !o->busy) { nudge(o); return; }
 }
 
 // Every worker has nothing queued, no timer, no deadline, no I/O waiter and runs no task (the caller is the worker that just ran dry).
@@ -751,6 +889,9 @@ bool all_quiet() {
 
 void loop() {
 	Sched *const w = W; // a worker thread never changes: the tasks pinned to it do not either
+#ifdef YS_CTX_FIBER
+	w->ctx.fib = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(nullptr); // the scheduler's own fiber: tasks switch back to it
+#endif
 	Task *last = nullptr;
 	for (;;) {
 		if (last) { // the task that just switched out: reap it before the next decision (only this worker touches a finished task)
@@ -779,9 +920,12 @@ void loop() {
 				} else {
 					if (g_mt && !w->sleeping) { // spin a little before sleeping: a wake from another worker usually comes within microseconds (a sleep costs two system calls and a thread wake-up)
 						const uint32_t h0 = w->hint.load(std::memory_order_relaxed);
+						const int64_t until = w->young_wait ? real_now() + w->young_wait : 0; // a young task elsewhere: wait for it to become stealable instead of sleeping
 						unlock_mu();
 						bool got = false;
-						for (int i = 0; i < 3000 && !(got = w->hint.load(std::memory_order_relaxed) != h0); i++) cpu_relax();
+						if (until) { for (int i = 0; !(got = w->hint.load(std::memory_order_relaxed) != h0) && ((i & 63) || real_now() < until); i++) cpu_relax(); }
+						else for (int i = 0; i < 3000 && !(got = w->hint.load(std::memory_order_relaxed) != h0); i++) cpu_relax();
+						if (until && !got) { lock_mu(); continue; }
 						lock_mu();
 						if (got || w->hint.load(std::memory_order_relaxed) != h0) continue; // work arrived (the lock stays held: the loop top does not take it twice); a push between the last look and the lock is caught here
 					}
@@ -798,6 +942,7 @@ void loop() {
 		t->started = true;
 		w->cur = t;
 		w->busy = true;
+		if (g_mt) kick_idle();
 		w->st.switches++;
 		unlock_mu();
 		g_stack_limit = t->limit;
@@ -984,6 +1129,7 @@ void tick_slow() {
 	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
 	{
 		Lk lk;
+		if (g_mt) kick_idle();
 		if (runq_empty() && tm_empty() && W->io_waiters == 0) return; // alone on this worker: nothing else could run here
 	}
 	yield();
@@ -992,27 +1138,43 @@ void tick_slow() {
 Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
 	Lk lk; // placement, the pool's chunk table, the live lists and the run queues
-	Sched *home = W;
-	if (g_mt) home = G.workers[G.rr++ % G.workers.size()]; // round robin; a worker that runs dry steals tasks that have not started
+	Sched *home = W; // the child starts on its parent's worker (spawn + join stays local); an idle worker steals what waits unstarted for a while (steal())
+#ifdef YS_CTX_FIBER
+	pool_init();
+	const bool custom = g_root_stack != 0;
+	char *slot = nullptr;
+	Task *t = new (::operator new(sizeof(Task), std::align_val_t(64))) Task();
+	const size_t reserve = custom ? g_root_stack : PC.stack + kHeadroom + 4 * kGuard + 16384; // PC.stack usable + the unwinder's headroom + the guard page and its guarantee
+	g_root_stack = 0;
+	t->ctx.fib = CreateFiberEx(0, reserve, FIBER_FLAG_FLOAT_SWITCH, fiber_entry, t);
+	if (!t->ctx.fib) { fprintf(stderr, "ys: CreateFiberEx failed (error %lu)\n", GetLastError()); abort(); }
+#else
 	bool custom = g_next_slot != nullptr;
 	char *slot = custom ? g_next_slot : pool_alloc();
 	uintptr_t top = reinterpret_cast<uintptr_t>(slot) + (custom ? g_next_bytes : PC.slot_bytes);
 	g_next_slot = nullptr;
 	uintptr_t a = (top - sizeof(Task)) & ~uintptr_t(63);
 	Task *t = new (reinterpret_cast<void *>(a)) Task();
+#endif
 	t->fn = std::move(fn);
 	t->base = t->prio = (int8_t)(prio >= 0 ? prio : W->cur ? W->cur->base : 1); // a child starts at its parent's own level, not a boosted one
 	if (t->base != 1) g_prio_used.store(true, std::memory_order_relaxed);
 	t->home = home;
 	t->pooled = !custom;
 	t->slot = slot;
+#ifndef YS_CTX_FIBER
 	t->limit = slot + kGuard + kHeadroom;
+#endif
 	JoinState *js = new JoinState();
 	js->task = t;
 	t->js = js;
+#ifndef YS_CTX_FIBER
 	t->ctx.lo = slot + kGuard;
 	t->ctx.size = a - reinterpret_cast<uintptr_t>(t->ctx.lo);
-#if defined(YS_CTX_UCONTEXT)
+#endif
+#if defined(YS_CTX_FIBER)
+	// the fiber was created above and starts in fiber_entry
+#elif defined(YS_CTX_UCONTEXT)
 	getcontext(&t->ctx.uc);
 	t->ctx.uc.uc_stack.ss_sp = t->ctx.lo;
 	t->ctx.uc.uc_stack.ss_size = t->ctx.size;
@@ -1044,16 +1206,23 @@ Handle spawn(std::function<void()> fn, int prio) {
 	live_add(1);
 	W->st.spawned++;
 	make_ready(t);
+	if (g_mt) t->born = real_now();
 	return Handle(js);
 }
 
 void run(std::function<void()> root, char *slot, size_t bytes) {
+#ifdef YS_CTX_FIBER
+	(void)slot;
+	g_root_stack = bytes; // no region to hand over: the root's fiber just reserves this much
+	pool_init();
+#else
 	if (slot) {
 		pool_init();
 		mprotect(slot, kGuard, PROT_NONE);
 		g_next_slot = slot;
 		g_next_bytes = bytes;
 	}
+#endif
 	run(std::move(root));
 }
 namespace {
@@ -1063,6 +1232,9 @@ void worker_thread(Sched *w) {
 	thread_altstack(w);
 	if (g_thread_init) g_thread_init();
 	loop();
+#ifdef YS_CTX_FIBER
+	ConvertFiberToThread();
+#endif
 }
 } // namespace
 void set_thread_init_hook(void (*h)()) { g_thread_init = h; }

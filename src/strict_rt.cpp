@@ -43,6 +43,13 @@ static Error wrap(const LangError &e) {
 	r.p = mksp<LangError>(e);
 	return r;
 }
+// a copy that shares no count with `e` (a failed task's error is delivered to every joiner on its own worker: the payload count is not atomic); an error that carries an object is shared as it is
+Error clone_error(const Error &e) {
+	if (e.obj) return e;
+	Error r;
+	r.p = mksp<LangError>(*static_cast<const LangError *>(e.p.get()));
+	return r;
+}
 static const LangError &le(const Error &e) { return *static_cast<const LangError *>(e.p.get()); }
 bool Error::is(const char *type) const {
 	if (type[0] == 'E' && !std::strcmp(type, "Error") && (le(*this).type == "CancelledError" || le(*this).type == "DeadlineError")) return false; // CancelledError is not an Error (errorTypeMatches): only `catch CancelledError` takes it

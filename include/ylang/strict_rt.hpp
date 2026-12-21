@@ -129,6 +129,7 @@ template <class T> T raise_v(const char *type, const std::string &msg, int line 
 [[noreturn]] void rethrow(const Error &e);
 // LT1: a built-in error made as a value (`ValueError("m")`, `ValueError("m", 42)`)
 [[noreturn]] void throw_val(const Error &e, int line, int col); // `throw e`: an error never thrown (line 0) takes the position of the throw, a caught one keeps its own
+Error clone_error(const Error &e);
 Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col);
 // S16: `throw Warning, "m"`: a handler of an active try that takes it gets it, else it is shown on stderr and execution goes on (the VM looks at the try blocks of every frame)
 extern thread_local std::vector<const std::vector<const char *> *> try_regs;

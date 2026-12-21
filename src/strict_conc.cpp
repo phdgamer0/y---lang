@@ -84,7 +84,8 @@ bool StrictTc::concCall(CallExpr *c, TypeP expected, TypeP *out) {
 	if (c->callee || name.empty())
 		return false;
 	const bool atLevel = name == "__spawn_at" || name == "__spawn_block_at"; // `spawn ... at high`: the level is the first argument (a number)
-	const std::string base = atLevel ? name.substr(0, name.size() - 3) : name;
+	const bool detached = name == "__spawn_detached" || name == "__spawn_block_detached"; // `spawn detached<<f()>>`: no handle, the value is None
+	const std::string base = atLevel ? name.substr(0, name.size() - 3) : detached ? name.substr(0, name.size() - 9) : name;
 	std::vector<Expr *> cargs(c->args.begin() + (atLevel && !c->args.empty() ? 1 : 0), c->args.end());
 	std::vector<CopyMode> cmodes(c->modes.begin() + (atLevel && !c->modes.empty() ? 1 : 0), c->modes.end());
 	if (atLevel && !c->args.empty())
@@ -94,13 +95,14 @@ bool StrictTc::concCall(CallExpr *c, TypeP expected, TypeP *out) {
 		std::vector<Expr *> rest(cargs.begin() + 1, cargs.end());
 		std::vector<CopyMode> modes(cmodes.begin() + (cmodes.empty() ? 0 : 1), cmodes.end());
 		*out = concSpawn(callee, rest, modes, c, "task", "given to a task");
+		if (detached) *out = tNone();
 		return true;
 	}
 	if ((base == "__spawn_block" || name == "__thread_block") && cargs.size() == 1 && cargs[0]->type == ExprType::LAMBDA) {
 		auto *l = static_cast<LambdaExpr *>(cargs[0]);
 		concCaptures(l);
 		TypeP ft = expr(l);
-		*out = tClassArgs(name == "__thread_block" ? "thread" : "task", {ft->k == TK::Func ? ft->ret : tInvalid()});
+		*out = detached ? tNone() : tClassArgs(name == "__thread_block" ? "thread" : "task", {ft->k == TK::Func ? ft->ret : tInvalid()});
 		return true;
 	}
 	if ((name == "Channel" || name == "Mutex" || name == "RwLock" || name == "Atomic") && !lookup(name) && !findClass(name)) {
@@ -209,6 +211,25 @@ bool StrictTc::concStatic(MethodCallExpr *m, TypeP *out) {
 	TypeP r = sigCall("@Task", m->method, "Task." + m->method, m->args, nullptr, m, &found, Resolved::ModuleFunction, "Task", false);
 	if (!found)
 		err("no-signature", "'Task." + m->method + "' has no strict signature", m->line, m->col, m->method, "no signature");
+	else if (!quiet && !inImported && !m->args.empty()) { // W0049: items that are not a let const and hold more than numbers or strings are deep-copied once
+		Expr *it = m->args[0];
+		TypeP t = it->sty;
+		std::function<bool(TypeP)> plain = [&](TypeP e) { return !e || e->k == TK::Invalid || e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || e->k == TK::Str || e->k == TK::None; };
+		bool heavy = t && (t->k == TK::List || t->k == TK::Set || t->k == TK::Vector || t->k == TK::Dict) && std::any_of(t->args.begin(), t->args.end(), [&](TypeP a) { return !plain(a); });
+		VarInfo *vi = it->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(it)->name) : nullptr;
+		bool shared = it->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(it)->mode == CopyMode::REF;
+		if (heavy && !shared && !(vi && vi->isConst)) {
+			Diagnostic d;
+			d.severity = Severity::Warning;
+			d.kind = "copied-task-items";
+			d.title = "'items' is deeply copied for Task." + m->method + ": the tasks get their own copy of every element";
+			d.line = it->line;
+			d.col = it->col;
+			d.label = t->str();
+			d.helps.push_back("declare it `let const` to share it without a copy");
+			warns.push_back(d);
+		}
+	}
 	*out = r;
 	return true;
 }

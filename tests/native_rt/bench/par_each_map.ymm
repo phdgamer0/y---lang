@@ -1,0 +1,19 @@
+#mode=strict define function heavy(const x: int) -> int: {
+   let s : int = x
+   for i in range(0, 20000) do: { s = (s * 31 + i) % 1000003 }
+   return s
+}
+define function main() -> None: {
+   let items : list[int] = []
+   for const i in range(0, 4000) do: { items.append(i) }
+   let ys := Task.map(items, define lambda function<<>>(x: int) -> int: { return heavy(x) })
+   let total : int = 0
+   for const v in ys do: { total = total + v }
+   println(total)
+   let folded := Task.fold(items, 0, define lambda function<<>>(acc: int, x: int) -> int: { return acc + heavy(x) % 7 },
+                                     define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+   println(folded)
+   let n : int = 0
+   Task.each(items, define lambda function<<>>(x: int) -> None: { let k : int = heavy(x) })
+   println(length(ys))
+}

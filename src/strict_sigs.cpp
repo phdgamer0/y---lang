@@ -546,6 +546,8 @@ static const char *kRows = R"ROWS(
 # concurrency (VM only, docs/concurrency.md): handles are opaque classes, the element types of Channel[T] / Task / Mutex / Atomic are erased to any
 .__spawn(any, *any) -> task[any]
 .__spawn_block(any) -> task[any]
+.__spawn_detached(any, *any) -> None
+.__spawn_block_detached(any) -> None
 .current_task() -> task[any]
 .yield() -> None
 .sleep(num) -> None

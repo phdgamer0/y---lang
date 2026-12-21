@@ -1,0 +1,13 @@
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> warn_task_items.Y:10:31
+   |
+10 |    let const sums := Task.map(rows, define lambda function<<>>(const r: list[int]) -> int: { return total(r) })
+   |                               ^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning: warn_task_items.Y (1 warning)
+[3, 7, 5]
+[3, 7]
+[1, 4, 9]
+Program finished successfully in X seconds with code 0
+rc=0

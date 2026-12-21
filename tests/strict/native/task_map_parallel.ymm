@@ -1,0 +1,19 @@
+#mode=strict
+define function pick(const x: int) -> int: {
+   if x === 2999: { throw ValueError("bad element") }
+   return x * 2
+}
+define function main() -> None: {
+   let items : list[int] = []
+   for const i in range(0, 5000) do: { items.append(i) }
+   try: {
+      let const r := Task.map(items, define lambda function<<>>(x: int) -> int: { return pick(x) })
+      println(length(r))
+   } catch ValueError as e do: { println("caught", e.message) }
+   let const c := Task.map(items, define lambda function<<>>(x: int) -> int: { return x + 1 })
+   println(c[0], c[4999], length(c))
+   let const total := Task.fold(items, 0, define lambda function<<>>(acc: int, x: int) -> int: { return acc + x }, define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+   println(total)
+   Task.each(items, define lambda function<<>>(x: int) -> None: { let const _k := pick(x % 100) })
+   println("each done")
+}

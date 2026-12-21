@@ -114,6 +114,7 @@ struct TaskRec {
 	// outcome
 	Value result;
 	bool failed = false, cancelledEnd = false, taken = false;
+	bool detached = false; // `spawn detached<<f()>>`: no handle, cancelled when main ends, a failure is printed to stderr
 	std::unique_ptr<LangError> err;
 	// cancellation
 	bool cancelReq = false;
@@ -1127,6 +1128,11 @@ void taskBody(TaskRec *t) {
 			}
 		}
 		t->err.reset(new LangError(e));
+		if (t->detached && t->failed) {
+			t->taken = true;
+			fflush(stdout);
+			fprintf(stderr, "error in detached %s: %s: %s\n", t->name.c_str(), e.type.c_str(), e.message.c_str());
+		}
 	} catch (std::exception &e) {
 		t->failed = true;
 		t->err.reset(new LangError(makeError("InternalError", e.what(), t->line, 0)));
@@ -1340,7 +1346,7 @@ void mergeUnwoundImpl(LangError &e) {
 	e = makeAggregate(all);
 }
 
-Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio = -1, bool thread = false) {
+Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio = -1, bool thread = false, bool detached = false) {
 	ensureInit();
 	Sched &s = S();
 	if (a.empty())
@@ -1378,11 +1384,17 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 	rec->ctx->saved.backedgeBudget = (int)s.budget;
 	if (s.det)
 		rec->ctx->seedRng((uint32_t)(s.seed * 0x9E3779B97F4A7C15ull >> 32) ^ (uint32_t)(rec->id * 2654435761u));
-	s.cur->children.push_back(rec);
+	rec->detached = detached;
+	if (!detached)
+		s.cur->children.push_back(rec);
 	s.live[rec.get()] = rec;
 	s.ctxs.push_back(rec->ctx);
 	s.pushReady(rec.get());
 	g_concActive = true;
+	if (detached) {
+		syncPoint();
+		return Value::None();
+	}
 	Value h = makeInst(makeTaskHandle(rec, true, thread ? g_threadCls : nullptr));
 	syncPoint();
 	return h;
@@ -2291,8 +2303,11 @@ void concFinishMain() {
 	// every task still alive is joined (the main body ended; no task outlives the program); the first failure is raised
 	std::vector<TaskP> alive;
 	for (auto &kv : s.live)
-		if (kv.first != s.mainRec.get())
+		if (kv.first != s.mainRec.get()) {
+			if (kv.first->detached)
+				cancelTask(kv.first); // detached tasks do not outlive the program: CancelledError, their finally runs
 			alive.push_back(kv.second);
+		}
 	std::sort(alive.begin(), alive.end(), [](const TaskP &a, const TaskP &b) { return a->id < b->id; });
 	std::vector<std::pair<int, LangError>> errs;
 	for (auto &t : alive) {
@@ -2331,6 +2346,8 @@ void registerConcurrency(Env &env) {
 	env.set("__spawn", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false); }), false);
 	env.set("__spawn_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true); }), false); // `spawn<<caps>>: {...}`: the closure was written right here
 	env.set("__thread_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true, -1, true); }), false); // `Thread.start<<caps>>: {...}`
+	env.set("__spawn_detached", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false, -1, false, true); }), false);
+	env.set("__spawn_block_detached", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true, -1, false, true); }), false);
 	env.set("__spawn_at", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, false, (int)a[0].iVal); }), false);
 	env.set("__spawn_block_at", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, true, (int)a[0].iVal); }), false);
 	env.set("yield", Value::Native([](const std::vector<Value> &a, int l, int c) -> Value {
@@ -2473,6 +2490,45 @@ void concWaitFd(int fd, bool forWrite, int line, int col) {
 		throwWake(w, "", line, col);
 #else
 	(void)fd; (void)forWrite; (void)line; (void)col;
+#endif
+}
+// true when concWaitFd / concWaitFdFor would really park the calling task: inside a task, with another task alive, on POSIX, not under --deterministic
+bool concCanYield() {
+#ifndef _WIN32
+	if (!g_concActive)
+		return false;
+	Sched &s = S();
+	return s.inited && s.cur && !s.det && s.live.size() >= 2;
+#else
+	return false;
+#endif
+}
+// the library hook (docs/library-abi.md "Waiting for a descriptor"): park this task until `fd` is ready or `timeout` seconds pass (< 0: no limit).
+// 1 ready (or in error: the real call reports it), 0 the time ran out, -1 not handled (see concCanYield): the library waits by itself, as before.
+// A cancellation or a deadline of the task is raised from here (CancelledError / DeadlineError), a program-wide deadlock as DeadlockError.
+int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col) {
+#ifndef _WIN32
+	if (!concCanYield())
+		return -1;
+	checkCancel(line);
+	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
+	if (poll(&p, 1, 0) != 0)
+		return 1;
+	if (timeout == 0)
+		return 0;
+	Sched &s = S();
+	TaskRec *me = s.cur;
+	s.io.push_back({me, fd, forWrite});
+	me->ioWait = true;
+	Wake w = park(forWrite ? "a write" : "a read", line, timeout);
+	if (w == Wake::Timeout)
+		return 0;
+	if (w != Wake::Woken)
+		throwWake(w, "", line, col);
+	return 1;
+#else
+	(void)fd; (void)forWrite; (void)timeout; (void)line; (void)col;
+	return -1;
 #endif
 }
 // bytes of stdin already read into the C library's buffer (a line the descriptor will not announce again); 0 when unknown

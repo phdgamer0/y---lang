@@ -166,6 +166,28 @@ template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int pr
 	s->h = spawn_core(std::move(fn), s, prio);
 	return keep;
 }
+// `spawn detached<<f(x)>>`: no handle, nothing joins it. A failure is printed to stderr and the program goes on; when main ends the runtime cancels
+// what is still running (its `finally` runs) and drains it.
+void report_detached(const std::string &name, const std::string &what);
+template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, bool thread = false) {
+	ys::SchedLock lk_;
+	long id = next_task_id();
+	std::string name = std::string(thread ? "thread " : "task ") + std::to_string(id);
+	ys::Handle h = ys::spawn([id, name, f = std::move(f)]() mutable {
+		set_id(id, name);
+		try {
+			f();
+		} catch (const ys::Error &e) {
+			if (e.is("CancelledError")) return; // cancelled when main ended (its finally has run): nobody asks how it ended
+			report_detached(name, e.type() + ": " + e.message());
+		} catch (const ys::Cancelled &) {
+			return;
+		} catch (const std::exception &e) {
+			report_detached(name, e.what());
+		}
+	}, prio);
+	(void)h; // the handle is dropped: the task runs on by itself
+}
 inline Unit TaskH::join(int line, int col) {
 	TaskBase *b = s_;
 	b->settle(line, col);
@@ -488,17 +510,72 @@ public:
 template <class T> T read_copy(const RwLock<T> &m, int line, int col) { ReadGuard<T> g(m, line, col); return g.ref(); }
 template <class T> T write_copy(const RwLock<T> &m, int line, int col) { WriteGuard<T> g(m, line, col); return g.ref(); }
 
-// ---- Task.each / Task.map / Task.fold: one worker, so a plain loop in the calling task (docs/concurrency.md, "Concurrency 1.1 API") -------------------
-template <class V, class F> void task_each(const std::vector<V> &items, F f) { for (const V &x : items) f(x); }
-template <class R, class V, class F> std::vector<R> task_map(const std::vector<V> &items, F f) {
+// ---- Task.each / Task.map / Task.fold ---------------------------------------------------------------------------------------------------------------
+// One worker (or called outside a task): a plain loop in the calling task. Several workers: the list is cut into one chunk per worker, each chunk is a task of its own that the
+// calling task joins before it returns (an idle worker takes a chunk only after it waited a while unstarted, so a cheap function never leaves the worker, docs/concurrency-workers.md).
+// Elements are flat (int, float, bool) and read only; the function is copied per chunk (only a function the emitter marked `pure`, a lambda with no captures, or a trivially copyable closure is split; else the loop stays serial). `fold` needs `combine` associative with `init` as its identity (docs/concurrency.md).
+// The first failing chunk (in order) raises; the others are cancelled and awaited first (they borrow `items`).
+inline void task_join_chunks(std::vector<ys::Handle> &hs) {
+	std::exception_ptr first;
+	for (size_t i = 0; i < hs.size(); i++) {
+		try {
+			hs[i].join();
+		} catch (...) {
+			if (!first) {
+				first = std::current_exception();
+				for (size_t k = i + 1; k < hs.size(); k++) hs[k].cancel();
+				ys::set_shield(true); // the rest must finish: they read `items` of this frame
+			}
+		}
+	}
+	if (first) {
+		ys::set_shield(false);
+		std::rethrow_exception(first);
+	}
+}
+// shortcut: only a `pure` function (a lambda with no captures) or a trivially copyable closure is split: copying anything else may share reference counts that are not atomic; widen when those are audited
+template <class F> size_t task_chunks(size_t n, bool pure) { return (!(pure || std::is_trivially_copyable<F>::value) || ys::workers() <= 1 || n < 2 || !ys::in_task()) ? 1 : std::min<size_t>((size_t)ys::workers(), n); }
+template <class V, class F> void task_each(const std::vector<V> &items, F f, bool pure = false) {
+	const size_t n = items.size(), chunks = task_chunks<F>(n, pure);
+	if (chunks == 1) { for (const V &x : items) f(x); return; }
+	std::vector<ys::Handle> hs;
+	for (size_t c = 0; c < chunks; c++) {
+		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
+		hs.push_back(ys::spawn([&items, f, lo, hi]() mutable { for (size_t i = lo; i < hi; i++) f(items[i]); }));
+	}
+	task_join_chunks(hs);
+}
+template <class R, class V, class F> std::vector<R> task_map(const std::vector<V> &items, F f, bool pure = false) {
+	const size_t n = items.size(), chunks = task_chunks<F>(n, pure);
 	std::vector<R> out;
-	out.reserve(items.size());
-	for (const V &x : items) out.push_back(f(x));
+	out.reserve(n);
+	if (chunks == 1) { for (const V &x : items) out.push_back(f(x)); return out; }
+	std::vector<std::vector<R>> parts(chunks); // one vector per chunk: neighbouring elements (std::vector<bool> bits) are never written by two workers
+	std::vector<ys::Handle> hs;
+	for (size_t c = 0; c < chunks; c++) {
+		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
+		hs.push_back(ys::spawn([&items, &part = parts[c], f, lo, hi]() mutable { part.reserve(hi - lo); for (size_t i = lo; i < hi; i++) part.push_back(f(items[i])); }));
+	}
+	task_join_chunks(hs);
+	for (auto &p : parts) out.insert(out.end(), p.begin(), p.end());
 	return out;
 }
-template <class A, class V, class F, class G> A task_fold(const std::vector<V> &items, A init, F f, G) { // the combine function is only checked: with one worker it is never called
+template <class A, class V, class F, class G> A task_fold(const std::vector<V> &items, A init, F f, G combine, bool pure = false) {
+	const size_t n = items.size(), chunks = task_chunks<F>(n, pure);
+	if (chunks == 1) { // the combine function is only checked: with one chunk it is never called
+		A acc = std::move(init);
+		for (const V &x : items) acc = f(acc, x);
+		return acc;
+	}
+	std::vector<std::optional<A>> parts(chunks);
+	std::vector<ys::Handle> hs;
+	for (size_t c = 0; c < chunks; c++) {
+		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
+		hs.push_back(ys::spawn([&items, &part = parts[c], init, f, lo, hi]() mutable { A acc = init; for (size_t i = lo; i < hi; i++) acc = f(acc, items[i]); part = std::move(acc); }));
+	}
+	task_join_chunks(hs);
 	A acc = std::move(init);
-	for (const V &x : items) acc = f(acc, x);
+	for (auto &p : parts) acc = combine(acc, *p);
 	return acc;
 }
 

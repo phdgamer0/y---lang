@@ -71,6 +71,7 @@ struct StrictOptions {
 	std::vector<std::string> knownBuiltins; // the global names of the interpreter (built-in functions and classes)
 	bool mono = false; // native backend: instantiate the generics and rewrite the AST to the instances (never for a program the VM runs)
 	std::vector<Stmt *> *monoOut = nullptr; // with mono: the program to emit (the generic declarations replaced by their instances)
+	std::vector<Diagnostic> *warnings = nullptr; // when set: the checker's warnings (severity Warning, W-codes) go here; they are never in the returned errors
 	const std::map<const FuncStmt *, const SType *> *inferredReturns = nullptr; // the linter's second pass: the result type of functions written without `-> T`
 };
 

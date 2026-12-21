@@ -501,6 +501,7 @@ int main(int argc, char *argv[]) {
 	bool compileOnly = false;
 	bool humanReadable = false;
 	bool transpileToCpp = false;
+	long workersAsked = 1; // --workers N: honoured by native builds; the VM runs tasks on one worker (docs/concurrency.md, "Concurrency 1.3")
 	bool emitOnly = false; // --emit-cpp: write the C++ and stop
 	bool releaseBuild = false; // --release (with -c / -t): fixed-width overflow wraps instead of raising
 	int intOverflow = 0; // --int-overflow=bigint|raise|wrap (native strict code): what a plain `int` does when it leaves 64 bits
@@ -576,7 +577,9 @@ int main(int argc, char *argv[]) {
 		} else if (scriptArgs.empty() && arg.compare(0, 16, "--cleanup-grace=") == 0) {
 			concSetCleanupGrace(std::strtod(arg.c_str() + 16, nullptr));
 			taskFlagsStr += arg.substr(2) + " ";
-		} else if (scriptArgs.empty() && arg.compare(0, 10, "--workers=") == 0) { // native tasks: worker threads (0 = hardware threads); the VM stays on one worker
+		} else if (scriptArgs.empty() && (arg.compare(0, 10, "--workers=") == 0 || (arg == "--workers" && i + 1 < argc))) { // native tasks: worker threads (0 = hardware threads); the VM stays on one worker
+			if (arg == "--workers") arg = "--workers=" + std::string(argv[++i]);
+			workersAsked = std::strtol(arg.c_str() + 10, nullptr, 10);
 			taskFlagsStr += arg.substr(2) + " ";
 		} else if (scriptArgs.empty() && arg.compare(0, 14, "--task-budget=") == 0) {
 			concSetTaskBudget(std::strtol(arg.c_str() + 14, nullptr, 10));
@@ -633,6 +636,8 @@ int main(int argc, char *argv[]) {
 		return runSeedRange(argc, argv, detSeed, detLast);
 	if (detOn)
 		concSetDeterministic(detSeed);
+	if (workersAsked != 1 && !transpileToCpp && !compileOnly)
+		std::cerr << "ymm: --workers=" << workersAsked << ": the VM runs tasks on one worker (native builds, `ymm -t`, use the workers); see docs/concurrency.md, Concurrency 1.3\n";
 	std::string path = scriptArgs[0];
 	std::filesystem::path p(path);
 	std::string n = p.filename().string();
@@ -842,7 +847,11 @@ int main(int argc, char *argv[]) {
 				sopts.dumpOut = &typeDump;
 			}
 			capchk::desugarNestedCaptures(program, true); // nested `define function f<<...>>` becomes a local closure value
+			std::vector<Diagnostic> strictWarnings;
+			sopts.warnings = &strictWarnings;
 			auto strictErrors = strictCheckAll(program, sopts);
+			for (auto &w : strictWarnings)
+				diags.push_back(std::move(w)); // typed warnings (W0049): shown with the lints, never stop the run
 			if (dumpTypes) {
 				std::cout << typeDump;
 				if (strictErrors.empty())
@@ -1002,7 +1011,7 @@ int main(int argc, char *argv[]) {
 						gen = true; // Task.each / Task.map / Task.fold, Thread.start
 					if (gen) {
 						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
-						transpiler.unsupportedAt("concurrency (`" + t.value + "`: RwLock, Task.each/map/fold, Thread.start) is VM-only for a file that is not `#mode=strict`; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: RwLock, Task.each/map/fold, Thread.start) is VM-only for a file that is not `#mode=strict`; line " + std::to_string(t.line) + " is the first construct that blocks a native build; run `ymm strictify "  + path + "` to get a strict copy that builds natively, or run the program with `ymm "  + path + "`", t.line, t.col);
 					}
 				}
 			}
@@ -1017,7 +1026,7 @@ int main(int argc, char *argv[]) {
 					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && n.type == TokenType::LBRACKET;
 					if (sp || sel || gen) {
 						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
-						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively on Linux x86-64); run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively); line " + std::to_string(t.line) + " is the first construct that blocks a native build; run `ymm strictify "  + path + "` to get a strict copy that builds natively, or run the program with `ymm "  + path + "`", t.line, t.col);
 					}
 				}
 			}
@@ -1106,6 +1115,9 @@ int main(int argc, char *argv[]) {
 				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
 				std::vector<std::string> cmd = {cxx ? cxx : "c++", "-std=c++17", "-O3", "-w", "-fPIE", "-ffp-contract=off", "-DYLANG_NO_HEAVY_INCLUDES", "-I" + (instInc / "ylang").string(), "-I" + instInc.string(),
 					outCpp.string(), "-o", outBinPath.string(), "-pthread"};
+#ifdef YS_WIN_FIBERS
+				cmd.push_back("-DYS_WIN_FIBERS"); // the same task backend as this ymm (include/ylang/task_platform.hpp)
+#endif
 #if defined(__linux__)
 				for (const char *f : {"-no-pie", "-rdynamic"}) cmd.push_back(f);
 #endif

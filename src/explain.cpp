@@ -54,6 +54,7 @@ const std::vector<LintInfo> &lintTable() {
 		{"unmutated-ref-capture", "a `<<@a>>` capture that the closure never changes: write `<<@const a>>`"},
 		{"ffi-raw-pointer", "a call of an extern function that takes or returns a raw `ptr` (or is variadic) outside a class method"},
 		{"dropped-mutation", "a list, set or dict parameter that the function only changes: the caller's collection stays as it was (the parameter is a copy)"},
+		{"copied-task-items", "the list, set or dict given to Task.each / map / fold holds lists or objects and is not a `let const`: it is deeply copied for the tasks (strict mode)"},
 	};
 	return table;
 }

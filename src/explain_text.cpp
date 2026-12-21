@@ -2180,6 +2180,24 @@ Let it unwind, or catch it to clean up. Raise the deadline, or make the work fas
 To catch it: try: { ... } catch DeadlineError as e do: { ... }
 Also caught by: CancelledError. Not caught by: Error.
 )TXT"},
+		{"SocketError", R"TXT(SocketError is an IOError that the Socket library raises when a network call fails: a connection that is refused or reset, a host name
+that cannot be found, an address already in use, a TLS handshake that fails. `e.code` is the system's error number (errno, 0 when there is none, for example for a TLS
+failure) and `e.message` its text. A call that runs out of its time (`timeout:`, `set_timeout`) raises TimeoutError, a task that is cancelled gets CancelledError.
+
+Example:
+    import Socket
+    define function main(): {
+        try: { Socket.connect_tcp("127.0.0.1", 1) } catch SocketError as e do: { println("refused", e.code) }
+    }
+
+ymm says: refused 111 (on Linux, when nothing listens on that port)
+
+How to fix:
+Check the address and port, that the server runs, and the firewall. Retry a connection that was reset.
+
+To catch it: try: { ... } catch SocketError as e do: { ... }
+Also caught by: IOError, RuntimeError, Error.
+)TXT"},
 		{"MemoryError", R"TXT(MemoryError means memory ran out or a size limit was passed. ymm raises it for absurd
 sizes, such as repeating a string so many times the result cannot exist, and when one
 chunk would need more than 65535 constants.
@@ -2460,6 +2478,21 @@ Return the changed collection and use the result (`return items`; `items = add_i
 parameter by reference (`define function add_item(@items, x)` and call `add_item(@items, 1)`), or keep the
 data in a field of an object. The lint is silent when the name is used in any other way (read, returned,
 stored, passed on, captured), so a parameter used as scratch space is not reported.
+)TXT"},
+		{"copied-task-items", R"TXT(Task.each, Task.map and Task.fold run their function on helper tasks. A task owns its data, so the
+list, set or dict given as `items` is deep-copied once for the helpers, unless it is a `let const` value, which they
+share. A list of numbers or strings is cheap to copy; a list of lists or of objects is copied element by element.
+The warning appears only in strict files, only when the elements are not plain numbers, strings or booleans.
+
+Example:
+    let rows: list[list[int]] = load()
+    let sums := Task.map(rows, lambda(const r: list[int]) -> int: { return sum(r) })
+
+ymm says: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+
+How to fix:
+Declare the collection `let const rows` and pass it as it is: the helpers read the same data and nothing is copied.
+If the copy is what you want, keep the code: the warning changes nothing at run time.
 )TXT"},
 		{"shadowed-builtin", R"TXT(A declaration (variable, parameter, function, class or global) has the name of a
 built-in function or class, such as list, length, string or max. While it exists, calls
