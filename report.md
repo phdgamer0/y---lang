@@ -2638,3 +2638,61 @@ Corpus (tests/strictify/corpus.py, all rows): 2564 rows, 2498 pass of 2562 = 97.
 
 ### Book places
 4.x const objects (const follows the object through `let`, `=`, `+=`, returns and elements; rebinding the name is allowed; strict refuses the write at compile time, S0026 text "the variable holds a const object"), 4.x const parameters / `total[T]` accumulation, 10.x or appendix S0026, the strictify chapter (parameters come out `const`; `ymm --quiet strictify f.ymm` passes the flag on), appendix on ymm subcommands (`fix` flags).
+
+## Native container types (D187)
+
+Branch `types/native-containers` from 75c2dc6e. Design: `docs/strict-native-types-design.md` (status table at the top); user doc: `docs/native-types.md`; cheat sheet section "Native container types".
+
+| type | parser | checker | VM | native | state |
+|---|---|---|---|---|---|
+| `stack_array[T, N]` | `TypeSpec::nativeKind` / `sizeExpr` | S0063 .. S0070 | a list (length fixed by the checker) | `ys::SA<T, N>` (a `std::array`, no heap) | **done**, tested |
+| `span[T]` | same | S0071, S0072 (resize-free pass over the call graph) | a reference to the list | `ys::Span<T>` (pointer + length) | **done** for a whole list / stack_array; no slice argument |
+| `bitset[N]` | parsed | method set and index rules written, type refused ("not built yet") | not built | not built | **left** |
+| `ordered_map[K, V]` | parsed | method set and key rule written, type refused | not built | not built | **left** |
+
+How it fits the existing code: a native type is the list / dict type with a tag in `SType::name` (`tStack`, `tSpan`, ... in `src/strict_sigs.cpp`), so it is a type of its own for assignability and unification (a `list[T]` never fits a `stack_array[T, N]`; the library functions that want a list refuse it) while indexing, `for`, `length`, `===`, printing and the error messages are the list's. The emitter gives it the kind of the plain list (`LI`, `LF`, `LB`, `LX`), so all list code runs on it, and only `cppT` (`ys::SA` / `ys::Span`), the literal forms and the five methods are written in the new `src/transpiler/strict_emit_containers.cpp` (96 lines; the other emitter files got one-line hooks). `ys::SA` converts to and from `std::vector<T>`, so a helper written for lists still compiles (as a copy) and no emitted program needed a special case beyond the table in `docs/native-types.md`.
+
+### Codes added (positional in `src/strict_check.cpp`, after S0062; the design's S0101 .. S0113 collide with it)
+S0063 `native-size` (design S0105), S0064 `native-element`, S0065 `native-index` (S0109), S0066 `native-operation` (S0111; also slice, `+`, `*`, methods outside the set), S0067 `native-too-big` (S0112), S0068 `native-key` (S0113, written, reachable once `ordered_map` is built), S0069 `native-collection`, S0070 `native-size-mismatch`, S0071 `span-position`, S0072 `span-resize` (S0107). No new E or W codes (a native type in a dynamic file is the existing E0008 SyntaxError).
+
+### Tests
+`tests/strict/native/stack_array_{basic,types,errors,more,forms}.ymm`, `span_basic.ymm` (VM = native, `.expected` from the VM, strict-native required); `tests/strict/bad_native_stack_array.ymm`, `bad_native_span.ymm` (17 and 10 checker errors); `tests/bench_native/stack_array.ymm` (benchmark). Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan): the six native programs are clean.
+
+### Checks (my build, `/tmp/b_D`, no LTO; `YMM_JOBS=2 scripts/checks_for_change.sh 75c2dc6e`, all rc 0)
+* `tests/run.sh`: 378 passed, 0 failed (it calls `tests/strict/run.sh` and `libs/run.sh` as programs; in this checkout those two files are not executable (mode 644 in git), so the sub-runs report "permission denied" there: `bash tests/strict/run.sh` was run directly: 317 passed, 0 failed; `bash tests/strict/native/run.sh`: all programs pass, the 7 new ones included).
+* `tests/concurrency/run.sh`: 59 passed; native lane: 45 same, 7 refused (as before).
+* `scripts/strict_examples_check.py -j 2 --all`: 4041 rows checked, 0 verification failures.
+* `scripts/strict_native_all.py`: 2535 programs, 2491 pass; the 5 others are not about these types: 1 compiler timeout (`ch01/p5/l3`, machine loaded), 3 schedule-dependent concurrency programs (`ch17/deadlock_lock`, `println_lines`, `same_seed`), 2 VM-side (timeout, endless output) are skips. `scripts/strict_fuzz.py` (5 modes x 60 programs, seed 4242): 0 differences.
+* Corpus (`transpile_check.py`, old transpiler): 3941 pass, 64 unsupported, 12 runtime_diff, 1 timeout, 94 vm_skip; the old transpiler and the VM sources are untouched by this change, and this run was not compared with a baseline run.
+* `scripts/strict_manifest_native.py -j 1`: rows 4041, changed 0, strict 2623, native yes 2553, problems 0 (the manifest is unchanged).
+* Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan) on the 6 new native programs: clean.
+* VM perf, `tests/bench/run.sh` (best of 3, user seconds): `src/vm*.cpp`, `compiler.cpp`, `interpreter.cpp`, `objects.cpp`, `methods.cpp` are unchanged by this branch (`git diff` empty), so the VM does the same work; the parser gained one branch in type parsing. Measured with the main checkout's release binary (LTO, built earlier) against this branch's no-LTO build, on a machine with load 9 to 15: after / before = builtin_methods 2.05 / 1.67, call_loop 0.29 / 0.31, dunder_add 0.85 / 0.75, field_read 0.14 / 0.13, field_write 0.20 / 0.15, general_fib 0.59 / 0.35, general_loop 1.52 / 0.86, list_sum 0.23 / 0.20, loop_nested 0.52 / 0.49, loop_typed 0.96 / 1.02, loop_untyped 0.56 / 0.63, loop_while 0.29 / 0.54, method_call 0.79 / 0.69, method_inherit 0.82 / 0.56, module_call 0.75 / 0.42, private_fields 1.23 / 0.73, str_concat 0.42 / 0.45. The differences go both ways and are LTO and load, not code; a same-build before/after was not made (a second full build did not fit).
+
+### Benchmark (`tests/bench_native/stack_array.ymm`, `ymm -t`, native, 3 million iterations of a 3-vector cross product that builds and returns a new vector; 30 million lookups in a 256-entry table; three runs, machine loaded)
+| | stack_array[float, 3] | list[float] | Collections.FixedArray[float] |
+|---|---|---|---|
+| cross product loop | 0.0037 .. 0.0054 s | 0.044 .. 0.059 s | 0.91 .. 1.49 s |
+| 256-entry table, 30 M lookups | 0.036 s | 0.036 s | not measured |
+
+A stack_array is about 10 times faster than a list where a small array is built and dropped in a loop (no heap block, the compiler keeps it in registers) and about 250 times faster than the library class (an object with a list inside, a method call per element). An index into a long-lived array costs the same as for a list (the same one compare for the bounds). The VM runs a stack_array as a list, so it is not faster there.
+
+### Decided, owner to review
+1. **No `import ... from Native`.** The design wrote it; the fixed-width types were built without one, and an import-scoped type name would complicate the parser. The four names are type names in strict files (a class of the same name hides them). The design's S0100 .. S0102 are unused.
+2. **Dynamic files**: a syntax error (E0008) saying the type needs `#mode=strict`; the library classes are the dynamic-mode answer.
+3. **A native type is the list / dict type with a tag**, so the VM needs no new object and nothing can differ at run time. `typeof(a)` is `"list"` (the design said `"stack_array"`; a different answer would need a VM change for no use).
+4. **Elements: numbers and bool only**; no stack_array of stack_array (matrix) in this version.
+5. **No conversions between list and stack_array**, in either direction, and the list functions refuse a stack_array (`a.to_list()` copies). The design allowed `stack_array[T, N](xs)` as optional; left out.
+6. **Methods**: `fill reverse sort swap to_list copy` (the design's `fill(v, false)` / `sort(false)` copy flags are not built). `sort` is `std::stable_sort` natively; the VM's `std::sort` gives the same result for numbers; a float array holding `nan` may order differently (not tested).
+7. **A constant index is also folded through `let const`**, so `let const i = 7` then `a[i]` is S0065 (a compile error, as the design wants for provable errors); a test that wants the run-time error uses a variable.
+8. **span**: whole list or array only (no `@xs[a:b]`, because the VM copies slices; the design said to restrict the feature rather than let VM and native differ); the call writes `@x` also for an `@const` parameter (the call form of the existing language; `@const x` at a call is a syntax error); the resize-free pass treats a call through a function value as resizing and treats a local `let` as owned unless it is initialised with `@`.
+9. **Sizes**: local variable or parameter at most 64 KiB (checked for `let`s; a by-value parameter is not checked), global or field at most 16 MiB; the design's per-function 16 KiB sum for recursive functions is not checked.
+10. **Literal with an int expression that can overflow**: inside a `let` or `return` it raises the VM's TypeError text, elsewhere (an argument) it stays on the VM (`ymm -t` says why).
+11. The `bitset` / `ordered_map` checker code is in the tree but unreachable and untested (the type is refused first); it is the start of the next step, not a feature.
+
+### What is left, in the owner's order
+1. **bitset[N]**: VM: let the parser turn `bitset[N]()` into `BitSet(N)` of `Collections` (the library class already has index, `&& || ^^ !! << >>`, `count`, `0b...` printing) and type annotations into that class; native: `ys::BS<N>` over `std::bitset<N>` with `at` / `at_w` returning the proxy, `fmt_bits` in `fmtAny` (the only place a list is printed), the six operators in `binExpr`. Needs `to_uint64` / `from_uint64` (the library has `to_int` up to 62 bits only).
+2. **ordered_map[K, V]**: VM: `Collections.OrderedMap` (O(n) insert; fine for equal output); native: `std::map` with `ys::Less` (nan check), iteration in key order, `lower_bound` returning an optional; printing like a dict. The checker part (methods, key rule S0068) is written.
+3. span slices (`@xs[a:b]`), `s.sub(a, b)`, `for @x in s`; stack_array of stack_array; `stack_array[T, N](list)`; `T.MAX` / `T.BITS` in a size.
+
+### Book places
+Chapter on lists / fixed containers: a "fixed-size arrays" section (4.x, `stack_array`: size in the type, copy on assignment, `[v] * N`, constant-index error S0065); chapter on functions and references (5.x): `@xs: span[T]` as the parameter that takes a list or an array, the resize-free rule and its error; chapter on strict mode and the native backend (13/14): the table of the four native types, "same output on VM and native" and why (a list underneath), the benchmark; appendix error codes: S0063 .. S0072 (appendix B / explain) and the grammar summary (appendix E: `stack_array[T, N]`, `span[T]` in type position); the library-classes section of `docs/collections-2.md` should point to this page.

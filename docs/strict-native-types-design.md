@@ -1,6 +1,18 @@
 # Strict native types: design of a low-level types library for `#mode=strict`
 
-Status: design only. No source was changed. Syntax marked **(proposed)** does not exist yet.
+**Implementation status (D187, 2026-12-21; the user doc is `docs/native-types.md`):**
+
+| item | state |
+|---|---|
+| sized integers, float32 / float64 (sections 3, 4) | built earlier (`docs/fixed-width-proto.md`), without `import ... from Native` |
+| `stack_array[T, N]` (section 5) | **built**: parser (`TypeSpec::nativeKind` / `sizeExpr`), checker, VM (a list), native (`ys::SA<T, N>`, a `std::array`). Differences from the text below: no `Native` import (the name is a type name in strict files, like `int8`); elements are numbers and bool only, no matrix yet; `T.MAX` / `T.BITS` in a size and `stack_array[T, N](list)` are not built; `typeof` says `"list"`; the methods are `fill reverse sort swap to_list copy`; codes below |
+| `span[T]` (section 6) | **built** for a list or a stack_array passed whole: `@xs: span[T]` / `@const xs: span[T]`, the resize-free rule (6.4) as a call-graph pass, VM = a reference to the list, native = `ys::Span<T>`. **Not built**: the slice argument `@xs[a:b]` (the VM copies a slice, so it cannot alias storage; refused until the VM has views), `s.sub(a, b)`, `for @x in s` |
+| `bitset[N]` (7.2), `ordered_map[K, V]` (7.1) | parsed; the checker has the method sets and key rule written but the types are refused ("not built yet"); VM and native not built |
+| byte helpers (7.4), `define cpp function` with span (9.5) | not built |
+
+Codes: the design's S0100 .. S0113 collide with the positional table of `src/strict_check.cpp` (last was S0062), so the checker kinds were appended: S0063 `native-size` (design S0105), S0064 `native-element` (5.6), S0065 `native-index` (S0109), S0066 `native-operation` (S0111 and the slice / concatenation rules), S0067 `native-too-big` (S0112), S0068 `native-key` (S0113), S0069 `native-collection` (D3 option c), S0070 `native-size-mismatch` (literal length), S0071 `span-position` (6.3 rules 1 and 2), S0072 `span-resize` (S0107, and the reassignment of a span). S0100 / S0101 / S0102 (the `Native` import) are not used.
+
+Status of the rest of this text: design only. Syntax marked **(proposed)** that is not in the table above does not exist yet.
 Transcripts marked "runs today" were produced with the prebuilt `ymm` of the main checkout (`build/release/ymm`), warnings cut.
 Base: branch `feature-transpiler` at `4588517` (it contains `docs/strict-mode-design.md`, called "the main design" below; its rules are cited as R1..R32, its stages as S1..S9, its decisions as D1..D11). Branch: `strict/native-types`.
 
