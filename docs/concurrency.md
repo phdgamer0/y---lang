@@ -173,9 +173,9 @@ Errors a program would get as `TransferError` and the checker can prove from sta
 ## I/O
 
 `input()` and `FileStream` `read_line` on a pipe or a terminal wait for data without blocking the other tasks (POSIX `poll` on the one worker; when no task is ready the
-worker polls its descriptors with the next timer as the timeout). Regular files stay blocking reads (they do not wait for a peer). Not covered: other `FileStream` reads
-on pipes, writes that block on a full pipe, sockets (there is no Socket module yet), Windows (the call blocks, as before), `--deterministic` (the call blocks: the virtual clock
-cannot wait for an outside event). The same functions are the hook for libraries: `concWaitFd(fd, forWrite, line, col)` in `ylang/conc.hpp`.
+worker polls its descriptors with the next timer as the timeout). Regular files stay blocking reads (they do not wait for a peer). Sockets: the `Socket` library waits through `concWaitFdFor` (section "Concurrency 1.3"). Not covered: other `FileStream` reads
+on pipes, writes that block on a full pipe, Windows (the call blocks, as before), `--deterministic` (the call blocks: the virtual clock
+cannot wait for an outside event). The same functions are the hook for libraries: `concWaitFd(fd, forWrite, line, col)` and, with a deadline, `concWaitFdFor(fd, forWrite, timeout, line, col)` in `ylang/conc.hpp`.
 
 ## Compiled files
 
@@ -199,7 +199,7 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 
 * Native builds: a file that is not `#mode=strict`, and any file on a platform without native tasks (Windows today), is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`, `RwLock[...]`: "VM-only"). Strict files: see "Native tasks" for what is native and what is still refused.
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* More than one worker in the VM (the VM stays single worker, owner ruling), detached tasks; Windows native tasks (fibers). Native programs have several workers, see "Native workers".
+* More than one worker in the VM (`--workers N` is accepted and the VM still runs one worker, see "Concurrency 1.3"); Windows native tasks (fibers). Native programs have several workers, see "Native workers".
 
 ## Native tasks
 
@@ -233,7 +233,7 @@ Differences from the VM, all documented here on purpose:
   only for a task that blocks inside a copy hook.
 
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
-* Native: several workers exist since the multi-worker runtime (section "Native workers"); a real parallel `Task.each/map/fold` (still a plain loop in the calling task), preemption by priority inside a running task, detached tasks, a `Thread` that is an OS thread of its own (`Thread.start` is a task that may run on any worker).
+* Native: several workers exist since the multi-worker runtime (section "Native workers"); a real parallel `Task.each/map/fold` (still a plain loop in the calling task), preemption by priority inside a running task, a `Thread` that is an OS thread of its own (`Thread.start` is a task that may run on any worker).
 
 ## Concurrency 1.2 (native 1.1 API, platform backends)
 
@@ -271,3 +271,39 @@ Design and measurements: `docs/concurrency-workers.md`. A native program (`ymm -
   reference cycles, `input()`, `exit()`, FFI. It runs on one worker with the same output (`YS_WORKERS_NOTE=1` prints a note when `--workers` asked for more). The list is one function, `mtUnsafeCode` in `src/transpiler/strict_emit.cpp`.
 * **Tests.** `tests/native_rt/run.sh [plain|portable|tsan|asan]` (runtime and strict task layer on 2 to 4 workers), `tests/native_rt/stress.sh [plain|tsan|asan] ROUNDS` (every strict task program of ch17, `tests/concurrency/native` and the benchmarks, many rounds, 2 to N workers, instrumented runtime),
   `tests/native_rt/bench.sh` (speedups), `tests/concurrency/native.sh` (exact with one worker, same lines with four).
+
+## Concurrency 1.3
+
+### Detached tasks
+
+```
+spawn detached<<work("a", 3)>>                 ~ a call: the arguments are copied for the task, like spawn f(x)
+spawn detached<<@log>>: { log.send("hi") }      ~ a body with a capture list, like spawn<<caps>>: { }
+```
+* No handle: the expression is `None` (a strict file types it `None`; `spawn detached<<f()>> at low` is not a form: the level is the parent's). Nothing joins the task and leaving a scope does not wait for it.
+* **An error inside a detached task** is printed to stderr (`error in detached task 3: ValueError: boom`, stdout is flushed first) and the program goes on. It is not an `AggregateError` entry anywhere.
+* **When main ends**, every detached task still running gets `CancelledError` (sticky, `finally` and `catch CancelledError` run, cleanup grace as for any cancel) and is waited for; then the program ends.
+  A detached task is a child of nobody: cancelling the task that started it does not cancel it (only the end of main does). Its own children are joined at its scope exits as usual.
+* VM: `__spawn_detached` / `__spawn_block_detached` in `src/conc.cpp` (`TaskRec::detached`). Native (strict files): `ys::tk::spawn_detached` in `include/ylang/strict_task.hpp` (the handle of `ys::spawn` is dropped; the runtime's end-of-program cancel and drain does the rest).
+* The name `detached` is only special directly after `spawn` and before `<<`.
+
+### Sockets inside tasks (library hook)
+
+`concWaitFdFor(fd, forWrite, timeoutSeconds, line, col)` and `concCanYield()` (`ylang/conc.hpp`) are the hook for native libraries: inside a task, while another task is alive (VM, POSIX, not
+`--deterministic`) the call parks the task until the descriptor is ready or the time passes (1 ready, 0 timed out) and the other tasks run; a cancel or a `cancel_after` deadline of the task is
+raised from the call (`CancelledError` / `DeadlineError`); outside a task, with no other task, on Windows and under `--deterministic` it returns -1 ("not handled": the library waits by itself, as before).
+The `Socket` library (repository `y-lib-httplib`, `docs/socket.json`) uses it for every waiting call (`accept`, `connect`, `recv`, `read`, `read_line`, `send`, `write`, `wait_readable`, `select`, the TLS
+handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helper thread while the task waits on a pipe. Native builds (`ymm -t`) call libraries through the VM bridge, which has no tasks: a library call blocks there.
+`SocketError` (E-code -3300500, a subclass of `IOError`, `ymm explain SocketError`) carries the system's errno in `e.code`.
+
+### Other changes
+
+* `ymm -t` of a file that is not `#mode=strict` and uses tasks is refused as before, and the message now names the line of the first construct that blocks and suggests `ymm strictify <file>`.
+* `--workers N` (also `--workers=N`) is accepted by the VM: it runs tasks on one worker and prints one line to stderr saying so when N is not 1; native builds use N.
+* A failed task joined by several tasks at the same moment (several native workers): each joiner now gets its own copy of the error payload made under the scheduler lock (`ys::clone_error`); before, two threads copied one non-atomic count.
+  An error that carries a user class object is still shared (rare).
+
+### What 1.3 did not do (see `docs/longtail.md`, "Concurrency 1.3")
+
+The VM stays on one worker (the cache rows of "Read paths and hidden mutation" are still open), Windows native tasks, the worker-performance items (per-object locks, a same-worker channel fast path, parent-worker placement),
+parallel `Task.each/map/fold`, the "items is deeply copied" checker note, FFI handle pinning.

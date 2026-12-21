@@ -351,7 +351,17 @@ void TaskBase::scope_end() {
 		std::rethrow_exception(err);
 	}
 }
-void error_from(const std::exception_ptr &e, int, int) { std::rethrow_exception(e); }
+void error_from(const std::exception_ptr &e, int, int) {
+	if (!ys::g_mt) std::rethrow_exception(e);
+	// several workers: two joiners of one failed task must not copy the same error payload (a non-atomic count): each gets a copy made under the scheduler lock
+	try {
+		std::rethrow_exception(e);
+	} catch (const ys::Error &er) {
+		ys::SchedLock lk_;
+		ys::Error mine = ys::clone_error(er);
+		throw mine;
+	}
+}
 
 void report_detached(const std::string &name, const std::string &what) {
 	fflush(stdout);

@@ -2480,3 +2480,23 @@ Chapter 17 (concurrency): the paragraphs that say the 1.1 API (`RwLock`, `cancel
 ### Book places that need updates (BOOK.md, read only)
 
 Chapter 17 (concurrency): every sentence that says native tasks run on one worker, or that "there is no second OS thread"; the native tasks section (add workers, `--workers`, `YMM_WORKERS`, `--deterministic` = one worker, the programs that stay on one worker, output order of tasks that print, that `Thread.start` is a task on any worker, the speed trade-offs); the "Determinism" paragraph (native: one worker); the exercises that rely on task output order must say `--workers=1` or sort. Chapter 14/13 (performance, if it quotes concurrency numbers): the new numbers.
+
+## Concurrency 1.3 (D181)
+
+- Branch `conc/v13` (from 40dc3cfe), library repo `y-lib-httplib` dev and main (Socket 0.2.0). User text: `docs/concurrency.md` "Concurrency 1.3"; open items: `docs/longtail.md` "Concurrency 1.3".
+- **Done:** detached tasks (`spawn detached<<f(x)>>` and the capture-list block form; VM and native strict; tests `detached_dynamic`, `native/detached_basic`, native_rt `detached`); library wait hook `concWaitFdFor` / `concCanYield`; `SocketError` (E-code -3300500, child of IOError, errno in `e.code`); Socket library: yields in tasks, helper-thread DNS, `read` / `read_line` / `write` / `accept(timeout)`, `connect_tls`, `is_tls`; the strictify hint and line number in the VM-only `ymm -t` refusal; `--workers N` accepted by the VM (one worker, note on stderr); fix of the shared-error race (`ys::clone_error`, native_rt `error_shared`).
+- **Not done:** VM multi-worker (flag only), Windows native tasks (no mingw here, no CI job added), worker performance items, parallel Task.each/map/fold, the "items is deeply copied" note (the strict checker has no warning channel), FFI pinning (trivially true). New S-codes: none. New E-code: SocketError.
+- **Checks run:** tests/concurrency (57 pass), native lane for the new programs (same as VM, 4 workers same lines), tests/native_rt plain, library tests socket, sockets, socket_io, server, upload pass on vm, ymc and native (http and tls fail before and after my change: the sibling liby-crypto build is stale against the headers), library tests/vmonly.sh ok. **Not run:** tests/run.sh, tests/strict, strict manifests, checks_for_change, tsan / asan / portable / stress, perf before/after (no VM hot-path file changed: vm.cpp, compiler, objects untouched).
+
+### Decided overnight, owner to review
+
+1. `spawn detached<<...>>` also takes the capture-list block form; no `at low` for it. Detached tasks are children of nobody; only the end of main cancels them. Errors print as `error in detached task N: Type: message`.
+2. Per-call timeouts are positional `timeout?` arguments on the new methods, not `timeout:` keywords.
+3. `SocketError.code` is errno (the getaddrinfo code for DNS, 0 for TLS without an errno). Timeouts stay TimeoutError.
+4. `Socket.select` yields by polling in 2 ms steps. The library is not ABI-bumped: an old ymm with the new library fails when the new function is called.
+5. The http and tls library tests could not be checked (stale liby-crypto).
+6. `--workers N` in the VM is accepted and ignored with a stderr note.
+
+### Book places
+
+Chapter 17: detached tasks; sentences that say there is one worker. Chapter 14.12 (Socket): tasks, read_line, TLS, SocketError.

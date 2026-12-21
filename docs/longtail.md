@@ -1621,3 +1621,18 @@ Open:
 * Priorities are per worker queue; a global ordering across workers is not built. `Thread.start` is a task (no OS thread of its own).
 * A failing task joined by two tasks at the same moment rethrows one `ys::Error` object in two threads (the error payload `sp` count is non-atomic): rare, not fixed.
 * arm64 and macOS: the multi-worker code is platform independent but has only run on Linux x86-64 (and `portable` mode); the CI jobs have to confirm it.
+
+## Concurrency 1.3
+
+Done (branch `conc/v13`, D181): detached tasks (`spawn detached<<f(x)>>`, VM and native), the library wait hook `concWaitFdFor` / `concCanYield` and `SocketError` (E-code), the `ymm strictify` hint in the VM-only native refusal, `--workers N` accepted by the VM (still one worker), the shared-error race fix.
+The `Socket` library (repository `y-lib-httplib`, branch dev) yields inside tasks, resolves names on a helper thread, has `read`, `read_line`, `write`, per-call `timeout`, `connect_tls`. User text: `docs/concurrency.md` "Concurrency 1.3".
+
+Open (not built in 1.3):
+* **VM with several workers (`--workers N`).** Not started: the flag is accepted and the VM runs one worker. The open rows of "Read paths and hidden mutation" in `docs/concurrency.md` (function memo caches, `OverloadObject::signatureCache`, `Chunk` inline caches and quickening, `DictObject::refreshModule`) and the atomic counts (a second thread makes every `std::shared_ptr` atomic: 15 to 42 % on object code, so it must stay behind the flag) are all still to do; the native runtime's pinned-task design (`docs/concurrency-workers.md`) is the template.
+* **Windows native tasks** (fibers, `WaitForMultipleObjects` / IOCP backend in the `task_platform.hpp` style). Not done: there is no mingw on the build machine, and the runtime also needs `VirtualAlloc` stacks with guard pages, a structured-exception stack overflow handler instead of `sigaltstack`, `WSAPoll` for descriptor waits and events for the worker nudge. A Windows CI job that runs `tests/native_rt` has to come with the port.
+* **Worker performance** (`pipeline`, `mutex_contention`, `spawn_only`): per-object channel and mutex locks, a same-worker fast path for a channel whose ends share a worker, placing a child on its parent's worker for spawn+join (stealing keeps fan-out parallel but needs a nudge policy), a lighter spawn. Not measured again in 1.3.
+* **Parallel `Task.each/map/fold`** (still a plain loop in the calling task).
+* **Checker note "items is deeply copied"** for `Task.each/map/fold`: the strict checker has no non-error diagnostics, and the linter has no types. Either a typed warning channel in the strict checker (one W-code) or a linter heuristic that cannot tell a list of numbers from a list of lists; recommended: the warning channel.
+* **FFI handle pinning** (`ThreadAffinityError`): FFI programs run one worker natively and the VM has one worker, so it is trivially true today; the hook stays in `spawnImpl` (`src/conc.cpp`).
+* `Socket` inside tasks is VM only: a native program reaches a library through the VM bridge, where no task exists. `select` polls in 2 ms steps while it yields. Windows: the calls block (no waiting list).
+* `spawn detached<<...>> at low` (a level for a detached task) is not a form yet.

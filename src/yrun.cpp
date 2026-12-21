@@ -501,6 +501,7 @@ int main(int argc, char *argv[]) {
 	bool compileOnly = false;
 	bool humanReadable = false;
 	bool transpileToCpp = false;
+	long workersAsked = 1; // --workers N: honoured by native builds; the VM runs tasks on one worker (docs/concurrency.md, "Concurrency 1.3")
 	bool emitOnly = false; // --emit-cpp: write the C++ and stop
 	bool releaseBuild = false; // --release (with -c / -t): fixed-width overflow wraps instead of raising
 	int intOverflow = 0; // --int-overflow=bigint|raise|wrap (native strict code): what a plain `int` does when it leaves 64 bits
@@ -576,7 +577,9 @@ int main(int argc, char *argv[]) {
 		} else if (scriptArgs.empty() && arg.compare(0, 16, "--cleanup-grace=") == 0) {
 			concSetCleanupGrace(std::strtod(arg.c_str() + 16, nullptr));
 			taskFlagsStr += arg.substr(2) + " ";
-		} else if (scriptArgs.empty() && arg.compare(0, 10, "--workers=") == 0) { // native tasks: worker threads (0 = hardware threads); the VM stays on one worker
+		} else if (scriptArgs.empty() && (arg.compare(0, 10, "--workers=") == 0 || (arg == "--workers" && i + 1 < argc))) { // native tasks: worker threads (0 = hardware threads); the VM stays on one worker
+			if (arg == "--workers") arg = "--workers=" + std::string(argv[++i]);
+			workersAsked = std::strtol(arg.c_str() + 10, nullptr, 10);
 			taskFlagsStr += arg.substr(2) + " ";
 		} else if (scriptArgs.empty() && arg.compare(0, 14, "--task-budget=") == 0) {
 			concSetTaskBudget(std::strtol(arg.c_str() + 14, nullptr, 10));
@@ -633,6 +636,8 @@ int main(int argc, char *argv[]) {
 		return runSeedRange(argc, argv, detSeed, detLast);
 	if (detOn)
 		concSetDeterministic(detSeed);
+	if (workersAsked != 1 && !transpileToCpp && !compileOnly)
+		std::cerr << "ymm: --workers=" << workersAsked << ": the VM runs tasks on one worker (native builds, `ymm -t`, use the workers); see docs/concurrency.md, Concurrency 1.3\n";
 	std::string path = scriptArgs[0];
 	std::filesystem::path p(path);
 	std::string n = p.filename().string();

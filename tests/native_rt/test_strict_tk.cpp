@@ -25,6 +25,8 @@ bool Error::is(const char *t) const {
 	return ty == t || (!strcmp(t, "Error") && ty != "CancelledError" && ty != "DeadlineError");
 }
 std::string Error::message() const { return *static_cast<std::string *>(p.get()); }
+std::string Error::type() const { std::string s = *static_cast<std::string *>(p.get()); return s.substr(0, s.find(':')); }
+Error clone_error(const Error &e) { Error r; r.p = mksp<std::string>(*static_cast<std::string *>(e.p.get())); return r; }
 int run_main(const char *, void (*body)()) { body(); return 0; }
 void frame_slow() {}
 } // namespace ys
@@ -162,6 +164,30 @@ static void t_error() { // a failing task: the joiner gets its error, from which
 		CHECK(errs == 10);
 	});
 }
+static void t_error_shared() { // one failing task joined by several tasks at once: every joiner gets the error (each its own copy of the payload)
+	prog("workers=4", [] {
+		auto t = ys::tk::spawn<Unit>([]() { ys::tk::sleep_s(0.02, 0, 0); ys::raise("ValueError", "shared", 0, 0); return Unit{}; });
+		std::atomic<int> *hits = new std::atomic<int>(0);
+		std::vector<ys::tk::Task<Unit>> js;
+		for (int i = 0; i < 8; i++) js.push_back(ys::tk::spawn<Unit>([t, hits]() mutable { try { t.join(0, 0); } catch (const ys::Error &e) { if (e.is("ValueError")) hits->fetch_add(1); } return Unit{}; }));
+		for (auto &j : js) j.join(0, 0);
+		CHECK(hits->load() == 8);
+		delete hits;
+		try { t.join(0, 0); } catch (const ys::Error &) {}
+	});
+}
+static std::atomic<int> g_done, g_cleaned, g_finished;
+static void t_detached() { // detached tasks: nobody joins them, a failure is reported and the program goes on, the ones still alive at the end are cancelled
+	prog("workers=4", [] {
+		g_done = g_cleaned = g_finished = 0;
+		for (int i = 0; i < 6; i++) ys::tk::spawn_detached([i]() { ys::tk::sleep_s(0.005, 0, 0); if (i == 0) ys::raise("ValueError", "detached boom", 0, 0); g_done++; });
+		ys::tk::spawn_detached([]() { struct G { ~G() { g_cleaned++; } } g; for (;;) ys::tk::sleep_s(0.01, 0, 0); });
+		ys::tk::sleep_s(0.2, 0, 0);
+		CHECK(g_done == 5);
+		g_finished = 1;
+	});
+	CHECK(g_finished == 1 && g_cleaned == 1); // the sleeping one was cancelled when main ended and its destructor ran
+}
 static void t_det() {
 	std::string a, b;
 	for (int r = 0; r < 2; r++) {
@@ -179,7 +205,7 @@ static void t_det() {
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {{"channel", t_channel}, {"rendezvous", t_rendezvous}, {"mutex", t_mutex}, {"rwlock", t_rwlock}, {"atomic", t_atomic}, {"select", t_select},
-		{"cancel", t_cancel}, {"join_many", t_join_many}, {"error", t_error}, {"det", t_det}};
+		{"cancel", t_cancel}, {"join_many", t_join_many}, {"error", t_error}, {"error_shared", t_error_shared}, {"detached", t_detached}, {"det", t_det}};
 	if (argc < 2) return 2;
 	std::string name = argv[1];
 	if (name == "list") { for (auto &t : tests) printf("%s\n", t.name); return 0; }
