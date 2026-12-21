@@ -567,6 +567,7 @@ struct FnInfo {
 	bool retFldElem = false; // ... and some return is an element of a field list: the reference is only as good as the list (not resized while the binding is used)
 	bool retGlob = false; // a function that hands back a global variable by C++ reference (a global never dies; `g = [7]` assigns in place, so a binding sees it)
 	bool retRef = false; // S23: the function hands back one of its reference parameters: the C++ function returns it by reference
+	bool cellTwin = false; // generics v5 (5a): an instance whose result the VM shares with a list (`return xs[0]`): a second C++ function `<name>__cell` returns the element cell (ys::Cp<T>)
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
 	std::vector<std::string> argNames; // the parameters' C++ names, in order (forwarding)
@@ -1903,6 +1904,51 @@ public:
 	// names of functions / methods whose result is, somewhere, kept as the value of a variable, a list element, a receiver ...: a result that is
 	// the very string or list of a list (`return xs[0]`) would then be shared there by the VM. A result that is only passed on, printed or combined is a copy.
 	std::set<std::string> riskyResults;
+	// generics v5 (5a): a returned value the VM shares with a list (an element of a list of cells, a variable held in a cell, the shared result of another twin)
+	bool twinShared(Expr *rv) {
+		if (!rv) return false;
+		if (rv->type == ExprType::INDEX) { auto *ix = static_cast<IndexExpr *>(rv); return ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE && ix->base->sty && kindOf(ix->base->sty) == K::G; }
+		if (rv->type == ExprType::VAR) return boxedNames.count(static_cast<VarExpr *>(rv)->name) > 0;
+		if (rv->type == ExprType::CALL && rv->res && rv->res->kind == Resolved::UserFunction) { auto it = fns.find(rv->res->decl); return it != fns.end() && it->second.cellTwin; }
+		return false;
+	}
+	// the call expression `e` when it calls a function that has a cell twin
+	CallExpr *twinCallOf(Expr *e) {
+		if (!e || e->type != ExprType::CALL || !e->res || e->res->kind != Resolved::UserFunction) return nullptr;
+		auto it = fns.find(e->res->decl);
+		return it != fns.end() && it->second.cellTwin ? static_cast<CallExpr *>(e) : nullptr;
+	}
+	// the C++ call of the cell twin of `c`'s function (a ys::Cp<T>): the same argument binding as the value call, another name
+	std::string twinCell(CallExpr *c) {
+		FnInfo &fi = fns[c->res->decl];
+		if (c->callee || rebound.count(fi.f->name)) unsup("a generic call whose result the VM shares, through a function value", c->line, c->col);
+		for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) if (c->modes[i] != CopyMode::SHALLOW) unsup("a generic call whose result the VM shares, with an @ or $ argument", c->line, c->col);
+		for (auto *a : c->args) if (a->type == ExprType::SPREAD) unsup("a generic call whose result the VM shares, with a spread argument", c->line, c->col);
+		for (size_t i = 0; i < c->args.size() && i < fi.f->params.size(); i++) if (fi.f->params[i].mode == CopyMode::REF) unsup("a generic call whose result the VM shares, with a reference parameter", c->line, c->col);
+		return bindCall(fi, c->args, c->line, c->col, "", fi.cpp + "__cell", fi.ret).c;
+	}
+	// `body` emits an expression whose receiver / base is the twin call held in `slot`: the call is made once, its cell is held for the expression and the receiver is a name for the element itself
+	template <class F> Em withTwinRecv(Expr *&slot, F body) {
+		CallExpr *tc = twinCallOf(slot);
+		if (!tc) return body();
+		std::string cell = twinCell(tc), cn = tmp(), nm = "__tw" + std::to_string(++uniq);
+		K tk = kindOf(tc->sty);
+		if (!(isList(tk) || tk == K::G || tk == K::S)) unsup("a generic call whose result the VM shares, of this type", tc->line, tc->col);
+		push();
+		std::string vc = declare(nm, tk, false, tc->line, tc->col, tc->sty).cpp;
+		auto *v = new VarExpr(nm);
+		v->sty = tc->sty; v->line = tc->line; v->col = tc->col;
+		Expr *saved = slot;
+		slot = v;
+		Em r;
+		try { r = body(); } catch (...) { slot = saved; pop(); throw; }
+		slot = saved;
+		pop();
+		r.c = "\001 auto " + cn + " = " + cell + "; auto &" + vc + " = *" + cn + "; " + r.c + "; })";
+		return r;
+	}
+	std::set<const Expr *> twinOk; // twin calls whose position keeps no sharing (a value copy is what the VM gives there too)
+	std::set<const Expr *> twinKept; // twin calls in a position that keeps the very object (a list element, an operand of and / or, a stored value ...): only the sites that take the cell may emit them
 	bool allRisky = false;
 	void computeRisky(const std::vector<Stmt *> &program) {
 		allRisky = !mods.empty();
@@ -1922,27 +1968,28 @@ public:
 			if (e && e->type == ExprType::CALL) riskyResults.insert(static_cast<CallExpr *>(e)->name);
 			else if (e && e->type == ExprType::METHOD_CALL) riskyResults.insert(static_cast<MethodCallExpr *>(e)->method);
 		};
+		auto keep = [&](Expr *e) { if (e && e->type == ExprType::CALL) twinKept.insert(e); mark(e); }; // a position that keeps the very object (a receiver, an index base and a field owner are handled where they are emitted)
 		visitStmts(bodies, [&](Stmt *st) {
 			switch (st->type) {
 			// generics 2: `let v := f()` and `v = f()` of a plain variable copy the value in the VM (measured: a later change of v does not reach the list the result came from), so a
 			// result that only goes there is not shared; what keeps the very object is a list element, a receiver, an index base, a returned call, a field or element target
 			case StmtType::LET: break;
-			case StmtType::ASSIGN: if (static_cast<AssignStmt *>(st)->target && static_cast<AssignStmt *>(st)->target->type != ExprType::VAR) mark(static_cast<AssignStmt *>(st)->value); break;
-			case StmtType::RETURN: mark(static_cast<ReturnStmt *>(st)->value); break;
+			case StmtType::ASSIGN: if (static_cast<AssignStmt *>(st)->target && static_cast<AssignStmt *>(st)->target->type != ExprType::VAR) keep(static_cast<AssignStmt *>(st)->value); break;
+			case StmtType::RETURN: keep(static_cast<ReturnStmt *>(st)->value); break;
 			case StmtType::MULTI_LET: break;
-			case StmtType::MULTI_ASSIGN: for (auto *v : static_cast<MultiAssignStmt *>(st)->values) mark(v); break;
+			case StmtType::MULTI_ASSIGN: for (auto *v : static_cast<MultiAssignStmt *>(st)->values) keep(v); break;
 			default: break;
 			}
 		}, [&](Expr *x) {
 			switch (x->type) {
-			case ExprType::LIST: for (auto *p : static_cast<ListExpr *>(x)->elements) mark(p); break;
-			case ExprType::METHOD_CALL: mark(static_cast<MethodCallExpr *>(x)->object); break;
-			case ExprType::INDEX: mark(static_cast<IndexExpr *>(x)->base); break;
+			case ExprType::LIST: for (auto *p : static_cast<ListExpr *>(x)->elements) keep(p); break; // (a twin call as a list element is taken as a cell by handle())
+			case ExprType::METHOD_CALL: keep(static_cast<MethodCallExpr *>(x)->object); break;
+			case ExprType::INDEX: keep(static_cast<IndexExpr *>(x)->base); break;
 			case ExprType::GET: mark(static_cast<GetExpr *>(x)->object); break;
 			case ExprType::OWNERSHIP: mark(static_cast<OwnershipExpr *>(x)->expr); break;
-			case ExprType::TERNARY: mark(static_cast<TernaryExpr *>(x)->trueBranch); mark(static_cast<TernaryExpr *>(x)->falseBranch); break;
-			case ExprType::COMPREHENSION: mark(static_cast<CompExpr *>(x)->expression); break;
-			case ExprType::BINARY: mark(static_cast<BinExpr *>(x)->left); mark(static_cast<BinExpr *>(x)->right); break; // `and` / `or` yield an operand itself
+			case ExprType::TERNARY: keep(static_cast<TernaryExpr *>(x)->trueBranch); keep(static_cast<TernaryExpr *>(x)->falseBranch); break;
+			case ExprType::COMPREHENSION: keep(static_cast<CompExpr *>(x)->expression); break;
+			case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); bool lg = b->op == TokenType::AND || b->op == TokenType::OR; if (lg) { keep(b->left); keep(b->right); } else { mark(b->left); mark(b->right); } break; } // `and` / `or` yield an operand itself
 			default: break;
 			}
 		});
@@ -2723,6 +2770,17 @@ public:
 			if (fi.ret == K::D && !tinyDicts) unsup("function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order)", f->line, f->col);
 			prepFn(fi);
 			fns[f] = fi;
+		}
+		// generics v5 (5a): an instance whose result the VM shares with a list gets a cell twin (a result that is another twin's result is shared too: repeat until nothing changes)
+		for (bool again = true; again;) {
+			again = false;
+			for (FuncStmt *f : funcs) {
+				FnInfo &fi = fns[f];
+				if (fi.cellTwin || f->genericOrigin.empty() || !riskyResults.count(f->name) || !isCellKind(fi.ret) || bigT(f->retSty) || fi.retRef || fi.retFld || fi.retGlob || fi.retElem >= 0 || f->returnsRef || f->isCached || !f->ffiKey.empty()) continue;
+				bool sh = false;
+				visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN && twinShared(static_cast<ReturnStmt *>(st)->value)) sh = true; }, [](Expr *) {});
+				if (sh) { fi.cellTwin = true; again = true; }
+			}
 		}
 		// methods and constructors
 		std::map<std::string, std::vector<std::pair<CInfo *, FuncStmt *>>> bySig;
@@ -4115,9 +4173,11 @@ public:
 		}
 		return r;
 	}
+	bool cellMode = false; // generics v5 (5a): emitting the `__cell` twin of an instance (it returns the element cell)
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
 	void emitFunc(FnInfo &fi) {
 		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
+		if (fi.cellTwin && !cellMode && !fi.cls) { emitFunc0(fi); cellMode = true; try { emitFunc0(fi); } catch (...) { cellMode = false; throw; } cellMode = false; return; }
 		emitFunc0(fi);
 	}
 	void emitFunc0(FnInfo &fi) {
@@ -4187,7 +4247,7 @@ public:
 		const char *hotAttr = "__attribute__((hot)) ";
 		if (fi.cls) sig = std::string(hotAttr) + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " C_" + fi.cls->name + "::" + fi.cpp + "(" + fi.params + ")";
 		else {
-			sig = slotMode ? std::string("static ") + hotAttr + "size_t " + fi.cpp + "__slot(" + fi.params + ")" : std::string("static ") + hotAttr + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
+			sig = slotMode ? std::string("static ") + hotAttr + "size_t " + fi.cpp + "__slot(" + fi.params + ")" : cellMode ? std::string("static ") + hotAttr + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + fi.params + ")" : std::string("static ") + hotAttr + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
 			protos += sig + ";\n";
 		}
 		cur = &fi;
@@ -4207,7 +4267,7 @@ public:
 		auto rit = recInfo.find(f);
 		bool plainParams = true;
 		for (auto &p : f->params) { K pk = kindOf(p.sty); if (!((pk == K::I && !bigT(p.sty)) || pk == K::F || pk == K::B) || p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) plainParams = false; }
-		if (proofsOn && rit != recInfo.end() && plainParams && !f->isCached && !fi.cls && !fi.leaf && !pendOn && !gcOn && prologue.empty() && !slotMode && !funcFile.count(f) && !fi.retRef && fi.retElem < 0 && fi.ret != K::P) {
+		if (proofsOn && rit != recInfo.end() && plainParams && !f->isCached && !fi.cls && !fi.leaf && !pendOn && !gcOn && prologue.empty() && !slotMode && !cellMode && !funcFile.count(f) && !fi.retRef && fi.retElem < 0 && fi.ret != K::P) {
 			// B4 (docs/longtail.md "Native speed 3b proofs"): the depth below this call is at most p0 - lo + 1 frames, so one test at the entry decides:
 			// room enough: the clone without a frame runs the whole recursion, else the checked version raises at the VM's depth
 			std::string un = fi.cpp + "_u", ub = body;
@@ -5859,12 +5919,28 @@ public:
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			// an instance of an imported generic exists only in this file: module code cannot call it, so `allRisky` (a module's callers are unknown) does not apply
 			bool mainOnly = !cur->f->genericOrigin.empty() || (cur->cls && cur->cls->decl && !cur->cls->decl->genericOrigin.empty());
-			if (shared && ((allRisky && !mainOnly) || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
+			if (shared && !cur->cellTwin && ((allRisky && !mainOnly) || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
 		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
-		else emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
+		else if (cellMode) { // generics v5 (5a): the twin hands back the cell the VM shares (an element of a list, a variable held in a list, another twin's result); any other value is a fresh cell
+			if (!fins.empty()) unsup("a returned element cell inside try with finally", s->line, s->col);
+			Expr *rv = r->value;
+			std::string cellE;
+			if (CallExpr *tc = twinCallOf(rv)) cellE = twinCell(tc);
+			else if (rv->type == ExprType::INDEX && twinShared(rv)) {
+				Em v = ex(rv);
+				if (v.c.compare(0, 7, "ys::dr(") != 0 || v.c.back() != ')') unsup("an element returned as a cell (this form of index)", s->line, s->col);
+				cellE = v.c.substr(7, v.c.size() - 8);
+			} else if (rv->type == ExprType::VAR && twinShared(rv) && find(static_cast<VarExpr *>(rv)->name) && find(static_cast<VarExpr *>(rv)->name)->boxed) cellE = find(static_cast<VarExpr *>(rv)->name)->cpp;
+			else cellE = "ys::mkc<" + cppK(cur->ret, cur->retTy) + ">(" + convE(rv, cur->ret, sk, cur->retTy) + ")";
+			emitJump('r', I, out, cellE, s->line, s->col);
+		}
+		else {
+			if (CallExpr *tc = cur->cellTwin ? twinCallOf(r->value) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
+			emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
+		}
 		tupSinkExpr = nullptr;
 		compSinkExpr = nullptr;
 			return;
@@ -6290,6 +6366,24 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;
+		if (tg->type == ExprType::INDEX && twinCallOf(static_cast<IndexExpr *>(tg)->base) && static_cast<IndexExpr *>(tg)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(tg)->index->type != ExprType::SLICE) { // generics v5 (5a): `first(xs)[0] = 5` stores into the element the call hands back
+			auto *ix = static_cast<IndexExpr *>(tg);
+			CallExpr *tc = twinCallOf(ix->base);
+			std::string cell = twinCell(tc), cn = tmp(), nm = "__tw" + std::to_string(++uniq), inner;
+			K tk = kindOf(tc->sty);
+			if (!(isList(tk) || tk == K::G)) unsup("a generic call whose result the VM shares, of this type", tc->line, tc->col);
+			push();
+			std::string vc = declare(nm, tk, false, tc->line, tc->col, tc->sty).cpp;
+			auto *v = new VarExpr(nm);
+			v->sty = tc->sty; v->line = tc->line; v->col = tc->col;
+			Expr *saved = ix->base;
+			ix->base = v;
+			try { assign(a, inner, d + 1); } catch (...) { ix->base = saved; pop(); throw; }
+			ix->base = saved;
+			pop();
+			out += I + "{\n" + I + "    auto " + cn + " = " + cell + ";\n" + I + "    auto &" + vc + " = *" + cn + ";\n" + inner + I + "}\n";
+			return;
+		}
 		if (tg->type == ExprType::VAR) {
 			VarInfo *vv = find(static_cast<VarExpr *>(tg)->name);
 			if (vv && vv->k == K::TL) unsup("assignment to a variable that holds a tuple of lists", a->line, a->col);
@@ -8041,6 +8135,10 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 		unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}
+	if (CallExpr *tc = twinCallOf(x)) { // generics v5 (5a): the instance hands back the very cell the VM would share
+		if (cppT(fns[tc->res->decl].retTy) != T) unsup("a generic call whose result the VM shares, put in a list of another type", x->line, x->col);
+		return twinCell(tc);
+	}
 	if ((isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !freshListExpr(x)) // LT8I: a call can return a list that is held elsewhere (`return self.items`); the VM puts that very list into this one
 		unsup("a call that may return a list held elsewhere, put in a list (the VM shares it)", x->line, x->col);
 	Em v = ex(x);
@@ -8049,6 +8147,7 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 }
 
 Em Emitter::indexExpr(IndexExpr *ix) {
+	if (twinCallOf(ix->base) && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) return withTwinRecv(ix->base, [&] { return indexExpr(ix); });
 	std::string where = loc(ix);
 	if (ix->base->sty && ix->base->sty->k == TK::Module && ix->base->sty->name.compare(0, 5, "file:") == 0 && ix->index->type == ExprType::STRING) { // LT8I: `ns["name"]` reads the module's variable / function like `ns.name`
 		GetExpr g(ix->base, static_cast<StringExpr *>(ix->index)->val);
@@ -11392,6 +11491,7 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
+		if (it->second.cellTwin && twinKept.count(c) && !twinOk.count(c)) unsup("a generic call whose result the VM shares, kept here (a returned call, an element of a literal, an operand of and / or ...)", c->line, c->col);
 		if (nameErrCalls.count(c) && !bigT(c->sty) && it->second.ret != K::X)
 			return Em{"ys::raise_as<" + cppK(it->second.ret, c->sty) + ">(\"NameError\", " + quote("Undefined variable '" + c->name + "'") + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", it->second.ret, false, c->sty};
 		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name)) {
@@ -11880,6 +11980,7 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
+	if (twinCallOf(m->object) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
 	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
 	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
 		std::vector<CopyMode> md;

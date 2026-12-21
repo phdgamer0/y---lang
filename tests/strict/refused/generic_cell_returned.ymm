@@ -1,0 +1,10 @@
+#mode=strict
+~ a plain (not generic) function returns the shared result of a generic call: only generic instances get the cell version, so this stays on the old backend
+define function first[T](xs: list[T]) -> T: { return xs[0] }
+define function head(xs: list[list[int]]) -> list[int]: { return first(xs) }
+define function main() -> None: {
+   let xs: list[list[int]] = [[1, 2], [3]]
+   println(head(xs))
+   first(xs).append(4)
+   println(xs)
+}
