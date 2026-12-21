@@ -78,7 +78,7 @@ range counts in plain ints.
   and logical for unsigned kinds. `!!x` is the bitwise not inside the width.
 - Comparison `< <= > >=` is exact across all kinds and against plain int, bigint, float and bool
   (`uint64(18446744073709551615) > int64(9223372036854775807)`, `int8(-1) < uint8(0)`), no warning.
-- `===` needs equal kinds and values (`uint8(5) === int8(5)` is false, as `1 === 1.0` is). `==` is truthiness, unchanged.
+- `===` needs equal kinds and values (`uint8(5) === int8(5)` is false, as `1 === 1.0` is). `==` is truthiness, unchanged. This includes a plain int literal: with `k: int64`, `k % 5 === 0` is always false on the VM and natively; write `k % 5 === int64(0)` or `int(k % 5) === 0` (Fixes 15 checked that both backends agree).
 - Dict and set keys: kind is part of the key (`{uint8(1): "a", int8(1): "b", 1: "c"}` has three keys); hash = value + kind.
 
 ### Mixing kinds, plain numbers

@@ -1,0 +1,7 @@
+#mode=strict
+import "mod_private_dyn.ymm"
+define function main() -> None: {
+   println(mod_private_dyn.area(2))
+   println(mod_private_dyn.square(2))
+   println(mod_private_dyn.secret)
+}

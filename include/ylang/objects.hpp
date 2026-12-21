@@ -57,6 +57,7 @@ struct Value {
 #endif
 	bool isAddress = false; // an INT made by pInt: print it as an address
 	uint8_t fw = 0;			// FIXED only: the kind (FW_*, see fixed.hpp) | FW_PROMOTE; sits in the padding byte, Value stays 32 bytes
+	bool frozen = false;	// INSTANCE only: the object stays const (no property change, no mutating method) but the variable holding it may be rebound (`let acc = constParam`)
 	union { // a value is a scalar or a raw reference, never both
 		long long iVal;
 		double fVal;
@@ -82,6 +83,7 @@ struct Value {
 #endif
 		isAddress = o.isAddress;
 		fw = o.fw;
+		frozen = o.frozen;
 		std::memcpy(&iVal, &o.iVal, sizeof(iVal)); // the whole union
 		ref = std::move(incoming);
 		return *this;
@@ -97,6 +99,7 @@ struct Value {
 #endif
 		isAddress = o.isAddress;
 		fw = o.fw;
+		frozen = o.frozen;
 		std::memcpy(&iVal, &o.iVal, sizeof(iVal));
 		ref = std::move(incoming);
 		return *this;
@@ -2036,7 +2039,7 @@ struct Chunk {
 					return it->second; // 0.0 and -0.0 are two constants
 		} else {
 			for (int i : otherIndex)
-				if (constants[i].strictEquals(v) && !(v.type == ValueType::FIXED && (v.fw & 0x0F) >= 9 && std::signbit(constants[i].fVal) != std::signbit(v.fVal))) // 0.0f32 and -0.0f32 are two constants
+				if (constants[i].strictEquals(v) && (v.type != ValueType::INSTANCE || constants[i].ref == v.ref) && !(v.type == ValueType::FIXED && (v.fw & 0x0F) >= 9 && std::signbit(constants[i].fVal) != std::signbit(v.fVal))) // 0.0f32 and -0.0f32 are two constants
 					return i;
 		}
 		markLiteral(v);

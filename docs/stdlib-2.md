@@ -28,7 +28,7 @@ let const s := Regex.replace_with("\\d+", "a1b22", double_it)           ~ a11b22
 ```
 
 `Regex.replace(pattern, subject, text)`: in `text`, `$1`..`$99` are groups, `$&` the match, `` $` `` and `$'` the text before and after, `$<name>` a named group,
-`$$` a dollar sign. A `$` that starts none of these stays as written (as before).
+`$$` a dollar sign. A `$` that starts none of these stays as written (as before). That includes `$0` (there is no group 0: write `$&` for the whole match) and `$5` when the pattern has fewer than five groups: both stay as the two characters `$0`, `$5`. (Checked in Fixes 15: intended, not a bug; the old ECMAScript engine replaced `$5` by nothing and `$0` by the match.)
 
 ### Differences from the old (ECMAScript) flavour
 

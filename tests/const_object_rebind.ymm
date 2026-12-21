@@ -1,0 +1,20 @@
+~ `let acc = constParam` of an object: the variable can be rebound, the object itself stays const
+define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #protected:
+   #private:
+}
+define function use(const start): {
+   let acc = start
+   try: { acc.n = 99 println("changed") } catch ConstError do: { println("object stays const") }
+   acc = Box(5)
+   acc.n = 6
+   println(acc.n, start.n)
+   let typed: Box = start
+   typed = Box(7)
+   println(typed.n)
+}
+define function main(): {
+   use(Box(1))
+}

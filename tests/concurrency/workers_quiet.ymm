@@ -1,0 +1,6 @@
+~ flags: --quiet --workers=2
+~ --workers on the VM is ignored; the note about it is silenced by --quiet
+define function main(): {
+   let t = spawn<<>>: { return 41 + 1 }
+   println(t.join())
+}

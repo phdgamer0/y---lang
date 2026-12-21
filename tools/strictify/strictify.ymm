@@ -1680,9 +1680,18 @@ define function typeMismatch(err: str, const text: str) -> list[str]: {
    return [w, oldT, newT]
 }
 
+~ `main()` at the top level is a syntax error (main is called by itself): the line is blanked so the line numbers stay
+define function dropMainCall(const text: str) -> str: {
+   let out : list[str] = []
+   for const ln in text.split("\n") do: {
+      out.append("" if ln.startswith("main()") and ln.trimmed() === "main()" else ln)
+   }
+   return out.join("\n")
+}
+
 define function convertFile(o: Options, path: str) -> Outcome: {
    let res : Outcome = Outcome()
-   let const text : str = readFile(path)
+   let const text : str = dropMainCall(readFile(path))
    let const dir : str = dirOf(absPath(path))
    let runner : Runner = Runner(o.ymm, dir, o.timeout)
    if text.startswith("#mode=strict") or text.contains("\n#mode=strict"): {

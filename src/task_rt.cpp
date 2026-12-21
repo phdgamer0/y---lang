@@ -800,7 +800,7 @@ void cancel_all() {
 
 int64_t steal_age_ns();
 int64_t local_age_ns() { // how long a task that has not started waits on its own worker while that worker has a started task to run (YS_LOCAL_US overrides)
-	static const int64_t v = [] { const char *e = std::getenv("YS_LOCAL_US"); return (e ? std::atoll(e) : 200000) * 1000; }();
+	static const int64_t v = [] { const char *e = std::getenv("YS_LOCAL_US"); return (e ? std::atoll(e) : 2000000) * 1000; }();
 	return v;
 }
 Task *pick() {

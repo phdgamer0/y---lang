@@ -47,6 +47,11 @@ cmp -s "$HERE/cases/basic.ymm" "$T/opts/p.ymm.bak" || { echo "FAIL --in-place: n
 head -1 "$T/opts/p.ymm" | grep -qx '#mode=strict' || { echo "FAIL --in-place: no pragma"; fail=$((fail + 1)); }
 (cd "$T/opts" && "$YMM" strictify -h 2>&1 | grep -q '^usage: ymm strictify') || { echo "FAIL -h"; fail=$((fail + 1)); }
 (cd "$T/opts" && "$YMM" strictify --bogus p.ymm >/dev/null 2>&1); [ $? = 2 ] || { echo "FAIL unknown option: exit status"; fail=$((fail + 1)); }
-total=$((total + 4))
+# a top-level `main()` call is dropped (main is called by itself), and global flags may come before the subcommand
+printf 'define function main(): {\n  println("hi")\n}\nmain()\n' > "$T/opts/mc.ymm"
+(cd "$T/opts" && "$YMM" --quiet strictify mc.ymm -o mc_out.ymm >/dev/null 2>&1) || { echo "FAIL main() call: exit status (or global flag before strictify)"; fail=$((fail + 1)); }
+grep -q '^main()' "$T/opts/mc_out.ymm" && { echo "FAIL main() call was kept"; fail=$((fail + 1)); }
+(cd "$T/opts" && "$YMM" -c mc_out.ymm >/dev/null 2>&1) || { echo "FAIL main() call: result does not compile"; fail=$((fail + 1)); }
+total=$((total + 7))
 echo "strictify: $((total - fail)) of $total passed"
 [ $fail = 0 ]

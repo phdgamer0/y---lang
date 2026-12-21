@@ -1,0 +1,21 @@
+#mode=strict
+~ plain int `*` and `%` keep a program on several workers (the overflow path is serialised); an overflow in two tasks at once is still an error in each
+define function grind(const seed: int) -> int: {
+   let acc := 1
+   let caught := 0
+   for const i in 0..300 do: {
+      let const big: int = 3037000499 + seed
+      try: {
+         let const p: int = big * big
+         acc += p % 7
+      } catch Error do: { caught += 1 }
+      acc += (i * seed) % 11
+   }
+   return acc * 1000 + caught
+}
+define function main() -> None: {
+   let a := spawn grind(1)
+   let b := spawn grind(2)
+   let c := spawn grind(0)
+   println(a.join(), b.join(), c.join())
+}

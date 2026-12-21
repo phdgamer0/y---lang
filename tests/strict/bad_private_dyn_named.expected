@@ -1,0 +1,9 @@
+error[S0062 private-name]: 'square' is private in the module "mod_private_dyn.Y"
+ --> bad_private_dyn_named.Y:2:14
+  |
+2 | import area, square from "mod_private_dyn.Y"
+  |              ^^^^^^ private
+  = help: a name under `#private:` is for the module's own code: use a public name, or move 'square' above `#private:` in the module
+
+error: could not compile bad_private_dyn_named.Y (1 error)
+rc=1

@@ -1,0 +1,7 @@
+#module mod_private_dyn
+~ a dynamic (not strict) module with a public and a private part: a strict importer may not use the private names (S0062)
+#public:
+define function area(r): { return square(r) * 3 }
+#private:
+define function square(x): { return x * x }
+let secret = 7

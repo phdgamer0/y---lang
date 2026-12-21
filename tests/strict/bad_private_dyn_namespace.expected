@@ -1,0 +1,16 @@
+error[S0062 private-name]: 'square' is private in the module "mod_private_dyn.Y"
+ --> bad_private_dyn_namespace.Y:5:28
+  |
+5 |    println(mod_private_dyn.square(2))
+  |                            ^^^^^^ private
+  = help: a name under `#private:` is for the module's own code: use a public name, or move 'square' above `#private:` in the module
+
+error[S0062 private-name]: 'secret' is private in the module "mod_private_dyn.Y"
+ --> bad_private_dyn_namespace.Y:6:28
+  |
+6 |    println(mod_private_dyn.secret)
+  |                            ^^^^^^ private
+  = help: a name under `#private:` is for the module's own code: use a public name, or move 'secret' above `#private:` in the module
+
+error: could not compile bad_private_dyn_namespace.Y (2 errors)
+rc=1

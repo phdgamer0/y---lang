@@ -441,13 +441,16 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		// `let a: int()` without a value: the declared type is enforced on assignment, so the first assignment may set it
 		const bool lockNow = let->isLocked && (let->value || hasDefault || !let->spec);
 		if (scopeDepth > 0) {
-			if (let->isConst || lockNow) {
+			const bool fromVar = !let->isConst && let->value && let->value->type == ExprType::VAR; // may hold a const object
+			if (let->isConst || lockNow || fromVar) {
 				emitByte(OpCode::OP_SET_FLAGS, let->line, let->col);
 				uint8_t flags = 0;
 				if (let->isConst)
 					flags |= 0x01;
 				if (lockNow)
 					flags |= 0x02;
+				if (fromVar)
+					flags |= 0x04;
 				chunk->write(flags, let->line, let->col);
 			}
 			addLocal(let->name);

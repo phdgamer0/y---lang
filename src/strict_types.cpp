@@ -722,6 +722,7 @@ TypeP StrictTc::pathNarrowed(GetExpr *g, TypeP declared) {
 // ------------------------------------------------------------------ imports and modules
 static std::map<std::string, StrictModuleSource> gModuleSources;
 static std::map<std::string, StrictBadModule> gBadModules;
+static std::map<std::string, std::set<std::string>> gDynPrivate; // `#private:` names of a `#module` file that is not strict (the importer may not use them: S0062)
 static std::map<std::string, std::shared_ptr<StrictModule>> gModulesByFile;
 std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, ImportStmt *at) {
 	auto it = modules.find(path);
@@ -747,6 +748,19 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	PragmaInfo pragma = scanPragma(ss.str());
 	if (!pragma.strict) {
 		if (path.size() > 4 && path.compare(path.size() - 4, 4, ".ymm") == 0) try { vmParseModuleOrThrow(path, ss.str()); } catch (LangError &) { gBadModules[path] = StrictBadModule{path, ss.str()}; } // the import raises a SyntaxError at run time (the native backend reproduces it)
+		if (pragma.module) { // the sections of a dynamic module are readable: remember its private names
+			auto saveLex2 = lexErrors;
+			lexErrors.clear();
+			try {
+				auto toks = tokenize(pragma.cleaned);
+				Parser dp(toks);
+				dp.checkFallOff = false;
+				dp.moduleFile = true;
+				while (!dp.isAtEnd()) dp.parseStmtRecovering();
+				if (!dp.privateNames.empty()) gDynPrivate[path] = dp.privateNames;
+			} catch (...) {}
+			lexErrors = saveLex2;
+		}
 		dynImport = true; // S19 rule: a file that is not strict is imported untyped; the VM checks every use at run time, the native backend refuses the program
 		return modules[path] = nullptr;
 	}
@@ -881,6 +895,19 @@ const StrictModuleSource *strictModuleSource(const std::string &path) {
 	return it == gModuleSources.end() ? nullptr : &it->second;
 }
 
+const std::set<std::string> *strictDynPrivate(const std::string &path) {
+	auto it = gDynPrivate.find(path);
+	return it == gDynPrivate.end() ? nullptr : &it->second;
+}
+
+bool StrictTc::privateDynName(const std::string &name, const std::string &lib, int line, int col) {
+	auto *p = strictDynPrivate(lib);
+	if (!p || !p->count(name)) return false;
+	err("private-name", "'" + name + "' is private in the module \"" + lib + "\"", line, col, name, "private")
+		.helps.push_back("a name under `#private:` is for the module's own code: use a public name, or move '" + name + "' above `#private:` in the module");
+	return true;
+}
+
 bool StrictTc::privateModuleName(const StrictModule &mod, const std::string &name, const std::string &lib, int line, int col) {
 	if (!mod.privateNames.count(name))
 		return false;
@@ -911,7 +938,20 @@ void StrictTc::checkImport(ImportStmt *s) {
 		auto mod = loadModule(lib, s);
 		if (!mod) {
 			for (auto &n : s->symbols)
+				if (n != "*") privateDynName(n, lib, s->line, s->col);
+			for (auto &n : s->symbols)
 				declare(n, VarInfo{VarInfo::Local, tInvalid()});
+			if (s->symbols.empty() && strictDynPrivate(lib)) { // `import "dm.ymm"`: the namespace is known so that `dm.secret` can be refused
+				size_t slash = lib.find_last_of("/\\");
+				std::string nm = slash == std::string::npos ? lib : lib.substr(slash + 1);
+				if (nm.size() > 4 && nm.compare(nm.size() - 4, 4, ".ymm") == 0) nm.resize(nm.size() - 4);
+				VarInfo vi;
+				vi.kind = VarInfo::Module;
+				vi.module = "file:" + lib;
+				vi.type = tModule(vi.module);
+				vi.isConst = true;
+				declare(nm, vi);
+			}
 			return;
 		}
 		if (s->symbols.empty()) { // `import "geometry.ymm"`: the namespace `geometry` (a constant of the block it is written in)

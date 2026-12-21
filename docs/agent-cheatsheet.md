@@ -210,11 +210,12 @@ define function main() -> None: {
 ## Limits and quirks
 
 * At most **256 locals plus temporaries in one function** (RangeError E0033): a 300-element list literal inside a function fails; build long tables with `append` in a loop or split them over several functions.
-* A strict program may not call itself `main()` at top level (E0008); strictify output and a hand-written file both must leave it out.
+* A strict program may not call itself `main()` at top level (E0008, with a hint; the dynamic mode gives the same error); `ymm strictify` blanks such a line, a hand-written file must leave it out. Global flags may come before a subcommand: `ymm --quiet strictify f.ymm`.
 * `#mode=strict` must come before any code (S0016); only comments may precede it; `ymm strictify --keep-lines` keeps line numbers when it adds the pragma.
 * Imported files (`import "f.ymm"`, `import a, B from "f.ymm"`, called as `f.a()`) must be strict too (S0030). Imported functions are const and an import is scoped to its block (owner rules, not re-run for this sheet).
 * `ymm file.ymm` prints `Program finished ...` to **stderr** unless `--quiet`; diagnostics have the form `error[S0017 type-mismatch]: msg` then `--> file:line:col`.
-* A `switch` case without `break`/`return` repeats forever (observed, not documented); `then do` is only a parser marker.
+* A `switch` case without `break`/`return` repeats forever: that is the design (book 7.9: the switch evaluates itself again until `break` or `return`; W0010 `switch-without-exit` warns about a body that cannot leave); `then do` is only a parser marker.
+* `k: int64`: `k % 5 === 0` is always false (`===` needs equal kinds, a plain literal is an `int`): compare with `int64(0)` or convert with `int(...)`.
 * Run-time type errors for typed variables come in several message formats; only some name the variable.
 * `str.join` does not exist. A generic container instance whose element is a `str` or `list` that the program changes in place after reading it back (`groups[k].append(x)`) runs on the VM; `ymm -t` refuses it and says why.
 * `let const` names are matched by name over the whole native program: a `let const r` of a list or str anywhere can refuse an unrelated `return r` (observed; `docs/collections-2.md`).

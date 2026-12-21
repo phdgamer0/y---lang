@@ -214,7 +214,7 @@ bool StrictTc::concStatic(MethodCallExpr *m, TypeP *out) {
 	else if (!quiet && !inImported && !m->args.empty()) { // W0049: items that are not a let const and hold more than numbers or strings are deep-copied once
 		Expr *it = m->args[0];
 		TypeP t = it->sty;
-		std::function<bool(TypeP)> plain = [&](TypeP e) { return !e || e->k == TK::Invalid || e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || e->k == TK::Str || e->k == TK::None; };
+		std::function<bool(TypeP)> plain = [&](TypeP e) { return !e || e->k == TK::Invalid || e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || e->k == TK::Str || e->k == TK::None || e->k == TK::Fixed || e->k == TK::BigInt; };
 		bool heavy = t && (t->k == TK::List || t->k == TK::Set || t->k == TK::Vector || t->k == TK::Dict) && std::any_of(t->args.begin(), t->args.end(), [&](TypeP a) { return !plain(a); });
 		VarInfo *vi = it->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(it)->name) : nullptr;
 		bool shared = it->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(it)->mode == CopyMode::REF;

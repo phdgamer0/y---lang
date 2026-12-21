@@ -1,0 +1,8 @@
+error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main() (`main` is called by itself when the program starts: remove this call)
+ --> bad_main_call_top.Y:5:1
+  |
+5 | main()
+  | ^^^^ found 'main'
+
+error: could not compile bad_main_call_top.Y (1 error)
+rc=1

@@ -12,6 +12,7 @@ struct ParamInfo {
 	bool hasDefault = false, variadic = false, kwargs = false, isRef = false, isConst = false;
 	Expr *defaultValue = nullptr;
 };
+const std::set<std::string> *strictDynPrivate(const std::string &path);
 struct StrictModule;
 struct GenericDecl;
 struct GenInst;
@@ -286,6 +287,7 @@ struct StrictTc {
 
 	// ---- modules
 	std::shared_ptr<StrictModule> loadModule(const std::string &path, ImportStmt *at);
+	bool privateDynName(const std::string &name, const std::string &lib, int line, int col); // the same for a module that is not strict
 	bool privateModuleName(const StrictModule &mod, const std::string &name, const std::string &lib, int line, int col); // reports a use of a `#private:` name
 };
 

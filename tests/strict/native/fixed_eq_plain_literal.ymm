@@ -1,0 +1,9 @@
+#mode=strict
+~ `===` needs equal kinds (docs/fixed-width-proto.md): an int64 is never `===` a plain int literal, on the VM and natively alike
+define function main() -> None: {
+   let const k: int64 = int64(10)
+   let const d: int64 = int64(5)
+   println(k % d === 0, k % d === int64(0), k === 10, 10 === k, k === int64(10))
+   let const p := 10
+   println(p % 5 === 0, int(k % d) === 0)
+}
