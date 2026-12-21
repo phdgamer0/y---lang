@@ -40,7 +40,7 @@ define function main(): {
    let inc = define lambda function(x): { return x + 1 }
    println(square(7), twice(square, 3), twice(inc, 10))
 
-   let pipeline = [inc, square, inc]
+   let const pipeline = [inc, square, inc]
    let v = 2
    for const step in pipeline do: { v = step(v) }
    println(v)

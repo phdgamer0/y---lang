@@ -2832,3 +2832,30 @@ tests/run.sh 377 passed 0 failed; tests/strict/run.sh 311 passed; tests/concurre
 
 ### Book places
 17.x `Thread.start` (native: OS thread; the VM keeps a task), 17.x `Task.each/map/fold` (scalar captures run in chunks; the fold identity rule, float accumulators), 17.12 "limits of this version" (the "Not yet" list: Thread.start, Task.each/map/fold exist since 1.1 / 1.3 / 1.4), 17.14 "reference, flags and errors" (E0076 `ThreadAffinityError`, the `YS_STEAL_MIN_US` variable), 17.15.x performance (per-object locks; spawn-heavy and mutex-bound programs, the new numbers; `--workers=1` advice is now only for programs that spawn very many tiny tasks or hammer one mutex), the FFI chapter (threads and pinned handles), appendix C (error types: `ThreadAffinityError`).
+
+## Fixes 16 (D189)
+
+Branch `fix/fixes16` from 6d813ac0. Build `/tmp/b_f16` (2 jobs).
+
+| # | cause | fix | test |
+|---|---|---|---|
+| 1 | `fill` emitted `T(v)`; `long long(7LL)` is not a valid functional cast (float worked by luck of the one-word type) | `static_cast<T>(v)` in `src/transpiler/strict_emit_containers.cpp`. Every other stack_array / bitset / ordered_map method was run with every element type: `bitset.from_uint64(x)` on a variable differed (VM library method changes the receiver, native makes a new value): now S0066 (constructor form only); `ordered_map.copy()` was a native method but missing on the VM class: added | `tests/strict/native/native_methods_all_types`, `tests/strict/bad_native_bitset_ctor` |
+| 2 | `@xs[1:3]` into a span: the VM copies the slice, no check | `bindArgs` (`src/strict_calls.cpp`): slice argument for a span parameter is S0071 `span-position` "a slice cannot be passed as a span" (with or without `@`) | `tests/strict/bad_native_span_slice` |
+| 3 | The native backend shares list elements as cells without the VM's const mark | checker marks `xs[i]` / `o.f` of list, dict or set type reached through a const source (`gConstShared`, `include/ylang/strict_types.hpp`); `Emitter::handle()` (every place a value is put where the VM shares it: list literal, `append`, `insert`, `l[i] =`, `d[k] =` through a cell twin) refuses such an expression, and a call whose callee returns one (`return xs[0]`, a const field, a const list parameter) also; the program goes to the old backend, which raises the same ConstError. D184 decision 2: a method returning a const field is now covered the same way | `tests/strict/ok_const_shared_elems`, `tests/strict/native/const_elem_copies` (a `let` copy stays native) |
+| 4 | after a native refusal `yrun.cpp` handed the old backend the AST the mono pass had rewritten in place (`Rows_list_int`), whose classes only exist in `monoProgram` | the old backend now takes `monoProgram` when the program has generics. The `OrderedMap_int_int` variant did not reproduce standalone (native: yes for every key expression tried; with a forced refusal it works) | `tests/strict/ok_generic_old_fallback` |
+| 5 | `datetime_from_micros` was a module function but not in the export table | `{"Time", "datetime_from_micros"}` in `src/std_ymm.cpp`, docs line | `stdlib_datetime_offset` (VM and native) |
+| 6 | the message named only the first thread that ever bound the declaration (two blocks with the same text share one declaration): "opened in thread 1" for a handle thread 6 opened | all opening threads are listed ("thread 1 and thread 6 ... pinned to them"). Numbering rule (documented in `ymm explain ThreadAffinityError` and docs/concurrency.md): every `Thread.start` and `spawn` counts, in start order | `tests/ffi/dyn_thread_affinity.expected` |
+| 7 | linter W0044: a collection iterated by `for const v in xs` was treated as escaping (written) | not escaping when every loop variable is const and the program defines no `__next__` / `__iter__` / `__traverse__`; strictify then makes the parameter const. New warnings appear for such programs, so `tools/strictify/strictify.ymm` (8 params) and the example `cached_functions_and_lambdas` got `const` | `tests/strictify/cases/const_param_for_loop` |
+| 8 | the 13th row: `ch04/generic_bound` (a strict generic program the native backend refuses and the old backend then ran with the rewritten AST: item 4). It is `pass` now. The rows left in ch04 are `const_rebind` and the new `const_follow` (dynamic programs: the old backend keeps a const mark when a const-bound name is rebound; D184 never touched the old backend) and `generic_float_slots` (documented: `b.items.append(4)` keeps the int on the VM, docs/generics.md "Floats in T slots") | no baseline binary of 75c2dc6e was built; the attribution rests on the refusal reason and on the row passing after item 4 | none |
+| 9 | modes 644 | `git update-index --chmod=+x` on both; `tests/strict/libs/run.sh` run | |
+
+Codes: none added.
+
+### Decided, owner to review
+1. Item 3 is a refusal (fallback to the old backend), not an S0026: a program that stores such an element and never changes it was correct on the VM and loses the native backend. Not covered (the VM raises, native does not): a const list *variable* put in a collection (`[ys]`, `append(ys)` with `const ys`), a const object put in a collection (`const x: T` pushed into `Stack[T]` is everywhere), a const string element, a return through a local. Marking those moved `generic_first` / `generic_nested` off the native backend, so they are left out.
+2. Span slice refused for any span parameter, `@` or not.
+3. `from_uint64` on a variable is S0066 instead of making the VM method return a value.
+4. `ymm strictify` const pass: W0044 now fires for a parameter that is only iterated by `for const`.
+
+### Book places
+4.x const (stored const elements, ConstError on the VM, old backend natively), 15.x native types (`fill` on int arrays now works; span slice S0071; `from_uint64` is constructor-only; `ordered_map.copy()`), ch15 strictify (`sf_dyn` result now has `const values`), 14.20 Time (`datetime_from_micros` exported), 14.13.11 / 17.15 ThreadAffinityError text ("thread 1 and thread 6 ... pinned to them", numbering rule).
