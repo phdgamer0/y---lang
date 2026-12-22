@@ -482,8 +482,11 @@ int Select::wait(int line, int col) {
 	lk.erase(std::unique(lk.begin(), lk.end()), lk.end());
 	struct All {
 		std::vector<ys::ObjLock *> &v;
-		explicit All(std::vector<ys::ObjLock *> &x) : v(x) { for (auto *l : v) l->lock(); }
-		~All() { for (size_t i = v.size(); i-- > 0;) v[i]->unlock(); }
+		bool held = false;
+		explicit All(std::vector<ys::ObjLock *> &x) : v(x) { take(); }
+		void take() { for (auto *l : v) l->lock(); held = true; }
+		void give() { for (size_t i = v.size(); i-- > 0;) v[i]->unlock(); held = false; }
+		~All() { if (held) give(); }
 	} all(lk);
 	const ys::ObjLocks ls{lk.data(), lk.size()};
 	auto ready = [&] {
@@ -492,13 +495,27 @@ int Select::wait(int line, int col) {
 			if (cases_[i].is_send ? cases_[i].ch->send_ready() : cases_[i].ch->recv_ready()) r.push_back(i);
 		return r;
 	};
-	auto go = [&](const std::vector<int> &r) {
-		int pick = r[r.size() > 1 ? rnd() % r.size() : 0];
-		cases_[pick].fire();
-		return pick;
+	// N10: a send case copies its value (`__copy__` runs) after the locks are given back, as the VM copies with nothing locked; a case that is no longer ready afterwards waits again
+	// (the copy is kept for it: a hook runs at most once per case and select, only for a case that was chosen)
+	auto go = [&](std::vector<int> r) -> int {
+		for (;;) {
+			int pick = r[r.size() > 1 ? rnd() % r.size() : 0];
+			SelCase &c = cases_[pick];
+			if (c.prep && !c.prepped) {
+				all.give();
+				try { c.prep(); } catch (...) { all.take(); throw; }
+				c.prepped = true;
+				all.take();
+				r = ready();
+				if (r.empty()) return -1;
+				continue;
+			}
+			c.fire();
+			return pick;
+		}
 	};
 	auto r = ready();
-	if (!r.empty()) return go(r);
+	if (!r.empty()) { int p = go(r); if (p >= 0) return p; }
 	if (has_else_) return n;
 	ys::WaitList sw;
 	struct Reg {
@@ -513,11 +530,13 @@ int Select::wait(int line, int col) {
 			double left = (double)(dl - ys::now_ns()) / 1e9;
 			if (left <= 0 || block_until(sw, ls, left, "select", line, col)) {
 				auto r2 = ready();
-				return r2.empty() ? n : go(r2);
+				if (r2.empty()) return n;
+				int p = go(r2);
+				return p >= 0 ? p : n;
 			}
 		} else block(sw, ls, "select", line, col);
 		r = ready();
-		if (!r.empty()) return go(r);
+		if (!r.empty()) { int p = go(r); if (p >= 0) return p; }
 	}
 }
 

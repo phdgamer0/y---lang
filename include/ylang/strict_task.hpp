@@ -430,6 +430,8 @@ struct SelCase {
 	bool is_send;
 	std::function<void()> fire; // runs when the case is chosen (the channel is ready)
 	std::shared_ptr<void> slot; // recv: the received value (std::optional<T>), send: the value to send (T)
+	std::function<void()> prep; // send of a kind that is copied on the way (N10): makes the copy, run with NO channel lock held (its `__copy__` hook may use any channel); empty: nothing to copy
+	bool prepped = false;
 };
 class Select {
 	std::vector<SelCase> cases_;
@@ -447,7 +449,10 @@ public:
 	template <class T> void send(const Channel<T> &c, T v) { // evaluated once; copied into the channel only when the case is chosen
 		auto slot = std::make_shared<T>(std::move(v));
 		Channel<T> ch = c;
-		cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(ys::xfer(*slot)); }, slot}); // N7: an object is copied now, when the case is chosen
+		if constexpr (ys::XNeed<T>::value) { // N7 / N10: the copy is made when the case is chosen, after the locks were given back (Select::wait), and the send moves it in
+			auto cp = std::make_shared<std::optional<T>>();
+			cases_.push_back({c.st(), true, [ch, cp]() mutable { ch.send_locked(std::move(**cp)); cp->reset(); }, slot, [slot, cp]() { *cp = ys::xfer(*slot); }});
+		} else cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(std::move(*slot)); }, slot});
 	}
 	template <class T> T value(size_t i) { return **static_cast<std::optional<T> *>(cases_[i].slot.get()); }
 	int wait(int line, int col); // the index of the case to run, or cases.size() for else / after
