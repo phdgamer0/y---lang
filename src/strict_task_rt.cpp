@@ -383,11 +383,22 @@ void report_detached(const std::string &name, const std::string &what) {
 	fprintf(stderr, "error in detached %s: %s\n", name.c_str(), what.c_str());
 }
 
+static thread_local int tl_thread_id = 0;       // the Thread.start thread this OS thread runs (every task of a thread runs on it); 0: none
+static thread_local std::string tl_thread_name; // ... and its name, for ThreadAffinityError
+static int thread_ident(std::string &name) {
+	name = tl_thread_id ? tl_thread_name : "main";
+	return tl_thread_id;
+}
 ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool thread) {
 	long id = owner->id;
 	std::string name = owner->name;
-	auto body = [fn = std::move(fn), id, name]() {
+	auto body = [fn = std::move(fn), id, name, thread]() {
 		set_id(id, name);
+		if (thread) {
+			tl_thread_id = (int)id;
+			tl_thread_name = name;
+		}
+		struct Clear { bool on; ~Clear() { if (on) { tl_thread_id = 0; tl_thread_name.clear(); } } } clear{thread};
 		fn();
 	};
 	return thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
@@ -637,6 +648,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });
 		ys::set_context_hooks(&kHooks);
 		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd};
+		ys::ffi_rt::thread_ident = thread_ident;
 		ys::set_quiesce_hook(on_quiesce);
 		const size_t sz = (size_t)1 << 30;
 #ifdef YS_CTX_FIBER

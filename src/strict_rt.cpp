@@ -1440,6 +1440,40 @@ std::optional<std::string> owned_opt(char *p, void *freeFn, const char *fn, int 
 	if (!p) return std::nullopt;
 	return owned_result(p, freeFn, fn, "", l, c);
 }
+std::atomic<bool> g_nested{false};
+int (*thread_ident)(std::string &name) = nullptr;
+static std::mutex g_openMu;
+static std::map<unsigned long long, std::map<int, std::string>> g_opened; // declaration -> the threads whose block bound it (0: outside any thread)
+static int identity(std::string &name) {
+	if (thread_ident) return thread_ident(name);
+	name = "main";
+	return 0;
+}
+void opened(unsigned long long decl) {
+	std::string nm;
+	int id = identity(nm);
+	std::lock_guard<std::mutex> lk(g_openMu);
+	g_opened[decl][id] = nm;
+	g_nested.store(true, std::memory_order_relaxed);
+}
+void opened_top(unsigned long long decl) {
+	std::lock_guard<std::mutex> lk(g_openMu);
+	g_opened[decl][0] = "main";
+}
+void check_thread_slow(unsigned long long decl, const char *fn, int l, int c) {
+	std::string nm;
+	int id = identity(nm);
+	std::string who;
+	{
+		std::lock_guard<std::mutex> lk(g_openMu);
+		auto it = g_opened.find(decl);
+		if (it == g_opened.end() || it->second.count(0) || it->second.count(id)) return;
+		for (auto &kv : it->second) who += (who.empty() ? "" : " and ") + kv.second;
+		if (it->second.size() == 1) who += "";
+		std::string msg = std::string("extern ") + fn + "() was opened in " + who + " and is pinned to " + (it->second.size() == 1 ? "it" : "them") + "; it was called from " + nm;
+		raise("ThreadAffinityError", msg, l, c);
+	}
+}
 void errno_pre() {
 #ifdef _WIN32
 	SetLastError(0);

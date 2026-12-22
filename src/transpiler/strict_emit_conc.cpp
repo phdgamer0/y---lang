@@ -478,7 +478,8 @@ void Emitter::ffiPrepare(const std::vector<Stmt *> &prog) {
 	}
 }
 
-void Emitter::ffiTop(LetStmt *l) {
+// `local`: the block stands inside a function (the code goes where the block is, and the binding is recorded for ThreadAffinityError); else it is the program start
+std::string Emitter::ffiBind(LetStmt *l, bool local) {
 	if (l->name.compare(0, 7, "__ffis_") == 0) unsup("an extern struct (the VM passes structs through libffi; native support is not built yet)", l->line, l->col);
 	auto *call = l->value && l->value->type == ExprType::CALL ? static_cast<CallExpr *>(l->value) : nullptr;
 	if (!call || call->args.size() != 2 || call->args[1]->type != ExprType::STRING) unsup("an extern declaration of this shape", l->line, l->col);
@@ -491,22 +492,27 @@ void Emitter::ffiTop(LetStmt *l) {
 	std::string libs;
 	for (auto &n : sig.libs) libs += (libs.empty() ? "" : ", ") + quote(n);
 	std::string where = std::to_string(l->line) + ", " + std::to_string(l->col);
+	std::string out, id = std::to_string(h);
+	const std::string pad = local ? "    " : "    ";
 	if (sig.symbol.empty()) { // an empty block: the library is all it loads
-		top += "    ys::ffi_rt::resolve({" + libs + "}, \"\", " + where + ");\n";
-		return;
+		return pad + "ys::ffi_rt::resolve({" + libs + "}, \"\", " + where + ");\n";
 	}
-	if (!ffiDeclared.insert(h).second) { // the same declaration again: resolved again (a missing symbol raises there too)
-		top += "    ys::ffi_rt::resolve({" + libs + "}, " + quote(sig.symbol) + ", " + where + ");\n";
-		return;
+	const bool first = ffiDeclared.insert(h).second;
+	if (first) {
+		std::string ps;
+		for (size_t i = 0; i < sig.params.size(); i++) ps += (i ? ", " : "") + ffiCType(sig.params[i].second);
+		protos += "static " + ffiCType(sig.ret) + " (*ffi_fp_" + id + ")(" + (ps.empty() ? "void" : ps) + ") = nullptr;\nstatic void *ffi_fr_" + id + " = nullptr;\n";
 	}
-	std::string ps;
-	for (size_t i = 0; i < sig.params.size(); i++) ps += (i ? ", " : "") + ffiCType(sig.params[i].second);
-	std::string id = std::to_string(h);
-	protos += "static " + ffiCType(sig.ret) + " (*ffi_fp_" + id + ")(" + (ps.empty() ? "void" : ps) + ") = nullptr;\nstatic void *ffi_fr_" + id + " = nullptr;\n";
-	top += "    ffi_fp_" + id + " = (decltype(ffi_fp_" + id + "))ys::ffi_rt::resolve({" + libs + "}, " + quote(sig.symbol) + ", " + where + ");\n";
-	if (sig.ret.k == ffi::K::OwnedStr)
-		top += "    ffi_fr_" + id + " = ys::ffi_rt::free_fn({" + libs + "}, " + quote(sig.freeName.empty() ? "free" : sig.freeName) + ", " + where + ");\n";
+	// the pointer is written once per run of the block, always with the same value: a block inside a function can run in several threads
+	const std::string store = local ? "__atomic_store_n((void **)&ffi_fp_" + id + ", (void *)ys::ffi_rt::resolve({" + libs + "}, " + quote(sig.symbol) + ", " + where + "), __ATOMIC_RELAXED);\n"
+												 : "ffi_fp_" + id + " = (decltype(ffi_fp_" + id + "))ys::ffi_rt::resolve({" + libs + "}, " + quote(sig.symbol) + ", " + where + ");\n";
+	out += pad + store;
+	if (first && sig.ret.k == ffi::K::OwnedStr)
+		out += pad + "ffi_fr_" + id + " = ys::ffi_rt::free_fn({" + libs + "}, " + quote(sig.freeName.empty() ? "free" : sig.freeName) + ", " + where + ");\n";
+	out += pad + (local ? "ys::ffi_rt::opened(" : "ys::ffi_rt::opened_top(") + id + "ULL);\n";
+	return out;
 }
+void Emitter::ffiTop(LetStmt *l) { top += ffiBind(l, false); }
 
 std::string Emitter::ffiBody(FuncStmt *f) {
 	ffi::Sig sig;
@@ -527,7 +533,8 @@ std::string Emitter::ffiBody(FuncStmt *f) {
 		args += (i ? ", " : "") + a;
 	}
 	std::string call = "ffi_fp_" + id + "(" + args + ")";
-	std::string pre = sig.errnoMark ? "    ys::ffi_rt::errno_pre();\n" : "", post = sig.errnoMark ? "    ys::ffi_rt::errno_post();\n" : "";
+	const std::string chk = "    ys::ffi_rt::check_thread(" + id + "ULL, " + fn + ", " + where + ");\n"; // ThreadAffinityError (a block that ran in a Thread.start thread); one relaxed load when no such block ran
+	std::string pre = chk + (sig.errnoMark ? "    ys::ffi_rt::errno_pre();\n" : ""), post = sig.errnoMark ? "    ys::ffi_rt::errno_post();\n" : "";
 	const ffi::Type &r = sig.ret;
 	if (r.k == ffi::K::Void) return pre + "    " + call + ";\n" + post;
 	std::string out = pre + "    auto _r = " + call + ";\n" + post;
