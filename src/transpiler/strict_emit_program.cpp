@@ -1204,7 +1204,7 @@ void Emitter::hoistNested(const std::vector<Stmt *> &program, std::vector<FuncSt
 				visitStmts(after, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL) okCalls.insert(x); });
 				int total = 0, ok = 0;
 				for (FuncStmt *r : roots) visitStmts(r->body, [](Stmt *) {}, [&](Expr *x) {
-					if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n->name) unsup("a nested function used as a value", x->line, x->col);
+					if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n->name && n->ffiKey.empty()) unsup("a nested function used as a value", x->line, x->col); // (an extern function is a plain C pointer call: it may be passed around)
 					if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->res && static_cast<CallExpr *>(x)->res->decl == n) { total++; if (okCalls.count(x)) ok++; }
 				});
 				if (total != ok) unsup("call of a nested function outside its function or before its definition (the VM raises NameError)", n->line, n->col);

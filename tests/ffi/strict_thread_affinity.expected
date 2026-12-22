@@ -1,0 +1,9 @@
+1.0
+main: extern cos() was opened in thread 1 and is pinned to it; it was called from main
+also an FFIError
+0.0
+2.0
+3.0
+1.0
+other thread: extern cos() was opened in thread 1 and thread 4 and is pinned to them; it was called from thread 5
+Program finished successfully in X seconds with code 0

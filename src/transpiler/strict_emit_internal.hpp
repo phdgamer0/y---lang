@@ -908,6 +908,7 @@ public:
 	std::set<uint64_t> ffiDeclared;
 	void ffiPrepare(const std::vector<Stmt *> &prog);
 	void ffiTop(LetStmt *l);
+	std::string ffiBind(LetStmt *l, bool local);
 	std::string ffiBody(FuncStmt *f);
 };
 

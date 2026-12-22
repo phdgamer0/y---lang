@@ -32,7 +32,9 @@
 #include "ylang/parser.hpp"
 #include "ylang/vm.hpp"
 #include <chrono>
+#include <condition_variable>
 #include <deque>
+#include <mutex>
 #include <exception>
 #include <map>
 #include <random>
@@ -41,6 +43,7 @@
 #ifndef _WIN32
 #include <poll.h>
 #include <stdio.h>
+#include <unistd.h>
 #endif
 #ifdef _WIN32
 #include <windows.h>
@@ -2475,8 +2478,13 @@ void registerConcurrency(Env &env) {
 // ---- I/O that yields (docs/concurrency.md "I/O"): the caller is about to do a blocking read or write on `fd`; when other tasks exist this one
 // parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task, in
 // --deterministic mode and on Windows this returns immediately (the call just blocks, as before).
+ConcNativeHooks g_concNative{nullptr, nullptr};
 void concWaitFd(int fd, bool forWrite, int line, int col) {
 #ifndef _WIN32
+	if (g_concNative.can_yield && g_concNative.can_yield()) {
+		g_concNative.wait_fd(fd, forWrite, -1, line, col);
+		return;
+	}
 	if (!g_concActive)
 		return;
 	Sched &s = S();
@@ -2498,6 +2506,8 @@ void concWaitFd(int fd, bool forWrite, int line, int col) {
 // true when concWaitFd / concWaitFdFor would really park the calling task: inside a task, with another task alive, on POSIX, not under --deterministic
 bool concCanYield() {
 #ifndef _WIN32
+	if (g_concNative.can_yield && g_concNative.can_yield())
+		return true;
 	if (!g_concActive)
 		return false;
 	Sched &s = S();
@@ -2513,6 +2523,8 @@ int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col) {
 #ifndef _WIN32
 	if (!concCanYield())
 		return -1;
+	if (g_concNative.can_yield && g_concNative.can_yield())
+		return g_concNative.wait_fd(fd, forWrite, timeout, line, col);
 	checkCancel(line);
 	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
 	if (poll(&p, 1, 0) != 0)
@@ -2532,6 +2544,152 @@ int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col) {
 #else
 	(void)fd; (void)forWrite; (void)timeout; (void)line; (void)col;
 	return -1;
+#endif
+}
+// ---- blocking file operations on helper threads (docs/concurrency.md "Concurrency 1.5"): up to 4 threads, started when a job finds none idle, never joined (they sleep on the queue until the process ends)
+#ifndef _WIN32
+namespace {
+struct OffJob {
+	std::function<void()> fn;
+	std::exception_ptr err;
+	std::mutex m;
+	std::condition_variable cv;
+	bool done = false;
+	int rd = -1, wr = -1;
+};
+struct OffPool {
+	std::mutex m;
+	std::condition_variable cv;
+	std::deque<std::shared_ptr<OffJob>> q;
+	int threads = 0, idle = 0;
+};
+OffPool &offPool() {
+	static OffPool *p = new OffPool; // leaked on purpose: the helper threads outlive static destruction
+	return *p;
+}
+void offWorker() {
+	OffPool &P = offPool();
+	for (;;) {
+		std::shared_ptr<OffJob> j;
+		{
+			std::unique_lock<std::mutex> lk(P.m);
+			P.idle++;
+			P.cv.wait(lk, [&] { return !P.q.empty(); });
+			P.idle--;
+			j = P.q.front();
+			P.q.pop_front();
+		}
+		try {
+			j->fn();
+		} catch (...) {
+			j->err = std::current_exception();
+		}
+		char b = 'x'; // the byte first: once `done` is set the caller may close the pipe (and the descriptor numbers are reused)
+		ssize_t r = ::write(j->wr, &b, 1);
+		(void)r;
+		{
+			std::lock_guard<std::mutex> lk(j->m);
+			j->done = true;
+			j->cv.notify_all(); // under the lock: the caller that sees `done` (it takes the same lock) may destroy the job at once
+		}
+	}
+}
+} // namespace
+#endif
+void concOffload(const std::function<void()> &fn, int line, int col) {
+#ifndef _WIN32
+	if (!concCanYield()) {
+		fn();
+		return;
+	}
+	int fds[2];
+	if (::pipe(fds) != 0) {
+		fn();
+		return;
+	}
+	auto j = std::make_shared<OffJob>();
+	j->fn = fn;
+	j->rd = fds[0];
+	j->wr = fds[1];
+	{
+		OffPool &P = offPool();
+		std::lock_guard<std::mutex> lk(P.m);
+		P.q.push_back(j);
+		if (P.idle < (int)P.q.size() && P.threads < 4) {
+			P.threads++;
+			std::thread(offWorker).detach();
+		}
+		P.cv.notify_one();
+	}
+	auto finish = [&] {
+		std::unique_lock<std::mutex> lk(j->m);
+		j->cv.wait(lk, [&] { return j->done; });
+	};
+	try {
+		for (;;) {
+			{
+				std::lock_guard<std::mutex> lk(j->m);
+				if (j->done)
+					break;
+			}
+			if (concWaitFdFor(j->rd, false, -1, line, col) < 0)
+				break;
+		}
+	} catch (...) {
+		finish(); // the helper still uses the caller's data: wait for it, then raise the cancel
+		::close(fds[0]);
+		::close(fds[1]);
+		throw;
+	}
+	finish();
+	::close(fds[0]);
+	::close(fds[1]);
+	if (j->err)
+		std::rethrow_exception(j->err);
+#else
+	(void)line; (void)col;
+	fn();
+#endif
+}
+void concFileWait(FileObject *f, int line, int col) {
+#ifndef _WIN32
+	if (!f->busy.load() || !concCanYield())
+		return;
+	static int idle[2] = {-1, -1}; // a descriptor that is never ready: waiting on it with a timeout is a task sleep that works in the VM and in native tasks
+	if (idle[0] < 0 && ::pipe(idle) != 0)
+		idle[0] = idle[1] = -1;
+	while (f->busy.load()) {
+		if (idle[0] < 0 || concWaitFdFor(idle[0], false, 0.001, line, col) < 0)
+			break;
+	}
+#else
+	(void)f; (void)line; (void)col;
+#endif
+}
+void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth) {
+#ifndef _WIN32
+	if (!concCanYield()) {
+		fn();
+		return;
+	}
+	concFileWait(f, line, col);
+	bool exp = false;
+	if (!f->busy.compare_exchange_strong(exp, true)) { // (not reached with one worker) cannot wait: run it here
+		fn();
+		return;
+	}
+	struct Free {
+		FileObject *f;
+		~Free() { f->busy.store(false); }
+	} fr{f};
+	if (!worth) {
+		fn();
+		return;
+	}
+	concOffload(fn, line, col);
+#else
+	(void)line; (void)col;
+	fn();
 #endif
 }
 // bytes of stdin already read into the C library's buffer (a line the descriptor will not announce again); 0 when unknown

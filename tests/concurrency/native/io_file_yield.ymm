@@ -1,0 +1,56 @@
+#mode=strict
+~ file I/O inside tasks does not stall the other tasks: a big write / read runs on a helper thread while the task is parked (docs/concurrency.md, Concurrency 1.5)
+import FileStream
+import Os
+
+define function ticker(@ticks: Atomic[int], @stop: Atomic[bool]) -> None: {
+   while not stop.load() do: { sleep(0.002) ticks.add(1) }
+}
+
+define function writer(const path: str, const blocks: int, @out: Channel[int]) -> None: {
+   let const f := FileStream.open(path, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.APPEND)
+   let block := "0123456789abcdef"
+   block.repeat(8192)
+   for const i in 0..blocks do: { f.write(block) }
+   f.flush()
+   f.close()
+   out.send(length(block) * blocks)
+}
+
+define function main() -> None: {
+   let const path := "c15_file_yield.tmp"
+   Os.Remove(path, true)
+   let ticks := Atomic[int](0)
+   let stop := Atomic[bool](false)
+   let out := Channel[int](4)
+   let tk := spawn<<@ticks, @stop>>: { ticker(ticks, stop) }
+   let const before := ticks.load()
+   let w1 := spawn<<path, @out>>: { writer(path, 200, out) }
+   let w2 := spawn<<path, @out>>: { writer(path, 200, out) }
+   let const total := out.recv() + out.recv()
+   w1.join()
+   w2.join()
+   let const after := ticks.load()
+   println("ticked while writing:", after - before >= 3)
+   println("written:", total, "size:", Os.FileSize(path))
+   let rd := spawn<<path>>: {
+      let const r := FileStream.open(path, FileStream.Direction.READ)
+      let const text: str = r.read()
+      r.close()
+      return length(text)
+   }
+   let const b2 := ticks.load()
+   println("read back:", rd.join())
+   println("ticked while reading:", ticks.load() - b2 >= 1)
+   let cl := spawn<<path>>: {
+      let const r := FileStream.open(path, FileStream.Direction.READ)
+      r.close()
+      try: { r.read() } catch FileClosedError as e do: { return e.message }
+      return "no error"
+   }
+   println(cl.join())
+   stop.store(true)
+   tk.join()
+   Os.Remove(path)
+   println("done")
+}

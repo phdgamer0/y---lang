@@ -174,7 +174,7 @@ Errors a program would get as `TransferError` and the checker can prove from sta
 ## I/O
 
 `input()` and `FileStream` `read_line` on a pipe or a terminal wait for data without blocking the other tasks (POSIX `poll` on the one worker; when no task is ready the
-worker polls its descriptors with the next timer as the timeout). Regular files stay blocking reads (they do not wait for a peer). Sockets: the `Socket` library waits through `concWaitFdFor` (section "Concurrency 1.3"). Not covered: other `FileStream` reads
+worker polls its descriptors with the next timer as the timeout). Regular files: see "Concurrency 1.5" (a helper thread does the operation while the task is parked). Sockets: the `Socket` library waits through `concWaitFdFor` (section "Concurrency 1.3"). Not covered: other `FileStream` reads
 on pipes, writes that block on a full pipe, Windows (the call blocks, as before), `--deterministic` (the call blocks: the virtual clock
 cannot wait for an outside event). The same functions are the hook for libraries: `concWaitFd(fd, forWrite, line, col)` and, with a deadline, `concWaitFdFor(fd, forWrite, timeout, line, col)` in `ylang/conc.hpp`.
 
@@ -199,7 +199,7 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 ## Not yet
 
 * Native builds: a file that is not `#mode=strict`, and any file on a platform without native tasks (Windows today), is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`, `RwLock[...]`: "VM-only"). Strict files: see "Native tasks" for what is native and what is still refused.
-* I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
+* I/O that is not in the list above blocks every task (writes that block on a full pipe, `FileStream` reads of a pipe other than `read_line`). Regular-file operations park the task since 1.5.
 * More than one worker in the VM (`--workers N` is accepted and the VM still runs one worker, see "Concurrency 1.3"); Windows native tasks (fibers: written in 1.3, untested until CI is green). Native programs have several workers, see "Native workers".
 
 ## Native tasks
@@ -298,7 +298,7 @@ spawn detached<<@log>>: { log.send("hi") }      ~ a body with a capture list, li
 `--deterministic`) the call parks the task until the descriptor is ready or the time passes (1 ready, 0 timed out) and the other tasks run; a cancel or a `cancel_after` deadline of the task is
 raised from the call (`CancelledError` / `DeadlineError`); outside a task, with no other task, on Windows and under `--deterministic` it returns -1 ("not handled": the library waits by itself, as before).
 The `Socket` library (repository `y-lib-httplib`, `docs/socket.json`) uses it for every waiting call (`accept`, `connect`, `recv`, `read`, `read_line`, `send`, `write`, `wait_readable`, `select`, the TLS
-handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helper thread while the task waits on a pipe. Native builds (`ymm -t`) call libraries through the VM bridge, which has no tasks: a library call blocks there.
+handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helper thread while the task waits on a pipe. Native builds (`ymm -t`) call libraries through the VM bridge; since 1.5 the hook works for a native task too (see "Concurrency 1.5").
 `SocketError` (E-code -3300500, a subclass of `IOError`, `ymm explain SocketError`) carries the system's errno in `e.code`.
 
 ### Other changes
@@ -327,3 +327,28 @@ handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helpe
 
 * **The VM stays on one worker**, `--workers N` is accepted and ignored (owner ruling: the default stays one worker at today's speed). Not started: the atomic reference counts behind the flag (a second thread turns every `std::shared_ptr` count atomic, 15 to 42 % on object code), and the open rows of "Read paths and hidden mutation" (function memo caches, `OverloadObject::signatureCache`, `Chunk` inline caches and quickening, `DictObject::refreshModule`, the collector's lists, `InstanceObject::fields`), the interpreter's global state (one `Interpreter`, the module loader, the C stack depth counters, `concSchedulerState`) and the VM stack per worker. It is a design task of its own; nothing in this session tried to land a subset, because a subset that runs two VM threads is not safe without all of it.
 * Worker performance, what is still above 1 worker: `pipeline` 0.90x and `spawn_only` 0.91x (every channel / spawn operation still takes the one scheduler lock when several workers run; an uncontended lock costs about 40 ns per operation), `mutex_contention` 0.5x. Per-object locks and a same-worker channel fast path were not built: they need a scheme that is safe against a wake from another worker (`block_on` drops the global lock at the switch) and the measurement shows the lock is not what the placement change left behind. FFI handle pinning stays trivially true.
+
+## Concurrency 1.5
+
+### File I/O parks the task (VM and native)
+
+`FileStream` operations on a regular file (`read`, `read_lines`, `read_line` when the line is not buffered, `read_bytes`, `read_raw`, `write` of 16 KiB or more or with `replace`, `write_bytes` of 16 KiB or more, `flush`, `truncate`, `clear`, `close`, `for line in f`), `FileStream` `copy_to`, `Os.Copy` and `Hash.sha256_file` / `md5_file`
+run on one of up to four helper threads while the calling task is parked; the other tasks keep running (a task that writes 100 MB does not stop a ticking task). The helper touches only the stream and plain buffers, never a y-- value. Short operations (a small write into the stream buffer, a line already buffered) run in the task as before: the helper costs about 20 microseconds.
+* Outside a task, with no other task alive, under `--deterministic` and on Windows the operation just runs (blocking, as before). Order, results and errors are the same: an exception of the operation is rethrown in the task.
+* One operation at a time per stream: a second task that uses the same handle waits (polling every millisecond) until the first is done; two handles of one file are independent (like two threads).
+* A cancel or a deadline that arrives while the operation runs is raised when the operation has ended (the helper holds the task's buffers).
+* **`Direction.APPEND` handles are opened with `O_APPEND`** now (`std::ios::app`): two handles that append to one file from two tasks never overwrite each other (before, a seek to the end followed by the write was not atomic, which cannot show while one thread does everything).
+* Native programs: the same code (a native program calls `FileStream` through the VM bridge). The hook that makes it work is below.
+
+### Library calls park a native task
+
+`concCanYield()`, `concWaitFd()` and `concWaitFdFor()` (`ylang/conc.hpp`) also work when the caller is a native task: `src/strict_task_rt.cpp` registers `g_concNative` (`ylang/conc_hook.hpp`) and the wait is `ys::wait_fd_for` (epoll, `poll` on macOS) with the task parked; the timeout is a timer entry of the same task. `Socket` calls (`accept`, `connect`, `read`, `read_line`, `write`, `wait_readable`, ...) therefore park a native task exactly as they park a VM task, and the file layer above works in native programs.
+Test: `tests/concurrency/socket_native.sh` (an echo server task, four client tasks and a ticker; builds the Socket library against this tree). **Still one worker** for such a program: the bridge (`ys::V`, `call_func`, `call_mod`, the VM's interpreter and its caches) is not safe for two workers, and the emitter marks every program that uses it `mt-unsafe` (`docs/concurrency-workers.md` section 16 says what lifting that needs).
+A library object cannot be held by a native task (a task holds int, float, bool, str and lists of them): each task opens its own socket, and a library property (`addr.port`) is not native yet (use a method that returns text).
+
+### `extern` inside a function, natively
+A native program may declare `extern` blocks inside functions. The block binds when it runs; a function declared by it may be passed as a value (a lambda or a `function[...]` variable). `ThreadAffinityError` is raised natively with the VM's message (`tests/ffi/strict_thread_affinity`). See `docs/ffi.md`.
+
+### Tasks of a `Thread.start` thread can be stolen
+The tasks a `Thread.start` OS thread spawns (and `Task.each/map/fold` inside it) are no longer pinned to the thread: pool workers steal them like any other task (24 CPU-bound children of one thread: 2.5x on 12 workers, before 1.0x). A program that calls C (`extern`) keeps them on the thread (its handles are pinned there and its pool is one worker anyway).
+

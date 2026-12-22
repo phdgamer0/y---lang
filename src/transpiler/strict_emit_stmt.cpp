@@ -34,6 +34,10 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 		switch (s->type) {
 		case StmtType::LET: {
 			std::string b;
+			if (static_cast<LetStmt *>(s)->name.compare(0, 7, "__ffib_") == 0 || static_cast<LetStmt *>(s)->name.compare(0, 7, "__ffis_") == 0) { // an `extern` block inside a function: binds when it runs
+				out += ffiBind(static_cast<LetStmt *>(s), true);
+				return;
+			}
 			letStmt(static_cast<LetStmt *>(s), b, false);
 			out += b;
 			return;

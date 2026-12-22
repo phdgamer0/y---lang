@@ -84,7 +84,7 @@ interpreter` and aborts the process.
 
 `Thread.start` threads and FFI (docs/concurrency.md). Native programs: the tasks of a program that calls C run on one worker (a library is not known to be thread safe), a `Thread.start` thread is an OS thread of its own, so a blocking C call in it does not stop the rest.
 In the VM, an `extern` block that runs inside a `Thread.start` thread (or inside a task that thread spawned) *opens its library there*: the functions it declares are pinned to that thread, and a call from any other thread raises `ThreadAffinityError` (a child of `FFIError`: `catch FFIError` sees it, `ymm explain ThreadAffinityError`).
-A declaration that was also bound outside a thread (a top-level block, the main program) is not pinned. Two threads that run the same function each open their own copy. Natively the check cannot fire: `extern` blocks are top level and are bound at program start (a block inside a function is refused by the native backend), so no native handle belongs to a thread.
+A declaration that was also bound outside a thread (a top-level block, the main program) is not pinned. Two threads that run the same function each open their own copy. Natively the same rule holds (since 1.5): a block inside a function binds when it runs, in the thread that runs it, and a call from another thread raises the same `ThreadAffinityError` with the same text (the thread names are `thread N` / `task N` in start order, as in the VM). A top-level block binds at program start on the main thread and is free everywhere. A function an `extern` block declares may be passed as a value natively (a nested function normally may not).
 `tests/ffi/dyn_thread_affinity`.
 
 ### errno
@@ -125,7 +125,7 @@ found by `find_library` (`vcpkg install libffi:x64-windows` with the toolchain f
 ## Native backend (`ymm -t`)
 
 A strict program that uses scalars, `bool`, `str`, `str | None`, `owned_str`, `ptr` and `@scalar` out-parameters is built natively: each function is a direct call through a
-function pointer that `dlsym` finds when the program starts (the same `ImportError`, at the same point), and the `Ffi` module is the VM's own code. Not yet native (the
+function pointer that `dlsym` finds when the program starts (the same `ImportError`, at the same point; a block inside a function resolves when it runs), and the `Ffi` module is the VM's own code. Not yet native (the
 transpiler refuses with the reason; `ymm file.ymm` runs it in the VM): structs, callbacks, `bytes`, lists, varargs, `ptr | None`. `--ffi=link` (link-time binding) is not built.
 
 ## Generating declarations: y-ffi-gen

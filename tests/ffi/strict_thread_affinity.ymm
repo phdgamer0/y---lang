@@ -1,0 +1,36 @@
+#mode=strict
+~ An `extern` block inside a function binds its functions to the Thread.start thread that ran it; the VM and the native program print the same (ThreadAffinityError, E0076).
+import Ffi
+
+extern "m": {
+   define function floor(x: float64) -> float64
+}
+
+let slot: function[(float64) -> float64] = floor
+
+define function open_lib() -> float64: {
+   extern "m": {
+      define function cos(x: float64) -> float64
+   }
+   slot = cos
+   return cos(0.0)
+}
+define function use_here() -> float64: {
+   extern "m": {
+      define function sin(x: float64) -> float64
+   }
+   return sin(0.0)
+}
+define function call_floor() -> float64: { return floor(2.5) }
+define function child_calls() -> float64: { return slot(0.0) }
+
+define function main() -> None: {
+   println(Thread.start(open_lib).join())
+   try: { println(slot(0.0)) } catch ThreadAffinityError as e do: { println("main:", e.message) }
+   try: { println(slot(0.0)) } catch FFIError as _e do: { println("also an FFIError") }
+   println(Thread.start(use_here).join())
+   println(Thread.start(call_floor).join())
+   println(floor(3.5))
+   println(Thread.start(open_lib).join())
+   try: { println(Thread.start(child_calls).join()) } catch ThreadAffinityError as e do: { println("other thread:", e.message) }
+}

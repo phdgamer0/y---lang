@@ -161,6 +161,7 @@ struct Task {
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
 	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
 	bool timed_out = false; // block_on_until: the timer fired before a wake
+	bool io_timed = false;  // wait_fd_for: the IOWAIT also has a timer entry (tkey) that whoever claims the task must remove
 	bool deadline_hit = false, has_dl = false; // cancel_after: the deadline fired (the cancellation is a DeadlineError) / a deadline timer is pending
 	int8_t prio = 1, base = 1;                 // 0 low, 1 normal, 2 high: the level now (after inheritance) and the task's own
 	std::pair<int64_t, uint64_t> dkey{0, 0};
@@ -257,6 +258,7 @@ struct Shared {
 	int nworkers_cfg = 1, nworkers = 1;
 	std::vector<Sched *> workers; // [0] is the main worker, then the pool, then the live Thread.start workers (changed under the scheduler lock); the pool is kept between runs
 	size_t rr = 0;
+	bool pin_children = false;    // tasks a Thread.start thread spawns stay on the thread (a program that calls C: its FFI handles must not move); otherwise pool workers steal them
 	bool threads_cfg = false;     // the program uses Thread.start: it gets OS threads (and the scheduler lock is on whatever the worker count)
 	std::vector<Sched *> solo_free; // finished Thread.start workers, reused (their stack pools stay)
 	std::atomic<int> solos{0};      // Thread.start workers whose thread has not finished
@@ -264,6 +266,7 @@ struct Shared {
 	// an unstarted task could be old enough to steal (steal age), and kick_idle() starts them earlier when it finds such a task at a preemption turn.
 	bool pool_pending = false, wd_armed = false, wd_stop = false;
 	int64_t first_start = 0;  // lazy: when the first task other than the root started (coarse clock)
+	bool flip_now = false;    // lazy: a preemption turn found an unstarted task a steal age old: the loop starts the pool BEFORE it picks, so that task is still unstarted (stealable) when the pool exists
 	bool flip_wanted = false; // lazy: a task that ended was long enough (svc_ns): the loop starts the pool when more than one task waits
 	bool lazy = false; // pool_pending and the scheduler lock still off: worker 0 alone runs everything until kick_idle() finds a task worth another worker; only then g_mt turns on (flip_to_mt)
 	std::vector<std::thread> pool_thr;
@@ -595,6 +598,7 @@ void finish_wake(Task *t, State was) {
 		epoll_ctl(h->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
 #endif
 		h->io_waiters--;
+		if (t->io_timed) h->timers.erase(t->tkey);
 	}
 	make_ready(t);
 }
@@ -698,6 +702,15 @@ void fire_timers() {
 		State was;
 		if (!claim(t, was)) continue; // a wake or a cancel got it first (its winner erased the entry, or does as soon as it has the lock)
 		if (t->wq) wl_unlink(t); // block_on_until on a scheduler-lock list: the timer wins
+		if (was == IOWAIT) { // wait_fd_for ran out of time: the descriptor is no longer watched
+#ifdef YS_IO_POLL
+			W->iow.erase(std::remove(W->iow.begin(), W->iow.end(), t), W->iow.end());
+#else
+			epoll_ctl(W->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+#endif
+			W->io_waiters--;
+			t->io_events = 0;
+		}
 		t->timed_out = true;
 		make_ready(t);            // (an ObjLock list entry is removed by the task itself when it resumes)
 	}
@@ -761,6 +774,7 @@ void poll_io(int timeout_ms, bool drop = false) { // drop: see the poll(2) varia
 		if (!claim(t, was)) continue; // woken (cancelled) while the lock was off
 		t->io_events = evs[i].events;
 		W->io_waiters--;
+		if (t->io_timed) W->timers.erase(t->tkey);
 		make_ready(t);
 	}
 }
@@ -1118,6 +1132,7 @@ void loop() {
 		} else if ((++w->iter & 31) == 0 && (!tm_empty() || w->io_waiters)) {
 			poll_now();
 		}
+		if (G.lazy && G.flip_now) { G.flip_now = false; start_pool_threads(); } // two long tasks: the second one is still unstarted here (picking first would run it on this worker)
 		if (!t) t = pick();
 		t->state = RUNNING;
 		t->yielded = false;
@@ -1138,7 +1153,7 @@ void loop() {
 		if (!t->limit) SwitchToFiber(t->ctx.fib); // a fresh fiber only learns its stack bounds by running: fiber_entry measures them and switches straight back
 #endif
 		g_stack_limit = t->limit;
-		g_budget = G.budget;
+		g_budget = (G.lazy && G.budget > 100000 ? 100000 : G.budget);
 		if (g_hooks) g_hooks->enter(t->user);
 		do_switch(w->ctx, t->ctx);
 		g_vdepth = 0;
@@ -1354,9 +1369,12 @@ static bool block_ols_core(WaitList &wl, const ObjLocks &ls, bool timed, int64_t
 void block_on_ols(WaitList &wl, const ObjLocks &ls) { block_ols_core(wl, ls, false, 0); }
 bool block_on_until_ols(WaitList &wl, const ObjLocks &ls, int64_t deadline_ns) { return block_ols_core(wl, ls, true, deadline_ns); }
 
-uint32_t wait_fd(int fd, uint32_t events) {
+uint32_t wait_fd(int fd, uint32_t events) { return wait_fd_for(fd, events, -1); }
+// timeout_ns < 0: no limit. Returns the ready events, 0 when the time ran out.
+uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 	Task *t = need_task("wait_fd");
 	check_cancel();
+	t->timed_out = false;
 	Lk lk;
 #ifdef YS_IO_POLL
 	t->io_events = events;
@@ -1370,21 +1388,27 @@ uint32_t wait_fd(int fd, uint32_t events) {
 		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(errno));
 #endif
 	t->io_fd = fd;
+	if (timeout_ns >= 0) {
+		t->tkey = {now_ns() + timeout_ns, W->timer_seq++};
+		W->timers[t->tkey] = t;
+		t->io_timed = true;
+	}
 	t->state = IOWAIT;
 	W->io_waiters++;
 	park();
-	return t->io_events;
+	t->io_timed = false;
+	return t->timed_out ? 0 : t->io_events;
 }
 
 void tick_slow() {
-	g_budget = G.budget;
+	g_budget = (G.lazy && G.budget > 100000 ? 100000 : G.budget);
 	Task *t = W->cur;
 	if (!t) return;
 	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
 	{
 		Lk lk;
 		if (g_mt) kick_idle();
-		else if (G.lazy && !G.flip_wanted && lazy_wants_pool()) G.flip_wanted = true; // the loop starts the pool at the yield below
+		else if (G.lazy && !G.flip_now && lazy_wants_pool()) G.flip_now = G.flip_wanted = true; // the loop starts the pool at the yield below
 		if (runq_empty() && tm_empty() && W->io_waiters == 0) return; // alone on this worker: nothing else could run here
 	}
 	yield();
@@ -1393,8 +1417,8 @@ void tick_slow() {
 static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned);
 Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
-	// the child starts on its parent's worker (spawn + join stays local); an idle worker steals what waits unstarted for a while (steal()); a task of a Thread.start thread stays on it
-	return Handle(spawn_to(W, std::move(fn), prio, W->solo));
+	// the child starts on its parent's worker (spawn + join stays local); an idle worker steals what waits unstarted for a while (steal()); a task of a Thread.start thread is stolen like any other (unless set_pin_children: a program that calls C)
+	return Handle(spawn_to(W, std::move(fn), prio, W->solo && G.pin_children));
 }
 static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned) {
 	Lk lk; // placement, the pool's chunk table, the live lists and the run queues
@@ -1501,7 +1525,7 @@ void worker_thread(Sched *w) {
 void start_pool_threads() { // the scheduler lock is held; workers [1, nworkers) are the pool
 	G.pool_pending = false;
 	if (G.lazy) { // worker 0, between two tasks: no task is running, so nothing can be inside a scope that took no lock except the parked ones (park() fixes those when they resume)
-		G.lazy = G.flip_wanted = false;
+		G.lazy = G.flip_wanted = G.flip_now = false;
 		g_mt = true;
 		lock_mu();
 		const int64_t b = coarse_now() - steal_age_ns(); // the tasks that wait unstarted are old enough to be taken at once: the tasks that ended showed that they are worth it
@@ -1526,6 +1550,7 @@ void arm_watchdog() { // the scheduler lock is held
 } // namespace
 void set_thread_init_hook(void (*h)()) { g_thread_init = h; }
 void set_threads(bool on) { G.threads_cfg = on; }
+void set_pin_children(bool on) { G.pin_children = on; }
 
 // ---- Thread.start: an OS thread of its own ---------------------------------------------------------------------------------
 // One Sched per thread, not in the pool: its thread runs the thread's task and the tasks that one spawns (all pinned to it) and exits when they are done. A long C call or an OS sleep in the
@@ -1595,7 +1620,7 @@ void run(std::function<void()> root) {
 		const bool eager = G.threads_cfg && !G.det;
 		if (eager) g_mt = true; // Thread.start threads need the locks even when the pool is one worker
 		G.pool_pending = n > 1; // the threads start when a task could be old enough to be stolen (watchdog_main, kick_idle)
-		G.flip_wanted = false;
+		G.flip_wanted = G.flip_now = false;
 		G.first_start = 0;
 			G.lazy = n > 1 && !eager; // no Thread.start: not even the locks until then
 		G.wd_armed = G.wd_stop = false;

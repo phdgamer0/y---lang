@@ -381,6 +381,37 @@ static void t_fd() {
 }
 #endif
 
+#ifndef YS_CTX_FIBER
+static void t_fd_timeout() { // wait_fd_for (1.5): a descriptor wait with a deadline: ready first, time first, cancelled while it waits; the timer and the epoll entry are both cleaned up
+	int p[2], q[2];
+	CHECK(pipe2(p, O_NONBLOCK) == 0 && pipe2(q, O_NONBLOCK) == 0);
+	uint32_t quick = 99, slow = 99, ready = 99;
+	bool cancelled = false;
+	double waited = 0;
+	ys::run([&] {
+		auto a = ys::spawn([&] { double t0 = secs(); slow = ys::wait_fd_for(p[0], EPOLLIN, 30000000); waited = secs() - t0; }); // nothing arrives: 0 after about 30 ms
+		auto b = ys::spawn([&] { quick = ys::wait_fd_for(q[0], EPOLLIN, 2000000000LL); });                                  // data arrives long before the 2 s
+		auto c = ys::spawn([&] { try { ys::wait_fd_for(p[0], EPOLLIN, 5000000000LL); } catch (const ys::Cancelled &) { cancelled = true; throw; } });
+		ys::sleep_ns(5000000);
+		CHECK(write(q[1], "x", 1) == 1);
+		b.join();
+		a.join();
+		c.cancel();
+		try { c.join(); CHECK(false); } catch (const ys::Cancelled &) {}
+		CHECK(write(p[1], "y", 1) == 1);
+		ready = ys::wait_fd_for(p[0], EPOLLIN, 1000000000LL); // already readable: returns at once with the event
+		ys::sleep_ns(1000000); // the timers still work
+	});
+	CHECK(slow == 0 && waited >= 0.025 && waited < 1.0);
+	CHECK(quick != 0 && quick != 99);
+	CHECK(ready != 0 && ready != 99);
+	CHECK(cancelled);
+	close(p[0]); close(p[1]); close(q[0]); close(q[1]);
+}
+#else
+static void t_fd_timeout() {}
+#endif
+
 static int depth(int n) { volatile char pad[256]; pad[0] = char(n); return n == 0 ? pad[0] : depth(n - 1) + pad[0] + 1; }
 static void t_recursion_ok() {
 	int r = 0;
@@ -636,17 +667,33 @@ static void t_mt_lazy_flip() { // 1.4.1: the pool starts while tasks are parked 
 	CHECK(started_mt >= 1);
 }
 
+static void t_mt_two_long() { // 1.5: two CPU-bound tasks that never block: the pool starts at a preemption turn (before the second task is picked), so they use two workers
+	ys::set_workers(2);
+	std::atomic<unsigned> seen{0};
+	ys::run([&] {
+		auto spin = [&] {
+			double t0 = secs();
+			while (secs() - t0 < 0.15) { ys::task_tick(); seen |= 1u << ys::current_worker(); }
+		};
+		auto a = ys::spawn(spin);
+		auto b = ys::spawn(spin);
+		a.join();
+		b.join();
+	});
+	CHECK(seen == 3u);
+}
+
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {
 		{"basic", t_basic}, {"fifo_order", t_fifo_order}, {"throughput", t_throughput}, {"switch_cost", t_switch_cost},
 		{"memory", t_memory}, {"pingpong", t_pingpong}, {"channel_close", t_channel_close}, {"timers", t_timers},
 		{"virtual_clock", t_virtual_clock}, {"deterministic", t_deterministic}, {"exceptions", t_exceptions},
-		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd},
+		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd}, {"fd_timeout", t_fd_timeout},
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
 		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_thread", t_mt_thread}, {"mt_timers", t_mt_timers},
-		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many}, {"mt_lazy_tiny", t_mt_lazy_tiny}, {"mt_lazy_flip", t_mt_lazy_flip},
+		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many}, {"mt_lazy_tiny", t_mt_lazy_tiny}, {"mt_lazy_flip", t_mt_lazy_flip}, {"mt_two_long", t_mt_two_long},
 	};
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s NAME | list\n", argv[0]);

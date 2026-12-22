@@ -176,6 +176,7 @@ private:
 Handle spawn(std::function<void()> fn, int prio = -1); // prio: 0 low, 1 normal, 2 high; -1 = the spawning task's own level
 // `Thread.start`: the task gets an OS thread of its own (see set_threads); a task it spawns stays on that thread. Without set_threads(true), under --deterministic and outside run() it is spawn().
 Handle spawn_thread(std::function<void()> fn, int prio = -1);
+void set_pin_children(bool on);                 // before run(): tasks that a Thread.start thread spawns never leave it (default: pool workers may steal them)
 void set_threads(bool on);                      // before run(): the program may call spawn_thread (the scheduler lock is then on even with one worker)
 // Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and
 // drained. Rethrows the root's exception; throws DeadlockError on quiescence.
@@ -189,6 +190,7 @@ void sleep_ns(int64_t ns);                       // timer; under --deterministic
 int64_t now_ns();                                // monotonic (virtual under --deterministic)
 // Park until `fd` is ready for `events` (EPOLLIN, EPOLLOUT, ...); returns the ready events.
 uint32_t wait_fd(int fd, uint32_t events);
+uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns); // timeout_ns < 0: no limit; returns 0 when the time ran out
 bool cancelled();                                // flag of the current task
 void check_cancel();                             // throws Cancelled when flagged (not while shielded)
 void set_shield(bool on);                        // the running task: waits are not cancelled while on

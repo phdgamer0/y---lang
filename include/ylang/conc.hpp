@@ -4,6 +4,7 @@
 // Concurrency in the VM (docs/concurrency.md): tasks on ONE worker thread, each on its own coroutine stack with its own VM value stack.
 // Everything lives in src/conc.cpp; this header is what the rest of the interpreter needs.
 #include "objects.hpp"
+#include <functional>
 #include <string>
 
 struct Env;
@@ -27,6 +28,17 @@ void concWaitFd(int fd, bool forWrite, int line, int col);
 // the caller is not in a task, no other task is alive, or the platform has no waiting list (Windows, --deterministic): wait by yourself
 int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col);
 bool concCanYield(); // true when concWaitFdFor would park the task
+// run `fn` (it must touch no VM value: plain C++ data only, and may throw) on a helper thread while the calling task parks, so other tasks keep running (regular files: epoll cannot
+// wait on them). Outside a task, with nothing else alive, under --deterministic and on Windows `fn` just runs here. An exception of `fn` is rethrown in the caller. A cancel that arrives
+// while it runs is raised when the operation has ended (the helper may still hold the caller's buffers).
+void concOffload(const std::function<void()> &fn, int line, int col);
+// concOffload for one file handle's operation on its stream: a second task that wants the same stream waits (polling every millisecond) until the first one is done
+// every other use of the stream (tell, seek, size, a loop over the lines...) calls this first: it waits while another task's operation is on the stream
+void concFileWait(FileObject *f, int line, int col);
+// `worth` false: the operation is known to be short (a small write into the stream buffer, a line already buffered): it runs here, after the wait for the stream, without the helper's cost (about 20 us)
+void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth = true);
+// native programs (src/strict_task_rt.cpp) register how a native task waits; the VM's own tasks do not use this
+#include "conc_hook.hpp"
 bool concStdinBuffered(); // stdin has bytes in the C buffer: a read will not block
 // the `Thread.start` thread the running task belongs to (its own task or one it spawned): id 0 / name "main" when none. An FFI handle opened in a thread is pinned to it.
 int concThreadId();

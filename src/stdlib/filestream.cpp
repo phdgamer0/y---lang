@@ -298,6 +298,8 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 #endif
 	if (flags & F_TRUNCATE)
 		m |= std::ios::trunc;
+	if ((flags & F_APPEND) && !readOnly)
+		m |= std::ios::app; // O_APPEND: two handles (two tasks, now on helper threads) that append to one file never overwrite each other
 	errno = 0;
 	auto f = std::make_shared<FileObject>(path, m);
 	if (!f->isOpen)
@@ -411,7 +413,7 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 				to /= p.filename();
 			if (!overwrite && fs::exists(to, ec))
 				throw IOError("cannot copy to '" + to.generic_string() + "': it already exists", g.l, g.c).help("pass true (or nothing) as the second argument to replace it");
-			fs::copy_file(p, to, fs::copy_options::overwrite_existing);
+			concOffload([&] { fs::copy_file(p, to, fs::copy_options::overwrite_existing); }, g.l, g.c); // a big file must not stall the other tasks (the fs::filesystem_error comes back here)
 			out = makePath(to.generic_string());
 		} else if (name == "move_to") {
 			g.argc(1, 1);
@@ -651,6 +653,7 @@ Value handleMethod(XCtx &x) {
 	auto *f = static_cast<FileObject *>(x.self.ref.get());
 	const string &name = x.m->method;
 	Args g{x.a, "file." + name + "()", x.m->line, x.m->col};
+	concFileWait(f, g.l, g.c);
 	if (!f->isOpen && name != "path" && name != "is_binary" && name != "flags")
 		throw FileClosedError("Cannot perform operation on closed file", g.l, g.c);
 	auto needRead = [&]() {
@@ -672,7 +675,7 @@ Value handleMethod(XCtx &x) {
 	if (name == "path") { g.argc(0, 0); return makePath(f->path); }
 	if (name == "is_binary") { g.argc(0, 0); return Value::Bool(f->binary); }
 	if (name == "flags") { g.argc(0, 0); return Value::Int(f->flags); }
-	if (name == "flush") { g.argc(0, 0); f->stream.flush(); return Value::None(); }
+	if (name == "flush") { g.argc(0, 0); concFileOp(f, [&] { f->stream.flush(); }, g.l, g.c); return Value::None(); }
 	if (name == "tell") { g.argc(0, 0); return Value::Int((long long)f->stream.tellg()); }
 	if (name == "rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); return Value::None(); }
 	if (name == "eof") { g.argc(0, 0); needRead(); return Value::Bool(f->stream.peek() == std::char_traits<char>::eof()); }
@@ -694,9 +697,13 @@ Value handleMethod(XCtx &x) {
 		yieldForRead(f, g.l, g.c);
 		bool keep = g.a.size() == 1 && g.b(0, "keep");
 		string line;
-		if (!std::getline(f->stream, line))
+		bool got = false, hadNewline = false;
+		concFileOp(f, [&] {
+			got = (bool)std::getline(f->stream, line);
+			hadNewline = got && !f->stream.eof();
+		}, g.l, g.c, f->stream.rdbuf()->in_avail() <= 0); // a line that is already in the stream buffer is read here
+		if (!got)
 			return Value::None();
-		bool hadNewline = !f->stream.eof();
 		if (!f->binary && !line.empty() && line.back() == '\r')
 			line.pop_back();
 		if (keep && hadNewline)
@@ -716,9 +723,11 @@ Value handleMethod(XCtx &x) {
 		if (n > left)
 			n = left;
 		string buf((size_t)n, '\0');
-		f->stream.read(&buf[0], n);
-		buf.resize((size_t)f->stream.gcount());
-		f->stream.clear();
+		concFileOp(f, [&] {
+			f->stream.read(&buf[0], n);
+			buf.resize((size_t)f->stream.gcount());
+			f->stream.clear();
+		}, g.l, g.c, n >= 4096);
 		if (name == "read_raw")
 			return Value::String(buf);
 		return Value::Bytes(std::vector<uint8_t>(buf.begin(), buf.end()));
@@ -744,11 +753,13 @@ Value handleMethod(XCtx &x) {
 			}
 		} else
 			throw TypeError("file.write_bytes() needs a bytes, a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
-		if (f->append) {
-			f->stream.seekp(0, std::ios::end);
-		}
-		if (!f->stream.write(buf.data(), (std::streamsize)buf.size()))
-			throw PermissionError("Failed to write to file", g.l, g.c);
+		concFileOp(f, [&] {
+			if (f->append) {
+				f->stream.seekp(0, std::ios::end);
+			}
+			if (!f->stream.write(buf.data(), (std::streamsize)buf.size()))
+				throw PermissionError("Failed to write to file", g.l, g.c);
+		}, g.l, g.c, buf.size() >= 16384);
 		return Value::Int((long long)buf.size());
 	}
 	if (name == "truncate") { // cut the file to n bytes (default 0); the position stays where it was
@@ -757,12 +768,14 @@ Value handleMethod(XCtx &x) {
 		long long n = g.a.size() == 1 ? g.i(0, "size") : 0;
 		if (n < 0)
 			throw ValueError("file.truncate() needs a size of 0 or more, got " + std::to_string(n), g.l, g.c);
-		f->stream.flush();
-		try {
-			fs::resize_file(f->path, (std::uintmax_t)n);
-		} catch (const fs::filesystem_error &e) {
-			ioFail(e.code().default_error_condition().value(), "cannot truncate", f->path, g.l, g.c);
-		}
+		concFileOp(f, [&] {
+			f->stream.flush();
+			try {
+				fs::resize_file(f->path, (std::uintmax_t)n);
+			} catch (const fs::filesystem_error &e) {
+				ioFail(e.code().default_error_condition().value(), "cannot truncate", f->path, g.l, g.c);
+			}
+		}, g.l, g.c);
 		return Value::None();
 	}
 	throw InternalError("file method '" + name + "' has no code", g.l, g.c);
@@ -800,15 +813,22 @@ Value fileLines(FileObject *f, int l, int c) {
 		throw FileClosedError("Cannot perform operation on closed file", l, c);
 	if (!f->canRead)
 		throw PermissionError("file was not opened for reading: " + f->path, l, c).help("open it with Direction.READ or Direction.READ_WRITE");
-	f->stream.clear();
+	concFileWait(f, l, c);
+	vector<string> raw;
+	concFileOp(f, [&] {
+		f->stream.clear();
+		string line;
+		while (std::getline(f->stream, line)) {
+			if (!f->binary && !line.empty() && line.back() == '\r')
+				line.pop_back();
+			raw.push_back(line);
+		}
+		f->stream.clear();
+	}, l, c);
 	vector<Value> lines;
-	string line;
-	while (std::getline(f->stream, line)) {
-		if (!f->binary && !line.empty() && line.back() == '\r')
-			line.pop_back();
-		lines.push_back(Value::String(line));
-	}
-	f->stream.clear();
+	lines.reserve(raw.size());
+	for (auto &r : raw)
+		lines.push_back(Value::String(r));
 	return Value::List(lines);
 }
 

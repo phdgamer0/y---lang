@@ -2628,6 +2628,21 @@ Tests: `tests/const_hole` (VM: the repro, plain `=`, returned const, `+=`, list 
 Tests: `tests/strictify/run.sh` (4 new checks, 4 `.expected` files now carry `const`).
 Corpus (tests/strictify/corpus.py, all rows): 2564 rows, 2498 pass of 2562 = 97.5% (the doc rate; the pre-change tool was not re-run, its documented rate is the same).
 
+### Bench (best of 3 wall seconds, `YMM_WORKERS` 1 / 2 / 4 / 12; base 4a36753c built in `/tmp/b_c15base`, the machine shared with other builds)
+| program | base 1 / 2 / 4 / 12 | new 1 / 2 / 4 / 12 |
+|---|---|---|
+| mutex_contention | .0047 / .0047 / .0047 / .0047 | .0043 / .0043 / .0042 / .0044 |
+| mutex_heavy | .021 / .067 / .070 / .063 | .020 / .068 / .073 / .069 |
+| no_spawn | .060 / .060 / .059 / .058 | .060 / .059 / .058 / .059 |
+| par_capture | .50 / .51 / .26 / .12 | .49 / .50 / .26 / .12 |
+| par_each_map | .75 / .81 / .41 / .21 | .75 / .72 / .39 / .19 |
+| par_map | 1.04 / .54 / .31 / .24 | .99 / .52 / .28 / .19 |
+| pipeline | .162 / .161 / .161 / .160 | .154 / .153 / .148 / .152 |
+| spawn_only | .246 / .248 / .249 / .252 | .238 / .233 / .234 / .245 (re-run after item 6: .255 / .261 / .259 / .259) |
+| thread_children (new) | 1.07 / 1.06 / 1.07 / 1.07 | .52 / .37 / .24 / .19 |
+| two_tasks (new, item 6) | .458 / .458 / .457 / .458 | .449 / .236 / .248 / .262 |
+VM `tests/bench` (17 programs, base against new, user seconds): every row within 3 % except `builtin_methods` (1.34 vs 1.48 in the first run, 1.43 vs 1.40 and 1.43 vs 1.42 in two repeats: noise).
+
 ### Decided, owner to review
 1. Native / strict is a static check, flow-insensitive across blocks: `holdsConst` is set by an assignment from a const source anywhere, but cleared only by an assignment in the same block as the declaration. A program that is correct on the VM because it rebinds to a fresh object in a branch before writing, is refused (S0026). A write textually before the const assignment inside a loop is not seen.
 2. Native sources recognised: const names, variables that hold one, `xs[i]` / `o.f` of a const value, and a call whose callee is a single user function containing `return p` of a `const` parameter p. A method returning const state, or a return through a local, is not tracked (VM still catches those at run time).
@@ -2832,6 +2847,44 @@ tests/run.sh 377 passed 0 failed; tests/strict/run.sh 311 passed; tests/concurre
 
 ### Book places
 17.x `Thread.start` (native: OS thread; the VM keeps a task), 17.x `Task.each/map/fold` (scalar captures run in chunks; the fold identity rule, float accumulators), 17.12 "limits of this version" (the "Not yet" list: Thread.start, Task.each/map/fold exist since 1.1 / 1.3 / 1.4), 17.14 "reference, flags and errors" (E0076 `ThreadAffinityError`, the `YS_STEAL_MIN_US` variable), 17.15.x performance (per-object locks; spawn-heavy and mutex-bound programs, the new numbers; `--workers=1` advice is now only for programs that spawn very many tiny tasks or hammer one mutex), the FFI chapter (threads and pinned handles), appendix C (error types: `ThreadAffinityError`).
+
+## Concurrency 1.5 (D195)
+
+Branch `conc/v15` from 4a36753c (the lead's feature-transpiler HEAD with D192; present in the worktree). Build `/tmp/b_c15` (2 jobs). Library repo `y-lib-httplib`: **no change needed** (built against this tree with `-DYLANG_DIR`). No codes added (E last E0076, S last S0072, W last W0049).
+
+| # | item | status |
+|---|---|---|
+| 1 | file I/O that yields | **done**, VM and native. `concOffload` / `concFileOp` (`src/conc.cpp`): up to 4 helper threads, the task parks on a pipe; `FileObject::busy` serialises one operation per stream; used by `read`, `read_lines`, `read_line`, `read_bytes`, `read_raw`, `write` / `write_bytes` (16 KiB or more, or `replace`), `flush`, `truncate`, `clear`, `close`, `for line in f`, `copy_to`, `Os.Copy`, `Hash.*_file`. Test `tests/concurrency/native/io_file_yield` (2 x 26 MB appended by two tasks, read back, a ticker must tick: the old build prints `false`) in the VM and native, same output |
+| 2 | native library calls | **half done**: the hook works for native tasks (`g_concNative`, `ys::wait_fd_for` with a deadline), so `Socket` calls and the file layer park a native task; `tests/concurrency/socket_native.sh` (echo server task, 4 clients, ticker; builds the Socket library against this tree): VM = native. **The one-worker gate stays** for programs that use `ys::V`: the bridge is not safe for two workers and a lock is not enough (see `docs/concurrency-workers.md` section 16 for the audit list). Not built: the bridge lock |
+| 3 | nested `extern` in native | **done**: the block resolves where it runs (`Emitter::ffiBind`), pointers are written atomically, `ys::ffi_rt::opened` / `check_thread` record and check the thread (identity is per task: `Info::thr_id`, so the numbering and the message equal the VM's); an extern function may be passed as a value natively. Test `tests/ffi/strict_thread_affinity` (VM and native, `ThreadAffinityError` text identical) |
+| 4 | per-object `RwLock`, join off the global lock | **not built**: design in `docs/longtail.md` ("Concurrency 1.5"); nothing measures a gain and the deadlock search reads the holders under the scheduler lock |
+| 5 | children of a `Thread.start` thread | **done**: unpinned (pinned only when the program calls C, `ys::set_pin_children`); `bench/thread_children`: 0.575 s on 1 worker, 0.228 s on 12 (2.5x; before: pinned, 1.0x). Identity for ThreadAffinityError follows the task, not the OS thread |
+
+| 6 | (coordinator, after D192) two CPU-bound native tasks did not spread | **done**: the pool now starts before the next pick (`flip_now`), and a huge `--task-budget` is capped to 100,000 while the pool is off. `bench/two_tasks` 0.449 s (1 worker) to 0.236 s (2) / 0.248 (4) / 0.262 (12), before 0.458 for every count; `spawn_only` 0.255 s at 1 and 12 workers (1.0x); budget 2e9: 0.435 / 0.231 / 0.234 s for 1 / 2 / 3 workers. Test native_rt `mt_two_long`; native_rt plain / portable / tsan / asan pass, stress plain 2 rounds clean |
+
+Other changes: `FileStream` with `Direction.APPEND` opens with `std::ios::app` (O_APPEND): TSan-free and correct for two handles appending from two tasks (a seek + write was racy once the write runs on a helper thread: the first run of the test lost 22 MB). TSan found two real hand-off bugs in the helper (the helper wrote to the pipe after the caller closed it; a condition variable destroyed while notified) - fixed. `tests/native_rt/test_strict_tk.cpp` stubs the two new externs. `wait_fd_for` test `native_rt fd_timeout`.
+
+### Decided, owner to review
+1. Small operations stay in the task (write below 16 KiB, a buffered `read_line`, a read of fewer than 4 KiB): the helper costs about 20 us per call, 1000 tiny writes would otherwise cost 20 ms.
+2. A cancel that arrives during a file operation is raised after the operation ends (the helper holds the task's buffers); a second task that wants the same stream polls every 1 ms.
+3. `Direction.APPEND` is O_APPEND (reads of an APPEND handle are unchanged).
+4. The one-worker gate for native programs that use a library object was kept: lifting it needs the audit in `docs/longtail.md`. A native task cannot hold a library object, and a library property is not native: the socket test hands the port through `to_str()`.
+5. Thread children are stealable unless the program calls C (it already runs one worker then). The thread identity of ThreadAffinityError is the logical thread (task), so a stolen child still counts as "its thread" - the VM rule - even though a native C call would then run on a pool worker; the FFI case is excluded by the pin rule above.
+6. `ThreadAffinityError` is only reachable natively through a function that an `extern` block declared and that is stored or passed (a global `function` variable): the test does that.
+
+### Checks (build `/tmp/b_c15`, release flags, 2 jobs)
+| check | result |
+|---|---|
+| `YMM_JOBS=2 scripts/checks_for_change.sh 4a36753c` | `tests/run.sh` 378 passed, 1 failed: the strict section's `scripts/strict_soundness.py` spot-check failed once inside the run and printed `549 variable declarations checked, 0 unsound` when run by hand; `tests/strict/run.sh` re-run: 331 passed, 0 failed (so a transient failure, not reproduced). Then: `tests/concurrency/run.sh` 59 passed; `native.sh` 49 same as the VM, 0 differ, 7 refused (parallel lane: 48 same, `deadlock_lock` order dependent, as before); `tests/native_rt/run.sh` plain pass; `tests/strict/native/run.sh` all pass; `strict_examples_check.py -j 2 --all` 4041 rows, 0 failures; `strict_native_all.py` rows as before; fuzz 5 x 60 clean; corpus transpile check: only the known categories |
+| `scripts/strict_manifest_native.py` | 4041 rows, 0 changed, native yes 2553, 0 problems |
+| `tests/ffi/run.sh` | 12 passed (new `strict_thread_affinity`, VM and native) |
+| `tests/concurrency/socket_native.sh` | ok (library built from `y-lib-httplib` dev against this tree) |
+| `tests/native_rt/run.sh` plain / portable / tsan / asan | pass (asan: `mt_lazy_tiny` failed once under load - it needs the pool to stay off for 30,000 tiny tasks - and passed 3 of 3 alone) |
+| `stress.sh` on the new programs (`io_file_yield`, `thread_children`, `thread_start`) | plain 3 rounds, tsan 2 rounds, asan 2 rounds: clean (after the two helper fixes above) |
+| `scripts/strict_sanitize.py` | not run separately: the stress runs above are the sanitizer pass of the new native tests |
+
+### Book places
+17.x (concurrency): "I/O" (regular files park the task, `O_APPEND`), the library hook for native tasks (sockets), tasks of threads (`Task.map` in a thread now parallel), 14.13.11 / 17.15 ThreadAffinityError (native now raises it, nested `extern` allowed natively, an extern function may be passed as a value), FileStream chapter (APPEND handles are `O_APPEND`).
 
 ## Concurrency 1.4.1 (D192)
 

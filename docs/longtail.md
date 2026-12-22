@@ -1670,3 +1670,12 @@ Open:
 * **Two workers, tasks that never tick** (`Task.map` over 2 chunks): the pool starts when the first chunk ends, so 2 workers give 1.0x (D185 had 1.28x). An asynchronous start would need a safe point inside worker 0's running task.
 * **`mutex_heavy`** (one hot mutex) stays below 1 worker (0.26x), by ruling.
 
+## Concurrency 1.5
+
+Done (D195): file I/O on helper threads (VM and native), the library wait hook for native tasks (`wait_fd_for`), nested `extern` in native programs and native `ThreadAffinityError`, stealable children of `Thread.start` threads. Details: `docs/concurrency.md` "Concurrency 1.5", `docs/concurrency-workers.md` section 16.
+Open:
+* **A native program that uses a library (`ys::V`) still runs on one worker.** The hook parks the task, so sockets and files no longer block the program, but the bridge is not safe for two workers. Needs: a bridge lock around every entry that touches `boot()` / a library instance, dropped while a task parks (the hook knows where), an audit of the `V` helpers and of `run_exit_destructors` / `DReg`, and a rule for library callbacks into y--. Then `mtUnsafeCode` can stop counting `V` for programs whose V use is library objects only.
+* **`RwLock` per-object lock and `join` off the scheduler lock.** The holders of a `RwLock` (`writer`, `readers`) are read by the deadlock search and priority code under the scheduler lock. The plan: an `ObjLock` for the queue and a small leaf spin lock (`hold_mu`) for the holders that `targets()` takes (order: scheduler lock, then `hold_mu`; the object lock may take `hold_mu` too, never the reverse), `Waiter::wl.olk` pointing at the object lock as `Channel` does; join keeps the handle state in `JoinState` and its cancel/deadline logic under the lock. Nothing measures a gain (no benchmark uses a `RwLock`), so it was not built blind.
+* A native task cannot hold a library object (only int, float, bool, str, flat lists): a server that hands a connection to a worker task needs a handle table or a channel of ints. A library *property* (`addr.port`) is refused natively.
+* `FileStream` reads of pipes other than `read_line`, and `Os.ListNames` of a file, `Process` pipes: still blocking.
+

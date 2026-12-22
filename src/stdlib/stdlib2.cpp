@@ -1,5 +1,6 @@
 // Stdlib 2 (D176): the modules Process, Hash, Encoding, Csv, Itertools and Collections. Plain functions over str / list / dict / tuple values:
 // the strict checker, the strict native backend (boxed call_mod) and the old native backend reach them the same way as Math or Os.
+#include "ylang/conc.hpp"
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -924,11 +925,16 @@ void Interpreter::registerStdlib2Modules() {
 		define("crc32", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Crc32(a[0].asString())); }, "data:s");
 		auto fileHash = [](const char *fn, string (*h)(const string &)) {
 			return [fn, h](const vector<Value> &a, int l, int c) {
-				std::ifstream in(a[0].asString(), std::ios::binary);
-				if (!in) throw FileNotFoundError(string("Hash.") + fn + ": cannot open '" + a[0].asString() + "'", l, c);
-				std::ostringstream ss;
-				ss << in.rdbuf();
-				return Value::String(h(ss.str()));
+				const string path = a[0].asString();
+				string digest;
+				concOffload([&] {
+					std::ifstream in(path, std::ios::binary);
+					if (!in) throw FileNotFoundError(string("Hash.") + fn + ": cannot open '" + path + "'", l, c);
+					std::ostringstream ss;
+					ss << in.rdbuf();
+					digest = h(ss.str());
+				}, l, c);
+				return Value::String(digest);
 			};
 		};
 		define("sha256_file", fileHash("sha256_file", ylt::Sha256), "path:s");
