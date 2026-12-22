@@ -346,15 +346,26 @@ bool gDetachedSpawn = false;
 
 bool gSpawnTicks = false;
 
-bool mtUnsafeCode(const std::string &cpp) {
-	static const std::set<std::string> bad = {"V", "Dict", "Set", "Un", "Num", "Vec", "Bytes", "DReg", "CReg", "IOwn", "I", "Big", "Memo", "input", "run_exit_destructors", "gc_poll", "gc_tick", "ErrObj", "exit_program"};
+// N2 (D197): two gates. `mt-unsafe` (one worker, exact VM behaviour): `exit()` while other workers hold objects with destructors cannot run theirs, the VM runs all.
+// `mt-bridge` (several workers where the runtime has the bridge lock and per-thread VM state, i.e. not MSVC): the program reaches the VM (V, Vec, Bytes, Num, bigints, library calls).
+static bool usesAny(const std::string &cpp, const std::set<std::string> &bad, bool prefixes) {
 	for (size_t i = cpp.find("ys::"); i != std::string::npos; i = cpp.find("ys::", i + 4)) {
 		size_t j = i + 4;
 		while (j < cpp.size() && (std::isalnum((unsigned char)cpp[j]) || cpp[j] == '_')) j++;
 		std::string id = cpp.substr(i + 4, j - i - 4);
-		if (bad.count(id) || id.rfind("slow_", 0) == 0 || id.rfind("big_", 0) == 0) return true;
+		if (bad.count(id) || (prefixes && (id.rfind("slow_", 0) == 0 || id.rfind("big_", 0) == 0))) return true;
 	}
 	return false;
+}
+
+bool mtUnsafeCode(const std::string &cpp) {
+	static const std::set<std::string> bad = {"exit_program"}; // Dict / Set / Memo / ErrObj hold no VM state, DReg / CReg / gc_* / run_exit_destructors are per worker registries
+	return usesAny(cpp, bad, false);
+}
+
+bool mtBridgeCode(const std::string &cpp) {
+	static const std::set<std::string> bad = {"V", "Un", "Num", "Vec", "Bytes", "IOwn", "I", "Big", "input"};
+	return usesAny(cpp, bad, true);
 }
 
 // A program that calls C (`ffi_rt`) keeps its tasks on one worker, as before: a C library is not known to be thread safe, and the pool of workers would call it from several threads at once. Its

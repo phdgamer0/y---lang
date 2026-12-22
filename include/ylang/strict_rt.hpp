@@ -978,6 +978,37 @@ template <class S, class F> inline void list_sort_cells_cmp(std::vector<S> &v, c
 template <class S> inline void list_sort_cells(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return lseq(*a, *b); }); }
 template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }
 
+// ---------------------------------------------------------------------------------------------------- the bridge lock (N2, D197)
+// A native program that runs several threads reaches the VM (library objects, `call_func`, `call_mod`, bigints are not VM code any more: they are plain private values) through ONE lock: every
+// entry that can run interpreter or library code (and every free of a heap value, which may run a library object's __destruct__) holds it. Values, the collector list and the recursion guards are
+// per thread (include/ylang/objects.hpp: g_hot, g_taskCtx); what the lock protects is what the interpreter keeps between calls: its environment, the module and class tables, the inline caches of
+// shared code objects, library state. It is recursive per OS thread (a depth counter), and `Release` gives it back around anything that parks or runs y-- code of the program (the library's wait
+// hook, a callback), so a task that waits in a library call never holds up the others, and a callback never holds the lock while it ticks or blocks. `g_on` is set by the task runtime before
+// it starts a second thread (workers > 1 or Thread.start): until then every guard is one test of a plain bool.
+#if !defined(_MSC_VER) && !defined(YLANG_BRIDGE_MT)
+#define YLANG_BRIDGE_MT 1 // as include/ylang/objects.hpp: where the VM's per-task state is thread_local
+#endif
+namespace bridge {
+extern bool g_on;
+void enable(); // before a second thread runs: g_on, and the VM's counters and collector go to their several-thread mode
+bool lock_slow();
+void unlock_slow();
+struct Guard {
+	bool h = false;
+	explicit Guard(bool need = true) { if (__builtin_expect(g_on, 0) && need) h = lock_slow(); }
+	~Guard() { if (h) unlock_slow(); }
+	Guard(const Guard &) = delete;
+	Guard &operator=(const Guard &) = delete;
+};
+struct Release {
+	int d = 0;
+	Release() { if (__builtin_expect(g_on, 0)) d = unlock_all(); }
+	~Release() { if (d) relock(d); }
+	static int unlock_all();
+	static void relock(int d);
+};
+} // namespace bridge
+#define YS_BRIDGE ::ys::bridge::Guard ys_bridge_guard_
 // ---------------------------------------------------------------------------------------------------- boxed values (the VM's own library, for everything that is not worth a native version)
 class V {
 public:
@@ -1679,6 +1710,7 @@ template <class T> inline unsigned long op<T>::use_count() const { return p_ ? s
 // user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.
 struct DReg {
 	unsigned long long dseq = 0;
+	void *own = nullptr; // the RegSet of the worker that made the object (strict_rt.cpp)
 	bool ddead = false;
 	DReg();
 	DReg(const DReg &);
@@ -1689,12 +1721,14 @@ struct DReg {
 	virtual void ys_dkids(std::vector<op<Obj>> &) {} // the objects held directly in fields
 };
 void run_exit_destructors();
+void sweep_ended_workers(); // after the workers have been joined: the objects the ended workers left behind get their destructors (newest first), as the VM's exit does
 // The cycle collector (owner 2026-12-16: match the VM). The classes of a file that can form a cycle of objects with a destructor register here (creation order). Like the VM, a
 // collection runs at a call or a loop turn once more than 50000 allocations were counted (objects, list literals: gc_tick), and the next one waits for as many allocations as there
 // were live objects. Trial deletion on the intrusive counts: an object that holds more references than the registered objects hold of it is held from outside and is live,
 // with everything it reaches; the rest is garbage: destructors run oldest first while everything is whole, what they made reachable again is kept, then the cycle is cut.
 struct CReg {
 	size_t cidx = 0;
+	void *own = nullptr;
 	unsigned long long cseq = 0;
 	CReg();
 	CReg(const CReg &);

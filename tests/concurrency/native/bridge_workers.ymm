@@ -1,0 +1,55 @@
+#mode=strict
+~ N2 (D197): tasks that call the VM bridge (Math, Json, Hash, Encoding, built-in functions through the VM), hold bigints and `int | float` numbers keep every worker; each task's result is its own
+import Math
+import Json
+import Hash
+import Encoding
+
+define function digits(const n: int) -> int: {
+   let f: bigint = 1
+   for const i in 1..n do: { f = f * i }
+   return length(string(f))
+}
+
+define function numbers(const seed: int) -> float: {
+   let acc: int | float = seed
+   for const i in 0..2000 do: {
+      if i % 3 === 0: { acc = acc + 0.5 } else: { acc = acc + i }
+   }
+   if acc is float as const f: { return f + Math.Sqrt(float(seed)) }
+   return 0.0
+}
+
+define function jsonwork(const seed: int) -> int: {
+   let total: int = 0
+   for const i in 0..300 do: {
+      let const doc := Json.parse("{\"a\": [" + string(i) + ", " + string(seed) + "], \"b\": {\"c\": \"x" + string(i) + "\"}}")
+      total += length(Json.stringify(doc))
+   }
+   return total
+}
+
+define function hashwork(const seed: int) -> int: {
+   let hits: int = 0
+   for const i in 0..300 do: {
+      let const h := Hash.sha256("item-" + string(i * seed))
+      let const e := Encoding.base64_encode(h)
+      if length(Encoding.base64_decode(e)) === length(h): { hits += 1 }
+   }
+   return hits
+}
+
+define function main() -> None: {
+   let d0 := spawn digits(300)
+   let d1 := spawn digits(400)
+   let n0 := spawn numbers(1)
+   let n1 := spawn numbers(2)
+   let j0 := spawn jsonwork(1)
+   let j1 := spawn jsonwork(2)
+   let r0 := spawn hashwork(3)
+   let r1 := spawn hashwork(4)
+   println(d0.join(), d1.join())
+   println(n0.join(), n1.join())
+   println(j0.join(), j1.join())
+   println(r0.join(), r1.join())
+}

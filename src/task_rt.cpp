@@ -1414,6 +1414,14 @@ void tick_slow() {
 	yield();
 }
 
+void chunk_poll() {
+	static YS_TLS int64_t last = 0;
+	const int64_t n = coarse_now();
+	if (n - last < 1000000) return;
+	last = n;
+	tick_slow();
+}
+
 static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned);
 Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();

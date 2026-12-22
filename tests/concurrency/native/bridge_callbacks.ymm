@@ -1,0 +1,30 @@
+#mode=strict
+~ N2 (D197): callbacks from the VM into y-- lambdas (vector select / map / sort comparators) inside tasks on several workers: the callback runs with the bridge lock released, so it may call the bridge again and may block on a channel that another worker's bridge call feeds
+import vector from Vector
+
+define function work(const seed: int, @out: Channel[int]) -> int: {
+   let total: int = 0
+   for const r in 0..200 do: {
+      let v := vector(1, 2, 3, 4, 5, 6)
+      let const s := v.select(define lambda function<<seed, r>>(x: int) -> bool: { return (x + seed + r) % 2 === 0 })
+      let const m := v.map(define lambda function<<seed>>(x: int) -> int: { return x * seed })
+      total += length(s) + m[0]
+      let words: list[str] = ["pear", "fig", "banana", "kiwi"]
+      words.sort(false, true, define lambda function(a: str, b: str) -> bool: { return length(a) < length(b) })
+      total += length(words[0])
+   }
+   out.send(total)
+   return total
+}
+
+define function main() -> None: {
+   let out := Channel[int](16)
+   let t0 := spawn<<@out>>: { return work(1, out) }
+   let t1 := spawn<<@out>>: { return work(2, out) }
+   let t2 := spawn<<@out>>: { return work(3, out) }
+   let t3 := spawn<<@out>>: { return work(4, out) }
+   println(t0.join(), t1.join(), t2.join(), t3.join())
+   let acc: int = 0
+   for const i in 0..4 do: { acc += out.recv() }
+   println(acc)
+}

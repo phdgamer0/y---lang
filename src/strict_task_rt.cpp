@@ -607,6 +607,7 @@ static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
 	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
 	if (poll(&p, 1, 0) != 0) return 1; // ready now (or in error: the real call reports it)
 	if (timeout == 0) return 0;
+	ys::bridge::Release rel; // the task parks: the VM bridge lock goes back for the whole wait (the other tasks, on every worker, keep calling libraries)
 	try {
 		return ys::wait_fd_for(fd, forWrite ? 4u : 1u, timeout < 0 ? -1 : (int64_t)(timeout * 1e9)) ? 1 : 0; // the numbers are the epoll ones: 1 in, 4 out
 	} catch (const ys::Cancelled &) {
@@ -626,7 +627,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		std::istringstream in(g_flags);
 		std::string tok;
 		int workers = -1; // -1: hardware threads
-		bool mt_ok = true, ffi = false, threads = false;
+		bool mt_ok = true, ffi = false, threads = false, usesBridge = false;
 		if (const char *e = std::getenv("YMM_WORKERS")) workers = std::atoi(e);
 		while (in >> tok) {
 			size_t eq = tok.find('=');
@@ -635,6 +636,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "task-budget") ys::set_budget(std::atoi(v.c_str()));
 			else if (k == "cleanup-grace") g_grace = std::atof(v.c_str());
 			else if (k == "workers") workers = std::atoi(v.c_str());
+			else if (k == "mt-bridge") usesBridge = true; // it reaches the VM bridge (library objects, built-in functions): fine on several workers where the bridge lock exists
 			else if (k == "mt-unsafe") mt_ok = false; // the emitter: this program's code reaches runtime parts that are not audited for several workers
 			else if (k == "ffi") ffi = true;          // it calls C: its tasks share one worker (a C library is not known to be thread safe), its Thread.start threads are real
 			else if (k == "threads") threads = true;  // it has Thread.start
@@ -645,6 +647,11 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_threads(threads && mt_ok && !g_det);
 		ys::set_pin_children(ffi); // a program that calls C keeps the children of a thread on it (its handles are pinned there; its pool is one worker anyway)
 		if (!mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program uses runtime parts that are not thread safe: running on one worker\n"); workers = 1; }
+#ifdef YLANG_BRIDGE_MT
+		if (mt_ok && !g_det && (workers != 1 || threads)) ys::bridge::enable(); // several threads will run: VM objects are per thread, the bridge takes its lock
+#else
+		if (usesBridge && mt_ok && workers != 1) workers = 1; // MSVC: the VM state is one global, a program that uses the bridge keeps one worker
+#endif
 		ys::set_workers(workers < 0 ? 0 : workers);
 		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });
 		ys::set_context_hooks(&kHooks);
@@ -662,6 +669,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		try {
 			if (!have_stk) ys::run(g_body);
 			else ys::run(g_body, static_cast<char *>(stk), sz);
+			if (workers != 1) ys::sweep_ended_workers(); // the workers are joined: what they left behind gets its destructors
 		} catch (const ys::DeadlockError &e) {
 			ys::raise("DeadlockError", e.what(), 0, 0);
 		}

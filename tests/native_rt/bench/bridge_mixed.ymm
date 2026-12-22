@@ -1,0 +1,31 @@
+#mode=strict
+~ N2 (D197): tasks that call the VM bridge (Hash, Math, Json: serialised by the bridge lock) next to CPU-bound tasks (all workers); the CPU tasks must still scale
+import Hash
+import Json
+
+define function bridgey(const seed: int) -> int: {
+   let n: int = 0
+   for const i in 0..20000 do: {
+      let const h := Hash.sha256("x" + string(i * seed))
+      let const d := Json.parse("{\"a\": [1, 2, 3]}")
+      n += length(h) + length(Json.stringify(d))
+   }
+   return n
+}
+
+define function grind(const seed: int) -> int: {
+   let acc: int = seed
+   for const i in 0..80000000 do: { acc = (acc * 31 + i) % 1000003 }
+   return acc
+}
+
+define function main() -> None: {
+   let b0 := spawn bridgey(1)
+   let b1 := spawn bridgey(2)
+   let g0 := spawn grind(1)
+   let g1 := spawn grind(2)
+   let g2 := spawn grind(3)
+   let g3 := spawn grind(4)
+   println(b0.join(), b1.join())
+   println(g0.join(), g1.join(), g2.join(), g3.join())
+}
