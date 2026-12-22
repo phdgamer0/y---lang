@@ -1,0 +1,27 @@
+#mode=strict
+~ N10: the result of a task dies with its last handle (not at the end of the program)
+define class D: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __destruct__() -> None: { println("destruct", self.n) }
+   #protected:
+   #private:
+}
+define function mk(n: int) -> D: { return D(n) }
+define function main() -> None: {
+   println("a")
+   for const _k in 0..1 do: {
+      let t := spawn mk(1)
+      let const r := t.join()
+      println("joined", r.n)
+   }
+   println("b")
+   for const _k in 0..1 do: {
+      let _u := spawn mk(2)
+   }
+   println("c")
+   let t3 := spawn mk(3)
+   let const r3 := t3.join()
+   println("got", r3.n)
+   println("end")
+}

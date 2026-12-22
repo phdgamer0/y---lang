@@ -269,6 +269,7 @@ struct Sched {
 	long budget = 10000;
 	double grace = 5.0;
 	TaskRec *zombie = nullptr;
+	TaskP zombieKeep; // the record of the task that just finished: it must outlive its last switch away, and is released by whoever runs next (reapZombie)
 	int dtorBlocked = 0;
 	std::vector<void *> stackPool;
 	struct IoWait {
@@ -420,6 +421,8 @@ void reapZombie() {
 	if (s.zombie) {
 		coroFree(s.zombie);
 		s.zombie = nullptr;
+		TaskP gone = std::move(s.zombieKeep); // the last holder of a task nobody has a handle to: its result and its destructors go now (N10: a local kept here never died, finishTask does not return)
+		gone.reset();
 	}
 }
 
@@ -1073,11 +1076,10 @@ void finishTask(TaskRec *t) {
 			s.ctxs.erase(s.ctxs.begin() + i);
 			break;
 		}
-	TaskP keep = s.live[t];
+	s.zombieKeep = std::move(s.live[t]); // the record lives on while a handle holds it; else it dies in reapZombie
 	s.live.erase(t);
 	s.zombie = t; // its stack is freed by whoever runs next
 	t->ctx->activeVMs.clear();
-	(void)keep; // the record lives on while a handle holds it
 	runNext();
 	std::abort(); // a finished task is never resumed
 }
@@ -1391,8 +1393,12 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 	if (s.det)
 		rec->ctx->seedRng((uint32_t)(s.seed * 0x9E3779B97F4A7C15ull >> 32) ^ (uint32_t)(rec->id * 2654435761u));
 	rec->detached = detached;
-	if (!detached)
-		s.cur->children.push_back(rec);
+	if (!detached) {
+		auto &kids = s.cur->children;
+		if (kids.size() >= 64 && (kids.size() & (kids.size() - 1)) == 0) // N10: a weak_ptr keeps the whole record's storage: drop the dead ones (amortised, at every doubling)
+			kids.erase(std::remove_if(kids.begin(), kids.end(), [](const std::weak_ptr<TaskRec> &w) { return w.expired(); }), kids.end());
+		kids.push_back(rec);
+	}
 	s.live[rec.get()] = rec;
 	s.ctxs.push_back(rec->ctx);
 	s.pushReady(rec.get());

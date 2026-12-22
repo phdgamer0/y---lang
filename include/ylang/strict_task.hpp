@@ -126,11 +126,8 @@ inline TaskBase::~TaskBase() {
 		if (last != this) { v[scope_idx] = last; last->scope_idx = scope_idx; }
 	}
 }
-inline bool g_task_grave = false; // N7: set by a program with destructors: a task's result outlives its handle (the VM's task table keeps it to the end of the program)
-void grave_keep(std::shared_ptr<void> v);
 template <class R> struct TaskSt : TaskBase {
-	std::optional<R> val;
-	~TaskSt() { if constexpr (ys::XNeed<R>::value) if (g_task_grave && val) grave_keep(std::make_shared<R>(std::move(*val))); }
+	std::optional<R> val; // the result dies with the task's record, when the last handle goes (N10: nothing keeps it; the VM frees a finished task's record the same way)
 };
 // a handle of any task (a bare `Task`); Task<R> is the same handle that also knows its result type
 class TaskH {
@@ -229,7 +226,7 @@ inline Unit TaskH::join(int line, int col) {
 }
 inline void TaskH::cancel_after(double seconds, int line, int col) {
 	if (!(seconds >= 0)) ys::raise("ValueError", "cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)", line, col);
-	set_deadline_secs(s_->id, seconds);
+	if (!s_->h.done()) set_deadline_secs(s_->id, seconds); // a finished task never reads it (N10)
 	s_->h.cancel_after((int64_t)(seconds * 1e9));
 }
 template <class R> R Task<R>::join(int line, int col) {

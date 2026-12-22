@@ -446,12 +446,6 @@ void error_from(const std::exception_ptr &e, int, int) {
 	}
 }
 
-void grave_keep(std::shared_ptr<void> v) {
-	static std::mutex mu;
-	static std::vector<std::shared_ptr<void>> *grave = new std::vector<std::shared_ptr<void>>(); // never freed: the end-of-program sweep runs the destructors, in its own order
-	std::lock_guard<std::mutex> lk(mu);
-	grave->push_back(std::move(v));
-}
 void report_detached(const std::string &name, const std::string &what) {
 	fflush(stdout);
 	fprintf(stderr, "error in detached %s: %s\n", name.c_str(), what.c_str());
@@ -471,6 +465,7 @@ ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool 
 		set_id(id, name);
 		me().thr_id = tid;
 		me().thr_name = tname;
+		struct DlGone { long id; ~DlGone() { ys::SchedLock lk_; g_dl_secs.erase(id); } } dl_gone{id}; // N10: the cancel_after text entry of a finished task (one per task forever before)
 		fn();
 	};
 	return thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
@@ -710,7 +705,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "workers") workers = std::atoi(v.c_str());
 			else if (k == "mt-bridge") usesBridge = true; // it reaches the VM bridge (library objects, built-in functions): fine on several workers where the bridge lock exists
 			else if (k == "mt-unsafe") mt_ok = false; // the emitter: this program's code reaches runtime parts that are not audited for several workers
-			else if (k == "dtors") ys::tk::g_task_grave = true; // N7: the program has `__destruct__`: the VM keeps a finished task's result until the program ends
+			else if (k == "dtors") {} // N7 flag, ignored since N10 (a task's result is no longer kept to the end of the program)
 			else if (k == "ffi") ffi = true;          // it calls C: its tasks share one worker (a C library is not known to be thread safe), its Thread.start threads are real
 			else if (k == "threads") threads = true;  // it has Thread.start
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }
