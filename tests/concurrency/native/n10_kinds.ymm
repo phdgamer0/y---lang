@@ -1,0 +1,47 @@
+#mode=strict
+import FileStream
+import Vector
+~ N10: bytes, int | float, int | str, tuples and lists with None, vectors and VM values (Path) cross a task boundary in every place, as on the VM
+
+define function sum_b(const b: bytes) -> int: { let n := 0 for const i in 0..length(b) do: { n += int(b[i]) } return n }
+define function f_num(const x: int | float) -> str: { return string(x) + "!" }
+define function r_str() -> int | str: { return "back" }
+define function pname(const p: Path) -> str: { return string(p) }
+define function main() -> None: {
+   let b: bytes = b"abc"
+   let nu: int | float = 5
+   let us: int | str = "s"
+   let vec: vector[int] = vector(1, 2, 3)
+   let const pa := FileStream.Path("/tmp") / "x"
+   println("capture")
+   let t1 := spawn<<b, nu, us, vec, pa>>: { return string(length(b)) + string(nu) + string(us) + string(length(vec)) + string(pa) }
+   println(t1.join())
+   println("arg")
+   let a1 := spawn sum_b(b)
+   let a2 := spawn f_num(nu)
+   let a4 := spawn pname(pa)
+   println(a1.join(), a2.join(), a4.join())
+   println("result")
+   let t2 := spawn r_str()
+   println(t2.join())
+   println("channel")
+   let cb := Channel[bytes](2)
+   let cn := Channel[int | float](2)
+   let cu := Channel[int | str](2)
+   let cv := Channel[vector[int]](2)
+   let cp := Channel[Path](2)
+   cb.send(b)
+   cn.send(nu)
+   cu.send(us)
+   cv.send(vec)
+   cp.send(pa)
+   println(cb.recv(), cn.recv(), cu.recv(), cv.recv(), cp.recv())
+   select: {
+      when cn.send(2.5): { println("select sent") }
+   }
+   println(cn.recv())
+   println("mutex")
+   let mb := Mutex[bytes](b)
+   let mu := Mutex[int | str](us)
+   println(mb.lock(), mu.lock())
+}

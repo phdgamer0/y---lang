@@ -14,6 +14,7 @@
 #include "ylang/errors.hpp"
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/strict_types.hpp"
 #include <cerrno>
@@ -1100,6 +1101,11 @@ void bytes_slice_store(V &bv, const V &lo, const V &hi, const V &step, const V &
 }
 
 // ------------------------------------------------------------------------------------------------ vectors (LT3)
+V xfer_v(const V &x) {
+	YS_BRIDGE;
+	GUARD(0, 0, return mk(concTransferOut(*vp(x)));)
+	return V();
+}
 V vec_dup(const V &v) { return mk(shallowCopy(*vp(v))); }
 Vec vec_new(const std::vector<V> &elems) {
 	YS_BRIDGE;

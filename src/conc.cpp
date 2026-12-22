@@ -2282,6 +2282,9 @@ void pollTimers() {
 	fireDue(nowSecs());
 }
 } // namespace
+
+// N10: the native runtime copies a VM value (bytes, a vector, a Path, a library object) across a task boundary with the VM's own rules (src/strict_rt.cpp xfer_v)
+Value concTransferOut(const Value &v) { return transferOut(v); }
 void concPreempt() {
 	Sched &s = S();
 	g_hot.backedgeBudget = (int)s.budget;
