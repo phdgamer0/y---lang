@@ -582,7 +582,7 @@ template <class V, class F> void task_each(const std::vector<V> &items, F f, boo
 	std::vector<ys::Handle> hs;
 	for (size_t c = 0; c < chunks; c++) {
 		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
-		hs.push_back(ys::spawn([&items, f, lo, hi]() mutable { for (size_t i = lo; i < hi; i++) f(items[i]); }));
+		hs.push_back(ys::spawn([&items, f, lo, hi]() mutable { for (size_t i = lo; i < hi; i++) { f(items[i]); ys::chunk_poll(); } }));
 	}
 	task_join_chunks(hs);
 }
@@ -595,7 +595,7 @@ template <class R, class V, class F> std::vector<R> task_map(const std::vector<V
 	std::vector<ys::Handle> hs;
 	for (size_t c = 0; c < chunks; c++) {
 		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
-		hs.push_back(ys::spawn([&items, &part = parts[c], f, lo, hi]() mutable { part.reserve(hi - lo); for (size_t i = lo; i < hi; i++) part.push_back(f(items[i])); }));
+		hs.push_back(ys::spawn([&items, &part = parts[c], f, lo, hi]() mutable { part.reserve(hi - lo); for (size_t i = lo; i < hi; i++) { part.push_back(f(items[i])); ys::chunk_poll(); } }));
 	}
 	task_join_chunks(hs);
 	for (auto &p : parts) out.insert(out.end(), p.begin(), p.end());
@@ -628,7 +628,7 @@ template <class A, class V, class F, class G> A task_fold(const std::vector<V> &
 		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
 		hs.push_back(ys::spawn([&items, &part = parts[c], init, f, lo, hi]() mutable {
 			A acc = init;
-			for (size_t i = lo; i < hi; i++) acc = f(acc, items[i]);
+			for (size_t i = lo; i < hi; i++) { acc = f(acc, items[i]); ys::chunk_poll(); }
 			part = std::move(acc);
 		}));
 	}
