@@ -2938,6 +2938,31 @@ Codes: none added.
 | `YMM_JOBS=2 scripts/checks_for_change.sh 6d813ac0` | first run found the W0044 side effects above (fixed); strict native all, fuzz (5 x 60), corpus: no new failure; not re-run end to end after the fixes (about 2 hours), the lanes that failed were re-run singly |
 | VM perf | not measured: no VM hot path changed (checker, linter, emitter, `yrun.cpp` fallback only) |
 
+## Fixes 17 (D198)
+
+Branch `fix/fixes17` from 9634791a. Build `/tmp/b_f17` (2 jobs).
+
+| # | cause | fix | test |
+|---|---|---|---|
+| 1 | `StrictTc::list` took the LAST list member of a union as the expected type, so `[1]` against `list[int] \| list[str] \| int` was checked as `list[str]` (S0017). Set and dict literals had no union rule at all | new `StrictTc::unionMemberFor` (`src/strict_expr.cpp`): the members of the literal's kind are tried in declared order with the literal checked quietly (`quiet` / `quietErrs`); the first that fits is the expected type. Used by list, set and dict literals (so `let`, `return`, assignment and arguments all follow). No fit, or an empty literal (`[]`, `{,}`, `{}`: ambiguous): the last member of that kind, as before | `ok_union_literal_member` (VM: lists, sets, dicts, nested, let / return / assignment, mixed unions), `bad_union_literal_nofit` |
+| 2 | `fitSpec` (`src/vm_ops.cpp`) took the first union member the value fits, and `list[int]` fits `list[float]` (elements widen), so `list[float] \| list[int]` converted the argument in place; same for `float \| int` and dict values / sets | `fitSpec` makes two passes over a union: first members the value fits with no int-to-float / int-to-bigint widening (`g_exactFit`, thread-local, read only in `baseFits`' FLOAT / BIGINT branches), then the old pass. An inner union inside an exact pass stays exact. The checker's `strictFloatBeforeInt()` (the S17 workaround that made the native backend refuse a `float \| int`) is removed, so native takes both orders | `native/union_exact_member` (VM = native), `ok_union_literal_member` (VM: list / dict / set members both orders, returns, assignments) |
+| 3 | not reproduced: `--quiet`, `-q`, `YMM_QUIET=1` with `--deterministic`, `--deterministic=N`, `--deterministic=A..B`, on .ymm / .ymc / .yb, with tasks, with `--workers`, and a native `ymm -t` build, all print no "Program finished" line | left as is | |
+
+Codes: none added.
+
+### Decided, owner to review
+1. A literal that fits no member of its kind, and the empty literal, keep the old rule (checked against the LAST member of that kind), so the error names that member.
+2. "Exact" means no int-to-float / int-to-bigint widening. A plain int against fixed-width members (`uint8 \| int`) is unchanged: the fixed-width order ruling (2026-12-17) still decides.
+3. `float | int` (written in that order) now keeps an int as an int. This reverses the S17 behaviour (the VM stored 1.0); the S17 log and `docs/longtail.md` say so. The native backend no longer refuses such unions.
+4. Native still refuses a parameter of a union that holds a collection (`list[int] \| list[str] \| int`): that is an existing limit, so the list-union tests are VM only.
+5. Item 3 not reproduced on the VM or native paths tried, nothing changed.
+
+### Book places
+4.5.3 Union types (a paragraph on exact-member choice and literals); 8.5.5 Unions may want the same sentence.
+
+### Checks
+See the run notes in the lead's report; VM perf: `tests/bench` call_loop / list_sum / loop_typed / general_fib / method_call equal within noise (0.29/0.18/0.59/0.34/0.52 s before, 0.29/0.18/0.59/0.35/0.51 after); a union-parameter loop (1.5M calls of `f(x: int | float, y: list[int] | list[float], ...)`) 0.81 s before, 0.72 s after.
+
 ## CI fixes (D193)
 
 Round 1 (runs 50864862080 Portability, 50864862267 MSVC on 28fb6ac5):

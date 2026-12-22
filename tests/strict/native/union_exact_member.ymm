@@ -1,0 +1,18 @@
+#mode=strict
+~ D198: an int stays an int in `float | int` (and `int | float`): an exact member wins over a converting one, in any written order
+
+define function n1(const x: int | float) -> str: { return string(x) + " " + string(x is int) }
+define function n2(const x: float | int) -> str: { return string(x) + " " + string(x is int) }
+define function n3(const x: float | int | None) -> str: { return string(x) + " " + string(x is int) }
+define function ret(a: int, b: float) -> float | int: { if a > 0: { return a } return b }
+
+define function main() -> None: {
+   println(n1(3), n2(3), n1(2.5), n2(2.5), n3(4), n3(None))
+   let m: float | int = 7
+   let w: int | float = 8
+   println(m, w, m is int, w is int)
+   m = 9
+   w = 1.5
+   let const r: float | int = ret(1, 2.5)
+   println(m, w, r, ret(0, 2.5), r is int)
+}

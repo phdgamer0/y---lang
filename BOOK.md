@@ -13283,6 +13283,8 @@ None
 
 A union is not locked to its first type. After `id = 7`, the assignment `id = "seven"` is fine, because both are allowed by the declaration. This is the difference between a union and a plain type: a plain type like `int()` pins the variable to one type, and a union lets it move between the listed ones.
 
+A value goes to the member it fits exactly, in whatever order the union is written: an `int` stored in `float | int` or `int | float` stays an `int`, and a `list[int]` passed to `list[float] | list[int]` is not converted to floats. Only when no member fits exactly does an `int` widen to a `float`. In strict mode a list, set or dict literal is checked against the member of its kind that it fits (`[1]` against `list[int] | list[str] | int` is the `list[int]`); a literal that fits none, and the empty literal `[]`, are checked against the last member of that kind.
+
 The members of a union have one fixed order, whatever order you write them in: `int`, `float`, `bool`, `str`, `bigint`, `None`, and then the collections. A message that lists the members always lists them in that order, and a value goes to the first member that fits it, so an `int` is never taken by a `float` member that you happened to write first:
 
 ```ymm

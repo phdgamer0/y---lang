@@ -236,6 +236,7 @@ struct StrictTc {
 	TypeP binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool inplace = false);
 	TypeP magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace);
 	TypeP list(ListExpr *e, TypeP expected);
+	TypeP unionMemberFor(Expr *lit, TypeP expected, TK kind); // D198: the member of a union that a collection literal fits
 	// ---- native containers (src/strict_native.cpp)
 	std::map<std::string, long long> constInts; // `let const N = 4` names with a constant integer value: the size of a stack_array / bitset
 	bool foldInt(Expr *e, long long &out);

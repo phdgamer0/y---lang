@@ -1,0 +1,44 @@
+#mode=strict
+~ D198: a collection literal picks the union member it fits; an exact member wins over a converting one, in any declared order
+
+define function f(const x: list[int] | list[str] | int) -> str: { return string(x) }
+define function g(const x: list[int] | list[str] | None) -> str: { return string(x) }
+define function h(const x: dict[str, int] | list[int] | list[str]) -> str: { return string(x) }
+define function s(const x: set[int] | set[str] | int) -> str: { return string(x) }
+define function d(const x: dict[str, int] | dict[str, str] | None) -> str: { return string(x) }
+define function nest(const x: list[list[int]] | list[list[str]]) -> str: { return string(x) }
+define function k1(const x: list[int] | list[float]) -> str: { return string(x) }
+define function k2(const x: list[float] | list[int]) -> str: { return string(x) }
+define function dv1(const x: dict[str, int] | dict[str, float]) -> str: { return string(x) }
+define function dv2(const x: dict[str, float] | dict[str, int]) -> str: { return string(x) }
+define function sv1(const x: set[int] | set[float]) -> str: { return string(x) }
+define function sv2(const x: set[float] | set[int]) -> str: { return string(x) }
+define function n1(const x: int | float) -> str: { return string(x) }
+define function n2(const x: float | int) -> str: { return string(x) }
+define function ret1(a: int) -> list[float] | list[int]: { let v: list[int] = [a] return v }
+define function ret2(a: int) -> list[int] | list[str]: { return [a] }
+define function ret3(a: int) -> float | int: { return a }
+
+define function main() -> None: {
+   println(f([1, 2]), f(["a"]), f(3), g([1]), g(["a", "b"]), g(None), h({"a": 1}), h([1]), h(["a"]))
+   println(s({1, 2}), s({"a"}), s(4), d({"a": 1}), d({"a": "b"}), d(None), nest([[1], [2]]), nest([["a"]]))
+   let v: list[int] = [1, 2]
+   println(f(v), k1(v), k2(v), k1([1]), k2([1]), k1([1.5]), k2([1.5]), k1([1, 2.5]))
+   let dd: dict[str, int] = {"a": 1}
+   let ss: set[int] = {1}
+   println(dv1(dd), dv2(dd), dv1({"a": 1}), dv2({"a": 1}), dv1({"a": 1.5}), sv1(ss), sv2(ss), sv1({1}), sv2({1}), sv2({1.5}))
+   println(n1(3), n2(3), n1(2.5), n2(2.5))
+   let a: list[float] | list[int] = [1]
+   let b: list[int] | list[str] = [1]
+   let const c: list[int] | list[str] = ["x"]
+   let const e: list[int] | list[str] = v
+   let m: float | int = 7
+   println(a, b, c, e, m, ret1(5), ret2(6), ret3(8))
+   a = [2, 3]
+   b = ["y"]
+   b = [4]
+   m = 9
+   println(a, b, m)
+   let const z: list[int] | list[str] = []
+   println(z)
+}

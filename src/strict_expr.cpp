@@ -429,6 +429,33 @@ static bool isEmptyLiteral(Expr *e) {
 	}
 }
 
+// D198: a collection literal against a union (`list[int] | list[str] | int`) is checked against the member of its kind that it fits: the members of that
+// kind are tried in declared order, quietly. Nothing fits, or the literal is empty (ambiguous): the last member of that kind, as before, which reports the error.
+TypeP StrictTc::unionMemberFor(Expr *lit, TypeP expected, TK kind) {
+	if (!expected || expected->k != TK::Union)
+		return expected;
+	std::vector<TypeP> mem;
+	for (TypeP a : expected->args)
+		if (a->k == kind)
+			mem.push_back(a);
+	if (mem.empty())
+		return expected;
+	if (mem.size() > 1 && !isEmptyLiteral(lit))
+		for (TypeP m : mem) {
+			int before = quietErrs;
+			quiet++;
+			if (kind == TK::List) list(static_cast<ListExpr *>(lit), m);
+			else if (kind == TK::Set) setLit(static_cast<SetExpr *>(lit), m);
+			else dictLit(static_cast<DictExpr *>(lit), m);
+			quiet--;
+			bool fits = quietErrs == before;
+			quietErrs = before;
+			if (fits)
+				return m;
+		}
+	return mem.back();
+}
+
 TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 	if (expected && isStackArray(expected))
 		return stackLiteral(e, expected);
@@ -436,13 +463,8 @@ TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 		expected = nullptr; // a list literal is a list: the assignment reports the mismatch
 	if (expected && expected->k == TK::Json)
 		expected = tList(tJson()); // a list literal where json is wanted holds json values
+	expected = unionMemberFor(e, expected, TK::List);
 	TypeP want = expected && expected->k == TK::List ? expected->args[0] : nullptr;
-	if (expected && expected->k == TK::Union)
-		for (TypeP a : expected->args)
-			if (a->k == TK::List) {
-				want = a->args[0];
-				expected = a;
-			}
 	if (e->elements.empty()) {
 		if (want)
 			return expected;
@@ -494,6 +516,7 @@ TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 	return bad || !el ? tInvalid() : tList(el);
 }
 TypeP StrictTc::setLit(SetExpr *e, TypeP expected) {
+	expected = unionMemberFor(e, expected, TK::Set);
 	TypeP want = expected && expected->k == TK::Set ? expected->args[0] : nullptr;
 	if (e->elements.empty()) {
 		if (want)
@@ -535,6 +558,7 @@ TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
 	}
 	if (expected && expected->k == TK::Json)
 		expected = tDict(tStr(), tJson());
+	expected = unionMemberFor(e, expected, TK::Dict);
 	TypeP wk = expected && expected->k == TK::Dict ? expected->args[0] : nullptr;
 	TypeP wv = expected && expected->k == TK::Dict ? expected->args[1] : nullptr;
 	if (e->items.empty()) {

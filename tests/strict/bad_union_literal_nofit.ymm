@@ -1,0 +1,7 @@
+#mode=strict
+~ D198: a literal that fits no list member of the union is reported against the last one; `[]` alone is ambiguous and also takes the last
+define function f(const x: list[int] | list[str] | int) -> str: { return string(x) }
+define function main() -> None: {
+   println(f([1.5]))
+   println(f([1, "a"]))
+}

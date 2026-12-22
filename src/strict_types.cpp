@@ -108,8 +108,6 @@ static TypeP plain(ValueType t) {
 	default: return nullptr;
 	}
 }
-bool gFloatBeforeInt = false;
-bool strictFloatBeforeInt() { return gFloatBeforeInt; }
 TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, int line, int col, const std::string &what) {
 	if (!s) {
 		if (!havePlain)
@@ -157,16 +155,6 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		for (TypeP a : alts)
 			if (a->k == TK::Json)
 				return tJson(); // json already holds None, scalars, lists and dicts: `json | None` is json
-		{ // S17: the VM stores an int as a float in a union that WRITES `float` before `int` (`float | int`, `str | float | int`); the interned union forgets the order
-			int fi = -1, ii = -1, n = 0;
-			for (TypeP a : alts)
-				for (TypeP m : a->k == TK::Union ? a->args : std::vector<TypeP>{a}) {
-					if (m->k == TK::Float && fi < 0) fi = n;
-					if (m->k == TK::Int && ii < 0) ii = n;
-					n++;
-				}
-			if (fi >= 0 && ii >= 0 && fi < ii) gFloatBeforeInt = true;
-		}
 		{ // `T | bigint` with a fixed-width int T widens at run time (uint8 -> uint16 -> uint32 -> uint64 -> bigint): statically it is the whole family,
 		  // so narrowing (`is bigint`, `is uint8 as n`) removes members and a plain `let z: uint8 = x` is refused until it is narrowed
 			bool big = false;
