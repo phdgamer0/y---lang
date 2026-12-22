@@ -12,6 +12,41 @@ When the strict backend refuses a `#mode=strict` program, the old backend builds
 Rule (src/transpiler/strict_share_scan.cpp, called from src/yrun.cpp when the strict backend said no): the fallback is decided **from the program**, not from the refusal reason. `ymm -t` stops with `error[unsupported]` (the construct, its line, and "run it with `ymm file.ymm`") when the program has a route of the first three rows: a value handed out by a field or a method (a method whose `return` is a field, another handing-out call, `get` / `pop` ... of one) put into a list / set / tuple / dict literal, an `append`-like call, an element or a field, or chosen by `?:` / and / or; a list held by a name stored into a field; a nested container copied (a `let`, an argument, a return, an assignment, a closure body) while the program also changes an inner one in place (`a[i][j] = v`, `a[i].append(x)`, a reference loop). Every other refused program is built by the old backend as before.
 
 Corpus (`scripts/strict_fallback_check.py`, the 64 strict rows the strict backend refuses; `-t` against the VM): see report D202.
+# Native integration N6 (D203): the long tail, inventory at 566a5e7d and what changed
+
+Refused rows outside N5 (shared lists / dicts, `let x: T` without a value, `None` variables, vector rows, dict fields) and N7 (tasks, `__copy__` / `__destruct__` with lambdas). Effort: L low, M medium, H high.
+
+| rows | cause (one line) | effort | state after N6 |
+|---|---|---|---|
+| `ch14/logbook`, `ch14/logtools` | `function returning a dict`: the refusal said the VM folds a call with constant arguments and re-inserts the keys. The compiler no longer folds a call whose result holds a dict or set (`holdsReference`, commit 504e6c2f), so it was stale | L | **done** (refusal removed; `YMM_NO_FOLD` equal) |
+| `ch11p3/ex046`, `ch11x/finally_return_loop` | `return n` (a number) inside `try ... finally` of a function returning `int \| None`: refused because the value is a union | L | **done**: a value whose static type is int / float / bool / None (or a union of them) cannot change in the `finally`; containers and strings still refuse |
+| `ch06/j03_functional_types`, `ch06/d05c_set_bulk` (first refusal), `set any/all/select/reject/map/find` | no native set method with a function argument | L | **done**: the VM's own method on a set rebuilt in table order (`viaVm`); `partition` returns `list[set[int]]` (not a native kind), so `d05c_set_bulk` stays refused |
+| `s.add(<int expression>)` | `set element of this kind`: any int expression that may overflow was refused | L | **done** (`conv` checks, like `append`) |
+| `ch06/a03_convert`, `p16`, `p23`, `ch13/collection_builders` | `set()` / `{,}` / `dict()` / `{}` typed `set[None]` / `dict[None, None]` | L | **done**: kind `K::RG` (the VM's own empty value, like `list[None]`) |
+| `ch06/d01_set_basics` | set of a mixed union (`set[tuple \| int \| float \| str]`) | L | **done** (`keyUnion` elements, a std::variant hashed like a dict key); `x is in s` on such a set still refuses |
+| `ch06/i04_slice_assign` | `xs[a:b] = ys` | L | **done** for a local list of scalars (list or tuple of scalars on the right, no step, side-effect-free bounds); other lists still refuse |
+| `example programs/wordle` | `call in a top-level initialiser` (a built-in method such as `.chars()`) and a `set` method with a global `let const` receiver | L | **done** |
+| `ch09/ex131` | `super().__construct__()` when no parent has a constructor (unresolved; the VM does nothing) | L | **done** |
+| `ch14/logbook` (module `return found[1]`) | `allRisky`: every module function returning an element counted as shared, "a module's callers are unknown"; the native program is closed, so all callers are scanned | L | **done** (`allRisky` is off; `riskyResults` already holds every caller by name) |
+| `and` / `or` yielding a list, dict or set operand (no row) | `\`and\`/\`or\` that yields an operand of this type` | L | **done** where the result is copied: `let`, `return`, `println` argument; elsewhere (list element, receiver, argument) still refuses, the VM shares the operand there |
+| `ch06/set_bar_ops` | `5 \| a` types as `int \| set[int]`, a union with a set is no native kind | M | open |
+| `ch06/d05c_set_bulk` | `t.partition(f)` is `list[set[int]]` | M | open |
+| `ch08/returnconst` | in-place method on the result of a function returning `const list`: the VM raises ConstError (the result is the very object) | M | open |
+| `ch10/comp1` | a field of type `dict[tuple \| str, ...]` (N5: dict fields) | | N5 |
+| `ch09/ex94` | `obj.name()` / `Circle.describe()` (call of an instance method on the class, `obj`) | M | open, exotic |
+| `ch09/super_lexical`, `ch10/info1`, `ch10/mro1` | `.__super__`, `.__var_count__` and friends, static field in a multiple-inheritance family | M each | open, exotic |
+| `ch10/conv3`, `ch10/vec1`, `ch10/vec2` | magic methods `__to_range__`, `__to_vector__` (conversions dispatch to a user method) | M | open |
+| `ch10/sl2` | parameter type `int \| slice \| str` | M | open |
+| `ch05/p4/a23`, `ch05/p5/a29` | reference (`@o`) to a variable of type `int \| None` | M | open |
+| `ch04/generic_bound` | a const list of lists copied (the VM marks inner values const) | H | open |
+| `ch15/capt_top` | capture list on a top-level function | M | open |
+| `list_functional_methods` | library result `dict[str, list[str]]` | M | open |
+| `ch06/f03_vector_arith`, `f05_vector_index`, `ch05/ex/vector_param` | vector rows | | N5 |
+| virtual / family methods returning a field (D186, D194, D196 twins), `@` / `$` / spread / named arguments on them, a call through a function value | the field is not a cell for virtual methods | H | open (no corpus row; refused with a reason; programs of that shape take the old backend rule) |
+| Path / file values in `dict[K, Path]`, sets, tuples, `list[Path]` in-place changes, a lambda capturing one (D199) | `ys::V` values are not hashable / copyable natively | H | open |
+| `ch01/lap4`, `lap5` | reads stdin until EOF | | **by nature** (the test cannot run unattended) |
+| `ch06/b19b_resize_catch`, `ch11x/reserve` | `resize` / `reserve` raise a Warning the program can catch | | **by nature** until a native Warning channel exists |
+| `ch12/z05`, `z06`, `ch13/cycle_main`, `odd`, `scope_leaky`, `l7` | the imported module is a *dynamic* file (`errmod.ymm`, `even.ymm`, `leaky.ymm`) or not a `.ymm` file (`BOOK.md`): not a strict module, so there is nothing to compile; the old message said "not available or named two files" | | **by nature** (dynamic modules run on the VM only) |
 
 # Native integration N1 (D196): inventory at 859e5755 (manifest strict 2623, native yes 2553, 70 refused)
 

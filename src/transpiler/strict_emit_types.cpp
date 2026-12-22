@@ -210,7 +210,8 @@ K kindOf(TypeP t) {
 	case TK::Set:
 		if (t->args.size() == 1 && t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) return K::SE; // 8J: a set of objects (ys::OKey)
 		if (t->args.size() == 1 && t->args[0]->k == TK::List && t->args[0]->args.size() == 1 && (t->args[0]->args[0]->k == TK::Int || t->args[0]->args[0]->k == TK::Float || t->args[0]->args[0]->k == TK::Bool)) return K::SE; // a set of lists of scalars: elements are copies, hashed by content
-		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || tupKey(t->args[0])) ? K::SE : K::X;
+		if (t->args.size() == 1 && t->args[0]->k == TK::None) return K::RG; // N6: `set()` / `{,}` typed set[None]: the VM's own (empty) set held as a ys::V, like list[None]
+		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || tupKey(t->args[0]) || keyUnion(t->args[0])) ? K::SE : K::X; // N6: keyUnion: a set of several scalar kinds (a std::variant, hashed like a dict key)
 	case TK::Tuple: {
 		if (!t->flex && !t->args.empty()) { // 8J: scalars and objects, at least one object (ys::OT: its members die front to back)
 			bool objs = false, ok = true;
@@ -235,6 +236,7 @@ K kindOf(TypeP t) {
 		return K::T;
 	}
 	case TK::Dict:
+		if (t->args.size() == 2 && t->args[0]->k == TK::None && t->args[1]->k == TK::None) return K::RG; // N6: `dict()` typed dict[None, None]: the VM's own empty dict held as a ys::V
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || (isOrdered(t) && t->args[0]->k == TK::Float) || enumKI(t->args[0]) || tupKey(t->args[0]) || (t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) || keyUnion(t->args[0])) &&

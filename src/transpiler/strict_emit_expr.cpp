@@ -579,6 +579,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convE(l->elements[i], K::FX, sk, et);
 				return Em{s2 + "}", k, false, e->sty};
 			}
+			if (k == K::RG && l->elements.empty() && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::None) return Em{"ys::V::newlist()", K::RG, false, e->sty}; // N6: `[]` typed list[None]
 			if (!isList(k)) unsup("list literal of type " + e->sty->str(), e->line, e->col);
 			K ek = elemOf(k);
 		Sink sk{"ys::S_ELEM", "", e->line, e->col};
@@ -617,6 +618,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			return Em{(nonStrHook() ? "(ys::disp_at(" + std::to_string(e->line) + ", " + std::to_string(e->col) + "), " : std::string("(")) + "ys::fmt_oset(std::vector<" + T + ">{" + parts + "}))", K::S};
 		}
+		if (kindOf(e->sty) == K::RG && sl->elements.empty() && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::None) return Em{"ys::call_func(\"set\", {}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")", K::RG, false, e->sty}; // N6: `{,}` typed set[None]
 		if (kindOf(e->sty) == K::SE && sl->elements.empty() && !e->sty->args.empty()) return Em{cppT(e->sty) + "()", K::SE, false, e->sty}; // LT7: `{,}`
 		if (kindOf(e->sty) != K::SE || sl->elements.empty()) unsup("set literal of type " + e->sty->str(), e->line, e->col);
 		K ek = kindOf(e->sty->args[0]);
@@ -704,6 +706,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			for (auto &kv : dl->items) s2 += " ys::V::dict_put(_d, " + vOf(ex(kv.first), e->line, e->col) + ", " + vOf(ex(kv.second), e->line, e->col) + ");";
 			return Em{s2 + " return _d; })()", K::RG, false, e->sty};
 		}
+		if (kindOf(e->sty) == K::RG && dl->items.empty() && e->sty->args.size() == 2 && e->sty->args[0]->k == TK::None) return Em{"ys::V::newdict()", K::RG, false, e->sty}; // N6: `{}` typed dict[None, None]
 		if (kindOf(e->sty) != K::D) unsup("dict literal of type " + e->sty->str(), e->line, e->col);
 		if (bigT(e->sty->args[1]) && !dl->items.empty()) unsup("dict literal with bigint values", e->line, e->col);
 		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
@@ -1610,8 +1613,10 @@ Em Emitter::binExpr(BinExpr *b) {
 			// `x and y` is y when x is truthy, else x; `x or y` the other way round (probed): the result is one of the operands, not a bool
 			auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::O; };
 			Em l = ex(b->left), r = ex(b->right);
+			auto coll = [](K k) { return isList(k) || k == K::G || k == K::D || k == K::SE; };
+			if (rk == K::U && (coll(l.k) || coll(r.k)) && !(b == printArg || andOrCopy.count(b))) unsup("`and`/`or` that yields a collection, used where the VM shares the operand (only `let`, `return` and `println` copy it)", b->line, b->col);
 			if (rk == K::U) {
-				if (l.big || r.big || !(scalar(l.k) || l.k == K::U || isList(l.k)) || !(scalar(r.k) || r.k == K::U || isList(r.k)) || ((l.k == K::O || r.k == K::O) && !isClassUnion(b->sty))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
+				if (l.big || r.big || !(scalar(l.k) || l.k == K::U || coll(l.k)) || !(scalar(r.k) || r.k == K::U || coll(r.k)) || ((l.k == K::O || r.k == K::O) && !isClassUnion(b->sty))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
 				Sink sk{"ys::S_TYPED", "", b->line, b->col};
 				std::string t = tmp();
 				Em lt{t, K::U, false, b->sty};
@@ -1631,6 +1636,14 @@ Em Emitter::binExpr(BinExpr *b) {
 				Em lt{t, K::SE, false, l.ty};
 				bool isAnd = b->op == TokenType::AND;
 				return Em{"\001 " + cppT(l.ty) + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? r.c : t) + " : " + (isAnd ? t : r.c) + "; })", K::SE, false, b->sty};
+			}
+			if (coll(rk) && !b->bar && l.k == rk && r.k == rk && b->sty && (kindOf(b->sty) == rk)) { // N6: the VM yields one of the operands; the `let`, `return` or `println` that takes it copies it
+				if (!(b == printArg || andOrCopy.count(b))) unsup("`and`/`or` that yields a collection, used where the VM shares the operand (only `let`, `return` and `println` copy it)", b->line, b->col);
+				if (cppK(l.k, l.ty ? l.ty : b->sty) != cppK(rk, b->sty) || cppK(r.k, r.ty ? r.ty : b->sty) != cppK(rk, b->sty)) unsup("`and`/`or` of collections of different types", b->line, b->col);
+				std::string t = tmp(), T = cppK(rk, b->sty);
+				Em lt{t, rk, false, b->sty};
+				bool isAnd = b->op == TokenType::AND;
+				return Em{"\001 " + T + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? T + "(" + r.c + ")" : t) + " : " + (isAnd ? t : T + "(" + r.c + ")") + "; })", rk, false, b->sty};
 			}
 			bool nm = rk == K::NM && (l.k == K::I || l.k == K::F) && (r.k == K::I || r.k == K::F);
 			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
@@ -2216,6 +2229,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if (L.k == K::RG && lt && lt->k == TK::Class && (lt->name == "path" || lt->name == "permission") && (R.k == K::RG || R.k == K::S || R.k == K::I)) { // N3: the VM's own `__identical__` of Path / Permission (Path === "text" and Permission === 0o600 are true there)
 				Em R2 = R;
 				return Em{seq(L.c, "ys::V", vOf(R2, line, col), "ys::V", [&](std::string a, std::string c) { return std::string(neq ? "(!ys::as_b(" : "(ys::as_b(") + "ys::obj_op(\"__identical__\", " + a + ", " + c + ", " + where + ")))"; }), K::B};
+			}
+			if ((L.k == K::RG && R.k == K::NL) || (L.k == K::NL && R.k == K::RG)) { // N6: a VM-held value (`file | None`, ...) against None: the value may be None at run time
+				const Em &v = L.k == K::RG ? L : R;
+				return Em{"\001 ys::V t_ = " + v.c + "; " + dropOf(L.k == K::RG ? R : L) + "; " + (neq ? "(!" : "(") + "ys::V::is_none(t_)); })", K::B};
 			}
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
 			return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};

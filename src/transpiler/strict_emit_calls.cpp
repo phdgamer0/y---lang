@@ -1723,6 +1723,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return callExpr(&tmp);
 	}
 	if (!m->res && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) return nsCall(m);
+	if (!m->res && m->method == "__construct__" && m->args.empty() && m->object->type == ExprType::CALL && static_cast<CallExpr *>(m->object)->name == "super" && static_cast<CallExpr *>(m->object)->args.empty())
+		return Em{"((void)0)", K::N}; // N6: `super().__construct__()` when no parent has a constructor: the VM does nothing (the checker left the call unresolved)
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
 	if (m->res->kind == Resolved::BuiltinMethod && (m->res->owner == "stack_array" || m->res->owner == "bitset" || m->res->owner == "ordered_map")) return containerMethod(m); // D187
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
@@ -1949,7 +1951,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			for (size_t i = chain.size(); i-- > 0;) {
 				MethodCallExpr *c = chain[i];
 				Em a = ex(c->args[0]);
-				if (a.k != ek || (a.big && !safeInt(c->args[0]))) unsup("set element of this kind", c->line, c->col);
+				if (a.k != ek) unsup("set element of this kind", c->line, c->col);
 				Sink sk{"ys::S_TYPED", "", c->line, c->col};
 				std::string v = conv(a, ek, sk, c->line, c->col, et);
 				if (c->method == "add") r += recv.c + ".insert(" + v + "), ";
@@ -2015,7 +2017,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		K ek = kindOf(et);
 		if ((mn == "add" || mn == "remove" || mn == "discard") && m->args.size() == 1 && isPlace(m->object) && m == discardExpr) {
 			Em a = ex(m->args[0]);
-			if (a.k != ek || (a.big && !safeInt(m->args[0]))) unsup("set element of this kind", m->line, m->col);
+			if (a.k != ek) unsup("set element of this kind", m->line, m->col);
 			Sink sk{"ys::S_TYPED", "", m->line, m->col};
 			std::string v = conv(a, ek, sk, m->line, m->col, et);
 			if (mn == "add") return Em{"(" + recv.c + ".insert(" + v + "), 0)", K::N};
@@ -2033,7 +2035,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		auto al = algebra.find(mn);
 		auto ts = tests.find(mn);
 		if ((al != algebra.end() || ts != tests.end()) && m->args.size() == 1) { // the VM's own loops, in the same order (methods.cpp, methods_ext_misc.cpp)
-			if (effectful(m->object) && effectful(m->args[0])) unsup("set method with two effectful operands", m->line, m->col);
+			bool constGlobal = m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && binds.count(static_cast<VarExpr *>(m->object)->name) && binds[static_cast<VarExpr *>(m->object)->name].n == 1 && binds[static_cast<VarExpr *>(m->object)->name].isConst; // N6: a never-rebound `let const` global reads the same before and after the argument
+			if (effectful(m->object) && effectful(m->args[0]) && !constGlobal) unsup("set method with two effectful operands", m->line, m->col);
 			Em a = ex(m->args[0]);
 			if (a.k != K::SE || cppT(a.ty) != cppT(recv.ty)) unsup("set method with a set of another type", m->line, m->col);
 			if (al != algebra.end()) return Em{al->second + "(" + recv.c + ", " + a.c + ")", K::SE, false, recv.ty};
@@ -2055,6 +2058,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if ((mn == "min" || mn == "max" || mn == "sum") && m->args.empty() && (ek == K::I || ek == K::S) && !bigT(et) && m->sty && kindOf(m->sty) == ek) { // the VM's own method on a set built from the elements
 			std::string t = tmp(), loc2 = std::to_string(m->line) + ", " + std::to_string(m->col);
 			Em r = fromV("ys::call_method(" + t + ", " + quote(mn) + ", {}, " + loc2 + ")", m->sty, m->line, m->col);
+			return Em{"\001 ys::V " + t + " = ys::call_func(\"set\", {ys::vof(" + (ek == K::S ? "[&]() { std::vector<ys::Cp<std::string>> v_; for (auto &e_ : " + recv.c + ") v_.push_back(ys::mkc<std::string>(e_)); return v_; }()" : "std::vector<" + cppT(et) + ">((" + recv.c + ").begin(), (" + recv.c + ").end())") + ")}, " + loc2 + "); " + r.c + "; })", r.k, r.big, r.ty};
+		}
+		static const std::set<std::string> viaVm = {"any", "all", "select", "reject", "partition", "map", "All_Of", "Any_Of", "None_Of", "One_Of", "find", "average", "count", "fold", "reduce"};
+		if (viaVm.count(mn) && (ek == K::I || ek == K::S) && !bigT(et) && !(m->res && !m->res->sig.empty() && m->res->sig[0] == '!')) { // N6: the VM's own method on a set rebuilt from the elements in table order (the result order is the VM's)
+			std::string t = tmp(), loc2 = std::to_string(m->line) + ", " + std::to_string(m->col), list;
+			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+			Em r = fromV("ys::call_method(" + t + ", " + quote(mn) + ", {" + list + "}, " + loc2 + ")", m->sty, m->line, m->col);
 			return Em{"\001 ys::V " + t + " = ys::call_func(\"set\", {ys::vof(" + (ek == K::S ? "[&]() { std::vector<ys::Cp<std::string>> v_; for (auto &e_ : " + recv.c + ") v_.push_back(ys::mkc<std::string>(e_)); return v_; }()" : "std::vector<" + cppT(et) + ">((" + recv.c + ").begin(), (" + recv.c + ").end())") + ")}, " + loc2 + "); " + r.c + "; })", r.k, r.big, r.ty};
 		}
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::SE, false, recv.ty}; // the VM copies the hash table itself (same order); `$s` re-inserts (scopy)

@@ -1,0 +1,41 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> n6_top_init_method.Y:2:20
+  |
+2 | define function sq(n: int) -> int: { return n * n }
+  |                    ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+2 ~ define function sq(const n: int) -> int: { return n * n }
+
+warning[W0044 never-changed]: 'K' is never changed
+ --> n6_top_init_method.Y:3:5
+  |
+3 | let K: int = sq(4)
+  |     ^ only read
+  = help: a variable that is only read can be `let const K = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const K`
+3 ~ let const K: int = sq(4)
+
+warning[W0044 never-changed]: 'L' is never changed
+ --> n6_top_init_method.Y:6:5
+  |
+6 | let L: int = length(NAMES) + sq(2)
+  |     ^ only read
+  = help: a variable that is only read can be `let const L = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const L`
+6 ~ let const L: int = length(NAMES) + sq(2)
+
+warning[W0044 never-changed]: 'used' is never changed
+ --> n6_top_init_method.Y:8:8
+  |
+8 |    let used: list[str] = ["a", "b"]
+  |        ^^^^ only read
+  = help: a variable that is only read can be `let const used = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const used`
+8 ~    let const used: list[str] = ["a", "b"]
+
+warning: n6_top_init_method.Y (4 warnings)
+16 7 ["b", "a", "c"]
+true
+Program finished successfully in X seconds with code 0
+rc=0

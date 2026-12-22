@@ -1594,6 +1594,21 @@ template <class T> inline void splice(std::vector<T> &v, size_t s, size_t e, std
 	v.erase(v.begin() + s, v.begin() + e);
 	v.insert(v.begin() + s, r.begin(), r.end());
 }
+// `xs[a:b] = r` (N6): the VM's own rule (vm.cpp OP_SET_INDEX on a list): a missing start is 0, a missing end the length, a negative bound counts from the back, both are clamped, the end is at least the start
+template <class T, class R> inline void slice_assign(std::vector<T> &v, bool ha, long long a, bool hb, long long b, const R &r) {
+	long long len = (long long)v.size();
+	if (!ha) a = 0;
+	if (!hb) b = len;
+	if (a < 0) a += len;
+	if (b < 0) b += len;
+	a = std::max(0LL, std::min(a, len));
+	b = std::max(a, std::min(b, len));
+	std::vector<T> rep;
+	if constexpr (std::is_same_v<R, std::vector<T>>) rep = r;
+	else std::apply([&](const auto &...x) { (rep.push_back(T(x)), ...); }, r);
+	v.erase(v.begin() + a, v.begin() + b);
+	v.insert(v.begin() + a, rep.begin(), rep.end());
+}
 template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	if (__builtin_expect(v.empty(), 0)) {
 		V r = V::newlist();

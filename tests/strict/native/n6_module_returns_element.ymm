@@ -1,0 +1,5 @@
+#mode=strict
+import level_of, tally from "mod_n6_levels.ymm"
+define function main() -> None: {
+   println(tally(["ERROR x", "WARN y", "ERROR z"]))
+}

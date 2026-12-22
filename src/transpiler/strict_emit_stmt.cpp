@@ -131,8 +131,11 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 		case StmtType::RETURN: {
 			auto *r = static_cast<ReturnStmt *>(s);
 			retLit = r->value && r->value->type == ExprType::LIST ? r->value : nullptr;
+			if (r->value && r->value->type == ExprType::BINARY && (static_cast<BinExpr *>(r->value)->op == TokenType::AND || static_cast<BinExpr *>(r->value)->op == TokenType::OR)) andOrCopy.insert(r->value);
 			if (!r->value) { emitJump('r', I, out, "", s->line, s->col); return; }
-			if (!fins.empty() && !(cur->ret == K::I || cur->ret == K::F || cur->ret == K::B || cur->ret == K::N || cur->ret == K::O || cur->ret == K::NM) && ((r->value->type == ExprType::VAR && static_cast<VarExpr *>(r->value)->name != "None") || r->value->type == ExprType::INDEX || r->value->type == ExprType::GET))
+			// N6: a value of a scalar type (int, float, bool, None or a union of them, e.g. the loop variable of `int | None`) cannot be changed by the finally block
+			auto scalarOnly = [](TypeP t) { std::function<bool(TypeP)> f = [&](TypeP u) { if (!u) return false; if (u->k == TK::Union) { for (TypeP a : u->args) if (!f(a)) return false; return true; } return u->k == TK::Int || u->k == TK::Float || u->k == TK::Bool || u->k == TK::None; }; return f(t); };
+			if (!fins.empty() && !scalarOnly(r->value->sty) && !(cur->ret == K::I || cur->ret == K::F || cur->ret == K::B || cur->ret == K::N || cur->ret == K::O || cur->ret == K::NM) && ((r->value->type == ExprType::VAR && static_cast<VarExpr *>(r->value)->name != "None") || r->value->type == ExprType::INDEX || r->value->type == ExprType::GET))
 				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
 			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
 			if (cur->ret == K::N) {
@@ -896,6 +899,22 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					long long S = (long long)static_cast<NumberExpr *>(r->start)->val, E = (long long)static_cast<NumberExpr *>(r->end)->val + (r->endInclusive ? 1 : 0);
 					out += I + "ys::splice(" + base.c + ", " + std::to_string(S) + ", " + std::to_string(E) + ", " + rhs.c + ");\n";
 					return;
+				}
+			}
+			if (ix->index->type == ExprType::SLICE && a->op == TokenType::ASSIGN && (base.k == K::LI || base.k == K::LF || base.k == K::LB) && ix->base->type == ExprType::VAR && loops.empty()) {
+				// N6: `xs[a:b] = ys` on a local list of scalars (the VM: bounds clamped, a negative one counts from the back, the span is replaced by the list or tuple; a step raises ValueError)
+				auto *sl = static_cast<SliceExpr *>(ix->index);
+				VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
+				bool ok = !sl->step && lv && !lv->global && lv->gcnt.empty() && !lv->isAlias && !lv->eref && !lv->refElem && !lv->viaRef && !lv->constRef && !constNames.count(static_cast<VarExpr *>(ix->base)->name) && !effectful(a->value) && !(sl->start && effectful(sl->start)) && !(sl->end && effectful(sl->end));
+				Em rhs = ok ? ex(a->value) : Em{};
+				if (ok && (rhs.k == base.k || (rhs.k == K::T && rhs.ty && !rhs.ty->args.empty() && !rhs.ty->flex))) {
+					bool tup = rhs.k == K::T;
+					if (tup) for (TypeP ta : rhs.ty->args) if (kindOf(ta) != (base.k == K::LI ? K::I : base.k == K::LF ? K::F : K::B) || bigT(ta)) ok = false;
+					Em lo = sl->start ? ex(sl->start) : Em{"0", K::I}, hi = sl->end ? ex(sl->end) : Em{"0", K::I};
+					if (ok && lo.k == K::I && hi.k == K::I && !lo.big && !hi.big) {
+						out += I + "ys::slice_assign(" + base.c + ", " + (sl->start ? "true" : "false") + ", " + lo.c + ", " + (sl->end ? "true" : "false") + ", " + hi.c + ", " + rhs.c + ");\n";
+						return;
+					}
 				}
 			}
 			if ((ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) && !(ix->base->sty && ix->base->sty->k == TK::Bytes)) unsup("slice assignment", a->line, a->col);

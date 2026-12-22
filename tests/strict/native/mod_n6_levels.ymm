@@ -1,0 +1,13 @@
+#mode=strict
+define function level_of(line: str) -> str: {
+   let parts: list[str] = line.split(" ")
+   return parts[0]
+}
+define function tally(lines: list[str]) -> dict[str, int]: {
+   let d: dict[str, int] = {}
+   for l in lines do: {
+      let lv: str = level_of(l)
+      if lv is in d: { d[lv] += 1 } else: { d[lv] = 1 }
+   }
+   return d
+}
