@@ -183,6 +183,7 @@ std::vector<Expr *> Emitter::aliasKids(Expr *x) {
 	case ExprType::BINARY: {
 		auto *b = static_cast<BinExpr *>(x);
 		if (b->op == TokenType::AND || b->op == TokenType::OR || b->op == TokenType::COLON || b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) return k;
+		if (!b->left || !b->right) return k; // a prefix operator has one operand
 		return {b->left, b->right};
 	}
 	case ExprType::TUPLE: return static_cast<TupleExpr *>(x)->elements;
