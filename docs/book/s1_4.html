@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -180,13 +180,23 @@
 <pre><code class="language-text">Program finished successfully in 1.7337e-05 seconds with code 0
 </code></pre>
 <p>The runner prints it after <code>main</code> returns. It contains the elapsed time and the exit code. The time is measured from the moment the runner starts executing your file’s top-level declarations to the moment <code>main</code> returns. It does not include the time to read the file, check it, or translate it to bytecode. The number is written in the C++ default format for floating-point numbers, which switches to scientific notation for small values: <code>1.7337e-05</code> means 0.000017337 seconds, that is 17 microseconds. A program that does more work shows a plain decimal, as the Fibonacci program in Section 1.1 did.</p>
-<p>The word “code” is the program’s exit code, and a successful run always has code 0. This line goes to standard output, along with everything else your program prints. You can see that in the next run, where the error output is thrown away and only the standard output remains:</p>
+<p>The word “code” is the program’s exit code, and a successful run always has code 0. This line goes to standard error, not to standard output; only what your program prints goes to standard output. The runner flushes the program’s output first, so on a terminal, or with <code>2&gt;&amp;1</code>, the line still comes last. You can see the split by throwing one stream away. With the error output thrown away, only the program’s own output remains:</p>
 <pre><code class="language-bash">$ ymm hello.ymm 2&gt;/dev/null
 </code></pre>
 <pre><code class="language-text">Hello, world
-Program finished successfully in 3.5343e-05 seconds with code 0
 </code></pre>
-<p>Because the line is part of standard output, scripts that read the output of a y– program will see it. Every other chapter of this book leaves the line out of its output blocks, to keep the examples short. When you run the examples yourself, it will be there.</p>
+<p>With the standard output thrown away, only the runner’s line remains:</p>
+<pre><code class="language-bash">$ ymm hello.ymm &gt;/dev/null
+</code></pre>
+<pre><code class="language-text">Program finished successfully in 3.123e-05 seconds with code 0
+</code></pre>
+<p>Because the line is on standard error, a script that reads the output of a y– program does not see it. Older builds printed it on standard output, so a script written for one of them may filter it out itself. Every other chapter of this book leaves the line out of its output blocks, to keep the examples short. When you run the examples yourself on a terminal, it will be there.</p>
+<p>To switch the line off, give <code>--quiet</code> (or <code>-q</code>) before the file name, or set the environment variable <code>YMM_QUIET=1</code>:</p>
+<pre><code class="language-bash">$ ymm --quiet hello.ymm
+</code></pre>
+<pre><code class="language-text">Hello, world
+</code></pre>
+<p>Exit codes do not change with <code>--quiet</code>, and error reports are still printed. The repository’s script that runs all example programs uses it, because that script demands an empty standard error.</p>
 <h3 id="142-a-crash"><a class="header" href="#142-a-crash">1.4.2 A crash</a></h3>
 <p>When an error is not caught, the program stops, the error report goes to standard error, and the process exits with status 1. Here is a program that divides by zero after printing one line. The divisor is a variable on purpose: with a literal <code>1 / 0</code> the linter would see the mistake before the run and warn about it (Section 1.9.1):</p>
 <pre><code class="language-ymm">define function main(): {
@@ -210,7 +220,7 @@ exit status: 1
 </code></pre>
 <p>The first line, <code>a</code>, was printed before the crash. Then the report appeared. It has a header (<code>error[E0050 DivisionByZeroError]: Division by zero</code>), the location with the function name (<code>nomain2.ymm:4:14  in main()</code>), the source line with a caret under the operator that failed, and a note with the error’s class and numeric code. The last line says <code>Program crashed: error code -3400100, process exit status 1</code>. It names both numbers on purpose. The first is the error’s own code. The second is the status the process returns to the shell, which <code>echo</code> shows as 1. They differ because an exit status holds only eight bits and the error code does not fit. In scripts, test the status for zero or non-zero, and do not expect to read the error code from it.</p>
 <p>The timing line does not appear after a crash, because the program did not finish.</p>
-<p>The error report also appears on standard error, not standard output. That is why the earlier run with <code>2&gt;/dev/null</code> showed the output and the timing line and no error text. Try it on the crash:</p>
+<p>The error report also appears on standard error, not standard output. That is why the earlier run with <code>2&gt;/dev/null</code> showed only the program’s own output. Try it on the crash:</p>
 <pre><code class="language-bash">$ ymm nomain2.ymm 2&gt;/dev/null; echo "exit status: $?"
 </code></pre>
 <pre><code class="language-text">a
@@ -467,7 +477,7 @@ Program finished successfully in 4.2952e-05 seconds with code 0
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

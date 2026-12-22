@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -223,6 +223,14 @@ define function main(): {
 <tr><td><code>Os</code></td><td>Files, directories, environment variables, shell commands</td><td>nothing</td></tr>
 <tr><td><code>FileStream</code></td><td>Open a file and read or write it</td><td>nothing</td></tr>
 <tr><td><code>Regex</code></td><td>Regular expressions</td><td>nothing</td></tr>
+<tr><td><code>Process</code></td><td>Run a program without a shell (with input, working directory, environment, timeout) or start a child and talk to it</td><td>nothing</td></tr>
+<tr><td><code>Hash</code></td><td>SHA-256, SHA-1, MD5, CRC-32 and a fast hash, of text and of files</td><td>nothing</td></tr>
+<tr><td><code>Encoding</code></td><td>Base64, hexadecimal and URL encoding</td><td>nothing</td></tr>
+<tr><td><code>Csv</code></td><td>Read and write CSV text</td><td>nothing</td></tr>
+<tr><td><code>Json</code></td><td>Parse and write JSON text</td><td>nothing</td></tr>
+<tr><td><code>Itertools</code></td><td>Chains, products, combinations, permutations, windows</td><td>nothing</td></tr>
+<tr><td><code>Collections</code></td><td>Counters and most-common lists, bisection, and the container classes <code>Deque</code>, <code>DefaultDict</code>, <code>OrderedMap</code>, <code>CappedList</code>, <code>BitSet</code> and <code>FixedArray</code></td><td>nothing</td></tr>
+<tr><td><code>Ffi</code></td><td>Call functions of C libraries (<code>extern</code> blocks), allocate and free foreign memory</td><td>libffi; the library you call</td></tr>
 <tr><td><code>Vector</code></td><td>The <code>vector()</code> constructor for n-dimensional vectors</td><td>nothing</td></tr>
 <tr><td><code>Events</code></td><td>Fake keyboard and mouse input</td><td>a graphical desktop (X11 on Linux)</td></tr>
 <tr><td><code>Serial</code></td><td>Serial ports</td><td>a serial device</td></tr>
@@ -231,7 +239,7 @@ define function main(): {
 </tbody>
 </table>
 </div>
-<p>The first eight need nothing beyond the <code>ymm</code> binary. <code>Socket</code> and <code>Raylib</code> are not compiled into <code>ymm</code>: they are shared libraries that <code>ymm</code> looks for on disk when you import them (section 13.5).</p>
+<p>The modules marked “nothing” need nothing beyond the <code>ymm</code> binary. <code>Socket</code> and <code>Raylib</code> are not compiled into <code>ymm</code>: they are shared libraries that <code>ymm</code> looks for on disk when you import them (section 13.5).</p>
 <p>There is also one built-in function, <code>cppCompile</code>, that is not a module but belongs to the “outside world” group: it compiles a piece of C++ code and calls it. It is covered in section 14.13.</p>
 <h3 id="1312-module-names-are-case-sensitive"><a class="header" href="#1312-module-names-are-case-sensitive">13.1.2 Module names are case sensitive</a></h3>
 <p>Module names start with a capital letter: <code>Math</code>, not <code>math</code>. The comparison is exact. A wrong spelling is a <code>ModuleNotFoundError</code>:</p>
@@ -312,7 +320,7 @@ In short: no module with that name or path exists.
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

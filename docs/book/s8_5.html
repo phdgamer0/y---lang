@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -388,7 +388,7 @@ define function main(): {
 <p>Exercise 8-16. Write <code>repeat(s: string(), n: int())</code> that returns <code>s</code> repeated <code>n</code> times with a loop. Call it with <code>n = 2.9</code>, and then with <code>n = "2"</code>. What happens in each case?</p>
 <p>Exercise 8-17. Write <code>average(xs: list()[float()])</code>. Call it with <code>[1, 2, 3]</code> and with <code>[1.0, 2.0, 3.0]</code>. Does the first call work?</p>
 <p>Exercise 8-18. Write a function that accepts <code>int()|string()</code> and returns the integer value of either (use the <code>int</code> conversion; Chapter 4). What does the function do with <code>"12"</code>?</p>
-<p>A function that must work for any element type can name the type with a type parameter, <code>define function first[T](const xs: list[T]) -&gt; T</code>, and the checker of a strict file fills <code>T</code> in at each call. Section 4.5.18 explains generic functions; a generic cannot be overloaded, and <code>[T: int | float]</code> limits <code>T</code> to the types that have the operations the body uses; give each overload its own name or write it as an ordinary overload set (section 8.8).</p>
+<p>A function that must work for any element type can name the type with a type parameter, <code>define function first[T](const xs: list[T]) -&gt; T</code>, and the checker of a strict file fills <code>T</code> in at each call. Section 4.5.18 explains generic functions; <code>[T: int | float]</code> or <code>[T: has __plus__]</code> limits <code>T</code> to the types that have the operations the body uses, a type parameter may have a default (<code>[K, V = int]</code>), and generic functions may be overloaded when the VM can tell the overloads apart (the parameter counts differ, or a parameter is a list, a dict, a string and so on in one and not in the other). When each type needs different code, write it as an ordinary overload set (section 8.8).</p>
 
                     </main>
 
@@ -441,7 +441,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

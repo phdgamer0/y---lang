@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -323,9 +323,11 @@
 <tr><td>138</td><td><code>UNPACK_DICT_REF</code></td><td></td><td><code>[dict -&gt; keys refs]</code></td><td>like UNPACK_DICT with a reference to each value</td></tr>
 <tr><td>139</td><td><code>INCDEC</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>flag 1 increment, 2 postfix (old value stays below)</td></tr>
 <tr><td>140</td><td><code>JUMP_IF_NOT_OBJECT</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward unless top is an instance; does not pop</td></tr>
+<tr><td>165</td><td><code>WIDE</code></td><td><code>hi</code>, then an instruction</td><td>as the wrapped instruction</td><td>the name operand of the next instruction is <code>hi*256 + operand</code> (section 16.5.14)</td></tr>
 </tbody>
 </table>
 </div>
+<p>The numbers 141 to 164 are not in the table: the enum of the VM also holds fast forms that the VM writes into running code (they are never in a file) and the instructions <code>JUMP_SET_OR</code>, <code>JUMP_SET_AND</code>, <code>SET_OR</code>, <code>SET_AND</code> and <code>SET_XOR</code>, which this book has not described.</p>
 <p>Three reading aids for the table. First, “constant” in the notes always means an entry of the current chunk’s constant list, and a name constant must be a string. Second, the instructions with a count operand (<code>CALL</code>, the <code>BUILD_</code> family, <code>IMPORT</code>, <code>CLASS</code>, <code>CATCH</code>) change the stack by an amount that depends on the operand, so the verifier computes the effect from the operand. Third, the verifier treats an instruction with an unknown effect as an end: a placeholder opcode never “continues”, so the code after it is not required to have a consistent stack.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 16-20. Using only the table, give the stack effect of <code>BUILD_DICT 3</code> and of <code>CALL 2</code>. How many values does the stack have afterwards if it held 5 before?</p>
@@ -383,7 +385,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

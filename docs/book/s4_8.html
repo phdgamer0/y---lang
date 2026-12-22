@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -329,6 +329,404 @@ a plain copy of an object is the same object
 </code></pre>
 <p>The method <code>bump</code> is refused because it would change <code>self.n</code>. The method <code>value</code> only reads, so it works. A method that only reads is safe on a const object; a method that writes is not. y– does not look at the method in advance. It lets the call start, and the error comes at the line of the write.</p>
 <p>The next lines show that the object stays frozen when you copy the name: <code>let same = c</code> is not an independent copy for objects. It is the same object, and <code>same.bump()</code> is refused as well. To get an object you can change, create a new one, as <code>fresh</code> does.</p>
+<p><strong>A name that holds a const object can be rebound.</strong> <code>let acc = c</code>, where <code>c</code> is a const parameter or a const variable holding an object, makes a variable that you may assign to again, while the object it holds stays const. Code that starts an accumulator from a const parameter and moves it on (<code>acc = acc + x</code>, or <code>acc = </code> another object) therefore works. The object that was passed is still frozen: a property change or a mutating method through <code>acc</code> raises <code>ConstError</code>. A new object assigned to <code>acc</code> is an ordinary, changeable object:</p>
+<pre><code class="language-ymm">define class Counter: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function bump(): { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+
+define function demo(const a): {
+   let acc = a
+   try: { acc.bump() } catch ConstError as e do: { println("method:", e.message) }
+   try: { acc.n = 5 } catch ConstError as e do: { println("property:", e.message) }
+   acc = Counter(10)
+   acc.bump()
+   println("rebound to a new object:", acc.n)
+}
+
+define function main(): {
+   let x = Counter(3)
+   demo(x)
+   println(x.n)
+}
+</code></pre>
+<pre><code class="language-text">method: Cannot change property 'n' of a const object
+property: Cannot change property 'n' of a const object
+rebound to a new object: 11
+3
+</code></pre>
+<p>The caller’s object <code>x</code> is unchanged (<code>3</code>), the two attempts through <code>acc</code> were refused, and after <code>acc = Counter(10)</code> the variable holds a fresh object that <code>bump</code> can change.</p>
+<p><strong>Constness follows the object.</strong> The rule is not limited to <code>let acc = c</code>. An object that arrived through a const name stays const wherever it goes, and only the name may be pointed elsewhere. This covers a later plain assignment (<code>best = b</code>), an element taken from a const list (<code>let e = xs[0]</code>), the result of a function that returns its const parameter, and <code>+=</code> with a method <code>__plus_eq__</code> that changes the left operand. Earlier versions of y– lost the mark in some of these cases: after <code>best = b</code>, the write <code>best.n = 99</code> went through and changed the caller’s object. That hole is closed. The program below tries each case; every write is refused, the objects of the caller keep their values, and a fresh object assigned to the same name is changeable again:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function bump(): { self.n = self.n + 1 }
+      define function __plus__(const other): { return Box(self.n + other.n) }
+      define function __plus_eq__(const other): { self.n = self.n + other.n  return self }
+   #protected:
+   #private:
+}
+
+define function pick(const a, const b): {
+   let best = a
+   best = b
+   try: { best.n = 99 } catch ConstError as e do: { println("plain =:", e.message) }
+   return best
+}
+
+define function elem(const xs): {
+   let e = xs[0]
+   try: { e.bump() } catch ConstError as e2 do: { println("element:", e2.message) }
+}
+
+define function pass(const a): { return a }
+
+define function accumulate(const a, const b): {
+   let acc = a
+   acc += b
+   return acc
+}
+
+define function main(): {
+   let p = Box(1)
+   let q = Box(2)
+   let const r = pick(p, q)
+   println(p.n, q.n, r.n)
+   let s = pass(p)
+   try: { s.n = 7 } catch ConstError as e do: { println("returned:", e.message) }
+   elem([p, q])
+   try: { accumulate(p, q) } catch ConstError as e do: { println("+=:", e.message) }
+   println(p.n, q.n)
+   s = Box(40)
+   s.bump()
+   println("rebound:", s.n, p.n)
+}
+</code></pre>
+<pre><code class="language-text">plain =: Cannot change property 'n' of a const object
+1 2 2
+returned: Cannot change property 'n' of a const object
+element: Cannot change property 'n' of a const object
++=: Cannot change property 'n' of a const object
+1 2
+rebound: 41 1
+</code></pre>
+<p>Only instances of classes are marked this way. Strings, lists and dictionaries are copied when a name is bound, so a copy never carried the mark.</p>
+<p>In a strict file the same rule is checked before the program starts. The checker marks a variable of a class type as “holding a const object” when it is bound or assigned from a const source: a const name, a variable that already holds one, an element or field of a const value, or a call of a function that returns its <code>const</code> parameter. A property assignment, a mutating method call or a mutating <code>+=</code> through that variable is error <code>S0026 const-write</code>, with the extra words “the variable holds a const object”:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function bump() -&gt; None: { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+
+define function pick(const a: Box, const b: Box) -&gt; Box: {
+   let best := a
+   best = b
+   best.n = 99
+   return best
+}
+
+define function main() -&gt; None: {
+   let p := Box(1)
+   let q := Box(2)
+   let const r := pick(p, q)
+   println(r.n)
+}
+</code></pre>
+<pre><code class="language-text">error[S0026 const-write]: cannot assign to 'best': it is const (ConstError at run time) (the variable holds a const object)
+  --&gt; strict_const_held.ymm:13:8
+   |
+13 |    best.n = 99
+   |        ^ const
+   = help: 'best' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error: could not compile strict_const_held.ymm (1 error)
+</code></pre>
+<p>Rebinding the name is allowed, and a fresh object clears the mark on the path where the assignment stands (inside a branch, the clearing holds in that branch; the rest follows below). This function is accepted:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function bump() -&gt; None: { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+
+define function fresh(const a: Box) -&gt; int: {
+   let acc := a
+   acc = Box(10)
+   acc.bump()
+   return acc.n
+}
+
+define function branchy(const a: Box, const flag: bool) -&gt; int: {
+   if flag: {
+      let acc := Box(20)
+      acc.bump()
+      return acc.n
+   }
+   return a.n
+}
+
+define function main() -&gt; None: {
+   let p := Box(1)
+   println(fresh(p), branchy(p, true), p.n)
+}
+</code></pre>
+<pre><code class="language-text">11 21 1
+</code></pre>
+<p>The check follows the paths through the function. The mark that a const source sets travels along the paths of the function and is joined where they meet: after an <code>if</code>, a <code>switch</code> or a <code>try</code>, a name is const when it is const on at least one path that reaches the join (a branch that ends in <code>return</code> or <code>throw</code> does not reach it). A name that is rebound to a fresh object inside a branch may be written there, so this function, which an earlier version of the checker refused, is accepted and agrees with the VM:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function bump() -&gt; None: { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+
+define function fresh(const a: Box) -&gt; int: {
+   let acc := a
+   acc = Box(10)
+   acc.bump()
+   return acc.n
+}
+
+define function branchy(const a: Box, const flag: bool) -&gt; int: {
+   let acc := a
+   if flag: {
+      acc = Box(20)
+      acc.bump()
+   }
+   return acc.n
+}
+
+define function main() -&gt; None: {
+   let p := Box(1)
+   println(fresh(p), branchy(p, true), p.n)
+}
+</code></pre>
+<pre><code class="language-text">11 21 1
+</code></pre>
+<p><code>branchy(p, true)</code> builds a new box, bumps it and gives 21; <code>p</code> is never written. Run on the VM and as a native program (<code>ymm --strict-report -t</code>), the file gives the same line, and <code>strict-native: yes</code>.</p>
+<p>The join is where the mark comes back. Here <code>acc</code> is const on the path where <code>flag</code> is true, so the write after the <code>if</code> is refused, although the other path would have been fine:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function bump() -&gt; None: { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+
+define function joined(const a: Box, const flag: bool) -&gt; int: {
+   let acc := Box(5)
+   if flag: { acc = a }
+   acc.bump()
+   return acc.n
+}
+
+define function main() -&gt; None: {
+   let p := Box(1)
+   println(joined(p, false))
+}
+</code></pre>
+<pre><code class="language-text">error[S0026 const-write]: 'bump' changes its receiver, which is const (ConstError at run time) (the variable holds a const object)
+  --&gt; const_flow_join_bad.ymm:13:8
+   |
+13 |    acc.bump()
+   |        ^^^^ const
+   = help: 'acc' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error: could not compile const_flow_join_bad.ymm (1 error)
+</code></pre>
+<p>A loop adds one rule. The body is checked again with the marks that its own assignments set, so a mark set later in the body applies to a write that stands earlier in the body, on the next iteration. In this program the first <code>acc.bump()</code> is fine (<code>acc</code> is a fresh box), but the assignment <code>acc = a</code> at the end of the body makes the second round write to the const <code>a</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function bump() -&gt; None: { self.n = self.n + 1 }
+   #protected:
+   #private:
+}
+
+define function walk(const a: Box) -&gt; int: {
+   let acc := Box(0)
+   for i in range(3) do: {
+      acc.bump()
+      acc = a
+   }
+   return acc.n
+}
+
+define function main() -&gt; None: {
+   let p := Box(1)
+   println(walk(p))
+}
+</code></pre>
+<pre><code class="language-text">error[S0026 const-write]: 'bump' changes its receiver, which is const (ConstError at run time) (the variable holds a const object)
+  --&gt; const_flow_loop_bad.ymm:13:11
+   |
+13 |       acc.bump()
+   |           ^^^^ const
+   = help: 'acc' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error: could not compile const_flow_loop_bad.ymm (1 error)
+</code></pre>
+<p>The error is reported once, at the write. Dynamic files are not checked; there the VM raises <code>ConstError</code> at the second write. A native build has the checker, and, for a const value that the checker cannot follow (below), a run-time check that raises the same <code>ConstError</code>.</p>
+<p>One more rule stays as it was: a plain parameter that receives a const object keeps the object’s own flag, so assigning to such a parameter inside the callee is a <code>ConstError</code> on the VM.</p>
+<p><strong>Storing a const value in a collection.</strong> A list, dictionary, set or object that is const (a <code>let const</code> variable, <code>xs[i]</code> or a field of a const value, a call that returns one) stays const when you put it into another collection: the collection holds the same value, and a later change through the collection raises <code>ConstError</code>. A <code>let</code> copy of the same value is a new, writable one. The VM and a native program (<code>ymm -t</code>) now do the same. A stored const value keeps its mark in the native program, and a write raises the VM’s <code>ConstError</code> with the VM’s text; the checker says <code>S0026</code> instead when it can see the const source at the write. These three programs, which printed different things on the two sides in an earlier version, run the same on both:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const zs: list[int] = [5]
+   let outer: list[list[int]] = [zs]
+   try: { outer[0].append(6) } catch ConstError as e do: { println("list variable:", e.message) }
+   println(zs, outer)
+}
+</code></pre>
+<pre><code class="language-text">list variable: Cannot call mutating method 'append' on const object
+[5] [[5]]
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   let const it := Item(1)
+   let items: list[Item] = [it]
+   try: { items[0].n = 5 } catch ConstError as e do: { println("object in a list:", e.message) }
+   println(it.n, items[0].n)
+}
+</code></pre>
+<pre><code class="language-text">object in a list: Cannot change property 'n' of a const object
+1 1
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function via_local(const a: Item) -&gt; Item: {
+   let r := a
+   return r
+}
+define function main() -&gt; None: {
+   let it := Item(1)
+   let items: list[Item] = [via_local(it)]
+   try: { items[0].n = 5 } catch ConstError as e do: { println("through a local:", e.message) }
+   println(it.n, items[0].n)
+}
+</code></pre>
+<pre><code class="language-text">through a local: Cannot change property 'n' of a const object
+1 1
+</code></pre>
+<p>Each file was run on the VM and built with <code>ymm --strict-report -t</code> (the report says <code>strict-native: yes</code>); the two outputs are equal. The mark belongs to the reference, not to the object: <code>it</code> and <code>zs</code> stay writable through their own names where the program declares them writable, and only the way in through the collection is const.</p>
+<p>Three shapes still run on the old backend. The strict compiler sees that it cannot keep the mark there, <code>--strict-report</code> says <code>strict-native: no: ...</code> with the reason, and the program built with <code>-t</code> is the old backend’s. The first, a call whose result is a const list stored in a collection, raises the same <code>ConstError</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define function first(const xs: list[list[int]]) -&gt; list[int]: { return xs[0] }
+
+define function fill(const xs: list[list[int]]) -&gt; None: {
+   let l: list[list[int]] = [xs[1]]
+   try: { l[0].append(10) } catch ConstError as e do: { println("stored in a list:", e.message) }
+   let c: list[int] = first(xs)
+   c.append(1)
+   println(xs, l, c)
+}
+
+define function main() -&gt; None: {
+   let xs: list[list[int]] = [[8], [9]]
+   let d: dict[str, list[int]] = {}
+   d["p"] = first(xs)
+   try: { d["p"].append(10) } catch ConstError as e do: { println("stored in a dict:", e.message) }
+   fill(xs)
+   println(xs, d)
+}
+</code></pre>
+<pre><code class="language-text">stored in a dict: Cannot call mutating method 'append' on const object
+stored in a list: Cannot call mutating method 'append' on const object
+[[8], [9]] [[9]] [8, 1]
+[[8], [9]] {"p" : [8]}
+</code></pre>
+<p>The report line is <code>strict-native: no: a call that returns a const value (a const parameter, field or an element of one), put where the VM shares it and keeps it const at 15:13</code>, and the built program prints the same four lines as the VM. <code>let c: list[int] = first(xs)</code> is a copy, so <code>c.append(1)</code> works and <code>xs</code> is unchanged.</p>
+<p>The second, the copy of a whole const collection of lists, strings or objects, is the same <code>ConstError</code>, only slower (the old backend does the copy). The inner lists of the copy are const, as in 4.8.3:</p>
+<pre><code class="language-ymm">#mode=strict
+define function grow(@l: list[int]) -&gt; None: { l.append(9) }
+
+define function main() -&gt; None: {
+   let const xs: list[list[int]] = [[1], [2]]
+   let c := xs
+   c.append([3])
+   try: { grow(@c[0]) } catch ConstError as e do: { println("copy of a const collection:", e.message) }
+   println(xs, c)
+}
+</code></pre>
+<pre><code class="language-text">copy of a const collection: Cannot call mutating method 'append' on const object
+[[1], [2]] [[1], [2], [3]]
+</code></pre>
+<p><code>strict-native: no: a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 6:13</code>; VM and old backend print the two lines above.</p>
+<p>The third, a method that returns a list that the object holds and that is stored in a collection, is refused too (<code>strict-native: no: store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it) at 13:13</code>), but here the old backend does not agree with the VM. On the VM the stored value is the object’s own list and, with a const object, the write raises:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__(): { let self.items: list[int] = [1] }
+      define function inner() -&gt; list[int]: { return self.items }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let const b := Bag()
+   let d: dict[str, list[int]] = {}
+   d["own"] = b.inner()
+   try: { d["own"].append(2) } catch ConstError as e do: { println("method result stored:", e.message) }
+   println(b.items, d)
+}
+</code></pre>
+<p>The VM prints:</p>
+<pre><code class="language-text">method result stored: Cannot call mutating method 'append' on const object
+[1] {"own" : [1]}
+</code></pre>
+<p>The program built with <code>-t</code> printed <code>[1] {"own" : [1, 2]}</code> when I ran it: no error, and the append went to a copy that only the dictionary holds. The same happens without <code>const</code> (the VM prints <code>[1, 2] {"own" : [1, 2]}</code>, the built program <code>[1] {"own" : [1, 2]}</code>). Treat it as a limit of the old backend: do not rely on the list of an object being shared through a method result in a program that the strict backend refuses.</p>
+<p>One observable difference remains between the VM and the native program when the const value is reached at run time. A method that writes to <code>self</code>, called through a const reference, raises at the call in a native program: the text and the position are those of the first write in the method, and the native program raises before the method starts. A line that the method prints before that write is not printed natively. The VM runs the method until the write:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__(): { let self.n: int = 0 }
+      define function note() -&gt; None: {
+         println("note: before the write")
+         self.n = self.n + 1
+      }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let const k := Counter()
+   let held: list[Counter] = [k]
+   try: { held[0].note() } catch ConstError as e do: { println("caught:", e.message) }
+   println(k.n)
+}
+</code></pre>
+<p>On the VM:</p>
+<pre><code class="language-text">note: before the write
+caught: Cannot change property 'n' of a const object
+0
+</code></pre>
+<p>Built with <code>-t</code> (<code>strict-native: yes</code>):</p>
+<pre><code class="language-text">caught: Cannot change property 'n' of a const object
+0
+</code></pre>
+<p>Only a write that the checker can prove counts for this early check. Do not let a program depend on the output of a method that is going to fail because of a <code>ConstError</code>.</p>
 <h3 id="483-copies-of-const-values"><a class="header" href="#483-copies-of-const-values">4.8.3 Copies of const values</a></h3>
 <p>The constness belongs to the variable, not to the value’s type. A plain copy of a const list is a separate list that you may change at its top level:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -694,7 +1092,7 @@ Program crashed: error code -3060000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -1,0 +1,416 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>14.20 Dates, times and durations - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-b1028075.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="1420-dates-times-and-durations"><a class="header" href="#1420-dates-times-and-durations">14.20 Dates, times and durations</a></h2>
+<p><code>Time</code> (section 14.4) works with floating-point seconds and the machine’s time zone. Three more members of the module are classes for calendar work: <code>Date</code>, <code>DateTime</code> and <code>TimeDelta</code>. They use the proleptic Gregorian calendar, whole microseconds, and (for <code>DateTime</code>) a fixed UTC offset that defaults to UTC, built on integers, so every platform and both backends print the same text. Import them by name: <code>import Date, DateTime, TimeDelta from Time</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Class</th><th>Made with</th><th>Members</th></tr>
+</thead>
+<tbody>
+<tr><td><code>TimeDelta</code></td><td><code>TimeDelta(days, hours, minutes, seconds, millis, micros)</code> (all default to <code>0</code>)</td><td><code>total_seconds() total_micros() days_part() seconds_part() micros_part() abs()</code>, <code>+</code>, <code>-</code>, <code>-x</code>, <code>* int</code>, the comparisons</td></tr>
+<tr><td><code>Date</code></td><td><code>Date(year, month, day)</code> (default 1970-01-01); <code>ValueError</code> for a day that does not exist</td><td><code>to_days()</code> (since 1970-01-01), <code>weekday()</code> (Monday is 0), <code>day_of_year() is_leap() plus_days(n) plus_months(n) iso() format(fmt)</code>; <code>date - date</code> is a <code>TimeDelta</code>; <code>date + delta</code> moves whole days</td></tr>
+<tr><td><code>DateTime</code></td><td><code>DateTime(year, month, day, hour, minute, second, micro, offset)</code> (<code>offset</code> in minutes east of UTC, default <code>0</code>)</td><td><code>to_micros() to_epoch() date() weekday() plus(delta) iso() format(fmt)</code>, and the offset members of section 14.20.1; <code>dt - dt</code>, <code>dt + delta</code>, the comparisons</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>plus_months</code> cuts the day to the length of the month (31 January plus one month is 28 February, or 29 in a leap year). <code>format(fmt)</code> knows <code>%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %%</code> with English names; any other letter stays as written. There are constructors for the clock: <code>Time.date_from_days(n)</code>, <code>Time.date_today()</code>, <code>Time.datetime_at(secs)</code>, <code>Time.datetime_now()</code> and <code>Time.datetime_parse(text, fmt)</code> (the same formats as <code>Time.Parse</code>, in UTC).</p>
+<pre><code class="language-ymm">import Time
+import Date, DateTime, TimeDelta from Time
+
+define function main(): {
+   let d = Date(2026, 12, 21)
+   println(d, d.weekday(), d.day_of_year(), d.is_leap(), d.to_days())
+   println(d.plus_days(11), d.plus_months(2), Date(2026, 1, 31).plus_months(1))
+   println(Date(2027, 3, 1) - d, d + TimeDelta(days: 10), d &lt; Date(2027, 1, 1))
+   println(d.iso(), d.format("%A %d %B %Y"), d.format("%a %e %b %y, day %j"))
+   try: { Date(2026, 2, 30) } catch ValueError as e do: { println("ValueError:", e.message) }
+   let t = DateTime(2026, 12, 21, 13, 5, 9, 250)
+   println(t, t.iso(), t.format("%H:%M:%S %p %I"))
+   let const later = t + TimeDelta(hours: 20, minutes: 55)
+   println(later, later - t, (later - t).total_seconds())
+   println(t.date(), t.weekday(), t.to_epoch())
+   let span = TimeDelta(days: 1, hours: 2, minutes: 3, seconds: 4)
+   println(span, span * 2, -span, span.total_seconds(), span.days_part(), span.seconds_part())
+   println(Time.datetime_parse("2026-12-21 06:30:15", "%Y-%m-%d %H:%M:%S"))
+}
+</code></pre>
+<pre><code class="language-text">2026-12-21 0 355 false 20808
+2027-01-01 2027-02-21 2026-02-28
+70 days, 0:00:00 2026-12-31 true
+2026-12-21 Monday 21 December 2026 Mon 21 Dec 26, day 355
+ValueError: Date: day 30 is not in 2026-02
+2026-12-21T13:05:09.000250 2026-12-21T13:05:09.000250 13:05:09 PM 01
+2026-12-22T10:00:09.000250 20:55:00 75300.0
+2026-12-21 0 1797858309.00025
+1 day, 2:03:04 2 days, 4:06:08 -2 days, 21:56:56 93784.0 1 7384
+2026-12-21T06:30:15
+</code></pre>
+<p><code>Date(2026, 2, 30)</code> raised a <code>ValueError</code> that names the month. <code>print</code> of a <code>TimeDelta</code> has the form <code>1 day, 2:03:04</code>, and <code>-span</code> shows how a negative duration is written (<code>-2 days, 21:56:56</code> means minus one day, two hours, three minutes and four seconds). Not covered: named time zones (section 14.20.1 explains the fixed offsets that exist), a time of day without a date, week numbers, and <code>%b</code> when parsing.</p>
+<h3 id="14201-offsets-and-local-time"><a class="header" href="#14201-offsets-and-local-time">14.20.1 Offsets and local time</a></h3>
+<p>A <code>DateTime</code> is <strong>an instant plus a fixed offset</strong>. The fields (<code>year</code> to <code>micro</code>) are the wall clock of that offset, and <code>offset</code> is the number of minutes east of UTC. It is the last constructor argument and its default is <code>0</code>; <code>|offset|</code> must be below 1440, or the constructor raises a <code>ValueError</code>. Every call written for the old UTC-only class still works: an offset of 0 prints as before, with no suffix. Anything that compares or subtracts works on the <strong>instant</strong>, so two values that show different clocks can be equal.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Member</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>utc_offset_minutes() -&gt; int</code>, <code>utc_offset() -&gt; TimeDelta</code></td><td>the offset</td></tr>
+<tr><td><code>with_offset(minutes)</code>, <code>to_utc()</code></td><td>the same instant shown on another clock</td></tr>
+<tr><td><code>local()</code></td><td>the same instant on the machine’s clock (below)</td></tr>
+<tr><td><code>plus(delta)</code>, <code>dt + delta</code></td><td>move the instant, keep the offset</td></tr>
+<tr><td><code>iso()</code></td><td><code>2026-12-21T10:00:00</code> for UTC (no suffix, as before), <code>...+03:00</code> for another offset</td></tr>
+<tr><td><code>iso_offset()</code></td><td>always writes the offset: <code>Z</code> for UTC</td></tr>
+<tr><td><code>iso_local()</code></td><td>never writes it</td></tr>
+<tr><td><code>format(fmt)</code></td><td><code>%z</code> writes <code>+0300</code></td></tr>
+<tr><td><code>Time.datetime_parse_iso(text)</code></td><td>reads ISO 8601 text (below)</td></tr>
+<tr><td><code>Time.datetime_local_now()</code>, <code>Time.datetime_at(secs, offset)</code>, <code>Time.datetime_from_micros(us, offset)</code></td><td>now on the local clock; an epoch time (seconds, or whole microseconds since 1970 UTC) shown with an offset</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Time
+import DateTime, TimeDelta from Time
+
+define function main(): {
+   let utc = DateTime(2026, 12, 21, 10, 0, 0, 0)
+   let east = utc.with_offset(180)
+   let west = utc.with_offset(-330)
+   println(utc, "|", east, "|", west)
+   println(east.hour, west.hour, west.minute, east.utc_offset_minutes(), west.utc_offset_minutes())
+   println(east.utc_offset(), west.utc_offset())
+   println(east === utc, east - utc, east.to_epoch() === utc.to_epoch())
+   println(east &lt; utc + TimeDelta(minutes: 1), east.to_utc())
+   println(DateTime(2026, 12, 21, 13, 0, 0, 0, 180) === utc)
+   println(east.plus(TimeDelta(days: 1)).iso())
+   println(utc.iso(), "|", utc.iso_offset(), "|", east.iso_offset(), "|", west.iso_offset())
+   println(east.format("%Y-%m-%d %H:%M:%S %z"), west.format("%H:%M %z"), utc.format("%H:%M %z"))
+   println(west.date(), west.weekday(), DateTime(2026, 12, 21, 23, 30, 0, 0, 180).to_utc().date())
+   try: { DateTime(2026, 12, 21, 10, 0, 0, 0, 1440) } catch ValueError as e do: { println("ValueError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">2026-12-21T10:00:00 | 2026-12-21T13:00:00+03:00 | 2026-12-21T04:30:00-05:30
+13 4 30 180 -330
+3:00:00 -1 day, 18:30:00
+true 0:00:00 true
+true 2026-12-21T10:00:00
+true
+2026-12-22T13:00:00+03:00
+2026-12-21T10:00:00 | 2026-12-21T10:00:00Z | 2026-12-21T13:00:00+03:00 | 2026-12-21T04:30:00-05:30
+2026-12-21 13:00:00 +0300 04:30 -0530 10:00 +0000
+2026-12-21 0 2026-12-21
+ValueError: DateTime: the UTC offset must be within 23:59 of UTC, got 1440 minutes
+</code></pre>
+<p>The first line shows the same instant on three clocks. <code>east</code> and <code>utc</code> are <code>===</code> and their difference is <code>0:00:00</code>; <code>&lt;</code> compares instants too (a minute later is later whatever the clock). <code>date()</code> and <code>weekday()</code> follow the wall clock, so <code>west.date()</code> is the date on that clock, and <code>to_utc()</code> of a late evening at +03:00 can fall on the same date or on another. An offset must be within one day: 1440 minutes raise the <code>ValueError</code> shown.</p>
+<p><strong>From microseconds.</strong> <code>Time.datetime_from_micros(us, offset = 0)</code> builds the instant <code>us</code> microseconds after 1970-01-01 UTC, as an integer, so no fraction of a second is lost to a float. It can be called as <code>Time.datetime_from_micros</code> or imported by name (older builds said <code>E0043 ... does not export</code> for the import):</p>
+<pre><code class="language-ymm">import Time
+import datetime_from_micros from Time
+
+define function main(): {
+   println(Time.datetime_from_micros(1500000))
+   println(Time.datetime_from_micros(1500000, 120).iso_offset())
+   let d = datetime_from_micros(86400 * 1000000 + 250000, -60)
+   println(d.iso_offset(), d.micro, d.to_epoch())
+   println(Time.datetime_from_micros(0) === Time.datetime_at(0))
+}
+</code></pre>
+<pre><code class="language-text">1970-01-01T00:00:01.500000
+1970-01-01T02:00:01.500000+02:00
+1970-01-01T23:00:00.250000-01:00 250000 86400.25
+true
+</code></pre>
+<p><strong>ISO text.</strong> <code>Time.datetime_parse_iso(text)</code> reads <code>YYYY-MM-DDTHH:MM:SS</code>, then optionally a fraction of 1 to 6 digits, then optionally an offset: <code>Z</code>, <code>+hh:mm</code>, <code>-hh:mm</code>, <code>+hhmm</code> or <code>+hh</code>. A space may stand for the <code>T</code>. Text with no suffix is read as UTC (naive text, as before). Anything else is a <code>ValueError</code> that names the position.</p>
+<pre><code class="language-ymm">import Time
+import DateTime from Time
+
+define function main(): {
+   for const text in ["2026-12-21T10:00:00Z", "2026-12-21T13:00:00+03:00", "2026-12-21 04:30:00-0530",
+                      "2026-12-21T13:00:00.5+03", "2026-12-21T10:00:00.123456", "2026-12-21T10:00:00"] do: {
+      let d = Time.datetime_parse_iso(text)
+      println(text, "=&gt;", d.iso_offset(), d.to_epoch())
+   }
+   let const a = Time.datetime_parse_iso("2026-12-21T13:00:00+03:00")
+   let const b = Time.datetime_parse_iso("2026-12-21T10:00:00Z")
+   println(a === b, a.hour, b.hour)
+   for const bad in ["2026-12-21", "2026-12-21T10:00:00+25:00", "2026-12-21T10:00:00 PST", "yesterday"] do: {
+      try: { Time.datetime_parse_iso(bad) } catch ValueError as e do: { println("ValueError:", e.message) }
+   }
+   println(Time.datetime_at(86400, 120).iso_offset(), DateTime(1970, 1, 1, 0, 0, 1, 500000).with_offset(-60).iso_offset())
+}
+</code></pre>
+<pre><code class="language-text">2026-12-21T10:00:00Z =&gt; 2026-12-21T10:00:00Z 1797847200.0
+2026-12-21T13:00:00+03:00 =&gt; 2026-12-21T13:00:00+03:00 1797847200.0
+2026-12-21 04:30:00-0530 =&gt; 2026-12-21T04:30:00-05:30 1797847200.0
+2026-12-21T13:00:00.5+03 =&gt; 2026-12-21T13:00:00.500000+03:00 1797847200.5
+2026-12-21T10:00:00.123456 =&gt; 2026-12-21T10:00:00.123456Z 1797847200.123456
+2026-12-21T10:00:00 =&gt; 2026-12-21T10:00:00Z 1797847200.0
+true 13 10
+ValueError: datetime_parse_iso: 'T' expected at position 10 of '2026-12-21'
+ValueError: DateTime: the UTC offset must be within 23:59 of UTC, got 1500 minutes
+ValueError: datetime_parse_iso: unexpected text at position 19 of '2026-12-21T10:00:00 PST'
+ValueError: datetime_parse_iso: a digit was expected at position 0 of 'yesterday'
+1970-01-02T02:00:00+02:00 1969-12-31T23:00:01.500000-01:00
+</code></pre>
+<p><code>a === b</code> is <code>true</code> although <code>a.hour</code> is 13 and <code>b.hour</code> is 10: both are the same instant.</p>
+<p><strong><code>local()</code> and the <code>TZ</code> variable.</strong> <code>dt.local()</code> keeps the instant and gives it the offset that the machine’s zone had at that instant, daylight saving included, rounded to a whole minute. The offset comes from <code>Time.UtcOffset(timestamp)</code> (a native function that gives the seconds east of UTC at an epoch time, through the C library’s <code>localtime</code>), and the environment variable <code>TZ</code> is read at every call, so a program can set it with <code>Os.SetEnv</code>. A zone written as a POSIX rule string (<code>XYZ-3</code> means three hours <strong>east</strong>, as POSIX has it; <code>EST5EDT,M3.2.0,M11.1.0</code> has daylight saving) needs no zone database. The example sets <code>TZ</code> itself, so it prints the same on every machine. A machine whose zone is UTC gives offset 0, which prints without a suffix.</p>
+<pre><code class="language-ymm">import Os
+import Time
+import DateTime from Time
+
+define function show(const zone: str): {
+   Os.SetEnv("TZ", zone)
+   let l = DateTime(2026, 12, 21, 10, 0, 0, 0).local()
+   println(zone, "=&gt;", l.iso_offset(), l.utc_offset_minutes(), l.hour)
+}
+define function main(): {
+   show("UTC0")
+   show("XYZ-3")
+   show("ABC5")
+   show("XYZ-5:30")
+   show("EST5EDT,M3.2.0,M11.1.0")
+   println(Time.UtcOffset(1790000000))
+   Os.SetEnv("TZ", "XYZ-3")
+   println(Time.UtcOffset(1790000000), Time.datetime_local_now().utc_offset_minutes())
+}
+</code></pre>
+<pre><code class="language-text">UTC0 =&gt; 2026-12-21T10:00:00Z 0 10
+XYZ-3 =&gt; 2026-12-21T13:00:00+03:00 180 13
+ABC5 =&gt; 2026-12-21T05:00:00-05:00 -300 5
+XYZ-5:30 =&gt; 2026-12-21T15:30:00+05:30 330 15
+EST5EDT,M3.2.0,M11.1.0 =&gt; 2026-12-21T05:00:00-05:00 -300 5
+-14400
+10800 180
+</code></pre>
+<p>The line <code>-14400</code> is <code>Time.UtcOffset(1790000000)</code> while <code>TZ</code> was still the daylight-saving zone: 1790000000 is a date in September 2026, so the offset is -4 hours, not the -5 of the December line above it. After <code>SetEnv("TZ", "XYZ-3")</code>, both <code>UtcOffset</code> and <code>datetime_local_now()</code> give 3 hours (10800 seconds, 180 minutes).</p>
+<p><strong>Not there:</strong> named zones (<code>Europe/Berlin</code>) and a time zone database; seconds in an offset (the local offset is rounded to the minute); <code>Date</code> has no offset. Two <code>DateTime</code> values with different offsets are <code>===</code> when they are the same instant, which is not what <code>a.iso() === b.iso()</code> says: compare instants, not text.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s14_19.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s14_21.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s14_19.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s14_21.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="ymm-highlight-5e0e7aac.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -217,7 +217,7 @@ error: could not compile kw.ymm (2 errors)
 <tr><td><code>for</code></td><td>control flow</td><td>C-style and for-each loops</td></tr>
 <tr><td><code>then</code></td><td>control flow</td><td>C-style loop step, and “more cases follow” in <code>switch</code> and <code>catch</code></td></tr>
 <tr><td><code>break</code>, <code>continue</code></td><td>control flow</td><td>leave a loop, or start its next iteration</td></tr>
-<tr><td><code>skip</code></td><td>control flow</td><td>end the pass and skip more elements</td></tr>
+<tr><td><code>skip</code></td><td>control flow</td><td>end the pass and skip more elements; in a <code>while</code>, <code>do-while</code> or counting <code>for</code> loop a plain <code>skip</code> (or <code>skip 1</code>) is <code>continue</code>, and <code>skip n</code> with n above 1 is an <code>E0003 ControlFlowError</code></td></tr>
 <tr><td><code>omit</code></td><td>control flow</td><td>leave out a part of a C-style <code>for</code> header, or an optional argument</td></tr>
 <tr><td><code>switch</code>, <code>case</code>, <code>default</code></td><td>control flow</td><td>the re-evaluating switch</td></tr>
 <tr><td><code>try</code>, <code>catch</code>, <code>finally</code></td><td>errors</td><td>exception handling</td></tr>
@@ -232,6 +232,7 @@ error: could not compile kw.ymm (2 errors)
 </table>
 </div>
 <p>Two more names are reserved by the parser rather than the lexer: <code>self</code> and <code>obj</code> name the current object and the current class inside a class body, so <code>let self = 1</code> outside a class is a syntax error (<code>'self' is reserved: it names the current object inside class methods, so it cannot be used as a variable name</code>). The word <code>as</code> in <code>catch E as e</code> is contextual: it is only special there, and <code>let as = 1</code> is accepted. <code>None</code> and <code>NoType</code> are not keywords; they are built-in constants. The names of types (<code>int</code>, <code>float</code>, <code>string</code>, <code>list</code>, and so on) and of built-in functions (<code>print</code>, <code>length</code>) are not reserved either, but declaring a variable with the name of a built-in triggers the <code>shadowed-builtin</code> lint (Appendix D).</p>
+<p>Some words have a meaning in one place only and are ordinary names everywhere else. They are not in the table, and <code>let has = 1</code>, <code>let spawn = 1</code>, <code>let select = 1</code> and <code>let at = 1</code> all compile and run (each was tried): <code>has</code> in a generic constraint (<code>[T: has __plus__]</code>, section 4.5.18), <code>spawn</code>, <code>select</code> and <code>at</code> in the concurrency statements (Chapter 17). The pragma lines <code>#mode=strict</code>, <code>#module</code> and <code>#constraint</code> and the section tags <code>#public:</code> and <code>#private:</code> are not words of the language either: they are lines that start with <code>#</code> (sections 4.5.13, 13.3.9 and 4.5.18).</p>
 <p>Punctuation that carries meaning: <code>~</code> starts a comment; a pair of backticks encloses a block comment; <code>#</code> before a <code>public</code>, <code>private</code> or <code>protected</code> tag opens a class section; <code>-&gt;</code> introduces a return type; <code>:=</code> declares a type-locked variable; <code>..</code> and <code>...</code> build exclusive and inclusive ranges; <code>@</code> and <code>$</code> mark references and deep copies; <code>*</code> and <code>**</code> before a parameter name are variadic and keyword-collecting parameters.</p>
 
                     </main>
@@ -285,7 +286,7 @@ error: could not compile kw.ymm (2 errors)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

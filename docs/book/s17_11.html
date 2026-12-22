@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -204,6 +204,27 @@ ymm --deterministic=2 same_seed.ymm    # b 0, b 1, a 0, a 1, b 2, a 2
 <pre><code class="language-text">seeds 0..100: all passed
 </code></pre>
 <p>Use <code>--deterministic</code> in tests, and use the plain run in production. The scheduler under the flag switches more often than the normal one, so it exercises interleavings that a normal run would hit once a year.</p>
+<p>In a native build (section 17.15), <code>ymm -t --deterministic=SEED prog.ymm</code> bakes one seed into the program, which then runs on one worker. The run is reproducible, but the interleaving it picks for a seed is the native scheduler’s, not the VM’s: the same seed gives another order. (The ranges <code>--deterministic=A..B</code> are a VM feature; for a native program, run the executable once per seed with <code>YS_TASK_FLAGS=deterministic=N</code>.) The strict version of the program above, built for seeds 0, 1 and 2 (the output joined with commas to save space):</p>
+<pre><code class="language-text">$ for s in 0 1 2; do ymm -t --deterministic=$s -o same_seed native_same_seed.ymm; ./same_seed | paste -sd, -; done
+a 0,a 1,b 0,b 1,a 2,b 2
+a 0,a 1,a 2,b 0,b 1,b 2
+b 0,a 0,a 1,a 2,b 1,b 2
+</code></pre>
+<p>The VM, for the same three seeds and the same program without the types:</p>
+<pre><code class="language-text">$ for s in 0 1 2; do ymm --deterministic=$s same_seed.ymm | paste -sd, -; done
+b 0,a 0,b 1,b 2,a 1,a 2
+a 0,b 0,b 1,a 1,a 2,b 2
+b 0,b 1,a 0,a 1,b 2,a 2
+</code></pre>
+<h3 id="17111-how-to-test-concurrent-code"><a class="header" href="#17111-how-to-test-concurrent-code">17.11.1 How to test concurrent code</a></h3>
+<p>A test of a concurrent program has to ask the right question. “Does it print these lines in this order?” is the wrong one when the order is not part of the program’s contract. These habits keep tests honest.</p>
+<ul>
+<li><strong>Test what must hold for every schedule:</strong> the total, the set of results, the absence of an error, “every job was done once”. Sort a list before you compare it when its order is not defined.</li>
+<li><strong>Run the VM test over many seeds</strong>: <code>ymm --deterministic=0..100 test.ymm</code> (section 17.11). Put an <code>assert</code> for the property in the program. A failing seed is a reproduction you can keep in the test suite.</li>
+<li><strong>Let time pass for free.</strong> Under <code>--deterministic</code>, <code>sleep</code> is virtual, so a test of a timeout, a deadline or a retry does not wait in real time (section 17.5.4).</li>
+<li><strong>Natively</strong>, compare exact output only with <code>--workers=1</code> (or a baked <code>--deterministic=N</code>, with its caveat above); with several workers compare sorted output or the properties. Run the native program with several workers as well, because the VM cannot show a bug that needs two things to happen at the same instant.</li>
+<li><strong>Test the unhappy paths</strong>: a task that fails (the <code>AggregateError</code> at the scope exit), a task that is cancelled (does the <code>finally</code> run?), a channel that is closed early, a lock that is taken twice.</li>
+</ul>
 
                     </main>
 
@@ -256,7 +277,7 @@ ymm --deterministic=2 same_seed.ymm    # b 0, b 1, a 0, a 1, b 2, a 2
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

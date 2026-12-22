@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -440,6 +440,10 @@ error[E0050 DivisionByZeroError]: Division by zero
 <tr><td>W0043</td><td><code>nested-function-clash</code></td><td>A nested function has the name of a global function.</td><td>Give the nested function its own name, or move it to the top level, where functions with different parameters are overloads.</td></tr>
 <tr><td>W0044</td><td><code>never-changed</code></td><td>A variable, parameter, loop variable or <code>as</code> binding that is only read could be const.</td><td>Declare it const (<code>ymm fix</code> does it). False alarm: the check works without types; a call of a callable object that changes itself is not seen as a change.</td></tr>
 <tr><td>W0045</td><td><code>removed-file-name</code></td><td>A PascalCase <code>FileStream</code> name (<code>Open</code>, <code>SafeOpen</code>, <code>Read</code>, <code>Write</code>, …) that was renamed to snake_case.</td><td>Use the new name (<code>ymm fix</code> does it). False alarm: none expected; it goes by the inferred type <code>file</code> and stays silent when the type is not known.</td></tr>
+<tr><td>W0046</td><td><code>unmutated-ref-capture</code></td><td>A <code>&lt;&lt;@a&gt;&gt;</code> capture that the closure never changes.</td><td>Write <code>&lt;&lt;@const a&gt;&gt;</code> (<code>ymm fix</code> does it). It is an error in a strict file and under <code>--release</code>.</td></tr>
+<tr><td>W0047</td><td><code>ffi-raw-pointer</code></td><td>A call of an extern function that takes or returns a raw <code>ptr</code>, or is variadic, outside a class method.</td><td>Keep the call in a class that owns the pointer and frees it in <code>__destruct__</code>.</td></tr>
+<tr><td>W0048</td><td><code>dropped-mutation</code></td><td>A list, set or dict parameter that the function only changes: the caller’s collection stays as it was.</td><td>Return the collection and use the result, take it as <code>@p</code>, or keep the data in a field. False alarm: none known; the lint is silent when the name is used in any other way.</td></tr>
+<tr><td>W0049</td><td><code>copied-task-items</code></td><td>The collection given to <code>Task.each</code>, <code>map</code> or <code>fold</code> holds lists or objects and is not a <code>let const</code>, so it is deep-copied for the tasks (strict files only).</td><td>Declare it <code>let const</code> and pass it as it is.</td></tr>
 </tbody>
 </table>
 </div>
@@ -496,7 +500,7 @@ error[E0050 DivisionByZeroError]: Division by zero
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

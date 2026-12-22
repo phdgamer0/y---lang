@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,7 +183,7 @@
 <tbody>
 <tr><td><code>break</code></td><td>leave the innermost loop (or switch) now</td><td>every loop, and <code>switch</code></td></tr>
 <tr><td><code>continue</code></td><td>end this pass and go on to the next</td><td>every loop</td></tr>
-<tr><td><code>skip n</code></td><td>end the pass and skip the next <code>n - 1</code> elements (bare <code>skip</code> is <code>skip 1</code>)</td><td><code>for ... in</code> loops only</td></tr>
+<tr><td><code>skip n</code></td><td>end the pass and skip the next <code>n - 1</code> elements (bare <code>skip</code> is <code>skip 1</code>)</td><td>a count above 1: <code>for ... in</code> loops only; plain <code>skip</code> is <code>continue</code> in <code>while</code>, <code>do-while</code> and counting <code>for</code> loops</td></tr>
 </tbody>
 </table>
 </div>
@@ -337,7 +337,7 @@ fig 3
 total letters: 12
 </code></pre>
 <h3 id="783-skip"><a class="header" href="#783-skip">7.8.3 skip</a></h3>
-<p><code>skip n</code> is specific to y–. It is valid only in a <code>for ... in</code> loop. It <strong>ends the current pass, like <code>continue</code>, and also skips the next <code>n - 1</code> elements</strong>: the body does not run for them. The count must be written on the same line as <code>skip</code>. A bare <code>skip</code> means <code>skip 1</code>: it ends the pass and skips nothing more, so it is the same as <code>continue</code>.</p>
+<p><code>skip n</code> is specific to y–. With a count it is valid only in a <code>for ... in</code> loop. It <strong>ends the current pass, like <code>continue</code>, and also skips the next <code>n - 1</code> elements</strong>: the body does not run for them. The count must be written on the same line as <code>skip</code>. A bare <code>skip</code> means <code>skip 1</code>: it ends the pass and skips nothing more, so it is the same as <code>continue</code>.</p>
 <p>Here is the simplest case, a loop over <code>range(10)</code> that skips two numbers after every multiple of three:</p>
 <pre><code class="language-ymm">define function main(): {
     for const i in range(10) do: {
@@ -480,39 +480,54 @@ passes: 6
 5 v
 6 u
 </code></pre>
-<p>Because <code>skip</code> is tied to the iterator of a <code>for ... in</code> loop, it is an error anywhere else. The compiler checks this before the program runs:</p>
+<p>In <code>while</code>, <code>do-while</code> and counting <code>for</code> loops there is no iterator to move, so a plain <code>skip</code> (or <code>skip 1</code>) is simply <code>continue</code> there: it ends the pass. Older builds refused <code>skip</code> in those loops altogether; the next program uses it in all three:</p>
+<pre><code class="language-ymm">define function main(): {
+    let i = 0
+    while i &lt; 6 do: {
+        i += 1
+        if i % 2 === 0: skip
+        println("odd pass", i)
+    }
+    let j = 0
+    do: {
+        j += 1
+        if j === 2: skip 1
+        println("do pass", j)
+    } while j &lt; 3
+    for let k = 0 if k &lt; 4 then k++ do: {
+        if k === 1: skip
+        println("for pass", k)
+    }
+}
+</code></pre>
+<pre><code class="language-text">odd pass 1
+odd pass 3
+odd pass 5
+do pass 1
+do pass 3
+for pass 0
+for pass 2
+for pass 3
+</code></pre>
+<p>In the <code>while</code> loop the even values of <code>i</code> end the pass at once and so only the odd ones print. The do-while loop skips the pass for <code>j</code> equal to 2, and the counting <code>for</code> skips <code>k</code> equal to 1, whose update <code>k++</code> still runs, as it does for a <code>continue</code>. Only a count larger than 1 is an error there, because there is nothing to skip over:</p>
 <pre><code class="language-ymm">define function main(): {
     let i = 0
     while i &lt; 5 do: {
         i += 1
-        skip 1
+        skip 2
     }
 }
 </code></pre>
-<pre><code class="language-text">error[E0003 ControlFlowError]: skip statement is only valid in for-each loops.
- --&gt; skip_not_foreach.ymm:5:9
+<pre><code class="language-text">error[E0003 ControlFlowError]: skip with a count is only valid in for-each loops.
+ --&gt; skip_while_n.ymm:5:9
   |
-5 |         skip 1
+5 |         skip 2
   |         ^^^^
+  = help: in this loop a plain `skip` ends the round like `continue`
 
-error: could not compile skip_not_foreach.ymm (1 error)
+error: could not compile skip_while_n.ymm (1 error)
 </code></pre>
-<p>The counting <code>for</code> loop has no iterator either, so <code>skip</code> is not valid in it:</p>
-<pre><code class="language-ymm">define function main(): {
-    for let i = 0 if i &lt; 10 then i++ do: {
-        println(i)
-        skip 1
-    }
-}
-</code></pre>
-<pre><code class="language-text">error[E0003 ControlFlowError]: skip statement is only valid in for-each loops.
- --&gt; skip_in_for.ymm:4:9
-  |
-4 |         skip 1
-  |         ^^^^
-
-error: could not compile skip_in_for.ymm (1 error)
-</code></pre>
+<p>Because <code>skip n</code> is tied to the iterator of a <code>for ... in</code> loop, it is an error anywhere else, and a plain <code>skip</code> is an error outside any loop and inside a <code>switch</code>:</p>
 <p>Outside any loop it is reported in a different way:</p>
 <pre><code class="language-ymm">define function main(): {
     skip 1
@@ -526,7 +541,7 @@ error: could not compile skip_in_for.ymm (1 error)
 
 error: could not compile skip_outside.ymm (1 error)
 </code></pre>
-<p>And inside a <code>switch</code>, even one nested in a for-each loop, it is also refused, because the innermost construct is the <code>switch</code>:</p>
+<p>Inside a <code>switch</code>, even one nested in a for-each loop, it is refused as well, because the innermost construct is the <code>switch</code>:</p>
 <pre><code class="language-ymm">define function main(): {
     for const i in range(3) do: {
         switch i: {
@@ -634,7 +649,7 @@ None
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

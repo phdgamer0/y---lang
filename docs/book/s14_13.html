@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,6 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1413-calling-c-cppcompile-and-the-ffi"><a class="header" href="#1413-calling-c-cppcompile-and-the-ffi">14.13 Calling C++ (cppCompile and the FFI)</a></h2>
+<p>This section has two parts. <code>cppCompile</code> compiles a body of C++ on the fly (14.13.1 to 14.13.5). The <code>extern</code> declaration calls the functions of an existing C library, a <code>.so</code>, <code>.dylib</code> or <code>.dll</code>, with no C++ and no compiler (14.13.6 to 14.13.9). Use <code>extern</code> when the library already exists, and <code>cppCompile</code> for a hot loop you write yourself.</p>
 <p><code>cppCompile</code> is a built-in function, not a module: nothing needs importing. It compiles a body of C++ with the system’s <code>g++</code> into a shared library, loads it, runs it with values from your program and returns a y– value. It exists for the rare hot loop where bytecode is too slow.</p>
 <p>The example program <code>julian.ymm</code> uses it to compute a fractal. The machine needs <code>g++</code>, and the first call with new code takes seconds.</p>
 <h3 id="14131-reference"><a class="header" href="#14131-reference">14.13.1 Reference</a></h3>
@@ -319,7 +320,325 @@ define function main() -&gt; None: {
 error: could not compile cppcompile_strict.ymm (1 error)
 </code></pre>
 <p>The suggestion in the message is the intended route: put the call in a file without <code>#mode=strict</code> and import it. The checker refuses it, so a strict (and therefore native) program never contains it; run such programs in the VM.</p>
-<p>Typed foreign functions for libraries written in C++ (the library kit, <code>liby-&lt;name&gt;.so</code>) are another facility; see section 13.5 and <code>docs/libraries.md</code>.</p>
+<p>Typed foreign functions for libraries written in C++ (the library kit, <code>liby-&lt;name&gt;.so</code>) are another facility; see section 13.5 and <code>docs/libraries.md</code>. For a C library that already exists, the replacement the message of <code>S0013</code> speaks of is <code>extern</code> (section 14.13.6).</p>
+<h3 id="14136-extern-calling-a-c-library"><a class="header" href="#14136-extern-calling-a-c-library">14.13.6 <code>extern</code>: calling a C library</a></h3>
+<p>An <code>extern</code> block declares functions of a shared library, in y– types, and the declaration is the only description of the C function there is, so it is checked as a signature. No wrapper is written and no compiler runs. The functions of the block are <code>const</code> names in the scope of the block, like names brought in by <code>import x from y</code>.</p>
+<pre><code class="language-text">extern "library" [| "alternative" ...] [as Name]: {
+   define function name(parameters) -&gt; type [errno] [as "c_symbol"]
+   ...
+}
+</code></pre>
+<p><code>"c"</code> and <code>"m"</code> are portable names for the C and the math libraries; a bare name such as <code>"foo"</code> becomes <code>libfoo.so</code>, <code>libfoo.dylib</code> or <code>foo.dll</code> on the platform, and a name with a path or a suffix is used as written. Alternatives with <code>|</code> are tried in order. The loader looks in the system’s usual places (<code>LD_LIBRARY_PATH</code> on Linux), in <code>~/.yenv/lib</code>, and on Linux also for the highest <code>libfoo.so.N</code> in the usual library folders. <code>as "c_symbol"</code> gives the C name when the y– name differs (<code>c_atoi</code> below is <code>atoi</code>). <code>as Name</code> after the library makes the functions reachable as <code>Name.f(...)</code>, which is useful when two libraries export the same name. <code>import Ffi</code> gives the helper module of section 14.13.9.</p>
+<pre><code class="language-ymm">import Ffi
+
+extern "m" | "libm.so.6": {
+   define function cos(x: float64) -&gt; float64
+   define function pow(x: float64, y: float64) -&gt; float64
+}
+extern "c": {
+   define function strlen(s: str) -&gt; c_size
+   define function getenv(name: str) -&gt; str | None
+   define function c_atoi(s: str) -&gt; int32 as "atoi"
+}
+
+define function main(): {
+   println(cos(0.0), pow(2.0, 10.0))
+   println(strlen("héllo"), c_atoi("42abc"))
+   println(getenv("YMM_SURELY_NOT_SET"), getenv("HOME") !== None)
+   try: { println(cos("zero")) } catch TypeError as e do: { println("TypeError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">1.0 1024.0
+6 42
+None true
+TypeError: Type mismatch for 'x': expected float64(), got string()
+</code></pre>
+<p>The first line called <code>cos</code> and <code>pow</code> of the math library. <code>strlen</code> counts bytes (6 for <code>héllo</code>, whose <code>é</code> is two bytes), <code>c_atoi</code> read the digits of <code>"42abc"</code>, and <code>getenv</code> returned <code>None</code> for a variable that is not set, because the declared result <code>str | None</code> maps a null pointer to <code>None</code>. A wrong type in a call (<code>cos("zero")</code>) is a <code>TypeError</code> that names the parameter. A library or a symbol that cannot be found is an <code>ImportError</code> when the block runs, naming both:</p>
+<pre><code class="language-ymm">extern "c": {
+   define function no_such_function_in_libc(x: int32) -&gt; int32
+}
+
+define function main(): {
+   println("not reached")
+}
+</code></pre>
+<pre><code class="language-text">error[E0040 ImportError]: extern: the symbol 'no_such_function_in_libc' was not found in the library 'libc.so.6'
+ --&gt; ffi_missing.ymm:2:4
+  |
+2 |    define function no_such_function_in_libc(x: int32) -&gt; int32
+  |    ^^^^^^
+  = note: ImportError (code -3200000): a module could not be imported
+
+Program crashed: error code -3200000, process exit status 1
+</code></pre>
+<p>The block runs at program start (for a block at the top level), so the program stopped before it printed anything.</p>
+<p><strong>The types.</strong> Plain <code>int</code> and <code>float</code> are refused in an <code>extern</code> signature in both modes: a C <code>int</code> is 32 bits and a y– <code>int</code> is 64, and only you know which one the function means.</p>
+<pre><code class="language-ymm">#mode=strict
+extern "c": {
+   define function c_abs(x: int) -&gt; int as "abs"
+}
+
+define function main() -&gt; None: {
+   println(c_abs(-3))
+}
+</code></pre>
+<pre><code class="language-text">error[S0052 ffi-plain-number]: extern c_abs(): plain `int` is not allowed in an extern signature: C `int` is 32 bits and y-- `int` is 64 bits
+ --&gt; ffi_plain_int_bad.ymm:3:20
+  |
+3 |    define function c_abs(x: int) -&gt; int as "abs"
+  |                    ^^^^^ declared here
+  = help: write int32 or int64 (c_int, c_long, c_size, ... follow the platform's C types)
+
+error: could not compile ffi_plain_int_bad.ymm (1 error)
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>y– type</th><th>C type</th></tr>
+</thead>
+<tbody>
+<tr><td><code>int8 int16 int32 int64</code>, <code>uint8 .. uint64</code>, <code>byte</code>, <code>float32</code>, <code>float64</code></td><td>the exact C type</td></tr>
+<tr><td><code>c_char c_uchar c_short c_ushort c_int c_uint c_long c_ulong c_longlong c_ulonglong c_size c_ssize c_wchar c_float c_double</code></td><td>the type of this platform (<code>c_long</code> is 32 bits on Windows)</td></tr>
+<tr><td><code>bool</code></td><td><code>_Bool</code></td></tr>
+<tr><td><code>str</code></td><td><code>const char *</code>: a borrowed UTF-8 copy for the call (a NUL byte is a <code>ValueError</code>); as a result it is copied at once (bad UTF-8 or NULL is a <code>ValueError</code>)</td></tr>
+<tr><td><code>str | None</code></td><td>the same, and NULL is <code>None</code></td></tr>
+<tr><td><code>owned_str</code> (result)</td><td>a <code>char *</code> that the caller must free: copied, then freed (<code>-&gt; owned_str free "name"</code> names the function)</td></tr>
+<tr><td><code>bytes</code></td><td><code>void *</code>: the buffer itself, bound by reference so the callee’s writes are visible; <code>const buf: bytes</code> is read only</td></tr>
+<tr><td><code>ptr</code>, <code>ptr[T]</code>, <code>ptr | None</code></td><td>an address: only <code>===</code>, <code>!==</code> and printing work on it; <code>Ffi.null</code> is NULL</td></tr>
+<tr><td><code>list[scalar]</code></td><td>a temporary C array copied in; <code>@list[int32]</code> copies it back</td></tr>
+<tr><td><code>@T</code> (a scalar, <code>bool</code>, <code>ptr</code> or struct)</td><td>an out-parameter: pass <code>@name</code>, and the callee’s write is stored back</td></tr>
+<tr><td><code>extern struct</code></td><td>by value, or by address with <code>@Name</code></td></tr>
+<tr><td><code>callback(a: ptr, b: ptr) -&gt; int32</code></td><td>a function pointer</td></tr>
+<tr><td><code>...</code></td><td>C varargs: every variadic argument needs a fixed-width type (<code>int32(7)</code>)</td></tr>
+<tr><td><code>None</code> (result)</td><td><code>void</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>dict</code>, <code>set</code>, classes, unions other than <code>T | None</code> and <code>any</code> are refused (<code>S0051 ffi-type</code>). In a dynamic file a plain integer <em>value</em> is accepted for an <code>int32</code> parameter when it fits. <code>c_char(x)</code> makes the value for a <code>c_char</code> parameter (an <code>int8</code>): <code>c_char(97)</code> and <code>c_char("a")</code> are both 97, and a string of other than one byte is a <code>ValueError</code>.</p>
+<p><strong>Structs and callbacks.</strong> <code>extern struct Name: { x: float32  y: float32 }</code> declares a C struct: a y– class with typed fields and a <code>__copy__</code>, so a struct is copied on every binding like a C struct is. The layout (natural alignment, <code>packed(n):</code> or <code>align(n):</code> before the brace, nested structs, fixed arrays <code>m: float32[16]</code>) is computed from the declaration. A struct with no body is opaque: only pointers to it exist. The constructor takes every field, and a struct must be declared before the block that uses it. A <code>callback(...)</code> parameter takes a function or a lambda whose types match, and the call into C is synchronous: <code>qsort</code> calls the comparison, and the function pointer is freed when <code>qsort</code> returns.</p>
+<pre><code class="language-ymm">import Ffi
+
+extern struct DivT: {
+   quot: int32
+   rem: int32
+}
+
+extern "c": {
+   define function c_div(a: int32, b: int32) -&gt; DivT as "div"
+   define function qsort(base: @list[int32], n: c_size, size: c_size, cmp: callback(a: ptr, b: ptr) -&gt; int32) -&gt; None
+}
+
+define function compare(a: ptr, b: ptr) -&gt; int32: {
+   let const x = Ffi.read_int32(a, 0)
+   let const y = Ffi.read_int32(b, 0)
+   if x &lt; y: { return int32(-1) }
+   if x &gt; y: { return int32(1) }
+   return int32(0)
+}
+
+define function main(): {
+   let const r = c_div(int32(17), int32(5))
+   println(r.quot, r.rem, DivT(1, 2).rem, Ffi.sizeof("DivT"))
+   let xs: list[int32] = [int32(5), int32(2), int32(9), int32(1)]
+   qsort(@xs, 4, 4, compare)
+   println(xs)
+}
+</code></pre>
+<pre><code class="language-text">3 2 2 8
+[1, 2, 5, 9]
+</code></pre>
+<p><code>div</code> returned a struct by value, <code>DivT(1, 2).rem</code> made one, <code>Ffi.sizeof("DivT")</code> is its size in bytes, and <code>qsort</code> sorted the list through the comparison function: <code>@xs</code> (the <code>@list[int32]</code> parameter) copied the sorted array back. A library that keeps the function pointer (an event handler) needs the parameter declared <code>retained</code> and a callback object made with <code>Ffi.callback</code>. An error raised inside a callback cannot unwind through C: it is stored, C gets a zero, and the foreign call raises it when it returns.</p>
+<p><strong><code>errno</code>.</strong> <code>-&gt; int32 errno</code> captures <code>errno</code> right after the call (on Windows <code>GetLastError()</code>); read it with <code>Ffi.errno()</code> and <code>Ffi.strerror(n)</code>.</p>
+<h3 id="14137-strict-mode-and-native-builds-of-extern"><a class="header" href="#14137-strict-mode-and-native-builds-of-extern">14.13.7 Strict mode and native builds of <code>extern</code></a></h3>
+<p>A strict file may declare <code>extern</code> blocks, with the same rules. A wrong declaration is the one thing the checker cannot find: the types are what you write.</p>
+<p>A strict program that uses scalars, <code>bool</code>, <code>str</code>, <code>str | None</code>, <code>owned_str</code>, <code>ptr</code> and <code>@scalar</code> out-parameters builds natively with <code>ymm -t</code>: each function becomes a direct call through a pointer that <code>dlsym</code> finds at program start (with the same <code>ImportError</code>).</p>
+<pre><code class="language-ymm">#mode=strict
+extern "m" | "libm.so.6": {
+   define function cos(x: float64) -&gt; float64
+   define function pow(x: float64, y: float64) -&gt; float64
+}
+extern "c": {
+   define function strlen(s: str) -&gt; c_size
+   define function c_abs(x: int32) -&gt; int32 as "abs"
+}
+
+define function main() -&gt; None: {
+   println(cos(0.0), pow(2.0, 10.0), strlen("héllo"), c_abs(int32(-7)))
+}
+</code></pre>
+<pre><code class="language-text">1.0 1024.0 6 7
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o ffin ffi_native.ymm &amp;&amp; ./ffin
+Successfully built native executable: ffin
+1.0 1024.0 6 7
+</code></pre>
+<p>Structs, callbacks, <code>bytes</code>, lists, varargs and <code>ptr | None</code> are not native yet: the build stops and says why, and the VM runs the program. In a strict file, C varargs are declared with <code>...</code>, and the checker types the variadic arguments, so a plain <code>int</code> is refused there; the variadic call of <code>snprintf</code> below needs <code>int32(7)</code> and <code>float64(1.5)</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+extern "c": {
+   define function c_abs(x: int32) -&gt; int32 as "abs"
+   define function strlen(s: str) -&gt; c_size
+   define function snprintf(buf: bytes, n: c_size, fmt: str, ...) -&gt; int32
+}
+
+define function main() -&gt; None: {
+   println(c_abs(int32(-3)), strlen("native"))
+   let buf: bytes = bytes(32)
+   let const n: int = int(snprintf(buf, 32, "%d-%s-%.2f", int32(7), "x", float64(1.5)))
+   println(n, buf[0:n])
+}
+</code></pre>
+<pre><code class="language-text">3 6
+8 bytes([55, 45, 120, 45, 49, 46, 53, 48])
+warning[W0047 ffi-raw-pointer]: 'snprintf' is variadic: call it from a method of a class that owns the resource
+  --&gt; ffi_strict.ymm:11:27
+   |
+11 |    let const n: int = int(snprintf(buf, 32, "%d-%s-%.2f", int32(7), "x", float64(1.5)))
+   |                           ^^^^^^^^
+   = help: a class can hold the ptr and free it in __destruct__ (docs/ffi.md); a call outside a class method is not checked by anything
+
+warning: ffi_strict.ymm (1 warning)
+</code></pre>
+<p>The warning is the lint <code>ffi-raw-pointer</code> (<code>W0047</code>): a call of an <code>extern</code> function that takes or returns a raw <code>ptr</code>, or is variadic, should sit inside a method of a class that owns the resource and frees it in <code>__destruct__</code>, because nothing checks such a call. <code>W0047</code> is a warning of the lint set, not an error.</p>
+<p>The error codes are <code>S0051 ffi-type</code>, <code>S0052 ffi-plain-number</code>, <code>S0053 ffi-callback</code>, <code>S0054 ffi-struct</code>, <code>S0055 ffi-unavailable-platform</code> (a program built for a WASM target cannot use <code>extern</code>), <code>S0056 ffi-call</code>, the warning <code>W0047</code>, and the error type <code>FFIError</code> (<code>E0072</code>). <code>ymm explain NAME</code> prints the texts.</p>
+<h3 id="14138-safety"><a class="header" href="#14138-safety">14.13.8 Safety</a></h3>
+<p>A wrong <code>extern</code> declaration crashes the process, as in Python’s <code>ctypes</code>; nothing can check it, because C does not say what its functions take. The runtime checks the argument types and ranges (<code>OverflowError</code>), NUL bytes, UTF-8, NULL results, and the memory made by <code>Ffi.alloc</code>, but not what a foreign function does with a pointer. There are no <code>unsafe</code> blocks. FFI needs <code>libffi</code> when <code>ymm</code> is built (an option of the build, on by default when the library is found); without it the declarations still parse and check, and running a block is an <code>FFIError</code> that says so. The Windows build with MSVC has FFI switched off unless <code>libffi</code> was found. Libraries stay open until the program ends. Each handle that a foreign library returns belongs to the code that opened it: keep it in a class that releases it.</p>
+<h3 id="14139-the-ffi-module"><a class="header" href="#14139-the-ffi-module">14.13.9 The <code>Ffi</code> module</a></h3>
+<p><code>import Ffi</code> gives the functions for raw memory: <code>alloc(n)</code>, <code>free(p)</code>, <code>offset(p, bytes)</code>, <code>sizeof("int32")</code>, one <code>read_...</code> and one <code>write_...</code> for every scalar kind (<code>read_int32(p, off)</code>, <code>write_float64(p, off, v)</code>), <code>read_ptr</code>, <code>read_bytes(p, n)</code>, <code>write_bytes(p, off, b)</code>, <code>cstr(p)</code>, <code>read_struct</code>, <code>write_struct</code>, <code>callback(fn, signature)</code>, <code>errno()</code>, <code>strerror(n)</code> and the constant <code>null</code>. Memory from <code>Ffi.alloc</code> is bounds checked and a use after <code>free</code> is a <code>ReferenceError</code>; a pointer that came from foreign code is used as given. The <code>read_int32</code> of the <code>qsort</code> comparison above is one of these.</p>
+<h3 id="141310-y-ffi-gen-writing-the-declarations-from-a-header"><a class="header" href="#141310-y-ffi-gen-writing-the-declarations-from-a-header">14.13.10 <code>y-ffi-gen</code>: writing the declarations from a header</a></h3>
+<p>Writing <code>extern</code> blocks by hand is slow, and a wrong signature crashes the process, so the tool <code>tools/y-ffi-gen/y-ffi-gen.ymm</code> in the source tree reads a C header and prints the declarations. It is a y– program in strict mode, not part of <code>ymm</code>; it runs on the VM, or it can be built natively (<code>ymm -t tools/y-ffi-gen/y-ffi-gen.ymm -o y-ffi-gen</code>).</p>
+<pre><code class="language-text">ymm tools/y-ffi-gen/y-ffi-gen.ymm -- &lt;header.h | '&lt;system.h&gt;'&gt; --lib NAME [--prefix X] [--only REGEX]
+                                     [-I dir]... [-D NAME[=value]]... [-o out.ymm] [--cc compiler] [--dynamic]
+</code></pre>
+<p>It runs the system C preprocessor (<code>$CC</code>, else <code>cc</code>, <code>gcc</code> or <code>clang</code>) with <code>-E -dD</code>, so it needs a C compiler and a POSIX shell; the macros are read from the same run. <code>--lib</code> is the name written in <code>extern "name":</code>. <code>--only REGEX</code> keeps the functions, constants and structs whose name matches, which a system header needs. <code>--prefix gl_</code> strips a prefix from the function and constant names and keeps the C name in <code>as "gl_add"</code>. Without <code>--only</code>, only the declarations of the header itself and of the headers in its folder are kept. The output goes to standard output or to <code>-o</code>. It starts with <code>#mode=strict</code>, <code>#module</code> and <code>#public:</code> (a binding file is a module: it is imported, never run; Chapter 13) and passes the strict checker; <code>--dynamic</code> leaves out the <code>#mode</code> line.</p>
+<p>A small library, as a header and a source file:</p>
+<pre><code class="language-c">#ifndef FFI_VEC_H
+#define FFI_VEC_H
+#include &lt;stdint.h&gt;
+
+#define VEC_DIMENSIONS 2
+#define VEC_NAME "vec2"
+
+typedef struct { double x, y; } vec2;
+
+int32_t vec_dot_i(int32_t a, int32_t b);
+vec2 vec_add(vec2 a, vec2 b);
+double vec_length2(const vec2 *v);
+const char *vec_version(void);
+#endif
+</code></pre>
+<pre><code class="language-c">#include "ffi_vec.h"
+
+int32_t vec_dot_i(int32_t a, int32_t b) { return a * b; }
+vec2 vec_add(vec2 a, vec2 b) { vec2 r = {a.x + b.x, a.y + b.y}; return r; }
+double vec_length2(const vec2 *v) { return v-&gt;x * v-&gt;x + v-&gt;y * v-&gt;y; }
+const char *vec_version(void) { return "1.2"; }
+</code></pre>
+<p>Build the library, generate the bindings and read them:</p>
+<pre><code class="language-text">$ cc -shared -fPIC -o libffivec.so ffi_vec.c ; ymm tools/y-ffi-gen/y-ffi-gen.ymm -- ffi_vec.h --lib ffivec -o ffi_vec_bindings.ymm ; cat ffi_vec_bindings.ymm
+#mode=strict
+#module
+#public:
+~ Generated by y-ffi-gen from ffi_vec.h (library "ffivec"). Review before use:
+~ a header does not say who owns a pointer, which pointer is an array, or when a callback may be kept.
+
+extern struct vec2: {
+   x: float64
+   y: float64
+}
+
+extern "ffivec": {
+   define function vec_dot_i(a: int32, b: int32) -&gt; int32
+   define function vec_add(a: vec2, b: vec2) -&gt; vec2
+   define function vec_length2(v: @vec2) -&gt; float64   ~ review: struct pointer: taken as @Struct (a temporary copy stored back); use ptr[Struct] when the library keeps the pointer
+   define function vec_version() -&gt; str
+}
+
+let const linux : int32 = 1
+let const unix : int32 = 1
+let const VEC_DIMENSIONS : int32 = 2
+let const VEC_NAME : str = "vec2"
+</code></pre>
+<p>What the tool did: the typedef’d struct became an <code>extern struct</code>; <code>int32_t</code> became <code>int32</code>; <code>const char *</code> became <code>str</code>; the <code>const vec2 *</code> parameter became <code>@vec2</code> (a temporary copy that is stored back), with a <code>~ review:</code> comment, because a header does not say whether a pointer is an array, an out-parameter, or something the library keeps; the <code>#define</code> constants became <code>let const</code>s (<code>VEC_NAME</code> and <code>VEC_DIMENSIONS</code>; <code>linux</code> and <code>unix</code> are macros that the C preprocessor itself defines, and the tool reads them too). The generated file is meant to be read before it is used. A program imports what it needs from it and runs against the library (found here through <code>LD_LIBRARY_PATH</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+import vec2, vec_add, vec_length2, vec_version, vec_dot_i, VEC_NAME from "ffi_vec_bindings.ymm"
+
+define function main() -&gt; None: {
+   let a := vec2(3.0, 4.0)
+   let const total := vec_add(a, vec2(1.0, 1.0))
+   println(VEC_NAME, vec_version(), total.x, total.y, vec_length2(@a), vec_dot_i(6, 7))
+}
+</code></pre>
+<pre><code class="language-text">$ LD_LIBRARY_PATH=. ymm ffi_vec_main.ymm
+vec2 1.2 4.0 5.0 25.0 42
+</code></pre>
+<p>For a system header, name what you want with <code>--only</code>:</p>
+<pre><code class="language-text">$ ymm tools/y-ffi-gen/y-ffi-gen.ymm -- '&lt;math.h&gt;' --lib m --only '^(cos|sin|pow)$'
+#mode=strict
+#module
+#public:
+~ Generated by y-ffi-gen from &lt;math.h&gt; (library "m"). Review before use:
+~ a header does not say who owns a pointer, which pointer is an array, or when a callback may be kept.
+
+extern "m": {
+   define function cos(x: float64) -&gt; float64
+   define function sin(x: float64) -&gt; float64
+   define function pow(x: float64, y: float64) -&gt; float64
+}
+</code></pre>
+<p>What the tool maps, from C to y–:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>C</th><th>y–</th></tr>
+</thead>
+<tbody>
+<tr><td><code>int</code>, <code>unsigned</code>, <code>short</code>, <code>long long</code>, <code>signed char</code>, <code>unsigned char</code>, <code>intN_t</code>, <code>uintN_t</code></td><td><code>int32</code>, <code>uint32</code>, <code>int16</code>, <code>int64</code>, <code>int8</code>, <code>uint8</code>, <code>intN</code>, <code>uintN</code></td></tr>
+<tr><td><code>long</code>, <code>unsigned long</code>, <code>size_t</code>, <code>ssize_t</code>, <code>wchar_t</code>, <code>intptr_t</code>, plain <code>char</code></td><td><code>c_long</code>, <code>c_ulong</code>, <code>c_size</code>, <code>c_ssize</code>, <code>c_wchar</code>, <code>c_ssize</code>, <code>c_char</code></td></tr>
+<tr><td><code>float</code>, <code>double</code>, <code>_Bool</code>, a <code>void</code> result</td><td><code>float32</code>, <code>float64</code>, <code>bool</code>, <code>None</code></td></tr>
+<tr><td><code>const char *</code>; <code>char *</code> as a parameter / as a result</td><td><code>str</code>; <code>str</code> (with a comment: a buffer the callee writes is not a <code>str</code>) / <code>str | None</code> (with a comment about ownership)</td></tr>
+<tr><td><code>void *</code>, <code>T **</code>, pointer fields</td><td><code>ptr</code>; a pointer to a struct is <code>ptr[Name]</code></td></tr>
+<tr><td><code>const T *</code> / <code>T *</code> parameter of a scalar type</td><td><code>list[T]</code> / <code>@T</code> (both with a review comment)</td></tr>
+<tr><td><code>struct S *</code> parameter</td><td><code>@S</code>, but <code>ptr[S]</code> when some function of the header returns an <code>S *</code> (a handle)</td></tr>
+<tr><td>a function-pointer parameter</td><td><code>callback(a0: T, ...) -&gt; R</code> (with a comment about <code>retained</code>)</td></tr>
+<tr><td>a struct (nested, with arrays, <code>packed</code>, <code>aligned(N)</code>)</td><td>an <code>extern struct</code> with the same layout; a struct that is only declared, or whose layout cannot be written, becomes opaque</td></tr>
+<tr><td><code>enum</code></td><td>typed constants (<code>let const RED : int32 = 0</code>), not a y– <code>Enum</code>: C enumerators are integers that cross the ABI</td></tr>
+<tr><td><code>#define N</code> with an integer, float or string value</td><td><code>let const N : int32 | int64 | float64 | str</code> (the evaluator knows the usual operators, casts, and other macros)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The tool writes a <code>~ y-ffi-gen: skipped ...</code> line for what it cannot map: bit-fields and unions (the struct becomes opaque), flexible array members, <code>long double</code>, <code>_Complex</code>, <code>__int128</code>, macros with parameters or that are not constants, integers beyond 63 bits, inline functions with a body, variables (<code>extern int x;</code>: <code>extern</code> declares functions only) and unknown type names. A name that is a y– keyword gets a trailing underscore (<code>in_ ... as "in"</code>). <code>#pragma pack</code> is not followed, and the output says so. Gaps the book did not run: the project tested the tool on <code>&lt;math.h&gt;</code>, <code>&lt;string.h&gt;</code> and <code>&lt;stdlib.h&gt;</code> and ran it over a dozen system headers without a crash; those runs were not repeated here.</p>
+<h3 id="141311-threads-and-pinned-handles"><a class="header" href="#141311-threads-and-pinned-handles">14.13.11 Threads and pinned handles</a></h3>
+<p><code>Thread.start</code> (section 17.2.6) and C libraries meet in two places. <strong>Natively</strong>, a program that calls C keeps its pool at one worker (a library is not known to be thread safe), and its <code>Thread.start</code> threads are real operating system threads, so a thread that blocks in a library call does not stop the others (section 17.15.8 has the <code>usleep</code> example).</p>
+<p><strong>In the VM</strong>, a library that an <code>extern</code> block opens inside a <code>Thread.start</code> thread (or inside a task that thread spawned) belongs to that thread: the functions it declares are <em>pinned</em> to the thread, and a call from any other thread raises <code>ThreadAffinityError</code>, error code <code>E0076</code>, a child of <code>FFIError</code> (so <code>catch FFIError</code> sees it too; <code>ymm explain ThreadAffinityError</code>). A block outside any thread, such as the top-level block of the program, is not pinned. Two threads that run the same function each open their own copy. In the example <code>open_lib</code> returns <code>cos</code> from a thread, and <code>main</code> and another thread try to call it:</p>
+<pre><code class="language-ymm">extern "m": {
+   define function floor(x: float64) -&gt; float64
+}
+define function open_lib(): {
+   extern "m": {
+      define function cos(x: float64) -&gt; float64
+   }
+   return cos
+}
+define function call_in_thread(const f): {
+   return f(0.0)
+}
+define function main(): {
+   println(floor(3.5))
+   let t = Thread.start(open_lib)
+   let const f = t.join()
+   try: { f(0.0) } catch ThreadAffinityError as e do: { println("main:", e.message) }
+   try: { f(0.0) } catch FFIError as _e do: { println("also an FFIError") }
+   let u = Thread.start(open_lib)
+   let const g = u.join()
+   try: { println(Thread.start(call_in_thread, g).join()) } catch ThreadAffinityError as e do: { println("other thread:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">3.0
+main: extern cos() was opened in thread 1 and is pinned to it; it was called from main
+also an FFIError
+other thread: extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3
+</code></pre>
+<p>The message names the thread that opened the function and the thread that called it. The numbers count every <code>Thread.start</code> and every <code>spawn</code> of the run, in the order they were started (<code>thread 1</code>, <code>task 2</code>, as in the traces of failed tasks); <code>main</code> is the main program. Here <code>t</code> is thread 1, <code>u</code> is thread 2, and the thread that runs <code>call_in_thread</code> is thread 3. Both <code>open_lib</code> calls run the same <code>extern</code> block, and two blocks with the same text bind one declaration, so it belongs to every thread that opened it: the message lists them all (“thread 1 and thread 2 … pinned to them”), and a handle that thread 2 opened is not reported as thread 1’s. (Older builds named only the first thread, so a call from thread 3 could say “opened in thread 1” for a handle that thread 2 had opened.) <code>floor</code> is declared at the top of the file, so <code>main</code> calls it freely. Natively the error cannot happen: <code>extern</code> blocks are top level and bound when the program starts (a block inside a function is refused by the native backend), so no handle belongs to a thread. The test of the project is <code>tests/ffi/dyn_thread_affinity</code>.</p>
 
                     </main>
 
@@ -372,7 +691,7 @@ error: could not compile cppcompile_strict.ymm (1 error)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -305,6 +305,7 @@ define function main(): {
 <tr><td><code>Fib(n)</code></td><td><code>(int) -&gt; int</code></td><td><code>0 &lt;= n &lt;= 100000</code>, exact; <code>Fib(0)</code> is <code>0</code>; a bigint <code>n</code> is a <code>ValueError</code></td></tr>
 <tr><td><code>Comb(n, k)</code>, <code>Perm(n, k)</code></td><td><code>(int, int) -&gt; int</code></td><td><code>n &gt;= 0</code> and <code>k &gt;= 0</code>; <code>0</code> when <code>k &gt; n</code>; <code>Comb</code> needs <code>min(k, n - k) &lt;= 20000</code>, <code>Perm</code> needs <code>k &lt;= 20000</code> (both <code>ValueError</code>)</td></tr>
 <tr><td><code>IsPrime(n)</code></td><td><code>(int) -&gt; bool</code></td><td>exact for every 64-bit integer; <code>false</code> for <code>n &lt; 2</code></td></tr>
+<tr><td><code>Isqrt(n)</code></td><td><code>(int) -&gt; int</code></td><td>the exact integer square root; <code>ValueError</code> for <code>n &lt; 0</code>, <code>TypeError</code> for a bigint</td></tr>
 <tr><td><code>Mean</code>, <code>Median</code>, <code>Variance</code>, <code>StdDev</code></td><td><code>(iter[num]) -&gt; float</code></td><td>list, tuple, set or range; <code>Variance</code> and <code>StdDev</code> are population values (divide by <code>n</code>); <code>EmptyContainerError</code> when empty</td></tr>
 <tr><td><code>Product(items)</code></td><td><code>(iter[int]) -&gt; int</code>, <code>(iter[float]) -&gt; float</code></td><td>exact (grows into a bigint); <code>1</code> for an empty container</td></tr>
 </tbody>
@@ -629,6 +630,23 @@ Math.Gcd() needs an int for 'a', got float()
 </code></pre>
 <p>These functions are exact: <code>Factorial(21)</code>, <code>Fib(93)</code> and the least common multiple of two 62-bit numbers are all past 64 bits and are returned as bigints. <code>IsPrime</code> is exact for the whole 64-bit range, including <code>2**61 - 1</code>.</p>
 <p>The limits are part of the behaviour. <code>Factorial</code> stops at 20000, <code>Fib</code> at 100000, <code>Perm</code> at <code>k = 20000</code> and <code>Comb</code> when the smaller of <code>k</code> and <code>n - k</code> is above 20000; each raises <code>ValueError</code>, and so does a bigint <code>n</code> for <code>Factorial</code> and <code>Fib</code>. <code>Gcd</code> and <code>Lcm</code> accept bigints (<code>Gcd(2**70, 4)</code> is <code>4</code>). The other integer arguments must be ints: a float or a bool is a <code>TypeError</code> (<code>Gcd(2.5, 4)</code> above), and so is an integer outside the 64-bit signed range. A bigint can also be a result: <code>Lcm</code>, <code>Factorial</code>, <code>Fib</code>, <code>Comb</code>, <code>Perm</code> and <code>Product</code> grow past 64 bits from int arguments.</p>
+<h3 id="integer-square-root-isqrt"><a class="header" href="#integer-square-root-isqrt">Integer square root: <code>Isqrt</code></a></h3>
+<p><code>Math.Sqrt</code> returns a float, which cannot be exact for large integers. <code>Math.Isqrt(n)</code> returns the largest integer whose square is at most <code>n</code>, computed exactly with integers. A negative <code>n</code> is a <code>ValueError</code>, and an argument that does not fit in a 64-bit <code>int</code> (a bigint) is a <code>TypeError</code>.</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Isqrt(0), Math.Isqrt(15), Math.Isqrt(16), Math.Isqrt(10 ** 18))
+   println(Math.Isqrt(2 ** 62 - 1), Math.Sqrt(2 ** 62 - 1))
+   try: { Math.Isqrt(-1) } catch ValueError as e do: { println("ValueError:", e.message) }
+   try: { Math.Isqrt(10 ** 30) } catch TypeError as e do: { println("TypeError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">0 3 4 1000000000
+2147483647 2147483648.0
+ValueError: Math.Isqrt() needs a number that is not negative
+TypeError: Math.Isqrt() needs an integer for 'n', got a value of another type
+</code></pre>
+<p><code>Math.Sqrt(2 ** 62 - 1)</code> rounds to <code>2147483648.0</code>, one more than the exact integer root <code>2147483647</code>.</p>
 <h3 id="14210-statistics"><a class="header" href="#14210-statistics">14.2.10 Statistics</a></h3>
 <p>The statistics functions take one container: a list, tuple, set or range.</p>
 <pre><code class="language-ymm">import Math
@@ -786,7 +804,7 @@ error: could not compile math_strict_bad.ymm (3 errors)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

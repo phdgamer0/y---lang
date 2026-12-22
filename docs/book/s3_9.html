@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -213,6 +213,18 @@ a &gt;&gt; 2  = 3
 8 14 6
 </code></pre>
 <p><code>12</code> is <code>1100</code> in binary and <code>10</code> is <code>1010</code>. The and of the two is <code>1000</code> (8), the or is <code>1110</code> (14), and the xor is <code>0110</code> (6). The last two lines show the same operators on hexadecimal and binary literals, which is the natural way to write bit masks. <code>!!a</code> flips every bit, including the sign bit, so <code>!!12</code> is -13 (the identity is <code>!!a === -a - 1</code>, as in two’s complement arithmetic).</p>
+<p>The single symbols <code>&amp;</code>, <code>|</code> and <code>^</code> are not the bit operators of C. They are the logical <code>and</code>, <code>or</code> and <code>xor</code> (section 3.8.2), so on integers they test truthiness and <code>&amp;</code> and <code>|</code> return one of their operands, while <code>^</code> returns a boolean. The next program puts the two families side by side on <code>6</code> (<code>110</code>) and <code>3</code> (<code>011</code>):</p>
+<pre><code class="language-ymm">define function main(): {
+   println(6 &amp;&amp; 3, 6 || 3, 6 ^^ 3, !!6)
+   println(6 &amp; 3, 6 | 3, 6 ^ 3, 0 &amp; 3, 0 | 3, 6 ^ 0)
+   println(6 and 3, 6 or 3, 6 xor 3)
+}
+</code></pre>
+<pre><code class="language-text">2 7 5 -7
+3 6 false 0 3 true
+3 6 false
+</code></pre>
+<p><code>6 &amp;&amp; 3</code> is the bits <code>010</code>, 2, and <code>6 &amp; 3</code> is <code>3</code> because both are truthy and <code>and</code> gives the last operand. <code>6 | 3</code> is <code>6</code>, the first truthy operand, while <code>6 || 3</code> is the bits <code>111</code>, 7. <code>6 ^ 3</code> is <code>false</code> (two truthy values are not “exactly one”), while <code>6 ^^ 3</code> is <code>101</code>, 5. <code>0 &amp; 3</code> is <code>0</code> and <code>0 | 3</code> is <code>3</code>, <code>6 ^ 0</code> is <code>true</code>. If you meant bits and wrote a single symbol, nothing warns you for plain integers, so use the doubled form for masks: <code>&amp;&amp;</code>, <code>||</code>, <code>^^</code>, <code>!!</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;</code>.</p>
 <h3 id="391-shifts-and-bigints"><a class="header" href="#391-shifts-and-bigints">3.9.1 Shifts and BigInts</a></h3>
 <p><code>x &lt;&lt; n</code> multiplies by 2 to the power <code>n</code>, and <code>x &gt;&gt; n</code> shifts right, keeping the sign (an arithmetic shift): <code>-8 &gt;&gt; 1</code> is -4. Shifting does not lose bits off the top, because a result that would not fit becomes a BigInt.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -522,7 +534,7 @@ false true
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

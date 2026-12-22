@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -230,10 +230,10 @@ FATAL ERROR: cannot load e18_nobody.yb: unknown directive in a function header i
 <pre><code class="language-bash">ymm e14_version.yb
 ymm e15_noversion.yb
 </code></pre>
-<pre><code class="language-text">FATAL ERROR: cannot load e14_version.yb: assembly format version 3 is not supported (this ymm reads version 1): recompile from the .ymm source
+<pre><code class="language-text">FATAL ERROR: cannot load e14_version.yb: assembly format version 9 is not supported (this ymm reads versions 1 to 6): recompile from the .ymm source
 FATAL ERROR: cannot load e15_noversion.yb: missing '.version' line: this is not a ymm assembly file, or it was made by an older ymm; recompile it from the .ymm source with `ymm -c -h`
 </code></pre>
-<p>The two messages carry a hint: recompile from the <code>.ymm</code> source. The first line of a <code>.yb</code> is the only thing that says which dialect of the format it is written in, and this release reads version 1 (the version that <code>-c -h</code> writes). It also accepts version 2, which belongs to files compiled from <code>#mode=strict</code> sources; any other number is refused. A <code>.ymc</code> file with a version other than 1 or 2 is refused with a similar message (shown in section 15.1.7).</p>
+<p>The two messages carry a hint: recompile from the <code>.ymm</code> source. The first line of a <code>.yb</code> is the only thing that says which dialect of the format it is written in, and this release reads versions 1 to 6 (section 16.1.3 says which program gets which number; <code>-c -h</code> of a plain program writes version 1). Any other number is refused. A <code>.ymc</code> file with a version that this <code>ymm</code> does not read is refused with a similar message (shown in section 15.1.7).</p>
 <p>Now the verifier proper. The first four are failures of the first pass.</p>
 <pre><code class="language-bash">ymm e03_const.yb
 ymm e04_nametype.yb
@@ -396,7 +396,7 @@ ymm ../p6/s13_pop_nest_12000.yb
 <pre><code class="language-text">FATAL ERROR: cannot load nest_200.yb: corrupt bytecode: constants nested too deeply
 FATAL ERROR: cannot load s13_pop_nest_12000.yb: corrupt bytecode: constants nested too deeply
 </code></pre>
-<p>Hand-written files this large are rare. The rule to take away is that the loader and verifier work in time proportional to the file, and that the first limits you meet are the ones in the language itself (256 names and constants per function for the compiler, 255 items per literal, 1000 parameters).</p>
+<p>Hand-written files this large are rare. The rule to take away is that the loader and verifier work in time proportional to the file, and that the first limits you meet are the ones in the language itself (256 locals per function, 65535 constants per function, 255 items per literal, 1000 parameters).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 16-35. Delete the <code>NOTYPE</code> line from <code>hand/hello.yb</code> (the main function’s, not the main chunk’s). What does the verifier say?</p>
 <p>Exercise 16-36. Make a copy of <code>hand/fact.yb</code> and change <code>POP_JUMP_IF_FALSE 0 3</code> to <code>JUMP_IF_FALSE 0 3</code>. Predict whether the verifier accepts the file before you run it. Then run it and explain the result.</p>
@@ -454,7 +454,7 @@ FATAL ERROR: cannot load s13_pop_nest_12000.yb: corrupt bytecode: constants nest
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -175,11 +175,12 @@
                     <main>
                         <h2 id="1712-limits-of-this-version"><a class="header" href="#1712-limits-of-this-version">17.12 Limits of this version</a></h2>
 <ul>
-<li><strong>One worker.</strong> All tasks run on one operating system thread, so a CPU-bound computation does not speed up.</li>
-<li><strong>I/O does not yield.</strong> <code>input()</code>, file reads and writes and sockets block every task. <code>sleep</code>, channels, joins and locks do not.</li>
-<li><strong>VM only.</strong> A native build (<code>ymm -t</code>) refuses programs that use <code>spawn</code>, <code>select</code>, <code>Task</code>, <code>Channel</code>, <code>Mutex</code> or <code>Atomic</code>:</li>
+<li><strong>The VM has one worker.</strong> All tasks of a program run by <code>ymm file.ymm</code> run on one operating system thread, so a CPU-bound computation does not speed up there. <code>ymm --workers N file.ymm</code> is accepted, so that a command line made for a native build works, and it still runs one worker; with N other than 1 it prints one line on the standard error stream (section 17.14). A native build (<code>ymm -t</code>, section 17.15) of a strict file runs its tasks on several workers.</li>
+<li><strong>I/O that is not listed does not yield.</strong> <code>input()</code> and reading a line from a pipe or terminal wait without blocking the other tasks, and so do the calls of libraries that are made to (the <code>Socket</code> library, section 14.12, yields inside tasks). Reads and writes of ordinary files and other <code>FileStream</code> calls block every task of the worker. <code>sleep</code>, channels, joins and locks do not. Under <code>--deterministic</code> a call that waits for the outside world blocks, because the virtual clock cannot wait for it.</li>
+<li><strong>Native builds need a strict file</strong> and element types that the native backend can hold (section 17.15). Any other file, and Windows, are refused:</li>
 </ul>
-<pre><code class="language-text">error[unsupported]: `ymm -t` cannot transpile concurrency (`spawn`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for now; run the program with `ymm file.ymm` instead of building it natively
+<pre><code class="language-text">$ ymm -t -o prog native_refused.ymm
+error[unsupported]: `ymm -t` cannot transpile concurrency (`spawn`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively on Linux x86-64); run the program with `ymm file.ymm` instead of building it natively
  --&gt; native_refused.ymm:1:35
   |
 1 | define function main(): { let t = spawn println("hi") t.join() }
@@ -190,8 +191,64 @@ error: could not transpile native_refused.ymm (1 unsupported construct)
 </code></pre>
 <p>Run such a program with plain <code>ymm file.ymm</code>.</p>
 <ul>
-<li><strong>Types are erased.</strong> <code>Channel[int]</code> records <code>int</code> but does not enforce it. In a <code>#mode=strict</code> file the new types are opaque: <code>recv</code>, <code>join</code> and <code>load</code> give <code>any</code>, a <code>spawn&lt;&lt;&gt;&gt;</code> block that returns a value cannot be written (use <code>spawn f(x)</code>), and compile-time errors for transfer mistakes are not reported by the checker; they are runtime <code>TransferError</code>s. This file is accepted and runs:</li>
+<li><strong>Types.</strong> <code>Channel[int]</code> checks what is sent in every file: a value of another type is a <code>TypeError</code> in the sender (an <code>int</code> sent on a <code>Channel[float]</code> arrives as a <code>float</code>).</li>
 </ul>
+<pre><code class="language-ymm">~ compiled: yes
+~ Channel[T] checks what is sent: a wrong type is a TypeError in the sender, an int on a Channel[float] arrives as a float
+define function main(): {
+   let ch = Channel[int](4)
+   ch.send(1)
+   try: { ch.send("two") } catch TypeError as e do: { println("send:", e.message) }
+   try: { ch.try_send(2.5) } catch TypeError as e do: { println("try_send:", e.message) }
+   println(ch.len())
+   let fl = Channel[float](2)
+   fl.send(3)
+   println(typeof(fl.recv()))
+   let ls = Channel[list[str]](1)
+   try: { ls.send([1, 2]) } catch TypeError as e do: { println("list:", e.message) }
+   try: {
+      select: {
+         when ch.send("x"): { println("not reached") }
+         else: { println("else") }
+      }
+   } catch TypeError as e do: { println("select:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">send: Type mismatch for a value sent on Channel[int]: expected int(), got string()
+try_send: Type mismatch for a value sent on Channel[int]: expected int(), got float()
+1
+float
+list: Type mismatch for a value sent on Channel[list()[string()]]: expected list()[string()], got list()[int()]
+select: Type mismatch for a value sent on Channel[int]: expected int(), got string()
+</code></pre>
+<p>In a <code>#mode=strict</code> file the types of tasks are checked before the program runs: <code>Task[R]</code> is the result type of the call, <code>t.join()</code> gives <code>R</code>, <code>c.send(v)</code> takes the channel’s element type, <code>c.recv()</code> gives it, <code>m.lock()</code> gives the type of the <code>Mutex</code>, and a <code>spawn&lt;&lt;&gt;&gt;</code> block that returns a value has the type of its <code>return</code>s. A mistake is a compile error:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let c := Channel[int](2)
+   let t := spawn&lt;&lt;@c&gt;&gt;: { return c.recv() }
+   c.send("seven")
+   let const r: str = t.join()
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">error[S0028 overload-resolution]: no signature of Channel[int].send() takes (str) on a Channel[int]
+ --&gt; strict_types_bad.ymm:5:5
+  |
+5 |    c.send("seven")
+  |     ^
+  = help: the signatures are:
+  channel[T].send(T, num?) -&gt; None
+
+error[S0017 type-mismatch]: cannot initialise 'r': found int, expected str
+ --&gt; strict_types_bad.ymm:6:24
+  |
+6 |    let const r: str = t.join()
+  |                        ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile strict_types_bad.ymm (2 errors)
+</code></pre>
+<p>A transfer mistake that the checker can see (<code>spawn&lt;&lt;@x&gt;&gt;</code> where <code>x</code> is a list, a file handle passed to a task, a closure with an <code>@</code> capture sent through a channel) is a compile error too (<code>S0048</code>, <code>S0049</code>, <code>S0050</code>; <code>ymm explain S0048</code>); a value of type <code>any</code> is still checked at run time, as a <code>TransferError</code>. This file is accepted and runs:</p>
 <pre><code class="language-ymm">#mode=strict
 define function work(const n: int) -&gt; int: {
    return n * 2
@@ -218,7 +275,7 @@ define function main() -&gt; None: {
 </code></pre>
 <ul>
 <li><strong>A scope that ends with an error</strong> cancels its tasks but drops their errors; <code>return</code> or <code>break</code> past tasks that are still running waits for them and does not cancel them.</li>
-<li><strong>Not yet:</strong> more than one worker, <code>Task.each</code>/<code>map</code>/<code>fold</code>, priorities, <code>RwLock</code>, <code>Thread.start</code>, <code>cancel_after</code>, detached tasks. Windows and macOS use other mechanisms for task switching that have not been run.</li>
+<li><strong>Not yet:</strong> more than one worker in the VM, and a <code>Thread.start</code> thread that is an operating system thread in the VM (there it is a task; <code>Thread.start</code>, <code>Task.each/map/fold</code> and per-object locks exist natively since 1.1, 1.3 and 1.4); a parallel <code>Task.each</code>/<code>map</code>/<code>fold</code> for a function that captures a list, a dictionary, an object, a cell or anything with <code>@</code> (only scalar captures are cut into chunks, section 17.15.6); a <code>Task.map</code> inside a <code>Thread.start</code> thread that uses the pool (its chunks run on the thread, section 17.15.8); <code>spawn detached&lt;&lt;f()&gt;&gt; at low</code> (a detached task has the level of its parent); priorities that order tasks across workers (a level orders the ready tasks of one worker); tasks that migrate between workers once started; and native tasks on Windows, which exist but are experimental (section 17.15.7). The arm64 and macOS backends have not been run on those machines.</li>
 </ul>
 
                     </main>
@@ -272,7 +329,7 @@ define function main() -&gt; None: {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

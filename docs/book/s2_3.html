@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -323,7 +323,7 @@ error: could not compile typo.ymm (1 error)
 </code></pre>
 <p>The parser’s result is a list of statements, the syntax tree of the whole file. After this point no stage looks at your text again, except to print a source line in an error message. They work from the tree and from the positions stored in it.</p>
 <h3 id="233-stage-three-the-linter"><a class="header" href="#233-stage-three-the-linter">2.3.3 Stage three: the linter</a></h3>
-<p>If the file parsed, the linter looks at the tree. The linter does not change the program and cannot stop it. It looks for code that is legal but suspicious, and it produces <strong>warnings</strong>. There are 45 lints, from <code>unused-variable</code> and <code>undefined-name</code> to <code>use-before-definition</code>, <code>truthiness-comparison</code> and <code>unused-parameter</code>. Each has a code (<code>W0001</code>, <code>W0002</code>, …) that appears in the header of its warning. Chapter 12, Diagnostics and Lints, describes each of them in depth. Here is the idea in one example:</p>
+<p>If the file parsed, the linter looks at the tree. The linter does not change the program and cannot stop it. It looks for code that is legal but suspicious, and it produces <strong>warnings</strong>. There are 49 lints, from <code>unused-variable</code> and <code>undefined-name</code> to <code>use-before-definition</code>, <code>truthiness-comparison</code> and <code>unused-parameter</code>. Each has a code (<code>W0001</code>, <code>W0002</code>, …) that appears in the header of its warning. Chapter 12, Diagnostics and Lints, describes each of them in depth. Here is the idea in one example:</p>
 <pre><code class="language-ymm">define function main(): {
    let unused = 5
    let const n = 3
@@ -578,7 +578,7 @@ error: could not compile cerr1.ymm (2 errors, 1 warning)
     0015  ARITH_LOCAL 1 0 @5:6
 </code></pre>
 <p><code>a += 2</code> became a fetch, a constant, an integer add (<code>IADD</code>) and a store. The statement <code>b += 2</code> became one fused instruction, <code>ARITH_LOCAL</code>, which updates the local in place, because the type of <code>b</code> is locked and it can never stop being a number of the right kind. This is one reason Chapter 15’s performance guide says that <code>:=</code> is both a safety feature and a speed feature.</p>
-<p>There is one limit to know about, because it shows that the compiler works on one constant table per function. A function can use at most 255 entries in its table of names and constants (variable names, numbers, strings and nested functions together). The top level of a file counts as one function for this purpose: every <code>let</code> and <code>define function</code> there adds its name and its value. A file of 128 top-level declarations therefore reaches the limit, and the compiler stops with <code>error[E0033 RangeError]: Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)</code>, pointing at the declaration that did not fit. The same limit applies to a function body with a few hundred different literals. The cure is to split the file into modules (Chapter 13): each module has its own top level and its own tables. Equal constants are stored once, so <code>s += 7</code> written 300 times in a function counts as one constant.</p>
+<p>There is one limit to know about, because it shows that the compiler works on one constant table per function. A function can use at most 65536 entries in its table of names and constants (variable names, numbers, strings and nested functions together). Builds before 2026-12-21 stopped at 256 entries, and a file with 128 top-level declarations hit the limit; a file with 300 top-level <code>let</code> lines, such as <code>top_300.ymm</code> in this chapter’s examples, compiles and runs now (it prints <code>299</code>). The top level of a file still counts as one function for this purpose: every <code>let</code> and <code>define function</code> there adds its name and its value. The compiler uses one-byte table indexes for the first 256 entries and writes a wide prefix instruction (<code>OP_WIDE</code>) in front of an instruction whose index is larger, so a program that stays under 256 entries compiles to the same bytecode as before. Only a compiled file that needs the prefix is written with the newer format version, 5 instead of 1 (section 15.1); everything else keeps version 1. When a function does pass 65536, the compiler stops with <code>error[E0033 RangeError]</code> and points at the declaration that did not fit. Equal constants are stored once, so <code>s += 7</code> written 300 times in a function counts as one constant. A different, smaller limit exists for local variables: 256 alive at the same time in one function (section 1.9.4).</p>
 <h3 id="235-compile-only-mode"><a class="header" href="#235-compile-only-mode">2.3.5 Compile-only mode</a></h3>
 <p>The compiler can run without running the program afterwards. <code>ymm -c file.ymm</code> writes the bytecode to <code>file.ymc</code>, and <code>-c -h</code> writes the readable <code>file.yb</code>. Then <code>ymm file.ymc</code> runs the compiled file, skipping the lexer, parser, linter and compiler:</p>
 <pre><code class="language-bash">ymm -c trace.ymm
@@ -773,7 +773,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -243,11 +243,13 @@
 <tr><td><code>ModuleNotFoundError</code></td><td><code>ImportError</code></td><td>-3200100</td><td>no module with that name or path exists</td></tr>
 <tr><td><code>CircularImportError</code></td><td><code>ImportError</code></td><td>-3200200</td><td>modules import each other in a cycle</td></tr>
 <tr><td><code>InvalidImportError</code></td><td><code>ImportError</code></td><td>-3200300</td><td>an import statement names something that is not there</td></tr>
+<tr><td><code>ModuleError</code></td><td><code>ImportError</code></td><td>-3200400</td><td>a <code>#module</code> file was run as a program, or a <code>#private:</code> name of a module was used (section 13.3.9)</td></tr>
 <tr><td><code>IOError</code></td><td><code>RuntimeError</code></td><td>-3300000</td><td>reading or writing outside the program failed</td></tr>
 <tr><td><code>FileNotFoundError</code></td><td><code>IOError</code></td><td>-3300100</td><td>a file does not exist</td></tr>
 <tr><td><code>PermissionError</code></td><td><code>IOError</code></td><td>-3300200</td><td>the program may not access a file</td></tr>
 <tr><td><code>EOFError</code></td><td><code>IOError</code></td><td>-3300300</td><td>input ended early</td></tr>
 <tr><td><code>FileClosedError</code></td><td><code>IOError</code></td><td>-3300400</td><td>a closed file was used</td></tr>
+<tr><td><code>SocketError</code></td><td><code>IOError</code></td><td>-3300500</td><td>a call of the <code>Socket</code> library failed; <code>e.code</code> is the system’s errno (section 14.12.4)</td></tr>
 <tr><td><code>MathError</code></td><td><code>RuntimeError</code></td><td>-3400000</td><td>an arithmetic operation failed</td></tr>
 <tr><td><code>DivisionByZeroError</code></td><td><code>MathError</code></td><td>-3400100</td><td>a number was divided by zero</td></tr>
 <tr><td><code>OverflowError</code></td><td><code>MathError</code></td><td>-3400200</td><td>a result is too large to represent</td></tr>
@@ -261,6 +263,15 @@
 <tr><td><code>OSError</code></td><td><code>SystemError</code></td><td>-3700100</td><td>an operating system call failed</td></tr>
 <tr><td><code>EnvironmentError</code></td><td><code>SystemError</code></td><td>-3700200</td><td>an environment variable is missing or invalid</td></tr>
 <tr><td><code>SignalError</code></td><td><code>SystemError</code></td><td>-3700300</td><td>the process received a signal</td></tr>
+<tr><td><code>FFIError</code></td><td><code>SystemError</code></td><td>-3710000</td><td>a foreign function could not be declared, loaded or called (Chapter 14)</td></tr>
+<tr><td><code>ThreadAffinityError</code></td><td><code>FFIError</code></td><td>-3710100</td><td>a foreign function opened in one <code>Thread.start</code> thread was called from another (VM only; Chapters 14 and 17)</td></tr>
+<tr><td><code>ClosedError</code></td><td><code>RuntimeError</code></td><td>-3530000</td><td>a channel was closed (Chapter 17)</td></tr>
+<tr><td><code>TransferError</code></td><td><code>RuntimeError</code></td><td>-3540000</td><td>a value cannot cross a task boundary (Chapter 17)</td></tr>
+<tr><td><code>DeadlockError</code></td><td><code>RuntimeError</code></td><td>-3550000</td><td>no task can ever run again (Chapter 17)</td></tr>
+<tr><td><code>TaskFailedError</code></td><td><code>RuntimeError</code></td><td>-3560000</td><td>a task failed and its error could not cross (Chapter 17)</td></tr>
+<tr><td><code>AggregateError</code></td><td><code>RuntimeError</code></td><td>-3570000</td><td>several tasks failed at one scope exit (Chapter 17)</td></tr>
+<tr><td><code>CancelledError</code></td><td><code>Error</code></td><td>-3580000</td><td>the task was cancelled; not a <code>RuntimeError</code>, <code>catch Error</code> does not see it (Chapter 17)</td></tr>
+<tr><td><code>DeadlineError</code></td><td><code>CancelledError</code></td><td>-3590000</td><td>a task was cancelled by its own <code>cancel_after</code> deadline (Chapter 17)</td></tr>
 <tr><td><code>Warning</code></td><td><code>Error</code></td><td>-7000000</td><td>not an error: something looks wrong</td></tr>
 <tr><td><code>DeprecationWarning</code></td><td><code>Warning</code></td><td>-7010000</td><td>a feature is going away</td></tr>
 <tr><td><code>RuntimeWarning</code></td><td><code>Warning</code></td><td>-7020000</td><td>suspicious behaviour at run time</td></tr>
@@ -288,10 +299,33 @@
 <p><code>AssertionError</code>: an <code>assert</code> failed. Section 11.10.</p>
 <p><code>RecursionError</code>: the call stack grew too deep. Section 11.6.</p>
 <p><code>ImportError</code> (with <code>ModuleNotFoundError</code>, <code>CircularImportError</code>, <code>InvalidImportError</code>): module trouble, covered with modules in Chapter 13, Modules and Built-in Functions.</p>
-<p><code>IOError</code> (with <code>FileNotFoundError</code>, <code>PermissionError</code>, <code>EOFError</code>, <code>FileClosedError</code>): talking to the world outside the program failed.</p>
+<p><code>IOError</code> (with <code>FileNotFoundError</code>, <code>PermissionError</code>, <code>EOFError</code>, <code>FileClosedError</code>, <code>SocketError</code>): talking to the world outside the program failed. <code>EOFError</code> is what <code>input()</code> and <code>System.stdin.read_line()</code> raise when the input has ended, as the program at the end of this section shows.</p>
 <p><code>MathError</code> (with <code>DivisionByZeroError</code>, <code>OverflowError</code>, <code>UnderflowError</code>, <code>DomainError</code>): an arithmetic operation could not complete.</p>
 <p><code>CastError</code>, <code>IteratorError</code>, <code>TimeoutError</code>, <code>MemoryError</code>, <code>SystemError</code> (with <code>OSError</code>, <code>EnvironmentError</code>, <code>SignalError</code>): the remaining families, for conversions, iteration, timing, memory and operating-system calls.</p>
 <p><code>InvalidStateError</code> and <code>NotImplementedError</code>: these two are mostly for you to throw from your own code. <code>NotImplementedError</code> marks a method that a subclass is supposed to provide. <code>InvalidStateError</code> says an object cannot do what was asked right now.</p>
+<p>A program that reads standard input meets <code>EOFError</code> when the input has ended: <code>input()</code> and <code>System.stdin.read_line()</code> raise it, while <code>System.stdin.lines()</code> returns an empty list and <code>System.stdin.read()</code> returns <code>""</code> (Chapter 14). Run with an empty input, <code>eof_stdin.ymm</code> shows all four:</p>
+<pre><code class="language-ymm">import System
+
+define function main(): {
+   try: {
+      println(input("name? "))
+   } catch EOFError as e do: {
+      println("input:", e.__class_name__)
+   }
+   try: {
+      println(System.stdin.read_line())
+   } catch EOFError as e do: {
+      println("read_line:", e.__class_name__)
+   }
+   println(length(System.stdin.lines()), "[" + System.stdin.read() + "]")
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm eof_stdin.ymm &lt; /dev/null
+</code></pre>
+<pre><code class="language-text">name? input: EOFError
+read_line: EOFError
+0 []
+</code></pre>
 <h3 id="1124-catching-by-ancestry"><a class="header" href="#1124-catching-by-ancestry">11.2.4 Catching by ancestry</a></h3>
 <p>The rule of matching is simple. A <code>catch</code> clause names one or more classes, and it handles a thrown error when the error’s class is one of the named classes or has one of them among its ancestors. The test follows the <code>__mro__</code> chain you saw above. Here one error is caught four ways:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -734,7 +768,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -248,7 +248,7 @@ Program crashed: error code -3020000, process exit status 1
 <pre><code class="language-text">XYZ
 HELLO hello
 </code></pre>
-<p><code>word.upper()</code> changed the variable <code>word</code>; <code>again.upper(false)</code> left <code>again</code> alone and returned a new string. Because the default is to change the string, writing <code>let loud = again.upper()</code> would make <code>loud</code> and <code>again</code> the same text, and the compiler warns about it (lint <code>inplace-result</code>, with a copy as the suggestion); pass <code>false</code>, as here, or copy first with <code>($again).upper()</code>. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. <strong>Make passing <code>false</code> your habit</strong> unless you really want the change. The methods that take it are <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>casefold</code>, <code>center</code>, <code>ljust</code>, <code>rjust</code>, <code>strip</code>, <code>lstrip</code>, <code>rstrip</code>, <code>reverse</code> and <code>sort</code>. Where the method has other optional arguments, <code>modify_original</code> comes after them.</p>
+<p><code>word.upper()</code> changed the variable <code>word</code>; <code>again.upper(false)</code> left <code>again</code> alone and returned a new string. Because the default is to change the string, writing <code>let loud = again.upper()</code> would make <code>loud</code> and <code>again</code> the same text, and the compiler warns about it (lint <code>inplace-result</code>, with a copy as the suggestion); pass <code>false</code>, as here, or copy first with <code>($again).upper()</code>. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. <strong>Make passing <code>false</code> your habit</strong> unless you really want the change; the twin methods of section 6.8.10 (<code>uppered</code>, <code>trimmed</code>, …) do the same and read better. The methods that take it are <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>casefold</code>, <code>center</code>, <code>ljust</code>, <code>rjust</code>, <code>strip</code>, <code>lstrip</code>, <code>rstrip</code>, <code>reverse</code> and <code>sort</code>. Where the method has other optional arguments, <code>modify_original</code> comes after them.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -529,6 +529,80 @@ string.insert() index 9 is out of range for a string of 3
 <p>Exercise 6-28. Count the vowels in a string with <code>count</code>, then again with a loop over its characters.</p>
 <p>Exercise 6-29. Write <code>title_case(s)</code>: split on spaces, capitalize each word with <code>capitalize(false)</code>, and join with <code>join(" ")</code> on a list.</p>
 <p>Exercise 6-30. Predict what <code>"héllo".chars()</code> prints. Run it. Why is the result surprising?</p>
+<h3 id="6810-methods-that-return-a-new-string-the-twins"><a class="header" href="#6810-methods-that-return-a-new-string-the-twins">6.8.10 Methods that return a new string: the twins</a></h3>
+<p>Section 6.8.3 gave the string methods a <code>false</code> argument to leave the original alone, and a <code>const</code> string refuses every method that changes it. There is a second way, and it is the one to prefer: every changing method has a <strong>twin</strong> that works on a copy and returns a new string. The receiver stays as it is, also when it is <code>const</code>. The twin is named with the past participle, so <code>upper</code> has <code>uppered</code>, <code>trim</code> has <code>trimmed</code>, <code>reverse</code> has <code>reversed</code> and so on:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const name = "  ann marie "
+   println("[" + name.trimmed() + "]", name.uppered(), name.replaced("ann", "bo"))
+   println("[" + name + "]")
+   let const word = "banana"
+   println(word.sorted(), word.sorted(true), word.reversed(), word.removed("a"))
+   println(word.padded_left(8, "."), word.centered(10, "*"), word.titled(), word)
+}
+</code></pre>
+<pre><code class="language-text">[ann marie]   ANN MARIE    bo marie 
+[  ann marie ]
+aaabnn nnbaaa ananab bnana
+..banana **banana** Banana banana
+</code></pre>
+<p><code>name</code> is a <code>let const</code> and was never changed, <code>word</code> is still <code>"banana"</code>, and every call returned a new string. The twin takes the arguments of the original without the <code>modify_original</code> flag. <code>sorted(true)</code> sorts in descending order, as <code>sort(true)</code> does. The 42 twins are in the table; <code>reserve</code> has none, because it only asks for capacity.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Changing method</th><th>Twin</th><th>Changing method</th><th>Twin</th></tr>
+</thead>
+<tbody>
+<tr><td><code>upper</code></td><td><code>uppered</code></td><td><code>trim</code></td><td><code>trimmed</code></td></tr>
+<tr><td><code>lower</code></td><td><code>lowered</code></td><td><code>trim_left</code>, <code>trim_right</code></td><td><code>trimmed_left</code>, <code>trimmed_right</code></td></tr>
+<tr><td><code>capitalize</code></td><td><code>capitalized</code></td><td><code>strip</code>, <code>lstrip</code>, <code>rstrip</code></td><td><code>stripped</code>, <code>lstripped</code>, <code>rstripped</code></td></tr>
+<tr><td><code>casefold</code></td><td><code>casefolded</code></td><td><code>center</code>, <code>ljust</code>, <code>rjust</code></td><td><code>centered</code>, <code>ljusted</code>, <code>rjusted</code></td></tr>
+<tr><td><code>swapcase</code></td><td><code>swapcased</code></td><td><code>pad_left</code>, <code>pad_right</code></td><td><code>padded_left</code>, <code>padded_right</code></td></tr>
+<tr><td><code>title</code></td><td><code>titled</code></td><td><code>zfill</code></td><td><code>zfilled</code></td></tr>
+<tr><td><code>reverse</code></td><td><code>reversed</code></td><td><code>replace</code>, <code>replace_first</code>, <code>replace_last</code></td><td><code>replaced</code>, <code>replaced_first</code>, <code>replaced_last</code></td></tr>
+<tr><td><code>sort</code></td><td><code>sorted</code> (<code>sorted(true)</code> for descending)</td><td><code>remove_prefix</code>, <code>remove_suffix</code></td><td><code>removed_prefix</code>, <code>removed_suffix</code></td></tr>
+<tr><td><code>remove</code></td><td><code>removed</code></td><td><code>append</code></td><td><code>appended</code></td></tr>
+<tr><td><code>insert</code></td><td><code>inserted</code></td><td><code>wrap</code>, <code>truncate</code></td><td><code>wrapped</code>, <code>truncated</code></td></tr>
+<tr><td><code>indent</code>, <code>dedent</code></td><td><code>indented</code>, <code>dedented</code></td><td><code>squeeze</code></td><td><code>squeezed</code></td></tr>
+<tr><td><code>repeat</code></td><td><code>repeated</code></td><td><code>slug</code></td><td><code>slugged</code></td></tr>
+<tr><td><code>snake_case</code>, <code>kebab_case</code>, <code>camel_case</code></td><td><code>snake_cased</code>, <code>kebab_cased</code>, <code>camel_cased</code></td><td><code>resize</code></td><td><code>resized</code></td></tr>
+<tr><td><code>escape</code>, <code>unescape</code></td><td><code>escaped</code>, <code>unescaped</code></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>The changing methods are kept as they are. A twin is the same call on a copy: the string <code>s.uppered()</code> is what <code>($s).upper()</code> gives. A class of your own may still have a method called <code>sorted()</code> or <code>reversed()</code>; the twin is chosen by the type of the receiver (a string), never by the name alone. The lint <code>inplace-result</code> (section 12.4.18) names the twin in its help line now.</p>
+<p>A changing method on a <code>const</code> string is an error. In a dynamic file it is a <code>ConstError</code> at run time, and it is the twin that you wanted:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const name = "  ann "
+   println(name.trim())
+}
+</code></pre>
+<pre><code class="language-text">error[E0027 ConstError]: Cannot call mutating method 'trim' on const object
+ --&gt; str_twins_const.ymm:3:16  in main()
+  |
+3 |    println(name.trim())
+  |                ^
+  = note: ConstError (code -3060000): a const value was changed
+
+Program crashed: error code -3060000, process exit status 1
+</code></pre>
+<p>In a strict file the same mistake is found before the program runs, as <code>S0026 const-write</code>, with the twin named in the help line (only the <code>trim()</code> line is refused; the <code>trimmed()</code> line is fine, but nothing runs while the file has an error). <code>s.upper(false)</code>, with the copy flag, is allowed on a const string:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function main() -&gt; None: {
+   let const name := "  ann "
+   println(name.trimmed())
+   println(name.trim())
+}
+</code></pre>
+<pre><code class="language-text">error[S0026 const-write]: 'trim' changes its receiver, which is const (ConstError at run time)
+ --&gt; str_twins_strict.ymm:6:17
+  |
+6 |    println(name.trim())
+  |                 ^^^^ const
+  = help: 'name' is const: use `trimmed()`, which returns a new string and leaves 'name' alone
+
+error: could not compile str_twins_strict.ymm (1 error)
+</code></pre>
 
                     </main>
 
@@ -581,7 +655,7 @@ string.insert() index 9 is out of range for a string of 3
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

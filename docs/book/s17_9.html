@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,13 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="179-mutex-and-atomic"><a class="header" href="#179-mutex-and-atomic">17.9 Mutex and Atomic</a></h2>
-<p>Channels move values. Sometimes several tasks need to update one value. Two types are made for that.</p>
+<p>Channels move values. Sometimes the job is different: many tasks have to update <strong>one</strong> value, a count of finished jobs, a table of results, a shared log. Passing the value around through channels would work, but it would be clumsy, and the tasks would spend their time queuing for it.</p>
+<p>The problem is the one of section 17.1.6: two tasks that read, change and write one place can lose an update. The cure is to let <strong>one task at a time</strong> do the whole read-change-write. Picture a room with one key that hangs outside the door. A task that wants to work on the value takes the key, goes in, does its job and puts the key back. Everybody else waits at the door.</p>
+<pre><code class="language-text"> task 1 --.
+ task 2 ---+--&gt; waits for the key --&gt; [ room: the value ] --&gt; key goes back
+ task 3 --'                            one task inside at a time
+</code></pre>
+<p>A <code>Mutex</code> is that room, with the value inside. Three types are made for shared values: <code>Mutex</code> for any value, <code>Atomic</code> for one number that needs nothing more than an indivisible <code>add</code>, and <code>RwLock</code> when many tasks only look. Section 17.9.5 tells which to take.</p>
 <h3 id="1791-mutext"><a class="header" href="#1791-mutext">17.9.1 <code>Mutex[T]</code></a></h3>
 <p>A <code>Mutex[T]</code> holds a value of type <code>T</code>. <code>m.lock()</code> waits until no other task holds the lock and returns a <strong>guard</strong>, a reference to the value. The lock is released when the guard’s scope ends. Locks are handed to the first waiter in line.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -262,6 +268,136 @@ Program crashed: error code -3110000, process exit status 1
 <pre><code class="language-text">ok 2
 </code></pre>
 <p>And a run over a hundred seeds passes (section 17.11).</p>
+<h3 id="1794-rwlockt"><a class="header" href="#1794-rwlockt">17.9.4 <code>RwLock[T]</code></a></h3>
+<p>A <code>Mutex</code> lets one task at a time use its value, even when the tasks only read. <code>RwLock[T]</code> separates the two uses. <code>rw.read()</code> gives a <strong>read guard</strong>: a <code>const</code> view of the value that any number of tasks can hold at the same time. <code>rw.write()</code> gives the <strong>write guard</strong>: one writer, and nobody else while it is held. Both guards unlock at the end of the scope that holds them, and <code>@rw</code> shares the lock with a task, as for a <code>Mutex</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let rw = RwLock[list[int]]([1, 2, 3])
+   let log = Mutex[list[str]]([])
+   let ts = []
+   for const i in range(0, 3) do: {
+      ts.append(spawn&lt;&lt;@rw, @log, i&gt;&gt;: {
+         let r = rw.read()
+         yield()
+         let total = r[0] + r[1] + r[2]
+         let l = log.lock()
+         l.append("reader " + string(i) + " saw " + string(length(r)) + " items, sum " + string(total))
+      })
+   }
+   let w = spawn&lt;&lt;@rw&gt;&gt;: {
+      let g = rw.write()
+      g.append(4)
+   }
+   for t in ts do: { t.join() }
+   w.join()
+   let r = rw.read()
+   println(r)
+   println(length(log.lock()))
+   try: { r.append(9) } catch ConstError do: { println("a read guard is const: ConstError") }
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3, 4]
+3
+a read guard is const: ConstError
+</code></pre>
+<p>The three readers share the list, the writer appended <code>4</code>, and the log holds one line per reader. Which of the four tasks ran first does not matter for the printed lines, and a write through a read guard is a <code>ConstError</code> (in a strict file it is the compile error <code>S0057 read-guard-write</code>).</p>
+<p>Rules to know:</p>
+<ul>
+<li><strong>Writer preference.</strong> A reader that arrives while a writer waits queues behind the writer, even when other readers hold the lock. Locks are handed to the waiters in order, and a run of readers at the front of the queue enters together.</li>
+<li><strong>No upgrade and no downgrade.</strong> A task that holds a read guard and asks for <code>write()</code> can never get it, so that is a <code>DeadlockError</code> at once with a hint:</li>
+</ul>
+<pre><code class="language-ymm">define function main(): {
+   let rw = RwLock[int](1)
+   let _r = rw.read()
+   try: { let _w = rw.write() } catch DeadlockError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">task 'main' (line 4) asks for write() of a RwLock it holds a read guard of: there is no upgrade (use write() from the start)
+</code></pre>
+<p>Ask for <code>write()</code> from the start when you may write. <code>read()</code> while the same task holds the write guard is a <code>DeadlockError</code> too. Cycles through several <code>RwLock</code>s, <code>Mutex</code>es and joins are found as before.</p>
+<ul>
+<li><code>rw.try_read()</code> and <code>rw.try_write()</code> return the guard, or <code>None</code> when the lock is not free; they never wait. A native build refuses them (section 17.15).</li>
+</ul>
+<p>In a strict file a write through a read guard is refused at compile time, as <code>S0057 read-guard-write</code>, instead of raising <code>ConstError</code> when it runs:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let lock := RwLock[list[int]]([1, 2, 3])
+   let r := lock.read()
+   r.append(4)
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm strict_read_guard.ymm
+error[S0057 read-guard-write]: list[int].append() changes its receiver, which is a read guard of a RwLock (ConstError at run time)
+ --&gt; strict_read_guard.ymm:5:5
+  |
+5 |    r.append(4)
+  |     ^ const
+  = help: take the lock with write() to change the value; read() is for readers
+  = help: work on a copy: `$x`, or drop `const`
+
+error: could not compile strict_read_guard.ymm (1 error)
+</code></pre>
+<h3 id="1795-which-one-atomic-mutex-or-rwlock"><a class="header" href="#1795-which-one-atomic-mutex-or-rwlock">17.9.5 Which one: <code>Atomic</code>, <code>Mutex</code> or <code>RwLock</code></a></h3>
+<p>All three exist because several tasks have to touch one value. They differ in what they protect and in what they cost.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>You have</th><th>Use</th><th>Why</th></tr>
+</thead>
+<tbody>
+<tr><td>one integer or flag: a counter, a total, “are we done”</td><td><code>Atomic[T]</code></td><td>one indivisible operation (<code>add</code>, <code>exchange</code>, <code>compare_exchange</code>), no waiting for a key</td></tr>
+<tr><td>a list, a dictionary, an object, or <strong>several steps that must happen together</strong> (check, then change; update two fields)</td><td><code>Mutex[T]</code></td><td>the whole block under the lock is one step for everybody else</td></tr>
+<tr><td>a value that is <strong>mostly read</strong>, where reading takes a little while and many tasks read</td><td><code>RwLock[T]</code></td><td>any number of readers at once; a writer waits for them and is alone</td></tr>
+<tr><td>a value that <strong>nobody changes</strong></td><td><code>let const</code> and <code>@const</code></td><td>no lock at all (section 17.4.2)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The test for <code>Atomic</code> is whether one operation is all you need. “Add one” is one operation. “If the total is under 100, add one” is two, a check and a change, and another task can slip in between them: use a <code>Mutex</code>, or <code>compare_exchange</code> in a loop. The test for <code>RwLock</code> is honest measurement, not hope: it costs more than a <code>Mutex</code> per operation, and it pays only when reads are long and common.</p>
+<h3 id="1796-keep-the-room-short"><a class="header" href="#1796-keep-the-room-short">17.9.6 Keep the room short</a></h3>
+<p>A lock makes tasks wait for each other, so the time inside a lock is time in which the others do nothing. Four tasks each need 0.1 seconds for some slow step, and then update the shared value. In the first program the slow step is <strong>inside</strong> the lock:</p>
+<pre><code class="language-ymm">import Time
+define function main(): {
+   let m = Mutex[int](0)
+   let const start = Time.Clock()
+   let ts = []
+   for const i in range(0, 4) do: {
+      ts.append(spawn&lt;&lt;@m&gt;&gt;: {
+         let n = m.lock()
+         sleep(0.1)
+         n = n + 1
+      })
+   }
+   for t in ts do: { t.join() }
+   println("took about", round((Time.Clock() - start) / 1000.0, 1), "s")
+}
+</code></pre>
+<pre><code class="language-text">took about 0.4 s
+</code></pre>
+<p>The tasks took turns at the key and the waits added up to 0.4 seconds, as if there were no tasks at all. In the second program the slow step is done first, and only the update is locked:</p>
+<pre><code class="language-ymm">import Time
+define function main(): {
+   let m = Mutex[int](0)
+   let const start = Time.Clock()
+   let ts = []
+   for const i in range(0, 4) do: {
+      ts.append(spawn&lt;&lt;@m&gt;&gt;: {
+         sleep(0.1)
+         let n = m.lock()
+         n = n + 1
+      })
+   }
+   for t in ts do: { t.join() }
+   println("took about", round((Time.Clock() - start) / 1000.0, 1), "s")
+}
+</code></pre>
+<pre><code class="language-text">took about 0.1 s
+</code></pre>
+<p>The same work took 0.1 seconds, because the four waits overlapped and the lock was held for an instant. Three rules follow.</p>
+<ul>
+<li>Do the slow part (a wait, a computation, a read from a file) <strong>outside</strong> the lock. Take the lock to read or write the shared value, and let go.</li>
+<li>Do not wait for another task (<code>join</code>, <code>recv</code>) while you hold a lock that this task needs: that is the deadlock of section 17.8.1.</li>
+<li>If one lock is held by every task all the time, the program is serial whatever you do. Natively it can be even slower than serial (section 17.15.5). Split the data so that tasks lock different things, or let each task count in a local variable and add the result once at the end.</li>
+</ul>
 
                     </main>
 
@@ -314,7 +450,7 @@ Program crashed: error code -3110000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

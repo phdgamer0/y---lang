@@ -1,0 +1,885 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>17.15 Native builds and several workers - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-b1028075.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="1715-native-builds-and-several-workers"><a class="header" href="#1715-native-builds-and-several-workers">17.15 Native builds and several workers</a></h2>
+<p>A strict file (<code>#mode=strict</code>) that uses tasks builds natively with <code>ymm -t</code>, on Linux x86-64, Linux arm64 and macOS. The program is a C++ executable that links the same task runtime the chapter describes, and it prints what the VM prints. Windows, and every file that is not strict, keep the VM-only refusal:</p>
+<pre><code class="language-ymm">define function main(): { let t = spawn println("hi") t.join() }
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o prog native_refused.ymm
+error[unsupported]: `ymm -t` cannot transpile concurrency (`spawn`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively on Linux x86-64); run the program with `ymm file.ymm` instead of building it natively
+ --&gt; native_refused.ymm:1:35
+  |
+1 | define function main(): { let t = spawn println("hi") t.join() }
+  |                                   ^^^^^
+  = help: run it with `ymm native_refused.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile native_refused.ymm (1 unsupported construct)
+</code></pre>
+<p>(The first block is the program, the second the output of the build command: <code>ymm -t</code> reports the VM-only reason and builds nothing.) The arm64 and macOS backends were assembled and run only through a portable test mode on Linux x86-64 before this book was written; they have not been run on those machines.</p>
+<h3 id="17151-a-native-program"><a class="header" href="#17151-a-native-program">17.15.1 A native program</a></h3>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let jobs := Channel[int](4)
+   let results := Channel[int](4)
+   let a := spawn&lt;&lt;@jobs, @results&gt;&gt;: {
+      for const n in jobs do: { results.send(n * n) }
+   }
+   let b := spawn&lt;&lt;@jobs, @results&gt;&gt;: {
+      for const n in jobs do: { results.send(n * n) }
+   }
+   for const i in range(1, 9) do: { jobs.send(i) }
+   jobs.close()
+   let total: int = 0
+   for const i in range(1, 9) do: { total = total + results.recv() }
+   println("sum of squares:", total)
+   a.join()
+   b.join()
+}
+</code></pre>
+<p>Built and run:</p>
+<pre><code class="language-text">$ ymm -t -o squares native_squares.ymm &amp;&amp; ./squares
+Successfully built native executable: squares
+sum of squares: 204
+</code></pre>
+<p>The native backend supports <code>spawn f(x)</code> and <code>spawn&lt;&lt;captures&gt;&gt;: { }</code>, <code>Task[R]</code>, <code>Channel[T]</code>, <code>select</code>, <code>Mutex[T]</code>, <code>Atomic[T]</code>, <code>sleep</code>, <code>yield</code>, <code>cancel</code>, and the whole 1.1 API of this chapter: <code>RwLock[T]</code> (<code>read</code>, <code>write</code>), <code>cancel_after</code> with <code>DeadlineError</code>, <code>at low|normal|high</code> with inheritance, <code>Task.each</code>, <code>Task.map</code>, <code>Task.fold</code> and <code>Thread.start</code>. One program that uses several of them gives the same lines in the VM and natively. First the VM:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const squares := Task.map([1, 2, 3, 4], define lambda function&lt;&lt;&gt;&gt;(x: int) -&gt; int: { return x * x })
+   println(squares)
+   let table := RwLock[list[int]]([10, 20, 30])
+   let reader := spawn&lt;&lt;@table&gt;&gt;: {
+      let const r := table.read()
+      return r[0] + r[2]
+   }
+   println(reader.join())
+   let log := Mutex[str]("")
+   let lo := spawn&lt;&lt;@log&gt;&gt; at low: { let l := log.lock() l = l + "low " }
+   let hi := spawn&lt;&lt;@log&gt;&gt; at high: { let l := log.lock() l = l + "high " }
+   lo.join()
+   hi.join()
+   println(log.lock())
+   let slow := spawn&lt;&lt;&gt;&gt;: {
+      try: { sleep(10) } catch DeadlineError do: { println("deadline hit") }
+   }
+   slow.cancel_after(0.05)
+   slow.join()
+   println(slow.timed_out())
+}
+</code></pre>
+<pre><code class="language-text">[1, 4, 9, 16]
+40
+high low 
+deadline hit
+true
+</code></pre>
+<p>and then the native build:</p>
+<pre><code class="language-text">$ ymm -t -o api11 native_api11.ymm &amp;&amp; ./api11
+Successfully built native executable: api11
+[1, 4, 9, 16]
+40
+high low 
+deadline hit
+true
+</code></pre>
+<p>The element, result and capture types of tasks, channels and locks are <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code>, the fixed-width numbers, and flat lists of them (a list of lists or of strings is copied deeply into the task). Handles (<code>Channel</code>, <code>Mutex</code>, <code>RwLock</code>, <code>Atomic</code>, <code>Task</code>) are shared. A task value, argument or channel element of another type (a dictionary, an object, a set, a tuple, a closure) makes the build stop, naming the construct:</p>
+<pre><code class="language-ymm">#mode=strict
+define function make() -&gt; dict[str, int]: {
+   return {"a": 1}
+}
+
+define function main() -&gt; None: {
+   let t := spawn make()
+   println(t.join())
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o prog native_refused_value.ymm
+error[unsupported]: `ymm -t` cannot transpile this strict program (the strict native backend refuses it: variable type Task[dict[str, int]])
+ --&gt; native_refused_value.ymm:7:4
+  |
+7 |    let t := spawn make()
+  |    ^^^
+  = help: run it with `ymm native_refused_value.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile native_refused_value.ymm (1 unsupported construct)
+</code></pre>
+<p>The program works in the VM (<code>ymm native_refused_value.ymm</code> prints <code>{"a" : 1}</code>). <code>ymm -t --strict-report</code> lists such constructs for a whole file.</p>
+<p>What differs from the VM, on purpose:</p>
+<ul>
+<li>Several unjoined failures in one scope raise the first one; the VM raises an <code>AggregateError</code> with all of them. A program that reads <code>e.errors</code>, or that expects a <code>TaskFailedError</code>, is refused.</li>
+<li><code>--deterministic=SEED</code> is reproducible but is the native scheduler’s interleaving, not the VM’s: the same seed gives a different order than in the VM. <code>ymm -t --deterministic=SEED</code> bakes one seed into the program (<code>--deterministic=A..B</code> is a VM feature; run the executable once per seed with <code>YS_TASK_FLAGS=deterministic=N</code>). <code>--task-stack</code>, <code>--task-budget</code> and <code>--cleanup-grace</code> are baked in the same way, and <code>YS_TASK_FLAGS</code> overrides them when the program runs.</li>
+<li><code>try_read</code> and <code>try_write</code> of an <code>RwLock</code> are refused. <code>Task.each/map/fold</code> take lists of <code>int</code>, <code>float</code> or <code>bool</code>.</li>
+<li><code>input()</code> is not available in native strict programs, so a task never waits for the keyboard there.</li>
+<li>A function that is both called and spawned and that returns <code>@x</code> raises <code>OwnershipError</code> where the VM raises <code>TransferError</code>.</li>
+</ul>
+<p>Each task has its own call-depth count and its own stack check, so a runaway recursion in one task is a catchable <code>RecursionError</code> in that task, natively too. The program, with the VM’s output:</p>
+<pre><code class="language-ymm">#mode=strict
+define function down(const n: int) -&gt; int: {
+   return down(n + 1) + 1
+}
+
+define function depth(const n: int) -&gt; int: {
+   if n === 0: { return 0 }
+   return depth(n - 1) + 1
+}
+
+define function main() -&gt; None: {
+   let t := spawn down(0)
+   try: { t.join() } catch RecursionError do: { println("task recursion limit") }
+   let u := spawn depth(1000)
+   println(u.join(), depth(1000))
+   println("main fine")
+}
+</code></pre>
+<pre><code class="language-text">task recursion limit
+1000 1000
+main fine
+</code></pre>
+<p>and the native build:</p>
+<pre><code class="language-text">$ ymm -t -o nrec native_recursion.ymm &amp;&amp; ./nrec
+Successfully built native executable: nrec
+task recursion limit
+1000 1000
+main fine
+</code></pre>
+<p>The task stack is 64 KB (<code>--task-stack=BYTES</code>), with a guard page for the first 20000 tasks.</p>
+<h3 id="17152-workers"><a class="header" href="#17152-workers">17.15.2 Workers</a></h3>
+<p>A native program runs its tasks on several <strong>worker threads</strong>. The default is the number of hardware threads of the machine. You choose another number when you build (<code>ymm -t --workers=N prog.ymm</code>, where <code>0</code> means the hardware threads) or when you run (<code>YMM_WORKERS=N ./prog</code>, or <code>YS_TASK_FLAGS=workers=N</code>). <code>--deterministic=SEED</code> always runs one worker, and so does <code>--workers=1</code>. The VM always runs one worker. A program that asks for several workers still <strong>starts</strong> on one, and the pool starts only when it pays (section 17.15.9).</p>
+<p>A task runs its whole life on <strong>one</strong> worker. These are the rules of <strong>placement</strong>:</p>
+<ul>
+<li>A task that is spawned starts on its <strong>parent’s</strong> worker. A batch of tiny tasks, a <code>spawn</code> followed by <code>join</code>, a pipeline of channels and a hot <code>Mutex</code> therefore stay on one worker, where nothing is handed from worker to worker.</li>
+<li>A worker with nothing to do <strong>steals</strong>: it takes a task that has not started yet (never the main task) from another worker, but only when that task has been waiting for 10 milliseconds. A batch of CPU-bound tasks spreads over the idle workers once it is that old, and a batch of tasks that all finish in a millisecond never spreads. The wait is <code>YS_STEAL_US</code> (microseconds). Since 1.4 there is a second condition: a thief takes tasks only while the tasks of the program that have already ended took more than 50 microseconds on average (<code>YS_STEAL_MIN_US</code>), or when none has ended yet. Two hundred thousand tiny tasks that a loop spawns are all “old” after 10 ms because their spawner is busy spawning, and twelve thieves that fight it for the scheduler lock run them slower than the spawner alone; the average tells the thieves not to bother. The price: a program that mixes tiny tasks with a few huge ones may not spread the huge ones until a huge one has finished. A thief takes a batch at once (at most 32 tasks, at most half of the old ones, from the front of the queue). The extra threads of the pool are not started with the program: they start only when tasks outlast a hand-off (section 17.15.9), so a program that spawns a few tasks and ends quickly never pays for them.</li>
+<li>A worker that has spawned a batch does not start the tasks of the batch itself while it still has a task it started, for up to 2 seconds (<code>YS_LOCAL_US</code>; it was 200 ms before Fixes 15). Without this rule it would start all of them, one per preemption turn, and by then every one would be stuck on it. The price is that a fresh task that waits behind a CPU-bound task on a busy worker, with no idle worker to steal it, can start up to 2 s late; with an idle worker nothing changes (it steals after 10 ms).</li>
+<li>A task that wakes up (a message arrived, a lock was released, a join finished, a timer fired) wakes on its own worker.</li>
+</ul>
+<p>Two consequences:</p>
+<ul>
+<li>Ordinary values (lists, strings) are touched by one worker at a time, so they need no locks: what crosses between tasks is copied or handed over, as in the rest of this chapter. Only the handles (<code>Channel</code>, <code>Mutex</code>, <code>RwLock</code>, <code>Atomic</code>, <code>Task</code>) are shared, and they are safe for it.</li>
+<li>A task that has started cannot move to an idle worker. Work that is spawned as many independent tasks (a parallel map, a worker pool) spreads well; one long task that blocks on a busy worker waits its turn there.</li>
+</ul>
+<p>A program with eight CPU-bound tasks:</p>
+<pre><code class="language-ymm">#mode=strict
+define function work(const seed: int64, const rounds: int) -&gt; int64: {
+   let acc: int64 = seed
+   for const i in range(0, rounds) do: {
+      acc = (acc * 31 + int64(i)) % 1000003
+   }
+   return acc
+}
+
+define function main() -&gt; None: {
+   let parts: list[Task[int64]] = []
+   for const s in range(1, 9) do: {
+      parts.append(spawn work(int64(s), 40000000))
+   }
+   for const t in parts do: { println(t.join()) }
+}
+</code></pre>
+<p>Built once, and timed with 1, 2 and 4 workers (seconds, one run each, on a machine with 12 hardware threads that carried a background load of 5 to 7 processes, at the build of Concurrency 1.4.1; the numbers change from run to run):</p>
+<pre><code class="language-text">$ ymm -t -o work native_work.ymm
+Successfully built native executable: work
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work &gt; /dev/null; done
+workers 1: 3.08 s
+workers 2: 1.51 s
+workers 4: 0.94 s
+</code></pre>
+<p>Two workers take half the time of one and four workers a third: the eight tasks spread over the workers (the machine was busy with other work, so four workers fall short of a quarter). This is the effect of the placement rules above. An idle worker steals the tasks that have not started, and the spawning worker leaves the batch alone for up to 2 seconds (<code>YS_LOCAL_US</code>), so no worker starts the whole batch and pins it. Older builds (the default was 200 ms) behaved differently: the first worker started the rest of a batch of long CPU-bound tasks itself after 200 ms, and with 2 and 4 workers the same program took 2.74 s and 2.11 s against 3.14 s with one worker.</p>
+<p><strong>Do I need <code>--task-budget</code>?</strong> Leave it at the default. A task in a long loop is switched away after <code>--task-budget</code> loop turns (10000 by default) when another task is ready, and <strong>that preemption turn is also what lets the pool start</strong> (section 17.15.9). A build with a budget that never interrupts the tasks now spreads them later, not sooner, because the pool starts only when the first task ends:</p>
+<pre><code class="language-text">$ ymm -t --task-budget=2000000000 -o work2 native_work.ymm
+Successfully built native executable: work2
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work2 &gt; /dev/null; done
+workers 1: 3.03 s
+workers 2: 1.87 s
+workers 4: 1.14 s
+</code></pre>
+<p>Against the default build (3.08, 1.51 and 0.94 seconds above, runs made a few seconds apart), the huge budget is slower on 2 and 4 workers. The old advice “build long CPU-bound tasks with a huge budget” belonged to the placement rules before Fixes 15, and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project’s own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.</p>
+<h3 id="17153-programs-that-stay-on-one-worker"><a class="header" href="#17153-programs-that-stay-on-one-worker">17.15.3 Programs that stay on one worker</a></h3>
+<p>The compiler marks a program <strong>mt-unsafe</strong> when its generated code reaches parts of the runtime that are not made for several threads, and such a program runs on one worker whatever <code>--workers</code> says, with the same output. There is no warning. The parts are: dictionaries and sets, unions and vectors, <code>bytes</code>, <code>FileStream</code>, JSON, variables that hold big integers (<code>bigint</code>), classes with a <code>__destruct__</code> or with reference cycles, <code>input()</code> and <code>exit()</code>. The list is expected to shrink as more of the runtime is checked. A program that calls C (<code>extern</code>, section 14.13) is not on it any more, but it is a case of its own: its <strong>pool</strong> stays at one worker, because a C library is not known to be thread safe, while its <code>Thread.start</code> threads are real operating system threads (section 17.15.8).</p>
+<p>A plain <code>int</code> is no longer on that list. The slow path that moves an overflowing <code>int</code> result to a big integer is used only for the short time of one operation, and it takes a lock of its own, so <code>int</code> arithmetic (<code>*</code>, <code>%</code>, <code>+</code>) does not pin a program to one worker any more. (Before Fixes 15 a loop with <code>d * d &lt;= k</code> and <code>k % d</code> on plain <code>int</code>s made the program mt-unsafe, and <code>int64</code> was the way out.) Eight tasks that count primes with plain <code>int</code> arithmetic (file <code>native_int_tasks.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function count_primes(const lo: int, const hi: int) -&gt; int: {
+   let n := 0
+   for const k in range(lo, hi) do: {
+      let d := 2
+      let prime := k &gt; 1
+      while d * d &lt;= k do: {
+         if k % d === 0: { prime = false  break }
+         d += 1
+      }
+      if prime: { n += 1 }
+   }
+   return n
+}
+
+define function main() -&gt; None: {
+   let parts: list[Task[int]] = []
+   for const s in range(0, 8) do: {
+      parts.append(spawn count_primes(s * 400000, (s + 1) * 400000))
+   }
+   let total := 0
+   for const t in parts do: { total += t.join() }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o ip native_int_tasks.ymm
+$ for w in 1 4; do YS_WORKERS_NOTE=1 /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./ip; done
+230209
+workers 1: 2.71 s
+230209
+workers 4: 0.98 s
+</code></pre>
+<p>There is no note and the run scales. A variable that can hold a big integer, declared <code>bigint</code> (or a union with it), still makes the program mt-unsafe (file <code>native_bigint_tasks.ymm</code>: a task keeps a factorial in <code>let f: bigint</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function fact(const n: int) -&gt; int: {
+   let f: bigint = 1
+   for const i in range(1, n + 1) do: { f = f * i }
+   return int(f % 1000003)
+}
+
+define function main() -&gt; None: {
+   let a := spawn fact(200)
+   let b := spawn fact(300)
+   println(a.join(), b.join())
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o bt native_bigint_tasks.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./bt
+ys: this program uses runtime parts that are not thread safe: running on one worker
+396754 943844
+</code></pre>
+<p><code>YS_WORKERS_NOTE=1</code> makes a program say so when more workers were asked for than it can use. This one keeps a dictionary:</p>
+<pre><code class="language-ymm">#mode=strict
+define function count_words(const text: str) -&gt; int: {
+   let counts: dict[str, int] = {}
+   for const w in text.split(" ") do: {
+      counts[w] = counts.get(w, 0) + 1
+   }
+   return length(counts)
+}
+
+define function main() -&gt; None: {
+   let a := spawn count_words("a b a c")
+   let b := spawn count_words("x y z x")
+   println(a.join(), b.join())
+}
+</code></pre>
+<pre><code class="language-text">$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./onecore
+ys: this program uses runtime parts that are not thread safe: running on one worker
+3 3
+</code></pre>
+<h3 id="17154-output-order"><a class="header" href="#17154-output-order">17.15.4 Output order</a></h3>
+<p>In the VM, tasks switch only at the points of section 17.10, so the order of the lines of printing tasks is fixed by the program. With several workers the tasks run side by side, and the <strong>order of lines from different tasks is the order in which they happened to run</strong>. Each <code>println</code> is still one whole line. This program has three tasks that print three lines each and yield after each line:</p>
+<pre><code class="language-ymm">#mode=strict
+define function say(const tag: str) -&gt; None: {
+   for const i in range(0, 3) do: {
+      println(tag, "line", i)
+      yield()
+   }
+}
+
+define function main() -&gt; None: {
+   let a := spawn say("A")
+   let b := spawn say("B")
+   let c := spawn say("C")
+   a.join()
+   b.join()
+   c.join()
+}
+</code></pre>
+<p>With one worker the order is the VM’s, and the same on every run:</p>
+<pre><code class="language-text">$ YMM_WORKERS=1 ./print
+A line 0
+B line 0
+C line 0
+A line 1
+B line 1
+C line 1
+A line 2
+B line 2
+C line 2
+</code></pre>
+<p>With four workers the tasks may run apart, and the lines may come in another order than the VM’s. Three runs of this tiny program, on the build of Concurrency 1.4.1, printed the same order each time (joined with commas to save space), and it is not the VM’s:</p>
+<pre><code class="language-text">$ for i in 1 2 3; do YMM_WORKERS=4 ./print | paste -sd, -; done
+A line 0,A line 1,A line 2,B line 0,C line 0,B line 1,C line 1,B line 2,C line 2
+A line 0,A line 1,A line 2,B line 0,C line 0,B line 1,C line 1,B line 2,C line 2
+A line 0,A line 1,A line 2,B line 0,C line 0,B line 1,C line 1,B line 2,C line 2
+</code></pre>
+<p>(Task <code>A</code> ran its three lines before <code>B</code> and <code>C</code> were looked at, and <code>B</code> and <code>C</code> then took turns. Another machine, or the same one under another load, may print another order, and tasks that do real work between the lines mix more freely.) The set of lines is always the same. To compare runs, sort the output (<code>YMM_WORKERS=4 ./print | sort</code>), or build with <code>--workers=1</code>. The same holds for anything that depends on which task is first: which task closes a deadlock cycle, and so receives the <code>DeadlockError</code>, is the one that noticed first. A program that is deterministic in the VM is guaranteed to give the same lines natively, and the same order only when it runs on one worker. When a test compares exact output, use <code>--workers=1</code> or <code>--deterministic</code>.</p>
+<h3 id="17155-speed-what-scales-and-what-does-not"><a class="header" href="#17155-speed-what-scales-and-what-does-not">17.15.5 Speed: what scales and what does not</a></h3>
+<p>Tasks scale when they work apart, and not when they talk all the time. Until Concurrency 1.3 every channel operation, lock, join and spawn took <strong>one scheduler lock</strong>. Since 1.4 the hot paths have <strong>locks per object</strong>:</p>
+<ul>
+<li>A <code>Channel</code> has a lock of its own, and <code>send</code>, <code>recv</code>, <code>try_send</code>, <code>try_recv</code>, <code>close</code> and <code>len</code> take that lock and nothing else. An operation that neither waits nor wakes anybody never touches the scheduler lock. <code>select</code> locks the channels it looks at, in the order of their addresses, for the moment it looks at the cases (a <code>select</code> over many busy channels holds all of them for that moment).</li>
+<li>A <code>Mutex</code> that is free is taken with one compare-and-swap and given back with one exchange; the scheduler lock is needed only to wake a task that waits for it. With task priorities in use (section 17.2.4) a mutex takes the slow way, because priority inheritance needs the lock.</li>
+<li>A task that is woken by a task of its <strong>own worker</strong> goes onto a private list of that worker, with no lock and no atomic operation: a pipeline, and <code>spawn</code> followed by <code>join</code>, are mostly of that kind. A plain channel wait takes the scheduler lock zero times.</li>
+<li>The scheduler lock itself is a spin lock now. It is still used for spawning, the run queues, timers, waiting for I/O, joining, cancelling, priority inheritance and for <code>RwLock</code>.</li>
+</ul>
+<p>You do not choose any of this: it is the same program, built the same way.</p>
+<p><strong>Measured by the book.</strong> <code>native_hot_mutex.ymm</code> has eight tasks that lock one <code>Mutex</code> 200000 times each (1.6 million lock operations). Built with <code>ymm -t</code>, and timed with 1, 2 and 4 workers:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let m := Mutex[int](0)
+   let ts: list[Task] = []
+   for i in range(0, 8) do: {
+      ts.append(spawn&lt;&lt;@m&gt;&gt;: {
+         for j in range(0, 200000) do: {
+            let n := m.lock()
+            n = n + 1
+         }
+      })
+   }
+   for t in ts do: { t.join() }
+   let const g: int = m.lock()
+   println(g)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o hot native_hot_mutex.ymm
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./hot &gt; /dev/null; done
+workers 1: 0.02 s
+workers 2: 0.07 s
+workers 4: 0.11 s
+</code></pre>
+<p>More workers make it slower, and that is the rule for a program whose whole work is one hot lock: the work is serial, and the lock moves from one core to another (about 130 nanoseconds per lock operation, against 12 on one worker). The per-object locks made it much better than before (before 1.4 the same kind of program ran at 0.02 times the speed of one worker on 12 workers, now at about 0.1 times) but they cannot make it parallel.</p>
+<p><strong>From the documentation.</strong> These rows are the table of Concurrency 1.4; section 17.15.9 has the table of 1.4.1, in which the lazy pool changed several rows. They are copied from <code>docs/concurrency-workers.md</code> (“Measured in 1.4”: <code>tests/native_rt/bench.sh</code>, the build before 1.4 against the build of this section, best of 3 runs, wall seconds, 12 hardware threads on a shared machine, so the speedups are lower bounds). They were not repeated for this book, except for the three the book ran itself (above and in section 17.15.6).</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>program</th><th>1 worker (new)</th><th>2</th><th>4</th><th>12</th><th>12 / 1 (new)</th><th>12 / 1 (before 1.4)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>par_map</code>: <code>Task.map</code> and <code>fold</code>, CPU bound</td><td>1.081</td><td>0.557</td><td>0.374</td><td>0.261</td><td>4.15 times faster</td><td>4.10</td></tr>
+<tr><td><code>par_each_map</code></td><td>0.834</td><td>0.711</td><td>0.379</td><td>0.201</td><td>4.15 times faster</td><td>4.71</td></tr>
+<tr><td><code>par_capture</code>: lambdas with scalar captures</td><td>0.557</td><td>0.434</td><td>0.235</td><td>0.131</td><td>4.24 times faster</td><td>1.01</td></tr>
+<tr><td><code>pipeline</code>: 3 stages, tiny messages</td><td>0.166</td><td>0.172</td><td>0.173</td><td>0.173</td><td>0.96 times (a little slower)</td><td>0.91</td></tr>
+<tr><td><code>no_spawn</code>: a program without <code>spawn</code></td><td>0.063</td><td>0.064</td><td>0.064</td><td>0.063</td><td>1.00 (the same)</td><td>1.00</td></tr>
+<tr><td><code>spawn_only</code>: 100000 tiny tasks</td><td>0.250</td><td>0.311</td><td>0.316</td><td>0.326</td><td>0.76 times (slower)</td><td>0.90</td></tr>
+<tr><td><code>mutex_contention</code>: 160000 lock operations (4 ms)</td><td>0.005</td><td>0.007</td><td>0.007</td><td>0.007</td><td>0.63 times (slower)</td><td>0.46</td></tr>
+<tr><td><code>mutex_heavy</code>: 1.6 million lock operations</td><td>0.021</td><td>0.050</td><td>0.102</td><td>0.215</td><td>0.10 times (slower)</td><td>0.02</td></tr>
+</tbody>
+</table>
+</div>
+<p>What to read from the table:</p>
+<ul>
+<li>CPU-bound work cut into tasks scales (4.1 to 4.2 times on 12 workers, a machine shared with other builds), and since 1.4 that includes <code>Task.map</code>/<code>each</code>/<code>fold</code> with scalar captures, which did not scale at all before (1.01 times).</li>
+<li>A pipeline, a program without tasks and a program of tiny tasks are within a few tenths of one worker. <code>spawn_only</code> is 8 times faster in absolute terms than before 1.4 (2.09 s down to 0.25 s on one worker: the list of the tasks of a block was searched linearly when a task ended, so 100000 tasks in one list took quadratic time), but its 12-worker run is still 0.76 times its one-worker run, because every spawn and finish pays atomic counts and the scheduler lock once a second thread exists. The two atomic operations of every lock and unlock are also the whole of the <code>mutex_contention</code> gap (3 ms in a 4 ms program).</li>
+<li><code>mutex_heavy</code> is the one program that gets slower with more workers by a wide margin (0.10 times).</li>
+</ul>
+<p><strong>When to use <code>--workers=1</code>.</strong> Before 1.4 the advice was to build every program that is mostly messages or locks with one worker. Since 1.4.1 (section 17.15.9) a program of very many tiny tasks, a pipeline of channels and a program with a lightly used mutex stay on one worker by themselves, within a few percent of <code>--workers=1</code>. One kind of program still needs the flag: a program whose work is <strong>one hot mutex</strong>, which gets slower the moment a second worker exists (the <code>mutex_heavy</code> row of the table below is 0.26 times the speed of one worker on 12). <code>--workers=1</code> (or <code>YMM_WORKERS=1</code>) is also the choice for exact output order (section 17.15.4). A program without any task pays nothing for the workers.</p>
+<h3 id="17156-parallel-taskeach-taskmap-and-taskfold"><a class="header" href="#17156-parallel-taskeach-taskmap-and-taskfold">17.15.6 Parallel <code>Task.each</code>, <code>Task.map</code> and <code>Task.fold</code></a></h3>
+<p>With several workers, a native build cuts the list given to <code>Task.each</code>, <code>Task.map</code> or <code>Task.fold</code> into one chunk per worker. Each chunk is a task that the call joins before it returns, and the results are put together in the order of the list. The call is parallel only when <strong>every function given to it is a lambda whose captures are scalars that it reads</strong>: an empty capture list (<code>&lt;&lt;&gt;&gt;</code>), or captures of <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code> and fixed-width numbers (since Concurrency 1.4; before that, only the empty list). Each chunk holds its own copy of the closure, so copying the captured scalars cannot be seen. A <code>@const</code> capture of a scalar is read from the caller’s variable (the caller waits inside the call). A capture of a list, a dictionary, an object or a cell, or an <code>@x</code> capture that the lambda could write, keeps the plain loop, with the same output, because those values would be shared by several workers that use non-atomic counts. The checker decides at build time. The VM and <code>--deterministic</code> always run the plain loop. If one element fails, the first failing chunk in the order of the list raises the error, and the other chunks are cancelled and waited for.</p>
+<pre><code class="language-ymm">#mode=strict
+define function heavy(const x: int) -&gt; int: {
+   let acc: int = x
+   for const i in range(0, 3000000) do: {
+      acc = (acc * 31 + i) % 1000003
+   }
+   return acc
+}
+
+define function main() -&gt; None: {
+   let items: list[int] = []
+   for const i in range(1, 49) do: { items.append(i) }
+   let const r := Task.map(items, define lambda function&lt;&lt;&gt;&gt;(x: int) -&gt; int: { return heavy(x) })
+   println(r[0], r[47])
+   let const total := Task.fold(items, 0,
+      define lambda function&lt;&lt;&gt;&gt;(acc: int, x: int) -&gt; int: { return acc + heavy(x) },
+      define lambda function&lt;&lt;&gt;&gt;(a: int, b: int) -&gt; int: { return a + b })
+   println(total)
+}
+</code></pre>
+<p>The program applies a loop of three million steps to each of 48 numbers. It was built with <code>ymm -t -o pm native_par_map.ymm</code>, and timed with 1, 2 and 4 workers (seconds, one run each; the 12-worker speedup of the project’s own benchmark is in section 17.15.5):</p>
+<pre><code class="language-text">$ for w in 1 2 4 12; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pm &gt; /dev/null; done
+workers 1: 1.00 s
+workers 2: 1.01 s
+workers 4: 0.50 s
+</code></pre>
+<p>The output is the same for every number of workers (<code>719751 610276</code> and <code>24920627</code>, as in the VM). Two workers give no gain in this build: the program is cut into two chunks, and two chunks are the case that section 17.15.9 describes (the pool starts late, and with two pieces of work there is nothing left to share). Four workers halve the time, and a run with 3 workers took 0.68 s. The same program with lambdas that capture a scalar variable (<code>let k := 1</code> in <code>main</code>, and <code>define lambda function&lt;&lt;k&gt;&gt;(x: int) -&gt; int: { return heavy(x) + k }</code>, the file <code>native_par_capture.ymm</code>) gives <code>719752 610277</code> and <code>24920675</code> for every number of workers, and it is cut into chunks as well (with the same two-worker caveat):</p>
+<pre><code class="language-text">$ ymm -t -o pc native_par_capture.ymm
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pc &gt; /dev/null; done
+workers 1: 0.99 s
+workers 2: 1.00 s
+workers 4: 0.50 s
+</code></pre>
+<p>In the build of Concurrency 1.3 the same program took as long with 12 workers as with one, because a capture kept the plain loop; the project’s benchmark <code>par_capture</code> runs 4.2 times faster on 12 workers now. Capturing a list (or anything with <code>@</code>) would still run the plain loop.</p>
+<p><strong>The fold rule.</strong> A parallel <code>fold</code> cuts the list into chunks and folds <strong>every chunk from <code>init</code></strong>; then it joins the partial results with <code>combine</code>, in the order of the list. That equals the sequential fold when <code>combine(init, init) === init</code>, and the runtime checks exactly that, once, before it splits: a sum that starts at 0, a product that starts at 1, <code>""</code> for joining text, <code>max</code> of non-negative numbers all pass. Two cases are never split and run the plain loop in one task, with the same result and no speedup:</p>
+<ul>
+<li>an <code>init</code> that is not an identity of <code>combine</code> (a sum that starts at 100): <code>combine(100, 100)</code> is 200, not 100;</li>
+<li>an accumulator that is a <code>float</code> (adding in another order changes the rounding, and the output must equal the VM’s).</li>
+</ul>
+<p><code>init</code> is applied once in every case, so the native result equals the VM’s. (The text of this section in the book of Fixes 15 said that a chunk after the first “starts from its first element”. That was the rule of Concurrency 1.3, and it was wrong for a function such as <code>acc + g(x)</code>: the benchmark that sums <code>g(x)</code> printed 33935 on 12 workers and 11982 in the VM. Every chunk starts from <code>init</code> now.)</p>
+<p>Here is a fold that is split (<code>acc + x * x</code> from 0, and a product from 1; file <code>native_fold_gx.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let items: list[int] = []
+   for const i in range(1, 9) do: { items.append(i) }
+   let const sumsq := Task.fold(items, 0,
+      define lambda function&lt;&lt;&gt;&gt;(acc: int, x: int) -&gt; int: { return acc + x * x },
+      define lambda function&lt;&lt;&gt;&gt;(a: int, b: int) -&gt; int: { return a + b })
+   let const prod := Task.fold(items, 1,
+      define lambda function&lt;&lt;&gt;&gt;(acc: int, x: int) -&gt; int: { return acc * x },
+      define lambda function&lt;&lt;&gt;&gt;(a: int, b: int) -&gt; int: { return a * b })
+   println(sumsq, prod)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm native_fold_gx.ymm
+204 40320
+$ ymm -t -o fg native_fold_gx.ymm
+$ YMM_WORKERS=1 ./fg
+204 40320
+$ YMM_WORKERS=4 ./fg
+204 40320
+</code></pre>
+<p>And a fold whose <code>init</code> is not an identity (file <code>native_fold_init.ymm</code>, <code>init</code> 100 with <code>+</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let items: list[int] = []
+   for const i in range(1, 9) do: { items.append(i) }
+   let const seq := Task.fold(items, 100,
+      define lambda function&lt;&lt;&gt;&gt;(acc: int, x: int) -&gt; int: { return acc + x },
+      define lambda function&lt;&lt;&gt;&gt;(a: int, b: int) -&gt; int: { return a + b })
+   println(seq)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm native_fold_init.ymm
+136
+$ ymm -t -o fb native_fold_init.ymm
+$ YMM_WORKERS=1 ./fb
+136
+$ YMM_WORKERS=4 ./fb
+136
+</code></pre>
+<p>The sum of 1 to 8 is 36 and <code>init</code> is 100, so the answer is 136 for every number of workers; this one ran as the plain loop. <code>combine</code> must still be associative (<code>+</code> is; subtraction is not).</p>
+<p>A <code>float</code> accumulator runs the plain loop too (file <code>native_fold_float.ymm</code>: <code>int</code> elements, <code>float</code> accumulator, <code>init</code> 100.5):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let items: list[int] = []
+   for const i in range(1, 9) do: { items.append(i) }
+   let const r := Task.fold(items, 100.5,
+      define lambda function&lt;&lt;&gt;&gt;(acc: float, x: int) -&gt; float: { return acc + float(x) },
+      define lambda function&lt;&lt;&gt;&gt;(a: float, b: float) -&gt; float: { return a + b })
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm native_fold_float.ymm
+136.5
+$ ymm -t -o ff native_fold_float.ymm
+$ YMM_WORKERS=4 ./ff
+136.5
+</code></pre>
+<p><strong>W0049, <code>copied-task-items</code>.</strong> In a strict file, <code>Task.each/map/fold(items, ...)</code> where <code>items</code> is a list, set or dict whose elements are not plain numbers, strings or booleans, and which is not a <code>let const</code> variable, is deeply copied for the tasks. The checker says so with a warning (never an error, except in <code>--release</code>, where every warning is an error):</p>
+<pre><code class="language-ymm">#mode=strict
+define function total(const row: list[int]) -&gt; int: {
+   let s := 0
+   for const x in row do: { s += x }
+   return s
+}
+
+define function main() -&gt; None: {
+   let rows: list[list[int]] = [[1, 2], [3, 4], [5, 6]]
+   let const sums := Task.map(rows, define lambda function&lt;&lt;&gt;&gt;(r: list[int]) -&gt; int: { return total(r) })
+   println(sums)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm warn_task_items.ymm
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --&gt; warn_task_items.ymm:10:31
+   |
+10 |    let const sums := Task.map(rows, define lambda function&lt;&lt;&gt;&gt;(r: list[int]) -&gt; int: { return total(r) })
+   |                               ^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning: warn_task_items.ymm (1 warning)
+[3, 7, 11]
+</code></pre>
+<p>The fix the warning names (<code>let const rows</code>, file <code>warn_task_items_fixed.ymm</code>) shares the list without a copy and the warning goes away:</p>
+<pre><code class="language-text">$ ymm warn_task_items_fixed.ymm
+[3, 7, 11]
+</code></pre>
+<p>The warning comes from the typed pass of the checker, so <code>ymm file.ymm</code> shows it and the linter commands (<code>ymm lint</code>) do not. <code>ymm explain W0049</code> describes it. A list of fixed-width numbers (<code>list[int64]</code>, <code>list[uint8]</code>) does not trigger it, just like a list of plain <code>int</code>: fixed-width integers count as numbers (earlier builds warned for them; the file <code>warn_fixed_items.ymm</code> is a <code>Task.map</code> over a <code>list[int64]</code> and <code>ymm -c warn_fixed_items.ymm</code> prints no warning).</p>
+<h3 id="17157-windows-experimental"><a class="header" href="#17157-windows-experimental">17.15.7 Windows (experimental)</a></h3>
+<p>Native tasks on Windows are written but <strong>have not been run on Windows by the author of this chapter</strong>, and they are off by default. They use Win32 fibers (one fiber per task, a guard page and the same <code>RecursionError</code> on stack overflow) and <code>WSAPoll</code> for waiting on sockets and timers. The compiler that builds <code>ymm</code> has to be MinGW g++ and <code>ymm</code> has to be configured with <code>cmake -DYLANG_WIN_FIBERS=ON</code>; MSVC is not supported for this. A <code>ymm</code> built the usual way refuses <code>ymm -t</code> of a program with tasks on Windows, exactly as in the first block of section 17.15. A continuous-integration job of the project builds the fibers and runs the runtime tests and the native concurrency tests; until it has been seen to pass, treat Windows native tasks as experimental. Known limits: waiting on a descriptor works for sockets only (not for pipes or the console), and the stress tests that need <code>mmap</code> do not run there. The VM runs tasks on Windows as everywhere else.</p>
+<h3 id="17158-threads-and-c-libraries"><a class="header" href="#17158-threads-and-c-libraries">17.15.8 Threads and C libraries</a></h3>
+<p>In a native build <code>Thread.start</code> makes a real operating system thread (section 17.2.6). Each thread has a scheduler of its own that is not part of the pool: it runs the thread’s task and the tasks that task spawns, and it ends when they are all done (it is kept and reused by the next <code>Thread.start</code>). Because the thread’s task is a task like the others, a thread sends and receives on channels, locks mutexes, joins and is joined, and is cancelled, through the same lists as any task (the wake-up of a thread from another worker goes through an event descriptor of the thread). The tasks that a thread spawns are <strong>pinned</strong>: no worker steals them, so none of them runs on the pool. A <code>Task.map</code> that a thread calls runs its chunks on that thread.</p>
+<p>This program has a thread that sums what main sends, and counts the messages in a mutex (file <code>native_thread_sync.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function summer(@jobs: Channel[int], @seen: Mutex[int]) -&gt; int: {
+   let total := 0
+   for const v in jobs do: {
+      total += v
+      let n := seen.lock()
+      n = n + 1
+   }
+   return total
+}
+define function main() -&gt; None: {
+   let jobs := Channel[int](2)
+   let seen := Mutex[int](0)
+   let t := Thread.start(summer, @jobs, @seen)
+   for const i in range(1, 11) do: { jobs.send(i) }
+   jobs.close()
+   println(t.join())
+   let const n: int = seen.lock()
+   println(n)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm native_thread_sync.ymm
+55
+10
+$ ymm -t -o nts native_thread_sync.ymm
+$ YMM_WORKERS=1 ./nts
+55
+10
+</code></pre>
+<p>A thread is a thread even with <code>--workers=1</code> (the pool has one worker, and the thread is another thread of the process). Only <code>--deterministic</code> and a program that is <strong>mt-unsafe</strong> (section 17.15.3) keep <code>Thread.start</code> a task, so that the output stays reproducible.</p>
+<p><strong>A program that calls C.</strong> An <code>extern</code> block (section 14.13) does not make the program mt-unsafe any more. It gets the other treatment: its pool stays at one worker, because a C library is not known to be thread safe and the pool would call it from several threads, and its threads are real. What such a program can do in parallel is therefore what you start with <code>Thread.start</code>: a thread that blocks in a library call does not stop the rest. <code>YS_WORKERS_NOTE=1</code> says so when more workers were asked for. Two threads that sleep in C (<code>usleep</code>, file <code>native_thread_os.ymm</code>): the one that sleeps 0.1 s must finish before the one that sleeps 0.4 s, and the program takes 0.4 s, not 0.5 s:</p>
+<pre><code class="language-ymm">#mode=strict
+extern "c": {
+   define function usleep(us: uint32) -&gt; int32
+}
+define function napper(const us: uint32, const who: int, @out: Channel[int]) -&gt; int: {
+   let const r := usleep(us)
+   out.send(who)
+   return who + int(r)
+}
+define function main() -&gt; None: {
+   let out := Channel[int](4)
+   let const slow: uint32 = 400000
+   let const fast: uint32 = 100000
+   let a := Thread.start(napper, slow, 1, @out)
+   let b := Thread.start(napper, fast, 2, @out)
+   println(out.recv())
+   println(out.recv())
+   println(a.join() + b.join())
+}
+</code></pre>
+<pre><code class="language-text">$ /usr/bin/time -f "VM %e s" ymm native_thread_os.ymm
+1
+2
+3
+VM 0.50 s
+$ ymm -t -o nto native_thread_os.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 /usr/bin/time -f "%e s" ./nto
+ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)
+2
+1
+3
+0.40 s
+</code></pre>
+<p>In the VM the thread is a task on the one worker, <code>usleep</code> blocks every task, and the threads run one after the other (0.5 s): <code>1</code>, <code>2</code>, <code>3</code>. The native program prints <code>2</code> first, because the short sleep ended while the long one still ran.</p>
+<p><strong>Pinned handles in the VM.</strong> In the VM a library that an <code>extern</code> block opens inside a <code>Thread.start</code> thread belongs to that thread, and a call from another thread raises <code>ThreadAffinityError</code> (section 14.13.11). Its message reads <code>extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3</code>: it lists every thread that opened the function, and the numbers count every <code>Thread.start</code> and every <code>spawn</code> of the run in the order they were started, the same numbers as in the traces of failed tasks. Natively <code>extern</code> blocks are top level and bound at program start, so the error cannot happen.</p>
+<h3 id="17159-the-pool-starts-late-concurrency-141"><a class="header" href="#17159-the-pool-starts-late-concurrency-141">17.15.9 The pool starts late (Concurrency 1.4.1)</a></h3>
+<p>A native program does not start its worker threads when it starts. It begins on <strong>one</strong> worker, with no scheduler lock and with plain counts, and the other workers are started only when the program shows that they would pay for themselves. This is the lazy pool. The reason is cost: once a second thread exists, every <code>spawn</code>, every task end and every scheduling decision needs the scheduler lock, and the counts of every shared object become atomic. A program of tiny tasks pays that and gains nothing.</p>
+<p>The pool starts when two things are true together (the rule is in <code>docs/concurrency-workers.md</code>, section 15). First, a task that has not started has waited at the front of the queue for the steal age, 10 milliseconds. Second, one of these holds: a task that has ended was long (the average of the tasks that ended is at least <code>YS_STEAL_MIN_US</code>, 50 microseconds), or no task has ended since the first one started a steal age ago, which is what CPU-bound tasks that run on look like. The check runs at a preemption turn and between tasks, on worker 0 only. A program that starts a <code>Thread.start</code> thread keeps the old eager start.</p>
+<p>Two things you can see.</p>
+<p><strong>A program of tiny tasks never starts the pool.</strong> This program starts and joins a hundred thousand tiny tasks (<code>native_concept_tiny.ymm</code>), built natively and timed with 1 and 4 workers (one run each):</p>
+<pre><code class="language-ymm">#mode=strict
+define function twice(const i: int) -&gt; int: {
+   return i * 2
+}
+
+define function main() -&gt; None: {
+   let total := 0
+   for const i in range(0, 100000) do: {
+      let t := spawn twice(i)
+      total += t.join()
+   }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o tiny native_concept_tiny.ymm
+$ for w in 1 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./tiny &gt; /dev/null; done
+workers 1: 0.05 s
+workers 4: 0.04 s
+</code></pre>
+<p>Asking for four workers cost nothing. Before 1.4.1 such a program ran slower with more workers.</p>
+<p><strong>Two long tasks do not spread.</strong> <code>native_concept_two.ymm</code> starts two tasks that each compute for about 0.9 seconds:</p>
+<pre><code class="language-ymm">#mode=strict
+define function work(const seed: int64, const rounds: int) -&gt; int64: {
+   let acc: int64 = seed
+   for const i in range(0, rounds) do: {
+      acc = (acc * 31 + int64(i)) % 1000003
+   }
+   return acc
+}
+
+define function main() -&gt; None: {
+   let a := spawn work(1, 50000000)
+   let b := spawn work(2, 50000000)
+   println(a.join(), b.join())
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o two native_concept_two.ymm
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./two; done
+workers 1: 0.91 s
+workers 2: 0.88 s
+workers 4: 0.91 s
+</code></pre>
+<p>(Each run also prints the two results, <code>334896 747107</code>.) Two workers, and four, give no speed-up here, although the machine has more processors than that. The eight tasks of <code>native_work.ymm</code> (section 17.15.2) take 3.08, 1.51 and 0.94 seconds with 1, 2 and 4 workers. The documentation lists the related case of a <code>Task.map</code> that is cut into only two chunks and so runs serially on two workers (section 17.15.6); this chapter has not traced why two plain tasks behave the same way, and reports what the runs show. The practical rule is the one the benchmark shows: <strong>cut the work into many more tasks than workers</strong>, so that the pool has something to share when it starts. A second consequence is a cost of up to 10 milliseconds: a program that starts the pool begins that period on one worker.</p>
+<p>The numbers of the project’s own benchmark for 1.4.1 are in the table below. They are copied from <code>docs/concurrency-workers.md</code>, section 15 (“Measured in 1.4.1”: best of 3 runs, wall seconds, 12 hardware threads on a machine shared with other builds). They were not repeated for this book, except for the two programs above.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>program</th><th>1 worker</th><th>2</th><th>4</th><th>12</th><th>12 / 1 before 1.4.1</th><th>12 / 1 now</th></tr>
+</thead>
+<tbody>
+<tr><td><code>mutex_contention</code></td><td>0.004</td><td>0.004</td><td>0.004</td><td>0.004</td><td>0.71</td><td>1.00</td></tr>
+<tr><td><code>mutex_heavy</code> (one hot mutex)</td><td>0.018</td><td>0.044</td><td>0.069</td><td>0.069</td><td>0.09</td><td>0.26</td></tr>
+<tr><td><code>no_spawn</code></td><td>0.058</td><td>0.057</td><td>0.058</td><td>0.059</td><td>1.02</td><td>0.98</td></tr>
+<tr><td><code>par_capture</code></td><td>0.508</td><td>0.505</td><td>0.262</td><td>0.121</td><td>4.94</td><td>4.20</td></tr>
+<tr><td><code>par_each_map</code></td><td>0.749</td><td>0.748</td><td>0.388</td><td>0.186</td><td>4.19</td><td>4.03</td></tr>
+<tr><td><code>par_map</code></td><td>0.965</td><td>0.519</td><td>0.276</td><td>0.187</td><td>5.25</td><td>5.16</td></tr>
+<tr><td><code>pipeline</code></td><td>0.156</td><td>0.155</td><td>0.154</td><td>0.155</td><td>0.96</td><td>1.01</td></tr>
+<tr><td><code>spawn_only</code></td><td>0.231</td><td>0.230</td><td>0.236</td><td>0.239</td><td>0.78</td><td>0.97</td></tr>
+</tbody>
+</table>
+</div>
+<p>The last two columns are ratios of time on 1 worker to time on 12 (above 1 is faster with 12). <code>spawn_only</code>, <code>pipeline</code> and <code>mutex_contention</code> are within a few percent of one worker now, and the CPU-bound programs still scale on 4 and 12 workers. At 2 workers <code>par_capture</code> and <code>par_each_map</code> are serial in this table: their chunk tasks do not reach a preemption turn, so the pool starts only when the first chunk ends and nothing is left to share.</p>
+<h3 id="171510-scheduling-as-a-concept-turns-and-workers"><a class="header" href="#171510-scheduling-as-a-concept-turns-and-workers">17.15.10 Scheduling as a concept: turns and workers</a></h3>
+<p>The whole chapter on scheduling in one table. The columns are the two ways to run a program; each row is a question you may ask about it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th>the VM</th><th>a native build</th></tr>
+</thead>
+<tbody>
+<tr><td>Who runs the tasks?</td><td>one worker</td><td>a pool of workers, started when it pays (section 17.15.9)</td></tr>
+<tr><td>When does a task stop running?</td><td>at a wait, <code>yield()</code>, the end of a scope, or the budget (section 17.10)</td><td>the same, and the operating system may also stop its worker at any instant</td></tr>
+<tr><td>Do two tasks run at the same instant?</td><td>never</td><td>yes, tasks on different workers</td></tr>
+<tr><td>Where does a new task start?</td><td>the queue of the one worker</td><td>its parent’s worker; an idle worker may steal it if it has not started and has waited 10 ms</td></tr>
+<tr><td>Can a started task move?</td><td>no</td><td>no: a task runs its whole life on one worker (pinned tasks of a <code>Thread.start</code> thread never leave it)</td></tr>
+<tr><td>Is the order of output fixed?</td><td>yes</td><td>only with one worker</td></tr>
+<tr><td>Does computing get faster with more tasks?</td><td>no</td><td>yes, when the work is cut into enough tasks that last long enough</td></tr>
+<tr><td>How do I make a run repeatable?</td><td><code>--deterministic=SEED</code></td><td><code>--workers=1</code>, or <code>--deterministic=SEED</code> baked in, and compare sorted output</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two points to carry away. First, a <strong>turn</strong> is the unit of the VM: the program is a sequence of turns, and tasks interleave only at the edges of turns. Second, a <strong>worker</strong> is the unit of the native runtime: a worker runs turns one after the other like the VM, and several workers run their turns at the same time. A program that is correct for every order of turns is correct natively as well, which is why section 17.4 and the other rules of this chapter do not care which runtime is running.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s17_14.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s17_16.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s17_14.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s17_16.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="ymm-highlight-5e0e7aac.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

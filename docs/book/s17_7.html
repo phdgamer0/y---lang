@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,6 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="177-cancellation"><a class="header" href="#177-cancellation">17.7 Cancellation</a></h2>
+<p>The problem this section solves: a task is doing work that is no longer wanted. The user pressed Cancel, a result arrived from another source, the time ran out, one part of a job failed and the others are pointless. Something has to tell the task to stop, and the task has to stop in a state that leaves nothing broken.</p>
 <p><code>t.cancel()</code> marks the task, and every task it started, as cancelled. The task receives a <code>CancelledError</code> at its next wait or loop turn, and again at every later wait: the cancellation is sticky, so a task cannot swallow it and carry on.</p>
 <p><code>CancelledError</code> is <strong>not</strong> an <code>Error</code>. A <code>catch Error</code> does not see it, so ordinary error handling cannot stop a cancellation by accident. <code>finally</code> blocks and <code>catch CancelledError</code> do see it.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -286,6 +287,82 @@ define function main(): {
 <pre><code class="language-text">None
 80000
 </code></pre>
+<h3 id="1773-deadlines-cancel_after"><a class="header" href="#1773-deadlines-cancel_after">17.7.3 Deadlines: <code>cancel_after</code></a></h3>
+<p><code>t.cancel_after(seconds)</code> sets a timer on a task. When it runs out, the task is cancelled exactly as by <code>t.cancel()</code> (sticky, the tasks it started are cancelled, cleanup runs shielded), but the error it receives is a <code>DeadlineError</code>. <code>DeadlineError</code> is a kind of <code>CancelledError</code>: <code>catch CancelledError</code> sees both, <code>catch DeadlineError</code> sees only deadlines, and <code>catch Error</code> sees neither. <code>t.timed_out()</code> tells a deadline from a manual cancel. <code>t.cancel_after(0)</code> or <code>t.cancel_after(None)</code> removes the deadline, and a negative number is a <code>ValueError</code>. A task that ends before its deadline drops it. The timer runs on the task’s clock, which is virtual under <code>--deterministic</code>, and a pending deadline counts as a pending timer, so a task that waits for ever but has a deadline is not a deadlock.</p>
+<pre><code class="language-ymm">define function main(): {
+   let t = spawn&lt;&lt;&gt;&gt;: {
+      try: { sleep(10) } catch DeadlineError do: { println("deadline hit") }
+      try: { sleep(1) } catch CancelledError do: { println("still cancelled (sticky)") }
+   }
+   t.cancel_after(0.05)
+   t.join()
+   println(t.timed_out())
+   let u = spawn&lt;&lt;&gt;&gt;: { sleep(10) }
+   u.cancel_after(0.05)
+   u.cancel()
+   u.join()
+   println(u.timed_out())
+   let v = spawn&lt;&lt;&gt;&gt;: { return 7 }
+   v.cancel_after(5)
+   println(v.join(), v.timed_out())
+   let x = spawn&lt;&lt;&gt;&gt;: {
+      try: { sleep(10) } catch Error then do: { println("wrong") } catch DeadlineError do: { println("catch Error does not see it") }
+   }
+   x.cancel_after(0.01)
+   x.join()
+   try: { x.cancel_after(-1) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">deadline hit
+still cancelled (sticky)
+true
+false
+7 false
+catch Error does not see it
+cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)
+</code></pre>
+<p>The first task shows that the deadline is sticky: after the deadline the next <code>sleep</code> is cancelled at once. The second task was cancelled by hand before the deadline fired, so <code>timed_out()</code> is <code>false</code>. The task <code>x</code> shows that <code>catch Error</code> does not stop a deadline: the second <code>catch</code> ran.</p>
+<h3 id="1774-why-cancellation-is-cooperative"><a class="header" href="#1774-why-cancellation-is-cooperative">17.7.4 Why cancellation is cooperative</a></h3>
+<p>Cancelling a task does not stop it at an arbitrary instruction. It makes the next wait or loop turn of the task raise a <code>CancelledError</code> (section 17.7), and the task unwinds like any other error: <code>finally</code> blocks run, locks are released, files are closed. Why not just kill it?</p>
+<p>Because a task killed in the middle of its work leaves the work half done. A task that was updating two fields of a shared object when it was killed leaves the object with one new field and one old one. A task that held a lock never releases it. A task that had opened a file never closes it. The cooperative way costs a little (a task that never waits and never loops cannot be cancelled until it does), and it buys a program whose state is always consistent: the task stops at a place where the language already knows how to clean up.</p>
+<p>Three details follow from that design, and they are all in section 17.7:</p>
+<ul>
+<li>The error is <strong>sticky</strong>, so a task cannot swallow a cancellation by accident and keep going.</li>
+<li><code>CancelledError</code> is <strong>not an <code>Error</code></strong>, so a broad <code>catch Error</code> that was written for another reason does not stop the cancellation.</li>
+<li>Cleanup may <strong>wait</strong>, for a limited time, because cleanup often means “tell the channel I am done” or “flush the file”, and those are waits.</li>
+</ul>
+<h3 id="1775-time-limits-which-tool"><a class="header" href="#1775-time-limits-which-tool">17.7.5 Time limits: which tool</a></h3>
+<p>A program that waits for something outside itself needs a limit, because the thing may never come. y– has three ways to set one, and they are for different jobs.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>You want</th><th>Use</th><th>What happens at the limit</th></tr>
+</thead>
+<tbody>
+<tr><td>a limit on <strong>one</strong> channel operation</td><td><code>c.recv(timeout: s)</code>, <code>c.send(v, timeout: s)</code></td><td>a <code>TimeoutError</code> in the caller; the task goes on</td></tr>
+<tr><td>a limit on <strong>one of several</strong> waits, with an alternative action</td><td><code>select</code> with <code>after s</code></td><td>the <code>after</code> block runs</td></tr>
+<tr><td>a limit on a <strong>whole job</strong>, whatever it is doing</td><td><code>t.cancel_after(s)</code></td><td>the task is cancelled with a <code>DeadlineError</code>; cleanup runs</td></tr>
+</tbody>
+</table>
+</div>
+<p>The third is the strongest, because it needs no cooperation from the code of the job apart from the cancellation points it has anyway. Here a fetch that would take five seconds is given half a second. <code>join()</code> of a cancelled task returns <code>None</code>, and <code>timed_out()</code> says that it was the clock and not a call to <code>cancel()</code>:</p>
+<pre><code class="language-ymm">define function fetch(const id: int, const delay: float) -&gt; str: {
+   sleep(delay)
+   return "page " + string(id)
+}
+define function main(): {
+   let quick = spawn fetch(1, 0.05)
+   let slow = spawn fetch(2, 5.0)
+   slow.cancel_after(0.5)
+   println(quick.join())
+   let const page = slow.join()
+   if slow.timed_out(): { println("gave up on page 2, result is", page) }
+}
+</code></pre>
+<pre><code class="language-text">page 1
+gave up on page 2, result is None
+</code></pre>
+<p>The first fetch finished; the second was cancelled at 0.5 seconds, long before its sleep ended. The deadline is part of the task, so it holds even when the task is inside a call that does not know about timeouts.</p>
 
                     </main>
 
@@ -338,7 +415,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

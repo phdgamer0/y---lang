@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -260,7 +260,21 @@
 </tbody>
 </table>
 </div>
-<p>Six more error types belong to concurrency (Chapter 17) and are not in the table above, which was counted before they existed: <code>ClosedError</code> (E0066, -3530000), <code>TransferError</code> (E0067, -3540000), <code>DeadlockError</code> (E0068, -3550000), <code>TaskFailedError</code> (E0069, -3560000) and <code>AggregateError</code> (E0070, -3570000) all inherit <code>RuntimeError</code>; <code>CancelledError</code> (E0071, -3580000) inherits <code>Error</code> directly, so <code>catch RuntimeError</code> does not catch it.</p>
+<p>Eleven more error types are not in the table above, which was counted before they existed. Six belong to concurrency (Chapter 17): <code>ClosedError</code> (E0066, -3530000), <code>TransferError</code> (E0067, -3540000), <code>DeadlockError</code> (E0068, -3550000), <code>TaskFailedError</code> (E0069, -3560000) and <code>AggregateError</code> (E0070, -3570000) all inherit <code>RuntimeError</code>; <code>CancelledError</code> (E0071, -3580000) inherits <code>Error</code> directly, so <code>catch RuntimeError</code> does not catch it. <code>DeadlineError</code> (E0073, -3590000) is a <code>CancelledError</code> that a task gets when its own <code>cancel_after</code> deadline passes; it is not an <code>Error</code> either, <code>catch DeadlineError</code> sees only deadlines and <code>catch CancelledError</code> sees deadlines and manual cancels (the <code>TimeoutError</code> of a channel wait is an ordinary error and unrelated). <code>FFIError</code> (E0072, -3710000) inherits <code>SystemError</code>: a foreign function could not be declared, loaded or called (Chapter 14, the FFI section; a library or symbol that cannot be found is an <code>ImportError</code> instead). <code>ModuleError</code> (E0074, -3200400) inherits <code>ImportError</code>: a <code>#module</code> file was run or built as a program, or a <code>#private:</code> name of a module was used (section 13.3.9). <code>SocketError</code> (E0075, -3300500) inherits <code>IOError</code>: a network call of the <code>Socket</code> library failed (a refused or reset connection, an address in use, a name that cannot be resolved); <code>e.code</code> is the system’s errno, and <code>catch IOError</code> catches it too (section 14.12.4). <code>ThreadAffinityError</code> (E0076, -3710100) inherits <code>FFIError</code>: a foreign function that an <code>extern</code> block opened inside a <code>Thread.start</code> thread was called from another thread; it exists in the VM only, because a native program cannot pin a handle to a thread (sections 14.13 and 17.14). The codes can be read from the classes:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(FFIError.code, DeadlineError.code, ModuleError.code)
+   println(FFIError.__parents__, DeadlineError.__parents__, ModuleError.__parents__)
+   println(SocketError.code, SocketError.__parents__)
+   println(ThreadAffinityError.code, ThreadAffinityError.__parents__)
+   println(ClosedError.code, TransferError.code, DeadlockError.code, TaskFailedError.code, AggregateError.code, CancelledError.code)
+}
+</code></pre>
+<pre><code class="language-text">-3710000 -3590000 -3200400
+("SystemError",) ("CancelledError",) ("ImportError",)
+-3300500 ("IOError",)
+-3710100 ("FFIError",)
+-3530000 -3540000 -3550000 -3560000 -3570000 -3580000
+</code></pre>
 <p>Some pairs of names deserve care.</p>
 <ul>
 <li><code>LookupError</code> is the parent of <code>IndexError</code> (a list index) and <code>KeyError</code> (a dictionary key). Catch <code>LookupError</code> to treat the two the same way.</li>
@@ -269,8 +283,9 @@
 <li><code>ValueError</code> has <code>EmptyContainerError</code>, <code>FormatError</code> (a malformed f-string format spec, for example <code>{name:.2f}</code> on a string) and <code>EncodingError</code> as children. A string that cannot become a number, such as <code>int("12abc")</code>, is a plain <code>ValueError</code>.</li>
 <li><code>DivisionByZeroError</code>, <code>OverflowError</code>, <code>UnderflowError</code> and <code>DomainError</code> all inherit <code>MathError</code>.</li>
 <li><code>ConstError</code> is the error for changing a constant. <code>MutationError</code> is a more specific one for a container.</li>
-<li><code>ImportError</code> has three children: <code>ModuleNotFoundError</code> (no such module), <code>CircularImportError</code> (a cycle) and <code>InvalidImportError</code> (a name that is not in the module).</li>
-<li>The file errors inherit <code>IOError</code>: <code>FileNotFoundError</code>, <code>PermissionError</code>, <code>EOFError</code> and <code>FileClosedError</code>.</li>
+<li><code>ImportError</code> has four children: <code>ModuleNotFoundError</code> (no such module), <code>CircularImportError</code> (a cycle), <code>InvalidImportError</code> (a name that is not in the module) and <code>ModuleError</code> (a <code>#module</code> file run as a program, or a private name used).</li>
+<li><code>FFIError</code> has one child, <code>ThreadAffinityError</code>, the pinned-handle error of the VM (Chapter 17).</li>
+<li>The file errors inherit <code>IOError</code>: <code>FileNotFoundError</code>, <code>PermissionError</code>, <code>EOFError</code> and <code>FileClosedError</code>; so does <code>SocketError</code>, raised by the <code>Socket</code> library.</li>
 <li><code>RecursionError</code> is raised at 20,000 nested calls, or when the value stack is full (section 15.2.8).</li>
 <li>A syntax error is a <code>ParseError</code>. A program that has one is never run, so you can only catch it by compiling in a separate process.</li>
 </ul>
@@ -326,7 +341,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

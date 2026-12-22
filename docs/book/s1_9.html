@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -385,7 +385,8 @@ error: could not compile e_multi.ymm (3 errors)
 <ul>
 <li>Nesting: more than 1000 nested brackets, parentheses or blocks is a <code>SyntaxError</code> (“Nesting is too deep”).</li>
 <li>Chained operators: an expression with more than 4000 operators in a row, such as <code>1+1+1+...</code>, is a <code>SyntaxError</code> (“Expression is too long”).</li>
-<li>Names and constants: one function, and the top level of a file as a whole, may use at most 256 names and distinct constants together. A value that appears many times counts once; a list literal of 255 different numbers does not fit. Every <code>define function</code> and every top-level <code>let</code> uses at least one name, so a single file holds about 128 top-level definitions. Build long tables with a loop, <code>append</code> or <code>extend</code>, read them from a file, or split a program into modules (Chapter 13, Modules and Built-in Functions).</li>
+<li>Names and constants: one function, and the top level of a file as a whole, may use at most 65536 names and distinct constants together (the limit was 256 in older builds). A list literal of 300 different numbers, and a <code>main</code> that calls 300 different functions, both work now. The compiler writes a wide prefix instruction only for the references past index 255, so small programs compile to the same bytecode as before.</li>
+<li>Local variables: one function may have at most 256 local variables alive at the same time, and the temporaries of an expression count too. The 257th is reported with <code>E0033 RangeError</code>: <code>Too many local variables in one function (limit 256 at the same time, temporaries count too; 'w256' is the first one over it)</code>. Older builds let the slot wrap onto another variable without a message. The same code, <code>E0033</code>, is also given when a file uses more than 256 different declared types.</li>
 <li>Elements per expression: a literal or call with more than 255 elements or arguments is a <code>RangeError</code> of its own, even when all the elements are equal.</li>
 <li>Recursion: 20,000 nested calls by default (<code>ymm --max-depth N</code> changes it), then a <code>RecursionError</code> with the <code>called from</code> list described in 1.9.3.</li>
 </ul>
@@ -442,7 +443,7 @@ error: could not compile e_multi.ymm (3 errors)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

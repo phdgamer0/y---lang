@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -203,7 +203,7 @@ define class Point: {
    #protected:
 }
 </code></pre>
-<p>A module file follows the same rules as a program: only declarations at the top level. The difference is that a module does not need a <code>main</code>. If you run <code>ymm geometry.ymm</code> directly you get an error about the missing <code>main</code>, but importing it is fine.</p>
+<p>A module file follows the same rules as a program: only declarations at the top level. The difference is that a module does not need a <code>main</code>. If you run <code>ymm geometry.ymm</code> directly you get an error about the missing <code>main</code>, but importing it is fine. A file that is only ever imported can also say so with the <code>#module</code> line, and then running it is refused outright; section 13.3.9 shows that and the <code>#private:</code> sections.</p>
 <p>A note on <code>const</code>. At the top level of a file you must write <code>let const SIDES = 4</code>, as in Chapter 4. A bare <code>const SIDES = 4</code> is a syntax error at the top level.</p>
 <p>Now a program that imports the whole file:</p>
 <pre><code class="language-ymm">import "geometry.ymm"
@@ -493,6 +493,7 @@ define function main(): {
 <li><strong>Use module variables for state that belongs to the module</strong>, such as a counter, a cache or a settings table, and expose it through functions. Do not hand out the variable itself: an importer gets a copy.</li>
 <li><strong>Import only what you need.</strong> Because every function carries its own file, a named import (<code>import area from "geometry.ymm"</code>) is always enough. A star import is convenient but copies every name, and it cannot replace a name your program already has.</li>
 <li><strong>Keep your own names distinct from the module’s</strong> when you star-import. If a name already exists in your program, your name wins and the module’s version is not copied.</li>
+<li><strong>Mark what is private.</strong> A file that is only meant to be imported can start with <code>#module</code> and put its helper functions, classes and state after a <code>#private:</code> line. An importer then cannot reach them, by name, by <code>m.name</code> or by star import, and the module’s own functions still use them (section 13.3.9).</li>
 </ol>
 <p>Rule 5 can be checked. This program defines <code>helper</code> before importing the star:</p>
 <pre><code class="language-ymm">define function helper(): {
@@ -570,26 +571,57 @@ Cannot call mutating method 'append' on const object
 2
 </code></pre>
 <h3 id="1336-where-y-looks-for-the-file"><a class="header" href="#1336-where-y-looks-for-the-file">13.3.6 Where y– looks for the file</a></h3>
-<p>The path in the import string is tried first <strong>relative to the current working directory of the process</strong>, which is the directory you ran <code>ymm</code> from. If no file is found there and the importing file is itself a module, the path is tried again relative to the directory of that module. A module is never looked up anywhere else: there is no search list of directories, and no <code>.ymm</code> is appended for you.</p>
-<p>For the main program the working directory is the only base. A program that imports <code>"geometry.ymm"</code> works when you run it from the folder that contains <code>geometry.ymm</code>, and fails from anywhere else:</p>
+<p>The path in the import string is tried in this order:</p>
+<ol>
+<li>relative to <strong>the folder of the importing file</strong>. For the main program that is the folder the script is in, and for a module it is the module’s own folder;</li>
+<li>relative to the <strong>current working directory</strong> of the process, the directory you ran <code>ymm</code> from;</li>
+<li>the folder of installed libraries (section 13.5).</li>
+</ol>
+<p>Nothing else is searched: there is no list of directories to configure, and no <code>.ymm</code> is appended for you. Older builds tried the working directory first and, for the main program, only the working directory, so a program that imported <code>"geometry.ymm"</code> worked from its own folder and failed from anywhere else. That is no longer so: the next program, <code>cwd_dependent.ymm</code>, imports <code>geometry.ymm</code> from the folder it lives in, and it runs the same from any working directory.</p>
 <pre><code class="language-ymm">import Point from "geometry.ymm"
 
 define function main(): {
    println(Point(1, 2))
 }
 </code></pre>
-<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Module file not found: geometry.ymm
- --&gt; cwd_dependent.ymm:1
+<pre><code class="language-bash">$ cd /tmp
+$ ymm /path/to/examples/ch13/cwd_dependent.ymm
+</code></pre>
+<pre><code class="language-text">&lt;Point instance&gt;
+</code></pre>
+<p>The same rule makes a program and its neighbours easy to move as a unit. When the file is in neither place, the error message names both bases:</p>
+<pre><code class="language-ymm">import who from "nothere.ymm"
+
+define function main(): {
+   println(who())
+}
+</code></pre>
+<pre><code class="language-bash">$ cd lookup_work
+$ ymm ../lookup_app/not_found.ymm
+</code></pre>
+<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Module file not found: nothere.ymm
+ --&gt; not_found.ymm:1
   |
-1 | import Point from "geometry.ymm"
+1 | import who from "nothere.ymm"
   | ^^^^^^
   = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
-  = help: the path is relative to the directory the program is run from
+  = help: the path is relative to the directory the program is run from (or to ../lookup_app)
 
 Program crashed: error code -3200100, process exit status 1
 </code></pre>
-<p>This was run from <code>/tmp</code> with the full path of the script. The error carries a help line naming the rule. The same script works from its own folder.</p>
-<p>The second rule lets a module that lives in a subfolder import its neighbours by their short names. If <code>sub/user.ymm</code> contains <code>import shout from "util.ymm"</code>, the path <code>util.ymm</code> is not found in the working directory, so <code>ymm</code> tries <code>sub/util.ymm</code>:</p>
+<p>If both places have a file of that name, the one next to the importing file wins. Here <code>lookup_app/</code> holds the program <code>find_first.ymm</code> and a <code>pick.ymm</code> whose <code>who()</code> returns <code>"next to the program"</code>, and <code>lookup_work/</code> holds another <code>pick.ymm</code> whose <code>who()</code> returns <code>"in the working directory"</code>. Running the program from <code>lookup_work</code>:</p>
+<pre><code class="language-bash">$ cd lookup_work
+$ ymm ../lookup_app/find_first.ymm
+</code></pre>
+<pre><code class="language-text">next to the program
+</code></pre>
+<p>The copy in the working directory is the fallback. <code>lookup_app2/</code> has the same <code>find_first.ymm</code> but no <code>pick.ymm</code> next to it, so the run from <code>lookup_work</code> finds the file in the working directory:</p>
+<pre><code class="language-bash">$ cd lookup_work
+$ ymm ../lookup_app2/find_first.ymm
+</code></pre>
+<pre><code class="language-text">in the working directory
+</code></pre>
+<p>The second rule is the same one applied to a module in a subfolder: <code>sub/user.ymm</code> can import its neighbours by their short names. If <code>sub/user.ymm</code> contains <code>import shout from "util.ymm"</code>, the path <code>util.ymm</code> is tried in <code>sub/</code> first:</p>
 <pre><code class="language-ymm">define function shout(s): {
    return s.upper() + "!"
 }
@@ -608,7 +640,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">X!
 </code></pre>
-<p>The working directory is tried first, so a file with the same name in the working directory shadows the neighbour. If you want a module to be independent of where it is imported from, give the path as seen from the working directory in every file (<code>"sub/util.ymm"</code>), or keep the project flat.</p>
+<p>A file with the same name in the working directory does not shadow the neighbour any more; it is only used when the neighbour does not exist. To make a module independent of where it is imported from you can still give the path as seen from the working directory in every file (<code>"sub/util.ymm"</code>), or keep the project flat.</p>
 <p>Leaving out the <code>.ymm</code> ending changes the meaning of the string. A string that does not end in <code>.ymm</code> is treated as the name of a standard module, so <code>import "pure"</code> asks for a standard module called <code>pure</code> and fails with a hint:</p>
 <pre><code class="language-ymm">import "pure"
 
@@ -769,6 +801,310 @@ define function main(): {
 over the limit 5
 </code></pre>
 <p><code>e.line</code> is the line of the <code>throw</code> in <code>bank.ymm</code>, not a line of the program that caught it. The module’s <code>balance</code> kept its value between the calls (30, then 90), so the third deposit exceeds the limit.</p>
+<h3 id="1339-marking-a-file-as-a-module-module-public-and-private"><a class="header" href="#1339-marking-a-file-as-a-module-module-public-and-private">13.3.9 Marking a file as a module: <code>#module</code>, <code>#public:</code> and <code>#private:</code></a></h3>
+<p>Any <code>.ymm</code> file can be imported, and that has not changed. A file that is <em>meant</em> to be imported can say so, and can also say which of its names are for importers. This needs one pragma line and two section tags.</p>
+<p><code>#module</code> goes in the head of the file, with the other pragma line (<code>#mode=strict</code>) in either order, before any code. Only a shebang, blank lines and comments may come before it. It may carry a name, <code>#module shapes</code>, but the name has to be the file name without <code>.ymm</code>, because importers use the file name. A name that says something else is the checker error <code>S0061 module-name</code>:</p>
+<pre><code class="language-ymm">#module wrong
+define function f(): { return 1 }
+</code></pre>
+<pre><code class="language-bash">$ ymm -c modbad.ymm
+</code></pre>
+<pre><code class="language-text">error[S0061 module-name]: the module is named 'wrong' but the file is 'modbad.ymm'
+ --&gt; modbad.ymm:1:1
+  |
+1 | #module wrong
+  | ^
+  = help: importers use the file name: write `#module modbad` or just `#module`
+
+error: could not compile modbad.ymm (1 error)
+</code></pre>
+<p>Written twice or malformed, the line is <code>S0059 module-pragma</code>. A <code>main</code> in a module is <code>S0060 module-main</code>, and the linter does not warn about a missing <code>main</code> in a module.</p>
+<p><strong>A module is imported, never run.</strong> The next file is the module used in this section. It has the section tags <code>#public:</code> and <code>#private:</code> at the top level, the same spelling that classes use. With no tag everything is public, as in every file written before this feature. The first tag starts a section that lasts to the next one:</p>
+<pre><code class="language-ymm">#module shapes
+
+#public:
+define function area(const r: float) -&gt; float: {
+   return square(r) * 3.14159
+}
+
+let const SIDES: int = 4
+
+#private:
+define function square(const x: float) -&gt; float: {
+   return x * x
+}
+
+let calls: int = 0
+</code></pre>
+<p>Running it, building it with <code>-t</code>, or running its compiled <code>.ymc</code>, is refused with <code>E0074 ModuleError</code>:</p>
+<pre><code class="language-bash">$ ymm shapes.ymm
+</code></pre>
+<pre><code class="language-text">error[E0074 ModuleError]: this file is a module ('#module'): it cannot be run as a program
+ --&gt; shapes.ymm:1:1
+  |
+1 | #module shapes
+  | ^
+  = help: import it from a program: `import "shapes.ymm"`, then run or build that program
+
+error: could not compile shapes.ymm (1 error)
+</code></pre>
+<p><code>ymm -c</code>, <code>ymm -c -h</code>, <code>--dump-types</code> and <code>ymm fix</code> still work on a module on its own, which is how it is checked and compiled. The compiled file carries a “module” flag, so running <code>shapes.ymc</code> is refused as well.</p>
+<p><strong>A private name is not visible to importers.</strong> A program that calls the public function, lists the module’s names and then reaches for the private one sees this:</p>
+<pre><code class="language-ymm">import "shapes.ymm"
+
+define function main(): {
+   println(shapes.area(2.0))
+   println(shapes.keys())
+   try: {
+      println(shapes.square(2.0))
+   } catch ModuleError as e do: {
+      println("caught")
+      println(e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">12.56636
+["area", "SIDES"]
+caught
+'square' is private in the module 'shapes.ymm'
+</code></pre>
+<p><code>shapes.keys()</code> lists public names only. The call to <code>shapes.square</code> raised a <code>ModuleError</code>, which is a child of <code>ImportError</code>, so it can be caught, and which carries the code <code>E0074</code>. Because the module value holds the public names only, <code>shapes["square"]</code> is an ordinary <code>KeyError</code> (checked on this dynamic module). The other ways to reach a private name behave as follows.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Use</th><th>Importer is a dynamic file (module of either kind)</th><th>Importer is a strict file (module of either kind)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>import square from "m.ymm"</code></td><td><code>ModuleError</code> at the import</td><td><code>S0062 private-name</code> at the import</td></tr>
+<tr><td><code>m.square(...)</code>, <code>m.secret</code></td><td><code>ModuleError</code> at the access, catchable</td><td><code>S0062</code> at the access</td></tr>
+<tr><td><code>import * from "m.ymm"</code></td><td>the name is skipped; a later use is an ordinary <code>NameError</code></td><td>the name is skipped; a later use is <code>S0018</code></td></tr>
+<tr><td><code>m.keys()</code></td><td>public names only</td><td>public names only</td></tr>
+</tbody>
+</table>
+</div>
+<p>The compile-time check <code>S0062</code> is made for a strict importer whether the module is a strict file or a dynamic one: the checker reads the <code>#private:</code> names of the dynamic module too (before Fixes 15 it looked only at strict modules, and a strict importer of a dynamic module found out at run time). The module <code>shapes.ymm</code> above is a dynamic file; the two strict importers below are refused before they run. A dynamic importer gets the run-time <code>ModuleError</code> whatever the module is (checked with the strict <code>sshapes.ymm</code>). Here are the named import, and the star import, of the module above:</p>
+<pre><code class="language-ymm">import square from "shapes.ymm"
+
+define function main(): {
+   println(square(3.0))
+}
+</code></pre>
+<pre><code class="language-text">error[E0074 ModuleError]: 'square' is private in the module 'shapes.ymm'
+ --&gt; use_private.ymm:1
+  |
+1 | import square from "shapes.ymm"
+  | ^^^^^^
+  = note: ModuleError (code -3200400): a `#module` file was run as a program, or a `#private:` name of a module was used
+  = help: a name under `#private:` is for the module's own code; import a public name, or move 'square' above `#private:` in the module
+
+Program crashed: error code -3200400, process exit status 1
+</code></pre>
+<pre><code class="language-ymm">import * from "shapes.ymm"
+
+define function main(): {
+   println(area(1.0))
+   println(square(3.0))
+}
+</code></pre>
+<pre><code class="language-text">3.14159
+error[E0013 NameError]: Undefined variable 'square'
+ --&gt; use_star.ymm:5:12  in main()
+  |
+5 |    println(square(3.0))
+  |            ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let square = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The star import took <code>area</code> and left <code>square</code> behind. It never complains about what it leaves out, since it never named it; the use of the name is the error. For the compile-time check, the module <code>sshapes.ymm</code> is <code>shapes.ymm</code> with <code>#mode=strict</code> added and the name <code>sshapes</code>, and the importers are strict files:</p>
+<pre><code class="language-ymm">#mode=strict
+import "sshapes.ymm"
+
+define function main() -&gt; None: {
+   println(sshapes.square(2.0))
+}
+</code></pre>
+<pre><code class="language-text">error[S0062 private-name]: 'square' is private in the module "sshapes.ymm"
+ --&gt; strict_private.ymm:5:20
+  |
+5 |    println(sshapes.square(2.0))
+  |                    ^^^^^^ private
+  = help: a name under `#private:` is for the module's own code: use a public name, or move 'square' above `#private:` in the module
+
+error: could not compile strict_private.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+import square from "sshapes.ymm"
+define function main() -&gt; None: { println(square(2.0)) }
+</code></pre>
+<pre><code class="language-text">error[S0062 private-name]: 'square' is private in the module "sshapes.ymm"
+ --&gt; strict_private_import.ymm:2:8
+  |
+2 | import square from "sshapes.ymm"
+  |        ^^^^^^ private
+  = help: a name under `#private:` is for the module's own code: use a public name, or move 'square' above `#private:` in the module
+
+error: could not compile strict_private_import.ymm (1 error)
+</code></pre>
+<p>The same two importers against the dynamic <code>shapes.ymm</code> (files <code>strict_private_dyn.ymm</code>, a namespace import and <code>shapes.square(2.0)</code>, and <code>strict_private_dyn_import.ymm</code>, <code>import square from "shapes.ymm"</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+import "shapes.ymm"
+
+define function main() -&gt; None: {
+   println(shapes.area(1.0))
+   println(shapes.square(2.0))
+}
+</code></pre>
+<pre><code class="language-text">error[S0062 private-name]: 'square' is private in the module "shapes.ymm"
+ --&gt; strict_private_dyn.ymm:6:19
+  |
+6 |    println(shapes.square(2.0))
+  |                   ^^^^^^ private
+  = help: a name under `#private:` is for the module's own code: use a public name, or move 'square' above `#private:` in the module
+
+error: could not compile strict_private_dyn.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+import square from "shapes.ymm"
+define function main() -&gt; None: { println(square(2.0)) }
+</code></pre>
+<pre><code class="language-text">error[S0062 private-name]: 'square' is private in the module "shapes.ymm"
+ --&gt; strict_private_dyn_import.ymm:2:8
+  |
+2 | import square from "shapes.ymm"
+  |        ^^^^^^ private
+  = help: a name under `#private:` is for the module's own code: use a public name, or move 'square' above `#private:` in the module
+
+error: could not compile strict_private_dyn_import.ymm (1 error)
+</code></pre>
+<p><strong>The module’s own code still uses its private names.</strong> A function that the importer calls runs in the module’s scope, so <code>area</code> calls <code>square</code> (the first program of this section printed <code>12.56636</code>). The rule has one consequence for generic code, because a generic function or class of the module is instantiated in the importing file: the instance may call the module’s private helper functions, generics and classes, but the importing program’s own code may not name them. The module <code>gstack.ymm</code> has a public generic class <code>Stack[T]</code>, a public generic function <code>labelled[T]</code> and a <code>#private:</code> class <code>Label</code> that <code>labelled</code> uses:</p>
+<pre><code class="language-ymm">#mode=strict
+#module gstack
+
+#public:
+define class Stack[T]: {
+   #public:
+      define function __construct__() -&gt; None: {
+         let self.items: list[T] = []
+      }
+      define function push(const x: T) -&gt; None: {
+         self.items.append(x)
+      }
+      define function pop() -&gt; T: {
+         return self.items.pop()
+      }
+      define function size() -&gt; int: {
+         return length(self.items)
+      }
+   #private:
+   #protected:
+}
+
+define function labelled[T](const x: T) -&gt; str: {
+   let const tag := Label("item")
+   return tag.text + ": " + string(x)
+}
+
+#private:
+define class Label: {
+   #public:
+      define function __construct__(const t: str) -&gt; None: {
+         let self.text: str = t
+      }
+   #private:
+   #protected:
+}
+</code></pre>
+<p>The importer uses <code>labelled</code> and <code>gstack.Stack[int]</code> (Section 4.5.18 covers the generic syntax), and cannot name <code>Label</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+import "gstack.ymm"
+
+define function fill(@s: gstack.Stack[int]) -&gt; None: {
+   s.push(1)
+   s.push(2)
+}
+
+define function main() -&gt; None: {
+   let s: gstack.Stack[int] = gstack.Stack()
+   fill(s)
+   let t := gstack.Stack[str]()
+   t.push("a")
+   println(s.pop(), s.size(), t.pop())
+   println(gstack.labelled(7))
+   println(gstack.labelled[str]("x"))
+}
+</code></pre>
+<pre><code class="language-text">2 1 a
+item: 7
+item: x
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+import "gstack.ymm"
+define function main() -&gt; None: {
+   let const l := Label("x")
+   println(l.text)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'Label' is not defined
+ --&gt; use_label.ymm:4:19
+  |
+4 |    let const l := Label("x")
+  |                   ^^^^^ not found in this scope
+  = help: define it with `let Label = ...` before this line
+
+error[S0018 unknown-name]: 'Label' is not defined
+ --&gt; use_label.ymm:4:19
+  |
+4 |    let const l := Label("x")
+  |                   ^^^^^ not declared
+  = help: declare the function first
+
+error: could not compile use_label.ymm (1 error, 1 warning)
+</code></pre>
+<p>The namespace form does not put the bare class name in scope. Writing <code>Stack[int]()</code> instead of <code>gstack.Stack[int]()</code> is an error that names the way in (since generics version 5.1; the name used to slip through in a strict file):</p>
+<pre><code class="language-ymm">#mode=strict
+import "gstack.ymm"
+define function main() -&gt; None: {
+   let s := Stack[int]()
+   s.push(1)
+   println(s.pop())
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'Stack' is not defined
+ --&gt; use_bare_stack.ymm:4:13
+  |
+4 |    let s := Stack[int]()
+  |             ^^^^^ not found in this scope
+  = help: define it with `let Stack = ...` before this line
+
+error[S0018 unknown-name]: 'Stack' is in the namespace 'gstack': write gstack.Stack
+ --&gt; use_bare_stack.ymm:4:13
+  |
+4 |    let s := Stack[int]()
+  |             ^^^^^ not declared
+  = help: the module was imported as `import "gstack.ymm"`, so its names are reached through `gstack`: `gstack.Stack`, or import the name itself: `import Stack from "gstack.ymm"`
+
+error: could not compile use_bare_stack.ymm (1 error, 1 warning)
+</code></pre>
+<p><code>import Stack from "gstack.ymm"</code> brings the bare name in, as <code>import *</code> does.</p>
+<p>Reflection on the importer’s side shows public names only: the module value is a dictionary of its public names. Inside the module, <code>__function_names__</code> and the like are the module’s own and list everything.</p>
+<p>A top-level <code>#public:</code> or <code>#private:</code> in a plain file, one that has no <code>#module</code> line, is a syntax error that tells you to add <code>#module</code>, because one mode is clearer than sections that mean something in some files only. <code>#protected:</code> has no meaning at the top level and is a syntax error as well:</p>
+<pre><code class="language-ymm">import "plain_sec.ymm"
+define function main(): { println(plain_sec.f()) }
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: '#public:' sections need a '#module' file
+ --&gt; plain_sec.ymm:1:1
+  |
+1 | #public:
+  | ^
+  = note: SyntaxError (code -2000100): the program breaks a grammar rule
+  = help: add `#module` at the top of the file (before any code) to make it a module with a public and a private part; a plain file has no access sections
+
+Program crashed: error code -2000100, process exit status 1
+</code></pre>
+<p>The tools know about modules too. <code>ymm strictify</code> keeps a <code>#module</code> first line first, and converts a module without the probing run, since a module cannot run (section 15.4.8). The binding files that <code>y-ffi-gen</code> writes begin with <code>#mode=strict</code>, <code>#module</code> and <code>#public:</code>, since a binding file is imported and never run.</p>
+<p>The new error codes are <code>E0074 ModuleError</code> and <code>S0059</code> to <code>S0062</code> (the table in section 13.6.2 and Appendix C).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 13-5. Write a module <code>strings.ymm</code> with a function <code>shout(s)</code> that returns <code>s.upper() + "!"</code> and a function <code>whisper(s)</code> that returns <code>s.lower() + "..."</code>. Import it in all four ways (dictionary, named, star, and named with a list of two names), calling both functions each time.</p>
 <p>Exercise 13-6. Write a module whose function uses <code>Math.Sqrt</code> and imports <code>Math</code> itself. Import the function by name into a program that does not import <code>Math</code>, and check that it works. Then change the module so that it does not import <code>Math</code>, and read the error.</p>
@@ -827,7 +1163,7 @@ over the limit 5
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

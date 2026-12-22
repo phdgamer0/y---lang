@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -187,6 +187,7 @@ import Exit, Args from System       # the names alone
 </thead>
 <tbody>
 <tr><td><code>Exit(code)</code></td><td><code>Exit(int?) -&gt; None</code></td><td>stops the process at once with that status (0 to 255); 0 when no code is given</td><td><code>TypeError</code> for a non-integer (<code>Exit("x")</code>, <code>Exit(1.5)</code>), <code>ValueError</code> outside 0 to 255, <code>TooManyArgumentsError</code></td></tr>
+<tr><td><code>Argv()</code></td><td><code>Argv() -&gt; list[str]</code></td><td>the words after the script, without the script name and without a <code>--</code> right after it (section 14.7.9)</td><td>as <code>Args</code></td></tr>
 <tr><td><code>Args()</code></td><td><code>Args() -&gt; list[str]</code></td><td>the script path as typed, then the user arguments; the <code>ymm</code> binary and its flags are not included</td><td><code>TooManyArgumentsError</code> if given an argument</td></tr>
 <tr><td><code>ProcessId()</code></td><td><code>ProcessId() -&gt; int</code></td><td>the operating system’s process id</td><td>as <code>Args</code></td></tr>
 <tr><td><code>Platform()</code></td><td><code>Platform() -&gt; str</code></td><td><code>"linux"</code>, <code>"macos"</code>, <code>"windows"</code> or <code>"unknown"</code>, fixed when <code>ymm</code> was built</td><td>as <code>Args</code></td></tr>
@@ -196,7 +197,7 @@ import Exit, Args from System       # the names alone
 </tbody>
 </table>
 </div>
-<p>The module has no constants. The three functions without arguments (<code>Platform</code>, <code>ProcessId</code>, <code>Args</code>) raise a <code>TooManyArgumentsError</code> when you pass one, as does every function of the standard modules that takes none (section 14.1.2).</p>
+<p>The module has no constants. The four functions without arguments (<code>Platform</code>, <code>ProcessId</code>, <code>Args</code>, <code>Argv</code>) raise a <code>TooManyArgumentsError</code> when you pass one, as does every function of the standard modules that takes none (section 14.1.2).</p>
 <h3 id="1472-platform-and-process"><a class="header" href="#1472-platform-and-process">14.7.2 Platform and process</a></h3>
 <pre><code class="language-ymm">import System
 
@@ -366,7 +367,7 @@ System.Platform() takes no arguments, got 1
 'System' object has no attribute 'Nope'
 </code></pre>
 <h3 id="1478-strict-mode-and-native-code"><a class="header" href="#1478-strict-mode-and-native-code">14.7.8 Strict mode and native code</a></h3>
-<p>All seven functions have rows, so a <code>#mode=strict</code> file type-checks calls to them:</p>
+<p>All eight functions have rows, so a <code>#mode=strict</code> file type-checks calls to them (and the streams of section 14.7.9 have the types <code>OutStream</code> and <code>InStream</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 import System
 
@@ -382,6 +383,102 @@ define function main() -&gt; None: {
 </code></pre>
 <p>The program printed the platform, the number of arguments and <code>true</code>, then ended with status 2 through <code>System.Exit(2)</code>. Assigning a result to the wrong type is a compile error:</p>
 <pre><code class="language-text">S0017 type-mismatch: cannot initialise 'p': found str, expected int
+</code></pre>
+<h3 id="1479-argv-and-the-standard-streams"><a class="header" href="#1479-argv-and-the-standard-streams">14.7.9 Argv, and the standard streams</a></h3>
+<p><code>System.Argv()</code> (<code>() -&gt; list[str]</code>) returns the words after the script, without the script name and without a <code>--</code> that comes right after the script. It is <code>System.Args()</code> without the part that nearly every program throws away. <code>Args</code> is unchanged.</p>
+<pre><code class="language-ymm">import System
+
+define function main(): {
+   println(System.Args())
+   println(System.Argv())
+}
+</code></pre>
+<pre><code class="language-text">["system_argv.ymm"]
+[]
+</code></pre>
+<p>The first call has no arguments. These two have them:</p>
+<pre><code class="language-text">$ ymm system_argv.ymm -- p q
+["system_argv.ymm", "--", "p", "q"]
+["p", "q"]
+</code></pre>
+<pre><code class="language-text">$ ymm system_argv.ymm p q
+["system_argv.ymm", "p", "q"]
+["p", "q"]
+</code></pre>
+<p><code>import System</code> also gives three objects for the standard streams. They are used like a file handle, with methods:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Object</th><th>Strict type</th><th>Methods</th></tr>
+</thead>
+<tbody>
+<tr><td><code>System.stdout</code>, <code>System.stderr</code></td><td><code>OutStream</code></td><td><code>write(text)</code>, <code>write_line(text)</code>, <code>flush()</code></td></tr>
+<tr><td><code>System.stdin</code></td><td><code>InStream</code></td><td><code>read_line() -&gt; str</code>, <code>read() -&gt; str</code>, <code>lines() -&gt; list[str]</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>write_line()</code> with no text ends a line. In a plain file <code>write</code> takes any value and shows it as <code>print</code> does; in a strict file it takes a <code>str</code>. <code>print</code>, <code>println</code> and <code>System.stdout.write</code> use the same stream, so the order of the output is the order of the calls, and a write to <code>stderr</code> first flushes what is waiting in <code>stdout</code>, so a terminal (or <code>2&gt;&amp;1</code>) shows the lines in program order. Each call is one write: <code>write_line("a")</code> writes <code>a\n</code> at once, never as two pieces. <code>stdin</code> shares its buffer with <code>input()</code>, so <code>input()</code> and <code>System.stdin.read_line()</code> take lines in turn. <code>read_line()</code> raises <code>EOFError</code> at the end of the input exactly like <code>input()</code>, <code>lines()</code> returns what is left (an empty list at the end), and <code>read()</code> returns the rest as one string (<code>""</code> at the end). In a program with tasks (Chapter 17) a read waits without blocking the other tasks. The streams have no <code>close</code>, no <code>seek</code> and no redirection of <code>print</code>.</p>
+<pre><code class="language-ymm">import System
+
+define function main(): {
+   System.stdout.write("no newline, ")
+   System.stdout.write_line("then a line")
+   System.stdout.write_line()
+   println("println goes to the same stream")
+   System.stderr.write_line("this line goes to stderr")
+   System.stdout.flush()
+   let const first = System.stdin.read_line()
+   println("first:", first)
+   let const rest = System.stdin.lines()
+   println("rest:", rest)
+   try: { System.stdin.read_line() } catch EOFError as e do: { println("EOFError:", e.message) }
+   println(System.stdin.read() === "")
+}
+</code></pre>
+<pre><code class="language-text">no newline, then a line
+
+println goes to the same stream
+this line goes to stderr
+error[E0047 EOFError]: input ended: no more lines to read
+  --&gt; std_streams.ymm:10:34  in main()
+   |
+10 |    let const first = System.stdin.read_line()
+   |                                  ^
+   = note: EOFError (code -3300300): input ended early
+
+Program crashed: error code -3300300, process exit status 1
+</code></pre>
+<p>The program above was run with its standard input empty, which makes <code>read_line()</code> raise at once; the next run feeds it three lines:</p>
+<pre><code class="language-text">$ printf 'alpha\nbeta\ngamma\n' | ymm std_streams.ymm
+no newline, then a line
+
+println goes to the same stream
+this line goes to stderr
+first: alpha
+rest: ["beta", "gamma"]
+EOFError: input ended: no more lines to read
+true
+</code></pre>
+<p>Strict files type the streams as <code>OutStream</code> and <code>InStream</code>, and a native build runs them (the strict example takes a stream as a parameter):</p>
+<pre><code class="language-ymm">#mode=strict
+import System
+
+define function report(const out: OutStream, const text: str) -&gt; None: {
+   out.write_line(text)
+}
+
+define function main() -&gt; None: {
+   report(System.stdout, "to stdout")
+   report(System.stderr, "to stderr")
+   let const ins: InStream = System.stdin
+   let const lines: list[str] = ins.lines()
+   println(length(lines))
+}
+</code></pre>
+<pre><code class="language-text">$ printf 'x\ny\n' | ymm std_streams_strict.ymm
+to stdout
+to stderr
+2
 </code></pre>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-17. Write a program that prints <code>"Hello"</code> in each of the seven colors.</p>
@@ -438,7 +535,7 @@ define function main() -&gt; None: {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

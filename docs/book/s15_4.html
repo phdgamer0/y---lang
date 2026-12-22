@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -459,7 +459,7 @@ static __attribute__((hot)) void f_main_0() {
 </code></pre>
 <p>The runtime header <code>ylang/strict_rt.hpp</code> provides the <code>ys::</code> helpers. The addition of two <code>int</code> values is the compiler’s own overflow-checking add (<code>__builtin_add_overflow</code>); only when the result does not fit in 64 bits does the code call a <code>ys::</code> helper, which raises the error or makes a bigint as the declared type allows. Every function carries <code>__attribute__((hot))</code>, which tells the C++ compiler to optimise it for speed. Native code for a strict program is made the same way as for any other, with <code>ymm -t</code>. The text shown here was written by <code>ymm --emit-cpp</code>; the build itself was not run for this book.</p>
 <p><strong>Exercise 15-20.</strong> Write a strict program with a class that has two typed fields and run <code>ymm --emit-cpp</code> on it. Find the <code>struct</code> and its fields in the output.</p>
-<p>The checker also refuses, before the program starts, what the VM would raise while it runs: an instance method called on a class, an override that changes the result type, a member of an unnarrowed <code>object()</code>, a class or function used before its definition, a class defined twice, a protected constructor called from outside, and a write into a copy of a const list. Chapter 4, section 4.5.16 shows each of them with its error code (<code>S0039</code>, <code>S0040</code>, <code>S0041</code>, <code>S0018</code>, <code>S0034</code>, <code>S0021</code>, <code>S0026</code>), section 4.5.17 describes the <code>json</code> type, section 4.5.18 the generics, with constraints, generic methods, constructor inference and <code>import</code>, and their codes <code>S0042</code> to <code>S0047</code> (the native backend builds one class or function for each list of type arguments), section 4.5.19 functions, methods and pairs as values, and section 13.5.1 explains how a strict file uses a C++ library through its signature file and how <code>ymm -t</code> calls it.</p>
+<p>The checker also refuses, before the program starts, what the VM would raise while it runs: an instance method called on a class, an override that changes the result type, a member of an unnarrowed <code>object()</code>, a class or function used before its definition, a class defined twice, a protected constructor called from outside, and a write into a copy of a const list. Chapter 4, section 4.5.16 shows each of them with its error code (<code>S0039</code>, <code>S0040</code>, <code>S0041</code>, <code>S0018</code>, <code>S0034</code>, <code>S0021</code>, <code>S0026</code>), section 4.5.17 describes the <code>json</code> type, section 4.5.18 the generics, with constraints (a type, a class, <code>has</code> operators and <code>#constraint</code> names), generic methods, constructor inference, default type arguments, narrowing, overloads, variance and <code>import</code> (also through the namespace form, <code>m.Stack[int]</code>), and their codes <code>S0042</code> to <code>S0047</code> and <code>S0058</code> (the native backend builds one class or function for each list of type arguments, and the result of a generic that the VM shares comes back as an element cell), and section 13.3.9 the module codes <code>S0059</code> to <code>S0062</code>, section 15.4.9 the native container types <code>stack_array</code>, <code>span</code>, <code>bitset</code> and <code>ordered_map</code> with their codes <code>S0063</code> to <code>S0072</code>, section 4.5.19 functions, methods and pairs as values, and section 13.5.1 explains how a strict file uses a C++ library through its signature file and how <code>ymm -t</code> calls it.</p>
 <h3 id="1547-what-the-strict-backend-builds-and-the-options-of--t"><a class="header" href="#1547-what-the-strict-backend-builds-and-the-options-of--t">15.4.7 What the strict backend builds, and the options of <code>-t</code></a></h3>
 <p>The strict backend has grown past plain functions, lists and simple classes. These now build natively and behave as on the VM:</p>
 <ul>
@@ -548,7 +548,882 @@ Program crashed: error code -3400200, process exit status 1
 </code></pre>
 <p>The message reads the same way: <code>9223372036854775807</code> has 63 bits and <code>1</code> has 1, the sum needs 65 bits (the largest 64-bit <code>int</code> is 63 magnitude bits plus the sign), and <code>int</code> holds 64. A fixed-width message has the same shape and ends with the width of the type and <code>unsigned</code>, or <code>signed: 7+sign</code> for <code>int8</code> (<code>100 + 100</code> as <code>int8</code> needs 9 bits: 200 takes 8, plus the sign); only the plain <code>int</code> message names the flag.</p>
 <p>With the default the program stops with a <code>TypeError</code>, because the result is a bigint and <code>m</code> is a locked <code>int</code> (Chapter 4), exactly as in the VM. A variable that may hold a bigint keeps working under every setting. <code>--release</code> is separate: it changes fixed-width kinds such as <code>uint8</code>, not plain <code>int</code>.</p>
+<p><strong>Files that cannot be built as programs.</strong> A file that starts with <code>#module</code> is imported by programs and has no <code>main</code>, so <code>ymm -t</code> and <code>ymm --emit-cpp</code> refuse it with <code>E0074 ModuleError</code> (<code>this file is a module ('#module'): it cannot be built as a program</code>); build a program that imports it instead, and the module’s code is compiled into that program (section 13.3.9). The <code>--workers=N</code> flag and the <code>YMM_WORKERS</code> variable choose the number of worker threads of a native program that uses tasks (Chapter 17).</p>
+<p><strong>Comparing a fixed-width integer with <code>===</code>.</strong> <code>===</code> needs both sides to be of the same kind, and a fixed-width integer and a plain literal are not: <code>int64 === 0</code> is <code>false</code>, on the VM and in a native build alike (a design rule, checked with the same output on both). Convert one side so the kinds match: give the literal the fixed-width type (<code>int64(0)</code>), or convert the variable (<code>int(a)</code>). The ordering operators <code>&lt;</code>, <code>&gt;=</code> compare by value and need no conversion:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: int64 = 0
+   println(a === 0)
+   println(a === int64(0))
+   println(int(a) === 0)
+   println(a &lt; 1, a &gt;= 0)
+}
+</code></pre>
+<pre><code class="language-text">false
+true
+true
+true true
+</code></pre>
+<p>The lines are: the plain literal (<code>false</code>), the literal converted (<code>true</code>), the variable converted (<code>true</code>), and the two ordering comparisons. The checker does not warn about <code>int64 === 0</code>; it is the easiest thing to trip over in a file that uses fixed-width types.</p>
 <p><strong>Exercise 15-21.</strong> Build the multiple-inheritance example of section 9.9.5 with <code>ymm --strict-report -t</code> and compare its output with the VM’s.</p>
+<h3 id="1548-converting-a-dynamic-program-ymm-strictify"><a class="header" href="#1548-converting-a-dynamic-program-ymm-strictify">15.4.8 Converting a dynamic program: <code>ymm strictify</code></a></h3>
+<p>A strict file is faster to build natively and has errors found before it runs (Chapter 4), but most programs start dynamic. <code>ymm strictify prog.ymm</code> reads a dynamic program and writes the same program as a <code>#mode=strict</code> file: the pragma, <code>-&gt; T</code> on every function, <code>name: T</code> on every parameter and a type on every <code>let</code>. Comments, layout and names are kept. The tool is a strict y– program itself (<code>tools/strictify/strictify.ymm</code>, about 1700 lines), which <code>ymm</code> finds and runs on the same <code>ymm</code>.</p>
+<p>This dynamic program has no types at all:</p>
+<pre><code class="language-ymm">define function average(values): {
+   let total = 0
+   for const v in values do: {
+      total += v
+   }
+   return total / length(values)
+}
+
+define function main(): {
+   let nums = [3, 5, 10]
+   let name = "scores"
+   println(name, average(nums))
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm strictify sf_dyn.ymm
+</code></pre>
+<pre><code class="language-text">strictify: sf_dyn.ymm: converted
+#mode=strict
+define function average(const values: list[int]) -&gt; float: {
+   let total := 0
+   for const v in values do: {
+      total += v
+   }
+   return total / length(values)
+}
+
+define function main() -&gt; None: {
+   let nums := [3, 5, 10]
+   let const name := "scores"
+   println(name, average(nums))
+}
+</code></pre>
+<p>The first line is the status line on standard error; the program itself goes to standard output. The tool found <code>list[int]</code> for <code>values</code> and <code>float</code> for the result by running the program, see below. It also made <code>values</code> <code>const</code>, because the function only reads it (the linter’s <code>W0044</code> rule, which since this version also counts a parameter that is only walked by <code>for const</code>). A local that is only read comes out as <code>let const</code> too. Here <code>name</code> is written once and never changed, so the tool turned <code>let name := "scores"</code> into <code>let const name := "scores"</code> (the older output had <code>let name :=</code> and the converted file still drew the linter warning <code>W0044</code> for it). <code>total</code> is changed by <code>+=</code>, and <code>nums</code> is handed to a function as a collection, so both stay plain <code>let</code>. The tool treats the <code>W0044</code> warning of a local the way it treats that of a parameter: it inserts <code>const</code> after <code>let</code>, then checks that the new text has no checker error, no <code>W0044</code> left and the same output. Running the dynamic <code>sf_dyn.ymm</code> itself prints the warning, <code>warning[W0044 never-changed]: 'name' is never changed</code> with the suggestion <code>let const name</code>, before its normal output; the converted file prints none.</p>
+<p>Where the run saw two different types the result is a union, as for this function, which returns an <code>int</code> and a <code>str</code>:</p>
+<pre><code class="language-ymm">define function pick(x): {
+   if x: {
+      return 1
+   }
+   return "none"
+}
+
+define function main(): {
+   println(pick(1), pick(0))
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm strictify sf_bad.ymm
+</code></pre>
+<pre><code class="language-text">#mode=strict
+define function pick(const x: int) -&gt; int | str: {
+   if x: {
+      return 1
+   }
+   return "none"
+}
+
+define function main() -&gt; None: {
+   println(pick(1), pick(0))
+}
+strictify: sf_bad.ymm: converted
+</code></pre>
+<p>Notice <code>const x</code>. A parameter that the function never changes comes out <code>const</code> (the lint <code>W0044</code>, section 12.4), so the converted file has none of those warnings. The tool applies the <code>const</code> only when the new text still passes the checker, prints what the original printed, and has no <code>W0044</code> left; <code>--no-verify</code> skips that check. A parameter that the function does change (<code>n += 1</code>) stays plain. This program has one of each:</p>
+<pre><code class="language-ymm">define function scale(x, k): {
+   let r = x * k
+   return r
+}
+
+define function bump(n): {
+   n += 1
+   return n
+}
+
+define function main(): {
+   println(scale(4, 3), bump(1))
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm strictify sf_const.ymm
+</code></pre>
+<pre><code class="language-text">#mode=strict
+define function scale(const x: int, const k: int) -&gt; int: {
+   let r := x * k
+   return r
+}
+
+define function bump(n: int) -&gt; int: {
+   n += 1
+   return n
+}
+
+define function main() -&gt; None: {
+   println(scale(4, 3), bump(1))
+}
+strictify: sf_const.ymm: converted
+</code></pre>
+<p><strong>Options.</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Command</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ymm strictify prog.ymm</code></td><td>print the strict program on standard output</td></tr>
+<tr><td><code>ymm strictify prog.ymm -o strict.ymm</code></td><td>write it to a file</td></tr>
+<tr><td><code>ymm strictify --in-place a.ymm b.ymm</code></td><td>replace the files; the old text stays as <code>a.ymm.bak</code></td></tr>
+<tr><td><code>ymm strictify --check prog.ymm</code></td><td>convert in memory, write nothing, report in the exit status</td></tr>
+<tr><td><code>--no-run</code></td><td>do not run the program: use the text and the checker only (fewer types are found)</td></tr>
+<tr><td><code>--no-verify</code></td><td>skip the behaviour check (below)</td></tr>
+<tr><td><code>--keep-lines</code></td><td>put the pragma on line 1 in place of a blank or comment line, so no line number moves</td></tr>
+<tr><td><code>--timeout N</code></td><td>seconds the program may run while it is probed (30)</td></tr>
+<tr><td><code>--ymm PATH</code></td><td>the <code>ymm</code> to run</td></tr>
+<tr><td><code>--quiet</code></td><td>no summary on standard error</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Global flags.</strong> The flags of <code>ymm</code> itself may stand before <code>strictify</code>, and they now reach the tool: <code>ymm --quiet strictify prog.ymm</code> prints no status line, the same as <code>ymm strictify --quiet prog.ymm</code> (both were run with standard error sent to a file: 0 bytes). An unknown flag before the command word is the tool’s usage error (<code>strictify: unknown option --bogus</code>, exit status 2). In the same way <code>ymm fix</code> takes <code>--dry-run</code> before or after the command word, and ignores <code>--quiet</code>; <code>ymm explain</code> has no use for flags and drops them. Older builds dropped the flags before <code>strictify</code>, so only the second form worked.</p>
+<p><strong>A top-level call of <code>main()</code>.</strong> A program that ends with a line <code>main()</code> is an error in a dynamic and in a strict file, because the runner calls <code>main</code> by itself. The message now says so. Here is the dynamic file <code>sf_main.ymm</code>: the last line is the call.</p>
+<pre><code class="language-ymm">define function twice(x): {
+   return x * 2
+}
+
+define function main(): {
+   println(twice(21))
+}
+
+main()
+</code></pre>
+<pre><code class="language-text">$ ymm sf_main.ymm
+error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main() (`main` is called by itself when the program starts: remove this call)
+ --&gt; sf_main.ymm:9:1
+  |
+9 | main()
+  | ^^^^ found 'main'
+
+error: could not compile sf_main.ymm (1 error)
+</code></pre>
+<p><code>ymm strictify sf_main.ymm</code> converts the file anyway: it blanks that line (the line stays, empty, so no line number moves) and the result runs:</p>
+<pre><code class="language-text">$ ymm strictify sf_main.ymm
+strictify: sf_main.ymm: converted
+$ ymm sf_main_strict.ymm
+42
+</code></pre>
+<p>(Run without <code>--quiet</code>, the second command also prints the closing line of the run. There is no <code>W0044</code> warning for <code>x</code> any more: <code>strictify</code> wrote <code>const x</code> in the parameter list.)</p>
+<p>The exit status is 0 when every file converted and passes <code>ymm -c</code>, 1 when a file still fails the checker or the behaviour check found a difference, and 2 for a usage error. Run on the first example, <code>--check</code> prints only the status line, and <code>-o</code> writes a file that prints what the dynamic file printed:</p>
+<pre><code class="language-bash">$ ymm strictify --check sf_dyn.ymm
+$ ymm strictify sf_dyn.ymm -o sf_strict_let_const.ymm
+$ ymm sf_strict_let_const.ymm
+$ ymm sf_dyn.ymm
+</code></pre>
+<pre><code class="language-text">strictify: sf_dyn.ymm: converted
+strictify: sf_dyn.ymm: converted
+scores 6.0
+scores 6.0
+</code></pre>
+<p><strong>How it learns the types.</strong> The text of a dynamic program does not hold them, so <code>strictify</code> asks the program. It writes a copy in which every parameter, every <code>return</code>, every <code>let</code>, every <code>.append(x)</code> and <code>.add(x)</code> and every assignment reports the type of the value it saw, and runs that copy on the VM from the program’s own folder, with empty standard input. The values seen are merged: <code>int</code> and <code>None</code> become <code>int | None</code>, <code>int</code> and <code>float</code> become <code>int | float</code>, two classes become their nearest common base class. Then it runs the strict checker on the result and repairs what is left: a parameter or result that the run never reached gets a candidate type that removes the error without adding one, a variable that holds <code>None</code> first gets <code>T | None</code>, and a variable assigned a wider type than declared is widened. What no candidate fixes stays red and is marked with a comment above the line, for example <code>~ strictify: review: S0033 not-callable: 'f' is a int, not a function</code>, and a type that is a guess carries <code>~ strictify: review: guessed ...</code>. By default the original and the result both run with empty standard input and their output is compared; a difference is marked and gives exit status 1.</p>
+<p><strong>What it cannot do.</strong> It only knows what the run showed, so run it on programs and inputs that reach every function; a program that reads standard input sees an empty one. A library file (no <code>main</code>) is not run, so its functions are typed from the text and the checker alone, and a module with <code>#module</code> on its first line keeps that line first, with <code>#mode=strict</code> on a line of its own after it. Function-typed parameters, <code>*args</code> and <code>**kwargs</code>, dictionaries that start empty and are filled by <code>d[k] = v</code>, and programs that import a dynamic module the converted file cannot import are left to review marks. It never changes what a program does: when the strict checker refuses a program that is dynamic on purpose (a deliberate <code>TypeError</code>, a name that changes type), that program stays dynamic.</p>
+<p><code>ymm strictify</code> looks for the tool in this order: the environment variable <code>YMM_STRICTIFY</code>, a native <code>ymm-strictify</code> next to <code>ymm</code>, <code>../share/ymm/tools/strictify/strictify.ymm</code> relative to <code>ymm</code>, <code>strictify.ymm</code> next to <code>ymm</code>, and the <code>tools/strictify/strictify.ymm</code> of the source tree. You can also run it directly with <code>ymm tools/strictify/strictify.ymm -- prog.ymm</code>. Built with <code>ymm -t tools/strictify/strictify.ymm -o ymm-strictify</code> and put next to <code>ymm</code>, it takes 0.04 s per small file instead of about a second.</p>
+<h3 id="1549-native-container-types-stack_array-span-bitset-ordered_map"><a class="header" href="#1549-native-container-types-stack_array-span-bitset-ordered_map">15.4.9 Native container types: <code>stack_array</code>, <code>span</code>, <code>bitset</code>, <code>ordered_map</code></a></h3>
+<p>A strict file can name four more types that the list, the dictionary and the library classes of Chapter 14 do not give you: a fixed-size array that lives inline, a view of a list, a fixed set of bits and a map that is sorted by key. They exist to make the native build of a strict program fast and small, and they are <strong>strict mode only</strong>: there is no <code>import</code> for them (the fixed-width types of 15.4.7 have none either), the four names are type names in a strict file, and a class of the same name hides them. In a dynamic file the parser refuses them and names the way out:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a: stack_array[int, 3] = [1, 2, 3]
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: 'stack_array' is a native container type: it needs a '#mode=strict' file
+ --&gt; nat_dynamic.ymm:2:11
+  |
+2 |    let a: stack_array[int, 3] = [1, 2, 3]
+  |           ^^^^^^^^^^^
+  = help: put `#mode=strict` on the first line, or use list / dict / Collections.FixedArray / Collections.BitSet / Collections.OrderedMap in a dynamic file
+
+error: could not compile nat_dynamic.ymm (1 error)
+</code></pre>
+<p>The dynamic-mode answer is the library classes <code>Collections.FixedArray</code>, <code>BitSet</code> and <code>OrderedMap</code> (section 14.19; a <code>span</code> has no dynamic twin, a <code>list</code> is passed by reference there anyway).</p>
+<p>All four types are <strong>values, as far as the program can tell</strong>: assigning one, passing it without <code>@</code>, or returning it makes a copy, as it does for a list. A native type is built from the list or the dictionary on the VM, so the VM and the native program print the same text, raise the same errors and give the same results; section 15.4.9.6 says how.</p>
+<h4 id="15491-stack_arrayt-n"><a class="header" href="#15491-stack_arrayt-n">15.4.9.1 <code>stack_array[T, N]</code></a></h4>
+<p>A <code>stack_array[T, N]</code> has exactly <code>N</code> elements, stored inline in the variable (a <code>std::array</code> in the generated C++, no heap block). <code>N</code> is part of the type: <code>stack_array[int, 3]</code> and <code>stack_array[int, 4]</code> are different types. This program uses most of it:</p>
+<pre><code class="language-ymm">#mode=strict
+let const N: int = 4
+
+define function total(const a: stack_array[int, 4]) -&gt; int: {
+   let s: int = 0
+   for const x in a do: { s += x }
+   return s
+}
+
+define function poke(@a: stack_array[int, 4], const i: int) -&gt; None: { a[i] = 1 }
+
+define function main() -&gt; None: {
+   let a: stack_array[int, 4] = [1, 2, 3, 4]
+   let b: stack_array[float, N] = [0.5] * N
+   a[0] = 9
+   a[-1] *= 2
+   let c: stack_array[int, 4] = a
+   c[1] = 100
+   println(a, b, length(a), total(a), a === c)
+   println(c, c.to_list(), typeof(a))
+   a.reverse()
+   a.swap(0, 1)
+   println(a)
+   a.sort()
+   println(a)
+   b.fill(2.5)
+   println(b)
+   try: { poke(a, 4) } catch IndexError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[9, 2, 3, 8] [0.5, 0.5, 0.5, 0.5] 4 22 false
+[9, 100, 3, 8] [9, 100, 3, 8] stack_array
+[3, 8, 2, 9]
+[2, 3, 8, 9]
+[2.5, 2.5, 2.5, 2.5]
+List assignment index out of range
+</code></pre>
+<p><code>[1, 2, 3, 4]</code> with exactly four elements, and <code>[0.5] * N</code> with the constant count, are the two literals. Indexing works as for a list, with a negative index counting from the end (<code>a[-1] *= 2</code> doubled the last element), and <code>let c: stack_array[int, 4] = a</code> made a copy, so <code>c[1] = 100</code> left <code>a</code> alone (the first <code>println</code> ends with <code>a === c</code>, which is <code>false</code>). <code>typeof(a)</code> says <code>stack_array</code>, on the VM as well as in the native program. <code>poke(a, 4)</code> in the last line raised the ordinary <code>IndexError</code> of a list; an index that is a constant outside the array is caught earlier, as the error table below shows.</p>
+<p>The rules, one by one:</p>
+<ul>
+<li><strong>Size.</strong> An integer literal, or a <code>let const</code> name of the file or the function, combined with <code>+ - * // %</code> and parentheses, at least 1. A parameter, a variable that changes or <code>length(xs)</code> is not a constant (<code>S0063</code>). A local variable or parameter may hold at most 65,536 bytes, a global or a field at most 16 MiB (<code>S0067</code>).</li>
+<li><strong>Elements.</strong> <code>int</code>, <code>float</code>, <code>bool</code> and the fixed-width types (<code>int8</code> to <code>uint64</code>, <code>float32</code>, <code>float64</code>). A string, an object or a collection is <code>S0064</code>. Another <code>stack_array</code> is an element too: that is a matrix, see below.</li>
+<li><strong>Methods.</strong> <code>fill(v)</code>, <code>reverse()</code>, <code>sort()</code>, <code>swap(i, j)</code>, <code>to_list()</code> (a copy as a <code>list[T]</code>) and <code>copy()</code>. <code>fill</code> works for every element type, integer and fixed-width arrays too (<code>a.fill(7)</code> on a <code>stack_array[int, 4]</code>). Every other method, and <code>+</code>, <code>*</code> and slices, would change the length and are <code>S0066</code>.</li>
+<li><strong>Operations.</strong> <code>length(a)</code> (the constant <code>N</code>), <code>for x in a</code>, <code>x is in a</code>, <code>a === b</code>, <code>&lt;</code> and <code>&gt;</code> as for lists, printing and <code>string(a)</code>.</li>
+<li><strong>Not interchangeable with <code>list</code>.</strong> A <code>list[int]</code> does not go where a <code>stack_array[int, 3]</code> is wanted, and the other way round (<code>S0017</code>). The library functions that take a list (<code>sum</code>, <code>sorted</code>, <code>map</code> and so on) refuse an array: write <code>sum(a.to_list())</code>. <code>stack_array[T, N](xs)</code> converts a <code>list[T]</code> of the same element type into a new array (a copy), see below.</li>
+<li><strong>Not in a collection.</strong> A <code>list</code>, <code>set</code>, <code>dict</code> or tuple of them is <code>S0069</code>. The rule that putting a variable into a collection shares it (section 5.3) would need a heap cell per element, which is what the type avoids. Use a class with the fields, or one flat <code>list[T]</code> indexed <code>3 * i + k</code>.</li>
+</ul>
+<p><code>fill</code> and <code>ordered_map.copy()</code> give the same result on the VM and in the native build, for every element type:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let a: stack_array[int, 4] = [1, 2, 3, 4]
+   a.fill(7)
+   let u: stack_array[uint8, 3] = [1, 2, 3]
+   u.fill(200)
+   println(a, u)
+   let m: ordered_map[str, int] = ordered_map[str, int]()
+   m["b"] = 2
+   m["a"] = 1
+   let c: ordered_map[str, int] = m.copy()
+   c["z"] = 26
+   println(m, c)
+}
+</code></pre>
+<pre><code class="language-text">[7, 7, 7, 7] [200, 200, 200]
+OrderedMap({"a": 1, "b": 2}) OrderedMap({"a": 1, "b": 2, "z": 26})
+</code></pre>
+<p>(<code>nat_fill_copy.ymm</code>; older builds did not compile <code>fill</code> on an <code>int</code> array natively, and the VM class <code>OrderedMap</code> had no <code>copy</code>.) The copy is independent: <code>c["z"] = 26</code> did not touch <code>m</code>.</p>
+<h5 id="converting-a-list-stack_arrayt-nlist"><a class="header" href="#converting-a-list-stack_arrayt-nlist">Converting a list: <code>stack_array[T, N](list)</code></a></h5>
+<p>When the length is only known at run time, a list can be turned into an array. The call copies the list, so the array and the list are separate afterwards, and it checks the length: a list of another length is a <code>ValueError</code>, with the same text on the VM and in the native program. A literal of the wrong length stays the compile error <code>S0070</code>; this form is for lengths that the program learns while it runs.</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let xs: list[int] = [1, 2, 3]
+   let a: stack_array[int, 3] = stack_array[int, 3](xs)
+   xs.append(4)
+   a[0] = 10
+   println(a, xs)
+   try: {
+      let const b: stack_array[int, 3] = stack_array[int, 3](xs)
+      println(b)
+   } catch ValueError as e do: { println(e.message) }
+   let short: list[float] = [0.5, 1.5]
+   try: { println(stack_array[float, 3](short)) } catch ValueError as e do: { println("ValueError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[10, 2, 3] [1, 2, 3, 4]
+stack_array[int, 3]: the list has 4 elements, not 3
+ValueError: stack_array[float, 3]: the list has 2 elements, not 3
+</code></pre>
+<p><code>nat_from_list.ymm</code> was run on the VM and built with <code>ymm -t</code> (<code>strict-native: yes</code>): the three lines are the same. The element type of the list must be the array’s (a <code>list[int]</code> for a <code>stack_array[float, 3]</code> is <code>S0017</code>). <code>a[0] = 10</code> changed the array and <code>xs.append(4)</code> the list: neither touched the other.</p>
+<h5 id="matrices-a-stack_array-of-stack_arrays"><a class="header" href="#matrices-a-stack_array-of-stack_arrays">Matrices: a <code>stack_array</code> of <code>stack_array</code>s</a></h5>
+<p>A <code>stack_array[stack_array[float, 3], 3]</code> is a 3 by 3 matrix: one block of memory, no heap cell per row (natively <code>ys::SA&lt;ys::SA&lt;double, 3&gt;, 3&gt;</code>; on the VM a list of lists). Three levels work too. All rows have one size. A matrix is a value like every <code>stack_array</code>, and so are its rows:</p>
+<pre><code class="language-ymm">#mode=strict
+define function trace(const m: stack_array[stack_array[float, 3], 3]) -&gt; float: {
+   let t: float = 0.0
+   for let i = 0 if i &lt; length(m) then i++ do: { t += m[i][i] }
+   return t
+}
+
+define function scale(@m: stack_array[stack_array[float, 3], 3], const k: float) -&gt; None: {
+   for let i = 0 if i &lt; 3 then i++ do: {
+      for let j = 0 if j &lt; 3 then j++ do: { m[i][j] *= k }
+   }
+}
+
+define function main() -&gt; None: {
+   let m: stack_array[stack_array[float, 3], 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+   let z: stack_array[stack_array[float, 3], 3] = [[0.0] * 3] * 3
+   z[0][0] = 7.0
+   println(z)
+   m[0][1] = 0.5
+   m[-1][-1] += 1.0
+   let c: stack_array[stack_array[float, 3], 3] = m
+   c[2][2] = 9.0
+   let row: stack_array[float, 3] = m[1]
+   row[0] = -1.0
+   m[2] = row
+   println(m)
+   println(c)
+   println(trace(m), trace(c), c === m, c !== m)
+   scale(m, 2.0)
+   println(m[0], length(m), length(m[0]), typeof(m), typeof(m[0]))
+   m[1].fill(4.0)
+   for r in m do: {
+      r[0] = 100.0
+      println(r)
+   }
+   println(m)
+}
+</code></pre>
+<pre><code class="language-text">[[7.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+[[1.0, 0.5, 0.0], [0.0, 1.0, 0.0], [-1.0, 1.0, 0.0]]
+[[1.0, 0.5, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 9.0]]
+2.0 11.0 false true
+[2.0, 1.0, 0.0] 3 3 stack_array stack_array
+[100.0, 1.0, 0.0]
+[100.0, 4.0, 4.0]
+[100.0, 2.0, 0.0]
+[[2.0, 1.0, 0.0], [4.0, 4.0, 4.0], [-2.0, 2.0, 0.0]]
+</code></pre>
+<p>The VM and the program built with <code>-t</code> print these lines alike (<code>diff</code> of the two outputs: empty). What the run shows:</p>
+<ul>
+<li><code>m[i][j]</code> reads, stores and takes compound operators (<code>m[-1][-1] += 1.0</code>); a negative index counts from the end, at each level. <code>m[i]</code> is a row: you can read it, copy it into a variable (<code>let row = m[1]</code> is a copy, so <code>row[0] = -1.0</code> left <code>m</code> alone), assign one (<code>m[2] = row</code> copies the row in) and call a <code>stack_array</code> method on it (<code>m[1].fill(4.0)</code>).</li>
+<li><code>[[0.0] * 3] * 3</code> makes three separate rows: <code>z[0][0] = 7.0</code> changed one row only. (A plain <code>list</code> written the same way repeats one list.)</li>
+<li><code>let c = m</code> copies every row; <code>c[2][2] = 9.0</code> did not change <code>m</code>. The same copy is made when a matrix is passed without <code>@</code>, returned, or stored in a field or a global. <code>scale(m, 2.0)</code> took it with <code>@m</code> and changed the caller’s matrix.</li>
+<li><code>for r in m</code> gives the variable <code>r</code> a copy of each row: <code>r[0] = 100.0</code> changed the copy, and the last line shows <code>m</code> unchanged by the loop (apart from <code>m[1].fill</code>).</li>
+<li><code>length(m)</code> is 3 and <code>length(m[0])</code> is 3. <code>===</code> and <code>!==</code> compare the whole matrix (both sides of one type). <code>typeof(m)</code> and <code>typeof(m[0])</code> are <code>stack_array</code>.</li>
+</ul>
+<p>A matrix of three levels (<code>nat_matrix3.ymm</code>) prints <code>8 80 false</code> on both sides: the copy has its own deepest elements. A constant index outside the matrix or outside the row is <code>S0065</code>, found before the run, and the check goes to the level where the index stands:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let m: stack_array[stack_array[int, 3], 2] = [[1, 2, 3], [4, 5, 6]]
+   m[2][0] = 1
+   m[1][3] = 1
+   println(m[0][0])
+}
+</code></pre>
+<pre><code class="language-text">error[S0065 native-index]: the index 2 is outside stack_array[stack_array[int, 3], 2] (0 .. 1): it would always raise IndexError
+ --&gt; nat_bad_matrix_index.ymm:4:6
+  |
+4 |    m[2][0] = 1
+  |      ^ out of range
+
+error[S0065 native-index]: the index 3 is outside stack_array[int, 3] (0 .. 2): it would always raise IndexError
+ --&gt; nat_bad_matrix_index.ymm:5:9
+  |
+5 |    m[1][3] = 1
+  |         ^ out of range
+
+error: could not compile nat_bad_matrix_index.ymm (2 errors)
+</code></pre>
+<p>The size limit counts all levels. A 100 by 100 matrix of floats is 80,000 bytes, more than the 65,536 that a local variable may hold:</p>
+<pre><code class="language-text">error[S0067 native-too-big]: stack_array[stack_array[float, 100], 100] is 80000 bytes: a local variable may hold at most 65536 (a global or a field up to 16 MiB; or use list[T])
+ --&gt; nat_matrix_big.ymm:3:14
+  |
+3 |    let const m: stack_array[stack_array[float, 100], 100] = [[0.0] * 100] * 100
+  |              ^ too big for the stack
+
+error: could not compile nat_matrix_big.ymm (1 error)
+</code></pre>
+<p>As a global (<code>let g: stack_array[stack_array[float, 100], 100] = [[0.0] * 100] * 100</code>, limit 16 MiB) the same matrix works; <code>nat_matrix_global.ymm</code> prints <code>1.5 100 0.0</code> on the VM and in the native program.</p>
+<p>Two things are not built. <code>for @row in m</code> (a reference to each row) works on the VM, which prints <code>[[0, 2], [0, 4]]</code> for <code>nat_matrix_forref.ymm</code>, but the native backend refuses it, so <code>ymm -t</code> stops: <code>error[unsupported]: ... (the strict native backend refuses it: for with a reference variable)</code>. Use an index loop (<code>m[i][0] = 0</code>) instead. And a <code>span</code> cannot view a matrix: <code>span[stack_array[int, 2]]</code> is <code>S0064</code> (<code>nat_matrix_span.ymm</code>: “span holds numbers and bool (int, float, bool, int8 … uint64, float32, float64), not stack_array[int, 2]”). <code>m[i] += row</code> is not built either.</p>
+<h4 id="15492-spant"><a class="header" href="#15492-spant">15.4.9.2 <code>span[T]</code></a></h4>
+<p>A <code>span[T]</code> is a view of a <code>list[T]</code> or a <code>stack_array[T, N]</code>: one function can take either, with no copy. It is <strong>only a parameter type</strong>, always written with the reference mark: <code>@const xs: span[T]</code> for a read-only view, <code>@xs: span[T]</code> when the function may change the elements. The call writes <code>@name</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function total(@const xs: span[int]) -&gt; int: {
+   let s: int = 0
+   for const x in xs do: { s += x }
+   return s
+}
+
+define function scale(@xs: span[float], const k: float) -&gt; None: {
+   for let i = 0 if i &lt; length(xs) then i++ do: { xs[i] *= k }
+}
+
+define function main() -&gt; None: {
+   let items: list[int] = [4, 9, 2, 7]
+   let fixed: stack_array[int, 3] = [1, 2, 3]
+   println(total(@items), total(@fixed))
+   let v: list[float] = [1.0, 2.0, 3.0]
+   scale(@v, 1.5)
+   println(v)
+   let w: stack_array[float, 2] = [10.0, 20.0]
+   scale(@w, 0.5)
+   println(w)
+}
+</code></pre>
+<pre><code class="language-text">22 6
+[1.5, 3.0, 4.5]
+[5.0, 10.0]
+</code></pre>
+<p>A write through the span changed the caller’s list (<code>scale(@v, 1.5)</code>), and the same function took a list and an array. A span cannot change the length of the list under it, because a native span is a pointer and a length into that storage and an <code>append</code> would move it. The checker enforces this in two ways. The span itself has no <code>append</code>, <code>pop</code> and so on:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function grow(@xs: span[int]) -&gt; None: {
+   xs.append(1)
+}
+
+define function main() -&gt; None: {
+   let items: list[int] = [4, 9]
+   grow(@items)
+   println(items)
+}
+</code></pre>
+<pre><code class="language-text">error[S0072 span-resize]: a span cannot change the length of the list it views: it has no 'append'
+ --&gt; nat_span_bad.ymm:4:7
+  |
+4 |    xs.append(1)
+  |       ^^^^^^ fixed length
+
+error: could not compile nat_span_bad.ymm (1 error)
+</code></pre>
+<p>And a function that has a span parameter must not resize any list it did not create, either directly or through the functions it calls (the check follows the call graph of the whole program, costs nothing at run time and is conservative: a call through a function value counts as a resize). Here <code>add_one</code> appends to a list, so <code>fill_first</code> is refused:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function add_one(@ys: list[int]) -&gt; None: {
+   ys.append(1)
+}
+
+define function fill_first(@xs: span[int], @other: list[int]) -&gt; None: {
+   xs[0] = 5
+   add_one(@other)
+}
+
+define function main() -&gt; None: {
+   let a: list[int] = [4, 9]
+   let b: list[int] = [0]
+   fill_first(@a, @b)
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">error[S0072 span-resize]: 'fill_first' has a span parameter, so it must not resize a list it does not own: it calls add_one, which does it (a call of .append() at line 4)
+ --&gt; nat_span_resize.ymm:7:17
+  |
+7 | define function fill_first(@xs: span[int], @other: list[int]) -&gt; None: {
+  |                 ^^^^^^^^^^ span parameter
+  = help: the view points into the list's storage, so the list cannot change length while the call runs; split the function in two (one that takes the span, one that appends)
+
+error: could not compile nat_span_resize.ymm (1 error)
+</code></pre>
+<p>Split the function in two, one that takes the span and one that appends. A span anywhere but a parameter type (a variable, a field, a result, an element type) is <code>S0071</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let items: list[int] = [1, 2]
+   let const s: span[int] = items
+   println(length(s))
+}
+</code></pre>
+<pre><code class="language-text">error[S0071 span-position]: a span[T] is only a parameter type: it is a view that cannot outlive the call
+ --&gt; nat_bad_span_pos.ymm:4:17
+  |
+4 |    let const s: span[int] = items
+  |                 ^^^^ in the type of 's'
+  = help: write it as a parameter: `define function f(@const xs: span[int]) -&gt; int`; a local copy is a list[T] or a stack_array[T, N]
+
+error: could not compile nat_bad_span_pos.ymm (1 error)
+</code></pre>
+<p><strong>Limits.</strong> There is no slice argument. <code>total(@items[1:3])</code> is the compile error <code>S0071</code>, with or without the <code>@</code> (older builds accepted it and failed with a <code>TypeError</code> when the program ran):</p>
+<pre><code class="language-ymm">#mode=strict
+define function total(@const xs: span[int]) -&gt; int: { return length(xs) }
+define function main() -&gt; None: {
+   let items: list[int] = [1, 2, 3, 4]
+   println(total(@items[1:3]))
+}
+</code></pre>
+<pre><code class="language-text">error[S0071 span-position]: a slice cannot be passed as a span: the VM copies a slice, so the callee would not see the caller's list (a view of a slice is not built)
+ --&gt; nat_span_slice.ymm:5:24
+  |
+5 |    println(total(@items[1:3]))
+  |                        ^ slice as a span
+  = help: pass the whole list `@xs`, or give the callee the bounds: `f(@xs, 1, 3)`
+
+error: could not compile nat_span_slice.ymm (1 error)
+</code></pre>
+<p>A slice would have to alias the storage, and the VM copies a slice, so a view of one could not agree on both sides. Pass the whole list and the bounds. There is no <code>s.sub(a, b)</code> either.</p>
+<h4 id="15493-bitsetn"><a class="header" href="#15493-bitsetn">15.4.9.3 <code>bitset[N]</code></a></h4>
+<p>A <code>bitset[N]</code> is <code>N</code> bits, an eighth of a byte each. It is copied on assignment, and <code>bitset[N]()</code> makes a set with every bit clear. The logical operators work bit by bit: <code>&amp;&amp;</code>, <code>||</code>, <code>^^</code>, <code>!!</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> (the same operators as for the library class, section 3.9), and so do their compound forms. <code>bit 0</code> is the rightmost digit of the printed text.</p>
+<pre><code class="language-ymm">#mode=strict
+let const N: int = 16
+
+define function main() -&gt; None: {
+   let a: bitset[N] = bitset[N]()
+   a[3] = true
+   a.set(5)
+   a.flip(5)
+   let b: bitset[N] = a
+   b.flip_all()
+   println(a, b)
+   println(a &amp;&amp; b, a || b, a ^^ b, !!a, a &lt;&lt; 2, a &gt;&gt; 1)
+   println(a.count(), a.any(), a.none(), a.all(), a === b)
+   println(bitset[8].from_uint64(170).to_uint64(), length(a), a[-1])
+}
+</code></pre>
+<pre><code class="language-text">0b0000000000001000 0b1111111111110111
+0b0000000000000000 0b1111111111111111 0b1111111111111111 0b1111111111110111 0b0000000000100000 0b0000000000000100
+1 true false false false
+170 16 false
+</code></pre>
+<p><code>b</code> is a copy of <code>a</code> with every bit flipped; <code>a</code> was not touched. <code>a[-1]</code> is the last bit, <code>length(a)</code> is 16, <code>for bit in a</code> visits bits 0 to 15, <code>bitset[8].from_uint64(170).to_uint64()</code> goes through a <code>uint64</code> (N at most 64, and a value with a bit at or above N is an <code>OverflowError</code>). The methods are <code>set(i)</code>, <code>reset(i)</code>, <code>flip(i)</code>, <code>flip_all()</code>, <code>count()</code>, <code>any()</code>, <code>all()</code>, <code>none()</code> and <code>copy()</code>. <code>from_uint64</code> is a constructor, written <code>bitset[N].from_uint64(x)</code>; called on a variable (<code>b.from_uint64(170)</code>) it is <code>S0066</code>, because it makes a new bitset and does not change <code>b</code> (the VM library class changes its receiver, so the two could not agree):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let b: bitset[8] = bitset[8]()
+   b.from_uint64(170)
+   println(b)
+}
+</code></pre>
+<pre><code class="language-text">error[S0066 native-operation]: from_uint64 builds a new bitset: write `bitset[8].from_uint64(x)`, it is not a method of a variable
+ --&gt; nat_bitset_var.ymm:4:6
+  |
+4 |    b.from_uint64(170)
+  |      ^^^^^^^^^^^ constructor only
+
+error: could not compile nat_bitset_var.ymm (1 error)
+</code></pre>
+<p>The constructor form, <code>let b: bitset[8] = bitset[8].from_uint64(170)</code>, prints <code>0b10101010 170</code> for <code>println(b, b.to_uint64())</code> (<code>nat_bitset_ctor.ymm</code>). A constant index outside <code>-N .. N-1</code> is <code>S0065</code>, any other bad index is <code>IndexError</code>. <code>a &amp;&amp; b</code> between two bitsets of different sizes is <code>S0070</code>; <code>+</code>, <code>*</code>, <code>&lt;</code> and slices are <code>S0066</code>. Bits are the right type for a sieve:</p>
+<pre><code class="language-ymm">#mode=strict
+let const LIMIT: int = 100
+
+define function main() -&gt; None: {
+   let composite: bitset[LIMIT] = bitset[LIMIT]()
+   let primes: list[int] = []
+   for let i = 2 if i &lt; LIMIT then i++ do: {
+      if composite[i]: { skip }
+      primes.append(i)
+      for let j = i * i if j &lt; LIMIT then j += i do: { composite[j] = true }
+   }
+   println(length(primes), primes)
+}
+</code></pre>
+<pre><code class="language-text">25 [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97]
+</code></pre>
+<h4 id="15494-ordered_mapk-v"><a class="header" href="#15494-ordered_mapk-v">15.4.9.4 <code>ordered_map[K, V]</code></a></h4>
+<p>An <code>ordered_map[K, V]</code> keeps its keys sorted (by <code>&lt;</code>), and finds, inserts and removes in O(log n) (a <code>std::map</code> natively). It is copied on assignment. The key is <code>int</code>, <code>float</code> or <code>str</code> (anything else is <code>S0068</code>), the value is <code>int</code>, <code>float</code>, <code>bool</code> or <code>str</code>. A <code>float</code> key that is nan is a <code>ValueError</code> for every operation.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function main() -&gt; None: {
+   let m: ordered_map[str, int] = ordered_map[str, int]()
+   m["pear"] = 3
+   m["apple"] = 5
+   m["fig"] = 1
+   for const k in m do: { println(k, m[k]) }
+   println(m, m.first_key(), m.last_key())
+   println(m.lower_bound("b"), m.upper_bound("pear"), m.range("a", "g"))
+   let c: ordered_map[str, int] = m
+   println(c.remove("fig"), length(c), length(m), "fig" is in m)
+   try: { println(m["plum"]) } catch KeyError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">apple 5
+fig 1
+pear 3
+OrderedMap({"apple": 5, "fig": 1, "pear": 3}) apple pear
+fig None [("apple", 5), ("fig", 1)]
+1 2 3 true
+OrderedMap: key not found: "plum"
+</code></pre>
+<p><code>for k in m</code> walks the keys in order, over a snapshot, so the body may change the map. <code>lower_bound(k)</code> is the first key that is at least <code>k</code>, <code>upper_bound(k)</code> the first key greater than <code>k</code>, and both return <code>K | None</code> (the library class raises a <code>KeyError</code> for no key, the native type answers <code>None</code>). The other methods are <code>get(k, default)</code>, <code>keys()</code>, <code>values()</code>, <code>items()</code> (lists in key order), <code>first_key()</code>, <code>last_key()</code>, <code>range(lo, hi)</code>, <code>pop_first()</code>, <code>pop_last()</code>, <code>remove(k)</code> (returns the value), <code>clear()</code> and <code>copy()</code> (the VM class has it too, since this version). A missing key is <code>KeyError</code>. Three more things work on both sides: <code>m === n</code> and <code>m !== n</code> (the same keys with the same values; both maps of one type), <code>delete m[k]</code> (a missing key is the same <code>KeyError</code> as for <code>remove</code>) and the loop <code>for k, v in m</code>, which walks a snapshot in key order, so the body may change the map. <code>for k, v in m</code> costs one list of pairs for the loop; <code>for k, v, w in m</code> is <code>S0066</code>. Not built: <code>&lt;</code> and the other orders, and slices.</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let m: ordered_map[str, int] = ordered_map[str, int]()
+   m["pear"] = 3
+   m["apple"] = 5
+   m["fig"] = 1
+   let c: ordered_map[str, int] = m.copy()
+   println(m === c, m !== c)
+   c["fig"] = 2
+   println(m === c, m !== c)
+   for k, v in m do: { println(k, "-&gt;", v) }
+   for k, v in m do: { if k === "apple": { delete m["fig"] } }
+   println(m, length(m))
+   try: { delete m["plum"] } catch KeyError as e do: { println(e.message) }
+   delete m["apple"]
+   println(m)
+}
+</code></pre>
+<pre><code class="language-text">true false
+false true
+apple -&gt; 5
+fig -&gt; 1
+pear -&gt; 3
+OrderedMap({"apple": 5, "pear": 3}) 2
+OrderedMap: key not found: "plum"
+OrderedMap({"pear": 3})
+</code></pre>
+<p>Run on the VM and built with <code>-t</code> (<code>strict-native: yes</code>), the file printed the same eight lines. The first loop printed the three entries in key order. The second loop deleted <code>fig</code> when it reached <code>apple</code>, which the snapshot allows, and the map printed after it lacks <code>fig</code>; <code>delete m["plum"]</code> raised the <code>KeyError</code> that <code>remove</code> raises, and the last <code>delete</code> left one entry.</p>
+<p><strong>When not to use it.</strong> A <code>dict</code> keeps insertion order and is a hash table. If you do not need the keys sorted or need no range queries, use the dict: it is 6 to 16 times faster than <code>ordered_map</code> (numbers in 15.4.9.7).</p>
+<h4 id="15495-the-errors-s0063-to-s0072"><a class="header" href="#15495-the-errors-s0063-to-s0072">15.4.9.5 The errors <code>S0063</code> to <code>S0072</code></a></h4>
+<p>Ten checks belong to the four types. Each message below is what the checker printed for the small program named in the last column (the programs are in <code>examples/ch15</code>):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Code</th><th>Name</th><th>When</th><th>Program</th></tr>
+</thead>
+<tbody>
+<tr><td><code>S0063</code></td><td>native-size</td><td>the size of a <code>stack_array</code> or <code>bitset</code> is not a constant integer of at least 1</td><td><code>nat_bad_size.ymm</code></td></tr>
+<tr><td><code>S0064</code></td><td>native-element</td><td>an element, key or value type that the container does not hold (a matrix row is allowed, a span of a matrix is not)</td><td><code>nat_bad_elem.ymm</code></td></tr>
+<tr><td><code>S0065</code></td><td>native-index</td><td>a constant index outside a <code>stack_array</code> or <code>bitset</code></td><td><code>nat_bad_index.ymm</code></td></tr>
+<tr><td><code>S0066</code></td><td>native-operation</td><td>a resize, a slice, a concatenation, a comparison or a method outside the set</td><td><code>nat_bad_oper.ymm</code></td></tr>
+<tr><td><code>S0067</code></td><td>native-too-big</td><td>more than 64 KiB for a local variable, 16 MiB for a global or a field</td><td><code>nat_bad_big.ymm</code></td></tr>
+<tr><td><code>S0068</code></td><td>native-key</td><td>an <code>ordered_map</code> key that is not <code>int</code>, <code>float</code> or <code>str</code></td><td><code>nat_bad_key.ymm</code></td></tr>
+<tr><td><code>S0069</code></td><td>native-collection</td><td>a native container inside a <code>list</code>, <code>set</code>, <code>dict</code> or tuple</td><td><code>nat_bad_coll.ymm</code></td></tr>
+<tr><td><code>S0070</code></td><td>native-size-mismatch</td><td>a literal of the wrong length, or an operator between bitsets of different sizes</td><td><code>nat_bad_len.ymm</code></td></tr>
+<tr><td><code>S0071</code></td><td>span-position</td><td>a <code>span[T]</code> that is not a parameter type, or a slice passed as a span</td><td><code>nat_bad_span_pos.ymm</code></td></tr>
+<tr><td><code>S0072</code></td><td>span-resize</td><td>a function with a span parameter that resizes a list it did not create</td><td><code>nat_span_resize.ymm</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>S0072</code> and <code>S0071</code> were shown above. These are the others, in the order of the table (the <code>W0044</code> warnings are avoided with <code>let const</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: stack_array[int, 0] = [1]
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[S0063 native-size]: the size of stack_array must be a constant integer &gt;= 1 (a literal, or a `let const` name, with + - * // %)
+ --&gt; nat_bad_size.ymm:3:17
+  |
+3 |    let const a: stack_array[int, 0] = [1]
+  |                 ^^^^^^^^^^^ in the type of 'a'
+  = help: C++ needs the size in the type (`std::array&lt;T, N&gt;`): `let const N: int = 4` then `stack_array[int, N]`; for a size known only at run time use `list[T]`
+
+error: could not compile nat_bad_size.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: stack_array[str, 2] = ["a", "b"]
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[S0064 native-element]: stack_array holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64) or another stack_array (a matrix), not str
+ --&gt; nat_bad_elem.ymm:3:17
+  |
+3 |    let const a: stack_array[str, 2] = ["a", "b"]
+  |                 ^^^^^^^^^^^ in the type of 'a'
+  = help: the elements are plain data stored inline; for strings, objects or collections use list[T]
+
+error: could not compile nat_bad_elem.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: stack_array[int, 3] = [1, 2, 3]
+   println(a[3])
+}
+</code></pre>
+<pre><code class="language-text">error[S0065 native-index]: the index 3 is outside stack_array[int, 3] (0 .. 2): it would always raise IndexError
+ --&gt; nat_bad_index.ymm:4:14
+  |
+4 |    println(a[3])
+  |              ^ out of range
+
+error: could not compile nat_bad_index.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let a: stack_array[int, 3] = [1, 2, 3]
+   a.append(4)
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[S0066 native-operation]: a stack_array has a fixed size: it has no 'append'
+ --&gt; nat_bad_oper.ymm:4:6
+  |
+4 |    a.append(4)
+  |      ^^^^^^ fixed size
+  = help: use list[T] for a container that grows, or `a.to_list()` for a copy as a list
+
+error: could not compile nat_bad_oper.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: stack_array[float, 100000] = [0.0] * 100000
+   println(length(a))
+}
+</code></pre>
+<pre><code class="language-text">error[S0067 native-too-big]: stack_array[float, 100000] is 800000 bytes: a local variable may hold at most 65536 (a global or a field up to 16 MiB; or use list[T])
+ --&gt; nat_bad_big.ymm:3:14
+  |
+3 |    let const a: stack_array[float, 100000] = [0.0] * 100000
+  |              ^ too big for the stack
+
+error: could not compile nat_bad_big.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const m: ordered_map[bool, int] = ordered_map[bool, int]()
+   println(length(m))
+}
+</code></pre>
+<pre><code class="language-text">error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not bool
+ --&gt; nat_bad_key.ymm:3:17
+  |
+3 |    let const m: ordered_map[bool, int] = ordered_map[bool, int]()
+  |                 ^^^^^^^^^^^ in the type of 'm'
+  = help: use dict[K, V] for other key types
+
+error[S0068 native-key]: an ordered_map key needs a total order: int, float or str, not bool
+ --&gt; nat_bad_key.ymm:3:42
+  |
+3 |    let const m: ordered_map[bool, int] = ordered_map[bool, int]()
+  |                                          ^^^^^^^^^^^ in the type of this constructor
+  = help: use dict[K, V] for other key types
+
+error: could not compile nat_bad_key.ymm (2 errors)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const xs: list[bitset[8]] = [bitset[8]()]
+   println(length(xs))
+}
+</code></pre>
+<pre><code class="language-text">error[S0069 native-collection]: a bitset[8] cannot be an element of a collection: version 1 keeps stack_array, bitset and ordered_map out of list, set, dict and tuple (the sharing rule would need a heap cell per element)
+ --&gt; nat_bad_coll.ymm:3:4
+  |
+3 |    let const xs: list[bitset[8]] = [bitset[8]()]
+  |    ^^^ in the type of 'xs'
+  = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of plain numbers
+
+error[S0069 native-collection]: a bitset[8] cannot be an element of a list: version 1 keeps stack_array, bitset and ordered_map out of collections (the sharing rule would need a heap cell per element)
+ --&gt; nat_bad_coll.ymm:3:37
+  |
+3 |    let const xs: list[bitset[8]] = [bitset[8]()]
+  |                                     ^^^^^^ bitset[8]
+  = help: use a class with the fields, a flat list[T] indexed 3 * i + k, or a stack_array of a constant size of plain numbers
+
+error: could not compile nat_bad_coll.ymm (2 errors)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: stack_array[int, 3] = [1, 2]
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[S0070 native-size-mismatch]: this list has 2 elements, stack_array[int, 3] holds exactly 3
+ --&gt; nat_bad_len.ymm:3:39
+  |
+3 |    let const a: stack_array[int, 3] = [1, 2]
+  |                                       ^ wrong length
+  = help: a stack_array has a fixed size: write 3 elements, or `[v] * 3`
+
+error: could not compile nat_bad_len.ymm (1 error)
+</code></pre>
+<p>The second error of <code>nat_bad_key.ymm</code> (and of <code>nat_bad_coll.ymm</code>, whose empty list could not be typed) are follow-ups of the first. A mix of list and array is the ordinary <code>S0017</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define function total(const xs: list[int]) -&gt; int: { return length(xs) }
+define function main() -&gt; None: {
+   let a: stack_array[int, 3] = [1, 2, 3]
+   println(total(a))
+}
+</code></pre>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot call 'total': argument 1 ('xs') is stack_array[int, 3] but the parameter is list[int]
+ --&gt; nat_bad_mix.ymm:5:12
+  |
+5 |    println(total(a))
+  |            ^^^^^
+  = help: the definition is total(xs: list[int]) -&gt; int
+
+error: could not compile nat_bad_mix.ymm (1 error)
+</code></pre>
+<p><code>let a: stack_array[int, 3] = xs</code> is <code>S0017</code> too (<code>nat_bad_conv.ymm</code>): the implicit conversion does not exist. Write <code>stack_array[int, 3](xs)</code> (a copy, with a run-time length check, see 15.4.9.1), a literal, or a loop that fills the array.</p>
+<h4 id="15496-one-result-on-the-vm-and-in-the-native-program"><a class="header" href="#15496-one-result-on-the-vm-and-in-the-native-program">15.4.9.6 One result on the VM and in the native program</a></h4>
+<p>The four types do not add a new kind of object to the VM. A <code>stack_array</code> is a list whose length the checker has fixed, and a <code>span</code> is a reference to the list; neither can differ in what the program can observe, because every operation that could change the length is refused before the program runs. A <code>bitset</code> and an <code>ordered_map</code> run on the VM as library classes, <code>Collections.NativeBitSet</code> and <code>Collections.NativeOrderedMap</code>: the <code>BitSet</code> and <code>OrderedMap</code> of section 14.7 with a copy on every binding. The native program uses <code>ys::SA</code>, <code>ys::Span</code>, <code>ys::BS</code> (a <code>std::bitset</code>) and <code>ys::OM</code> (a <code>std::map</code>). So the program runs on the VM, and the same file built with <code>ymm -t</code> prints the same bytes. Here is the first example built and run (the build messages are left out); the output is the VM’s, line for line:</p>
+<pre><code class="language-bash">$ ymm -t nat_array.ymm -o natarray
+$ ./natarray
+</code></pre>
+<pre><code class="language-text">[9, 2, 3, 8] [0.5, 0.5, 0.5, 0.5] 4 22 false
+[9, 100, 3, 8] [9, 100, 3, 8] stack_array
+[3, 8, 2, 9]
+[2, 3, 8, 9]
+[2.5, 2.5, 2.5, 2.5]
+List assignment index out of range
+</code></pre>
+<p>The same was done for <code>nat_span</code>, <code>nat_bitset</code>, <code>nat_sieve</code>, <code>nat_omap</code> and, since the later additions, <code>nat_from_list</code>, <code>nat_matrix</code>, <code>nat_matrix3</code>, <code>nat_matrix_global</code>, <code>nat_omap2</code> and <code>nat_typeof_all</code> (<code>diff</code> of the two outputs: empty). <code>typeof</code> says the name of the type, on the VM as well as natively, although the VM’s value is a list or a library object: the checker knows the static type and turns the call into the name. The names are <code>stack_array</code>, <code>span</code>, <code>bitset</code> and <code>ordered_map</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: stack_array[int, 3] = [1, 2, 3]
+   let const b: bitset[8] = bitset[8]()
+   let const m: ordered_map[int, int] = ordered_map[int, int]()
+   println(typeof(a), typeof(b), typeof(m))
+}
+</code></pre>
+<pre><code class="language-text">stack_array bitset ordered_map
+</code></pre>
+<p>The file <code>nat_typeof_all.ymm</code> adds a matrix (<code>typeof(g)</code> and the row <code>typeof(g[0])</code> are both <code>stack_array</code>) and a <code>span</code> parameter (<code>typeof(xs)</code> inside the function says <code>span</code>, whether the caller passed a list or an array):</p>
+<pre><code class="language-ymm">#mode=strict
+define function kind(@const xs: span[int]) -&gt; str: { return typeof(xs) }
+
+define function main() -&gt; None: {
+   let a: stack_array[int, 3] = [1, 2, 3]
+   a[0] = 5
+   let const b: bitset[8] = bitset[8]()
+   let const m: ordered_map[int, int] = ordered_map[int, int]()
+   let const g: stack_array[stack_array[int, 2], 2] = [[1, 2], [3, 4]]
+   println(typeof(a), typeof(b), typeof(m), typeof(g), typeof(g[0]))
+   let xs: list[int] = [1, 2]
+   println(kind(@xs), kind(@a))
+   println(typeof(xs), typeof(5))
+}
+</code></pre>
+<pre><code class="language-text">stack_array bitset ordered_map stack_array stack_array
+span span
+list integer
+</code></pre>
+<p>A plain <code>list</code> says <code>list</code> and an <code>int</code> says <code>integer</code>, as before. Because the answer comes from the static type, a native container cannot reach <code>typeof</code> through a generic <code>T</code> or a <code>json</code> value (<code>S0069</code> and <code>S0064</code> stop that before the run).</p>
+<p>The VM is not faster with these types. It runs what it ran before. The gain is in the native build.</p>
+<h4 id="15497-speed"><a class="header" href="#15497-speed">15.4.9.7 Speed</a></h4>
+<p>These numbers are from the project’s report (<code>report.md</code>, “Native container types (D187)”), not from a run for this book. They were measured with <code>ymm -t</code> (native, <code>-O2</code>, g++), three runs, on a machine that was loaded, so read the ratios and not the digits.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Program</th><th>native type</th><th><code>list</code> / <code>dict</code></th><th>library class</th></tr>
+</thead>
+<tbody>
+<tr><td>3 million 3-vector cross products, built and returned in a loop</td><td><code>stack_array[float, 3]</code> 0.0037 to 0.0054 s</td><td><code>list[float]</code> 0.044 to 0.059 s</td><td><code>Collections.FixedArray[float]</code> 0.91 to 1.49 s</td></tr>
+<tr><td>30 million lookups in a 256-entry table</td><td><code>stack_array</code> 0.036 s</td><td><code>list</code> 0.036 s</td><td>not measured</td></tr>
+<tr><td>sieve to 1,000,000</td><td><code>bitset[N]</code> 0.0036 s</td><td><code>list[bool]</code> 0.0081 s</td><td><code>Collections.BitSet</code> 0.024 s</td></tr>
+<tr><td>3 million 64-bit mask operations</td><td><code>bitset[64]</code> 0.0088 s</td><td>not measured</td><td>not measured</td></tr>
+<tr><td>5,000 random inserts and lookups</td><td><code>ordered_map</code> 0.0010 s</td><td><code>dict</code> 0.00017 s</td><td><code>Collections.OrderedMap</code> 0.76 s</td></tr>
+<tr><td>500,000 random inserts and lookups</td><td><code>ordered_map</code> 0.47 s</td><td><code>dict</code> 0.029 s</td><td>not run (O(n) insert)</td></tr>
+</tbody>
+</table>
+</div>
+<p>A <code>stack_array</code> is about ten times faster than a list where a small array is made and dropped in a loop (no heap block, and the compiler keeps it in registers) and about 250 times faster than the library class. An index into a long-lived array costs the same as for a list. A <code>bitset</code> is 2.3 times faster than a <code>list[bool]</code>, with an eighth of the memory, and 6.7 times faster than the library class. An <code>ordered_map</code> is about 700 times faster than the library class, and 6 to 16 times slower than a <code>dict</code>.</p>
+<h4 id="15498-the-library-classes-and-what-is-not-built"><a class="header" href="#15498-the-library-classes-and-what-is-not-built">15.4.9.8 The library classes and what is not built</a></h4>
+<p>The library classes keep sharing: <code>let b = a</code> makes a second name for the same <code>BitSet</code>, as for every object (section 5.1). The native types copy. The same code gives a different answer, which is why the two are different types:</p>
+<pre><code class="language-ymm">import BitSet from Collections
+
+define function main(): {
+   let a = BitSet(8)
+   let b = a
+   b.set(1)
+   println(a.count(), b.count())
+}
+</code></pre>
+<pre><code class="language-text">1 1
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+
+define function main() -&gt; None: {
+   let a: bitset[8] = bitset[8]()
+   let b: bitset[8] = a
+   b.set(1)
+   println(a.count(), b.count())
+}
+</code></pre>
+<pre><code class="language-text">0 1
+</code></pre>
+<p>Use the library classes in a dynamic file, or when you want the sharing; use the native types in a strict file when the size or the order is part of the type, when you want the copy and when the program is built natively.</p>
+<p>What this version does not have (the report’s “What is left”):</p>
+<ul>
+<li>A slice of a span (<code>@xs[a:b]</code> into a span parameter) and <code>s.sub(a, b)</code>. The checker says <code>S0071</code> (“a slice cannot be passed as a span”). The reason: the VM has no view object, a slice there is a copy, so the callee would not see the caller’s list; a view that works for reads and <code>s[i] = v</code> would still lose the writes of <code>for @x in s</code>. Pass the whole list and the bounds (<code>f(@xs, 1, 3)</code>).</li>
+<li><code>for @row in m</code> over a matrix (the VM runs it, <code>ymm -t</code> refuses it) and a <code>span</code> of a matrix.</li>
+<li><code>T.MAX</code> or <code>T.BITS</code> in a size.</li>
+<li><code>bitset</code>, <code>ordered_map</code> and <code>stack_array</code> inside a collection (<code>S0069</code>).</li>
+<li><code>ordered_map</code> with <code>bool</code> or fixed-width keys, with list or object values, and <code>&lt;</code> between two maps.</li>
+</ul>
+<p>What was built since the first version, and so is not in this list any more: <code>typeof</code> that names the type, <code>stack_array[T, N](list)</code>, matrices, and for <code>ordered_map</code> <code>===</code> / <code>!==</code>, <code>delete m[k]</code> and <code>for k, v in m</code>.</p>
+<p>Exercise 15-34. Write <code>stack_array[float, 3]</code> versions of <code>dot(a, b)</code> and <code>cross(a, b)</code> and print the cross product of two vectors. Change the size of one argument to 4 and read the error.</p>
+<p>Exercise 15-35. Write <code>define function total(@const xs: span[int]) -&gt; int</code>, call it with a list and with a <code>stack_array[int, 5]</code>, then add <code>xs.append(0)</code> to the body and read <code>S0072</code>. How would you write a function that sums a list and also appends the sum?</p>
+<p>Exercise 15-36. Count the words of a text in a <code>dict[str, int]</code> and then in an <code>ordered_map[str, int]</code>. Print the words that start with <code>m</code>, with <code>range("m", "n")</code>. Which one needs a sort afterwards?</p>
+<p>Exercise 15-37. Rewrite the sieve of 15.4.9.3 with <code>list[bool]</code>. Build both with <code>ymm -t</code> for a limit of 10 million and time them with <code>time</code>. Does the ratio of the report show?</p>
 
                     </main>
 
@@ -601,7 +1476,7 @@ Program crashed: error code -3400200, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

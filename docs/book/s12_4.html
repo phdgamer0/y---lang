@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="124-the-lints-one-by-one"><a class="header" href="#124-the-lints-one-by-one">12.4 The lints, one by one</a></h2>
 <p>A <em>lint</em> is a warning about code that is legal but probably not what you meant. The name comes from the C tool <code>lint</code>, which picked fluff off programs. In y–, the lints are computed once, before the program runs, by walking the syntax tree. They never change what your program does, and they never stop it from running.</p>
-<p>There are 45 lints, each with a code (<code>W0001</code> to <code>W0045</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
+<p>There are 49 lints, each with a code (<code>W0001</code> to <code>W0049</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -228,6 +228,9 @@
 <tr><td></td><td><code>never-changed</code></td><td>a variable, parameter, loop variable or <code>as</code> binding that is only read and could be <code>const</code></td><td>12.4.21</td></tr>
 <tr><td></td><td><code>removed-file-name</code></td><td>a PascalCase <code>FileStream</code> name (<code>Open</code>, <code>SafeOpen</code>, <code>Read</code>, <code>Write</code>, …) that was renamed to snake_case</td><td>12.4.21</td></tr>
 <tr><td></td><td><code>unmutated-ref-capture</code></td><td>a <code>&lt;&lt;@a&gt;&gt;</code> capture of a closure whose body never changes <code>a</code>: write <code>&lt;&lt;@const a&gt;&gt;</code></td><td>12.4.21</td></tr>
+<tr><td></td><td><code>dropped-mutation</code></td><td>a list, set or dict parameter that the function only changes: the change is lost, the parameter is a copy</td><td>12.4.21</td></tr>
+<tr><td></td><td><code>ffi-raw-pointer</code></td><td>a call of an extern function that takes or returns a raw <code>ptr</code>, or is variadic, outside a class method</td><td>Chapter 14 (FFI)</td></tr>
+<tr><td></td><td><code>copied-task-items</code></td><td>the list, set or dict given to <code>Task.each</code>, <code>map</code> or <code>fold</code> holds lists or objects and is not a <code>let const</code>: it is deeply copied for the tasks (strict files)</td><td>Chapter 17</td></tr>
 </tbody>
 </table>
 </div>
@@ -3479,6 +3482,139 @@ removed_name.ymm: 3 fixes available (dry run: the file is unchanged)
 <p>Exercise 12-50. Call a function with one argument too few, and with one too many. Which messages do you get before the run, and which after it?</p>
 <p>Exercise 12-51. Write a class <code>B</code> that inherits <code>A</code> and has its own constructor. Make <code>A</code>’s constructor set a field, read the field in <code>B</code>, and compare the program with and without the call to <code>super().__construct__(...)</code>.</p>
 <p><strong><code>unmutated-ref-capture</code>.</strong> A closure that captures a variable by reference (<code>&lt;&lt;@a&gt;&gt;</code>, Chapter 8, section 8.12.7) is allowed to change it. If the body never does, <code>&lt;&lt;@const a&gt;&gt;</code> states what the closure does: it still sees later changes of <code>a</code>, and a write is a compile error. The lint reads the body without types and is conservative: an assignment, a compound assignment, <code>++</code>, an index or field store, passing the name on as <code>@a</code> or to another function, or a method that is not known to be read-only counts as a change. It checks the names written one by one, not <code>@*</code>. It is a warning, except in a <code>#mode=strict</code> file and under <code>--release</code>, where it is an error. <code>ymm fix</code> rewrites <code>@a</code> to <code>@const a</code>. <code>--release</code> also turns every other warning into an error: the report keeps its text and gets the note <code>this is an error because of --release</code>.</p>
+<p><strong><code>dropped-mutation</code>.</strong> <em>What it checks.</em> A parameter that holds a list, a set or a dictionary (written without a type, or typed as one of them) and that the function only changes: <code>.append(..)</code>, <code>.sort()</code> and the other mutating methods, <code>p[i] = v</code>, <code>delete p[i]</code>, and nothing else. <em>Why.</em> A parameter is a copy of what the caller passed (Chapter 5), so the change is thrown away when the function returns and the caller’s collection stays as it was. The program below looks right and prints the old list:</p>
+<pre><code class="language-ymm">define function add_item(items, x): {
+   items.append(x)
+}
+
+define function main(): {
+   let names = ["ann"]
+   add_item(names, "bob")
+   println(names)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'items' is a copy: the change made with .append() is lost when 'add_item' returns
+ --&gt; lint_dropped.ymm:2:9
+  |
+2 |    items.append(x)
+  |         ^ the caller's collection is not changed
+  = help: return it (`return items`) and use the result, take it by reference (`@items`), or keep it in a field
+
+warning: lint_dropped.ymm (1 warning)
+["ann"]
+</code></pre>
+<p>The warning says that <code>items</code> is a copy and names the method that changed it. There are three cures, and the report lists them: return the collection and use the result, take it by reference with <code>@</code>, or keep the data in a field of an object. With <code>@items</code> and a call <code>add_item(@names, "bob")</code> the caller’s list changes:</p>
+<pre><code class="language-ymm">define function add_item(@items, x): {
+   items.append(x)
+}
+
+define function main(): {
+   let names = ["ann"]
+   add_item(@names, "bob")
+   println(names)
+}
+</code></pre>
+<pre><code class="language-text">["ann", "bob"]
+</code></pre>
+<p>The lint is silent when the name is used in any other way: read, returned, stored, passed on to another function, captured by a closure, or reassigned. It is also silent for <code>@p</code> and <code>const p</code> parameters and for methods whose name a class of your own defines. So a parameter that is used as scratch space and then read, such as <code>xs.sort()</code> followed by <code>return xs[0]</code>, is not reported. The code is <code>W0048</code>.</p>
+<p><strong>An <code>as</code> binding counts for the name it came from.</strong> <code>never-changed</code> (above) used to report a variable as only read when the only change was made through an <code>as</code> binding of it, and <code>ymm fix</code> then made it <code>const</code>, which raised a <code>ConstError</code> when the program ran. The rule now is: the binding of <code>if st.fields[0] is Field as g: { g.mark() }</code> is a reference to an object <code>st</code> holds, so <code>st</code> counts as changed when <code>g</code> is; a <code>$</code> binding (<code>as $g</code>) is a copy and does not. The next program is that example. It prints <code>true</code> and has no warning on <code>st</code>:</p>
+<pre><code class="language-ymm">define class Field: {
+   #public:
+      define function __construct__(): { let self.marked = false }
+      define function mark(): { self.marked = true }
+   #protected:
+   #private:
+}
+
+define class Store: {
+   #public:
+      define function __construct__(): { let self.fields = [Field()] }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let st = Store()
+   if st.fields[0] is Field as g: {
+      g.mark()
+   }
+   println(st.fields[0].marked)
+}
+</code></pre>
+<pre><code class="language-text">true
+</code></pre>
+<p>With <code>as $g</code> the binding is a copy, the program prints <code>false</code>, and <code>st</code> is reported again:</p>
+<pre><code class="language-ymm">define class Field: {
+   #public:
+      define function __construct__(): { let self.marked = false }
+      define function mark(): { self.marked = true }
+   #protected:
+   #private:
+}
+
+define class Store: {
+   #public:
+      define function __construct__(): { let self.fields = [Field()] }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let st = Store()
+   if st.fields[0] is Field as $g: {
+      g.mark()
+   }
+   println(st.fields[0].marked)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0044 never-changed]: 'st' is never changed
+  --&gt; lint_never_as_copy.ymm:17:8
+   |
+17 |    let st = Store()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const st = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const st`
+17 ~    let const st = Store()
+
+warning: lint_never_as_copy.ymm (1 warning)
+false
+</code></pre>
+<p>In a strict file the same mistake is a compile error. The checker refuses a method that provably writes to <code>self</code> (a store into <code>self.x</code> or <code>self.x[i]</code>, <code>self.x++</code>, <code>delete self.x</code>, a mutating method on a field, or a call to another such method of the object or of a field’s class) when the receiver is <code>const</code> or is reached through a const name, for example <code>for const f in xs: { f.mark() }</code>. The code is <code>S0026 const-write</code>; a mutating <code>str</code> method on a const string gets the same code, with the non-mutating twin named in the help line (section 6.8.10):</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Counter: {
+   #public:
+      define function __construct__() -&gt; None: { let self.n: int = 0 }
+      define function bump() -&gt; None: { self.n += 1 }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let const c := Counter()
+   c.bump()
+   let const fixed := "  pad "
+   println(fixed.trim())
+   println(c.n)
+}
+</code></pre>
+<pre><code class="language-text">error[S0026 const-write]: 'bump' changes its receiver, which is const (ConstError at run time)
+  --&gt; strict_const_write.ymm:13:6
+   |
+13 |    c.bump()
+   |      ^^^^ const
+   = help: 'c' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where 'c' is declared
+
+error[S0026 const-write]: 'trim' changes its receiver, which is const (ConstError at run time)
+  --&gt; strict_const_write.ymm:15:18
+   |
+15 |    println(fixed.trim())
+   |                  ^^^^ const
+   = help: 'fixed' is const: use `trimmed()`, which returns a new string and leaves 'fixed' alone
+
+error: could not compile strict_const_write.ymm (2 errors)
+</code></pre>
+<p>The mark also follows the object through <code>let</code>, plain assignment, <code>+=</code>, returns and elements; then the text of the error ends with “(the variable holds a const object)”. Section 4.8.2 shows each case and the one place where the check is conservative (a rebinding to a fresh object inside a branch). The check does not follow a mutation through a function argument (<code>touch(f)</code> binds a copy), and a method that writes only under a condition is still refused, because the checker does not run the code. In a dynamic file the same mistake is a <code>ConstError</code> at run time.</p>
 <h3 id="12422-all-the-lints-together"><a class="header" href="#12422-all-the-lints-together">12.4.22 All the lints together</a></h3>
 <p>The interpreter’s test suite includes one program that raises nine of the lints in a single run. It is a useful summary because you see the ordering rules in action. The warnings are sorted by line, the program still runs, and the program’s own output follows the summary.</p>
 <pre><code class="language-ymm">~ lint warnings: the program still runs
@@ -3627,7 +3763,7 @@ rt
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

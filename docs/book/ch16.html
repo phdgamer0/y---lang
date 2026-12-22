@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,7 @@
 <p>Every y– program that runs on your machine is, at the moment it runs, a list of small numbered instructions. Chapter 15 showed that <code>ymm -c -h</code> writes those instructions to a text file and that the file can be read, edited and run again. This chapter takes that text format seriously. By the end you will be able to open any <code>.yb</code> file and say what the program does, to predict what the compiler emits for a piece of source, to write a program directly in bytecode and run it, to understand every message the loader and the verifier can give you, and to patch a compiled program without its source.</p>
 <p>None of this is needed to write y– programs. It is useful in four situations. When you want to know exactly what a construct costs, the listing tells you. When a compiled program misbehaves and you have only the <code>.ymc</code>, the listing is the only source you have. When you are curious why a rule of the language exists (why only declarations may appear at the top level, why a loop variable is a copy), the answer is often visible in three lines of bytecode. And writing a few programs by hand is the quickest way to learn how a stack machine works, which is a good thing to know whatever language you use.</p>
 <p>Chapter 15, section 15.1, introduced the two file formats, walked through one listing and described the binary header. This chapter does not repeat that walk. It starts from the point where you can already open a <code>.yb</code> and recognise the header, and it goes into the parts that section left out: every directive, every constant tag, how operands are decoded, the complete instruction set, the verifier’s rules one by one, and a series of hand-written programs. If you have not read 15.1, read it first; it takes ten minutes.</p>
-<p>Every listing and every output block in this chapter was produced by the <code>ymm</code> binary that this book describes (version 1.0.0, bytecode format version 1). The source files, the <code>.yb</code> files and the broken files are collected in the book’s <code>examples/ch15</code> folder. The listings keep the file names that were used to make them. As in the rest of the book, the final line that the runner prints (<code>Program finished successfully ...</code>) is left out of the output blocks.</p>
+<p>Every listing and every output block in this chapter was produced by the <code>ymm</code> binary that this book describes (version 1.0.0; most programs are written as bytecode format version 1, and section 16.1.3 says which programs get another number). The source files, the <code>.yb</code> files and the broken files are collected in the book’s <code>examples/ch15</code> folder. The listings keep the file names that were used to make them. As in the rest of the book, the final line that the runner prints (<code>Program finished successfully ...</code>) is left out of the output blocks.</p>
 
                     </main>
 
@@ -230,7 +230,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

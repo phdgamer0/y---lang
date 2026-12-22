@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -209,6 +209,7 @@
 <tr><td>out-of-domain value</td><td><code>ValueError</code></td></tr>
 <tr><td>file or directory problems in <code>Os</code> and <code>FileStream</code></td><td><code>FileNotFoundError</code>, <code>PermissionError</code>, <code>IOError</code>, <code>FileClosedError</code></td></tr>
 <tr><td>two files importing each other</td><td><code>CircularImportError</code></td></tr>
+<tr><td>running, building or running the <code>.ymc</code> of a <code>#module</code> file; using a <code>#private:</code> name of a module</td><td><code>ModuleError</code> (E0074, a child of <code>ImportError</code>)</td></tr>
 <tr><td>a failure inside a module’s own code</td><td>the error that was raised, reported at the module’s file and line</td></tr>
 <tr><td>changing a module or one of its constants</td><td><code>ConstError</code></td></tr>
 <tr><td><code>import Math</code> twice in one scope</td><td>nothing: imports are idempotent</td></tr>
@@ -238,7 +239,7 @@ Program crashed: error code -3020000, process exit status 1
 <ol>
 <li>The import order is <code>import names from Module</code>, never the Python order.</li>
 <li>Module names, and their member names, are case sensitive and start with a capital letter (<code>Regex.match</code> is the exception: its names are lower case).</li>
-<li>File imports are relative to the current directory, need the <code>.ymm</code> ending, and are loaded once.</li>
+<li>File imports are looked up next to the importing file first, then in the working directory, need the <code>.ymm</code> ending, and are loaded once.</li>
 <li>A module’s functions run in the module’s own scope: they see their file’s imports, functions and variables, never the importing program’s. Pass values in as arguments. A dictionary or star import gives you copies of the module’s values, not a live view, and the names it creates are const.</li>
 <li>Classes from files can be imported by name, through the dictionary (<code>shape.Box(3, 4)</code>) or with a star import.</li>
 <li>Compare strings with <code>===</code>.</li>
@@ -300,7 +301,7 @@ Program crashed: error code -3020000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

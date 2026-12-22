@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -957,6 +957,8 @@ error: could not compile typed_unknown.ymm (1 error)
 <p>Exercise 4-27. Declare <code>let v: int | None = None</code>. Write a loop that assigns a number to it, and one that assigns it back to <code>None</code>. Predict whether a <code>float</code> can be assigned to it.</p>
 <p>Exercise 4-28. Write a function <code>safe_div(a: float, b: float) -&gt; float</code> that returns <code>0.0</code> when <code>b</code> is <code>0.0</code>. Call it with integer arguments and look at the type of the result with <code>typeof</code>.</p>
 <p>Exercise 4-29. Define a class <code>Animal</code> and a class <code>Dog</code> that inherits from it. Write <code>let a: Animal = Dog()</code> and <code>let d: Dog = Animal()</code>. Which line fails, and with which error?</p>
+<p><strong>Converting an existing program.</strong> A dynamic program does not have to be rewritten by hand to become a strict one. <code>ymm strictify prog.ymm</code> writes the strict version: the pragma, <code>-&gt; T</code> on every function, <code>name: T</code> on every parameter and a type on every <code>let</code>, with the types learned by running the program. Section 15.4.8 shows it on two programs and lists the options. A file whose first line is <code>#module</code> (section 13.3.9) is converted too, without the probing run, and the <code>#module</code> line stays first.</p>
+<p><strong>Types that only strict files have.</strong> Besides the fixed-width integers, a strict file may use four container types made for the native build: <code>stack_array[T, N]</code> (a fixed array that lives inline), <code>span[T]</code> (a view of a list or array, for parameters), <code>bitset[N]</code> and <code>ordered_map[K, V]</code> (sorted by key). Section 15.4.9 describes them with their checks <code>S0063</code> to <code>S0072</code>.</p>
 <h3 id="4514-tuples-of-any-length-class-values-and-reflection-in-strict-files"><a class="header" href="#4514-tuples-of-any-length-class-values-and-reflection-in-strict-files">4.5.14 Tuples of any length, class values and reflection in strict files</a></h3>
 <p>A tuple type such as <code>tuple[int, str]</code> has one type per position, so its length is part of the type. Many tuples have no fixed length: the result of <code>tuple(xs)</code>, of a generator expression <code>(x * 2 for x in xs)</code>, of a slice, and of methods such as <code>take</code> or <code>sample</code>. Their type is written <code>tuple[int, ...]</code>: any number of elements, all of them <code>int</code>. A fixed tuple goes where a <code>tuple[int, ...]</code> is wanted. The other way round is refused, because the checker cannot know the length.</p>
 <p>A class is a value too. The type <code>class[Shape]</code> holds <code>Shape</code> or any class that inherits from it, and calling the value makes an instance, so <code>kind()</code> has the type <code>Shape</code>. The type <code>class</code> alone holds any class. The reflection values of a class have types as well: <code>__parents__</code> is a <code>tuple[str, ...]</code>, <code>__mro__</code> a <code>list[str]</code>, <code>__var_names__</code> a <code>set[str]</code> (no promised order; <code>__ordered_var_names__</code> is a <code>list[str]</code> in declaration order), and <code>__super__</code> the first parent class.</p>
@@ -1490,8 +1492,8 @@ Stack
 <p>Three rules to remember.</p>
 <ul>
 <li><strong>Instances are separate types.</strong> <code>Stack[int]</code> is not a <code>Stack[str]</code>, and not a <code>Stack[int | str]</code> either, in the same way <code>list[int]</code> is not a <code>list[int | str]</code>. A subclass of an instance (<code>IntStack</code>) fits where a <code>Stack[int]</code> is wanted. Type arguments nest: <code>Stack[list[int]]</code>, <code>Pair[str, Stack[int]]</code>.</li>
-<li><strong>An unconstrained <code>T</code> can only be moved around.</strong> Inside a generic, a value of type <code>T</code> can be stored, returned, passed on, printed, put into a <code>list[T]</code> and compared with <code>===</code> and <code>!==</code>. Nothing else is allowed: not <code>a + b</code>, not <code>a &lt; b</code>, not a method call, an index, a <code>for</code> loop, a truthiness test, and not a type test such as <code>a is int</code>, because the body must be right for every <code>T</code>. A function that needs an operation either takes it as an argument, for instance <code>fold[T, A](xs: list[T], start: A, f: function[(A, T) -&gt; A]) -&gt; A</code>, or limits <code>T</code> with a constraint (below).</li>
-<li><strong>One name, one declaration.</strong> A generic cannot share its name with another function (no overloads of a generic), and a method with type parameters cannot be overloaded.</li>
+<li><strong>An unconstrained <code>T</code> can only be moved around.</strong> Inside a generic, a value of type <code>T</code> can be stored, returned, passed on, printed, put into a <code>list[T]</code> and compared with <code>===</code> and <code>!==</code>. Nothing else is allowed: not <code>a + b</code>, not <code>a &lt; b</code>, not a method call, an index, a <code>for</code> loop, a truthiness test, because the body must be right for every <code>T</code>. (A type test such as <code>a is int</code> is allowed and narrows the value in its branch; see “Narrowing a <code>T</code> value” below.) A function that needs an operation either takes it as an argument, for instance <code>fold[T, A](xs: list[T], start: A, f: function[(A, T) -&gt; A]) -&gt; A</code>, or limits <code>T</code> with a constraint (below).</li>
+<li><strong>Overloads must be told apart.</strong> Several generic functions, and generic methods, may share a name, like any overload (“Overloaded generics” below), provided the VM can tell them apart. A generic class cannot be overloaded.</li>
 </ul>
 <p>Each mistake has its own error code:</p>
 <div class="table-wrapper">
@@ -1503,19 +1505,20 @@ Stack
 <tr><td>S0042</td><td>generic-arity</td><td>the wrong number of type arguments, or a generic class named without them</td></tr>
 <tr><td>S0043</td><td>generic-operation</td><td>an operation on a <code>T</code> value that its constraint (or, with none, the list above) does not allow</td></tr>
 <tr><td>S0044</td><td>generic-conflict</td><td>the arguments give <code>T</code> two types, as in <code>same(1, "x")</code></td></tr>
-<tr><td>S0045</td><td>generic-narrow</td><td>a type test on a <code>T</code> value</td></tr>
-<tr><td>S0046</td><td>generic-unsupported</td><td>an overloaded generic or generic method, a nested function with type parameters, a generic function used as a value without type arguments, an instance that never ends (<code>f[T]</code> calling <code>f[list[T]]</code>), an imported generic that needs a name its importer does not have</td></tr>
-<tr><td>S0047</td><td>generic-bound</td><td>a type argument that does not satisfy the constraint of its type parameter</td></tr>
+<tr><td>S0045</td><td>generic-narrow</td><td>a test on a <code>T</code> value that is not a type test the checker can read (<code>a is 5</code>)</td></tr>
+<tr><td>S0046</td><td>generic-unsupported</td><td>an overload of a generic that the VM could not tell apart from it, a generic class defined twice, a nested function with type parameters, a generic function used as a value without type arguments, an instance that never ends (<code>f[T]</code> calling <code>f[list[T]]</code>), an imported generic that needs a name its importer does not have</td></tr>
+<tr><td>S0047</td><td>generic-bound</td><td>a type argument that does not satisfy the constraint of its type parameter (a type, a class, or the <code>has</code> operators), or an unknown name in <code>has</code></td></tr>
+<tr><td>S0058</td><td>generic-variance</td><td>an instance of a generic class where another instance of the same class is wanted (<code>Box[Circle]</code> for <code>Box[Shape]</code>)</td></tr>
 </tbody>
 </table>
 </div>
-<p>A type that cannot be inferred is the older <code>S0023 cannot-infer-type</code>, with a hint to write the type argument. This program has one mistake of each kind; the checker reports every one:</p>
+<p>A type that cannot be inferred is the older <code>S0023 cannot-infer-type</code>, with a hint to write the type argument. This program has one mistake of each kind; the checker reports every one. <code>a is 5</code> is not a type test, so it gets <code>S0045</code>, while <code>a is int</code> would narrow <code>a</code> (see below):</p>
 <pre><code class="language-ymm">#mode=strict
 
 define function same[T](const a: T, const _b: T) -&gt; T: { return a }
 define function add[T](const a: T, const b: T) -&gt; T: { return a + b }
 define function kind[T](const a: T) -&gt; str: {
-   if a is int: { return "int" }
+   if a is 5: { return "five" }
    return "other"
 }
 define class Stack[T]: {
@@ -1538,12 +1541,12 @@ define function main() -&gt; None: {
   |
 4 | define function add[T](const a: T, const b: T) -&gt; T: { return a + b }
   |                                                                 ^ T
-  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+  = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
 
-error[S0045 generic-narrow]: a type test on a value of type T: a generic body does the same for every type, so a type parameter cannot be narrowed
+error[S0045 generic-narrow]: a type test on a value of type T: only a type test (`x is int`, `x is list`, `x is Circle`, `typeof(x) === "string"`) narrows a type parameter
  --&gt; generic_errors.ymm:6:9
   |
-6 |    if a is int: { return "int" }
+6 |    if a is 5: { return "five" }
   |         ^^ T
   = help: write one function per type (overloads), or test the value where its type is known, at the call site
 
@@ -1575,7 +1578,7 @@ error[S0042 generic-arity]: 'Stack' takes 1 type argument(s), got 2
 
 error: could not compile generic_errors.ymm (6 errors)
 </code></pre>
-<p>The help line of <code>S0043</code> still speaks of version 1; since then <code>[T: int | float]</code> is the other way to allow <code>+</code> (below).</p>
+<p>The help line of <code>S0043</code> names the ways out: a constraint (<code>[T: int | float]</code>, <code>[T: Shape]</code>, <code>[T: has __plus__ and __less__]</code>, all below), a function argument that does the work, or a function written for the concrete types.</p>
 <p>A file without <code>#mode=strict</code> accepts the same text and ignores the brackets, since a dynamic file has no checker to give them a meaning. <code>Box[int]</code> below checks nothing about the value, and <code>first[str]</code> runs as <code>first</code>:</p>
 <pre><code class="language-ymm">define function first[T](const xs: list[T]) -&gt; T: { return xs[0] }
 
@@ -1713,6 +1716,109 @@ error[S0047 generic-bound]: the type argument str for T of 'Acc' is not one of i
 error: could not compile generic_bound_bad.ymm (4 errors)
 </code></pre>
 <p><code>S0047 generic-bound</code> is the new code. A literal does not fit a constrained <code>T</code> (<code>let acc: T = 0</code> is refused): on the VM <code>T</code> is erased, so <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead. A type test, an index, a call or a <code>for</code> loop on a constrained <code>T</code> is still refused, as is a member the constraint does not have.</p>
+<p><strong>Operator constraints.</strong> A constraint can also say which operators the body needs: <code>[T: has __plus__ and __less__]</code>. The names are the operator methods that a class writes to overload <code>+</code> or <code>&lt;</code> (Chapter 9): <code>__plus__ __minus__ __times__ __divide__ __int_divide__ __modulo__ __power__</code>, the bit operators <code>__bit_and__ __bit_or__ __bit_xor__ __bit_shl__ __bit_shr__</code>, the comparisons <code>__less__ __greater__ __less_eq__ __greater_eq__</code> and <code>__negative__</code> for unary minus. <code>and</code> (or a comma) joins the names; a comma that is outside a <code>has</code> list separates type parameters, so <code>[T: has __plus__ and __less__, U]</code> has two parameters. Inside the body, <code>a op b</code> of two <code>T</code> values is a <code>T</code> (or a <code>bool</code> for a comparison), and so is <code>t += a</code>. A literal does not fit a <code>T</code>.</p>
+<p>The check is structural and happens at every point that picks a type argument: the type argument must make <code>a op b</code> valid for two values of that type, and an arithmetic result must be that type again. So <code>int</code> has <code>__plus__</code> and <code>__int_divide__</code> but not <code>__divide__</code> (<code>int / int</code> is a float), <code>float</code> has <code>__divide__</code>, <code>str</code> has <code>__plus__</code> and <code>__less__</code>, and a class has what it defines. <code>__less__</code> is enough for all four comparisons, as it is for a class. One generic then serves numbers, strings and your own classes:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Vec: {
+   #public:
+      define function __construct__(const x: int, const y: int) -&gt; object: {
+         let self.x: int = x
+         let self.y: int = y
+      }
+      define function __plus__(const other: Vec) -&gt; Vec: {
+         return Vec(self.x + other.x, self.y + other.y)
+      }
+      define function show() -&gt; str: { return "(" + string(self.x) + ", " + string(self.y) + ")" }
+   #protected:
+   #private:
+}
+
+define function total[T: has __plus__](const xs: list[T], start: T) -&gt; T: {
+   let acc: T = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+
+define function biggest[T: has __less__](const a: T, const b: T) -&gt; T: {
+   if a &lt; b: { return b }
+   return a
+}
+
+define function main() -&gt; None: {
+   println(total([1, 2, 3], 0))
+   println(total(["a", "b"], ""))
+   println(total([Vec(1, 2), Vec(3, 4)], Vec(0, 0)).show())
+   println(biggest(3, 9), biggest("pear", "apple"))
+}
+</code></pre>
+<pre><code class="language-text">6
+ab
+(4, 6)
+9 pear
+</code></pre>
+<p>Two kinds of mistake are caught, and each message names the missing method:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Vec: {
+   #public:
+      define function __construct__(const x: int) -&gt; object: { let self.x: int = x }
+   #protected:
+   #private:
+}
+
+define function total[T: has __plus__](const xs: list[T], const start: T) -&gt; T: {
+   let acc: T = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+
+define function spread[T: has __plus__](const a: T, const b: T) -&gt; T: {
+   return a - b
+}
+
+define function main() -&gt; None: {
+   println(total([Vec(1)], Vec(0)))
+   println(spread(3, 1))
+}
+</code></pre>
+<pre><code class="language-text">error[S0043 generic-operation]: '-' on a value of type T: the constraint does not say it has `__minus__`
+  --&gt; generic_has_bad.ymm:17:13
+   |
+17 |    return a - b
+   |             ^ T
+   = help: add it to the constraint: `T: has __minus__ and __plus__`
+
+error[S0047 generic-bound]: the type argument Vec for T of 'total' has no `__plus__`: `T: has __plus__` needs `a op b` to work on two values of that type
+  --&gt; generic_has_bad.ymm:21:12
+   |
+21 |    println(total([Vec(1)], Vec(0)))
+   |            ^^^^^ breaks the constraint T: has __plus__
+   = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__plus__`)
+
+error: could not compile generic_has_bad.ymm (2 errors)
+</code></pre>
+<p><code>S0043</code> says which <code>has</code> to add; <code>S0047</code> says the type argument has no <code>__plus__</code>. A constraint by a method with a signature (<code>has size() -&gt; int</code>) is not offered: a body that needs methods takes a class bound (<code>[S: Shape]</code>), and a body that needs an operation takes <code>has</code>. On the native backend nothing is added: for <code>T = Vec</code> the <code>acc + x</code> is the class’s <code>__plus__</code> call, for <code>T = int</code> it is the plain <code>+</code>.</p>
+<p><strong>Named constraints.</strong> A constraint that is used often can be given a name on a line of its own at the top level, anywhere in the file:</p>
+<pre><code class="language-ymm">#mode=strict
+#constraint Num = has __plus__, __minus__
+#constraint Ord = has __less__
+
+define function span[T: Num](const a: T, const b: T) -&gt; T: { return b - a }
+define function spread[T: Num and Ord](const a: T, const b: T) -&gt; T: {
+   if a &lt; b: { return b - a }
+   return a - b
+}
+
+define function main() -&gt; None: {
+   println(span(3, 10), span(1.5, 4.0))
+   println(spread(9, 4), spread(2, 8))
+}
+</code></pre>
+<pre><code class="language-text">7 2.5
+5 6
+</code></pre>
+<p><code>#constraint Num = has __plus__, __minus__</code> makes <code>[T: Num]</code> mean exactly <code>[T: has __plus__ and __minus__]</code>, and <code>[T: Num and Ord]</code> joins two <code>has</code> constraints. A named constraint may also be a type constraint (<code>#constraint Small = int | float</code>, <code>#constraint Round = Shape</code>). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the <code>has</code> list is reported at the <code>#constraint</code> line. An imported generic carries its constraint written out, so the importing file needs no <code>#constraint</code> line.</p>
 <p><strong>Generic methods.</strong> A method may have type parameters of its own, in a generic class or a plain one. They may be constrained. A call infers them from the arguments, or writes them after the method name, <code>b.map[float](half)</code>:</p>
 <pre><code class="language-ymm">#mode=strict
 
@@ -1738,7 +1844,7 @@ define function main() -&gt; None: {
 <pre><code class="language-text">&lt;10&gt; 5.0
 string float
 </code></pre>
-<p><code>map[U]</code> takes a function from <code>T</code> to <code>U</code> and returns a <code>Box[U]</code>; <code>U</code> is <code>str</code> in the first call (inferred from <code>to_str</code>) and <code>float</code> in the second (written). The written form <code>obj.m[...](...)</code> is read as a generic method call only when some method of that name is declared with <code>[...]</code> in the file or in an imported module; otherwise <code>obj.items[0](x)</code> stays an index followed by a call. A method with type parameters cannot be overloaded, and a nested function cannot have them (both <code>S0046</code>). <code>ymm -t</code> adds one ordinary method to the class instance for each list of type arguments (<code>map_str</code>); <code>__function_names__</code> shows those names on the native backend and not on the VM.</p>
+<p><code>map[U]</code> takes a function from <code>T</code> to <code>U</code> and returns a <code>Box[U]</code>; <code>U</code> is <code>str</code> in the first call (inferred from <code>to_str</code>) and <code>float</code> in the second (written). The written form <code>obj.m[...](...)</code> is read as a generic method call only when some method of that name is declared with <code>[...]</code> in the file or in an imported module; otherwise <code>obj.items[0](x)</code> stays an index followed by a call. A method with type parameters cannot be overloaded, and a nested function cannot have them (both <code>S0046</code>). <code>ymm -t</code> adds one ordinary method to the class instance for each list of type arguments, but the program sees the name it wrote: error messages, traces and <code>__function_names__</code> show <code>map</code>, never <code>map_str</code>, on both backends, and <code>__function_names__</code> lists a generic method once however many instances exist. <code>Box[int].__class_name__</code> is <code>Box</code>, and compile-time messages print the source form <code>Stack[int]</code>.</p>
 <p><strong>Class type arguments from the constructor.</strong> <code>Box(1)</code> is <code>Box[int]</code>, <code>Pair("k", 3)</code> is <code>Pair[str, int]</code> and <code>Box([4, 5])</code> is <code>Box[list[int]]</code>: the checker infers the type arguments from the arguments of the call, when exactly one constructor accepts them and the constructor’s parameters bind every type parameter. A declared type still wins (<code>let t: Box[float] = Box(1)</code>).</p>
 <pre><code class="language-ymm">#mode=strict
 
@@ -1794,7 +1900,208 @@ define function main() -&gt; None: {
 
 error: could not compile generic_ctor_bad.ymm (1 error)
 </code></pre>
-<p><strong>Generics across <code>import</code>.</strong> A generic function or class from a strict module is imported by name, like any other name. The importing file makes the instances (<code>first[int]</code>, <code>Stack[str]</code>) and checks them; the module itself is checked once, on its own. The module <code>genlib.ymm</code> sits next to the program:</p>
+<p><strong>Default type arguments.</strong> A type parameter may have a default after its constraint, <code>[K, V = int]</code>. Once one parameter has a default, every later one needs one, and a use may leave them out. Inference binds first: an argument that binds a parameter keeps its type, and an unbound parameter takes its default instead of the error “cannot infer”. A default may name an earlier parameter (<code>[A, B = A]</code>), may be any type (<code>list[int]</code>, a class), must satisfy the constraint of its parameter, and works in <code>inherits Cell[str]</code> too. A generic <em>method</em> takes no default (a syntax error). Too few or too many type arguments are <code>S0042</code>, and the message now gives the range (<code>takes 1 to 2</code>).</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Cell[K, V = int]: {
+   #public:
+      define function __construct__(const k: K) -&gt; object: {
+         let self.key: K = k
+         let self.hits: list[V] = []
+      }
+      define function add(const v: V) -&gt; None: { self.hits.append(v) }
+   #protected:
+   #private:
+}
+
+define function convert[T, U = str](const x: T, const f: function[(T) -&gt; U]) -&gt; U: { return f(x) }
+define function label(const n: int) -&gt; str: { return "#" + string(n) }
+define function twice(const n: int) -&gt; int: { return n * 2 }
+
+define function main() -&gt; None: {
+   let a := Cell[str]("a")
+   a.add(3)
+   println(a.key, a.hits)
+   let b: Cell[str, float] = Cell("b")
+   b.add(1.5)
+   println(b.key, b.hits)
+   println(convert(4, label), convert[int](5, label), convert(6, twice))
+}
+</code></pre>
+<pre><code class="language-text">a [3]
+b [1.5]
+#4 #5 12
+</code></pre>
+<p><code>Cell[str]</code> is <code>Cell[str, int]</code>, so <code>a.add(3)</code> is checked as an int, and <code>convert(4, label)</code> takes <code>U = str</code> from the function <code>label</code> while <code>convert(6, twice)</code> binds <code>U = int</code>. On the native backend an instance made from a default is the same class as the one written out in full.</p>
+<p><strong>Narrowing a <code>T</code> value.</strong> A type test on a <code>T</code> value narrows it in the branch where the test holds: <code>x is int</code>, <code>x is not None</code>, <code>typeof(x) === "string"</code>, <code>x is Circle</code>, <code>and</code>, <code>or</code> and <code>not</code> of them, and the <code>as</code> binding. <code>x is int as const i</code> gives <code>i</code> the type <code>int</code>, not <code>T</code>, so <code>return i</code> from a <code>-&gt; T</code> function is a type error while <code>return x</code> is fine; the false branch keeps <code>T</code>. In an instance the test is decided by the concrete type: for <code>T = str</code> the branch of <code>x is int</code> is dead code that is neither checked nor built, and for <code>T = int</code> it is the live one. The tests <code>x is list</code>, <code>x is dict</code>, <code>x is set</code>, <code>x is tuple</code>, <code>x is vector</code>, <code>x is bytes</code>, <code>x is bigint</code>, every fixed-width type, and <code>typeof(x) === "list"</code> are accepted too. While <code>T</code> is opaque the branch of such a test is not checked, since its value has no type yet; each instance where the test is true checks it with the real type (<code>T = list[int]</code> makes <code>x</code> a <code>list[int]</code>), so a mistake inside the branch is reported for the instance that reaches it. A test for a downcast (<code>T = Shape</code>, <code>x is Circle</code>) is an ordinary run-time class test in the instance. The element type itself cannot be tested: <code>x is list[int]</code> is not y–, because the VM keeps no element type on a list.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Shape: {
+   #public:
+      define function __construct__() -&gt; object: { }
+   #protected:
+   #private:
+}
+
+define class Circle: inherits Shape: {
+   #public:
+      define function radius() -&gt; int: { return 7 }
+   #protected:
+   #private:
+}
+
+define function kind[T](const x: T) -&gt; str: {
+   if x is list: { return "list of " + string(length(x)) }
+   elif x is uint8: { return "byte" }
+   elif x is Circle as const c: { return "circle " + string(c.radius()) }
+   return "other"
+}
+
+define function main() -&gt; None: {
+   println(kind([1, 2, 3]))
+   println(kind(uint8(5)))
+   println(kind(Circle()))
+   let const s: Shape = Circle()
+   println(kind[Shape](s))
+   println(kind("text"))
+}
+</code></pre>
+<pre><code class="language-text">list of 3
+byte
+circle 7
+circle 7
+other
+</code></pre>
+<p>The third call shows a <code>Circle</code> that is passed as itself, and the fourth the same object held as a <code>Shape</code> with <code>T = Shape</code>: the run-time class test still finds the <code>Circle</code>. <code>T = bigint</code> makes <code>x is int</code> true, because the test means “an integer”.</p>
+<p><strong>Overloaded generics.</strong> Generic functions, and generic methods, may share a name, with plain functions as further candidates. A call resolves like any overload: a generic is a candidate when its type parameters can be inferred from the arguments or are written (<code>show[int, str, int](...)</code> considers the overloads with three type parameters), its constraints hold and its instance accepts the arguments. The most exact argument types win, a tie is <code>S0028</code> “ambiguous”, and no fit is <code>S0028</code> “no overload of ‘show’ takes (…)”. One rule comes from the VM, which erases type parameters: two overloads of which one is generic are accepted only when no call can fit both on the VM, that is when the parameter counts differ or, at some position, both parameters have a definite and different kind (list, dict, set, tuple, vector, str, a number, function, or a class against a non-class). Otherwise the later one is <code>S0046</code>, because the checker and the VM would choose differently.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function show[T](const x: T) -&gt; str: { return "one " + string(x) }
+define function show[T](const x: T, const y: T) -&gt; str: { return "two " + string(x) + " " + string(y) }
+define function size_of[T](const xs: list[T]) -&gt; int: { return length(xs) }
+define function size_of[K, V](const d: dict[K, V]) -&gt; int: { return length(d) }
+
+define function main() -&gt; None: {
+   println(show(1), show(2, 3))
+   println(size_of([1, 2, 3]), size_of({"a": 1}))
+}
+</code></pre>
+<pre><code class="language-text">one 1 two 2 3
+3 1
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+
+define function f[T](const _x: T) -&gt; str: { return "any" }
+define function f(const _x: str) -&gt; str: { return "str" }
+
+define function main() -&gt; None: {
+   println(f(1))
+}
+</code></pre>
+<pre><code class="language-text">error[S0046 generic-unsupported]: the generic function 'f' overlaps the definition on line 3: the VM erases type parameters, so overloads of a generic must differ in the number of parameters or in the kind of a parameter (list, dict, set, str, number, class)
+ --&gt; generic_overload_bad.ymm:4:17
+  |
+4 | define function f(const _x: str) -&gt; str: { return "str" }
+  |                 ^ not told apart from line 3
+  = help: give one of them another name, or a parameter whose kind differs; a call that fits both would be resolved differently by the checker and by the VM
+
+error: could not compile generic_overload_bad.ymm (1 error)
+</code></pre>
+<p>A generic function used as a value needs its type arguments (<code>let f := size_of[str, int]</code>); when several generic functions have that many type parameters it is <code>S0046</code> “names several generic functions”.</p>
+<p><strong>Variance is not offered.</strong> <code>Box[Circle]</code> is not a <code>Box[Shape]</code>, as <code>list[Circle]</code> is not a <code>list[Shape]</code>: the value can be changed through either name (<code>b.value = x</code> is an input position), and natively the two are unrelated C++ classes. The refusal has its own code, <code>S0058 generic-variance</code>, whose message names both types and two ways out that cost nothing: give the function a constrained type parameter (<code>[S: Shape](const b: Box[S])</code>, one instance per type), or make the value with the wanted type (<code>let b: Box[Shape] = Box(...)</code> takes <code>T</code> from the declaration, and so does a fresh argument <code>take(Box(Circle(...)))</code>). Only an existing variable or field of one instance, passed or assigned where another instance is wanted, is refused. <code>list</code>, <code>dict</code> and <code>set</code> stay invariant.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Shape: {
+   #public:
+      define function __construct__(const name: str) -&gt; object: { let self.name: str = name }
+      define function describe() -&gt; str: { return "shape " + self.name }
+   #protected:
+   #private:
+}
+
+define class Circle: inherits Shape: {
+   #public:
+   #protected:
+   #private:
+}
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const v: T) -&gt; object: { let self.value: T = v }
+   #protected:
+   #private:
+}
+
+define function show[S: Shape](const b: Box[S]) -&gt; str: { return b.value.describe() }
+define function take(const b: Box[Shape]) -&gt; str: { return b.value.describe() }
+
+define function main() -&gt; None: {
+   let c := Box(Circle("round"))
+   println(show(c))
+   println(take(Box(Circle("fresh"))))
+   println(take(c))
+}
+</code></pre>
+<pre><code class="language-text">error[S0058 generic-variance]: cannot call 'take': argument 1 ('b') is Box[Circle] but the parameter is Box[Shape]: a generic class is invariant
+  --&gt; generic_variance.ymm:31:12
+   |
+31 |    println(take(c))
+   |            ^^^^
+   = help: `Box[Circle]` and `Box[Shape]` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: Box[Shape] = Box(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: Box[S])` (a constraint such as `[S: Shape]` gives it the members it needs)
+   = help: the definition is take(b: Box[Shape]) -&gt; str
+
+error: could not compile generic_variance.ymm (1 error)
+</code></pre>
+<p>In that program <code>show(c)</code> and <code>take(Box(Circle("fresh")))</code> are fine, and only <code>take(c)</code> is the error.</p>
+<p><strong>Floats in <code>T</code> slots.</strong> An <code>int</code> that reaches a slot written <code>T</code> of an instance where <code>T</code> is <code>float</code> becomes a float on the VM as well. This covers call arguments (<code>Box[float](1)</code>, <code>put(2)</code> on a <code>Box[float]</code>, <code>same(1, 2.5)</code>, <code>let b: Box[float] = Box(3)</code>, named arguments), an assignment to a <code>T</code> field (<code>b.value = 3</code>), to an element or to the whole of a <code>list[T]</code> field (<code>b.items = [1, 2]</code>), and the elements of a literal list, set, dict or tuple passed for <code>list[T]</code>, <code>dict[K, T]</code> and so on. An int literal becomes the float literal, and any other int expression is wrapped in <code>float(...)</code>, which is what a typed <code>float</code> binding does anyway. A float value, or <code>T = int</code>, is not touched.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -&gt; object: {
+         let self.value: T = x
+         let self.items: list[T] = []
+      }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let b := Box[float](1)
+   println(b.value)
+   b.value = 3
+   b.items = [1, 2]
+   println(b.value, b.items)
+   b.items.append(4)
+   println(b.items)
+}
+</code></pre>
+<pre><code class="language-text">1.0
+3.0 [1.0, 2.0]
+[1.0, 2.0, 4]
+</code></pre>
+<p>One case stays: <code>b.items.append(4)</code> calls a method of the erased collection, which keeps the int on the VM, so write <code>4.0</code> (the program built with <code>ymm -t</code> prints <code>[1.0, 2.0, 4.0]</code>). A field typed <code>T</code> is no longer locked to the type of its first value on the VM in a strict file, so a field that starts as <code>None</code> can be set later:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -&gt; object: { let self.value: T = x }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let b: Box[int | None] = Box(None)
+   println(b.value)
+   b.value = 5
+   println(b.value)
+}
+</code></pre>
+<pre><code class="language-text">None
+5
+</code></pre>
+<p>(Before this change <code>b.value = 5</code> was a <code>TypeError</code> on the VM, “locked field ‘value’: it holds None”, while the native program always worked. A dynamic file keeps the lock.)</p>
+<p><strong>Generics across <code>import</code>.</strong> A generic function or class from a strict module is imported like any other name, by name or through the namespace. The importing file makes the instances (<code>first[int]</code>, <code>Stack[str]</code>) and checks them; the module itself is checked once, on its own. The module <code>genlib.ymm</code> sits next to the program:</p>
 <pre><code class="language-ymm">#mode=strict
 
 define function first[T](const xs: list[T]) -&gt; T: { return xs[0] }
@@ -1808,6 +2115,7 @@ define class Stack[T]: {
    #private:
 }
 </code></pre>
+<p>The named form:</p>
 <pre><code class="language-ymm">#mode=strict
 import first, Stack from "genlib.ymm"
 
@@ -1821,7 +2129,79 @@ define function main() -&gt; None: {
 <pre><code class="language-text">1 a
 y
 </code></pre>
-<p>All the generics of the module become visible in the importing file, not only the ones in the <code>import</code> list, so that a generic method or a helper generic can be written. Their names are file-wide, not scoped to a block. An instance is code of the importing file: it may use built-in names, its type parameters and the generics of its own module, and a helper function of the module that the importing file does not have is refused with one <code>S0046</code> at the <code>import</code> line. Import the helper too, or pass it as an argument. The namespace form <code>import "genlib.ymm"</code> gives no access to a generic; name it in the import:</p>
+<p>The namespace form works the same way. <code>m.first(xs)</code> and <code>m.first[float](xs)</code> infer, check and instantiate like a named import, overloaded generic functions of the module work (<code>m.show(...)</code>), and <code>m.Stack[int]</code> is a type wherever a type is written, with <code>m.Stack[int](args)</code> or <code>m.Stack(args)</code> as the constructor (the type comes from the declaration when it is left out). An instance is code of the importing file; the VM runs the module’s own erased code, and natively the instance is a class or function of the importing file.</p>
+<pre><code class="language-ymm">#mode=strict
+import "genlib.ymm"
+
+define function main() -&gt; None: {
+   println(genlib.first([1, 2]), genlib.first[float]([1.5]))
+   let s := genlib.Stack[str]()
+   s.push("x").push("y")
+   println(s.pop())
+   let t: genlib.Stack[int] = genlib.Stack()
+   t.push(7)
+   println(t.pop())
+}
+</code></pre>
+<pre><code class="language-text">1 1.5
+y
+7
+</code></pre>
+<p>The bare class name <code>Stack</code> does not work after a namespace import. Only <code>genlib.Stack</code> does. Earlier versions of this book (and of y–) let the bare name through in a strict file, although the VM never defined it; now the checker, the VM and the native backend agree. The checker says where the name lives:</p>
+<pre><code class="language-ymm">#mode=strict
+import "genlib.ymm"
+
+define function main() -&gt; None: {
+   let s := Stack[int]()
+   s.push(1)
+   println(s.pop())
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'Stack' is not defined
+ --&gt; generic_import_bare.ymm:5:13
+  |
+5 |    let s := Stack[int]()
+  |             ^^^^^ not found in this scope
+  = help: define it with `let Stack = ...` before this line
+
+error[S0018 unknown-name]: 'Stack' is in the namespace 'genlib': write genlib.Stack
+ --&gt; generic_import_bare.ymm:5:13
+  |
+5 |    let s := Stack[int]()
+  |             ^^^^^ not declared
+  = help: the module was imported as `import "genlib.ymm"`, so its names are reached through `genlib`: `genlib.Stack`, or import the name itself: `import Stack from "genlib.ymm"`
+
+error: could not compile generic_import_bare.ymm (1 error, 1 warning)
+</code></pre>
+<p>A dynamic file gets a <code>NameError</code> at run time with the same help line:</p>
+<pre><code class="language-ymm">import "genlib.ymm"
+
+define function main(): {
+   let s = Stack()
+   s.push(1)
+   println(s.pop())
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'Stack' is not defined
+ --&gt; generic_import_bare_vm.ymm:4:12
+  |
+4 |    let s = Stack()
+  |            ^^^^^ not found in this scope
+  = help: define it with `let Stack = ...` before this line
+
+warning: generic_import_bare_vm.ymm (1 warning)
+error[E0013 NameError]: Undefined variable 'Stack'
+ --&gt; generic_import_bare_vm.ymm:4:12  in main()
+  |
+4 |    let s = Stack()
+  |            ^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: 'Stack' is in the namespace 'genlib': write genlib.Stack
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>Two forms still bring the bare name in: a named import (<code>import Stack from "genlib.ymm"</code>, which printed <code>1</code> for the program above with the import line changed) and <code>import *</code> from the module. A named import of the same module clears the complaint for the namespace form too. The rule covers a type (<code>Stack[int]</code>), a constructor call and a plain value use; the text of an instance, such as <code>genlib.Stack[int]</code>, counts as qualified.</p>
+<p>The same holds for a bare <em>function</em> name: the namespace form does not define it (the module name is the way in), and the checker says so:</p>
 <pre><code class="language-ymm">#mode=strict
 import "genlib.ymm"
 
@@ -1845,36 +2225,81 @@ error[S0018 unknown-name]: 'first' is not defined
 
 error: could not compile generic_import_ns.ymm (1 error, 1 warning)
 </code></pre>
-<p><strong>What is still not there.</strong> Variance (<code>Stack[Circle]</code> for <code>Stack[Shape]</code>), a constraint written as an operation (<code>has __plus__</code>), a type test on a <code>T</code>, overloaded generics, and a generic from the namespace form of <code>import</code>. Three details of the two backends:</p>
-<ul>
-<li>A literal never fits a constrained <code>T</code>, as above.</li>
-<li>A field of a type parameter that is <code>float</code> keeps an <code>int</code> stored in it as an <code>int</code> on the VM (the parameter is erased) and as a float on the native backend. <code>Box[float](1)</code> is the case; write <code>1.0</code>:</li>
-</ul>
+<p>An instance is the module’s code, so a name from the top level of the module resolves in the module before the importing file’s own. An instance may use the module’s helper <em>functions</em>, its helper <em>classes</em> (also <code>#private:</code> ones, section 13.3.9) and the other generics of the module, called by their bare name (<code>first(xs)</code>, with explicit type arguments, or overloaded), in both import forms, and the importer needs no <code>import</code> for them. A class of the same name in the importing file is untouched and does not hide the module’s one; the checker tells the two apart by class name only, so a value of the importer’s <code>Node</code> passed where the module’s <code>Node</code> is wanted is not caught. The importing file’s own code still needs the import for a name it uses itself, and a private name cannot be imported at all (<code>S0062</code>). A module cannot call its own generics as <code>m.g()</code> from inside <code>m</code>: the module has no name for itself, and the bare <code>g()</code> is the form. An instance of a generic that needs a name its importer does not have and the module does not provide is <code>S0046</code> at the <code>import</code> line. Section 13.3.9 builds a small module with a private helper class and a generic function that uses it.</p>
+<p><strong>Generic results that the VM shares.</strong> The VM hands back the very list or string of a collection when a generic returns an element, <code>return xs[0]</code>. A native instance used to return a copy, so a program that kept the result as a list element, a method receiver or an index base stayed on the old backend. Now an instance whose result the VM shares gets a second C++ function that returns the element cell, and the four places that need it use it:</p>
 <pre><code class="language-ymm">#mode=strict
 
-define class Box[T]: {
+define function first[T](xs: list[T]) -&gt; T: { return xs[0] }
+
+define function main() -&gt; None: {
+   let xs: list[list[int]] = [[1, 2], [3]]
+   first(xs).append(9)
+   let ys := [first(xs), [7]]
+   ys[0].append(10)
+   println(xs)
+   println(ys)
+   let sx: list[str] = ["ab ", "cd"]
+   first(sx).trim()
+   println(sx)
+}
+</code></pre>
+<pre><code class="language-text">[[1, 2, 9, 10], [3]]
+[[1, 2, 9, 10], [7]]
+["ab", "cd"]
+</code></pre>
+<p><code>first(xs).append(9)</code> appends to the list inside <code>xs</code>, <code>[first(xs), [7]]</code> holds that same list (so the later <code>append(10)</code> shows in both), and <code>first(sx).trim()</code> trims the string inside <code>sx</code>. The program built with <code>ymm --strict-report -t</code> says <code>strict-native: yes</code> and prints the same three lines. Version 5.1 extends this to the places that were refused before. The same element cell is now taken for a dict value (<code>{"k": first(xs)}</code>, <code>d[k] = first(xs)</code>), for the branches of <code>a if c else b</code>, for the operands of <code>and</code> / <code>or</code>, for the <code>return</code> of a plain function (<code>return first(xs)</code>; plain functions of an imported module still refuse, because their callers are unknown) and for the results of methods of a generic class. A method gets one of two twin functions by what it returns: <code>return self.items[i]</code>, where the field is a list of lists or strings, an element cell like a function’s; and <code>return self.value</code>, where the field is a list, a reference to the field itself. The condition and the left operand of <code>?:</code> and <code>and</code> / <code>or</code> are evaluated once, as on the VM. Used as a plain value (<code>let side := h.first() if true else [0]</code>) the result is still a copy, as on the VM. This program does each of them, and the native build prints exactly what the VM prints:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Holder[T]: {
    #public:
-      define function __construct__(const x: T) -&gt; object: { let self.value: T = x }
+      define function __construct__(v: T) -&gt; object: { let self.items: list[T] = [v, v] }
+      define function first() -&gt; T: { return self.items[0] }
    #protected:
    #private:
 }
 
+define function pick[T](xs: list[T]) -&gt; T: { return xs[0] }
+
 define function main() -&gt; None: {
-   let const a := Box[float](1)
-   let const b := Box[float](1.0)
-   println(a.value, b.value)
+   let h := Holder[list[int]]([1])
+   h.first().append(2)
+   println(h.first())
+   let d: dict[str, list[int]] = {"k": h.first()}
+   d["k"].append(3)
+   println(h.first())
+   let side := h.first() if true else [0]
+   side.append(4)
+   println(h.first(), side)
+   (h.first() or [0]).append(5)
+   println(h.first())
+   let xs: list[list[int]] = [[8], [9]]
+   d["p"] = pick(xs)
+   d["p"].append(10)
+   println(xs)
 }
 </code></pre>
-<pre><code class="language-text">1 1.0
+<pre><code class="language-text">[1, 2]
+[1, 2, 3]
+[1, 2, 3] [1, 2, 3, 4]
+[1, 2, 3, 5]
+[[8, 10], [9]]
 </code></pre>
-<p>The VM prints <code>1 1.0</code>; the program built with <code>ymm -t</code> prints <code>1.0 1.0</code>.</p>
+<p><code>ymm --strict-report -t generic_cell51.ymm</code> says <code>strict-native: yes</code>, and the program built that way prints the same five lines (compared with <code>diff</code>).</p>
+<p>What stays on the old backend, with a reason in <code>--strict-report</code>: a method result that is a <em>field</em> put where the VM shares it (a list element, a dict value, a <code>?:</code> branch, an <code>and</code> / <code>or</code> operand), because the field is a plain C++ member and not a cell a list could hold; a method that returns a <em>string</em> field and is edited in place (the VM does not change a field string in place consistently, so <code>ss.label().upper()</code> would differ); a twin call with an <code>@</code> or <code>$</code> argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be <code>None</code>; and methods of classes that are not instances of a generic class. The result is never copied behind your back.</p>
+<p><strong>What is still not there.</strong> Constraints by a method with a signature (<code>has size() -&gt; int</code>), a type test with an element type (<code>x is list[int]</code>), variance (refused with <code>S0058</code>), defaults on the type parameters of a generic method, and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). Three details of the two backends:</p>
 <ul>
-<li><code>ymm -t</code> keeps the old backend, with a note in <code>ymm --emit-cpp --strict-report</code>, when the result of a generic call that is the very string or list of a collection is kept as a list element, a receiver, an index base or a returned call (<code>[first(xs), 1]</code>, <code>first(xs).append(3)</code>). A result that goes only into a <code>let</code> or a plain assignment is a copy in the VM and stays native.</li>
+<li>A literal never fits a constrained <code>T</code>: <code>let acc: T = 0</code> is refused, because <code>T</code> is erased on the VM and <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead.</li>
+<li><code>b.items.append(4)</code> on a <code>Box[float]</code> keeps the int on the VM, as shown above.</li>
+<li><code>ymm -t</code> keeps the old backend, with a reason in <code>ymm --emit-cpp --strict-report</code>, for the refusals listed above, and for a class that both the file and an imported module declare (a native clash of names).</li>
 </ul>
+<p>A generic program that the native backend refuses still runs through <code>ymm -t</code>. For <code>Holder[list[int]]</code>, whose constructor takes <code>items: list[T]</code>, <code>--strict-report</code> says <code>strict-native: no: list-of-strings field initialised from a non-literal ...</code>, and the program built by the old backend prints what the VM prints (<code>generic_old_fallback.ymm</code>: a <code>Holder[list[int]]([[1], [2, 3]])</code> and <code>println(h.size())</code> print <code>2</code>). Earlier builds handed the old backend a program whose generic classes had been renamed in place and died with <code>NameError: Undefined variable 'Rows_list_int'</code>.</p>
 <p>Exercise 4-45. Write a strict generic function <code>last[T](const xs: list[T]) -&gt; T</code> and call it with a <code>list[str]</code> and a <code>list[float]</code>. Then add <code>+</code> to a generic body and read the error.</p>
 <p>Exercise 4-46. Write <code>class Pair[A, B]</code> with fields <code>first</code> and <code>second</code> and a method <code>swap()</code> that returns a <code>Pair[B, A]</code>. Does the checker accept it? What does the result type of <code>swap</code> say about the instance it makes?</p>
 <p>Exercise 4-47. Write <code>largest[T: int | float](const xs: list[T]) -&gt; T</code> and call it with a list of ints and a list of floats. Then call it with a <code>list[str]</code> and read the <code>S0047</code> message.</p>
 <p>Exercise 4-48. Add a method <code>map[U]</code> to <code>class Box[T]</code> and call it once with an inferred <code>U</code> and once with <code>map[str](...)</code>. Which of the two forms does <code>Box(5)</code> allow you to write without a declared type?</p>
+<p>Exercise 4-49. Write <code>total[T: has __plus__](xs: list[T], start: T) -&gt; T</code> and call it with a <code>list[int]</code>, a <code>list[str]</code> and a list of objects of a class of your own that defines <code>__plus__</code>. Remove the method from the class and read the <code>S0047</code> message.</p>
+<p>Exercise 4-50. Give <code>Cell[K, V = int]</code> a second default and call it with one, two and three type arguments. Which of the three is an <code>S0042</code>?</p>
+<p>Exercise 4-51. Write <code>describe[T](x: T) -&gt; str</code> with a branch for <code>x is int</code>, one for <code>x is list</code> and one for <code>x is str</code>, and call it with <code>describe[int | str](7)</code>. Why is that one a run-time test while <code>describe(7)</code> is decided when the instance is made?</p>
 <h3 id="4519-functions-methods-and-pairs-as-values-in-a-strict-file"><a class="header" href="#4519-functions-methods-and-pairs-as-values-in-a-strict-file">4.5.19 Functions, methods and pairs as values in a strict file</a></h3>
 <p>A strict file types a function value from the function’s one signature, so these rules decide what you can store in a variable or pass on.</p>
 <p><strong>Built-in and library functions.</strong> A built-in that has one signature (<code>length</code>, <code>exit</code>, <code>Math.Sqrt</code>, <code>Math.Floor</code>, <code>Math.Hypot</code>) is an ordinary function value. A parameter that takes <code>num</code> in the manual is <code>int | float</code>. A built-in with several signatures (<code>abs</code>, <code>print</code>, <code>println</code>, <code>Math.Abs</code>) or a variable number of arguments is refused, with a hint to wrap it in a lambda. <code>typeof</code> of any of them is <code>native function</code>.</p>
@@ -2038,7 +2463,7 @@ error: could not compile bigint_for_int.ymm (1 error)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

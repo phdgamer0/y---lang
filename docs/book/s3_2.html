@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -231,6 +231,23 @@ error[E0008 SyntaxError]: Expected '}' to close block
 error: could not compile comments2.ymm (2 errors)
 </code></pre>
 <p>There are two errors here, and the second is a consequence of the first. The lexer reports the comment that never ends (note the column, 4, on line 3: that is where the comment began), and then the parser, which sees a file that ends in the middle of <code>main</code>, reports the unclosed block. When you see an <code>UnterminatedLiteralError</code> for a block comment, fix it first and rerun; the second error usually disappears. Chapter 12 shows more of this recovery behaviour.</p>
+<p><strong>Fenced block comments.</strong> A block comment may be opened with a run of three or more backticks. It then closes at the next run of at least as many, so the text inside may contain single and double backticks, which would end an ordinary block comment. This is the way to comment out a piece of code that itself holds block comments, or to quote code in a comment. One or two backticks keep their old meaning, so <code>` `</code> and <code> </code> `` are still an empty comment:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("start")
+   ``` this comment mentions a ` backtick and `` two of them
+   println("hidden")
+</code></pre>
+<p>println(“end”)
+<code> </code>
+println(“after an empty comment”)
+}</p>
+<pre><code>
+```text
+start
+end
+after an empty comment
+</code></pre>
+<p>The comment on lines 3 to 5 holds a single backtick and a pair of them, and it still ends at the closing fence of three on line 5. Both <code>start</code> and <code>end</code> print, <code>hidden</code> does not, and the empty comment on line 7 does nothing.</p>
 <p>You will see the tilde used for explanations and the backtick used for disabling a few lines of code during debugging. The choice is yours, but one habit is worth having: use <code>~</code> for ordinary remarks, so that a stray backtick elsewhere in the file cannot turn half of your program into a comment.</p>
 <p><strong>Exercise 3-3.</strong> Put a block comment around a <code>println</code> call in the middle of a line, as in <code>println("a") </code> <code>println("b")</code> <code> println("c")</code>, and decide where the backticks go so that only <code>a</code> and <code>c</code> are printed.</p>
 <p><strong>Exercise 3-4.</strong> Write a one-line program in which a <code>~</code> is part of a string and a second <code>~</code> starts a comment on the same line.</p>
@@ -286,7 +303,7 @@ error: could not compile comments2.ymm (2 errors)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

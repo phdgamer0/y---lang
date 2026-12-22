@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,12 +174,155 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="171-why-tasks-and-what-a-task-is-here"><a class="header" href="#171-why-tasks-and-what-a-task-is-here">17.1 Why tasks, and what a task is here</a></h2>
-<p>A <strong>task</strong> is a function call that runs on its own call stack and can be paused. When a task has to wait, for example because it asked a channel for a value that is not there yet, it pauses and another task runs. When the awaited thing happens, the task becomes ready and is run again later.</p>
-<p>In this version of y–, all tasks run on <strong>one worker</strong>. There is exactly one operating system thread that executes y– code, and the VM switches between tasks. Two consequences follow, and you will see both throughout the chapter.</p>
+<p>Most programs spend a large part of their time waiting. They wait for a file, for a network answer, for a timer, for the user. While a program waits, the processor has nothing to do for it. <strong>Concurrency</strong> is the art of letting a program make progress on one job while another job waits.</p>
+<p>A second reason is shape. Some programs are easier to think about as several small programs that talk to each other, a producer that reads and a consumer that processes, than as one loop that does everything in turn.</p>
+<p>A third reason is speed on a machine with several processors: two jobs that both compute can run at the same moment. That is <strong>parallelism</strong>, and it is a different thing from concurrency. Section 17.1.2 draws the difference, and sections 17.10 and 17.15 show what y– does about each.</p>
+<h3 id="1711-a-running-example-fetching-five-items"><a class="header" href="#1711-a-running-example-fetching-five-items">17.1.1 A running example: fetching five items</a></h3>
+<p>The chapter returns to one small job. A function <code>fetch(id)</code> stands for something slow, a download or a database query: it waits 0.2 seconds and returns <code>id * 10</code>. Five items are needed. The first program asks for them one after another, and measures the time with <code>Time.Clock()</code> (Chapter 14, which returns milliseconds).</p>
+<pre><code class="language-ymm">import Time
+define function fetch(const id: int) -&gt; int: {
+   sleep(0.2)
+   return id * 10
+}
+define function main(): {
+   let const start = Time.Clock()
+   let total = 0
+   for const id in range(1, 6) do: { total = total + fetch(id) }
+   println("total", total)
+   println("took about", round((Time.Clock() - start) / 1000.0, 1), "s")
+}
+</code></pre>
+<pre><code class="language-text">total 150
+took about 1.0 s
+</code></pre>
+<p>One second: five waits of 0.2 seconds, added up. The program did nothing else during that second, because each <code>fetch</code> had to finish before the next could start. The five waits do not depend on each other, so nothing forces them to be in a line. The same program with <code>spawn</code>:</p>
+<pre><code class="language-ymm">import Time
+define function fetch(const id: int) -&gt; int: {
+   sleep(0.2)
+   return id * 10
+}
+define function main(): {
+   let const start = Time.Clock()
+   let jobs = []
+   for const id in range(1, 6) do: { jobs.append(spawn fetch(id)) }
+   let total = 0
+   for j in jobs do: { total = total + j.join() }
+   println("total", total)
+   println("took about", round((Time.Clock() - start) / 1000.0, 1), "s")
+}
+</code></pre>
+<pre><code class="language-text">total 150
+took about 0.2 s
+</code></pre>
+<p>The answer is the same and the time is one fetch, not five. All five tasks waited at the same time, and the processor did the little work there was between the waits. That is concurrency. Nothing in this program ran faster: <code>sleep(0.2)</code> takes 0.2 seconds in both. What changed is that the waits <strong>overlap</strong>.</p>
+<p>The timings are real measurements from one run on the machine that produced this book; the figures <code>1.0</code> and <code>0.2</code> are rounded to a tenth of a second, and a run on your machine will print the same numbers if it is not busy.</p>
+<h3 id="1712-concurrent-is-not-the-same-as-parallel"><a class="header" href="#1712-concurrent-is-not-the-same-as-parallel">17.1.2 Concurrent is not the same as parallel</a></h3>
+<p>Two words are often mixed up.</p>
 <ul>
-<li>Tasks never run at the same instant. A task is interrupted only at a point where it waits, or after it has run a certain number of loop turns (section 17.10). Reading and writing ordinary local variables cannot race.</li>
-<li>Tasks do not speed up a computation that keeps one processor busy. They help when a program has to wait, and when a program is easier to write as several cooperating parts. Many workers are planned for a later version; the rules in this chapter are written so that programs keep working then.</li>
+<li>Two jobs are <strong>concurrent</strong> when both have been started and neither has finished: their lifetimes overlap. A single processor can run concurrent jobs by switching between them.</li>
+<li>Two jobs run <strong>in parallel</strong> when they execute at the same instant, on two processors.</li>
 </ul>
+<p>Here is the fetching program as a timeline on <strong>one worker</strong>, which is what the <code>ymm</code> virtual machine has. Each column is a time step. <code>#</code> means the task runs, <code>-</code> means it waits (a sleep, a channel, a lock), <code>.</code> means it has not started or has ended. Task A works one step, waits three, and works one step; task B is the same but starts a step later.</p>
+<pre><code class="language-text">time:      0 1 2 3 4 5
+task A:    # - - - # .
+task B:    . # - - - #
+worker 1:  A B . . A B
+</code></pre>
+<p>At no instant do two <code>#</code> stand in one column. The tasks take turns on the worker, and the worker is idle at steps 2 and 3. Run one after the other the same two tasks would need ten steps; interleaved they need six, because B’s work fits into A’s waiting. This is what <code>sleep</code>, <code>recv</code>, <code>join</code> and <code>lock</code> do in a task: they say “I cannot go on, someone else may use the worker”.</p>
+<p>Now two tasks that never wait, each needing four steps of computing. On one worker they still take turns, and nothing is gained:</p>
+<pre><code class="language-text">one worker:   A A A A B B B B        8 steps
+two workers:
+  worker 1:   A A A A
+  worker 2:   B B B B                4 steps
+</code></pre>
+<p>Two workers can run A and B at the same time, and the program is done in half the time. That is parallelism. A y– program that is started with <code>ymm file.ymm</code> runs on one worker, so it is concurrent but not parallel. A strict program built with <code>ymm -t</code> runs its tasks on several workers (section 17.15), and then the second picture is real.</p>
+<p>The first picture is the common one. You can see it in the VM:</p>
+<pre><code class="language-ymm">import Time
+define function fib(n: int) -&gt; int: {
+   if n &lt; 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+define function main(): {
+   let const t0 = Time.Clock()
+   let const a = fib(30) + fib(30) + fib(30) + fib(30)
+   let const t1 = Time.Clock()
+   let ts = []
+   for const i in range(0, 4) do: { ts.append(spawn fib(30)) }
+   let b = 0
+   for t in ts do: { b = b + t.join() }
+   let const t2 = Time.Clock()
+   println(a, b)
+   println("one after another:", round((t1 - t0) / 1000.0, 1), "s")
+   println("four tasks:       ", round((t2 - t1) / 1000.0, 1), "s")
+}
+</code></pre>
+<pre><code class="language-text">3328160 3328160
+one after another: 0.6 s
+four tasks:        0.6 s
+</code></pre>
+<p>Four tasks that compute <code>fib(30)</code> take as long as four calls, because there is one worker and nothing to wait for. Tasks do not make computing faster in the VM. They make waiting cheaper.</p>
+<h3 id="1713-a-task-a-thread-a-function-call"><a class="header" href="#1713-a-task-a-thread-a-function-call">17.1.3 A task, a thread, a function call</a></h3>
+<p>A <strong>function call</strong> runs inside its caller. The caller stops until the call returns, and the call uses the caller’s stack.</p>
+<p>A <strong>task</strong> is a call that has its own stack and can be paused. <code>spawn</code> starts it, the runtime decides when it runs, and the starter may go on or wait. A task is a unit of work in the program, and the runtime schedules it. It is small: its stack is 64 KB by default (<code>--task-stack</code>), and starting one costs a few microseconds.</p>
+<p>An <strong>operating system thread</strong> is the same idea one level down. The operating system schedules threads, on all the processors of the machine. A thread usually reserves much more stack than a y– task, and creating one is a request to the operating system. A y– task is not a thread: in a native build many tasks run on a few threads (the <strong>workers</strong>), and in the VM all tasks run on one. <code>Thread.start</code> (section 17.2.6) is the exception: in a native build it asks for a real thread, for the one case where you need it, which is a call that blocks a whole thread (in the VM it is a task like the others).</p>
+<p>The cost of a task is small and not zero. This program calls a function a hundred thousand times, and then starts and joins a hundred thousand tasks:</p>
+<pre><code class="language-ymm">import Time
+define function twice(const i: int) -&gt; int: { return i * 2 }
+define function main(): {
+   let const t0 = Time.Clock()
+   let a = 0
+   for const i in range(0, 100000) do: { a = a + twice(i) }
+   let const t1 = Time.Clock()
+   let b = 0
+   for const i in range(0, 100000) do: {
+      let t = spawn twice(i)
+      b = b + t.join()
+   }
+   let const t2 = Time.Clock()
+   println(a, b)
+   println("100000 calls: ", round((t1 - t0) / 1000.0, 2), "s")
+   println("100000 tasks: ", round((t2 - t1) / 1000.0, 2), "s")
+}
+</code></pre>
+<pre><code class="language-text">9999900000 9999900000
+100000 calls:  0.01 s
+100000 tasks:  0.51 s
+</code></pre>
+<p>A task costs about five microseconds here (one run; the figures vary from run to run), a call costs a tenth of a microsecond. So the rule is: start a task for work that takes long, or that waits. Do not start a task for <code>a + b</code>. A job of a few milliseconds is worth a task, a job of a few microseconds is not.</p>
+<h3 id="1714-the-y-model-on-one-page"><a class="header" href="#1714-the-y-model-on-one-page">17.1.4 The y– model on one page</a></h3>
+<p>A y– program is built from five ideas. The rest of the chapter takes them one at a time, each with the problem it solves.</p>
+<ol>
+<li><strong>Tasks.</strong> <code>spawn</code> starts a function call or a block as a task and returns a <code>Task</code> handle. The task is a child of the task that started it.</li>
+<li><strong>Structured scopes.</strong> A child never outlives the scope that started it. At the end of the scope the parent waits for the child, and a child’s error is not lost (section 17.3).</li>
+<li><strong>Copies across boundaries.</strong> A value that goes from one task to another is copied (or moved, which looks the same), so two tasks never write to one variable (section 17.4).</li>
+<li><strong>Channels.</strong> Tasks cooperate by sending values through a channel: ownership of a value is handed over, not shared (sections 17.5 and 17.6).</li>
+<li><strong>A few locks.</strong> For the cases where several tasks must update one thing, <code>Atomic</code>, <code>Mutex</code> and <code>RwLock</code> are made for sharing (section 17.9). They are the only things besides channels, tasks and <code>let const</code> data that you can share with <code>@</code>.</li>
+</ol>
+<p>Cancellation, deadlines and deadlock detection (sections 17.7 and 17.8) sit on top of these ideas. And two runtimes run the same rules:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th><code>ymm file.ymm</code> (the VM)</th><th><code>ymm -t file.ymm</code> (native, strict files)</th></tr>
+</thead>
+<tbody>
+<tr><td>workers</td><td>one</td><td>several (by default one per hardware thread)</td></tr>
+<tr><td>tasks run</td><td>in turns, never at the same instant</td><td>in turns on one worker, at the same instant on several</td></tr>
+<tr><td>speed-up for computing</td><td>none</td><td>yes, when the work is cut into enough tasks</td></tr>
+<tr><td>order of output of different tasks</td><td>fixed by the program</td><td>may differ from run to run</td></tr>
+</tbody>
+</table>
+</div>
+<p>A program that obeys the rules of this chapter is correct in both. The picture below shows what may be shared and what is copied:</p>
+<pre><code class="language-text">   parent task                        child task
+  +-------------+     copy  ----&gt;   +-------------+
+  | data        |                   | its own data|
+  +-------------+                   +-------------+
+        |    \                          /    |
+        |     +--- Channel, Mutex ---+       |     shared with @
+        |          Atomic, RwLock           (handles made for sharing)
+        +---- let const data (read-only) ----+
+</code></pre>
+<h3 id="1715-the-tools"><a class="header" href="#1715-the-tools">17.1.5 The tools</a></h3>
 <p>The tools are these.</p>
 <div class="table-wrapper">
 <table>
@@ -188,16 +331,76 @@
 </thead>
 <tbody>
 <tr><td><code>spawn f(x)</code>, <code>spawn&lt;&lt;caps&gt;&gt;: { ... }</code></td><td>start a task; the result is a <code>Task</code> handle</td></tr>
-<tr><td><code>Task</code></td><td><code>join()</code>, <code>done()</code>, <code>cancel()</code>, <code>cancelled()</code>, <code>id</code>, <code>name</code></td></tr>
+<tr><td><code>spawn detached&lt;&lt;f(x)&gt;&gt;</code>, <code>spawn detached&lt;&lt;caps&gt;&gt;: { ... }</code></td><td>start a task that nobody joins; the result is <code>None</code> (section 17.3.5)</td></tr>
+<tr><td><code>Task</code></td><td><code>join()</code>, <code>done()</code>, <code>cancel()</code>, <code>cancelled()</code>, <code>cancel_after(s)</code>, <code>timed_out()</code>, <code>id</code>, <code>name</code></td></tr>
 <tr><td><code>Channel[T](n)</code></td><td>pass values between tasks; capacity <code>n</code></td></tr>
 <tr><td><code>select</code></td><td>wait for the first of several channel operations or a timeout</td></tr>
 <tr><td><code>Mutex[T]</code></td><td>a value that one task at a time may use</td></tr>
 <tr><td><code>Atomic[T]</code></td><td>an integer or boolean with indivisible operations</td></tr>
+<tr><td><code>RwLock[T]</code></td><td>a value that many tasks may read at once or one task may write</td></tr>
+<tr><td><code>spawn ... at high</code>, <code>Task.each/map/fold</code>, <code>Thread.start</code></td><td>priorities, list helpers, a task of the class <code>Thread</code></td></tr>
 <tr><td><code>sleep(s)</code>, <code>yield()</code>, <code>current_task()</code></td><td>time and scheduling</td></tr>
 </tbody>
 </table>
 </div>
 <p>All of these are built into the language. There is nothing to import.</p>
+<p>Two consequences follow for the VM, and you will see both throughout the chapter.</p>
+<ul>
+<li>Tasks never run at the same instant. A task is interrupted only at a point where it waits, or after it has run a certain number of loop turns (section 17.10). Reading and writing ordinary local variables cannot race.</li>
+<li>Tasks do not speed up a computation that keeps one processor busy. They help when a program has to wait, and when a program is easier to write as several cooperating parts. A native build can run CPU-bound tasks in parallel (section 17.15), and the rules of this chapter are written so that a program that obeys them is correct with one worker and with many.</li>
+</ul>
+<p>The examples run in the VM unless the text says “native”.</p>
+<h3 id="1716-the-first-problem-two-tasks-one-variable"><a class="header" href="#1716-the-first-problem-two-tasks-one-variable">17.1.6 The first problem: two tasks, one variable</a></h3>
+<p>Why does y– copy values between tasks instead of letting tasks share variables, as most languages with threads do? Because sharing variables is where most concurrent bugs come from, and this section shows the smallest one.</p>
+<p>Four tasks add 1 to a shared counter, three times each. The counter is an <code>Atomic[int]</code>, which tasks may share. The code reads the counter, thinks, and writes back the value plus one, as a program that “does <code>counter = counter + 1</code>” would. The <code>yield()</code> in the middle stands for any gap between the read and the write: a calculation, a wait, a moment at which the scheduler switches tasks.</p>
+<pre><code class="language-ymm">define function main(): {
+   let counter = Atomic[int](0)
+   let ts = []
+   for const i in range(0, 4) do: {
+      ts.append(spawn&lt;&lt;@counter&gt;&gt;: {
+         for const k in range(0, 3) do: {
+            let const seen = counter.load()
+            yield()
+            counter.store(seen + 1)
+         }
+      })
+   }
+   for t in ts do: { t.join() }
+   println("expected 12, got", counter.load())
+}
+</code></pre>
+<pre><code class="language-text">expected 12, got 3
+</code></pre>
+<p>The answer should be 12 and is 3. All four tasks read 0 at the start of a round, each wrote 1, and the next round started from 1 again. Three rounds, so 3. Two tasks and one round show it in a picture:</p>
+<pre><code class="language-text">task 1:   read 0 ........... write 1
+task 2:        read 0 ....... write 1        the counter is 1, not 2
+</code></pre>
+<p>Task 2 read the counter before task 1 wrote it, so its update is based on a value that was already out of date. One of the two additions is <strong>lost</strong>. This is a <strong>data race</strong>, and a <strong>lost update</strong> is its most common result. The bug is hard because it depends on timing: with a gap of a few instructions instead of a <code>yield()</code>, the program fails only on some schedules, and an ordinary run may never show it (section 17.9.3 finds one with <code>--deterministic</code>).</p>
+<p>There are three ways out, and the chapter is mostly about them.</p>
+<ol>
+<li><strong>Do not share.</strong> Give every task its own copy of what it needs, and put the results together at the end. This is the rule of section 17.4, and it is the default: <code>spawn</code> copies.</li>
+<li><strong>Hand over.</strong> When tasks must cooperate, send values through a channel: after the send, the sender does not use the value any more (section 17.5).</li>
+<li><strong>Share carefully.</strong> When one value really must be updated by many tasks, use a type whose operations cannot be torn apart. For a counter, that is one indivisible <code>add</code>:</li>
+</ol>
+<pre><code class="language-ymm">define function main(): {
+   let counter = Atomic[int](0)
+   let ts = []
+   for const i in range(0, 4) do: {
+      ts.append(spawn&lt;&lt;@counter&gt;&gt;: {
+         for const k in range(0, 3) do: {
+            counter.add(1)
+            yield()
+         }
+      })
+   }
+   for t in ts do: { t.join() }
+   println("expected 12, got", counter.load())
+}
+</code></pre>
+<pre><code class="language-text">expected 12, got 12
+</code></pre>
+<p><code>counter.add(1)</code> reads, adds and writes in one step that no other task can enter, so no update is lost. For a larger value, a <code>Mutex</code> does the same for a whole block of code (section 17.9).</p>
+<p>Read section 17.16 for a table that tells which of the three fits which job.</p>
 
                     </main>
 
@@ -250,7 +453,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

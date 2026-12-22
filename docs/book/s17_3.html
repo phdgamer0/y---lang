@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,6 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="173-structured-join-and-errors"><a class="header" href="#173-structured-join-and-errors">17.3 Structured join and errors</a></h2>
+<p>The problem this section solves: in a language where a task can be started and forgotten, a function can return while its task is still running with a reference to the function’s local variables, or a task can fail and nobody ever finds out. Both bugs are about <strong>lifetime</strong>: who is responsible for a task, and until when. y– gives the answer in the language: the scope that started a task is responsible for it. Section 17.3.6 comes back to this after the mechanics.</p>
 <h3 id="1731-no-task-outlives-its-scope"><a class="header" href="#1731-no-task-outlives-its-scope">17.3.1 No task outlives its scope</a></h3>
 <p>In many languages a thread can be started and forgotten. In y– it cannot. The handle returned by <code>spawn</code> joins the task when the handle dies, so the scope that started a task does not finish until the task has.</p>
 <pre><code class="language-ymm">define function child(const name: str): { println("child", name) }
@@ -193,7 +194,7 @@ child b
 after work
 </code></pre>
 <p><code>work</code> starts two tasks and prints once. It cannot return until <code>child a</code> and <code>child b</code> have run, so <code>work body done</code> comes first, then both children, then <code>after work</code>. The names begin with an underscore (<code>_a</code>, <code>_b</code>) because the handles are never read; without it the unused-variable lint (Chapter 12) complains.</p>
-<p>There are no detached tasks in this version. At the very end of the program, every task that is still alive is joined.</p>
+<p>A task that is started with a handle is always joined by its scope. A task that nobody should wait for is started with <code>spawn detached</code>, section 17.3.5. At the very end of the program, every task that is still alive is joined or, for a detached task, cancelled and waited for.</p>
 <h3 id="1732-the-error-of-a-task"><a class="header" href="#1732-the-error-of-a-task">17.3.2 The error of a task</a></h3>
 <p>If a task ends with an error, <code>join()</code> raises that same error in the joining task. The error keeps its type, so you catch it the way you would catch it from a plain call.</p>
 <pre><code class="language-ymm">define function boom(): { throw ValueError, "bad input" }
@@ -271,6 +272,167 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">[1, 2, 3, 4] [1, 2, 3]
 </code></pre>
+<h3 id="1735-detached-tasks-spawn-detached"><a class="header" href="#1735-detached-tasks-spawn-detached">17.3.5 Detached tasks: <code>spawn detached</code></a></h3>
+<p>Sometimes a task is meant to outlive the scope that starts it: a logger, a background refresh, a handler for one connection. <code>spawn detached</code> starts such a task. It has two forms, the same as <code>spawn</code> with a call and <code>spawn&lt;&lt;captures&gt;&gt;</code> with a body, and it gives no handle. The expression has the value <code>None</code>:</p>
+<pre><code class="language-ymm">define function work(const name: str, const n: int): {
+   sleep(0.01)
+   println("work", name, n)
+}
+define function main(): {
+   spawn detached&lt;&lt;work("a", 3)&gt;&gt;
+   println("main goes on")
+   sleep(0.1)
+   println("main done")
+}
+</code></pre>
+<pre><code class="language-text">$ ymm detached_call.ymm
+main goes on
+work a 3
+main done
+</code></pre>
+<p><code>main</code> did not wait for <code>work</code>: <code>main goes on</code> came first, the detached task ran while <code>main</code> slept, and the scope of <code>main</code> could have ended without waiting for it. The arguments of the call are copied for the task, as for <code>spawn f(x)</code>. The body form takes a capture list in the same way as <code>spawn&lt;&lt;...&gt;&gt;</code>, and shares channels and locks with <code>@</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let log = Channel[str](10)
+   spawn detached&lt;&lt;@log&gt;&gt;: {
+      log.send("hello from detached")
+      log.close()
+   }
+   println(log.recv())
+}
+</code></pre>
+<pre><code class="language-text">$ ymm detached_block.ymm
+hello from detached
+</code></pre>
+<p>There is no <code>at low</code> or <code>at high</code> for a detached task (<code>spawn detached&lt;&lt;f()&gt;&gt; at low</code> is not a form): it runs at the level of the task that started it. The word <code>detached</code> is special only directly after <code>spawn</code> and before <code>&lt;&lt;</code>; it is an ordinary name everywhere else.</p>
+<p><strong>Nothing joins it, and nothing waits for it at a scope exit.</strong> A detached task is a child of nobody. Cancelling the task that started it does not cancel it, and when the starting task ends the detached task goes on:</p>
+<pre><code class="language-ymm">define function main(): {
+   let t = spawn&lt;&lt;&gt;&gt;: {
+      spawn detached&lt;&lt;&gt;&gt;: {
+         sleep(0.02)
+         println("detached survives its parent")
+      }
+      println("parent task ends")
+   }
+   t.join()
+   println("joined parent")
+   sleep(0.1)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm detached_scope.ymm
+parent task ends
+joined parent
+detached survives its parent
+</code></pre>
+<p>The detached task’s own children are joined at its scope exits as usual.</p>
+<p><strong>When <code>main</code> ends</strong>, every detached task that is still running receives a <code>CancelledError</code>, as in section 17.7 (sticky, <code>finally</code> and <code>catch CancelledError</code> run, and the cleanup may take up to <code>--cleanup-grace</code> seconds), and the program waits for them before it ends. So a detached task that loops forever does not keep the program alive; it is cancelled:</p>
+<pre><code class="language-ymm">define function main(): {
+   spawn detached&lt;&lt;&gt;&gt;: {
+      try: {
+         for const i in range(0, 1000) do: { sleep(0.01) }
+      } catch CancelledError do: {
+         println("detached: cancelled")
+      }
+   }
+   sleep(0.05)
+   println("main ends")
+}
+</code></pre>
+<pre><code class="language-text">$ ymm detached_cancel.ymm
+main ends
+detached: cancelled
+</code></pre>
+<p><strong>An error inside a detached task</strong> cannot reach anybody, because there is no handle to join and it is not part of any <code>AggregateError</code>. It is printed on the standard error stream, after the standard output was flushed, with the number of the task, and the program goes on:</p>
+<pre><code class="language-ymm">define function boom(): { throw ValueError, "boom" }
+define function main(): {
+   spawn detached&lt;&lt;boom()&gt;&gt;
+   sleep(0.05)
+   println("main still runs")
+}
+</code></pre>
+<pre><code class="language-text">$ ymm detached_error.ymm
+error in detached task 1: ValueError: boom
+main still runs
+</code></pre>
+<p>(The number counts the tasks in the order they were started, with <code>main</code> as 0.) A detached task that must report a failure sends it on a channel it shares with <code>@</code>, or catches the error itself.</p>
+<p>In a strict file the same forms work and are built natively with <code>ymm -t</code>. This program starts three detached tasks, one of which fails and one of which is cancelled when <code>main</code> ends; it was built with <code>ymm -t -o nd native_detached.ymm</code>, and run:</p>
+<pre><code class="language-ymm">#mode=strict
+define function work(const name: str, const n: int) -&gt; None: {
+   sleep(0.01)
+   println("work", name, n)
+}
+define function boom() -&gt; None: { throw ValueError, "boom" }
+define function main() -&gt; None: {
+   spawn detached&lt;&lt;work("a", 3)&gt;&gt;
+   spawn detached&lt;&lt;boom()&gt;&gt;
+   spawn detached&lt;&lt;&gt;&gt;: {
+      try: {
+         for const i in range(0, 1000) do: { sleep(0.01) }
+      } catch CancelledError do: {
+         println("detached: cancelled")
+      }
+   }
+   sleep(0.1)
+   println("main ends")
+}
+</code></pre>
+<pre><code class="language-text">$ ./nd
+error in detached task 2: ValueError: boom
+work a 3
+main ends
+detached: cancelled
+</code></pre>
+<h3 id="1736-why-a-scope-joins-its-tasks"><a class="header" href="#1736-why-a-scope-joins-its-tasks">17.3.6 Why a scope joins its tasks</a></h3>
+<p>Three things go wrong when tasks can be forgotten.</p>
+<ul>
+<li><strong>Dangling data.</strong> A function starts a task that uses the function’s local list, and returns. The list is gone, and the task reads freed memory or a changed value.</li>
+<li><strong>Lost errors.</strong> A task fails, nobody looks, and the program prints a wrong result as if nothing happened.</li>
+<li><strong>No end.</strong> The program cannot say “everything that I started is finished”, so it cannot shut down cleanly, and a test cannot tell whether the work is done.</li>
+</ul>
+<p>y– closes all three with two rules that you have met in this section. The handle of a task joins the task when it dies, and a task that is not joined raises its error there. And a task works on its own copy of its data, so it cannot see the parent’s variables disappear. This program starts a task in a function and returns the handle, so the task outlives the function that started it, which is allowed because the handle moves to the caller and the caller now owns the join:</p>
+<pre><code class="language-ymm">define function start_summing() -&gt; Task: {
+   let numbers = [1, 2, 3, 4]
+   let t = spawn&lt;&lt;numbers&gt;&gt;: {
+      sleep(0.1)
+      return sum_of(numbers)
+   }
+   numbers.append(1000)
+   return t
+}
+define function sum_of(const xs: list[int]) -&gt; int: {
+   let total = 0
+   for const x in xs do: { total = total + x }
+   return total
+}
+define function main(): {
+   let t = start_summing()
+   println("start_summing has returned")
+   println(t.join())
+}
+</code></pre>
+<pre><code class="language-text">start_summing has returned
+10
+</code></pre>
+<p><code>start_summing</code> appended 1000 to <code>numbers</code> after it started the task, and the task did not see it: it had its own copy, so the sum is 10 and not 1010. The function returned long before the task finished, and nothing dangled. The scope that holds the handle is the one that has to wait.</p>
+<p>The price is that a task cannot be “fire and forget” by accident. When forgetting is what you want, you say so: <code>spawn detached</code> (section 17.3.5) starts a task that nobody joins, and the language ends it with the program.</p>
+<p>One more consequence of structure: <strong>the order of joins is not the order of finishing.</strong> The tasks below finish in the order 2, 3, 1, and the parent joins them in the order 1, 2, 3.</p>
+<pre><code class="language-ymm">define function job(const id: int, const delay: float) -&gt; int: {
+   sleep(delay)
+   println("finished", id)
+   return id
+}
+define function main(): {
+   let a = spawn job(1, 0.3)
+   let b = spawn job(2, 0.1)
+   let c = spawn job(3, 0.2)
+   println("joined in order:", a.join(), b.join(), c.join())
+}
+</code></pre>
+<pre><code class="language-text">finished 2
+finished 3
+finished 1
+joined in order: 1 2 3
+</code></pre>
+<p><code>join()</code> returns results in the order you ask for them, and the <code>println</code> lines of the tasks appear in the order in which the tasks finish. A program that needs the results in a fixed order collects them through the handles (or <code>Task.map</code>, section 17.2.5), and does not rely on the order of printed lines.</p>
 
                     </main>
 
@@ -323,7 +485,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

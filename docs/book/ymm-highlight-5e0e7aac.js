@@ -5,13 +5,15 @@
 		var KEYWORDS = {
 			keyword: 'let define function return if elif else for while do then break continue skip delete and or not xor ' +
 				'nand nor nxor cached lambda omit is in const try catch throw finally assert switch case default import ' +
-				'from as class inherits',
+				'from as class inherits spawn detached select when after extern struct has errno retained packed align',
 			literal: 'true false None NoType',
 			// the functions registered in src/stdlib/builtins.cpp
 			built_in: 'int float str string bool object list dict set tuple vector bigint pair self super print println input range length ' +
-				'typeof max min sum swap exit isConst isLocked'
+				'typeof max min sum swap exit isConst isLocked yield sleep current_task ' +
+				'int8 int16 int32 int64 uint8 uint16 uint32 uint64 byte float32 float64 bytes any stack_array span bitset ordered_map ptr owned_str callback ' +
+				'c_char c_uchar c_short c_ushort c_int c_uint c_long c_ulong c_longlong c_ulonglong c_size c_ssize c_wchar c_float c_double'
 		};
-		var NUMBER = { className: 'number', begin: '\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?)\\b', relevance: 0 };
+		var NUMBER = { className: 'number', begin: '\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?([iu](8|16|32|64)|f(32|64))?)\\b', relevance: 0 };
 		var SUBST = { className: 'subst', begin: '\\{', end: '\\}', keywords: KEYWORDS, contains: [] };
 		var STRING = { className: 'string', variants: [{ begin: '"', end: '"' }, { begin: "'", end: "'" }], contains: [hljs.BACKSLASH_ESCAPE] };
 		var FSTRING = { className: 'string', variants: [{ begin: '[fF]"', end: '"' }, { begin: "[fF]'", end: "'" }], contains: [hljs.BACKSLASH_ESCAPE, SUBST] };
@@ -23,6 +25,9 @@
 				hljs.COMMENT('~', '$'),
 				hljs.COMMENT('`', '`'),
 				{ className: 'meta', begin: '#(public|private|protected):' },
+				{ className: 'meta', begin: '^\\s*#(module|constraint)\\b' },
+				{ className: 'keyword', begin: '\\bat(?=\\s+(low|normal|high)\\b)' },
+				{ className: 'built_in', begin: '\\b(Channel|Mutex|RwLock|Atomic|Task|Thread|Process|Hash|Encoding|Csv|Json|Itertools|Collections|Ffi|Socket|Deque|DefaultDict|OrderedMap|CappedList|BitSet|FixedArray|Date|DateTime|TimeDelta|Generator)\\b' },
 				{ className: 'meta', begin: '^\\s*#mode\\s*=\\s*(strict|dynamic)\\b' },
 				FSTRING, STRING, NUMBER,
 				{ className: 'function', beginKeywords: 'function', end: '[(:]', excludeEnd: true, contains: [{ className: 'title', begin: '[A-Za-z_]\\w*' }] },

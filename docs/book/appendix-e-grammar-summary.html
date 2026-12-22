@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,9 +176,14 @@
                         <h2 id="appendix-e-grammar-summary"><a class="header" href="#appendix-e-grammar-summary">Appendix E: Grammar summary</a></h2>
 <p>This is a summary of the grammar as the parser (<code>src/parser.cpp</code>) accepts it. It is written in an informal EBNF: <code>{ x }</code> means zero or more repetitions, <code>[ x ]</code> is optional, <code>|</code> is a choice, quoted text is a literal token and <code>NAME</code> is a token class. It describes what the parser accepts, not what the compiler or runtime later allows (for example, a <code>return</code> outside a function parses and is rejected later). Newlines are not significant, with one exception noted under <code>return</code>; a statement ends where the next one can begin.</p>
 <h3 id="e1-program"><a class="header" href="#e1-program">E.1 Program</a></h3>
-<pre><code class="language-text">program      = { top_decl } ;
-top_decl     = import | let_stmt | function_def | class_def ;
+<pre><code class="language-text">program      = { pragma } { top_decl } ;
+pragma       = "#mode=strict" | "#mode=dynamic" | "#module" [ NAME ] ;       (* the head of the file; 13.3.9 *)
+top_decl     = import | let_stmt | function_def | class_def
+             | constraint_def                                                (* anywhere at the top level *)
+             | ( "#public:" | "#private:" ) ;                                (* only in a #module file *)
+constraint_def = "#constraint" NAME "=" constraint ;                         (* 4.5.18 *)
 </code></pre>
+<p>A <code>#module</code> file may divide its top level into sections with <code>#public:</code> and <code>#private:</code>: a section lasts until the next tag, and a file with no tag has everything public (section 13.3.9). In a file without <code>#module</code> the tags are a syntax error. <code>#constraint Name = ...</code> gives a constraint a name that the file’s own generics can use (section 4.5.18).</p>
 <p>Macros of the form <code>&lt;&lt;name&gt;&gt; with "text"</code> are replaced in the source text before tokenising (Chapter 3) and so are not part of this grammar. Only declarations are accepted at the top level of a file: anything else is a syntax error that says so (<code>let x := 1</code> and <code>x: int = 1</code> count as <code>let</code>). In the REPL, any statement is accepted. A <code>#!</code> first line is skipped before tokenising.</p>
 <h3 id="e2-statements"><a class="header" href="#e2-statements">E.2 Statements</a></h3>
 <pre><code class="language-text">block        = "{" { statement } "}" ;
@@ -239,7 +244,12 @@ import       = "import" NAME
 <pre><code class="language-text">function_def = "define" [ "cached" ] "function" NAME [ type_params ] "(" [ params ] ")"
                [ "-&gt;" ret_type ] ":" block ;
 type_params  = "[" type_param { "," type_param } "]" ;   (* generic function, class or method, Chapter 4, 4.5.18 *)
-type_param   = NAME [ ":" type_spec ] ;               (* T: int | float, S: Shape; one constraint each *)
+type_param   = NAME [ ":" constraint ] [ "=" type_spec ] ;
+              (* T: int | float, S: Shape; one constraint each; "= type" is a default type argument:
+                 once a parameter has a default every later one has one; a generic method takes no default *)
+constraint   = type_spec                                  (* an allowed type, or a class and its subclasses *)
+             | "has" OPNAME { ( "," | "and" ) OPNAME }    (* has __plus__ and __less__: operator methods *)
+             | CNAME { "and" CNAME } ;                    (* names given by #constraint, joined by and *)
 lambda       = "define" [ "cached" ] "lambda" "function" "(" [ params ] ")" [ "-&gt;" ret_type ] ":" block ;
 params       = param { "," param } ;
 param        = { "@" | "$" | "const" } [ "*" | "**" ] NAME [ ":" type_spec ] [ "=" expr ] ;
@@ -260,8 +270,14 @@ alternative  = { "@" | "const" } type_name [ "(" [ expr { "," expr } ] ")" ] [ "
 type_name    = "int" | "bigint" | "float" | "bool" | "string" | "str" | "list" | "tuple" | "set"
              | "dict" | "dictionary" | "vector" | "range" | "bytes" | "function" | "lambda" | "object"
              | "file" | "None" | "NoType" | "json" | "pair" | "slice" | CLASS_NAME ;
+native_type  = "stack_array" "[" type_spec "," size "]"        (* strict files only, 15.4.9 *)
+             | "span" "[" type_spec "]"                         (* parameter types only, with "@" *)
+             | "bitset" "[" size "]"
+             | "ordered_map" "[" type_spec "," type_spec "]" ;
+size         = expr ;                                           (* an integer literal or a `let const` name, with + - * // % *)
 </code></pre>
-<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code>, <code>dict</code>, <code>pair</code> and the name of a generic class; <code>dict[K, V]</code> and <code>pair[K, V]</code> take exactly two, and after a generic class name the brackets are its type arguments (<code>Stack[int]</code>, <code>Pair[str, Stack[int]]</code>). A type parameter may carry a constraint, <code>[T: int | float]</code> or <code>[S: Shape]</code>, written as a <code>type_spec</code> after a colon; a constraint is a union of types or one class. A file without <code>#mode=strict</code> parses the type parameters and arguments and ignores them. <code>const</code> is accepted only on the whole spec, not on an element type.</p>
+<p>The four <code>native_type</code> forms are types of strict files only (a dynamic file gets a <code>SyntaxError</code>, section 15.4.9). They are written in the same places as other types. The constructors are <code>bitset[N]()</code>, <code>bitset[N].from_uint64(x)</code> and <code>ordered_map[K, V]()</code>; an array is made by a list literal of exactly <code>N</code> elements or <code>[v] * N</code>.</p>
+<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code>, <code>dict</code>, <code>pair</code> and the name of a generic class; <code>dict[K, V]</code> and <code>pair[K, V]</code> take exactly two, and after a generic class name the brackets are its type arguments (<code>Stack[int]</code>, <code>Pair[str, Stack[int]]</code>). A type parameter may carry a constraint after a colon, <code>[T: int | float]</code>, <code>[S: Shape]</code>, <code>[T: has __plus__ and __less__]</code> or a name given by a <code>#constraint</code> line (<code>[T: Num and Ord]</code>): a union of types, one class, or a list of operator methods; and a default after an equals sign, <code>[K, V = int]</code> (every parameter after the first default needs one; a generic method takes none). Section 4.5.18 has the rules and the errors (<code>S0042</code>, <code>S0043</code>, <code>S0046</code>, <code>S0047</code>). A file without <code>#mode=strict</code> parses the type parameters and arguments and ignores them. <code>const</code> is accepted only on the whole spec, not on an element type.</p>
 <h3 id="e5-expressions"><a class="header" href="#e5-expressions">E.5 Expressions</a></h3>
 <p>Each rule is one precedence level of Appendix B, loosest first.</p>
 <pre><code class="language-text">expr         = ternary ;
@@ -360,7 +376,7 @@ comp_tail    = "for" NAME { "," NAME } "in" expr { "for" NAME { "," NAME } "in" 
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

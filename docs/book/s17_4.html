@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,6 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="174-what-crosses-a-task-boundary"><a class="header" href="#174-what-crosses-a-task-boundary">17.4 What crosses a task boundary</a></h2>
+<p>The lost update of section 17.1.6 needs two tasks that write to one place. The rule of this section removes the place: whatever goes from one task to another is copied, so each task writes only to what it owns, and the exceptions are objects that are made for sharing.</p>
 <p>Whenever a value goes from one task to another, as an argument of <code>spawn</code>, a capture, an item sent on a channel, or a task result, the same rules apply. They are the reason a task cannot corrupt the parent’s data.</p>
 <div class="table-wrapper">
 <table>
@@ -274,6 +275,25 @@ hooked object cannot be shared
 </code></pre>
 <pre><code class="language-text">a task cannot return a reference: the variable belongs to the task and dies with it (return the value, not '@')
 </code></pre>
+<p>In a strict file the checker sees this mistake before the program runs, as <code>S0048 transfer-reference</code> (a file handle is <code>S0049</code>, and a lambda that carries such a capture is <code>S0050</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let items: list[int] = [1, 2, 3]
+   let t := spawn&lt;&lt;@items&gt;&gt;: { items.append(4) }
+   t.join()
+   println(items)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm strict_transfer_ref.ymm
+error[S0048 transfer-reference]: cannot capture 'items' by reference into a task: it is a list[int]; only a Mutex, RwLock, Atomic, Channel, Task or a `let const` value can be shared
+ --&gt; strict_transfer_ref.ymm:4:21
+  |
+4 |    let t := spawn&lt;&lt;@items&gt;&gt;: { items.append(4) }
+  |                     ^^^^^ @items
+  = help: give the task a copy (`x` or `$x`), share a `let const` value with `@const x`, or share a Mutex, RwLock, Atomic, Channel or Task
+
+error: could not compile strict_transfer_ref.ymm (1 error)
+</code></pre>
 <h3 id="1744-functions-and-files"><a class="header" href="#1744-functions-and-files">17.4.4 Functions and files</a></h3>
 <p>A named function can always be started as a task. A lambda that captures by value can too. A lambda with an <code>@</code> capture is refused.</p>
 <pre><code class="language-ymm">define function named(): { return "named ok" }
@@ -314,6 +334,14 @@ define function main(): {
 <pre><code class="language-text">FileStream cannot cross a task
 true
 </code></pre>
+<h3 id="1745-what-a-copy-costs"><a class="header" href="#1745-what-a-copy-costs">17.4.5 What a copy costs</a></h3>
+<p>A copy is the price of the rule above, and it is usually small: a list of a few hundred numbers is copied in a moment. It grows when the data is big and many tasks need it. Three ways to keep it down:</p>
+<ul>
+<li><strong>Share what is read-only.</strong> A big table that nobody changes is declared <code>let const</code> and captured with <code>@const</code> (section 17.4.2); every task then reads the one copy.</li>
+<li><strong>Send small things.</strong> A task that needs one row of a table should get that row (or its index), not the table.</li>
+<li><strong>Let the work come to the data.</strong> <code>Task.map(items, f)</code> (section 17.2.5) cuts the list for you, and in a strict file <code>W0049</code> (section 17.15.6) tells you when a list is deeply copied.</li>
+</ul>
+<p>When nothing else uses a value after it is handed over, the copy is a move and costs nothing; you cannot tell the difference, and you do not have to care.</p>
 
                     </main>
 
@@ -366,7 +394,7 @@ true
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,8 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="175-channels"><a class="header" href="#175-channels">17.5 Channels</a></h2>
-<p>A <strong>channel</strong> carries values from one task to another in order. <code>Channel[T](n)</code> makes a channel with capacity <code>n</code>. The <code>T</code> documents the element type; in this version it is recorded and not yet checked (section 17.12).</p>
+<p>The problem this section solves: tasks that cannot share variables still have to cooperate. A producer has to pass work to a consumer, a worker has to report a result, a coordinator has to say “stop”. A <strong>channel</strong> is the answer: a queue that one task puts values into and another takes out of. The values are handed over, so there is still no shared variable.</p>
+<p>A <strong>channel</strong> carries values from one task to another in order. <code>Channel[T](n)</code> makes a channel with capacity <code>n</code>. <code>T</code> is the element type: a value of another type is a <code>TypeError</code> in the sender (section 17.12).</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -263,6 +264,68 @@ send: channel is closed
 7
 </code></pre>
 <p>This run uses <code>--deterministic=0</code>: <code>sleep</code> then uses a virtual clock (section 17.10), so the timeout of 1.5 seconds passes at once and the example finishes immediately. Without the flag the output is the same and the run takes two real seconds.</p>
+<h3 id="1755-handing-over-instead-of-sharing"><a class="header" href="#1755-handing-over-instead-of-sharing">17.5.5 Handing over instead of sharing</a></h3>
+<p>When a value goes through a channel, the receiver gets its <strong>own</strong> value. The sender keeps its variable, and nothing that either side does to it can be seen by the other.</p>
+<pre><code class="language-ymm">define function main(): {
+   let c = Channel[list[int]](1)
+   let reader = spawn&lt;&lt;@c&gt;&gt;: {
+      let got = c.recv()
+      got.append(99)
+      return got
+   }
+   let batch = [1, 2, 3]
+   c.send(batch)
+   batch.append(4)
+   println("sender keeps", batch)
+   println("receiver made", reader.join())
+}
+</code></pre>
+<pre><code class="language-text">sender keeps [1, 2, 3, 4]
+receiver made [1, 2, 3, 99]
+</code></pre>
+<p>The sender appended 4 after the send and the receiver appended 99 after the receive, and neither change reached the other. Compare this with a shared variable: a channel gives you the cooperation without the race. A well-known slogan puts it as “do not communicate by sharing memory; share memory by communicating”. A channel also makes the order of events visible in the program: the receiver cannot see the value before the sender has put it in.</p>
+<h3 id="1756-capacity-a-pipe-with-room-for-a-few-values"><a class="header" href="#1756-capacity-a-pipe-with-room-for-a-few-values">17.5.6 Capacity: a pipe with room for a few values</a></h3>
+<p>A channel is a pipe. Values go in at one end and come out at the other, in the order they went in. The <strong>capacity</strong> is how many values fit in the pipe. This is a channel of capacity 3 that holds two values:</p>
+<pre><code class="language-text"> producer  ---&gt;  [ 1 | 2 |   ]  ---&gt;  consumer          len 2, capacity 3
+</code></pre>
+<p>What happens at the ends is the whole point of the capacity.</p>
+<ul>
+<li>When the pipe is <strong>full</strong>, <code>send</code> waits. The producer is slowed to the speed of the consumer. This is called <strong>backpressure</strong>, and it is what keeps a fast producer from filling the memory with work that nobody has taken yet.</li>
+<li>When the pipe is <strong>empty</strong>, <code>recv</code> waits. The consumer sleeps until there is something to do, and uses no processor while it sleeps.</li>
+<li>With capacity 0 (a rendezvous channel, section 17.5.2) the pipe has no room, and sender and receiver meet at each value.</li>
+</ul>
+<p>A fast producer and a slow consumer, with a capacity of 2:</p>
+<pre><code class="language-ymm">define function main(): {
+   let c = Channel[int](2)
+   let consumer = spawn&lt;&lt;@c&gt;&gt;: {
+      for const v in c do: {
+         println("  consumed", v)
+         sleep(0.1)
+      }
+   }
+   for const i in range(1, 7) do: {
+      c.send(i)
+      println("sent", i)
+   }
+   c.close()
+   consumer.join()
+}
+</code></pre>
+<pre><code class="language-text">sent 1
+sent 2
+  consumed 1
+sent 3
+  consumed 2
+sent 4
+  consumed 3
+sent 5
+  consumed 4
+sent 6
+  consumed 5
+  consumed 6
+</code></pre>
+<p>The producer sent 1 and 2 at once, because there was room. <code>sent 3</code> came only after the consumer had taken <code>1</code> out and made room, and from then on the producer sends one value each time the consumer takes one: the consumer sets the pace. A bigger capacity lets the producer run further ahead, and absorbs bursts. A capacity of 1 or 0 keeps the two tasks in step. A channel has a fixed capacity, so a producer that is too fast shows up as a wait, and not as a queue that grows until the memory is full.</p>
+<p><strong>Who closes?</strong> The side that knows that no more values will come, which is usually the producer, calls <code>close()</code>. The consumer’s <code>for const v in ch</code> loop ends by itself when the channel is closed and empty. A channel that nobody closes is the most common reason for a program that does not end: section 17.8.1 shows what that looks like.</p>
 
                     </main>
 
@@ -315,7 +378,7 @@ send: channel is closed
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

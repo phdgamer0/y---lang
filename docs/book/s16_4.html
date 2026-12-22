@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -209,8 +209,8 @@
 <p>The three variable-length opcodes need a word. In <code>CATCH 2 1 2</code> the first operand is a count n, and n constant indexes follow, so the instruction has 3 operand bytes. In <code>SWITCH_TABLE 0 2 0 9 0 21</code> the second operand is the number of table entries, and each entry is a 2-byte jump offset, so it has 2 + 2 × 2 = 6 operand bytes. <code>DEFINE_REF 4 12 1</code> has a third operand because its second operand, 12, is the opcode number of <code>REF_VAR</code>; with another sub-instruction it has two.</p>
 <h3 id="1643-operands-of-one-and-two-bytes"><a class="header" href="#1643-operands-of-one-and-two-bytes">16.4.3 Operands of one and two bytes</a></h3>
 <p>What the bytes mean depends on the instruction, but there are only a few patterns.</p>
-<p><strong>A constant index.</strong> One byte, so a chunk can address 256 constants with <code>CONSTANT 0</code> to <code>CONSTANT 255</code>. A chunk with more constants uses <code>CONSTANT_LONG hi lo</code>, with a 2-byte index (<code>hi × 256 + lo</code>, up to 65535). The compiler picks between the two on its own. The names used by <code>GET_VAR</code>, <code>DEFINE_VAR</code> and the others cannot be wider than one byte, so a name that first appears after 256 other constants of the same function is refused by the compiler (section 16.11). For a hand-written file the rule is simpler: write <code>CONSTANT n</code> for n up to 255 and <code>CONSTANT_LONG hi lo</code> beyond.</p>
-<p><strong>A local slot.</strong> One byte. A function can address 256 slots of its frame in this way.</p>
+<p><strong>A constant index.</strong> One byte, so a chunk can address 256 constants with <code>CONSTANT 0</code> to <code>CONSTANT 255</code>. A chunk with more constants uses <code>CONSTANT_LONG hi lo</code>, with a 2-byte index (<code>hi × 256 + lo</code>, up to 65535). The compiler picks between the two on its own. The names used by <code>GET_VAR</code>, <code>DEFINE_VAR</code> and the others have a one-byte operand; a name that comes after the 255th constant of its function is reached with the <code>WIDE</code> prefix (section 16.5.14). For a hand-written file the rule is simpler: write <code>CONSTANT n</code> for n up to 255 and <code>CONSTANT_LONG hi lo</code> beyond.</p>
+<p><strong>A local slot.</strong> One byte. A function can address 256 slots of its frame in this way, and a function that needs more is refused by the compiler (section 16.11).</p>
 <p><strong>A count.</strong> One byte: the number of arguments of <code>CALL</code>, the number of values of <code>BUILD_LIST</code> and its relatives. This is where the limit of 255 call arguments and 255 elements per <code>BUILD_</code> instruction comes from. The compiler checks the limit and refuses a longer literal or call with a <code>RangeError</code>; section 16.11 shows the message.</p>
 <p><strong>A jump offset.</strong> Two bytes, big-endian: the first byte is the high half. For <code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>POP_JUMP_IF_FALSE</code> and <code>JUMP_IF_NOT_OBJECT</code> the offset is <strong>forward</strong> and is counted <strong>from the end of the instruction</strong>, which is the address of the next instruction. The target is therefore <code>address + 3 + offset</code>. For <code>LOOP</code> the offset is <strong>backward</strong>, also from the end of the instruction: the target is <code>address + 3 - offset</code>. The note in the listing does this arithmetic for you.</p>
 <div class="table-wrapper">
@@ -290,7 +290,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

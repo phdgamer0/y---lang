@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -844,6 +844,34 @@ true false
 true true false
 </code></pre>
 <p>The first line is <code>d is Dog</code>, <code>d is Animal</code> and <code>d is Cat</code>: <code>true true false</code>, because a <code>Dog</code> is an <code>Animal</code> and is not a <code>Cat</code>. <code>is not</code> negates it. The object <code>a</code>, made with <code>Animal()</code>, is an <code>Animal</code> but not a <code>Dog</code>. A class value is not an instance of its parent: <code>Dog is Animal</code> is <code>false</code>, while <code>Dog is Dog</code> is <code>true</code>, because a class is identical to itself. Values that are not objects are never instances (<code>3 is Dog</code>, <code>None is Dog</code> and <code>[d] is Dog</code> are all <code>false</code>). Errors are instances of their error classes too: the <code>ValueError</code> that was caught is a <code>ValueError</code> and an <code>Error</code>, and is not a <code>KeyError</code>. When the right side is an object and not a class, <code>is</code> stays an identity test: <code>d is e</code> is <code>true</code> because <code>e</code> is another name for <code>d</code>, and <code>d is Dog()</code> is <code>false</code> because the new object is a different one.</p>
+<p><strong>Reflection and generic classes.</strong> A generic class (section 4.5.18) is one class for the VM, and reflection shows the name that the program wrote. <code>Box[int].__class_name__</code> and <code>a.__class_name__</code> are both <code>Box</code>, never <code>Box_int</code>, and a generic method such as <code>map[U]</code> is listed once in <code>__function_names__</code> under that name, however many instances of it exist and whether or not the program made one. The strict native backend (<code>ymm -t</code>) builds one C++ class per instance, with names such as <code>map_str</code>, and gives the same text as the VM here; the program built with <code>-t</code> prints exactly what the VM prints for this one:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -&gt; object: { let self.value: T = x }
+      define function map[U](const f: function[(T) -&gt; U]) -&gt; Box[U]: { return Box[U](f(self.value)) }
+   #protected:
+   #private:
+}
+
+define function to_str(const n: int) -&gt; str: { return "&lt;" + string(n) + "&gt;" }
+define function half(const n: int) -&gt; float: { return n / 2 }
+
+define function main() -&gt; None: {
+   let const a := Box[int](10)
+   let const s := a.map(to_str)
+   let const h := a.map[float](half)
+   println(a.__class_name__, Box[int].__class_name__)
+   println(a.__function_names__["public"])
+   println(s.value, h.value)
+}
+</code></pre>
+<pre><code class="language-text">Box Box
+["__construct__", "map"]
+&lt;10&gt; 5.0
+</code></pre>
+<p>On the native backend, <code>__function_names__</code> and <code>__function_count__</code> work on a generic class. The other table properties (<code>__var_names__</code>, <code>__all_names__</code>, <code>__var_count__</code>, <code>__all_count__</code>, <code>__ordered_var_names__</code>) of a native generic class keep the program on the old backend, with a reason in <code>--strict-report</code>, instead of producing C++ that does not compile.</p>
 <h3 id="10147-what-reflection-is-not"><a class="header" href="#10147-what-reflection-is-not">10.14.7 What reflection is not</a></h3>
 <p>Reflection reads; it does not write. You cannot add a method to a class through <code>__function_names__</code>, and the field lists are views, not the fields themselves. There is also no way to call a method by a name held in a string through these properties: <code>obj.__function_names__</code> tells you that <code>"speak"</code> exists, but to call it you still write <code>obj.speak()</code>.</p>
 <h3 id="10148-exercises"><a class="header" href="#10148-exercises">10.14.8 Exercises</a></h3>
@@ -906,7 +934,7 @@ true true false
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

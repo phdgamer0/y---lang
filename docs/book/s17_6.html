@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,6 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="176-select"><a class="header" href="#176-select">17.6 <code>select</code></a></h2>
+<p>The problem this section solves: a task often has two possible sources of work, say a fast and a slow producer, and it does not know which one will speak first. If it calls <code>recv</code> on the slow one it cannot hear the fast one in the meantime. <code>select</code> waits on all of them at once and takes whichever is ready first.</p>
 <p><code>select</code> waits for the first of several channel operations. Each <code>when</code> names an operation; <code>after s</code> adds a timeout; <code>else</code> makes the whole statement non-blocking.</p>
 <pre><code class="language-ymm">define function main(): {
    let a = Channel[int](1)
@@ -229,6 +230,37 @@ sent to open
 1
 </code></pre>
 <p><code>full</code> has no room, so its case is not chosen; <code>open</code> gets the value. <code>__copy__</code> ran once, for the chosen case only, and <code>v</code> is untouched.</p>
+<h3 id="1761-why-select-waiting-for-the-first-of-several"><a class="header" href="#1761-why-select-waiting-for-the-first-of-several">17.6.1 Why <code>select</code>: waiting for the first of several</a></h3>
+<p>Two producers, one fast (every 0.1 seconds) and one slow (every 0.25 seconds), and one consumer that wants everything, in the order in which it arrives:</p>
+<pre><code class="language-ymm">define function main(): {
+   let fast = Channel[str](4)
+   let slow = Channel[str](4)
+   let f = spawn&lt;&lt;@fast&gt;&gt;: {
+      for const i in range(0, 4) do: { sleep(0.1) fast.send("fast " + string(i)) }
+   }
+   let s = spawn&lt;&lt;@slow&gt;&gt;: {
+      for const i in range(0, 2) do: { sleep(0.25) slow.send("slow " + string(i)) }
+   }
+   let got = 0
+   while got &lt; 6 do: {
+      select: {
+         when fast.recv() as m: { println(m) got = got + 1 }
+         when slow.recv() as m: { println(m) got = got + 1 }
+      }
+   }
+   f.join()
+   s.join()
+}
+</code></pre>
+<pre><code class="language-text">fast 0
+fast 1
+slow 0
+fast 2
+fast 3
+slow 1
+</code></pre>
+<p>The messages come out in the order of arrival: <code>slow 0</code> (at 0.25 s) appears between <code>fast 1</code> (0.2 s) and <code>fast 2</code> (0.3 s). A consumer that called <code>fast.recv()</code> four times and then <code>slow.recv()</code> twice would show all the fast messages first and would be blind to the slow ones in the meantime. A consumer that alternated would wait on the slow channel while fast messages piled up. With <code>select</code> the consumer is never waiting on the wrong channel.</p>
+<p><code>select</code> is also the tool for a <strong>timeout on a group</strong> (<code>after</code>, section 17.6), for a <strong>non-blocking look</strong> (<code>else</code>), and for a <strong>stop signal</strong>: a worker that does <code>select</code> on its jobs and on a <code>quit</code> channel can be told to stop even while it is waiting for work.</p>
 
                     </main>
 
@@ -281,7 +313,7 @@ sent to open
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

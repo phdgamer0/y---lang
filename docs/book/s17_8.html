@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,6 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="178-deadlocks"><a class="header" href="#178-deadlocks">17.8 Deadlocks</a></h2>
+<p>A <strong>deadlock</strong> is a program that has stopped, with every task waiting for something that only another waiting task can provide. Nothing is wrong with any single line. The tasks are each correct and together they are stuck, like two people who meet in a narrow corridor and both wait for the other to step aside. The problem this section solves is the worst way of finding out: a program that hangs with no output.</p>
 <p>A deadlock is a situation in which no task can ever make progress. y– detects the common cases and raises <code>DeadlockError</code> instead of hanging.</p>
 <p>A cycle of joins or locks is raised in the task that would close it:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -219,6 +220,55 @@ task done
 <pre><code class="language-text">all tasks are blocked and no timer, I/O or thread can wake them: main (line 3) in Channel.recv
 </code></pre>
 <p>A pending <code>sleep</code> is never a deadlock: a task that waits for a timer will wake up.</p>
+<h3 id="1781-the-two-classic-shapes"><a class="header" href="#1781-the-two-classic-shapes">17.8.1 The two classic shapes</a></h3>
+<p>Almost every deadlock has one of two shapes. Both end in the message you have seen above, and knowing the shape tells you where to look.</p>
+<p><strong>Shape 1: locks taken in different orders.</strong> Task 1 holds lock <code>b</code> and wants <code>a</code>; task 2 holds <code>a</code> and wants <code>b</code>. This is the lock example earlier in this section. A lock is a room with one key (section 17.9), and each task holds one key and waits for the other. The remedy is a <strong>lock order</strong>: decide once that <code>a</code> is always taken before <code>b</code>, in every task. Then no task can hold <code>b</code> and wait for <code>a</code>, and the cycle cannot form. When you cannot order the locks, hold fewer of them: copy what you need out of the first lock, release it, and then take the second.</p>
+<p><strong>Shape 2: everyone waits for a message, or for a join, and nobody can send it.</strong> No lock is involved at all. The usual way to get here is a worker that waits for jobs on a channel that nobody closes:</p>
+<pre><code class="language-ymm">define function main(): {
+   let jobs = Channel[int](4)
+   let worker = spawn&lt;&lt;@jobs&gt;&gt;: {
+      let total = 0
+      for const n in jobs do: { total = total + n }
+      return total
+   }
+   for const i in range(1, 4) do: { jobs.send(i) }
+   try: { println(worker.join()) } catch DeadlockError as e do: { println(e.message) }
+   jobs.close()
+   println(worker.join())
+}
+</code></pre>
+<pre><code class="language-text">all tasks are blocked and no timer, I/O or thread can wake them: main (line 9) in Task.join; task 1 (line 5) in Channel.recv
+6
+</code></pre>
+<p><code>main</code> waits to join the worker, and the worker waits for another number from <code>jobs</code>. <code>main</code> is the only task that could close <code>jobs</code>, and it is waiting. The message lists the blocked tasks and what each waits in (<code>Task.join</code>, <code>Channel.recv</code>), with the line of the wait. After the error, the program closes the channel and the worker ends with its sum, 6.</p>
+<p>The same shape appears with two channels when each task waits for the other to speak first:</p>
+<pre><code class="language-ymm">define function main(): {
+   let ab = Channel[str](1)
+   let ba = Channel[str](1)
+   let t = spawn&lt;&lt;@ab, @ba&gt;&gt;: {
+      let m = ab.recv()
+      ba.send("reply to " + m)
+   }
+   try: {
+      let const r = ba.recv()
+      ab.send("hello")
+      println(r)
+   } catch DeadlockError as e do: { println(e.message) }
+   ab.send("unblock")
+   t.join()
+}
+</code></pre>
+<pre><code class="language-text">all tasks are blocked and no timer, I/O or thread can wake them: main (line 9) in Channel.recv; task 1 (line 5) in Channel.recv
+</code></pre>
+<p><code>main</code> waits for a reply before it sends its question, and the task waits for the question before it replies. Both <code>recv</code> calls are the first thing each task does, and the program can never start. The cure is to look at who speaks first: here <code>main</code> must send before it receives.</p>
+<p>How to stay out of both shapes:</p>
+<ul>
+<li>take locks in one global order, and keep them for a short time (section 17.9.6);</li>
+<li>never join, or wait on a channel, while holding a lock that the other task needs;</li>
+<li>close a channel from the side that knows it is finished (section 17.5.6);</li>
+<li>when a program must wait for something that may not come, give the wait a limit (section 17.7.5), so a missing message becomes an error and not a hang.</li>
+</ul>
+<p>The detector looks at blocked tasks. A task that waits while another task still runs is not deadlocked yet, because the other one may still send; it is only waiting.</p>
 
                     </main>
 
@@ -271,7 +321,7 @@ task done
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

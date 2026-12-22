@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,6 +177,7 @@
 <p>A program that does one thing at a time is easy to follow, and most programs in this book are like that. Some programs have to wait: for a timer, for a result another part of the program is computing, for a value to arrive. Others have several independent jobs that should make progress side by side. This chapter covers the way y– lets you write such programs. You start a <strong>task</strong> with <code>spawn</code>, tasks talk to each other through <strong>channels</strong>, they share a counter or a value through an <strong>Atomic</strong> or a <strong>Mutex</strong>, and the language makes sure that no task outlives the block that started it.</p>
 <p>The design follows three rules that the rest of the chapter explains one by one. A task never works on the same data as the task that started it unless the data is read-only or is a synchronisation object made for sharing. A task is always finished (joined) before the scope that started it ends. And a task can be cancelled, with cleanup code that still runs. The result is that most of the bugs people know from threads, a write that races with a read, a thread that outlives the data it uses, a lost error, either cannot be written or fail with an error message that names the cause.</p>
 <p>Every output block in this chapter was produced by the <code>ymm</code> binary this book describes. Where the output of a program depends on which task the scheduler picks, the text says so and the program is run with <code>--deterministic</code>, which makes the choice repeatable (section 17.11). The examples are in the book’s <code>examples/ch17</code> folder. You should know functions (Chapter 8), classes (Chapter 9), errors (Chapter 11) and the rules for copies and references (Chapter 5) before you read on.</p>
+<p>This chapter is longer than most, because it has two jobs. The first is to teach the ideas: what concurrency is, which problem each mechanism solves, and how to choose between them. The second is reference: every call, flag and error is listed where it belongs. If you have never written a concurrent program, read sections 17.1 to 17.8 in order, and read the examples before the tables; section 17.16 then puts the tools side by side. If you have, use the section titles to find what you need.</p>
 
                     </main>
 
@@ -229,7 +230,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

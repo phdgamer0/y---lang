@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="143-random"><a class="header" href="#143-random">14.3 Random</a></h2>
-<p>The <code>Random</code> module produces pseudo-random values: a float in <code>[0, 1)</code>, a random element, a shuffled copy, a sample without repeats. Internally it uses a Mersenne Twister generator that serves the whole program and is seeded from the operating system’s random device the first time any function is used. There is no function to set the seed: two runs of the same program produce different numbers, so you cannot make a random program repeat itself.</p>
+<p>The <code>Random</code> module produces pseudo-random values: a float in <code>[0, 1)</code>, a random element, a shuffled copy, a sample without repeats. Internally it uses a Mersenne Twister generator that serves the whole program. The first time any function is used it is seeded from the operating system’s random device, so two runs of the same program produce different numbers, unless the program calls <code>Random.Seed(n)</code> (section 14.3.7). A separate object, <code>Random.Generator</code>, has its own state and the same numbers on every platform (also section 14.3.7).</p>
 <p>That makes it hard to show output. The examples below print only facts that are always true, such as lengths and types.</p>
 <h3 id="1431-reference"><a class="header" href="#1431-reference">14.3.1 Reference</a></h3>
 <div class="table-wrapper">
@@ -186,11 +186,12 @@
 <tr><td><code>RandFloat()</code></td><td><code>() -&gt; float</code></td><td>a float with <code>0.0 &lt;= x &lt; 1.0</code></td></tr>
 <tr><td><code>RandChoice(c)</code></td><td><code>(iter[T]) -&gt; T</code></td><td>one element of a list, tuple, string, set or range</td></tr>
 <tr><td><code>Shuffle(c)</code></td><td><code>(list[T]) -&gt; list[T]</code>, <code>(str) -&gt; str</code>, <code>(tuple[T, ...]) -&gt; tuple[T, ...]</code></td><td>a new, shuffled container of the same type; the argument is not changed</td></tr>
+<tr><td><code>Seed(n)</code></td><td><code>(int) -&gt; None</code></td><td>starts a reproducible sequence in the current task (section 14.3.7)</td></tr>
 <tr><td><code>Sample(c, k)</code></td><td><code>(iter[T], int) -&gt; list[T]</code>, <code>(set[T], int) -&gt; set[T]</code>, <code>(str, int) -&gt; str</code>, <code>(tuple[T, ...], int) -&gt; tuple[T, ...]</code></td><td><code>k</code> different elements, in random order</td></tr>
 </tbody>
 </table>
 </div>
-<p>There are no constants. Names import as for every module (<code>import RandChoice from Random</code>, or <code>import * from Random</code>; section 13.2). Like every module object, <code>Random</code> is constant: assigning to it is an error (section 13.2.5).</p>
+<p><code>Random.Generator(seed)</code> is a class with its own state (section 14.3.7). There are no constants. Names import as for every module (<code>import RandChoice from Random</code>, or <code>import * from Random</code>; section 13.2). Like every module object, <code>Random</code> is constant: assigning to it is an error (section 13.2.5).</p>
 <p>What each function accepts and returns:</p>
 <ul>
 <li><code>RandChoice</code> takes a list, tuple, string (the result is a one-character string), set or range. A range respects its exclusive end and its step: <code>RandChoice(10..13)</code> is 10, 11 or 12, and <code>RandChoice(1..10..3)</code> is 1, 4 or 7. A range with a float bound gives floats, but the step is 1, so <code>0.0..1.0</code> holds only <code>0.0</code>. A dict, <code>None</code>, a number or a vector is a <code>TypeError</code>.</li>
@@ -359,7 +360,7 @@ TooManyArgumentsError Random.RandFloat() takes no arguments, got 1
 </code></pre>
 <p>The sample of all six elements, sorted, equals the deck: a sample never repeats an element.</p>
 <h3 id="1436-strict-mode-and-native-code"><a class="header" href="#1436-strict-mode-and-native-code">14.3.6 Strict mode and native code</a></h3>
-<p><code>Random</code> has rows for all four functions, so strict code gets typed results (<code>let pick: int = Random.RandChoice([4, 5, 6])</code>). The checker refuses what the module would raise a <code>TypeError</code> for when it can see the type: a set to <code>Shuffle</code> has no matching signature.</p>
+<p><code>Random</code> has rows for all five functions, so strict code gets typed results (<code>let pick: int = Random.RandChoice([4, 5, 6])</code>). The checker refuses what the module would raise a <code>TypeError</code> for when it can see the type: a set to <code>Shuffle</code> has no matching signature.</p>
 <pre><code class="language-ymm">#mode=strict
 import Random
 
@@ -411,7 +412,80 @@ error[S0028 overload-resolution]: no signature of Random.Shuffle takes (set[int]
 
 error: could not compile random_strict_bad.ymm (3 errors)
 </code></pre>
-<p>Native code uses the same generator code as the VM, so the numbers differ from run to run there too.</p>
+<p>Native code uses the same generator code as the VM, so the numbers differ from run to run there too, unless the program calls <code>Random.Seed(n)</code>.</p>
+<h3 id="1437-seeds-and-randomgenerator"><a class="header" href="#1437-seeds-and-randomgenerator">14.3.7 Seeds and <code>Random.Generator</code></a></h3>
+<p><code>Random.Seed(n)</code> (<code>(int) -&gt; None</code>) starts a reproducible sequence in the current task: after the same seed, the same calls give the same numbers. It is how a test or a simulation is made repeatable. The generator is per task: <code>Random.Seed(n)</code> seeds the generator of the task that calls it, and under <code>--deterministic</code> every task’s generator is seeded from the run’s seed (Chapter 17).</p>
+<pre><code class="language-ymm">import Random
+
+define function draw(): {
+   Random.Seed(42)
+   return [Random.RandFloat(), Random.RandChoice([10, 20, 30, 40])]
+}
+
+define function main(): {
+   let const a = draw()
+   let const b = draw()
+   println(a === b)
+   println(a)
+   Random.Seed(7)
+   let const c = Random.RandFloat()
+   Random.Seed(7)
+   println(c === Random.RandFloat())
+}
+</code></pre>
+<pre><code class="language-text">true
+[0.796542984287846, 40]
+true
+</code></pre>
+<p><code>draw</code> seeds the generator and takes a float and a choice. Both calls gave equal lists, and the printed numbers are the ones this build produces; another version of <code>ymm</code> may use another sequence, so compare runs of the same build, not the numbers in a book.</p>
+<p>When a program wants a stream of numbers that does not depend on what else calls <code>Random</code>, and that is the same on every platform and in the VM and in a native build, it makes a <code>Random.Generator(seed)</code>. It uses xoshiro128** with 32-bit words, seeded from the 64-bit seed by a mixer, so the sequence is part of the language’s contract and not of the machine’s library.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Member</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>next_u32()</code>, <code>next_float()</code></td><td>the next 32-bit integer; the next float in <code>[0, 1)</code> with 53 random bits</td></tr>
+<tr><td><code>below(n)</code></td><td>an integer from <code>0</code> to <code>n - 1</code>, without modulo bias; <code>n</code> from 1 to <code>2**53</code>, else <code>ValueError</code></td></tr>
+<tr><td><code>randint(lo, hi)</code></td><td>an integer from <code>lo</code> to <code>hi</code>, both included</td></tr>
+<tr><td><code>uniform(lo, hi)</code></td><td>a float from <code>lo</code> to <code>hi</code></td></tr>
+<tr><td><code>permutation(n)</code></td><td>the numbers <code>0</code> to <code>n - 1</code> in a random order</td></tr>
+<tr><td><code>reseed(seed)</code>, <code>copy()</code>, <code>seed_value</code></td><td>start again; a generator that will give the same numbers from here on; the seed it was made with</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Random
+
+define function main(): {
+   let g = Random.Generator(7)
+   println(g.next_u32(), g.next_u32())
+   println(g.next_float())
+   println(g.below(10), g.randint(5, 8), g.uniform(1.0, 2.0))
+   println(g.permutation(6))
+   let h = Random.Generator(7)
+   println(h.next_u32(), h.next_u32())
+   let c = h.copy()
+   println(h.next_u32() === c.next_u32())
+   h.reseed(7)
+   println(h.next_u32())
+   println(g.seed_value)
+   try: { g.below(0) } catch ValueError as e do: { println("ValueError:", e.message) }
+   let xs = ["a", "b", "c", "d"]
+   println(xs[g.below(length(xs))] !== "", [xs[i] for i in Random.Generator(1).permutation(length(xs))])
+}
+</code></pre>
+<pre><code class="language-text">1570957193 4085688619
+0.944721236210461
+9 8 1.8306432747507386
+[2, 0, 3, 1, 5, 4]
+1570957193 4085688619
+true
+1570957193
+7
+ValueError: Generator.below: n must be from 1 to 2**53
+true ["c", "a", "b", "d"]
+</code></pre>
+<p>The two generators made with seed 7 gave the same first numbers, <code>copy()</code> gave a generator that continues like the original, and <code>reseed(7)</code> went back to the start. There is no <code>choice</code> or <code>shuffle</code> method: use <code>xs[g.below(length(xs))]</code> for a choice and <code>[xs[i] for i in g.permutation(length(xs))]</code> for a shuffled copy, as the last line does. It is not a generator for cryptography.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-6. Write a function <code>roll(n)</code> that returns a list of <code>n</code> rolls of a six-sided die. Check with <code>sum</code> and <code>length</code> that the rolls are in range.</p>
 <p>Exercise 14-7. Write a program that picks three different names from a list of five names, using <code>Sample</code>, and prints how many it picked.</p>
@@ -468,7 +542,7 @@ error: could not compile random_strict_bad.ymm (3 errors)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="165-a-tour-of-the-instruction-set"><a class="header" href="#165-a-tour-of-the-instruction-set">16.5 A tour of the instruction set</a></h2>
-<p>The VM has 141 opcodes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and <code>[a b -&gt; c]</code> means “pops <code>b</code> (the top) and <code>a</code>, pushes <code>c</code>”.</p>
+<p>The table of section 16.6 has 141 opcodes (numbered 0 to 140) and the prefix <code>WIDE</code>, which section 16.5.14 describes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and <code>[a b -&gt; c]</code> means “pops <code>b</code> (the top) and <code>a</code>, pushes <code>c</code>”.</p>
 <h3 id="1651-constants-and-stack-housekeeping"><a class="header" href="#1651-constants-and-stack-housekeeping">16.5.1 Constants and stack housekeeping</a></h3>
 <p><code>CONSTANT k</code> pushes constant number <code>k</code> of the current chunk. <code>CONSTANT_LONG hi lo</code> does the same with a 2-byte index, for chunks with more than 256 constants. The compiler switches to the long form on its own, as the next program shows. It adds 300 numbers one after another, each a separate constant, inside a function that needs no name lookup beyond its first 256 constants (the reason for that care is explained at the end of section 16.11).</p>
 <pre><code class="language-bash">ymm t_many.ymm
@@ -1636,6 +1636,23 @@ Program crashed: error code -1100000, process exit status 1
 <p>Exercise 16-17. Compile a <code>for</code> loop that uses <code>for @v in xs</code>. Which mask of <code>FOR_ITER</code> changes, and to what value?</p>
 <p>Exercise 16-18. Why does the compiler write the code of a <code>finally</code> block twice? What would a <code>return</code> inside the <code>try</code> need if it were written only once?</p>
 <p>Exercise 16-19. Write a class with a <code>#private:</code> method and look at the <code>METHOD</code> instructions in the main chunk. Which operand tells the VM that the method is private?</p>
+<h3 id="16514-wide-names-past-the-255th-constant"><a class="header" href="#16514-wide-names-past-the-255th-constant">16.5.14 <code>WIDE</code>: names past the 255th constant</a></h3>
+<p><code>CONSTANT_LONG</code> solves the problem of reaching a constant past the 255th, but the instructions that name a global or a property (<code>GET_VAR</code>, <code>SET_VAR</code>, <code>DEFINE_VAR</code>, <code>REF_VAR</code>, <code>GET_PROPERTY</code>, <code>SET_PROPERTY</code>, <code>REF_PROPERTY</code>, <code>INC_PROPERTY</code>, <code>INVOKE</code>, <code>DEBUG_NAME</code>, <code>CLASS_FIELD</code> and <code>CHECK_TYPE</code>) have one byte for the constant that holds the name. A function whose name constants reach past 255 needs a prefix. <code>WIDE hi</code> followed by one of these instructions makes the index of the name <code>hi × 256 + operand</code>. The prefix is opcode 165 (<code>a5</code> in the binary file); the compiler writes it only when an index passes 255, so a program that does not need it is byte for byte what it was without the prefix.</p>
+<p>The program <code>big/many.ymm</code> adds 300 different numbers to a variable and then prints it, so <code>println</code> is first met after 300 other constants:</p>
+<pre><code class="language-text">$ ymm many.ymm ; ymm -c -h many.ymm ; grep -c WIDE many.yb ; grep WIDE many.yb
+344850
+Successfully compiled to many.yb
+1
+    2149  WIDE 1 7 45 @303:5
+</code></pre>
+<p>The only <code>WIDE</code> is in front of the <code>GET_VAR</code> of <code>println</code>. In <code>WIDE 1 7 45</code>, the <code>1</code> is the high byte, and <code>7 45</code> is the instruction it wraps, written as numbers: opcode 7 is <code>GET_VAR</code> and <code>45</code> its operand. The name is constant <code>1 × 256 + 45 = 301</code>. The prefix costs two bytes: the instruction takes 4 bytes (addresses 2149 to 2153 in the listing) where a plain <code>GET_VAR 45</code> would take 2.</p>
+<p>A file with <code>WIDE</code> has a higher format version, 5 or 6 (section 16.1.3). The verifier checks the prefix. <code>WIDE</code> must be followed by an instruction that has a name operand, and the wide index must be in range:</p>
+<pre><code class="language-text">$ ymm w01_wide_plain.yb ; ymm w02_wide_operands.yb ; ymm w03_wide_index.yb
+FATAL ERROR: cannot load w01_wide_plain.yb: corrupt bytecode at offset 2149: OP_WIDE before an instruction without a name operand
+FATAL ERROR: cannot load w02_wide_operands.yb: wrong number of operands in .yb file: 2149  WIDE 1 7 @303:5
+FATAL ERROR: cannot load w03_wide_index.yb: corrupt bytecode at offset 2149: constant index 506 out of range in GET_VAR
+</code></pre>
+<p>The three files are <code>many.yb</code> with the line <code>WIDE 1 7 45</code> changed to <code>WIDE 1 2</code> (the wrapped instruction <code>TRUE</code> has no name operand), to <code>WIDE 1 7</code> (the operand is missing) and to <code>WIDE 1 7 250</code> (index 506, but the function has only 301 constants).</p>
 
                     </main>
 
@@ -1688,7 +1705,7 @@ Program crashed: error code -1100000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

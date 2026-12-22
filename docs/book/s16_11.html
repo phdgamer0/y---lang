@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -228,29 +228,20 @@ error[E0033 RangeError]: Too many elements or arguments in one expressio
   |                    ^
 </code></pre>
 <p>The caret is under the opening bracket. Calls with 300 arguments (<code>big/bigcall.ymm</code>) get the same message under the opening parenthesis. Build large lists in pieces, with <code>+</code> or with <code>append</code> in a loop, or read them from a file.</p>
-<p><strong>More than 256 constants in one function, with a name among them.</strong> A chunk can address 256 constants with the one-byte <code>CONSTANT</code> and 65536 with <code>CONSTANT_LONG</code>. Instructions that name a global variable or a property (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and the others) have only one byte for the index of the name. The compiler adds a constant to the pool when it first meets it, so the limit bites when a name is first used after 256 other constants. The program <code>big/many.ymm</code> adds 300 different numbers to a variable and then prints it; <code>println</code> is first met after all of them:</p>
-<pre><code class="language-bash">ymm many.ymm
-ymm -c -h many.ymm 2&gt;&amp;1 | head -3
-</code></pre>
-<pre><code class="language-text">error[E0033 RangeError]: Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)
-   --&gt; many.ymm:303:5
-    |
-303 |     println(total)
-    |     ^^^^^^^
-
-error: could not compile many.ymm (1 error)
-error[E0033 RangeError]: Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)
-   --&gt; many.ymm:303:5
-    |
-</code></pre>
-<p>The error is raised at the line of the name that does not fit, and no <code>.yb</code> is written. The same program with a <code>println(total)</code> before the 300 additions (<code>big/early.ymm</code>) compiles, because the name is already in the pool at a small position, and the numbers after it use <code>CONSTANT_LONG</code>:</p>
-<pre><code class="language-bash">ymm early.ymm
-</code></pre>
-<pre><code class="language-text">0
+<p><strong>More than 256 constants in one function, with a name among them.</strong> A chunk can address 256 constants with the one-byte <code>CONSTANT</code> and 65535 with <code>CONSTANT_LONG</code>. Instructions that name a global variable or a property (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and the others) have one byte for the index of the name, and the compiler adds a constant to the pool when it first meets it, so a name that is first used after 256 other constants needs the <code>WIDE</code> prefix of section 16.5.14. The compiler writes it on its own, and the program <code>big/many.ymm</code>, which adds 300 different numbers to a variable and prints it, compiles and runs:</p>
+<pre><code class="language-text">$ ymm many.ymm
 344850
 </code></pre>
-<p>In practice this bites only generated code and very long functions. If you meet it, split the function, or use each name once near the top. The program <code>t_many.ymm</code> of section 16.5.1 does its work in a function that uses no name after position 255.</p>
-<p><strong>Typed declarations.</strong> <code>CHECK_TYPE</code> also has a one-byte operand for the name of the variable, and the same error follows: a function with 128 <code>let v: int() = ...</code> declarations, which need 256 constants for the values and the names, is refused with <code>error[E0033 RangeError]: Too many names and constants in one function</code> (with the limit spelled out), at the declaration that would not fit (<code>big/typedmany.ymm</code>). A jump over more than 65535 bytes is checked as well, with “Too much code to jump over!”.</p>
+<p>The limit that is left is the size of the pool: a chunk can hold 65535 constants. A function with more of them (generated code, mostly) stops the compiler with <code>error[E0057 MemoryError]: Too many constants in one chunk (limit 65535)</code>, at the line of the constant that does not fit. That message was seen with a generated function that adds 66000 different numbers; the file is too large to print here.</p>
+<p><strong>More than 256 locals in one function.</strong> A local variable is a stack slot with a one-byte number, and temporaries count too. A function that needs more than 256 at the same time is refused, at the declaration that does not fit, whichever kind of declaration it is. The program <code>big/typedmany.ymm</code> declares 260 typed locals (<code>let v0: int() = 0</code> and so on):</p>
+<pre><code class="language-text">$ ymm typedmany.ymm 2&gt;&amp;1 | grep -A5 '^error'
+error[E0033 RangeError]: Too many local variables in one function (limit 256 at the same time, temporaries count too; 'v256' is the first one over it)
+   --&gt; typedmany.ymm:258:5
+    |
+258 |     let v256: int() = 256
+    |     ^^^
+</code></pre>
+<p>(The program also draws a warning for each unused variable; they are left out.) Split such a function into several. A jump over more than 65535 bytes is checked as well, with “Too much code to jump over!”. The limit of 256 <em>different types</em> in the typed declarations of one function is separate from both.</p>
 
                     </main>
 
@@ -303,7 +294,7 @@ error[E0033 RangeError]: Too many names and constants in one function (limit 256
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

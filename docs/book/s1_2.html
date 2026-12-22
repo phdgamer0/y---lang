@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -265,6 +265,7 @@ usage: ymm                          start the interactive shell
        ymm -c -h file.ymm           compile to the readable file.yb
        ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
        ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)
+       ymm --quiet file.ymm        no "Program finished successfully" line on stderr (also YMM_QUIET=1)
        ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising
        ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint
                                     (default, the VM's rule), raises OverflowError, or wraps (two's complement); `bigint` variables are unchanged
@@ -272,15 +273,19 @@ usage: ymm                          start the interactive shell
        ymm file.ymc|file.yb         run a compiled program
        ymm fix file.ymm             apply the suggestions of the diagnostics to the file
        ymm fix --dry-run file.ymm   show what `fix` would change
+       ymm strictify file.ymm       convert a dynamic program to #mode=strict (ymm strictify --help)
        ymm explain E0012            explain an error code, an error type or a lint in depth
        ymm explain                  list every error code and lint
        ymm --max-depth N file.ymm   allow N nested calls before RecursionError (default 20000; also ymm.json
                                     "max_call_depth" next to the program, or the environment variable YMM_MAX_DEPTH)
        ymm -D NAME[=value] file.ymm define NAME for &lt;&lt;ifdef&gt;&gt; / &lt;&lt;if&gt;&gt; (also ymm.json "defines": {"NAME": value})
+       ymm --deterministic=SEED file.ymm   run tasks with seeded scheduling and a virtual clock (SEED..SEED2: one run per seed, report the first failure)
+       ymm --workers=N file.ymm -t   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)
+       ymm --task-stack=BYTES --task-budget=N --cleanup-grace=SECONDS file.ymm   task value stack (65536), loop turns before another task runs (10000), cleanup limit (5)
        ymm -h, --help               show this help
        ymm --version                show the version
 </code></pre>
-<p>Section 1.6.4 explains each form, including the newer <code>-o</code> (with <code>-t</code>), <code>--release</code>, <code>--strict-report</code> and <code>--int-overflow</code>. The two flags are the quickest way to confirm that <code>ymm</code> is on your <code>PATH</code> and that its library was found. A second check is to run a program, which you will do in the next section. A third is to start the interactive shell by typing <code>ymm</code> with no arguments. The shell prints a banner that includes the same version, as Section 1.5 shows.</p>
+<p>Section 1.6.4 explains each form, including the newer <code>-o</code> (with <code>-t</code>), <code>--release</code>, <code>--strict-report</code>, <code>--int-overflow</code> and <code>--quiet</code>. The last three option lines (<code>--deterministic</code>, <code>--workers</code> and the task flags) belong to Chapter 17. The two flags are the quickest way to confirm that <code>ymm</code> is on your <code>PATH</code> and that its library was found. A second check is to run a program, which you will do in the next section. A third is to start the interactive shell by typing <code>ymm</code> with no arguments. The shell prints a banner that includes the same version, as Section 1.5 shows.</p>
 <h3 id="exercises-for-12"><a class="header" href="#exercises-for-12">Exercises for 1.2</a></h3>
 <p>Exercise 1-1. Run <code>ymm --version</code>. Then find where <code>libylang_core.so</code> is on your machine. Use <code>ldd</code> (on Linux) on your <code>ymm</code> to see which library it will load.</p>
 <p>Exercise 1-2. Copy <code>ymm</code> to a new empty folder without the library and run it. Read the error. Then copy the library next to it and run it again.</p>
@@ -337,7 +342,7 @@ usage: ymm                          start the interactive shell
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

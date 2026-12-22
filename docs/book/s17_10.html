@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -238,6 +238,12 @@ define function main(): {
 <pre><code class="language-text">task recursion limit
 main fine
 </code></pre>
+<h3 id="17104-reasoning-about-turns"><a class="header" href="#17104-reasoning-about-turns">17.10.4 Reasoning about turns</a></h3>
+<p>Section 17.1.2 drew tasks taking turns. Here is the same picture for the program of section 17.10.1, where each task prints a line and yields. A <code>|</code> is a switch of the worker from one task to the other:</p>
+<pre><code class="language-text">worker:   A0 | B0 | A1 | B1 | A2 | B2
+</code></pre>
+<p>The VM gives you one useful guarantee: <strong>a task runs undisturbed until it reaches a switch point.</strong> The switch points are the ones listed at the start of this section: a wait, <code>yield()</code>, the end of a scope, and the budget. This is why section 17.1.6’s counter went wrong only because of the <code>yield()</code> between read and write, and why a program with no switch point between a read and a write cannot lose that update in the VM, unless the budget runs out exactly there.</p>
+<p>Do not build a program on it. The budget adds a switch point in any long loop, a later version may add more, and a native build has none of these guarantees (section 17.15.4). Write the program so that it is correct for <strong>every</strong> order of switches, with the tools of this chapter, and treat the VM’s habit of switching rarely as a convenience that hides bugs rather than a rule. That is what <code>--deterministic</code> (next section) is for: it takes the convenience away on purpose.</p>
 
                     </main>
 
@@ -290,7 +296,7 @@ main fine
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

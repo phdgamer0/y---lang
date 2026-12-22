@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -199,6 +199,37 @@ worker 1 finished
 worker 2 finished
 </code></pre>
 <p>Each worker gets its own copy of <code>id</code> and shares the two channels with <code>@</code>. Closing <code>jobs</code> ends all three <code>for</code> loops, so the workers end and <code>main</code> can join them. The sum is 1 + 4 + … + 64 = 204. Which worker handled which number is not fixed, and the program does not depend on it. The total is the same on every run, as are the three lines at the end, because the joins are in spawn order.</p>
+<h3 id="17131-the-running-example-finished"><a class="header" href="#17131-the-running-example-finished">17.13.1 The running example, finished</a></h3>
+<p>Section 17.1.1 fetched five items, all at once, in 0.2 seconds. That is the right shape when five is the number. With a thousand items and a server that allows ten requests at a time, a thousand tasks that all start at once are wrong: the answer is <strong>bounded concurrency</strong>, a fixed number of workers that take items from a queue. This is the worker pool of this section applied to the fetch of section 17.1.1: ten items, three workers.</p>
+<pre><code class="language-ymm">import Time
+define function fetch(const id: int) -&gt; int: {
+   sleep(0.2)
+   return id * 10
+}
+define function main(): {
+   let const start = Time.Clock()
+   let ids = Channel[int](10)
+   let results = Channel[int](10)
+   let pool = []
+   for const w in range(0, 3) do: {
+      pool.append(spawn&lt;&lt;@ids, @results&gt;&gt;: {
+         for const id in ids do: { results.send(fetch(id)) }
+      })
+   }
+   for const id in range(1, 11) do: { ids.send(id) }
+   ids.close()
+   let got = []
+   for const i in range(1, 11) do: { got.append(results.recv()) }
+   for p in pool do: { p.join() }
+   got.sort()
+   println(got)
+   println("took about", round((Time.Clock() - start) / 1000.0, 1), "s")
+}
+</code></pre>
+<pre><code class="language-text">[10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+took about 0.8 s
+</code></pre>
+<p>Ten items and three workers need four rounds of 0.2 seconds, which is the 0.8 seconds measured (three rounds of three, and a fourth with one). The results come back in the order in which the fetches finished, so the program sorts them before it prints. The width of the pool is a parameter of the design: one worker is the sequential program of 17.1.1, ten workers are the unbounded one, and in between you trade time for load on whatever the tasks are waiting for.</p>
 
                     </main>
 
@@ -251,7 +282,7 @@ worker 2 finished
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -342,7 +342,7 @@ DiskFull
 <p>When an error escapes from <code>main</code> without being caught, ymm prints the report and ends the program with the line</p>
 <pre><code class="language-text">Program crashed: error code -3080000, process exit status 1
 </code></pre>
-<p>Chapter 1 explains the runner’s closing line for programs that succeed, <code>Program finished successfully ...</code>. The crash line is its counterpart, and it carries two numbers. The first is the code of the error that killed the program. For your own error classes you choose that code, as section 11.7 shows, so you can recognise it when a script reports it.</p>
+<p>Chapter 1 explains the runner’s closing line for programs that succeed, <code>Program finished successfully ...</code>; like the crash line it goes to standard error, and <code>--quiet</code> leaves it out. The crash line is its counterpart, and it carries two numbers. The first is the code of the error that killed the program. For your own error classes you choose that code, as section 11.7 shows, so you can recognise it when a script reports it.</p>
 <p>The second number is the exit status of the process, the number your shell sees. A crashed program always leaves the shell with status 1, whatever the error code was, and a program that finishes normally leaves it with status 0. The two numbers are separate on purpose: an exit status only has room for a small non-negative number, while error codes are large and often negative. If you write scripts around ymm, test the exit status for zero versus non-zero, and read the error code from the crash line when you need the detail.</p>
 <h3 id="1115-codes-ymm-explain-and-ymm-fix"><a class="header" href="#1115-codes-ymm-explain-and-ymm-fix">11.1.5 Codes, <code>ymm explain</code> and <code>ymm fix</code></a></h3>
 <p>The report header carries a catalogue code in front of the class name: <code>error[E0031 IndexError]</code>. The <code>E0031</code> is the position of the class in ymm’s catalogue of diagnostics. It is not the numeric <code>code</code> of the error, which is <code>-3080000</code> for an <code>IndexError</code> and is what the crash line and the <code>code</code> field show. Warnings from the linter carry codes in the same way, <code>warning[W0018 truthiness-comparison]</code>, with the lint’s name after the code. Errors that you define yourself have no catalogue code, so their header is only <code>error[MyError]</code>; section 11.7.5 shows one.</p>
@@ -444,7 +444,7 @@ fx.ymm: 1 fix available (dry run: the file is unchanged)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

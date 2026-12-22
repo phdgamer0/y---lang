@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -708,7 +708,7 @@ define function main(): {
 error: could not compile ex89.ymm (1 error)
 </code></pre>
 <p>Use plain assignment (<code>b.color = "red"</code>), or better, create the field in the constructor.</p>
-<p>A class has a size limit that you meet only in generated code. Every name and every distinct value a function uses takes one slot in its table of 256 constants, and a constructor is a function. A constructor that sets 255 fields to the same value compiles; one that sets 256 is refused at compile time with <code>error[E0033 RangeError]: Too many constants in one function</code>, and so is a class body with 255 <code>let</code> fields. Hand-written classes stay far below the limit. When a record needs hundreds of fields, keep them in a dictionary field instead.</p>
+<p>A class has no practical size limit for fields any more. Every name and every distinct value a function uses takes one slot in its table of names and constants, and a constructor is a function; that table holds 65536 entries since 2026-12-21 (it held 256 before, and a constructor that set 256 fields was refused with <code>E0033 RangeError: Too many constants in one function</code>). <code>class_300_fields.ymm</code> has a constructor that sets 300 fields; it compiles and <code>println(b.f0, b.f299)</code> prints <code>0 299</code>. Hand-written classes stay far below any limit anyway. When a record needs hundreds of fields, a dictionary field is still the better design.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 9-7. Write a class <code>Student</code> with fields <code>name</code> and <code>grades</code> (a list). Give it methods <code>add_grade(g)</code> and <code>average()</code>. Create two students and check that adding a grade to one does not change the other.</p>
 <p>Exercise 9-8. Change <code>Student</code> so that <code>grades</code> is a class field instead. Run your program again and explain the output.</p>
@@ -767,7 +767,7 @@ error: could not compile ex89.ymm (1 error)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

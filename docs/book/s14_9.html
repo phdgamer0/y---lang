@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -206,7 +206,7 @@ define function main(): {
    try: { FileStream.Direction.name(16) } catch KeyError as e do: { println(e.message) }
 }
 </code></pre>
-<pre><code class="language-text">[("TEXT", 256), ("BINARY", 512)]
+<pre><code class="language-text">[("TEXT", 256), ("BINARY", 512), ("BUFFERED", 524288)]
 [("READ", 1024), ("WRITE", 2048), ("READ_WRITE", 3072), ("APPEND", 4096), ("CREATE", 8192), ("TRUNCATE", 16384), ("EXCLUSIVE", 32768)]
 [("FOLLOW_SYMLINKS", 65536), ("NO_FOLLOW", 131072), ("CREATE_PARENTS", 262144)]
 [("START", 0), ("CURRENT", 1), ("END", 2)]
@@ -214,7 +214,7 @@ TEXT CREATE
 7 integer
 Direction has no member with value 16
 </code></pre>
-<p>Flags go to <code>open</code> and <code>safe_open</code>, one argument each. <code>Mode</code> picks text or binary (the two together are a <code>ValueError</code>); <code>Direction</code> picks what the handle may do:</p>
+<p>Flags go to <code>open</code> and <code>safe_open</code>, one argument each. <code>Mode</code> picks text or binary (the two together are a <code>ValueError</code>) and may add <code>BUFFERED</code> (14.9.11); <code>Direction</code> picks what the handle may do:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -922,6 +922,38 @@ define function main() -&gt; None: {
 </code></pre>
 <p>Passing the wrong kind of value is a type error like any other: <code>name_of("a.txt")</code> for a parameter <code>p: Path</code> stops with <code>S0017 type-mismatch: cannot call 'name_of': argument 1 ('p') is str but the parameter is Path</code>. A class of your own named <code>Path</code> or <code>Permission</code> takes the name in your program. The names are the single words <code>Path</code> and <code>Permission</code>; a dotted <code>FileStream.Path</code> is not a type name.</p>
 <p><code>bytes</code> is a type too (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build (<code>ymm -t</code>) holds the value without changing it. It refuses, with the reason, a program that stores into a <code>bytes</code>, loops over one with <code>for</code> or calls a method that changes one.</p>
+<h3 id="14911-buffered-writes-modebuffered"><a class="header" href="#14911-buffered-writes-modebuffered">14.9.11 Buffered writes: <code>Mode.BUFFERED</code></a></h3>
+<p>By default every <code>write()</code> is sent to the file at once, so a second reader (another handle, <code>Os.FileSize</code>, <code>Hash.sha256_file</code>) sees the data immediately. That costs a system call for every line. <code>FileStream.Mode.BUFFERED</code> is a flag that leaves the text in the stream’s buffer until <code>flush()</code>, a read through the same handle, <code>close()</code> or the end of the handle, so many small writes become much cheaper. Other readers see the data only after the flush. <code>write_bytes</code> never flushed per call and is unchanged.</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const D = FileStream.Direction
+   let const dir = "/tmp/ymm_ch14_buf"
+   if Os.Exists(dir): { Os.RmDir(dir, true) }
+   Os.MkDir(dir)
+   let const path = dir + "/log.txt"
+   let f = FileStream.open(path, D.CREATE, D.WRITE, FileStream.Mode.BUFFERED)
+   f.write("line 1\n")
+   println(Os.FileSize(path))
+   f.flush()
+   println(Os.FileSize(path))
+   f.write("line 2\n")
+   f.close()
+   println(Os.FileSize(path))
+   let g = FileStream.open(path, D.WRITE, D.APPEND)
+   g.write("x")
+   println(Os.FileSize(path))
+   g.close()
+   Os.RmDir(dir, true)
+}
+</code></pre>
+<pre><code class="language-text">0
+7
+14
+15
+</code></pre>
+<p>The file was still empty (size 0) after the first <code>write</code>, held <code>7</code> bytes after <code>flush()</code>, and <code>14</code> after the second write and <code>close()</code>.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-22. Write a program that creates a file, writes the numbers 1 to 10 one per line, reads them back with <code>read_lines</code>, converts them with <code>int</code>, and prints their sum.</p>
 <p>Exercise 14-23. Write <code>read_or_default(path, text)</code> that returns the file’s contents, or <code>text</code> when the file does not exist, using <code>safe_open</code>.</p>
@@ -979,7 +1011,7 @@ define function main() -&gt; None: {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

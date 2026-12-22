@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -180,10 +180,16 @@
 <tr><th>Flag</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--deterministic=SEED</code> or <code>=A..B</code></td><td>repeatable schedule; virtual clock; a range runs once per seed</td></tr>
+<tr><td><code>--deterministic=SEED</code> or <code>=A..B</code></td><td>repeatable schedule; virtual clock; a range runs once per seed (native: one seed, one worker)</td></tr>
 <tr><td><code>--task-budget=N</code></td><td>loop turns and calls before preemption (default 10000)</td></tr>
 <tr><td><code>--task-stack=BYTES</code></td><td>value stack of each task (default 65536)</td></tr>
 <tr><td><code>--cleanup-grace=SECONDS</code></td><td>longest shielded cleanup (default 5)</td></tr>
+<tr><td><code>--workers=N</code></td><td>native builds: worker threads, <code>0</code> = hardware threads (the default). The VM accepts it and runs one worker (section 17.14, below the tables)</td></tr>
+<tr><td><code>YMM_WORKERS=N</code>, <code>YS_TASK_FLAGS=workers=N</code></td><td>the same, when a native program runs; <code>YS_TASK_FLAGS</code> also takes <code>deterministic=N</code>, <code>task-budget</code>, <code>task-stack</code>, <code>cleanup-grace</code></td></tr>
+<tr><td><code>YS_WORKERS_NOTE=1</code></td><td>a native program says when it runs on one worker although more were asked for</td></tr>
+<tr><td><code>YS_STEAL_US=N</code></td><td>native: microseconds a task that has not started waits on its worker before an idle worker may take it (default 10000, that is 10 ms)</td></tr>
+<tr><td><code>YS_LOCAL_US=N</code></td><td>native: microseconds a worker prefers a task it has started to a fresh one (default 2000000, 2 s)</td></tr>
+<tr><td><code>YS_STEAL_MIN_US=N</code></td><td>native: an idle worker steals only while the tasks of the program that have ended took longer than this many microseconds on average (default 50). A program of many tiny tasks therefore stays with the worker that spawns them; set <code>0</code> to let thieves take tasks of any size</td></tr>
 </tbody>
 </table>
 </div>
@@ -199,11 +205,22 @@
 <tr><td><code>ClosedError</code></td><td><code>recv</code> on a closed and empty channel; <code>send</code> on a closed one</td></tr>
 <tr><td><code>TimeoutError</code></td><td>a <code>timeout:</code> ran out</td></tr>
 <tr><td><code>CancelledError</code></td><td>the task was cancelled; not an <code>Error</code></td></tr>
-<tr><td><code>DeadlockError</code></td><td>a join or lock cycle, or every task blocked with no timer</td></tr>
+<tr><td><code>DeadlineError</code></td><td>the deadline of <code>t.cancel_after(s)</code> ran out; a kind of <code>CancelledError</code></td></tr>
+<tr><td><code>DeadlockError</code></td><td>a join or lock cycle, an <code>RwLock</code> upgrade, or every task blocked with no timer</td></tr>
+<tr><td><code>ThreadAffinityError</code> (E0076)</td><td>VM only: a foreign function that an <code>extern</code> block opened inside a <code>Thread.start</code> thread is called from another thread; a kind of <code>FFIError</code> (section 14.13.11)</td></tr>
 </tbody>
 </table>
 </div>
 <p><code>ymm explain NAME</code> prints a longer description of each.</p>
+<p>The VM and <code>--workers</code>:</p>
+<pre><code class="language-text">$ ymm --workers 4 detached_call.ymm
+ymm: --workers=4: the VM runs tasks on one worker (native builds, `ymm -t`, use the workers); see docs/concurrency.md, Concurrency 1.3
+main goes on
+work a 3
+main done
+</code></pre>
+<p>The program runs as without the flag; the first line is the note. <code>--workers=1</code> prints nothing, and so does <code>--quiet</code> (a second run, <code>ymm --quiet --workers 4 detached_call.ymm</code>, prints only the output of the program).</p>
+<p>Two diagnostics of this chapter are not errors of a running program. <code>W0049 copied-task-items</code> is a warning of the strict checker (section 17.15.6); and a failure inside a <code>spawn detached</code> task is printed as <code>error in detached task N: ...</code> (section 17.3.5).</p>
 
                     </main>
 
@@ -213,7 +230,7 @@
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="exercises.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="s17_15.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -227,7 +244,7 @@
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="exercises.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="s17_15.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>
@@ -256,7 +273,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

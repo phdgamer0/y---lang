@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -251,7 +251,8 @@ Hello, bytecode
 .source "/path/to/hello.ymm" 59 13870914188924661095
 </code></pre>
 <p>The first line is a comment. A comment starts with a semicolon and runs to the end of the line. The loader strips comments from every line before it reads it, with one exception that matters: a semicolon inside a quoted string is not a comment. You can see this in section 16.2.</p>
-<p><code>.version 1</code> is the version of the format. The loader looks for it before anything else. Blank lines and comment lines may come before it, but nothing else may. If the line is missing, or if the number is not the number this <code>ymm</code> reads (1 in this release), the loader stops with a message that tells you to recompile from the source. The messages are shown in section 16.9. A <code>.ymc</code> file has the same check in binary form: four magic bytes (<code>Y</code>, <code>M</code>, <code>C</code> and the byte <code>1a</code>), then the version as a 4-byte number.</p>
+<p><code>.version N</code> is the version of the format. The loader looks for it before anything else. Blank lines and comment lines may come before it, but nothing else may. If the line is missing, or if the number is not one this <code>ymm</code> reads (1 to 6 in this release), the loader stops with a message that tells you to recompile from the source. The messages are shown in section 16.9. A <code>.ymc</code> file has the same check in binary form: four magic bytes (<code>Y</code>, <code>M</code>, <code>C</code> and the byte <code>1a</code>), then the version as a 4-byte number.</p>
+<p>Which number the compiler writes depends on what the program contains. A plain program is version 1. A program compiled from a <code>#mode=strict</code> source is version 2. A program that has <code>spawn</code> or closure captures is version 3 (version 4 if it is strict too): every chunk of such a file also holds the names of its captures, so that a <code>TransferError</code> can name them. A program that needs the <code>WIDE</code> prefix (section 16.5.14) is written as version 5 or 6, which are 3 and 4 plus <code>WIDE</code>. The compiler writes the lowest version that can hold the program, so the programs of the earlier sections are all version 1 and a program with <code>spawn</code> changes only in the number. Every version from 1 to 6 loads in this release; an older <code>ymm</code> refuses a number it does not know. The version 1 of this chapter’s listings is what <code>ymm -c -h hello.ymm</code> wrote.</p>
 <p><code>.source "path" size hash</code> is optional. It records the absolute path of the <code>.ymm</code> the program was compiled from, its size in bytes and a hash of its text (a 64-bit hash of the FNV-1a kind; you will never need to compute it by hand). The loader uses it for one thing only: to quote the lines of the source when a runtime error is reported. If the file at that path still exists and still has the same size and the same hash, the error report shows the offending source line with its underline. If not, or if there is no <code>.source</code> line, the report shows only the position and the name of the function. Section 16.10 plays with this, because the loader trusts the line, the size and the hash without asking any further question.</p>
 <p>After the header, the loader makes two passes over the text. The first pass finds every <code>.function N</code> line and creates an empty function with that number; this is what allows a constant to name a function that appears later in the file. A number that appears twice is refused. The second pass reads everything: the function blocks, then the main chunk. Finally the verifier walks the main chunk and every function that the main chunk can reach through its constants. If the loader or the verifier finds a problem, nothing of the program runs. The error is printed as <code>FATAL ERROR: cannot load FILE: REASON</code> and the exit status is 1.</p>
 <h3 id="1614-two-facts-that-save-time"><a class="header" href="#1614-two-facts-that-save-time">16.1.4 Two facts that save time</a></h3>
@@ -333,7 +334,7 @@ Hello, bytecode
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,8 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="145-regex"><a class="header" href="#145-regex">14.5 Regex</a></h2>
-<p><code>Regex</code> finds and rewrites text with <strong>regular expressions</strong>. A regular expression (regex) is a small pattern language: <code>\d+</code> means “one or more digits”, <code>[aeiou]</code> means “any one vowel”. The module has four functions, all with the pattern first and the text second. Note the argument order: <strong>pattern first, then the text</strong>. It is the opposite of what some other languages use.</p>
+<p><code>Regex</code> finds and rewrites text with <strong>regular expressions</strong>. A regular expression (regex) is a small pattern language: <code>\d+</code> means “one or more digits”, <code>[aeiou]</code> means “any one vowel”. The module has twelve functions, and the pattern is always the first argument, then the text. Note the argument order: <strong>pattern first, then the text</strong>. It is the opposite of what some other languages use. The first four functions (<code>match</code>, <code>search</code>, <code>find_all</code>, <code>replace</code>) answer most questions; the other eight give positions, named groups, splitting, counting, replacement by a function and escaping (sections 14.5.11 and 14.5.12).</p>
+<p>The engine is PCRE2, the library behind Perl-compatible expressions in many tools, with its just-in-time compiler where the platform has one. A pattern is compiled once and kept in a cache (512 patterns per thread), so calling <code>Regex.match(p, s)</code> in a loop does not compile <code>p</code> each time.</p>
 <p>Because y– strings treat a backslash as an escape character, a backslash inside a pattern must be doubled. The regex <code>\d+</code> is written <code>"\\d+"</code>.</p>
 <h3 id="1451-reference"><a class="header" href="#1451-reference">14.5.1 Reference</a></h3>
 <div class="table-wrapper">
@@ -187,14 +188,22 @@
 <tr><td><code>search(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[str]</code></td><td>the first match, then its capture groups in order; <code>[]</code> when nothing matches</td></tr>
 <tr><td><code>find_all(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[str]</code></td><td>the text of every non-overlapping match, without groups</td></tr>
 <tr><td><code>replace(pattern, subject, replacement)</code></td><td><code>(str, str | file, str) -&gt; str</code></td><td>the subject with every match replaced</td></tr>
+<tr><td><code>span(pattern, subject, start)</code></td><td><code>(str, str | file, int?) -&gt; list[int]</code></td><td><code>[start0, end0, start1, end1, ...]</code> of the first match at or after <code>start</code>; <code>[]</code> when nothing matches</td></tr>
+<tr><td><code>spans(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[list[int]]</code></td><td>the span of every match</td></tr>
+<tr><td><code>find_iter(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[list[str]]</code></td><td>for every match, the match followed by its groups</td></tr>
+<tr><td><code>named(pattern, subject)</code></td><td><code>(str, str | file) -&gt; dict[str, str]</code></td><td>the named groups of the first match; <code>{}</code> when nothing matches</td></tr>
+<tr><td><code>count(pattern, subject)</code></td><td><code>(str, str | file) -&gt; int</code></td><td>the number of matches</td></tr>
+<tr><td><code>split(pattern, subject, max_splits)</code></td><td><code>(str, str | file, int?) -&gt; list[str]</code></td><td>the pieces between matches</td></tr>
+<tr><td><code>replace_with(pattern, subject, f)</code></td><td><code>(str, str | file, function) -&gt; str</code></td><td>every match replaced by what <code>f</code> returns for it</td></tr>
+<tr><td><code>escape(text)</code></td><td><code>(str) -&gt; str</code></td><td><code>text</code> with every special character escaped</td></tr>
 </tbody>
 </table>
 </div>
 <p>The subject is a string or an open file handle (<code>FileStream</code>, section 14.9); a file is read from its current position to its end, and its position is at the end afterwards. There are no constants.</p>
-<p>The dialect is ECMAScript, the one JavaScript uses: character classes (<code>[a-z]</code>, <code>[[:alpha:]]</code>, <code>\d</code>, <code>\w</code>, <code>\s</code> and their capitals), anchors (<code>^</code>, <code>$</code>, <code>\b</code>), repetition (<code>*</code>, <code>+</code>, <code>?</code>, <code>{n,m}</code>), alternation, capture groups, non-capturing groups <code>(?:...)</code>, back-references (<code>\1</code>) and look-ahead (<code>(?=...)</code>, <code>(?!...)</code>) and <code>[^...]</code> classes. The dot does not match a newline, and <code>^</code> and <code>$</code> match only at the start and end of the whole subject, not at each line.</p>
-<p>Some features the dialect does not have are refused with an error that says so: inline flags such as <code>(?i)</code>, named groups <code>(?&lt;n&gt;...)</code> and look-behind <code>(?&lt;=...)</code>.</p>
-<h3 id="1452-the-four-functions"><a class="header" href="#1452-the-four-functions">14.5.2 The four functions</a></h3>
-<p>A tour of all four:</p>
+<p>The dialect is PCRE2: character classes (<code>[a-z]</code>, <code>[[:alpha:]]</code>, <code>\d</code>, <code>\w</code>, <code>\s</code> and their capitals), anchors (<code>^</code>, <code>$</code>, <code>\b</code>, <code>\A</code>, <code>\z</code>), repetition (<code>*</code>, <code>+</code>, <code>?</code>, <code>{n,m}</code>, lazy <code>*?</code> and possessive <code>*+</code> forms), alternation, capture groups, named groups <code>(?&lt;name&gt;...)</code>, non-capturing groups <code>(?:...)</code>, atomic groups, back-references (<code>\1</code>), look-ahead (<code>(?=...)</code>, <code>(?!...)</code>) and look-behind (<code>(?&lt;=...)</code>, <code>(?&lt;!...)</code>), and inline flags <code>(?i)</code> (ignore case), <code>(?s)</code> (the dot matches a newline), <code>(?m)</code> (<code>^</code> and <code>$</code> match at every line) and <code>(?x)</code> (spaces and comments in the pattern). Without a flag, the dot does not match a newline, and <code>^</code> and <code>$</code> match only at the start and end of the whole subject, not at each line.</p>
+<p>Older versions of <code>ymm</code> used the ECMAScript dialect of <code>std::regex</code>, which lacked inline flags, named groups and look-behind. The differences that can change a program: a back-reference to a group that did not take part fails to match (ECMAScript matched the empty text); an unknown letter escape such as <code>\y</code> is a pattern error (ECMAScript took it as <code>y</code>); <code>\s</code> also matches a vertical tab and the dot also matches <code>\r</code>; and the error texts are PCRE2’s (14.5.9).</p>
+<h3 id="1452-the-first-four-functions"><a class="header" href="#1452-the-first-four-functions">14.5.2 The first four functions</a></h3>
+<p>A tour of the first four:</p>
 <pre><code class="language-ymm">import Regex
 
 define function main(): {
@@ -241,8 +250,8 @@ define function main(): {
 ["a", "a", ""] []
 ["a_b", "c", "d"] ["ab", "ab"]
 bonono bnanaa
-b[a]n[a]n[a] b[a]n[a]n[a] b$n$n$
-true b\1n\1n\1
+b[$0]n[$0]n[$0] b[a]n[a]n[a] b$n$n$
+false b\1n\1n\1
 true true true
 false true true
 </code></pre>
@@ -250,7 +259,7 @@ false true true
 <ul>
 <li><code>search</code> returns the whole match first, and then one string per group. A group that took no part in the match is an empty string (<code>["a", "a", ""]</code>), so the length of the list is always one plus the number of groups in the pattern.</li>
 <li><code>find_all</code> ignores groups and returns only the matched text.</li>
-<li>In <code>replace</code>, <code>$1</code> to <code>$9</code> stand for the groups, <code>$0</code> and <code>$&amp;</code> for the whole match, and <code>$$</code> for a dollar sign. A group that does not exist is replaced by nothing (<code>$5</code> above). A backslash is not special in the replacement: <code>"\\1"</code> puts a backslash and a <code>1</code> in the result.</li>
+<li>In <code>replace</code>, <code>$1</code> to <code>$99</code> stand for the groups, <code>$&amp;</code> for the whole match, <code>$`</code> and <code>$'</code> for the text before and after it, <code>$&lt;name&gt;</code> for a named group and <code>$$</code> for a dollar sign. A <code>$</code> that starts none of these stays as written: <code>$0</code> and <code>$5</code> above (the pattern has no group 5) are copied into the result as text, and so is <code>\\1</code>. A backslash is not special in the replacement.</li>
 <li>The match is leftmost, and alternation is tried in order, but <code>match</code> still looks for any way for the whole subject to match (<code>"a|ab"</code> matches <code>"ab"</code>).</li>
 </ul>
 <h3 id="1453-match-is-all-or-nothing"><a class="header" href="#1453-match-is-all-or-nothing">14.5.3 match is all or nothing</a></h3>
@@ -328,6 +337,7 @@ define function main(): {
 5550100199
 27/11/2026
 </code></pre>
+<p>The replacement also knows <code>$&amp;</code> (the whole match), <code>$`</code> and <code>$'</code> (the text before and after the match) and <code>$&lt;name&gt;</code> (a named group, section 14.5.11); the rules are listed with the output of the tour in 14.5.2.</p>
 <h3 id="1456-empty-matches"><a class="header" href="#1456-empty-matches">14.5.6 Empty matches</a></h3>
 <p>A pattern that can match the empty string matches at every position, and the functions report that:</p>
 <pre><code class="language-ymm">import Regex
@@ -363,7 +373,7 @@ define function main(): {
 true true
 ["é"] ["na", "ve"]
 </code></pre>
-<p><code>h.llo</code> does not match <code>héllo</code> (the <code>é</code> is two bytes), <code>h..llo</code> does. A pattern that spells the whole character (<code>é+</code>) matches it, and <code>\w</code> matches ASCII letters, digits and <code>_</code> only, so <code>naïve</code> is split around the <code>ï</code>. If a program must handle all of Unicode, test the pattern on sample text first or use the string methods of Chapter 6. For a simple substring test those string methods are lighter than a pattern anyway; use <code>Regex</code> when the shape of the text matters.</p>
+<p><code>h.llo</code> does not match <code>héllo</code> (the <code>é</code> is two bytes), <code>h..llo</code> does. A pattern that spells the whole character (<code>é+</code>) matches it, and <code>\w</code> matches ASCII letters, digits and <code>_</code> only, so <code>naïve</code> is split around the <code>ï</code>. A pattern that starts with <code>(*UTF)</code> reads the subject as UTF-8: then <code>.</code> is one character and <code>é</code> is matched by one dot (the offsets <code>span</code> returns are still in bytes; section 14.5.12). If a program must handle all of Unicode beyond that, test the pattern on sample text first or use the string methods of Chapter 6. For a simple substring test those string methods are lighter than a pattern anyway; use <code>Regex</code> when the shape of the text matters.</p>
 <h3 id="1458-files-as-subjects"><a class="header" href="#1458-files-as-subjects">14.5.8 Files as subjects</a></h3>
 <p>Wherever a subject is expected you may pass an open file handle instead of a string. The module reads the rest of the file, from the handle’s current position to the end, exactly like <code>read()</code>, and matches against that text. The position ends at the end of the file, so rewind a handle that you wrote or already read before you hand it over (the <code>f.rewind()</code> below):</p>
 <pre><code class="language-ymm">import Regex
@@ -408,7 +418,7 @@ NOTE ok
 ERROR net down
 </code></pre>
 <h3 id="1459-errors"><a class="header" href="#1459-errors">14.5.9 Errors</a></h3>
-<p>A malformed pattern raises a <code>RuntimeError</code> whose message begins with <code>Regex error:</code>, followed by the reason from the regex engine. Argument mistakes are reported before the pattern is read: a missing argument is a <code>MissingArgumentError</code>, an extra one a <code>TooManyArgumentsError</code>, and a <code>pattern</code> or <code>replacement</code> that is not a string is a <code>TypeError</code>. A subject that is neither a string nor an open file is an <code>ArgumentError</code>:</p>
+<p>A malformed pattern raises a <code>RuntimeError</code> whose message begins with <code>Regex error:</code>, followed by the reason from PCRE2 and, for most errors, the position in the pattern (<code>at position 1 of '('</code>). Argument mistakes are reported before the pattern is read: a missing argument is a <code>MissingArgumentError</code>, an extra one a <code>TooManyArgumentsError</code>, and a <code>pattern</code> or <code>replacement</code> that is not a string is a <code>TypeError</code>. A subject that is neither a string nor an open file is an <code>ArgumentError</code>:</p>
 <pre><code class="language-ymm">import Regex
 
 define function try_pattern(pattern): {
@@ -421,10 +431,11 @@ define function main(): {
    try_pattern("a{2,1}")
    try_pattern("*a")
    try_pattern("\\")
-   try_pattern("(?i)a")
-   try_pattern("(?&lt;n&gt;a)")
-   try_pattern("(?&lt;=a)b")
+   try_pattern("\\y")
+   try_pattern("(?&lt;n&gt;a")
+   try_pattern("(?&lt;=a+)b")
    try_pattern("\\1(a)")
+   try_pattern("(?i)a")
    try_pattern("(?=x)x")
    try: { Regex.match("a", None) } catch ArgumentError as e do: { println(e.message) }
    try: { Regex.replace("a", 1, "c") } catch ArgumentError as e do: { println(e.message) }
@@ -433,15 +444,16 @@ define function main(): {
    try: { Regex.find_all("a", "b", "c") } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
 }
 </code></pre>
-<pre><code class="language-text">( !! Regex error: Mismatched '(' and ')' in regular expression
-[ !! Regex error: Unexpected character within '[...]' in regular expression
-a{2,1} !! Regex error: Invalid range in '{}' in regular expression
+<pre><code class="language-text">( !! Regex error: missing closing parenthesis at position 1 of '('
+[ !! Regex error: missing terminating ] for character class at position 1 of '['
+a{2,1} !! Regex error: numbers out of order in {} quantifier at position 5 of 'a{2,1}'
 *a !! Regex error: invalid pattern '*a' (for example nothing before a repeat like '*')
-\ !! Regex error: Invalid escape at end of regular expression
-(?i)a !! Regex error: unsupported syntax '(?i...' in '(?i)a' (inline flags such as (?i) are not supported; only (?: (?= (?! groups are)
-(?&lt;n&gt;a) !! Regex error: Invalid '(?...)' zero-width assertion in regular expression
-(?&lt;=a)b !! Regex error: Invalid '(?...)' zero-width assertion in regular expression
-\1(a) !! Regex error: Back-reference index exceeds current sub-expression count.
+\ !! Regex error: \ at end of pattern at position 1 of '\'
+\y !! Regex error: unrecognized character follows \ at position 2 of '\y'
+(?&lt;n&gt;a !! Regex error: missing closing parenthesis at position 6 of '(?&lt;n&gt;a'
+(?&lt;=a+)b !! Regex error: length of lookbehind assertion is not limited at position 0 of '(?&lt;=a+)b'
+\1(a) -&gt; false
+(?i)a -&gt; false
 (?=x)x -&gt; true
 Regex subject must be a String or a File
 Regex subject must be a String or a File
@@ -449,9 +461,9 @@ Regex.replace() needs a string for 'pattern', got int()
 MissingArgumentError Regex.search() is missing the argument 'subject'
 TooManyArgumentsError Regex.find_all() takes at most 2 arguments, got 3
 </code></pre>
-<p>A bad pattern is a <code>RuntimeError</code> whose message starts with <code>Regex error:</code> and then gives the reason; the lines above are the exact messages for the common mistakes. A subject that is not a string or a file is an <code>ArgumentError</code> (not a <code>TypeError</code>), while a pattern or replacement that is not a string is a <code>TypeError</code>. Print <code>e.message</code> to see what went wrong, and use <code>e.__class_name__</code> when you need the name of the error class (Chapter 11).</p>
+<p>A bad pattern is a <code>RuntimeError</code> whose message starts with <code>Regex error:</code> and then gives the reason; the lines above are the exact messages for the common mistakes. The inline flag <code>(?i)a</code> is a valid pattern now (it was an error with the old engine), and so are named groups and <code>(?&lt;=a)b</code>. A look-behind of unlimited length (<code>(?&lt;=a+)b</code>) is an error, because PCRE2 needs to know how far back to look. A subject that is not a string or a file is an <code>ArgumentError</code> (not a <code>TypeError</code>), while a pattern or replacement that is not a string is a <code>TypeError</code>. Print <code>e.message</code> to see what went wrong, and use <code>e.__class_name__</code> when you need the name of the error class (Chapter 11).</p>
 <h3 id="14510-strict-mode-and-native-code"><a class="header" href="#14510-strict-mode-and-native-code">14.5.10 Strict mode and native code</a></h3>
-<p>The four rows give the exact result types, so strict code can declare <code>list[str]</code> for <code>search</code> and <code>find_all</code>, and the checker refuses a wrong argument count. The <code>file</code> in the signature is the type of a <code>FileStream</code> handle.</p>
+<p>The rows of section 14.5.1 give the exact result types, so strict code can declare <code>list[str]</code> for <code>search</code> and <code>find_all</code>, <code>list[int]</code> for <code>span</code>, <code>dict[str, str]</code> for <code>named</code>, and the checker refuses a wrong argument count. The <code>file</code> in the signature is the type of a <code>FileStream</code> handle. The callback of <code>replace_with</code> is a function that takes a <code>list[str]</code> and returns a <code>str</code>.</p>
 <pre><code class="language-ymm">#mode=strict
 import Regex
 
@@ -478,7 +490,138 @@ define function main() -&gt; None: {
 error[S0019 bad-call]: wrong number of arguments for Regex.replace: got 2
 error: could not compile regex_strict_bad.ymm (2 errors)
 </code></pre>
-<p>Native code runs the same matcher, so patterns and error messages are the same.</p>
+<p>Native code runs the same matcher, so patterns and error messages are the same. The new functions in a strict program:</p>
+<pre><code class="language-ymm">#mode=strict
+import Regex
+
+define function twice(const g: list[str]) -&gt; str: {
+   return g[0] + g[0]
+}
+
+define function main() -&gt; None: {
+   let const sp: list[int] = Regex.span("(\\d+)-(\\d+)", "tel 12-34")
+   let const spans: list[list[int]] = Regex.spans("\\d+", "a1b22")
+   let const it: list[list[str]] = Regex.find_iter("(\\w)(\\d)", "a1 b2")
+   let const nm: dict[str, str] = Regex.named("(?&lt;k&gt;\\w+)=(?&lt;v&gt;\\w+)", "x=1")
+   let const n: int = Regex.count("\\d", "a1b2")
+   let const parts: list[str] = Regex.split(",", "a,b")
+   let const r: str = Regex.replace_with("\\d", "a1b2", twice)
+   let const e: str = Regex.escape("a.b")
+   println(sp, spans, it, nm, n, parts, r, e)
+}
+</code></pre>
+<pre><code class="language-text">[4, 9, 4, 6, 7, 9] [[1, 2], [3, 5]] [["a1", "a", "1"], ["b2", "b", "2"]] {"k" : "x", "v" : "1"} 2 ["a", "b"] a11b22 a\.b
+</code></pre>
+<p>and with two mistakes (the error lines of the checker’s output):</p>
+<pre><code class="language-ymm">#mode=strict
+import Regex
+
+define function main() -&gt; None: {
+   let const sp: list[str] = Regex.span("a", "a")
+   println(sp, Regex.count("a"))
+}
+</code></pre>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'sp': found list[int], expected list[str]
+error[S0019 bad-call]: wrong number of arguments for Regex.count: got 1
+error: could not compile regex_strict2_bad.ymm (2 errors)
+</code></pre>
+<h3 id="14511-positions-and-named-groups"><a class="header" href="#14511-positions-and-named-groups">14.5.11 Positions and named groups</a></h3>
+<p><code>search</code> returns the text of a match, not where it was. <code>span</code> returns the <strong>byte offsets</strong>: the start and end of the whole match, then the start and end of every group in order, so the list has <code>2 * (1 + groups)</code> numbers. A group that did not take part gives <code>-1, -1</code>. The optional third argument is the offset at which the search starts, and <code>spans</code> returns the span of every match. <code>find_iter</code> is <code>find_all</code> with the groups: for each match, a list that holds the match and then its groups. Because the offsets are bytes, they index a string the same way a slice does when the text is ASCII (and for other text the slice would be in bytes as well, section 14.5.7).</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   println(Regex.span("(\\d+)-(\\d+)", "tel 12-34 and 56-78"))
+   println(Regex.span("(\\d+)-(\\d+)", "tel 12-34 and 56-78", 10))
+   println(Regex.span("(a)(b)?", "ac"))
+   println(Regex.span("z", "abc"))
+   println(Regex.spans("\\d+", "a1 b22 c333"))
+   println(Regex.find_iter("(\\w)(\\d)", "a1 b2 c3"))
+   let text = "tel 12-34"
+   let const s = Regex.span("(\\d+)-(\\d+)", text)
+   println(text[s[2]:s[3]], text[s[4]:s[5]])
+}
+</code></pre>
+<pre><code class="language-text">[4, 9, 4, 6, 7, 9]
+[14, 19, 14, 16, 17, 19]
+[0, 1, 0, 1, -1, -1]
+[]
+[[1, 2], [4, 6], [8, 11]]
+[["a1", "a", "1"], ["b2", "b", "2"], ["c3", "c", "3"]]
+12 34
+</code></pre>
+<p>The first line is the span of <code>12-34</code> in <code>tel 12-34 and 56-78</code>: it starts at byte 4 and ends at 9, group 1 is bytes 4 to 6, group 2 bytes 7 to 9. With a start offset of 10 the search finds the second pair. In <code>(a)(b)?</code> against <code>ac</code> the optional group did not take part, so its span is <code>-1, -1</code>. The last line uses the spans to cut the pieces out of the text.</p>
+<p>A group can have a name: <code>(?&lt;year&gt;\d{4})</code>. <code>named</code> returns a dictionary of the named groups of the first match, in the order of the pattern (and <code>{}</code> when nothing matches), so a program reads fields by name instead of counting parentheses. The name also works in a replacement as <code>$&lt;name&gt;</code>.</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   let const d = Regex.named("(?&lt;year&gt;\\d{4})-(?&lt;month&gt;\\d\\d)-(?&lt;day&gt;\\d\\d)", "due 2026-12-21 sharp")
+   println(d)
+   println(d["month"])
+   println(Regex.named("(?&lt;n&gt;\\d+)", "no digits"))
+   println(Regex.replace("(?&lt;y&gt;\\d{4})-(?&lt;m&gt;\\d\\d)", "2026-12", "$&lt;m&gt;/$&lt;y&gt;"))
+}
+</code></pre>
+<pre><code class="language-text">{"year" : "2026", "month" : "12", "day" : "21"}
+12
+{:}
+12/2026
+</code></pre>
+<h3 id="14512-split-count-replace_with-escape-and-the-new-flavour"><a class="header" href="#14512-split-count-replace_with-escape-and-the-new-flavour">14.5.12 split, count, replace_with, escape and the new flavour</a></h3>
+<p><code>count</code> is the number of matches, and <code>split</code> cuts the text at every match. <code>split</code> keeps the captured groups in the result when the pattern has any (as Python does), an empty match at either end of the text splits nothing, and the optional third argument limits the number of cuts. <code>replace_with(pattern, text, f)</code> calls <code>f</code> for every match with a list of strings (the match, then its groups) and puts what <code>f</code> returns, a <code>str</code>, in the match’s place. <code>escape</code> puts a backslash before every character that is special in a pattern, so a text from the user can be searched for as it is.</p>
+<pre><code class="language-ymm">import Regex
+
+define function double_it(const groups): {
+   return string(int(groups[0]) * 2)
+}
+
+define function main(): {
+   println(Regex.count("\\d+", "a1 b22 c333"), Regex.count("x", "abc"))
+   println(Regex.split("\\s*,\\s*", "a , b,c ,d"))
+   println(Regex.split(",", "a,b,c,d", 2))
+   println(Regex.split("(-)", "1-2-3"))
+   println(Regex.replace_with("\\d+", "a1b22c3", double_it))
+   println(Regex.escape("1+1=2 (really?)"))
+   println(Regex.match(Regex.escape("a.b"), "a.b"), Regex.match(Regex.escape("a.b"), "axb"))
+}
+</code></pre>
+<pre><code class="language-text">3 0
+["a", "b", "c", "d"]
+["a", "b", "c,d"]
+["1", "-", "2", "-", "3"]
+a2b44c6
+1\+1\=2\ \(really\?\)
+true false
+</code></pre>
+<p>Then the pieces of the PCRE2 flavour that the old engine did not have:</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   println(Regex.match("(?i)hello", "HeLLo"))
+   println(Regex.find_all("(?&lt;=\\$)\\d+", "cost $15 and $200"))
+   println(Regex.find_all("(?m)^\\w+", "one two\nthree four"))
+   println(Regex.find_all("^\\w+", "one two\nthree four"))
+   println(Regex.search("(a)\\1", "xaay"))
+   println(Regex.match("a++b", "aaab"))
+   println(Regex.search("(?s)a.b", "a\nb"))
+   println(length(Regex.find_all(".", "é")), length(Regex.find_all("(*UTF).", "é")))
+   println(Regex.replace("a", "banana", "[$&amp;]"), Regex.replace("n", "banana", "&lt;$`|$'&gt;"))
+   println(Regex.replace("a", "banana", "$0"), Regex.replace("a", "banana", "$5"), Regex.replace("a", "banana", "$$"))
+}
+</code></pre>
+<pre><code class="language-text">true
+["15", "200"]
+["one", "three"]
+["one"]
+["aa", "a"]
+true
+["a
+b"]
+2 1
+b[a]n[a]n[a] ba&lt;ba|ana&gt;a&lt;bana|a&gt;a
+b$0n$0n$0 b$5n$5n$5 b$n$n$
+</code></pre>
+<p>The lines show, in order: <code>(?i)</code> at the start of a pattern; a look-behind that finds the amounts after a dollar sign; <code>(?m)</code> making <code>^</code> match at every line, against the same pattern without it, which finds only the first word of the text; a back-reference; a possessive quantifier (<code>a++b</code> matches); <code>(?s)</code> letting the dot match a newline; the dot matching one byte of <code>é</code> (two matches) against <code>(*UTF)</code> at the start of a pattern, which reads the subject as UTF-8 (one match); and the replacement texts <code>$&amp;</code>, <code>$`</code>, <code>$'</code>, <code>$0</code>, <code>$5</code> and <code>$$</code>. The offsets of <code>span</code> stay in bytes also under <code>(*UTF)</code>.</p>
+<p>Speed is the other difference. The project’s benchmark on a 1.5 MB log (<code>scripts/bench/regex_bench.ymm</code>, the old <code>std::regex</code> against PCRE2 through <code>ymm</code>, milliseconds for the whole text; not repeated for this book): the literal <code>ERROR</code> 52 against 0.4, an e-mail pattern 138 against 10, a date-time pattern 59 against 7, an alternation of four words 150 against 7, and <code>replace</code> of <code>\d+ms</code> over the whole text 93 against 5. A pattern that finds 220000 short matches (<code>\d+</code>) went from 117 to 82, because building the result strings dominates.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-12. Use <code>find_all</code> to extract every word that starts with a capital letter from a sentence.</p>
 <p>Exercise 14-13. Write <code>normalize_phone(text)</code> that removes everything except digits with <code>replace</code>, then checks with <code>match</code> that exactly ten digits remain.</p>
@@ -535,7 +678,7 @@ error: could not compile regex_strict_bad.ymm (2 errors)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1412-socket"><a class="header" href="#1412-socket">14.12 Socket</a></h2>
-<p><strong><code>Socket</code> is not part of <code>ymm</code>.</strong> A program that says <code>import Socket</code> fails, as it would for any module that does not exist:</p>
+<p><strong><code>Socket</code> is not part of <code>ymm</code>.</strong> It is a library that is built apart from <code>ymm</code> (<code>liby-socket</code>, from the folder <code>y-lib-httplib</code> of the source tree, which also builds the <code>Http</code> library) and loaded like <code>Raylib</code> (section 13.5): the shared library goes next to <code>ymm</code>, into <code>./build</code>, or into <code>~/.yenv/lib</code>. Without it, <code>import Socket</code> fails like any module that does not exist:</p>
 <pre><code class="language-ymm">import Socket
 
 define function main(): {
@@ -191,8 +191,7 @@ define function main(): {
 
 Program crashed: error code -3200100, process exit status 1
 </code></pre>
-<p>The manual page <code>Documentations/LibDoc/Socket/socket.txt</code> describes a <code>Socket</code> module, and says in its first lines that it belongs to an external library (<code>liby-socket</code>) that would be installed like <code>Raylib</code>, next to <code>ymm</code>, in <code>./build</code> or in <code>~/.yenv/lib</code>. No such library was installed here, so nothing below the manual was run. The source of <code>ymm</code> contains no socket code.</p>
-<p>Because the import is an ordinary statement, a program can test for the module with <code>try</code>:</p>
+<p>The library is at version 0.2.0. This book’s programs for it were run with the library file placed in a <code>build</code> folder next to the program (the usual <code>./build</code> place); nothing was installed with <code>yenv</code>. A program can test whether the library is installed, because <code>import</code> is an ordinary statement:</p>
 <pre><code class="language-ymm">define function main(): {
    try: {
       import Socket
@@ -204,7 +203,7 @@ Program crashed: error code -3200100, process exit status 1
 </code></pre>
 <pre><code class="language-text">no Socket module: Unknown module 'Socket'
 </code></pre>
-<p>In a <code>#mode=strict</code> file the same import is refused at compile time:</p>
+<p>In a <code>#mode=strict</code> file <code>import Socket</code> needs a signature file next to the library (<code>Socket.json</code>, or a <code>signatures</code> list in its <code>ylib.json</code>; <code>docs/libraries.md</code>). Without one the file is refused at compile time:</p>
 <pre><code class="language-ymm">#mode=strict
 import Socket
 
@@ -221,28 +220,134 @@ define function main() -&gt; None: {
 
 error: could not compile socket_strict.ymm (1 error)
 </code></pre>
-<h3 id="14121-what-the-manual-describes-not-run"><a class="header" href="#14121-what-the-manual-describes-not-run">14.12.1 What the manual describes (not run)</a></h3>
-<p>The reference below is copied from the manual page. It is <strong>not verified</strong> against any binary.</p>
+<p>The library is made of objects. Everything below was run against the library built from the source tree. The names and the signatures come from the library’s own description (<code>docs/socket.json</code> in its folder); the calls in the programs are checked by running them.</p>
+<h3 id="14121-the-objects"><a class="header" href="#14121-the-objects">14.12.1 The objects</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Member</th><th>Manual signature</th></tr>
+<tr><th>Object</th><th>Made with</th><th>Main methods</th></tr>
 </thead>
 <tbody>
-<tr><td>constants</td><td><code>AF_INET</code>, <code>AF_INET6</code>, <code>SOCK_STREAM</code>, <code>SOCK_DGRAM</code>, <code>SOCK_RAW</code>, <code>IPPROTO_TCP</code>, <code>IPPROTO_UDP</code>, <code>SOL_SOCKET</code>, <code>SO_REUSEADDR</code>, <code>SO_BROADCAST</code></td></tr>
-<tr><td><code>Socket.create(domain, type, protocol)</code></td><td>returns a socket object</td></tr>
-<tr><td><code>s.bind(host, port)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.listen(backlog)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.accept()</code></td><td>a new socket object for the connection</td></tr>
-<tr><td><code>s.connect(host, port)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.send(data)</code></td><td>returns an int, the bytes sent</td></tr>
-<tr><td><code>s.recv(size)</code></td><td>returns a string</td></tr>
-<tr><td><code>s.close()</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.setblocking(blocking)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.setsockopt(level, optname, value)</code></td><td><code>none</code></td></tr>
+<tr><td><code>Socket.Socket</code></td><td><code>Socket.Socket(family, type)</code>; <code>Socket.Socket.connect_tcp(host, port, timeout)</code>, <code>connect_tls(host, port, timeout, verify, ca_file)</code>, <code>listen_tcp(host, port)</code>, <code>bind_udp(host, port)</code>, <code>pair()</code></td><td><code>bind listen accept connect send send_all recv recv_bytes recv_exact read read_line write is_tls send_to recv_from set_timeout set_blocking wait_readable wait_writable set_option get_option set_linger shutdown local_address peer_address available join_multicast leave_multicast close</code></td></tr>
+<tr><td><code>Socket.Address</code></td><td><code>Socket.Address(host, port)</code></td><td>the fields <code>host</code> and <code>port</code>, and <code>to_str()</code> (<code>"host:port"</code>)</td></tr>
+<tr><td><code>Socket.Datagram</code></td><td>returned by <code>recv_from</code></td><td>the fields <code>data</code> and <code>address</code>, and <code>bytes()</code></td></tr>
 </tbody>
 </table>
 </div>
+<p>The module functions are <code>Socket.resolve(host, port, family, type)</code> (a list of <code>Address</code>), <code>reverse_lookup</code>, <code>get_host_name</code>, <code>is_ip_address(text)</code> and <code>Socket.select(readable, writable, errors, timeout)</code>. The fixed sets of values are enums: <code>Socket.Family</code> (<code>INET</code>, <code>INET6</code>, <code>UNIX</code>, <code>UNSPEC</code>), <code>Socket.Type</code> (<code>STREAM</code>, <code>DGRAM</code>, <code>RAW</code>), <code>Socket.Protocol</code>, <code>Socket.Shutdown</code>, <code>Socket.MessageFlag</code> and <code>Socket.Option</code>. Data is a <code>str</code> (taken as its bytes) or a list of ints from 0 to 255. Every socket frees its descriptor when its last reference goes, or with <code>close()</code>.</p>
+<p>Version 0.2.0 added <code>read(n, timeout)</code> (up to <code>n</code> bytes), <code>read_line(timeout)</code> (one line without its <code>\r\n</code> or <code>\n</code>, or <code>None</code> at the end of the stream), <code>write(data)</code> (all of it), a per-call timeout for the receiving calls, <code>connect_tls</code> (a TLS client built on OpenSSL) and <code>is_tls()</code>. A receiving call that waits longer than its timeout raises <code>TimeoutError</code>.</p>
+<h3 id="14122-a-server-and-a-client-in-one-program"><a class="header" href="#14122-a-server-and-a-client-in-one-program">14.12.2 A server and a client in one program</a></h3>
+<p>The calls that wait (<code>accept</code>, <code>read_line</code>, <code>recv</code>, <code>connect_tcp</code>) do not block the other tasks of the program: inside a task (Chapter 17) a call that has to wait parks its task and the others run, and a cancel or a deadline of the task ends the wait. That makes it possible to write a server and its client in one program:</p>
+<pre><code class="language-text">$ ymm socket_echo.ymm
+echo: hello
+echo: a second line
+false 127.0.0.1 true
+</code></pre>
+<p>The source of the program:</p>
+<pre><code class="language-ymm">import Socket
+
+define function echo_server(server: Socket.Socket): {
+   let conn = server.accept()
+   while true do: {
+      let const line = conn.read_line()
+      if line === None: { break }
+      conn.write("echo: " + line + "\n")
+   }
+   conn.close()
+}
+
+define function main(): {
+   let server = Socket.Socket.listen_tcp("127.0.0.1", 0)
+   let port = server.local_address().port
+   let srv = spawn&lt;&lt;server&gt;&gt;: { echo_server(server) }
+   let client = Socket.Socket.connect_tcp("127.0.0.1", port)
+   client.write("hello\n")
+   println(client.read_line())
+   client.write("a second line\r\n")
+   println(client.read_line())
+   println(client.is_tls(), client.peer_address().host, client.peer_address().port === port)
+   client.close()
+   srv.join()
+   server.close()
+}
+</code></pre>
+<p><code>listen_tcp("127.0.0.1", 0)</code> asked the system for a free port, which <code>local_address().port</code> gave to the client. <code>srv</code> is a task; its <code>accept()</code> waited without stopping <code>main</code>, and <code>main</code>’s <code>read_line()</code> waited for the reply while the server task ran. The second line was sent with <code>\r\n</code>, and <code>read_line</code> returned it without the line end. <code>join()</code> at the end waited for the server task, which ended when <code>read_line()</code> returned <code>None</code> after the client closed.</p>
+<h3 id="14123-udp-and-names"><a class="header" href="#14123-udp-and-names">14.12.3 UDP and names</a></h3>
+<pre><code class="language-ymm">import Socket
+
+define function main(): {
+   let a = Socket.Socket.bind_udp("127.0.0.1", 0)
+   let b = Socket.Socket.bind_udp("127.0.0.1", 0)
+   b.send_to("hello udp", a.local_address())
+   let const got = a.recv_from(100)
+   println(got.data, got.address.port === b.local_address().port)
+   println(Socket.is_ip_address("127.0.0.1"), Socket.is_ip_address("example.org"))
+   println(Socket.resolve("127.0.0.1", 80)[0].to_str())
+   a.set_timeout(0.05)
+   try: { a.recv(10) } catch TimeoutError do: { println("TimeoutError: nothing arrived") }
+   a.close()
+   b.close()
+}
+</code></pre>
+<pre><code class="language-text">$ ymm socket_udp_names.ymm
+hello udp true
+true false
+127.0.0.1:80
+TimeoutError: nothing arrived
+</code></pre>
+<p><code>bind_udp</code> made two datagram sockets on free ports, <code>send_to</code> sent a datagram to one address, and <code>recv_from</code> returned a <code>Datagram</code>. <code>set_timeout(0.05)</code> made the following <code>recv</code> give up after 50 milliseconds with a <code>TimeoutError</code>.</p>
+<h3 id="14124-socketerror"><a class="header" href="#14124-socketerror">14.12.4 <code>SocketError</code></a></h3>
+<p>A system failure of a socket call (a refused connection, an address in use, a reset connection, a host name that cannot be found, a failed TLS handshake) raises <code>SocketError</code>. It is a child of <code>IOError</code> (error code E0075, numeric code -3300500; <code>ymm explain SocketError</code>), so <code>catch IOError</code> still catches it. <code>e.code</code> is the system’s error number (errno; on Linux <code>111</code> is “connection refused”), and <code>e.message</code> names the call and the system’s text. A call that runs out of its own time raises <code>TimeoutError</code> instead, and a cancelled task gets <code>CancelledError</code>.</p>
+<pre><code class="language-ymm">import Socket
+
+define function main(): {
+   let probe = Socket.Socket.listen_tcp("127.0.0.1", 0)
+   let port = probe.local_address().port
+   probe.close()
+   try: {
+      Socket.Socket.connect_tcp("127.0.0.1", port, 1.0)
+   } catch SocketError as e do: {
+      println(e.__class_name__, e.code &gt; 0)
+      println(e.message.startswith("Socket.Socket.connect_tcp: cannot connect to 127.0.0.1:"))
+      println(e.code === 111)
+   }
+   try: {
+      Socket.Socket.connect_tcp("127.0.0.1", port, 1.0)
+   } catch IOError as e do: {
+      println("also an IOError:", e.__class_name__)
+   }
+   try: {
+      Socket.resolve("no-such-host.invalid")
+   } catch SocketError as e do: {
+      println("resolve failed:", e.code !== 0)
+   }
+}
+</code></pre>
+<pre><code class="language-text">$ ymm socket_error.ymm
+SocketError true
+true
+true
+also an IOError: SocketError
+resolve failed: true
+</code></pre>
+<p>The program closed a listening socket to get a port that nobody listens on, so the first connection is refused. Nothing in the checker warns about <code>catch SocketError</code>: the name is an ordinary error class (an earlier build of the language, which did not know it, answered <code>W0013</code> for this line; the build this book was run with does not). The <code>catch</code> works in a file that has not imported <code>Socket</code>, too, because the class belongs to the language and not to the library. An error that nobody catches ends the program with the code of the error:</p>
+<pre><code class="language-ymm">import Socket
+
+define function main(): {
+   Socket.Socket.connect_tcp("127.0.0.1", 1, 1.0)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm socket_error_uncaught.ymm
+error[E0075 SocketError]: Socket.Socket.connect_tcp: cannot connect to 127.0.0.1:1: Connection refused
+ --&gt; socket_error_uncaught.ymm:4:17  in main()
+  |
+4 |    Socket.Socket.connect_tcp("127.0.0.1", 1, 1.0)
+  |                 ^
+  = note: SocketError (code 111): a socket call failed (`e.code` is the system's errno, `e.message` its text)
+
+Program crashed: error code 111, process exit status 1
+</code></pre>
+<p>Two limits of the waiting described in 14.12.2: the waiting calls yield only in the VM, because a native build (<code>ymm -t</code>) reaches a library through the VM bridge, where no tasks exist, so there a socket call blocks the worker that makes it; and <code>Socket.select</code> polls in steps of 2 milliseconds while it yields. On Windows the calls block.</p>
 <p>Libraries that <code>ymm</code> loads at run time are described in section 13.5 and, for strict mode, in <code>docs/libraries.md</code>.</p>
 
                     </main>
@@ -296,7 +401,7 @@ error: could not compile socket_strict.ymm (1 error)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 

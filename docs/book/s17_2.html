@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
+            window.path_to_searchindex_js = "searchindex-047779a7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c652d217.js"></script>
+        <script src="toc-b1028075.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -224,6 +224,7 @@ define function main(): {
 <tr><td><code>t.done()</code></td><td><code>true</code> when the task has finished (result, error or cancellation)</td></tr>
 <tr><td><code>t.cancel()</code></td><td>ask the task, and the tasks it started, to stop (section 17.7)</td></tr>
 <tr><td><code>t.cancelled()</code></td><td><code>true</code> when the task ended because of a cancellation</td></tr>
+<tr><td><code>t.cancel_after(s)</code>, <code>t.timed_out()</code></td><td>cancel the task after <code>s</code> seconds with a <code>DeadlineError</code>; did the deadline fire (section 17.7.3)</td></tr>
 <tr><td><code>t.id</code>, <code>t.name</code></td><td>a number and a name such as <code>task 1</code></td></tr>
 <tr><td><code>current_task()</code></td><td>a handle to the task that is running now (<code>main</code> for the program itself)</td></tr>
 </tbody>
@@ -242,6 +243,95 @@ done true false
 main
 </code></pre>
 <p>The handle is an object with an owner. When the last reference to it goes away, which normally means when the scope that holds it ends, the task is joined. That is the subject of the next section.</p>
+<h3 id="1724-priorities-at-low-at-normal-at-high"><a class="header" href="#1724-priorities-at-low-at-normal-at-high">17.2.4 Priorities: <code>at low</code>, <code>at normal</code>, <code>at high</code></a></h3>
+<p><code>spawn ... at LEVEL</code> gives a task a <strong>priority</strong>: <code>low</code>, <code>normal</code> (the default) or <code>high</code>. A task starts at the level of the task that spawned it. The level only orders tasks that are ready to run: when the running task waits, the scheduler takes a ready <code>high</code> task before a <code>normal</code> one and a <code>normal</code> one before a <code>low</code> one. A level never interrupts the task that is running, except at its normal budget turn (section 17.10), and it does not starve anybody: every 61st decision the scheduler takes a task from the lowest non-empty level.</p>
+<pre><code class="language-ymm">define function main(): {
+   let log = Mutex[list[str]]([])
+   let a = spawn&lt;&lt;@log&gt;&gt; at low: { let l = log.lock() l.append("low") }
+   let b = spawn&lt;&lt;@log&gt;&gt;: { let l = log.lock() l.append("normal") }
+   let c = spawn&lt;&lt;@log&gt;&gt; at high: { let l = log.lock() l.append("high") }
+   a.join()
+   b.join()
+   c.join()
+   println(log.lock())
+}
+</code></pre>
+<pre><code class="language-text">["high", "normal", "low"]
+</code></pre>
+<p>The three tasks were spawned in the order low, normal, high and run in the order high, normal, low. The same syntax works for a block (<code>spawn&lt;&lt;@log&gt;&gt; at high: { ... }</code>) and for a call (<code>spawn work(5) at low</code>).</p>
+<p>A task that waits for a lock holder lifts the holder to its own level for as long as it waits (<strong>priority inheritance</strong>), so a <code>high</code> task is not stuck behind a <code>low</code> task that holds the <code>Mutex</code> it needs. This works through <code>Mutex</code>, <code>RwLock</code> (the writer, and the readers while a writer waits), <code>join</code> and the join at the end of a scope, and it chains: a task that waits for a task that waits for a task lifts them all. It does not work through channels, because a channel has no holder. Programs that never write <code>at</code> pay nothing for it.</p>
+<h3 id="1725-taskeach-taskmap-and-taskfold"><a class="header" href="#1725-taskeach-taskmap-and-taskfold">17.2.5 <code>Task.each</code>, <code>Task.map</code> and <code>Task.fold</code></a></h3>
+<p>Three helpers apply a function to every element of a list or tuple. They are calls that wait: they return when all elements are done.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Call</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Task.map(items, f)</code></td><td>a list of <code>f(x)</code> for every element, in the order of <code>items</code></td></tr>
+<tr><td><code>Task.each(items, f)</code></td><td>nothing; calls <code>f(x)</code> for every element</td></tr>
+<tr><td><code>Task.fold(items, init, f, combine)</code></td><td>one value: <code>f(acc, x)</code> over the elements, starting from <code>init</code>; <code>combine(a, b)</code> joins two partial results</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">define function main(): {
+   let items = [3, 1, 4, 1, 5]
+   let const squares = Task.map(items, define lambda function&lt;&lt;&gt;&gt;(x: int) -&gt; int: { return x * x })
+   println(squares)
+   let hits = Mutex[list[int]]([])
+   Task.each(items, define lambda function&lt;&lt;@hits&gt;&gt;(x: int): {
+      let h = hits.lock()
+      h.append(x)
+   })
+   println(hits.lock())
+   let w = 10
+   let const total = Task.fold(items, 0,
+      define lambda function&lt;&lt;w&gt;&gt;(acc: int, x: int) -&gt; int: { return acc + x * w },
+      define lambda function&lt;&lt;&gt;&gt;(a: int, b: int) -&gt; int: { return a + b })
+   println(total)
+   try: {
+      Task.each([1, 2, 3, 4], define lambda function&lt;&lt;&gt;&gt;(x: int): {
+         if x === 3: { throw ValueError, "bad " + string(x) }
+      })
+   } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[9, 1, 16, 1, 25]
+[3, 1, 4, 1, 5]
+140
+bad 3
+</code></pre>
+<p><code>f</code> is a lambda with a capture list, and it is checked like the body of a task: a capture of a local variable with <code>@</code> is a <code>TransferError</code>, while a <code>Mutex</code> (the <code>@hits</code> above), an <code>Atomic</code> or a <code>let const</code> value is fine. The elements reach <code>f</code> as read-only values, and writing to one is a <code>ConstError</code>. A list of <code>let const</code> data, or of plain numbers, is used as it is; any other list is copied once before the call. If <code>f</code> raises an error for one element, the loop stops and that error is raised from the call (the <code>bad 3</code> line above).</p>
+<p><code>combine</code> must be associative: that is what a version that splits the list over several workers needs. <code>init</code> is applied once, at the start of the whole fold, so it need not be an identity (<code>init</code> 100 with <code>+</code> gives 100 plus the sum). In the VM the three calls are plain loops in the calling task, and <code>fold</code> does not call <code>combine</code>. In a native build with several workers they can run in parallel when the functions capture nothing or only scalars (section 17.15.6), and then <code>fold</code> does call <code>combine</code>, with the same result as the VM.</p>
+<h3 id="1726-threadstart"><a class="header" href="#1726-threadstart">17.2.6 <code>Thread.start</code></a></h3>
+<p><code>Thread.start(f, args...)</code> and <code>Thread.start&lt;&lt;captures&gt;&gt;: { ... }</code> start a task of the class <code>Thread</code>. It has the members of a <code>Task</code> (<code>join</code>, <code>done</code>, <code>cancel</code>, <code>cancelled</code>, <code>cancel_after</code>, <code>timed_out</code>, <code>id</code>, <code>name</code>) and follows the same transfer rules, and it is joined at the end of its scope like every task. The name is <code>thread N</code>.</p>
+<pre><code class="language-ymm">define function worker(const n: int, const label: str) -&gt; str: {
+   sleep(0.01)
+   return label + " " + string(n * 2)
+}
+define function main(): {
+   let t = Thread.start(worker, 21, "answer")
+   println(t.name)
+   println(t.join(), t.done())
+   let log = Mutex[list[str]]([])
+   let t2 = Thread.start&lt;&lt;@log&gt;&gt;: {
+      let l = log.lock()
+      l.append("thread ran")
+      return 7
+   }
+   println(t2.join(), log.lock())
+   let t3 = Thread.start(worker, 1, "slow")
+   t3.cancel_after(0.001)
+   t3.join()
+   println(t3.timed_out())
+}
+</code></pre>
+<pre><code class="language-text">thread 1
+answer 42 true
+7 ["thread ran"]
+true
+</code></pre>
+<p>In the VM a <code>Thread</code> is a task on the one worker. In a native build it is a real operating system thread (since Concurrency 1.4): it runs in parallel with the task that started it, and a call in it that blocks the whole thread (a foreign C function that waits, <code>usleep</code>) stops only that thread. Joins, channels, mutexes, <code>cancel</code> and <code>cancel_after</code> work between a thread and the other tasks as they do between tasks. The tasks that a thread spawns are <strong>pinned</strong> to it: they run on that thread and never on a worker of the pool, so what a thread opens (a C library handle, for example) stays with one operating system thread. Section 17.15.8 shows it run. Under <code>--deterministic</code>, and in a program that stays on one worker for the reasons of section 17.15.3, a <code>Thread</code> stays a task.</p>
 
                     </main>
 
@@ -294,7 +384,7 @@ main
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-1a386753.js"></script>
+        <script src="ymm-highlight-5e0e7aac.js"></script>
 
 
 
