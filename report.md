@@ -3290,6 +3290,15 @@ Codes added: none (E0076, S0072, W0049 stay the last).
 
 ### Book places
 Strings chapter (methods change the receiver; they are plain native code now), lists chapter (list methods and callbacks work on a snapshot), dicts / sets chapters, the concurrency chapter (string work in tasks scales with workers), the native build / limits chapter (what still takes the VM bridge).
+## Native integration N9 (D206)
+
+1. **One expression that changes a variable twice.** The VM returns the receiver from an in-place method, so `println(s.upper(), s.lower())` shows `ab ab`; native copied at each step. New `strict_emit_alias.cpp` finds operands that hold such an alias (call arguments, tuple / list / dict literals, binary operators, f-string plain parts, chains) when a later operand changes the same place, and evaluates them in order into references. Single uses cost nothing. Shapes that cannot be done right are refused with a reason (`?:` / and / or holding the alias, run-time flag, string element receiver, an alias stored in a collection or field while the function changes the place again); `ymm -t` stops on them instead of falling back to the old backend. Fuzz: `scripts/n9_fuzz.py`.
+2. **Built-ins without the bridge.** `int(str)`, `float(str)`, f-string format specs, `round`, `Math.Floor/Ceil/Trunc`, `sorted`, `reversed`, `enumerate`, `zip` of int / float / str lists. Same text rules and error texts as the VM (shared code). `YMM_NO_BI=1` restores the bridge for A/B. Benchmark `tests/bench_native/n9_run.sh` (four tasks, 1 / 2 / 4 workers): 6.63 / 12.09 / 12.36 s before, 2.74 / 1.72 / 0.84 s after.
+3. **`sum` of an empty `list[float]`** is `0.0` on the VM when the element type is known; native `sum(list[float])` is a plain loop.
+4. **Not done:** methods on lists of tuples / lists / objects, and task 5 (own tools as native programs).
+
+Known, not fixed: single in-place string method on a string element (`xs[0].upper()`) differs from the VM for some methods; dict / tuple literals holding an in-place call on a const-inferred variable give a C++ error.
+
 ## Fixes 18 (D205)
 
 - **More than 255 items in one expression aborted the process.** `f(y, y, ...)` with 300 arguments, or a 300-element literal inside a call, ended in

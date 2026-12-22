@@ -22,7 +22,7 @@ State = how the method is emitted now. "native" = plain C++ (no `ys::mcall`, no 
 | methods | state |
 |---|---|
 | `first last sorted([rev]) reversed index count min max` | native (`reversed` / `sorted` of `list[str]` were already) |
-| `sum average` (`list[int]`, `list[float]`; int overflow goes to the VM's BigInt) | native (`sum` of an empty `list[float]` stays bridged: the VM returns the int 0, see below) |
+| `sum average` (`list[int]`, `list[float]`; int overflow goes to the VM's BigInt) | native (N9: the VM returns `0.0` for an empty typed `list[float]`) |
 | `insert remove pop(i) extend reverse unique sort([rev])` as a statement on a variable | native |
 | `map select reject find fold sort_by` with a lambda or function value | native: the callback is a direct C++ call; the walk is over a snapshot, as in the VM |
 | `enumerate zip pairs take drop transpose windows chunk flatten partition group_by count_by max_by min_by sorted_by binary_search diff cumsum compact dedup rotate swap fill shuffle sample scan flat_map reduce any all (functions) heaps`, in-place methods used as a value (`let b := xs.sort()`), `sort(rev, mod, cmp)` | bridge |
@@ -45,9 +45,10 @@ State = how the method is emitted now. "native" = plain C++ (no `ys::mcall`, no 
 |---|---|
 | `sum(xs)` of a `list[int]`; `max(xs)`, `min(xs)` of `list[int]`, `list[float]`, `list[str]` | native |
 | `length`, `string(x)` of scalars, `print`/`println` of scalars and lists, f-strings of scalars, arithmetic, `abs`, ranges | native before N8 |
-| `sorted(xs)`, `reversed(xs)`, `enumerate`, `zip`, `sum` of floats, `max(a, b)`, `min(a, b)`, `int(str)`, `float(str)`, `round`, `__format__` (`f"{x:.2f}"`), `Math.*` (`Sqrt`, `Floor` ... go through the library bridge) | bridge: not done in N8 |
+| `sorted`, `reversed`, `enumerate`, `zip` of `list[int]`, `list[float]`, `list[str]`; `sum` of floats; `int(str)`, `float(str)`, `round(float)`, `round(float, n)` (literal n), f-string format specs of int / float / str / bool, `Math.Floor/Ceil/Trunc` | native (N9) |
+| `max(a, b)`, `min(a, b)`, `round` of an int or a non-literal digit count, format specs of BigInt / other kinds, `sorted` and friends of lists of tuples, lists or objects, `Math.*` not in the typed table | bridge |
 
-Found on the way: the VM's `sum()` of an empty `list[float]` (method and function) is the int `0`, the checker says `float`, so `println(fs.sum())` prints `0` on the VM and the native backend printed `0.0` before and after N8 (the bridged path converted with `as_f`). Not changed: it needs an owner ruling (VM returns `0.0`, or the checker types it `int | float`).
+Found on the way: the VM's `sum()` of an empty `list[float]` (method and function) is the int `0`, the checker says `float`, so `println(fs.sum())` prints `0` on the VM and the native backend printed `0.0` before and after N8 (the bridged path converted with `as_f`). N9 (owner decision): the VM now returns `0.0` when the list carries a float element type (`ListObject::elemSpec`); an untyped empty list keeps `0`.
 
 ## Measured (non-LTO Release build; `tests/bench_native/n8_run.sh`; same machine state, one run each)
 
@@ -356,3 +357,8 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 Representation: `Path`, `Permission` and `file` are the VM's own instances (`InstanceObject`, `FileObject`), held as `ys::V` (kind `K::RG`, `libValT(t)`); `file | None`, `file | bool`, `Path | None`, `file | T` (T a scalar) are one `ys::V` too (`fileUnionT`), tested with `ys::V::tag`. Semantics, error texts and RAII closing therefore are the VM's: the handle closes when the last `V` drops, at the C++ scope exit like the VM's. `list[file]` / `list[Path]` is the existing `libList` V list (reads, `+`, `for`, index). Operators: `path / part` and `===` / `!==` of Path and Permission call the VM's `__divide__` / `__identical__` (`ys::obj_op`, include/ylang/strict_rt_files.hpp); `for line in f` is `read_lines()`; a list of objects prints by `__inspect__` (`ys::show_in_list`, src/strict_rt_files.cpp). Tests: `tests/strict/native/n3_*.ymm`.
 
 Cost: (Lead, after merging N2:) these values live behind the VM bridge, whose calls take one lock, but a program that uses them keeps all its workers: two CPU-bound tasks next to an open file take 1.45 s on one worker and 0.72 s on two. A native Path (std::filesystem value type) would remove that; not done because every method, error text and the Permission / enum semantics would have to be copied from src/stdlib/filestream.cpp.
+
+
+## N9 (D206)
+
+Built-ins on plain C++ with the VM's own rules (`include/ylang/conv_parse.hpp`, `applyFormatSpec`, `roundHalfAway`). Still on the bridge: methods on lists of tuples, lists or objects (`last first take map select max_by sort_by sorted transpose zip`): not started in N9, their element sharing needs a per-method probe.
