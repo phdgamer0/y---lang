@@ -35,3 +35,5 @@ E Math.Floor() needs a finite number 25 23
 0 b 1 a 2 c 
 2.0 0.0 0.0 9 true
 ["z", "b", "c"] ["b", "a", "c"]
+Program finished successfully in X seconds with code 0
+rc=0
