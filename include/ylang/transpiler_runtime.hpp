@@ -329,20 +329,25 @@ inline int __y_call_main(int (*f)(int, char **), int argc, char **argv) {
 }
 #if !defined(_WIN32)
 #include <pthread.h>
-struct __YMainArgs { int (*f)(int, char **); int argc; char **argv; int rc; };
+struct __YMainArgs { int (*f)(int, char **); int argc; char **argv; int rc; TaskHot hot; TaskCtx *ctx; };
+// the VM's per-task state is per thread (N2): the program thread continues the starting thread's state (what static initialisers made, the collector list) and hands it back at the end
 inline void *__y_main_thread(void *p) {
     auto *a = static_cast<__YMainArgs *>(p);
+    g_hot = a->hot;
+    g_taskCtx = a->ctx;
     a->rc = __y_call_main(a->f, a->argc, a->argv);
+    a->hot = g_hot;
     return nullptr;
 }
 // the program runs on a 1 GB (reserved, not committed) stack so that 20,000 nested calls fit like in the VM
 inline int __y_run_big_stack(int (*f)(int, char **), int argc, char **argv) {
-    __YMainArgs a{f, argc, argv, 1};
+    __YMainArgs a{f, argc, argv, 1, g_hot, &taskCtx()};
     pthread_attr_t attr;
     pthread_t th;
     __y_thread_stack = 1L << 30;
     if (pthread_attr_init(&attr) == 0 && pthread_attr_setstacksize(&attr, (size_t)__y_thread_stack) == 0 && pthread_create(&th, &attr, __y_main_thread, &a) == 0) {
         pthread_join(th, nullptr);
+        g_hot = a.hot;
         return a.rc;
     }
     __y_thread_stack = 0;

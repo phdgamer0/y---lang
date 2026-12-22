@@ -104,6 +104,7 @@ extern bool gSpawnTicks; // the source mentions `spawn`: every loop turn runs ys
 // Several workers (docs/concurrency-workers.md, section "Eligibility"): a program whose generated code reaches runtime parts that are not audited for threads (the VM bridge behind ys::V / Dict / Set /
 // Un / Num / Vec / Bytes, big integers, the destructor and cycle registries, input) is marked `mt-unsafe` and runs on one worker. Conservative: a textual scan of the generated C++.
 bool mtUnsafeCode(const std::string &cpp);
+bool mtBridgeCode(const std::string &cpp); // N2: reaches the VM bridge (the runtime takes its lock when several workers run)
 extern std::string gTaskFlags; // `--task-stack=..` etc. as given to `ymm -t`: baked into the program
 // the C++ type of the value a task result / channel element / mutex value of static type t is held as ("" when the native backend cannot hold it)
 std::string concElem(TypeP t, bool allowNone);

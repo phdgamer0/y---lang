@@ -1,0 +1,19 @@
+#mode=strict
+~ N2 (D197): every worker reads one RwLock in a loop (the readers share the lock, so the hand-over state is the only thing they contend for); decides whether a per-object RwLock lock is worth building
+define function reader(@rw: RwLock[list[int]], const rounds: int) -> int: {
+   let total: int = 0
+   for const i in 0..rounds do: {
+      let const r := rw.read()
+      total += r[i % 4]
+   }
+   return total
+}
+
+define function main() -> None: {
+   let rw := RwLock[list[int]]([1, 2, 3, 4])
+   let ts: list[Task[int]] = []
+   for const k in 0..12 do: { ts.append(spawn<<@rw>>: { return reader(rw, 400000) }) }
+   let s: int = 0
+   for const t in ts do: { s += t.join() }
+   println(s)
+}

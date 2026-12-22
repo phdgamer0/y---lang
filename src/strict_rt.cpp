@@ -6,6 +6,7 @@
 #define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
 #endif
+#include <atomic>
 #include <mutex>
 #include <unistd.h>
 #include "ylang/strict_rt.hpp"
@@ -17,6 +18,7 @@
 #include "ylang/strict_types.hpp"
 #include <cerrno>
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <algorithm>
 #include <iostream>
@@ -241,12 +243,21 @@ static Boot &boot() {
 	return *b;
 }
 
+namespace bridge {
+bool g_on = false;
+static std::mutex g_mu;
+static YS_TLS int g_depth = 0; // the nesting of this thread's guards (tasks of one worker share it: a task never switches while it holds the lock, Release sees to that)
+void enable() { g_vmMt = true; g_vmGcOff = true; g_on = true; }
+bool lock_slow() { if (g_depth++ == 0) g_mu.lock(); return true; }
+void unlock_slow() { if (--g_depth == 0) g_mu.unlock(); }
+int Release::unlock_all() { int d = g_depth; if (d) { g_depth = 0; g_mu.unlock(); } return d; }
+void Release::relock(int d) { g_mu.lock(); g_depth = d; }
+} // namespace bridge
 struct Box { Value v; };
-// the VM's arithmetic behind the slow path (a BigInt appears only when an int expression overflows) shares allocator and counters with the VM: one task at a time
-static std::recursive_mutex g_bigMu;
-Big *mkbig(const Value &v) { std::lock_guard<std::recursive_mutex> lk(g_bigMu); return reinterpret_cast<Big *>(new Box{v}); }
+// the VM's arithmetic behind the slow path (a BigInt appears only when an int expression overflows). A bigint is a private value (the collector list and the guards are per thread, EvaluateConstBinary on integers reads no shared state), so it takes no lock
+Big *mkbig(const Value &v) { return reinterpret_cast<Big *>(new Box{v}); }
 static Value &bigv(Big *b) { return reinterpret_cast<Box *>(b)->v; }
-void big_free(Big *b) { std::lock_guard<std::recursive_mutex> lk(g_bigMu); delete reinterpret_cast<Box *>(b); }
+void big_free(Big *b) { delete reinterpret_cast<Box *>(b); }
 static Value toValue(I x) { return x.b ? bigv(x.b) : Value::Int(x.v); }
 static I fromValue(const Value &v0) {
 	Value v = v0;
@@ -277,7 +288,6 @@ static TokenType opToken(int op) {
 	}
 }
 static Value valBin(TokenType t, const Value &a, const Value &b, int line, int col) {
-	std::lock_guard<std::recursive_mutex> lk(g_bigMu);
 	GUARD(line, col, return EvaluateConstBinary(t, a, b););
 	return Value::None();
 }
@@ -624,15 +634,20 @@ std::string fmt_num(const Num &a) { return a.isF ? fmt_f(a.f) : fmt_i(clone(a.i)
 // ------------------------------------------------------------------------------------------------ boxed values
 static Value *vp(const V &v) { return static_cast<Value *>(v.p); }
 V::V() : p(new Value(Value::None())) {}
-V::V(const V &o) : p(new Value(*vp(o))) {}
+V::V(const V &o) : p((bridge::Guard(vp(o)->ref != nullptr), new Value(*vp(o)))) {}
 V &V::operator=(const V &o) {
 	if (this != &o) {
+		bridge::Guard g(vp(*this)->ref != nullptr || vp(o)->ref != nullptr);
 		delete vp(*this);
 		p = new Value(*vp(o));
 	}
 	return *this;
 }
-V::~V() { delete static_cast<Value *>(p); }
+V::~V() {
+	if (!p) return;
+	bridge::Guard g(vp(*this)->ref != nullptr); // freeing a heap value can run a library object's __destruct__
+	delete static_cast<Value *>(p);
+}
 static V mk(const Value &x) {
 	V v;
 	*vp(v) = x;
@@ -691,6 +706,7 @@ V V::native(std::function<V(const std::vector<V> &)> f) {
 		std::vector<V> v;
 		v.reserve(a.size());
 		for (const Value &x : a) v.push_back(mk(x));
+		bridge::Release rel; // the callback is y-- code of this program: it may park or take a long time, and it may call the bridge again
 		V r = f(v);
 		return *vp(r);
 	}));
@@ -713,6 +729,7 @@ void V::dict_put(V &d, const V &k, const V &v) { static_cast<DictObject *>(vp(d)
 V V::dict_vals(const V &d) { V r = newlist(); for (auto &kv : static_cast<DictObject *>(vp(d)->ref.get())->items) push(r, mk(kv.second)); return r; }
 std::string V::str(const V &v) {
 	const Value &x = *vp(v);
+	bridge::Guard g(x.ref != nullptr); // __display__ of an object is VM code
 	if (x.type == ValueType::SLICE) { // the VM prints a slice as `<slice 1:3>` (its valueToString has no case for it)
 		auto *sl = static_cast<SliceObject *>(x.ref.get());
 		auto part = [](const Value &y) { return y.type == ValueType::NOTYPE || y.type == ValueType::NONE ? std::string() : valueToString(y); };
@@ -735,6 +752,7 @@ double as_f(const V &v) {
 bool as_b(const V &v) { return deref(v).isTruthy(); }
 std::string as_s(const V &v) {
 	const Value &x = deref(v);
+	bridge::Guard g(x.ref != nullptr);
 	if (x.type == ValueType::STRING) return x.asString();
 	return valueToString(x);
 }
@@ -765,6 +783,7 @@ void read_back(const V &v, std::vector<B8> &dst) { dst = as_lb(v); }
 
 // a method of an object of a library class (a native method of the class, called as the VM's OP_INVOKE does: self, the class, the arguments)
 static Value instance_call(const Value &self, const char *name, std::initializer_list<V> args, int line, int col) {
+	YS_BRIDGE;
 	auto *inst = static_cast<InstanceObject *>(self.ref.get());
 	for (auto *k : inst->klass->mro) {
 		auto it = k->methods.find(name);
@@ -780,6 +799,7 @@ static Value instance_call(const Value &self, const char *name, std::initializer
 	throw AttributeError(std::string("object has no method '") + name + "'", line, col);
 }
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		if (vp(recv)->type == ValueType::INSTANCE) return mk(instance_call(*vp(recv), name, args, line, col));
 		Boot &b = boot();
@@ -815,9 +835,35 @@ V reflect_ref(const V &v) {
 	return mk(r);
 }
 V make_ref(V &target) { return mk(Value::Reference(vp(target), nullptr)); }
+// A built-in that only reads scalar arguments (or the type / length of a container) touches no interpreter state: it runs without the bridge lock, from a per-thread copy of the built-in's
+// function value (the environment is read once per thread, under the lock). Everything else (an object argument can run __display__ / __eq__, a callable argument is y-- code) takes the lock.
+static bool lock_free_builtin(const char *name, std::initializer_list<V> args) {
+	static const std::set<std::string> scalarOnly = {"int", "float", "string", "bool", "abs", "round", "chr", "ord", "divmod", "clamp", "__format__"};
+	static const std::set<std::string> structural = {"typeof", "length"};
+	bool sc = scalarOnly.count(name) != 0;
+	if (!sc && !structural.count(name)) return false;
+	for (const V &x : args) {
+		const Value &v = *vp(x);
+		if (v.type == ValueType::INSTANCE || v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION || v.type == ValueType::CLASS || v.type == ValueType::REFERENCE) return false;
+		if (sc && v.ref != nullptr && v.type != ValueType::STRING) return false;
+	}
+	return true;
+}
 V call_func(const char *name, std::initializer_list<V> args, int line, int col) {
+	const bool free_ = bridge::g_on && lock_free_builtin(name, args);
+	bridge::Guard guard(!free_);
 	GUARD(line, col, {
-		Value f = boot().interp.env->get(name);
+		Value f;
+		if (free_) {
+			static thread_local std::map<std::string, Value> cache;
+			auto it = cache.find(name);
+			if (it == cache.end()) {
+				YS_BRIDGE;
+				it = cache.emplace(name, boot().interp.env->get(name)).first;
+			}
+			f = it->second;
+		} else
+			f = boot().interp.env->get(name);
 		std::vector<Value> a;
 		for (const V &x : args) a.push_back(*vp(x));
 		if (f.type == ValueType::NATIVE_FUNCTION) return mk(static_cast<NativeFunctionObject *>(f.ref.get())->func(a, line, col));
@@ -828,6 +874,7 @@ V call_func(const char *name, std::initializer_list<V> args, int line, int col) 
 // the namespace of module `top`: a built-in module is bound into a scratch environment on each use; a library loaded from a shared
 // object (docs/libraries.md) is loaded once, into the globals (its enums inherit Enum from there), and the namespace is kept
 static Value module_ns(const std::string &top) {
+	YS_BRIDGE;
 	Boot &b = boot();
 	if (b.interp.modules.count(top)) {
 		auto scratch = std::make_shared<Env>();
@@ -842,6 +889,7 @@ static Value module_ns(const std::string &top) {
 }
 // `KitTest.Pt` -> the class Pt inside the namespace KitTest (a library's class or enum)
 static Value module_path(const std::string &full) {
+	YS_BRIDGE;
 	std::string top = full.substr(0, full.find('.'));
 	Value m = module_ns(top);
 	for (size_t at = top.size(); at < full.size() && m.type == ValueType::CLASS;) {
@@ -856,6 +904,7 @@ static Value module_path(const std::string &full) {
 }
 // `Buffer(8)` of a library class: the VM's own OP_CALL on the class value (the same chunk the kit's Caller runs)
 static Value construct_instance(const Value &cls, const std::vector<Value> &a, int line, int col) {
+	YS_BRIDGE;
 	Boot &b = boot();
 	Chunk ch;
 	ch.write(OpCode::OP_CALL, line, col);
@@ -871,6 +920,7 @@ static Value construct_instance(const Value &cls, const std::vector<Value> &a, i
 	return vm.stack.empty() ? Value::None() : vm.stack.back();
 }
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		Value m = module_path(mod);
 		std::vector<Value> a;
@@ -893,6 +943,7 @@ V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int l
 	return V();
 }
 V range_v(std::initializer_list<V> se, bool si, bool ei, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		std::vector<Value> a;
 		for (const V &x : se) a.push_back(*vp(x));
@@ -933,6 +984,7 @@ RngInfo range_info(const V &range) {
 	return RngInfo{rng->start, rng->end, rng->step, rng->endInclusive, rng->isFloat};
 }
 V get_mod(const char *mod, const char *name) {
+	YS_BRIDGE;
 	GUARD(0, 0, {
 		Value m = module_path(mod);
 		if (m.type == ValueType::CLASS) {
@@ -945,24 +997,29 @@ V get_mod(const char *mod, const char *name) {
 	return V();
 }
 V binop(int tok, const V &a, const V &b, int line, int col) {
+	YS_BRIDGE;
 	return mk(valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col));
 }
 
 V vm_index(const V &base, const V &idx, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, return mk(indexValue(*vp(base), *vp(idx), line, col)););
 	return V();
 }
 V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, return mk(indexValue(*vp(base), Value::Slice(*vp(lo), *vp(hi), *vp(step)), line, col)););
 	return V();
 }
 bool vm_ord(int mode, const V &a, const V &b) {
+	YS_BRIDGE;
 	const auto &x = bytesOf(*vp(a)), &y = bytesOf(*vp(b));
 	return mode == 0 ? x < y : mode == 1 ? !(y < x) : mode == 2 ? y < x : !(x < y);
 }
-bool vm_streq(const V &a, const V &b) { return vp(a)->strictEquals(*vp(b)); }
+bool vm_streq(const V &a, const V &b) { YS_BRIDGE; return vp(a)->strictEquals(*vp(b)); }
 
 V enforce_spec(const V &v, const char *spec, int line, int col) {
+	YS_BRIDGE;
 	static std::map<std::string, std::shared_ptr<TypeSpec>> specs;
 	auto &sp = specs[spec];
 	if (!sp) sp = parseTypeSpecText(spec);
@@ -971,6 +1028,7 @@ V enforce_spec(const V &v, const char *spec, int line, int col) {
 	return V();
 }
 V wide_store(const V &v, std::initializer_list<int> alts) { // a store into `T | bigint`: the VM's enforceType (vm_ops.cpp): the first member the value fits; a fixed-width value is marked so that overflow widens
+	YS_BRIDGE;
 	Value x = *vp(v);
 	if (x.type == ValueType::FIXED) {
 		if (!fwIsFloat(x.fw & FW_KIND_MASK)) x.fw |= FW_PROMOTE;
@@ -999,6 +1057,7 @@ V bytes_at(const V &b, long long i) { return mk(Value::Fixed(FW_U8, bytesOf(*vp(
 bool bytes_truthy(const V &b) { return !bytesOf(*vp(b)).empty(); }
 bool bytes_has(const V &x, const V &b) { return bytesHas(*vp(b), *vp(x)); }
 void bytes_store(V &bv, const V &idxv, const V &valv, int line, int col) { // vm.cpp: OP_SET_INDEX on a bytes
+	YS_BRIDGE;
 	GUARD(line, col, {
 		auto &d = bytesOf(*vp(bv));
 		const Value &index = *vp(idxv), &val = *vp(valv);
@@ -1010,6 +1069,7 @@ void bytes_store(V &bv, const V &idxv, const V &valv, int line, int col) { // vm
 	});
 }
 void bytes_slice_store(V &bv, const V &lo, const V &hi, const V &step, const V &valv, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		auto &d = bytesOf(*vp(bv));
 		const Value &val = *vp(valv);
@@ -1034,6 +1094,7 @@ void bytes_slice_store(V &bv, const V &lo, const V &hi, const V &step, const V &
 // ------------------------------------------------------------------------------------------------ vectors (LT3)
 V vec_dup(const V &v) { return mk(shallowCopy(*vp(v))); }
 Vec vec_new(const std::vector<V> &elems) {
+	YS_BRIDGE;
 	std::vector<Value> e;
 	e.reserve(elems.size());
 	for (const V &x : elems) e.push_back(*vp(x));
@@ -1042,12 +1103,14 @@ Vec vec_new(const std::vector<V> &elems) {
 static VectorObject *vo(const V &v) { return static_cast<VectorObject *>(vp(v)->ref.get()); }
 long long vec_len(const Vec &v) { return (long long)vo(v.v)->elements.size(); }
 V vec_at(const Vec &v, long long idx, int line, int col) { // vm_ops.cpp: the index of a vector
+	YS_BRIDGE;
 	auto &el = vo(v.v)->elements;
 	if (idx < 0) idx += (long long)el.size();
 	if (idx < 0 || idx >= (long long)el.size()) GUARD(line, col, { throw IndexError("Vector index out of range", line, col); });
 	return mk(el[idx]);
 }
 void vec_set(Vec &v, long long idx, const V &x, int line, int col) { // vm.cpp: an item assignment (the static element type of the program fits x already)
+	YS_BRIDGE;
 	auto &el = vo(v.v)->elements;
 	if (idx < 0) idx += (long long)el.size();
 	if (idx < 0 || idx >= (long long)el.size()) GUARD(line, col, { throw IndexError("Vector assignment index out of range", line, col); });
@@ -1070,6 +1133,7 @@ long long vec_small(I x, int line, int col) {
 	return x.v;
 }
 bool vec_ord(int mode, const V &a, const V &b, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		const Value &x = *vp(a), &y = *vp(b);
 		requireOrderable(x, y, line, col);
@@ -1080,6 +1144,7 @@ bool vec_ord(int mode, const V &a, const V &b, int line, int col) {
 	return false;
 }
 V tl_new(const std::vector<V> &elems, bool isConst) {
+	YS_BRIDGE;
 	std::vector<Value> e;
 	e.reserve(elems.size());
 	for (const V &x : elems) e.push_back(*vp(x));
@@ -1088,12 +1153,14 @@ V tl_new(const std::vector<V> &elems, bool isConst) {
 	return mk(t);
 }
 V tl_copy(const V &t) { // `let u := t`: a new tuple (its elements are const: Value::Tuple marks them)
+	YS_BRIDGE;
 	Value r = shallowCopy(*vp(t));
 	r.isConst = false;
 	r.isLocked = false;
 	return mk(r);
 }
 V tl_deep(const V &t) {
+	YS_BRIDGE;
 	CloneDunderScope keepFlags; // OP_DEEP_COPY: the elements of a `$` copy keep the flags of their own copies (not const)
 	Value r = deepCopy(*vp(t));
 	r.isConst = false;
@@ -1101,10 +1168,12 @@ V tl_deep(const V &t) {
 	return mk(r);
 }
 void tl_sync(const V &t, long long i, const V &list) {
+	YS_BRIDGE;
 	auto &el = static_cast<TupleObject *>(vp(t)->ref.get())->elements;
 	static_cast<ListObject *>(el[(size_t)i].ref.get())->elements = static_cast<ListObject *>(vp(list)->ref.get())->elements;
 }
 V tl_at(const V &t, long long i, int line, int col) {
+	YS_BRIDGE;
 	const Value &tv = *vp(t);
 	auto &el = static_cast<TupleObject *>(tv.ref.get())->elements;
 	if (i < 0 || i >= (long long)el.size()) raise("IndexError", "Tuple index out of range", line, col);
@@ -1113,22 +1182,26 @@ V tl_at(const V &t, long long i, int line, int col) {
 	return mk(e);
 }
 V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col) {
+	YS_BRIDGE;
 	V e = tl_at(t, i, line, col);
 	return call_method(e, name, args, line, col);
 }
 bool tl_has(const V &x, const V &t) { // OP_IS_IN on a tuple
+	YS_BRIDGE;
 	const Value &lhs = *vp(x);
 	for (const auto &item : static_cast<TupleObject *>(vp(t)->ref.get())->elements)
 		if (item.strictEquals(lhs)) return true;
 	return false;
 }
 bool vec_has(const V &x, const Vec &v) { // OP_IS_IN on a vector
+	YS_BRIDGE;
 	const Value &lhs = *vp(x);
 	for (const auto &item : vo(v.v)->elements)
 		if (item.strictEquals(lhs)) return true;
 	return false;
 }
 V vec_vcall(int tok, const V &a, const V &b, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		Value r = valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col);
 		if (r.type == ValueType::VECTOR)
@@ -1142,21 +1215,50 @@ V vec_vcall(int tok, const V &a, const V &b, int line, int col) {
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(binop(tok, a, b, line, col)); }
 
 // ------------------------------------------------------------------------------------------------ destructors
-static std::map<unsigned long long, DReg *> &dregs() { static std::map<unsigned long long, DReg *> m; return m; }
-static unsigned long long gDseq = 0;
-DReg::DReg() { dseq = ++gDseq; dregs()[dseq] = this; }
-DReg::DReg(const DReg &) { dseq = ++gDseq; dregs()[dseq] = this; }
-DReg::~DReg() { dregs().erase(dseq); }
-static std::vector<CReg *> &cregs() { static std::vector<CReg *> v; return v; }
-static unsigned long long gCseq = 0;
-CReg::CReg() { cseq = ++gCseq; cidx = cregs().size(); cregs().push_back(this); }
-CReg::CReg(const CReg &) { cseq = ++gCseq; cidx = cregs().size(); cregs().push_back(this); }
-CReg::~CReg() { auto &v = cregs(); v[cidx] = v.back(); v[cidx]->cidx = cidx; v.pop_back(); }
+// The registries are per worker (docs/concurrency-workers.md, "Destructors and the collector"): an object never leaves the worker that made it (values cross between tasks only by the
+// transfer rules), so a registry is touched by its own thread; its mutex is taken on every access all the same (an object freed on another thread, the end-of-program sweep over the
+// sets of workers that have ended), uncontended it costs one atomic. Sequence numbers are per worker (a shared counter bounced its cache line between the workers) with the worker's index in the low bits, so "newest first" holds exactly inside a worker. A set outlives its thread (never freed):
+// it is marked `dead` when the thread ends and `run_exit_destructors` of the root visits the dead ones.
+struct RegSet {
+	std::mutex mu;
+	std::map<unsigned long long, DReg *> d;
+	std::vector<CReg *> c;
+	std::atomic<bool> dead{false};
+	unsigned long long seq = 0; // creation counter of this worker; a sequence number is (counter << 8 | the worker's index): in one worker exactly creation order, across workers an interleaving by age
+	unsigned idx = 0;
+};
+static std::mutex g_setsMu;
+static std::vector<RegSet *> &allSets() { static std::vector<RegSet *> *v = new std::vector<RegSet *>(); return *v; }
+struct TlReg {
+	RegSet *s;
+	TlReg() : s(new RegSet) { std::lock_guard<std::mutex> lk(g_setsMu); s->idx = (unsigned)(allSets().size() & 0xff); allSets().push_back(s); }
+	~TlReg() { s->dead.store(true); }
+};
+static RegSet &mine() { static thread_local TlReg t; return *t.s; }
+DReg::DReg() { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
+DReg::DReg(const DReg &) { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
+DReg::~DReg() { RegSet &r = *static_cast<RegSet *>(own); std::lock_guard<std::mutex> lk(r.mu); r.d.erase(dseq); }
+CReg::CReg() { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); cseq = (++r.seq << 8) | r.idx; cidx = r.c.size(); r.c.push_back(this); }
+CReg::CReg(const CReg &) { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); cseq = (++r.seq << 8) | r.idx; cidx = r.c.size(); r.c.push_back(this); }
+CReg::~CReg() { RegSet &r = *static_cast<RegSet *>(own); std::lock_guard<std::mutex> lk(r.mu); auto &v = r.c; v[cidx] = v.back(); v[cidx]->cidx = cidx; v.pop_back(); }
+// the sets this thread may sweep: its own and those of ended threads
+static std::vector<RegSet *> sweepable() {
+	std::vector<RegSet *> r{&mine()};
+	std::lock_guard<std::mutex> lk(g_setsMu);
+	for (RegSet *s : allSets()) if (s != r[0] && s->dead.load()) r.push_back(s);
+	return r;
+}
+static bool have_dregs() {
+	for (RegSet *s : sweepable()) { std::lock_guard<std::mutex> lk(s->mu); if (!s->d.empty()) return true; }
+	return false;
+}
 // who is garbage: `held` are handles the collector itself keeps (not outside references)
 static std::vector<CReg *> gc_garbage(const std::unordered_map<const Obj *, long> &held, size_t &seen) {
 	std::vector<CReg *> all;
 	std::unordered_map<const Obj *, size_t> at;
-	for (CReg *c : cregs()) {
+	std::vector<CReg *> snap;
+	{ RegSet &r = mine(); std::lock_guard<std::mutex> lk(r.mu); snap = r.c; }
+	for (CReg *c : snap) {
 		Obj *o = c->ys_cobj();
 		if (o->rc >= (1ull << 61)) continue; // being deleted right now
 		at[o] = all.size();
@@ -1213,7 +1315,7 @@ void release_kids(std::vector<KidRel> k) {
 	for (auto &x : k) x.f();
 }
 static void sweep_if_uncaught(const Error &e) {
-	if (dregs().empty()) return;
+	if (!have_dregs()) return;
 	for (auto *regs : try_regs)
 		for (const char *n : *regs)
 			if (e.is(n)) return;
@@ -1222,9 +1324,13 @@ static void sweep_if_uncaught(const Error &e) {
 static void native_exit_destructors() {
 	for (int round = 0; round < 100; round++) { // a destructor may create more objects with a destructor: they get their turn too
 		std::vector<std::pair<unsigned long long, op<Obj>>> live;
-		for (auto &kv : dregs())
-			if (!kv.second->ddead)
-				if (kv.second->ys_dobj()->rc - 1 < (1ull << 62) - 1) live.emplace_back(kv.first, op<Obj>(kv.second->ys_dobj()));
+		for (RegSet *rs : sweepable()) {
+			std::vector<std::pair<unsigned long long, DReg *>> snap;
+			{ std::lock_guard<std::mutex> lk(rs->mu); snap.assign(rs->d.begin(), rs->d.end()); }
+			for (auto &kv : snap)
+				if (!kv.second->ddead)
+					if (kv.second->ys_dobj()->rc - 1 < (1ull << 62) - 1) live.emplace_back(kv.first, op<Obj>(kv.second->ys_dobj()));
+		}
 		if (live.empty()) return;
 		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
 		std::set<const Obj *> owned;
@@ -1252,6 +1358,7 @@ void run_exit_destructors() { // the native objects, then the VM's own survivors
 	native_exit_destructors();
 	::runExitDestructors();
 }
+void sweep_ended_workers() { if (have_dregs()) native_exit_destructors(); }
 // ------------------------------------------------------------------------------------------------ the program
 i64 exit_code(I x, int line, int col) {
 	if (!x.b) return x.v;

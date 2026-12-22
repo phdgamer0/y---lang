@@ -193,7 +193,20 @@ struct TaskHot {
 	long backedgeExpiries = 0;
 	int earlyExit = 0; // > 0 while a `return` / `break` / `continue` drops the locals of a program that spawns (OP_BREAK .. OP_CONTINUE): a task handle that dies then cancels its task
 };
-inline TaskHot g_hot;
+// N2 (D197): the hot state and the context of the running task are per OS thread (a native program that runs several workers has VM objects on each of them: every HeapObject links
+// itself into the collector list of the thread that makes it, and a value never crosses workers except by the transfer rules). The VM itself runs one thread, where it is the same variable
+// as before. MSVC keeps the plain global (a thread_local inline variable cannot be exported from the executable to a library DLL): there a native program uses one worker.
+#if defined(_MSC_VER)
+#define YLANG_VM_TLS
+#else
+#if defined(__linux__) && (defined(__GNUC__) || defined(__clang__))
+#define YLANG_VM_TLS thread_local __attribute__((tls_model("initial-exec"))) // one %fs load, no __tls_get_addr in libylang_core.so (measured: +1.6% instructions with the general-dynamic model)
+#else
+#define YLANG_VM_TLS thread_local
+#endif
+#define YLANG_BRIDGE_MT 1
+#endif
+inline YLANG_VM_TLS TaskHot g_hot;
 
 struct TaskCtx {
 	TaskHot saved; // the hot state while this task is not running
@@ -229,7 +242,7 @@ private:
 };
 // the main task's context lives for the whole process (never destroyed: objects freed during static destruction still touch it)
 // made on first use, not by a static initialiser: another translation unit may allocate a HeapObject before this one's initialisers ran
-inline TaskCtx *g_taskCtx = nullptr;
+inline YLANG_VM_TLS TaskCtx *g_taskCtx = nullptr;
 // concurrency (src/conc.cpp), all null until the first spawn: every live task's context (the cycle collector marks from all of them: one
 // heap and one collector list serve every task at one worker), a hook marking what tasks and sync objects hold, and the test "may a collection run now"
 inline std::vector<TaskCtx *> *g_allCtx = nullptr;
@@ -716,7 +729,7 @@ struct ErrorObject : HeapObject {
 };
 // bumped whenever any class changes shape (method/field declared or replaced, MRO recomputed, class freed):
 // per-site attribute caches remember the epoch they were filled in and are dead once it moves
-inline uint64_t g_classEpoch = 1;
+inline std::atomic<uint64_t> g_classEpoch{1}; // bumped when a class changes (rare); atomic because a native program's workers run VM code under the bridge lock but free VM values outside it
 // a Value::ref that points at an object owned elsewhere (a class): no control block, no refcount
 inline std::shared_ptr<HeapObject> borrowRef(HeapObject *p) { return std::shared_ptr<HeapObject>(std::shared_ptr<void>(), p); }
 struct ClassObject : HeapObject {
@@ -1209,9 +1222,9 @@ static void setAdd(ValueSet &elems, const Value &v);
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()
 // `$x` / `$param`: while g_cloneDunders is set, deepCopy hands every object that has a __clone__ to the hook (installed by the VM) and uses its result
-extern bool g_cloneDunders;
+extern YLANG_VM_TLS bool g_cloneDunders;
 // task transfer (src/conc.cpp): while set, deepCopy hands an object whose class has __copy__ to this hook (the hook runs __copy__ once, in the sender)
-extern bool g_transferCopy;
+extern YLANG_VM_TLS bool g_transferCopy;
 extern bool (*transferHook)(const Value &, Value &); // objects and functions: a sync object is shared, a closure is cloned with transferred captures, __copy__ runs; true: out is the result
 extern bool (*instanceCloneHook)(const Value &, Value &); // a plain pointer: constant-initialised, so a static initialiser elsewhere can set it
 struct CloneDunderScope {
@@ -1220,7 +1233,7 @@ struct CloneDunderScope {
 	~CloneDunderScope() { g_cloneDunders = saved; }
 };
 // `list * n` (2026-12-17): the n copies of a list share its class instances (deepCopy leaves an instance as it is while this is set), as native code does
-extern bool g_shareInstances;
+extern YLANG_VM_TLS bool g_shareInstances;
 struct ShareInstancesScope {
 	bool saved = g_shareInstances;
 	ShareInstancesScope() { g_shareInstances = true; }
@@ -1260,7 +1273,18 @@ struct CallArg {
 	bool hasLValue = false;
 };
 // bumped whenever any Env gains, loses or clears names: a cached Var* stays valid while it is unchanged
-inline uint64_t g_envShape = 1;
+// the Env destructor bumps it too, and a native program frees a library value on any worker: a counter that is a relaxed atomic (a plain mov / add when only one thread runs: g_vmMt false)
+inline bool g_vmMt = false; // set by the native task runtime before it starts a second thread
+struct ShapeCtr {
+	std::atomic<uint64_t> v{1};
+	operator uint64_t() const { return v.load(std::memory_order_relaxed); }
+	void operator++() {
+		if (__builtin_expect(g_vmMt, 0)) v.fetch_add(1, std::memory_order_relaxed);
+		else v.store(v.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+	}
+};
+inline ShapeCtr g_envShape;
+inline bool g_vmGcOff = false; // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
 struct VarMap : unordered_map<string, Var> {
 	using Base = unordered_map<string, Var>;
 	using Base::Base;
