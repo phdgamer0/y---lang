@@ -721,7 +721,7 @@ void Interpreter::registerStdlib2Modules() {
 			CloseHandle(inR); CloseHandle(outW); CloseHandle(errW);
 			if (!ok) {
 				CloseHandle(inW); CloseHandle(outR); CloseHandle(errR);
-				fail("IOError", "Process.spawn: cannot start '" + argv[0] + "' (error " + std::to_string((unsigned long)GetLastError()) + ")", l, c);
+				fail("IOError", "Process.spawn: cannot start '" + argv[0] + "' (" + exe + ", error " + std::to_string((unsigned long)GetLastError()) + ")", l, c);
 			}
 			CloseHandle(pi.hThread);
 			Child ch;
