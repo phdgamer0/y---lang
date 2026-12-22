@@ -29,6 +29,9 @@ bool Error::is(const char *t) const {
 }
 std::string Error::message() const { return *static_cast<std::string *>(p.get()); }
 std::string Error::type() const { std::string s = *static_cast<std::string *>(p.get()); return s.substr(0, s.find(':')); }
+[[noreturn]] void raise_aggregate(const std::vector<Error> &es) { raise("AggregateError", std::to_string(es.size()) + " tasks failed", 0, 0); }
+int Error::line() const { return 0; }
+int Error::col() const { return 0; }
 Error clone_error(const Error &e) { Error r; r.p = mksp<std::string>(*static_cast<std::string *>(e.p.get())); return r; }
 int run_main(const char *, void (*body)()) { body(); return 0; }
 void frame_slow() {}
@@ -182,6 +185,21 @@ static void t_error_shared() { // one failing task joined by several tasks at on
 		try { t.join(0, 0); } catch (const ys::Error &) {}
 	});
 }
+static void t_scope_aggregate() { // two handles of one scope fail: the scope raises ONE aggregate at its end (several workers); one failure alone passes unchanged
+	prog("workers=4", [] {
+		int agg = 0, one = 0;
+		try {
+			ys::tk::ScopeMark sm;
+			auto a = ys::tk::spawn<Unit>([]() { ys::tk::sleep_s(0.02, 0, 0); ys::raise("ValueError", "a", 0, 0); return Unit{}; });
+			auto b = ys::tk::spawn<Unit>([]() { ys::tk::sleep_s(0.01, 0, 0); ys::raise("ValueError", "b", 0, 0); return Unit{}; });
+		} catch (const ys::Error &e) { if (e.is("AggregateError")) agg++; }
+		try {
+			ys::tk::ScopeMark sm;
+			auto a = ys::tk::spawn<Unit>([]() { ys::raise("ValueError", "a", 0, 0); return Unit{}; });
+		} catch (const ys::Error &e) { if (e.is("ValueError")) one++; }
+		CHECK(agg == 1 && one == 1);
+	});
+}
 static std::atomic<int> g_done, g_cleaned, g_finished;
 static void t_detached() { // detached tasks: nobody joins them, a failure is reported and the program goes on, the ones still alive at the end are cancelled
 	prog("workers=4", [] {
@@ -319,7 +337,7 @@ static void t_det() {
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {{"channel", t_channel}, {"rendezvous", t_rendezvous}, {"mutex", t_mutex}, {"rwlock", t_rwlock}, {"atomic", t_atomic}, {"select", t_select},
-		{"cancel", t_cancel}, {"join_many", t_join_many}, {"error", t_error}, {"error_shared", t_error_shared}, {"detached", t_detached}, {"det", t_det},
+		{"cancel", t_cancel}, {"join_many", t_join_many}, {"error", t_error}, {"error_shared", t_error_shared}, {"scope_aggregate", t_scope_aggregate}, {"detached", t_detached}, {"det", t_det},
 		{"chan_timed", t_chan_timed}, {"chan_cancel", t_chan_cancel}, {"chan_close", t_chan_close}, {"mutex_hot", t_mutex_hot}, {"thread_os", t_thread_os}, {"thread_many", t_thread_many}};
 	if (argc < 2) return 2;
 	std::string name = argv[1];

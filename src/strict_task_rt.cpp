@@ -34,6 +34,8 @@ struct Info { // what the DeadlockError text and CancelledError need to know abo
 	int64_t shield_deadline = 0;
 	std::string deadlock_msg;
 	ys::Task *tp = nullptr;
+	std::shared_ptr<ys::WaitList> endwl = std::make_shared<ys::WaitList>(); // joiners of a `current_task()` handle park here
+	long wait_id = 0; // the id of the joined task when it has not started yet (no Info): the deadlock search resolves it later
 	Info *wait_on = nullptr; // the task (join) or the holder (lock) this one waits for
 	bool wait_is_lock = false;
 	MutexBase *wait_mx = nullptr; // the Mutex / RwLock this one waits for: its holders change at every hand-off, so they are read when needed
@@ -46,6 +48,7 @@ Info::Info() { ys::SchedLock lk_; tp = ys::current_task_ptr(); infos().insert(th
 Info::~Info() { // a joiner that has not run again since this task ended still points at it: forget the pointer, a deadlock search would read freed memory
 	ys::SchedLock lk_;
 	infos().erase(this);
+	ys::wake_all(*endwl);
 	for (Info *o : infos()) if (o->wait_on == this) o->wait_on = nullptr;
 }
 ys::TaskLocal<Info> g_info;
@@ -58,6 +61,7 @@ void targets(Info *w, std::vector<Info *> &out) {
 		if (w->wait_rw->writer) out.push_back(static_cast<Info *>(w->wait_rw->writer));
 		else for (void *r : w->wait_rw->readers) out.push_back(static_cast<Info *>(r));
 	} else if (w->wait_on) out.push_back(w->wait_on);
+	else if (w->wait_id) { for (Info *x : infos()) if (x->id == w->wait_id) out.push_back(x); }
 }
 std::map<long, double> g_dl_secs; // cancel_after seconds per task id, for the DeadlineError text
 
@@ -283,6 +287,16 @@ void shield_end() {
 	i.shielded = false;
 	ys::set_shield(false);
 }
+TaskH current_task_handle() {
+	ys::SchedLock lk_;
+	Info &m = me();
+	auto *s = new TaskSt<Unit>();
+	s->id = m.id;
+	s->name = m.name;
+	s->cur_only = true;
+	s->cur_wl = m.endwl;
+	return TaskH(s);
+}
 long next_task_id() { return g_next_id.fetch_add(1, std::memory_order_relaxed) + 1; }
 std::string &current_name() { return me().name; }
 void set_id(long id, const std::string &name) { ys::SchedLock lk_; me().id = id; me().name = name; }
@@ -322,6 +336,21 @@ std::string cycle_message(const std::vector<Info *> &first, bool is_lock, int li
 void TaskBase::settle(int line, int col) {
 	ys::SchedLock lk_;
 	if (joined) return;
+	if (cur_only) { // the task is not ours to join: wait until its Info goes away, with the same deadlock search
+		Info &m = me();
+		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(line) + ") waits to join itself", line, col);
+		Info *t = find_info(id);
+		if (!t) return;
+		std::string cyc = cycle_message({t}, false, line);
+		if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
+		m.wait_on = t;
+		m.wait_id = id;
+		m.wait_is_lock = false;
+		struct Clear { Info &m; ~Clear() { m.wait_on = nullptr; m.wait_id = 0; } } clear{m};
+		auto wl = cur_wl;
+		while (find_info(id)) block(*wl, "Task.join", line, col);
+		return;
+	}
 	if (!h.done()) {
 		Info &m = me();
 		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(line) + ") waits to join itself", line, col);
@@ -333,8 +362,9 @@ void TaskBase::settle(int line, int col) {
 		if (!t && ys::g_prio_used && m.tp && h.task_ptr() && ys::task_prio(h.task_ptr()) < ys::task_prio(m.tp)) // the task has not started: it has no Info yet, its level is lifted directly
 			ys::set_task_prio(h.task_ptr(), ys::task_prio(m.tp));
 		m.wait_on = t;
+		m.wait_id = id;
 		m.wait_is_lock = false;
-		struct Clear { Info &m; ~Clear() { m.wait_on = nullptr; } } clear{m};
+		struct Clear { Info &m; ~Clear() { m.wait_on = nullptr; m.wait_id = 0; } } clear{m};
 		while (!h.done()) block(h.waiters(), "Task.join", line, col);
 	}
 	if (joined) return; // another joiner of this task ran first and recorded the outcome: it is written once, readers see it through the scheduler lock
@@ -350,10 +380,27 @@ void TaskBase::settle(int line, int col) {
 		err = std::current_exception();
 	}
 }
+// the failure of a task whose last handle died: recorded in its scope when that scope still lives (the scope raises all of them at its end), else raised here
+static void deliver(TaskBase *t) {
+	t->failure_seen = true;
+	if (t->scope && std::uncaught_exceptions() == t->scope->unc) { t->scope->errs.emplace_back(t->id, t->err); return; }
+	std::rethrow_exception(t->err);
+}
+void ScopeMark::raise_pending() {
+	auto v = std::move(errs);
+	errs.clear();
+	std::sort(v.begin(), v.end(), [](auto &a, auto &b) { return a.first < b.first; }); // spawn order
+	if (v.size() == 1) std::rethrow_exception(v[0].second);
+	std::vector<ys::Error> all;
+	for (auto &x : v) {
+		try { std::rethrow_exception(x.second); } catch (const ys::Error &e) { all.push_back(e); } catch (...) { std::rethrow_exception(x.second); }
+	}
+	ys::raise_aggregate(all);
+}
 void TaskBase::scope_end() {
 	ys::SchedLock lk_;
 	if (!h.valid() || joined) {
-		if (err && !failure_seen) { failure_seen = true; std::rethrow_exception(err); }
+		if (err && !failure_seen) deliver(this);
 		return;
 	}
 	if (std::uncaught_exceptions() > 0) { // the scope is unwinding on an error: cancel the task, wait for it, drop its outcome
@@ -363,10 +410,7 @@ void TaskBase::scope_end() {
 	}
 	if (scope && scope->early) h.cancel(); // `return` / `break` / `continue` left the scope: cancel, then join
 	settle(0, 0);
-	if (err && !failure_seen) {
-		failure_seen = true;
-		std::rethrow_exception(err);
-	}
+	if (err && !failure_seen) deliver(this);
 }
 void error_from(const std::exception_ptr &e, int, int) {
 	if (!ys::g_mt) std::rethrow_exception(e);

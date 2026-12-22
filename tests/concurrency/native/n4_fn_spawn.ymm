@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let n := 5
+   let by_ref := define lambda function<<@n>>() -> int: { return n }
+   let by_val := define lambda function<<n>>() -> int: { return n + 1 }
+   let ch := Channel[int](1)
+   let by_ch := define lambda function<<@ch>>() -> int: { ch.send(7) return 8 }
+   try: { spawn by_ref() } catch TransferError as e do: { println(e.message) }
+   let a := spawn by_val()
+   let b := spawn by_ch()
+   println(a.join(), b.join(), ch.recv())
+}

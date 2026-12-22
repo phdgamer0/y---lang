@@ -1,0 +1,22 @@
+#mode=strict
+define class Bad: inherits Error: {
+   #public:
+      define function __construct__(const f: function[() -> int]) -> object: { super().__construct__("bad") let self.f: function[() -> int] = f }
+   #protected:
+   #private:
+}
+define class Fine: inherits Error: {
+   #public:
+      define function __construct__() -> object: { super().__construct__("fine") }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := spawn<<>>: {
+      let m: int = 1
+      throw Bad(define lambda function<<@m>>() -> int: { return m })
+   }
+   try: { t.join() } catch TaskFailedError as e do: { println(e.message) }
+   let u := spawn<<>>: { throw Fine() }
+   try: { u.join() } catch Fine as e do: { println("fine", e.message) }
+}

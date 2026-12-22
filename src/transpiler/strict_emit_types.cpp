@@ -241,7 +241,8 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::None) return K::RG; // 8L: a list of None (a map whose function returns nothing): the VM's own list, held as a ys::V
 			if (t->args[0]->k == TK::Fixed) { uint8_t fk = fxK(t->args[0]); return fk == FW_NONE ? K::X : K::LX; } // (int64 / float64 elements are ys::fx::I64 / F64: a vector<long long> / vector<double> is the plain int / float list type)
 			if (classOfType(t->args[0])) return K::LO;
-			if (t->args[0]->k == TK::Class && kindOf(t->args[0]) == K::HD) return K::G; // a list of tasks / channels: shared cells of handles
+			if (t->args[0]->k == TK::Class && kindOf(t->args[0]) == K::HD) return K::G;
+			if (t->args[0]->k == TK::Class && builtinErrType(t->args[0]->name) && !classOfType(t->args[0])) return K::G; // list[Error]: cells of ys::Error (`e.errors` of an AggregateError) // a list of tasks / channels: shared cells of handles
 			if (t->args[0]->k == TK::Enum) { K e = kindOf(t->args[0]); return e == K::I ? K::LI : e == K::S ? K::G : K::X; }
 			if (t->args[0]->k == TK::Int) return K::LI;
 			if (t->args[0]->k == TK::Float) return K::LF;
@@ -371,7 +372,9 @@ std::string gTaskFlags;
 std::string concElem(TypeP t, bool allowNone) {
 	if (!t) return "";
 	if (t->k == TK::None) return allowNone ? "ys::tk::Unit" : "";
+	if (t->k == TK::Invalid) return allowNone ? "ys::tk::Unit" : ""; // `Task[<error>]`: a task whose body only throws (it never returns a value)
 	if (bigT(t)) return "";
+	if (!allowNone && t->k == TK::Class && tkName(t->name) && (t->args.empty() || t->args[0]->k == TK::Any)) return "ys::tk::TaskH"; // a channel of bare task handles (shared)
 	switch (kindOf(t)) {
 	case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: case K::FX: return cppT(t);
 	default: return "";
