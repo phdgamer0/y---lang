@@ -39,6 +39,20 @@ void concFileWait(FileObject *f, int line, int col);
 void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth = true);
 // native programs (src/strict_task_rt.cpp) register how a native task waits; the VM's own tasks do not use this
 #include "conc_hook.hpp"
+// N11 (D210): libraries that serve many clients (Http.Server). Both work in the VM and in a native program with several workers.
+// concSpawn: start a detached task whose body is C++ (a failure of the body is printed; a task still alive when main ends is cancelled: concWaitFdFor then raises CancelledError, so the body ends).
+// In a native program the body runs on any worker WITHOUT the bridge lock: parsing, socket I/O and TLS run in parallel on all workers.
+// ConcBridgeGuard: hold the bridge lock while the body makes, reads or frees VM values (Value, InstanceObject, ...) or calls a y-- function value through the library's Caller; a no-op in the VM
+// (one worker) and when nesting. Never hold it across a wait: concWaitFdFor gives it back by itself, but a plain blocking call would stall every library call.
+void concSpawn(std::function<void()> body);
+void concBridgeLock();
+void concBridgeUnlock();
+struct ConcBridgeGuard {
+	ConcBridgeGuard() { concBridgeLock(); }
+	~ConcBridgeGuard() { concBridgeUnlock(); }
+	ConcBridgeGuard(const ConcBridgeGuard &) = delete;
+	ConcBridgeGuard &operator=(const ConcBridgeGuard &) = delete;
+};
 bool concStdinBuffered(); // stdin has bytes in the C buffer: a read will not block
 // the `Thread.start` thread the running task belongs to (its own task or one it spawned): id 0 / name "main" when none. An FFI handle opened in a thread is pinned to it.
 int concThreadId();

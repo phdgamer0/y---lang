@@ -689,6 +689,9 @@ static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
 #endif
 }
 
+// N11 (D210): a library's task with a C++ body (concSpawn): a detached native task, on any worker, without the bridge lock
+static void native_spawn(std::function<void()> body) { spawn_detached(std::move(body)); }
+
 int run_main(const char *script, void (*body)(), const char *flags) {
 	static void (*g_body)() = nullptr;
 	static std::string g_flags;
@@ -728,7 +731,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_workers(workers < 0 ? 0 : workers);
 		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });
 		ys::set_context_hooks(&kHooks);
-		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd};
+		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd, native_spawn, [] { if (ys::bridge::g_on) ys::bridge::lock_slow(); }, [] { if (ys::bridge::g_on) ys::bridge::unlock_slow(); }};
 		ys::ffi_rt::thread_ident = thread_ident;
 		ys::set_quiesce_hook(on_quiesce);
 		const size_t sz = (size_t)1 << 30;
