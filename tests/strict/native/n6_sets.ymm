@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let s: set[int] = {1, 2, 3, 4}
+   println(s.any(), s.all())
+   let big := define lambda function(x: int) -> bool: { return x > 2 }
+   println(s.select(big) === {3, 4}, s.reject(big) === {1, 2})
+   println(s.map(define lambda function(x: int) -> int: { return x * 10 }) === {10, 20, 30, 40})
+   let const k: int = 4
+   s.add(k * 2)
+   s.add(length([1, 2]) + 10)
+   println(s === {1, 2, 3, 4, 8, 12})
+   let const e: set[int] = set()
+   println(e.any(), length(e))
+   let w: set[str] = {"a", "bb", "ccc"}
+   println(w.select(define lambda function(x: str) -> bool: { return length(x) > 1 }) === {"bb", "ccc"})
+   let const m: set[int | str] = {1, "a", 2}
+   println(length(m))
+}

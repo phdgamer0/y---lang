@@ -1,0 +1,99 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> n6_and_or_collections.Y:2:22
+  |
+2 | define function pick(a: list[int], b: list[int]) -> list[int]: { return a or b }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function pick(const a: list[int], b: list[int]) -> list[int]: { return a or b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> n6_and_or_collections.Y:2:36
+  |
+2 | define function pick(a: list[int], b: list[int]) -> list[int]: { return a or b }
+  |                                    ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function pick(a: list[int], const b: list[int]) -> list[int]: { return a or b }
+
+warning[W0044 never-changed]: 'd1' is never changed
+ --> n6_and_or_collections.Y:6:8
+  |
+6 |    let d1: dict[str, int] = {}
+  |        ^^ only read
+  = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d1`
+6 ~    let const d1: dict[str, int] = {}
+
+warning[W0044 never-changed]: 'd2' is never changed
+ --> n6_and_or_collections.Y:7:8
+  |
+7 |    let d2: dict[str, int] = {"a": 1}
+  |        ^^ only read
+  = help: a variable that is only read can be `let const d2 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d2`
+7 ~    let const d2: dict[str, int] = {"a": 1}
+
+warning[W0044 never-changed]: 's1' is never changed
+ --> n6_and_or_collections.Y:8:8
+  |
+8 |    let s1: set[int] = set()
+  |        ^^ only read
+  = help: a variable that is only read can be `let const s1 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s1`
+8 ~    let const s1: set[int] = set()
+
+warning[W0044 never-changed]: 's2' is never changed
+ --> n6_and_or_collections.Y:9:8
+  |
+9 |    let s2: set[int] = {4}
+  |        ^^ only read
+  = help: a variable that is only read can be `let const s2 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s2`
+9 ~    let const s2: set[int] = {4}
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> n6_and_or_collections.Y:15:8
+   |
+15 |    let q := s1 or s2
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+15 ~    let const q := s1 or s2
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> n6_and_or_collections.Y:17:8
+   |
+17 |    let w := d2 and d1
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+17 ~    let const w := d2 and d1
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> n6_and_or_collections.Y:19:8
+   |
+19 |    let z := e and f
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+19 ~    let const z := e and f
+
+warning[W0001 unused-variable]: 't' is never read
+  --> n6_and_or_collections.Y:21:8
+   |
+21 |    let t: tuple[int, int] = (1, 2)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+21 ~    let _t: tuple[int, int] = (1, 2)
+
+warning: n6_and_or_collections.Y (10 warnings)
+[1] [1]
+{"a" : 1}
+{"a" : 1, "z" : 5} {:} {"a" : 1}
+{4}
+{:}
+[]
+Program finished successfully in X seconds with code 0
+rc=0

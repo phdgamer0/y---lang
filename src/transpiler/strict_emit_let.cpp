@@ -564,6 +564,7 @@ void Emitter::stackLet(LetStmt *l, std::string &out) {
 
 void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		letNow = l;
+		if (l->value && l->value->type == ExprType::BINARY && (static_cast<BinExpr *>(l->value)->op == TokenType::AND || static_cast<BinExpr *>(l->value)->op == TokenType::OR)) andOrCopy.insert(l->value);
 		if (concLetEmit(l, out, global)) return;
 		if (l->sty && l->sty->k == TK::Module) return; // `let const d := @f`: another name of the namespace `f`; calls through it resolve by the type
 		if (kindOf(l->sty) == K::RG) { if (l->isConst && l->value && intRangeExpr(l->value)) intRangeVars.insert(l->name); else intRangeVars.erase(l->name); }

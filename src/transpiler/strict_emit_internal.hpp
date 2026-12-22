@@ -759,6 +759,7 @@ public:
 	// ---- LT3 vectors
 	std::set<Expr *> mixedVec;
 	TypeP vecTarget = nullptr;
+	std::set<const Expr *> andOrCopy; // N6: `a or b` on collections whose value goes to a `let`, `return` or `println` (copied there, as on the VM)
 	Expr *printArg = nullptr;
 	std::vector<Expr *> *printSiblings = nullptr; // the arguments of the println that printArg is one of
 	std::set<Expr *> forColls; // the collection expressions of the for loops met so far

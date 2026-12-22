@@ -1,0 +1,27 @@
+warning[W0044 never-changed]: 'w' is never changed
+ --> n6_dict_return.Y:4:8
+  |
+4 |    for w in words do: {
+  |        ^ only read
+  = help: write `for const w in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const w in words do: {
+
+warning[W0029 duplicate-key]: key 7 appears twice in this literal
+  --> n6_dict_return.Y:13:36
+   |
+13 |    return {7: "a", k: "b", 0: "c", 7: "d"}
+   |                                    ^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: n6_dict_return.Y (2 warnings)
+{"b" : 3, "a" : 2, "c" : 1}
+{"x" : 1, "y" : 1}
+{"z" : 1, "a" : 2, "m" : 3, "b" : 4}
+{7 : "d", 5 : "b", 0 : "c"}
+{7 : "d", 1 : "b", 0 : "c"}
+{"q" : [1], "b" : [2, 3]}
+{"z" : 1, "a" : 2, "m" : 3, "b" : 4, "new" : 9} {"z" : 1, "a" : 2, "m" : 3, "b" : 4}
+[]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,11 @@
+warning[W0025 unused-import]: 'level_of' is imported but never used
+ --> n6_module_returns_element.Y:2:8
+  |
+2 | import level_of, tally from "mod_n6_levels.Y"
+  |        ^^^^^^^^
+  = help: remove the import, or use the name
+
+warning: n6_module_returns_element.Y (1 warning)
+{"ERROR" : 2, "WARN" : 1}
+Program finished successfully in X seconds with code 0
+rc=0

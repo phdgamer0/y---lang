@@ -1,0 +1,29 @@
+#mode=strict
+define function counts(words: list[str]) -> dict[str, int]: {
+   let d: dict[str, int] = {}
+   for w in words do: {
+      if w is in d: { d[w] += 1 } else: { d[w] = 1 }
+   }
+   return d
+}
+define function consts() -> dict[str, int]: {
+   return {"z": 1, "a": 2, "m": 3, "b": 4}
+}
+define function arg(k: int) -> dict[int, str]: {
+   return {7: "a", k: "b", 0: "c", 7: "d"}
+}
+define function nested() -> dict[str, list[int]]: {
+   return {"q": [1], "b": [2, 3]}
+}
+define function main() -> None: {
+   println(counts(["b", "a", "b", "c", "a", "b"]))
+   println(counts(["x", "y"]))
+   println(consts())
+   println(arg(5))
+   println(arg(1))
+   println(nested())
+   let c := consts()
+   c["new"] = 9
+   println(c, consts())
+   println(counts([]).keys())
+}
