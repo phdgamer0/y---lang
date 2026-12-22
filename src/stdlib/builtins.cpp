@@ -219,6 +219,13 @@ static void rejectKeywordArgs(const char *fn, const vector<Value> &args, int l, 
 			throw UnknownArgumentError(std::string(fn) + "() does not take keyword arguments", l, c);
 }
 
+// The compiler calls the `__name` helpers with arguments of a fixed shape, but source code can name them and a damaged .ymc can pass anything:
+// they check the shape instead of crashing.
+static void internalShape(bool ok, const char *fn, int l, int c) {
+	if (!ok)
+		throw TypeError(std::string(fn) + " is internal to the compiler and got arguments of the wrong shape", l, c);
+}
+
 // keyword check plus arity: Missing/TooManyArgumentsError (hi < 0 means no upper limit)
 static void checkArgs(const char *fn, const vector<Value> &args, size_t lo, long hi, int l, int c) {
 	rejectKeywordArgs(fn, args, l, c);
@@ -819,7 +826,8 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	// ======= INTROSPECTION =======
-	env->set("__closure", Value::Native([](const vector<Value> &args, int, int) { // `function<<a, @b>>(...)`: the compiler passes the function and the captured values
+	env->set("__closure", Value::Native([](const vector<Value> &args, int l, int c) { // `function<<a, @b>>(...)`: the compiler passes the function and the captured values
+		internalShape(!args.empty() && args[0].type == ValueType::FUNCTION && args[0].ref && args.size() - 1 == (size_t) static_cast<FunctionObject *>(args[0].ref.get())->captureSlots, "__closure", l, c);
 		auto *t = static_cast<FunctionObject *>(args[0].ref.get());
 		auto *fo = new FunctionObject(t->params, t->returnType, t->defaultRetArgs, t->returnsConst, t->body, nullptr, t->isCached, t->chunk, t->returnsRef);
 		fo->returnSpec = t->returnSpec;
@@ -844,19 +852,22 @@ void Interpreter::registerBuiltins() {
 		return v;
 	}),
 		false);
-	env->set("__istype", Value::Native([](const vector<Value> &args, int, int) { // `x is int`: the compiler rewrites it to this
+	env->set("__istype", Value::Native([](const vector<Value> &args, int l, int c) { // `x is int`: the compiler rewrites it to this
+		internalShape(args.size() == 2, "__istype", l, c);
 		return Value::Bool(ylang_tt::valueIsType(args[0], args[1].asString()));
 	}),
 		false);
-	env->set("__nativetypeof", Value::Native([](const vector<Value> &args, int, int) { return args[0]; }), false); // typeof of a strict native container (D191): (name, value)
+	env->set("__nativetypeof", Value::Native([](const vector<Value> &args, int l, int c) { internalShape(!args.empty(), "__nativetypeof", l, c); return args[0]; }), false); // typeof of a strict native container (D191): (name, value)
 	env->set("__sa_from", Value::Native([](const vector<Value> &args, int l, int c) { // `stack_array[T, N](xs)` (D191): (list, N, "stack_array[T, N]") -> a copy of the list, its length checked
+		internalShape(args.size() == 3 && args[0].type == ValueType::LIST && args[0].ref && args[1].type == ValueType::INT, "__sa_from", l, c);
 		auto &el = static_cast<ListObject *>(args[0].ref.get())->elements;
 		if ((long long)el.size() != args[1].asInt())
 			throw ValueError(args[2].asString() + ": the list has " + std::to_string(el.size()) + " element" + (el.size() == 1 ? "" : "s") + ", not " + std::to_string(args[1].asInt()), l, c);
 		return Value::List(std::vector<Value>(el.begin(), el.end()));
 	}),
 		false);
-	env->set("__sa_rep", Value::Native([](const vector<Value> &args, int, int) { // `[row] * N` of a matrix (D191): N separate copies of the row
+	env->set("__sa_rep", Value::Native([](const vector<Value> &args, int l, int c) { // `[row] * N` of a matrix (D191): N separate copies of the row
+		internalShape(args.size() == 2 && args[1].type == ValueType::INT, "__sa_rep", l, c);
 		std::vector<Value> rows;
 		for (long long i = 0; i < args[1].asInt(); i++)
 			rows.push_back(deepCopy(args[0]));
@@ -1050,6 +1061,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("__forref_check", Value::Native([](const vector<Value> &args, int l, int c) {
+		internalShape(!args.empty(), "__forref_check", l, c);
 		const Value *v = &args[0];
 		while (v->type == ValueType::REFERENCE && v->get_ptr_safe())
 			v = v->get_ptr_safe();

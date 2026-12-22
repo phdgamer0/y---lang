@@ -243,7 +243,8 @@ if [ $update = 0 ]; then
 	crashed() { crashes=$((crashes + 1)); again=0; for _ in $(seq 1 20); do $to "$ymm" "$1" >/dev/null 2>&1 </dev/null; [ $? -ge 128 ] && again=$((again + 1)); done
 		echo "crash rc=$rc on $t #$n (${1##*.}), again $again/20: $(gzip -c "$1" | base64 | tr -d '\n')"; }
 	RANDOM=20240607
-	for t in feature_basics feature_class feature_exceptions bugfix_compiler_try typed_functions feature_collections; do
+	cp "$here/concurrency/priority_det.ymm" . # a program with tasks: other instructions and helpers than the rest
+	for t in feature_basics feature_class feature_exceptions bugfix_compiler_try typed_functions feature_collections priority_det; do
 		"$ymm" -c $t.ymm >/dev/null 2>&1 && "$ymm" -c -h $t.ymm >/dev/null 2>&1 || chk "cannot compile $t"
 		size=$(wc -c < $t.ymc)
 		for n in $(seq 1 60); do
@@ -268,6 +269,11 @@ if [ $update = 0 ]; then
 	sed 's/CONSTANT 0 @2:10/POP @2:10/' vf.yb > vfbad.yb
 	out="$("$ymm" vfbad.yb 2>&1 </dev/null)"; rc=$?
 	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load vfbad.yb: corrupt bytecode"; } || chk "stack underflow in a .yb not refused: rc=$rc $out"
+	for op in BREAK CONTINUE SKIP; do # the early-exit marks fall through: code ending in one ran past its end (a crash the mutation test above hit once in ~14,000 runs)
+		sed "s/RETURN @1:1/$op @1:1/" vf.yb > vfend.yb
+		out="$("$ymm" vfend.yb 2>&1 </dev/null)"; rc=$?
+		{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load vfend.yb: corrupt bytecode.*leaves the code"; } || chk "code ending in $op not refused: rc=$rc $out"
+	done
 	# the transpiler runs `finally` for return/break/continue too, with the VM's output
 	if command -v cmake >/dev/null && [ -z "${YMM_NO_TRANSPILE:-}" ]; then
 		cp bugfix_compiler_try.ymm ttry.ymm

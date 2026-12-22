@@ -1,0 +1,16 @@
+~ the `__name` helpers are for the compiler; called from source with the wrong arguments they raise an error (they used to crash the VM)
+define function f(): { return 1 }
+define function main(): {
+   try: { println(__closure()) } catch Error as e do: { println(e.message) }
+   try: { println(__closure(99)) } catch Error as e do: { println(e.message) }
+   try: { println(__closure(f, 1)) } catch Error as e do: { println(e.message) }
+   try: { println(__istype(1)) } catch Error as e do: { println(e.message) }
+   try: { println(__nativetypeof()) } catch Error as e do: { println(e.message) }
+   try: { println(__sa_from(1, 2, "x")) } catch Error as e do: { println(e.message) }
+   try: { println(__sa_from([1], "2", "x")) } catch Error as e do: { println(e.message) }
+   try: { println(__sa_rep([1])) } catch Error as e do: { println(e.message) }
+   try: { println(__forref_check()) } catch Error as e do: { println(e.message) }
+   try: { println(__spawn_at()) } catch Error as e do: { println(e.message) }
+   try: { println(__spawn_at(99, f)) } catch Error as e do: { println(e.message) }
+   try: { println(__spawn_block_at(-1, f)) } catch Error as e do: { println(e.message) }
+}
