@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -216,18 +216,52 @@ ymm m05_dict_ok.yb
 <p>If the verifier does not notice, the program does the wrong thing quietly, so test a patched file as you would test a patched program. Replace an instruction by another one of the same width instead of deleting it. A one-byte <code>NOT</code> or a <code>POP</code> can stand in for a removed one-byte instruction while keeping all the offsets.</p>
 <h3 id="limits-of-the-compiler-more-than-255-of-something"><a class="header" href="#limits-of-the-compiler-more-than-255-of-something">Limits of the compiler: more than 255 of something</a></h3>
 <p>Most operands are one byte, so most counts stop at 255. The compiler knows this. When a program needs more than a byte can hold, it refuses to compile it, with a <code>RangeError</code> that points into the source. Three limits are worth knowing, and each has a way around it.</p>
-<p><strong>More than 255 elements in a literal, or arguments in a call.</strong> <code>BUILD_LIST</code>, its relatives and <code>CALL</code> carry the count in one byte. A list, tuple, set or dict literal, or a call, with 256 or more items is refused. The program <code>big/list255.ymm</code> has 255 elements and runs. <code>big/biglist1.ymm</code> has 300:</p>
-<pre><code class="language-bash">ymm list255.ymm
-ymm biglist1.ymm 2&gt;&amp;1 | cut -c1-72 | head -5
+<p><strong>More than 255 elements in a literal, or arguments in a call.</strong> <code>BUILD_LIST</code>, its relatives and <code>CALL</code> carry the count in one byte, so the compiler accepts at most <strong>255</strong> items in one expression: 255 elements of a list, tuple or set literal, 255 pairs of a dictionary, 255 arguments of a call. Item number 256 is refused with a <code>RangeError</code> that points at the opening bracket of the literal, or at the callee of the call. I measured it with generated programs (the VM, <code>v</code> a variable): a list with 255 <code>v</code> runs and prints <code>255</code>, one with 256 stops; the same for a tuple, a set, a dictionary, a call (<code>count(v, v, ...)</code> with <code>*items</code>), and a list inside a call. A method call runs out of stack slots a little earlier, because the receiver is on the stack too: <code>l.append(v, ...)</code> with 253 <code>v</code> compiled (and failed at run time, <code>append</code> takes one argument), with 254 the locals limit below stopped it. The program <code>limit_vars255.ymm</code> has a function <code>build(v)</code> that makes a list of 255 <code>v</code> and prints its length; <code>limit_vars256.ymm</code> has 256:</p>
+<pre><code class="language-bash">ymm limit_vars255.ymm
+ymm limit_vars256.ymm
 </code></pre>
 <pre><code class="language-text">255
-error[E0033 RangeError]: Too many elements or arguments in one expressio
- --&gt; biglist1.ymm:2:20
+error[E0033 RangeError]: Too many elements or arguments in one expression (limit 255)
+ --&gt; limit_vars256.ymm:2:19
   |
-2 |     let const xs = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-  |                    ^
+2 |    let const xs = [
+  |                   ^
+
+error: could not compile limit_vars256.ymm (1 error)
 </code></pre>
-<p>The caret is under the opening bracket. Calls with 300 arguments (<code>big/bigcall.ymm</code>) get the same message under the opening parenthesis. Build large lists in pieces, with <code>+</code> or with <code>append</code> in a loop, or read them from a file.</p>
+<p>A call with 256 arguments (<code>limit_call256.ymm</code>, <code>count(1, 1, ...)</code> with 256 ones) is refused the same way, with the underline on the callee:</p>
+<pre><code class="language-text">error[E0033 RangeError]: Too many elements or arguments in one expression (limit 255)
+ --&gt; limit_call256.ymm:6:12
+  |
+6 |    println(count(
+  |            ^^^^^
+
+error: could not compile limit_call256.ymm (1 error)
+</code></pre>
+<p>The message is the same for all forms, and it names the real limit. According to the project’s report, older builds aborted instead for a call with more than 255 arguments and for a long literal inside a call: the process ended with <code>terminate called after throwing an instance of 'RangeError'</code> and no message about the source. The count is checked before the items are compiled now (this book did not run an older binary).</p>
+<p><strong>A list of numbers is the exception.</strong> A list literal of two or more plain numbers (integers, floats, <code>true</code> and <code>false</code>, negative numbers and constant arithmetic such as <code>3 + 4</code>) does not push its items one by one. The compiler stores the whole list as one constant of the chunk and the instruction <code>BUILD_LIST_CONST hi lo</code> (a two-byte index, like <code>CONSTANT_LONG</code>) makes a copy of it at run time. There is no count in a byte, so there is no limit of 255. The program <code>limit_const300.ymm</code> has a list of 300 numbers, and <code>limit_list_in_call300.ymm</code> has one inside a call, as the argument of <code>length</code>:</p>
+<pre><code class="language-bash">ymm limit_const300.ymm
+ymm limit_list_in_call300.ymm
+</code></pre>
+<pre><code class="language-text">300 0 299
+300
+</code></pre>
+<p>A list of 5000 numbers works too (tested with a generated file). The limit is then the one of the constants of the chunk, 65535 per function (below). The same list of <strong>strings</strong> (<code>limit_strs300.ymm</code>, 300 string literals) is not a list of plain numbers and is refused again:</p>
+<pre><code class="language-text">error[E0033 RangeError]: Too many elements or arguments in one expression (limit 255)
+ --&gt; limit_strs300.ymm:2:22
+  |
+2 |    let const names = [
+  |                      ^
+</code></pre>
+<p>I tried these 300-item literals, and each one is refused with the same message: strings, <code>None</code>, big integers (<code>2 ** 70 + i</code> written out), nested lists (<code>[0, 1], [1, 2], ...</code>), a tuple of numbers, a set of numbers and a dictionary of <code>"k0": 0</code>; a list that mixes numbers and strings is refused too. Only a list that has nothing but numbers and booleans is a constant. A literal with a variable in it is never one: with the <code>v</code> of the first example the limit is 255. Calls have no such exception: a call with 256 constant arguments is refused (<code>limit_call256.ymm</code>).</p>
+<p><strong>The items that are waiting count too.</strong> The values of a call that are already pushed stay on the stack while the next argument is compiled, and the stack has 256 slots in a function (the next limit below). A call with 150 arguments whose last argument is a call with 150 more has each call within 255 items, and the function is still refused, with the message of the locals limit and an empty name:</p>
+<pre><code class="language-text">error[E0033 RangeError]: Too many local variables in one function (limit 256 at the same time, temporaries count too; '' is the first one over it)
+  --&gt; limit_nested_calls.ymm:29:37
+   |
+29 |          v, v, v, v, v, v, v, v, v, v, v, v,
+   |                                     ^
+</code></pre>
+<p>(The program is <code>limit_nested_calls.ymm</code>; the underline is under the item where the stack ran out.) Build large lists of other things in pieces, with <code>+</code> or with <code>append</code> in a loop, or read them from a file.</p>
 <p><strong>More than 256 constants in one function, with a name among them.</strong> A chunk can address 256 constants with the one-byte <code>CONSTANT</code> and 65535 with <code>CONSTANT_LONG</code>. Instructions that name a global variable or a property (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and the others) have one byte for the index of the name, and the compiler adds a constant to the pool when it first meets it, so a name that is first used after 256 other constants needs the <code>WIDE</code> prefix of section 16.5.14. The compiler writes it on its own, and the program <code>big/many.ymm</code>, which adds 300 different numbers to a variable and prints it, compiles and runs:</p>
 <pre><code class="language-text">$ ymm many.ymm
 344850

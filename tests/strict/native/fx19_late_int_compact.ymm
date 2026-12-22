@@ -1,0 +1,15 @@
+#mode=strict
+define function pick(const flag: bool) -> int: {
+   let n: int
+   if flag: { n = 7 } else: { n = -7 }
+   return n
+}
+define function main() -> None: {
+   println(pick(true), pick(false))
+   let xs: list[int | None] = [1, None, 2]
+   xs.compact()
+   println(xs, length(xs))
+   let ys: list[int | None] = [None, None]
+   println(ys.compact())
+   println(ys)
+}

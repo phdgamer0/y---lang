@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -760,6 +760,31 @@ TypeError: Cannot put string() into list()[int()]
 </code></pre>
 <p>If you write a value inside the parentheses of the spec, that value is the starting value of the variable: <code>let a: int(5)</code> is the same as <code>let a: int = 5</code>. The value is checked and converted by the same rules as in a declaration with <code>=</code>, so <code>let b: float(1)</code> is the float <code>1.0</code>, and <code>int(2.5)</code> would be a <code>TypeError</code>. A spec with no value (<code>let later: int</code>) leaves the variable at <code>NoType</code>, and so does <code>let items: list[int]</code>. A typed collection declared this way gets its element rule from the first assignment, as the last lines of the program show. With several names, each spec can carry its own starting value (<code>let a: int(7), b: str("s")</code>), or you give all the values after <code>=</code>.</p>
 <p>If the value is not known yet but you want the variable to be readable, use a union with <code>None</code>: <code>let result: int | None = None</code>.</p>
+<p><strong>In a strict file built natively.</strong> A variable declared without a value and assigned later, <code>let label: str</code>, is native when every path assigns it before anything reads it: an <code>if</code> / <code>elif</code> / <code>else</code> that assigns in all its branches, or a plain assignment after the declaration. Since December 2026 this works for <code>str</code>, <code>float</code> and <code>bool</code>; the program of this section builds natively with <code>ymm -t</code> and prints what the VM prints (file <code>decl_later_str.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function grade(const score: int) -&gt; str: {
+   let label: str
+   if score &gt;= 90: { label = "A" }
+   elif score &gt;= 50: { label = "pass" }
+   else: { label = "fail" }
+   return label
+}
+
+define function main() -&gt; None: {
+   for const s in [95, 60, 10] do: { println(s, grade(s)) }
+   let ratio: float
+   let note: str
+   ratio = 3 / 4
+   note = "three quarters"
+   println(ratio, note)
+}
+</code></pre>
+<pre><code class="language-text">95 A
+60 pass
+10 fail
+0.75 three quarters
+</code></pre>
+<p>A declaration without a value is <em>not</em> native in the other cases: a type other than those three (a union such as <code>int | str</code>, a list), an assignment only inside a loop, or a path that never assigns (<code>if n &gt; 5: { label = "big" }</code> and then a read: the VM prints <code>NoType</code>). <code>--strict-report</code> says <code>strict-native: no: declaration without a value</code>, and <code>ymm -t</code> then builds the program with the old backend, which printed what the VM printed in each of these probes (<code>x2</code> for the loop, <code>1</code> for the union, <code>NoType</code> for the missing path).</p>
 <h3 id="4510-typed-const-and-locked-fields"><a class="header" href="#4510-typed-const-and-locked-fields">4.5.10 Typed, const and locked fields</a></h3>
 <p>The same declarations work on the fields of a class. A field declared with a type, with <code>:=</code> or with <code>const</code> is checked on every assignment, through an object (<code>a.balance = ...</code>) and through the class name (<code>Account.created = ...</code>):</p>
 <pre><code class="language-ymm">define class Account: {
@@ -2689,14 +2714,52 @@ define function main() -&gt; None: {
 ROWS rows
 ["ab", "cd"]
 </code></pre>
-<p>What stays on the old backend, with a reason in <code>--strict-report</code>: a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an <code>@</code> or <code>$</code> argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be <code>None</code>; and a program that imports modules. A method result that is a <em>list field</em> is not on this list any more: since D196 the field is a shared cell, and a list element, a dict value, a <code>?:</code> branch and an <code>and</code> / <code>or</code> operand are native (section 4.8.2). A <em>dict field</em> put in one of those places is refused with an error by <code>ymm -t</code>, not run on the old backend (4.8.2, “A dict field is different”). <code>generic_plain_field_refused.ymm</code> (a method <code>get()</code> that returns <code>self.items</code>, put in a list literal, then <code>ys[0].append(2)</code>) was the first kind and is native now: the VM and the build with <code>-t</code> both print <code>[1, 2] [[1, 2], [7]]</code>, and <code>--strict-report</code> says <code>strict-native: yes</code>. The result is never copied behind your back on the VM.</p>
-<p><strong>What is still not there.</strong> Variance (refused with <code>S0058</code>); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an <code>as</code> binding of a list, dict or fixed-width value, which stays native-refused); a <em>dict</em> field returned by a method and put in a list element, dict value, <code>?:</code> branch or <code>and</code> / <code>or</code> operand, natively (<code>ymm -t</code> stops with an error; only list fields are cells); and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). A method that returns a dict is refused natively too, a general native limit and not a generic one. Three details of the two backends:</p>
+<p>What is refused by the native backend (the reason is in <code>--strict-report</code>; <code>ymm -t</code> builds it on the old backend only when that gives the VM’s output, section 5.3.7): a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an <code>@</code> or <code>$</code> argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be <code>None</code>; and a program that imports modules. A method result that is a <em>list field</em> is not on this list any more: since December 2026 the field is a shared cell, and a list element, a dict value, a <code>?:</code> branch and an <code>and</code> / <code>or</code> operand are native (section 4.8.2). A <em>dict field</em> put in one of those places is refused with an error by <code>ymm -t</code>, not run on the old backend (4.8.2, “A dict field is different”). <code>generic_plain_field_refused.ymm</code> (a method <code>get()</code> that returns <code>self.items</code>, put in a list literal, then <code>ys[0].append(2)</code>) was the first kind and is native now (so is a list field that is given a list the program also holds, <code>b.items = xs</code>, since December 2026; the program <code>generic_field_assign.ymm</code> below): the VM and the build with <code>-t</code> both print <code>[1, 2] [[1, 2], [7]]</code>, and <code>--strict-report</code> says <code>strict-native: yes</code>. The result is never copied behind your back on the VM.</p>
+<p><strong>What is still not there.</strong> Variance (refused with <code>S0058</code>); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an <code>as</code> binding of a list, dict or fixed-width value, which stays native-refused); a <em>dict</em> field returned by a method and put in a list element, dict value, <code>?:</code> branch or <code>and</code> / <code>or</code> operand, natively (<code>ymm -t</code> stops with an error; only list fields are cells); and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). A method or function that <em>makes</em> a dict and returns it is native (it was refused before December 2026); only a dict that an object <em>holds</em> and hands out is the limit above. Three details of the two backends:</p>
 <ul>
 <li>A literal never fits a constrained <code>T</code>: <code>let acc: T = 0</code> is refused, because <code>T</code> is erased on the VM and <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead.</li>
 <li><code>b.items.append(4)</code> on a <code>Box[float]</code> keeps the int on the VM, as shown above.</li>
-<li><code>ymm -t</code> keeps the old backend, with a reason in <code>ymm --emit-cpp --strict-report</code>, for the refusals listed above, and for a class that both the file and an imported module declare (a native clash of names).</li>
+<li><code>ymm -t</code> builds a refused program with the old backend, with a reason in <code>ymm --emit-cpp --strict-report</code>, only when the old backend’s output equals the VM’s; when a refused program shares a container the VM shares and the old backend would copy, <code>ymm -t</code> stops with an error (section 5.3.7). The class that both the file and an imported module declare (a native clash of names) is built by the old backend.</li>
 </ul>
-<p>A generic program that the native backend refuses still runs through <code>ymm -t</code>. For <code>Holder[list[int]]</code>, whose constructor takes <code>items: list[T]</code>, <code>--strict-report</code> says <code>strict-native: no: list-of-strings field initialised from a non-literal ...</code>, and the program built by the old backend prints what the VM prints (<code>generic_old_fallback.ymm</code>: a <code>Holder[list[int]]([[1], [2, 3]])</code> and <code>println(h.size())</code> print <code>2</code>). Earlier builds handed the old backend a program whose generic classes had been renamed in place and died with <code>NameError: Undefined variable 'Rows_list_int'</code>.</p>
+<p>This program (file <code>generic_field_assign.ymm</code>) has a generic class with a method that makes a dict, a list field that is assigned a list the program still holds, and a method that returns the list field into a list literal:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(first: T): { let self.items: list[T] = [first] }
+      define function table() -&gt; dict[str, int]: { return {"n": length(self.items)} }
+      define function get() -&gt; list[T]: { return self.items }
+   #private:
+   #protected:
+}
+
+define function main() -&gt; None: {
+   let b := Box[int](1)
+   println(b.table())
+   let xs: list[int] = [4, 5]
+   b.items = xs
+   xs.append(6)
+   println(b.get(), xs)
+   let both := [b.get(), [7]]
+   both[0].append(9)
+   println(both, b.get())
+}
+</code></pre>
+<pre><code class="language-text">{"n" : 1}
+[4, 5, 6] [4, 5, 6]
+[[4, 5, 6, 9], [7]] [4, 5, 6, 9]
+</code></pre>
+<p>The VM prints these lines and so does the program built with <code>ymm -t</code>; <code>--strict-report</code> says <code>strict-native: yes</code>. <code>xs</code> and <code>b.items</code> are one list (the <code>6</code> shows in both), and so are <code>b.get()</code> and <code>both[0]</code>.</p>
+<p>A generic program that the native backend refuses used to run through <code>ymm -t</code> on the old backend. It does so only when the old backend gives what the VM gives. For <code>Holder[list[int]]</code>, whose constructor takes <code>items: list[T]</code> and stores it in a field, <code>--strict-report</code> says <code>strict-native: no: list-of-strings field initialised from a non-literal ...</code>, and <code>ymm -t</code> now stops, because the VM shares the list with the caller and the old backend would copy it (file <code>generic_old_fallback.ymm</code>):</p>
+<pre><code class="language-text">error[unsupported]: `ymm -t` cannot transpile this strict program: a list, dict or set that a name, an element, a field or a method holds is stored in a field (the VM shares it). The strict native backend refuses the program (list-of-strings field initialised from a non-literal (element sharing not probed)) and the old backend that would build it copies what the VM shares, so its output would differ; run it with `ymm generic_old_fallback.ymm`
+ --&gt; generic_old_fallback.ymm:4:92
+  |
+4 |       define function __construct__(items: list[T]) -&gt; object: { let self.items: list[T] = items }
+  |                                                                                            ^^^^^
+  = help: run it with `ymm generic_old_fallback.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile generic_old_fallback.ymm (1 unsupported construct)
+</code></pre>
+<p>The VM runs the program and prints <code>2</code>. Earlier builds built this program with the old backend; a program of this shape whose list is changed through the field later printed different numbers than the VM, which is the reason for the error (section 5.3.7). A refused generic program of another shape, which the old backend does build equal to the VM, still builds.</p>
 <p>Exercise 4-45. Write a strict generic function <code>last[T](const xs: list[T]) -&gt; T</code> and call it with a <code>list[str]</code> and a <code>list[float]</code>. Then add <code>+</code> to a generic body and read the error.</p>
 <p>Exercise 4-46. Write <code>class Pair[A, B]</code> with fields <code>first</code> and <code>second</code> and a method <code>swap()</code> that returns a <code>Pair[B, A]</code>. Does the checker accept it? What does the result type of <code>swap</code> say about the instance it makes?</p>
 <p>Exercise 4-47. Write <code>largest[T: int | float](const xs: list[T]) -&gt; T</code> and call it with a list of ints and a list of floats. Then call it with a <code>list[str]</code> and read the <code>S0047</code> message.</p>
@@ -2815,6 +2878,26 @@ define function main() -&gt; None: {
 
 error: could not compile bigint_for_int.ymm (1 error)
 </code></pre>
+<h3 id="4520-a-misspelt-module-function"><a class="header" href="#4520-a-misspelt-module-function">4.5.20 A misspelt module function</a></h3>
+<p>A module’s functions are capitalised (<code>Math.Sqrt</code>, <code>Math.Floor</code>). Writing the name the way other languages do is an easy slip. A strict file reports it before the program runs, as <code>S0020 no-such-member</code>, and the help line names the function you probably meant (file <code>module_typo.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+import Math
+
+define function main() -&gt; None: {
+   println(Math.sqrt(16.0))
+   println(Math.Sqrt(16.0))
+}
+</code></pre>
+<pre><code class="language-text">error[S0020 no-such-member]: the module 'Math' has no function 'sqrt'
+ --&gt; module_typo.ymm:5:17
+  |
+5 |    println(Math.sqrt(16.0))
+  |                 ^^^^ no such function
+  = help: did you mean 'Math.Sqrt'?
+
+error: could not compile module_typo.ymm (1 error)
+</code></pre>
+<p>The error is the same for the VM and for <code>ymm -t</code>, since it comes from the checker. When the module has no function with a similar name, the error has no help line (a call of <code>Math.Nope</code> in section 14.2.12). A function that <em>does</em> exist but has no strict signature yet is a different error, <code>S0027 no-signature</code>. Before December 2026 an unknown name was reported as <code>S0027</code> as well, so a misspelt <code>Math.sqrt</code> looked like a missing signature.</p>
 
                     </main>
 

@@ -2195,6 +2195,7 @@ struct Interpreter {
 	bool canOptimizeScope(const vector<Stmt *> &body);
 	bool isGlobalAllowed(Stmt *s);
 };
+std::string libraryFile(const std::string &module); // the liby-<module> file `import` would load, "" when there is none (interpreter.cpp)
 // ---------------- JIT ----------------
 
 // ------------ BYTECODE VM ------------

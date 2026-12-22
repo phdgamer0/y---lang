@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -342,6 +342,197 @@ true
 <li><strong>Let the work come to the data.</strong> <code>Task.map(items, f)</code> (section 17.2.5) cuts the list for you, and in a strict file <code>W0049</code> (section 17.15.6) tells you when a list is deeply copied.</li>
 </ul>
 <p>When nothing else uses a value after it is handed over, the copy is a move and costs nothing; you cannot tell the difference, and you do not have to care.</p>
+<h3 id="1746-objects-nested-containers-and-optionals-in-a-native-build"><a class="header" href="#1746-objects-nested-containers-and-optionals-in-a-native-build">17.4.6 Objects, nested containers and optionals in a native build</a></h3>
+<p>A native task takes and gives back the same values that the VM copies, in the four places of this section: the captures of <code>spawn&lt;&lt;...&gt;&gt;</code>, the arguments of <code>spawn f(x)</code> and <code>Thread.start</code>, the elements of a <code>Channel[T]</code> (<code>send</code>, <code>try_send</code>, a <code>select</code> send case, <code>recv</code>, <code>try_recv</code>) and the result of <code>join()</code>, and through <code>Mutex[T]</code> and <code>RwLock[T]</code> too. The kinds are the numbers, <code>bool</code> and <code>str</code> of before, and now also:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>kind</th><th>example</th></tr>
+</thead>
+<tbody>
+<tr><td>objects of your classes, error objects, `T</td><td>None` of a class</td></tr>
+<tr><td>lists of objects, nested lists</td><td><code>list[Item]</code>, <code>list[list[int]]</code></td></tr>
+<tr><td>dictionaries, sets, tuples</td><td><code>dict[str, list[int]]</code>, <code>set[int]</code>, <code>tuple[int, str]</code></td></tr>
+<tr><td>`T</td><td>None` of a number or a string</td></tr>
+</tbody>
+</table>
+</div>
+<p>The copy shares nothing with the original: an object or a list that is reached twice from the value is copied once, and a cycle stays a cycle. The rules of the table at the start of this section are the VM’s, and one program shows them (file <code>native_task_values.ymm</code>). A task changes its copy of a list of objects and of a nested list, and returns it; the parent’s data is not touched. Three tasks return a dictionary of lists, a tuple and an optional:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(const name: str, const qty: int) -&gt; object: {
+         let self.name: str = name
+         let self.qty: int = qty
+      }
+   #private:
+   #protected:
+}
+
+define function stock(const n: int) -&gt; dict[str, list[int]]: {
+   return {"low": [n, 2], "high": [n]}
+}
+
+define function twin(const n: int) -&gt; tuple[int, str]: {
+   return (n, "n" + string(n))
+}
+
+define function maybe(const n: int) -&gt; int | None: {
+   if n &gt; 0: { return n }
+   return None
+}
+
+define function main() -&gt; None: {
+   let items: list[Item] = [Item("bolt", 5), Item("nut", 9)]
+   let t := spawn&lt;&lt;items&gt;&gt;: {
+      items[0].qty = 100
+      return items
+   }
+   let const back := t.join()
+   println(back[0].qty, items[0].qty)
+   let a := spawn stock(2)
+   let b := spawn twin(7)
+   let c := spawn maybe(0)
+   let d := spawn maybe(4)
+   println(a.join(), b.join(), c.join(), d.join())
+   let grid: list[list[int]] = [[1, 2], [3]]
+   let g := spawn&lt;&lt;grid&gt;&gt;: {
+      grid[1].append(4)
+      return grid
+   }
+   println(g.join(), grid)
+}
+</code></pre>
+<pre><code class="language-text">100 5
+{"low" : [2, 2], "high" : [2]} (7, "n7") None 4
+[[1, 2], [3, 4]] [[1, 2], [3]]
+</code></pre>
+<p>The VM and the program built with <code>ymm -t -o tv native_task_values.ymm</code> print these three lines. The <code>100 5</code> shows that the object the parent holds still has quantity 5.</p>
+<p><strong><code>__copy__</code> and <code>__destruct__</code> in tasks.</strong> A class with a <code>__copy__</code> method has the method run once, in the sender, when its instance crosses (the table at the start of this section). A hook that returns nothing falls back to the plain field copy; <code>__clone__</code> never runs. The hook of the value itself is skipped when nothing else holds that value (a temporary is moved), and a variable counts as held. A <code>let const</code> value that holds an object with <code>__destruct__</code> or <code>__copy__</code> cannot be shared with <code>@const</code>: that is a <code>TransferError</code>, raised where the task is started. One program (file <code>native_task_hooks.ymm</code>) shows the three cases:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(const name: str) -&gt; object: { let self.name: str = name }
+      define function __copy__() -&gt; Item: {
+         println("copy", self.name)
+         return Item(self.name)
+      }
+   #private:
+   #protected:
+}
+
+define class Guard: {
+   #public:
+      define function __construct__() -&gt; object: { }
+      define function __destruct__() -&gt; None: { }
+   #private:
+   #protected:
+}
+
+define function main() -&gt; None: {
+   let jobs := Channel[Item](2)
+   let item := Item("first")
+   jobs.send(item)
+   let const got := jobs.recv()
+   println("received", got.name)
+   let t := spawn&lt;&lt;item&gt;&gt;: { return item.name }
+   println(t.join())
+   let const bad: list[Guard] = [Guard()]
+   try: {
+      let u := spawn&lt;&lt;@const bad&gt;&gt;: { return length(bad) }
+      println(u.join())
+   } catch TransferError do: { println("a Guard cannot be shared") }
+}
+</code></pre>
+<pre><code class="language-text">copy first
+received first
+copy first
+first
+a Guard cannot be shared
+</code></pre>
+<p><code>send</code> copied <code>item</code> (one <code>copy first</code>), the capture copied it again, and <code>recv</code> and <code>join</code> handed the copies over without a third run. The VM and the native build print the same five lines. A destructor runs once for every copy that dies, in whichever task drops it last. This program (file <code>native_task_destruct.ymm</code>) sends a <code>Lease</code> through a channel, and gets one back as a task result:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Lease: {
+   #public:
+      define function __construct__(const id: int) -&gt; object: { let self.id: int = id }
+      define function __destruct__() -&gt; None: { println("released", self.id) }
+   #private:
+   #protected:
+}
+
+define function make(const id: int) -&gt; Lease: {
+   return Lease(id)
+}
+
+define function main() -&gt; None: {
+   let jobs := Channel[Lease](1)
+   let t := spawn&lt;&lt;@jobs&gt;&gt;: {
+      let lease := jobs.recv()
+      println("task got", lease.id)
+   }
+   jobs.send(Lease(7))
+   t.join()
+   println("joined")
+   let r := spawn make(9)
+   let const back := r.join()
+   println("back", back.id)
+}
+</code></pre>
+<pre><code class="language-text">released 7
+task got 7
+released 7
+joined
+released 9
+back 9
+released 9
+released 9
+</code></pre>
+<p>The VM and the native build print the same eight lines. The first <code>released 7</code> is the original, which dies in <code>main</code> right after the <code>send</code>; the second is the copy, which dies in the task when <code>lease</code> goes out of scope. A finished task keeps its result until the program ends, on the VM and natively, so the last two lines are <code>back</code> and the result that the task still holds.</p>
+<p><strong>What is not native yet.</strong> A by-value capture of a <em>collection</em> that holds objects with <code>__copy__</code> is refused by the native backend (the VM binds such a container element by element, and the build does not model that). Sending or returning such a list is native. The build stops and says which capture it is (file <code>native_task_hook_list.ymm</code>, a <code>list[Item]</code> of the class above captured with <code>spawn&lt;&lt;items&gt;&gt;</code>):</p>
+<pre><code class="language-text">$ ymm -t native_task_hook_list.ymm
+error[unsupported]: `ymm -t` cannot transpile this strict program (the strict native backend refuses it: native task capture of 'items' (a collection that holds objects with __copy__)); run it with `ymm native_task_hook_list.ymm`
+ --&gt; native_task_hook_list.ymm:15:13
+  |
+15 |    let t := spawn&lt;&lt;items&gt;&gt;: { return length(items) }
+  |             ^^^^^
+  = help: run it with `ymm native_task_hook_list.ymm` (the VM supports every construct), or remove this construct
+
+error[unsupported]: `ymm -t` cannot transpile `__copy__` (the native backends do not run the binding hooks at every argument, loop variable and store yet)
+ --&gt; native_task_hook_list.ymm:5:23
+  |
+5 |       define function __copy__() -&gt; Item: {
+  |                       ^^^^^^^^
+  = help: run it with `ymm native_task_hook_list.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile native_task_hook_list.ymm (2 unsupported constructs)
+</code></pre>
+<p>The VM runs it (<code>copy bolt</code>, <code>copy nut</code>, <code>2</code>). Send the list through a channel, or give the task one object at a time. A class with <code>__copy__</code> that inherits or is inherited is refused too.</p>
+<p><strong><code>try_recv</code>.</strong> On an empty channel <code>try_recv()</code> raises <code>EmptyContainerError</code> and otherwise gives the element, for every kind above. A channel of <code>int | None</code> raises it too (tested on the VM). File <code>native_try_recv.ymm</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(const name: str) -&gt; object: { let self.name: str = name }
+   #private:
+   #protected:
+}
+
+define function main() -&gt; None: {
+   let jobs := Channel[Item](2)
+   try: { let const first := jobs.try_recv() println(first.name) } catch EmptyContainerError as e do: { println("empty:", e.message) }
+   jobs.send(Item("a"))
+   let const second := jobs.try_recv()
+   println(second.name)
+   let numbers := Channel[list[int]](1)
+   numbers.send([1, 2, 3])
+   let const got := numbers.try_recv()
+   println(got)
+}
+</code></pre>
+<pre><code class="language-text">empty: channel is empty
+a
+[1, 2, 3]
+</code></pre>
+<p>Both backends print these lines. Values of other kinds (a union of several numbers, <code>bigint</code>, <code>bytes</code>, vectors, library objects, closures, <code>FileStream</code>) are not part of this list; <code>ymm --strict-report -t</code> says for a given program whether the native backend takes it.</p>
 
                     </main>
 

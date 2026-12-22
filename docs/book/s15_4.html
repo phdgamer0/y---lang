@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -471,7 +471,7 @@ static __attribute__((hot)) void f_main_0() {
 <li>unions of fixed-width kinds such as <code>uint8 | uint16</code> or <code>int32 | float32</code>, with or without <code>None</code> (a value is stored in the first member that takes it, trying the integer kinds first, smallest to largest, and then the float kinds, whatever order you wrote them in; the VM and the native build do the same, so <code>let const a: float32 | uint8 = 3</code> holds a <code>uint8</code>, and <code>let const c: float32 | int8 = 2.0</code> holds a <code>float32</code>);</li>
 <li>a top-level initialiser that calls a function defined later raises <code>NameError</code> at start-up, as on the VM.</li>
 </ul>
-<p>Two things are still missing. Variables, parameters and fields of type <code>tuple[T, ...]</code>, and the type <code>class[T]</code> (section 4.5.14), are accepted by the checker but not by the native backend yet. With such a program <code>-t</code> still produces an executable through the older backend. <code>--strict-report</code> says why the strict backend was not used. Here is a strict program that imports a file and takes an alias:</p>
+<p>Two things are still missing. Variables, parameters and fields of type <code>tuple[T, ...]</code>, and the type <code>class[T]</code> (section 4.5.14), are accepted by the checker but not by the native backend yet. With such a program <code>-t</code> produces an executable through the older backend, as long as the older backend gives the output of the VM (see “A refused program that would print something else” below). <code>--strict-report</code> says why the strict backend was not used. Here is a strict program that imports a file and takes an alias:</p>
 <pre><code class="language-ymm">#mode=strict
 define function sq(const n: int) -&gt; int: { return n * n }
 let const K: int = 7
@@ -566,6 +566,20 @@ true true
 </code></pre>
 <p>The lines are: the plain literal (<code>false</code>), the literal converted (<code>true</code>), the variable converted (<code>true</code>), and the two ordering comparisons. The checker does not warn about <code>int64 === 0</code>; it is the easiest thing to trip over in a file that uses fixed-width types.</p>
 <p><strong>Exercise 15-21.</strong> Build the multiple-inheritance example of section 9.9.5 with <code>ymm --strict-report -t</code> and compare its output with the VM’s.</p>
+<p><strong>A refused program that would print something else.</strong> When the strict backend refuses a strict file, <code>ymm -t</code> builds it with the older backend, which works on the VM’s own value type. The older backend copies a container where the VM shares it, so for some programs it printed different numbers than the VM and gave no warning. Since December 2026 <code>ymm -t</code> decides from the program, not from the reason of the refusal: if a refused program has one of the shapes below, <code>ymm -t</code> stops with <code>error[unsupported]</code> and tells you to run the program with <code>ymm file.ymm</code>.</p>
+<ul>
+<li>A list, dictionary or set that holds lists, dictionaries or sets (or a list of objects) is copied by a <code>let</code>, a call, a return, an assignment or a closure, while the program changes an inner value in place (<code>a[i][j] = v</code>, <code>a[i].f = v</code>, <code>a[i].append(x)</code>).</li>
+<li>A list, dictionary or set that an object holds, or that a method hands out, is put into a list, set, tuple or dictionary literal, an element, a field, or chosen by <code>?:</code>, <code>and</code> or <code>or</code>.</li>
+<li>A list that a name holds is stored into a field.</li>
+<li>A function returns its own <code>const</code> container parameter.</li>
+</ul>
+<p>Chapter 5, section 5.3.7 has a program and its error text. The check is a syntactic one and errs on the safe side, so it can stop a program that would have been right. Every other refused program is built as before. In December 2026 the project’s own corpus had 52 strict programs that the strict backend refuses: <code>ymm -t</code> and the VM agreed on 47, five stopped with an error, and none differed (those numbers are from the report; this book did not run the corpus).</p>
+<p><strong>Where <code>ymm -t</code> and <code>ymm</code> can still differ.</strong> The two backends are meant to print the same text for the same program, and when they cannot, the build says so. These are the differences that remain, each described where it comes up:</p>
+<ul>
+<li>Tasks: <code>--deterministic=SEED</code> is a different interleaving natively, the order of lines can change with several workers, and a function that is both called and spawned and returns <code>@x</code> raises <code>OwnershipError</code> natively where the VM raises <code>TransferError</code> (Chapter 17, section 17.15.1).</li>
+<li>A method that writes to <code>self</code>, called through a const reference, raises at the call natively, before a line that the method prints ahead of the write (Chapter 4, section 4.8.2).</li>
+<li>A program that the strict backend refuses and the older backend would build wrongly does not build at all (above).</li>
+</ul>
 <h3 id="1548-converting-a-dynamic-program-ymm-strictify"><a class="header" href="#1548-converting-a-dynamic-program-ymm-strictify">15.4.8 Converting a dynamic program: <code>ymm strictify</code></a></h3>
 <p>A strict file is faster to build natively and has errors found before it runs (Chapter 4), but most programs start dynamic. <code>ymm strictify prog.ymm</code> reads a dynamic program and writes the same program as a <code>#mode=strict</code> file: the pragma, <code>-&gt; T</code> on every function, <code>name: T</code> on every parameter and a type on every <code>let</code>. Comments, layout and names are kept. The tool is a strict y– program itself (<code>tools/strictify/strictify.ymm</code>, about 1700 lines), which <code>ymm</code> finds and runs on the same <code>ymm</code>.</p>
 <p>This dynamic program has no types at all:</p>
@@ -1369,7 +1383,7 @@ list integer
 <p>A plain <code>list</code> says <code>list</code> and an <code>int</code> says <code>integer</code>, as before. Because the answer comes from the static type, a native container cannot reach <code>typeof</code> through a generic <code>T</code> or a <code>json</code> value (<code>S0069</code> and <code>S0064</code> stop that before the run).</p>
 <p>The VM is not faster with these types. It runs what it ran before. The gain is in the native build.</p>
 <h4 id="15497-speed"><a class="header" href="#15497-speed">15.4.9.7 Speed</a></h4>
-<p>These numbers are from the project’s report (<code>report.md</code>, “Native container types (D187)”), not from a run for this book. They were measured with <code>ymm -t</code> (native, <code>-O2</code>, g++), three runs, on a machine that was loaded, so read the ratios and not the digits.</p>
+<p>These numbers are from the project’s report (<code>report.md</code>, “Native container types”), not from a run for this book. They were measured with <code>ymm -t</code> (native, <code>-O2</code>, g++), three runs, on a machine that was loaded, so read the ratios and not the digits.</p>
 <div class="table-wrapper">
 <table>
 <thead>

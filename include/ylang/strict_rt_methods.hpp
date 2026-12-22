@@ -11,6 +11,12 @@
 #include <optional>
 
 namespace ys {
+// list.compact(): the None elements leave the list, in place
+template <class T> inline bool none_elem(const std::optional<T> &e) { return !e; }
+template <class T> inline bool none_elem(const T &) { return false; }
+template <class T> inline bool none_elem(const ys::Cp<T> &e) { return none_elem(*e); } // a cell of the list
+template <class L> inline void list_compact(L &v) { v.erase(std::remove_if(v.begin(), v.end(), [](const auto &e) { return none_elem(e); }), v.end()); }
+
 namespace sm {
 
 using SL = std::vector<ys::Cp<std::string>>; // list[str]
