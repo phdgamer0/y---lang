@@ -199,7 +199,11 @@ struct TaskHot {
 #if defined(_MSC_VER)
 #define YLANG_VM_TLS
 #else
+#if defined(__linux__) && (defined(__GNUC__) || defined(__clang__))
+#define YLANG_VM_TLS thread_local __attribute__((tls_model("initial-exec"))) // one %fs load, no __tls_get_addr in libylang_core.so (measured: +1.6% instructions with the general-dynamic model)
+#else
 #define YLANG_VM_TLS thread_local
+#endif
 #define YLANG_BRIDGE_MT 1
 #endif
 inline YLANG_VM_TLS TaskHot g_hot;

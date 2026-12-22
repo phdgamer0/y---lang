@@ -18,6 +18,7 @@
 #include "ylang/strict_types.hpp"
 #include <cerrno>
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <algorithm>
 #include <iostream>
@@ -834,10 +835,35 @@ V reflect_ref(const V &v) {
 	return mk(r);
 }
 V make_ref(V &target) { return mk(Value::Reference(vp(target), nullptr)); }
+// A built-in that only reads scalar arguments (or the type / length of a container) touches no interpreter state: it runs without the bridge lock, from a per-thread copy of the built-in's
+// function value (the environment is read once per thread, under the lock). Everything else (an object argument can run __display__ / __eq__, a callable argument is y-- code) takes the lock.
+static bool lock_free_builtin(const char *name, std::initializer_list<V> args) {
+	static const std::set<std::string> scalarOnly = {"int", "float", "string", "bool", "abs", "round", "chr", "ord", "divmod", "clamp", "__format__"};
+	static const std::set<std::string> structural = {"typeof", "length"};
+	bool sc = scalarOnly.count(name) != 0;
+	if (!sc && !structural.count(name)) return false;
+	for (const V &x : args) {
+		const Value &v = *vp(x);
+		if (v.type == ValueType::INSTANCE || v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION || v.type == ValueType::CLASS || v.type == ValueType::REFERENCE) return false;
+		if (sc && v.ref != nullptr && v.type != ValueType::STRING) return false;
+	}
+	return true;
+}
 V call_func(const char *name, std::initializer_list<V> args, int line, int col) {
-	YS_BRIDGE;
+	const bool free_ = bridge::g_on && lock_free_builtin(name, args);
+	bridge::Guard guard(!free_);
 	GUARD(line, col, {
-		Value f = boot().interp.env->get(name);
+		Value f;
+		if (free_) {
+			static thread_local std::map<std::string, Value> cache;
+			auto it = cache.find(name);
+			if (it == cache.end()) {
+				YS_BRIDGE;
+				it = cache.emplace(name, boot().interp.env->get(name)).first;
+			}
+			f = it->second;
+		} else
+			f = boot().interp.env->get(name);
 		std::vector<Value> a;
 		for (const V &x : args) a.push_back(*vp(x));
 		if (f.type == ValueType::NATIVE_FUNCTION) return mk(static_cast<NativeFunctionObject *>(f.ref.get())->func(a, line, col));
