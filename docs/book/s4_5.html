@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
+            window.path_to_searchindex_js = "searchindex-4c1b8687.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -436,6 +436,7 @@ None
 </code></pre>
 <p><code>let id: int | string = 7</code> accepts either type and nothing else. A float is rejected. The usual case is a value that may be missing: <code>int | None</code> means “an integer, or nothing”. It documents which variables can hold <code>None</code> and enforces the rule.</p>
 <p>A union is not locked to its first type. After <code>id = 7</code>, the assignment <code>id = "seven"</code> is fine, because both are allowed by the declaration. This is the difference between a union and a plain type: a plain type like <code>int()</code> pins the variable to one type, and a union lets it move between the listed ones.</p>
+<p>A value goes to the member it fits exactly, in whatever order the union is written: an <code>int</code> stored in <code>float | int</code> or <code>int | float</code> stays an <code>int</code>, and a <code>list[int]</code> passed to <code>list[float] | list[int]</code> is not converted to floats. Only when no member fits exactly does an <code>int</code> widen to a <code>float</code>. In strict mode a list, set or dict literal is checked against the member of its kind that it fits (<code>[1]</code> against <code>list[int] | list[str] | int</code> is the <code>list[int]</code>); a literal that fits none, and the empty literal <code>[]</code>, are checked against the last member of that kind.</p>
 <p>The members of a union have one fixed order, whatever order you write them in: <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code>, <code>bigint</code>, <code>None</code>, and then the collections. A message that lists the members always lists them in that order, and a value goes to the first member that fits it, so an <code>int</code> is never taken by a <code>float</code> member that you happened to write first:</p>
 <pre><code class="language-ymm">define function main(): {
    let v: string|float|int|None = 5

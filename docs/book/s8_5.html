@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
+            window.path_to_searchindex_js = "searchindex-4c1b8687.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -337,7 +337,7 @@ define function main(): {
 <pre><code class="language-text">&lt;1&gt; &lt;a&gt; &lt;None&gt;
 Type mismatch for 'v': expected int()|string()|None(), got float()
 </code></pre>
-<p>A union parameter may hold any one of the alternatives. Use a union when a function genuinely takes more than one kind of input. When you find yourself writing a long union and then testing the type inside the function, consider overloading instead (Section 8.8): one function for each kind of input is easier to read than one function with a chain of checks.</p>
+<p>A union parameter may hold any one of the alternatives. An argument goes to the alternative it fits exactly, so <code>1</code> passed to <code>float | int</code> stays an integer (Section 4.5.3). Use a union when a function genuinely takes more than one kind of input. When you find yourself writing a long union and then testing the type inside the function, consider overloading instead (Section 8.8): one function for each kind of input is easier to read than one function with a chain of checks.</p>
 <h3 id="856-references-in-specs"><a class="header" href="#856-references-in-specs">8.5.6 References in specs</a></h3>
 <p>A spec can say that a parameter is a reference or a constant. This is the long form of <code>@x</code> and <code>const x</code>, and it lets you mix: in the union below, an integer is passed by value and a list is passed by reference.</p>
 <pre><code class="language-ymm">define function grow(f: int()|@list()[int()]): {

@@ -32461,7 +32461,7 @@ define function main(): {
 Type mismatch for 'v': expected int()|string()|None(), got float()
 ```
 
-A union parameter may hold any one of the alternatives. Use a union when a function genuinely takes more than one kind of input. When you find yourself writing a long union and then testing the type inside the function, consider overloading instead (Section 8.8): one function for each kind of input is easier to read than one function with a chain of checks.
+A union parameter may hold any one of the alternatives. An argument goes to the alternative it fits exactly, so `1` passed to `float | int` stays an integer (Section 4.5.3). Use a union when a function genuinely takes more than one kind of input. When you find yourself writing a long union and then testing the type inside the function, consider overloading instead (Section 8.8): one function for each kind of input is easier to read than one function with a chain of checks.
 
 ### 8.5.6 References in specs
 
