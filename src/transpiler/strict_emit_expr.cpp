@@ -30,6 +30,12 @@ std::string Emitter::vecElemV(const Em &e, char want, int line, int col) { // th
 
 Em Emitter::ex(Expr *e, bool discard) {
 		if (!rawEm.empty()) if (auto rw = rawEm.find(e); rw != rawEm.end()) return rw->second;
+		if (e->type == ExprType::LIST || e->type == ExprType::TUPLE || e->type == ExprType::DICT || e->type == ExprType::METHOD_CALL) { // N9: a stored in-place result
+			bool store = e->type != ExprType::METHOD_CALL;
+			if (!store) { const std::string &mn = static_cast<MethodCallExpr *>(e)->method; store = mn == "append" || mn == "insert" || mn == "add" || mn == "push" || mn == "extend_one"; }
+			if (store) for (Expr *k : aliasKids(e)) aliasStore(k);
+		}
+		if (!aliasBusy.count(e) && (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL || e->type == ExprType::BINARY || e->type == ExprType::TUPLE || e->type == ExprType::LIST || e->type == ExprType::DICT || e->type == ExprType::FSTRING) && aliasConflict(e)) return aliasEmit(e, discard); // N9
 		if (e->sty && objKeyed(e->sty) && !soOk.count(e)) unsup("a set of objects or a dict keyed by objects used other than through a `let` literal, length, `is in`, a loop, an index or a print", e->line, e->col);
 		WCtx wsave = wctx; // D190: only the chain of variables, fields and elements of a write target is checked for the const bit, not what it calls or indexes with
 		if (wctx.on && e->type != ExprType::VAR && e->type != ExprType::GET && e->type != ExprType::INDEX) wctx.on = false;
@@ -534,6 +540,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					char last = q.size() > 2 ? q[q.size() - 2] : 0;
 					if (isalpha((unsigned char)last) && last != 's') unsup("format spec of an object with a type letter", p->line, p->col);
 					s += " _s += ys::as_s(ys::call_func(\"__format__\", {ys::V::of(" + fmtAny(v, p->line, p->col) + "), ys::V::of(" + sp.c + ")}, " + loc(p) + "));";
+					continue;
+				}
+				if (!getenv("YMM_NO_BI") && ((v.k == K::I && !v.big) || v.k == K::F || v.k == K::S || v.k == K::B)) { // N9: the VM's applyFormatSpec, no bridge
+					s += std::string(" _s += ys::bi_fmt_") + (v.k == K::I ? "i((ys::i64)(" : v.k == K::F ? "f((double)(" : v.k == K::S ? "s(std::string(" : "b((bool)(") + v.c + "), " + sp.c + ", " + loc(p) + ");";
 					continue;
 				}
 				s += " _s += ys::as_s(ys::call_func(\"__format__\", {" + vOf(v, p->line, p->col) + ", ys::V::of(" + sp.c + ")}, " + loc(p) + "));";

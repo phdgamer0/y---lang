@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -928,7 +928,7 @@ define function main() -&gt; None: {
 
 error: could not compile filestream_strict_bad.ymm (1 error)
 </code></pre>
-<p>The enum members have type <code>int</code>. This section did not build FileStream programs natively.</p>
+<p>The enum members have type <code>int</code>. Section 14.9.12 builds FileStream programs natively.</p>
 <p>The three types of this library are written as annotations: <code>file</code>, <code>Path</code> and <code>Permission</code>, alone or inside <code>list[...]</code>, in parameters, results, variables and fields:</p>
 <pre><code class="language-ymm">#mode=strict
 import FileStream
@@ -986,6 +986,67 @@ define function main(): {
 15
 </code></pre>
 <p>The file was still empty (size 0) after the first <code>write</code>, held <code>7</code> bytes after <code>flush()</code>, and <code>14</code> after the second write and <code>close()</code>.</p>
+<h3 id="14912-path-and-filestream-in-a-native-build"><a class="header" href="#14912-path-and-filestream-in-a-native-build">14.9.12 <code>Path</code> and <code>FileStream</code> in a native build</a></h3>
+<p>A strict file that uses <code>FileStream</code> builds natively with <code>ymm -t</code> since December 2026. <code>Path</code>, <code>Permission</code> and <code>file</code> work as variables, parameters, results, fields and list elements; a <code>file | None</code> from <code>safe_open</code> is tested with <code>is None</code>; <code>for line in f</code> reads the lines of a stream; <code>path / part</code> joins paths; and <code>===</code> compares two paths. This program (file <code>native_path_files.ymm</code>) keeps a log in a directory that is given as a <code>Path</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+import FileStream
+import Os
+
+define class Logbook: {
+   #public:
+      define function __construct__(dir: Path): {
+         let self.dir: Path = dir
+         let self.count := 0
+      }
+      define function add(const line: str) -&gt; None: {
+         let const f: file = FileStream.open(self.dir / "log.txt", FileStream.Direction.CREATE, FileStream.Direction.APPEND)
+         f.write(line + "\n")
+         f.close()
+         self.count += 1
+      }
+   #private:
+   #protected:
+}
+
+define function count_lines(p: Path) -&gt; int: {
+   let const f: file | None = FileStream.safe_open(p)
+   if f is None: { return -1 }
+   let n := 0
+   for line in f do: { n += 1 }
+   return n
+}
+
+define function main() -&gt; None: {
+   let const dir: Path = FileStream.Path("/tmp") / "ymm_native_logbook"
+   if Os.Exists(string(dir)): { Os.RmDir(string(dir), true) }
+   Os.MkDir(string(dir))
+   let book := Logbook(dir)
+   book.add("first")
+   book.add("second")
+   book.add("third")
+   println(book.count, count_lines(dir / "log.txt"), count_lines(dir / "none.txt"))
+   println(dir / "log.txt" === dir / "log.txt", dir === FileStream.Path("/tmp"))
+   Os.RmDir(string(dir), true)
+}
+</code></pre>
+<pre><code class="language-text">3 3 -1
+true false
+</code></pre>
+<p>The VM prints these two lines, <code>ymm --strict-report -t</code> says <code>strict-native: yes</code>, and the executable prints the same two lines.</p>
+<p>The native program does not copy the <code>Path</code> and <code>file</code> values into C++ types. They stay the VM’s own objects, held as one value, so that copying, sharing, printing, error messages and the closing of a stream when its last name goes away are the VM’s by construction. A call on them goes through the bridge into the VM, which takes one lock (Chapter 6, section 6.17, and Chapter 17, section 17.15.3). Since December 2026 such a program still keeps all its workers: in the project’s measurement two CPU-bound tasks next to an open file took 1.45 s on one worker and 0.72 s on two; this book did not repeat that measurement.</p>
+<p>Four shapes are not native yet. The strict backend refuses them and says so in <code>--strict-report</code>, and <code>ymm -t</code> then builds the program through the old backend, which printed what the VM printed in every probe of the project and in this one: a <code>dict[K, Path]</code>, a <code>tuple</code> or a <code>set</code> that holds paths; an in-place method or an element assignment on a <code>list[Path]</code> or <code>list[file]</code>; <code>map</code>, <code>contains</code> or <code>sorted</code> on such a list; a <code>Path</code> captured by a lambda. File <code>native_path_dict.ymm</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+import FileStream
+
+define function main() -&gt; None: {
+   let places: dict[str, Path] = {"tmp": FileStream.Path("/tmp"), "etc": FileStream.Path("/etc")}
+   places["var"] = FileStream.Path("/var")
+   println(places["var"] / "log", length(places))
+}
+</code></pre>
+<pre><code class="language-text">/var/log 3
+</code></pre>
+<p><code>ymm --strict-report -t</code> says <code>strict-native: no: variable type dict[str, Path] at 5:4</code>; the VM and the program built by the old backend print the same line. (If a refused program had a shape in which the old backend and the VM differ, <code>ymm -t</code> would stop with an error instead; Chapter 5, section 5.3.7.)</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-22. Write a program that creates a file, writes the numbers 1 to 10 one per line, reads them back with <code>read_lines</code>, converts them with <code>int</code>, and prints their sum.</p>
 <p>Exercise 14-23. Write <code>read_or_default(path, text)</code> that returns the file’s contents, or <code>text</code> when the file does not exist, using <code>safe_open</code>.</p>

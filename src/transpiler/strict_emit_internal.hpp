@@ -563,6 +563,8 @@ public:
 	bool usesLibs = false; // a library with a signature file is imported: its objects are the VM's, their __destruct__ runs through the VM
 	bool libImport(ImportStmt *im) {
 		if (!strictLibrary(im->libName)) return false;
+		static const std::set<std::string> direct = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi", "Process", "Itertools", "Collections"};
+		if (direct.count(im->libName)) unsup("a library with the name of the built-in module " + im->libName, im->line, im->col); // calls of these are emitted by name
 		usesLibs = true;
 		return true;
 	}
@@ -790,6 +792,19 @@ public:
 	// ---------------------------------------------------------------------------------------------- expressions
 	Expr *retLit = nullptr; // the list literal of the `return` being emitted (8M: a local dict in it dies with the call, so the list may own it)
 	std::map<Expr *, Em> rawEm; // synthetic argument expressions of a run-time `**dict` binding (bindCall): their C++ text is known already
+	// N9 (D206, strict_emit_alias.cpp): an in-place method returns the receiver itself in the VM; a node that holds two operands, the first of them the receiver, the second a change of it
+	struct AliasIn { int kind = 0; std::string key; };
+	std::map<Expr *, bool> aliasMemo;
+	std::set<Expr *> aliasBusy;
+	std::string aliasKey(Expr *x);
+	int aliasMutKind(MethodCallExpr *m);
+	AliasIn aliasOf(Expr *c);
+	void aliasMuts(Expr *c, std::vector<std::string> &out);
+	std::vector<Expr *> aliasKids(Expr *x);
+	bool aliasConflict(Expr *x);
+	bool aliasChangedAfter(const std::string &key, Expr *v);
+	void aliasStore(Expr *v);
+	Em aliasEmit(Expr *x, bool discard);
 	Em ex(Expr *e, bool discard = false);
 	Em ex0(Expr *e, bool discard);
 	Em compExpr(CompExpr *c);
@@ -892,6 +907,7 @@ public:
 	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 	Em methodCall(MethodCallExpr *m);
+	bool builtinListFn(CallExpr *c, Em &out); // N9: sorted / reversed / enumerate / zip of native lists
 	bool strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8: str methods as plain C++
 	bool setMethodNative(MethodCallExpr *m, const Em &recv, Em &out); // N8
 	bool dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8

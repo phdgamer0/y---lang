@@ -1,0 +1,5 @@
+#mode=strict
+import Csv
+define function main() -> None: {
+   println(Csv.Origin())
+}

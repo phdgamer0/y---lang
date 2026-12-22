@@ -827,7 +827,7 @@ list[T].take(int) -> list[T]
 list[T].drop(int) -> list[T]
 list[T].take_while(function[(T) -> bool]) -> list[T]
 list[T].drop_while(function[(T) -> bool]) -> list[T]
-list[T].compact() -> list[T]
+!list[T].compact() -> self
 !list[T].insert(int, T) -> self
 !list[T].remove(T) -> self
 !list[T].clear() -> self
@@ -1608,7 +1608,10 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 	auto it = moduleConstants().find(module);
 	return it == moduleConstants().end() ? none : it->second;
 }
-bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "Process" || module == "Json" || module == "Hash" || module == "Encoding" || module == "Csv" || module == "Itertools" || module == "Collections" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
+bool strictKnownModule(const std::string &module) {
+	if (!libraryFile(module).empty()) return strictLibrary(module) != nullptr; // an installed library wins over the built-in module
+	return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "Process" || module == "Json" || module == "Hash" || module == "Encoding" || module == "Csv" || module == "Itertools" || module == "Collections" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr;
+}
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
 bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "outstream" || name == "instream" || name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic" || name == "selecth"; }
 
@@ -1930,6 +1933,11 @@ TypeP strictLibField(const std::string &cls, const std::string &name, bool *read
 	return nullptr;
 }
 void strictAddLibConstants(const std::string &scope, const std::map<std::string, TypeP> &c) { libConstants()[scope] = c; }
+void strictDropModule(const std::string &module) {
+	auto &m = tables().byScope;
+	for (auto it = m.begin(); it != m.end();)
+		it = it->first == "@" + module || it->first.compare(0, module.size() + 2, "@" + module + ".") == 0 ? m.erase(it) : std::next(it);
+}
 void strictAddLibOpaque(const std::string &cls, const std::string &parent) {
 	libOpaque().insert(cls);
 	if (!parent.empty()) libParents()[cls] = parent;

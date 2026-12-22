@@ -1,3 +1,4 @@
+#include "ylang/conv_parse.hpp"
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -17,7 +18,7 @@
 
 
 // f"{value:spec}": [[fill]align][sign][#][0][width][,][.precision][type]
-static string applyFormatSpec(const Value &v, const string &spec, int l, int c) {
+string applyFormatSpec(const Value &v, const string &spec, int l, int c) { // not static: the strict native runtime calls it (N9)
 	auto bad = [&](const string &why) {
 		throw FormatError("Invalid format specifier '" + spec + "': " + why, l, c);
 	};
@@ -174,22 +175,17 @@ static string applyFormatSpec(const Value &v, const string &spec, int l, int c) 
 	return body;
 }
 
-// whole text must be one integer (surrounding blanks allowed): "12abc", "1.9" and "" are not
+// whole text must be one integer (surrounding blanks allowed): "12abc", "1.9" and "" are not (the rules: include/ylang/conv_parse.hpp, shared with the native runtime)
 static bool parseWholeInt(const std::string &text, Value &out) {
-	size_t b = text.find_first_not_of(" \t\n\r\v\f");
-	if (b == std::string::npos)
+	long long v;
+	std::string t;
+	bool neg = false;
+	int r = ycv::parse_int(text, v, &t, &neg);
+	if (r == 0)
 		return false;
-	size_t e = text.find_last_not_of(" \t\n\r\v\f") + 1;
-	std::string t = text.substr(b, e - b);
-	bool neg = t[0] == '-';
-	if (t[0] == '-' || t[0] == '+')
-		t.erase(0, 1);
-	if (t.empty() || t.find_first_not_of("0123456789") != std::string::npos)
-		return false;
-	try {
-		out = Value::Int(std::stoll((neg ? "-" : "") + t));
+	if (r == 1) {
+		out = Value::Int(v);
 		return true;
-	} catch (...) {
 	}
 	BigIntObject res(0), ten(10);
 	for (char ch : t)
@@ -199,18 +195,7 @@ static bool parseWholeInt(const std::string &text, Value &out) {
 	return true;
 }
 
-static bool parseWholeFloat(const std::string &text, double &out) {
-	size_t b = text.find_first_not_of(" \t\n\r\v\f");
-	if (b == std::string::npos)
-		return false;
-	size_t e = text.find_last_not_of(" \t\n\r\v\f") + 1;
-	std::string t = text.substr(b, e - b);
-	if (t.find_first_of("xXpP") != std::string::npos) // no hex floats
-		return false;
-	char *end = nullptr;
-	out = std::strtod(t.c_str(), &end);
-	return end == t.c_str() + t.size();
-}
+static bool parseWholeFloat(const std::string &text, double &out) { return ycv::parse_float(text, out); }
 
 // keyword arguments (`f(a = 1)`) reach natives as pair objects; built-ins take none
 static void rejectKeywordArgs(const char *fn, const vector<Value> &args, int l, int c) {
@@ -1024,10 +1009,14 @@ void Interpreter::registerBuiltins() {
 				for (uint8_t b : bytesOf(v))
 					add(Value::Int(b));
 				break;
-			case ValueType::LIST:
-				for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
+			case ValueType::LIST: {
+				auto *lo = static_cast<ListObject *>(v.ref.get());
+				if (lo->elements.empty() && args.size() == 1 && lo->elemSpec && lo->elemSpec->args.size() == 1 && lo->elemSpec->args[0]->base == ValueType::FLOAT && lo->elemSpec->args[0]->alts.empty())
+					return Value::Float(0.0); // N9: an empty list typed list[float] sums to a float (the checker says float)
+				for (const auto &e : lo->elements)
 					add(e);
 				break;
+			}
 			case ValueType::TUPLE:
 				for (const auto &e : static_cast<TupleObject *>(v.ref.get())->elements)
 					add(e);

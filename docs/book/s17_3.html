@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -241,7 +241,39 @@ task 2
 task 3
 </code></pre>
 <p>Task 2 failed first (it sleeps 0.1 seconds, against 0.2 and 0.3 for the others), and the list is still <code>task 1</code>, <code>task 2</code>, <code>task 3</code>. The order is the same on every run, which is why a test can compare the list as it is. This program runs without <code>--deterministic</code>: the times are real sleeps, and the order of the list does not depend on them.</p>
-<p>If the scope itself ends with an error, the tasks that are still running are cancelled first, and the scope’s own error is the one that propagates. The errors of those tasks are dropped in this version (section 17.12).</p>
+<p>If the scope itself ends with an error, the tasks that are still running are cancelled first. A task that had already failed by then is not lost: the scope’s own error comes first, then the errors of the failed tasks in spawn order, all in one <code>AggregateError</code>. The next program, a strict file, has both cases (file <code>native_aggregate.ymm</code>). The first block starts three tasks that fail and never joins them. The second starts a task that fails at once, waits a moment, and then fails itself:</p>
+<pre><code class="language-ymm">#mode=strict
+define function fail(const n: int, const delay: float) -&gt; None: {
+   sleep(delay)
+   throw ValueError, "task " + string(n)
+}
+
+define function main() -&gt; None: {
+   try: {
+      let _a := spawn fail(1, 0.3)
+      let _b := spawn fail(2, 0.1)
+      let _c := spawn fail(3, 0.2)
+   } catch AggregateError as e do: {
+      println(e.message)
+      for const x in e.errors do: { println(x.message) }
+   }
+   try: {
+      let _d := spawn fail(4, 0.0)
+      sleep(0.1)
+      throw KeyError, "the block failed too"
+   } catch AggregateError as e do: {
+      for const x in e.errors do: { println(x.message) }
+   }
+}
+</code></pre>
+<pre><code class="language-text">3 tasks failed: [ValueError: task 1] [ValueError: task 2] [ValueError: task 3]
+task 1
+task 2
+task 3
+the block failed too
+task 4
+</code></pre>
+<p>The VM and a native build (<code>ymm -t</code>, section 17.15) print these lines. <code>e.message</code> of an <code>AggregateError</code> counts the tasks and lists them in spawn order, and <code>e.errors</code> is a list of errors. A scope that ends by an error and has no failed task passes that error on unchanged. Natively this holds since December 2026; before that a native build raised the first failure only, and a program that read <code>e.errors</code> was refused.</p>
 <h3 id="1734-taskfailederror-and-joining-twice"><a class="header" href="#1734-taskfailederror-and-joining-twice">17.3.4 <code>TaskFailedError</code>, and joining twice</a></h3>
 <p>Some errors cannot cross a task boundary, because the error value carries something that cannot be moved (a closure with a captured reference, for instance). In that case the joiner receives a <code>TaskFailedError</code> that names the task and the error type.</p>
 <pre><code class="language-ymm">define class MyErr: inherits Error: {
@@ -260,6 +292,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">task 'task 1' failed with MyErr
 </code></pre>
+<p>The strict form of the same program (file <code>native_task_failed.ymm</code>, <code>#mode=strict</code>, a typed <code>f: function[() -&gt; int]</code> field) prints the same line on the VM and in a native build. The native check walks every field, list element, dictionary value and nested object of the error, so the closure does not have to sit in a direct field of the error object.</p>
 <p><code>join()</code> may be called more than once. Each call returns a copy of the result. Changing one copy does not change the other.</p>
 <pre><code class="language-ymm">define function make(): { return [1, 2, 3] }
 define function main(): {

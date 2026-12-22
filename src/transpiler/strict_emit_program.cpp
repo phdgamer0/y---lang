@@ -1213,7 +1213,7 @@ void Emitter::topStmt(Stmt *s) {
 			auto *im = static_cast<ImportStmt *>(s);
 			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi", "Process", "Json", "Hash", "Encoding", "Csv", "Itertools", "Collections"};
 			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
-			if (!ok.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
+			if (!libImport(im) && !ok.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::LET: {

@@ -17,6 +17,7 @@
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/strict_types.hpp"
+#include "ylang/conv_parse.hpp"
 #include <cerrno>
 #include <map>
 #include <set>
@@ -1492,6 +1493,41 @@ int run_main(const char *script, void (*body)()) {
 #endif
 		return runBody(body, room > ((size_t)2 << 20) ? room - ((size_t)1 << 20) : room / 2);
 	}
+}
+// ---- N9 (report D206): built-in conversions and formatting without the bridge. The VM's own functions run on plain values (no interpreter state, so no lock): the text
+// rules of int(str) / float(str) are include/ylang/conv_parse.hpp, the format specs and round are the VM's applyFormatSpec / roundHalfAway (stdlib/builtins.cpp, ext.cpp).
+} // namespace ys
+std::string applyFormatSpec(const Value &v, const std::string &spec, int l, int c);
+Value roundHalfAway(double v, long long digits, bool given, int l, int c);
+Value floorToInt(double q);
+namespace ys {
+I bi_int_str(const std::string &s, int line, int col) {
+	long long v;
+	int r = ycv::parse_int(s, v);
+	if (r == 1) return I{v, nullptr};
+	if (r == 0) raise("ValueError", "Invalid literal for int(): '" + s + "'", line, col);
+	return as_I(call_func("int", {V::of(s)}, line, col)); // beyond 64 bits: the VM builds the BigInt
+}
+double bi_float_str(const std::string &s, int line, int col) {
+	double d;
+	if (!ycv::parse_float(s, d)) raise("ValueError", "Could not convert string to float: '" + s + "'", line, col);
+	return d;
+}
+std::string bi_fmt_i(i64 n, const std::string &spec, int line, int col) { GUARD(line, col, return applyFormatSpec(Value::Int(n), spec, line, col);) }
+std::string bi_fmt_f(double d, const std::string &spec, int line, int col) { GUARD(line, col, return applyFormatSpec(Value::Float(d), spec, line, col);) }
+std::string bi_fmt_s(const std::string &s, const std::string &spec, int line, int col) { GUARD(line, col, return applyFormatSpec(Value::String(s), spec, line, col);) }
+std::string bi_fmt_b(bool b, const std::string &spec, int line, int col) { GUARD(line, col, return applyFormatSpec(Value::Bool(b), spec, line, col);) }
+I bi_round_i(double d, int line, int col) { // round(x): an int whatever the size
+	GUARD(line, col, Value r = roundHalfAway(d, 0, false, line, col); if (r.type == ValueType::INT) return I{r.iVal, nullptr}; return fromValue(r);)
+}
+I bi_floor(double d, int mode, const char *name, int line, int col) { // Math.Floor / Ceil / Trunc of a float (math.cpp, ext.cpp): an int, a BigInt beyond 64 bits
+	double v = mode == 0 ? std::floor(d) : mode == 1 ? std::ceil(d) : std::trunc(d);
+	if (!std::isfinite(v)) raise("ValueError", std::string("Math.") + name + "() needs a finite number", line, col);
+	if (std::fabs(v) < 9.2e18) return I{(i64)v, nullptr};
+	GUARD(line, col, return fromValue(floorToInt(v));)
+}
+double bi_round_f(double d, i64 digits, int line, int col) { // round(x, digits) with digits >= 0
+	GUARD(line, col, return roundHalfAway(d, digits, true, line, col).fVal;)
 }
 } // namespace ys
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -737,15 +737,15 @@ error[S0028 overload-resolution]: no signature of Math.Sqrt takes (str)
   = help: the signatures are:
   @Math.Sqrt(num) -&gt; float
 
-error[S0027 no-signature]: 'Math.Nope' has no strict signature yet
+error[S0020 no-such-member]: the module 'Math' has no function 'Nope'
  --&gt; math_strict_bad.ymm:7:23
   |
 7 |    println(a, b, Math.Nope(1))
-  |                       ^^^^ no signature
+  |                       ^^^^ no such function
 
 error: could not compile math_strict_bad.ymm (3 errors)
 </code></pre>
-<p>The checker reports all three mistakes of the second program before it runs anything. <code>ymm -t</code> builds the same program into a native executable; the module functions run the same code as the VM, so the output is identical.</p>
+<p>The checker reports all three mistakes of the second program before it runs anything. A name that the module does not have is <code>S0020 no-such-member</code>, and when a function with a similar name exists the error ends with a hint: <code>Math.sqrt</code> says <code>did you mean 'Math.Sqrt'?</code> (section 4.5.19). A function that exists but has no signature in a strict file is <code>S0027 no-signature</code>, and Chapter 14 names those where they come up. Before December 2026 a name that did not exist was reported as <code>S0027</code> too, which sent readers looking for a missing signature. <code>ymm -t</code> builds the same program into a native executable; the module functions run the same code as the VM, so the output is identical.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-1. Write <code>distance(x1, y1, x2, y2)</code> using <code>Math.Sqrt</code>. Test it with the points (0, 0) and (3, 4).</p>
 <p>Exercise 14-2. Use <code>Math.MapRange</code> to convert a temperature of 25.0 degrees Celsius to Fahrenheit, using the input range [0, 100] and the output range [32, 212].</p>

@@ -1,0 +1,14 @@
+#mode=strict
+~ N9: a result of an in-place change stored from a loop whose receiver is new in every pass (the loop variable) is fine on the VM and natively
+define function main() -> None: {
+   let table: dict[int, str] = {}
+   let const names: list[str] = ["A", "B", "C"]
+   for name in names do: { table[length(name) + length(table)] = name.lower() }
+   println(table, names)
+   let out: list[str] = []
+   for const i in 0..3 do: {
+      let s: str = "Q" + string(i)
+      out.append(s.lower())
+   }
+   println(out)
+}

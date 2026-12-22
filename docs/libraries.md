@@ -13,6 +13,10 @@ next to the library file. The checker looks where `import` looks for the library
 2. in the folder of the first one found, the first existing file of: `<Module>.json`, `<module>.json`,
    `<module>.ylib.json`, `ylib.json` (only when its `module` or `name` is this module).
 
+An installed library wins over the built-in module of the same name (`Json`, `Csv`, ...): `import Json` loads `liby-json.so` when
+one of these files exists, in the VM, the checker and native builds. The names the native backend emits directly (`Math`, `Time`,
+`Os`, `FileStream`, `Collections`, ...) are refused there with a reason, and the program is built on the old backend.
+
 No library file found, or no signature file next to it: `S0027 no-signature` with the reason as a help line.
 
 ### Format

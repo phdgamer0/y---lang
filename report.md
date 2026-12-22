@@ -3290,6 +3290,15 @@ Codes added: none (E0076, S0072, W0049 stay the last).
 
 ### Book places
 Strings chapter (methods change the receiver; they are plain native code now), lists chapter (list methods and callbacks work on a snapshot), dicts / sets chapters, the concurrency chapter (string work in tasks scales with workers), the native build / limits chapter (what still takes the VM bridge).
+## Native integration N9 (D206)
+
+1. **One expression that changes a variable twice.** The VM returns the receiver from an in-place method, so `println(s.upper(), s.lower())` shows `ab ab`; native copied at each step. New `strict_emit_alias.cpp` finds operands that hold such an alias (call arguments, tuple / list / dict literals, binary operators, f-string plain parts, chains) when a later operand changes the same place, and evaluates them in order into references. Single uses cost nothing. Shapes that cannot be done right are refused with a reason (`?:` / and / or holding the alias, run-time flag, string element receiver, an alias stored in a collection or field while the function changes the place again); `ymm -t` stops on them instead of falling back to the old backend. Fuzz: `scripts/n9_fuzz.py`.
+2. **Built-ins without the bridge.** `int(str)`, `float(str)`, f-string format specs, `round`, `Math.Floor/Ceil/Trunc`, `sorted`, `reversed`, `enumerate`, `zip` of int / float / str lists. Same text rules and error texts as the VM (shared code). `YMM_NO_BI=1` restores the bridge for A/B. Benchmark `tests/bench_native/n9_run.sh` (four tasks, 1 / 2 / 4 workers): 6.63 / 12.09 / 12.36 s before, 2.74 / 1.72 / 0.84 s after.
+3. **`sum` of an empty `list[float]`** is `0.0` on the VM when the element type is known; native `sum(list[float])` is a plain loop.
+4. **Not done:** methods on lists of tuples / lists / objects, and task 5 (own tools as native programs).
+
+Known, not fixed: single in-place string method on a string element (`xs[0].upper()`) differs from the VM for some methods; dict / tuple literals holding an in-place call on a const-inferred variable give a C++ error.
+
 ## Fixes 18 (D205)
 
 - **More than 255 items in one expression aborted the process.** `f(y, y, ...)` with 300 arguments, or a 300-element literal inside a call, ended in
@@ -3353,3 +3362,17 @@ Cycles are equal within noise (with function alignment forced, new is 0 to 3 % f
 **Left, ranked.** (1) lazy stack slots / an in-flight limit for spawned tasks (a burst of 55,000 unstarted tasks cannot be started under a 4 GB address-space cap, and the failure is `abort`, not an error); (2) pooled task records (cost per spawn); (3) `exit()` stopping the other workers; (4) re-homing VM objects so bytes / Path tasks can use all workers; (5) class fields of handle type (a hook could then reach a channel natively); (6) `bigint` and closures as task values.
 
 Book places: ch17 (what crosses a task boundary: bytes, unions, Path; memory of a server that spawns per request; `select` send and `__copy__`; `Task.each/map/fold` over lists of strings and objects), the "Differences from the VM" list in docs/concurrency.md.
+## Fixes 19 (D209)
+
+- **An installed library wins over the built-in module of the same name** (owner, 2026-12-23). `libraryFile(module)` (src/interpreter.cpp) is the one lookup of
+  `liby-<name>` for the VM and the strict checker. The interpreter drops a built-in module when a library file for it exists; the checker forgets the built-in
+  signatures (`strictDropModule`) and takes those of the library. Natively the names that the emitter calls directly (`Math`, `Time`, `Os`, ...) are refused with
+  a reason. Checked with the real y-lib-json. Test: tests/strict/libs/shadow (a library called `Csv`).
+- **`let n: int` assigned later** did not compile natively (`long long{}` is no C++ expression). Found by the book agent.
+- **`list.compact()`** had no in-place mark in the signature table: a const list was accepted, and a native program left the list unchanged where the VM changes
+  it. Now S0026 for a const list; natively it runs in place (`ys::list_compact`). Test: tests/strict/native/fx19_late_int_compact.
+- Known, not fixed: `spawn Lease(9)` (a class) is accepted by the checker and runs natively, the VM raises TypeError; the RangeError text of nested calls names an
+  empty item; `ymm -t` prints a second error about `__copy__` next to the real capture error.
+- **Checking a file with an endless loop took 9 seconds.** The compiler runs simple loops at compile time with a limit of 50 million turns; `while true do: { for i
+  in [1, 2] do: { break } }` used all of them, on every `ymm file` and `ymm -c`. A literal `while true` / `do ... while true` without a `break` of its own is no
+  longer tried. It was also the reason why `bugfix3_front_lints` timed out on a loaded machine. Test: tests/fx19_endless_loop_check.

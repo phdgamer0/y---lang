@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let s: str = "aB"
+   println((s.upper() if length(s) > 0 else "q") + s.lower())
+}

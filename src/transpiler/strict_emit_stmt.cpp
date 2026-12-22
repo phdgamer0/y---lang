@@ -338,7 +338,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
 			if (modId.count(im->libName)) { out += I + fileImport(im, true) + "\n"; return; }
-			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi", "Process", "Json", "Hash", "Encoding", "Csv", "Itertools", "Collections"}.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
+			if (!libImport(im) && !std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi", "Process", "Json", "Hash", "Encoding", "Csv", "Itertools", "Collections"}.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::FUNC:
@@ -673,6 +673,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;
+		if (a->op == TokenType::ASSIGN && (tg->type == ExprType::INDEX || tg->type == ExprType::GET)) aliasStore(a->value); // N9
 		if (tg->type == ExprType::INDEX && (twinCallOf(static_cast<IndexExpr *>(tg)->base, false) || cellShape(static_cast<IndexExpr *>(tg)->base)) && static_cast<IndexExpr *>(tg)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(tg)->index->type != ExprType::SLICE) { // generics v5 (5a): `first(xs)[0] = 5` stores into the element the call hands back
 			auto *ix = static_cast<IndexExpr *>(tg);
 			Expr *tc = ix->base;
