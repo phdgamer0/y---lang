@@ -24,10 +24,10 @@ static bool isSharedMutable(const Value &e) {
 std::function<bool(const Value &, std::string &)> instanceTextHook;
 std::function<bool(const Value &, std::string &)> instanceInspectHook;
 TaskCtx *taskCtxInit() { return g_taskCtx = new TaskCtx; }
-bool g_cloneDunders = false;
-bool g_shareInstances = false;
+YLANG_VM_TLS bool g_cloneDunders = false;
+YLANG_VM_TLS bool g_shareInstances = false;
 bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
-bool g_transferCopy = false;
+YLANG_VM_TLS bool g_transferCopy = false;
 bool (*transferHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());

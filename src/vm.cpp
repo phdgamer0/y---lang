@@ -981,7 +981,7 @@ void VM::run(Chunk &chunk) {
 			DISPATCH();
 #else
 		loop_start:
-			if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
+			if (g_hot.gcAllocCount > 50000 && !g_vmGcOff && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
 			}
 			currentChunk = frame->function ? frame->function->chunk : &chunk;
@@ -1815,7 +1815,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_CALL) : {
 					YLANG_BACKEDGE_TICK(); // a call counts too: a recursion without a loop must not starve the other tasks
-					if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
+					if (g_hot.gcAllocCount > 50000 && !g_vmGcOff && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 						gc_collect();
 					}
 					{
@@ -3699,7 +3699,7 @@ void VM::run(Chunk &chunk) {
 						uint16_t offset = (hi << 8) | lo;
 						ip -= offset;
 						YLANG_BACKEDGE_TICK();
-						if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
+						if (g_hot.gcAllocCount > 50000 && !g_vmGcOff && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 							gc_collect();
 						}
 					}
@@ -5810,7 +5810,7 @@ void VM::run(Chunk &chunk) {
 						ip += 3;
 						ip -= offset;
 						YLANG_BACKEDGE_TICK();
-						if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
+						if (g_hot.gcAllocCount > 50000 && !g_vmGcOff && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 							gc_collect();
 						}
 					}

@@ -32,6 +32,8 @@ std::string Error::type() const { std::string s = *static_cast<std::string *>(p.
 Error clone_error(const Error &e) { Error r; r.p = mksp<std::string>(*static_cast<std::string *>(e.p.get())); return r; }
 int run_main(const char *, void (*body)()) { body(); return 0; }
 void frame_slow() {}
+void sweep_ended_workers() {}
+namespace bridge { bool g_on = false; void enable() {} int Release::unlock_all() { return 0; } void Release::relock(int) {} } // (the VM bridge lock, src/strict_rt.cpp)
 } // namespace ys
 
 ConcNativeHooks g_concNative{nullptr, nullptr}; // (the VM's library hook, src/conc.cpp)

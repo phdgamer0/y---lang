@@ -285,3 +285,34 @@ D185 left `spawn_only` (100,000 tiny tasks) at 0.76x on 12 workers against 1, `p
 * **Two long tasks (found after 1.4.1).** With exactly two CPU-bound tasks that never block, the pool never started: the tick (`tick_slow`) found the unstarted second task old enough and set `flip_wanted`, but the loop then *picked* that task first and only afterwards tested "is an unstarted task waiting" (the front was the started one), so both ran on worker 0 (0.91 s on 1, 2 and 4 workers; eight tasks were fine because the front stayed unstarted). Now the tick also sets `flip_now` and the loop starts the pool before `pick()`: the second task is still unstarted, the pool exists, an idle worker takes it. `bench/two_tasks` (two tasks of 0.22 s): 1 worker 0.449 s, 2 / 4 / 12 workers 0.24 / 0.25 / 0.26 s (before: 0.458 s for every count); `spawn_only` unchanged (0.255 s at 1 and 12 workers, 1.0x). Test: native_rt `mt_two_long`.
 * **A huge `--task-budget`** stopped the tick that starts the pool (budget 2,000,000,000: no tick in a run of a few seconds, so no pool: the slowdown the book agent measured). While the pool is off the budget is capped at 100,000 loop turns (about 0.2 ms of work); after the pool starts the configured budget applies. With the cap, budget 2e9: 0.435 / 0.231 / 0.234 s for 1 / 2 / 3 workers.
 
+
+## 17. Native integration N2 (D197): the bridge on several workers
+
+**Inventory** (`ymm --emit-cpp` over tests/strict/native 1088 programs, the strict_examples native-yes rows 2547, tests/concurrency/native + ch17 49; the old gate looked at `ys::` names in the emitted C++; a program counts once per trigger it contains, whether or not it spawns tasks):
+
+| trigger (old gate) | tests/strict/native | strict_examples | now |
+|---|---|---|---|
+| `V` (any bridge use; `V::of` 251/420 programs, `V::str` 78 in the corpus) | 251 | 451 | lifted: `mt-bridge`, bridge lock |
+| `call_func` (typeof 198, `__format__` 88, int, input, sum, length, max, min, list, range ...) | 202 | 259 | lifted (lock) |
+| `Memo` (object copies) | 495 | 365 | lifted: pure native |
+| `Dict` / `Set` | 287 / 112 | 179 / 53 | lifted: pure native templates |
+| `IOwn` / `I` / `Num` / `big_*` (bigints) | 123 / 62 / 121 / 48 | 64 / 46 / 34 / 8 | lifted: private values, no lock |
+| `ErrObj` | 48 | 43 | lifted: pure native |
+| `DReg` + `run_exit_destructors` (classes with `__destruct__`) | 47 | 48 | lifted: per worker registries |
+| `exit_program` | 8 | 45 | KEPT (`mt-unsafe`): see below |
+| `call_mod` (Math 105, Os 101, Process 23, FileStream 21, Random 16, Time 16, Regex 12, System 12, Events 10, Itertools 7, Encoding 6, Hash 5, Collections 4, Serial 3, Json 2, Csv 2 programs) | 27 | 88 | lifted (lock) |
+| `call_method` (library objects) / `Vec` / `Bytes` / `tl_new` | 31 / 9 / 6 / 3 | 40 / 23 / 1 / 15 | lifted (lock) |
+| `CReg`, `gc_poll`, `gc_tick` | 4 | 4 | lifted: per worker |
+
+Every stdlib module in the `call_mod` row is reached through the bridge (no typed native twin that avoids it); the typed natives (strings, lists, math operators, Atomic...) never used it.
+
+**Mechanism.**
+* VM per-task state is per OS thread: `g_hot`, `g_taskCtx`, `g_cloneDunders`, `g_transferCopy`, `g_shareInstances` are `thread_local` (`YLANG_VM_TLS`, not MSVC), so every VM heap object is linked into the collector list of the thread that makes it, and a value never crosses workers (transfer rules). `g_envShape` is a relaxed atomic counter (fetch_add once `g_vmMt`), `g_classEpoch` an atomic. The VM's cycle collector is off while a native program runs several threads (`g_vmGcOff`: it marks from one thread's roots): cyclic VM garbage of a multi-worker program is not collected. ABI version 3 (libraries must be rebuilt).
+* One bridge lock (`ys::bridge`, `YS_BRIDGE` in `src/strict_rt.cpp`) is taken by every entry that can run interpreter or library code (call_method / call_func / call_mod / module_ns / construct_instance / binop / vm_* / enforce_spec / vec_* / tl_* / bytes_* / `V::str` / `as_s` of heap values) and by freeing or copying a heap `V`. Recursive per thread. `bridge::Release` gives it back around the library wait hook (`native_wait_fd`) and around a callback into y-- code (`V::native`), so a task parked in `Socket.accept()` holds nothing and y-- tasks run on all workers. `bridge::g_on` is set by `run_main` when workers != 1 or the program has `Thread.start`; before that each guard is one bool test.
+* Emitted flags: `mt-bridge` (reaches the VM: lock needed; on MSVC this keeps one worker since the VM state stays global there) and `mt-unsafe` (only `exit()`).
+* Destructor / cycle registries are per worker (`RegSet`, mutex per set), sequence numbers `(counter << 8 | worker)`, finished workers' survivors are swept by the root after the join (`sweep_ended_workers`).
+* Bigints take no lock: they are private values on thread-local VM state and `EvaluateConstBinary` on integers reads no shared state (the D183 mutex is gone).
+
+**Kept.** `exit()` keeps a program on one worker: it must run the destructors of objects held by other running workers, and cannot stop them.
+
+**Not done (ranked).** per-object RwLock and join off the scheduler lock (step 4); a bridge-free fast path for pure `call_func` (typeof, `__format__`, sum...) which would stop their serialisation; bench tables 1/2/4/12 before/after; TSan/ASan stress over the new tests (the VM inside libylang_core.so is not instrumented, so TSan sees only strict_rt.cpp and the headers); non-socket library callbacks (Regex.replace_with) untested.
