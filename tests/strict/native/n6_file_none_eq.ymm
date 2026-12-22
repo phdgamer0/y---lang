@@ -1,0 +1,7 @@
+#mode=strict
+import safe_open from FileStream
+define function main() -> None: {
+   let const F: file | None = safe_open("/nonexistent/x.txt")
+   if F === None: { println("none") } else: { println("some") }
+   if F is None: { println("none2") } else: { println("some2") }
+}

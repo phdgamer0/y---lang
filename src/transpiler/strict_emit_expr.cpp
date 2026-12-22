@@ -2225,6 +2225,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				Em R2 = R;
 				return Em{seq(L.c, "ys::V", vOf(R2, line, col), "ys::V", [&](std::string a, std::string c) { return std::string(neq ? "(!ys::as_b(" : "(ys::as_b(") + "ys::obj_op(\"__identical__\", " + a + ", " + c + ", " + where + ")))"; }), K::B};
 			}
+			if ((L.k == K::RG && R.k == K::NL) || (L.k == K::NL && R.k == K::RG)) { // N6: a VM-held value (`file | None`, ...) against None: the value may be None at run time
+				const Em &v = L.k == K::RG ? L : R;
+				return Em{"\001 ys::V t_ = " + v.c + "; " + dropOf(L.k == K::RG ? R : L) + "; " + (neq ? "(!" : "(") + "ys::V::is_none(t_)); })", K::B};
+			}
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
 			return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
 		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
