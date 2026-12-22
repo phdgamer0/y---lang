@@ -3324,3 +3324,6 @@ Known, not fixed: single in-place string method on a string element (`xs[0].uppe
   it. Now S0026 for a const list; natively it runs in place (`ys::list_compact`). Test: tests/strict/native/fx19_late_int_compact.
 - Known, not fixed: `spawn Lease(9)` (a class) is accepted by the checker and runs natively, the VM raises TypeError; the RangeError text of nested calls names an
   empty item; `ymm -t` prints a second error about `__copy__` next to the real capture error.
+- **Checking a file with an endless loop took 9 seconds.** The compiler runs simple loops at compile time with a limit of 50 million turns; `while true do: { for i
+  in [1, 2] do: { break } }` used all of them, on every `ymm file` and `ymm -c`. A literal `while true` / `do ... while true` without a `break` of its own is no
+  longer tried. It was also the reason why `bugfix3_front_lints` timed out on a loaded machine. Test: tests/fx19_endless_loop_check.

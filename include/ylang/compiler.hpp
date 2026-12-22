@@ -8,6 +8,7 @@ struct ByteCodeCompiler {
 
 	// ByteCodeCompiler logic
 	bool isCTLE = false;
+	void giveUpOnEndlessLoop(Expr *cond);
 	bool tryEvaluateCompileTimeLoop(Stmt *s);
 	Chunk *chunk;
 	vector<LoopContext> loopStack;
