@@ -62,12 +62,13 @@ define class Child: {
          while Process.stream_open(self.handle, 2) do: { err += Process.read(self.handle, 2, true) }
          return (out, err, status)
       }
-      ~ closes the pipes and forgets the handle. A child that still runs is killed (SIGKILL; TerminateProcess on Windows) and reaped, so no orphan is left (D188; no destructor does
-      ~ this, because the native backend takes no __destruct__ in a module: call close(), or the child lives until the program ends). Grandchildren it started are not touched.
-      define function close() -> None: {
+      ~ closes the pipes and forgets the handle. A child that still runs gets SIGTERM, then `grace` seconds (0 = SIGKILL at once) to end, then SIGKILL; it is reaped, so no orphan is left and
+      ~ close() always returns (D192; Windows has no TERM: the pipes are closed, the grace passes, TerminateProcess). No destructor does this, because the native backend takes no __destruct__
+      ~ in a module: call close(), or the child lives until the program ends. Grandchildren it started are not touched.
+      define function close(const grace: float = 0.5) -> None: {
          if not self.freed: {
             self.freed = true
-            Process.free(self.handle)
+            Process.free(self.handle, grace)
          }
       }
    #protected:

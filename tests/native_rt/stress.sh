@@ -65,7 +65,9 @@ for n in $names; do
 	fails=0
 	for r in $(seq 1 "$rounds"); do
 		for w in 2 3 4 8 $nw; do
-			res="$(cd "$out" && YMM_WORKERS=$w timeout 120 "./p_$n" </dev/null 2>&1; echo "rc=$?")"
+			# every other run forces the lazy pool to start at once (steal age 0, no minimum service time): the small programs would end before the pool ever started (Concurrency 1.4.1)
+			if [ $(( (r + w) % 2 )) = 0 ]; then early="YS_STEAL_US=0 YS_STEAL_MIN_US=0"; else early="X=1"; fi
+			res="$(cd "$out" && env $early YMM_WORKERS=$w timeout 120 "./p_$n" </dev/null 2>&1; echo "rc=$?")"
 			rc="$(printf '%s\n' "$res" | tail -1)"
 			if printf '%s\n' "$res" | grep -q "ThreadSanitizer\|AddressSanitizer\|runtime error:"; then echo "SANITIZER $n (workers $w)"; printf '%s\n' "$res" | grep -m3 "WARNING\|ERROR\|runtime error"; fails=1; break 2; fi
 			[ "$rc" = "rc=124" ] && { echo "HANG $n (workers $w)"; fails=1; break 2; }

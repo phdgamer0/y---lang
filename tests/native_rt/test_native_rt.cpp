@@ -587,6 +587,55 @@ static void t_mt_many() { // many tasks that block and wake across workers
 	CHECK(woke == 2000);
 }
 
+static void t_mt_lazy_tiny() { // 1.4.1: a program of tiny tasks never starts the pool: the scheduler lock stays off, one worker did everything
+	ys::set_workers(kW);
+	std::atomic<int> seen_w{0};
+	std::atomic<long> total{0};
+	bool locks_on = true;
+	ys::run([&] {
+		std::vector<ys::Handle> hs;
+		for (int i = 0; i < 30000; i++) hs.push_back(ys::spawn([&, i] { total += i; if (ys::current_worker() != 0) seen_w++; }));
+		for (auto &h : hs) h.join();
+		locks_on = ys::g_mt;
+	});
+	CHECK(total == 30000L * 29999 / 2);
+	CHECK(seen_w == 0);
+	CHECK(!locks_on);
+}
+static void t_mt_lazy_flip() { // 1.4.1: the pool starts while tasks are parked inside scheduler-lock scopes (channel, wait list, mutex-like waits) that took no lock: they resume, finish and release correctly
+	ys::set_workers(kW);
+	ys::Channel<int> c(2);
+	ys::WaitList wl;
+	std::atomic<int> woke{0}, started_mt{0};
+	std::atomic<long> sum{0}, cpu{0};
+	bool before = true, after = false;
+	ys::run([&] {
+		before = ys::g_mt;
+		std::vector<ys::Handle> hs;
+		for (int i = 0; i < 6; i++) hs.push_back(ys::spawn([&] { ys::block_on(wl); woke++; }));
+		for (int i = 0; i < 3; i++) hs.push_back(ys::spawn([&] { for (int k = 0; k < 100; k++) sum += c.recv(); }));
+		ys::sleep_ns(1000000); // everyone parks while the lock is still off
+		for (int i = 0; i < 16; i++) // CPU-bound tasks: the first one to end shows they outlast a hand-off, the pool starts while two are queued
+			hs.push_back(ys::spawn([&] {
+				long s = 0;
+				for (long k = 0; k < 20000000; k++) { s += k & 3; ys::task_tick(); }
+				cpu += s;
+				if (ys::g_mt) started_mt++;
+			}));
+		ys::sleep_ns(150000000); // the unstarted tasks are a steal age old at a preemption turn: the pool starts while the blockers stay parked
+		after = ys::g_mt;
+		for (int i = 0; i < 300; i++) c.send(i % 10);
+		while (woke < 6) { ys::wake_all(wl); ys::sleep_ns(1000000); }
+		for (auto &h : hs) h.join();
+	});
+	CHECK(before == false);
+	CHECK(after == true);
+	CHECK(sum == 1350);
+	CHECK(woke == 6);
+	CHECK(cpu == 16L * 30000000);
+	CHECK(started_mt >= 1);
+}
+
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {
@@ -597,7 +646,7 @@ int main(int argc, char **argv) {
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
 		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_thread", t_mt_thread}, {"mt_timers", t_mt_timers},
-		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many},
+		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many}, {"mt_lazy_tiny", t_mt_lazy_tiny}, {"mt_lazy_flip", t_mt_lazy_flip},
 	};
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s NAME | list\n", argv[0]);

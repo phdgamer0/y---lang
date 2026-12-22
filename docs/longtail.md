@@ -1656,8 +1656,17 @@ Done (branch `conc/v14`, D185): per-object locks (`Channel` lock, lock-free unco
 parallel native `Task.each/map/fold` for lambdas that capture scalars (and a fix of the fold split), OS threads for native `Thread.start`, `ThreadAffinityError` (VM), the `ffi` run flag. Details: `docs/concurrency-workers.md` sections 12 to 14, user text in `docs/concurrency.md` and `docs/ffi.md`.
 
 Open:
-* **`spawn_only` is 0.5x to 0.8x on 12 workers against 1 worker** (100,000 tiny tasks): every thread-safe operation costs (atomic handle counts, libstdc++'s atomic `shared_ptr` once a second thread exists, the scheduler lock around spawn / finish / pick), about 0.3 us per task, and the tiny tasks are not worth stealing. A per-worker run queue lock (the scheduler lock is still taken by spawn, task end and every scheduling decision) and a "one worker until the first useful steal" mode are the way to close it.
+* **(1.4.1, D192: solved by a lazy pool, `docs/concurrency-workers.md` section 15: 0.97x.) `spawn_only` was 0.5x to 0.8x on 12 workers against 1 worker** (100,000 tiny tasks): every thread-safe operation costs (atomic handle counts, libstdc++'s atomic `shared_ptr` once a second thread exists, the scheduler lock around spawn / finish / pick), about 0.3 us per task, and the tiny tasks are not worth stealing. A per-worker run queue lock (the scheduler lock is still taken by spawn, task end and every scheduling decision) and a "one worker until the first useful steal" mode are the way to close it.
 * **`RwLock` and `join` keep the scheduler lock** (their state is read by the deadlock search and the cancel logic under it); a per-object `RwLock` would need those readers to take the object's lock too.
 * **VM threads**: `Thread.start` in the VM is a task, so the VM cannot show two threads at once; `ThreadAffinityError` is decided from the task's thread identity there.
 * **Nested `extern` in the native backend** (a block inside a function) is refused, so natively no FFI handle can be opened inside a thread; when it is supported the thread identity of a native task is its OS thread (`Sched::solo`).
 * **Pool tasks of a thread's children**: the tasks a `Thread.start` thread spawns stay on the thread (they are not stolen); a thread that wants parallel chunks has to start threads.
+
+## Concurrency 1.4.1
+
+Done (D192): the pool and the scheduler lock start only when tasks outlast a hand-off (section 15); `child.close(grace)`.
+Open:
+* **A per-worker run-queue lock** (the ruling asked for one) is not built: with the lazy pool nothing measures a gain (spawn, task end and scheduling take no lock in a program of tiny tasks, and one lock hold per task is under 1 % of a task that outlasts a hand-off). It would touch `steal`, `kick_idle`, `nudge`, the deadlock search and `all_quiet`.
+* **Two workers, tasks that never tick** (`Task.map` over 2 chunks): the pool starts when the first chunk ends, so 2 workers give 1.0x (D185 had 1.28x). An asynchronous start would need a safe point inside worker 0's running task.
+* **`mutex_heavy`** (one hot mutex) stays below 1 worker (0.26x), by ruling.
+

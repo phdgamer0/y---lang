@@ -1,7 +1,9 @@
 #mode=strict
 import Process
+import Time
 
-~ close() on a running child kills it and reaps it: `kill -0 pid` fails afterwards (a zombie would still answer it)
+~ D192: close() sends SIGTERM, waits `grace` seconds (default 0.5, 0 = kill at once), then SIGKILL; it always reaps and returns.
+~ close() on a running child ends it and reaps it: `kill -0 pid` fails afterwards (a zombie would still answer it)
 define function gone(const pid: int) -> bool: {
    let _po, _pe, st = Process.run(["kill", "-0", string(pid)])
    return st !== 0
@@ -28,4 +30,33 @@ define function main() -> None: {
    println(u.read_line())
    u.close()
    println(gone(up))
+
+   ~ a child that traps TERM and exits cleanly: its trap runs (marker file), close() is quick
+   let const marker := "/tmp/ymm_close_term_"
+   let a := Process.start(["sh", "-c", "trap 'echo trapped > " + marker + "$$; exit 0' TERM; echo ready; while :; do sleep 0.02; done"])
+   let ap := a.pid()
+   println(a.read_line())
+   let const t0 := Time.Now()
+   a.close()
+   let const dt := Time.Now() - t0
+   let seen, _se, _ss = Process.run(["cat", marker + string(ap)])
+   Process.run(["rm", "-f", marker + string(ap)])
+   println(gone(ap), seen.strip(), dt < 0.4)
+
+   ~ a child that ignores TERM: close() waits the grace, then kills
+   let b := Process.start(["sh", "-c", "trap '' TERM; echo ready; while :; do sleep 0.02; done"])
+   let bp := b.pid()
+   println(b.read_line())
+   let const t1 := Time.Now()
+   b.close(0.3)
+   let const d1 := Time.Now() - t1
+   println(gone(bp), d1 >= 0.25, d1 < 3.0)
+
+   ~ grace 0: SIGKILL at once, no wait even for a child that ignores TERM
+   let c := Process.start(["sh", "-c", "trap '' TERM; echo ready; while :; do sleep 0.02; done"])
+   let cp := c.pid()
+   println(c.read_line())
+   let const t2 := Time.Now()
+   c.close(0.0)
+   println(gone(cp), Time.Now() - t2 < 0.2)
 }
