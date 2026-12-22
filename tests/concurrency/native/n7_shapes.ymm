@@ -1,0 +1,62 @@
+#mode=strict
+define class Animal: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name: str = name }
+      define function speak() -> str: { return "..." }
+   #protected:
+   #private:
+}
+define class Dog: inherits Animal: {
+   #public:
+      define function __construct__(name: str, tricks: int) -> object: { super().__construct__(name) let self.tricks: int = tricks }
+      define function speak() -> str: { return f"woof {self.tricks}" }
+   #protected:
+   #private:
+}
+define class Node: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v let self.next: Node | None = None let self.tag: str | None = None }
+   #protected:
+   #private:
+}
+define class Wrap: {
+   #public:
+      define function __construct__() -> object: {
+         let self.pets: list[Animal] = []
+         let self.byname: dict[str, int] = {}
+         let self.grid: list[list[int]] = [[1], [2, 3]]
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let pets: list[Animal] = [Dog("rex", 3), Animal("cat")]
+   let t1 := spawn<<pets>>: { pets[0] = Dog("changed", 1) return pets }
+   let const got := t1.join()
+   println(got[0].speak(), got[1].speak(), pets[0].speak())
+   let a := Node(1)
+   let b := Node(2)
+   a.next = b
+   b.next = a
+   a.tag = "head"
+   let t2 := spawn<<a>>: { a.v = 10 return a }
+   let const na := t2.join()
+   if na.next is Node as const nb: {
+      if nb.next is Node as const nc: { println(na.v, nb.v, nc.v, na.tag, a.v, nc === na) }
+   }
+   let w := Wrap()
+   w.pets.append(Dog("d", 9))
+   w.byname["x"] = 5
+   w.grid[0].append(4)
+   let ch := Channel[Wrap](1)
+   ch.send(w)
+   w.pets[0].name = "mutated"
+   let const rw := ch.recv()
+   println(rw.pets[0].name, rw.byname["x"], rw.grid)
+   let cn := Channel[Node | None](2)
+   cn.send(a)
+   cn.send(None)
+   let const n1: Node | None = cn.recv()
+   let const n2: Node | None = cn.recv()
+   println(n1 is Node, n2 is None)
+}

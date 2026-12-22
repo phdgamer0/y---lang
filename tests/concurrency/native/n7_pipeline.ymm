@@ -1,0 +1,58 @@
+#mode=strict
+define class Req: {
+   #public:
+      define function __construct__(id: int, payload: list[int]) -> object: {
+         let self.id: int = id
+         let self.payload: list[int] = payload
+         let self.meta: dict[str, int] = {"id": id}
+         let self.rows: list[list[int]] = [[id], payload]
+      }
+   #protected:
+   #private:
+}
+define class Resp: {
+   #public:
+      define function __construct__(req: Req, total: int) -> object: {
+         let self.req: Req = req
+         let self.total: int = total
+      }
+   #protected:
+   #private:
+}
+define function work(inbox: Channel[Req], outbox: Channel[Resp]) -> int: {
+   let n := 0
+   for r in inbox do: {
+      let s := 0
+      for const v in r.payload do: { s += v }
+      for const row in r.rows do: { for const v in row do: { s += v } }
+      r.meta["seen"] = 1
+      outbox.send(Resp(r, s + r.meta["id"] + r.meta["seen"]))
+      n += 1
+   }
+   return n
+}
+define function main() -> None: {
+   let inbox := Channel[Req](16)
+   let outbox := Channel[Resp](16)
+   let workers: list[Task[int]] = []
+   for const i in 0..6 do: { workers.append(spawn work(inbox, outbox)) }
+   let feeder := spawn<<@inbox>>: {
+      for const i in 0..600 do: {
+         let p: list[int] = []
+         for const k in 0..40 do: { p.append(i + k) }
+         inbox.send(Req(i, p))
+      }
+      inbox.close()
+      return 0
+   }
+   let total := 0
+   let got := 0
+   while got < 600 do: {
+      let const r := outbox.recv()
+      total += r.total + r.req.meta["seen"]
+      got += 1
+   }
+   let done := 0
+   for const w in workers do: { done += w.join() }
+   println(total, done, feeder.join())
+}
