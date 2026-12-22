@@ -2579,7 +2579,6 @@ Stmt *Parser::parseStmt() {
 					tvars.insert(typeParams.back()); // a default may name an earlier parameter (`[K, V = K]`); dropped again after the list
 					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`, `[T: Num]`
 					typeDefaults.push_back(match(TokenType::ASSIGN) ? parseTypeSpec(false) : nullptr); // `[K, V = int]`
-					if (typeDefaults.back() && classDepth > 0) throw SyntaxError("a generic method cannot have default type arguments", tokens[pos - 1].line, tokens[pos - 1].col).help("write all the type arguments of a method, or let them be inferred; defaults are for generic classes and functions");
 					if (!typeDefaults.back() && typeDefaults.size() > 1 && typeDefaults[typeDefaults.size() - 2])
 						throw SyntaxError("the type parameter '" + typeParams.back() + "' has no default but an earlier one has", tokens[pos - 1].line, tokens[pos - 1].col).help("give it a default too, or move it before the parameters that have one");
 				} while (match(TokenType::COMMA));

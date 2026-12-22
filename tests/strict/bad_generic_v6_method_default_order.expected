@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: the type parameter 'B' has no default but an earlier one has
+ --> bad_generic_v6_method_default_order.Y:6:42
+  |
+6 |       define function bad_order[A = int, B]() -> list[B]: { let r: list[B] = [] return r }
+  |                                          ^
+  = help: give it a default too, or move it before the parameters that have one
+
+error: could not compile bad_generic_v6_method_default_order.Y (1 error)
+rc=1

@@ -1161,6 +1161,15 @@ TypeP StrictTc::genericOverloadCall(CallExpr *c, const std::vector<const Generic
 // A call of a generic method: `s.map[str](f)` or `s.map(f)`. `cands` are the methods of that name; one of them has type parameters of its own.
 // Without `mono` the call is checked against the signature with the type parameters replaced; with `mono` it calls (and is rewritten to) the
 // method instance `map_str`, an ordinary method added to the class between two passes.
+// generics 6: the type parameters of a method as a declaration, for the defaults (`define function map[U = str](...)`)
+static GenericDecl methodDecl(const std::string &name, const FuncStmt *d) {
+	GenericDecl g;
+	g.name = g.userName = name;
+	g.tparams = d->typeParams;
+	g.bounds = d->typeBounds;
+	g.defaults = d->typeDefaults;
+	return g;
+}
 TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, const std::vector<std::shared_ptr<FuncInfo>> &cands, TypeP expected, const std::string &shown, int kind) {
 	auto evalArgs = [&]() {
 		for (auto *a : m->args)
@@ -1185,14 +1194,16 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 				if (m->typeArgs.empty()) fits.push_back(cand);
 				continue;
 			}
-			if (!m->typeArgs.empty() && m->typeArgs.size() != cd->typeParams.size()) continue;
+			GenericDecl cg = methodDecl(m->method, cd);
+			if (!m->typeArgs.empty() && (m->typeArgs.size() < cg.minArgs() || m->typeArgs.size() > cd->typeParams.size())) continue;
 			std::vector<TypeP> ta;
 			quiet++;
 			bool ok = true;
 			if (!m->typeArgs.empty()) {
 				for (auto &x : m->typeArgs) ta.push_back(resolveSpec(x.get(), ValueType::NOTYPE, false, m->line, m->col, "a type argument of '" + m->method + "'"));
+				ok = completeTypeArgs(cg, ta, m->line, m->col);
 			} else
-				ok = inferGeneric(m->method, cd->typeParams, *cand, m->args, expected, m->line, m->col, ta, false);
+				ok = inferGeneric(m->method, cd->typeParams, *cand, m->args, expected, m->line, m->col, ta, false, &cg);
 			for (TypeP t : ta) ok = ok && t->k != TK::Invalid;
 			ok = ok && checkBoundsOf(m->method, cd->typeParams, cd->typeBounds, ta, m->line, m->col);
 			quiet--;
@@ -1233,15 +1244,17 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 		return r;
 	}
 	const FuncStmt *d = gf->decl;
+	GenericDecl gd = methodDecl(m->method, d);
 	std::vector<TypeP> targs;
 	if (!m->typeArgs.empty()) {
-		if (m->typeArgs.size() != d->typeParams.size()) {
+		if (m->typeArgs.size() < gd.minArgs() || m->typeArgs.size() > d->typeParams.size()) {
 			evalArgs();
-			err("generic-arity", "the method '" + m->method + "' takes " + std::to_string(d->typeParams.size()) + " type argument(s), got " + std::to_string(m->typeArgs.size()), m->line, m->col, m->method, "wrong number of type arguments");
+			err("generic-arity", "the method '" + m->method + "' takes " + argCountText(gd) + " type argument(s), got " + std::to_string(m->typeArgs.size()), m->line, m->col, m->method, "wrong number of type arguments");
 			return tInvalid();
 		}
 		for (auto &ta : m->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, m->line, m->col, "a type argument of '" + m->method + "'"));
-	} else if (!inferGeneric(m->method, d->typeParams, *gf, m->args, expected, m->line, m->col, targs, true)) {
+		if (!completeTypeArgs(gd, targs, m->line, m->col)) { evalArgs(); return tInvalid(); }
+	} else if (!inferGeneric(m->method, d->typeParams, *gf, m->args, expected, m->line, m->col, targs, true, &gd)) {
 		evalArgs();
 		return tInvalid();
 	}
