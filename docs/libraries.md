@@ -127,3 +127,7 @@ Current limits (the program falls back to the old backend, or is refused with th
 `tests/strict/libs/run.sh` builds a kit-based test library (`kittest/`, with a copy of `ymmlib.hpp`), has it describe
 itself, and checks: the VM output, the native output, the diagnostics for wrong calls, the missing-file message, and the
 `ylib.json` form.
+
+## Libraries in a native program with several workers (N2, D197)
+
+A native strict program that uses a library keeps all its workers. Calls into the library are serialised by one bridge lock (given back while a call parks on a socket / file wait), so a CPU-bound task never waits for a library call that is blocked, and two tasks can wait in library calls at once. Library authors: see `docs/library-abi.md` ("Version 3"). Library calls themselves do not run in parallel; a program that spends most of its time inside library calls gains nothing from more workers.
