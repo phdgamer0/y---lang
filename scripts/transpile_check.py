@@ -257,6 +257,8 @@ def run_program(cmd, cwd, path):
 def run(cmd, cwd, timeout=None):
     """-> (rc or None on timeout, stdout, stderr). Output goes through files so endless printers cannot eat memory."""
     timeout = timeout or TIMEOUT
+    if hasattr(os, "getloadavg"):  # wall-clock limit: more runnable processes than cores make every program slower, not wrong
+        timeout *= min(6, max(1, os.getloadavg()[0] / (os.cpu_count() or 1)))
     with tempfile.TemporaryFile() as o, tempfile.TemporaryFile() as e, SLOTS:
         p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=e, start_new_session=True)
         rc = wait_capped(p, timeout, o, e)

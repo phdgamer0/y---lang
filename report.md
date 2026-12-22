@@ -3261,3 +3261,17 @@ Not run to the end: `scripts/checks_for_change.sh 566a5e7d` (its serial `strict_
 
 ### Book places
 Chapter on strict native builds / the limits list: functions returning dicts, results in `try` / `finally`, `and` / `or` on collections, set methods with a function, `xs[a:b] = ys`, `set()` / `dict()` printing are native now; the "VM folds a call with constant arguments" explanation for dict results is gone (it was stale since the compiler stopped folding dict results). Chapter 12 / 13 imports: a dynamic module imported by a strict file runs on the VM only. Wordle example: it runs natively.
+
+## Fixes 18 (D205)
+
+- **More than 255 items in one expression aborted the process.** `f(y, y, ...)` with 300 arguments, or a 300-element literal inside a call, ended in
+  `terminate called after throwing an instance of 'RangeError'`: the helper `ArgTemp` (src/compiler.cpp) counts a stack slot in its destructor, and that throws at
+  the 256 slot limit. Literals, calls, method calls, vectors and f-strings now check the count before their items are compiled, so the message names the real
+  limit (255), and the destructor no longer throws while another error is on its way. A list of 300 constants is loaded as one constant and works.
+  Test: eleven forms in tests/run.sh.
+- **The share scan (D202) refused `y-ffi-gen` under `-t`.** New rule: a list, set or dict made by a literal or comprehension in a block, used only through
+  statements like `kept.append(x)` and `kept[i]`, and stored in a field of the same block as its last mention, has no other holder; copying it equals sharing
+  it. The tool keeps its tokens in one `TokList` object that the parser and the expression evaluators share. Tests: tests/strict/share (3 accepted, 4 refused).
+- **scripts/transpile_check.py**: the time limit for one program grows with the load per core (at most six times): three deep recursion tests that take 1.3 s
+  optimised ran into 10 s at `-O0` on a machine with load 30.
+- Known: the natively built `y-ffi-gen` goes through the old backend and is slower than the VM on `sqlite3.h` (0.95 s against 0.47 s).

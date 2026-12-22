@@ -1,0 +1,21 @@
+#mode=strict
+define class Box: {
+   #public:
+   let names: list[str] = []
+   let log: list[list[str]] = []
+   define function __construct__() -> None: {}
+   define function keep(const src: list[str]) -> None: {
+      let kept: list[str] = []
+      kept.append("q")
+      self.names = kept
+      kept.append("late")
+   }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Box()
+   b.keep(["a", "b", "c"])
+   println(b.names)
+   println(b.log)
+}

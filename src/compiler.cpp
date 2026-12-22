@@ -2540,14 +2540,14 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::FSTRING: {
 			auto fs = static_cast<FStringExpr *>(e);
+			if (fs->parts.size() > 255)
+				throw SyntaxError("F-String has too many parts (limit 255)",
+					fs->line, fs->col);
 			for (auto *part : fs->parts) {
 				compile(part);
 				pushTemp();
 			}
 			popTemps((int)fs->parts.size());
-			if (fs->parts.size() > 255)
-				throw SyntaxError("F-String has too many parts (limit 255)",
-					fs->line, fs->col);
 			emitByte(OpCode::OP_BUILD_FSTRING, fs->line, fs->col);
 			chunk->write(countByte(fs->parts.size(), fs->line, fs->col), fs->line, fs->col);
 			break;
@@ -2701,6 +2701,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				chunk->write(0, c->line, c->col);
 				break;
 			}
+			countByte(c->args.size(), c->line, c->col);
 			for (size_t i = 0; i < c->args.size(); i++) {
 				Expr *arg = c->args[i];
 				CopyMode mode =
@@ -2714,7 +2715,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 
 				struct ArgTemp { // the argument ends up on the stack whichever way it is compiled
 					ByteCodeCompiler *self;
-					~ArgTemp() { self->pushTemp(); }
+					int unwinding = std::uncaught_exceptions();
+					~ArgTemp() noexcept(false) { if (std::uncaught_exceptions() == unwinding) self->pushTemp(); } // pushTemp throws at the 256 slot limit
 				} argTemp{this};
 				if (mode == CopyMode::DEEP) {
 					compile(arg);
@@ -2797,6 +2799,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 					break;
 				}
 			}
+			countByte(l->elements.size(), l->line, l->col); // refuse before the elements run out of slots: the message names the real limit
 			for (auto item : l->elements) {
 				compile(item);
 				pushTemp();
@@ -2808,6 +2811,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::SET: {
 			auto s = static_cast<SetExpr *>(e);
+			countByte(s->elements.size(), s->line, s->col);
 			for (auto item : s->elements) {
 				compile(item);
 				pushTemp();
@@ -2819,6 +2823,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::TUPLE: {
 			auto t = static_cast<TupleExpr *>(e);
+			countByte(t->elements.size(), t->line, t->col);
 			for (auto item : t->elements) {
 				compile(item);
 				pushTemp();
@@ -2830,6 +2835,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::DICT: {
 			auto d = static_cast<DictExpr *>(e);
+			countByte(d->items.size(), d->line, d->col);
 			for (auto &item : d->items) {
 				compile(item.first);
 				pushTemp();
@@ -2907,6 +2913,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::VECTOR: {
 			auto ve = static_cast<VectorExpr *>(e);
+			countByte(ve->elements.size(), ve->line, ve->col);
 			for (auto *el : ve->elements) {
 				compile(el);
 				pushTemp();
@@ -2935,6 +2942,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				chunk->write(0, m->line, m->col);
 				break;
 			}
+			countByte(m->args.size(), m->line, m->col);
 			for (auto arg : m->args) {
 				compile(arg);
 				pushTemp();

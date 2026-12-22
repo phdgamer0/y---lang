@@ -274,6 +274,13 @@ if [ $update = 0 ]; then
 		out="$("$ymm" vfend.yb 2>&1 </dev/null)"; rc=$?
 		{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load vfend.yb: corrupt bytecode.*leaves the code"; } || chk "code ending in $op not refused: rc=$rc $out"
 	done
+	# more than 255 items in one expression: an ordinary error, in every form (calls, lists and nested ones used to abort the process)
+	items="$(seq 1 300 | sed 's/.*/y/' | paste -sd, -)"; pairs="$(seq 1 300 | sed 's/.*/&:y/' | paste -sd, -)"; holes="$(seq 1 300 | sed 's/.*/{y}/' | tr -d '\n')"
+	for big in "f($items)" "println([$items])" "[$items]" "{$items}" "($items)" "{$pairs}" "<$items>" "[1].append($items)" "f\"$holes\"" "f([$items])" "f(f($items))"; do
+		printf 'define function f(*a): { return length(a) }\ndefine function main(): {\n let y = 1\n let x = %s\n println(1)\n}\n' "$big" > big300.ymm
+		out="$("$ymm" big300.ymm 2>&1 </dev/null)"; rc=$?
+		{ [ $rc = 1 ] && echo "$out" | grep -q '^error\[E.*limit 255'; } || chk "300 items in $(echo "$big" | cut -c1-14)..: rc=$rc $(echo "$out" | head -2 | cut -c1-150)"
+	done
 	# the transpiler runs `finally` for return/break/continue too, with the VM's output
 	if command -v cmake >/dev/null && [ -z "${YMM_NO_TRANSPILE:-}" ]; then
 		cp bugfix_compiler_try.ymm ttry.ymm

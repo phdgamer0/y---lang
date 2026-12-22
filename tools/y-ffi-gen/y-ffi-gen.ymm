@@ -125,6 +125,22 @@ define class Tok: {
 let const PUNCT3 : list[str] = "... <<= >>=".split(" ")
 let const PUNCT2 : list[str] = "-> << >> <= >= == != && || ++ -- += -= *= /= %= &= |= ^= ##".split(" ")
 
+~ the tokens of one source or macro body: one object that the parser and every expression evaluator share
+define class TokList: {
+   #public:
+      define function __construct__() -> object: {
+         let self.items : list[Tok] = []
+      }
+   #protected:
+   #private:
+}
+
+define function tokList(toks: list[Tok]) -> TokList: {
+   let out : TokList = TokList()
+   for const t in toks do: { out.items.append(t) }
+   return out
+}
+
 define function lexLine(line: str, file: int) -> list[Tok]: {
    let out : list[Tok] = []
    let const ch : list[str] = line.chars()
@@ -191,7 +207,7 @@ define class Macro: {
 define class Source: {
    #public:
       define function __construct__(header: str, only: bool) -> object: {
-         let self.toks : list[Tok] = []
+         let self.toks : TokList = TokList()
          let self.files : list[str] = []
          let self.scope : list[bool] = []
          let self.macros : dict[str, Macro] = {}
@@ -273,10 +289,10 @@ define class Source: {
             if length(line) === 0: { skip }
             if line[0] === "#": { self.directive(line) }
             else: {
-               for const t in lexLine(line, self.current) do: { self.toks.append(t) }
+               for const t in lexLine(line, self.current) do: { self.toks.items.append(t) }
             }
          }
-         self.toks.append(Tok("eof", "", self.current))
+         self.toks.items.append(Tok("eof", "", self.current))
       }
    #protected:
    #private:
@@ -342,14 +358,14 @@ define function charValue(text: str) -> int: {
 
 define class ExprEval: {
    #public:
-      define function __construct__(env: Env, toks: list[Tok], pos: int) -> object: {
+      define function __construct__(env: Env, toks: TokList, pos: int) -> object: {
          let self.env : Env = env
-         let self.toks : list[Tok] = toks
+         let self.toks : TokList = toks
          let self.pos : int = pos
       }
 
       define function cur() -> Tok: {
-         if self.pos < length(self.toks): { return self.toks[self.pos] }
+         if self.pos < length(self.toks.items): { return self.toks.items[self.pos] }
          return Tok("eof", "", 0)
       }
 
@@ -454,7 +470,7 @@ define class ExprEval: {
                let m : Macro = self.env.source.macros[t.text]
                if m.funcLike or self.env.depth > 8: { throw SkipError(f"macro {t.text} is not a constant") }
                self.env.depth += 1
-               let sub : ExprEval = ExprEval(self.env, lexLine(m.body, m.file), 0)
+               let sub : ExprEval = ExprEval(self.env, tokList(lexLine(m.body, m.file)), 0)
                let const v : int = sub.expr(1)
                self.env.depth -= 1
                if sub.cur().kind !== "eof": { throw SkipError(f"macro {t.text} is not a constant") }
@@ -560,7 +576,7 @@ define function constCopy(t: CType) -> CType: {
    c.ytype = t.ytype
    c.target = t.target
    c.count = t.count
-   c.params = t.params
+   for const p in t.params do: { c.params.append(p) }
    c.variadic = t.variadic
    c.emptyParams = t.emptyParams
    c.st = t.st
@@ -612,7 +628,7 @@ define class Parser: {
    #public:
       define function __construct__(env: Env) -> object: {
          let self.env : Env = env
-         let self.toks : list[Tok] = env.source.toks
+         let self.toks : TokList = env.source.toks
          let self.pos : int = 0
          let self.typedefs : dict[str, CType] = {}
          let self.tags : dict[str, CStruct] = {}
@@ -626,13 +642,13 @@ define class Parser: {
       }
 
       define function cur() -> Tok: {
-         return self.toks[self.pos]
+         return self.toks.items[self.pos]
       }
 
       define function at(const k: int) -> Tok: {
          let const i : int = self.pos + k
-         if i < length(self.toks): { return self.toks[i] }
-         return self.toks[length(self.toks) - 1]
+         if i < length(self.toks.items): { return self.toks.items[i] }
+         return self.toks.items[length(self.toks.items) - 1]
       }
 
       define function isP(const s: str) -> bool: {
@@ -685,10 +701,10 @@ define class Parser: {
                if self.isP("("): { self.skipGroup("(", ")") }
                let k : int = start
                while k < self.pos do: {
-                  let const t : Tok = self.toks[k]
+                  let const t : Tok = self.toks.items[k]
                   if t.kind === "id" and (t.text === "packed" or t.text === "__packed__"): { self.attrPacked = true }
-                  if t.kind === "id" and (t.text === "aligned" or t.text === "__aligned__") and k + 2 < self.pos and self.toks[k + 1].text === "(": {
-                     if self.toks[k + 2].kind === "num": { self.attrAlign = intLiteral(self.toks[k + 2].text) }
+                  if t.kind === "id" and (t.text === "aligned" or t.text === "__aligned__") and k + 2 < self.pos and self.toks.items[k + 1].text === "(": {
+                     if self.toks.items[k + 2].kind === "num": { self.attrAlign = intLiteral(self.toks.items[k + 2].text) }
                   }
                   k += 1
                }
@@ -702,7 +718,7 @@ define class Parser: {
                   let label : str = ""
                   let k : int = open
                   while k < self.pos do: {
-                     if self.toks[k].kind === "str": { label += self.toks[k].text[1:length(self.toks[k].text) - 1] }
+                     if self.toks.items[k].kind === "str": { label += self.toks.items[k].text[1:length(self.toks.items[k].text) - 1] }
                      k += 1
                   }
                   if label !== "": { self.asmLabel = label }
@@ -1098,11 +1114,11 @@ define class Parser: {
             let const start : int = self.pos
             try: { self.parseExternalDecl() }
             catch SkipError as e do: {
-               let const file : int = self.toks[start].file
+               let const file : int = self.toks.items[start].file
                let shown : list[str] = []
                let k : int = start
-               while k < length(self.toks) and k < start + 12 and self.toks[k].kind !== "eof" and self.toks[k].text !== ";" do: {
-                  shown.append(self.toks[k].text)
+               while k < length(self.toks.items) and k < start + 12 and self.toks.items[k].kind !== "eof" and self.toks.items[k].text !== ";" do: {
+                  shown.append(self.toks.items[k].text)
                   k += 1
                }
                self.noteSkip("", file, f"\"{shown.join(' ')}\": {e.message}")
@@ -1366,7 +1382,7 @@ define class Gen: {
             let done : bool = false
             let why : str = ""
             try: {
-               let ev : ExprEval = ExprEval(env, toks, 0)
+               let ev : ExprEval = ExprEval(env, tokList(toks), 0)
                let const v : int = ev.expr(1)
                if ev.cur().kind === "eof": {
                   self.intConst(name, "int32" if (v >= -2147483648 and v <= 2147483647) else "int64", v)
