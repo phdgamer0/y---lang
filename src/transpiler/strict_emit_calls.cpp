@@ -1625,6 +1625,19 @@ Em Emitter::callExpr(CallExpr *c) {
 			return Em{std::string("ys::pick_") + n + "([](const " + cppT(ot) + " &a, const " + cppT(ot) + " &b) { return a->C_" + lt->cls->name + "::" + lt->cpp + "(b); }, std::initializer_list<" + cppT(ot) + ">{" + items + "})", K::O, false, ot};
 		}
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
+		if ((n == "sum" || n == "max" || n == "min") && c->args.size() == 1 && c->args[0]->type != ExprType::COMPREHENSION && c->args[0]->sty && c->args[0]->sty->k == TK::List && c->args[0]->sty->args.size() == 1 && !getenv("YMM_NO_METHODS")) { // N8: one list of int / float / str: plain C++
+			TypeP et = c->args[0]->sty->args[0];
+			K lk = kindOf(c->args[0]->sty);
+			bool okT = !bigT(et) && ((et->k == TK::Int && lk == K::LI) || (et->k == TK::Float && lk == K::LF && n != "sum") || (et->k == TK::Str && lk == K::G && n != "sum"));
+			if (okT) {
+				Em av = ex(c->args[0]);
+				if (av.k == lk) {
+					gUsesMeth = true;
+					if (n == "sum") return Em{"ys::sm::f_sum_i(" + av.c + ", " + where + ")", K::I, true};
+					return Em{"ys::sm::f_extreme(" + av.c + ", " + (n == "max" ? "true" : "false") + ", " + quote(n) + ", " + where + ")", et->k == TK::Int ? K::I : et->k == TK::Float ? K::F : K::S};
+				}
+			}
+		}
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) {
 			const bool sumComp = n == "sum" && c->args.size() == 1 && c->args[0]->type == ExprType::COMPREHENSION;

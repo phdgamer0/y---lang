@@ -298,10 +298,13 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	} else if ((mn == "map" || mn == "select" || mn == "reject" || mn == "find") && n == 1 && isTy(0, TK::Func) && m->args[0]->sty->args.size() == 1 && elemKind(m->args[0]->sty->args[0])) {
 		TypeP ft = m->args[0]->sty;
 		if (mn == "map") {
-			if (!listOf(m->sty) || !elemKind(ft->ret)) return false;
+			TypeP ot = m->sty && m->sty->k == TK::List && m->sty->args.size() == 1 ? m->sty->args[0] : nullptr;
+			if (!ot || !(kindIs(ot, TK::Int) || kindIs(ot, TK::Float) || kindIs(ot, TK::Str)) || !ft->ret || ft->ret->k != ot->k || bigT(ft->ret)) return false;
+			K ok2 = kindOf(m->sty);
+			if (!(ok2 == K::LI || ok2 == K::LF || ok2 == K::G)) return false;
 			FN(0);
 			c.tmpl = "ys::sm::l_map<" + cppT(m->sty) + ">($R, $0)";
-			rk = recv.k;
+			rk = ok2;
 			rty = m->sty;
 		} else if (mn == "find") {
 			if (!kindIs(ft->ret, TK::Bool) || !m->sty || kindOf(m->sty) != K::P) return false;

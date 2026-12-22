@@ -1,3 +1,72 @@
+# Native integration N8 (D204): built-in methods without the VM bridge
+
+Before N8 a strict native program took almost every method of `str`, `list[int]`, `list[float]`, `list[str]`, `dict` and `set` through `ys::mcall`: the receiver became a `ys::V`, the VM's method ran under the bridge lock, the result was converted back. After N8 the common methods are plain C++ (`include/ylang/strict_rt_methods.hpp`, `src/strict_rt_methods.cpp`, emitter `src/transpiler/strict_emit_methods.cpp`). The runtime reuses the VM's own code where it exists (`include/ylang/pystring.h` is shared: `upper_inplace`, `lower_inplace`, `strip`, `count`, `index`, `chars`, `ljust` ... are the VM's functions) and mirrors `src/methods.cpp` / `src/methods_ext*.cpp` line by line elsewhere. **Errors are raised by the VM's own method** on the same value (`vm_raise`, `lraise`, `draise`, `sraise`), so type, text, line and column are the VM's by construction; only the success path is native.
+
+Switch: `YMM_NO_METHODS=1` makes the emitter write the old bridge code (A/B for benchmarks and fuzzing). A program that calls none of these methods emits the same C++ as before (the header is included only when `ys::sm::` is used).
+
+## Inventory
+
+State = how the method is emitted now. "native" = plain C++ (no `ys::mcall`, no lock, no `V`). "bridge" = `ys::mcall` / `call_func` / `call_method`. Corpus numbers: programs (of the 3 778 `.ymm` files under `strict_examples/` and `tests/strict/native/`, 3 717 native) that still contain a bridged call of that name, measured with `YMM_NO_METHODS=1` (before) and without (after). 426 programs had a bridged method before, 178 after.
+
+### str (receiver `str`, any place: variable, element, field of the shapes the old code took)
+
+| methods | state |
+|---|---|
+| `split()`, `split(str)`, `lines`, `words`, `chars(...)`, `find(str[, int])`, `rfind`, `index`, `count(str[, int, int])`, `startswith`/`starts_with`, `endswith`/`ends_with`, `contains`, `isalpha is_alpha isalnum is_alnum isdigit is_digit isspace is_space isupper is_upper islower is_lower isdecimal isnumeric is_numeric`, `partition`, `rpartition` | native (before: bridge; corpus 0 after) |
+| `upper lower capitalize casefold` (with or without a literal `false`/`true`), `title`, `swapcase`, `strip lstrip rstrip` (chars, literal bool), `trim trim_left trim_right`, `ljust rjust center` (fill, literal bool), `pad_left pad_right`, `zfill`, `repeat`, `replace replace_first replace_last`, `remove_prefix remove_suffix`, and every twin (`uppered`, `trimmed`, `replaced` ... : the checker already rewrites them to `($s).upper()`) | native |
+| `join` on `list[str]` and `list[int]` | native |
+| `reverse sort insert remove append truncate indent dedent wrap squeeze snake_case kebab_case camel_case slug escape unescape between before after to_int to_float split_at char_codes bytes ascii levenshtein is_palindrome common_prefix resize reserve`; a `modify_original` flag that is not a literal; a width / count beyond 500 000 000 | bridge |
+
+### list[int], list[float], list[str] (the element types the backend holds natively; `K::LI`, `K::LF`, `K::G` of `str`)
+
+| methods | state |
+|---|---|
+| `first last sorted([rev]) reversed index count min max` | native (`reversed` / `sorted` of `list[str]` were already) |
+| `sum average` (`list[int]`, `list[float]`; int overflow goes to the VM's BigInt) | native (`sum` of an empty `list[float]` stays bridged: the VM returns the int 0, see below) |
+| `insert remove pop(i) extend reverse unique sort([rev])` as a statement on a variable | native |
+| `map select reject find fold sort_by` with a lambda or function value | native: the callback is a direct C++ call; the walk is over a snapshot, as in the VM |
+| `enumerate zip pairs take drop transpose windows chunk flatten partition group_by count_by max_by min_by sorted_by binary_search diff cumsum compact dedup rotate swap fill shuffle sample scan flat_map reduce any all (functions) heaps`, in-place methods used as a value (`let b := xs.sort()`), `sort(rev, mod, cmp)` | bridge |
+| lists of other elements (tuples, lists, objects, bool, bigint, unions): `first last sorted map ...` | bridge (the one that remains: "the element type is not native") |
+
+### dict, set
+
+| methods | state |
+|---|---|
+| dict `get keys values items sorted_keys sorted_by_value clear` | native before N8 |
+| dict `has_key has_value is_empty update merge pop pop(k) get_or_insert find_key copy` (`dict[int \| str, int \| float \| str]`) | native |
+| dict `get_default select reject partition map filter_keys filter_values map_keys map_values merge_with invert key_of_max key_of_min count all any to_list` | bridge |
+| set `add remove discard pop clear union ... is_empty join copy` | native before N8 |
+| set `min max sum select reject find any all All_Of Any_Of None_Of One_Of` (`set[int]`, `set[str]`) | native |
+| set `map partition count fold reduce average`, `add_all remove_all filter` | bridge |
+
+### built-in functions, conversions, Math
+
+| call | state |
+|---|---|
+| `sum(xs)` of a `list[int]`; `max(xs)`, `min(xs)` of `list[int]`, `list[float]`, `list[str]` | native |
+| `length`, `string(x)` of scalars, `print`/`println` of scalars and lists, f-strings of scalars, arithmetic, `abs`, ranges | native before N8 |
+| `sorted(xs)`, `reversed(xs)`, `enumerate`, `zip`, `sum` of floats, `max(a, b)`, `min(a, b)`, `int(str)`, `float(str)`, `round`, `__format__` (`f"{x:.2f}"`), `Math.*` (`Sqrt`, `Floor` ... go through the library bridge) | bridge: not done in N8 |
+
+Found on the way: the VM's `sum()` of an empty `list[float]` (method and function) is the int `0`, the checker says `float`, so `println(fs.sum())` prints `0` on the VM and the native backend printed `0.0` before and after N8 (the bridged path converted with `as_f`). Not changed: it needs an owner ruling (VM returns `0.0`, or the checker types it `int | float`).
+
+## Measured (non-LTO Release build; `tests/bench_native/n8_run.sh`; same machine state, one run each)
+
+| program | before (bridge) | after | gain |
+|---|---:|---:|---:|
+| `n8_str_rounds` 3 million rounds of concatenation + split (VM: 8.05 s) | 4.91 s | 0.58 s | 8.5x |
+| `n8_str_methods` split / join / replace / find / upper / trim, 500 000 rounds of a short string, 200 of a 20 000 word string | 5.67 s | 0.71 s | 8x |
+| `n8_list_methods` sorted / map / select / fold / sum / index on 10 elements (300 000 rounds) and 100 000 elements (30 rounds) | 25.24 s | 0.28 s | 90x |
+| `n8_str_tasks` four tasks of string work, 1 worker | 15.85 s | 1.36 s | 11.7x |
+| the same, 2 workers | 27.43 s | 0.73 s | 37x (scales 1.9x) |
+| the same, 4 workers | 31.34 s | 0.41 s | 76x (scales 3.3x) |
+
+Before N8 more workers made the four-task program slower (1 / 2 / 4 workers: 15.9 / 27.4 / 31.3 s): every call took the one bridge lock. After: 1.36 / 0.73 / 0.41 s.
+
+## Tests
+
+* `tests/strict/native/n8_*_methods*.ymm` (str x2, list x2, dict, set): random receivers and arguments, errors printed with message, line and column; expected output is the VM's.
+* `scripts/n8_fuzz.py` (+ `scripts/n8_fuzz_more.py`): `--kind str|list|dict|set`; run `scripts/transpile_check.py --ymm build/release/ymm --strict -j 3 DIR` on the output (VM against native). Programs the checker rejects are renamed `.rejected` and listed.
+
 # Native integration N5 (D202): which refused programs `ymm -t` may still build
 
 When the strict backend refuses a `#mode=strict` program, the old backend builds it, and the old backend copies where the VM shares. N1 stopped `-t` for three refusal reasons; that list was too short (found by `scripts/strict_fuzz.py --share`: a list / dict / set / object travels through a source route into a sink route, one alias changes, all are printed; the VM against `-t`). The class, measured on the old backend alone (`--poison` makes the strict backend refuse every program):

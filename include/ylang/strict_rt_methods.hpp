@@ -233,5 +233,19 @@ template <class S, class F> inline bool set_of(const S &s, F &&f, int kind) { //
 template <class S, class F> inline bool set_quant(const S &s, F &&f, bool all) { std::vector<typename S::key_type> snap(s.begin(), s.end()); for (auto &e : snap) { bool t = (bool)f(e); if (all && !t) return false; if (!all && t) return true; } return all; }
 template <class S> inline bool set_quant0(const S &s, bool all) { for (auto &e : s) { bool t = truthy_el(e); if (all && !t) return false; if (!all && t) return true; } return all; }
 
+
+// ---------------------------------------------------------------------------------------------------- built-in functions on one list: sum(xs), max(xs), min(xs)
+template <class L> inline auto f_extreme(const L &v, bool wantMax, const char *fn, int line, int col) -> std::decay_t<decltype(elv(v[0]))> {
+	if (__builtin_expect(v.empty(), 0)) { V r = vof(v); call_func(fn, {r}, line, col); raise("InternalError", std::string(fn) + "(): the VM did not raise the error the native backend expected", line, col); }
+	size_t b = 0;
+	for (size_t i = 1; i < v.size(); i++) if (wantMax ? elv(v[b]) < elv(v[i]) : elv(v[i]) < elv(v[b])) b = i;
+	return elv(v[b]);
+}
+inline I f_sum_i(const std::vector<i64> &v, int line, int col) {
+	i64 t = 0;
+	for (i64 x : v) if (__builtin_add_overflow(t, x, &t)) { V r = vof(v); return as_I(call_func("sum", {r}, line, col)); }
+	return mk(t);
+}
+
 } // namespace sm
 } // namespace ys

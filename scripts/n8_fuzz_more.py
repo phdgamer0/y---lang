@@ -27,6 +27,9 @@ def lam(t, kind, r):
         ("int", "map"): ["x * 2", "x + 1", "0 - x", "x % 3"],
         ("int", "pred"): ["x > 1", "x % 2 === 0", "x < 0", "x === 5"],
         ("int", "key"): ["0 - x", "x % 3", "x"],
+        ("int", "mapstr"): ["string(x)", '"n" + string(x)'],
+        ("str", "mapint"): ["length(x)"],
+        ("float", "mapint"): ["0"],
         ("float", "map"): ["x * 2.0", "x + 0.5", "0.0 - x"],
         ("float", "pred"): ["x > 1.0", "x < 0.0"],
         ("float", "key"): ["0.0 - x", "x"],
@@ -42,6 +45,13 @@ def lam(t, kind, r):
         ret = "int"
     return f"define lambda function({p}) -> {ret}: {{ return {b} }}"
 
+def map_cross(t, r):
+    if t == "int":
+        return "list[str]", f"define lambda function(x: int) -> str: {{ return {r.choice(['string(x)', chr(34) + 'n' + chr(34) + ' + string(x)'])} }}"
+    if t == "str":
+        return "list[int]", "define lambda function(x: str) -> int: { return length(x) }"
+    return "list[int]", "define lambda function(x: float) -> int: { return 7 }"
+
 def list_program(rng, n):
     r = rng
     out = ["#mode=strict", "define function main() -> None: {"]
@@ -53,12 +63,14 @@ def list_program(rng, n):
         calls = []
         add = calls.append
         add(("first", "")); add(("last", "")); add(("sorted", "")); add(("sorted", bools(r))); add(("reversed", "")); add(("index", el(r))); add(("count", el(r)))
-        add(("min", "")); add(("max", ""))
+        add(("min", "")); add(("max", "")); add(("f_max", "")); add(("f_min", ""))
+        if t == "int":
+            add(("f_sum", ""))
         if t != "str":
             if not (t == "float" and init == "[]"):  # the VM's sum of an empty list[float] is the int 0 (found by N8; the checker says float)
                 add(("sum", ""))
             add(("average", ""))
-        add(("map", lam(t, "map", r))); add(("select", lam(t, "pred", r))); add(("reject", lam(t, "pred", r))); add(("find", lam(t, "pred", r)))
+        add(("map", lam(t, "map", r))); add(("map", map_cross(t, r)[1])); add(("select", lam(t, "pred", r))); add(("reject", lam(t, "pred", r))); add(("find", lam(t, "pred", r)))
         if t == "int":
             add(("fold", "0, define lambda function(a: int, x: int) -> int: { return a * 2 + x % 7 }"))
         if t == "float":
@@ -71,6 +83,9 @@ def list_program(rng, n):
         name, args = r.choice(calls) if r.random() < 0.6 else r.choice(mut)
         if name == "extend" and args == "x":
             pass
+        if name.startswith("f_"):
+            out.append(f'   try: {{ let x: {ty} = {init} println("{name}", {name[2:]}(x), x) }} catch Error as e do: {{ println("E", e.message, e.line, e.col) }}')
+            continue
         ms = ("remove", "extend", "unique", "sort_by", "insert", "reverse", "sort")
         if name in ms:
             out.append(f'   try: {{ let x: {ty} = {init} x.{name}({args}) println("{name}", x) }} catch Error as e do: {{ println("E", e.message, e.line, e.col) }}')
