@@ -2833,6 +2833,31 @@ tests/run.sh 377 passed 0 failed; tests/strict/run.sh 311 passed; tests/concurre
 ### Book places
 17.x `Thread.start` (native: OS thread; the VM keeps a task), 17.x `Task.each/map/fold` (scalar captures run in chunks; the fold identity rule, float accumulators), 17.12 "limits of this version" (the "Not yet" list: Thread.start, Task.each/map/fold exist since 1.1 / 1.3 / 1.4), 17.14 "reference, flags and errors" (E0076 `ThreadAffinityError`, the `YS_STEAL_MIN_US` variable), 17.15.x performance (per-object locks; spawn-heavy and mutex-bound programs, the new numbers; `--workers=1` advice is now only for programs that spawn very many tiny tasks or hammer one mutex), the FFI chapter (threads and pinned handles), appendix C (error types: `ThreadAffinityError`).
 
+## Concurrency 1.5 (D195)
+
+Branch `conc/v15` from 4a36753c (the lead's feature-transpiler HEAD with D192; present in the worktree). Build `/tmp/b_c15` (2 jobs). Library repo `y-lib-httplib`: **no change needed** (built against this tree with `-DYLANG_DIR`). No codes added (E last E0076, S last S0072, W last W0049).
+
+| # | item | status |
+|---|---|---|
+| 1 | file I/O that yields | **done**, VM and native. `concOffload` / `concFileOp` (`src/conc.cpp`): up to 4 helper threads, the task parks on a pipe; `FileObject::busy` serialises one operation per stream; used by `read`, `read_lines`, `read_line`, `read_bytes`, `read_raw`, `write` / `write_bytes` (16 KiB or more, or `replace`), `flush`, `truncate`, `clear`, `close`, `for line in f`, `copy_to`, `Os.Copy`, `Hash.*_file`. Test `tests/concurrency/native/io_file_yield` (2 x 26 MB appended by two tasks, read back, a ticker must tick: the old build prints `false`) in the VM and native, same output |
+| 2 | native library calls | **half done**: the hook works for native tasks (`g_concNative`, `ys::wait_fd_for` with a deadline), so `Socket` calls and the file layer park a native task; `tests/concurrency/socket_native.sh` (echo server task, 4 clients, ticker; builds the Socket library against this tree): VM = native. **The one-worker gate stays** for programs that use `ys::V`: the bridge is not safe for two workers and a lock is not enough (see `docs/concurrency-workers.md` section 16 for the audit list). Not built: the bridge lock |
+| 3 | nested `extern` in native | **done**: the block resolves where it runs (`Emitter::ffiBind`), pointers are written atomically, `ys::ffi_rt::opened` / `check_thread` record and check the thread (identity is per task: `Info::thr_id`, so the numbering and the message equal the VM's); an extern function may be passed as a value natively. Test `tests/ffi/strict_thread_affinity` (VM and native, `ThreadAffinityError` text identical) |
+| 4 | per-object `RwLock`, join off the global lock | **not built**: design in `docs/longtail.md` ("Concurrency 1.5"); nothing measures a gain and the deadlock search reads the holders under the scheduler lock |
+| 5 | children of a `Thread.start` thread | **done**: unpinned (pinned only when the program calls C, `ys::set_pin_children`); `bench/thread_children`: 0.575 s on 1 worker, 0.228 s on 12 (2.5x; before: pinned, 1.0x). Identity for ThreadAffinityError follows the task, not the OS thread |
+
+Other changes: `FileStream` with `Direction.APPEND` opens with `std::ios::app` (O_APPEND): TSan-free and correct for two handles appending from two tasks (a seek + write was racy once the write runs on a helper thread: the first run of the test lost 22 MB). TSan found two real hand-off bugs in the helper (the helper wrote to the pipe after the caller closed it; a condition variable destroyed while notified) - fixed. `tests/native_rt/test_strict_tk.cpp` stubs the two new externs. `wait_fd_for` test `native_rt fd_timeout`.
+
+### Decided, owner to review
+1. Small operations stay in the task (write below 16 KiB, a buffered `read_line`, a read of fewer than 4 KiB): the helper costs about 20 us per call, 1000 tiny writes would otherwise cost 20 ms.
+2. A cancel that arrives during a file operation is raised after the operation ends (the helper holds the task's buffers); a second task that wants the same stream polls every 1 ms.
+3. `Direction.APPEND` is O_APPEND (reads of an APPEND handle are unchanged).
+4. The one-worker gate for native programs that use a library object was kept: lifting it needs the audit in `docs/longtail.md`. A native task cannot hold a library object, and a library property is not native: the socket test hands the port through `to_str()`.
+5. Thread children are stealable unless the program calls C (it already runs one worker then). The thread identity of ThreadAffinityError is the logical thread (task), so a stolen child still counts as "its thread" - the VM rule - even though a native C call would then run on a pool worker; the FFI case is excluded by the pin rule above.
+6. `ThreadAffinityError` is only reachable natively through a function that an `extern` block declared and that is stored or passed (a global `function` variable): the test does that.
+
+### Book places
+17.x (concurrency): "I/O" (regular files park the task, `O_APPEND`), the library hook for native tasks (sockets), tasks of threads (`Task.map` in a thread now parallel), 14.13.11 / 17.15 ThreadAffinityError (native now raises it, nested `extern` allowed natively, an extern function may be passed as a value), FileStream chapter (APPEND handles are `O_APPEND`).
+
 ## Concurrency 1.4.1 (D192)
 
 - Branch `conc/v141` (from 75d16aa7). Two owner rulings: tiny tasks must not pay for the pool; `child.close()` ends a child politely.
