@@ -286,13 +286,17 @@ bool Emitter::aliasChangedAfter(const std::string &key, Expr *v) {
 		std::string k = aliasKey(r);
 		return !k.empty() && keysMeet(k, key);
 	};
-	auto nop = [](Stmt *) {};
 	visitStmts(cur->f->body, [&](Stmt *st) {
 		if (later || !(st->type == StmtType::WHILE || st->type == StmtType::DO_WHILE || st->type == StmtType::FOR || st->type == StmtType::FOR_EACH)) return;
-		bool has = false;
+		bool has = false, rebound = false; // rebound: the receiver is a new value in every pass (the loop variable, a `let` in the body), so a held result cannot meet a change of the next pass
 		int n = 0;
-		visitStmt(st, nop, [&](Expr *y) { if (y == v) has = true; if (site(y)) n++; });
-		if (has && n > 0) later = true;
+		std::string root = key.substr(0, key.find_first_of(".["));
+		if (st->type == StmtType::FOR_EACH) {
+			auto *fe = static_cast<ForEachStmt *>(st);
+			for (size_t i = 0; i < fe->loopVars.size(); i++) if (fe->loopVars[i] == root && !(i < fe->isRef.size() && fe->isRef[i])) rebound = true;
+		}
+		visitStmt(st, [&](Stmt *b) { if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == root) rebound = true; }, [&](Expr *y) { if (y == v) has = true; if (site(y)) n++; });
+		if (has && n > 0 && !rebound) later = true;
 	}, [&](Expr *y) { if (site(y) && y != v && y->line > v->line) later = true; });
 	return later;
 }
