@@ -663,7 +663,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		}
 		Em cur2{place, k, false, vi->ty};
 		Em res = compound(a, cur2);
-		return store(conv(res, k, sk, a->line, a->col));
+		return store(conv(res, k, sk, a->line, a->col, vi->ty));
 	}
 
 void Emitter::assign(AssignStmt *a, std::string &out, int d) {
@@ -857,7 +857,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) // the VM stores the very list: both places see later changes
 				unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
@@ -1121,6 +1121,8 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 		}
 		Em rhs = ex(a->value);
 		if ((op == TokenType::AND || op == TokenType::OR) && cur2.k == K::B && rhs.k == K::B) return Em{"(" + cur2.c + (op == TokenType::AND ? " && " : " || ") + rhs.c + ")", K::B};
+		if ((op == TokenType::AND || op == TokenType::OR) && cur2.k == K::SE && rhs.k == K::SE && cur2.ty && rhs.ty && cppT(cur2.ty) == cppT(rhs.ty)) // N1 (D196): `s |= t` / `s &= t` on sets
+			return Em{std::string(op == TokenType::OR ? "ys::set_union(" : "ys::set_inter(") + cur2.c + ", " + rhs.c + ")", K::SE, false, cur2.ty};
 		if (op == TokenType::AND || op == TokenType::OR) unsup("`and=` / `or=` on this type", a->line, a->col);
 		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && a->target->type == ExprType::VAR) { // 3b: proven not to overflow / non-negative operands
 			bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR;
@@ -1761,7 +1763,21 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (libList(col->sty) && c.k == K::RG && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && libClassType(f->varStys[0])) { // for over a list of library objects: the elements by position, as the VM reads them
+	if (c.k == K::RG && col->sty && col->sty->k == TK::Class && col->sty->name == "file" && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && kindOf(f->varStys[0]) == K::S) { // N3: `for line in f`: the VM's own fileLines (the rest of the file from the position, read at once)
+		const std::string li = tmp(), lc = tmp();
+		out += I + "{\n" + I + "    const ys::V " + lc + " = ys::file_lines(" + c.c + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + ");\n";
+		out += I + "    for (size_t " + li + " = 0; " + li + " < ys::V::len(" + lc + "); ++" + li + ") {\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], K::S, false, f->line, f->col, f->varStys[0]);
+		out += I + "        std::string " + vi.cpp + " = ys::as_s(ys::V::at(" + lc + ", " + li + "));\n";
+		loops.push_back({li + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
+	if (libList(col->sty) && c.k == K::RG && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && (libClassType(f->varStys[0]) || libValT(f->varStys[0]))) { // for over a list of library objects: the elements by position, as the VM reads them
 		const std::string li = tmp(), lc = tmp();
 		out += I + "{\n" + I + "    const ys::V " + lc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + li + " = 0; " + li + " < ys::V::len(" + lc + "); ++" + li + ") {\n";

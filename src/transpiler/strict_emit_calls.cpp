@@ -1544,7 +1544,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Pair || v.ty->k == TK::Slice || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Pair || v.ty->k == TK::Slice || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty) || fileUnionT(v.ty) || libList(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
@@ -2022,6 +2022,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (mn == "discard") return Em{"(" + recv.c + ".erase(" + v + "), 0)", K::N};
 			return Em{"(ys::sremove(" + recv.c + ", " + v + ", " + where + "), 0)", K::N};
 		}
+		if ((mn == "add_all" || mn == "remove_all") && m->args.size() == 1 && isPlace(m->object) && m == discardExpr && (ek == K::I || ek == K::S) && !bigT(et)) { // N1 (D196): the VM inserts / erases the items in order (methods_ext_misc.cpp)
+			Em a = ex(m->args[0]);
+			if (!a.ty || a.ty->k != TK::List || a.ty->args.size() != 1 || cppT(a.ty->args[0]) != cppT(et) || a.k != (ek == K::I ? K::LI : K::G)) unsup("set " + mn + " with a list of another type", m->line, m->col);
+			std::string t = tmp();
+			return Em{"([&]() { auto &&" + t + " = " + a.c + "; for (auto &e_ : " + t + ") " + recv.c + (mn == "add_all" ? ".insert(" : ".erase(") + (ek == K::I ? "e_" : "*e_") + "); return 0; }())", K::N};
+		}
 		static const std::map<std::string, std::string> algebra = {{"union", "ys::set_union"}, {"intersection", "ys::set_inter"}, {"difference", "ys::set_diff"}, {"symmetric_difference", "ys::set_symdiff"}};
 		static const std::map<std::string, std::string> tests = {{"issubset", "ys::set_subset"}, {"is_subset", "ys::set_subset"}, {"issuperset", "ys::set_superset"}, {"is_superset", "ys::set_superset"}, {"isdisjoint", "ys::set_disjoint"}, {"is_disjoint", "ys::set_disjoint"}};
 		auto al = algebra.find(mn);
@@ -2126,7 +2132,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			}
 			return fromV(call, m->sty, m->line, m->col);
 		}
-		if (mutating) unsup("in-place method on a number", m->line, m->col);
+		if (mutating) unsup(libList(recv.ty) ? "in-place method on a list of file / Path objects (the list is the VM's own, shared by every copy)" : "in-place method on a number", m->line, m->col);
 		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);

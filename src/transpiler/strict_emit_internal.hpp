@@ -47,6 +47,8 @@ const SType *classOfType(TypeP t);
 
 // a class of a library with a signature file (src/strict_libs.cpp): the VM's own instance, held as a ys::V and used through the VM (docs/libraries.md)
 bool libClassType(TypeP t);
+bool fileUnionT(TypeP t); // N3
+bool libValT(TypeP t); // N3: file / Path / Permission
 K kindOf(TypeP t);
 bool tkName(const std::string &n);
 uint8_t fxK(TypeP t);
