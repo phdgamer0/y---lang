@@ -3,6 +3,7 @@
 // The VM stays the reference: the algorithms are the VM's own (include/ylang/pystring.h is shared) or mirror src/methods_ext_str.cpp /
 // src/methods.cpp line by line; every error is raised by the VM's own method (vm_raise), so its type and text are the VM's.
 // Included by a generated program only when it uses one of these functions (the emitter sets gUsesMeth).
+#include "msvc_compat.hpp" // the GCC builtins used below
 #include "ylang/strict_rt.hpp"
 #include <string>
 #include <vector>
