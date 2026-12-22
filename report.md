@@ -2833,6 +2833,15 @@ tests/run.sh 377 passed 0 failed; tests/strict/run.sh 311 passed; tests/concurre
 ### Book places
 17.x `Thread.start` (native: OS thread; the VM keeps a task), 17.x `Task.each/map/fold` (scalar captures run in chunks; the fold identity rule, float accumulators), 17.12 "limits of this version" (the "Not yet" list: Thread.start, Task.each/map/fold exist since 1.1 / 1.3 / 1.4), 17.14 "reference, flags and errors" (E0076 `ThreadAffinityError`, the `YS_STEAL_MIN_US` variable), 17.15.x performance (per-object locks; spawn-heavy and mutex-bound programs, the new numbers; `--workers=1` advice is now only for programs that spawn very many tiny tasks or hammer one mutex), the FFI chapter (threads and pinned handles), appendix C (error types: `ThreadAffinityError`).
 
+## Concurrency 1.4.1 (D192)
+
+- Branch `conc/v141` (from 75d16aa7). Two owner rulings: tiny tasks must not pay for the pool; `child.close()` ends a child politely.
+- **1. Lazy pool** (`src/task_rt.cpp`, `include/ylang/task_rt.hpp`): with `--workers=N` the program starts on worker 0 with `g_mt` false (no scheduler lock, plain counts, no threads); `start_pool_threads()` runs on worker 0 between two tasks when an unstarted task waited a steal age and the tasks that ended outlast a hand-off (`YS_STEAL_MIN_US`) or none has ended since the first started. Tasks parked in lock scopes at that moment are fixed up when they resume (`g_vdepth`, `park()`). `Thread.start` programs keep the eager start. Details and the table: `docs/concurrency-workers.md` section 15. 12 workers against 1: `spawn_only` 0.78x to 0.97x, `pipeline` 0.96x to 1.01x, `mutex_contention` 0.71x to 1.00x, `par_map` / `par_each_map` / `par_capture` 5.2x / 4.0x / 4.2x (before 5.3x / 4.2x / 4.9x; 2 workers: the two chunk programs are serial now). `mutex_heavy` 0.09x to 0.26x.
+- **Not built: the per-worker queue lock** (reason in section 15 and `docs/longtail.md`).
+- Tests: native_rt `mt_lazy_tiny`, `mt_lazy_flip`; `stress.sh` alternates runs with `YS_STEAL_US=0 YS_STEAL_MIN_US=0` so the small programs start the pool. native_rt plain / portable / tsan / asan and stress plain (3 rounds) / tsan / asan (2 rounds): clean.
+- **2. `child.close(grace = 0.5)`** (`src/stdlib/stdlib2.cpp` `Process.free(handle, grace)`, `src/stdymm/child.ymm`, `src/strict_sigs.cpp`): pipes closed, then SIGTERM, a wait of up to `grace` seconds (polled every 2 ms), then SIGKILL and reap; `0.0` kills at once; always returns. Windows branch: pipes closed, grace wait, `TerminateProcess` (untested here). Test `tests/strict/native/stdlib_process_close` (child that traps TERM and exits cleanly, child that ignores TERM, grace 0).
+- Decided, owner to review: no per-worker queue lock (above); the pool start is decided on worker 0 only, so non-ticking tasks on 2 workers stay serial; default grace 0.5 s as ruled, a negative grace counts as 0; `close()` waits with the process table lock held (other children's operations wait up to `grace`).
+
 ## Fixes 16 (D189)
 
 Branch `fix/fixes16` from 6d813ac0. Build `/tmp/b_f16` (2 jobs).

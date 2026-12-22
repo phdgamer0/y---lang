@@ -259,3 +259,18 @@ D185 left `spawn_only` (100,000 tiny tasks) at 0.76x on 12 workers against 1, `p
 * **Cost.** Programs with `--workers=1` are unchanged except one extra counter increment per scope (about 1 ns). A program that starts the pool loses the first steal age on one worker (10 ms; a batch of tasks that never tick starts the pool only when one of them ends, so `Task.map` over 2 chunks on 2 workers runs serially: 1.0x, D185 had 1.28x).
 * Tests: `tests/native_rt` `mt_lazy_tiny` (30,000 tiny tasks: `g_mt` stays false, worker 0 did all), `mt_lazy_flip` (blocked tasks parked in channel and wait-list scopes while the pool starts; they resume, finish and release). `stress.sh` runs every other run with `YS_STEAL_US=0 YS_STEAL_MIN_US=0` (the pool starts at the first chance), otherwise the small programs end before it starts.
 
+### Measured in 1.4.1 (best of 3 wall seconds, `YMM_WORKERS=N`; 12 hardware threads, the machine shared with other builds; both columns built the same way, `--emit-cpp` + `c++ -O2`, against the 1.4 runtime (base 75d16aa7) and this one)
+
+| program | base 1 | base 2 | base 4 | base 12 | new 1 | new 2 | new 4 | new 12 | 12 / 1 base | 12 / 1 new |
+|---|---|---|---|---|---|---|---|---|---|---|
+| mutex_contention | 0.005 | 0.007 | 0.007 | 0.007 | 0.004 | 0.004 | 0.004 | 0.004 | 0.71x | 1.00x |
+| mutex_heavy | 0.019 | 0.107 | 0.166 | 0.212 | 0.018 | 0.044 | 0.069 | 0.069 | 0.09x | 0.26x |
+| no_spawn | 0.061 | 0.060 | 0.060 | 0.060 | 0.058 | 0.057 | 0.058 | 0.059 | 1.02x | 0.98x |
+| par_capture | 0.539 | 0.419 | 0.219 | 0.109 | 0.508 | 0.505 | 0.262 | 0.121 | 4.94x | 4.20x |
+| par_each_map | 0.750 | 0.643 | 0.342 | 0.179 | 0.749 | 0.748 | 0.388 | 0.186 | 4.19x | 4.03x |
+| par_map | 0.981 | 0.520 | 0.276 | 0.187 | 0.965 | 0.519 | 0.276 | 0.187 | 5.25x | 5.16x |
+| pipeline | 0.156 | 0.165 | 0.163 | 0.162 | 0.156 | 0.155 | 0.154 | 0.155 | 0.96x | 1.01x |
+| spawn_only | 0.231 | 0.295 | 0.296 | 0.297 | 0.231 | 0.230 | 0.236 | 0.239 | 0.78x | 0.97x |
+
+`spawn_only`, `pipeline` and `mutex_contention` are now at 0.97x to 1.01x (goal 0.95x): the pool never starts. The CPU-bound programs scale as before at 4 and 12 workers; at 2 workers `par_capture` and `par_each_map` are serial (their chunk tasks never tick, so the pool starts only when the first one ends and nothing else is left to share). `mutex_heavy` (one hot mutex, accepted) is 0.26x instead of 0.09x.
+
