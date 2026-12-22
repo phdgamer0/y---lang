@@ -448,7 +448,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::function<bool(TypeP)> holdsObj = [&](TypeP t) { return t && (classOfType(t) || (t->k == TK::List && t->args.size() == 1 && holdsObj(t->args[0]))); };
 				v.c = std::string(holdsObj(v.ty) ? "(ys::clone_at(" + loc(e) + "), " : "(") + "ys::deep(" + v.c + "))";
 			}
-			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
+			else if (isList(v.k) || v.k == K::S) v.c = std::string(v.ty && (isStackArray(v.ty) || isBitset(v.ty)) ? cppT(v.ty) : cppOf(v.k)) + "(" + v.c + ")"; // N7: `$` of a stack_array / bitset is its own C++ type
 			else if (v.k == K::LX) v.c = cppT(v.ty) + "(" + v.c + ")";
 			else if (v.k == K::TO) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
 			else if (v.k == K::D && v.ty->args[1]->k == TK::Class) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
@@ -1189,6 +1189,11 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		return "(" + condOf(t->condition) + " ? " + handle(t->trueBranch, et) + " : " + handle(t->falseBranch, et) + ")";
 	}
 	case ExprType::GET: if (x->res && (x->res->kind == Resolved::BoundMethod || x->res->kind == Resolved::UnboundMethod || x->res->kind == Resolved::ModuleFunction)) break; // a function value: the list takes a copy
+		{
+			auto *g = static_cast<GetExpr *>(x); // N5 (D202): a field that is an FCell is shared by its cell
+			if (g->object->sty && classOfType(g->object->sty) && cellField(g->name, x->sty) && !trackedF(g->object->sty, g->name) && cppT(x->sty) == T && simpleObj(g->object))
+				return guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".cell()";
+		}
 		unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}

@@ -1,0 +1,50 @@
+#mode=strict
+define class Stats: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n let self.log: list[int] = [] }
+      define function bump() -> None: { self.n += 1 self.log.append(self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let m := Mutex[Stats](Stats(0))
+   let w := spawn<<@m>>: {
+      let g := m.lock()
+      g.bump()
+      g.bump()
+      return 1
+   }
+   println(w.join())
+   let const flag := 1
+   if flag > 0: {
+      let snap := m.lock()
+      println(snap.n, snap.log)
+      snap.bump()
+   }
+   let const again := m.lock()
+   println(again.n)
+   let rw := RwLock[list[list[int]]]([[1], [2, 3]])
+   let r := spawn<<@rw>>: {
+      let v := rw.read()
+      return length(v[1])
+   }
+   println(r.join())
+   if flag > 0: {
+      let wr := rw.write()
+      wr[0].append(5)
+   }
+   println(rw.read())
+   let ch := Channel[Stats](2)
+   let out := Channel[Stats](2)
+   ch.send(Stats(10))
+   select: {
+      when ch.recv() as s: { out.send(s) println("got", s.n) }
+      after 1.0: { println("timeout") }
+   }
+   let const sent := out.try_recv()
+   println(sent.n)
+   try: {
+      let const nothing := ch.try_recv()
+      println(nothing.n)
+   } catch EmptyContainerError as e do: { println(e.message) }
+}

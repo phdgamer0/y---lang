@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 'other' is never changed
+  --> n5_share_choice_local.Y:11:8
+   |
+11 |    let other: list[int] = []
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const other = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const other`
+11 ~    let const other: list[int] = []
+
+warning: n5_share_choice_local.Y (1 warning)
+[1, 5] [7, 8] [] [[1, 5], [7, 8]]
+[1, 5, 6] [7, 8] [[1, 5, 6]]
+Program finished successfully in X seconds with code 0
+rc=0

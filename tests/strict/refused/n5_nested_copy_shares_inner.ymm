@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let v: list[dict[str, int]] = [{"a": 1}]
+   let cl := define lambda function<<v>>() -> list[dict[str, int]]: { return v }
+   let a: list[list[dict[str, int]]] = [cl(), cl()]
+   a[1][0]["z"] = 9
+   let b: list[dict[str, int]] = v
+   b[0]["y"] = 8
+   println(v, a, b)
+}

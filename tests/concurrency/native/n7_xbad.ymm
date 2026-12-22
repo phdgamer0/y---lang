@@ -1,0 +1,34 @@
+#mode=strict
+define class Inner: {
+   #public:
+      define function __construct__(const f: function[() -> int]) -> object: { let self.f: function[() -> int] = f }
+   #protected:
+   #private:
+}
+define class MyErr: inherits Error: {
+   #public:
+      define function __construct__(i: Inner) -> object: { super().__construct__("nested") let self.inner: Inner = i }
+   #protected:
+   #private:
+}
+define class ListErr: inherits Error: {
+   #public:
+      define function __construct__(xs: list[Inner]) -> object: { super().__construct__("in list") let self.items: list[Inner] = xs }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := spawn<<>>: {
+      let n: int = 1
+      throw MyErr(Inner(define lambda function<<@n>>() -> int: { return n }))
+   }
+   try: { t.join() } catch TaskFailedError as e do: { println(e.message) }
+   let u := spawn<<>>: {
+      let m: int = 2
+      let xs: list[Inner] = [Inner(define lambda function<<@m>>() -> int: { return m })]
+      throw ListErr(xs)
+   }
+   try: { u.join() } catch TaskFailedError as e do: { println(e.message) }
+   let ok := spawn<<>>: { throw MyErr(Inner(define lambda function() -> int: { return 3 })) }
+   try: { ok.join() } catch MyErr as e do: { println(e.message, e.inner.f()) }
+}

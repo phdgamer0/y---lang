@@ -2899,6 +2899,7 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		ck.file = opts.file;
 		ck.dumping = opts.dump;
 		ck.knownBuiltins = opts.knownBuiltins;
+		ck.moduleNames = opts.moduleNames;
 		generic = gen::any(); // an import in the first pass can bring generics in
 		ck.mono = opts.mono && generic;
 		gInferredReturns = opts.inferredReturns;

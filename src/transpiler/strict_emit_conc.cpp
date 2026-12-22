@@ -69,6 +69,7 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 			if (a.big) unsup("a " + n + " holding a big int", c->line, c->col);
 			std::string v = a.c;
 			if (kindOf(et) == K::F && a.k == K::I) v = "(double)(" + v + ")";
+			if (xferNeeded(et)) v = "ys::xfer(" + v + ")"; // N7
 			out = Em{T + "(" + v + ")", K::HD, false, c->sty};
 		}
 		return true;
@@ -112,6 +113,64 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 	return spawnNamedEmit(in, c->sty, R, c->line, c->col, L, spawnTail, out);
 }
 
+// ---- N7: objects and containers across a task boundary (docs/concurrency.md). A value is copied in the sender by ys::xfer (the VM's transferOut: one memo, `__copy__` instead of the copy, no `__clone__`).
+bool Emitter::xferClassOk(const std::string &name) {
+	static std::map<std::string, bool> done; // per query (the root call clears it): a class is judged once, a cycle of classes is decided by its first visit
+	static int depth = 0;
+	auto m = done.find(name);
+	if (m != done.end()) return m->second;
+	auto ci = classes.find(name);
+	if (ci == classes.end()) return false;
+	done[name] = true;
+	depth++;
+	bool ok = !ci->second.fam && ci->second.parents.size() <= 1;
+	for (CInfo *x : ci->second.mro) {
+		if (x->fam || x->parents.size() > 1) ok = false;
+		for (LetStmt *l : allFields(*x)) if (ok && !xferTypeOk(l->sty)) ok = false;
+	}
+	done[name] = ok;
+	if (--depth == 0) done.clear();
+	return ok;
+}
+bool Emitter::xferTypeOk(TypeP t, int depth) {
+	if (!t || depth > 12) return false;
+	switch (kindOf(t)) {
+	case K::I: return !bigT(t);
+	case K::F: case K::B: case K::S: case K::FX: case K::LI: case K::LF: case K::LB: case K::LX: return true;
+	case K::HD: return concHandleOk(t);
+	case K::O: case K::LO: {
+		std::set<std::string> cs;
+		typeClasses(t, cs);
+		if (cs.empty()) return false;
+		for (auto &n : cs) if (!xferClassOk(n)) return false;
+		return true;
+	}
+	case K::M: return true; // a matrix of numbers: ys::SA<ys::SA<..>>, a plain copy
+	case K::P: return optInner(t) != nullptr && !bigT(optInner(t));
+	case K::SE: return !t->args.empty() && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) && !bigT(t->args[0]);
+	case K::G: case K::TO: case K::T: case K::D:
+		if (t->args.empty()) return false;
+		if (isOrdered(t) && (xferNeeded(t->args[0]) || xferNeeded(t->args[1]))) return false; // ys::OM of scalars only
+		for (TypeP a : t->args) if (!xferTypeOk(a, depth + 1)) return false;
+		return true;
+	default: return false;
+	}
+}
+bool Emitter::xferNew(TypeP t) {
+	if (!t) return false;
+	switch (kindOf(t)) {
+	case K::O: case K::LO: case K::G: case K::TO: case K::D: case K::P: case K::T: case K::SE: case K::M: return xferTypeOk(t);
+	default: return false;
+	}
+}
+bool Emitter::xferNeeded(TypeP t) {
+	switch (kindOf(t)) {
+	case K::O: case K::LO: case K::G: case K::TO: case K::D: return true;
+	default: return false;
+	}
+}
+std::string Emitter::xferCode(const std::string &c, TypeP t, bool) { return xferNeeded(t) ? "ys::xfer(" + c + ")" : c; }
+
 // `spawn f(args)` / `Thread.start(f, args)` of a named function: the call is emitted from the checked copy, inside the task
 bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int line, int col, const std::string &L, const std::string &spawnTail, Em &out) {
 	if (!in) unsup("spawn of a function value (only `spawn name(args)` of a named function is native)", line, col);
@@ -129,9 +188,11 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 		sk.col = col;
 		K ak = kindOf(a0->sty);
 		Em e;
-		if (ak == K::G) { auto *dx = new OwnershipExpr(CopyMode::DEEP, a0); dx->sty = a0->sty; dx->line = a0->line; dx->col = a0->col; e = ex(dx); } // a list of lists / strings: the task gets a deep copy
+		const bool xfk = a0->sty && xferNew(a0->sty); // N7: the argument is copied in the spawner with the VM's transfer rules
+		if (xfk) { e = ex(a0); e.c = xferCode(e.c, a0->sty, false); }
+		else if (ak == K::G) { auto *dx = new OwnershipExpr(CopyMode::DEEP, a0); dx->sty = a0->sty; dx->line = a0->line; dx->col = a0->col; e = ex(dx); } // a list of lists / strings: the task gets a deep copy
 		else e = concHeldKind(ak) ? Em{convE(a0, ak, sk, a0->sty), ak, false, a0->sty} : ex(a0);
-		if (e.big || !concCopiedKind(e.k)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take int, float, bool, str, flat lists of them and handles)", line, col);
+		if (e.big || !(concCopiedKind(e.k) || xfk)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take int, float, bool, str, flat lists of them and handles)", line, col);
 		ev.push_back(e);
 		srcs.push_back(a0);
 	}
@@ -164,6 +225,11 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 		ve->sty = srcs[i]->sty;
 		ve->line = srcs[i]->line;
 		ve->col = srcs[i]->col;
+		if (hookedT(ve->sty)) { // the argument is held by the task record: the parameter binds it with the hook, as the VM does for every binding of a held object
+			const FuncStmt *d = in->res ? in->res->decl : nullptr;
+			if (!d || i >= d->params.size() || d->params[i].mode != CopyMode::SHALLOW || d->params[i].isVariadic || d->params[i].isKwargs) unsup("spawn of an object with __copy__ to a parameter that is variadic, `@` or `$`", line, col);
+			hookAt[ve] = 1;
+		}
 		syn->args.push_back(ve);
 	}
 	syn->modes.assign(syn->args.size(), CopyMode::SHALLOW);
@@ -274,15 +340,17 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 	for (Expr *a : m->args)
 		if (!(a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)) pos.push_back(a);
 		else if (a != nullptr && !timeout) unsup("a named argument of " + mn, m->line, m->col);
-	auto valueOf = [&](Expr *a, TypeP want) -> std::string {
+	auto valueOf = [&](Expr *a, TypeP want, bool deferXf = false) -> std::string {
 		TypeP w = want ? want : a->sty;
 		K wk = kindOf(w);
-		if (!concHeldKind(wk) || (wk == K::I && bigT(w))) unsup("a value of type " + (a->sty ? a->sty->str() : std::string("?")) + " given to " + ot->name + "." + mn, m->line, m->col);
+		const bool xfk = w && xferNew(w); // N7: an object, a nested list, a dict ...: the sender copies it (ys::xfer)
+		if (!(concHeldKind(wk) || xfk) || (wk == K::I && bigT(w))) unsup("a value of type " + (a->sty ? a->sty->str() : std::string("?")) + " given to " + ot->name + "." + mn, m->line, m->col);
 		Sink sk;
 		sk.name = ot->name + "." + mn;
 		sk.line = m->line;
 		sk.col = m->col;
-		return convE(a, wk, sk, w);
+		const std::string cv = convE(a, wk, sk, w);
+		return xfk && !deferXf ? "ys::xfer(" + cv + ")" : cv; // a select send case copies when its case is chosen (Select::send)
 	};
 	auto secs = [&](Expr *t) {
 		Em e = ex(t);
@@ -306,7 +374,7 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 			if (!ct || ct->k != TK::Class || ct->name != "channel" || kindOf(ct) != K::HD) unsup("a select case on this channel", m->line, m->col);
 			Em c = ex(pos[0]);
 			selElems[sv].push_back(ct->args[0]);
-			return res(sv + ".send<" + elemT(ct) + ">(" + c.c + ", " + valueOf(pos[1], ct->args[0]) + ")", K::N);
+			return res(sv + ".send<" + elemT(ct) + ">(" + c.c + ", " + valueOf(pos[1], ct->args[0], true) + ")", K::N);
 		}
 		if (mn == "wait" && pos.empty()) return res("(long long)" + sv + ".wait(" + L + ")", K::I);
 		if (mn == "value" && pos.size() == 1 && pos[0]->type == ExprType::NUMBER) {
@@ -342,7 +410,7 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 		}
 		if (mn == "try_send" && pos.size() == 1) return res(r.c + ".try_send(" + valueOf(pos[0], el) + ", " + L + ")", K::B);
 		if (mn == "try_recv" && pos.empty()) {
-			if (rk != K::P) unsup("try_recv of a channel of this element type", m->line, m->col);
+			if (rk != K::P) return res("ys::tk::try_recv_or_raise(" + r.c + ".try_recv(), " + L + ")", rk); // the VM's try_recv returns the element or raises EmptyContainerError
 			return res(r.c + ".try_recv()", K::P);
 		}
 		if (mn == "close" && pos.empty()) return res(r.c + ".close()", K::N);
@@ -407,7 +475,7 @@ bool Emitter::concLetEmit(LetStmt *l, std::string &out, bool global) {
 			if (global) unsup("a lock guard in a global variable", l->line, l->col);
 			TypeP vt = m->object->sty->args.empty() ? nullptr : m->object->sty->args[0];
 			K k = kindOf(vt);
-			if (kindOf(m->object->sty) != K::HD || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("a lock guard of this value type", l->line, l->col);
+			if (kindOf(m->object->sty) != K::HD || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || xferNew(vt))) unsup("a lock guard of this value type", l->line, l->col);
 			gUsesConc = true;
 			const bool wr = m->method == "write";
 			Em r = ex(m->object);
@@ -425,7 +493,7 @@ bool Emitter::concLetEmit(LetStmt *l, std::string &out, bool global) {
 			if (global) unsup("a mutex guard in a global variable", l->line, l->col);
 			TypeP vt = m->object->sty->args.empty() ? nullptr : m->object->sty->args[0];
 			K k = kindOf(vt);
-			if (kindOf(m->object->sty) != K::HD || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("a lock guard of this value type", l->line, l->col);
+			if (kindOf(m->object->sty) != K::HD || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || xferNew(vt))) unsup("a lock guard of this value type", l->line, l->col);
 			gUsesConc = true;
 			Em r = ex(m->object);
 			VarInfo &vi = declare(l->name, k, false, l->line, l->col, vt);

@@ -177,6 +177,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_calls.cpp
     src/transpiler/strict_emit_conc.cpp
     src/transpiler/strict_emit_containers.cpp
+    src/transpiler/strict_share_scan.cpp
     src/explain.cpp
     src/explain_text.cpp
     src/lexer.cpp

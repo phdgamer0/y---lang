@@ -141,6 +141,7 @@ struct StrictTc {
 	std::string curFn;
 	std::map<std::string, TypeP> globalTypes; // top-level variables, kept after the scopes are gone (a module's exports)
 	std::vector<std::string> knownBuiltins;
+	std::function<std::vector<std::string>(const std::string &)> moduleNames;
 	std::map<std::string, std::string> dumpHeaders;
 	std::vector<std::string> dumpOrder;
 	std::map<std::string, std::vector<std::pair<int, std::string>>> dumpLocals;

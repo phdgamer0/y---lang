@@ -866,7 +866,7 @@ book/ch04/conv_list.ymm	strict	yes
 book/ch04/conv_special.ymm	strict	yes	
 book/ch04/conv_string.ymm	strict	yes	
 book/ch04/decl_basic.ymm	strict	yes	
-book/ch04/decl_branch.ymm	strict	no	declaration without a value at 3:4
+book/ch04/decl_branch.ymm	strict	yes	
 book/ch04/decl_dynamic.ymm	dynamic-by-purpose	no	variable changes type (typed-ness demo)
 book/ch04/decl_global.ymm	strict	yes	
 book/ch04/decl_mismatch.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Mismatch in number of variables and values)
@@ -3936,13 +3936,13 @@ book/ch17/cancel_basic.ymm	strict	yes
 book/ch17/cancel_scope_error.ymm	strict	yes	
 book/ch17/cancel_shield.ymm	strict	yes	
 book/ch17/cancel_sticky.ymm	strict	yes	
-book/ch17/capture_const.ymm	strict	no	__destruct__ outside the matched shapes: a lambda in the file at 10:13
+book/ch17/capture_const.ymm	strict	yes	
 book/ch17/capture_copy.ymm	strict	yes	
 book/ch17/channel_closed.ymm	strict	yes	
 book/ch17/channel_pipeline.ymm	strict	yes	
 book/ch17/channel_timeout.ymm	strict	yes	
 book/ch17/cleanup_grace.ymm	strict	yes	
-book/ch17/copy_hook.ymm	strict	no	__copy__ outside the matched shapes: a lambda in a file with __copy__ at 11:13
+book/ch17/copy_hook.ymm	strict	yes	
 book/ch17/deadlock_join.ymm	strict	yes	
 book/ch17/deadlock_lock.ymm	strict	yes	
 book/ch17/deadlock_quiet.ymm	strict	yes	
@@ -3961,7 +3961,7 @@ book/ch17/return_ref.ymm	strict	yes
 book/ch17/same_seed.ymm	strict	yes	
 book/ch17/scope_join.ymm	strict	yes	
 book/ch17/select_basic.ymm	strict	yes	
-book/ch17/select_send.ymm	strict	no	__copy__ outside the matched shapes: an object with the hook passed to a built-in, a function value or a constructor without a body at 11:8
+book/ch17/select_send.ymm	strict	yes	
 book/ch17/spawn_block.ymm	strict	yes	
 book/ch17/spawn_call.ymm	strict	yes	
 book/ch17/strict_conc.ymm	strict	yes	

@@ -1,0 +1,16 @@
+#mode=strict
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.s: set[int] = {1, 2} }
+      define function gs() -> set[int]: { return self.s }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let h := H()
+   let a: tuple[set[int], int] = (h.gs(), 1)
+   h.s.add(9)
+   let l: list[set[int]] = [h.gs(), h.gs()]
+   l[1].add(7)
+   println(h.s, a, l)
+}

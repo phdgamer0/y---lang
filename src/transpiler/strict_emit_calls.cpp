@@ -843,7 +843,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		std::set<std::string> taken;
 		for (auto &p : l->params) taken.insert(p.name);
 		std::vector<std::pair<std::string, CopyMode>> want;
-		for (auto &c : l->captures) if (!c.wildcard) { want.push_back({c.name, c.mode}); taken.insert(c.name); }
+		std::set<std::string> frozenCaps; // N7: `@const x` of a task: shared on the VM (a frozen graph); here the task gets a copy after the VM's check
+		for (auto &c : l->captures) if (!c.wildcard) { want.push_back({c.name, c.mode}); taken.insert(c.name); if (c.isConst && c.mode == CopyMode::REF) frozenCaps.insert(c.name); }
 		for (auto &c : l->captures) if (c.wildcard) { // `*`: every name the body uses that is a variable here (names the body declares itself stay its own)
 			std::set<std::string> declared, used;
 			visitStmts(l->body, [&](Stmt *st) {
@@ -860,10 +861,12 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			VarInfo *vi = find(w.first);
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
+			bool xfCap = false; // N7: an object, a nested list, a dict ...: copied by ys::xfer in the spawner
 			if (taskBody) { // a task owns copies; a handle (Channel, Mutex, Atomic, Task) and a `let const` value (`@const x`) are shared, which a copy of the handle / of the constant is
-				if (!concCopiedKind(k) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
+				xfCap = vi->ty && xferNew(vi->ty);
+				if (!(concCopiedKind(k) || xfCap) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
 				if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW;
-				if (k == K::G) w.second = CopyMode::DEEP; // the task owns a deep copy
+				if (k == K::G && !xfCap) w.second = CopyMode::DEEP; // the task owns a deep copy
 				if (k == K::LI || k == K::LF || k == K::LB || k == K::LX) w.second = CopyMode::DEEP; // several workers: a shared list would share its non-atomic count; a `@const` list is a copy per task (unobservable: it is const)
 			}
 			if (k == K::X || k == K::N || k == K::NL || (k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC)
@@ -893,7 +896,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 				ve->line = l->line;
 				ve->col = l->col;
 				Expr *src = ve;
-				if (w.second == CopyMode::DEEP) {
+				if (xfCap) {} // N7: below
+				else if (w.second == CopyMode::DEEP) {
 					auto *oe = new OwnershipExpr(CopyMode::DEEP, ve);
 					oe->sty = ve->sty;
 					oe->line = l->line;
@@ -901,6 +905,13 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 					src = oe;
 				}
 				Em ce = ex(src);
+				if (xfCap) { // the closure was made with the by-value capture (a hooked object runs `__copy__` there), then the spawner copies what the task gets
+					if (frozenCaps.count(w.first)) {}
+					else if (taskBody && hookedT(vi->ty)) ce.c = "ys::hk_held(" + ce.c + ")";
+					else if (hookMentions(vi->ty)) unsup("native task capture of '" + w.first + "' (a collection that holds objects with __copy__)", l->line, l->col);
+					if (frozenCaps.count(w.first)) ce.c = "ys::xfer_frozen(" + ce.c + ", " + loc(l) + ")";
+					else ce.c = "ys::xfer_cap(" + ce.c + ")";
+				}
 				c.cinit = c.cname + " = " + (c.persist ? "std::make_shared<" + c.ctype + ">(" + ce.c + ")" : ce.c);
 			}
 			caps.push_back(c);
@@ -933,7 +944,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	fi.ret = kindOf(l->retSty);
 	fi.retTy = l->retSty;
 	fi.leaf = !hasCalls(fs);
-	if (fi.ret == K::X || fi.ret == K::D) unsup("lambda result type " + l->retSty->str(), l->line, l->col);
+	if (fi.ret == K::X || (fi.ret == K::D && !(taskBody && xferNew(l->retSty)))) unsup("lambda result type " + l->retSty->str(), l->line, l->col);
 	// the state of the enclosing function: the body starts afresh, with the globals only
 	FnInfo *savedCur = cur;
 	size_t savedLo = hideLo, savedHi = hideHi;

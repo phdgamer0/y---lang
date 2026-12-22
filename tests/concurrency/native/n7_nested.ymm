@@ -1,0 +1,56 @@
+#mode=strict
+define function total(const grid: list[list[int]]) -> int: {
+   let s := 0
+   for const row in grid do: { for const v in row do: { s += v } }
+   return s
+}
+define function main() -> None: {
+   let grid: list[list[int]] = [[1, 2], [3, 4, 5]]
+   let t1 := spawn total(grid)
+   println(t1.join())
+   let t2 := spawn<<grid>>: { grid[0].append(100) return grid }
+   let back := t2.join()
+   back[1].append(7)
+   println(back, grid)
+   let names: list[str] = ["a", "b"]
+   let words: list[list[str]] = [names, names]
+   let t3 := spawn<<words>>: { words[0].append("z") return words }
+   println(t3.join(), words)
+   let d: dict[str, int] = {"x": 1, "y": 2}
+   let t4 := spawn<<d>>: { d["z"] = 3 return d }
+   let const d2 := t4.join()
+   println(d2, d)
+   let dl: dict[str, list[int]] = {"p": [1], "q": [2, 3]}
+   let t5 := spawn<<dl>>: { dl["p"].append(9) return dl }
+   println(t5.join(), dl)
+   let s: set[int] = {1, 2, 3}
+   let t6 := spawn<<s>>: { s.add(4) return s }
+   println(t6.join(), s)
+   let tp: tuple[int, str] = (1, "t")
+   let t7 := spawn<<tp>>: { return tp }
+   println(t7.join())
+   let op: int | None = 5
+   let t8 := spawn<<op>>: { return op }
+   println(t8.join())
+   let none: int | None = None
+   let t9 := spawn<<none>>: { return none }
+   println(t9.join())
+   let ch := Channel[list[list[int]]](2)
+   ch.send(grid)
+   grid[0][0] = -1
+   println(ch.recv(), grid)
+   let cd := Channel[dict[str, int]](1)
+   cd.send(d)
+   d["w"] = 0
+   println(cd.recv(), d)
+   let cs := Channel[set[int]](1)
+   cs.send(s)
+   println(cs.recv())
+   let ct := Channel[tuple[int, str]](1)
+   ct.send(tp)
+   println(ct.recv())
+   let co := Channel[int | None](2)
+   co.send(op)
+   co.send(none)
+   println(co.recv(), co.recv())
+}

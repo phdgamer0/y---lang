@@ -870,6 +870,15 @@ int main(int argc, char *argv[]) {
 			sopts.file = scriptArgs[0];
 			for (auto &kv : interp.env->vars)
 				sopts.knownBuiltins.push_back(kv.first);
+			sopts.moduleNames = [&interp](const std::string &lib) { // the members of a built-in module, loaded into a scratch environment
+				std::vector<std::string> out;
+				auto it = interp.modules.find(lib);
+				if (it == interp.modules.end()) return out;
+				auto scratch = std::make_shared<Env>();
+				try { it->second(scratch, std::vector<std::string>{"*"}); } catch (...) { return out; }
+				for (auto &kv : scratch->vars) out.push_back(kv.first);
+				return out;
+			};
 			std::string typeDump;
 			if (dumpTypes) {
 				sopts.dump = true;
@@ -1023,10 +1032,21 @@ int main(int argc, char *argv[]) {
 					int a1 = 0, a2 = 0;
 					if (std::sscanf(why.c_str() + at, " at %d:%d", &a1, &a2) == 2) { ln = a1; cl = a2; why.erase(at); }
 				}
-				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + ")", ln, cl);
+				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + "); run it with `ymm " + path + "`", ln, cl);
 			};
 			// N1 (D196): a refusal whose reason is "the VM shares" names a program where the old backend copies what the VM shares: its build would print other output, so `-t` stops here
 			if (!nativeStrict && pragma.strict && (nativeWhy.find("assigned a list that something else holds") != std::string::npos || nativeWhy.find("`:=` of a vector variable") != std::string::npos || nativeWhy.find("handed out by a method") != std::string::npos)) strictRefusal(0, 0);
+			// N5 (D202): the strict backend refused this program, and the old backend copies where the VM shares: a program with such a route is not built (found by scripts/strict_fuzz.py --share)
+			if (!nativeStrict && pragma.strict) {
+				std::string shWhat;
+				int shL = 0, shC = 0;
+				if (strictVmShares(hasGenerics ? monoProgram : program, shWhat, shL, shC)) {
+					std::string why = nativeWhy;
+					size_t at = why.rfind(" at ");
+					if (at != std::string::npos && at + 4 < why.size() && std::isdigit((unsigned char)why[at + 4])) why.erase(at);
+					transpiler.unsupportedAt("this strict program: " + shWhat + ". The strict native backend refuses the program (" + why + ") and the old backend that would build it copies what the VM shares, so its output would differ; run it with `ymm " + path + "`", shL, shC);
+				}
+			}
 			if (!nativeStrict) { // the concurrency 1.1 API (RwLock, Task.each/map/fold, Thread.start) is native for strict files the strict backend takes; anything else is VM-only: a native build would miscompile it, so it is refused with a reason
 				std::vector<Token> ctoks = tokenize(code);
 				for (size_t i = 0; i + 1 < ctoks.size(); i++) {

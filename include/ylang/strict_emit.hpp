@@ -14,6 +14,8 @@ extern bool gFxRelease; // `--release`: the generated program wraps fixed-width 
 extern bool gPrettyCpp; // `--emit-cpp`: readable names, `ys::i64`, indentation (the text `-t` compiles is not rewritten)
 // `--task-stack=N --cleanup-grace=S --task-budget=N --deterministic=SEED` of `ymm -t`: baked into a program that uses native tasks (include/ylang/strict_task.hpp)
 void strictSetTaskFlags(const std::string &flags, bool usesSpawn);
+// N5 (D202): a checked strict program with a route where the VM shares a list / dict / set that the old backend would copy (src/transpiler/strict_share_scan.cpp)
+bool strictVmShares(const std::vector<Stmt *> &program, std::string &what, int &line, int &col);
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why);
 
 #endif

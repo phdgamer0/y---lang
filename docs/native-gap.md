@@ -1,3 +1,17 @@
+# Native integration N5 (D202): which refused programs `ymm -t` may still build
+
+When the strict backend refuses a `#mode=strict` program, the old backend builds it, and the old backend copies where the VM shares. N1 stopped `-t` for three refusal reasons; that list was too short (found by `scripts/strict_fuzz.py --share`: a list / dict / set / object travels through a source route into a sink route, one alias changes, all are printed; the VM against `-t`). The class, measured on the old backend alone (`--poison` makes the strict backend refuse every program):
+
+| what differs | example |
+|---|---|
+| a container inside a container is copied and an inner one changed in place (the VM's copy shares the inner ones, the old backend copies deeply) | `list[dict[str, int]]`, `list[list[int]]`, `dict[str, list[int]]` through `let b := a`, a by-value argument, a return, `<<v>>` |
+| a list / dict / set that a field holds, handed out by a method, and put somewhere the VM shares it | `[o.get()]`, `(o.get(), 1)`, `d["k"] = o.get()`, `o.get() if c else x`, `x or o.get()` (set and dict fields are no cells natively) |
+| a list / dict / set held by a name stored into a field | `o.items = xs` |
+| flat lists, dicts, sets and objects through names, elements, parameters, closures, loop variables, `?:`, and/or | built equal by the old backend: not an error |
+
+Rule (src/transpiler/strict_share_scan.cpp, called from src/yrun.cpp when the strict backend said no): the fallback is decided **from the program**, not from the refusal reason. `ymm -t` stops with `error[unsupported]` (the construct, its line, and "run it with `ymm file.ymm`") when the program has a route of the first three rows: a value handed out by a field or a method (a method whose `return` is a field, another handing-out call, `get` / `pop` ... of one) put into a list / set / tuple / dict literal, an `append`-like call, an element or a field, or chosen by `?:` / and / or; a list held by a name stored into a field; a nested container copied (a `let`, an argument, a return, an assignment, a closure body) while the program also changes an inner one in place (`a[i][j] = v`, `a[i].append(x)`, a reference loop). Every other refused program is built by the old backend as before.
+
+Corpus (`scripts/strict_fallback_check.py`, the 64 strict rows the strict backend refuses; `-t` against the VM): see report D202.
 # Native integration N6 (D203): the long tail, inventory at 566a5e7d and what changed
 
 Refused rows outside N5 (shared lists / dicts, `let x: T` without a value, `None` variables, vector rows, dict fields) and N7 (tasks, `__copy__` / `__destruct__` with lambdas). Effort: L low, M medium, H high.
@@ -49,12 +63,12 @@ Old backend vs VM was measured for every refused row (`ymm -t` build vs `ymm`): 
 | nested dicts of depth 3, `list[dict]`, dict field of tuples | 4 | variable type ... | medium | open |
 | by nature (stdin `int(input())`, VM Warning on resize/reserve, VM re-inserts dict keys of a folded function call, `finally` returns the very object) | 9 | conversion to int, resize, function returning a dict, return in try/finally | none | stays refused, old backend equal to VM |
 | conc: `Task[<error>]`, `Channel[Task[any]]`, spawn of a function value, `.errors` of an aggregate error | 4 programs | see tests/concurrency/native.sh | medium | **done N4** (ch17 programs; no manifest row used them) |
-| conc: objects with `__copy__` / `__destruct__` crossing tasks (`capture_const`, `copy_hook`, `select_send`) | 3 programs | objects are not task values or captures at all (concCopiedKind) | high | open (N4 did not start it: see report D200) |
+| conc: objects with `__copy__` / `__destruct__` crossing tasks (`capture_const`, `copy_hook`, `select_send`) | 3 programs | objects are not task values or captures at all (concCopiedKind) | high | **done N7** (D201): objects, nested lists, dicts, sets, tuples, optionals cross by `ys::xfer`; the three programs are native with the VM's output |
 | single shapes: slice assignment, `__to_range__`, `__super__`, `.__var_count__`, static field in a multiple-inheritance family, unresolved method call, method call kind, call in a top-level initialiser, `int \| slice \| str` parameter, reference of this type | 12 | one row each | low to medium each | open |
 | **cell-backed list fields** (a method returns `self.items` into a list element / dict value / `?:` / and-or) | 0 rows (shape found in tests/book) | a field of an object (not a shared cell) returned by a method | medium | **done N1** for list fields (`ys::FCell`); dict fields refused (below) |
 
 
-Real reasons of the 7 refused concurrency programs (`tests/concurrency/native.sh`, native lane 49 same, 0 differ, 7 refused):
+Real reasons of the 7 programs that were refused before N4 and N7 (since N7 the lane has 0 refused; the table is what they were, kept for the history):
 
 | program | reason |
 |---|---|
