@@ -1730,15 +1730,45 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 // type := alt ('|' alt)* ; alt := ('@' | 'const')* name '(' [defaults] ')' ['[' type (',' type)* ']']
 // generics 4: the constraint of a type parameter: a type (`int | float`, `Shape`) or the operators it must support (`has __plus__ and __less__`)
 // generics 5: `#constraint Num = has __plus__, __minus__` (or `= int | float`, `= Shape`) names a constraint; `[T: Num]` uses it, `[T: Num and Ord]` joins two `has` ones
+// generics 6: one item of a `has` list: an operator method name (`__plus__`) or a method with its signature (`size() -> int`, `push(int) -> None`)
+void Parser::parseHasItem(TypeSpec &s) {
+	consume(TokenType::IDENTIFIER, "Expected an operator method name or a method signature after 'has' (`__plus__`, `size() -> int`, ...)");
+	std::string name = tokens[pos - 1].value;
+	auto named = constraintDefs.find(name);
+	if (named != constraintDefs.end() && peek().type != TokenType::LPAREN && !named->second->has.empty()) { // a named constraint joined into this one
+		auto other = *named->second;
+		for (auto &n : other.has)
+			if (std::find(s.has.begin(), s.has.end(), n) == s.has.end()) s.has.push_back(n);
+		for (auto &hm : other.hasMethods) {
+			bool dup = false;
+			for (auto &m : s.hasMethods) dup = dup || m.name == hm.name;
+			if (!dup) s.hasMethods.push_back(hm);
+		}
+		return;
+	}
+	if (peek().type == TokenType::LPAREN) {
+		TypeSpec::HasMethod m;
+		m.name = name;
+		advance();
+		if (peek().type != TokenType::RPAREN)
+			do m.params.push_back(parseTypeSpec(false));
+			while (match(TokenType::COMMA));
+		consume(TokenType::RPAREN, "Expected ')' after the parameter types of the method in `has`");
+		consume(TokenType::ARROW, "Expected '->' and the result type after the parameters of the method in `has` (write `-> None` for no result)");
+		m.ret = parseTypeSpec(false);
+		for (auto &o : s.hasMethods)
+			if (o.name == name) throw SyntaxError("the method '" + name + "' appears twice in one `has` constraint", tokens[pos - 1].line, tokens[pos - 1].col);
+		s.hasMethods.push_back(m);
+	}
+	if (std::find(s.has.begin(), s.has.end(), name) == s.has.end()) s.has.push_back(name);
+}
 std::shared_ptr<TypeSpec> Parser::parseConstraintBody() {
 	if (peek().type == TokenType::IDENTIFIER && peek().value == "has" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
 		auto s = std::make_shared<TypeSpec>();
 		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col);
 		advance();
-		do {
-			consume(TokenType::IDENTIFIER, "Expected an operator method name after 'has' (`__plus__`, `__less__`, ...)");
-			s->has.push_back(tokens[pos - 1].value);
-		} while (match(TokenType::COMMA) || match(TokenType::AND));
+		do parseHasItem(*s);
+		while (match(TokenType::COMMA) || match(TokenType::AND));
 		return s;
 	}
 	return parseTypeSpec(false);
@@ -1766,10 +1796,9 @@ void Parser::parseConstraintLine() {
 std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
 	if (peek().type == TokenType::IDENTIFIER && constraintDefs.count(peek().value) && !(pos + 1 < tokens.size() && (tokens[pos + 1].type == TokenType::LBRACKET || tokens[pos + 1].type == TokenType::DOT))) {
 		auto s = std::make_shared<TypeSpec>(*constraintDefs[advance().value]);
-		while (!s->has.empty() && peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && constraintDefs.count(tokens[pos + 1].value) && !constraintDefs[tokens[pos + 1].value]->has.empty()) {
+		while (!s->has.empty() && peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) { // `Num and Ord`, `Sized and __plus__`, `Sized and push(int) -> None`
 			advance();
-			for (auto &n : constraintDefs[advance().value]->has)
-				if (std::find(s->has.begin(), s->has.end(), n) == s->has.end()) s->has.push_back(n);
+			parseHasItem(*s);
 		}
 		return s;
 	}
@@ -1777,10 +1806,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
 		auto s = std::make_shared<TypeSpec>();
 		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col); // where the constraint is written (an error about it points here)
 		advance();
-		do {
-			consume(TokenType::IDENTIFIER, "Expected an operator method name after 'has' (`__plus__`, `__less__`, ...)");
-			s->has.push_back(tokens[pos - 1].value);
-		} while (match(TokenType::AND));
+		do parseHasItem(*s);
+		while (match(TokenType::AND));
 		return s;
 	}
 	return parseTypeSpec(false);

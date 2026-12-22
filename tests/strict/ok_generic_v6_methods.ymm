@@ -1,0 +1,49 @@
+#mode=strict
+~ generics 6: `has size() -> int`: a method with a signature in a constraint, checked structurally at each instantiation
+define class Bag: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function size() -> int: { return self.n }
+      define function grow(const by: int) -> int: { self.n += by return self.n }
+      define function label(const pre: str) -> str: { return pre + string(self.n) }
+   #protected:
+   #private:
+}
+define class Vec: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x) }
+      define function size() -> int: { return self.x }
+      define function combine(const o: Vec) -> Vec: { return Vec(self.x * 10 + o.x) }
+   #protected:
+   #private:
+}
+#constraint Sized = has size() -> int
+define function total_size[T: has size() -> int](const xs: list[T]) -> int: {
+   let acc: int = 0
+   for const x in xs do: { acc += x.size() }
+   return acc
+}
+define function grown[T: has size() -> int and grow(int) -> int](b: T, const by: int) -> int: { return b.grow(by) + b.size() }
+define function both[T: Sized and __plus__](const a: T, const b: T) -> int: { return (a + b).size() }
+define function join_with[T: has combine(T) -> T and size() -> int](const a: T, const b: T) -> int: { return a.combine(b).size() }
+define function shout[T: has upper() -> str](x: T) -> str: { return x.upper() }
+define function pass_on[S: has size() -> int](const xs: list[S]) -> int: { return total_size(xs) * 2 }
+define class Meter[T: has size() -> int]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function add(const x: T) -> Meter[T]: { self.items.append(x) return self }
+      define function total() -> int: { let s: int = 0 for const x in self.items do: { s += x.size() } return s }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(total_size([Bag(3), Bag(4)]), total_size([Vec(5)]))
+   println(grown(Bag(2), 5), both(Vec(1), Vec(2)))
+   println(join_with(Vec(3), Vec(4)))
+   println(pass_on([Bag(1), Bag(2)]))
+   let m := Meter[Bag]()
+   m.add(Bag(7)).add(Bag(8))
+   println(m.total())
+   println(shout("abc"))
+}

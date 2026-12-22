@@ -502,6 +502,8 @@ ymm says: the type argument str for T of 'total' is not one of int | float
 
 How to fix:
 Pass a type the constraint allows, or widen the constraint in the declaration. Inside the generic, an operation is allowed when it is valid for every allowed type; an unconstrained T still only stores, returns, passes on, prints and compares with `===`.
+
+A `has` constraint names operators (`[T: has __plus__ and __less__]`) and methods with a signature (`[T: has size() -> int and push(int) -> None]`). It is checked structurally: any type argument whose method fits passes (a class that defines it, or a built-in type that has it, with parameters that accept the listed types and a result that fits). The message names the missing method, or the signature the type has instead. A method that must return `None` accepts any result.
 )TXT"},
 		{"transfer-reference", R"TXT(A task owns its data. What it gets is a copy (`x`, `$x`), a shared `let const` value (`@const x`), or a handle of a Mutex, Atomic, Channel or Task (`@x`). Any other `@x` given to `spawn` (a capture or an argument) would let two tasks write one object, so the VM raises TransferError; a strict file refuses it when the type shows it.
 

@@ -18,6 +18,7 @@
 Diagnostic &StrictTc::err(const char *kind, const std::string &title, int line, int col, const std::string &focus, const std::string &label) {
 	static Diagnostic sink;
 	if (quiet) {
+		quietErrs++;
 		sink = Diagnostic();
 		return sink;
 	}
@@ -131,11 +132,17 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (!s->tbound->has.empty()) { // `[T: has __plus__]`
 			int hl = line, hc = col;
 			if (!s->tbound->className.empty()) std::sscanf(s->tbound->className.c_str(), "%d:%d", &hl, &hc); // the constraint's own position: the parameter and the result of one declaration report it once
+			std::vector<std::pair<std::string, TypeP>> hm;
+			for (auto &m : s->tbound->hasMethods) { // generics 6: `has size() -> int`
+				std::vector<TypeP> ps;
+				for (auto &p : m.params) ps.push_back(resolveSpec(p.get(), ValueType::NOTYPE, false, hl, hc, "a parameter of `" + m.name + "` in the constraint of " + s->tvar));
+				hm.push_back({m.name, tFunc(ps, resolveSpec(m.ret.get(), ValueType::NOTYPE, false, hl, hc, "the result of `" + m.name + "` in the constraint of " + s->tvar))});
+			}
 			for (auto &n : s->tbound->has)
-				if (!hasOpKnown(n))
+				if (!hasOpKnown(n) && !isHasMethod(*s->tbound, n))
 					err("generic-bound", "'" + n + "' in the constraint of " + s->tvar + " is not an operator method", hl, hc, n, "unknown operator method")
 						.helps.push_back("the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__");
-			return tVarHas(s->tvar, s->tbound->has);
+			return tVarHas(s->tvar, s->tbound->has, hm);
 		}
 		TypeP b = resolveSpec(s->tbound.get(), ValueType::NOTYPE, false, line, col, "the constraint of " + s->tvar);
 		if (b->k == TK::Invalid) return tVar(s->tvar);

@@ -130,12 +130,26 @@ TypeP tVarBound(const std::string &n, const std::vector<TypeP> &allowed) {
 	return intern(t);
 }
 // generics 4: `[T: has __plus__ and __less__]`: the operator methods are kept as marker types `has:__plus__` in the args of the type parameter
-TypeP tVarHas(const std::string &n, const std::vector<std::string> &names) {
+TypeP tVarHas(const std::string &n, const std::vector<std::string> &names, const std::vector<std::pair<std::string, TypeP>> &methods) {
 	if (names.empty()) return tVar(n);
 	SType t;
 	t.k = TK::Var;
 	t.name = n;
-	for (auto &m : names) t.args.push_back(tAny("has:" + m));
+	for (auto &m : names) {
+		const std::pair<std::string, TypeP> *sig = nullptr;
+		for (auto &mm : methods)
+			if (mm.first == m) sig = &mm;
+		if (!sig) {
+			t.args.push_back(tAny("has:" + m));
+			continue;
+		}
+		SType mk; // generics 6: the method marker keeps the signature: args = parameters, ret = result
+		mk.k = TK::Any;
+		mk.name = "has:" + m;
+		mk.args = sig->second->args;
+		mk.ret = sig->second->ret;
+		t.args.push_back(intern(mk));
+	}
 	return intern(t);
 }
 std::vector<std::string> varHas(TypeP v) {
@@ -143,6 +157,13 @@ std::vector<std::string> varHas(TypeP v) {
 	if (v && v->k == TK::Var)
 		for (TypeP a : v->args)
 			if (a->k == TK::Any && a->name.compare(0, 4, "has:") == 0) r.push_back(a->name.substr(4));
+	return r;
+}
+std::vector<std::pair<std::string, TypeP>> varHasMethods(TypeP v) {
+	std::vector<std::pair<std::string, TypeP>> r;
+	if (v && v->k == TK::Var)
+		for (TypeP a : v->args)
+			if (a->k == TK::Any && a->name.compare(0, 4, "has:") == 0 && a->ret) r.push_back({a->name.substr(4), tFunc(a->args, a->ret)});
 	return r;
 }
 TypeP varBound(TypeP v) { // the type every value of a constrained type parameter has (null when there is no constraint)

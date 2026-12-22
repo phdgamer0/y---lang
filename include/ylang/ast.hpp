@@ -169,6 +169,8 @@ struct TypeSpec {
 	bool strictTvar = false; // `tvar` written in a #mode=strict file: the checker enforces T, so a field of type T is not locked to the type of its first value (`Box(None)` then `b.value = 5`)
 	string tvar;			// a type parameter of the enclosing generic declaration (base is NOTYPE: the VM does not check it)
 	std::shared_ptr<TypeSpec> tbound; // generics 2: the constraint of that type parameter (`[T: int | float]`), checker only
+	struct HasMethod { string name; vector<std::shared_ptr<TypeSpec>> params; std::shared_ptr<TypeSpec> ret; }; // generics 6: `has size() -> int`
+	vector<HasMethod> hasMethods; // generics 6: the methods (with signatures) a constraint requires; their names are also in `has`
 	vector<string> has;	 // generics 4: `[T: has __plus__ and __less__]`: the operator methods a type argument must support (a constraint spec only, checker only)
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]

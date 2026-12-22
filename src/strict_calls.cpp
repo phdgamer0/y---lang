@@ -1106,6 +1106,29 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			return cs;
 	}
 	TypeP ot = unbound(expr(m->object));
+	if (ot->k == TK::Var) { // generics 6: `[T: has size() -> int]`: `x.size()` is typed by the constraint
+		for (auto &hm : varHasMethods(ot))
+			if (hm.first == m->method) {
+				std::map<std::string, TypeP> self{{ot->name, ot}}; // the constraint writes the parameter bare, the value has the constrained one
+				TypeP sig = hm.second;
+				if (m->args.size() != sig->args.size()) {
+					for (auto *a : m->args) expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+					err("bad-call", "the method '" + m->method + "' of " + ot->str() + " takes " + std::to_string(sig->args.size()) + " argument(s) (the constraint says so), got " + std::to_string(m->args.size()), m->line, m->col, m->method, "wrong number of arguments");
+					return tInvalid();
+				}
+				for (size_t i = 0; i < m->args.size(); i++) {
+					Expr *a = m->args[i];
+					if (isNamedArg(a)) {
+						expr(static_cast<BinExpr *>(a)->right);
+						err("bad-call", "a method declared by a `has` constraint does not take named arguments", a->line, a->col, "", "named argument");
+						continue;
+					}
+					TypeP want = gen::subst(sig->args[i], self), got = expr(a, want);
+					if (got->k != TK::Invalid && !strictAssignable(got, want)) mismatch("pass to the method '" + m->method + "'", got, want, a);
+				}
+				return gen::subst(sig->ret, self);
+			}
+	}
 	if (ot->k == TK::Invalid || ot->k == TK::Var) {
 		for (auto *a : m->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);

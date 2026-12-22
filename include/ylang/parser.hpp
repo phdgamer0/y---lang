@@ -19,6 +19,7 @@ class Parser {
 	std::map<string, std::shared_ptr<TypeSpec>> tbounds; // constraints of those type parameters (`[T: int | float]`)
 	std::map<string, std::shared_ptr<TypeSpec>> constraintDefs; // generics 5: `#constraint Num = has __plus__, __minus__` (found before parsing, so a use may come first)
 	std::shared_ptr<TypeSpec> parseConstraintBody();
+	void parseHasItem(TypeSpec &s);
 	std::set<string> seenConstraints;
 	void parseConstraintLine(); // `#constraint Name = ...` at the top level
 	std::set<string> tvars;		  // the type parameters of the generic declaration being parsed
