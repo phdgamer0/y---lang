@@ -369,6 +369,8 @@ bool usesFfi(const std::string &cpp) { return cpp.find("ys::ffi_rt::") != std::s
 
 std::string gTaskFlags;
 
+bool (*gXferOk)(TypeP) = nullptr;
+
 std::string concElem(TypeP t, bool allowNone) {
 	if (!t) return "";
 	if (t->k == TK::None) return allowNone ? "ys::tk::Unit" : "";
@@ -377,6 +379,7 @@ std::string concElem(TypeP t, bool allowNone) {
 	if (!allowNone && t->k == TK::Class && tkName(t->name) && (t->args.empty() || t->args[0]->k == TK::Any)) return "ys::tk::TaskH"; // a channel of bare task handles (shared)
 	switch (kindOf(t)) {
 	case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: case K::FX: return cppT(t);
+	case K::O: case K::LO: case K::G: case K::TO: case K::D: case K::P: case K::T: case K::SE: return gXferOk && gXferOk(t) ? cppT(t) : std::string(); // N7
 	default: return "";
 	}
 }

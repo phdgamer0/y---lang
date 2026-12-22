@@ -130,15 +130,17 @@ std::string Emitter::typeWord(K k, TypeP t) {
 
 void Emitter::block(const std::vector<Stmt *> &ss, std::string &out, int depth) {
 		const size_t smBase = smStack.size();
-		bool smDone = false;
+		bool smDone = false, smTry = false;
 		for (size_t i = 0; i < ss.size(); i++) {
 			if (gSpawnTicks && !smDone && ss[i]->type == StmtType::LET && taskHandleType(static_cast<LetStmt *>(ss[i])->sty)) {
 				smDone = true;
 				smStack.push_back({"_sm" + std::to_string(++uniq), loops.size()});
-				out += ind(depth) + "ys::tk::ScopeMark " + smStack.back().name + ";\n";
+				out += ind(depth) + "ys::tk::ScopeMark " + smStack.back().name + ";\n" + ind(depth) + "try {\n"; // N7: the handler merges task failures into the error that unwinds the block
+				smTry = true;
 			}
 			blkPos.push_back({&ss, i}); stmt(ss[i], out, depth); blkPos.pop_back();
 		}
+		if (smTry) out += ind(depth) + "} catch (...) { " + smStack[smBase].name + ".unwind(); }\n";
 		smStack.resize(smBase);
 	}
 

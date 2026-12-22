@@ -111,6 +111,7 @@ std::string concElem(TypeP t, bool allowNone);
 bool concHeldKind(K k);
 bool concCopiedKind(K k);
 bool concHandleOk(TypeP t);
+extern bool (*gXferOk)(TypeP); // N7: set by the emitter: a value of this type may cross a task boundary (objects, nested lists, dicts, ...)
 std::string concCppT(TypeP t);
 const char *cppOf(K k);
 K elemOf(K k);
@@ -889,6 +890,12 @@ public:
 	bool spawnLam = false; // the lambda being emitted is the body of a `spawn<<..>>`: its captures are copies (a handle is shared)
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case
 	bool concCallEmit(CallExpr *c, Em &out);
+	// N7: what may cross a task boundary (src/transpiler/strict_emit_conc.cpp)
+	bool xferClassOk(const std::string &name);
+	bool xferTypeOk(TypeP t, int depth = 0); // a value of this type is copied by ys::xfer / ys::deep in xf mode
+	bool xferNew(TypeP t); // a kind that only the transfer layer holds (objects, containers, optionals, tuples, sets): ok to cross
+	bool xferNeeded(TypeP t); // the copy has to walk the value (it holds an object or a shared cell); a scalar, a string, a flat list is copied by the plain C++ copy
+	std::string xferCode(const std::string &c, TypeP t, bool fresh); // `c` wrapped for the sender side of a transfer
 	bool concMethodEmit(MethodCallExpr *m, Em &out);
 	bool spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int line, int col, const std::string &L, const std::string &spawnTail, Em &out);
 	bool concStaticEmit(MethodCallExpr *m, Em &out);

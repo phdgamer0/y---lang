@@ -920,6 +920,9 @@ struct DMemo {
 	struct E { void *np; void (*rel)(void *); };
 	std::unordered_map<const void *, E> m;
 	bool objs = true; // false: copy the cells only, share the objects (`list * n`)
+	bool xf = false; // N7: a copy that crosses a task boundary (the VM's transferOut): objects go through ys_xfer, a `__copy__` hook runs instead of the copy (never `__clone__`)
+	bool silent = false; // N7: the copies are a closure's captures: the VM never runs a destructor on them (they are kept to the end of the program and dropped silently)
+	const void *nohook = nullptr; // the root object whose hook must not run (nothing else holds it: moved, not copied)
 	void *om = nullptr; // the object memo (ys::Memo) of this copy, made when a list of objects is met
 	void (*omdel)(void *) = nullptr;
 	DMemo() = default;
@@ -1674,6 +1677,7 @@ template <class T> inline std::string fmt_opt(const std::optional<T> &o) { retur
 // A class instance is shared everywhere the VM shares it (`let b := a`, parameters, fields, list elements...): every object is held through a
 // std::shared_ptr to a struct that derives from Obj; None is the null handle. `$x` deep-copies through ys_clone.
 struct Obj;
+struct FWalk; // N7: the walk of a `@const` capture (frozen graph)
 // a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
 struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
@@ -1690,10 +1694,16 @@ struct Obj {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
 	virtual const char *ys_cname() const { return ""; }
-	virtual const char *ys_xbad() const { return nullptr; } // N4: the first field that holds a closure with an `@` capture (such an error cannot cross a task: TaskFailedError), else null
+	virtual const char *ys_xbadw(FWalk &) const { return nullptr; } // N4 / N7: the first field, element or nested object that holds a closure with an `@` capture (such an error cannot cross a task: TaskFailedError), else null
+	const char *ys_xbad() const;
 	virtual const ClassId *ys_clsid() const { return nullptr; } // 8F: `obj` in a method: the run-time class of self as a class value
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
+	virtual op<Obj> ys_xfer(DMemo &) const { return nullptr; } // N7: the copy that crosses a task boundary (fields copied with ys::deep in xf mode)
+	virtual const char *ys_xfz() const { return nullptr; } // N7: why a frozen graph cannot hold this object ("__destruct__" / "__copy__"), else null
+	virtual void ys_xkids(FWalk &) const {} // N7: visit the objects and containers held in fields
+	virtual bool ys_xhook() const { return false; } // N7: the class has `__copy__`
+	virtual op<Obj> ys_xcopy() { return nullptr; } // N7: runs `__copy__` (a result that is None falls back to the field copy, as the VM)
 	virtual bool ys_ideq(const Obj &) const { return true; }
 	virtual std::size_t ys_vhash() const { return 0; } // 8J: the VM's hash of an instance (emitted for the classes that can be a set element or a dict key)
 	virtual bool ys_predtor() { return false; } // LT8K: a class with __destruct__ runs it here, before the delete: a destructor that stores `self` keeps the object alive
@@ -1878,11 +1888,78 @@ template <class T> inline op<T> dp_el(const op<T> &x, Memo &m) { return dp(x, m)
 template <class... T> inline OT<T...> dp(const OT<T...> &t, Memo &m) { OT<T...> r; std::apply([&](auto &...d) { std::apply([&](const auto &...e) { ((d = dp_el(e, m)), ...); }, static_cast<const std::tuple<T...> &>(t)); }, static_cast<std::tuple<T...> &>(r)); return r; } // `$t` of a tuple of objects: front to back
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
 // `$g` of a list of lists of objects: the objects are copied (one memo for the whole copy: sharing inside it is kept)
+template <class T> inline op<T> xfo(const op<T> &p, DMemo &m);
 template <class T> inline op<T> deep(const op<T> &p, DMemo &m) {
 	if (!m.objs) return p;
+	if (m.xf) return xfo(p, m);
 	if (!m.om) { m.om = new Memo; m.omdel = [](void *q) { delete static_cast<Memo *>(q); }; }
 	return dp(p, *static_cast<Memo *>(m.om));
 }
+// ---- N7: values that cross a task boundary (docs/concurrency.md, "What crosses a boundary"). The VM's transferOut: a deep copy that keeps the sharing and the cycles inside it (one memo), runs
+// `__copy__` of a hooked object INSTEAD of copying it (once, in the sender; the result is taken as it is, a None result falls back to the plain copy), never `__clone__`, and skips the hook of the
+// root when nothing else holds it (a temporary is moved, not copied). The copy shares nothing with the original, so a worker never touches a count that another worker also changes.
+template <class T> inline op<T> xfo(const op<T> &p, DMemo &m) {
+	if (!p) return nullptr;
+	if (p->ys_xhook() && static_cast<const void *>(p.get()) != m.nohook) {
+		op<Obj> keep = p; // the hook is user code: it may drop the last other handle
+		op<Obj> r = keep->ys_xcopy();
+		if (r) return down<T>(r);
+	}
+	if (!m.om) { m.om = new Memo; m.omdel = [](void *q) { delete static_cast<Memo *>(q); }; }
+	Memo &mm = *static_cast<Memo *>(m.om);
+	auto it = mm.m.find(p.get());
+	if (it != mm.m.end()) return down<T>(it->second);
+	NestGuard g;
+	op<Obj> r = p->ys_xfer(m);
+	if (m.silent) if (auto *dr = dynamic_cast<DReg *>(r.get())) dr->ddead = true;
+	return down<T>(r);
+}
+template <class... T> inline OT<T...> deep(const OT<T...> &t, DMemo &m) { OT<T...> r; std::apply([&](auto &...d) { std::apply([&](const auto &...e) { ((d = deep(e, m)), ...); }, static_cast<const std::tuple<T...> &>(t)); }, static_cast<std::tuple<T...> &>(r)); return r; }
+struct FWalk { std::unordered_set<const void *> seen; };
+template <class T> inline const char *xbadof(const T &, FWalk &) { return nullptr; }
+template <class T> inline const char *xbadof(const op<T> &p, FWalk &w) { return p && w.seen.insert(static_cast<const void *>(p.get())).second ? p->ys_xbadw(w) : nullptr; }
+template <class T> inline const char *xbadof(const Cp<T> &p, FWalk &w) { return p && w.seen.insert(p.raw()).second ? xbadof(*p, w) : nullptr; }
+template <class S> inline const char *xbadof(const std::vector<S> &v, FWalk &w) { for (auto &e : v) if (const char *b = xbadof(e, w)) return b; return nullptr; }
+template <class S> inline const char *xbadof(const Lst<S> &v, FWalk &w) { for (auto &e : v) if (const char *b = xbadof(e, w)) return b; return nullptr; }
+template <class... S> inline const char *xbadof(const std::variant<S...> &u, FWalk &w) { return std::visit([&](const auto &x) { return xbadof(x, w); }, u); }
+template <class... S> inline const char *xbadof(const OT<S...> &t, FWalk &w) { const char *r = nullptr; std::apply([&](const auto &...e) { ((r = r ? r : xbadof(e, w)), ...); }, static_cast<const std::tuple<S...> &>(t)); return r; }
+template <class K, class V, class H, class E> inline const char *xbadof(const ::OrdMap<K, V, H, E> &d, FWalk &w) { for (auto &kv : d) if (const char *b = xbadof(kv.second, w)) return b; return nullptr; }
+inline const char *Obj::ys_xbad() const { FWalk w; return ys_xbadw(w); }
+template <class T> inline void fwalk(const T &, FWalk &) {}
+template <class T> inline void fwalk(const op<T> &p, FWalk &w) {
+	if (!p || !w.seen.insert(static_cast<const void *>(p.get())).second) return;
+	if (const char *why = p->ys_xfz()) raise("TransferError", std::string("a frozen graph shared between tasks cannot hold an object of class '") + p->ys_cname() + "': it has " + why + " (hooked objects are copied, never shared)", 0, 0);
+	p->ys_xkids(w);
+}
+template <class T> inline void fwalk(const Cp<T> &p, FWalk &w) { if (p && w.seen.insert(p.raw()).second) fwalk(*p, w); }
+template <class S> inline void fwalk(const std::vector<S> &v, FWalk &w) { for (auto &e : v) fwalk(e, w); }
+template <class S> inline void fwalk(const Lst<S> &v, FWalk &w) { for (auto &e : v) fwalk(e, w); }
+template <class... S> inline void fwalk(const std::variant<S...> &u, FWalk &w) { std::visit([&](const auto &x) { fwalk(x, w); }, u); }
+template <class... S> inline void fwalk(const OT<S...> &t, FWalk &w) { std::apply([&](const auto &...e) { (fwalk(e, w), ...); }, static_cast<const std::tuple<S...> &>(t)); }
+template <class K, class V, class H, class E> inline void fwalk(const ::OrdMap<K, V, H, E> &d, FWalk &w) { for (auto &kv : d) fwalk(kv.second, w); }
+// `spawn<<@const x>>` of a task: the VM shares the frozen value; a graph that holds a hooked object is refused. Here the task gets a copy (a const value cannot show the difference); the object keeps its const mark
+template <class T> inline T xfer_frozen(const T &x, int line, int col) {
+	FWalk w;
+	try { fwalk(x, w); } catch (Error &e) { raise("TransferError", e.message(), line, col); }
+	return xfer_cap(x);
+}
+template <class T> struct XNeed : std::false_type {}; // does a copy of T have to walk it (an object, a shared cell)?
+template <class T> struct XNeed<op<T>> : std::true_type {};
+template <class T> struct XNeed<Cp<T>> : std::true_type {};
+template <class S> struct XNeed<std::vector<S>> : XNeed<S> {};
+template <class S> struct XNeed<Lst<S>> : XNeed<S> {};
+template <class S> struct XNeed<std::optional<S>> : XNeed<S> {};
+template <class... S> struct XNeed<std::tuple<S...>> : std::disjunction<XNeed<S>...> {};
+template <class... S> struct XNeed<OT<S...>> : std::disjunction<XNeed<S>...> {};
+template <class... S> struct XNeed<std::variant<S...>> : std::disjunction<XNeed<S>...> {};
+template <class K, class V, class H, class E> struct XNeed<::OrdMap<K, V, H, E>> : std::disjunction<XNeed<K>, XNeed<V>> {};
+template <class T> inline op<T> xfer(op<T> x) { DMemo m; m.xf = true; m.nohook = x.use_count() <= 1 ? static_cast<const void *>(x.get()) : nullptr; return deep(x, m); } // by value: a temporary is the only holder (moved), a variable is held twice
+template <class T> inline op<T> xfer_cap(op<T> x) { DMemo m; m.xf = true; m.silent = true; m.nohook = x.use_count() <= 1 ? static_cast<const void *>(x.get()) : nullptr; return deep(x, m); }
+template <class T> inline T xfer_cap(const T &x) { DMemo m; m.xf = true; m.silent = true; return deep(x, m); } // a capture of a task body: nothing the closure holds ever runs its destructor
+template <class T> inline T xfer(const T &x) { if constexpr (XNeed<T>::value) { DMemo m; m.xf = true; return deep(x, m); } else return x; }
+template <class T> inline op<T> xjoin(const op<T> &x) { DMemo m; m.xf = true; m.nohook = x.get(); return deep(x, m); } // join(): the result is held by the task alone
+template <class T> inline T xjoin(const T &x) { return xfer(x); }
+
 // a field read / method call / field store through a handle that is None (the checker's narrowing is not sound after `f(@x)`): the VM's AttributeError texts
 [[noreturn]] void raise_none_get(const char *name, int line, int col);	// "Cannot read property 'name' of None"
 [[noreturn]] void raise_none_call(const char *name, int line, int col); // "None() has no method 'name'"
