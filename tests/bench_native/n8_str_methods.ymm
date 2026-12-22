@@ -1,0 +1,18 @@
+#mode=strict
+~ N8 (D204): split / join / replace / find / upper / trim on a short and a long string
+define function round(const text: str, const reps: int) -> int: {
+   let total := 0
+   for const i in 0..reps do: {
+      let parts := text.split(" ")
+      let back := parts.join("-")
+      let t: str = back.replaced("-", "+")
+      total += t.find("zzz") + length(t) + length(t.uppered()) + length(t.trimmed())
+   }
+   return total
+}
+define function main() -> None: {
+   let long: str = ""
+   for const i in 0..20000 do: { long += "word" + string(i % 7) + " " }
+   println(round("one two three four", 500000))
+   println(round(long, 200))
+}

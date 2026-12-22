@@ -37,6 +37,7 @@ struct Call {
 } // namespace
 
 bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out) {
+	if (getenv("YMM_NO_METHODS")) return false; // A/B switch for the benchmarks: the old bridge code
 	const std::string &mn = m->method;
 	const size_t n = m->args.size();
 	auto isS = [&](size_t i) { return m->args[i]->sty && m->args[i]->sty->k == TK::Str; };
@@ -194,6 +195,7 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 
 // list methods on list[int], list[float], list[str]: the VM's algorithms (strict_rt_methods.hpp), no bridge call
 bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out) {
+	if (getenv("YMM_NO_METHODS")) return false; // A/B switch for the benchmarks: the old bridge code
 	const std::string &mn = m->method;
 	const size_t n = m->args.size();
 	if (!recv.ty || recv.ty->k != TK::List || recv.ty->args.size() != 1) return false;
@@ -340,6 +342,7 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 
 // dict methods on dict[int | str, int | float | str] (the table is the VM's own: ys::Dict)
 bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out) {
+	if (getenv("YMM_NO_METHODS")) return false; // A/B switch for the benchmarks: the old bridge code
 	const std::string &mn = m->method;
 	const size_t n = m->args.size();
 	(void)disc;
@@ -384,6 +387,7 @@ bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 
 // set methods on set[int] / set[str] (the table is the VM's own)
 bool Emitter::setMethodNative(MethodCallExpr *m, const Em &recv, Em &out) {
+	if (getenv("YMM_NO_METHODS")) return false; // A/B switch for the benchmarks: the old bridge code
 	const std::string &mn = m->method;
 	const size_t n = m->args.size();
 	if (!recv.ty || recv.ty->k != TK::Set || recv.ty->args.size() != 1) return false;

@@ -1,0 +1,20 @@
+#mode=strict
+~ N8 (D204): sorted / map / select / fold / sum / index on 10 and 100 000 elements
+define function work(const xs: list[int], const reps: int) -> int: {
+   let total := 0
+   for const r in 0..reps do: {
+      let a := xs.sorted()
+      let b := a.map(define lambda function(x: int) -> int: { return x % 1000 })
+      let c := b.select(define lambda function(x: int) -> bool: { return x % 2 === 0 })
+      total += c.fold(0, define lambda function(acc: int, x: int) -> int: { return (acc + x) % 1000003 }) + b.sum() % 7 + a.index(a.last()) + a.first() + length(c)
+   }
+   return total
+}
+define function main() -> None: {
+   let small: list[int] = []
+   let big: list[int] = []
+   for const i in 0..10 do: { small.append((i * 7919) % 101) }
+   for const i in 0..100000 do: { big.append((i * 7919) % 100003) }
+   println(work(small, 300000))
+   println(work(big, 30))
+}

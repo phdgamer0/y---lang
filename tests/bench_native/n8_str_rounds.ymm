@@ -1,0 +1,11 @@
+#mode=strict
+~ N8 (D204): 3 million rounds of concatenation plus split. Native before N8: ys::mcall into the VM (2.2 us a round); after: plain C++
+define function main() -> None: {
+   let total := 0
+   for const i in 0..3000000 do: {
+      let s: str = "alpha beta" + string(i % 10) + " gamma"
+      let parts := s.split(" ")
+      total += length(parts)
+   }
+   println(total)
+}

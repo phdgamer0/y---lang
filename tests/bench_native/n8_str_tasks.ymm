@@ -1,0 +1,19 @@
+#mode=strict
+~ N8 (D204): four tasks that only do string work; with the bridge every call took one lock (1 worker 2.57 s, 2 workers 4.55 s, 4 workers 3.66 s before N8)
+define function churn(const id: int, const rounds: int) -> int: {
+   let total := 0
+   for const i in 0..rounds do: {
+      let s: str = "alpha beta" + string((i + id) % 10) + " gamma delta"
+      let parts := s.split(" ")
+      let j: str = parts.join(",")
+      total += length(parts) + length(j.uppered()) + j.find("delta")
+   }
+   return total
+}
+define function main() -> None: {
+   let a := spawn churn(1, 750000)
+   let b := spawn churn(2, 750000)
+   let c := spawn churn(3, 750000)
+   let d := spawn churn(4, 750000)
+   println(a.join() + b.join() + c.join() + d.join())
+}
