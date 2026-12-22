@@ -1,0 +1,16 @@
+error[S0017 type-mismatch]: cannot put this in a list[str]: found float, expected str
+ --> bad_union_literal_nofit.Y:5:15
+  |
+5 |    println(f([1.5]))
+  |               ^ float
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot put this in a list[str]: found int, expected str
+ --> bad_union_literal_nofit.Y:6:15
+  |
+6 |    println(f([1, "a"]))
+  |               ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_union_literal_nofit.Y (2 errors)
+rc=1

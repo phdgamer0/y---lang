@@ -2237,13 +2237,15 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 // ---------------------------------------------------------------------------
 // Declared types (TypeSpec): `list()[int(), string()]`, `int()|@const list()[@string()]`
 // ---------------------------------------------------------------------------
+// D198: set while a union is searched for a member the value fits without any widening (int to float / bigint): that member wins over a converting one
+static thread_local bool g_exactFit = false;
 static bool baseFits(ValueType have, ValueType want) {
 	if (want == ValueType::NOTYPE || have == want)
 		return true;
 	if (want == ValueType::BIGINT) // int() is limited to machine integers: only bigint() takes a BigInt
-		return have == ValueType::INT;
+		return have == ValueType::INT && !g_exactFit;
 	if (want == ValueType::FLOAT) // an int is accepted where a float is declared, as for params
-		return have == ValueType::INT || have == ValueType::BIGINT;
+		return (have == ValueType::INT || have == ValueType::BIGINT) && !g_exactFit;
 	if (want == ValueType::FUNCTION)
 		return have == ValueType::NATIVE_FUNCTION;
 	return false;
@@ -2342,18 +2344,25 @@ __attribute__((noinline)) static ClassObject *classNamed(const string &name) {
 static const TypeSpec *fitSpec(const Value &v, const TypeSpec &s, bool element) {
 	if (s.alts.empty())
 		return fitAlt(v, s, element);
-	for (const auto &a : s.alts)
-		if (fitAlt(v, *a, element)) {
-			if (a->base != ValueType::FIXED)
-				return a.get();
-			// one fixed order for the fixed-width members, whatever the written order: integers by kind (narrow to wide), then floats (owner, 2026-12-17; the native backend's order)
-			const TypeSpec *best = a.get();
-			for (const auto &b : s.alts)
-				if (b->base == ValueType::FIXED && (fwIsFloat(b->fw) != fwIsFloat(best->fw) ? !fwIsFloat(b->fw) : b->fw < best->fw) && fitAlt(v, *b, element))
-					best = b.get();
-			return best;
-		}
-	return fitWidened(v, s);
+	// two passes: a member the value fits exactly wins, whatever the declared order; then the first member it fits by widening (an inner union inside an exact pass stays exact)
+	const bool outerExact = g_exactFit;
+	for (int pass = outerExact ? 1 : 0; pass < 2; pass++) {
+		g_exactFit = pass == 0 || outerExact;
+		for (const auto &a : s.alts)
+			if (fitAlt(v, *a, element)) {
+				g_exactFit = outerExact;
+				if (a->base != ValueType::FIXED)
+					return a.get();
+				// one fixed order for the fixed-width members, whatever the written order: integers by kind (narrow to wide), then floats (owner, 2026-12-17; the native backend's order)
+				const TypeSpec *best = a.get();
+				for (const auto &b : s.alts)
+					if (b->base == ValueType::FIXED && (fwIsFloat(b->fw) != fwIsFloat(best->fw) ? !fwIsFloat(b->fw) : b->fw < best->fw) && fitAlt(v, *b, element))
+						best = b.get();
+				return best;
+			}
+	}
+	g_exactFit = outerExact;
+	return outerExact ? nullptr : fitWidened(v, s);
 }
 
 // an element spec that is one plain scalar type (`int`, `string`, ...): no widening, nothing to attach, so a typed collection of it is validated in one tight pass
