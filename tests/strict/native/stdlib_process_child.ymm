@@ -26,6 +26,6 @@ define function main() -> None: {
    let o2, _e2, s2 = big.finish()
    println(length(o2.lines()), s2)
    try: { Process.start(["no-such-program-xyz"]) } catch FileNotFoundError as _e do: { println("not found") }
-   let w := Process.start(["pwd"], "/tmp")
+   let w := Process.start(["pwd"], "/")
    println(w.read_line(), w.wait())
 }
