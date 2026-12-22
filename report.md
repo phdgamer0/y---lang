@@ -3111,3 +3111,27 @@ Final status (D193), head ac60acad on feature-transpiler: Portability check 5097
 
 N1 checks after the restart (build /tmp/b_n1, 2 jobs): `scripts/strict_manifest_native.py` strict 2623, native yes 2553 -> 2555 (flipped: `ch10/un6`, `ch10/fraction`), problems 0; `strict_examples_check.py -j 2 --all` 4041 rows, 0 verification failures; `tests/strict/run.sh` 346 passed; `tests/run.sh` 379 passed; concurrency 59 passed, native lane 49 same / 0 differ / 7 refused; `YMM_JOBS=2 scripts/checks_for_change.sh 859e5755` rc 0; `strict_sanitize.py` on the 3 new native tests: clean 3. Native perf: not measured; `FCell` is emitted only for a field a method hands out (`cellFieldNames`), every other program generates the same C++ as before, so its speed is unchanged by construction.
 Left (ranked): declaration without a value (`let x: str` then assigned), `let m: None`, sets (`add_all`, `select`, `set[None]`), vectors, dict fields as cells (K::D in `isCellKind`), local list variables shared with fields, virtual/family methods returning fields, `@`/`$`/spread args on twins, Path/FileStream, the 7 concurrency programs (reasons in docs/native-gap.md).
+
+## Native integration N4 (D200)
+
+Branch `native/n4` from 1da1a92a. Native concurrency lane (`tests/concurrency/native.sh`): refused 7 -> 3. Four of the seven ch17 programs are native with VM output (`aggregate_order`, `deadlock_join`, `lambda_transfer`, `task_failed_error`); four new lane programs (`tests/concurrency/native/n4_aggregate`, `n4_fn_spawn`, `n4_task_failed`) pass too.
+
+| program | state | what was built |
+|---|---|---|
+| aggregate_order | native | `ScopeMark` collects the failure of every task whose last handle dies in its scope (`TaskBase::scope_end` -> `deliver`), and its destructor raises them: one failure as it is, several as the VM's `AggregateError` ("N tasks failed: [T: m] ..." in spawn order, `ys::raise_aggregate`). `ys::Error::kids` holds the list; `e.errors` is `list[Error]` (K::G of `ys::Cp<ys::Error>`, `ys::err_kids`). |
+| deadlock_join | native | `current_task()` as a value (`ys::tk::current_task_handle`: a `TaskBase` with `cur_only`, joined by waiting on the target `Info`'s `endwl`), `Channel[Task]` (element `ys::tk::TaskH`), and the deadlock search resolves a joined task that had not started yet (`Info::wait_id`). |
+| lambda_transfer | native | `ys::Fn::refcap` (set by `fn_refcap` for a closure with an `@` capture of a non-handle) and `ys::fn_xfer` in the spawner: `spawn held()` of a function value raises the VM's TransferError text. |
+| task_failed_error | native | `Task[<error>]` (a body that only throws) is a `Task<Unit>`; the spawn wrapper turns an error object with a closure field that has an `@` capture (`Obj::ys_xbad`) into `TaskFailedError "task 'task N' failed with T"`. |
+| capture_const, copy_hook, select_send | still refused | not started: see below |
+
+Side effect: a lambda written inside a `spawn<<>>` body used to be emitted with the task-body capture rules (`spawnLam` stayed set); it is an ordinary closure now (`taskBody` local in `lambdaExpr`).
+
+**Hook family: not done.** The three programs are not refused only by the "matched shapes" check: after it, native tasks hold no object at all (`concCopiedKind` is int, float, bool, str, flat lists, handles). Needed: (1) an object kind in task captures, spawn arguments, channel elements and results, copied in the sender by the `$` deep clone with `ys_hk_copy` run once (`hk_held`; a fresh value nothing else holds is moved, as the VM); (2) `__destruct__` classes (and graphs holding them) refused at run time with the VM's TransferError for `@const`; (3) `checkHooks` accepting lambdas (a by-value capture of a hooked object runs the hook at the closure's creation) and `callArgs` of built-ins such as `Channel.send` (the hook runs at the send that is executed, in `select` only for the chosen case). No other corpus row is refused with these reasons (the native-gap table lists them done), so nothing else unblocks. Hook order and count test with prints in many positions was not written.
+
+Left behind on purpose: a scope that exits by an error still drops the task errors instead of merging them into an AggregateError (VM `unwoundErrs`); `ys_xbad` looks at direct closure fields only.
+
+Codes: none added. 
+
+**Decided, owner to review.** Aggregate raised from `ScopeMark`'s destructor (a handle that outlives its block still raises alone, at its own death); `current_task()` handle never cancels / never joins its scope; `TaskFailedError` only for direct closure fields.
+
+Book places: ch17 (task failures: AggregateError `.errors` natively; TaskFailedError natively; `current_task()` as a value; spawn of a function value), the "Differences from the VM" list in docs/concurrency.md.
