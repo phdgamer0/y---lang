@@ -8,13 +8,26 @@ Old backend vs VM was measured for every refused row (`ymm -t` build vs `ymm`): 
 | modules the harness cannot find / cyclic imports (`even.ymm`, `errmod.ymm`, `leaky.ymm`, BOOK.md) | 6 | import of X (module not available or named two files) | medium | open |
 | sets: `set[None]` results and literals, `add_all`, `select`, set `and=`/`or=`, big union element set | 8 | set[None] ... | medium | open |
 | vectors: parameter, product, `list(vector)`, `__to_vector__` | 5 | vector or list-tuple parameter ... | medium | open |
-| unary minus on a class / this type | 2 | unary minus on this type | low | open |
+| unary minus on a class without `__negative__` (the VM runs `0 - x`, i.e. `__r_minus__(0)`) | 2 | unary minus on this type | low | **done N1** (`ch10/un6`, `ch10/fraction`: native yes 2553 -> 2555) |
 | declaration without a value (`let x: int`), variable type None | 4 | declaration without a value / variable type None | low | open |
 | nested dicts of depth 3, `list[dict]`, dict field of tuples | 4 | variable type ... | medium | open |
 | by nature (stdin `int(input())`, VM Warning on resize/reserve, VM re-inserts dict keys of a folded function call, `finally` returns the very object) | 9 | conversion to int, resize, function returning a dict, return in try/finally | none | stays refused, old backend equal to VM |
 | conc: `Task[<error>]`, `Channel[Task[any]]`, spawn of a function value, `.errors` of an aggregate error, lambda + `__destruct__`/`__copy__` files, `capt_top` capture list on a top-level function | 7 | see tests/concurrency/native.sh | medium (N2 touches runtime) | open |
 | single shapes: slice assignment, `__to_range__`, `__super__`, `.__var_count__`, static field in a multiple-inheritance family, unresolved method call, method call kind, call in a top-level initialiser, `int \| slice \| str` parameter, reference of this type | 12 | one row each | low to medium each | open |
 | **cell-backed list fields** (a method returns `self.items` into a list element / dict value / `?:` / and-or) | 0 rows (shape found in tests/book) | a field of an object (not a shared cell) returned by a method | medium | **done N1** for list fields (`ys::FCell`); dict fields refused (below) |
+
+
+Real reasons of the 7 refused concurrency programs (`tests/concurrency/native.sh`, native lane 49 same, 0 differ, 7 refused):
+
+| program | reason |
+|---|---|
+| aggregate_order | error attribute `.errors` (AggregateError) |
+| capture_const | `__destruct__` outside the matched shapes: a lambda in the file |
+| copy_hook | `__copy__` outside the matched shapes: a lambda in a file with `__copy__` |
+| deadlock_join | variable type `Channel[Task[any]]` |
+| lambda_transfer | spawn of a function value held in a variable |
+| select_send | `__copy__` outside the matched shapes: an object with the hook passed to a built-in, a function value or a constructor without a body |
+| task_failed_error | variable type `Task[<error>]` |
 
 N1 cell-backed fields: `ys::FCell<V>` (include/ylang/strict_rt.hpp) is a field that owns a `Cp` cell. The decision is by field name and kind (`Emitter::cellFieldNames`): a field returned by `return self.F` from a non-family, non-virtual method of cell kind (list kinds and `list[str]`, not a string) is cell-backed; its method gets the cell twin (`m__cell` returns `this->f_F.cell()`) instead of the reference twin. Every access appends `.r()` (`fsfx`); a whole-field store keeps the cell when nobody else holds it and makes a new cell otherwise (the old holders keep the old list, like the VM); the object copy (`omk`, `$x`) makes a new cell. A method returning a dict is native now (the VM folds only plain function calls).
 
