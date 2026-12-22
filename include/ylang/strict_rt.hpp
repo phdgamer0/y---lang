@@ -844,6 +844,20 @@ template <class O> inline auto nref_new(O &o, i64 i, i64 j, int l1, int c1, int 
 template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { return a.id() == b.id(); }
 template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return a.id() != b.id(); }
 template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new CellBox<T>(std::forward<A>(a)...)); }
+// N1 (D196): a list / dict field that a method hands out as a shared cell (`return self.items` put in a list element, a dict value, `?:`, `and`/`or`):
+// the field owns a cell. `r()` is the value (every ordinary access), `cell()` the cell the VM would share. The copy of an object (omk, `$x`) makes a new
+// cell with a copy of the value; storing a whole value into the field keeps the cell when nobody else holds it and makes a fresh one when somebody does
+// (the VM gives the field a new list and the old holders keep the old one).
+template <class V> struct FCell {
+	Cp<V> c_ = mkcell<V>();
+	FCell() = default;
+	FCell(const FCell &o) : c_(mkcell<V>(*o.c_)) {}
+	FCell &operator=(const FCell &o) { if (this != &o) c_ = mkcell<V>(*o.c_); return *this; }
+	FCell &operator=(V v) { if (c_.use_count() == 1) *c_ = std::move(v); else c_ = mkcell<V>(std::move(v)); return *this; }
+	FCell &operator=(const Cp<V> &c) { c_ = c; return *this; }
+	V &r() const { return *c_; }
+	const Cp<V> &cell() const { return c_; }
+};
 // ---------------------------------------------------------------------------------------------------- shared cells (docs/strict-mode-log-s4.md)
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).

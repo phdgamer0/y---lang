@@ -1287,7 +1287,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		vi.aliasOk = true;
 		vi.viaRef = l->spec == nullptr;
 		if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", l->line, l->col);
-		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->f_" + g->name + ";\n";
+		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->f_" + g->name + fsfx(g->name, g->sty) + ";\n";
 	}
 
 void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {

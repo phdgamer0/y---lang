@@ -237,6 +237,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				if (v.c.compare(0, 7, "ys::dr(") != 0 || v.c.back() != ')') unsup("an element returned as a cell (this form of index)", s->line, s->col);
 				cellE = v.c.substr(7, v.c.size() - 8);
 			} else if (rv->type == ExprType::VAR && twinShared(rv) && find(static_cast<VarExpr *>(rv)->name) && find(static_cast<VarExpr *>(rv)->name)->boxed) cellE = find(static_cast<VarExpr *>(rv)->name)->cpp;
+			else if (rv->type == ExprType::GET && static_cast<GetExpr *>(rv)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name == "self" && cellField(static_cast<GetExpr *>(rv)->name, rv->sty)) cellE = "this->f_" + static_cast<GetExpr *>(rv)->name + ".cell()"; // N1: the field's own cell
 			else cellE = "ys::mkc<" + cppK(cur->ret, cur->retTy) + ">(" + convE(rv, cur->ret, sk, cur->retTy) + ")";
 			emitJump('r', I, out, cellE, s->line, s->col);
 		}
@@ -717,7 +718,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				K fk = kindOf(g->sty);
 				if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object) || narrowedOpt(g) || fk != rv->k || bigT(g->sty) || cppK(fk, g->sty) != cppK(rv->k, rv->ty) || (g->sty && g->sty->k == TK::Union))
 					unsup("reference to a field of this object", a->line, a->col);
-				out += I + rv->cpp + ".bind_obj(&(" + ex(g->object).c + ")->f_" + g->name + ", ys::op<ys::Obj>(" + ex(g->object).c + "));\n";
+				out += I + rv->cpp + ".bind_obj(&(" + ex(g->object).c + ")->f_" + g->name + fsfx(g->name, g->sty) + ", ys::op<ys::Obj>(" + ex(g->object).c + "));\n";
 				return;
 			}
 		}
@@ -861,7 +862,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
 				unsup("a union field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
-			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
+			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name + (a->op == TokenType::ASSIGN ? std::string() : fsfx(g->name, tg->sty));
 			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
 				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + g->name + " = true, " + go + ")->f_" + g->name : go + "->ys_ck_" + g->name + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->f_" + g->name;
@@ -1809,7 +1810,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		std::string objv = tmp();
 		out += I + "auto " + objv + " = " + c.c + ";\n";
 		if (trackedName(fld)) unsup("loop over a field that may be missing (constructor without super().__construct__)", f->line, f->col);
-		c = Em{objv + "->f_" + fld, fk, false, rv->sty};
+		c = Em{objv + "->f_" + fld + fsfx(fld, rv->sty), fk, false, rv->sty};
 		livePlain = true;
 		}
 		travDone:;

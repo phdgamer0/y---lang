@@ -421,6 +421,11 @@ public:
 	// names of functions / methods whose result is, somewhere, kept as the value of a variable, a list element, a receiver ...: a result that is
 	// the very string or list of a list (`return xs[0]`) would then be shared there by the VM. A result that is only passed on, printed or combined is a copy.
 	std::set<std::string> riskyResults;
+	// N1 (D196): names of list / dict fields held as a `ys::FCell` (a method hands the field out as a shared cell); the decision is by name and kind, so a class
+	// declaration and every access of any class agree without resolving the owner
+	std::set<std::string> cellFieldNames;
+	bool cellField(const std::string &name, const TypeP &sty) { return !cellFieldNames.empty() && cellFieldNames.count(name) && sty && isCellKind(kindOf(sty)) && kindOf(sty) != K::S; }
+	std::string fsfx(const std::string &name, const TypeP &sty) { return cellField(name, sty) ? ".r()" : ""; }
 	bool twinShared(Expr *rv);
 	// the call (a function call or a method call) `e` when it calls a function or method that has a cell twin (cellOnly) or any twin (a cell or a reference twin)
 	Expr *twinCallOf(Expr *e, bool cellOnly = true) {

@@ -195,6 +195,14 @@ for f in "$here"/refused/*.ymm; do
 	[ "$got" = "$want" ] && pass=$((pass + 1)) || bad "refused/$(basename "$f"): the native backend says '$got', expected '$want'"
 done
 
+# N1 (D196): where the old backend would print other output than the VM, `ymm -t` must stop with an error (nothing is built)
+nt="$(mktemp -d)"
+for n in list_field_shared list_field_shared_call list_field_shared_objs list_field_shared_ternary union_field_shared r2_vector_alias dict_field_handed_out; do
+	cp "$here/refused/$n.ymm" "$nt/"
+	if "$ymm" -t -o "$nt/$n.bin" "$nt/$n.ymm" >/dev/null 2>&1 </dev/null || [ -e "$nt/$n.bin" ]; then bad "refused/$n: ymm -t built a program the old backend would run wrongly"; else pass=$((pass + 1)); fi
+done
+rm -rf "$nt"
+
 # the native backend tests (tests/strict/native/run.sh): each program takes the native backend and prints what the VM prints
 if [ "${STRICT_NATIVE:-1}" != 0 ] && command -v python3 >/dev/null && command -v c++ >/dev/null; then
 	nat="$(bash "$here/native/run.sh" "$ymm" 2>&1)" && pass=$((pass + 1)) || { bad "native backend tests (tests/strict/native/run.sh)"; printf '%s\n' "$nat" | tail -20; }

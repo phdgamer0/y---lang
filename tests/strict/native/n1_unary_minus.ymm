@@ -1,0 +1,22 @@
+#mode=strict define class A: {
+   #public:
+      define function __negative__() -> str: { return "negative" }
+      define function __r_minus__(const o: int) -> str: { return "r_minus" }
+   #private:
+   #protected:
+}
+define class B: {
+   #public:
+      define function __negative__() -> str: { return "negative" }
+   #private:
+   #protected:
+}
+define class C: {
+   #public:
+      define function __r_minus__(const o: int) -> str: { return "r_minus " + string(o) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(-A(), -B(), -C())
+}

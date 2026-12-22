@@ -1025,6 +1025,8 @@ int main(int argc, char *argv[]) {
 				}
 				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + ")", ln, cl);
 			};
+			// N1 (D196): a refusal whose reason is "the VM shares" names a program where the old backend copies what the VM shares: its build would print other output, so `-t` stops here
+			if (!nativeStrict && pragma.strict && (nativeWhy.find("assigned a list that something else holds") != std::string::npos || nativeWhy.find("`:=` of a vector variable") != std::string::npos || nativeWhy.find("handed out by a method") != std::string::npos)) strictRefusal(0, 0);
 			if (!nativeStrict) { // the concurrency 1.1 API (RwLock, Task.each/map/fold, Thread.start) is native for strict files the strict backend takes; anything else is VM-only: a native build would miscompile it, so it is refused with a reason
 				std::vector<Token> ctoks = tokenize(code);
 				for (size_t i = 0; i + 1 < ctoks.size(); i++) {

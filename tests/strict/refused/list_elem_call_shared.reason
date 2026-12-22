@@ -1,1 +1,0 @@
-strict-native: no: a field of an object (not a shared cell) returned by a method, put where the VM shares it

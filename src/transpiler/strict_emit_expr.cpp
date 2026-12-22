@@ -725,6 +725,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				} else if (kv.second->type == ExprType::VAR && e->sty->args[1]->k == TK::List) { // 8H: the variable's own cell (it is boxed: computeBoxed)
 					s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = " + handle(kv.second, e->sty->args[1]) + ";";
 				} else {
+				if (kv.second->type == ExprType::METHOD_CALL) unsup("a dict value that is a list or dict handed out by a method (the VM shares the field; only list fields are cells)", e->line, e->col); // N1 (D196)
 				if (!(kv.second->type == ExprType::LIST || kv.second->type == ExprType::DICT || kv.second->type == ExprType::COMPREHENSION)) unsup("dict literal whose list or dict value is not a fresh list or dict (the VM shares it)", e->line, e->col);
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 				}
@@ -909,7 +910,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 							int own = 0, nearAcc = 0;
 							accOfInst(&ci, n, own);
 							for (CInfo *x : ci.mro) if (accOfInst(x, n, nearAcc) || (stAcc.count(x) && stAcc[x].count(n) && (nearAcc = stAcc[x][n], true))) break;
-							items.push_back(It{n, "o_->f_" + n, l->sty, own, nearAcc, true});
+							items.push_back(It{n, "o_->f_" + n + fsfx(n, l->sty), l->sty, own, nearAcc, true});
 						}
 					for (CInfo *x : ci.mro) {
 						int perSection[3] = {0, 0, 0}; // the VM walks a class's variables in hash order: one per section is safe
@@ -1034,8 +1035,8 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 				K fk = kindOf(e->sty);
 				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + g->name + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
-				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + ".value()", fk, false, e->sty};
-				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name, fk, false, e->sty};
+				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
+				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty), fk, false, e->sty};
 			}
 		if (libClassType(g->object->sty) && strictLibField(g->object->sty->name, g->name, nullptr)) { // a property of a library object: the field of the VM's instance
 			Em recv = ex(g->object);
@@ -1201,6 +1202,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		if (cppT(fns[tc->res->decl].retTy) != T) unsup("a generic call whose result the VM shares, put in a list of another type", x->line, x->col);
 		return twinCell(tc);
 	}
+	if (x->type == ExprType::METHOD_CALL && (isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && !freshListExpr(x)) unsup("a list handed out by a method (virtual, inherited or of a family: the VM shares the field) put in a list", x->line, x->col); // N1 (D196)
 	if ((isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !freshListExpr(x)) // LT8I: a call can return a list that is held elsewhere (`return self.items`); the VM puts that very list into this one
 		unsup("a call that may return a list held elsewhere, put in a list (the VM shares it)", x->line, x->col);
 	Em v = ex(x);
@@ -1370,6 +1372,13 @@ Em Emitter::binExpr(BinExpr *b) {
 		auto it = fns.find(b->res->decl);
 		if (it == fns.end() || !it->second.cls || !classOfType(b->right->sty)) unsup("operator method outside the file", b->line, b->col);
 		return bindCall(it->second, {}, b->line, b->col, objRef(b->right), it->second.cpp, it->second.ret);
+	}
+	if ((!b->left || b->unary) && b->op == TokenType::MINUS && b->res && b->res->kind == Resolved::MagicReverse) { // N1 (D196): no __negative__: the VM runs `0 - x`, that is __r_minus__(0)
+		auto it = fns.find(b->res->decl);
+		if (it == fns.end() || !it->second.cls || !classOfType(b->right->sty)) unsup("operator method outside the file", b->line, b->col);
+		NumberExpr zero(0, false, "0");
+		zero.sty = tInt(); zero.line = b->line; zero.col = b->col;
+		return bindCall(it->second, {&zero}, b->line, b->col, objRef(b->right), it->second.cpp, it->second.ret);
 	}
 	if (b->left && !b->unary && b->res && (b->res->kind == Resolved::Magic || b->res->kind == Resolved::MagicReverse)) {
 		auto it = fns.find(b->res->decl);

@@ -453,7 +453,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						StaticRef sr;
 						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || narrowedOpt(g) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
 						if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", line, col);
-						ar.refName = objRef(g->object) + "->f_" + g->name;
+						ar.refName = objRef(g->object) + "->f_" + g->name + fsfx(g->name, g->sty);
 					}
 					ar.ref = true;
 					continue;

@@ -1,0 +1,1 @@
+strict-native: no: a dict value that is a list or dict handed out by a method (the VM shares the field; only list fields are cells)
