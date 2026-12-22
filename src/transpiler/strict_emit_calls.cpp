@@ -2054,6 +2054,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::S) unsup("set join with a separator that is not a str", m->line, m->col); sep = a.c; }
 			return Em{"ys::set_join(" + recv.c + ", " + sep + ")", K::S};
 		}
+		{ Em nr; if (setMethodNative(m, recv, nr)) return nr; } // N8
 		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
 		if ((mn == "min" || mn == "max" || mn == "sum") && m->args.empty() && (ek == K::I || ek == K::S) && !bigT(et) && m->sty && kindOf(m->sty) == ek) { // the VM's own method on a set built from the elements
 			std::string t = tmp(), loc2 = std::to_string(m->line) + ", " + std::to_string(m->col);
@@ -2116,6 +2117,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			std::string r = tmp(), tk = tmp();
 			return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
 		}
+		{ Em nr; if (dictMethodNative(m, recv, isPlace(m->object), m == discardExpr, nr)) return nr; } // N8
 		if ((kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S || unionVals) && !bigT(kt)) { // any other method of a dict of scalars: the VM's own, on a copy of the dict, read back when it changes the dict
 			bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
 			if (mutating && !isPlace(m->object)) unsup("in-place dict method on a temporary", m->line, m->col);

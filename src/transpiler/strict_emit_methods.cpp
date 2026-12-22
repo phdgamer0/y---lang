@@ -338,4 +338,89 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	return true;
 }
 
+// dict methods on dict[int | str, int | float | str] (the table is the VM's own: ys::Dict)
+bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out) {
+	const std::string &mn = m->method;
+	const size_t n = m->args.size();
+	(void)disc;
+	if (!recv.ty || recv.ty->k != TK::Dict || recv.ty->args.size() != 2) return false;
+	TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
+	auto plain = [&](TypeP t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Str) && !bigT(t); };
+	if (!plain(kt) || kt->k == TK::Float || !plain(vt)) return false;
+	const K kk = kindOf(kt), vk = kindOf(vt);
+	const std::string wh = loc(m);
+	Call c;
+	{
+		int nonCalm = 0;
+		if (!(simpleObj(m->object) || litExpr(m->object))) nonCalm++;
+		for (auto *a : m->args) if (!(simpleObj(a) || litExpr(a))) nonCalm++;
+		c.seq = nonCalm > 0 && n > 0;
+	}
+	bool ok = true;
+	auto A = [&](size_t i, K want) { Em e = ex(m->args[i]); if (e.k != want || e.big) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto sameDict = [&](size_t i) { TypeP a = m->args[i]->sty; return a && a->k == TK::Dict && a->args.size() == 2 && kindOf(a) == K::D && cppT(a) == cppT(recv.ty); };
+	c.recv = recv.c;
+	K rk = K::N;
+	TypeP rty = nullptr;
+	const bool mutator = lvalue;
+	if (mn == "has_key" && n == 1 && m->args[0]->sty && m->args[0]->sty->k == kt->k) { A(0, kk); c.tmpl = "ys::sm::d_has_key($R, $0)"; rk = K::B; }
+	else if (mn == "has_value" && n == 1 && m->args[0]->sty && m->args[0]->sty->k == vt->k) { A(0, vk); c.tmpl = "ys::sm::d_has_value($R, $0)"; rk = K::B; }
+	else if (mn == "is_empty" && n == 0) { c.tmpl = "($R).empty()"; rk = K::B; }
+	else if ((mn == "update" || mn == "merge") && n == 1 && mutator && disc && sameDict(0)) { A(0, K::D); c.tmpl = "(ys::sm::d_update($R, $0), 0)"; }
+	else if (mn == "pop" && n == 1 && mutator && m->args[0]->sty && m->args[0]->sty->k == kt->k) { A(0, kk); c.tmpl = "ys::sm::d_pop($R, $0, " + wh + ")"; rk = vk; }
+	else if (mn == "pop" && n == 0 && mutator) { c.tmpl = "ys::sm::d_pop0($R, " + wh + ")"; rk = vk; }
+	else if (mn == "get_or_insert" && n == 2 && mutator && m->args[0]->sty && m->args[0]->sty->k == kt->k && m->args[1]->sty && m->args[1]->sty->k == vt->k) { A(0, kk); A(1, vk); c.tmpl = "ys::sm::d_get_or_insert($R, $0, $1)"; rk = vk; }
+	else if (mn == "find_key" && n == 1 && m->args[0]->sty && m->args[0]->sty->k == vt->k && m->sty && kindOf(m->sty) == K::P) { A(0, vk); c.tmpl = "ys::sm::d_find_key($R, $0)"; rk = K::P; rty = m->sty; }
+	else if (mn == "copy" && n == 0) { c.tmpl = cppT(recv.ty) + "($R)"; rk = K::D; rty = recv.ty; }
+	else return false;
+	if (!ok) return false;
+	gUsesMeth = true;
+	std::string call = c.build();
+	if (rk == K::N) { out = Em{call, K::N}; return true; }
+	out = Em{call, rk, false, rty};
+	if (rk == vk && rk != K::B && !rty) out.ty = vt;
+	return true;
+}
+
+// set methods on set[int] / set[str] (the table is the VM's own)
+bool Emitter::setMethodNative(MethodCallExpr *m, const Em &recv, Em &out) {
+	const std::string &mn = m->method;
+	const size_t n = m->args.size();
+	if (!recv.ty || recv.ty->k != TK::Set || recv.ty->args.size() != 1) return false;
+	TypeP et = recv.ty->args[0];
+	if (!(et->k == TK::Int || et->k == TK::Str) || bigT(et)) return false;
+	const std::string wh = loc(m);
+	const bool isI = et->k == TK::Int;
+	Call c;
+	c.recv = recv.c;
+	{
+		int nonCalm = 0;
+		if (!(simpleObj(m->object) || litExpr(m->object))) nonCalm++;
+		for (auto *a : m->args) if (!(simpleObj(a) || litExpr(a) || a->type == ExprType::LAMBDA)) nonCalm++;
+		c.seq = nonCalm > 0 && n > 0;
+	}
+	bool ok = true;
+	auto FN = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::FN) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto lam = [&](size_t i, TK ret) { TypeP f = m->args[i]->sty; return f && f->k == TK::Func && f->args.size() == 1 && f->args[0]->k == et->k && f->ret && f->ret->k == ret; };
+	K rk = K::N;
+	TypeP rty = nullptr;
+	if ((mn == "min" || mn == "max") && n == 0) { c.tmpl = std::string("ys::sm::set_") + mn + "($R, " + wh + ")"; rk = isI ? K::I : K::S; }
+	else if (mn == "sum" && n == 0 && isI) { c.tmpl = "ys::sm::set_sum_i($R, " + wh + ")"; rk = K::I; }
+	else if ((mn == "select" || mn == "reject") && n == 1 && lam(0, TK::Bool) && m->sty && kindOf(m->sty) == K::SE && cppT(m->sty) == cppT(recv.ty)) { FN(0); c.tmpl = std::string("ys::sm::set_select($R, $0, ") + (mn == "select" ? "true" : "false") + ")"; rk = K::SE; rty = m->sty; }
+	else if (mn == "find" && n == 1 && lam(0, TK::Bool) && m->sty && kindOf(m->sty) == K::P) { FN(0); c.tmpl = "ys::sm::set_find($R, $0)"; rk = K::P; rty = m->sty; }
+	else if ((mn == "any" || mn == "all") && n == 0) { c.tmpl = std::string("ys::sm::set_quant0($R, ") + (mn == "all" ? "true" : "false") + ")"; rk = K::B; }
+	else if ((mn == "All_Of" || mn == "Any_Of" || mn == "None_Of" || mn == "One_Of") && n == 1 && lam(0, TK::Bool)) {
+		FN(0);
+		c.tmpl = std::string("ys::sm::set_of($R, $0, ") + (mn == "All_Of" ? "0" : mn == "Any_Of" ? "1" : mn == "None_Of" ? "2" : "3") + ")";
+		rk = K::B;
+	} else return false;
+	if (!ok) return false;
+	gUsesMeth = true;
+	out = Em{c.build(), rk, rk == K::I, rty};
+	if (rk == K::S) out.big = false;
+	if (rk == K::I && c.tmpl.find("set_sum_i") == std::string::npos) out.big = false;
+	if (rk == K::SE || rk == K::P) out.ty = rty;
+	return true;
+}
+
 } // namespace ysemit

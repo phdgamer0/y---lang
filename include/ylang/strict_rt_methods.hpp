@@ -163,5 +163,75 @@ template <class L, class F> inline void l_sort_by(L &v, F &&f, bool rev) {
 	v = std::move(out);
 }
 
+
+// ---------------------------------------------------------------------------------------------------- dicts (ys::Dict: the VM's own table, insertion order)
+template <class D> [[noreturn]] void draise(const D &d, const char *name, std::initializer_list<V> args, int line, int col) {
+	V r = vof(d);
+	call_method(r, name, args, line, col);
+	raise("InternalError", std::string("dict.") + name + ": the VM did not raise the error the native backend expected", line, col);
+}
+template <class D, class K> inline bool d_has_key(const D &d, const K &k) { return d.count(k) > 0; }
+template <class D, class X> inline bool d_has_value(const D &d, const X &x) { for (auto &kv : d) if (kv.second == x) return true; return false; }
+template <class D> inline void d_update(D &d, const D &o) { // update / merge: the keys of `o` in its order, new keys appended, old ones keep their place
+	if (static_cast<const void *>(&d) == static_cast<const void *>(&o)) return;
+	for (auto &kv : o) d[kv.first] = kv.second;
+}
+template <class D, class K> inline typename D::mapped_type d_pop(D &d, const K &k, int line, int col) {
+	auto it = d.find(k);
+	if (__builtin_expect(it == d.end(), 0)) draise(d, "pop", {vof(k)}, line, col);
+	auto v = it->second;
+	d.erase(k);
+	return v;
+}
+template <class D> inline typename D::mapped_type d_pop0(D &d, int line, int col) {
+	if (__builtin_expect(d.empty(), 0)) draise(d, "pop", {}, line, col);
+	auto it = d.begin();
+	auto v = it->second;
+	auto k = it->first;
+	d.erase(k);
+	return v;
+}
+template <class D, class K, class X> inline typename D::mapped_type d_get_or_insert(D &d, const K &k, const X &x) {
+	auto it = d.find(k);
+	if (it != d.end()) return it->second;
+	d[k] = x;
+	return x;
+}
+template <class D, class X> inline std::optional<typename D::key_type> d_find_key(const D &d, const X &x) { for (auto &kv : d) if (kv.second == x) return kv.first; return std::nullopt; }
+
+
+// ---------------------------------------------------------------------------------------------------- sets (ys::Set: the VM's table; the walk is over a snapshot in table order)
+template <class S> inline V set_as_vm(const S &s, int line, int col) { V l = V::newlist(); for (auto &e : s) V::push(l, V::of(e)); return call_func("set", {l}, line, col); }
+template <class S> [[noreturn]] void sraise(const S &s, const char *name, int line, int col) {
+	V r = set_as_vm(s, line, col);
+	call_method(r, name, {}, line, col);
+	raise("InternalError", std::string("set.") + name + ": the VM did not raise the error the native backend expected", line, col);
+}
+template <class S> inline typename S::key_type set_min(const S &s, int line, int col) { if (__builtin_expect(s.empty(), 0)) sraise(s, "min", line, col); auto b = s.begin(); typename S::key_type best = *b; for (auto &e : s) if (e < best) best = e; return best; }
+template <class S> inline typename S::key_type set_max(const S &s, int line, int col) { if (__builtin_expect(s.empty(), 0)) sraise(s, "max", line, col); typename S::key_type best = *s.begin(); for (auto &e : s) if (best < e) best = e; return best; }
+template <class S> inline I set_sum_i(const S &s, int line, int col) {
+	i64 t = 0;
+	for (i64 x : s) if (__builtin_add_overflow(t, x, &t)) { V r = set_as_vm(s, line, col); return as_I(call_method(r, "sum", {}, line, col)); }
+	return mk(t);
+}
+template <class S, class F> inline S set_select(const S &s, F &&f, bool keep) { std::vector<typename S::key_type> snap(s.begin(), s.end()); S o; for (auto &e : snap) if ((bool)f(e) == keep) o.insert(e); return o; }
+template <class S, class F> inline std::optional<typename S::key_type> set_find(const S &s, F &&f) { std::vector<typename S::key_type> snap(s.begin(), s.end()); for (auto &e : snap) if ((bool)f(e)) return e; return std::nullopt; }
+template <class T> inline bool truthy_el(const T &x) { return x != 0; }
+inline bool truthy_el(const std::string &x) { return !x.empty(); }
+template <class S, class F> inline bool set_of(const S &s, F &&f, int kind) { // All_Of 0, Any_Of 1, None_Of 2, One_Of 3: the first decisive element ends the walk
+	std::vector<typename S::key_type> snap(s.begin(), s.end());
+	int hits = 0;
+	for (auto &e : snap) {
+		bool t = (bool)f(e);
+		if (kind == 0 && !t) return false;
+		if (kind == 1 && t) return true;
+		if (kind == 2 && t) return false;
+		if (kind == 3 && t && ++hits > 1) return false;
+	}
+	return kind == 0 || kind == 2 || (kind == 3 && hits == 1);
+}
+template <class S, class F> inline bool set_quant(const S &s, F &&f, bool all) { std::vector<typename S::key_type> snap(s.begin(), s.end()); for (auto &e : snap) { bool t = (bool)f(e); if (all && !t) return false; if (!all && t) return true; } return all; }
+template <class S> inline bool set_quant0(const S &s, bool all) { for (auto &e : s) { bool t = truthy_el(e); if (all && !t) return false; if (!all && t) return true; } return all; }
+
 } // namespace sm
 } // namespace ys

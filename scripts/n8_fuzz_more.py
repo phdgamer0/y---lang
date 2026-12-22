@@ -80,3 +80,54 @@ def list_program(rng, n):
     return "\n".join(out) + "\n"
 
 PROGRAMS = {"list": list_program}
+
+
+def dict_program(rng, n):
+    r = rng
+    out = ["#mode=strict", "define function main() -> None: {"]
+    shapes = [("str", "int", ['{"a": 1, "b": 2}', '{"x": 5}', '{"b": 2, "a": 1, "c": 3}'], ["\"a\"", "\"z\"", "\"b\""], ["1", "2", "9"]),
+              ("int", "str", ['{1: "a", 2: "b"}', '{3: "x"}', '{5: "q", 1: "a", 2: "a"}'], ["1", "2", "9"], ['"a"', '"q"', '"zz"']),
+              ("str", "float", ['{"a": 1.5, "b": 2.5}', '{"x": 0.5}'], ["\"a\"", "\"q\""], ["1.5", "0.5", "9.0"]),
+              ("int", "int", ['{1: 10, 2: 20}', '{7: 7, 3: 3, 5: 5}'], ["1", "7", "4"], ["10", "7", "0"])]
+    for _ in range(n):
+        kt, vt, inits, ks, vs = r.choice(shapes)
+        init = r.choice(inits)
+        o = r.choice(inits)
+        k, v = r.choice(ks), r.choice(vs)
+        ty = f"dict[{kt}, {vt}]"
+        choices = [("has_key", k, False), ("has_value", v, False), ("is_empty", "", False), ("find_key", v, False), ("copy", "", False),
+                   ("update", "d2", True), ("merge", "d2", True), ("pop", k, True), ("pop", "", True), ("get_or_insert", f"{k}, {v}", True)]
+        name, args, mut = r.choice(choices)
+        pre = f"let d: {ty} = {init} let d2: {ty} = {o}"
+        if name in ("update", "merge"):
+            out.append(f'   try: {{ {pre} d.{name}({args}) println("{name}", d, d2) }} catch Error as e do: {{ println("E", e.message, e.line, e.col) }}')
+        elif name == "update" or (mut and name != "pop" and name != "get_or_insert"):
+            out.append(f'   try: {{ {pre} d.{name}({args}) println("{name}", d) }} catch Error as e do: {{ println("E", e.message, e.line, e.col) }}')
+        else:
+            out.append(f'   try: {{ {pre} println("{name}", d.{name}({args}), d) }} catch Error as e do: {{ println("E", e.message, e.line, e.col) }}')
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+PROGRAMS["dict"] = dict_program
+
+
+def set_program(rng, n):
+    r = rng
+    out = ["#mode=strict", "define function main() -> None: {"]
+    kinds = [("int", ["{1, 2, 3}", "{5}", "{9, 4, 7, 4611686018427387904, 4611686018427387904}", "{-1, 0, 8}"],
+              ["x > 1", "x % 2 === 0", "x < 0"]),
+             ("str", ['{"a", "b", "c"}', '{"x"}', '{"hello", "é", ""}', '{"b", "a"}'], ["length(x) > 0", 'x === "a"', 'x === ""'])]
+    for _ in range(n):
+        t, inits, preds = r.choice(kinds)
+        init = r.choice(inits)
+        ty = f"set[{t}]"
+        lam = f"define lambda function(x: {t}) -> bool: {{ return {r.choice(preds)} }}"
+        calls = [("min", ""), ("max", ""), ("select", lam), ("reject", lam), ("find", lam), ("any", ""), ("all", ""), ("All_Of", lam), ("Any_Of", lam), ("None_Of", lam), ("One_Of", lam)]
+        if t == "int":
+            calls.append(("sum", ""))
+        name, args = r.choice(calls)
+        out.append(f'   try: {{ let s: {ty} = {init} println("{name}", s.{name}({args}), s) }} catch Error as e do: {{ println("E", e.message, e.line, e.col) }}')
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+PROGRAMS["set"] = set_program

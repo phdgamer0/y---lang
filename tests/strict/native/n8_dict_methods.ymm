@@ -1,0 +1,63 @@
+#mode=strict
+define function main() -> None: {
+   try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("pop", d.pop(1), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {3: "x"} println("has_value", d.has_value("zz"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} d.merge(d2) println("merge", d, d2) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("copy", d.copy(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} d.update(d2) println("update", d, d2) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("find_key", d.find_key(7), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(10), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {3: "x"} let d2: dict[int, str] = {3: "x"} println("get_or_insert", d.get_or_insert(1, "a"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"x": 5} println("get_or_insert", d.get_or_insert("b", 9), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} d.merge(d2) println("merge", d, d2) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"a": 1, "b": 2} println("pop", d.pop("a"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(4), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("copy", d.copy(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("copy", d.copy(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_insert(7, 7), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("pop", d.pop(4), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {3: "x"} println("pop", d.pop(2), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("get_or_insert", d.get_or_insert("q", 9.0), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("has_key", d.has_key("a"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("pop", d.pop("z"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"a": 1, "b": 2} println("has_key", d.has_key("z"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("has_value", d.has_value(10), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} d.update(d2) println("update", d, d2) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("has_value", d.has_value("a"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"x": 5} println("has_value", d.has_value(9), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(9), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("pop", d.pop(2), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(1), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_insert(7, 0), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("has_key", d.has_key("z"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"x": 5} println("pop", d.pop("z"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(0), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("has_key", d.has_key(1), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {3: "x"} let d2: dict[int, str] = {3: "x"} println("find_key", d.find_key("a"), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("has_value", d.has_value(0), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(7), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("pop", d.pop(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_insert(1, 0), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"x": 5} d.merge(d2) println("merge", d, d2) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {1: "a", 2: "b"} println("is_empty", d.is_empty(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(1), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(9), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("find_key", d.find_key(0.5), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("get_or_insert", d.get_or_insert("a", 9.0), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(1), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} d.merge(d2) println("merge", d, d2) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("pop", d.pop(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[int, str] = {3: "x"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("pop", d.pop(), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("has_value", d.has_value(0.5), d) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+}

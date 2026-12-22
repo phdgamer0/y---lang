@@ -1,0 +1,657 @@
+warning[W0044 never-changed]: 'd' is never changed
+ --> n8_dict_methods.Y:3:15
+  |
+3 |    try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("is_empty", d.is_empty(), d) } catc...
+  |               ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+3 ~    try: { let const d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("is_empty", d.is_empty(), d) ...
+
+warning[W0001 unused-variable]: 'd2' is never read
+ --> n8_dict_methods.Y:3:48
+  |
+3 | ... { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("is_empty", d.is_empty(), d) } catch Error...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_d2`
+3 ~ ... { let d: dict[str, int] = {"x": 5} let _d2: dict[str, int] = {"x": 5} println("is_empty", d.is_empty(), d) } catch Erro...
+
+warning[W0001 unused-variable]: 'd2' is never read
+ --> n8_dict_methods.Y:4:58
+  |
+4 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("pop", d.pop(1), d) } catch Erro...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_d2`
+4 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("pop", d.pop(1), d) } catch Err...
+
+warning[W0001 unused-variable]: 'd2' is never read
+ --> n8_dict_methods.Y:5:64
+  |
+5 | ...nt, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {3: "x"} println("has_value", d.has_value("zz"), d) } catch...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_d2`
+5 ~ ...nt, str] = {5: "q", 1: "a", 2: "a"} let _d2: dict[int, str] = {3: "x"} println("has_value", d.has_value("zz"), d) } catc...
+
+warning[W0001 unused-variable]: 'd2' is never read
+ --> n8_dict_methods.Y:6:64
+  |
+6 | ...nt, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } cat...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_d2`
+6 ~ ...nt, str] = {5: "q", 1: "a", 2: "a"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } ca...
+
+warning[W0001 unused-variable]: 'd2' is never read
+ --> n8_dict_methods.Y:8:52
+  |
+8 | ...et d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("copy", d.copy(), d) } catch...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_d2`
+8 ~ ...et d: dict[str, float] = {"x": 0.5} let _d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("copy", d.copy(), d) } catc...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:10:54
+   |
+10 | ... d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("find_key", d.find_key(7), d) } catc...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+10 ~ ... d: dict[int, int] = {1: 10, 2: 20} let _d2: dict[int, int] = {1: 10, 2: 20} println("find_key", d.find_key(7), d) } cat...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:11:58
+   |
+11 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(10), d)...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+11 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(10), d...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:12:56
+   |
+12 | ...: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } cat...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+12 ~ ...: dict[int, str] = {1: "a", 2: "b"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } ca...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:13:48
+   |
+13 | ... { let d: dict[int, str] = {3: "x"} let d2: dict[int, str] = {3: "x"} println("get_or_insert", d.get_or_insert(1, "a"), ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+13 ~ ... { let d: dict[int, str] = {3: "x"} let _d2: dict[int, str] = {3: "x"} println("get_or_insert", d.get_or_insert(1, "a"),...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:14:15
+   |
+14 |    try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("is...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+14 ~    try: { let const d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} print...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:14:64
+   |
+14 | ...nt, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("is_empty", d.is_empty(), ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+14 ~ ...nt, str] = {5: "q", 1: "a", 2: "a"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("is_empty", d.is_empty(),...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:15:64
+   |
+15 | ...tr, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"x": 5} println("get_or_insert", d.get_or_insert("b", 9), ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+15 ~ ...tr, int] = {"b": 2, "a": 1, "c": 3} let _d2: dict[str, int] = {"x": 5} println("get_or_insert", d.get_or_insert("b", 9),...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:16:15
+   |
+16 |    try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+16 ~    try: { let const d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empt...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:16:52
+   |
+16 | ...et d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d) } catch E...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+16 ~ ...et d: dict[str, float] = {"x": 0.5} let _d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d) } catch ...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:18:48
+   |
+18 | ... { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"a": 1, "b": 2} println("pop", d.pop("a"), d) } catch Erro...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+18 ~ ... { let d: dict[str, int] = {"x": 5} let _d2: dict[str, int] = {"a": 1, "b": 2} println("pop", d.pop("a"), d) } catch Err...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:19:58
+   |
+19 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(4), d) } catch Error as...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+19 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(4), d) } catch Error a...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:20:52
+   |
+20 | ...et d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("copy", d.copy(), d) } catch...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+20 ~ ...et d: dict[str, float] = {"x": 0.5} let _d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("copy", d.copy(), d) } catc...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:21:58
+   |
+21 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(), d) } catch Error as ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+21 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(), d) } catch Error as...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:22:48
+   |
+22 | ... { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("copy", d.copy(), d) } cat...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+22 ~ ... { let d: dict[str, int] = {"x": 5} let _d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("copy", d.copy(), d) } ca...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:23:58
+   |
+23 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_insert...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+23 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_inser...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:24:58
+   |
+24 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("pop", d.pop(4), d) } catch Erro...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+24 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("pop", d.pop(4), d) } catch Err...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:25:64
+   |
+25 | ...nt, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {3: "x"} println("pop", d.pop(2), d) } catch Error as e do:...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+25 ~ ...nt, str] = {5: "q", 1: "a", 2: "a"} let _d2: dict[int, str] = {3: "x"} println("pop", d.pop(2), d) } catch Error as e do...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:26:52
+   |
+26 | ...et d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("get_or_insert", d.get_or_in...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+26 ~ ...et d: dict[str, float] = {"x": 0.5} let _d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("get_or_insert", d.get_or_i...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:27:15
+   |
+27 |    try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+27 ~    try: { let const d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empt...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:27:52
+   |
+27 | ...et d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d) } catch E...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+27 ~ ...et d: dict[str, float] = {"x": 0.5} let _d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d) } catch ...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:28:15
+   |
+28 |    try: { let d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("has_key", d.has_...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+28 ~    try: { let const d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("has_key", ...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:28:62
+   |
+28 | ...[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("has_key", d.has_key("a"), d) } catch ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+28 ~ ...[str, float] = {"a": 1.5, "b": 2.5} let _d2: dict[str, float] = {"x": 0.5} println("has_key", d.has_key("a"), d) } catch...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:29:64
+   |
+29 | ...tr, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("pop", d.pop("z"), d) } ca...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+29 ~ ...tr, int] = {"b": 2, "a": 1, "c": 3} let _d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("pop", d.pop("z"), d) } c...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:30:15
+   |
+30 |    try: { let d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"a": 1, "b": 2} println("has_key", d.has_ke...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+30 ~    try: { let const d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"a": 1, "b": 2} println("has_key", d....
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:30:56
+   |
+30 | ...: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"a": 1, "b": 2} println("has_key", d.has_key("z"), d) } ca...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+30 ~ ...: dict[str, int] = {"a": 1, "b": 2} let _d2: dict[str, int] = {"a": 1, "b": 2} println("has_key", d.has_key("z"), d) } c...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:31:58
+   |
+31 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("has_value", d.has_value(10), d) } c...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+31 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {1: 10, 2: 20} println("has_value", d.has_value(10), d) } ...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:33:56
+   |
+33 | ...: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("has_value", d.has_value("...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+33 ~ ...: dict[int, str] = {1: "a", 2: "b"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("has_value", d.has_value(...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:34:64
+   |
+34 | ...tr, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"x": 5} println("has_value", d.has_value(9), d) } catch Er...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+34 ~ ...tr, int] = {"b": 2, "a": 1, "c": 3} let _d2: dict[str, int] = {"x": 5} println("has_value", d.has_value(9), d) } catch E...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:35:64
+   |
+35 | ...tr, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(9...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+35 ~ ...tr, int] = {"b": 2, "a": 1, "c": 3} let _d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:36:64
+   |
+36 | ...nt, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("pop", d.pop(2), d) } catc...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+36 ~ ...nt, str] = {5: "q", 1: "a", 2: "a"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("pop", d.pop(2), d) } cat...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:37:54
+   |
+37 | ... d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(1), d) } catch Error as...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+37 ~ ... d: dict[int, int] = {1: 10, 2: 20} let _d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(1), d) } catch Error a...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:38:58
+   |
+38 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_insert...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+38 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_inser...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:39:15
+   |
+39 |    try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("has_key", d.has_key("z"), d) } cat...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+39 ~    try: { let const d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("has_key", d.has_key("z"), d)...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:39:48
+   |
+39 | ... { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("has_key", d.has_key("z"), d) } catch Erro...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+39 ~ ... { let d: dict[str, int] = {"x": 5} let _d2: dict[str, int] = {"x": 5} println("has_key", d.has_key("z"), d) } catch Err...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:40:64
+   |
+40 | ...tr, int] = {"b": 2, "a": 1, "c": 3} let d2: dict[str, int] = {"x": 5} println("pop", d.pop("z"), d) } catch Error as e d...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+40 ~ ...tr, int] = {"b": 2, "a": 1, "c": 3} let _d2: dict[str, int] = {"x": 5} println("pop", d.pop("z"), d) } catch Error as e ...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:41:58
+   |
+41 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(0), d) ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+41 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(0), d)...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:42:15
+   |
+42 |    try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("ha...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+42 ~    try: { let const d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} print...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:42:64
+   |
+42 | ...nt, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("has_key", d.has_key(1), d...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+42 ~ ...nt, str] = {5: "q", 1: "a", 2: "a"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("has_key", d.has_key(1), ...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:43:48
+   |
+43 | ... { let d: dict[int, str] = {3: "x"} let d2: dict[int, str] = {3: "x"} println("find_key", d.find_key("a"), d) } catch Er...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+43 ~ ... { let d: dict[int, str] = {3: "x"} let _d2: dict[int, str] = {3: "x"} println("find_key", d.find_key("a"), d) } catch E...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:44:58
+   |
+44 | ...dict[int, int] = {7: 7, 3: 3, 5: 5} let d2: dict[int, int] = {1: 10, 2: 20} println("has_value", d.has_value(0), d) } ca...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+44 ~ ...dict[int, int] = {7: 7, 3: 3, 5: 5} let _d2: dict[int, int] = {1: 10, 2: 20} println("has_value", d.has_value(0), d) } c...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:45:54
+   |
+45 | ... d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(7), d) ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+45 ~ ... d: dict[int, int] = {1: 10, 2: 20} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("has_value", d.has_value(7), d)...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:46:15
+   |
+46 |    try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("is_empty", d.is_empty(), d...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+46 ~    try: { let const d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("is_empty", d.is_empt...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:46:56
+   |
+46 | ...: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("is_empty", d.is_empty(), d) } catch Error...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+46 ~ ...: dict[int, str] = {1: "a", 2: "b"} let _d2: dict[int, str] = {3: "x"} println("is_empty", d.is_empty(), d) } catch Erro...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:47:56
+   |
+47 | ...: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("pop", d.pop(), d) } catch Error as e do: ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+47 ~ ...: dict[int, str] = {1: "a", 2: "b"} let _d2: dict[int, str] = {3: "x"} println("pop", d.pop(), d) } catch Error as e do:...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:48:15
+   |
+48 |    try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("is_empty", d.is_empty(...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+48 ~    try: { let const d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("is_empty", d.is_...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:48:54
+   |
+48 | ... d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("is_empty", d.is_empty(), d) } catch...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+48 ~ ... d: dict[int, int] = {1: 10, 2: 20} let _d2: dict[int, int] = {1: 10, 2: 20} println("is_empty", d.is_empty(), d) } catc...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:49:54
+   |
+49 | ... d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_insert...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+49 ~ ... d: dict[int, int] = {1: 10, 2: 20} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("get_or_insert", d.get_or_inser...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:51:15
+   |
+51 |    try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("is_empty", d.is_em...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+51 ~    try: { let const d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("is_empty", d...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:51:54
+   |
+51 | ... d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("is_empty", d.is_empty(), d) } c...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+51 ~ ... d: dict[int, int] = {1: 10, 2: 20} let _d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("is_empty", d.is_empty(), d) } ...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:52:64
+   |
+52 | ...nt, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } cat...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+52 ~ ...nt, str] = {5: "q", 1: "a", 2: "a"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("copy", d.copy(), d) } ca...
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> n8_dict_methods.Y:53:15
+   |
+53 |    try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {1: "a", 2: "b"} println("is_empty", d.is_em...
+   |               ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+53 ~    try: { let const d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {1: "a", 2: "b"} println("is_empty", d...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:53:56
+   |
+53 | ...: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {1: "a", 2: "b"} println("is_empty", d.is_empty(), d) } cat...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+53 ~ ...: dict[int, str] = {1: "a", 2: "b"} let _d2: dict[int, str] = {1: "a", 2: "b"} println("is_empty", d.is_empty(), d) } ca...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:54:54
+   |
+54 | ... d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(1), d) } catch Error as...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+54 ~ ... d: dict[int, int] = {1: 10, 2: 20} let _d2: dict[int, int] = {1: 10, 2: 20} println("pop", d.pop(1), d) } catch Error a...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:55:56
+   |
+55 | ...: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(9...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+55 ~ ...: dict[str, int] = {"a": 1, "b": 2} let _d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:56:62
+   |
+56 | ...[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("find_key", d.find_key(0.5),...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+56 ~ ...[str, float] = {"a": 1.5, "b": 2.5} let _d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("find_key", d.find_key(0.5)...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:57:62
+   |
+57 | ...[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("get_or_insert", d.get_or_insert("a", ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+57 ~ ...[str, float] = {"a": 1.5, "b": 2.5} let _d2: dict[str, float] = {"x": 0.5} println("get_or_insert", d.get_or_insert("a",...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:58:56
+   |
+58 | ...: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(1...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+58 ~ ...: dict[str, int] = {"a": 1, "b": 2} let _d2: dict[str, int] = {"b": 2, "a": 1, "c": 3} println("has_value", d.has_value(...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:60:52
+   |
+60 | ...et d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("pop", d.pop(), d) } catch Error as e ...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+60 ~ ...et d: dict[str, float] = {"x": 0.5} let _d2: dict[str, float] = {"x": 0.5} println("pop", d.pop(), d) } catch Error as e...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:61:48
+   |
+61 | ... { let d: dict[int, str] = {3: "x"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("pop", d.pop(), d) } catch...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+61 ~ ... { let d: dict[int, str] = {3: "x"} let _d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("pop", d.pop(), d) } catc...
+
+warning[W0001 unused-variable]: 'd2' is never read
+  --> n8_dict_methods.Y:62:62
+   |
+62 | ...[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("has_value", d.has_value(0.5...
+   |                                            ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d2`
+62 ~ ...[str, float] = {"a": 1.5, "b": 2.5} let _d2: dict[str, float] = {"a": 1.5, "b": 2.5} println("has_value", d.has_value(0....
+
+warning: n8_dict_methods.Y (66 warnings)
+is_empty false {"x" : 5}
+E Key 1 is not in the dictionary 4 114
+has_value false {5 : "q", 1 : "a", 2 : "a"}
+copy {5 : "q", 1 : "a", 2 : "a"} {5 : "q", 1 : "a", 2 : "a"}
+merge {"x" : 5} {"x" : 5}
+copy {"x" : 0.5} {"x" : 0.5}
+update {"a" : 1, "b" : 2, "c" : 3} {"b" : 2, "a" : 1, "c" : 3}
+find_key None {1 : 10, 2 : 20}
+has_value false {7 : 7, 3 : 3, 5 : 5}
+copy {1 : "a", 2 : "b"} {1 : "a", 2 : "b"}
+get_or_insert a {3 : "x", 1 : "a"}
+is_empty false {5 : "q", 1 : "a", 2 : "a"}
+get_or_insert 2 {"b" : 2, "a" : 1, "c" : 3}
+is_empty false {"x" : 0.5}
+merge {1 : 10, 2 : 20} {1 : 10, 2 : 20}
+E Key a is not in the dictionary 18 102
+E Key 4 is not in the dictionary 19 110
+copy {"x" : 0.5} {"x" : 0.5}
+pop 7 {3 : 3, 5 : 5}
+copy {"x" : 5} {"x" : 5}
+get_or_insert 7 {7 : 7, 3 : 3, 5 : 5}
+E Key 4 is not in the dictionary 24 114
+pop a {5 : "q", 1 : "a"}
+get_or_insert 9.0 {"x" : 0.5, "q" : 9.0}
+is_empty false {"x" : 0.5}
+has_key true {"a" : 1.5, "b" : 2.5}
+E Key z is not in the dictionary 29 126
+has_key false {"a" : 1, "b" : 2}
+has_value false {7 : 7, 3 : 3, 5 : 5}
+update {"x" : 0.5, "a" : 1.5, "b" : 2.5} {"a" : 1.5, "b" : 2.5}
+has_value true {1 : "a", 2 : "b"}
+has_value false {"b" : 2, "a" : 1, "c" : 3}
+has_value false {"b" : 2, "a" : 1, "c" : 3}
+pop a {5 : "q", 1 : "a"}
+pop 10 {2 : 20}
+get_or_insert 7 {7 : 7, 3 : 3, 5 : 5}
+has_key false {"x" : 5}
+E Key z is not in the dictionary 40 110
+has_value false {7 : 7, 3 : 3, 5 : 5}
+has_key true {5 : "q", 1 : "a", 2 : "a"}
+find_key None {3 : "x"}
+has_value false {7 : 7, 3 : 3, 5 : 5}
+has_value false {1 : 10, 2 : 20}
+is_empty false {1 : "a", 2 : "b"}
+pop a {2 : "b"}
+is_empty false {1 : 10, 2 : 20}
+get_or_insert 10 {1 : 10, 2 : 20}
+merge {"b" : 2, "a" : 1, "c" : 3, "x" : 5} {"x" : 5}
+is_empty false {1 : 10, 2 : 20}
+copy {5 : "q", 1 : "a", 2 : "a"} {5 : "q", 1 : "a", 2 : "a"}
+is_empty false {1 : "a", 2 : "b"}
+pop 10 {2 : 20}
+has_value false {"a" : 1, "b" : 2}
+find_key None {"a" : 1.5, "b" : 2.5}
+get_or_insert 1.5 {"a" : 1.5, "b" : 2.5}
+has_value true {"a" : 1, "b" : 2}
+merge {1 : "a", 2 : "a", 5 : "q"} {5 : "q", 1 : "a", 2 : "a"}
+pop 0.5 {:}
+pop x {:}
+has_value false {"a" : 1.5, "b" : 2.5}
+Program finished successfully in X seconds with code 0
+rc=0

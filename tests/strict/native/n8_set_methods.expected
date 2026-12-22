@@ -1,0 +1,286 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> n8_set_methods.Y:6:15
+  |
+6 |    try: { let s: set[int] = {1, 2, 3} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line...
+  |               ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+6 ~    try: { let const s: set[int] = {1, 2, 3} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, ...
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:11:60
+   |
+11 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("select", s.select(define lambda function(x: int) -...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:12:60
+   |
+12 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("One_Of", s.One_Of(define lambda function(x: int) -...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:14:60
+   |
+14 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("Any_Of", s.Any_Of(define lambda function(x: int) -...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:23:15
+   |
+23 |    try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+23 ~    try: { let const s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch...
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:23:60
+   |
+23 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error as e do: { println...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:26:15
+   |
+26 |    try: { let s: set[int] = {1, 2, 3} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+26 ~    try: { let const s: set[int] = {1, 2, 3} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, ...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:27:15
+   |
+27 |    try: { let s: set[str] = {"b", "a"} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.lin...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+27 ~    try: { let const s: set[str] = {"b", "a"} println("all", s.all(), s) } catch Error as e do: { println("E", e.message,...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:28:15
+   |
+28 |    try: { let s: set[str] = {"a", "b", "c"} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+28 ~    try: { let const s: set[str] = {"a", "b", "c"} println("any", s.any(), s) } catch Error as e do: { println("E", e.mes...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:30:15
+   |
+30 |    try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+30 ~    try: { let const s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch...
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:30:60
+   |
+30 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error as e do: { println...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:32:15
+   |
+32 |    try: { let s: set[int] = {5} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line, e.co...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+32 ~    try: { let const s: set[int] = {5} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line...
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:38:60
+   |
+38 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("min", s.min(), s) } catch Error as e do: { println...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:39:15
+   |
+39 |    try: { let s: set[int] = {-1, 0, 8} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, e.lin...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+39 ~    try: { let const s: set[int] = {-1, 0, 8} println("any", s.any(), s) } catch Error as e do: { println("E", e.message,...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:42:15
+   |
+42 |    try: { let s: set[str] = {"b", "a"} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.lin...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+42 ~    try: { let const s: set[str] = {"b", "a"} println("all", s.all(), s) } catch Error as e do: { println("E", e.message,...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:43:15
+   |
+43 |    try: { let s: set[int] = {-1, 0, 8} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.lin...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+43 ~    try: { let const s: set[int] = {-1, 0, 8} println("all", s.all(), s) } catch Error as e do: { println("E", e.message,...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:45:15
+   |
+45 |    try: { let s: set[str] = {"x"} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, e.line, e....
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+45 ~    try: { let const s: set[str] = {"x"} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, e.li...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:49:15
+   |
+49 |    try: { let s: set[str] = {"x"} println("find", s.find(define lambda function(x: str) -> bool: { return x === "" }), s...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+49 ~    try: { let const s: set[str] = {"x"} println("find", s.find(define lambda function(x: str) -> bool: { return x === ""...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:53:15
+   |
+53 |    try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("find", s.find(define lambda fun...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+53 ~    try: { let const s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("find", s.find(define lamb...
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:53:60
+   |
+53 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("find", s.find(define lambda function(x: int) -> bo...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:55:15
+   |
+55 |    try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+55 ~    try: { let const s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch...
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:55:60
+   |
+55 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error as e do: { println...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:56:60
+   |
+56 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("max", s.max(), s) } catch Error as e do: { println...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:57:15
+   |
+57 |    try: { let s: set[str] = {"hello", "é", ""} println("any", s.any(), s) } catch Error as e do: { println("E", e.messag...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+57 ~    try: { let const s: set[str] = {"hello", "é", ""} println("any", s.any(), s) } catch Error as e do: { println("E", e....
+
+warning[W0029 duplicate-key]: element 4611686018427387904 appears twice in this literal
+  --> n8_set_methods.Y:58:60
+   |
+58 | ...t[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("reject", s.reject(define lambda function(x: int) -...
+   |                                            ^^^^^^^^^^^^^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:59:15
+   |
+59 |    try: { let s: set[int] = {5} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line, e.co...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+59 ~    try: { let const s: set[int] = {5} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line...
+
+warning[W0044 never-changed]: 's' is never changed
+  --> n8_set_methods.Y:61:15
+   |
+61 |    try: { let s: set[str] = {"a", "b", "c"} println("find", s.find(define lambda function(x: str) -> bool: { return leng...
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+61 ~    try: { let const s: set[str] = {"a", "b", "c"} println("find", s.find(define lambda function(x: str) -> bool: { retur...
+
+warning: n8_set_methods.Y (27 warnings)
+One_Of false {"x"}
+max 3 {1, 2, 3}
+reject {"a", "b", "c"} {"a", "b", "c"}
+all true {1, 2, 3}
+Any_Of true {5}
+max c {"a", "b", "c"}
+None_Of true {1, 2, 3}
+min a {"a", "b", "c"}
+select {4, 4611686018427387904} {9, 4, 7, 4611686018427387904}
+One_Of false {9, 4, 7, 4611686018427387904}
+None_Of true {1, 2, 3}
+Any_Of true {9, 4, 7, 4611686018427387904}
+reject {1, 2, 3} {1, 2, 3}
+All_Of false {"b", "a"}
+reject {"hello", "é", ""} {"hello", "é", ""}
+None_Of false {5}
+All_Of false {"b", "a"}
+Any_Of true {"a", "b", "c"}
+select {,} {"x"}
+One_Of false {"b", "a"}
+sum 4611686018427387924 {9, 4, 7, 4611686018427387904}
+All_Of false {"b", "a"}
+All_Of false {1, 2, 3}
+sum 6 {1, 2, 3}
+all true {"b", "a"}
+any true {"a", "b", "c"}
+min 1 {1, 2, 3}
+sum 4611686018427387924 {9, 4, 7, 4611686018427387904}
+All_Of false {-1, 0, 8}
+all true {5}
+Any_Of false {"x"}
+One_Of true {"b", "a"}
+max x {"x"}
+One_Of true {5}
+None_Of false {1, 2, 3}
+min 4 {9, 4, 7, 4611686018427387904}
+any true {-1, 0, 8}
+Any_Of false {"x"}
+Any_Of true {-1, 0, 8}
+all true {"b", "a"}
+all false {-1, 0, 8}
+reject {,} {5}
+any true {"x"}
+None_Of false {1, 2, 3}
+None_Of false {1, 2, 3}
+None_Of false {1, 2, 3}
+find None {"x"}
+max é {"hello", "é", ""}
+All_Of false {-1, 0, 8}
+select {"hello", "é"} {"hello", "é", ""}
+find None {9, 4, 7, 4611686018427387904}
+min x {"x"}
+sum 4611686018427387924 {9, 4, 7, 4611686018427387904}
+max 4611686018427387904 {9, 4, 7, 4611686018427387904}
+any true {"hello", "é", ""}
+reject {9, 4, 7, 4611686018427387904} {9, 4, 7, 4611686018427387904}
+sum 5 {5}
+All_Of false {5}
+find a {"a", "b", "c"}
+None_Of false {"hello", "é", ""}
+Program finished successfully in X seconds with code 0
+rc=0

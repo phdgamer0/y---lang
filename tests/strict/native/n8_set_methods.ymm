@@ -1,0 +1,63 @@
+#mode=strict
+define function main() -> None: {
+   try: { let s: set[str] = {"x"} println("One_Of", s.One_Of(define lambda function(x: str) -> bool: { return x === "a" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("max", s.max(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"a", "b", "c"} println("reject", s.reject(define lambda function(x: str) -> bool: { return x === "" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {5} println("Any_Of", s.Any_Of(define lambda function(x: int) -> bool: { return x > 1 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"a", "b", "c"} println("max", s.max(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("None_Of", s.None_Of(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"a", "b", "c"} println("min", s.min(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("select", s.select(define lambda function(x: int) -> bool: { return x % 2 === 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("One_Of", s.One_Of(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("None_Of", s.None_Of(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("Any_Of", s.Any_Of(define lambda function(x: int) -> bool: { return x > 1 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("reject", s.reject(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"b", "a"} println("All_Of", s.All_Of(define lambda function(x: str) -> bool: { return x === "a" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"hello", "é", ""} println("reject", s.reject(define lambda function(x: str) -> bool: { return x === "a" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {5} println("None_Of", s.None_Of(define lambda function(x: int) -> bool: { return x > 1 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"b", "a"} println("All_Of", s.All_Of(define lambda function(x: str) -> bool: { return x === "a" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"a", "b", "c"} println("Any_Of", s.Any_Of(define lambda function(x: str) -> bool: { return length(x) > 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"x"} println("select", s.select(define lambda function(x: str) -> bool: { return x === "a" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"b", "a"} println("One_Of", s.One_Of(define lambda function(x: str) -> bool: { return length(x) > 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"b", "a"} println("All_Of", s.All_Of(define lambda function(x: str) -> bool: { return x === "" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("All_Of", s.All_Of(define lambda function(x: int) -> bool: { return x % 2 === 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"b", "a"} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"a", "b", "c"} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("min", s.min(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {-1, 0, 8} println("All_Of", s.All_Of(define lambda function(x: int) -> bool: { return x % 2 === 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {5} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"x"} println("Any_Of", s.Any_Of(define lambda function(x: str) -> bool: { return x === "a" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"b", "a"} println("One_Of", s.One_Of(define lambda function(x: str) -> bool: { return x === "a" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"x"} println("max", s.max(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {5} println("One_Of", s.One_Of(define lambda function(x: int) -> bool: { return x > 1 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("None_Of", s.None_Of(define lambda function(x: int) -> bool: { return x % 2 === 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("min", s.min(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {-1, 0, 8} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"x"} println("Any_Of", s.Any_Of(define lambda function(x: str) -> bool: { return x === "" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {-1, 0, 8} println("Any_Of", s.Any_Of(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"b", "a"} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {-1, 0, 8} println("all", s.all(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {5} println("reject", s.reject(define lambda function(x: int) -> bool: { return x > 1 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"x"} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("None_Of", s.None_Of(define lambda function(x: int) -> bool: { return x > 1 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("None_Of", s.None_Of(define lambda function(x: int) -> bool: { return x % 2 === 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {1, 2, 3} println("None_Of", s.None_Of(define lambda function(x: int) -> bool: { return x > 1 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"x"} println("find", s.find(define lambda function(x: str) -> bool: { return x === "" }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"hello", "é", ""} println("max", s.max(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {-1, 0, 8} println("All_Of", s.All_Of(define lambda function(x: int) -> bool: { return x % 2 === 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"hello", "é", ""} println("select", s.select(define lambda function(x: str) -> bool: { return length(x) > 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("find", s.find(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"x"} println("min", s.min(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("max", s.max(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"hello", "é", ""} println("any", s.any(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {9, 4, 7, 4611686018427387904, 4611686018427387904} println("reject", s.reject(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {5} println("sum", s.sum(), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[int] = {5} println("All_Of", s.All_Of(define lambda function(x: int) -> bool: { return x < 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"a", "b", "c"} println("find", s.find(define lambda function(x: str) -> bool: { return length(x) > 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let s: set[str] = {"hello", "é", ""} println("None_Of", s.None_Of(define lambda function(x: str) -> bool: { return length(x) > 0 }), s) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+}

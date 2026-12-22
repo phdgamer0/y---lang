@@ -891,6 +891,8 @@ public:
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 	Em methodCall(MethodCallExpr *m);
 	bool strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8: str methods as plain C++
+	bool setMethodNative(MethodCallExpr *m, const Em &recv, Em &out); // N8
+	bool dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8
 	bool listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8: list methods as plain C++
 	bool spawnLam = false; // the lambda being emitted is the body of a `spawn<<..>>`: its captures are copies (a handle is shared)
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case
