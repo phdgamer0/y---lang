@@ -16,7 +16,8 @@ rounds=${1:-5}; shift || true
 ymm="${1:-$root/build/release/ymm}"; shift || true
 ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
 lib="$(dirname "$ymm")"
-out="${NRT_STRESS_OUT:-/tmp/nrt_stress}/$mode"
+# one folder per checkout: a shared one let two worktrees overwrite (and run) each other's binaries
+out="${NRT_STRESS_OUT:-/tmp/nrt_stress_$(cd "$root" && pwd -P | cksum | cut -d' ' -f1)}/$mode"
 mkdir -p "$out"
 root="$(cd "$root" && pwd)"
 inc="-I$root/include/ylang -I$root/include -I$root/src"

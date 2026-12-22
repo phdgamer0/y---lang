@@ -9,7 +9,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 ymm="${1:-$here/../../build/release/ymm}"
 shift || true
 ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
-work="${NRT_BENCH_OUT:-/tmp/nrt_bench}"
+# one folder per checkout: a shared one let two worktrees overwrite (and run) each other's binaries
+work="${NRT_BENCH_OUT:-/tmp/nrt_bench_$(cd "$here" && pwd -P | cksum | cut -d' ' -f1)}"
 mkdir -p "$work"
 nw=$(nproc)
 names="$*"
