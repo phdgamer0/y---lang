@@ -334,7 +334,7 @@ int64_t coarse_now() {
 // ---- stack overflow: guard page fault -> RecursionError text --------------------------------------------
 StackOverflowHook g_hook = nullptr;
 #ifndef YS_CTX_FIBER
-struct sigaction g_old_segv;
+struct sigaction g_old_segv, g_old_bus;
 alignas(16) char g_altstack[64 * 1024];
 #endif
 
@@ -382,12 +382,20 @@ bool in_guard(uintptr_t a) {
 
 void segv(int sig, siginfo_t *si, void *uc) {
 	if (in_guard(reinterpret_cast<uintptr_t>(si->si_addr))) overflow(PC.stack);
-	if (g_old_segv.sa_flags & SA_SIGINFO) {
-		g_old_segv.sa_sigaction(sig, si, uc);
-	} else if (g_old_segv.sa_handler != SIG_DFL && g_old_segv.sa_handler != SIG_IGN) {
-		g_old_segv.sa_handler(sig);
+	struct sigaction &old = sig == SIGSEGV ? g_old_segv : g_old_bus;
+#ifdef __APPLE__
+	if (old.sa_handler == SIG_DFL) { // diagnostics for a crash outside the guard pages (CI has no debugger on macOS)
+		char m[96];
+		int n = snprintf(m, sizeof m, "ys: fatal signal %d at address %p (not a task stack guard)\n", sig, si->si_addr);
+		if (n > 0) { ssize_t r = write(2, m, (size_t)n); (void)r; }
+	}
+#endif
+	if (old.sa_flags & SA_SIGINFO) {
+		old.sa_sigaction(sig, si, uc);
+	} else if (old.sa_handler != SIG_DFL && old.sa_handler != SIG_IGN) {
+		old.sa_handler(sig);
 	} else {
-		signal(SIGSEGV, SIG_DFL); // returning re-runs the faulting instruction with the default action
+		signal(sig, SIG_DFL); // returning re-runs the faulting instruction with the default action
 	}
 }
 
@@ -407,6 +415,9 @@ void install_handler() {
 	sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER;
 	sigemptyset(&sa.sa_mask);
 	sigaction(SIGSEGV, &sa, &g_old_segv);
+#ifdef __APPLE__
+	sigaction(SIGBUS, &sa, &g_old_bus); // macOS reports a hit on a PROT_NONE guard page as SIGBUS
+#endif
 }
 #endif
 
