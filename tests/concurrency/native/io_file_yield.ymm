@@ -25,8 +25,8 @@ define function main() -> None: {
    let out := Channel[int](4)
    let tk := spawn<<@ticks, @stop>>: { ticker(ticks, stop) }
    let const before := ticks.load()
-   let w1 := spawn<<path, @out>>: { writer(path, 400, out) }
-   let w2 := spawn<<path, @out>>: { writer(path, 400, out) }
+   let w1 := spawn<<path, @out>>: { writer(path, 200, out) }
+   let w2 := spawn<<path, @out>>: { writer(path, 200, out) }
    let const total := out.recv() + out.recv()
    w1.join()
    w2.join()

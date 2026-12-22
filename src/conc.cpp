@@ -2584,14 +2584,14 @@ void offWorker() {
 		} catch (...) {
 			j->err = std::current_exception();
 		}
+		char b = 'x'; // the byte first: once `done` is set the caller may close the pipe (and the descriptor numbers are reused)
+		ssize_t r = ::write(j->wr, &b, 1);
+		(void)r;
 		{
 			std::lock_guard<std::mutex> lk(j->m);
 			j->done = true;
+			j->cv.notify_all(); // under the lock: the caller that sees `done` (it takes the same lock) may destroy the job at once
 		}
-		j->cv.notify_all();
-		char b = 'x';
-		ssize_t r = ::write(j->wr, &b, 1);
-		(void)r;
 	}
 }
 } // namespace
