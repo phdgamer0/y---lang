@@ -1,0 +1,35 @@
+#mode=strict
+define function main() -> None: {
+   let arr: stack_array[int, 3] = stack_array[int, 3]([1, 2, 3])
+   let bits: bitset[8] = bitset[8]()
+   bits.set(2)
+   let om: ordered_map[str, int] = ordered_map[str, int]()
+   om["b"] = 2
+   om["a"] = 1
+   let f32: float32 = 1.5
+   let u8: uint8 = 200
+   let t1 := spawn<<arr, bits, om, f32, u8>>: {
+      arr[0] = 99
+      bits.set(5)
+      om["c"] = 3
+      return arr
+   }
+   println(t1.join(), arr)
+   let ch := Channel[bitset[8]](1)
+   ch.send(bits)
+   bits.set(0)
+   println(ch.recv(), bits)
+   let co := Channel[ordered_map[str, int]](1)
+   co.send(om)
+   om["z"] = 26
+   println(co.recv(), om)
+   let cf := Channel[float32](1)
+   cf.send(f32)
+   println(cf.recv())
+   let cu := Channel[uint8](1)
+   cu.send(u8)
+   println(cu.recv())
+   let ca := Channel[stack_array[int, 3]](1)
+   ca.send(arr)
+   println(ca.recv())
+}

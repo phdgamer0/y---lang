@@ -63,12 +63,12 @@ Old backend vs VM was measured for every refused row (`ymm -t` build vs `ymm`): 
 | nested dicts of depth 3, `list[dict]`, dict field of tuples | 4 | variable type ... | medium | open |
 | by nature (stdin `int(input())`, VM Warning on resize/reserve, VM re-inserts dict keys of a folded function call, `finally` returns the very object) | 9 | conversion to int, resize, function returning a dict, return in try/finally | none | stays refused, old backend equal to VM |
 | conc: `Task[<error>]`, `Channel[Task[any]]`, spawn of a function value, `.errors` of an aggregate error | 4 programs | see tests/concurrency/native.sh | medium | **done N4** (ch17 programs; no manifest row used them) |
-| conc: objects with `__copy__` / `__destruct__` crossing tasks (`capture_const`, `copy_hook`, `select_send`) | 3 programs | objects are not task values or captures at all (concCopiedKind) | high | open (N4 did not start it: see report D200) |
+| conc: objects with `__copy__` / `__destruct__` crossing tasks (`capture_const`, `copy_hook`, `select_send`) | 3 programs | objects are not task values or captures at all (concCopiedKind) | high | **done N7** (D201): objects, nested lists, dicts, sets, tuples, optionals cross by `ys::xfer`; the three programs are native with the VM's output |
 | single shapes: slice assignment, `__to_range__`, `__super__`, `.__var_count__`, static field in a multiple-inheritance family, unresolved method call, method call kind, call in a top-level initialiser, `int \| slice \| str` parameter, reference of this type | 12 | one row each | low to medium each | open |
 | **cell-backed list fields** (a method returns `self.items` into a list element / dict value / `?:` / and-or) | 0 rows (shape found in tests/book) | a field of an object (not a shared cell) returned by a method | medium | **done N1** for list fields (`ys::FCell`); dict fields refused (below) |
 
 
-Real reasons of the 7 refused concurrency programs (`tests/concurrency/native.sh`, native lane 49 same, 0 differ, 7 refused):
+Real reasons of the 7 programs that were refused before N4 and N7 (since N7 the lane has 0 refused; the table is what they were, kept for the history):
 
 | program | reason |
 |---|---|

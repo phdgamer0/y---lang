@@ -1,0 +1,27 @@
+#mode=strict
+define function bad(const n: int) -> int: {
+   throw ValueError(f"task {n} failed")
+}
+define function slow(n: int) -> int: {
+   sleep(1.0)
+   return n
+}
+define function scope_error() -> None: {
+   let _a := spawn bad(1)
+   let _b := spawn slow(2)
+   let _c := spawn bad(3)
+   yield()
+   throw KeyError("own error")
+}
+define function scope_error_alone() -> None: {
+   let _b := spawn slow(2)
+   throw KeyError("only the scope")
+}
+define function main() -> None: {
+   try: { scope_error() } catch AggregateError as e do: {
+      println(e.message)
+      for const x in e.errors do: { println(x.message) }
+   }
+   try: { scope_error_alone() } catch KeyError as e do: { println(e.message) }
+   println("done")
+}

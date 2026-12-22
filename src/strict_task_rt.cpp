@@ -17,6 +17,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <mutex>
 
 namespace ys {
 namespace tk {
@@ -397,15 +398,36 @@ void ScopeMark::raise_pending() {
 	}
 	ys::raise_aggregate(all);
 }
+// the handler of a block that holds task handles (its handles are gone, the failures of their tasks are in `errs`): the error that unwinds the scope goes first, the task failures follow in spawn order, as one
+// AggregateError (the VM's mergeUnwound); with no task failure the error passes unchanged
+void ScopeMark::unwind() {
+	std::exception_ptr own = std::current_exception();
+	auto v = std::move(errs);
+	errs.clear();
+	if (!v.empty()) {
+		std::sort(v.begin(), v.end(), [](auto &a, auto &b) { return a.first < b.first; });
+		try { std::rethrow_exception(own); }
+		catch (const ys::Error &e) {
+			std::vector<ys::Error> all{e};
+			for (auto &x : v) {
+				try { std::rethrow_exception(x.second); } catch (const ys::Error &te) { all.push_back(te); } catch (...) {}
+			}
+			if (all.size() > 1) ys::raise_aggregate(all);
+		}
+		catch (...) {}
+	}
+	std::rethrow_exception(own);
+}
 void TaskBase::scope_end() {
 	ys::SchedLock lk_;
 	if (!h.valid() || joined) {
 		if (err && !failure_seen) deliver(this);
 		return;
 	}
-	if (std::uncaught_exceptions() > 0) { // the scope is unwinding on an error: cancel the task, wait for it, drop its outcome
+	if (std::uncaught_exceptions() > 0) { // the scope is unwinding on an error: cancel the task, wait for it; its own failure (not its cancellation) joins the scope's error (ScopeMark::unwind)
 		h.cancel();
 		try { settle(0, 0); } catch (...) {}
+		if (err && !failure_seen && scope) { failure_seen = true; scope->errs.emplace_back(id, err); }
 		return;
 	}
 	if (scope && scope->early) h.cancel(); // `return` / `break` / `continue` left the scope: cancel, then join
@@ -424,6 +446,12 @@ void error_from(const std::exception_ptr &e, int, int) {
 	}
 }
 
+void grave_keep(std::shared_ptr<void> v) {
+	static std::mutex mu;
+	static std::vector<std::shared_ptr<void>> *grave = new std::vector<std::shared_ptr<void>>(); // never freed: the end-of-program sweep runs the destructors, in its own order
+	std::lock_guard<std::mutex> lk(mu);
+	grave->push_back(std::move(v));
+}
 void report_detached(const std::string &name, const std::string &what) {
 	fflush(stdout);
 	fprintf(stderr, "error in detached %s: %s\n", name.c_str(), what.c_str());
@@ -682,6 +710,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "workers") workers = std::atoi(v.c_str());
 			else if (k == "mt-bridge") usesBridge = true; // it reaches the VM bridge (library objects, built-in functions): fine on several workers where the bridge lock exists
 			else if (k == "mt-unsafe") mt_ok = false; // the emitter: this program's code reaches runtime parts that are not audited for several workers
+			else if (k == "dtors") ys::tk::g_task_grave = true; // N7: the program has `__destruct__`: the VM keeps a finished task's result until the program ends
 			else if (k == "ffi") ffi = true;          // it calls C: its tasks share one worker (a C library is not known to be thread safe), its Thread.start threads are real
 			else if (k == "threads") threads = true;  // it has Thread.start
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }

@@ -1,0 +1,55 @@
+#mode=strict
+define class H: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __copy__() -> H: { println("copy H", self.n) return H(self.n + 100) }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      define function __construct__(n: int, h: H) -> object: { let self.n: int = n let self.h: H = h }
+   #protected:
+   #private:
+}
+define function ident(x: H) -> H: { return x }
+define function show(const x: H) -> int: { return x.n }
+define function main() -> None: {
+   let h := H(1)
+   println("-- spawn arg of a held object")
+   let t1 := spawn ident(h)
+   println("-- join twice")
+   let const a := t1.join()
+   let const b := t1.join()
+   println(a.n, b.n)
+   println("-- return a captured variable")
+   let t2 := spawn<<h>>: { return h }
+   println(t2.join().n)
+   println("-- thread")
+   let t3 := Thread.start(show, h)
+   println(t3.join())
+   println("-- select send chosen")
+   let ch := Channel[H](1)
+   select: {
+      when ch.send(h): { println("sent") }
+      else: { println("else") }
+   }
+   println(ch.recv().n)
+   println("-- const capture")
+   let const c := H(9)
+   try: {
+      let t4 := spawn<<@const c>>: { return c.n }
+      println(t4.join())
+   } catch TransferError as e do: { println(e.message) }
+   println("-- object holding a hooked field")
+   let p := Plain(1, H(20))
+   let t5 := spawn<<p>>: { return p.h.n }
+   println(t5.join())
+   let cp := Channel[Plain](1)
+   cp.send(p)
+   println(cp.recv().h.n)
+   println("-- detached")
+   spawn detached<<h>>: { println("detached", h.n) }
+   sleep(0.05)
+   println("end")
+}

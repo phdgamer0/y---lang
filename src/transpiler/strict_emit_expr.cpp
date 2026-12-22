@@ -448,7 +448,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::function<bool(TypeP)> holdsObj = [&](TypeP t) { return t && (classOfType(t) || (t->k == TK::List && t->args.size() == 1 && holdsObj(t->args[0]))); };
 				v.c = std::string(holdsObj(v.ty) ? "(ys::clone_at(" + loc(e) + "), " : "(") + "ys::deep(" + v.c + "))";
 			}
-			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
+			else if (isList(v.k) || v.k == K::S) v.c = std::string(v.ty && (isStackArray(v.ty) || isBitset(v.ty)) ? cppT(v.ty) : cppOf(v.k)) + "(" + v.c + ")"; // N7: `$` of a stack_array / bitset is its own C++ type
 			else if (v.k == K::LX) v.c = cppT(v.ty) + "(" + v.c + ")";
 			else if (v.k == K::TO) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
 			else if (v.k == K::D && v.ty->args[1]->k == TK::Class) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
