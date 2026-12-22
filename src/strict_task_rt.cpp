@@ -2,7 +2,7 @@
 #include "ylang/task_platform.hpp"
 #ifdef YS_NATIVE_TASKS
 #include "ylang/strict_task.hpp"
-#include "ylang/conc.hpp"
+#include "ylang/conc_hook.hpp"
 #ifndef _WIN32
 #include <poll.h>
 #include <sys/mman.h>

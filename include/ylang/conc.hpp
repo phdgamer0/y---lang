@@ -38,11 +38,7 @@ void concFileWait(FileObject *f, int line, int col);
 // `worth` false: the operation is known to be short (a small write into the stream buffer, a line already buffered): it runs here, after the wait for the stream, without the helper's cost (about 20 us)
 void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth = true);
 // native programs (src/strict_task_rt.cpp) register how a native task waits; the VM's own tasks do not use this
-struct ConcNativeHooks {
-	bool (*can_yield)();
-	int (*wait_fd)(int fd, bool forWrite, double timeout, int line, int col); // as concWaitFdFor, without the VM's -1
-};
-extern ConcNativeHooks g_concNative;
+#include "conc_hook.hpp"
 bool concStdinBuffered(); // stdin has bytes in the C buffer: a read will not block
 // the `Thread.start` thread the running task belongs to (its own task or one it spawned): id 0 / name "main" when none. An FFI handle opened in a thread is pinned to it.
 int concThreadId();

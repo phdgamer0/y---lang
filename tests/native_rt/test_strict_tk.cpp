@@ -1,6 +1,7 @@
 // Multi-worker tests of the strict task layer (include/ylang/strict_task.hpp + src/strict_task_rt.cpp): Channel, Mutex, RwLock, Atomic, select, join, cancel.
 // The strict runtime (src/strict_rt.cpp, which drags in the VM) is replaced by the few stubs below, so this builds under ThreadSanitizer in seconds.
 // One process per test: `test_strict_tk NAME`. tests/native_rt/run.sh builds and runs them as `strict` tests.
+#include "ylang/conc_hook.hpp"
 #include "ylang/strict_rt.hpp"
 #include "ylang/strict_task.hpp"
 
@@ -16,6 +17,7 @@
 // ---- stubs of the strict runtime ---------------------------------------------------------------------------------------
 extern "C" const int YS_RC_MARKER = 0;
 namespace ys {
+namespace ffi_rt { int (*thread_ident)(std::string &) = nullptr; } // (the program's FFI bookkeeping, src/strict_rt.cpp: the registration only)
 long max_depth = 20000;
 long default_soft_depth() { return 20000; }
 thread_local std::vector<const std::vector<const char *> *> try_regs;
@@ -32,6 +34,7 @@ int run_main(const char *, void (*body)()) { body(); return 0; }
 void frame_slow() {}
 } // namespace ys
 
+ConcNativeHooks g_concNative{nullptr, nullptr}; // (the VM's library hook, src/conc.cpp)
 static int g_fail = 0;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); g_fail++; } } while (0)
 using ys::tk::Unit;
