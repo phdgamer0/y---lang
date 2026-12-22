@@ -1,0 +1,44 @@
+#mode=strict
+define class D: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __destruct__() -> None: { println("destruct", self.n) }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         let self.d: D = D(n + 10)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let d := D(1)
+   println("capture")
+   let t1 := spawn<<d>>: { return d.n }
+   println(t1.join())
+   println("channel")
+   let ch := Channel[D](2)
+   ch.send(d)
+   let second := D(2)
+   ch.send(second)
+   println("recv")
+   let const r1 := ch.recv()
+   println(r1.n)
+   let const r := ch.recv()
+   println(r.n)
+   println("holder")
+   let hc := Channel[Holder](1)
+   let hold := Holder(3)
+   hc.send(hold)
+   let const hh := hc.recv()
+   println(hh.d.n)
+   println("task result")
+   let t2 := spawn<<d>>: { let mine := D(9) return mine }
+   let const back := t2.join()
+   println(back.n)
+   println("end")
+}

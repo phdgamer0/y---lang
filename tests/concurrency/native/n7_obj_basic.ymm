@@ -1,0 +1,57 @@
+#mode=strict
+define class Req: {
+   #public:
+      define function __construct__(id: int, path: str, tags: list[int]) -> object: {
+         let self.id: int = id
+         let self.path: str = path
+         let self.tags: list[int] = tags
+         let self.hits: list[int] = [id, 2]
+      }
+      define function describe() -> str: { return f"{self.id} {self.path} {self.tags} {self.hits}" }
+   #protected:
+   #private:
+}
+define class Resp: {
+   #public:
+      define function __construct__(req: Req, body: str) -> object: {
+         let self.req: Req = req
+         let self.body: str = body
+      }
+   #protected:
+   #private:
+}
+define function handle(r: Req) -> Resp: {
+   r.hits.append(99)
+   return Resp(r, "ok " + r.path)
+}
+define function main() -> None: {
+   let r := Req(1, "/a", [1, 2])
+   let t := spawn handle(r)
+   let resp := t.join()
+   println(resp.body, resp.req.describe(), r.describe())
+   r.hits.append(5)
+   let t2 := spawn<<r>>: { r.hits.append(7) return r.describe() }
+   println(t2.join(), r.describe())
+   let ch := Channel[Req](2)
+   let w := spawn<<@ch>>: {
+      let got := ch.recv()
+      got.hits.append(1000)
+      return got.describe()
+   }
+   ch.send(r)
+   r.hits.append(6)
+   println(w.join(), r.describe())
+   let rs: list[Req] = [Req(3, "/c", []), Req(4, "/d", [3])]
+   let t3 := spawn<<rs>>: { rs[0].id = 30 return length(rs) + rs[0].id }
+   println(t3.join(), rs[0].id)
+   let shared := Req(5, "/s", [])
+   let both: list[Req] = [shared, shared]
+   let t4 := spawn<<both>>: { both[0].id = 50 return both[1].id }
+   println(t4.join(), shared.id)
+   let t5 := spawn<<r>>: { return Req(9, "/n", [4]) }
+   println(t5.join().describe())
+   let tn := spawn<<both>>: { return both }
+   let back := tn.join()
+   back[0].id = 77
+   println(back[1].id, both[0].id, back[0] === back[1])
+}

@@ -24,6 +24,7 @@ namespace ys {
 namespace tk {
 
 struct Unit {}; // the value of a task that returns None
+template <class T> inline T try_recv_or_raise(std::optional<T> o, int line, int col) { if (!o) ys::raise("EmptyContainerError", "channel is empty", line, col); return std::move(*o); }
 
 // ---- non-template core (src/strict_task_rt.cpp) -------------------------------------------------------------------
 [[noreturn]] void raise_cancelled();
@@ -105,6 +106,7 @@ struct ScopeMark {
 	std::vector<std::pair<long, std::exception_ptr>> errs; // failures of the tasks whose handles died in this scope (N4): raised together at the scope end, in spawn order
 	ScopeMark() : prev(g_scope_top) { g_scope_top = this; }
 	ScopeMark(const ScopeMark &) = delete;
+	[[noreturn]] void unwind(); // the handler of the block: merge the failures of the tasks that ended while an error unwound the scope into that error (strict_task_rt.cpp)
 	void raise_pending(); // one failure: it as it is; several: the VM's AggregateError (strict_task_rt.cpp)
 	~ScopeMark() noexcept(false) {
 		{
@@ -124,8 +126,11 @@ inline TaskBase::~TaskBase() {
 		if (last != this) { v[scope_idx] = last; last->scope_idx = scope_idx; }
 	}
 }
+inline bool g_task_grave = false; // N7: set by a program with destructors: a task's result outlives its handle (the VM's task table keeps it to the end of the program)
+void grave_keep(std::shared_ptr<void> v);
 template <class R> struct TaskSt : TaskBase {
 	std::optional<R> val;
+	~TaskSt() { if constexpr (ys::XNeed<R>::value) if (g_task_grave && val) grave_keep(std::make_shared<R>(std::move(*val))); }
 };
 // a handle of any task (a bare `Task`); Task<R> is the same handle that also knows its result type
 class TaskH {
@@ -180,6 +185,7 @@ template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int pr
 	std::function<void()> fn = [s, f = std::move(f)]() mutable {
 		try {
 			if constexpr (std::is_void_v<decltype(f())>) f();
+			else if constexpr (ys::XNeed<R>::value) s->val = ys::xfer(f()); // N7: the result leaves the task as a copy (nothing the task made is shared)
 			else s->val = f();
 		} catch (const ys::Error &e) {
 			if (e.obj && e.obj->ys_xbad()) ys::raise("TaskFailedError", "task '" + s->name + "' failed with " + e.type(), e.line(), e.col()); // the error's object cannot cross
@@ -234,6 +240,7 @@ template <class R> R Task<R>::join(int line, int col) {
 		error_from(b->err, line, col);
 	}
 	if constexpr (std::is_same_v<R, Unit>) return Unit{};
+	else if constexpr (ys::XNeed<R>::value) return st()->val ? ys::xjoin(*st()->val) : R{}; // N7: join() twice gives two copies
 	else return st()->val ? *st()->val : R{};
 }
 
@@ -443,7 +450,7 @@ public:
 	template <class T> void send(const Channel<T> &c, T v) { // evaluated once; copied into the channel only when the case is chosen
 		auto slot = std::make_shared<T>(std::move(v));
 		Channel<T> ch = c;
-		cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(*slot); }, slot});
+		cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(ys::xfer(*slot)); }, slot}); // N7: an object is copied now, when the case is chosen
 	}
 	template <class T> T value(size_t i) { return **static_cast<std::optional<T> *>(cases_[i].slot.get()); }
 	int wait(int line, int col); // the index of the case to run, or cases.size() for else / after
@@ -481,7 +488,7 @@ public:
 	~Guard() { s_->unlock(); }
 	T &ref() { return s_->val; }
 };
-template <class T> T lock_copy(const Mutex<T> &m, int line, int col) { Guard<T> g(m, line, col); return g.ref(); }
+template <class T> T lock_copy(const Mutex<T> &m, int line, int col) { Guard<T> g(m, line, col); if constexpr (ys::XNeed<T>::value) return ys::xfer(g.ref()); else return g.ref(); }
 
 template <class T> struct AtomicSt : RcBase {
 	std::atomic<T> v;
@@ -562,8 +569,8 @@ public:
 	~WriteGuard() { s_->release(true); }
 	T &ref() { return s_->val; }
 };
-template <class T> T read_copy(const RwLock<T> &m, int line, int col) { ReadGuard<T> g(m, line, col); return g.ref(); }
-template <class T> T write_copy(const RwLock<T> &m, int line, int col) { WriteGuard<T> g(m, line, col); return g.ref(); }
+template <class T> T read_copy(const RwLock<T> &m, int line, int col) { ReadGuard<T> g(m, line, col); if constexpr (ys::XNeed<T>::value) return ys::xfer(g.ref()); else return g.ref(); }
+template <class T> T write_copy(const RwLock<T> &m, int line, int col) { WriteGuard<T> g(m, line, col); if constexpr (ys::XNeed<T>::value) return ys::xfer(g.ref()); else return g.ref(); }
 
 // ---- Task.each / Task.map / Task.fold ---------------------------------------------------------------------------------------------------------------
 // One worker (or called outside a task): a plain loop in the calling task. Several workers: the list is cut into one chunk per worker, each chunk is a task of its own that the

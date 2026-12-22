@@ -146,9 +146,11 @@ struct Scan {
 	void copySite(Expr *e) {
 		if (nestedCopyOf(e)) hit("ncopy", e);
 	}
+	std::set<const Expr *> soleHolder; // names stored in a field that nothing else holds: a copy equals the shared value
 	void storeField(Expr *e, const char *where) {
-		if (sharedIntoField(e)) hit(where, e);
+		if (sharedIntoField(e) && !soleHolder.count(e)) hit(where, e);
 	}
+	void findSoleHolders(const std::vector<Stmt *> &b);
 	void expr(Expr *e) {
 		if (!e) return;
 		switch (e->type) {
@@ -221,7 +223,41 @@ void walkE(Expr *e, Scan &sc) {
 	}
 }
 
+// `let kept: list[str] = []`, filled by `kept.append(..)` statements, then `self.names = kept` in the same block as its last mention
+void Scan::findSoleHolders(const std::vector<Stmt *> &b) {
+	for (size_t i = 0; i < b.size(); i++) {
+		if (!b[i] || b[i]->type != StmtType::LET) continue;
+		auto *l = static_cast<LetStmt *>(b[i]);
+		if (l->isConst || !l->value || !isCont(l->sty) || nested(l->sty)) continue;
+		if (l->value->type != ExprType::LIST && l->value->type != ExprType::SET && l->value->type != ExprType::DICT && l->value->type != ExprType::COMPREHENSION) continue;
+		auto isName = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == l->name; };
+		const Expr *stored = nullptr;
+		int mentions = 0, harmless = 0;
+		bool opaque = false; // the walk does not enter lambdas and nested functions, which may capture the name
+		for (size_t j = i + 1; j < b.size() && !opaque; j++) {
+			int before = mentions;
+			sw::visitStmt(b[j], [&](Stmt *s) {
+				if (s->type == StmtType::FUNC || s->type == StmtType::CLASS) opaque = true;
+				if (s->type != StmtType::EXPR) return;
+				Expr *e = static_cast<ExprStmt *>(s)->expr;
+				if (e && e->type == ExprType::METHOD_CALL && isName(static_cast<MethodCallExpr *>(e)->object)) harmless++; // its result is dropped
+			}, [&](Expr *e) {
+				if (e->type == ExprType::LAMBDA || e->type == ExprType::SPREAD) opaque = true;
+				if (isName(e)) mentions++;
+				if (e->type == ExprType::INDEX && isName(static_cast<IndexExpr *>(e)->base)) harmless++;
+			});
+			if (stored && mentions != before) { stored = nullptr; break; } // used after the store
+			if (b[j] && b[j]->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(b[j]);
+				if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::GET && isName(a->value)) { stored = a->value; harmless++; }
+			}
+		}
+		if (stored && !opaque && mentions == harmless) soleHolder.insert(stored);
+	}
+}
+
 void Scan::scanBody(const std::vector<Stmt *> &b) {
+	findSoleHolders(b);
 	for (Stmt *s : b) stmt(s);
 }
 

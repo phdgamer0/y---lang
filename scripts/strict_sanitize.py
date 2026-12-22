@@ -33,7 +33,7 @@ def one(f):
     # a program that uses native tasks gets the task runtime compiled with the sanitizers too (the fiber-switch annotations of src/task_rt.cpp need them)
     tasks = [R + "/src/task_rt.cpp", R + "/src/ctx_switch_x86_64.S", R + "/src/strict_task_rt.cpp"] if "strict_task.hpp" in open(cpp, errors="replace").read() else []
     c = subprocess.run(["c++", "-std=c++17", "-O1", "-g", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-I" + R + "/include/ylang", "-I" + R + "/include", cpp] + tasks + ["-o", exe,
-                        "-no-pie", "-Wl,-rpath," + LIB, LIB + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"], capture_output=True, text=True, errors="replace", env=env)
+                        "-no-pie", "-Wl,-rpath," + LIB, LIB + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"], capture_output=True, text=True, errors="replace", env=env, timeout=900)
     if c.returncode:
         return n, "cpp_error", c.stderr[:300]
     try:

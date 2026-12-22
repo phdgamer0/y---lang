@@ -279,3 +279,7 @@ ymm tests: tests/strict/run.sh      strict checker/VM suite; scripts/checks_for_
 ```
 
 Quiet error view of a long diagnostic dump: `ymm -c prog.ymm 2>&1 | grep -A3 '^error'`. Fix errors top to bottom (later ones are often consequences).
+
+Before the test suites in a fresh worktree: run one `ymm -t` on a tiny file and wait for it. The first `-t` of a checkout compiles the whole core
+library (minutes on a busy machine); tests that start meanwhile wait for its lock and fail on their own time limits. Do not touch `src/` or `include/`
+while suites run, for the same reason.

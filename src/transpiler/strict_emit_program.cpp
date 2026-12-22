@@ -10,6 +10,7 @@ bool gPrettyCpp = false; // --emit-cpp: readable output (Perf 1): readable varia
 namespace ysemit {
 
 bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
+		{ static Emitter *self; self = this; gXferOk = [](TypeP t) { return self->xferTypeOk(t); }; }
 		gUserClasses.clear();
 		gClassParents.clear();
 		gEnumKind.clear();
@@ -438,7 +439,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
-		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (gUsesThreads ? " threads" : "")) << "); }\n";
+		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
 		else o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
@@ -536,6 +537,19 @@ bool Emitter::dfltDiff(FuncStmt *f, size_t i) {
 		return diff;
 	}
 
+// N7: the lambdas that are the body of a `spawn<<..>>` / `Thread.start<<..>>` (an ordinary closure is not)
+static std::set<const Expr *> spawnLambdas(const std::vector<FuncStmt *> &all) {
+	std::set<const Expr *> r;
+	for (FuncStmt *f : all)
+		Emitter::visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type != ExprType::CALL) return;
+			auto *c = static_cast<CallExpr *>(x);
+			if (c->name.compare(0, 7, "__spawn") == 0 || c->name == "__thread_block")
+				for (Expr *a : c->args) if (a->type == ExprType::LAMBDA) r.insert(a);
+		});
+	return r;
+}
+
 void Emitter::checkHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
 		for (CInfo *ci : classOrder)
 			for (FuncStmt *f : ci->methods)
@@ -592,6 +606,17 @@ void Emitter::checkHooks(const std::vector<Stmt *> &program, const std::vector<F
 				mark(a, "an argument");
 			}
 		};
+		// N7: what a task boundary does with an object that has the hook is done by ys::xfer (the hook runs there, once, as the VM): the arguments of `spawn f(x)`, of `send` / `try_send` / `Mutex` and of a
+		// select send case bind nothing by themselves, and the body of a `spawn<<..>>` is not an ordinary closure (its by-value captures are copied by the spawner, hooked objects with `hk_held` first)
+		const std::set<const Expr *> spawnLams = spawnLambdas(all);
+		auto concCall = [&](Expr *x) {
+			if (x->type == ExprType::CALL) { const std::string &n = static_cast<CallExpr *>(x)->name; return n.compare(0, 7, "__spawn") == 0 || n == "__thread_block" || n == "Channel" || n == "Mutex" || n == "RwLock"; }
+			if (x->type != ExprType::METHOD_CALL) return false;
+			auto *m = static_cast<MethodCallExpr *>(x);
+			TypeP ot = m->object ? m->object->sty : nullptr;
+			if (ot && ot->k == TK::Class && (ot->name == "channel" || ot->name == "mutex" || ot->name == "rwlock" || ot->name == "selecth" || ot->name == "atomic")) return true;
+			return m->object && m->object->type == ExprType::VAR && (static_cast<VarExpr *>(m->object)->name == "Thread" || static_cast<VarExpr *>(m->object)->name == "Task") && !ot;
+		};
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [&](Stmt *st) {
 				switch (st->type) {
@@ -617,8 +642,10 @@ void Emitter::checkHooks(const std::vector<Stmt *> &program, const std::vector<F
 				default: break;
 				}
 			}, [&](Expr *x) {
+				if (concCall(x)) return;
 				if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); callArgs(x, c->args, &c->modes); }
 				else if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); callArgs(x, m->args, nullptr); }
+				else if (x->type == ExprType::LAMBDA && spawnLams.count(x)) {}
 				else if (x->type == ExprType::LAMBDA) bad("a lambda in a file with __copy__", x->line, x->col);
 				else if (x->type == ExprType::COMPREHENSION && x->sty && hookMentions(x->sty)) bad("a comprehension over objects with the hook", x->line, x->col);
 			});
@@ -756,9 +783,10 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 				for (auto &c : ts->catches) scan(c.body);
 				if (jump && held) bad("a return / break / continue out of a try with finally that holds an object with a destructor (the VM runs the finally before the locals die)", st->line, st->col);
 			}, [](Expr *) {});
+		const std::set<const Expr *> spawnLams = spawnLambdas(all);
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-				if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col);
+				if (x->type == ExprType::LAMBDA && !spawnLams.count(x)) bad("a lambda in the file", x->line, x->col);
 				if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "main" ) bad("a call of main", x->line, x->col);
 			});
 		for (Stmt *st : program)
@@ -947,11 +975,17 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (FuncStmt *f : ci.methods) if (f->name == "__copy__") hf = f;
 			st += hf->retSty && hf->retSty->k == TK::None ? "    ys::op<" + C + "> ys_hk_copy() { " + fns[hf].cpp + "(); return nullptr; }\n" // the hook returns nothing: the copy is None (ch10/copy5)
 			    : "    ys::op<" + C + "> ys_hk_copy() { return " + fns[hf].cpp + "(); }\n";
+			st += "    bool ys_xhook() const override { return true; }\n    ys::op<ys::Obj> ys_xcopy() override { return ys_hk_copy(); }\n"; // N7: a task boundary runs the hook instead of the field copy
 		}
 		{ // a field that holds a closure with an `@` capture: an error of this class cannot cross a task (docs/concurrency.md)
 			std::string xb;
-			for (LetStmt *l : allFields(ci)) if (kindOf(l->sty) == K::FN) xb += "if (f_" + l->name.substr(5) + ".refcap) return f_" + l->name.substr(5) + ".refcap; ";
-			if (!xb.empty()) st += "    const char *ys_xbad() const override { " + xb + "return nullptr; }\n";
+			for (LetStmt *l : allFields(ci)) {
+				K fk = kindOf(l->sty);
+				const std::string f = "f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty);
+				if (fk == K::FN) xb += "if (" + f + ".refcap) return " + f + ".refcap; ";
+				else if (fk == K::O || fk == K::LO || fk == K::G || fk == K::D || fk == K::TO) xb += "if (const char *b = ys::xbadof(" + f + ", w)) return b; "; // N7: every field, list and nested object (the VM's checkTransferable)
+			}
+			if (!xb.empty()) st += "    const char *ys_xbadw(ys::FWalk &w) const override { " + xb + "return nullptr; }\n";
 		}
 		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
 			std::string kidsRel, dk;
@@ -997,7 +1031,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		st += "    const char *ys_cname() const override { return " + quote(dn(ci.name)) + "; }\n";
 		st += "    const ys::ClassId *ys_clsid() const override;\n";
 		if (gHashCls.count(ci.name)) st += "    std::size_t ys_vhash() const override;\n";
-		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::op<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
+		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::op<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n" + (xferClassOk(ci.name) ? "    ys::op<ys::Obj> ys_xfer(ys::DMemo &) const override;\n    void ys_xdeepen_" + ci.name + "(ys::DMemo &);\n    void ys_xkids(ys::FWalk &) const override;\n" + (dtorClasses.count(ci.name) ? "    const char *ys_xfz() const override { return \"__destruct__\"; }\n" : copyClasses.count(ci.name) ? "    const char *ys_xfz() const override { return \"__copy__\"; }\n" : std::string()) : std::string()) + "};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
 		{
@@ -1114,6 +1148,24 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
 				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
+			d += "}\n";
+		}
+		if (xferClassOk(ci.name)) { // N7: the copy that crosses a task boundary: the fields are copied with the transfer rules (hooks of the objects they hold run, sharing inside one transfer is kept)
+			d += "ys::op<ys::Obj> " + C + "::ys_xfer(ys::DMemo &m) const {\n    auto o = ys::omk<" + C + ">(*this);\n    static_cast<ys::Memo *>(m.om)->m[this] = o;\n";
+			std::vector<CInfo *> chain;
+			chain.assign(ci.mro.rbegin(), ci.mro.rend());
+			for (CInfo *x : chain) d += "    o->ys_xdeepen_" + x->name + "(m);\n";
+			d += "    return o;\n}\nvoid " + C + "::ys_xdeepen_" + ci.name + "(ys::DMemo &m) {\n";
+			for (LetStmt *l : allFields(ci)) {
+				K k = kindOf(l->sty);
+				if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", m);\n";
+			}
+			d += "}\nvoid " + C + "::ys_xkids(ys::FWalk &w) const {\n";
+			for (CInfo *x : ci.mro)
+				for (LetStmt *l : allFields(*x)) {
+					K k = kindOf(l->sty);
+					if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    ys::fwalk(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", w);\n";
+				}
 			d += "}\n";
 		}
 		// factories: argument evaluation, then the object, then the constructor

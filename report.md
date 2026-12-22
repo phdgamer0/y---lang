@@ -3160,6 +3160,34 @@ Codes: none added.
 **Decided, owner to review.** Aggregate raised from `ScopeMark`'s destructor (a handle that outlives its block still raises alone, at its own death); `current_task()` handle never cancels / never joins its scope; `TaskFailedError` only for direct closure fields.
 
 Book places: ch17 (task failures: AggregateError `.errors` natively; TaskFailedError natively; `current_task()` as a value; spawn of a function value), the "Differences from the VM" list in docs/concurrency.md.
+
+## Native integration N7 (D201)
+
+Branch `native/n7` from 600755b3. A native task can now take and return everything the VM transfers by copy that the native backend holds, in all four places: the captures of `spawn<<..>>`, the arguments of `spawn f(..)` / `Thread.start`, `Channel[T]` elements (`send`, `try_send`, a `select` send case, `recv`, `try_recv`, a select recv case) and task results (`join`), also through `Mutex[T]` and `RwLock[T]` (constructor, `lock()` / `read()` / `write()` in an expression and as a guard). Native concurrency lane: 3 refused programs (`capture_const`, `copy_hook`, `select_send`) are native with the VM's output, 0 refused.
+
+**The mechanism.** `ys::xfer` (include/ylang/strict_rt.hpp) is the VM's `transferOut`: `ys::deep(x, DMemo)` in a transfer mode (`DMemo::xf`). One memo for the whole copy keeps the sharing and the cycles (`$[x, x]` style: a list or object reached twice is copied once); an object is copied by the emitted `ys_xfer` (fields copied with `ys::deep`, bases first); a class with `__copy__` runs the hook *instead of* the field copy, once, in the sender, in the VM's order, and takes its result as it is (a hook that returns nothing falls back to the field copy); `__clone__` never runs; the hook of the root is skipped when nothing else holds it (a temporary, a fresh call result, the stage-1 copy of a by-value capture), and a variable is held (the argument is taken by value, so `use_count` is the VM's). A capture is made in two stages as on the VM: the closure binds by value (a hooked object runs `__copy__` there: `ys::hk_held`), then the spawner copies. A parameter that a `spawn f(h)` binds runs the hook again, as every binding does on the VM. `@const x` walks the graph first (`ys::fwalk`) and raises the VM's TransferError text for an object with `__destruct__` or `__copy__`, then gives the task a copy. A join gives a new copy every time (the task's own copy is unique, so the root hook does not run again).
+
+**Why it is safe on several workers.** The copy shares nothing with the original: objects, cells (`ys::Cp`), vectors, dicts, sets are all new; nothing is shared except the handles that were shared before (Channel, Mutex, RwLock, Atomic, Task: atomic counts). The sender touches the original, then the copy is handed over under the channel / scheduler lock (`push` / `take`) and only the receiver touches it. Objects, cells and dict nodes come from the per-worker slab, a block freed on another worker joins that worker's list (as before). Destructor and cycle registries are per worker and locked (N2). Without sharing a non-atomic count can only be touched by the worker that owns the value. A `@const` capture is also a copy (the VM shares a frozen graph; the copy of a const value cannot be told apart, and the walk refuses hooked classes).
+
+**Kinds by place.** (native = yes, in the same words on the VM; `no` = the strict backend refuses with a reason that names the construct)
+
+| kind | capture | spawn arg | channel | result / join | Mutex / RwLock |
+|---|---|---|---|---|---|
+| int, float, bool, str, flat lists, fixed-width, handles (before) | yes | yes | yes | yes | yes |
+| objects (user classes, user errors), `T \| None` of a class | yes | yes | yes | yes | yes |
+| `list[Class]`, nested lists (`list[list[int]]`, `list[list[str]]`) | yes | yes | yes | yes | yes |
+| `dict[K, V]` (scalar, list, class values), `ordered_map` of scalars | yes | yes | yes | yes | yes |
+| `set[int]`, `set[str]`, tuples of scalars, tuples of objects | yes | yes | yes | yes | yes |
+| `T \| None` of a scalar, `stack_array`, `bitset`, matrices | yes | yes | yes | yes | yes |
+| `int \| float`, unions of several scalars, `bigint`, `bytes`, vectors, library objects (VM bridge values) | no | no | no | no | no |
+| closures as values, `FileStream`, objects with a closure field, multiple-inheritance families | no | no | no | no | no |
+| `Task.each/map/fold` over objects / nested lists | no (lists of int, float, bool only) | | | | |
+
+**Second part: two differences from the VM closed.** (1) A block that holds task handles is a `try` whose handler (`ScopeMark::unwind`) merges the failures of its tasks into the error that unwinds the block: the scope's error first, then the task errors in spawn order, as one AggregateError (the VM's `mergeUnwound`); a block with no task failure passes the error unchanged. (2) `TaskFailedError` walks every field, list element, dict value and nested object of the error (`ys_xbadw`), not only the closure fields.
+
+**Decided, owner to review.** (a) The captures of a `spawn<<..>>` body are marked silent (`ddead`): the VM never runs `__destruct__` on them (measured: `tests/concurrency/native/n7_destruct`), natively they would die when the task ends. (b) With destructors in the program (`dtors` flag) a finished task's result stays alive in `ys::tk::grave_keep` to the end of the program, as the VM's task table does; a program that spawns very many tasks with object results and has `__destruct__` classes keeps them all (the VM does too). (c) `try_recv()` of a channel gives the element or raises `EmptyContainerError` (the VM); natively it was refused for everything but `T | None` channels, it now works for every held kind. (d) A `select` send case copies under the locks of its channels; a hook that touches one of them deadlocks (the VM copies with nothing locked). (e) No copy is avoided for objects (a unique value is still copied, because only the root of a graph can be proved unique cheaply and nested hooks and destructors are observable); scalars, strings and flat lists are moved as before. (f) A by-value capture of a collection that holds hooked objects is refused (the VM's per-element binding rule is not modelled); sending or returning one is native.
+
+Codes: none added.
 N1 round 2 (merged origin/feature-transpiler 9634791a): docs/generics.md Version 6 field entries corrected; native perf of a cell-backed field (`tests/bench_native/cell_field.ymm`, 200M field reads/writes, `perf stat instructions:u`): 13.4G with the field handed out (FCell) vs 11.6G with the same program not handing it out = +15% on a loop that is all field traffic (two extra loads per access); programs that hand no field out are unchanged. New: `s |= t` / `s &= t` on sets, `add_all` / `remove_all` (test `n1_set_ops`). Checks: manifest 2555 (problems 0), examples --all 0 failures, tests/strict/run.sh 346 passed, tests/run.sh 377 passed + 2 flaky (transpile driver_paths `.bytes()` and one strict-mode line: both pass when rerun alone), concurrency 59, native lane 49 same / 7 refused, sanitizer clean 4.
 Not emitter-only (runtime or VM bridge, left to N2 / later): aggregate_order (`AggregateError.errors` is a VM instance list), deadlock_join (`Channel[Task]` untyped Task handle), lambda_transfer (the TransferError check for an `@` capture needs the capture mode of a function value at run time), task_failed_error (`Task[<error>]`).
 
@@ -3262,3 +3290,16 @@ Codes added: none (E0076, S0072, W0049 stay the last).
 
 ### Book places
 Strings chapter (methods change the receiver; they are plain native code now), lists chapter (list methods and callbacks work on a snapshot), dicts / sets chapters, the concurrency chapter (string work in tasks scales with workers), the native build / limits chapter (what still takes the VM bridge).
+## Fixes 18 (D205)
+
+- **More than 255 items in one expression aborted the process.** `f(y, y, ...)` with 300 arguments, or a 300-element literal inside a call, ended in
+  `terminate called after throwing an instance of 'RangeError'`: the helper `ArgTemp` (src/compiler.cpp) counts a stack slot in its destructor, and that throws at
+  the 256 slot limit. Literals, calls, method calls, vectors and f-strings now check the count before their items are compiled, so the message names the real
+  limit (255), and the destructor no longer throws while another error is on its way. A list of 300 constants is loaded as one constant and works.
+  Test: eleven forms in tests/run.sh.
+- **The share scan (D202) refused `y-ffi-gen` under `-t`.** New rule: a list, set or dict made by a literal or comprehension in a block, used only through
+  statements like `kept.append(x)` and `kept[i]`, and stored in a field of the same block as its last mention, has no other holder; copying it equals sharing
+  it. The tool keeps its tokens in one `TokList` object that the parser and the expression evaluators share. Tests: tests/strict/share (3 accepted, 4 refused).
+- **scripts/transpile_check.py**: the time limit for one program grows with the load per core (at most six times): three deep recursion tests that take 1.3 s
+  optimised ran into 10 s at `-O0` on a machine with load 30.
+- Known: the natively built `y-ffi-gen` goes through the old backend and is slower than the VM on `sqlite3.h` (0.95 s against 0.47 s).

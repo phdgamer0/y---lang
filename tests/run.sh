@@ -240,7 +240,11 @@ if [ $update = 0 ]; then
 	# the long version of this is scripts/fuzz_compiled.py
 	crashes=0 runs=0
 	# a crash is rare and depends on the work folder's random name (the path is inside the file), so print the exact bytes: `base64 -d | gzip -d > x.ymc`
-	crashed() { crashes=$((crashes + 1)); again=0; for _ in $(seq 1 20); do $to "$ymm" "$1" >/dev/null 2>&1 </dev/null; [ $? -ge 128 ] && again=$((again + 1)); done
+	# a changed instruction can also turn a loop into an endless one that starts tasks until the system kills it (rc 137): a legal program, no crash, so
+	# memory is capped (not for a sanitizer build, which reserves terabytes of address space; macOS has no `ulimit -v`)
+	cap=4000000; grep -qa __asan_init "$ymm" && cap=unlimited
+	mutant() { (ulimit -v $cap 2>/dev/null; exec $to "$ymm" "$1" >/dev/null 2>&1 </dev/null); }
+	crashed() { crashes=$((crashes + 1)); again=0; for _ in $(seq 1 20); do mutant "$1"; [ $? -ge 128 ] && again=$((again + 1)); done
 		echo "crash rc=$rc on $t #$n (${1##*.}), again $again/20: $(gzip -c "$1" | base64 | tr -d '\n')"; }
 	RANDOM=20240607
 	cp "$here/concurrency/priority_det.ymm" . # a program with tasks: other instructions and helpers than the rest
@@ -254,12 +258,12 @@ if [ $update = 0 ]; then
 				printf "$(printf '\\%03o' $((RANDOM % 256)))" | dd of=mut.ymc bs=1 seek=$(( (RANDOM * 32768 + RANDOM) % size )) conv=notrunc 2>/dev/null
 			done
 			[ $((n % 10)) = 0 ] && headc $(( (RANDOM * 32768 + RANDOM) % size )) < mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
-			$to "$ymm" mut.ymc >/dev/null 2>&1 </dev/null; rc=$?
-			runs=$((runs + 1)); [ $rc -ge 128 ] && crashed mut.ymc
+			mutant mut.ymc; rc=$?
+			runs=$((runs + 1)); [ $rc -ge 128 ] && [ $rc != 137 ] && crashed mut.ymc
 			lines=$(wc -l < $t.yb)
 			sed "$(( RANDOM % lines + 1 ))s/[0-9][0-9]*/$((RANDOM % 70000))/" $t.yb > mut.yb
-			$to "$ymm" mut.yb >/dev/null 2>&1 </dev/null; rc=$?
-			runs=$((runs + 1)); [ $rc -ge 128 ] && crashed mut.yb
+			mutant mut.yb; rc=$?
+			runs=$((runs + 1)); [ $rc -ge 128 ] && [ $rc != 137 ] && crashed mut.yb
 		done
 	done
 	[ $crashes = 0 ] || chk "$crashes of $runs mutated compiled files crashed ymm"
@@ -273,6 +277,13 @@ if [ $update = 0 ]; then
 		sed "s/RETURN @1:1/$op @1:1/" vf.yb > vfend.yb
 		out="$("$ymm" vfend.yb 2>&1 </dev/null)"; rc=$?
 		{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load vfend.yb: corrupt bytecode.*leaves the code"; } || chk "code ending in $op not refused: rc=$rc $out"
+	done
+	# more than 255 items in one expression: an ordinary error, in every form (calls, lists and nested ones used to abort the process)
+	items="$(seq 1 300 | sed 's/.*/y/' | paste -sd, -)"; pairs="$(seq 1 300 | sed 's/.*/&:y/' | paste -sd, -)"; holes="$(seq 1 300 | sed 's/.*/{y}/' | tr -d '\n')"
+	for big in "f($items)" "println([$items])" "[$items]" "{$items}" "($items)" "{$pairs}" "<$items>" "[1].append($items)" "f\"$holes\"" "f([$items])" "f(f($items))"; do
+		printf 'define function f(*a): { return length(a) }\ndefine function main(): {\n let y = 1\n let x = %s\n println(1)\n}\n' "$big" > big300.ymm
+		out="$("$ymm" big300.ymm 2>&1 </dev/null)"; rc=$?
+		{ [ $rc = 1 ] && echo "$out" | grep -q '^error\[E.*limit 255'; } || chk "300 items in $(echo "$big" | cut -c1-14)..: rc=$rc $(echo "$out" | head -2 | cut -c1-150)"
 	done
 	# the transpiler runs `finally` for return/break/continue too, with the VM's output
 	if command -v cmake >/dev/null && [ -z "${YMM_NO_TRANSPILE:-}" ]; then

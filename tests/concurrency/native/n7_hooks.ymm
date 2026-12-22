@@ -1,0 +1,54 @@
+#mode=strict
+define class H: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __copy__() -> H: { println("copy H", self.n) return H(self.n + 100) }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(n: int, inner: H) -> object: {
+         let self.n: int = n
+         let self.inner: H = inner
+      }
+   #protected:
+   #private:
+}
+define function make(n: int) -> H: { return H(n) }
+define function main() -> None: {
+   let h := H(1)
+   println("capture held")
+   let t1 := spawn<<h>>: { return h.n }
+   println(t1.join())
+   println("spawn arg held")
+   let t2 := spawn make(2)
+   println(t2.join().n)
+   println("channel send held")
+   let ch := Channel[H](4)
+   ch.send(h)
+   println("channel send fresh")
+   ch.send(H(3))
+   println("channel try_send held")
+   println(ch.try_send(h))
+   println("recv")
+   println(ch.recv().n, ch.recv().n, ch.recv().n)
+   println("result of a task")
+   let t3 := spawn<<h>>: { let mine := H(7) return mine }
+   println("join")
+   let const got := t3.join()
+   println(got.n)
+   println("nested")
+   let b := Box(1, H(5))
+   let t4 := spawn<<b>>: { return b.inner.n }
+   println(t4.join())
+   println("nested sent")
+   let bc := Channel[Box](1)
+   bc.send(b)
+   println(bc.recv().inner.n)
+   println("list")
+   let hs: list[Box] = [Box(2, H(8)), Box(3, H(9))]
+   let t5 := spawn<<hs>>: { return length(hs) }
+   println(t5.join())
+   println("end")
+}
