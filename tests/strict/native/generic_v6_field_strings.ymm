@@ -1,0 +1,40 @@
+#mode=strict
+~ generics 6: a method that returns a string field. The VM hands back a copy of a field string (an in-place method on the result changes the copy only) but the very
+~ string of a list element: the native backend does the same (a copy for a field, the element cell for `return self.words[i]`)
+define class Holder: {
+   #public:
+      define function __construct__() -> object: {
+         let self.name: str = "ab"
+         let self.words: list[str] = ["cd", "ef"]
+      }
+      define function label() -> str: { return self.name }
+      define function word(const i: int) -> str: { return self.words[i] }
+      define function padded(const n: int) -> str: { let const t: str = self.name return t + string(n) }
+   #protected:
+   #private:
+}
+define function plain(const s: str) -> str: { return s }
+define function main() -> None: {
+   let h := Holder()
+   h.label().upper()
+   println(h.name)
+   h.label().trim()
+   println(h.name)
+   let s := h.label()
+   s.upper()
+   println(h.name, s)
+   let ss: list[str] = [h.label(), "z"]
+   ss[0].upper()
+   println(h.name, ss)
+   h.word(0).upper()
+   println(h.words)
+   let ws: list[str] = [h.word(1), "y"]
+   ws[0].upper()
+   println(h.words, ws)
+   h.padded(3).upper()
+   let const frozen := plain("fr")
+   println(frozen.upper(false))
+   println(h.padded(1), plain("q"))
+   println(h.label().upper(), h.label().find("b"))
+   println(h.name)
+}
