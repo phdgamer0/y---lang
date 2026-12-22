@@ -789,6 +789,19 @@ public:
 	// ---------------------------------------------------------------------------------------------- expressions
 	Expr *retLit = nullptr; // the list literal of the `return` being emitted (8M: a local dict in it dies with the call, so the list may own it)
 	std::map<Expr *, Em> rawEm; // synthetic argument expressions of a run-time `**dict` binding (bindCall): their C++ text is known already
+	// N9 (D206, strict_emit_alias.cpp): an in-place method returns the receiver itself in the VM; a node that holds two operands, the first of them the receiver, the second a change of it
+	struct AliasIn { int kind = 0; std::string key; };
+	std::map<Expr *, bool> aliasMemo;
+	std::set<Expr *> aliasBusy;
+	std::string aliasKey(Expr *x);
+	int aliasMutKind(MethodCallExpr *m);
+	AliasIn aliasOf(Expr *c);
+	void aliasMuts(Expr *c, std::vector<std::string> &out);
+	std::vector<Expr *> aliasKids(Expr *x);
+	bool aliasConflict(Expr *x);
+	bool aliasChangedAfter(const std::string &key, Expr *v);
+	void aliasStore(Expr *v);
+	Em aliasEmit(Expr *x, bool discard);
 	Em ex(Expr *e, bool discard = false);
 	Em ex0(Expr *e, bool discard);
 	Em compExpr(CompExpr *c);

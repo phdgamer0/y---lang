@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let s: str = "aB"
+   let words: list[str] = []
+   words.append(s.upper())
+   s.lower()
+   println(words)
+}

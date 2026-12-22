@@ -1035,7 +1035,7 @@ int main(int argc, char *argv[]) {
 				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + "); run it with `ymm " + path + "`", ln, cl);
 			};
 			// N1 (D196): a refusal whose reason is "the VM shares" names a program where the old backend copies what the VM shares: its build would print other output, so `-t` stops here
-			if (!nativeStrict && pragma.strict && (nativeWhy.find("assigned a list that something else holds") != std::string::npos || nativeWhy.find("`:=` of a vector variable") != std::string::npos || nativeWhy.find("handed out by a method") != std::string::npos)) strictRefusal(0, 0);
+			if (!nativeStrict && pragma.strict && (nativeWhy.find("assigned a list that something else holds") != std::string::npos || nativeWhy.find("`:=` of a vector variable") != std::string::npos || nativeWhy.find("handed out by a method") != std::string::npos || nativeWhy.find("the VM returns the receiver itself") != std::string::npos || nativeWhy.find("the stored value follows later changes") != std::string::npos)) strictRefusal(0, 0);
 			// N5 (D202): the strict backend refused this program, and the old backend copies where the VM shares: a program with such a route is not built (found by scripts/strict_fuzz.py --share)
 			if (!nativeStrict && pragma.strict) {
 				std::string shWhat;
