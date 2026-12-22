@@ -1,0 +1,27 @@
+#mode=strict
+define function main() -> None: {
+   let const a: set[int] = {1, 2, 3, 40, 17, 33}
+   let const b: set[int] = {3, 4, 5, 33, 64, 100, 7}
+   let c: set[int] = {9, 12, 1000}
+   c |= a
+   println(c)
+   c |= b
+   println(c)
+   c &= b
+   println(c)
+   let s: set[str] = {"x", "yy"}
+   let const t: set[str] = {"yy", "zz", "q"}
+   s |= t
+   println(s)
+   s &= t
+   println(s)
+   let u: set[int] = {1}
+   u.add_all([5, 6, 1, 70, 8])
+   println(u)
+   u.remove_all([5, 99, 8])
+   println(u)
+   let w: set[str] = {"a"}
+   w.add_all(["b", "c", "a"])
+   w.remove_all(["b"])
+   println(w)
+}

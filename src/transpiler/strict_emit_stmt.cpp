@@ -663,7 +663,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		}
 		Em cur2{place, k, false, vi->ty};
 		Em res = compound(a, cur2);
-		return store(conv(res, k, sk, a->line, a->col));
+		return store(conv(res, k, sk, a->line, a->col, vi->ty));
 	}
 
 void Emitter::assign(AssignStmt *a, std::string &out, int d) {
@@ -1121,6 +1121,8 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 		}
 		Em rhs = ex(a->value);
 		if ((op == TokenType::AND || op == TokenType::OR) && cur2.k == K::B && rhs.k == K::B) return Em{"(" + cur2.c + (op == TokenType::AND ? " && " : " || ") + rhs.c + ")", K::B};
+		if ((op == TokenType::AND || op == TokenType::OR) && cur2.k == K::SE && rhs.k == K::SE && cur2.ty && rhs.ty && cppT(cur2.ty) == cppT(rhs.ty)) // N1 (D196): `s |= t` / `s &= t` on sets
+			return Em{std::string(op == TokenType::OR ? "ys::set_union(" : "ys::set_inter(") + cur2.c + ", " + rhs.c + ")", K::SE, false, cur2.ty};
 		if (op == TokenType::AND || op == TokenType::OR) unsup("`and=` / `or=` on this type", a->line, a->col);
 		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && a->target->type == ExprType::VAR) { // 3b: proven not to overflow / non-negative operands
 			bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR;
