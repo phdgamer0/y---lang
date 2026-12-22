@@ -788,6 +788,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->name == "line") return Em{"(long long)" + base + ".line()", K::I};
 			if (g->name == "col") return Em{"(long long)" + base + ".col()", K::I};
 			if (g->name == "__class_name__") return Em{base + ".type()", K::S};
+			if (g->name == "errors" && kindOf(e->sty) == K::G) return Em{"ys::err_kids(" + base + ")", K::G, false, e->sty}; // AggregateError: the failed tasks' errors in spawn order
 			unsup("error attribute ." + g->name, e->line, e->col);
 		}
 		if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && g->name == "code" && !classes.count(static_cast<VarExpr *>(g->object)->name) && !enumMembers.count(static_cast<VarExpr *>(g->object)->name) && findErrorType(static_cast<VarExpr *>(g->object)->name))

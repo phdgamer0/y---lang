@@ -117,6 +117,14 @@ void warn_obj(const op<ErrObj> &o, int line, int col) {
 	ythrow(wrap(e));
 }
 [[noreturn]] void rethrow(const Error &e) { ythrow(e); }
+[[noreturn]] void raise_aggregate(const std::vector<Error> &errs) {
+	std::string msg = std::to_string(errs.size()) + " tasks failed:";
+	for (auto &x : errs) msg += " [" + x.type() + ": " + x.message() + "]";
+	LangError e = makeError("AggregateError", msg, 0, 0);
+	Error r = wrap(e);
+	r.kids = std::make_shared<const std::vector<Error>>(errs);
+	ythrow(r);
+}
 [[noreturn]] void import_syntax_error(const char *file, const char *source, int line, int col) {
 	registerModuleSource(file, source);
 	try { vmParseModuleOrThrow(file, source); } catch (LangError &e) { if (e.file.empty()) e.file = file; ythrow(wrap(e)); }

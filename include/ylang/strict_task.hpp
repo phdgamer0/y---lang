@@ -88,6 +88,8 @@ struct TaskBase : RcBase {
 	long id = 0;
 	std::string name;
 	bool joined = false, was_cancelled = false, cancel_requested = false;
+	bool cur_only = false;      // `current_task()` as a value (N4): a handle that only waits for the task to end (no result, no cancel, never joins its scope)
+	std::shared_ptr<ys::WaitList> cur_wl; // woken when that task ends
 	std::exception_ptr err;     // the task's own failure (a CancelledError is `was_cancelled`, not an error)
 	bool failure_seen = false;  // join() delivered the error
 	void settle(int line, int col); // join the OS-level handle once: fills err / was_cancelled; throws CancelledError only when the joiner itself is cancelled
@@ -98,13 +100,19 @@ inline YS_TLS ScopeMark *g_scope_top = nullptr; // the running task's innermost 
 struct ScopeMark {
 	ScopeMark *prev;
 	bool early = false;
+	int unc = std::uncaught_exceptions();
 	std::vector<TaskBase *> tasks;
+	std::vector<std::pair<long, std::exception_ptr>> errs; // failures of the tasks whose handles died in this scope (N4): raised together at the scope end, in spawn order
 	ScopeMark() : prev(g_scope_top) { g_scope_top = this; }
 	ScopeMark(const ScopeMark &) = delete;
-	~ScopeMark() {
-		ys::SchedLock lk_; // a task handle that outlives the block may be released by another worker at the same time
-		g_scope_top = prev;
-		for (TaskBase *t : tasks) t->scope = nullptr;
+	void raise_pending(); // one failure: it as it is; several: the VM's AggregateError (strict_task_rt.cpp)
+	~ScopeMark() noexcept(false) {
+		{
+			ys::SchedLock lk_; // a task handle that outlives the block may be released by another worker at the same time
+			g_scope_top = prev;
+			for (TaskBase *t : tasks) t->scope = nullptr;
+		}
+		if (!errs.empty() && std::uncaught_exceptions() == unc) raise_pending();
 	}
 };
 inline TaskBase::~TaskBase() {
@@ -156,6 +164,7 @@ public:
 	TaskSt<R> *st() const { return static_cast<TaskSt<R> *>(s_); }
 	R join(int line, int col);
 };
+TaskH current_task_handle(); // the running task as a value
 ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool thread = false); // thread: an OS thread of its own when the program has them (ys::spawn_thread)
 void set_deadline_secs(long id, double secs);
 void error_from(const std::exception_ptr &e, int line, int col); // rethrows e as a ys::Error
@@ -169,8 +178,13 @@ template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int pr
 	s->id = next_task_id();
 	s->name = std::string(thread ? "thread " : "task ") + std::to_string(s->id);
 	std::function<void()> fn = [s, f = std::move(f)]() mutable {
-		if constexpr (std::is_void_v<decltype(f())>) f();
-		else s->val = f();
+		try {
+			if constexpr (std::is_void_v<decltype(f())>) f();
+			else s->val = f();
+		} catch (const ys::Error &e) {
+			if (e.obj && e.obj->ys_xbad()) ys::raise("TaskFailedError", "task '" + s->name + "' failed with " + e.type(), e.line(), e.col()); // the error's object cannot cross
+			throw;
+		}
 	};
 	s->h = spawn_core(std::move(fn), s, prio, thread);
 	return keep;

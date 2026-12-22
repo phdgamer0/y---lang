@@ -12,7 +12,8 @@ Old backend vs VM was measured for every refused row (`ymm -t` build vs `ymm`): 
 | declaration without a value (`let x: int`), variable type None | 4 | declaration without a value / variable type None | low | open |
 | nested dicts of depth 3, `list[dict]`, dict field of tuples | 4 | variable type ... | medium | open |
 | by nature (stdin `int(input())`, VM Warning on resize/reserve, VM re-inserts dict keys of a folded function call, `finally` returns the very object) | 9 | conversion to int, resize, function returning a dict, return in try/finally | none | stays refused, old backend equal to VM |
-| conc: `Task[<error>]`, `Channel[Task[any]]`, spawn of a function value, `.errors` of an aggregate error, lambda + `__destruct__`/`__copy__` files, `capt_top` capture list on a top-level function | 7 | see tests/concurrency/native.sh | medium (N2 touches runtime) | open |
+| conc: `Task[<error>]`, `Channel[Task[any]]`, spawn of a function value, `.errors` of an aggregate error | 4 programs | see tests/concurrency/native.sh | medium | **done N4** (ch17 programs; no manifest row used them) |
+| conc: objects with `__copy__` / `__destruct__` crossing tasks (`capture_const`, `copy_hook`, `select_send`) | 3 programs | objects are not task values or captures at all (concCopiedKind) | high | open (N4 did not start it: see report D200) |
 | single shapes: slice assignment, `__to_range__`, `__super__`, `.__var_count__`, static field in a multiple-inheritance family, unresolved method call, method call kind, call in a top-level initialiser, `int \| slice \| str` parameter, reference of this type | 12 | one row each | low to medium each | open |
 | **cell-backed list fields** (a method returns `self.items` into a list element / dict value / `?:` / and-or) | 0 rows (shape found in tests/book) | a field of an object (not a shared cell) returned by a method | medium | **done N1** for list fields (`ys::FCell`); dict fields refused (below) |
 

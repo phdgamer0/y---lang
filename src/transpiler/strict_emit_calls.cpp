@@ -835,6 +835,7 @@ Em Emitter::methodValue(GetExpr *g) {
 
 // `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals
 Em Emitter::lambdaExpr(LambdaExpr *l) {
+	const bool taskBody = spawnLam; // the body of a `spawn<<>>`; a lambda written inside it is an ordinary closure
 	// capture list (ruling 6): resolved against the variables this lambda can see; each one becomes a C++ init-capture (see the end of this function)
 	struct Cap { std::string name, cname, cinit, ctype; VarInfo vi; CopyMode mode = CopyMode::SHALLOW; bool persist = false, byBox = false, byRef = false; };
 	std::vector<Cap> caps;
@@ -859,7 +860,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			VarInfo *vi = find(w.first);
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
-			if (spawnLam) { // a task owns copies; a handle (Channel, Mutex, Atomic, Task) and a `let const` value (`@const x`) are shared, which a copy of the handle / of the constant is
+			if (taskBody) { // a task owns copies; a handle (Channel, Mutex, Atomic, Task) and a `let const` value (`@const x`) are shared, which a copy of the handle / of the constant is
 				if (!concCopiedKind(k) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
 				if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW;
 				if (k == K::G) w.second = CopyMode::DEEP; // the task owns a deep copy
@@ -910,6 +911,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		for (auto &c : caps) if (c.persist && rebound.count(c.name)) unsup("a captured " + (c.vi.ty ? c.vi.ty->str() : std::string("container")) + " that the closure assigns as a whole (`" + c.name + " = ...`)", l->line, l->col);
 	}
 	TypeP ft = l->sty;
+	if (taskBody && ft && (ft->k == TK::Invalid || (ft->k == TK::Func && ft->ret && ft->ret->k == TK::Invalid))) { l->retSty = tNone(); ft = tFunc({}, tNone()); } // a task body that only throws (`Task[<error>]`)
+	spawnLam = false;
 	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
 	if (l->isCached) checkCached(l->params, l->retSty, false, l->line, l->col);
 	if (l->returnsRef) unsup("lambda returning a reference", l->line, l->col);
@@ -1030,6 +1033,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
 	code += l->isCached ? memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
 	code += lamRef ? "    }, \"\", std::make_shared<int>(0))" : "    }, \"\", std::make_shared<int>(0)}";
+	for (auto &c : caps) if (c.mode == CopyMode::REF && c.vi.k != K::HD && !taskBody) { code = "ys::fn_refcap(" + code + ", " + quote(c.name) + ")"; break; } // a task cannot be given this closure (fn_xfer)
 	cur = savedCur;
 	hideLo = savedLo;
 	hideHi = savedHi;

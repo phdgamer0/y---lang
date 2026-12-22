@@ -951,6 +951,11 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			st += hf->retSty && hf->retSty->k == TK::None ? "    ys::op<" + C + "> ys_hk_copy() { " + fns[hf].cpp + "(); return nullptr; }\n" // the hook returns nothing: the copy is None (ch10/copy5)
 			    : "    ys::op<" + C + "> ys_hk_copy() { return " + fns[hf].cpp + "(); }\n";
 		}
+		{ // a field that holds a closure with an `@` capture: an error of this class cannot cross a task (docs/concurrency.md)
+			std::string xb;
+			for (LetStmt *l : allFields(ci)) if (kindOf(l->sty) == K::FN) xb += "if (f_" + l->name.substr(5) + ".refcap) return f_" + l->name.substr(5) + ".refcap; ";
+			if (!xb.empty()) st += "    const char *ys_xbad() const override { " + xb + "return nullptr; }\n";
+		}
 		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
 			std::string kidsRel, dk;
 			for (LetStmt *l : allFields(ci)) {

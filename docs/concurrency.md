@@ -223,7 +223,8 @@ program (the main task gets the VM's text listing the blocked tasks) and for joi
 
 Differences from the VM, all documented here on purpose:
 
-* Several unjoined failures in one scope raise the first one (the VM raises an `AggregateError` in spawn order); `e.errors` is not native, so a program that reads it is refused. `TaskFailedError` is never raised.
+* Several unjoined failures in one scope raise one `AggregateError` in spawn order, as the VM does (`e.errors` is native since N4); a scope that exits by an error still drops the task errors instead of merging them into the error (the VM's `unwoundErrs`). `TaskFailedError` is raised for an error object that has a field holding a closure with an `@` capture (direct fields only; the VM checks every field, list and nested object).
+* `current_task()` as a value (a `Task` handle that can be sent through a channel and joined) and `spawn f()` of a function value held in a variable are native (a closure with an `@` capture of a non-handle raises `TransferError` in the spawner).
 * `--deterministic=SEED` is deterministic and reproducible (a seeded run queue, a virtual clock for `sleep` and timeouts, a seeded `select`), but it is the native scheduler's interleaving: the same seed does not pick the same
   interleaving as the VM. A program whose output depends on the interleaving of a seed (`lost_update`-style races) must be compared with the VM only for properties, not byte for byte. `ymm -t` bakes one seed into the program
   (`--deterministic=A..B` is a VM feature: run the executable once per seed with `YS_TASK_FLAGS=deterministic=N`). The flags `--task-stack`, `--task-budget`, `--cleanup-grace` are baked in too, and `YS_TASK_FLAGS` overrides them at run time.

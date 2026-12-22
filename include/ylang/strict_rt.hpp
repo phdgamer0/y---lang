@@ -124,6 +124,7 @@ template <class T, class U> inline op<T> dcast(const op<U> &p) { return op<T>(dy
 struct Error {
 	sp<void> p;
 	op<Obj> obj; // an instance of a user class that inherits Error (docs/strict-mode-log-s6.md); null for a built-in error
+	std::shared_ptr<const std::vector<Error>> kids; // an AggregateError: the errors of the failed tasks, in spawn order (N4); null otherwise
 	bool is(const char *type) const;	// the error is `type` or a descendant of it (the VM's hierarchy)
 	std::string message() const;
 	std::string str() const; // how println shows the caught error: the instance's own text, else `Type: message`
@@ -133,6 +134,7 @@ struct Error {
 	int col() const;
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
+[[noreturn]] void raise_aggregate(const std::vector<Error> &errs); // the VM's AggregateError of several task failures (message "N tasks failed: [Type: msg] ...")
 [[noreturn]] void import_syntax_error(const char *file, const char *source, int line, int col); // `import "m.ymm"` of a file that does not parse: the VM's own SyntaxError
 template <class T> T raise_as(const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); } // an expression that raises
 template <class T> T raise_v(const char *type, const std::string &msg, int line = 0, int col = 0) { raise(type, msg, line, col); } // an expression of type T that raises
@@ -844,6 +846,7 @@ template <class O> inline auto nref_new(O &o, i64 i, i64 j, int l1, int c1, int 
 template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { return a.id() == b.id(); }
 template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return a.id() != b.id(); }
 template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new CellBox<T>(std::forward<A>(a)...)); }
+inline std::vector<Cp<Error>> err_kids(const Error &e) { std::vector<Cp<Error>> r; if (e.kids) for (auto &k : *e.kids) r.push_back(mkcell<Error>(k)); return r; } // `e.errors` of an AggregateError
 // N1 (D196): a list / dict field that a method hands out as a shared cell (`return self.items` put in a list element, a dict value, `?:`, `and`/`or`):
 // the field owns a cell. `r()` is the value (every ordinary access), `cell()` the cell the VM would share. The copy of an object (omk, `$x`) makes a new
 // cell with a copy of the value; storing a whole value into the field keeps the cell when nobody else holds it and makes a fresh one when somebody does
@@ -1543,6 +1546,7 @@ template <class R, class... A> struct Fn<R(A...)> {
 	std::function<R(A...)> f;
 	const char *name;
 	std::shared_ptr<int> id; // the identity of the function object (`===` on functions): a lambda gets a new one each time it is evaluated, a named function has one for good
+	const char *refcap = nullptr; // the first variable the closure captures by reference (`@x`) that is not a handle (null: none): such a closure cannot cross into a task (TransferError)
 	std::function<R(std::decay_t<A> *...)> fp; // set when a parameter is an `@` parameter: the same function taking a pointer to every argument (`f(@v)` calls this one, `f(v)` calls `f`)
 	R operator()(A... a) const { return f(std::forward<A>(a)...); }
 };
@@ -1559,6 +1563,12 @@ template <class R, class... A> struct FnRefMaker<R(A...)> {
 	}
 };
 template <class R, class... A> inline bool feq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; }
+template <class F> inline F fn_refcap(F f, const char *name) { f.refcap = name; return f; }
+// `spawn held()`: the function value the task gets (the VM's transferFunction)
+template <class F> inline F fn_xfer(const F &f, int line, int col) {
+	if (f.refcap) raise("TransferError", std::string("closure captures '") + f.refcap + "' by reference (@" + f.refcap + "); a closure that leaves its task must capture by value or '@const' of a frozen value", line, col);
+	return f;
+}
 inline std::shared_ptr<int> fn_id(const char *key) { // one identity per named function
 	static std::map<std::string, std::shared_ptr<int>> ids;
 	auto &p = ids[key];
@@ -1680,6 +1690,7 @@ struct Obj {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
 	virtual const char *ys_cname() const { return ""; }
+	virtual const char *ys_xbad() const { return nullptr; } // N4: the first field that holds a closure with an `@` capture (such an error cannot cross a task: TaskFailedError), else null
 	virtual const ClassId *ys_clsid() const { return nullptr; } // 8F: `obj` in a method: the run-time class of self as a class value
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }

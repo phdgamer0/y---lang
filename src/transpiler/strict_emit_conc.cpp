@@ -38,6 +38,7 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 			out = Em{"ys::tk::sleep_s((double)(" + a.c + "), " + L + ")", K::N};
 			return true;
 		}
+		if (n == "current_task" && c->sty && kindOf(c->sty) == K::HD) { out = Em{"ys::tk::current_task_handle()", K::HD, false, c->sty}; return true; }
 		unsup("current_task() as a value (only `current_task().id` and `.name` are native)", c->line, c->col);
 	}
 	if (sel) {
@@ -114,7 +115,8 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 // `spawn f(args)` / `Thread.start(f, args)` of a named function: the call is emitted from the checked copy, inside the task
 bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int line, int col, const std::string &L, const std::string &spawnTail, Em &out) {
 	if (!in) unsup("spawn of a function value (only `spawn name(args)` of a named function is native)", line, col);
-	if (find(in->name)) unsup("spawn of a function value held in a variable (only `spawn name(args)` of a named function is native)", line, col);
+	VarInfo *fv = find(in->name); // `spawn held()` where `held` is a function value: the task gets a copy of it; a closure with an `@` capture raises TransferError here, in the spawner
+	if (fv && (fv->k != K::FN || !fv->ty)) unsup("spawn of a function value held in a variable of this type", line, col);
 	std::vector<Em> ev;
 	std::vector<Expr *> srcs;
 	for (Expr *a : in->args) {
@@ -135,6 +137,17 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 	}
 	std::string caps;
 	push();
+	if (fv) {
+		VarExpr fe(in->name);
+		fe.sty = fv->ty;
+		fe.line = line;
+		fe.col = col;
+		VarInfo fvc = *fv;
+		fvc.cpp = "spf" + std::to_string(++uniq);
+		fvc.locked = true;
+		caps += fvc.cpp + " = ys::fn_xfer(" + ex(&fe).c + ", " + L + ")";
+		scopes.back()[in->name] = fvc;
+	}
 	auto *syn = new CallExpr(*in);
 	syn->args.clear();
 	for (size_t i = 0; i < ev.size(); i++) {
