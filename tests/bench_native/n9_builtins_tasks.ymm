@@ -1,0 +1,22 @@
+#mode=strict
+~ N9 (D206): four tasks that parse and print numbers: int(str), float(str), string(), f-string format specs, round, sorted, zip. With the bridge every call took the one lock.
+define function work(const id: int, const rounds: int) -> int: {
+   let total := 0
+   let xs: list[int] = [5, 3, 9, 1]
+   for const i in 0..rounds do: {
+      let a: int = int(string(i + id))
+      let b: float = float(string(i % 100) + ".25")
+      let t: str = f"{b:.2f}|{a:>8}|{round(b * 3.0, 1)}|{round(b)}"
+      let s := sorted(xs)
+      let z := zip(xs, s)
+      total += length(t) + a % 7 + s[0] + length(z)
+   }
+   return total
+}
+define function main() -> None: {
+   let a := spawn work(1, 400000)
+   let b := spawn work(2, 400000)
+   let c := spawn work(3, 400000)
+   let d := spawn work(4, 400000)
+   println(a.join() + b.join() + c.join() + d.join())
+}

@@ -254,5 +254,20 @@ inline I f_sum_i(const std::vector<i64> &v, int line, int col) {
 	return mk(t);
 }
 
+// N9: enumerate / zip of native lists: a list of tuples (the VM's `[(i, x), ...]`); a str element is copied out of its cell
+template <class R, class TT, class L> inline R l_enumerate(const L &v) {
+	R r;
+	r.reserve(v.size());
+	i64 i = 0;
+	for (auto &e : v) r.push_back(ys::mkc<TT>(TT(i++, elv(e))));
+	return r;
+}
+template <class R, class TT, class... L> inline R l_zip(const L &...ls) {
+	size_t n = std::min({ls.size()...});
+	R r;
+	r.reserve(n);
+	for (size_t i = 0; i < n; i++) r.push_back(ys::mkc<TT>(TT(elv(ls[i])...)));
+	return r;
+}
 } // namespace sm
 } // namespace ys

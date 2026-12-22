@@ -1,0 +1,38 @@
+#mode=strict
+~ N9: int(str), float(str), format specs, round, Math.Floor, sorted, reversed, enumerate, zip and sum of float lists without the bridge: same values, same error texts as the VM
+import Math
+define function tryInt(const s: str) -> None: {
+   try: { println(int(s)) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+}
+define function tryFloat(const s: str) -> None: {
+   try: { println(float(s)) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+}
+define function tryFmt(const x: float, const n: int) -> None: {
+   try: { println(f"{x:.3f}|{n:>6}|{n:<6}|{n:06d}|{n:x}|{x:e}|{x:10.2f}|{n:,}") } catch Error as e do: { println("E", e.message, e.line, e.col) }
+}
+define function main() -> None: {
+   for const s in ["12", " -7 ", "+3", "007", "9223372036854775807", "9223372036854775808", "-99999999999999999999", "", "1.5", "abc", "12abc", " "] do: { tryInt(s) }
+   for const s in ["1.5", " 2.25 ", "-0.0", "1e3", "inf", "nan", "0x10", "", "1.2.3", "x", ".5", "5."] do: { tryFloat(s) }
+   tryFmt(3.14159, 42)
+   tryFmt(-0.5, -42)
+   tryFmt(1e20, 123456789)
+   let const spec: str = "q"
+   let const inf: float = float("inf")
+   try: { println(f"{3.5:{spec}}") } catch Error as e do: { println("E", e.message) }
+   println(round(2.5), round(-2.5), round(0.49999999999999994), round(1e19), round(-1e19), round(2.567, 2), round(2.5, 0), round(1234.5678, 1))
+   try: { println(round(inf)) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   println(Math.Floor(2.5), Math.Floor(-2.5), Math.Ceil(2.1), Math.Ceil(-2.1), Math.Trunc(-2.9), Math.Floor(1e30), Math.Ceil(-1e30), Math.Floor(7))
+   try: { println(Math.Floor(inf)) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   let xs: list[int] = [3, 1, 2, 3]
+   let fs: list[float] = [2.5, -1.0, 0.5]
+   let ss: list[str] = ["b", "a", "c"]
+   let none: list[float] = []
+   println(sorted(xs), sorted(fs), sorted(ss), reversed(xs), reversed(fs), reversed(ss))
+   println(enumerate(xs), enumerate(ss), zip(xs, ss), zip(xs, fs, ss), zip(xs, none))
+   for const i, x in enumerate(ss) do: { print(i, x, "") }
+   println("")
+   println(sum(fs), sum(none), none.sum(), sum(xs), sum(none) === 0.0)
+   let sorted_s := sorted(ss)
+   sorted_s[0] = "z"
+   println(sorted_s, ss)
+}

@@ -904,6 +904,7 @@ public:
 	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 	Em methodCall(MethodCallExpr *m);
+	bool builtinListFn(CallExpr *c, Em &out); // N9: sorted / reversed / enumerate / zip of native lists
 	bool strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8: str methods as plain C++
 	bool setMethodNative(MethodCallExpr *m, const Em &recv, Em &out); // N8
 	bool dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8

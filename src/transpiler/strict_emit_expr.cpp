@@ -542,6 +542,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					s += " _s += ys::as_s(ys::call_func(\"__format__\", {ys::V::of(" + fmtAny(v, p->line, p->col) + "), ys::V::of(" + sp.c + ")}, " + loc(p) + "));";
 					continue;
 				}
+				if (!getenv("YMM_NO_BI") && ((v.k == K::I && !v.big) || v.k == K::F || v.k == K::S || v.k == K::B)) { // N9: the VM's applyFormatSpec, no bridge
+					s += std::string(" _s += ys::bi_fmt_") + (v.k == K::I ? "i((ys::i64)(" : v.k == K::F ? "f((double)(" : v.k == K::S ? "s(std::string(" : "b((bool)(") + v.c + "), " + sp.c + ", " + loc(p) + ");";
+					continue;
+				}
 				s += " _s += ys::as_s(ys::call_func(\"__format__\", {" + vOf(v, p->line, p->col) + ", ys::V::of(" + sp.c + ")}, " + loc(p) + "));";
 				continue;
 			}

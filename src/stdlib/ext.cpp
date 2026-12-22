@@ -23,7 +23,7 @@ static double num(const Value &v, const char *fn, int l, int c) {
 	return v.asFloat();
 }
 Value floorToInt(double q); // vm_ops.cpp: an int, a BigInt beyond 64 bits
-static Value roundHalfAway(double v, long long digits, bool given, int l, int c) { // digits given and >= 0: a float, else an int
+Value roundHalfAway(double v, long long digits, bool given, int l, int c) { // not static: the strict native runtime calls it (N9) // digits given and >= 0: a float, else an int
 	if (!std::isfinite(v))
 		throw ValueError("round() needs a finite number", l, c);
 	if (given && digits >= 0) {
