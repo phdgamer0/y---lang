@@ -661,6 +661,32 @@ template <class A, class V, class F, class G> A task_fold(const std::vector<V> &
 	return acc;
 }
 
+
+// N10: Task.each / map / fold over a list of strings, objects, tuples or nested lists (the VM's plain loop, `eachItems`): the list is copied once as a transfer (a hooked object runs `__copy__` once; nothing
+// is copied when no element needs it), each element goes to the function read-only, every result leaves as a transfer. Not split over workers (the elements are cells / handles that share counts).
+template <class X> inline const X &task_elem(const X &x) { return x; }
+template <class X> inline const X &task_elem(const ys::Cp<X> &x) { return *x; }
+template <class T, class R> inline void task_put(std::vector<ys::Cp<T>> &v, R &&r) { v.push_back(ys::mkcell<T>(ys::xfer(std::forward<R>(r)))); }
+template <class S, class R> inline void task_put(std::vector<S> &v, R &&r) { v.push_back(ys::xfer(std::forward<R>(r))); }
+template <class C> inline C task_items(const C &items) { if constexpr (ys::XNeed<C>::value) return ys::xfer(items); else return items; }
+template <class C, class F> void task_each_g(const C &items0, F f) {
+	const C items = task_items(items0);
+	for (const auto &x : items) { tick(); f(task_elem(x)); }
+}
+template <class RT, class C, class F> RT task_map_g(const C &items0, F f) {
+	const C items = task_items(items0);
+	RT out;
+	out.reserve(items.size());
+	for (const auto &x : items) { tick(); task_put(static_cast<std::vector<typename RT::value_type> &>(out), f(task_elem(x))); }
+	return out;
+}
+template <class A, class C, class F, class G> A task_fold_g(const C &items0, A init, F f, G, bool = false) {
+	const C items = task_items(items0);
+	A acc = std::move(init);
+	for (const auto &x : items) { tick(); acc = f(acc, task_elem(x)); }
+	return acc;
+}
+
 struct Shield { // the body of a `finally` or a `catch CancelledError`: waits are not cancelled in it (bounded by --cleanup-grace)
 	Shield() { shield_begin(); }
 	~Shield() { shield_end(); }

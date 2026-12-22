@@ -279,10 +279,13 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	if (a.size() != (mn == "fold" ? 4u : 2u)) unsup("Task." + mn + " with these arguments", m->line, m->col);
 	TypeP it = a[0]->sty;
 	K ik = it ? kindOf(it) : K::X;
-	if (!it || it->k != TK::List || !(ik == K::LI || ik == K::LF || ik == K::LB)) unsup("Task." + mn + " over a collection that is not a list of int, float or bool (native tasks hold flat lists of those)", m->line, m->col);
+	const bool flatIt = it && it->k == TK::List && (ik == K::LI || ik == K::LF || ik == K::LB);
+	// N10: a list of strings, objects, tuples or lists: the plain loop over a copy (task_each_g / task_map_g / task_fold_g)
+	const bool cellIt = it && it->k == TK::List && !flatIt && (ik == K::G || ik == K::LO) && xferTypeOk(it);
+	if (!flatIt && !cellIt) unsup("Task." + mn + " over a collection that is not a list of int, float, bool, str, objects, tuples or lists (native tasks hold those)", m->line, m->col);
 	Em items = ex(a[0]);
 	if (items.big) unsup("Task." + mn + " over big ints", m->line, m->col);
-	std::string V = elemCpp(ik);
+	std::string V = flatIt ? elemCpp(ik) : std::string();
 	std::vector<std::string> fs;
 	// every function given is a lambda whose captures (if any) are scalars (int, float, bool, str, fixed-width numbers) that it reads only: it keeps no state of its own, so the chunks of a
 	// parallel run may each hold a copy (or, for `@const x`, read the caller's variable: the caller waits in the call). A list, dict, object, cell or `@x` capture keeps the plain loop.
@@ -321,9 +324,14 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 			pure = pure && a[i]->type == ExprType::LAMBDA && scalarCaps(static_cast<LambdaExpr *>(a[i]));
 		}
 	const std::string pr = pure ? ", true" : "";
-	if (mn == "each") { out = Em{"ys::tk::task_each(" + items.c + ", " + fs[0] + pr + ")", K::N, false, m->sty}; return true; }
+	if (mn == "each") { out = Em{std::string(cellIt ? "ys::tk::task_each_g(" : "ys::tk::task_each(") + items.c + ", " + fs[0] + (cellIt ? "" : pr) + ")", K::N, false, m->sty}; return true; }
 	K rk = kindOf(m->sty);
 	if (mn == "map") {
+		if (cellIt || rk == K::G || rk == K::LO) {
+			if (!(rk == K::LI || rk == K::LF || rk == K::LB || rk == K::G || rk == K::LO) || !xferTypeOk(m->sty)) unsup("Task.map giving a list of this element type", m->line, m->col);
+			out = Em{"ys::tk::task_map_g<" + cppT(m->sty) + ">(" + items.c + ", " + fs[0] + ")", rk, false, m->sty};
+			return true;
+		}
 		if (!(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("Task.map giving a list of this element type (native tasks hold flat lists of int, float and bool)", m->line, m->col);
 		out = Em{std::string("ys::tk::task_map<") + elemCpp(rk) + ">(" + items.c + ", " + fs[0] + pr + ")", rk, false, m->sty};
 		return true;
@@ -333,7 +341,7 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	Em init = ex(a[1]);
 	std::string iv = init.c;
 	if (rk == K::F && init.k == K::I) iv = "(double)(" + iv + ")";
-	out = Em{"ys::tk::task_fold<" + cppT(m->sty) + ">(" + items.c + ", " + iv + ", " + fs[0] + ", " + fs[1] + pr + ")", rk, false, m->sty};
+	out = Em{std::string(cellIt ? "ys::tk::task_fold_g<" : "ys::tk::task_fold<") + cppT(m->sty) + ">(" + items.c + ", " + iv + ", " + fs[0] + ", " + fs[1] + pr + ")", rk, false, m->sty};
 	return true;
 }
 
