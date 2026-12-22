@@ -114,7 +114,7 @@ export ymm update here work to esc cr
 jobs="${YMM_TEST_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 mkdir -p "$work/res"
 cd "$work/src"
-ls ok_*.ymm bad_*.ymm | xargs -P "$jobs" -I{} bash -c 'one "$1" > "$work/res/$1.txt" 2>&1' _ {}
+ls ok_*.ymm bad_*.ymm | xargs -P "$jobs" -I{} bash -c 'one "$1" > "$work/res/$1.txt" 2>&1; n="${1%.ymm}"; find "$work/t/$n" -mindepth 1 ! -name "$n.*" -delete 2>/dev/null; true' _ {} # drop the copies of the other tests at once: ~190,000 files per run used up the inodes of /tmp when several checkouts tested together
 for f in ok_*.ymm bad_*.ymm; do # report in name order, as the sequential loop did
 	sed '$d' "$work/res/$f.txt"
 	if [ "$(tail -1 "$work/res/$f.txt")" = PASS ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
