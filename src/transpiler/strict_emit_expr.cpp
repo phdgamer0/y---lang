@@ -1373,6 +1373,13 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (it == fns.end() || !it->second.cls || !classOfType(b->right->sty)) unsup("operator method outside the file", b->line, b->col);
 		return bindCall(it->second, {}, b->line, b->col, objRef(b->right), it->second.cpp, it->second.ret);
 	}
+	if ((!b->left || b->unary) && b->op == TokenType::MINUS && b->res && b->res->kind == Resolved::MagicReverse) { // N1 (D196): no __negative__: the VM runs `0 - x`, that is __r_minus__(0)
+		auto it = fns.find(b->res->decl);
+		if (it == fns.end() || !it->second.cls || !classOfType(b->right->sty)) unsup("operator method outside the file", b->line, b->col);
+		NumberExpr zero(0, false, "0");
+		zero.sty = tInt(); zero.line = b->line; zero.col = b->col;
+		return bindCall(it->second, {&zero}, b->line, b->col, objRef(b->right), it->second.cpp, it->second.ret);
+	}
 	if (b->left && !b->unary && b->res && (b->res->kind == Resolved::Magic || b->res->kind == Resolved::MagicReverse)) {
 		auto it = fns.find(b->res->decl);
 		bool useLacks = false, lacksIn = false;
