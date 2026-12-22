@@ -2855,6 +2855,17 @@ Other changes: `FileStream` with `Direction.APPEND` opens with `std::ios::app` (
 5. Thread children are stealable unless the program calls C (it already runs one worker then). The thread identity of ThreadAffinityError is the logical thread (task), so a stolen child still counts as "its thread" - the VM rule - even though a native C call would then run on a pool worker; the FFI case is excluded by the pin rule above.
 6. `ThreadAffinityError` is only reachable natively through a function that an `extern` block declared and that is stored or passed (a global `function` variable): the test does that.
 
+### Checks (build `/tmp/b_c15`, release flags, 2 jobs)
+| check | result |
+|---|---|
+| `YMM_JOBS=2 scripts/checks_for_change.sh 4a36753c` | `tests/run.sh` 378 passed, 1 failed: the strict section's `scripts/strict_soundness.py` spot-check failed once inside the run and printed `549 variable declarations checked, 0 unsound` when run by hand; `tests/strict/run.sh` re-run: 331 passed, 0 failed (so a transient failure, not reproduced). Then: `tests/concurrency/run.sh` 59 passed; `native.sh` 49 same as the VM, 0 differ, 7 refused (parallel lane: 48 same, `deadlock_lock` order dependent, as before); `tests/native_rt/run.sh` plain pass; `tests/strict/native/run.sh` all pass; `strict_examples_check.py -j 2 --all` 4041 rows, 0 failures; `strict_native_all.py` rows as before; fuzz 5 x 60 clean; corpus transpile check: only the known categories |
+| `scripts/strict_manifest_native.py` | 4041 rows, 0 changed, native yes 2553, 0 problems |
+| `tests/ffi/run.sh` | 12 passed (new `strict_thread_affinity`, VM and native) |
+| `tests/concurrency/socket_native.sh` | ok (library built from `y-lib-httplib` dev against this tree) |
+| `tests/native_rt/run.sh` plain / portable / tsan / asan | pass (asan: `mt_lazy_tiny` failed once under load - it needs the pool to stay off for 30,000 tiny tasks - and passed 3 of 3 alone) |
+| `stress.sh` on the new programs (`io_file_yield`, `thread_children`, `thread_start`) | plain 3 rounds, tsan 2 rounds, asan 2 rounds: clean (after the two helper fixes above) |
+| `scripts/strict_sanitize.py` | not run separately: the stress runs above are the sanitizer pass of the new native tests |
+
 ### Book places
 17.x (concurrency): "I/O" (regular files park the task, `O_APPEND`), the library hook for native tasks (sockets), tasks of threads (`Task.map` in a thread now parallel), 14.13.11 / 17.15 ThreadAffinityError (native now raises it, nested `extern` allowed natively, an extern function may be passed as a value), FileStream chapter (APPEND handles are `O_APPEND`).
 
