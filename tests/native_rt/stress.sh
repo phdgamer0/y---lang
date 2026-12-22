@@ -48,6 +48,8 @@ names="$*"
 if [ -z "$names" ]; then
 	names="$(ls "$root/strict_examples/book/ch17" "$root/tests/concurrency/native" "$here/bench" | grep '\.ymm$' | sed 's/\.ymm$//' | sort -u)"
 fi
+# memory-curve programs (n10_memory: RSS growth over thousands of tasks) mean nothing under a sanitizer (its shadow memory grows with every task): plain mode only
+[ $mode = plain ] || names="$(printf '%s\n' $names | grep -v '_memory$' | tr '\n' ' ')"
 nw=$(nproc)
 bad=0 ok=0 skipped=0
 for n in $names; do

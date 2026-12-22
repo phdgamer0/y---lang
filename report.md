@@ -3303,3 +3303,53 @@ Strings chapter (methods change the receiver; they are plain native code now), l
 - **scripts/transpile_check.py**: the time limit for one program grows with the load per core (at most six times): three deep recursion tests that take 1.3 s
   optimised ran into 10 s at `-O0` on a machine with load 30.
 - Known: the natively built `y-ffi-gen` goes through the old backend and is slower than the VM on `sqlite3.h` (0.95 s against 0.47 s).
+
+## Native integration N10 (D207): tasks ready for a long-running server
+
+Branch `native/n10` (from `native/n8` d22dd5c4). Nothing was built for HTTP; this removes what stood in its way.
+
+**1. Memory that never goes away.** The cause was not a policy: it was a leak.
+- VM: `finishTask` (src/conc.cpp) held `TaskP keep = s.live[t]` as a local and then switched away for good (`runNext()`, `abort()` after it), so the local's destructor never ran: **every finished task's whole record (5.4 KB: stack bookkeeping, `TaskCtx`, args, result, error) stayed forever**, with or without destructors (a task returning an int leaked 6.7 KB too: 100,000 tasks = 650 MB). The record now moves into `Sched::zombieKeep`, which the next task releases in `reapZombie` (after the stack went back to the pool). A parent's `children` list of `weak_ptr` was the second holder of the storage (a `weak_ptr` keeps the whole `make_shared` block): it is pruned at every doubling.
+- Native: `ys::tk::grave_keep` (N7) kept every result of a program with destructors to the end "as the VM's task table does"; the VM only seemed to, because of the leak above. Removed: the result lives in `TaskSt` and dies with the last handle (a task nobody holds: when it ends, the handle was a temporary). Its `__destruct__` runs in the task that drops the last handle, on VM and natively, same output (`tests/concurrency/native/n10_dtor_when`). Also `g_dl_secs` (the `cancel_after` text of every task that ever had a deadline, 62 B per task) is erased when the task ends.
+- Looked at and fine: task slots (pooled), `JoinState` (refcounted), error objects (die with the record), `ScopeMark` lists (swap-remove), channel waiters, timers, deadline map. A producer that spawns faster than the workers drain holds one 72 KB stack slot per unstarted task (`spawn_to` allocates it at spawn): that is the concurrency in flight, not a leak; with the memory cap 4 GB at about 55,000 unstarted tasks `ys: mmap task stacks: Cannot allocate memory` and abort (this was the `memd` crash of 23:04 / 23:05: program `mem_dtor` in detached mode with only `yield()` between spawns; its cores filled the disk). Not changed (an in-flight limit or lazy stack slots is a design item, below).
+- Curves (RSS in KB at 10 % / 50 % / 100 % of the tasks, class with `__destruct__`, object result; program `mem_dtor` in /tmp, test `n10_memory` is the small committed form):
+
+| run | before | after |
+|---|---|---|
+| VM, 40,000 tasks, joined | 49,184 / 166,324 / 313,584 | 15,996 / 16,028 / 16,028 |
+| VM, dropped / detached | 47,620 / 166,576 / 313,972; 47,436 / 170,104 / 314,268 | 18,008 / 18,020 / 18,020; 15,836 / 15,848 / 15,848 |
+| native 1 worker, 1,000,000 tasks joined / plain / dropped / detached | (grew: every result kept) | 11,460 / 11,540 / 11,540; 11,456 / 11,536 / 11,536; 11,484 / 11,564 / 11,564; 11,508 / 11,520 / 11,520 |
+| native 4 workers, joined / plain / dropped | | 11,556 / 11,568 / 11,568; 11,552 / 11,564 / 11,564; 11,516 / 11,528 / 11,528 |
+| native 12 workers, joined / plain / dropped | | 11,548 / 11,560 / 11,560; 11,572 / 11,584 / 11,584; 11,556 / 11,568 / 11,568 |
+| native 4 / 12 workers, detached (spawn rate throttled: `sleep(0.003)` every 1000) | | 16,064 / 20,612 / 26,712; 16,352 / 21,240 / 19,244 (3,000,000 tasks on 4 workers: 25,152 / 34,596 / 25,172: it moves with the tasks in flight, not upward) |
+| also flat (VM and native, 100,000 tasks): failed + caught, failed + dropped, channel round trip with object, sleep, select with `after`; `cancel_after`: native grew 62 B per task before the `g_dl_secs` fix, VM 3 KB once |
+
+**2. Select send copy under locks.** `Select::wait` picks a ready case with all channel locks held, gives them back, makes the copy (`__copy__` runs with nothing locked, once, only for the chosen case, as the VM), takes them again and checks the pick once more (a case that is not ready any more waits again, the copy is kept for it). Test `n10_select_hook` (a hook that sleeps while another task fills the channel: same lines on VM and native). Natively a hook cannot reach a channel yet (a class field of type Channel is refused, "field of type"), so the original deadlock could not be written natively; the fix is by construction plus the sleeping-hook test.
+
+**3. Kinds across a task boundary (native).** New: `bytes`, `int | float`, unions of scalars / objects / tuples / flat lists (`int | str`, `list[int] | None` where the backend holds them), vectors, and every VM value the backend holds as `ys::V` (Path, Permission, library objects, ranges): capture, spawn argument, Channel (also select), result / join, Mutex (RwLock shares the code). A VM value is copied by `ys::xfer_v` = the VM's own `transferOut` (src/conc.cpp `concTransferOut`), so values, errors and hooks are the VM's by construction (a FileStream is refused by the checker, S0049, as before). Test `n10_kinds`. **Refused with a reason:** `bigint` (spawn argument, capture, `Channel[bigint]`, ...: "a bigint is a box in the VM's heap; native tasks do not move one between workers yet"), closures stored in values, `FileStream`, a class with a closure field; `dict[...] | None` is not a native kind at all (general refusal "variable type"). Vectors and Path as a function parameter / result are refused by the backend in general (not by tasks).
+**Safety decision:** the VM heap links every object into the list of the worker that made it (`HeapObject::gcLink`, `g_hot.gcHead`); destroying one on another worker unlinks it from a list that other worker owns. TSan found this (heap-use-after-free in `HeapObject::~HeapObject`, `n10_kinds`, 3 workers, `YS_STEAL_US=0`): a `bytes` made by `xfer_v` on one worker and freed on another. A program in which a VM value crosses a task boundary (`gXferVm`, set when the emitter accepts such a type) is therefore marked `mt-unsafe` and runs on **one worker** (output identical, no parallel speedup for that program); scalars, unions of scalars, objects and containers keep all workers. Lifting it needs per-worker re-homing of the VM objects, not built.
+
+**4. `Task.each/map/fold` over cell lists.** Strings, objects, tuples, nested lists (and results that are such lists): a plain loop over one `ys::xfer` copy of the list (the VM's `eachItems`), each result leaves as a transfer. Not split over workers. `list[...]` passed as `let const` is copied too (the VM shares it: only observable with `__copy__` hooks). Tests `n10_each_cells` (lane), `tests/strict/native/n10_each_objs` (objects and nested lists, expected output with the W0049 warnings).
+
+**5. Cost of a request-like task** (native, 1,000,000 tasks; `perf stat instructions:u`, same compile flags for both, base = d22dd5c4 headers and runtime, new = this branch; wall times on this loaded machine are within noise, so the instruction counts decide):
+
+| program | workers | instructions base | new | change |
+|---|---|---|---|---|
+| spawn + `x*2+1` + join, 1M tasks | 1 | 4.6368 G | 4.6598 G | +0.5 % |
+| same | 4 | 4.7754 G | 4.7871 G | +0.2 % |
+| 4 tasks each spawning + joining 250k | 4 | 5.0861 G | 5.1200 G | +0.7 % |
+| Channel round trip (rendezvous, 300k) | 1 / 4 | 611.24 M | 611.24 M | 0 |
+| Mutex, 4 tasks x 5M lock / `+= 1` | 1 | 2.2474 G | 2.2474 G | 0 |
+| same | 4 | 2.641 G | 2.586 G | contention noise |
+
+Cycles are equal within noise (with function alignment forced, new is 0 to 3 % faster). Without `-falign-functions` one build of the Mutex loop looked 9 to 12 % slower at equal instruction count: code layout, not code. What dominates a request-like task (perf, 1 worker): `malloc` + `free` 13 % (the `TaskSt`, the `JoinState`, the `std::function` and the task name string), the scheduler `loop` 8 %, `f_main` 8 %, `tls_slot` 4.5 %, `wake_one` 4 %, `spawn_to` 4 %, the context switch 3 %. About 520 ns and 4,600 instructions per spawn + join. A pooled task record (one allocation, no name string until asked) is the next saving.
+
+**6. `exit()` on several workers: not built.** The needed pieces are in docs/concurrency.md (exit request seen at `tick_slow` and the scheduler loop, nudge, rendezvous count with a timeout for workers that are inside a blocking call, then a sweep of every registry, flush, `_exit`); not contained, left (ranked below).
+
+**Checks** (build /tmp/b_n10, 2 jobs, final code): see the list in the closing section below.
+
+**Decided, owner to review.** (a) A task's result dies with its last handle; its destructor runs where that handle is dropped. (b) A program that moves a VM object (bytes, vector, Path, library object) between tasks runs on one worker. (c) `bigint` stays refused as a task value. (d) `Task.each/map/fold` over cell lists are not parallel. (e) `ys::xfer_v` reuses the VM's `transferOut` instead of a native copy (same errors and hooks, bridge lock per copy). (f) The select send copy is made after the locks are given back and the pick is re-checked; a hook runs at most once per case. (g) No new error or lint codes.
+
+**Left, ranked.** (1) lazy stack slots / an in-flight limit for spawned tasks (a burst of 55,000 unstarted tasks cannot be started under a 4 GB address-space cap, and the failure is `abort`, not an error); (2) pooled task records (cost per spawn); (3) `exit()` stopping the other workers; (4) re-homing VM objects so bytes / Path tasks can use all workers; (5) class fields of handle type (a hook could then reach a channel natively); (6) `bigint` and closures as task values.
+
+Book places: ch17 (what crosses a task boundary: bytes, unions, Path; memory of a server that spawns per request; `select` send and `__copy__`; `Task.each/map/fold` over lists of strings and objects), the "Differences from the VM" list in docs/concurrency.md.

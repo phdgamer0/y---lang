@@ -148,7 +148,7 @@ bool Emitter::xferTypeOk(TypeP t, int depth) {
 	}
 	case K::M: return true; // a matrix of numbers: ys::SA<ys::SA<..>>, a plain copy
 	case K::NM: return true; // int | float: ys::Num, a value (a big int box is cloned by the copy)
-	case K::RG: case K::VC: case K::TL: return true; // N10: the VM's own values (bytes, vectors, Path, library objects, ...): ys::xfer_v copies them with the VM's transfer rules, a FileStream raises the VM's TransferError at run time
+	case K::RG: case K::VC: case K::TL: gXferVm = true; return true; // N10: the VM's own values (bytes, vectors, Path, library objects, ...): ys::xfer_v copies them with the VM's transfer rules, a FileStream raises the VM's TransferError at run time
 	case K::U: { // a union of scalars, objects, tuples and flat lists: a std::variant, copied member by member
 		for (TypeP a : t->args) {
 			if (a->k == TK::Class) { std::set<std::string> cs; typeClasses(a, cs); if (cs.empty()) return false; for (auto &n : cs) if (!xferClassOk(n)) return false; }

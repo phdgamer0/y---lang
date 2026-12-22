@@ -375,6 +375,7 @@ bool mtBridgeCode(const std::string &cpp) {
 bool usesFfi(const std::string &cpp) { return cpp.find("ys::ffi_rt::") != std::string::npos; }
 
 std::string gTaskFlags;
+bool gXferVm = false;
 
 bool (*gXferOk)(TypeP) = nullptr;
 
