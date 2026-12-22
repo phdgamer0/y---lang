@@ -191,7 +191,7 @@ printf '#mode=strict\ndefine function f() -> int: {\n   return 7\n   println("af
 # bad_*: a list that something else still holds goes into a field, which the old backend copies: `-t` must refuse
 for f in "$here"/share/*.ymm; do
 	n="$(basename "${f%.ymm}")"; d="$(mktemp -d)"; cp "$f" "$d/"
-	out="$(cd "$d" && $to "$ymm" -t -o "$n.bin" "$n.ymm" 2>&1 </dev/null)"
+	out="$(cd "$d" && ${to:+timeout 600} "$ymm" -t -o "$n.bin" "$n.ymm" 2>&1 </dev/null)" # a native build: minutes on a loaded machine
 	case "$n" in
 	ok_*) got="$("$d/$n.bin" 2>&1 </dev/null | tr -d '\r')"; [ "$got" = "$(tr -d '\r' < "${f%.ymm}.expected")" ] ;;
 	*) echo "$out" | grep -q '^error\[unsupported\].*assigned to a field' && [ ! -e "$d/$n.bin" ] ;;
