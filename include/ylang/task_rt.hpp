@@ -84,12 +84,23 @@ void set_thread_init_hook(void (*h)()); // runs once on every worker thread (not
 // run queues). User code never runs under it. Reentrant per thread; a task that parks drops it and takes it again when it resumes. With one worker it is a no-op
 // (`g_mt` is false: one load and a branch).
 extern bool g_mt;
+// One worker that may turn into a pool later (Concurrency 1.4.1): while `g_mt` is still false a scope counts itself in `g_vdepth` (the scopes the parked task is inside); when the pool starts,
+// a task that parks inside such a scope takes the lock when it resumes, and the scope that ends last lets it go (the destructors). Per thread; a parked task keeps its own count.
+inline YS_TLS int g_vdepth = 0;
 bool sched_lock_slow();
 void sched_unlock_slow();
 struct SchedLock {
-	bool took = false;
-	explicit SchedLock(bool take = true) { if (take && __builtin_expect(g_mt, 0)) took = sched_lock_slow(); }
-	~SchedLock() { if (took) sched_unlock_slow(); }
+	bool took = false, virt = false;
+	explicit SchedLock(bool take = true) {
+		if (take) {
+			if (__builtin_expect(g_mt, 0)) took = sched_lock_slow();
+			else { g_vdepth++; virt = true; }
+		}
+	}
+	~SchedLock() {
+		if (took) sched_unlock_slow();
+		else if (virt && --g_vdepth == 0 && __builtin_expect(g_mt, 0)) sched_unlock_slow(); // the pool started while this task was parked in the scope (park() took the lock for it)
+	}
 	SchedLock(const SchedLock &) = delete;
 	SchedLock &operator=(const SchedLock &) = delete;
 };
