@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4c1b8687.js";
+            window.path_to_searchindex_js = "searchindex-e593f659.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -631,7 +631,7 @@ define function main() -&gt; None: {
 1 1
 </code></pre>
 <p>Each file was run on the VM and built with <code>ymm --strict-report -t</code> (the report says <code>strict-native: yes</code>); the two outputs are equal. The mark belongs to the reference, not to the object: <code>it</code> and <code>zs</code> stay writable through their own names where the program declares them writable, and only the way in through the collection is const.</p>
-<p>Three shapes still run on the old backend. The strict compiler sees that it cannot keep the mark there, <code>--strict-report</code> says <code>strict-native: no: ...</code> with the reason, and the program built with <code>-t</code> is the old backend’s. The first, a call whose result is a const list stored in a collection, raises the same <code>ConstError</code>:</p>
+<p>Two shapes still run on the old backend. The strict compiler sees that it cannot keep the mark there, <code>--strict-report</code> says <code>strict-native: no: ...</code> with the reason, and the program built with <code>-t</code> is the old backend’s. The first, a call whose result is a const list stored in a collection, raises the same <code>ConstError</code>:</p>
 <pre><code class="language-ymm">#mode=strict
 define function first(const xs: list[list[int]]) -&gt; list[int]: { return xs[0] }
 
@@ -674,7 +674,7 @@ define function main() -&gt; None: {
 [[1], [2]] [[1], [2], [3]]
 </code></pre>
 <p><code>strict-native: no: a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 6:13</code>; VM and old backend print the two lines above.</p>
-<p>The third, a method that returns a list that the object holds and that is stored in a collection, is refused too (<code>strict-native: no: store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it) at 13:13</code>), but here the old backend does not agree with the VM. On the VM the stored value is the object’s own list and, with a const object, the write raises:</p>
+<p>A third shape used to be on this list and is native now: a method that returns a list that the object holds and that is stored in a collection shares as the VM does (since Native integration N1, D196). On the VM the stored value is the object’s own list and, with a const object, the write raises:</p>
 <pre><code class="language-ymm">#mode=strict
 define class Bag: {
    #public:
@@ -692,11 +692,65 @@ define function main() -&gt; None: {
    println(b.items, d)
 }
 </code></pre>
-<p>The VM prints:</p>
+<p>The VM and the program built with <code>-t</code> print the same (<code>--strict-report</code> says <code>strict-native: yes</code>):</p>
 <pre><code class="language-text">method result stored: Cannot call mutating method 'append' on const object
 [1] {"own" : [1]}
 </code></pre>
-<p>The program built with <code>-t</code> printed <code>[1] {"own" : [1, 2]}</code> when I ran it: no error, and the append went to a copy that only the dictionary holds. The same happens without <code>const</code> (the VM prints <code>[1, 2] {"own" : [1, 2]}</code>, the built program <code>[1] {"own" : [1, 2]}</code>). Treat it as a limit of the old backend: do not rely on the list of an object being shared through a method result in a program that the strict backend refuses.</p>
+<p>Without <code>const</code> the list is shared in every place that the VM shares it. A list element, a dict value, a <code>?:</code> branch and the operands of <code>and</code> / <code>or</code> all work (file <code>native_method_list_shared.ymm</code>: the list is the object’s own, so the appends reach <code>b.items</code>; a plain <code>let</code> copies, as on the VM):</p>
+<pre><code class="language-ymm">#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__(): { let self.items: list[int] = [1] }
+      define function inner() -&gt; list[int]: { return self.items }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let b := Bag()
+   let xs: list[list[int]] = [b.inner(), [7]]
+   xs[0].append(2)
+   let d: dict[str, list[int]] = {}
+   d["own"] = b.inner()
+   d["own"].append(3)
+   let const flag := length(xs) &gt; 1
+   let pick: list[int] = b.inner() if flag else [0]
+   pick.append(4)
+   println(b.items)
+   println(xs, d)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3]
+[[1, 2, 3], [7]] {"own" : [1, 2, 3]}
+</code></pre>
+<p>(The same on the VM and natively; <code>pick.append(4)</code> changed a copy, so <code>b.items</code> has no 4.) <strong>A dict field is different.</strong> A method that returns a dict field of the object, put where the VM shares it, is <em>refused</em> by <code>ymm -t</code>, and the build stops with an error instead of making a program whose output would differ (file <code>native_method_dict_refused.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__(): { let self.tags: dict[str, int] = {"a": 1} }
+      define function tagmap() -&gt; dict[str, int]: { return self.tags }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let b := Bag()
+   let dd: dict[str, dict[str, int]] = {"t": b.tagmap()}
+   dd["t"]["b"] = 2
+   println(b.tags, dd)
+}
+</code></pre>
+<p>The VM prints <code>{"a" : 1, "b" : 2} {"t" : {"a" : 1, "b" : 2}}</code>. <code>ymm -t</code> says:</p>
+<pre><code class="language-text">error[unsupported]: `ymm -t` cannot transpile this strict program (the strict native backend refuses it: a dict value that is a list or dict handed out by a method (the VM shares the field; only list fields are cells))
+  --&gt; native_method_dict_refused.ymm:12:40
+   |
+12 |    let dd: dict[str, dict[str, int]] = {"t": b.tagmap()}
+   |                                        ^
+   = help: run it with `ymm native_method_dict_refused.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile native_method_dict_refused.ymm (1 unsupported construct)
+</code></pre>
+<p>and builds no executable (exit status 1). Run the program on the VM, or put the dict where the VM does not share it (a plain <code>let</code> copies).</p>
 <p>One observable difference remains between the VM and the native program when the const value is reached at run time. A method that writes to <code>self</code>, called through a const reference, raises at the call in a native program: the text and the position are those of the first write in the method, and the native program raises before the method starts. A line that the method prints before that write is not printed natively. The VM runs the method until the write:</p>
 <pre><code class="language-ymm">#mode=strict
 define class Counter: {

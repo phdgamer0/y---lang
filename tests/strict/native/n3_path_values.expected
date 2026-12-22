@@ -1,0 +1,20 @@
+warning[W0044 never-changed]: 'q' is never changed
+  --> n3_path_values.Y:35:8
+   |
+35 |    let q := base
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+35 ~    let const q := base
+
+warning: n3_path_values.Y (1 warning)
+/tmp/n3/a/b.txt/c /tmp/n3/a/b.txt rw-r----- instance instance
+[Path("/tmp/n3/a/b.txt"), Path("/tmp/n3/a"), Path("q")] 3 q b.txt
+true true true
+/x/y None false true
+y
+b.txt a q 
+r--r----- 0o440 true true
+true /tmp/n3/a/b.txt p=/tmp/n3/a/b.txt /tmp/n3/a/b.txt
+Program finished successfully in X seconds with code 0
+rc=0

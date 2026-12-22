@@ -167,6 +167,7 @@ set(CORE_SOURCES
     src/strict_generic.cpp
     src/strict_conc.cpp
     src/strict_rt.cpp
+    src/strict_rt_files.cpp
     src/transpiler/strict_emit_types.cpp
     src/transpiler/strict_emit_analysis.cpp
     src/transpiler/strict_emit_program.cpp

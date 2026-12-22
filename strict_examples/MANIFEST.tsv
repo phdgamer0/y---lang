@@ -3325,7 +3325,7 @@ book/ch13/e3.ymm	strict	yes
 book/ch13/even.ymm	dynamic-by-purpose	no	deliberate circular import: the original ends with CircularImportError (even.ymm and odd.ymm import each other)
 book/ch13/exit_demo.ymm	strict	yes	
 book/ch13/f1.ymm	strict	yes	
-book/ch13/f2.ymm	strict	no	library result of type file | bool at 5:22
+book/ch13/f2.ymm	strict	yes	
 book/ch13/f3.ymm	strict	yes	
 book/ch13/flags.ymm	strict	yes	
 book/ch13/float_error.ymm	strict	yes	
@@ -3508,25 +3508,25 @@ book/ch14/ffi_lists.ymm	dynamic-by-purpose	no	an empty collection literal with n
 book/ch14/ffi_sum.ymm	skip	no	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
 book/ch14/filestream_constants.ymm	dynamic-by-purpose	no	list of different enum modules (FileStream.Mode, FileStream.Direction ...) has no common element type
 book/ch14/filestream_errors.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
-book/ch14/filestream_meta.ymm	strict	no	library result of type Path at 9:13
+book/ch14/filestream_meta.ymm	strict	yes	
 book/ch14/filestream_path_files.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
-book/ch14/filestream_path_names.ymm	strict	no	variable type Path at 4:4
+book/ch14/filestream_path_names.ymm	strict	yes	
 book/ch14/filestream_permission.ymm	library	no	FileStream.Permission(...) as a constructor call has no strict form yet (module, not a function)
 book/ch14/filestream_position.ymm	strict	yes	
-book/ch14/filestream_read_forms.ymm	strict	no	for over this type at 11:4
-book/ch14/filestream_strict.ymm	strict	no	parameter type Path at 4:1
+book/ch14/filestream_read_forms.ymm	strict	yes	
+book/ch14/filestream_strict.ymm	strict	yes	
 book/ch14/filestream_strict_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'f': found file | None, expected file (the original catches an error and prints it)
 book/ch14/fs1.ymm	strict	yes	
 book/ch14/fs2.ymm	strict	yes	
 book/ch14/fs_append.ymm	strict	yes	
 book/ch14/fs_closed.ymm	strict	yes	
 book/ch14/fs_existing.ymm	strict	yes	
-book/ch14/fs_flags_perm.ymm	strict	no	variable type Path at 8:4
+book/ch14/fs_flags_perm.ymm	strict	yes	
 book/ch14/fs_methods.ymm	strict	yes	
-book/ch14/fs_new.ymm	strict	no	variable type Path at 8:4
-book/ch14/fs_safeopen.ymm	strict	no	library result of type file | bool at 6:22
+book/ch14/fs_new.ymm	strict	yes	
+book/ch14/fs_safeopen.ymm	strict	yes	
 book/ch14/fs_truncate.ymm	strict	yes	
-book/ch14/fs_types.ymm	strict	no	function result type Permission of mode_of at 4:1
+book/ch14/fs_types.ymm	strict	yes	
 book/ch14/logbook.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch14/logtools.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch14/math_argcount.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)
@@ -3565,8 +3565,8 @@ book/ch14/os_errors.ymm	dynamic-by-purpose	no	the program calls with arguments n
 book/ch14/os_errors_more.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original catches an error and prints it)
 book/ch14/os_files.ymm	strict	yes	
 book/ch14/os_filesize_missing.ymm	strict	yes	
-book/ch14/os_lines_env.ymm	strict	no	library result of type Path at 7:39
-book/ch14/os_make_truncates.ymm	strict	no	library result of type Path at 7:39
+book/ch14/os_lines_env.ymm	strict	yes	
+book/ch14/os_make_truncates.ymm	strict	yes	
 book/ch14/os_shell.ymm	strict	yes	
 book/ch14/os_shell_details.ymm	strict	yes	
 book/ch14/os_strict.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'bad': found str | None, expected str (the original catches an error and prints it)

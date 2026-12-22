@@ -857,7 +857,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			bool cellStore = false;
 			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) { // the VM stores the very list: both places see later changes
 				if (cellField(g->name, tg->sty) && !trackedF(g->object->sty, g->name) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::METHOD_CALL || a->value->type == ExprType::CALL || a->value->type == ExprType::TERNARY || a->value->type == ExprType::BINARY)) cellStore = true; // N5 (D202): the field is an FCell: it takes the cell of a shared list
@@ -1767,7 +1767,21 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (libList(col->sty) && c.k == K::RG && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && libClassType(f->varStys[0])) { // for over a list of library objects: the elements by position, as the VM reads them
+	if (c.k == K::RG && col->sty && col->sty->k == TK::Class && col->sty->name == "file" && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && kindOf(f->varStys[0]) == K::S) { // N3: `for line in f`: the VM's own fileLines (the rest of the file from the position, read at once)
+		const std::string li = tmp(), lc = tmp();
+		out += I + "{\n" + I + "    const ys::V " + lc + " = ys::file_lines(" + c.c + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + ");\n";
+		out += I + "    for (size_t " + li + " = 0; " + li + " < ys::V::len(" + lc + "); ++" + li + ") {\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], K::S, false, f->line, f->col, f->varStys[0]);
+		out += I + "        std::string " + vi.cpp + " = ys::as_s(ys::V::at(" + lc + ", " + li + "));\n";
+		loops.push_back({li + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
+	if (libList(col->sty) && c.k == K::RG && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && (libClassType(f->varStys[0]) || libValT(f->varStys[0]))) { // for over a list of library objects: the elements by position, as the VM reads them
 		const std::string li = tmp(), lc = tmp();
 		out += I + "{\n" + I + "    const ys::V " + lc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + li + " = 0; " + li + " < ys::V::len(" + lc + "); ++" + li + ") {\n";

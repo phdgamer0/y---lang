@@ -19,7 +19,7 @@ Old backend vs VM was measured for every refused row (`ymm -t` build vs `ymm`): 
 
 | family | rows | reason (manifest) | effort | state |
 |---|---|---|---|---|
-| Path / FileStream types (Path variable, parameter, library result, `file \| bool`, `Permission` result, `for` over a stream) | 14 | variable type Path, library result of type Path / file \| bool, ... | high (Path via VM bridge) | open |
+| Path / FileStream types (Path variable, parameter, field, list element, library result, `file \| bool`, `Permission` result, `for` over a stream) | 14 | variable type Path, library result of type Path / file \| bool, ... | high (Path via VM bridge) | **done N3** (11 strict rows native: `ch13/f2`, `ch14/filestream_meta`, `filestream_path_names`, `filestream_read_forms`, `filestream_strict`, `fs_flags_perm`, `fs_new`, `fs_safeopen`, `fs_types`, `os_lines_env`, `os_make_truncates`; the other 3 manifest rows of the family are not `strict` rows); Path, Permission and file values are the VM's own objects held as `ys::V` (`K::RG`); still refused: `dict[K, Path]` / `tuple[Path, ...]` / `set` of them, an in-place method (`append`, element assignment) of a `list[Path]` / `list[file]`, methods like `map` / `sorted` on such a list, a Path captured by a lambda, a type test between two library types of a union |
 | modules the harness cannot find / cyclic imports (`even.ymm`, `errmod.ymm`, `leaky.ymm`, BOOK.md) | 6 | import of X (module not available or named two files) | medium | open |
 | sets: `set[None]` results and literals, `add_all`, `select`, set `and=`/`or=`, big union element set | 8 | set[None] ... | medium | open |
 | vectors: parameter, product, `list(vector)`, `__to_vector__` | 5 | vector or list-tuple parameter ... | medium | open |
@@ -245,3 +245,10 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | A/references_and_copies | a | DONE (long tail 8D) | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
 | A/state_machine | a | done (8L) | a `let const` global dict (nothing can change it) |
 | A/tuples_and_sets | a | done (8E) | variable type dict[tuple[int, int], str] at 18:4 |
+
+
+## N3 (D199): Path, Permission and file values
+
+Representation: `Path`, `Permission` and `file` are the VM's own instances (`InstanceObject`, `FileObject`), held as `ys::V` (kind `K::RG`, `libValT(t)`); `file | None`, `file | bool`, `Path | None`, `file | T` (T a scalar) are one `ys::V` too (`fileUnionT`), tested with `ys::V::tag`. Semantics, error texts and RAII closing therefore are the VM's: the handle closes when the last `V` drops, at the C++ scope exit like the VM's. `list[file]` / `list[Path]` is the existing `libList` V list (reads, `+`, `for`, index). Operators: `path / part` and `===` / `!==` of Path and Permission call the VM's `__divide__` / `__identical__` (`ys::obj_op`, include/ylang/strict_rt_files.hpp); `for line in f` is `read_lines()`; a list of objects prints by `__inspect__` (`ys::show_in_list`, src/strict_rt_files.cpp). Tests: `tests/strict/native/n3_*.ymm`.
+
+Cost: (Lead, after merging N2:) these values live behind the VM bridge, whose calls take one lock, but a program that uses them keeps all its workers: two CPU-bound tasks next to an open file take 1.45 s on one worker and 0.72 s on two. A native Path (std::filesystem value type) would remove that; not done because every method, error text and the Permission / enum semantics would have to be copied from src/stdlib/filestream.cpp.

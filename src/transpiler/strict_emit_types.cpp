@@ -158,12 +158,21 @@ bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set e
 	return true;
 }
 
-bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && libClassType(t->args[0]); } // list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
+bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && (libClassType(t->args[0]) || libValT(t->args[0])); } // list[file] / list[Path] too (N3); list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
 
 bool jsonT(TypeP t) { return t && (t->k == TK::Json || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Dict && jsonT(t->args[1])) || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Json) || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Json)); }
 
 bool gUsesConc = false;
 bool gUsesThreads = false; // `Thread.start` appears: the runtime may give such a thread an OS thread of its own (docs/concurrency-workers.md, "OS threads")
+
+bool libValT(TypeP t) { return t && t->k == TK::Class && (t->name == "file" || t->name == "path" || t->name == "permission"); } // N3: the VM's own FileStream objects
+
+bool fileUnionT(TypeP t) { // N3: `file | None`, `file | str`, `Path | None`, `file | bool` ...: a library result held as the VM's own value
+	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
+	bool anyLib = false;
+	for (auto *a : t->args) { if (libValT(a)) anyLib = true; else if (!(a->k == TK::Str || a->k == TK::None || a->k == TK::Bool || a->k == TK::Int || a->k == TK::Float)) return false; }
+	return anyLib;
+}
 
 K kindOf(TypeP t) {
 	if (!t) return K::X;
@@ -179,12 +188,8 @@ K kindOf(TypeP t) {
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
 	case TK::Class: if (tkName(t->name) || t->name == "channel" || t->name == "mutex" || t->name == "rwlock" || t->name == "atomic" || t->name == "selecth") return concHandleOk(t) ? K::HD : K::X;
-		return t->name == "file" || t->name == "serial" || t->name == "outstream" || t->name == "instream" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
-	case TK::Union: if ([&] { // 8L: `file | str` (a library fallback result): the VM's own value, held as a ys::V
-			bool ok = t->args.size() >= 2, anyFile = false;
-			for (auto *a : t->args) { if (a->k == TK::Class && a->name == "file") anyFile = true; else if (!(a->k == TK::Str || a->k == TK::None)) ok = false; }
-			return ok && anyFile;
-		}()) return K::RG;
+		return t->name == "file" || t->name == "path" || t->name == "permission" || t->name == "serial" || t->name == "outstream" || t->name == "instream" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Union: if (fileUnionT(t)) return K::RG; // 8L: `file | str` (a library fallback result): the VM's own value, held as a ys::V
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Slice: return K::RG; // `x[a:b:c]` handed to `__at__(s: slice)`: the VM's own slice object
 	case TK::Pair: return K::RG; // `pair(keys, values)`: the VM's own opaque object, held as a ys::V

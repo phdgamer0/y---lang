@@ -1185,7 +1185,7 @@ void Emitter::prepFn(FnInfo &fi) {
 bool Emitter::cellType(TypeP t) {
 		if (!t) return false;
 		if (isStackArray(t)) return false; // a matrix is held inline (D191): its rows are values, not shared cells
-		auto cell = [](TypeP a) { return a && (a->k == TK::List || a->k == TK::Dict || a->k == TK::Set || a->k == TK::Str || a->k == TK::Class || a->k == TK::Vector || a->k == TK::Union); };
+		auto cell = [](TypeP a) { return a && !libValT(a) && !fileUnionT(a) && (a->k == TK::List || a->k == TK::Dict || a->k == TK::Set || a->k == TK::Str || a->k == TK::Class || a->k == TK::Vector || a->k == TK::Union); };
 		if (t->k == TK::List) return t->args.size() && cell(t->args[0]);
 		if (t->k == TK::Dict) return t->args.size() > 1 && cell(t->args[1]);
 		return false;

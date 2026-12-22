@@ -1,0 +1,7 @@
+no file
+[Path("n3_ff_scratch/a.txt"), Path("n3_ff_scratch/b.txt")] n3_ff_scratch/b.txt 2 false
+a.txt 5 true
+b.txt 7 true
+n3_ff_scratch/sub n3_ff_scratch
+Program finished successfully in X seconds with code 0
+rc=0

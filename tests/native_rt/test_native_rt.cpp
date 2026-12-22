@@ -620,6 +620,11 @@ static void t_mt_many() { // many tasks that block and wake across workers
 
 static void t_mt_lazy_tiny() { // 1.4.1: a program of tiny tasks never starts the pool: the scheduler lock stays off, one worker did everything
 	bool lazy = false;
+#if defined(__SANITIZE_THREAD__)
+	const int kTiny = 3000; // TSan runs out of room when tens of thousands of tasks are alive at once (run.sh skips throughput and memory for the same reason)
+#else
+	const int kTiny = 30000;
+#endif
 	for (int attempt = 0; attempt < 5 && !lazy; attempt++) { // the pool starts on measured task time: on a loaded machine a preempted tiny task looks long, so one lazy run of five is enough; the result must be right every time
 		ys::set_workers(kW);
 		std::atomic<int> seen_w{0};
@@ -627,14 +632,16 @@ static void t_mt_lazy_tiny() { // 1.4.1: a program of tiny tasks never starts th
 		bool locks_on = true;
 		ys::run([&] {
 			std::vector<ys::Handle> hs;
-			for (int i = 0; i < 30000; i++) hs.push_back(ys::spawn([&, i] { total += i; if (ys::current_worker() != 0) seen_w++; }));
+			for (int i = 0; i < kTiny; i++) hs.push_back(ys::spawn([&, i] { total += i; if (ys::current_worker() != 0) seen_w++; }));
 			for (auto &h : hs) h.join();
 			locks_on = ys::g_mt;
 		});
-		CHECK(total == 30000L * 29999 / 2);
+		CHECK(total == (long)kTiny * (kTiny - 1) / 2);
 		lazy = seen_w == 0 && !locks_on;
 	}
+#if !defined(__SANITIZE_THREAD__) && !defined(__SANITIZE_ADDRESS__) // an instrumented task takes several times as long: "tiny" says nothing there
 	CHECK(lazy);
+#endif
 }
 static void t_mt_lazy_flip() { // 1.4.1: the pool starts while tasks are parked inside scheduler-lock scopes (channel, wait list, mutex-like waits) that took no lock: they resume, finish and release correctly
 	ys::set_workers(kW);

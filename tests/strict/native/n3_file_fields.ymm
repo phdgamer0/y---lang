@@ -1,0 +1,43 @@
+#mode=strict
+import FileStream
+import Os
+
+define class Rec: {
+   #public:
+      define function __construct__(const d: str) -> object: {
+         let self.dir: Path = FileStream.Path(d)
+         let self.cur: file | None = None
+         let self.hist: list[Path] = []
+         let self.last: Path = FileStream.Path(d)
+      }
+      define function open_next(const name: str) -> None: {
+         let const p: Path = self.dir / name
+         self.hist = self.hist + [p]
+         self.last = p
+         self.cur = FileStream.open(p, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE, FileStream.Direction.READ_WRITE)
+      }
+      define function put(const s: str) -> None: {
+         if self.cur is None: { println("no file") return }
+         self.cur.write(s)
+      }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const d := "n3_ff_scratch"
+   Os.MkDir(d)
+   let r := Rec(d)
+   r.put("x")
+   r.open_next("a.txt")
+   r.put("hello")
+   r.open_next("b.txt")
+   r.put("world")
+   let c := $r
+   c.put("!!")
+   println(r.hist, r.last, length(c.hist), r.cur is None)
+   for const p in r.hist do: { println(p.name(), p.size(), p.exists()) }
+   r.dir = FileStream.Path(d) / "sub"
+   println(r.dir, c.dir)
+   Os.RmDir(d, true)
+}
