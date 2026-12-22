@@ -10,7 +10,8 @@ set -u
 cd "$(dirname "$0")/../.."
 mode=plain
 if [ "${1:-}" = tsan ] || [ "${1:-}" = asan ] || [ "${1:-}" = plain ] || [ "${1:-}" = portable ] || [ "${1:-}" = arm64 ]; then mode=$1; shift; fi
-out=${NRT_OUT:-/tmp/nrt_tests}
+# one folder per checkout: a shared one let two worktrees overwrite (and run) each other's binaries
+out=${NRT_OUT:-/tmp/nrt_tests_$(pwd -P | cksum | cut -d" " -f1)}
 mkdir -p "$out"
 cxx=${CXX:-c++}
 to="timeout 120"

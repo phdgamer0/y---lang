@@ -117,9 +117,9 @@ def drop_templates():
 atexit.register(drop_templates)
 
 
-def fill_sandbox(d, src_dir):
-    """files of the program's folder copied, sub-folders and big files linked"""
-    for name in os.listdir(src_dir):
+def fill_sandbox(d, src_dir, only=None):
+    """files of the program's folder copied (only: just these names), sub-folders and big files linked"""
+    for name in os.listdir(src_dir) if only is None else only:
         s = os.path.join(src_dir, name)
         try:
             if os.path.isfile(s) and os.path.getsize(s) < 256 * 1024:
@@ -130,10 +130,53 @@ def fill_sandbox(d, src_dir):
             pass
 
 
-def sandbox(env, src_dir):
+BIG_FOLDER = 300
+FOLDERS = {}  # src_dir -> (its file names, {stem: names of the program's files}, the files that belong to no program)
+PROGRAM_EXT = (".ymm", ".ymc", ".yb", ".expected", ".types", ".reason")
+
+
+def needed_files(src_dir, prog):
+    """The names a run of prog can need out of a folder of hundreds of programs, or None for all of them. tests/strict/native has 2,200 files and
+    up to 256 sandboxes were alive at once: that used up the inodes of /tmp ("No space left" with half the space free) and failed other checks.
+    Kept: prog's own files, every program whose name occurs anywhere in its text (imports, file names; transitively), and all non-program files."""
+    if src_dir not in FOLDERS:
+        names = os.listdir(src_dir)
+        stems, other = {}, []
+        for n in names:
+            stem, ext = os.path.splitext(n)
+            if ext in PROGRAM_EXT:
+                stems.setdefault(stem, []).append(n)
+            else:
+                other.append(n)
+        FOLDERS[src_dir] = (names, stems, other)
+    names, stems, other = FOLDERS[src_dir]
+    if len(names) < BIG_FOLDER:
+        return None
+    keep, todo = set(), [os.path.splitext(prog)[0]]
+    while todo:
+        stem = todo.pop()
+        if stem in keep:
+            continue
+        keep.add(stem)
+        try:
+            with open(os.path.join(src_dir, stem + ".ymm"), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        if re.search(r"ListDir|ListNames|\bWalk\b|\bGlob\b", text):
+            return None  # it looks at the folder itself
+        todo += [s for s in stems if s in text and s not in keep]
+    return other + [n for s in keep for n in stems.get(s, [])]
+
+
+def sandbox(env, src_dir, prog):
     """Fresh cwd for one run. A folder of 300 files was copied file by file under the GIL three times per program
     (1.7 million copies for strict_native_all); now each folder is filled once as a template and copied by one `cp -a`."""
     d = tempfile.mkdtemp(dir=env.run_dir)
+    only = needed_files(src_dir, prog)
+    if only is not None:
+        fill_sandbox(d, src_dir, only)
+        return d
     with TEMPLATE_LOCK:
         t = TEMPLATES.get(src_dir)
         if t is None:
@@ -424,7 +467,7 @@ def build_native(env, path, name, sdir, cleanup):
     cpp = os.path.join(env.scratch, "cpp", h + ".cpp")
     if os.path.exists(cpp):
         os.remove(cpp)
-    sb2 = sandbox(env, sdir); cleanup.append(sb2)
+    sb2 = sandbox(env, sdir, name); cleanup.append(sb2)
     erc, _, eerr = run([env.ymm, "--emit-cpp", name, "-o", cpp], sb2, 120)
     if erc != 0:
         return erc, eerr, None, ""
@@ -470,7 +513,7 @@ def expected_view(s):
 
 
 def vm_text(env, name, sdir, cleanup):
-    sb = sandbox(env, sdir); cleanup.append(sb)
+    sb = sandbox(env, sdir, name); cleanup.append(sb)
     with tempfile.TemporaryFile() as o, SLOTS:
         p = subprocess.Popen([env.ymm, name], cwd=sb, stdin=subprocess.DEVNULL, stdout=o, stderr=subprocess.STDOUT, start_new_session=True)
         rc = wait_capped(p, TIMEOUT, o)
@@ -520,7 +563,7 @@ def check_expected(env, path, is_module):
         if bin_ is None:
             rec["class"], rec["reason"], rec["detail"] = "cpp_error", generalize(cerr), cerr
             return rec
-        sb3 = sandbox(env, sdir); cleanup.append(sb3)
+        sb3 = sandbox(env, sdir, name); cleanup.append(sb3)
         nrc, nout, nerr = run([bin_], sb3)
         if nrc == CAPPED:
             rec["class"], rec["reason"] = "runtime_diff", "native endless output"
@@ -575,7 +618,7 @@ def check_one(env, path, is_module):
     sdir = os.path.dirname(os.path.abspath(path))
     cleanup = []
     try:
-        sb = sandbox(env, sdir); cleanup.append(sb)
+        sb = sandbox(env, sdir, name); cleanup.append(sb)
         t0 = time.time()
         vrc, vout, verr = run([env.ymm, name], sb)
         rec["vm_seconds"] = round(time.time() - t0, 2)
@@ -609,7 +652,7 @@ def check_one(env, path, is_module):
             rec["class"], rec["reason"], rec["detail"] = "cpp_error", generalize(cerr), cerr
             rec["timed_out"] = cerr == "compiler timeout"
             return rec
-        sb3 = sandbox(env, sdir); cleanup.append(sb3)
+        sb3 = sandbox(env, sdir, name); cleanup.append(sb3)
         nrc, nout, nerr = run([bin_], sb3)
         if nrc == CAPPED:
             rec["class"], rec["reason"] = "runtime_diff", "native endless output (VM finished in %ss)" % rec["vm_seconds"]
@@ -638,7 +681,7 @@ def check_one(env, path, is_module):
             rec["class"] = "pass"
             return rec
         # a program whose own output changes between two VM runs (time, random) is not comparable
-        sb4 = sandbox(env, sdir); cleanup.append(sb4)
+        sb4 = sandbox(env, sdir, name); cleanup.append(sb4)
         vrc2, vout2, _ = run([env.ymm, name], sb4)
         if vrc2 is None or norm_out(vout2) != vout or vrc2 != vrc:
             return skip(rec, "VM output not deterministic")

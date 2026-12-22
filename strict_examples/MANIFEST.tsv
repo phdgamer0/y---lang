@@ -3930,7 +3930,7 @@ book/ch16/try2.ymm	strict	yes
 book/ch16/trycatch.ymm	strict	yes	
 book/ch16/typed.ymm	strict	yes	
 book/ch16/while.ymm	strict	yes	
-book/ch17/aggregate_order.ymm	strict	no	error attribute .errors at 11:23
+book/ch17/aggregate_order.ymm	strict	yes	
 book/ch17/atomic_ops.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Atomic[int8].compare_exchange() takes (int, int8) on a Atomic[int8] (the original catches an error and prints it)
 book/ch17/cancel_basic.ymm	strict	yes	
 book/ch17/cancel_scope_error.ymm	strict	yes	
@@ -3943,12 +3943,12 @@ book/ch17/channel_pipeline.ymm	strict	yes
 book/ch17/channel_timeout.ymm	strict	yes	
 book/ch17/cleanup_grace.ymm	strict	yes	
 book/ch17/copy_hook.ymm	strict	no	__copy__ outside the matched shapes: a lambda in a file with __copy__ at 11:13
-book/ch17/deadlock_join.ymm	strict	no	variable type Channel[Task[any]] at 2:4
+book/ch17/deadlock_join.ymm	strict	yes	
 book/ch17/deadlock_lock.ymm	strict	yes	
 book/ch17/deadlock_quiet.ymm	strict	yes	
 book/ch17/filestream_local.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
 book/ch17/join_twice.ymm	strict	yes	
-book/ch17/lambda_transfer.ymm	strict	no	spawn of a function value held in a variable (only `spawn name(args)` of a named function is native) at 7:11
+book/ch17/lambda_transfer.ymm	strict	yes	
 book/ch17/lost_update.ymm	strict	yes	
 book/ch17/lost_update_fixed.ymm	strict	yes	
 book/ch17/many_tasks.ymm	strict	yes	
@@ -3966,7 +3966,7 @@ book/ch17/spawn_block.ymm	strict	yes
 book/ch17/spawn_call.ymm	strict	yes	
 book/ch17/strict_conc.ymm	strict	yes	
 book/ch17/task_error.ymm	strict	yes	
-book/ch17/task_failed_error.ymm	strict	no	variable type Task[<error>] at 9:4
+book/ch17/task_failed_error.ymm	strict	yes	
 book/ch17/task_methods.ymm	strict	yes	
 book/ch17/task_recursion.ymm	strict	yes	
 book/ch17/transfer_ref.ymm	dynamic-by-purpose	no	the program gives a task a reference that cannot cross (TransferError): cannot capture 'items' by reference into a task: it is a list[int]; only a Mutex, Atomic, Channel, T (the original catches an er
