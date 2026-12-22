@@ -115,8 +115,13 @@ void tls_destroy(int key, void *p);
 
 namespace {
 
+#if defined(__APPLE__) && defined(__aarch64__) // 16 KB pages: mprotect rounds a 4 KB guard up to 16 KB (and refuses an unaligned slot), and the macOS unwinder needs more room than glibc's
+constexpr size_t kGuard = 16384;
+constexpr size_t kHeadroom = 65536;
+#else
 constexpr size_t kGuard = 4096;     // lowest page of every slot: PROT_NONE when the slot is guarded
 constexpr size_t kHeadroom = 16384; // software limit sits this far above the guard: raising an exception on a nearly full stack needs ~12 KB (the unwinder), glibc lazy binding ~4 KB; the slot is that much larger, the usable stack stays as set
+#endif
 constexpr size_t kChunkSlots = 256;
 
 } // namespace
@@ -425,7 +430,7 @@ void install_handler() {
 void pool_init() {
 	if (!PC.started) {
 		PC.started = true;
-		PC.slot_bytes = PC.stack + kGuard + kHeadroom;
+		PC.slot_bytes = (PC.stack + kGuard + kHeadroom + kGuard - 1) / kGuard * kGuard; // a multiple of the guard size: every slot starts on a page boundary
 		install_handler();
 	}
 }
