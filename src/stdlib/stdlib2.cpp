@@ -294,28 +294,29 @@ string ProcessWhich(const string &name) {
 	if (!pe) return "";
 #ifdef _WIN32
 	const char sepc = ';';
-	vector<string> exts = {"", ".exe", ".cmd", ".bat", ".com"};
+	// a bare name finds the program, not an extension-less file of the same name (MSYS2 and Git put scripts like `cmd` on PATH: CreateProcess fails with error 193)
+	vector<string> exts = name.find('.') != string::npos ? vector<string>{"", ".exe", ".cmd", ".bat", ".com"} : vector<string>{".exe", ".cmd", ".bat", ".com", ""};
 #else
 	const char sepc = ':';
 	vector<string> exts = {""};
 #endif
 	string path = pe;
-	size_t at = 0;
-	while (at <= path.size()) {
-		size_t e = path.find(sepc, at);
-		string dir = path.substr(at, e == string::npos ? string::npos : e - at);
-		if (dir.empty()) dir = ".";
-		for (auto &x : exts) {
+	for (auto &x : exts) { // one pass over PATH per extension: `cmd.exe` in System32 beats an extension-less `cmd` script in an earlier directory
+		size_t at = 0;
+		while (at <= path.size()) {
+			size_t e = path.find(sepc, at);
+			string dir = path.substr(at, e == string::npos ? string::npos : e - at);
+			if (dir.empty()) dir = ".";
 			fs::path p = fs::path(dir) / (name + x);
 			if (fs::is_regular_file(p, ec)) {
 #ifndef _WIN32
-				if (access(p.string().c_str(), X_OK) != 0) continue;
+				if (access(p.string().c_str(), X_OK) != 0) { if (e == string::npos) break; at = e + 1; continue; }
 #endif
 				return p.string();
 			}
+			if (e == string::npos) break;
+			at = e + 1;
 		}
-		if (e == string::npos) break;
-		at = e + 1;
 	}
 	return "";
 }
@@ -720,7 +721,7 @@ void Interpreter::registerStdlib2Modules() {
 			CloseHandle(inR); CloseHandle(outW); CloseHandle(errW);
 			if (!ok) {
 				CloseHandle(inW); CloseHandle(outR); CloseHandle(errR);
-				fail("IOError", "Process.spawn: cannot start '" + argv[0] + "' (error " + std::to_string((unsigned long)GetLastError()) + ")", l, c);
+				fail("IOError", "Process.spawn: cannot start '" + argv[0] + "' (" + exe + ", error " + std::to_string((unsigned long)GetLastError()) + ")", l, c);
 			}
 			CloseHandle(pi.hThread);
 			Child ch;
