@@ -3233,3 +3233,32 @@ Not run to the end: `scripts/checks_for_change.sh 566a5e7d` (its serial `strict_
 
 ### Book places
 Chapter on strict native builds / the limits list: functions returning dicts, results in `try` / `finally`, `and` / `or` on collections, set methods with a function, `xs[a:b] = ys`, `set()` / `dict()` printing are native now; the "VM folds a call with constant arguments" explanation for dict results is gone (it was stale since the compiler stopped folding dict results). Chapter 12 / 13 imports: a dynamic module imported by a strict file runs on the VM only. Wordle example: it runs natively.
+
+## Native integration N8 (D204): built-in methods without the VM bridge
+
+Problem: in strict native builds most methods of the built-in types still ran in the VM (`ys::mcall`: receiver to `ys::V`, the VM's method under the bridge lock, result back). 3 million rounds of concatenation + split cost 4.9 s natively against 8.0 s on the VM, and four tasks of string work got slower with more workers (1 / 2 / 4 workers: 15.9 / 27.4 / 31.3 s).
+
+Done (commits on `native/n8`, from `native/n5` e49f3203): `include/ylang/strict_rt_methods.hpp`, `src/strict_rt_methods.cpp`, `src/transpiler/strict_emit_methods.cpp` (hooks in `strict_emit_calls.cpp`; the header is included only by programs that use it, so other programs emit the same C++ as before). Inventory before / after, the method tables and the measurements are in `docs/native-gap.md` ("Native integration N8"). In short:
+* str: split lines words chars find rfind index count startswith endswith contains the is* tests partition upper lower capitalize casefold title swapcase strip/trim families ljust rjust center pad_left pad_right zfill repeat replace* remove_prefix/suffix, `join` of `list[str]` / `list[int]`, all twins: plain C++.
+* `list[int]`, `list[float]`, `list[str]`: first last sorted reversed index count min max sum average insert remove pop(i) extend reverse unique sort, and map select reject find fold sort_by with the lambda called directly (the VM walks a snapshot, so does the native code).
+* `dict[int | str, int | float | str]`: has_key has_value is_empty update merge pop get_or_insert find_key copy. `set[int | str]`: min max sum select reject find any all All_Of Any_Of None_Of One_Of. Built-in `sum(list[int])`, `max` / `min` of one list.
+* The algorithms are the VM's: `include/ylang/pystring.h` is shared (new `upper_inplace` / `lower_inplace` used by the VM's `upper` / `lower` too); the rest mirrors `src/methods.cpp` and `src/methods_ext*.cpp`. Every error (type, text, line, column) is raised by the VM's own method on the same value (`vm_raise`, `lraise`, `draise`, `sraise`): only the success path is native, so error output cannot differ.
+* `YMM_NO_METHODS=1` makes the emitter write the old bridge code (A/B switch for benchmarks and fuzzing).
+
+Measured (non-LTO Release build, `tests/bench_native/n8_run.sh`): string rounds 4.91 s -> 0.58 s; str methods 5.67 s -> 0.71 s; list methods 25.2 s -> 0.28 s; four string tasks 1 / 2 / 4 workers 15.85 / 27.43 / 31.34 s -> 1.36 / 0.73 / 0.41 s (now scales 1.9x and 3.3x). Corpus (3 778 strict programs): programs with a bridged method 426 -> 178.
+
+Tests: `tests/strict/native/n8_*` (8 programs, expected = VM output), `scripts/n8_fuzz.py` + `n8_fuzz_more.py` (VM against native; str 52 programs, list 72, dict 8, set 8 at the end, all equal).
+
+Found: the VM's `sum()` of an empty `list[float]` is the int `0` (the checker says float): `println(fs.sum())` prints `0` on the VM and `0.0` natively (before and after N8). Left as it is, owner to rule.
+
+Codes added: none (E0076, S0072, W0049 stay the last).
+
+### Decided, owner to review
+1. Native only for the argument shapes the runtime mirrors (a literal `true` / `false` for `modify_original`, a plain int / str / float element type, no bigint); every other shape keeps the bridge.
+2. Error paths and huge sizes (width or count beyond 500 000 000, `repeat` with a negative count, `replace` of the empty string) call the VM's own method, so the message is the VM's.
+3. Evaluation order: a call whose operands are not all variables or literals is written as a statement expression that evaluates receiver and arguments left to right, as the VM does.
+4. `sum(list[float])` (method and function) stays bridged (see "Found"); `sorted()`, `reversed()`, `enumerate`, `zip`, `int(str)`, `float(str)`, `round`, `__format__`, Math are not changed.
+5. Not LTO: the speed numbers come from a non-LTO build (time).
+
+### Book places
+Strings chapter (methods change the receiver; they are plain native code now), lists chapter (list methods and callbacks work on a snapshot), dicts / sets chapters, the concurrency chapter (string work in tasks scales with workers), the native build / limits chapter (what still takes the VM bridge).
