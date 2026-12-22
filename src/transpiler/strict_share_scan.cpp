@@ -137,6 +137,7 @@ void collectHandouts(const std::vector<Stmt *> &prog) {
 struct Scan {
 	std::function<void(const std::string &, Expr *)> hit;
 	bool inMethod = false;
+	FuncStmt *curFn = nullptr;
 	std::string cls;
 	void store(Expr *e, const char *where) {
 		if (sharedValue(e)) hit(where, e);
@@ -159,7 +160,8 @@ struct Scan {
 			auto *m = static_cast<MethodCallExpr *>(e);
 			if (stores(m->method) && m->object && isCont(m->object->sty))
 				for (auto *a : m->args) store(a, "a list, dict or set that a field holds or a method hands out is put into a collection by a method call (the VM shares it)");
-			for (auto *a : m->args) copySite(a);
+			if (m->res && m->res->kind == Resolved::Method)
+				for (auto *a : m->args) copySite(a);
 			if (m->object && m->object->type == ExprType::INDEX && ((isMutator(m->method) && isCont(m->object->sty)) || (m->object->sty && m->object->sty->k == TK::Class))) hit("elem", e);
 			break;
 		}
@@ -182,7 +184,8 @@ struct Scan {
 			break;
 		}
 		case ExprType::CALL: {
-			for (auto *a : static_cast<CallExpr *>(e)->args) copySite(a);
+			if (e->res && e->res->kind == Resolved::UserFunction) // a built-in does not copy its argument
+				for (auto *a : static_cast<CallExpr *>(e)->args) copySite(a);
 			break;
 		}
 		default: break;
@@ -249,6 +252,9 @@ void Scan::stmt(Stmt *s) {
 	case StmtType::RETURN: {
 		auto *r = static_cast<ReturnStmt *>(s);
 		copySite(r->value);
+		if (curFn && r->value && r->value->type == ExprType::VAR && isCont(r->value->sty))
+			for (auto &pr : curFn->params)
+				if (pr.isConst && pr.name == static_cast<VarExpr *>(r->value)->name) hit("a function returns its const list, dict or set parameter (the VM returns a copy, the old backend the argument itself)", r->value);
 		E(r->value);
 		break;
 	}
@@ -285,7 +291,7 @@ void Scan::stmt(Stmt *s) {
 		scanBody(w->defaultBody);
 		break;
 	}
-	case StmtType::FUNC: scanBody(static_cast<FuncStmt *>(s)->body); break;
+	case StmtType::FUNC: { FuncStmt *was = curFn; curFn = static_cast<FuncStmt *>(s); scanBody(curFn->body); curFn = was; break; }
 	case StmtType::CLASS: {
 		auto *c = static_cast<ClassStmt *>(s);
 		bool was = inMethod;
