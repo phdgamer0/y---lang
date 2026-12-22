@@ -357,7 +357,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					if (sh) { fi.cellTwin = true; more = true; }
 				}
 				for (CInfo *ci : classOrder) {
-					if (!ci->decl || ci->decl->genericOrigin.empty() || ci->fam) continue;
+					if (!ci->decl || ci->fam) continue;
 					for (FuncStmt *f : ci->methods) {
 						FnInfo &fi = fns[f];
 						if (!twinable(f, fi)) continue;
@@ -368,7 +368,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				}
 			}
 			for (CInfo *ci : classOrder) {
-				if (!ci->decl || ci->decl->genericOrigin.empty() || ci->fam) continue;
+				if (!ci->decl || ci->fam) continue;
 				for (FuncStmt *f : ci->methods) {
 					FnInfo &fi = fns[f];
 					if (!twinable(f, fi)) continue;

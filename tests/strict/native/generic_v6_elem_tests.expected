@@ -1,0 +1,7 @@
+ints 6 dict 2 pair x other other other
+true false false true
+true false true false
+bools ints 3 none
+ints 6 dict 2 other other other other
+Program finished successfully in X seconds with code 0
+rc=0

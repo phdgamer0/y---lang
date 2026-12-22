@@ -1,0 +1,47 @@
+#mode=strict
+~ generics 6: the method cell / ref twins of 5.1 for methods of plain (non-generic) classes: the result of a method that the VM shares is shared natively too
+define class Rows: {
+   #public:
+      define function __construct__() -> object: {
+         let self.rows: list[list[int]] = [[1, 2], [3]]
+         let self.words: list[str] = ["ab", "cd"]
+         let self.keep: list[int] = [9]
+      }
+      define function row(const i: int) -> list[int]: { return self.rows[i] }
+      define function word(const i: int) -> str: { return self.words[i] }
+      define function kept() -> list[int]: { return self.keep }
+   #protected:
+   #private:
+}
+define class Child: inherits Rows: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let r := Rows()
+   r.row(0).append(5)
+   println(r.rows)
+   let ys: list[list[int]] = [r.row(1), [0]]
+   ys[0].append(8)
+   println(r.rows, ys)
+   let d: dict[str, list[int]] = {"k": r.row(0)}
+   d["k"].append(6)
+   println(r.rows, d)
+   r.row(1)[0] = 30
+   println(r.rows)
+   r.word(0).upper()
+   println(r.words)
+   r.kept().append(10)
+   r.kept()[0] = 1
+   println(r.keep)
+   let c := Child()
+   c.row(0).append(7)
+   let zs: list[list[int]] = [c.row(0)]
+   zs[0].append(2)
+   println(c.rows)
+   let const flag := true
+   (r.row(0) if flag else r.row(1)).append(77)
+   println(r.rows)
+}

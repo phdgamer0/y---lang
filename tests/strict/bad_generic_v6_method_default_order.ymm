@@ -1,0 +1,9 @@
+#mode=strict
+~ generics 6: once a type parameter of a method has a default, the later ones need one too
+define class Box[T]: {
+   #public:
+      define function __construct__(const v: T) -> object: { let self.v: T = v }
+      define function bad_order[A = int, B]() -> list[B]: { let r: list[B] = [] return r }
+   #protected:
+   #private:
+}

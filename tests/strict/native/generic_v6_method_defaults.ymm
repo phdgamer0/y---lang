@@ -1,0 +1,25 @@
+#mode=strict
+~ generics 6: default type arguments on a generic method: `define function map[U = str](...)` inside a class
+define class Box[T]: {
+   #public:
+      define function __construct__(const v: T) -> object: { let self.v: T = v }
+      define function map[U = str](const f: function[(T) -> U]) -> list[U]: { return [f(self.v)] }
+      define function blank[K, V = int](const k: K) -> list[V]: { let d: list[V] = [] return d }
+      define function same[U = T](const f: function[(T) -> U]) -> U: { return f(self.v) }
+   #protected:
+   #private:
+}
+define function to_str(const x: int) -> str: { return string(x) }
+define function half(const x: int) -> float: { return x / 2 }
+define function twice(const x: int) -> int: { return x * 2 }
+define function main() -> None: {
+   let b := Box[int](5)
+   println(b.map(to_str), b.map[float](half), b.map[str](to_str))
+   let t: list[int] = b.blank("a")
+   t.append(1)
+   println(t, b.blank[int, float](1), b.blank[str]("k"))
+   let u := b.blank("q")
+   u.append(3)
+   println(u)
+   println(b.same(twice), b.same[float](half), b.same[int](twice))
+}

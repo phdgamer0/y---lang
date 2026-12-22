@@ -2156,7 +2156,25 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		dictStr = true;
 	}
 	if (m->object->type == ExprType::GET && recv.k == K::S && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
-	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')))
+	// generics 6: a string a user function or method returns by value is a copy on the VM too (a string field, a local, a parameter, a fresh value): an in-place method edits the copy and
+	// nothing else. Only a string element of a list (a cell twin, handled above) or a variable held in a list is the very object.
+	auto copiedStr = [&](Expr *call) {
+		if (recv.k != K::S || gConstSrc.count(call) || !call->res || !call->res->decl || (call->res->kind != Resolved::Method && call->res->kind != Resolved::UserFunction)) return false;
+		auto it = fns.find(call->res->decl);
+		if (it == fns.end() || !it->second.f) return false;
+		FnInfo &fi = it->second;
+		if (fi.ret != K::S || fi.cellTwin || fi.refTwin || fi.isVirtual || fi.wide || fi.retRef || fi.retGlob || fi.retFld || fi.retFldElem || fi.retElem >= 0 || fi.f->returnsRef) return false;
+		bool shared = false;
+		visitStmts(fi.f->body, [&](Stmt *st) {
+			if (st->type != StmtType::RETURN) return;
+			Expr *rv = static_cast<ReturnStmt *>(st)->value;
+			if (twinShared(rv)) shared = true;
+			if (rv && rv->type == ExprType::VAR) // a parameter handed back: a const one stays a const view on the VM (a write raises ConstError)
+				for (auto &p : fi.f->params) if (p.name == static_cast<VarExpr *>(rv)->name) shared = true;
+		}, [](Expr *) {});
+		return !shared;
+	};
+	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')) && !copiedStr(m->object))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
 	bool lvalue = isPlace(m->object) || dictStr;
 	bool disc = m == discardExpr;

@@ -59,6 +59,13 @@ std::shared_ptr<TypeSpec> specOf(TypeP t) {
 		if (!varHas(t).empty()) { // `[T: has __plus__]`
 			auto b = std::make_shared<TypeSpec>();
 			b->has = varHas(t);
+			for (auto &hm : varHasMethods(t)) { // generics 6
+				TypeSpec::HasMethod m;
+				m.name = hm.first;
+				for (TypeP a : hm.second->args) m.params.push_back(specOf(a));
+				m.ret = specOf(hm.second->ret);
+				b->hasMethods.push_back(m);
+			}
 			s->tbound = b;
 		} else if (!t->args.empty()) { // a constrained parameter keeps its constraint
 			auto b = std::make_shared<TypeSpec>();
@@ -718,6 +725,12 @@ static const HasOp *findHasOp(const std::string &n) {
 	return nullptr;
 }
 bool hasOpKnown(const std::string &n) { return findHasOp(n) != nullptr; }
+static std::vector<std::string> varHasOps(TypeP v) { // the operator names only (generics 6: a method with a signature is no operator)
+	std::vector<std::string> r;
+	for (auto &n : varHas(v))
+		if (findHasOp(n)) r.push_back(n);
+	return r;
+}
 bool StrictTc::hasMissing(TypeP targ, const std::vector<std::string> &has, std::string &missing) {
 	for (auto &n : has) {
 		const HasOp *o = findHasOp(n);
@@ -745,7 +758,7 @@ bool StrictTc::hasMissing(TypeP targ, const std::vector<std::string> &has, std::
 }
 // `a + b` where both are the same type parameter with `has __plus__`: a T (arithmetic) or a bool (comparison). Null: not such a pair.
 TypeP StrictTc::hasOperation(TokenType op, TypeP L, TypeP R, BinExpr *at, bool report) {
-	if (L->k != TK::Var || varHas(L).empty()) return nullptr;
+	if (L->k != TK::Var || varHasOps(L).empty()) return nullptr;
 	if (R->k != TK::Var || R != L) {
 		if (report && R->k != TK::Invalid)
 			err("generic-operation", std::string("'") + opText(op) + "' on " + L->str() + " and " + R->str() + ": a type parameter with `has` supports its operators between two values of that type parameter only", at ? at->line : 0, at ? at->col : 0, "", L->str())
@@ -767,6 +780,53 @@ TypeP StrictTc::hasOperation(TokenType op, TypeP L, TypeP R, BinExpr *at, bool r
 	return tInvalid();
 }
 
+// generics 6: does a value of type `targ` have the method `name` with this signature? A synthetic call `r.name(a0, a1, ...)` is checked quietly (a user class, a built-in
+// type and a type parameter that declares the method all go through the checker's own rules); the result must fit the required one (a required `None` accepts any
+// result: the body discards it, and the built-in mutating methods return their receiver)
+bool StrictTc::methodFits(TypeP targ, const std::string &name, TypeP sig, std::string &detail) {
+	if (targ->k == TK::Invalid) return true;
+	if (targ->k == TK::Var) { // a type parameter of another generic: it must declare the method itself (same signature)
+		std::map<std::string, TypeP> self{{targ->name, targ}};
+		for (auto &hm : varHasMethods(targ))
+			if (hm.first == name) {
+				bool same = hm.second->args.size() == sig->args.size();
+				for (size_t i = 0; same && i < sig->args.size(); i++) same = gen::subst(hm.second->args[i], self) == gen::subst(sig->args[i], self);
+				if (same && (sig->ret->k == TK::None || gen::subst(hm.second->ret, self) == gen::subst(sig->ret, self))) return true;
+				detail = "its constraint declares `" + name + "` with another signature";
+				return false;
+			}
+		return false;
+	}
+	push();
+	VarInfo rv;
+	rv.type = targ;
+	declare("__has_r", rv);
+	std::vector<Expr *> args;
+	for (size_t i = 0; i < sig->args.size(); i++) {
+		VarInfo av;
+		av.type = sig->args[i];
+		declare("__has_a" + std::to_string(i), av);
+		args.push_back(new VarExpr("__has_a" + std::to_string(i)));
+	}
+	auto *call = new MethodCallExpr(new VarExpr("__has_r"), name, args); // not freed: the checker keeps pointers to the nodes it visits (gMutCalls)
+	int before = quietErrs;
+	FnCtx saved = fn;
+	quiet++;
+	TypeP r = expr(call);
+	quiet--;
+	fn = saved;
+	pop();
+	if (quietErrs != before || r->k == TK::Invalid) {
+		if (targ->k == TK::Class)
+			if (auto *ms = findMethods(targ->name, name))
+				if (!ms->empty()) detail = (*ms)[0]->access != AccessLevel::PUBLIC ? "'" + name + "' is " + ((*ms)[0]->access == AccessLevel::PRIVATE ? "private" : "protected") + " in '" + targ->str() + "'" : "the method of '" + targ->str() + "' is " + describeFn(*(*ms)[0]);
+		return false;
+	}
+	if (sig->ret->k == TK::None || strictAssignable(r, sig->ret)) return true;
+	detail = "the result is " + r->str() + ", not " + sig->ret->str();
+	return false;
+}
+
 bool StrictTc::checkBounds(const GenericDecl &g, const std::vector<TypeP> &targs, int line, int col) {
 	return checkBoundsOf(g.name, g.tparams, g.bounds, targs, line, col);
 }
@@ -777,7 +837,39 @@ bool StrictTc::checkBoundsOf(const std::string &gname, const std::vector<std::st
 		if (!bounds[i]->has.empty()) { // generics 4: `[T: has __plus__ and __less__]`, checked at every instantiation
 			std::string missing, list;
 			for (auto &n : bounds[i]->has) list += (list.empty() ? "" : " and ") + n;
-			if (hasMissing(targs[i], bounds[i]->has, missing)) {
+			std::map<std::string, TypeP> sub;
+			for (size_t j = 0; j < tparams.size() && j < targs.size(); j++) sub[tparams[j]] = targs[j];
+			struct MReq { std::string name, shown; TypeP sig; };
+			std::vector<MReq> reqs;
+			for (auto &m : bounds[i]->hasMethods) { // generics 6: `has size() -> int`
+				std::vector<TypeP> ps;
+				for (auto &p : m.params) ps.push_back(resolveSpec(p.get(), ValueType::NOTYPE, false, line, col, "a parameter of `" + m.name + "`"));
+				TypeP rt = resolveSpec(m.ret.get(), ValueType::NOTYPE, false, line, col, "the result of `" + m.name + "`");
+				std::string shown = m.name + "(";
+				for (size_t j = 0; j < ps.size(); j++) shown += (j ? ", " : "") + ps[j]->str();
+				shown += ") -> " + rt->str();
+				for (auto &p : ps) p = gen::subst(p, sub);
+				reqs.push_back({m.name, shown, tFunc(ps, gen::subst(rt, sub))});
+			}
+			list.clear();
+			for (auto &n : bounds[i]->has) {
+				std::string t = n;
+				for (auto &r : reqs)
+					if (r.name == n) t = r.shown;
+				list += (list.empty() ? "" : " and ") + t;
+			}
+			for (auto &r : reqs) {
+				std::string detail;
+				if (!methodFits(targs[i], r.name, r.sig, detail)) {
+					err("generic-bound", "the type argument " + targs[i]->str() + " for " + tparams[i] + " of '" + gname + "' has no method `" + r.shown + "`" + (detail.empty() ? "" : ": " + detail), line, col, gname, "breaks the constraint " + tparams[i] + ": has " + list)
+						.helps.push_back("`" + tparams[i] + ": has " + list + "` needs `x." + r.name + "(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature");
+					ok = false;
+				}
+			}
+			std::vector<std::string> opsOnly;
+			for (auto &n : bounds[i]->has)
+				if (!isHasMethod(*bounds[i], n)) opsOnly.push_back(n);
+			if (hasMissing(targs[i], opsOnly, missing)) {
 				bool known = findHasOp(missing) != nullptr;
 				err("generic-bound", known ? "the type argument " + targs[i]->str() + " for " + tparams[i] + " of '" + gname + "' has no `" + missing + "`: `" + tparams[i] + ": has " + list + "` needs `" + std::string(findHasOp(missing)->unary ? "-a" : "a op b") + "` to work on two values of that type" : "'" + missing + "' in the constraint of " + tparams[i] + " is not an operator method", line, col, gname, known ? "breaks the constraint " + tparams[i] + ": has " + list : "unknown operator method")
 					.helps.push_back(known ? "use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `" + missing + "`)" : "the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__");
@@ -1069,6 +1161,15 @@ TypeP StrictTc::genericOverloadCall(CallExpr *c, const std::vector<const Generic
 // A call of a generic method: `s.map[str](f)` or `s.map(f)`. `cands` are the methods of that name; one of them has type parameters of its own.
 // Without `mono` the call is checked against the signature with the type parameters replaced; with `mono` it calls (and is rewritten to) the
 // method instance `map_str`, an ordinary method added to the class between two passes.
+// generics 6: the type parameters of a method as a declaration, for the defaults (`define function map[U = str](...)`)
+static GenericDecl methodDecl(const std::string &name, const FuncStmt *d) {
+	GenericDecl g;
+	g.name = g.userName = name;
+	g.tparams = d->typeParams;
+	g.bounds = d->typeBounds;
+	g.defaults = d->typeDefaults;
+	return g;
+}
 TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, const std::vector<std::shared_ptr<FuncInfo>> &cands, TypeP expected, const std::string &shown, int kind) {
 	auto evalArgs = [&]() {
 		for (auto *a : m->args)
@@ -1093,14 +1194,16 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 				if (m->typeArgs.empty()) fits.push_back(cand);
 				continue;
 			}
-			if (!m->typeArgs.empty() && m->typeArgs.size() != cd->typeParams.size()) continue;
+			GenericDecl cg = methodDecl(m->method, cd);
+			if (!m->typeArgs.empty() && (m->typeArgs.size() < cg.minArgs() || m->typeArgs.size() > cd->typeParams.size())) continue;
 			std::vector<TypeP> ta;
 			quiet++;
 			bool ok = true;
 			if (!m->typeArgs.empty()) {
 				for (auto &x : m->typeArgs) ta.push_back(resolveSpec(x.get(), ValueType::NOTYPE, false, m->line, m->col, "a type argument of '" + m->method + "'"));
+				ok = completeTypeArgs(cg, ta, m->line, m->col);
 			} else
-				ok = inferGeneric(m->method, cd->typeParams, *cand, m->args, expected, m->line, m->col, ta, false);
+				ok = inferGeneric(m->method, cd->typeParams, *cand, m->args, expected, m->line, m->col, ta, false, &cg);
 			for (TypeP t : ta) ok = ok && t->k != TK::Invalid;
 			ok = ok && checkBoundsOf(m->method, cd->typeParams, cd->typeBounds, ta, m->line, m->col);
 			quiet--;
@@ -1141,15 +1244,17 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 		return r;
 	}
 	const FuncStmt *d = gf->decl;
+	GenericDecl gd = methodDecl(m->method, d);
 	std::vector<TypeP> targs;
 	if (!m->typeArgs.empty()) {
-		if (m->typeArgs.size() != d->typeParams.size()) {
+		if (m->typeArgs.size() < gd.minArgs() || m->typeArgs.size() > d->typeParams.size()) {
 			evalArgs();
-			err("generic-arity", "the method '" + m->method + "' takes " + std::to_string(d->typeParams.size()) + " type argument(s), got " + std::to_string(m->typeArgs.size()), m->line, m->col, m->method, "wrong number of type arguments");
+			err("generic-arity", "the method '" + m->method + "' takes " + argCountText(gd) + " type argument(s), got " + std::to_string(m->typeArgs.size()), m->line, m->col, m->method, "wrong number of type arguments");
 			return tInvalid();
 		}
 		for (auto &ta : m->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, m->line, m->col, "a type argument of '" + m->method + "'"));
-	} else if (!inferGeneric(m->method, d->typeParams, *gf, m->args, expected, m->line, m->col, targs, true)) {
+		if (!completeTypeArgs(gd, targs, m->line, m->col)) { evalArgs(); return tInvalid(); }
+	} else if (!inferGeneric(m->method, d->typeParams, *gf, m->args, expected, m->line, m->col, targs, true, &gd)) {
 		evalArgs();
 		return tInvalid();
 	}
@@ -1190,6 +1295,7 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 // same test is decided by the concrete types (T = str: `x is int` is false, the branch is dead code and is neither checked nor emitted).
 TypeP StrictTc::genericTestType(const TestInfo &ti) {
 	if (!ti.cls.empty()) return tClass(ti.cls);
+	if (ti.tested) return tInvalid(); // `x is list[int]` on a T value: not checked while T is opaque, every instance that reaches it checks it (as `x is list`)
 	TypeP found = nullptr;
 	for (TypeP c : {tNone(), tBool(), tInt(), tFloat(), tStr()})
 		if (ti.pick(c)) {
@@ -1223,6 +1329,12 @@ int StrictTc::decideTest(Expr *c) {
 	TestInfo ti;
 	if (!parseTest(c, ti) || !ti.src || !ti.src->sty) return -1;
 	TypeP t = ti.src->sty;
+	if (ti.tested) { // `x is list[int]`: the elements decide, at run time (an empty collection fails): only a value of another kind is decided (false)
+		if (t->k == TK::Invalid || t->k == TK::Var || t->k == TK::Any || t->k == TK::Json) return -1;
+		bool can = false;
+		for (TypeP a : t->k == TK::Union ? t->args : std::vector<TypeP>{t}) can = can || ti.pick(a);
+		return can ? -1 : (ti.neg ? 1 : 0);
+	}
 	int r = -1;
 	switch (t->k) {
 	case TK::Invalid: case TK::Var: case TK::Any: case TK::Json: return -1;

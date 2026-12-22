@@ -1,0 +1,64 @@
+error[S0017 type-mismatch]: cannot return from 'wrong_use[T]': found int, expected str
+  --> bad_generic_v6_methods.Y:26:79
+   |
+26 | define function wrong_use[T: has size() -> int](const x: T) -> str: { return x.size() }
+   |                                                                               ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0019 bad-call]: the method 'size' of T takes 0 argument(s) (the constraint says so), got 1
+  --> bad_generic_v6_methods.Y:27:81
+   |
+27 | define function wrong_args[T: has size() -> int](const x: T) -> int: { return x.size(1) }
+   |                                                                                 ^^^^ wrong number of arguments
+
+error[S0043 generic-operation]: the method 'length' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
+  --> bad_generic_v6_methods.Y:28:75
+   |
+28 | define function other[T: has size() -> int](const x: T) -> int: { return x.length() }
+   |                                                                           ^ T
+   = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
+
+error[S0047 generic-bound]: the type argument T for T of 'total' has no method `size() -> int`
+  --> bad_generic_v6_methods.Y:35:74
+   |
+35 | define function chain[T: has name() -> str](const x: T) -> int: { return total([x]) }
+   |                                                                          ^^^^^ breaks the constraint T: has size() -> int
+   = help: `T: has size() -> int` needs `x.size(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument int for T of 'Meter' has no method `size() -> int`
+  --> bad_generic_v6_methods.Y:37:14
+   |
+37 |    let _m := Meter[int]()
+   |              ^^^^^ breaks the constraint T: has size() -> int
+   = help: `T: has size() -> int` needs `x.size(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument int for T of 'total' has no method `size() -> int`
+  --> bad_generic_v6_methods.Y:38:12
+   |
+38 |    println(total([1, 2]))
+   |            ^^^^^ breaks the constraint T: has size() -> int
+   = help: `T: has size() -> int` needs `x.size(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument Hidden for T of 'total' has no method `size() -> int`: 'size' is private in 'Hidden'
+  --> bad_generic_v6_methods.Y:39:12
+   |
+39 |    println(total([Hidden()]))
+   |            ^^^^^ breaks the constraint T: has size() -> int
+   = help: `T: has size() -> int` needs `x.size(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument Bag for T of 'counted' has no method `count(int) -> int`: the method of 'Bag' is count(k: str) -> int
+  --> bad_generic_v6_methods.Y:40:12
+   |
+40 |    println(counted(Bag(1)))
+   |            ^^^^^^^ breaks the constraint T: has count(int) -> int
+   = help: `T: has count(int) -> int` needs `x.count(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument Bag for T of 'named' has no method `name() -> int`: the result is str, not int
+  --> bad_generic_v6_methods.Y:41:12
+   |
+41 |    println(named(Bag(1)))
+   |            ^^^^^ breaks the constraint T: has name() -> int
+   = help: `T: has name() -> int` needs `x.name(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error: could not compile bad_generic_v6_methods.Y (9 errors)
+rc=1

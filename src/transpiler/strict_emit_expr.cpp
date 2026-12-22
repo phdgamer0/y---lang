@@ -1472,6 +1472,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (b->op == TokenType::IS || b->op == TokenType::IS_NOT) {
 			bool neg = b->op == TokenType::IS_NOT;
 			Expr *r = b->right;
+			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->isSpec) return elemTest(b); // generics 6: `x is list[int]`
 			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json)) return tagTest(st, b->line, b->col); }
 			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && isClassUnion(b->left->sty)) {
 				std::string cn = static_cast<VarExpr *>(r)->name;

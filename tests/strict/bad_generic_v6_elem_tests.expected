@@ -1,0 +1,30 @@
+error[S0045 generic-narrow]: a type test with the type list[function[(int) -> int]]: the type function[(int) -> int] cannot be checked at run time
+  --> bad_generic_v6_elem_tests.Y:11:18
+   |
+11 |    println(xs is list[function[(int) -> int]])
+   |                  ^^^^ list[function[(int) -> int]]
+   = help: test the elements yourself (`for const e in x do: { ... }`), or use a type the test can check: numbers, str, bool, None, classes, and lists, dicts, sets and tuples of them
+
+error[S0045 generic-narrow]: a type test with the type list[Box[int]]: the class Box[int] cannot be told from its other instances at run time
+  --> bad_generic_v6_elem_tests.Y:12:18
+   |
+12 |    println(xs is list[Box[int]])
+   |                  ^^^^ list[Box[int]]
+   = help: test the elements yourself (`for const e in x do: { ... }`), or use a type the test can check: numbers, str, bool, None, classes, and lists, dicts, sets and tuples of them
+
+error[S0018 unknown-name]: unknown type 'Missing' in the type of the tested type
+  --> bad_generic_v6_elem_tests.Y:13:23
+   |
+13 |    println(xs is list[Missing])
+   |                       ^^^^^^^ not a class
+   = help: types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names
+
+error[S0018 unknown-name]: unknown type 'Any' in the type of the tested type
+  --> bad_generic_v6_elem_tests.Y:14:23
+   |
+14 |    println(xs is list[Any])
+   |                       ^^^ not a class
+   = help: types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names
+
+error: could not compile bad_generic_v6_elem_tests.Y (4 errors)
+rc=1

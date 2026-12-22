@@ -1,0 +1,15 @@
+error[S0042 generic-arity]: the method 'conv' takes 0 to 1 type argument(s), got 3
+  --> bad_generic_v6_method_defaults.Y:13:14
+   |
+13 |    println(b.conv[str, int, float]())
+   |              ^^^^ wrong number of type arguments
+
+error[S0047 generic-bound]: the type argument str for N of 'num' is not one of int | float
+  --> bad_generic_v6_method_defaults.Y:14:14
+   |
+14 |    println(b.num())
+   |              ^^^ breaks the constraint N: int | float
+   = help: the declaration says `N: int | float`: use a type that fits it
+
+error: could not compile bad_generic_v6_method_defaults.Y (2 errors)
+rc=1

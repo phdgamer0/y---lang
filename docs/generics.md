@@ -1,6 +1,6 @@
-# Generics (versions 1 to 5)
+# Generics (versions 1 to 6)
 
-A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
+A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 6 (method constraints `has size() -> int`, element type tests `x is list[int]`, string results of methods, default type arguments on generic methods, 5a for plain classes) is the section before the errors. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
 
 ## Writing a generic
 
@@ -164,7 +164,7 @@ Options considered: (a) a `define protocol` declaration with method signatures (
 * **Checked structurally at every instantiation** (call, explicit type arguments, `Acc[Vec]`, `inherits Base[Vec]`): the type argument must make `a op b` valid with both operands of that type, and an arithmetic result must be that type again. So `int` has `__plus__` and `__int_divide__` but not `__divide__` (`int / int` is a float), `float` has `__divide__`, `str` has `__plus__` and `__less__`, a class has what it defines. Otherwise S0047 generic-bound names the missing method. An unknown name is S0047 at the constraint.
 * Inside the body `a op b` needs both operands to be the same type parameter (a literal does not fit a `T`) and gives `T` (or `bool`); also `t += a`. Anything the constraint does not name is S0043 and the help line says which `has` to add.
 * **Native**: nothing is added. For `T = Vec` `acc + x` is the class's `__plus__` call, for `T = int` the native `+`; the instance is chosen when it is made, exactly as if the function had been written for that type.
-* Not offered: constraints by a method with a signature (`has size() -> int`). A body that needs methods takes a class bound (`[S: Shape]`), a body that needs an operation takes `has`; a function argument covers the rest.
+* Constraints by a method with a signature (`has size() -> int`) came in version 6. A body that needs a class's own members still takes a class bound (`[S: Shape]`).
 
 ### 2 and 3. Type tests for collections and fixed-width types, downcasts
 
@@ -307,7 +307,7 @@ class Wide: inherits Cell[str]   ~ also in `inherits`
 * `[K, V = int]`: a parameter may have a default (after its constraint: `[T: Num = int]`); once one has a default every later one has one (a syntax error otherwise). A use writes the parameters without a default and may leave out the rest: `Cell[str]`, `convert[int](...)`. A type written with too few or too many type arguments is S0042 and says the range (`takes 1 to 2`).
 * Inference binds first: a parameter that the arguments (or the expected type) bind keeps that type, an unbound one takes its default (`make_default[T, U = int](x)` is `list[int]` unless the context says otherwise); without a default an unbound parameter is the old "cannot infer" error.
 * The default is a type of the usual kind (also `list[int]`, a class, another parameter of the same declaration); it must satisfy the constraint of its parameter (checked at every use, S0047).
-* Not offered: defaults on the type parameters of a generic *method* (a syntax error, the method's parameters are inferred), `ymm` still erases all of it (the VM, the compiled files and dynamic files are untouched).
+* Defaults on the type parameters of a generic *method* came in version 6 (see "Version 6"). `ymm` still erases all of it (the VM, the compiled files and dynamic files are untouched).
 * Native: nothing is added, an instance made from a default is the instance of those type arguments (`Cell[str, int]` is the same class as `Cell[str]`).
 
 ### 6. Named constraints
@@ -348,6 +348,82 @@ plain(xs).append(14)                         [plain(xs), [0]]
 
 The bare name of a generic class no longer leaks into the importing file when the module is imported in the namespace form. `Stack[int]`, `Stack()` and `let k = Stack` give `'Stack' is in the namespace 'm': write m.Stack` (S0018 unknown-name); the VM says the same in the help of its NameError ("Undefined variable 'Stack'"). The named import (`import Stack from "m.ymm"`) and `import *` bring the bare name as before. Inside the module, and in the instances made from the module's code, the bare name is still the way to write it. Generic *functions* never leaked (`first(xs)` after `import "m.ymm"` has been an error since version 4).
 
+## Version 6
+
+The VM runs the same erased code as before; the compiler gets one new form (the element test) and everything else is the checker and the native emitter. Tests: `tests/strict/*generic_v6*` and `tests/strict/native/generic_v6_*` (native output equals the VM output on every program).
+
+### 1. Method constraints: `has size() -> int`
+
+```
+define function total[T: has size() -> int](const xs: list[T]) -> int: {
+   let acc: int = 0
+   for const x in xs do: { acc += x.size() }
+   return acc
+}
+define function grown[T: has size() -> int and grow(int) -> int](b: T, const by: int) -> int: { return b.grow(by) + b.size() }
+#constraint Sized = has size() -> int
+define function both[T: Sized and __plus__](const a: T, const b: T) -> int: { return (a + b).size() }
+define function join_with[T: has combine(T) -> T](const a: T, const b: T) -> T: { return a.combine(b) }
+total([Bag(3), Bag(4)])          ~ any class with `size() -> int`
+shout("abc")                     ~ [T: has upper() -> str]: a built-in type has the method too
+```
+
+* A method requirement is `name(parameter types) -> result type` after `has`, joined with `and` (or `,` in a `#constraint` line) to operator names and other methods; a named constraint may be joined to anything (`Sized and __plus__`). The parameter and result types are types of the usual kind; `T` itself may appear (`combine(T) -> T`).
+* **Structural.** A type argument passes when `x.name(...)` works on a value of that type with arguments of the listed types (the checker runs that call quietly: a class method, an inherited one, a built-in method of `str` / `list` / ... , or a method that the argument's own constraint declares when a generic passes its `T` on) and the result fits the listed result type. A required `-> None` accepts any result (the body discards it; the built-in mutating methods return their receiver). A `#private:` / `#protected:` method does not count (S0047 says so).
+* **In the body** `x.size()` on a `T` value is typed by the constraint: the arguments are checked against the listed parameter types (`S0019` wrong count, `S0017` wrong type), the result is the listed type (a `T` in it is the constrained `T`). A method the constraint does not list is still S0043.
+* **Instances** are made from the real type: the call is an ordinary method call (native: static dispatch, no boxing). Errors: `S0047` names the missing method, or the signature the type has instead, or the result it gives (`the type argument Bag for T of 'counted' has no method `count(int) -> int`: the method of 'Bag' is count(k: str) -> int`).
+* Not offered: a method requirement with named or default parameters, keyword arguments in a call of a required method (S0019), a required *field*, a required *static* method.
+* Native / VM: nothing is added; the constraint exists only in the checker.
+
+### 2. Element type tests: `x is list[int]`
+
+```
+define function kind(const x: list[int] | list[str] | int | None) -> str: {
+   if x is list[int]: { return "ints " + string(sum(x)) }          ~ x is a list[int] here
+   if x is list[str] as const s: { return "strs" }
+   return "other"
+}
+define function widen(const x: list[int | str]) -> str: {
+   if x is list[int] as const ints: { return string(sum(ints)) }    ~ every element is an int: ints is a list[int]
+   return "mixed or empty"
+}
+```
+
+`list[T]`, `set[T]`, `dict[K, V]`, `vector[T]`, `tuple[A, B]` and `tuple[T, ...]` are accepted after `is` / `is not`; the element types may be numbers, `str`, `bool`, `bigint`, `None`, fixed-width kinds, `bytes`, classes (the class or a subclass), unions of those and containers of those. Function types, generic class instances (`Box[int]`) and `any` are S0045 (the test could not tell them apart at run time).
+
+* **Meaning.** `x is list[T]` is true when `x` is a list, it is **not empty** and every element is a `T`, exactly (`int` is not `float`, a bigint is not an `int8`, a subclass instance is a `Shape`). It is a test on the *value*, the VM keeps no element types.
+* **An empty collection fails every element test** (`[] is list[int]` and `[] is list[str]` are both false; `[] is list` is still true). Chosen because the strict native backend holds a list in a union by the alternative that was chosen when it was bound: an empty list is `list[int]` there and could never be a `list[str]`, so "vacuously true" would give different answers on the two backends and a narrowing that is not sound. "Not empty" is the same everywhere. `x is not list[int]` is the plain negation (also true for an empty list).
+* **Cost.** The VM checks the elements at the test: O(n) for a flat container, O(total size) for nested ones, and only for this form (`x is list` is as cheap as before; one `strchr` on the tag of every type test is the whole extra cost of the others). The text of the type is parsed once and cached. The native backend does not look at the elements for a union alternative or a variable whose static type is exact: the held alternative decides, so the test costs one `holds_alternative` and an `empty()` check.
+* **Narrowing.** In the true branch the value has the tested type where that is narrower (`list[int | str]` that passes `list[int]` is a `list[int]`), a union keeps the members that can pass (a `list[str]` member can never pass `list[int]` and is dropped), and `as n` binds the narrowed value. The false branch keeps every member (a member that always has the right elements still fails when empty). On a `T` value in a generic the branch is not checked until an instance reaches it; an instance whose type is another kind of value (`T = str`, `x is list[int]`) drops the branch like any decided test.
+* **Native.** A union member with the exact tested type (flat lists and tuples, `dict[str, scalar]`), or a variable of such a static type, is taken. A member whose elements are *wider* than the tested type (`list[int | str]` tested for `list[int]`) is refused with a reason (the narrowed value would need a converted copy); the program runs on the old backend or the VM. An `as` binding of a list or dict stays refused (general native limit).
+
+### 3. Results of methods that the VM shares
+
+* **A string field is a copy.** `h.label().upper()` where `label()` returns `self.name` edits a copy on the VM and the field is not changed (a string element of a list, `return self.words[i]`, *is* the very string: `h.word(0).upper()` changes the list). Both are done natively now: before, any in-place method on a string a user call returned was refused. Kept refusals: a callee that returns a parameter (a const parameter stays const on the VM), a virtual method, an element or a variable held in a list when the method has no twin.
+* **A list or dict field in a shared position is still refused natively** (`[h.get(), [7]]`, `{"k": h.get()}`, `(h.get() if c else x)`, `h.get() or x`, with `get()` returning `self.items`). The VM puts the field's own list in the other list; a native field is a plain C++ member, not a cell, so the other list cannot hold it. Receivers and stores (`h.get().append(9)`, `h.get()[0] = 1`) are native (the reference twin of 5.1). The way to lift it is to give the field a cell of its own (a `ys::Cp` member plus a reference member for all other uses, a copy constructor that makes a new cell, and no whole-field assignment); it touches every emitted field access and the copy / `$` paths, so it was not done in this version.
+* The VM is the reference and is **not changed**: the returned field string is a copy and the returned list is the field itself (the cheat sheet's "a return copies the container" describes a local variable, not a field), the element string is the element itself. That is the rule `docs/closures.md` / 5a already follow for elements.
+
+### 4. Default type arguments on generic methods
+
+```
+define class Box[T]: {
+   #public:
+      define function map[U = str](const f: function[(T) -> U]) -> list[U]: { return [f(self.value)] }
+      define function blank[K, V = int](const k: K) -> list[V]: { let r: list[V] = [] return r }
+      define function same[U = T](const f: function[(T) -> U]) -> U: { return f(self.value) }
+}
+b.map(to_str)            ~ U inferred (str)
+b.blank("a")             ~ V is bound by nothing: its default, list[int]
+b.blank[int, float](1)   ~ both written
+b.blank[str]("k")        ~ the rest from the defaults
+```
+
+The same rules as for functions and classes (version 5): after a default every later parameter has one (a syntax error otherwise), inference binds first and the default fills what nothing binds, a default may name an earlier parameter or a parameter of the class, the default must satisfy its constraint (S0047), too few or too many type arguments is S0042 and gives the range (`takes 0 to 1`). Overloaded generic methods use the same completion.
+
+### 5. 5a for plain classes
+
+The cell and reference twins of version 5.1 were made for methods of instances of generic classes only. They are now made for every non-virtual method of every class (`return self.rows[i]`, `return self.items`), so the shapes of 5.1 work for a plain class as well: a list element, a dict value, a `?:` branch, an `and` / `or` operand, a receiver, an index base, a store target. A method that is overridden (virtual), a class of a multiple-inheritance family, a call with `@` / `$` / spread / named arguments, a receiver that can be `None`, and a program that imports modules (the callers of a module function are unknown) are refused with a reason, as before. An inherited method (`Child` calling `Rows.row`) is fine: the twin is a member of the base.
+
 ## Errors
 
 | code | kind | when |
@@ -355,9 +431,9 @@ The bare name of a generic class no longer leaks into the importing file when th
 | S0042 | generic-arity | wrong number of type arguments (also for a method; with defaults the message gives the range), or a generic class named without them |
 | S0043 | generic-operation | an operation on a `T` value that its constraint (or, unconstrained, version 1) does not allow; with `has`, an operator the constraint does not name or a mixed operand |
 | S0044 | generic-conflict | the arguments give `T` two types (`same(1, "x")`) |
-| S0045 | generic-narrow | a test on a `T` value that is not a type test the checker can read (collections, fixed-width types and downcasts are accepted since version 4) |
+| S0045 | generic-narrow | a test on a `T` value that is not a type test the checker can read (collections, fixed-width types and downcasts are accepted since version 4); an element type test (`x is list[T]`) with a type the VM cannot check at run time (function types, generic class instances) |
 | S0046 | generic-unsupported | an overload of a generic that the VM could not tell apart from it, a generic class defined twice, a nested generic function, several generic functions behind one function value, a generic function as a value without type arguments, an instantiation that never ends (`f[T]` calling `f[list[T]]`), an imported generic that needs a name its importer does not have |
-| S0047 | generic-bound | a type argument that does not satisfy the constraint of its type parameter (a type, a class, or `has` operators), an unknown name in `has` |
+| S0047 | generic-bound | a type argument that does not satisfy the constraint of its type parameter (a type, a class, `has` operators or `has` methods with signatures), an unknown name in `has` |
 | S0062 | private-name | (modules) a `#private:` name of a module used by the importing file, also a private generic |
 | S0058 | generic-variance | an instance of a generic class where another instance of the same class is wanted (`Box[Circle]` for `Box[Shape]`) |
 
@@ -373,13 +449,13 @@ A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with 
 
 ## Limits (what is still not offered)
 
-* constraints by a method with a signature (`has size() -> int`): use a class bound `[S: Shape]` or a function argument.
-* `x is list[int]` (an element type in a test): the VM keeps no element type; test `x is list` and let the instance decide.
 * variance (`Box[Circle]` for `Box[Shape]`): refused with S0058 and the ways out (above).
-* a method result that is a *field* of the object (`return self.value`) put where the VM shares it (a list element, a dict value, a `?:` branch, an `and` / `or` operand), a method that returns a string field and is edited in place, and the other cases listed in "Version 5.1", keep the program on the old backend (`--strict-report` says which). Everything else that the VM shares (function results, methods that return an element of a list field, dict values, `?:`, `and` / `or`, a plain function's `return first(xs)`) is done natively since version 5.1.
+* a method result that is a list or dict *field* of the object (`return self.value`) put where the VM shares it (a list element, a dict value, a `?:` branch, an `and` / `or` operand) keeps the program on the old backend (`--strict-report` says which): the field is a plain C++ member, not a cell (version 6, "Results of methods that the VM shares", says how it could be lifted). Everything else that the VM shares (function results, methods that return an element of a list field, dict values, `?:`, `and` / `or`, a plain function's `return first(xs)`, methods of plain and generic classes, string results) is done natively.
+* an element test `x is list[int]` on a native union member whose elements are wider than the tested type, and an `as` binding of a list, dict or fixed-width value, stay native-refused.
+* a method constraint with named or default parameters, a required field or a required static method.
 * a method that stores into an erased collection (`b.items.append(4)` of a `Box[float]`) keeps the int on the VM: write `4.0`; a `T` field whose first value is `None` locks its type on the VM.
-* generic methods cannot have default type arguments; a module cannot call its own generics by `m.g()` (a module has no name for itself, the bare `g()` is the form).
-* an `as` binding of a list, dict or fixed-width value stays native-refused (general native limit, not a generic one).
+* a module cannot call its own generics by `m.g()` (a module has no name for itself, the bare `g()` is the form).
+* a method returning a dict is refused natively (general native limit, not a generic one).
 
 ## v2 decisions (for the owner)
 
@@ -431,3 +507,12 @@ A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with 
 2. A `T` field is not type-locked on the VM in strict files. A dynamic file keeps the lock (it has no checker to replace it).
 3. 5a (kept generic results the VM shares) is open: return the element cell from the instance (one extra C++ function per instance, or one function returning a cell and a dereference at ordinary uses) needs a cell-aware `handle()`, receiver and index-base path in `strict_emit.cpp`; not built.
 
+
+## v6 decisions (for the owner)
+
+1. Method constraints are `has name(types) -> result`, structural, checked by running the call quietly on the type argument; `-> None` accepts any result. The marker lives in the existing `has` list (the SType of the constrained `T` carries one marker per name, a method marker keeps its signature).
+2. `x is list[int]` tests the elements on the VM (O(n), only for this form, cached type text); an empty collection fails every element test, on every backend. Narrowing replaces a wider member by the tested type; the false branch narrows nothing.
+3. Native element tests: the held union alternative decides (flat lists, tuples, `dict[str, scalar]`); wider member element types are refused.
+4. String results of methods and functions: the VM hands back a copy of a field string, so in-place methods on such a result are native. A list or dict field in a shared position stays refused natively (cell-backed fields not built, design in "Version 6").
+5. Default type arguments on methods follow the function rules (no new syntax); the obsolete refusal test `bad_generic_v5_method_default` was removed.
+6. The twins of 5.1 apply to every non-virtual method (one condition in the twin loop of `strict_emit_program.cpp`); virtual and family cases keep the clear refusal.

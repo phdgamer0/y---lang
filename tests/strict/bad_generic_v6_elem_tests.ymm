@@ -1,0 +1,15 @@
+#mode=strict
+~ generics 6: an element type test names a type the test can check at run time
+define class Box[T]: {
+   #public:
+      define function __construct__(const v: T) -> object: { let self.v: T = v }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const xs: list[int] | int = 3
+   println(xs is list[function[(int) -> int]])
+   println(xs is list[Box[int]])
+   println(xs is list[Missing])
+   println(xs is list[Any])
+}

@@ -83,6 +83,7 @@ struct TestInfo {
 	std::function<bool(TypeP)> pick; // does this union member pass the test
 	std::function<bool(TypeP)> keepNo; // members that can still be there when the test fails (default: those that do not pass)
 	std::string cls;						  // a class test (`x is Shape`): the class; `if o is Shape as s:` types s as Shape when o is an `object()`
+	TypeP tested = nullptr;				  // generics 6: `x is list[int]`: the whole tested type (the elements are checked at the test; an empty collection fails it)
 };
 struct NarrowRec { // a narrowing that was applied to a plain name: checked when the function is done
 	std::string name;
@@ -109,6 +110,11 @@ struct FnCtx {
 };
 
 bool hasOpKnown(const std::string &name); // generics 4: an operator method a `has` constraint may name
+inline bool isHasMethod(const TypeSpec &c, const std::string &n) { // generics 6: `n` is a method with a signature in this constraint
+	for (auto &m : c.hasMethods)
+		if (m.name == n) return true;
+	return false;
+}
 const char *opText(TokenType op); // the operator as written (generics 4 messages)
 struct StrictTc {
 	std::vector<Diagnostic> out;
@@ -125,6 +131,7 @@ struct StrictTc {
 	FnCtx fn;
 	GetExpr *assignTargetNode = nullptr; // the field being stored to: a missing field is S0009, a method S0010 (as in S1), not S0020
 	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
+	int quietErrs = 0; // how many diagnostics were dropped while quiet (generics 6: a probe call that fails)
 	bool dumping = false;
 	bool mono = false;  // generics: rewrite the AST to the instances (native backend only)
 	bool isSub = false; // checking an imported module
@@ -213,6 +220,7 @@ struct StrictTc {
 	TestInfo *asTest = nullptr;									 // set while the `as` binding of an if / while is checked
 	bool parseTest(Expr *c, TestInfo &t);
 	int decideTest(Expr *cond);					 // generics 3: 1 / 0 when a type test is decided by concrete types, -1 unknown, -2 refused (reported)
+	bool testableElems(TypeP t, std::string &why); // generics 6: an element type a test can check
 	TypeP genericTestType(const TestInfo &ti); // the type a test narrows a `T` value to (null: not supported)
 	void pruneDeadBranches(IfStmt *i);
 	TypeP narrowedBy(TypeP t, const TestInfo &ti, bool positive);
@@ -266,6 +274,7 @@ struct StrictTc {
 	TypeP call(CallExpr *c, TypeP expected);
 	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report, const GenericDecl *gd = nullptr);
 	bool widenErased(Expr *&val, TypeP target); // generics 4: an int (or a literal collection of ints) stored where an instance's `T` is float: the VM keeps the int, so convert here
+	bool methodFits(TypeP targ, const std::string &name, TypeP sig, std::string &detail); // generics 6: does `x.name(params)` work on a value of `targ` and give a result that fits `sig`
 	bool hasMissing(TypeP targ, const std::vector<std::string> &has, std::string &missing); // generics 4: the first operator method of `has` the type lacks (false: all there)
 	TypeP hasOperation(TokenType op, TypeP L, TypeP R, BinExpr *at, bool report); // generics 4: `a + b` on type parameters with `has`; null when not such an operand pair
 	bool checkBoundsOf(const std::string &gname, const std::vector<std::string> &tparams, const std::vector<std::shared_ptr<TypeSpec>> &bounds, const std::vector<TypeP> &targs, int line, int col);

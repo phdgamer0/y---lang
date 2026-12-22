@@ -1,0 +1,42 @@
+#mode=strict
+~ generics 6: a method constraint that a type argument does not meet, and misuse of the constrained value
+define class Bag: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function size() -> int: { return self.n }
+      define function count(const k: str) -> int: { return length(k) }
+      define function name() -> str: { return "bag" }
+   #protected:
+   #private:
+}
+define class Hidden: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+   #protected:
+   #private:
+      define function size() -> int: { return self.n }
+}
+define function total[T: has size() -> int](const xs: list[T]) -> int: {
+   let acc: int = 0
+   for const x in xs do: { acc += x.size() }
+   return acc
+}
+define function counted[T: has count(int) -> int](const x: T) -> int: { return x.count(1) }
+define function named[T: has name() -> int](const x: T) -> int: { return x.name() }
+define function wrong_use[T: has size() -> int](const x: T) -> str: { return x.size() }
+define function wrong_args[T: has size() -> int](const x: T) -> int: { return x.size(1) }
+define function other[T: has size() -> int](const x: T) -> int: { return x.length() }
+define class Meter[T: has size() -> int]: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+   #protected:
+   #private:
+}
+define function chain[T: has name() -> str](const x: T) -> int: { return total([x]) }
+define function main() -> None: {
+   let _m := Meter[int]()
+   println(total([1, 2]))
+   println(total([Hidden()]))
+   println(counted(Bag(1)))
+   println(named(Bag(1)))
+}

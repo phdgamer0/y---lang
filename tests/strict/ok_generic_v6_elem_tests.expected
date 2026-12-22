@@ -1,0 +1,12 @@
+ints 6 strs 2 other other
+other false true
+all ints 3 all strs mixed mixed
+str->int 1 str->str
+int,str x int,int
+set of int set of str
+matrix 2 flat flat
+shapes 6 ints
+true false false false true
+true false
+Program finished successfully in X seconds with code 0
+rc=0

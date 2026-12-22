@@ -1693,6 +1693,14 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	} else if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(b->right)->name)) {
 		R = tBool(); // `x is int`: a type, not a value
 		b->right->sty = R;
+		if (auto &sp = static_cast<VarExpr *>(b->right)->isSpec) { // generics 6: `x is list[int]`: the element types are written types (reported here) and must be testable at run time
+			TypeP tt = resolveSpec(sp.get(), ValueType::NOTYPE, false, b->right->line, b->right->col, "the tested type");
+			std::string why;
+			static_cast<VarExpr *>(b->right)->isTy = tt;
+			if (tt->k != TK::Invalid && !testableElems(tt, why))
+				err("generic-narrow", "a type test with the type " + tt->str() + ": " + why, b->right->line, b->right->col, "", tt->str())
+					.helps.push_back("test the elements yourself (`for const e in x do: { ... }`), or use a type the test can check: numbers, str, bool, None, classes, and lists, dicts, sets and tuples of them");
+		}
 	} else {
 		bool hint = isEmptyLiteral(b->right) && (L->k == TK::List || L->k == TK::Set || L->k == TK::Dict);
 		R = expr(b->right, hint || L->k == TK::Fixed || isWideningUnion(L) ? L : nullptr); // a literal next to a fixed-width operand takes its type

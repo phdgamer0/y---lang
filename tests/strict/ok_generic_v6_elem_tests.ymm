@@ -1,0 +1,78 @@
+#mode=strict
+~ generics 6: `x is list[int]`: the elements are tested (an empty collection fails every element test), then x is narrowed
+define class Shape: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function area() -> int: { return self.n }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n) }
+      define function area() -> int: { return self.n * 3 }
+   #protected:
+   #private:
+}
+define function kind(const x: list[int] | list[str] | int | None) -> str: {
+   if x is list[int]: { return "ints " + string(sum(x)) }
+   if x is list[str] as const s: { return "strs " + string(length(s)) }
+   if x is not list[int]: { return "other" }
+   return "unreachable"
+}
+define function widen(const x: list[int | str]) -> str: {
+   if x is list[int] as const ints: { return "all ints " + string(sum(ints)) }
+   if x is list[str]: { return "all strs" }
+   return "mixed"
+}
+define function dicts(const d: dict[str, int] | dict[str, str]) -> str: {
+   if d is dict[str, int]: { return "str->int " + string(length(d)) }
+   return "str->str"
+}
+define function shape(const t: tuple[int, int] | tuple[int, str]) -> str: {
+   if t is tuple[int, str] as const p: { return "int,str " + p[1] }
+   return "int,int"
+}
+define function sets(const s: set[int] | set[str]) -> str: {
+   if s is set[str]: { return "set of str" }
+   return "set of int"
+}
+define function nested(const x: list[list[int]] | list[int]) -> str: {
+   if x is list[list[int]]: { return "matrix " + string(length(x)) }
+   return "flat"
+}
+define function shapes(const x: list[Shape] | list[int]) -> str: {
+   if x is list[Shape] as const sh: { return "shapes " + string(sh[0].area()) }
+   return "ints"
+}
+define function main() -> None: {
+   let const ints: list[int] = [1, 2, 3]
+   let const strs: list[str] = ["a", "b"]
+   let const empty: list[int] = []
+   println(kind(ints), kind(strs), kind(7), kind(None))
+   println(kind(empty), empty is list[int], empty is not list[int])
+   let const mixed: list[int | str] = [1, "a"]
+   let const onlyi: list[int | str] = [1, 2]
+   let const onlys: list[int | str] = ["x"]
+   let const nothing: list[int | str] = []
+   println(widen(onlyi), widen(onlys), widen(mixed), widen(nothing))
+   let const d1: dict[str, int] = {"a": 1}
+   let const d2: dict[str, str] = {"a": "x", "b": "y"}
+   println(dicts(d1), dicts(d2))
+   let const t1: tuple[int, str] = (1, "x")
+   let const t2: tuple[int, int] = (1, 2)
+   println(shape(t1), shape(t2))
+   let const s1: set[int] = {1, 2}
+   let const s2: set[str] = {"a"}
+   println(sets(s1), sets(s2))
+   let const m1: list[list[int]] = [[1], [2, 3]]
+   let const m2: list[list[int]] = [[]]
+   println(nested(m1), nested(ints), nested(m2))
+   let const sh: list[Shape] = [Circle(2), Shape(3)]
+   println(shapes(sh), shapes(ints))
+   let const fl: list[float] = [1.5, 2.5]
+   let const mix: list[int | float] = [1, 2.5]
+   println(fl is list[float], fl is list[int], mix is list[int], mix is list[float], mix is list[int | float])
+   let const pairs: list[tuple[int, str]] = [(1, "a")]
+   println(pairs is list[tuple[int, str]], pairs is list[tuple[int, int]])
+}

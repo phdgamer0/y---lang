@@ -19,6 +19,7 @@ class Parser {
 	std::map<string, std::shared_ptr<TypeSpec>> tbounds; // constraints of those type parameters (`[T: int | float]`)
 	std::map<string, std::shared_ptr<TypeSpec>> constraintDefs; // generics 5: `#constraint Num = has __plus__, __minus__` (found before parsing, so a use may come first)
 	std::shared_ptr<TypeSpec> parseConstraintBody();
+	void parseHasItem(TypeSpec &s);
 	std::set<string> seenConstraints;
 	void parseConstraintLine(); // `#constraint Name = ...` at the top level
 	std::set<string> tvars;		  // the type parameters of the generic declaration being parsed
@@ -90,6 +91,7 @@ class Parser {
 	bool parseCaptureList(vector<CaptureSpec> &out); // `<<@a, $b, c, *>>` after `function` / the function name; false when there is none
 	void parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest);
 	Stmt *parseForStep();
+	bool singleAlt = false; // the next parseTypeSpec reads one alternative only (`x is list[int] or y`: the `or` is not a union)
 	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true, bool elemConst = false);
 	std::shared_ptr<TypeSpec> parseTypeBound(); // generics 4: `T: int | float`, `T: Shape`, `T: has __plus__ and __less__`
 	ValueType typeNameToValueType(const string &t, const Token &at);

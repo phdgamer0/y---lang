@@ -695,7 +695,17 @@ Expr *Parser::parseCompare() {
 				opToken = advance();
 				op = opToken.type;
 			}
-			Expr *right = parseShift();
+			Expr *right;
+			if ((op == TokenType::IS || op == TokenType::IS_NOT) && peek().type == TokenType::IDENTIFIER && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::LBRACKET &&
+				 (peek().value == "list" || peek().value == "dict" || peek().value == "set" || peek().value == "tuple" || peek().value == "vector")) { // generics 6: `x is list[int]`
+				Token nameTok = peek();
+				singleAlt = true;
+				auto spec = parseTypeSpec(false);
+				auto *v = new VarExpr(nameTok.value);
+				v->isSpec = spec;
+				right = setPos(v, nameTok);
+			} else
+				right = parseShift();
 			// ruling 9 (2026-12-14): `x is int()` is the type check `x is int` (every backend sees the same tree)
 			if ((op == TokenType::IS || op == TokenType::IS_NOT) && right->type == ExprType::CALL) {
 				auto *rc = static_cast<CallExpr *>(right);
@@ -1730,15 +1740,45 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 // type := alt ('|' alt)* ; alt := ('@' | 'const')* name '(' [defaults] ')' ['[' type (',' type)* ']']
 // generics 4: the constraint of a type parameter: a type (`int | float`, `Shape`) or the operators it must support (`has __plus__ and __less__`)
 // generics 5: `#constraint Num = has __plus__, __minus__` (or `= int | float`, `= Shape`) names a constraint; `[T: Num]` uses it, `[T: Num and Ord]` joins two `has` ones
+// generics 6: one item of a `has` list: an operator method name (`__plus__`) or a method with its signature (`size() -> int`, `push(int) -> None`)
+void Parser::parseHasItem(TypeSpec &s) {
+	consume(TokenType::IDENTIFIER, "Expected an operator method name or a method signature after 'has' (`__plus__`, `size() -> int`, ...)");
+	std::string name = tokens[pos - 1].value;
+	auto named = constraintDefs.find(name);
+	if (named != constraintDefs.end() && peek().type != TokenType::LPAREN && !named->second->has.empty()) { // a named constraint joined into this one
+		auto other = *named->second;
+		for (auto &n : other.has)
+			if (std::find(s.has.begin(), s.has.end(), n) == s.has.end()) s.has.push_back(n);
+		for (auto &hm : other.hasMethods) {
+			bool dup = false;
+			for (auto &m : s.hasMethods) dup = dup || m.name == hm.name;
+			if (!dup) s.hasMethods.push_back(hm);
+		}
+		return;
+	}
+	if (peek().type == TokenType::LPAREN) {
+		TypeSpec::HasMethod m;
+		m.name = name;
+		advance();
+		if (peek().type != TokenType::RPAREN)
+			do m.params.push_back(parseTypeSpec(false));
+			while (match(TokenType::COMMA));
+		consume(TokenType::RPAREN, "Expected ')' after the parameter types of the method in `has`");
+		consume(TokenType::ARROW, "Expected '->' and the result type after the parameters of the method in `has` (write `-> None` for no result)");
+		m.ret = parseTypeSpec(false);
+		for (auto &o : s.hasMethods)
+			if (o.name == name) throw SyntaxError("the method '" + name + "' appears twice in one `has` constraint", tokens[pos - 1].line, tokens[pos - 1].col);
+		s.hasMethods.push_back(m);
+	}
+	if (std::find(s.has.begin(), s.has.end(), name) == s.has.end()) s.has.push_back(name);
+}
 std::shared_ptr<TypeSpec> Parser::parseConstraintBody() {
 	if (peek().type == TokenType::IDENTIFIER && peek().value == "has" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
 		auto s = std::make_shared<TypeSpec>();
 		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col);
 		advance();
-		do {
-			consume(TokenType::IDENTIFIER, "Expected an operator method name after 'has' (`__plus__`, `__less__`, ...)");
-			s->has.push_back(tokens[pos - 1].value);
-		} while (match(TokenType::COMMA) || match(TokenType::AND));
+		do parseHasItem(*s);
+		while (match(TokenType::COMMA) || match(TokenType::AND));
 		return s;
 	}
 	return parseTypeSpec(false);
@@ -1766,10 +1806,9 @@ void Parser::parseConstraintLine() {
 std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
 	if (peek().type == TokenType::IDENTIFIER && constraintDefs.count(peek().value) && !(pos + 1 < tokens.size() && (tokens[pos + 1].type == TokenType::LBRACKET || tokens[pos + 1].type == TokenType::DOT))) {
 		auto s = std::make_shared<TypeSpec>(*constraintDefs[advance().value]);
-		while (!s->has.empty() && peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && constraintDefs.count(tokens[pos + 1].value) && !constraintDefs[tokens[pos + 1].value]->has.empty()) {
+		while (!s->has.empty() && peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) { // `Num and Ord`, `Sized and __plus__`, `Sized and push(int) -> None`
 			advance();
-			for (auto &n : constraintDefs[advance().value]->has)
-				if (std::find(s->has.begin(), s->has.end(), n) == s->has.end()) s->has.push_back(n);
+			parseHasItem(*s);
 		}
 		return s;
 	}
@@ -1777,16 +1816,16 @@ std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
 		auto s = std::make_shared<TypeSpec>();
 		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col); // where the constraint is written (an error about it points here)
 		advance();
-		do {
-			consume(TokenType::IDENTIFIER, "Expected an operator method name after 'has' (`__plus__`, `__less__`, ...)");
-			s->has.push_back(tokens[pos - 1].value);
-		} while (match(TokenType::AND));
+		do parseHasItem(*s);
+		while (match(TokenType::AND));
 		return s;
 	}
 	return parseTypeSpec(false);
 }
 std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	vector<std::shared_ptr<TypeSpec>> alts;
+	const bool single = singleAlt;
+	singleAlt = false;
 	do {
 		auto a = std::make_shared<TypeSpec>();
 		while (true) {
@@ -1950,7 +1989,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 				throw SyntaxError("pair[K, V] takes a key type and a value type", nameTok.line, nameTok.col);
 		}
 		alts.push_back(a);
-	} while (match(TokenType::OR));
+	} while (!single && match(TokenType::OR));
 	if (alts.size() == 1)
 		return alts[0];
 	{ // a union has one fixed member order, the strict checker's (owner, 2026-12-19): scalars, bigint, None, then collections; the written order is not kept, so a store error lists
@@ -2540,7 +2579,6 @@ Stmt *Parser::parseStmt() {
 					tvars.insert(typeParams.back()); // a default may name an earlier parameter (`[K, V = K]`); dropped again after the list
 					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`, `[T: Num]`
 					typeDefaults.push_back(match(TokenType::ASSIGN) ? parseTypeSpec(false) : nullptr); // `[K, V = int]`
-					if (typeDefaults.back() && classDepth > 0) throw SyntaxError("a generic method cannot have default type arguments", tokens[pos - 1].line, tokens[pos - 1].col).help("write all the type arguments of a method, or let them be inferred; defaults are for generic classes and functions");
 					if (!typeDefaults.back() && typeDefaults.size() > 1 && typeDefaults[typeDefaults.size() - 2])
 						throw SyntaxError("the type parameter '" + typeParams.back() + "' has no default but an earlier one has", tokens[pos - 1].line, tokens[pos - 1].col).help("give it a default too, or move it before the parameters that have one");
 				} while (match(TokenType::COMMA));
