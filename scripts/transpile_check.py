@@ -17,7 +17,7 @@ Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
 or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
-import atexit, glob, itertools, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import atexit, contextlib, glob, itertools, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = int(os.environ.get("YMM_CHECK_TIMEOUT", "10"))
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
@@ -231,6 +231,29 @@ def wait_capped_(p, end, outs):
             return CAPPED if capped else None
 
 
+@contextlib.contextmanager
+def fixed_tmp_lock(path):
+    """A program that writes to a fixed /tmp path must not run twice at once, in this or another process: one machine-wide lock
+    (the file scripts/strict_examples_check.py uses for the same reason)."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            fixed = "/tmp/" in f.read()
+    except OSError:
+        fixed = False
+    if not fixed or os.name != "posix":
+        yield
+        return
+    import fcntl
+    with open("/tmp/ymm_fixed_tmp.lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        yield
+
+
+def run_program(cmd, cwd, path):
+    with fixed_tmp_lock(path):
+        return run(cmd, cwd)
+
+
 def run(cmd, cwd, timeout=None):
     """-> (rc or None on timeout, stdout, stderr). Output goes through files so endless printers cannot eat memory."""
     timeout = timeout or TIMEOUT
@@ -332,9 +355,9 @@ class Batcher:
             parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
             pick.append('if (!strncmp(b, "%s", %d)) return __p%d::__main(argc, argv);' % (key, len(key), i))
         parts.append("int main(int argc, char* argv[]) { const char *b = argv[0]; for (const char *q = argv[0]; *q; q++) if (*q == '/' || *q == '\\\\') b = q + 1;\n%s\nreturn 97; }" % "\n".join(pick))
-        name = "batch_" + sha1(*[r[0] for r in batch])[:16]
+        name = "batch_%s.%d" % (sha1(*[r[0] for r in batch])[:16], os.getpid())  # the scratch dir may be shared by several runs
         src = os.path.join(env.scratch, "cpp", name + ".cpp")
-        out = os.path.join(env.scratch, "cache", "%s.%d.tmp" % (name, os.getpid()))
+        out = os.path.join(env.scratch, "cache", name + ".tmp")
         with open(src, "w", encoding="utf-8", errors="replace") as f:
             f.write("\n".join(parts))
         ok = run_compiler(env, src, out, 60 + 20 * len(batch))[0] == 0
@@ -431,7 +454,7 @@ def compile_single(env, cpp_path, text):
     lines = [l for l in r.stderr.split("\n") if re.search(r"error:|undefined reference|ld returned", l)]
     first = lines[0] if lines else (r.stderr.strip().split("\n") or ["?"])[0]
     first = re.sub(r"^\S+?:\d+:\d+: ", "", first)
-    if not re.search(r"No space left|quota|Killed|Cannot allocate", r.stderr):  # machine trouble is not a result
+    if not re.search(r"No space left|quota|Killed|Cannot allocate|cc1plus: fatal error", r.stderr):  # machine trouble is not a result
         open(errf, "w").write(first)
     return None, first
 
@@ -464,10 +487,8 @@ def build_native(env, path, name, sdir, cleanup):
     """Emit the C++ (in a sandbox: the transpiler may look at imported files) and compile it.
     -> (emit exit status, emit stderr, binary or None, first compiler error)."""
     h = sha1(os.path.abspath(path))[:12]
-    cpp = os.path.join(env.scratch, "cpp", h + ".cpp")
-    if os.path.exists(cpp):
-        os.remove(cpp)
     sb2 = sandbox(env, sdir, name); cleanup.append(sb2)
+    cpp = os.path.join(sb2, "__" + h + ".cpp")  # inside the sandbox: a shared name let two checks of one checkout delete the file the other was compiling
     erc, _, eerr = run([env.ymm, "--emit-cpp", name, "-o", cpp], sb2, 120)
     if erc != 0:
         return erc, eerr, None, ""
@@ -564,7 +585,7 @@ def check_expected(env, path, is_module):
             rec["class"], rec["reason"], rec["detail"] = "cpp_error", generalize(cerr), cerr
             return rec
         sb3 = sandbox(env, sdir, name); cleanup.append(sb3)
-        nrc, nout, nerr = run([bin_], sb3)
+        nrc, nout, nerr = run_program([bin_], sb3, path)
         if nrc == CAPPED:
             rec["class"], rec["reason"] = "runtime_diff", "native endless output"
             return rec
@@ -620,7 +641,7 @@ def check_one(env, path, is_module):
     try:
         sb = sandbox(env, sdir, name); cleanup.append(sb)
         t0 = time.time()
-        vrc, vout, verr = run([env.ymm, name], sb)
+        vrc, vout, verr = run_program([env.ymm, name], sb, path)
         rec["vm_seconds"] = round(time.time() - t0, 2)
         if vrc == CAPPED:
             return skip(rec, "VM endless output")
@@ -653,7 +674,7 @@ def check_one(env, path, is_module):
             rec["timed_out"] = cerr == "compiler timeout"
             return rec
         sb3 = sandbox(env, sdir, name); cleanup.append(sb3)
-        nrc, nout, nerr = run([bin_], sb3)
+        nrc, nout, nerr = run_program([bin_], sb3, path)
         if nrc == CAPPED:
             rec["class"], rec["reason"] = "runtime_diff", "native endless output (VM finished in %ss)" % rec["vm_seconds"]
             return rec
@@ -682,7 +703,7 @@ def check_one(env, path, is_module):
             return rec
         # a program whose own output changes between two VM runs (time, random) is not comparable
         sb4 = sandbox(env, sdir, name); cleanup.append(sb4)
-        vrc2, vout2, _ = run([env.ymm, name], sb4)
+        vrc2, vout2, _ = run_program([env.ymm, name], sb4, path)
         if vrc2 is None or norm_out(vout2) != vout or vrc2 != vrc:
             return skip(rec, "VM output not deterministic")
         if nh and not vh:
