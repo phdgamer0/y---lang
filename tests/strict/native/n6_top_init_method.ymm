@@ -1,0 +1,11 @@
+#mode=strict
+define function sq(n: int) -> int: { return n * n }
+let K: int = sq(4)
+let const ALL: set[str] = set("abcdef".chars())
+let const NAMES: list[str] = "b a c".split(" ")
+let L: int = length(NAMES) + sq(2)
+define function main() -> None: {
+   let used: list[str] = ["a", "b"]
+   println(K, L, NAMES)
+   println(ALL.difference(set($used)) === {"c", "d", "e", "f"})
+}

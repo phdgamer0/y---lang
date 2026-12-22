@@ -1,0 +1,22 @@
+#mode=strict
+define function pick(a: list[int], b: list[int]) -> list[int]: { return a or b }
+define function main() -> None: {
+   let e: list[int] = []
+   let f: list[int] = [1]
+   let d1: dict[str, int] = {}
+   let d2: dict[str, int] = {"a": 1}
+   let s1: set[int] = set()
+   let s2: set[int] = {4}
+   println(pick(e, f), pick(f, [9]))
+   let r := d1 or d2
+   println(r)
+   r["z"] = 5
+   println(r, d1, d2)
+   let q := s1 or s2
+   println(q)
+   let w := d2 and d1
+   println(w)
+   let z := e and f
+   println(z)
+   let t: tuple[int, int] = (1, 2)
+}

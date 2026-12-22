@@ -1297,7 +1297,7 @@ std::string Emitter::twinBind(Expr *e, const std::string &vc) {
 	}
 
 void Emitter::computeRisky(const std::vector<Stmt *> &program) {
-		allRisky = !mods.empty();
+		allRisky = false; // N6: the program is closed (main + every module are in `program`), so every caller is scanned below; the old "a module's callers are unknown" is gone
 		std::vector<Stmt *> bodies;
 		for (Stmt *st : program) {
 			if (st->type == StmtType::FUNC) for (Stmt *b : static_cast<FuncStmt *>(st)->body) bodies.push_back(b);

@@ -3177,3 +3177,37 @@ Item 5 (set `|=`, `&=`, `add_all`, `remove_all` order): random int and str sets 
 
 Checks (head after the merge, build /tmp/b_n3): tests/strict/run.sh 346 passed, 0 failed (native suite with the 4 new `n3_*` tests); tests/run.sh 379 passed; tests/concurrency/run.sh 59 passed; concurrency/native.sh lane 51 same, 0 differ, 7 refused (as before), parallel lane 50 same (deadlock_lock is schedule dependent, as printed); strict_manifest_native.py: rows 4041, changed 11, native yes 2566, problems 0; strict_sanitize.py on the 4 new tests and the 11 rows: clean 15. Codes: none added.
 Not run in full: `scripts/checks_for_change.sh` (its `strict_native_all.py` stage is serial over 2566 programs, several hours on this loaded machine; I stopped it by pid) and a full `strict_native_all`. Instead: `strict_native_all.py --only ch14`, `ch13`, `ch06` (ch06 118 pass; ch13 only the two by-nature stdin programs `input_bad`; ch14 only `fs_new`, which collided with `fs_flags_perm` because both use `/tmp/ymm_ch13g` under `-j 2`; run alone `fs_new` passes), and `strict_examples_check.py -j 2 --all`: 4041 rows, 0 verification failures.
+
+## Native integration N6 (D203): the long tail
+
+Branch `native/n6` from 566a5e7d (merged `feature-transpiler` 15f6ae61 for the harness fixes). Inventory with effort per row: `docs/native-gap.md` (top section). Manifest: strict 2623, native yes 2570 -> 2583 (13 rows flipped, 0 problems; the 53 refused rows became 40).
+
+Flipped rows: `ch06/a03_convert`, `d01_set_basics`, `i04_slice_assign`, `j03_functional_types`, `p16`, `p23`, `ch09/ex131`, `ch11p3/ex046`, `ch11x/finally_return_loop`, `ch13/collection_builders`, `ch14/logbook`, `ch14/logtools`, `examples/wordle`.
+
+| family | state | what |
+|---|---|---|
+| 3 values from calls | done | a function returning a dict is native (the refusal was stale: the compiler leaves a call whose result holds a dict or set to the real run, `holdsReference`); `return n` of a number inside `try` / `finally` for `int \| None` results; `and` / `or` on lists, dicts, sets where the result goes to `let`, `return`, `println` (elsewhere the VM shares the operand: still refused); built-in methods in top-level initialisers; a module function returning an element is no longer risky just for being in a module |
+| 2 sets | done | `any all select reject map find ...` through the VM on a set rebuilt in table order; `s.add(<int expression>)`; `set()` / `{,}` / `dict()` / `{}` typed `set[None]` / `dict[None, None]` (K::RG, like `list[None]`); a set of a mixed scalar union (`keyUnion`); `ALL.difference(...)` with a global `let const` receiver |
+| 4 slice assignment | done | `xs[a:b] = list or tuple` on a local list of scalars (`ys::slice_assign`, the VM's own clamping) |
+| 1 methods | partly | `super().__construct__()` with no parent constructor (VM no-op). Not done: virtual / family twins, `@` `$` spread named arguments on them, calls through a function value, `.__super__`, `.__var_count__`, static field in a multiple-inheritance family, `obj.m()` |
+| 5 imports | by nature | all six rows import a dynamic module (`errmod.ymm`, `even.ymm`, `leaky.ymm`) or `BOOK.md`: nothing to compile |
+| 6 Path / file values | not done | `dict[K, Path]`, sets / tuples of them, `list[Path]` in-place changes, a captured Path |
+| 4 rest | not done | `__to_vector__`, `__to_range__`, `reference of this type` (`@o` of `int \| None`), `for @row in m`, `as` bindings, capture list on a top-level function |
+
+A bug found on the way and fixed: `F === None` on a `file | None` (a VM-held value) was always false natively (`L.k != R.k` rule); it now asks the value (`ys::V::is_none`). The native wordle differs from the VM only through its random answer word.
+
+Codes added: none (E0076, S0072, W0049 stay the last).
+
+### Decided, owner to review
+1. `and` / `or` on collections is native only where the consumer copies (`let`, `return`, `println`); a list element, receiver or argument keeps the refusal.
+2. A returned value inside `finally` is allowed only for int / float / bool / None static types; strings and containers keep the refusal (the VM returns the very object).
+3. Dict literals with an int expression that may overflow stay refused: the VM's error text lists the mixed types of the entries (`dict()[string(), bigint()|int()]`).
+4. Set methods with a function argument run the VM's method on a set rebuilt from the native one (same table order, so the same result order).
+5. `allRisky` is off: the program handed to the emitter already contains every module, all callers are scanned by name.
+
+### Checks (binary built in /tmp/b_n6, 2 jobs, machine load 15 to 18)
+`tests/strict/run.sh` 348 passed, 0 failed (native lane included; the new `n6_*` programs among them); `tests/run.sh` 380 passed, 0 failed; `tests/concurrency/run.sh` 59 passed; `tests/concurrency/native.sh` 58 same as the VM, 0 differ, 3 refused (the N7 hook programs), parallel lane 57 same (`deadlock_lock` order-dependent as before); `scripts/strict_manifest_native.py` rows 4041, strict 2623, native yes 2583, changed 14 (13 flips + `d05c_set_bulk` with a new reason), problems 0; `scripts/strict_examples_check.py -j 2 --all` 4041 rows, 0 verification failures; `scripts/strict_sanitize.py` on the 9 new native tests plus 13 flipped rows: clean 22; `--emit-cpp` of all 1,097 older programs of `tests/strict/native` compared with a build of 566a5e7d: 0 differences. The 12 flipped rows with a deterministic output were built natively and equal the VM (`transpile_check.py --expected`); `wordle` reads stdin and draws a random word, so only its refusal and an input run against a missing word list were compared (the first run found the `=== None` bug above).
+Not run to the end: `scripts/checks_for_change.sh 566a5e7d` (its serial `strict_native_all` stage over 2,583 programs did not finish in the time available on this loaded machine); see the lead's note about it.
+
+### Book places
+Chapter on strict native builds / the limits list: functions returning dicts, results in `try` / `finally`, `and` / `or` on collections, set methods with a function, `xs[a:b] = ys`, `set()` / `dict()` printing are native now; the "VM folds a call with constant arguments" explanation for dict results is gone (it was stale since the compiler stopped folding dict results). Chapter 12 / 13 imports: a dynamic module imported by a strict file runs on the VM only. Wordle example: it runs natively.
