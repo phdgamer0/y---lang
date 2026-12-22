@@ -2932,3 +2932,21 @@ Codes: none added (S0063 .. S0072 cover everything; S0071 keeps its slice messag
 * Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan) on `native_typeof`, `ordered_map_extras`, `stack_array_from_list`, `matrix_basic`, `matrix_more`: clean 5.
 * `scripts/strict_manifest_native.py -j 1`: rows 4041, changed 0, strict 2623, native yes 2553, problems 0 (unchanged).
 * One change came after the long run: `src/yrun.cpp` now refuses the old-backend fallback for a program that contains `stack_array[stack_array` (the old backend keeps the rows shared; before this a matrix program the strict backend refused, e.g. `for @row in m`, ran wrongly under `ymm -t`). After it: `tests/strict/run.sh` 325 / 0, and the 6 native programs of this change plus `stack_array_more` pass again VM = native.
+
+
+Round 3 (Windows native tasks job, which had never run; msys2 fibers backend):
+| Step | Cause | Fix |
+|---|---|---|
+| native_rt tests: every test "FAILED, exit 127" | `Task` was allocated with aligned `operator new` (align 64) but freed with plain `operator delete`: on Windows that `free()`s an `_aligned_malloc` block (heap corruption 0xc0000374, found with a gdb step) | `src/task_rt.cpp` `reap`: `::operator delete(t, std::align_val_t(64))` |
+| native_rt `pingpong` | test summed in `long` (32 bit on Windows) | `long long` |
+| native_rt run.sh | `list` output carried CR; exe needs `.exe`; no `timeout` use on msys2 | `tr -d "\r"`, `.exe` suffix, no timeout there (job has its own limit); failures print the exit code |
+| concurrency conformance `task_recursion` | a fresh fiber learns its stack limit only by running, so the first context-hook `enter` saw a null limit and the software recursion check was off (the real guard page hit gave an uncatchable crash instead of a catchable RecursionError) | fiber_entry measures the limit and switches straight back before the first real switch-in (`loop()` primes it) |
+| process_child.ymm | `let a, b, c := ...` is a SyntaxError in strict mode | `=` |
+| Process.start("cmd") error 193 | `ProcessWhich` searched each PATH dir for extensions in order, `""` first: MSYS2's extension-less `/usr/bin/cmd` script came before `System32\cmd.exe` | one PATH pass per extension, `""` last for a bare name (`src/stdlib/stdlib2.cpp`); error message now names the resolved path |
+
+Round 4 (macOS, first full run since the compile fix): only failure `tests/strict/native/stdlib_process_child` (`pwd` of cwd `/tmp` prints `/private/tmp` on macOS): now uses cwd `/`.
+
+Decided, owner to review:
+- Windows skips (with reasons in the scripts): `std_streams` (shell syntax `echo a; echo b 1>&2; exit 3` through cmd.exe) on MSVC and msys2; three strict native tests on any Windows (`task_map_parallel`, `thread_os_ffi_overlap`: native tasks are Linux/macOS only; `native_methods_all_types`: only cl.exe lacks `__int128` range proofs, msys2 could run it, the skip is broader than needed).
+- `windows-tasks.yml` now also triggers on pushes to `feature-transpiler`, keeps a gdb diagnostic step (`if: failure()`) and a `which -a cmd sort` line.
+- `stdlib2_regex` uses `Os.Exists(".")` instead of `/tmp`.
