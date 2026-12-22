@@ -3716,6 +3716,180 @@ class GFx:
         return head + funcs + "define function main() -> None: {\n" + body + "}\n"
 
 
+# ---------------------------------------------------------------------------------------------------------------- --share
+# N5 (D202): one sharing route per program. A container (list, dict, set, object) travels from a source (variable, field, method result,
+# element, `?:`, and / or, closure, tuple, loop variable, parameter) into a sink (variable, list / dict / tuple element, field, argument),
+# one alias is changed and all of them are printed. With --ymm the driver runs the VM, and `-t` whenever the strict backend says no:
+# the two outputs must be equal (or `-t` must stop with an error). A difference is a wrong-output shape.
+SH_KINDS = {  # kind: (type, literal, empty literal, mutate statement of {x}, field, element type for display)
+    "list": ("list[int]", "[1, 2]", "[]", "{x}.append(9)", "fl"),
+    "dict": ("dict[str, int]", '{"a": 1}', "{}", '{x}["z"] = 9', "fd"),
+    "set": ("set[int]", "{1, 2}", "{1} - {1}", "{x}.add(9)", "fs"),
+    "obj": ("Box", "Box(1)", "Box(0)", "{x}.n = 9", "fo"),
+    "ll": ("list[list[int]]", "[[1], [2]]", "[]", "{x}[0].append(9)", "fll"),
+    "ld": ("list[dict[str, int]]", '[{"a": 1}]', "[]", '{x}[0]["z"] = 9', "fld"),
+    "dl": ("dict[str, list[int]]", '{"a": [1]}', "{}", '{x}["a"].append(9)', "fdl"),
+    "lb": ("list[Box]", "[Box(1), Box(2)]", "[]", "{x}[0].n = 9", "flb"),
+}
+
+
+class GSh:
+    def head(self, k):  # a Holder with the one field kind this program shares
+        T, lit, empty, mut, fld = SH_KINDS[k]
+        init = {"fl": "[1, 2]", "fd": '{"a": 1}', "fs": "{1, 2}", "fo": "Box(1)", "fll": "[[1], [2]]", "fld": '[{"a": 1}]', "fdl": '{"a": [1]}', "flb": "[Box(1), Box(2)]"}[fld]
+        return f"""#mode=strict
+define class Box: {{
+   #public:
+      define function __construct__(n: int) -> object: {{ let self.n: int = n }}
+      define function __display__() -> str: {{ return "B" + string(self.n) }}
+   #protected:
+   #private:
+}}
+define class Holder: {{
+   #public:
+      define function __construct__() -> object: {{ let self.{fld}: {T} = {init} }}
+      define function g{fld[1:]}() -> {T}: {{ return self.{fld} }}
+      define function me() -> Holder: {{ return self }}
+   #protected:
+   #private:
+}}
+"""
+
+    poison = False  # --poison: a dead `int(input())` makes the strict backend refuse every program, so the old backend builds all of them
+
+    def __init__(self, rng):
+        self.r = rng
+
+    def program(self):
+        r = self.r
+        k = r.choice(list(SH_KINDS))
+        T, lit, empty, mut, fld = SH_KINDS[k]
+        src = r.choice(["var", "field", "method", "chain", "elem", "dval", "tern", "tern2", "or", "and", "closure", "closure_v", "tuple", "tupvar", "loop", "param", "ident", "fresh"])
+        sink = r.choice(["let", "inferred", "list", "dict", "tuple", "field", "append", "dset", "arg", "union", "ternlet", "listlist"])
+        who = r.choice(["sink", "src", "both"])
+        if sink == "tuple": who = "src"  # a tuple makes its elements const
+        self.tag = f"{k}_{src}_{sink}_{who}"
+        pre, E = [], "v"
+        if src == "var": E = "v"
+        elif src == "field": E = f"h.{fld}"
+        elif src == "method": E = f"h.g{fld[1:]}()"
+        elif src == "chain": E = f"h.me().g{fld[1:]}()"
+        elif src == "elem": pre.append(f"let es: list[{T}] = [v]"); E = "es[0]"
+        elif src == "dval": pre.append(f'let dv: dict[str, {T}] = {{"k": v}}'); E = 'dv["k"]'
+        elif src == "tern": E = f"v if flag else other"
+        elif src == "tern2": E = f"other if !flag else h.{fld}"
+        elif src == "or": E = f"empty or v"
+        elif src == "and": E = f"other and v"
+        elif src == "closure": pre.append(f"let cl := define lambda function<<@v>>() -> {T}: {{ return v }}"); E = "cl()"
+        elif src == "closure_v": pre.append(f"let cl := define lambda function<<v>>() -> {T}: {{ return v }}"); E = "cl()"
+        elif src == "tuple": E = "(v, 1)[0]"
+        elif src == "tupvar": pre.append(f"let tp: tuple[{T}, int] = (v, 1)"); E = "tp[0]"
+        elif src == "loop":
+            pre.append(f"let ll: list[{T}] = [v]"); pre.append(f"let lv: {T} = {empty}")
+            pre.append("for x in ll do: { lv = x }"); E = "lv"
+        elif src == "param": pre.append(f"define function pv(x: {T}) -> {T}: {{ return x }}"); E = "pv(v)"
+        elif src == "ident": pre.append(f"define function idr(const x: {T}) -> {T}: {{ return x }}"); E = "idr(v)"
+        elif src == "fresh": E = lit
+        # sink: declarations, the access path of the sink, a display
+        body = list(pre)
+        if sink == "let": body.append(f"let a: {T} = {E}"); sp = "a"; disp = "a"
+        elif sink == "inferred": body.append(f"let a := {E}"); sp = "a"; disp = "a"
+        elif sink == "list": body.append(f"let a: list[{T}] = [{E}]"); sp = "a[0]"; disp = "a"
+        elif sink == "listlist": body.append(f"let a: list[{T}] = [{E}, {E}]"); sp = "a[1]"; disp = "a"
+        elif sink == "dict": body.append(f'let a: dict[str, {T}] = {{"k": {E}}}'); sp = 'a["k"]'; disp = "a"
+        elif sink == "tuple": body.append(f"let a: tuple[{T}, int] = ({E}, 1)"); sp = "a[0]"; disp = "a"
+        elif sink == "field": body.append(f"let h2 := Holder()"); body.append(f"h2.{fld} = {E}"); sp = f"h2.{fld}"; disp = f"h2.{fld}"
+        elif sink == "append": body.append(f"let a: list[{T}] = []"); body.append(f"a.append({E})"); sp = "a[0]"; disp = "a"
+        elif sink == "dset": body.append(f"let a: dict[str, {T}] = {{}}"); body.append(f'a["k"] = {E}'); sp = 'a["k"]'; disp = "a"
+        elif sink == "arg":
+            body.append(f"define function wrap(x: {T}) -> list[{T}]: {{ return [x] }}"); body.append(f"let a: list[{T}] = wrap({E})"); sp = "a[0]"; disp = "a"
+        elif sink == "union": body.append(f"let a: {T} | None = {E}"); sp = "a"; disp = "a"
+        elif sink == "ternlet": body.append(f"let a: {T} = {E} if flag else other"); sp = "a"; disp = "a"
+        body = [b for b in body]
+        funcs = [b for b in body if b.startswith("define function")]
+        stm = [b for b in body if not b.startswith("define function")]
+        lines = [self.head(k)]
+        lines.extend(funcs)
+        lines.append("define function main() -> None: {")
+        lines.append(f"   let v: {T} = {lit}")
+        lines.append(f"   let other: {T} = {lit}")
+        lines.append(f"   let empty: {T} = {empty}")
+        lines.append("   let flag: bool = true")
+        lines.append("   let h := Holder()")
+        if self.poison: lines.append("   if !flag: { let pz: int = int(input()) println(pz) }")
+        for b in stm: lines.append("   " + b)
+        if sink == "union":
+            lines.append(f"   if a !== None: {{")
+            if who in ("sink", "both"): lines.append("      " + mut.format(x="a"))
+            lines.append("   }")
+        elif who in ("sink", "both"):
+            lines.append("   " + mut.format(x=sp))
+        if who in ("src", "both"):
+            lines.append("   " + mut.format(x=("v" if src in ("var", "elem", "dval", "tern", "or", "and", "closure", "closure_v", "tuple", "tupvar", "loop", "param", "ident") else f"h.{fld}")))
+        lines.append(f"   println(v, other, h.{fld}, {disp})")
+        lines.append("}")
+        return "\n".join(lines) + "\n"
+
+def share_main(a):
+    """--share driver: VM output against the `-t` build, for every program the strict backend refuses."""
+    import shutil, tempfile
+    ymm = os.path.abspath(a.ymm) if a.ymm else None
+    st = {"gen": 0, "checker": 0, "native": 0, "refused-built-equal": 0, "refused-error": 0, "WRONG": 0}
+    reasons = {}
+    errs = {}
+    wrong = []
+    for i in range(a.count):
+        g = GSh(random.Random(a.seed * 1000003 + i))
+        src = g.program()
+        name = os.path.join(a.out, f"fsh_{a.seed}_{i}_{g.tag}.ymm")
+        with open(name, "w") as f:
+            f.write(src)
+        st["gen"] += 1
+        if not ymm:
+            continue
+        base = os.path.basename(name)
+        vm = subprocess.run([ymm, "--quiet", base], cwd=a.out, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        if vm.returncode != 0 or not vm.stdout:
+            st["checker"] += 1
+            os.remove(name)
+            if a.verbose: print(base, vm.stderr[:200])
+            continue
+        p = subprocess.run([ymm, "--emit-cpp", "--strict-report", base, "-o", os.devnull], cwd=a.out, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        rep = [l for l in p.stderr.split("\n") if l.startswith("strict-native")]
+        if rep and "yes" in rep[0]:
+            st["native"] += 1
+            os.remove(name)
+            continue
+        key = re.sub(r" at \d+:\d+", "", rep[0][:100]) if rep else "?"
+        exe = os.path.join(a.out, "bin_" + str(i))
+        b = subprocess.run([ymm, "-t", base, "-o", exe], cwd=a.out, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if b.returncode != 0 or not os.path.exists(exe):
+            st["refused-error"] += 1
+            m = re.search(r"error\[unsupported\]: `ymm -t` cannot transpile this strict program: ([^.(]*)", b.stderr)
+            ek = "error: " + (m.group(1)[:70] if m else "other: " + (b.stderr.strip().split("\n")[0][:70] if b.stderr.strip() else "?"))
+            errs[ek] = errs.get(ek, 0) + 1
+            if os.path.exists(exe + ".cpp"): os.remove(exe + ".cpp")
+            os.remove(name)
+            continue
+        out = subprocess.run([exe], cwd=a.out, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL).stdout
+        os.remove(exe)
+        if os.path.exists(exe + ".cpp"): os.remove(exe + ".cpp")
+        if out == vm.stdout:
+            st["refused-built-equal"] += 1
+            if a.keep: os.makedirs(os.path.join(a.out, "equal"), exist_ok=True); shutil.move(name, os.path.join(a.out, "equal", base))
+            else: os.remove(name)
+        else:
+            st["WRONG"] += 1
+            reasons[key] = reasons.get(key, 0) + 1
+            wrong.append(base)
+            with open(name + ".diff", "w") as f:
+                f.write("VM:    " + vm.stdout + "BUILT: " + out + "reason: " + key + "\n")
+    print(f"share seed {a.seed}: {st}", file=sys.stderr)
+    for w in wrong: print("   WRONG", w, file=sys.stderr)
+    for k, v in sorted(errs.items(), key=lambda kv: -kv[1]): print(f"   {v:4d} {k}", file=sys.stderr)
+    for k, v in sorted(reasons.items(), key=lambda kv: -kv[1]): print(f"   {v:4d} {k}", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -3744,6 +3918,10 @@ def main():
     ap.add_argument("--s25", action="store_true", help="generate stage S25 programs: skip with a computed count, calls in top-level initialisers, string / tuple element assignment, is against types and objects, nested functions, caught errors against classes, return @g[i] of a global list, overflowing int comprehensions")
     ap.add_argument("--fixed", action="store_true", help="generate fixed-width number programs: int8 .. uint64, float32, float64 arithmetic with overflow edges, conversions, shifts, Rust-style methods")
     ap.add_argument("--vectors", action="store_true", help="generate LT3 programs: vectors (literals, copies, operators, methods, loops, caught errors)")
+    ap.add_argument("--share", action="store_true", help="N5 sharing mode: one container shared through a source and a sink route per program; with --ymm, compare the VM with `-t` where the strict backend says no (the kept programs are the differing ones)")
+    ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--keep", action="store_true", help="with --share: keep the programs whose build equals the VM in OUT/equal (the differing ones stay in OUT with a .diff)")
+    ap.add_argument("--poison", action="store_true", help="with --share: every program also holds a dead stdin read, so the strict backend refuses all and the old backend builds them")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -3752,6 +3930,9 @@ def main():
             f.write(MOD_S9)
     kept = dropped = 0
     reasons = {}
+    if a.share:
+        GSh.poison = a.poison
+        return share_main(a)
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
         src = (GFx(rng) if a.fixed else GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()

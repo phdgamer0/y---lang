@@ -1,8 +1,122 @@
 // Emitter: type conversion, `let` statements and the alias forms (`@`, `$`, `as`), multi-let.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include "../strict_walk.hpp"
 
 namespace ysemit {
+
+// N5 (D202): `let x: T` without a value holds NoType in the VM until the first assignment. When every path assigns x before anything mentions it, the variable is an
+// ordinary one with a default value; a read before the assignment (the VM prints NoType) stays refused.
+static bool mentionsName(Stmt *s, const std::string &n) {
+	bool hit = false;
+	sw::visitStmt(s, [&](Stmt *st) {
+		if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == n) hit = true;
+		if (st->type == StmtType::MULTI_LET || st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::DELETE || st->type == StmtType::CLASS) hit = true;
+		if (st->type == StmtType::FOR_EACH) for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == n) hit = true;
+		if (st->type == StmtType::FUNC) {
+			auto *f = static_cast<FuncStmt *>(st);
+			if (f->name == n || f->hasCaptures) hit = true; // a nested function may see the variable: be careful
+		}
+	}, [&](Expr *e) {
+		if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n) hit = true;
+		if (e->type == ExprType::LAMBDA) {
+			auto *l = static_cast<LambdaExpr *>(e);
+			if (!l->hasCaptures) hit = true;
+			for (auto &c : l->captures) if (c.wildcard || c.name == n) hit = true;
+		}
+	});
+	return hit;
+}
+static bool mentionsExpr(Expr *e, const std::string &n) {
+	bool hit = false;
+	sw::visit(e, [&](Expr *x) {
+		if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) hit = true;
+		if (x->type == ExprType::LAMBDA) hit = true;
+	});
+	return hit;
+}
+// false: some path mentions n before assigning it. assigned: every path that gets to the end of the block has assigned n (a path that returns, throws, breaks or continues counts)
+static bool assignFlow(const std::vector<Stmt *> &b, size_t from, const std::string &n, bool &assigned) {
+	assigned = false;
+	for (size_t i = from; i < b.size(); i++) {
+		Stmt *s = b[i];
+		if (!s) continue;
+		switch (s->type) {
+		case StmtType::ASSIGN: {
+			auto *a = static_cast<AssignStmt *>(s);
+			if (a->target && a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == n && a->op == TokenType::ASSIGN) {
+				if (mentionsExpr(a->value, n)) return false;
+				assigned = true;
+				return true;
+			}
+			if (mentionsName(s, n)) return false;
+			break;
+		}
+		case StmtType::RETURN: case StmtType::THROW:
+			if (mentionsName(s, n)) return false;
+			assigned = true;
+			return true;
+		case StmtType::BREAK: case StmtType::CONTINUE:
+			assigned = true;
+			return true;
+		case StmtType::IF: {
+			auto *f = static_cast<IfStmt *>(s);
+			if (mentionsExpr(f->condition, n)) return false;
+			bool all = true, as = false;
+			if (!assignFlow(f->body, 0, n, as)) return false;
+			all = all && as;
+			for (auto &el : f->elifs) {
+				if (mentionsExpr(el.first, n)) return false;
+				if (!assignFlow(el.second, 0, n, as)) return false;
+				all = all && as;
+			}
+			if (f->elseBody.empty()) all = false;
+			else { if (!assignFlow(f->elseBody, 0, n, as)) return false; all = all && as; }
+			if (all) { assigned = true; return true; }
+			break;
+		}
+		default:
+			if (mentionsName(s, n)) return false;
+			break;
+		}
+	}
+	return true;
+}
+static bool findBlockOf(const std::vector<Stmt *> &b, Stmt *target, const std::vector<Stmt *> *&blk, size_t &idx) {
+	for (size_t i = 0; i < b.size(); i++) {
+		Stmt *s = b[i];
+		if (!s) continue;
+		if (s == target) { blk = &b; idx = i; return true; }
+		switch (s->type) {
+		case StmtType::IF: {
+			auto *f = static_cast<IfStmt *>(s);
+			if (findBlockOf(f->body, target, blk, idx)) return true;
+			for (auto &el : f->elifs) if (findBlockOf(el.second, target, blk, idx)) return true;
+			if (findBlockOf(f->elseBody, target, blk, idx)) return true;
+			break;
+		}
+		case StmtType::WHILE: if (findBlockOf(static_cast<WhileStmt *>(s)->body, target, blk, idx)) return true; break;
+		case StmtType::DO_WHILE: if (findBlockOf(static_cast<DoWhileStmt *>(s)->body, target, blk, idx)) return true; break;
+		case StmtType::FOR: if (findBlockOf(static_cast<ForStmt *>(s)->body, target, blk, idx)) return true; break;
+		case StmtType::FOR_EACH: if (findBlockOf(static_cast<ForEachStmt *>(s)->body, target, blk, idx)) return true; break;
+		case StmtType::TRY: {
+			auto *t = static_cast<TryStmt *>(s);
+			if (findBlockOf(t->tryBlock, target, blk, idx)) return true;
+			for (auto &c : t->catches) if (findBlockOf(c.body, target, blk, idx)) return true;
+			if (findBlockOf(t->elseBlock, target, blk, idx) || findBlockOf(t->finallyBlock, target, blk, idx)) return true;
+			break;
+		}
+		case StmtType::SWITCH: {
+			auto *w = static_cast<SwitchStmt *>(s);
+			for (auto &c : w->cases) if (findBlockOf(c.body, target, blk, idx)) return true;
+			if (findBlockOf(w->defaultBody, target, blk, idx)) return true;
+			break;
+		}
+		default: break;
+		}
+	}
+	return false;
+}
 
 void Emitter::emitFunc0(FnInfo &fi) {
 		FuncStmt *f = fi.f;
@@ -601,7 +715,16 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			else if (iv->type == ExprType::VAR && find(static_cast<VarExpr *>(iv)->name) && find(static_cast<VarExpr *>(iv)->name)->k == K::TL) tlCopy = true;
 			else unsup("tuple that holds lists from this expression", l->line, l->col);
 		}
-		if (!l->value) unsup("declaration without a value", l->line, l->col);
+		if (!l->value) {
+			const std::vector<Stmt *> *blk = nullptr;
+			size_t at = 0;
+			bool as = false;
+			if (!global && cur && cur->f && !l->isConst && (k == K::I || k == K::F || k == K::B || k == K::S) && !bigT(l->sty) && l->sty && l->sty->k != TK::Union && findBlockOf(cur->f->body, l, blk, at) && assignFlow(*blk, at + 1, l->name, as)) {
+				finishLet(l->name, k, l->spec == nullptr, cppT(l->sty) + "{}", l->line, l->col, out, false, false, l->sty); // assigned on every path before it is read (N5)
+				return;
+			}
+			unsup("declaration without a value", l->line, l->col);
+		}
 		if (!global && cur && stackSet.count(l->name) && l->value->type == ExprType::CALL) { stackLet(l, out); return; }
 		if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR) unsup("`:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x

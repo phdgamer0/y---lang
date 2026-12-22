@@ -1210,8 +1210,18 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 	if (ot->k == TK::Module) {
 		bool found = false;
 		TypeP r = sigCall("@" + ot->name, m->method, ot->name + "." + m->method, m->args, nullptr, m, &found, Resolved::ModuleFunction, ot->name, false);
-		if (!found)
-			err("no-signature", "'" + ot->name + "." + m->method + "' has no strict signature yet", m->line, m->col, m->method, "no signature");
+		if (!found) {
+			std::vector<std::string> have = moduleNames ? moduleNames(ot->name) : std::vector<std::string>();
+			if (!have.empty() && std::find(have.begin(), have.end(), m->method) == have.end()) { // not in the module at all (`Math.sqrt`: the function is `Math.Sqrt`)
+				for (auto &n : strictRowNames("@" + ot->name))
+					have.push_back(n);
+				std::string guess = closestMatch(m->method, have);
+				Diagnostic &d = err("no-such-member", "the module '" + ot->name + "' has no function '" + m->method + "'", m->line, m->col, m->method, "no such function");
+				if (!guess.empty())
+					d.helps.push_back("did you mean '" + ot->name + "." + guess + "'?");
+			} else
+				err("no-signature", "'" + ot->name + "." + m->method + "' has no strict signature yet", m->line, m->col, m->method, "no signature");
+		}
 		return r;
 	}
 	if (ot->k == TK::ClassObj) {

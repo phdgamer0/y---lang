@@ -443,11 +443,18 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 		auto mark = [&](Expr *x) {
 			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) boxedNames.insert(static_cast<VarExpr *>(x)->name);
 		};
+		// N5 (D202): `[a or b.inner()]`, `[x if c else y]`: a variable that is an operand of a choice put in a list is the list's very element when it is chosen
+		std::function<void(Expr *)> markDeep = [&](Expr *x) {
+			if (!x) return;
+			mark(x);
+			if (x->type == ExprType::TERNARY) { markDeep(static_cast<TernaryExpr *>(x)->trueBranch); markDeep(static_cast<TernaryExpr *>(x)->falseBranch); }
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR) && !static_cast<BinExpr *>(x)->bar) { markDeep(static_cast<BinExpr *>(x)->left); markDeep(static_cast<BinExpr *>(x)->right); }
+		};
 		auto onG = [&](Expr *t) { return t && t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && kindOf(static_cast<IndexExpr *>(t)->base->sty) == K::G; };
 		auto scanE = [&](Expr *e) {
 			if (e->type == ExprType::COMPREHENSION && e->sty && kindOf(e->sty) == K::G) mark(static_cast<CompExpr *>(e)->expression);
 			if (e->type == ExprType::LIST && e->sty && kindOf(e->sty) == K::G)
-				for (auto *el : static_cast<ListExpr *>(e)->elements) mark(el);
+				for (auto *el : static_cast<ListExpr *>(e)->elements) markDeep(el);
 			if (e->type == ExprType::DICT && e->sty && kindOf(e->sty) == K::D && dictCell(e->sty->args[1]) && e->sty->args[1]->k == TK::List) // 8H: a list variable that is a value of a dict literal is the dict's very list
 				for (auto &kv : static_cast<DictExpr *>(e)->items) mark(kv.second);
 			if (e->type == ExprType::CALL && e->res && e->res->decl) { // LT8B: a list variable passed to a variadic parameter of a union type is shared by the tuple

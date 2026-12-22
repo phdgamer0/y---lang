@@ -77,6 +77,7 @@ struct StrictOptions {
 	bool dump = false;
 	std::string *dumpOut = nullptr; // when set: filled with the type dump
 	std::vector<std::string> knownBuiltins; // the global names of the interpreter (built-in functions and classes)
+	std::function<std::vector<std::string>(const std::string &)> moduleNames; // the names a built-in module has (so a misspelt `Math.sqrt` is told apart from a function without a strict signature); empty: unknown
 	bool mono = false; // native backend: instantiate the generics and rewrite the AST to the instances (never for a program the VM runs)
 	std::vector<Stmt *> *monoOut = nullptr; // with mono: the program to emit (the generic declarations replaced by their instances)
 	std::vector<Diagnostic> *warnings = nullptr; // when set: the checker's warnings (severity Warning, W-codes) go here; they are never in the returned errors

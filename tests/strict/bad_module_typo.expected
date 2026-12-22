@@ -1,0 +1,9 @@
+error[S0020 no-such-member]: the module 'Math' has no function 'sqrt'
+ --> bad_module_typo.Y:4:17
+  |
+4 |    println(Math.sqrt(4.0))
+  |                 ^^^^ no such function
+  = help: did you mean 'Math.Sqrt'?
+
+error: could not compile bad_module_typo.Y (1 error)
+rc=1

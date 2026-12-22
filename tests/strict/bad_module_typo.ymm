@@ -1,0 +1,6 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   println(Math.sqrt(4.0))
+   println(Math.Sqrt(4.0))
+}

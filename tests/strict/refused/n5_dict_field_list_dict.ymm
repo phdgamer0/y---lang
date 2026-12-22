@@ -1,0 +1,14 @@
+#mode=strict
+define class T: {
+   #public:
+      define function __construct__() -> object: { let self.rows: dict[str, int] = {"a": 1} }
+      define function inner() -> dict[str, int]: { return self.rows }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := T()
+   let ds: list[dict[str, int]] = [t.inner(), {"z": 0}]
+   ds[0]["b"] = 2
+   println(t.rows, ds)
+}

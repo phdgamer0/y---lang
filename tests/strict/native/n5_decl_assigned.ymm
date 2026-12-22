@@ -1,0 +1,26 @@
+#mode=strict
+define function pick(n: int) -> str: {
+   let r: str
+   if n < 0: { r = "neg" } elif n === 0: { r = "zero" } else: { r = "pos" }
+   return r
+}
+define function early(n: int) -> int: {
+   let v: int
+   if n > 10: { return -1 }
+   v = n * 2
+   return v
+}
+define function main() -> None: {
+   let total: int
+   total = 5
+   total += 2
+   let label: str
+   let f: float
+   if total > 3: {
+      label = "big"
+      f = 1.5
+   } else: { label = "small" f = 0.5 }
+   let ok: bool
+   ok = total === 7
+   println(pick(-1), pick(0), pick(4), early(3), early(11), total, label, f, ok)
+}

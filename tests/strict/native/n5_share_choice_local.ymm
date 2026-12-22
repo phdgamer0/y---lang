@@ -1,0 +1,20 @@
+#mode=strict
+define class B: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[int] = [1] }
+      define function inner() -> list[int]: { return self.items }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := B()
+   let other: list[int] = []
+   let full: list[int] = [7]
+   let r: list[list[int]] = [other or b.inner(), full or b.inner()]
+   r[0].append(5)
+   r[1].append(8)
+   println(b.items, full, other, r)
+   let pick: list[list[int]] = [full if length(full) > 5 else b.inner()]
+   pick[0].append(6)
+   println(b.items, full, pick)
+}

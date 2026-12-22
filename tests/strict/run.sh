@@ -197,9 +197,12 @@ done
 
 # N1 (D196): where the old backend would print other output than the VM, `ymm -t` must stop with an error (nothing is built)
 nt="$(mktemp -d)"
-for n in list_field_shared list_field_shared_call list_field_shared_objs list_field_shared_ternary union_field_shared r2_vector_alias dict_field_handed_out; do
+for n in list_field_shared list_field_shared_call list_field_shared_objs list_field_shared_ternary union_field_shared r2_vector_alias dict_field_handed_out n5_dict_field_list_dict n5_nested_copy_shares_inner n5_set_field_tuple; do
 	cp "$here/refused/$n.ymm" "$nt/"
 	if "$ymm" -t -o "$nt/$n.bin" "$nt/$n.ymm" >/dev/null 2>&1 </dev/null || [ -e "$nt/$n.bin" ]; then bad "refused/$n: ymm -t built a program the old backend would run wrongly"; else pass=$((pass + 1)); fi
+	# N5 (D202): the error names the construct and says how to run the program
+	em="$("$ymm" -t -o "$nt/$n.bin" "$nt/$n.ymm" 2>&1 </dev/null | grep -A1 '^error\[unsupported\]')"
+	case "$em" in *"run it with \`ymm "*"$n.ymm"*) pass=$((pass + 1)) ;; *) bad "refused/$n: the -t error does not say that ymm $n.ymm runs the program: $em" ;; esac
 done
 rm -rf "$nt"
 
