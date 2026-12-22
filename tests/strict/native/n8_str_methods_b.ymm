@@ -1,0 +1,133 @@
+#mode=strict
+define function f(s: str) -> None: {
+   try: { let x: str = s println("is_alpha", x.is_alpha(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isdecimal", x.isdecimal(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("starts_with", x.starts_with("hello world"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_alnum", x.is_alnum(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("ends_with", x.ends_with(","), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replace_last", x.replace_last("l", "Hello World"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("center", x.center(3, " "), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("chars", x.chars((-100), (-3)), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("center", x.center(5, ""), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("title", x.title(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_upper", x.is_upper(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("chars", x.chars((-5), 1), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("center", x.center((-100), "0", false), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("trim_right", x.trim_right("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("find", x.find("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replace", x.replace("xyz", ","), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("trimmed", x.trimmed(" "), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isdecimal", x.isdecimal(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isdigit", x.isdigit(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("pad_left", x.pad_left(3), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("endswith", x.endswith("l"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("startswith", x.startswith("\\n"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("trim", x.trim(""), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("ends_with", x.ends_with(","), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_alpha", x.is_alpha(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("casefold", x.casefold(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("startswith", x.startswith("\t tab\n"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lower", x.lower(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_space", x.is_space(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rfind", x.rfind("aaa"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rjust", x.rjust((-5), "0"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replace", x.replace("  ", " "), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_lower", x.is_lower(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replaced", x.replaced("l", "l"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lower", x.lower(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("title", x.title(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("pad_right", x.pad_right((-3)), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("capitalize", x.capitalize(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replaced", x.replaced(",", "a"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lower", x.lower(false), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replace", x.replace("é", ","), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("casefold", x.casefold(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_space", x.is_space(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("pad_left", x.pad_left(3, ""), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rfind", x.rfind("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("remove_prefix", x.remove_prefix("  "), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("pad_left", x.pad_left(8), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("ljust", x.ljust(3, "ab", false), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replace_last", x.replace_last("x--y--z", ","), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("starts_with", x.starts_with("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rstrip", x.rstrip("éé"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("swapcase", x.swapcase(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rfind", x.rfind("A,B,,C"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("contains", x.contains(""), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("upper", x.upper(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("chars", x.chars(3), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("ljust", x.ljust(0, "é"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("title", x.title(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lower", x.lower(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("ends_with", x.ends_with("12"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_space", x.is_space(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_upper", x.is_upper(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_upper", x.is_upper(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("title", x.title(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("partition", x.partition("é"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("contains", x.contains("é"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isdecimal", x.isdecimal(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("casefold", x.casefold(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("center", x.center((-1)), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("remove_suffix", x.remove_suffix("xyz"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_alpha", x.is_alpha(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isupper", x.isupper(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("replace_first", x.replace_first("  ", "line1\nline2\r\nline3\n"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("pad_right", x.pad_right(1), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("swapcase", x.swapcase(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("upper", x.upper(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("startswith", x.startswith("ÄÖ ü"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("capitalize", x.capitalize(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("find", x.find("  pad  "), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isdecimal", x.isdecimal(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_digit", x.is_digit(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("casefold", x.casefold(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isupper", x.isupper(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("upper", x.upper(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("swapcase", x.swapcase(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("center", x.center((-3)), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("swapcase", x.swapcase(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("is_lower", x.is_lower(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("trim", x.trim(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lower", x.lower(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("isalpha", x.isalpha(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("lower", x.lower(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("rfind", x.rfind("+7"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+}
+define function main() -> None: {
+   f("-3.5")
+   f("abc")
+   f("éé")
+   f("abc123")
+   f("CamelCaseWord")
+   f("+7")
+   f("\t tab\n")
+   f("  pad  ")
+}

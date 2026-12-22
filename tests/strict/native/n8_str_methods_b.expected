@@ -1,0 +1,1580 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> n8_str_methods_b.Y:4:15
+  |
+4 |    try: { let x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+  |               ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+4 ~    try: { let const x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> n8_str_methods_b.Y:6:15
+  |
+6 |    try: { let x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+  |               ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+6 ~    try: { let const x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:12:15
+   |
+12 |    try: { let x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+12 ~    try: { let const x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:13:15
+   |
+13 |    try: { let x: str = s println("chars", x.chars((-100), (-3)), x) } catch Error as e do: { println("E", e.message, e.l...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+13 ~    try: { let const x: str = s println("chars", x.chars((-100), (-3)), x) } catch Error as e do: { println("E", e.messag...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:15:15
+   |
+15 |    try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+15 ~    try: { let const x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:18:15
+   |
+18 |    try: { let x: str = s println("chars", x.chars((-5), 1), x) } catch Error as e do: { println("E", e.message, e.line, ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+18 ~    try: { let const x: str = s println("chars", x.chars((-5), 1), x) } catch Error as e do: { println("E", e.message, e....
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:21:15
+   |
+21 |    try: { let x: str = s println("find", x.find("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.col...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+21 ~    try: { let const x: str = s println("find", x.find("--"), x) } catch Error as e do: { println("E", e.message, e.line,...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:23:15
+   |
+23 |    try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+23 ~    try: { let const x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:24:15
+   |
+24 |    try: { let x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+24 ~    try: { let const x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:25:15
+   |
+25 |    try: { let x: str = s println("trimmed", x.trimmed(" "), x) } catch Error as e do: { println("E", e.message, e.line, ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+25 ~    try: { let const x: str = s println("trimmed", x.trimmed(" "), x) } catch Error as e do: { println("E", e.message, e....
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:27:15
+   |
+27 |    try: { let x: str = s println("isdigit", x.isdigit(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+27 ~    try: { let const x: str = s println("isdigit", x.isdigit(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:29:15
+   |
+29 |    try: { let x: str = s println("endswith", x.endswith("l"), x) } catch Error as e do: { println("E", e.message, e.line...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+29 ~    try: { let const x: str = s println("endswith", x.endswith("l"), x) } catch Error as e do: { println("E", e.message, ...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:30:15
+   |
+30 |    try: { let x: str = s println("startswith", x.startswith("\\n"), x) } catch Error as e do: { println("E", e.message, ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+30 ~    try: { let const x: str = s println("startswith", x.startswith("\\n"), x) } catch Error as e do: { println("E", e.mes...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:35:15
+   |
+35 |    try: { let x: str = s println("startswith", x.startswith("\t tab\n"), x) } catch Error as e do: { println("E", e.mess...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+35 ~    try: { let const x: str = s println("startswith", x.startswith("\t tab\n"), x) } catch Error as e do: { println("E", ...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:38:15
+   |
+38 |    try: { let x: str = s println("rfind", x.rfind("aaa"), x) } catch Error as e do: { println("E", e.message, e.line, e....
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+38 ~    try: { let const x: str = s println("rfind", x.rfind("aaa"), x) } catch Error as e do: { println("E", e.message, e.li...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:39:15
+   |
+39 |    try: { let x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+39 ~    try: { let const x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:43:15
+   |
+43 |    try: { let x: str = s println("replaced", x.replaced("l", "l"), x) } catch Error as e do: { println("E", e.message, e...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+43 ~    try: { let const x: str = s println("replaced", x.replaced("l", "l"), x) } catch Error as e do: { println("E", e.mess...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:48:15
+   |
+48 |    try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+48 ~    try: { let const x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:49:15
+   |
+49 |    try: { let x: str = s println("replaced", x.replaced(",", "a"), x) } catch Error as e do: { println("E", e.message, e...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+49 ~    try: { let const x: str = s println("replaced", x.replaced(",", "a"), x) } catch Error as e do: { println("E", e.mess...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:51:15
+   |
+51 |    try: { let x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line, e.co...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+51 ~    try: { let const x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:52:15
+   |
+52 |    try: { let x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+52 ~    try: { let const x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:57:15
+   |
+57 |    try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+57 ~    try: { let const x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:58:15
+   |
+58 |    try: { let x: str = s println("rfind", x.rfind("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+58 ~    try: { let const x: str = s println("rfind", x.rfind("--"), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:62:15
+   |
+62 |    try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+62 ~    try: { let const x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line,...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:67:15
+   |
+67 |    try: { let x: str = s println("rfind", x.rfind("A,B,,C"), x) } catch Error as e do: { println("E", e.message, e.line,...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+67 ~    try: { let const x: str = s println("rfind", x.rfind("A,B,,C"), x) } catch Error as e do: { println("E", e.message, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:68:15
+   |
+68 |    try: { let x: str = s println("contains", x.contains(""), x) } catch Error as e do: { println("E", e.message, e.line,...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+68 ~    try: { let const x: str = s println("contains", x.contains(""), x) } catch Error as e do: { println("E", e.message, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:70:15
+   |
+70 |    try: { let x: str = s println("chars", x.chars(3), x) } catch Error as e do: { println("E", e.message, e.line, e.col)...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+70 ~    try: { let const x: str = s println("chars", x.chars(3), x) } catch Error as e do: { println("E", e.message, e.line, ...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:78:15
+   |
+78 |    try: { let x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+78 ~    try: { let const x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:79:15
+   |
+79 |    try: { let x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+79 ~    try: { let const x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:80:15
+   |
+80 |    try: { let x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+80 ~    try: { let const x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:83:15
+   |
+83 |    try: { let x: str = s println("contains", x.contains("é"), x) } catch Error as e do: { println("E", e.message, e.line...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+83 ~    try: { let const x: str = s println("contains", x.contains("é"), x) } catch Error as e do: { println("E", e.message, ...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:84:15
+   |
+84 |    try: { let x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+84 ~    try: { let const x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:87:15
+   |
+87 |    try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+87 ~    try: { let const x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line,...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:91:15
+   |
+91 |    try: { let x: str = s println("isupper", x.isupper(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+91 ~    try: { let const x: str = s println("isupper", x.isupper(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:94:15
+   |
+94 |    try: { let x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line, e.co...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+94 ~    try: { let const x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:95:15
+   |
+95 |    try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+95 ~    try: { let const x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:96:15
+   |
+96 |    try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+96 ~    try: { let const x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_str_methods_b.Y:99:15
+   |
+99 |    try: { let x: str = s println("startswith", x.startswith("ÄÖ ü"), x) } catch Error as e do: { println("E", e.message,...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+99 ~    try: { let const x: str = s println("startswith", x.startswith("ÄÖ ü"), x) } catch Error as e do: { println("E", e.me...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:101:15
+    |
+101 |    try: { let x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+101 ~    try: { let const x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:102:15
+    |
+102 |    try: { let x: str = s println("find", x.find("  pad  "), x) } catch Error as e do: { println("E", e.message, e.line, ...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+102 ~    try: { let const x: str = s println("find", x.find("  pad  "), x) } catch Error as e do: { println("E", e.message, e....
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:104:15
+    |
+104 |    try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+104 ~    try: { let const x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:105:15
+    |
+105 |    try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+105 ~    try: { let const x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:106:15
+    |
+106 |    try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+106 ~    try: { let const x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line,...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:109:15
+    |
+109 |    try: { let x: str = s println("isupper", x.isupper(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+109 ~    try: { let const x: str = s println("isupper", x.isupper(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:114:15
+    |
+114 |    try: { let x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+114 ~    try: { let const x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:118:15
+    |
+118 |    try: { let x: str = s println("isalpha", x.isalpha(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+118 ~    try: { let const x: str = s println("isalpha", x.isalpha(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:119:15
+    |
+119 |    try: { let x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+119 ~    try: { let const x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:121:15
+    |
+121 |    try: { let x: str = s println("rfind", x.rfind("+7"), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+121 ~    try: { let const x: str = s println("rfind", x.rfind("+7"), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> n8_str_methods_b.Y:122:15
+    |
+122 |    try: { let x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
+    |               ^ only read
+    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const x`
+122 ~    try: { let const x: str = s println("islower", x.islower(), x) } catch Error as e do: { println("E", e.message, e.lin...
+
+warning: n8_str_methods_b.Y (49 warnings)
+is_alpha false -3.5
+uppered -3.5 -3.5
+isdecimal true -3.5
+split ["-3.5"] -3.5
+starts_with false -3.5
+is_alnum false -3.5
+ends_with false -3.5
+replace_last -3.5 -3.5
+center -3.5 -3.5
+uppered -3.5 -3.5
+chars ["-"] -3.5
+E padding can only be one character 14 45
+words ["-3.5"] -3.5
+title -3.5 -3.5
+is_upper false -3.5
+chars ["-"] -3.5
+center -3.5 -3.5
+trim_right -3.5 -3.5
+find -1 -3.5
+replace -3.5 -3.5
+words ["-3.5"] -3.5
+lines ["-3.5"] -3.5
+trimmed -3.5 -3.5
+isdecimal true -3.5
+isdigit false -3.5
+pad_left -3.5 -3.5
+endswith false -3.5
+startswith false -3.5
+trim -3.5 -3.5
+ends_with false -3.5
+is_alpha false -3.5
+casefold -3.5 -3.5
+startswith false -3.5
+lower -3.5 -3.5
+is_space false -3.5
+rfind -1 -3.5
+islower false -3.5
+rjust -3.5 -3.5
+replace -3.5 -3.5
+is_lower false -3.5
+replaced -3.5 -3.5
+lower -3.5 -3.5
+title -3.5 -3.5
+pad_right -3.5 -3.5
+capitalize -3.5 -3.5
+words ["-3.5"] -3.5
+replaced -3.5 -3.5
+lower -3.5 -3.5
+rfind -1 -3.5
+trimmed -3.5 -3.5
+replace -3.5 -3.5
+casefold -3.5 -3.5
+is_space false -3.5
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false -3.5
+rfind -1 -3.5
+remove_prefix -3.5 -3.5
+pad_left     -3.5     -3.5
+E padding can only be one character 61 44
+titled -3.5 -3.5
+replace_last -3.5 -3.5
+starts_with false -3.5
+rstrip -3.5 -3.5
+swapcase -3.5 -3.5
+rfind -1 -3.5
+contains true -3.5
+upper -3.5 -3.5
+chars ["5"] -3.5
+E padding can only be one character 71 44
+title -3.5 -3.5
+lower -3.5 -3.5
+ends_with false -3.5
+is_space false -3.5
+is_upper false -3.5
+is_upper false -3.5
+islower false -3.5
+lowered -3.5 -3.5
+chars ["-", "3", ".", "5"] -3.5
+title -3.5 -3.5
+partition ("-3.5", "", "") -3.5
+contains false -3.5
+lines ["-3.5"] -3.5
+isdecimal true -3.5
+casefold -3.5 -3.5
+titled -3.5 -3.5
+center -3.5 -3.5
+remove_suffix -3.5 -3.5
+is_alpha false -3.5
+isupper false -3.5
+replace_first -3.5 -3.5
+pad_right -3.5 -3.5
+rfind -1 -3.5
+words ["-3.5"] -3.5
+words ["-3.5"] -3.5
+swapcase -3.5 -3.5
+upper -3.5 -3.5
+startswith false -3.5
+capitalize -3.5 -3.5
+trimmed -3.5 -3.5
+find -1 -3.5
+isdecimal true -3.5
+isspace false -3.5
+isspace false -3.5
+titled -3.5 -3.5
+is_digit false -3.5
+casefold -3.5 -3.5
+isupper false -3.5
+upper -3.5 -3.5
+swapcase -3.5 -3.5
+center -3.5 -3.5
+swapcase -3.5 -3.5
+isalnum false -3.5
+is_lower false -3.5
+trim -3.5 -3.5
+lower -3.5 -3.5
+isalpha false -3.5
+split ["-3.5"] -3.5
+lower -3.5 -3.5
+rfind -1 -3.5
+islower false -3.5
+is_alpha true abc
+uppered ABC abc
+isdecimal false abc
+split ["abc"] abc
+starts_with false abc
+is_alnum true abc
+ends_with false abc
+replace_last abc abc
+center abc abc
+uppered ABC abc
+chars [] abc
+E padding can only be one character 14 45
+words ["abc"] abc
+title Abc Abc
+is_upper false abc
+chars ["a"] abc
+center abc abc
+trim_right abc abc
+find -1 abc
+replace abc abc
+words ["abc"] abc
+lines ["abc"] abc
+trimmed abc abc
+isdecimal false abc
+isdigit false abc
+pad_left abc abc
+endswith false abc
+startswith false abc
+trim abc abc
+ends_with false abc
+is_alpha true abc
+casefold abc abc
+startswith false abc
+lower abc abc
+is_space false abc
+rfind -1 abc
+islower true abc
+rjust abc abc
+replace abc abc
+is_lower true abc
+replaced abc abc
+lower abc abc
+title Abc Abc
+pad_right abc abc
+capitalize Abc Abc
+words ["abc"] abc
+replaced abc abc
+lower abc abc
+rfind 0 abc
+trimmed abc abc
+replace abc abc
+casefold abc abc
+is_space false abc
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false abc
+rfind -1 abc
+remove_prefix abc abc
+pad_left      abc      abc
+E padding can only be one character 61 44
+titled Abc abc
+replace_last abc abc
+starts_with false abc
+rstrip abc abc
+swapcase ABC ABC
+rfind -1 abc
+contains true abc
+upper ABC ABC
+chars [] abc
+E padding can only be one character 71 44
+title Abc Abc
+lower abc abc
+ends_with false abc
+is_space false abc
+is_upper false abc
+is_upper false abc
+islower true abc
+lowered abc abc
+chars ["a", "b", "c"] abc
+title Abc Abc
+partition ("abc", "", "") abc
+contains false abc
+lines ["abc"] abc
+isdecimal false abc
+casefold abc abc
+titled Abc abc
+center abc abc
+remove_suffix abc abc
+is_alpha true abc
+isupper false abc
+replace_first abc abc
+pad_right abc abc
+rfind 0 abc
+words ["abc"] abc
+words ["abc"] abc
+swapcase ABC ABC
+upper ABC ABC
+startswith false abc
+capitalize Abc Abc
+trimmed abc abc
+find -1 abc
+isdecimal false abc
+isspace false abc
+isspace false abc
+titled Abc abc
+is_digit false abc
+casefold abc abc
+isupper false abc
+upper ABC ABC
+swapcase ABC ABC
+center abc abc
+swapcase ABC ABC
+isalnum true abc
+is_lower true abc
+trim abc abc
+lower abc abc
+isalpha true abc
+split ["abc"] abc
+lower abc abc
+rfind -1 abc
+islower true abc
+is_alpha false éé
+uppered éé éé
+isdecimal false éé
+split ["éé"] éé
+starts_with false éé
+is_alnum false éé
+ends_with false éé
+replace_last éé éé
+center éé éé
+uppered éé éé
+chars ["�"] éé
+E padding can only be one character 14 45
+words ["éé"] éé
+title éé éé
+is_upper false éé
+chars ["�"] éé
+center éé éé
+trim_right éé éé
+find -1 éé
+replace éé éé
+words ["éé"] éé
+lines ["éé"] éé
+trimmed éé éé
+isdecimal false éé
+isdigit false éé
+pad_left éé éé
+endswith false éé
+startswith false éé
+trim éé éé
+ends_with false éé
+is_alpha false éé
+casefold éé éé
+startswith false éé
+lower éé éé
+is_space false éé
+rfind -1 éé
+islower false éé
+rjust éé éé
+replace éé éé
+is_lower false éé
+replaced éé éé
+lower éé éé
+title éé éé
+pad_right éé éé
+capitalize éé éé
+words ["éé"] éé
+replaced éé éé
+lower éé éé
+rfind -1 éé
+trimmed éé éé
+replace ,, ,,
+casefold éé éé
+is_space false éé
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false éé
+rfind -1 éé
+remove_prefix éé éé
+pad_left     éé     éé
+E padding can only be one character 61 44
+titled éé éé
+replace_last éé éé
+starts_with false éé
+rstrip  
+swapcase éé éé
+rfind -1 éé
+contains true éé
+upper éé éé
+chars ["�"] éé
+E padding can only be one character 71 44
+title éé éé
+lower éé éé
+ends_with false éé
+is_space false éé
+is_upper false éé
+is_upper false éé
+islower false éé
+lowered éé éé
+chars ["�", "�", "�", "�"] éé
+title éé éé
+partition ("", "é", "é") éé
+contains true éé
+lines ["éé"] éé
+isdecimal false éé
+casefold éé éé
+titled éé éé
+center éé éé
+remove_suffix éé éé
+is_alpha false éé
+isupper false éé
+replace_first éé éé
+pad_right éé éé
+rfind -1 éé
+words ["éé"] éé
+words ["éé"] éé
+swapcase éé éé
+upper éé éé
+startswith false éé
+capitalize éé éé
+trimmed éé éé
+find -1 éé
+isdecimal false éé
+isspace false éé
+isspace false éé
+titled éé éé
+is_digit false éé
+casefold éé éé
+isupper false éé
+upper éé éé
+swapcase éé éé
+center éé éé
+swapcase éé éé
+isalnum false éé
+is_lower false éé
+trim éé éé
+lower éé éé
+isalpha false éé
+split ["éé"] éé
+lower éé éé
+rfind -1 éé
+islower false éé
+is_alpha false abc123
+uppered ABC123 abc123
+isdecimal false abc123
+split ["abc123"] abc123
+starts_with false abc123
+is_alnum true abc123
+ends_with false abc123
+replace_last abc123 abc123
+center abc123 abc123
+uppered ABC123 abc123
+chars ["a", "b", "c"] abc123
+E padding can only be one character 14 45
+words ["abc123"] abc123
+title Abc123 Abc123
+is_upper false abc123
+chars [] abc123
+center abc123 abc123
+trim_right abc123 abc123
+find -1 abc123
+replace abc123 abc123
+words ["abc123"] abc123
+lines ["abc123"] abc123
+trimmed abc123 abc123
+isdecimal false abc123
+isdigit false abc123
+pad_left abc123 abc123
+endswith false abc123
+startswith false abc123
+trim abc123 abc123
+ends_with false abc123
+is_alpha false abc123
+casefold abc123 abc123
+startswith false abc123
+lower abc123 abc123
+is_space false abc123
+rfind -1 abc123
+islower true abc123
+rjust abc123 abc123
+replace abc123 abc123
+is_lower true abc123
+replaced abc123 abc123
+lower abc123 abc123
+title Abc123 Abc123
+pad_right abc123 abc123
+capitalize Abc123 Abc123
+words ["abc123"] abc123
+replaced abc123 abc123
+lower abc123 abc123
+rfind 0 abc123
+trimmed abc123 abc123
+replace abc123 abc123
+casefold abc123 abc123
+is_space false abc123
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false abc123
+rfind -1 abc123
+remove_prefix abc123 abc123
+pad_left   abc123   abc123
+E padding can only be one character 61 44
+titled Abc123 abc123
+replace_last abc123 abc123
+starts_with false abc123
+rstrip abc123 abc123
+swapcase ABC123 ABC123
+rfind -1 abc123
+contains true abc123
+upper ABC123 ABC123
+chars ["1", "2", "3"] abc123
+E padding can only be one character 71 44
+title Abc123 Abc123
+lower abc123 abc123
+ends_with false abc123
+is_space false abc123
+is_upper false abc123
+is_upper false abc123
+islower true abc123
+lowered abc123 abc123
+chars ["a", "b", "c", "1", "2", "3"] abc123
+title Abc123 Abc123
+partition ("abc123", "", "") abc123
+contains false abc123
+lines ["abc123"] abc123
+isdecimal false abc123
+casefold abc123 abc123
+titled Abc123 abc123
+center abc123 abc123
+remove_suffix abc123 abc123
+is_alpha false abc123
+isupper false abc123
+replace_first abc123 abc123
+pad_right abc123 abc123
+rfind 0 abc123
+words ["abc123"] abc123
+words ["abc123"] abc123
+swapcase ABC123 ABC123
+upper ABC123 ABC123
+startswith false abc123
+capitalize Abc123 Abc123
+trimmed abc123 abc123
+find -1 abc123
+isdecimal false abc123
+isspace false abc123
+isspace false abc123
+titled Abc123 abc123
+is_digit false abc123
+casefold abc123 abc123
+isupper false abc123
+upper ABC123 ABC123
+swapcase ABC123 ABC123
+center abc123 abc123
+swapcase ABC123 ABC123
+isalnum true abc123
+is_lower true abc123
+trim abc123 abc123
+lower abc123 abc123
+isalpha false abc123
+split ["abc123"] abc123
+lower abc123 abc123
+rfind -1 abc123
+islower true abc123
+is_alpha true CamelCaseWord
+uppered CAMELCASEWORD CamelCaseWord
+isdecimal false CamelCaseWord
+split ["CamelCaseWord"] CamelCaseWord
+starts_with false CamelCaseWord
+is_alnum true CamelCaseWord
+ends_with false CamelCaseWord
+replace_last CameHello WorldCaseWord CameHello WorldCaseWord
+center CamelCaseWord CamelCaseWord
+uppered CAMELCASEWORD CamelCaseWord
+chars ["C", "a", "m", "e", "l", "C", "a", "s", "e", "W"] CamelCaseWord
+E padding can only be one character 14 45
+words ["CamelCaseWord"] CamelCaseWord
+title Camelcaseword Camelcaseword
+is_upper false CamelCaseWord
+chars [] CamelCaseWord
+center CamelCaseWord CamelCaseWord
+trim_right CamelCaseWord CamelCaseWord
+find -1 CamelCaseWord
+replace CamelCaseWord CamelCaseWord
+words ["CamelCaseWord"] CamelCaseWord
+lines ["CamelCaseWord"] CamelCaseWord
+trimmed CamelCaseWord CamelCaseWord
+isdecimal false CamelCaseWord
+isdigit false CamelCaseWord
+pad_left CamelCaseWord CamelCaseWord
+endswith false CamelCaseWord
+startswith false CamelCaseWord
+trim CamelCaseWord CamelCaseWord
+ends_with false CamelCaseWord
+is_alpha true CamelCaseWord
+casefold camelcaseword camelcaseword
+startswith false CamelCaseWord
+lower camelcaseword camelcaseword
+is_space false CamelCaseWord
+rfind -1 CamelCaseWord
+islower false CamelCaseWord
+rjust CamelCaseWord CamelCaseWord
+replace CamelCaseWord CamelCaseWord
+is_lower false CamelCaseWord
+replaced CamelCaseWord CamelCaseWord
+lower camelcaseword camelcaseword
+title Camelcaseword Camelcaseword
+pad_right CamelCaseWord CamelCaseWord
+capitalize CamelCaseWord CamelCaseWord
+words ["CamelCaseWord"] CamelCaseWord
+replaced CamelCaseWord CamelCaseWord
+lower camelcaseword CamelCaseWord
+rfind 6 CamelCaseWord
+trimmed CamelCaseWord CamelCaseWord
+replace CamelCaseWord CamelCaseWord
+casefold camelcaseword camelcaseword
+is_space false CamelCaseWord
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false CamelCaseWord
+rfind -1 CamelCaseWord
+remove_prefix CamelCaseWord CamelCaseWord
+pad_left CamelCaseWord CamelCaseWord
+E padding can only be one character 61 44
+titled Camelcaseword CamelCaseWord
+replace_last CamelCaseWord CamelCaseWord
+starts_with false CamelCaseWord
+rstrip CamelCaseWord CamelCaseWord
+swapcase cAMELcASEwORD cAMELcASEwORD
+rfind -1 CamelCaseWord
+contains true CamelCaseWord
+upper CAMELCASEWORD CAMELCASEWORD
+chars ["e", "l", "C", "a", "s", "e", "W", "o", "r", "d"] CamelCaseWord
+E padding can only be one character 71 44
+title Camelcaseword Camelcaseword
+lower camelcaseword camelcaseword
+ends_with false CamelCaseWord
+is_space false CamelCaseWord
+is_upper false CamelCaseWord
+is_upper false CamelCaseWord
+islower false CamelCaseWord
+lowered camelcaseword CamelCaseWord
+chars ["C", "a", "m", "e", "l", "C", "a", "s", "e", "W", "o", "r", "d"] CamelCaseWord
+title Camelcaseword Camelcaseword
+partition ("CamelCaseWord", "", "") CamelCaseWord
+contains false CamelCaseWord
+lines ["CamelCaseWord"] CamelCaseWord
+isdecimal false CamelCaseWord
+casefold camelcaseword camelcaseword
+titled Camelcaseword CamelCaseWord
+center CamelCaseWord CamelCaseWord
+remove_suffix CamelCaseWord CamelCaseWord
+is_alpha true CamelCaseWord
+isupper false CamelCaseWord
+replace_first CamelCaseWord CamelCaseWord
+pad_right CamelCaseWord CamelCaseWord
+rfind 6 CamelCaseWord
+words ["CamelCaseWord"] CamelCaseWord
+words ["CamelCaseWord"] CamelCaseWord
+swapcase cAMELcASEwORD cAMELcASEwORD
+upper CAMELCASEWORD CAMELCASEWORD
+startswith false CamelCaseWord
+capitalize CamelCaseWord CamelCaseWord
+trimmed CamelCaseWord CamelCaseWord
+find -1 CamelCaseWord
+isdecimal false CamelCaseWord
+isspace false CamelCaseWord
+isspace false CamelCaseWord
+titled Camelcaseword CamelCaseWord
+is_digit false CamelCaseWord
+casefold camelcaseword camelcaseword
+isupper false CamelCaseWord
+upper CAMELCASEWORD CAMELCASEWORD
+swapcase cAMELcASEwORD cAMELcASEwORD
+center CamelCaseWord CamelCaseWord
+swapcase cAMELcASEwORD cAMELcASEwORD
+isalnum true CamelCaseWord
+is_lower false CamelCaseWord
+trim CamelCaseWord CamelCaseWord
+lower camelcaseword camelcaseword
+isalpha true CamelCaseWord
+split ["CamelCaseWord"] CamelCaseWord
+lower camelcaseword camelcaseword
+rfind -1 CamelCaseWord
+islower false CamelCaseWord
+is_alpha false +7
+uppered +7 +7
+isdecimal true +7
+split ["+7"] +7
+starts_with false +7
+is_alnum false +7
+ends_with false +7
+replace_last +7 +7
+center +7  +7 
+uppered +7 +7
+chars [] +7
+E padding can only be one character 14 45
+words ["+7"] +7
+title +7 +7
+is_upper false +7
+chars ["+"] +7
+center +7 +7
+trim_right +7 +7
+find -1 +7
+replace +7 +7
+words ["+7"] +7
+lines ["+7"] +7
+trimmed +7 +7
+isdecimal true +7
+isdigit false +7
+pad_left  +7  +7
+endswith false +7
+startswith false +7
+trim +7 +7
+ends_with false +7
+is_alpha false +7
+casefold +7 +7
+startswith false +7
+lower +7 +7
+is_space false +7
+rfind -1 +7
+islower false +7
+rjust +7 +7
+replace +7 +7
+is_lower false +7
+replaced +7 +7
+lower +7 +7
+title +7 +7
+pad_right +7 +7
+capitalize +7 +7
+words ["+7"] +7
+replaced +7 +7
+lower +7 +7
+rfind -1 +7
+trimmed +7 +7
+replace +7 +7
+casefold +7 +7
+is_space false +7
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false +7
+rfind -1 +7
+remove_prefix +7 +7
+pad_left       +7       +7
+E padding can only be one character 61 44
+titled +7 +7
+replace_last +7 +7
+starts_with false +7
+rstrip +7 +7
+swapcase +7 +7
+rfind -1 +7
+contains true +7
+upper +7 +7
+chars [] +7
+E padding can only be one character 71 44
+title +7 +7
+lower +7 +7
+ends_with false +7
+is_space false +7
+is_upper false +7
+is_upper false +7
+islower false +7
+lowered +7 +7
+chars ["+", "7"] +7
+title +7 +7
+partition ("+7", "", "") +7
+contains false +7
+lines ["+7"] +7
+isdecimal true +7
+casefold +7 +7
+titled +7 +7
+center +7 +7
+remove_suffix +7 +7
+is_alpha false +7
+isupper false +7
+replace_first +7 +7
+pad_right +7 +7
+rfind -1 +7
+words ["+7"] +7
+words ["+7"] +7
+swapcase +7 +7
+upper +7 +7
+startswith false +7
+capitalize +7 +7
+trimmed +7 +7
+find -1 +7
+isdecimal true +7
+isspace false +7
+isspace false +7
+titled +7 +7
+is_digit false +7
+casefold +7 +7
+isupper false +7
+upper +7 +7
+swapcase +7 +7
+center +7 +7
+swapcase +7 +7
+isalnum false +7
+is_lower false +7
+trim +7 +7
+lower +7 +7
+isalpha false +7
+split ["+7"] +7
+lower +7 +7
+rfind 0 +7
+islower false +7
+is_alpha false 	 tab
+
+uppered 	 TAB
+ 	 tab
+
+isdecimal false 	 tab
+
+split ["tab"] 	 tab
+
+starts_with false 	 tab
+
+is_alnum false 	 tab
+
+ends_with false 	 tab
+
+replace_last 	 tab
+ 	 tab
+
+center 	 tab
+ 	 tab
+
+uppered 	 TAB
+ 	 tab
+
+chars ["	", " ", "t"] 	 tab
+
+E padding can only be one character 14 45
+words ["tab"] 	 tab
+
+title 	 Tab
+ 	 Tab
+
+is_upper false 	 tab
+
+chars [] 	 tab
+
+center 	 tab
+ 	 tab
+
+trim_right 	 tab
+ 	 tab
+
+find -1 	 tab
+
+replace 	 tab
+ 	 tab
+
+words ["tab"] 	 tab
+
+lines ["	 tab"] 	 tab
+
+trimmed 	 tab
+ 	 tab
+
+isdecimal false 	 tab
+
+isdigit false 	 tab
+
+pad_left 	 tab
+ 	 tab
+
+endswith false 	 tab
+
+startswith false 	 tab
+
+trim 	 tab
+ 	 tab
+
+ends_with false 	 tab
+
+is_alpha false 	 tab
+
+casefold 	 tab
+ 	 tab
+
+startswith true 	 tab
+
+lower 	 tab
+ 	 tab
+
+is_space false 	 tab
+
+rfind -1 	 tab
+
+islower true 	 tab
+
+rjust 	 tab
+ 	 tab
+
+replace 	 tab
+ 	 tab
+
+is_lower true 	 tab
+
+replaced 	 tab
+ 	 tab
+
+lower 	 tab
+ 	 tab
+
+title 	 Tab
+ 	 Tab
+
+pad_right 	 tab
+ 	 tab
+
+capitalize 	 tab
+ 	 tab
+
+words ["tab"] 	 tab
+
+replaced 	 tab
+ 	 tab
+
+lower 	 tab
+ 	 tab
+
+rfind 3 	 tab
+
+trimmed tab 	 tab
+
+replace 	 tab
+ 	 tab
+
+casefold 	 tab
+ 	 tab
+
+is_space false 	 tab
+
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false 	 tab
+
+rfind -1 	 tab
+
+remove_prefix 	 tab
+ 	 tab
+
+pad_left   	 tab
+   	 tab
+
+E padding can only be one character 61 44
+titled 	 Tab
+ 	 tab
+
+replace_last 	 tab
+ 	 tab
+
+starts_with false 	 tab
+
+rstrip 	 tab
+ 	 tab
+
+swapcase 	 TAB
+ 	 TAB
+
+rfind -1 	 tab
+
+contains true 	 tab
+
+upper 	 TAB
+ 	 TAB
+
+chars ["a", "b", "
+"] 	 tab
+
+E padding can only be one character 71 44
+title 	 Tab
+ 	 Tab
+
+lower 	 tab
+ 	 tab
+
+ends_with false 	 tab
+
+is_space false 	 tab
+
+is_upper false 	 tab
+
+is_upper false 	 tab
+
+islower true 	 tab
+
+lowered 	 tab
+ 	 tab
+
+chars ["	", " ", "t", "a", "b", "
+"] 	 tab
+
+title 	 Tab
+ 	 Tab
+
+partition ("	 tab
+", "", "") 	 tab
+
+contains false 	 tab
+
+lines ["	 tab"] 	 tab
+
+isdecimal false 	 tab
+
+casefold 	 tab
+ 	 tab
+
+titled 	 Tab
+ 	 tab
+
+center 	 tab
+ 	 tab
+
+remove_suffix 	 tab
+ 	 tab
+
+is_alpha false 	 tab
+
+isupper false 	 tab
+
+replace_first 	 tab
+ 	 tab
+
+pad_right 	 tab
+ 	 tab
+
+rfind 3 	 tab
+
+words ["tab"] 	 tab
+
+words ["tab"] 	 tab
+
+swapcase 	 TAB
+ 	 TAB
+
+upper 	 TAB
+ 	 TAB
+
+startswith false 	 tab
+
+capitalize 	 tab
+ 	 tab
+
+trimmed tab 	 tab
+
+find -1 	 tab
+
+isdecimal false 	 tab
+
+isspace false 	 tab
+
+isspace false 	 tab
+
+titled 	 Tab
+ 	 tab
+
+is_digit false 	 tab
+
+casefold 	 tab
+ 	 tab
+
+isupper false 	 tab
+
+upper 	 TAB
+ 	 TAB
+
+swapcase 	 TAB
+ 	 TAB
+
+center 	 tab
+ 	 tab
+
+swapcase 	 TAB
+ 	 TAB
+
+isalnum false 	 tab
+
+is_lower true 	 tab
+
+trim tab tab
+lower 	 tab
+ 	 tab
+
+isalpha false 	 tab
+
+split ["tab"] 	 tab
+
+lower 	 tab
+ 	 tab
+
+rfind -1 	 tab
+
+islower true 	 tab
+
+is_alpha false   pad  
+uppered   PAD     pad  
+isdecimal false   pad  
+split ["pad"]   pad  
+starts_with false   pad  
+is_alnum false   pad  
+ends_with false   pad  
+replace_last   pad     pad  
+center   pad     pad  
+uppered   PAD     pad  
+chars [" ", " ", "p", "a"]   pad  
+E padding can only be one character 14 45
+words ["pad"]   pad  
+title   Pad     Pad  
+is_upper false   pad  
+chars []   pad  
+center   pad     pad  
+trim_right   pad     pad  
+find -1   pad  
+replace   pad     pad  
+words ["pad"]   pad  
+lines ["  pad  "]   pad  
+trimmed pad   pad  
+isdecimal false   pad  
+isdigit false   pad  
+pad_left   pad     pad  
+endswith false   pad  
+startswith false   pad  
+trim   pad     pad  
+ends_with false   pad  
+is_alpha false   pad  
+casefold   pad     pad  
+startswith false   pad  
+lower   pad     pad  
+is_space false   pad  
+rfind -1   pad  
+islower true   pad  
+rjust   pad     pad  
+replace  pad   pad 
+is_lower true   pad  
+replaced   pad     pad  
+lower   pad     pad  
+title   Pad     Pad  
+pad_right   pad     pad  
+capitalize   pad     pad  
+words ["pad"]   pad  
+replaced   pad     pad  
+lower   pad     pad  
+rfind 3   pad  
+trimmed pad   pad  
+replace   pad     pad  
+casefold   pad     pad  
+is_space false   pad  
+E string.pad_left() fill must be one character, got 0 56 47
+isspace false   pad  
+rfind -1   pad  
+remove_prefix pad   pad  
+pad_left    pad      pad  
+E padding can only be one character 61 44
+titled   Pad     pad  
+replace_last   pad     pad  
+starts_with false   pad  
+rstrip   pad     pad  
+swapcase   PAD     PAD  
+rfind -1   pad  
+contains true   pad  
+upper   PAD     PAD  
+chars ["a", "d", " ", " "]   pad  
+E padding can only be one character 71 44
+title   Pad     Pad  
+lower   pad     pad  
+ends_with false   pad  
+is_space false   pad  
+is_upper false   pad  
+is_upper false   pad  
+islower true   pad  
+lowered   pad     pad  
+chars [" ", " ", "p", "a", "d", " ", " "]   pad  
+title   Pad     Pad  
+partition ("  pad  ", "", "")   pad  
+contains false   pad  
+lines ["  pad  "]   pad  
+isdecimal false   pad  
+casefold   pad     pad  
+titled   Pad     pad  
+center   pad     pad  
+remove_suffix   pad     pad  
+is_alpha false   pad  
+isupper false   pad  
+replace_first line1
+line2
+line3
+pad   line1
+line2
+line3
+pad  
+pad_right   pad     pad  
+rfind 3   pad  
+words ["pad"]   pad  
+words ["pad"]   pad  
+swapcase   PAD     PAD  
+upper   PAD     PAD  
+startswith false   pad  
+capitalize   pad     pad  
+trimmed pad   pad  
+find 0   pad  
+isdecimal false   pad  
+isspace false   pad  
+isspace false   pad  
+titled   Pad     pad  
+is_digit false   pad  
+casefold   pad     pad  
+isupper false   pad  
+upper   PAD     PAD  
+swapcase   PAD     PAD  
+center   pad     pad  
+swapcase   PAD     PAD  
+isalnum false   pad  
+is_lower true   pad  
+trim pad pad
+lower   pad     pad  
+isalpha false   pad  
+split ["pad"]   pad  
+lower   pad     pad  
+rfind -1   pad  
+islower true   pad  
+Program finished successfully in X seconds with code 0
+rc=0

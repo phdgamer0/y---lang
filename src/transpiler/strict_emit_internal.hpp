@@ -78,6 +78,7 @@ bool libList(TypeP t);
 bool jsonT(TypeP t);
 extern bool gUsesThreads; // a `Thread.start` was emitted
 bool usesFfi(const std::string &cpp); // the generated code calls C (extern): its tasks stay on one worker, its threads are real
+extern bool gUsesMeth; // N8: the program calls ys::sm:: functions (it includes ylang/strict_rt_methods.hpp)
 extern bool gUsesConc; // the program uses native tasks: it includes ylang/strict_task.hpp and runs in the task scheduler
 bool concHandleOk(TypeP t);
 K kindOf(TypeP t);
@@ -889,6 +890,8 @@ public:
 	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 	Em methodCall(MethodCallExpr *m);
+	bool strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8: str methods as plain C++
+	bool listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out); // N8: list methods as plain C++
 	bool spawnLam = false; // the lambda being emitted is the body of a `spawn<<..>>`: its captures are copies (a handle is shared)
 	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case
 	bool concCallEmit(CallExpr *c, Em &out);

@@ -2214,6 +2214,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		const std::string &mn = m->method;
 		TypeP et = recv.ty->args[0];
 		K ek = kindOf(et);
+		{ Em nr; if (listMethodNative(m, recv, lvalue, disc, nr)) return nr; } // N8
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
 		if (lvalue && disc && mn == "append" && m->args.size() == 1) return Em{"(" + recv.c + ".push_back(" + handle(m->args[0], et) + "), 0)", K::N};
 		if (lvalue && disc && mn == "insert" && m->args.size() == 2) {
@@ -2294,6 +2295,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		std::string c = "ys::list_pop(" + recv.c + ", " + where + ")";
 		return Em{ek == K::B ? "(bool)" + c : c, ek};
 	}
+	if (recv.k == K::S || recv.k == K::LI) { Em nr; if ((recv.k == K::S ? strMethodNative(m, recv, lvalue, disc, nr) : listMethodNative(m, recv, lvalue, disc, nr))) return nr; } // N8
 	std::string list;
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";

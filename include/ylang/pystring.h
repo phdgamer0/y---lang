@@ -264,10 +264,13 @@ inline string ljust(const string &s, int num, char fillchar = ' ') {
 /**
  * Converts string to lowercase.
  */
+inline void lower_inplace(string &s) { // N8: one function for the VM and the native backend
+	for (char &c : s)
+		c = (char)std::tolower((unsigned char)c);
+}
 inline string lower(const string &s) {
 	string res = s;
-	std::transform(res.begin(), res.end(), res.begin(),
-		[](unsigned char c) { return std::tolower(c); });
+	lower_inplace(res);
 	return res;
 }
 
@@ -389,10 +392,13 @@ inline bool startswith(const string &s, const string &value) {
 	return s.compare(0, value.size(), value) == 0;
 }
 
+inline void upper_inplace(string &s) {
+	for (char &c : s)
+		c = (char)std::toupper((unsigned char)c);
+}
 inline string upper(const string &s) {
 	string res = s;
-	std::transform(res.begin(), res.end(), res.begin(),
-		[](unsigned char c) { return std::toupper(c); });
+	upper_inplace(res);
 	return res;
 }
 struct Ranges {

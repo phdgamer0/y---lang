@@ -168,6 +168,7 @@ set(CORE_SOURCES
     src/strict_conc.cpp
     src/strict_rt.cpp
     src/strict_rt_files.cpp
+    src/strict_rt_methods.cpp
     src/transpiler/strict_emit_types.cpp
     src/transpiler/strict_emit_analysis.cpp
     src/transpiler/strict_emit_program.cpp
@@ -175,6 +176,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_stmt.cpp
     src/transpiler/strict_emit_expr.cpp
     src/transpiler/strict_emit_calls.cpp
+    src/transpiler/strict_emit_methods.cpp
     src/transpiler/strict_emit_conc.cpp
     src/transpiler/strict_emit_containers.cpp
     src/transpiler/strict_share_scan.cpp
