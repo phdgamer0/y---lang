@@ -2295,7 +2295,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		std::string c = "ys::list_pop(" + recv.c + ", " + where + ")";
 		return Em{ek == K::B ? "(bool)" + c : c, ek};
 	}
-	if (recv.k == K::S || recv.k == K::LI) { Em nr; if ((recv.k == K::S ? strMethodNative(m, recv, lvalue, disc, nr) : listMethodNative(m, recv, lvalue, disc, nr))) return nr; } // N8
+	if (recv.k == K::S || recv.k == K::LI || recv.k == K::LF) { Em nr; if ((recv.k == K::S ? strMethodNative(m, recv, lvalue, disc, nr) : listMethodNative(m, recv, lvalue, disc, nr))) return nr; } // N8
 	std::string list;
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";

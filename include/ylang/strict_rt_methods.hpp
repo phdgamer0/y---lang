@@ -6,6 +6,8 @@
 #include "ylang/strict_rt.hpp"
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <optional>
 
 namespace ys {
 namespace sm {
@@ -69,6 +71,97 @@ std::string &s_repeat(std::string &s, i64 n, int line, int col);
 std::string &s_replace(std::string &s, const std::string &from, const std::string &to, int mode, const char *name, int line, int col); // mode 0 all, 1 first, 2 last
 std::string &s_remove_prefix(std::string &s, const std::string &p);
 std::string &s_remove_suffix(std::string &s, const std::string &p);
+
+
+// ---------------------------------------------------------------------------------------------------- lists
+// L: std::vector<long long> / std::vector<double> / std::vector<ys::Cp<std::string>> (a list[int] / list[float] / list[str]). The VM's methods
+// (src/methods.cpp, src/methods_ext.cpp) are mirrored; an error is raised by the VM's own method on the same list (lraise).
+template <class T> inline const T &elv(const T &x) { return x; }
+template <class T> inline const T &elv(const ys::Cp<T> &x) { return *x; }
+template <class L> [[noreturn]] void lraise(const L &v, const char *name, std::initializer_list<V> args, int line, int col) {
+	V r = vof(v);
+	call_method(r, name, args, line, col);
+	raise("InternalError", std::string("list.") + name + ": the VM did not raise the error the native backend expected", line, col);
+}
+template <class L> inline auto l_first(const L &v, int line, int col) -> const std::decay_t<decltype(elv(v[0]))> & {
+	if (__builtin_expect(v.empty(), 0)) lraise(v, "first", {}, line, col);
+	return elv(v.front());
+}
+template <class L> inline auto l_last(const L &v, int line, int col) -> const std::decay_t<decltype(elv(v[0]))> & {
+	if (__builtin_expect(v.empty(), 0)) lraise(v, "last", {}, line, col);
+	return elv(v.back());
+}
+template <class L> inline L l_sorted(const L &v, bool rev) { // sortedCopy: a stable sort, then reversed
+	L r(v);
+	std::stable_sort(r.begin(), r.end(), [](const auto &a, const auto &b) { return elv(a) < elv(b); });
+	if (rev) std::reverse(r.begin(), r.end());
+	return r;
+}
+template <class L> inline L l_reversed(const L &v) { return L(v.rbegin(), v.rend()); }
+template <class L, class X> inline i64 l_index(const L &v, const X &x) { for (size_t i = 0; i < v.size(); i++) if (elv(v[i]) == x) return (i64)i; return -1; }
+template <class L, class X> inline i64 l_count(const L &v, const X &x) { i64 c = 0; for (auto &e : v) if (elv(e) == x) c++; return c; }
+I l_sum_i(const std::vector<i64> &v, int line, int col);
+double l_average_i(const std::vector<i64> &v, int line, int col);
+inline double l_sum_f(const std::vector<double> &v) { double t = 0; for (double d : v) t = t + d; return t; } // 0 + el, left to right
+inline double l_average_f(const std::vector<double> &v) { if (v.empty()) return 0.0; double t = 0; for (double d : v) t = t + d; return t / (double)v.size(); }
+template <class L> inline auto l_min(const L &v, int line, int col) -> std::decay_t<decltype(elv(v[0]))> {
+	if (__builtin_expect(v.empty(), 0)) lraise(v, "min", {}, line, col);
+	size_t b = 0;
+	for (size_t i = 1; i < v.size(); i++) if (elv(v[i]) < elv(v[b])) b = i;
+	return elv(v[b]);
+}
+template <class L> inline auto l_max(const L &v, int line, int col) -> std::decay_t<decltype(elv(v[0]))> {
+	if (__builtin_expect(v.empty(), 0)) lraise(v, "max", {}, line, col);
+	size_t b = 0;
+	for (size_t i = 1; i < v.size(); i++) if (elv(v[i]) > elv(v[b])) b = i;
+	return elv(v[b]);
+}
+template <class L, class X> inline void l_remove(L &v, const X &x, int line, int col) {
+	for (size_t i = 0; i < v.size(); i++) if (elv(v[i]) == x) { v.erase(v.begin() + (std::ptrdiff_t)i); return; }
+	lraise(v, "remove", {vof(x)}, line, col);
+}
+template <class L> inline void l_extend(L &v, const L &o) { // `xs.extend(xs)`: the elements as they were
+	if (static_cast<const void *>(&v) == static_cast<const void *>(&o)) { L snap(o); v.insert(v.end(), snap.begin(), snap.end()); }
+	else v.insert(v.end(), o.begin(), o.end());
+}
+template <class L> inline void l_unique(L &v) { // the first of equal elements stays
+	L out;
+	for (auto &e : v) { bool ex = false; for (auto &u : out) if (elv(u) == elv(e)) { ex = true; break; } if (!ex) out.push_back(e); }
+	v = std::move(out);
+}
+void l_unique_i(std::vector<i64> &v);
+template <class L> inline void l_sort(L &v, bool rev) { // std::sort on a copy, replaced at the end (the VM)
+	L e(v);
+	if (e.size() > 1) {
+		std::sort(e.begin(), e.end(), [](const auto &a, const auto &b) { return elv(a) < elv(b); });
+		if (rev) std::reverse(e.begin(), e.end());
+	}
+	v = std::move(e);
+}
+// a lambda is called directly; the VM walks a snapshot of the elements (a callback that changes the list does not change the walk)
+template <class T> inline void pushv(std::vector<T> &o, T x) { o.push_back(std::move(x)); }
+inline void pushv(std::vector<ys::Cp<std::string>> &o, std::string x) { o.push_back(ys::mkc<std::string>(std::move(x))); }
+template <class Out, class L, class F> inline Out l_map(const L &v, F &&f) { L snap(v); Out o; o.reserve(snap.size()); for (auto &e : snap) pushv(o, f(elv(e))); return o; }
+template <class L, class F> inline L l_select(const L &v, F &&f, bool keep) { L snap(v), o; for (auto &e : snap) if ((bool)f(elv(e)) == keep) o.push_back(e); return o; }
+template <class L, class F> inline auto l_find(const L &v, F &&f) -> std::optional<std::decay_t<decltype(elv(v[0]))>> {
+	L snap(v);
+	for (auto &e : snap) if ((bool)f(elv(e))) return elv(e);
+	return std::nullopt;
+}
+template <class U, class L, class F> inline U l_fold(const L &v, U acc, F &&f) { L snap(v); for (auto &e : snap) acc = f(acc, elv(e)); return acc; }
+template <class L, class F> inline void l_sort_by(L &v, F &&f, bool rev) {
+	L snap(v);
+	using Key = std::decay_t<decltype(f(elv(snap[0])))>;
+	std::vector<Key> keys;
+	for (auto &e : snap) keys.push_back(f(elv(e)));
+	std::vector<size_t> idx(snap.size());
+	for (size_t i = 0; i < idx.size(); i++) idx[i] = i;
+	std::stable_sort(idx.begin(), idx.end(), [&](size_t p, size_t q) { return keys[p] < keys[q]; });
+	if (rev) std::reverse(idx.begin(), idx.end());
+	L out;
+	for (size_t i : idx) out.push_back(snap[i]);
+	v = std::move(out);
+}
 
 } // namespace sm
 } // namespace ys

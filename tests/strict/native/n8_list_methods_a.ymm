@@ -1,0 +1,103 @@
+#mode=strict
+define function main() -> None: {
+   try: { let x: list[str] = ["é", "e", "z", ""] println("find", x.find(define lambda function(x: str) -> bool: { return x === "a" }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["a"] x.sort() println("sort", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] println("reject", x.reject(define lambda function(x: float) -> bool: { return x < 0.0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("pop", x.pop(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [1] x.reverse() println("reverse", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["é", "e", "z", ""] println("sorted", x.sorted(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [5, 5, 1, 5, 2] x.remove(5) println("remove", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] x.extend(x) println("extend", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1.5] println("pop", x.pop(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [2, 2, 2] println("reject", x.reject(define lambda function(x: int) -> bool: { return x < 0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [2.5, 2.5, 0.5] println("map", x.map(define lambda function(x: float) -> float: { return x + 0.5 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["a"] println("max", x.max(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [-1.5, 0.0, -0.0, 7.25] println("count", x.count(7.25), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [-1, 0, 7, -1] println("pop", x.pop(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [9223372036854775807, 1] println("sum", x.sum(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = [] println("count", x.count("z"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [] println("pop", x.pop(1), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [3, 1, 2] println("pop", x.pop(7), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [2.5, 2.5, 0.5] println("pop", x.pop(3), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] println("pop", x.pop(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1e308, 1e308] println("count", x.count(0.5), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [5, 5, 1, 5, 2] println("select", x.select(define lambda function(x: int) -> bool: { return x === 5 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [0, -5, 5] println("map", x.map(define lambda function(x: int) -> int: { return x + 1 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = [] println("count", x.count("é"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["x", "x", "y"] println("pop", x.pop(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] println("first", x.first(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1e308, 1e308] x.insert(0, 7.25) println("insert", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["b", "a", "c"] println("first", x.first(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [0.1, 0.2, 0.3] println("map", x.map(define lambda function(x: float) -> float: { return x * 2.0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["a"] x.sort() println("sort", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [0, -5, 5] println("sorted", x.sorted(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("sorted", x.sorted(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [] println("count", x.count(1), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] println("count", x.count(2), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["b", "a", "c"] x.extend(x) println("extend", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] x.unique() println("unique", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [1] x.unique() println("unique", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("last", x.last(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["x", "x", "y"] println("max", x.max(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [0, -5, 5] x.extend(x) println("extend", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [1] println("index", x.index(7), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["é", "e", "z", ""] x.sort() println("sort", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["a"] println("map", x.map(define lambda function(x: str) -> str: { return x + x }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [9223372036854775807, 1] println("count", x.count(7), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] x.insert(2, 2.5) println("insert", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [3.0, 1.0, 2.5] println("map", x.map(define lambda function(x: float) -> float: { return x * 2.0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [0, -5, 5] println("count", x.count((-1)), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1e308, 1e308] x.extend([1e308, 1e308]) println("extend", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] println("first", x.first(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["a"] println("count", x.count("x"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1e308, 1e308] println("sorted", x.sorted(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] x.sort_by(define lambda function(x: int) -> int: { return 0 - x }) println("sort_by", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["hello", "Hello", "hello"] println("reversed", x.reversed(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1.5] println("count", x.count((-1.5)), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = [] println("map", x.map(define lambda function(x: str) -> str: { return x + x }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [2, 2, 2] println("map", x.map(define lambda function(x: int) -> int: { return 0 - x }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [5, 5, 1, 5, 2] println("first", x.first(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [3, 1, 2] println("last", x.last(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [2.5, 2.5, 0.5] println("find", x.find(define lambda function(x: float) -> bool: { return x < 0.0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] println("sorted", x.sorted(false), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [-1, 0, 7, -1] x.insert(0, 1) println("insert", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [0, -5, 5] println("select", x.select(define lambda function(x: int) -> bool: { return x === 5 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [3, 1, 2] x.sort(false) println("sort", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] println("find", x.find(define lambda function(x: int) -> bool: { return x > 1 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["b", "a", "c"] x.extend(x) println("extend", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("index", x.index(100), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] println("first", x.first(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [5, 5, 1, 5, 2] println("reject", x.reject(define lambda function(x: int) -> bool: { return x === 5 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [3.0, 1.0, 2.5] x.insert((-2), 0.0) println("insert", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [5, 5, 1, 5, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x === 5 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [] x.reverse() println("reverse", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [-1.5, 0.0, -0.0, 7.25] println("count", x.count(7.25), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [0, -5, 5] println("sorted", x.sorted(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [0.1, 0.2, 0.3] println("reject", x.reject(define lambda function(x: float) -> bool: { return x > 1.0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] println("select", x.select(define lambda function(x: int) -> bool: { return x % 2 === 0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["b", "a", "c"] println("min", x.min(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [] x.remove((-5)) println("remove", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("reversed", x.reversed(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["é", "e", "z", ""] x.sort_by(define lambda function(x: str) -> int: { return length(x) }) println("sort_by", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["b", "a", "c"] println("first", x.first(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [0.1, 0.2, 0.3] x.unique() println("unique", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = [] println("index", x.index("b"), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [-1.5, 0.0, -0.0, 7.25] println("reject", x.reject(define lambda function(x: float) -> bool: { return x < 0.0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1e308, 1e308] println("select", x.select(define lambda function(x: float) -> bool: { return x > 1.0 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [1e308, 1e308] println("sorted", x.sorted(true), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [0, -5, 5] println("max", x.max(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("find", x.find(define lambda function(x: int) -> bool: { return x > 1 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["x", "x", "y"] println("pop", x.pop(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [2, 2, 2] x.extend(x) println("extend", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["x", "x", "y"] println("find", x.find(define lambda function(x: str) -> bool: { return x === "a" }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] x.reverse() println("reverse", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["a"] x.remove("a") println("remove", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [5, 5, 1, 5, 2] x.insert((-1), 1) println("insert", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [1] x.sort_by(define lambda function(x: int) -> int: { return 0 - x }) println("sort_by", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["a"] x.sort() println("sort", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[float] = [-1.5, 0.0, -0.0, 7.25] println("map", x.map(define lambda function(x: float) -> float: { return x + 0.5 }), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[str] = ["b", "a", "c"] x.unique() println("unique", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [9223372036854775807, 1] println("pop", x.pop(5), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] x.extend([4611686018427387904, 4611686018427387904, 1]) println("extend", x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+   try: { let x: list[int] = [3, 1, 2] println("max", x.max(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) }
+}

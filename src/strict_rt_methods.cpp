@@ -4,6 +4,7 @@
 #include "ylang/pystring.h"
 #include <cctype>
 #include <climits>
+#include <unordered_set>
 
 namespace ys {
 namespace sm {
@@ -73,7 +74,7 @@ i64 s_count(const std::string &s, const std::string &sub, i64 start, i64 end, in
 }
 
 // ---- pieces
-static SL mk(std::vector<std::string> &&v) {
+static SL mkl(std::vector<std::string> &&v) {
 	SL r;
 	r.reserve(v.size());
 	for (auto &x : v) r.push_back(ys::mkc<std::string>(std::move(x)));
@@ -123,7 +124,7 @@ SL s_chars(const std::string &s, int nargs, i64 b, i64 e) {
 	int start = 0, end = INT_MAX;
 	if (nargs >= 1) start = (int)b;
 	if (nargs >= 2) end = (int)e;
-	return mk(::chars(s, start, end));
+	return mkl(::chars(s, start, end));
 }
 std::tuple<std::string, std::string, std::string> s_partition(const std::string &s, const std::string &sep, bool last, int line, int col) {
 	if (sep.empty()) vm_raise(s, last ? "rpartition" : "partition", {V::of(sep)}, line, col);
@@ -249,6 +250,26 @@ std::string &s_replace(std::string &s, const std::string &from, const std::strin
 }
 std::string &s_remove_prefix(std::string &s, const std::string &p) { if (s.rfind(p, 0) == 0) s = s.substr(p.size()); return s; }
 std::string &s_remove_suffix(std::string &s, const std::string &p) { if (s.size() >= p.size() && s.compare(s.size() - p.size(), p.size(), p) == 0) s.resize(s.size() - p.size()); return s; }
+
+
+// ---- lists
+I l_sum_i(const std::vector<i64> &v, int line, int col) {
+	i64 t = 0;
+	for (i64 x : v) if (__builtin_add_overflow(t, x, &t)) { V r = vof(v); return as_I(call_method(r, "sum", {}, line, col)); } // beyond 64 bits: the VM's BigInt
+	return mk(t);
+}
+double l_average_i(const std::vector<i64> &v, int line, int col) {
+	if (v.empty()) return 0.0;
+	i64 t = 0;
+	for (i64 x : v) if (__builtin_add_overflow(t, x, &t)) { V r = vof(v); return as_f(call_method(r, "average", {}, line, col)); }
+	return (double)t / (double)v.size();
+}
+void l_unique_i(std::vector<i64> &v) {
+	std::unordered_set<i64> seen;
+	std::vector<i64> out;
+	for (i64 x : v) if (seen.insert(x).second) out.push_back(x);
+	v = std::move(out);
+}
 
 } // namespace sm
 } // namespace ys

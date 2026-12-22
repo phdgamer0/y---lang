@@ -5,7 +5,8 @@ usage: n8_fuzz.py --seed N --count K --out DIR [--kind str|list|dict|set|all]
 then:  scripts/transpile_check.py --ymm build/release/ymm --strict -j 3 DIR   (VM output == native output, errors included)
 
 Every program calls many methods with random receivers and arguments; each call sits in its own try, an error prints its message, line and column."""
-import argparse, os, random, subprocess
+import argparse, os, random, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 STRS = ["", "a", "abc", "hello world", "  pad  ", "\\t tab\\n", "A,B,,C", "x--y--z", "héllo", "ÄÖ ü", "12", "-3.5", "+7", "1.2.3", "Hello World", "aaa", "a b  c d", "line1\\nline2\\r\\nline3\\n", "CamelCaseWord", "ABC", "abc123", "   ", ".", "--", "éé", "\\\\n"]
 SEPS = ["", " ", ",", "--", "a", "l", "é", "xyz", "  "]

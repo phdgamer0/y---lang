@@ -1,0 +1,238 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:11:15
+   |
+11 |    try: { let x: list[float] = [1e308, 1e308] println("sum", x.sum(), x) } catch Error as e do: { println("E", e.message...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+11 ~    try: { let const x: list[float] = [1e308, 1e308] println("sum", x.sum(), x) } catch Error as e do: { println("E", e.m...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:19:15
+   |
+19 |    try: { let x: list[str] = [] println("count", x.count("x"), x) } catch Error as e do: { println("E", e.message, e.lin...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+19 ~    try: { let const x: list[str] = [] println("count", x.count("x"), x) } catch Error as e do: { println("E", e.message,...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:21:15
+   |
+21 |    try: { let x: list[int] = [0, -5, 5] println("average", x.average(), x) } catch Error as e do: { println("E", e.messa...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+21 ~    try: { let const x: list[int] = [0, -5, 5] println("average", x.average(), x) } catch Error as e do: { println("E", e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:32:15
+   |
+32 |    try: { let x: list[float] = [2.5, 2.5, 0.5] println("average", x.average(), x) } catch Error as e do: { println("E", ...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+32 ~    try: { let const x: list[float] = [2.5, 2.5, 0.5] println("average", x.average(), x) } catch Error as e do: { println...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:34:15
+   |
+34 |    try: { let x: list[int] = [0, -5, 5] println("average", x.average(), x) } catch Error as e do: { println("E", e.messa...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+34 ~    try: { let const x: list[int] = [0, -5, 5] println("average", x.average(), x) } catch Error as e do: { println("E", e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:35:15
+   |
+35 |    try: { let x: list[int] = [9223372036854775807, 1] println("index", x.index(5), x) } catch Error as e do: { println("...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+35 ~    try: { let const x: list[int] = [9223372036854775807, 1] println("index", x.index(5), x) } catch Error as e do: { pri...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:52:15
+   |
+52 |    try: { let x: list[int] = [2, 2, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x === 5 }...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+52 ~    try: { let const x: list[int] = [2, 2, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x =...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:54:15
+   |
+54 |    try: { let x: list[float] = [3.0, 1.0, 2.5] println("find", x.find(define lambda function(x: float) -> bool: { return...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+54 ~    try: { let const x: list[float] = [3.0, 1.0, 2.5] println("find", x.find(define lambda function(x: float) -> bool: { ...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:58:15
+   |
+58 |    try: { let x: list[int] = [3, 1, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x < 0 }),...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+58 ~    try: { let const x: list[int] = [3, 1, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x <...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:66:15
+   |
+66 |    try: { let x: list[float] = [1e308, 1e308] println("count", x.count(1.5), x) } catch Error as e do: { println("E", e....
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+66 ~    try: { let const x: list[float] = [1e308, 1e308] println("count", x.count(1.5), x) } catch Error as e do: { println("...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:68:15
+   |
+68 |    try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("average", x.average(), x) } catch Er...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+68 ~    try: { let const x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("average", x.average(), x) } ca...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:72:15
+   |
+72 |    try: { let x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] println("average", x.average(), x) } catch Error as e do: {...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+72 ~    try: { let const x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] println("average", x.average(), x) } catch Error as e...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:75:15
+   |
+75 |    try: { let x: list[str] = ["é", "e", "z", ""] println("find", x.find(define lambda function(x: str) -> bool: { return...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+75 ~    try: { let const x: list[str] = ["é", "e", "z", ""] println("find", x.find(define lambda function(x: str) -> bool: { ...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:78:15
+   |
+78 |    try: { let x: list[int] = [3, 1, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x % 2 ===...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+78 ~    try: { let const x: list[int] = [3, 1, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x %...
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> n8_list_methods_b.Y:90:15
+   |
+90 |    try: { let x: list[int] = [0, -5, 5] println("average", x.average(), x) } catch Error as e do: { println("E", e.messa...
+   |               ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+90 ~    try: { let const x: list[int] = [0, -5, 5] println("average", x.average(), x) } catch Error as e do: { println("E", e...
+
+warning: n8_list_methods_b.Y (15 warnings)
+min 1 [1]
+select [] []
+unique [5, 1, 2]
+select [] ["é", "e", "z", ""]
+extend ["x", "x", "y", "x", "x", "y"]
+reversed [2, 1, 3] [3, 1, 2]
+sorted [2, 2, 2] [2, 2, 2]
+sort_by [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+sum inf [1e+308, 1e+308]
+select [] ["hello", "Hello", "hello"]
+last 7.25 [-1.5, 0.0, -0.0, 7.25]
+pop hello ["hello", "Hello"]
+sort [3.0, 2.5, 1.0]
+min -5 [0, -5, 5]
+last 2.5 [3.0, 1.0, 2.5]
+sorted [] []
+count 0 []
+sort [-5, 0, 5]
+average 0.0 [0, -5, 5]
+first 2 [2, 2, 2]
+sort_by [1.5]
+E Index out of bounds 24 34
+last 1e+308 [1e+308, 1e+308]
+max 7.25 [-1.5, 0.0, -0.0, 7.25]
+sorted [2, 2, 2] [2, 2, 2]
+reject [] [2, 2, 2]
+E list.remove(x): x not in list 29 59
+select [4611686018427387904, 4611686018427387904] [4611686018427387904, 4611686018427387904, 1]
+min 1 [4611686018427387904, 4611686018427387904, 1]
+average 1.8333333333333333 [2.5, 2.5, 0.5]
+E pop index out of bounds 33 56
+average 0.0 [0, -5, 5]
+index -1 [9223372036854775807, 1]
+E pop from empty list 36 49
+E pop from empty list 37 49
+E pop from empty list 38 49
+fold 1 [9223372036854775807, 1]
+remove [3, 1]
+min 1 [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+fold 136 [5, 5, 1, 5, 2]
+E list.remove(x): x not in list 43 59
+extend [3.0, 1.0, 2.5, 3.0, 1.0, 2.5]
+select [] [0.1, 0.2, 0.3]
+select [10, 9, 8, 7, 6, 5, 4, 3, 2] [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+pop 7 [-1, 0, -1]
+pop hello ["hello", "Hello"]
+map ["a!"] ["a"]
+reversed [2.5, 1.0, 3.0] [3.0, 1.0, 2.5]
+reverse [2.5, 1.0, 3.0]
+find None [2, 2, 2]
+reverse [1, 9223372036854775807]
+find 3.0 [3.0, 1.0, 2.5]
+extend ["hello", "Hello", "hello", "hello", "Hello", "hello"]
+pop 1e+308 [1e+308]
+reverse [1.5]
+find None [3, 1, 2]
+sort [-5, 0, 5]
+reverse [2, 5, 1, 5, 5]
+reversed ["", "z", "e", "é"] ["é", "e", "z", ""]
+sorted [] []
+sorted [] []
+pop 5 [5, 1, 5, 2]
+reject [-1, 7, -1] [-1, 0, 7, -1]
+count 0 [1e+308, 1e+308]
+first 0 [0, -5, 5]
+average 3.0744573456182584e+18 [4611686018427387904, 4611686018427387904, 1]
+sort_by ["a"]
+min 0.5 [2.5, 2.5, 0.5]
+sort [3, 2, 1]
+average 5.5 [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+pop 1e+308 [1e+308]
+extend [1.5, 1.5]
+find  ["é", "e", "z", ""]
+first 1e+308 [1e+308, 1e+308]
+E list.remove(x): x not in list 77 41
+find 2 [3, 1, 2]
+sorted ["x", "x", "y"] ["x", "x", "y"]
+max 0.3 [0.1, 0.2, 0.3]
+min 1 [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+sort [4611686018427387904, 4611686018427387904, 1]
+map [-1.5] [1.5]
+sort [5, 5, 5, 2, 1]
+first -1.5 [-1.5, 0.0, -0.0, 7.25]
+reject [1.0] [3.0, 1.0, 2.5]
+first 4611686018427387904 [4611686018427387904, 4611686018427387904, 1]
+select [] [0.1, 0.2, 0.3]
+remove [0.0, -0.0, 7.25]
+average 0.0 [0, -5, 5]
+select [] ["b", "a", "c"]
+sort []
+pop 7 [-1, 0, -1]
+E max() on empty list 94 49
+select [] ["a"]
+min 1.5 [1.5]
+min x ["x", "x", "y"]
+fold 1 [9223372036854775807, 1]
+fold 1.5 [1.5]
+unique [-1, 0, 7]
+last hello ["hello", "Hello", "hello"]
+insert [1e+308, 1e+308, 2.5]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -192,14 +192,13 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 	return true;
 }
 
-// `xs.join(sep)` of a list of strings or ints
+// list methods on list[int], list[float], list[str]: the VM's algorithms (strict_rt_methods.hpp), no bridge call
 bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out) {
 	const std::string &mn = m->method;
 	const size_t n = m->args.size();
-	(void)lvalue;
-	(void)disc;
 	if (!recv.ty || recv.ty->k != TK::List || recv.ty->args.size() != 1) return false;
 	TypeP et = recv.ty->args[0];
+	const std::string wh = loc(m);
 	if (mn == "join" && n <= 1 && (recv.k == K::G || recv.k == K::LI) && (n == 0 || (m->args[0]->sty && m->args[0]->sty->k == TK::Str))) {
 		if (recv.k == K::G && et->k != TK::Str) return false;
 		if (recv.k == K::LI && et->k != TK::Int) return false;
@@ -214,7 +213,129 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		else { std::string r = tmp(), s = tmp(); out = Em{"\001 auto &&" + r + " = " + recv.c + "; auto &&" + s + " = " + sep + "; " + fn + "(" + r + ", " + s + "); })", K::S}; }
 		return true;
 	}
-	return false;
+	const bool isLI = recv.k == K::LI && et->k == TK::Int && !bigT(et), isLF = recv.k == K::LF && et->k == TK::Float, isGS = recv.k == K::G && et->k == TK::Str;
+	if (!(isLI || isLF || isGS)) return false;
+	const K ek = isLI ? K::I : isLF ? K::F : K::S;
+	const std::string elemCpp = isLI ? "ys::i64" : isLF ? "double" : "std::string";
+	Call c;
+	{
+		int nonCalm = 0;
+		if (!(simpleObj(m->object) || litExpr(m->object))) nonCalm++;
+		for (auto *a : m->args) if (!(simpleObj(a) || litExpr(a) || a->type == ExprType::LAMBDA)) nonCalm++;
+		c.seq = nonCalm > 0 && n > 0;
+	}
+	bool ok = true;
+	auto isTy = [&](size_t i, TK k) { return m->args[i]->sty && m->args[i]->sty->k == k; };
+	auto X = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != ek || e.big) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); }; // an element
+	auto I = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::I || e.big) ok = false; c.args.push_back("(ys::i64)(" + e.c + ")"); c.isInt.push_back(true); };
+	auto B = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::B) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto FN = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::FN) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto kindIs = [&](TypeP t, TK k) { return t && t->k == k && !bigT(t); };
+	auto elemKind = [&](TypeP t) { return ek == K::I ? kindIs(t, TK::Int) : ek == K::F ? kindIs(t, TK::Float) : kindIs(t, TK::Str); };
+	auto listOf = [&](TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && elemKind(t->args[0]) && kindOf(t) == recv.k; };
+	c.recv = recv.c;
+	const bool mutator = lvalue && disc;
+	K rk = ek;
+	TypeP rty = nullptr;
+	bool rbig = false;
+	std::string R = "$R";
+	if ((mn == "first" || mn == "last") && n == 0) {
+		c.tmpl = std::string("ys::sm::l_") + mn + "($R, " + wh + ")";
+		if (ek == K::S) c.tmpl = "std::string(" + c.tmpl + ")";
+	} else if (mn == "sorted" && n <= 1 && (n == 0 || isTy(0, TK::Bool)) && !(isGS && n == 0)) {
+		if (n) B(0);
+		c.tmpl = std::string("ys::sm::l_sorted($R, ") + (n ? "$0" : "false") + ")";
+		rk = recv.k;
+		rty = recv.ty;
+	} else if (mn == "reversed" && n == 0 && !isGS) {
+		c.tmpl = "ys::sm::l_reversed($R)";
+		rk = recv.k;
+		rty = recv.ty;
+	} else if ((mn == "index" || mn == "count") && n == 1 && elemKind(m->args[0]->sty)) {
+		X(0);
+		c.tmpl = std::string("ys::sm::l_") + mn + "($R, $0)";
+		rk = K::I;
+	} else if (mn == "sum" && n == 0 && (isLI || isLF)) {
+		c.tmpl = isLI ? "ys::sm::l_sum_i($R, " + wh + ")" : "ys::sm::l_sum_f($R)";
+		if (isLI) rbig = true;
+		rk = isLI ? K::I : K::F;
+	} else if (mn == "average" && n == 0 && (isLI || isLF)) {
+		c.tmpl = isLI ? "ys::sm::l_average_i($R, " + wh + ")" : "ys::sm::l_average_f($R)";
+		rk = K::F;
+	} else if ((mn == "min" || mn == "max") && n == 0) {
+		c.tmpl = std::string("ys::sm::l_") + mn + "($R, " + wh + ")";
+	} else if (mn == "insert" && n == 2 && mutator && !isGS && isTy(0, TK::Int)) {
+		I(0);
+		X(1);
+		c.tmpl = "(ys::list_insert($R, $0, (" + elemCpp + ")($1), " + wh + "), 0)";
+		rk = K::N;
+	} else if (mn == "remove" && n == 1 && mutator && elemKind(m->args[0]->sty)) {
+		X(0);
+		c.tmpl = "(ys::sm::l_remove($R, $0, " + wh + "), 0)";
+		rk = K::N;
+	} else if (mn == "pop" && n == 1 && lvalue && !isGS && isTy(0, TK::Int)) {
+		I(0);
+		c.tmpl = "ys::list_pop_at($R, $0, " + wh + ")";
+	} else if (mn == "extend" && n == 1 && mutator && listOf(m->args[0]->sty)) {
+		Em e = ex(m->args[0]);
+		if (e.k != recv.k) return false;
+		c.args.push_back(e.c);
+		c.isInt.push_back(false);
+		c.tmpl = "(ys::sm::l_extend($R, $0), 0)";
+		rk = K::N;
+	} else if (mn == "reverse" && n == 0 && mutator && !isGS) {
+		c.tmpl = "(ys::list_reverse($R), 0)";
+		rk = K::N;
+	} else if (mn == "unique" && n == 0 && mutator) {
+		c.tmpl = isLI ? "(ys::sm::l_unique_i($R), 0)" : "(ys::sm::l_unique($R), 0)";
+		rk = K::N;
+	} else if (mn == "sort" && n <= 1 && mutator && !isGS && (n == 0 || isTy(0, TK::Bool))) {
+		if (n) B(0);
+		c.tmpl = std::string("(ys::sm::l_sort($R, ") + (n ? "$0" : "false") + "), 0)";
+		rk = K::N;
+	} else if ((mn == "map" || mn == "select" || mn == "reject" || mn == "find") && n == 1 && isTy(0, TK::Func) && m->args[0]->sty->args.size() == 1 && elemKind(m->args[0]->sty->args[0])) {
+		TypeP ft = m->args[0]->sty;
+		if (mn == "map") {
+			if (!listOf(m->sty) || !elemKind(ft->ret)) return false;
+			FN(0);
+			c.tmpl = "ys::sm::l_map<" + cppT(m->sty) + ">($R, $0)";
+			rk = recv.k;
+			rty = m->sty;
+		} else if (mn == "find") {
+			if (!kindIs(ft->ret, TK::Bool) || !m->sty || kindOf(m->sty) != K::P) return false;
+			FN(0);
+			c.tmpl = "ys::sm::l_find($R, $0)";
+			rk = K::P;
+			rty = m->sty;
+		} else {
+			if (!kindIs(ft->ret, TK::Bool)) return false;
+			FN(0);
+			c.tmpl = std::string("ys::sm::l_select($R, $0, ") + (mn == "select" ? "true" : "false") + ")";
+			rk = recv.k;
+			rty = recv.ty;
+		}
+	} else if (mn == "fold" && n == 2 && isTy(1, TK::Func) && (isTy(0, TK::Int) || isTy(0, TK::Float)) && !bigT(m->args[0]->sty) && m->args[1]->sty->args.size() == 2
+		&& m->args[1]->sty->args[0]->k == m->args[0]->sty->k && elemKind(m->args[1]->sty->args[1]) && m->args[1]->sty->ret && m->args[1]->sty->ret->k == m->args[0]->sty->k && !bigT(m->args[1]->sty->ret)) {
+		Em a = ex(m->args[0]);
+		if (a.big || a.k != (m->args[0]->sty->k == TK::Int ? K::I : K::F)) return false;
+		c.args.push_back(a.c);
+		c.isInt.push_back(false);
+		FN(1);
+		const std::string U = m->args[0]->sty->k == TK::Int ? "ys::i64" : "double";
+		c.tmpl = "ys::sm::l_fold<" + U + ">($R, (" + U + ")($0), $1)";
+		rk = m->args[0]->sty->k == TK::Int ? K::I : K::F;
+	} else if (mn == "sort_by" && n >= 1 && n <= 2 && mutator && isTy(0, TK::Func) && m->args[0]->sty->args.size() == 1 && elemKind(m->args[0]->sty->args[0]) && m->args[0]->sty->ret
+		&& (kindIs(m->args[0]->sty->ret, TK::Int) || kindIs(m->args[0]->sty->ret, TK::Float) || kindIs(m->args[0]->sty->ret, TK::Str)) && (n == 1 || isTy(1, TK::Bool))) {
+		FN(0);
+		if (n == 2) B(1);
+		c.tmpl = std::string("(ys::sm::l_sort_by($R, $0, ") + (n == 2 ? "$1" : "false") + "), 0)";
+		rk = K::N;
+	} else return false;
+	if (!ok) return false;
+	gUsesMeth = true;
+	out = Em{c.build(), rk, rbig, rty};
+	if (rk == K::P || rk == K::G || rk == K::LI || rk == K::LF) out.ty = rty;
+	return true;
 }
 
 } // namespace ysemit
