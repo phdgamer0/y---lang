@@ -161,6 +161,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		collectClasses(program);
 		computeBoxed(program);
+		computeConstTags(program);
 		computeTO(program);
 		computeSO(program);
 		computeKeepOpt(program);
@@ -818,6 +819,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d) {
 		const std::string C = "C_" + ci.name;
 		fwd += "struct " + C + ";\n";
+		if (constTags) fwd += "template <> struct ys::cvt<" + C + "> : std::true_type {};\n";
 		if (ci.fam) fwd += "namespace ys { template <> struct IsFam<" + C + "> : std::true_type {}; }\n";
 		const bool isErr = isErrC(&ci);
 		bool hasDtor = false;

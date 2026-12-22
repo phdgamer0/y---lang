@@ -1,0 +1,7 @@
+method result in list: Cannot change property 'n' of a const object
+1 [1, 2]
+elem of const list: Cannot change property 'n' of a const object
+row of const list: Cannot call mutating method 'append' on const object
+2 [[1], [2]]
+Program finished successfully in X seconds with code 0
+rc=0

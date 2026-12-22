@@ -1,0 +1,17 @@
+idx: Cannot modify a const value
+sort: Cannot call mutating method 'sort' on const object
+clear: Cannot call mutating method 'clear' on const object
+[[7], [1, 2]] [5]
+bump: Cannot change property 'n' of a const object
+tags.append: Cannot call mutating method 'append' on const object
+1
+let t: Cannot change property 'n' of a const object
+dict: Cannot call mutating method 'append' on const object
+dict idx: Cannot modify a const value
+kept: Cannot change property 'n' of a const object
+12 12
+stack: Cannot change property 'n' of a const object
+13 13
+21
+Program finished successfully in X seconds with code 0
+rc=0

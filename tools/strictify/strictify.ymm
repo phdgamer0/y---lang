@@ -967,7 +967,7 @@ define class Runner: {
          return [out, err]
       }
 
-      ~ the W0044 warnings of a text that name a parameter: `const` is missing in front of it (line, col of the name)
+      ~ the W0044 warnings of a text that name a parameter or a `let` local: `const` is missing (line, col of the name / of the `let`)
       define function unchangedParams(text: str) -> list[Diag]: {
          let const name : str = "__sfy_chk.ymm"
          let const p : str = self.dir + "/" + name
@@ -978,7 +978,7 @@ define class Runner: {
          removeIf(self.dir + "/__sfy_chk.ymc")
          let res : list[Diag] = []
          for const d in parseKind(out, "warning") do: {
-            if d.code === "W0044" and d.hint.contains("in the parameter list"): { res.append(d) }
+            if d.code === "W0044" and (d.hint.contains("in the parameter list") or d.hint.contains("`let const ")): { res.append(d) }
          }
          return res
       }
@@ -1717,7 +1717,7 @@ define function dropMainCall(const text: str) -> str: {
    return out.join("\n")
 }
 
-~ `const` in front of every parameter the checker proves is never changed (W0044), so the result has no such warnings
+~ `const` in front of every parameter and `let` local the checker proves is never changed (W0044), so the result has no such warnings
 define function constParams(const text: str, const ws: list[Diag]) -> str: {
    let lines : list[str] = text.split("\n")
    ~ the checker lists them in source order: go right to left, so a column stays valid after an insertion on the same line
@@ -1726,7 +1726,9 @@ define function constParams(const text: str, const ws: list[Diag]) -> str: {
       if w.line < 1 or w.line > length(lines): { continue }
       let const ln : str = lines[w.line - 1]
       if w.col < 1 or w.col > length(ln) + 1: { continue }
-      lines[w.line - 1] = ln[0:w.col - 1] + "const " + ln[w.col - 1:]
+      ~ a local: the warning points at its `let`; the `const` goes after it
+      let const at : int = w.col - 1 + (4 if ln[w.col - 1:].startswith("let ") and w.hint.contains("`let const ") else 0)
+      lines[w.line - 1] = ln[0:at] + "const " + ln[at:]
    }
    return lines.join("\n")
 }

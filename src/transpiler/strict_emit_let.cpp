@@ -310,6 +310,8 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 		return e.c;
 	}
 
+std::string Emitter::convO(Expr *x, const Sink &sk) { return ctagIf(x, convE(x, K::O, sk)); }
+
 std::string Emitter::convE(Expr *x, K want, const Sink &sk, TypeP wty) {
 		bool negLit = x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right->type == ExprType::NUMBER; // `-3`
 		NumberExpr *litN = x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : negLit ? static_cast<NumberExpr *>(static_cast<BinExpr *>(x)->right) : nullptr;

@@ -51,7 +51,7 @@ A type that is a guess (a function that never ran) is marked `~ strictify: revie
 - It only knows what the run showed. Run the program with the inputs that reach every function (a program that reads standard input sees an empty one), or accept the review marks.
 - A library module (no `main`, only functions) is not run on its own, so its functions are typed from the text and the checker alone. Convert the program that imports it first and the module afterwards by hand, or give the module a small `main` that calls each function.
 - Function-typed parameters and returns (`function[(int) -> int]`), `*args` / `**kwargs`, dictionaries that start empty and are filled by `d[k] = v`, and programs that need a class from a dynamic module the converted file cannot import are left to review marks.
-- A parameter the checker proves is never changed (W0044) gets `const`, so the result has no such warnings (kept only if the result still passes the checker and prints the same).
+- A parameter or a `let` local the checker proves is never changed (W0044) gets `const` (`let const x = ...`), so the result has no such warnings and builds under `--release` (kept only if the result still passes the checker, has no W0044 left and prints the same).
 - It does not change what a program does: the strict checker may refuse a program that is dynamic on purpose (a deliberate `TypeError`, a name that changes type). Those stay dynamic.
 
 ## Where the tool is found

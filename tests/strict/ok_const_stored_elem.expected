@@ -1,0 +1,6 @@
+stored in a dict: Cannot call mutating method 'append' on const object
+stored in a list: Cannot call mutating method 'append' on const object
+[[8], [9]] [[9]] [8, 1]
+[[8], [9]] {"p" : [8]}
+Program finished successfully in X seconds with code 0
+rc=0

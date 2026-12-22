@@ -21,9 +21,9 @@ define function evens(limit: int) -> list[int]: {
 }
 
 define function main() -> None: {
-   let total := add(2, 3)
-   let copy := evens(7)
-   let names := {"a": 1, "b": 2}
+   let const total := add(2, 3)
+   let const copy := evens(7)
+   let const names := {"a": 1, "b": 2}
    println(total)
    println(greet("bob"))
    println(copy)

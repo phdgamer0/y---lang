@@ -124,6 +124,8 @@ TypeP StrictTc::expr(Expr *e, TypeP expected) {
 		if (isConstTarget(e, &cw))
 			gConstShared.insert(e);
 	}
+	if ((e->type == ExprType::VAR || e->type == ExprType::INDEX || e->type == ExprType::GET || e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) && (t->k == TK::List || t->k == TK::Dict || t->k == TK::Set || t->k == TK::Class) && constSrcAny(e))
+		gConstSrc.insert(e);
 	if (callCanMutate(e))
 		killPaths();
 	if (dumping && !quiet && !curFn.empty() && e->type != ExprType::OMIT_MARKER_EXPR)

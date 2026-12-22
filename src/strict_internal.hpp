@@ -68,7 +68,6 @@ struct VarInfo {
 	bool isRefParam = false;
 	bool readGuard = false;  // `let r = rw.read()`: a const view of the value in a RwLock (a write is the S-code read-guard-write)
 	bool holdsConst = false; // D184: a non-const variable of a class type that may hold a const object (bound or assigned from a const source): a property write or mutating method through it is a ConstError
-	int declScopes = 0;		 // scopes.size() where it was declared: an assignment at that depth sets/clears holdsConst, a nested one only sets it
 	bool constInner = false; // 8L: a copy of a const list / dict whose inner lists, strings and objects stay const (the VM raises ConstError on a write into one)
 };
 
@@ -293,6 +292,22 @@ struct StrictTc {
 	bool bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<TypeP> &argTypes, std::string &problem, std::vector<int> *map);
 	bool lvalue(Expr *e);
 	bool isConstTarget(Expr *e, std::string *what, bool recv = false);
+	// D190: holdsConst is tracked per path: a branch starts from the marks before the statement, the marks join (const if either path leaves it const) where the paths meet
+	struct ConstFlow {
+		std::map<VarInfo *, bool> base, joined;
+		bool anyExit = false, hasFall = false;
+	};
+	std::map<VarInfo *, bool> constMarks();
+	void setConstMarks(const std::map<VarInfo *, bool> &m);
+	void cfBegin(ConstFlow &f);
+	void cfBranch(ConstFlow &f);					   // the next branch starts from the marks before the statement
+	void cfEndBranch(ConstFlow &f, bool leavesFunction); // a branch ended (one that returns / throws does not reach the join)
+	void cfEnd(ConstFlow &f, bool allCovered);			 // allCovered: every path went through a branch (an `else` / `default` exists)
+	std::set<VarInfo *> *constEver = nullptr;			 // loops: variables an assignment inside the body made const
+	void loopConst(const std::function<void()> &body);
+	bool firstSelfMutation(const std::string &cls, const std::string &name, std::set<std::string> &visiting, MutInfo &out); // D190
+	bool methodReturnsSelfState(const std::string &cls, const std::string &name); // D190: some `return` of the method is `self.f...`
+	bool constSrcAny(Expr *e); // D190: like constSource, for lists, dicts and sets too
 	bool constSource(Expr *e); // D184: the value of `e` is a const object of a class type (const name, element or field of one, a variable that holds one, a call returning a const parameter)
 	bool methodMutatesSelf(const std::string &cls, const std::string &name, std::set<std::string> &visiting); // D172: a method that provably writes to `self` (a const receiver refuses it at run time)
 	bool typeMatchesLiteralContext(Expr *e, TypeP want);

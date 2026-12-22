@@ -1,0 +1,9 @@
+error[S0026 const-write]: 'bump' changes its receiver, which is const (ConstError at run time) (the variable holds a const object)
+  --> bad_const_flow_join.Y:13:8
+   |
+13 |    acc.bump()
+   |        ^^^^ const
+   = help: 'acc' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error: could not compile bad_const_flow_join.Y (1 error)
+rc=1

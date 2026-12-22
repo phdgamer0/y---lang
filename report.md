@@ -2932,3 +2932,58 @@ Codes: none added (S0063 .. S0072 cover everything; S0071 keeps its slice messag
 * Sanitizer (`scripts/strict_sanitize.py`, ASan + UBSan) on `native_typeof`, `ordered_map_extras`, `stack_array_from_list`, `matrix_basic`, `matrix_more`: clean 5.
 * `scripts/strict_manifest_native.py -j 1`: rows 4041, changed 0, strict 2623, native yes 2553, problems 0 (unchanged).
 * One change came after the long run: `src/yrun.cpp` now refuses the old-backend fallback for a program that contains `stack_array[stack_array` (the old backend keeps the rows shared; before this a matrix program the strict backend refused, e.g. `for @row in m`, ran wrongly under `ymm -t`). After it: `tests/strict/run.sh` 325 / 0, and the 6 native programs of this change plus `stack_array_more` pass again VM = native.
+## Native const + flow-aware check (D190)
+
+Branch `fix/const-native` from 2717258d. Build `/tmp/b_F` (2 jobs; the LTO link needs a TMPDIR on the root disk when `/tmp` is full).
+
+### 1. Native const: strict refuses the write, not the storing
+Owner ruling: storing a const list / dict / set / object in a collection (or returning it through a local) stays on the strict native backend; a later write through the collection or alias is `S0026` when the checker sees it and a run-time `ConstError` (the VM's text) otherwise. The D189 refusal in `Emitter::handle()` is gone for everything that is a variable, element or field (it remains for call results, see "left").
+
+| part | what |
+|---|---|
+| runtime (`include/ylang/strict_rt.hpp`) | the const bit is the low pointer bit of `ys::op<T>` (objects) and `ys::Cp<T>` (list / dict cells): per reference, like the VM's `Value::isConst` (the object stays writable through its own name). Copies keep it, `ys::ctag(x)` sets it, `cv()` reads it, `get()` / `->` / `*` / the count operations mask it. `wo` (property store), `wm` / `wmx` (method that changes its receiver), `wcm` / `wci` / `wcv` (element and in-place list method on a cell, an element store into a list held by an object) raise the VM's ConstError with its texts; raw pointers (stack objects) pass through |
+| checker | `gConstSrc` (`include/ylang/strict_types.hpp`): the expressions that are const sources (const name or one that holds a const value, element / field of one, call returning a const parameter, method call on a const receiver whose method returns `self.f`); `gMutCalls`: calls of methods that provably write to `self` with the text and position of the first write (`StrictTc::firstSelfMutation`) |
+| emitter | `computeConstTags`: only a program that stores a const source in a list / dict / field, appends one, or returns one gets `constTags`; then `ctagIf` wraps the store sites (`handle`, list-of-objects literal / append / insert / `l[i] =`, field store, return of a class value) and checks go where a write target is built (`guardObj` for `o.f = v`, receiver chains of in-place methods through `WCtx`, `bindCall` receiver of a method in `gMutCalls`). Programs without a const store emit no check and no tag |
+
+Shapes (VM = native, tests): const list variable in a list or dict (`const_native_list`, `const_native_more`), const object in a list (`const_native_obj`), `Stack[T].push(const x)` then a write through the stack (`const_native_more`), object returned through a local (`const_native_local`), a method returning const state of a const receiver (`const_native_state`), an element of a const container (`const_native_state`), const object passed to a function that appends it to a collection, then a write through the collection and a write through the original name (`const_native_more`: the original stays writable, the sharing is visible).
+
+### 2. Flow-aware const check
+`holdsConst` is kept per path (`ConstFlow` in `src/strict_types.cpp`): it forks at `if` / `elif` / `else`, `switch` cases and `try` / `catch`, and joins where the paths meet (const if either path leaves it const; a branch that ends in `return` / `throw` does not reach the join). A loop body is checked again with the marks its own assignments set (`loopConst`), so a mark set later in the body applies to an earlier write on the next iteration; diagnostics are one per position, so the second pass adds only the new ones. A variable rebound to a fresh object inside a branch may be written there (D184 decision 1 is gone). Tests: `ok_const_flow_branch`, `bad_const_flow_join`, `bad_const_flow_loop`.
+
+### 3. strictify: `let const`
+`tools/strictify/strictify.ymm` applies the W0044 warnings that name a `let` local like those that name a parameter (insert `const ` after `let `), same verify step (no checker errors, no W0044 left, output equal). `tests/strictify/cases` (3 `.expected` files now carry `let const`).
+
+### Codes
+None added (E last E0076, S last S0072, W last W0049).
+
+### Decided, owner to review
+1. The const bit is per reference, in the low pointer bit (not a bit in the object or the control block): a per-object bit would make an object const for good when some function stored it through a `const` parameter, and the VM keeps it writable through its other names (`mine.n = 12` after `keep(mine)` in `const_native_more`).
+2. The bit costs one mask per handle access in every native program (not only const ones). Measured (`tests/bench_native/cells_objects.ymm`, list of lists and list of objects, 600k iterations, `perf stat`, same generated C++ compiled with the old and the new header): instructions 46.4M -> 49.4M (+6.5%), cycles:u 25.8-26.1M -> 26.5-27.3M (about +2 to +5%, machine load 60). A cheaper form I could not find: a flag in the cell header is per object, a side table is slower, a separate handle type for const programs breaks the library ABI.
+3. A method that writes to `self` called through a const reference raises at the call site, not inside: the text and position are those of the first write in the method (static scan in source order), but output the method prints before that write is not printed natively (the VM prints it, then raises). Only provable writes count (the checker's `methodMutatesSelf` rules).
+4. Writes to `self` inside a method are not checked (the call site did); an object reached through a field of a const view (`self.child.n = 1`) is not marked.
+5. The result of a method on a receiver that is const only at run time (a tagged handle from a collection) does not inherit the bit; a statically const receiver does.
+6. Left on the old backend (it raises the same ConstError): a call whose result is a const list or element stored in a collection (`d[k] = first(xs)`: the VM shares the very list, the native call returns a copy), a method that returns a list held by the object put in a collection, and the copy of a whole const collection of lists, strings or objects (`let c = constXs`). `const_stored_elem` (book) is the first of these: it is `tests/strict/ok_const_stored_elem` (VM = old backend), not a native test.
+7. Message for a write through a collection whose element was stored with `append(x)` of a `const x` is the VM's `Cannot change property` / `Cannot call mutating method`; the positions are those of the write.
+
+### Book places
+4.x const (a const value stored in a collection keeps its mark: `[zs]`, `items.append(x)`; strict refuses the write, native raises the same ConstError; flow-aware S0026: a name rebound to a fresh object in a branch may be written there, a mark set later in a loop applies to the next iteration), the strictify chapter (locals come out `let const`), appendix on S0026.
+
+### Checks (build `/tmp/b_F`, release flags, 2 jobs; `YMM_JOBS=2 scripts/checks_for_change.sh 2717258d`, all rc 0)
+| check | result |
+|---|---|
+| `tests/run.sh` | 379 passed, 0 failed |
+| `tests/strict/run.sh` | 328 passed, 0 failed (new: `ok_const_flow_branch`, `bad_const_flow_join`, `bad_const_flow_loop`, `ok_const_stored_elem`) |
+| `tests/strict/native/run.sh` | all programs pass (new: `const_native_list`, `const_native_obj`, `const_native_local`, `const_native_more`, `const_native_state`; VM = native, strict-native required) |
+| `tests/strictify/run.sh` | 18 of 18 (3 `.expected` files carry `let const`) |
+| `tests/strictify/corpus.py -j 2` | 2562 rows, 2498 pass = 97.5% (unchanged); 64 failures are the same classes as before (checker S0017 / S0004 / S0023, 12 output differs, 1 tool timeout) |
+| `tests/concurrency/run.sh` | 59 passed; native lane 47 same, 0 differ, 7 refused |
+| `scripts/strict_examples_check.py -j 2 --all` | 4041 rows, 0 verification failures |
+| `scripts/strict_manifest_native.py` | 4041 rows, changed 0, native yes 2553, problems 0: no row flipped to native (no manifest row was refused for a const value) |
+| `scripts/strict_native_all.py` | 2553 programs, 2491 pass; the others as before (1 compiler timeout `ch01/p5/l3`, 3 schedule-dependent `ch17`, 2 VM skips, 37 read stdin) |
+| fuzz (5 modes x 60, seed 4242) | 300 pass, 0 differ |
+| corpus (`transpile_check.py`, old transpiler) | 3992 pass, 65 unsupported, 12 runtime_diff, 95 vm_skip, 1 compiler timeout (counts differ from D187: the example set grew) |
+| `scripts/strict_sanitize.py` (ASan + UBSan) | the 5 new native programs: clean |
+| VM perf | not measured: `src/vm.cpp`, `compiler.cpp`, `interpreter.cpp`, `objects.cpp`, `methods.cpp` and `objects.hpp` are unchanged (`git diff` empty), the VM has its own flag |
+| native perf (instructions:u of the same generated C++ compiled against the old and the new `strict_rt.hpp`, `-O3`) | after `cvt<T>` gating of `op` (programs without a const store pay no handle mask): object programs 1.000 (`object_tree` 71.9M -> 71.9M, `linked_list` 118.9M -> 118.9M, `method_calls` 54.6M, `state_machine` 15.0M, `list_build_sum` 32.1M all equal); cell programs (`Cp` is masked in every program: the library shares the type): `matrix_nested` 69.0M -> 72.4M (+5.1%), `list_tuples` 105.3M -> 109.5M (+4.0%), `particles` +3.8%, `dict_lists` +1.8%, `string_list` +1.4%, `cells_objects` (new, `tests/bench_native`) 46.4M -> 47.0M (+1.3%). Cycles are less (a few percent on the cells kernel, machine load 60, wall time not usable) |
+
+Perf decision: the const bit of a list or dict cell (`ys::Cp`) costs one mask per cell access in every native program, about 1 to 5% instructions on programs that are all cell traffic. Not gated: `Cp<std::vector<..>>` types are instantiated by the shared library too, so a program-only variant would break the ABI. Object handles are gated per class (`ys::cvt<C_X>`, emitted when the program stores or returns a const value). If the owner wants the cell cost gone, the alternative is a const flag per list in a side bitmap (loses `let t := outer[0]` const views).
