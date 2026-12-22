@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4c1b8687.js";
+            window.path_to_searchindex_js = "searchindex-e593f659.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -463,6 +463,47 @@ integer
 <pre><code class="language-text">integer integer
 </code></pre>
 <p>A class, a fixed-width type or <code>any</code> in a union keeps the position you wrote it in.</p>
+<p>Here are both rules in strict mode. An <code>int</code> passed to a <code>float | int</code> parameter stays an <code>int</code>, whichever way round the union is written (file <code>union_exact_float.ymm</code>; the build with <code>ymm -t</code> says <code>strict-native: yes</code> and prints the same two lines):</p>
+<pre><code class="language-ymm">#mode=strict
+define function kind(const x: float | int) -&gt; str: {
+   return typeof(x)
+}
+
+define function main() -&gt; None: {
+   println(kind(3), kind(3.5))
+   let const a: float | int = 4
+   let const b: int | float = 4
+   println(typeof(a), typeof(b))
+}
+</code></pre>
+<pre><code class="language-text">integer float
+integer integer
+</code></pre>
+<p>A list literal is checked against the member of its kind that it fits. <code>[1, 2]</code> against <code>list[int] | list[str] | int</code> is the <code>list[int]</code>, and <code>["a", "b"]</code> is the <code>list[str]</code>; the second function shows that an exact member wins over a converting one (file <code>union_exact_list.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function show(const xs: list[int] | list[str] | int) -&gt; None: {
+   println(xs)
+}
+
+define function widest(const ys: list[float] | list[int]) -&gt; None: {
+   println(ys)
+}
+
+define function main() -&gt; None: {
+   show([1, 2])
+   show(["a", "b"])
+   show(5)
+   widest([1, 2])
+   widest([1.5, 2])
+}
+</code></pre>
+<pre><code class="language-text">[1, 2]
+["a", "b"]
+5
+[1, 2]
+[1.5, 2.0]
+</code></pre>
+<p><code>widest([1, 2])</code> keeps the integers because <code>list[int]</code> fits exactly; only <code>[1.5, 2]</code> goes to <code>list[float]</code>, and its <code>2</code> becomes <code>2.0</code>. The build with <code>ymm -t</code> prints the same lines, but <code>--strict-report</code> says <code>strict-native: no: parameter type int | list[int] | list[str]</code>: a native program does not take a parameter whose union holds a collection yet.</p>
 <h3 id="454-typed-collections"><a class="header" href="#454-typed-collections">4.5.4 Typed collections</a></h3>
 <p>After the name of a collection type, square brackets list the types of the elements. <code>list[int]</code> (long form <code>list()[int()]</code>) is “a list of integers”:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -2648,8 +2689,8 @@ define function main() -&gt; None: {
 ROWS rows
 ["ab", "cd"]
 </code></pre>
-<p>What stays on the old backend, with a reason in <code>--strict-report</code>: a method result that is a <em>list or dict field</em> put where the VM shares it (a list element, a dict value, a <code>?:</code> branch, an <code>and</code> / <code>or</code> operand), because the field is a plain C++ member and not a cell a list could hold; a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an <code>@</code> or <code>$</code> argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be <code>None</code>; and a program that imports modules. <code>generic_plain_field_refused.ymm</code> (a method <code>get()</code> that returns <code>self.items</code>, put in a list literal) is the first kind: <code>--strict-report</code> says <code>strict-native: no: a field of an object (not a shared cell) returned by a method, put where the VM shares it</code>. The result is never copied behind your back on the VM.</p>
-<p><strong>What is still not there.</strong> Variance (refused with <code>S0058</code>); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an <code>as</code> binding of a list, dict or fixed-width value, which stays native-refused); a list or dict <em>field</em> returned by a method and put in a list element, dict value, <code>?:</code> branch or <code>and</code> / <code>or</code> operand, natively (the field would have to become a cell); and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). A method that returns a dict is refused natively too, a general native limit and not a generic one. Three details of the two backends:</p>
+<p>What stays on the old backend, with a reason in <code>--strict-report</code>: a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an <code>@</code> or <code>$</code> argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be <code>None</code>; and a program that imports modules. A method result that is a <em>list field</em> is not on this list any more: since D196 the field is a shared cell, and a list element, a dict value, a <code>?:</code> branch and an <code>and</code> / <code>or</code> operand are native (section 4.8.2). A <em>dict field</em> put in one of those places is refused with an error by <code>ymm -t</code>, not run on the old backend (4.8.2, “A dict field is different”). <code>generic_plain_field_refused.ymm</code> (a method <code>get()</code> that returns <code>self.items</code>, put in a list literal, then <code>ys[0].append(2)</code>) was the first kind and is native now: the VM and the build with <code>-t</code> both print <code>[1, 2] [[1, 2], [7]]</code>, and <code>--strict-report</code> says <code>strict-native: yes</code>. The result is never copied behind your back on the VM.</p>
+<p><strong>What is still not there.</strong> Variance (refused with <code>S0058</code>); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an <code>as</code> binding of a list, dict or fixed-width value, which stays native-refused); a <em>dict</em> field returned by a method and put in a list element, dict value, <code>?:</code> branch or <code>and</code> / <code>or</code> operand, natively (<code>ymm -t</code> stops with an error; only list fields are cells); and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). A method that returns a dict is refused natively too, a general native limit and not a generic one. Three details of the two backends:</p>
 <ul>
 <li>A literal never fits a constrained <code>T</code>: <code>let acc: T = 0</code> is refused, because <code>T</code> is erased on the VM and <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead.</li>
 <li><code>b.items.append(4)</code> on a <code>Box[float]</code> keeps the int on the VM, as shown above.</li>

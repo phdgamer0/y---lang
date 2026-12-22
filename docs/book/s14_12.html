@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4c1b8687.js";
+            window.path_to_searchindex_js = "searchindex-e593f659.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -347,7 +347,7 @@ error[E0075 SocketError]: Socket.Socket.connect_tcp: cannot connect to 127.0.0.1
 
 Program crashed: error code 111, process exit status 1
 </code></pre>
-<p>Two limits of the waiting described in 14.12.2: the waiting calls yield only in the VM, because a native build (<code>ymm -t</code>) reaches a library through the VM bridge, where no tasks exist, so there a socket call blocks the worker that makes it; and <code>Socket.select</code> polls in steps of 2 milliseconds while it yields. On Windows the calls block.</p>
+<p>Two details of the waiting described in 14.12.2: the waiting calls park the task in the VM and, since Concurrency 1.5, in a native build as well (the call gives back the bridge lock while it waits, section 17.15.3); and <code>Socket.select</code> polls in steps of 2 milliseconds while it yields. On Windows the calls block.</p>
 <p>Libraries that <code>ymm</code> loads at run time are described in section 13.5 and, for strict mode, in <code>docs/libraries.md</code>.</p>
 
                     </main>

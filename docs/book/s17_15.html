@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4c1b8687.js";
+            window.path_to_searchindex_js = "searchindex-e593f659.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -346,35 +346,89 @@ define function main() -&gt; None: {
    for const t in parts do: { println(t.join()) }
 }
 </code></pre>
-<p>Built once, and timed with 1, 2 and 4 workers (seconds, approximate: two runs each, which agreed within 0.02 s, on a machine with 12 hardware threads that carried a background load of 7 processes, at the build of Concurrency 1.5; the numbers change from run to run):</p>
+<p>Built once, and timed with 1, 2 and 4 workers (seconds, approximate: two runs each, which agreed within 0.1 s, on a machine with 12 hardware threads that carried a background load of 9 to 11 processes, at the build of Native integration N2; the numbers change from run to run, and an earlier run on a quieter machine took 3.14, 1.59 and 1.07 s):</p>
 <pre><code class="language-text">$ ymm -t -o work native_work.ymm
 Successfully built native executable: work
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work &gt; /dev/null; done
-workers 1: 3.14 s
-workers 2: 1.59 s
-workers 4: 1.07 s
+workers 1: 3.98 s
+workers 2: 2.02 s
+workers 4: 1.11 s
 </code></pre>
-<p>Two workers take half the time of one and four workers a third: the eight tasks spread over the workers (the machine was busy with other work, so four workers fall short of a quarter). This is the effect of the placement rules above. An idle worker steals the tasks that have not started, and the spawning worker leaves the batch alone for up to 2 seconds (<code>YS_LOCAL_US</code>), so no worker starts the whole batch and pins it. Older builds (the default was 200 ms) behaved differently: the first worker started the rest of a batch of long CPU-bound tasks itself after 200 ms, and with 2 and 4 workers the same program took 2.74 s and 2.11 s against 3.14 s with one worker.</p>
+<p>Two workers take half the time of one and four workers a third to a quarter: the eight tasks spread over the workers (the machine was busy with other work, so four workers fall short of a quarter). This is the effect of the placement rules above. An idle worker steals the tasks that have not started, and the spawning worker leaves the batch alone for up to 2 seconds (<code>YS_LOCAL_US</code>), so no worker starts the whole batch and pins it. Older builds (the default was 200 ms) behaved differently: the first worker started the rest of a batch of long CPU-bound tasks itself after 200 ms, and with 2 and 4 workers the same program took 2.74 s and 2.11 s against 3.14 s with one worker.</p>
 <p><strong>Do I need <code>--task-budget</code>?</strong> Leave it at the default. A task in a long loop is switched away after <code>--task-budget</code> loop turns (10000 by default) when another task is ready, and <strong>that preemption turn is also what lets the pool start</strong> (section 17.15.9). A build with a budget so large that the tasks are never interrupted used to start the pool only when the first task ended, and was slower than the default. Since Concurrency 1.5 a huge budget is capped at 100,000 loop turns (about 0.2 milliseconds of work) while the pool is still off, so the turn comes and the pool starts. The same program built with <code>--task-budget=2000000000</code>:</p>
 <pre><code class="language-text">$ ymm -t --task-budget=2000000000 -o work2 native_work.ymm
 Successfully built native executable: work2
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work2 &gt; /dev/null; done
-workers 1: 3.13 s
-workers 2: 2.11 s
-workers 4: 1.06 s
+workers 1: 3.95 s
+workers 2: 2.03 s
+workers 4: 1.02 s
 </code></pre>
-<p>(Approximate; two runs each, same machine and load as above.) On four workers the huge budget now matches the default build (1.06 s against 1.07 s); in the Concurrency 1.4.1 build it took 1.14 s against 0.94 s. On two workers it is still slower than the default (2.11 s against 1.59 s, repeated, and this book has not traced why). So the advice stays: do not build long CPU-bound tasks with a huge budget. The advice “build them with a huge budget” belonged to the placement rules before Fixes 15 and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project’s own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.</p>
+<p>(Approximate; two runs each, same machine and load as above: 3.95 / 3.97, 2.03 / 2.00 and 1.02 / 1.10 s, against 3.98 / 3.99, 2.02 / 2.00 and 1.11 / 1.02 s for the default build.) The huge budget now matches the default build on two and on four workers. The slowdown on two workers that earlier builds showed (2.11 s against 1.59 s) is gone; the project’s notes trace it to the same cause as the serial <code>Task.map</code> of section 17.15.6 (a loop that never offered the scheduler a turn at which the pool could start), which the fix of D197 removed; this book did not trace it itself. In the Concurrency 1.4.1 build the huge budget took 1.14 s against 0.94 s on four workers. The advice stays anyway: there is no reason to build long CPU-bound tasks with a huge budget, and the default is never slower. The advice “build them with a huge budget” belonged to the placement rules before Fixes 15 and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project’s own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.</p>
 <h3 id="17153-programs-that-stay-on-one-worker"><a class="header" href="#17153-programs-that-stay-on-one-worker">17.15.3 Programs that stay on one worker</a></h3>
-<p>The compiler marks a program <strong>mt-unsafe</strong> when its generated code reaches parts of the runtime that are not made for several threads, and such a program runs on one worker whatever <code>--workers</code> says, with the same output. There is no warning. The parts are: dictionaries and sets, unions and vectors, <code>bytes</code>, <code>FileStream</code>, JSON, variables that hold big integers (<code>bigint</code>), classes with a <code>__destruct__</code> or with reference cycles, <code>input()</code> and <code>exit()</code>. The list is expected to shrink as more of the runtime is checked. A program that calls C (<code>extern</code>, section 14.13) is not on it any more, but it is a case of its own: its <strong>pool</strong> stays at one worker, because a C library is not known to be thread safe, while its <code>Thread.start</code> threads are real operating system threads (section 17.15.8).</p>
-<p><strong>A library object keeps the program on one worker.</strong> A program that uses a library object (a <code>FileStream</code>, a <code>Socket</code>, a class from a library of the library directory) stays on <strong>one worker</strong> as well, <code>FileStream</code> being the one on the list above. Native code reaches such an object through a bridge into the interpreter of the VM, and that bridge is not safe for two workers; a lock around it would not be enough, because the interpreter keeps state between calls and a library can call back into y– code. Lifting this limit needs an audit of the bridge and is not done. It is a limit on parallelism, not on waiting: since Concurrency 1.5 a native task that makes a library call that waits (a file operation, section 17.12.1, or a <code>Socket</code> call) is parked like a VM task, so the other tasks of the one worker go on meanwhile. A native task cannot hold a library object itself (a task holds <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code> and lists of them), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. <code>YS_WORKERS_NOTE=1</code> makes the program say that it stays on one worker:</p>
+<p>Almost every native strict program keeps all its workers. The compiler marks a program <strong>mt-unsafe</strong>, and it then runs on one worker whatever <code>--workers</code> says (with the same output, and no warning), only when it calls <code>exit()</code>: <code>exit</code> has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. Everything that used to be on the list (dictionaries and sets, unions and vectors, <code>bytes</code>, <code>FileStream</code>, JSON, <code>bigint</code> variables, classes with a <code>__destruct__</code> or with reference cycles, <code>input()</code>, library objects) is allowed since Native integration N2 (D197). A program that calls C (<code>extern</code>, section 14.13) is a case of its own: its <strong>pool</strong> stays at one worker, because a C library is not known to be thread safe, while its <code>Thread.start</code> threads are real operating system threads (section 17.15.8).</p>
+<p><strong>The standard library, big integers and library objects keep all the workers.</strong> A native program reaches the standard library (<code>Json</code>, <code>Math</code>, <code>Hash</code>, <code>Os</code>, …), a library of the library directory (a <code>Socket</code>, a <code>FileStream</code>) and every value that only the VM knows how to hold through a <strong>bridge</strong> into the interpreter of the VM. The bridge is guarded by <strong>one lock</strong>. A task that calls into the VM takes the lock for the length of the call, so two library calls never run at the same instant, and a CPU-bound task never waits for one. The lock is given back in two places: while a call <strong>waits</strong> (a socket call that parks the task, a file operation, section 17.12.1), so a task that is blocked in <code>Socket.accept()</code> holds nothing and the other tasks run on every worker; and while the call <strong>runs a callback</strong> into y– code (a lambda that a library function or a <code>sort</code> comparator calls), so the callback may use the bridge itself. Big integers (<code>bigint</code>) are private values of the worker that made them and take no lock at all. The consequence is simple: <strong>the work that a program does in its own code runs in parallel, and the work that it does inside library calls does not.</strong> A program that spends most of its time inside library calls gains nothing from more workers, and it is not made slower by them either.</p>
+<p>Here eight tasks run a CPU-bound loop and call <code>Json.stringify</code> once at the end (file <code>native_bridge_workers.ymm</code>). Before D197 this program was mt-unsafe and took the time of one worker whatever the number of workers was:</p>
+<pre><code class="language-ymm">#mode=strict
+import Json
+
+define function crunch(const seed: int, const rounds: int) -&gt; int: {
+   let acc: int = seed
+   for const i in range(0, rounds) do: {
+      acc = (acc * 31 + i) % 1000003
+   }
+   let const text: str = Json.stringify([acc, seed])
+   return acc + length(text)
+}
+
+define function main() -&gt; None: {
+   let parts: list[Task[int]] = []
+   for const s in range(1, 9) do: {
+      parts.append(spawn crunch(s, 30000000))
+   }
+   let total := 0
+   for const t in parts do: { total += t.join() }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o bw native_bridge_workers.ymm
+$ for w in 1 2 4; do YS_WORKERS_NOTE=1 /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./bw; done
+4321060
+workers 1: 0.97 s
+4321060
+workers 2: 0.50 s
+4321060
+workers 4: 0.27 s
+</code></pre>
+<p>(Approximate: three runs each, which agreed within 0.02 s except one run on four workers (0.38 s, a busy moment), on a machine with a load of 12 to 20 from other builds. The VM prints the same <code>4321060</code>, after 18 seconds.) <code>YS_WORKERS_NOTE=1</code> prints nothing: the program uses all the workers it is given. The same program with <code>exit(0)</code> after the <code>println</code> (file <code>native_exit_workers.ymm</code>) is the one case that still stays on one worker:</p>
+<pre><code class="language-text">$ ymm -t -o ex native_exit_workers.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./ex
+ys: this program uses runtime parts that are not thread safe: running on one worker
+4321060
+</code></pre>
+<p>It took 0.96 s with 1 worker and with 4. The pool of a program that calls C stays at one worker too. This is the same program with a C call (<code>labs</code> from the C library, file <code>native_ffi_pool.ymm</code>) in <code>crunch</code>:</p>
+<pre><code class="language-text">$ ymm -t -o fp native_ffi_pool.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./fp
+ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)
+4321016
+</code></pre>
+<p>(0.98 s with one worker, 0.96 s with four.) If most of the time goes into the library, the workers cannot help. Eight tasks that each call <code>Json.stringify</code> on a list of 2000 numbers 400 times (file <code>native_bridge_bound.ymm</code>):</p>
+<pre><code class="language-text">$ ymm -t -o bb native_bridge_bound.ymm
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./bb; done
+31455600
+workers 1: 0.35 s
+31455600
+workers 2: 0.31 s
+31455600
+workers 4: 0.33 s
+</code></pre>
+<p>(Approximate; two runs each: 0.35 / 0.38, 0.31 / 0.34, 0.33 / 0.34 s.) The time is the same for every number of workers: the calls take the lock one after the other. A library call that waits is different: while a task is parked in one (<code>Socket.accept()</code>, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (a task holds <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code> and lists of them), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. Library authors must rebuild their libraries for ABI version 3 (<code>docs/library-abi.md</code>). The VM’s cycle collector is off while a native program runs on several workers, so cyclic VM garbage of such a program is not collected until it ends. The file write that parks, built natively (section 17.12.1), now prints no note either:</p>
 <pre><code class="language-text">$ ymm -t -o nfio native_file_io.ymm
 $ YMM_WORKERS=4 YS_WORKERS_NOTE=1 ./nfio
-ys: this program uses runtime parts that are not thread safe: running on one worker
 written 16000000 bytes
 ticks during the write: true
 ticks in all 100
 </code></pre>
-<p>A plain <code>int</code> is no longer on that list. The slow path that moves an overflowing <code>int</code> result to a big integer is used only for the short time of one operation, and it takes a lock of its own, so <code>int</code> arithmetic (<code>*</code>, <code>%</code>, <code>+</code>) does not pin a program to one worker any more. (Before Fixes 15 a loop with <code>d * d &lt;= k</code> and <code>k % d</code> on plain <code>int</code>s made the program mt-unsafe, and <code>int64</code> was the way out.) Eight tasks that count primes with plain <code>int</code> arithmetic (file <code>native_int_tasks.ymm</code>):</p>
+<p>A plain <code>int</code> was never a reason either, since Fixes 15. The slow path that moves an overflowing <code>int</code> result to a big integer is used only for the short time of one operation, and it takes a lock of its own, so <code>int</code> arithmetic (<code>*</code>, <code>%</code>, <code>+</code>) does not pin a program to one worker any more. (Before Fixes 15 a loop with <code>d * d &lt;= k</code> and <code>k % d</code> on plain <code>int</code>s made the program mt-unsafe, and <code>int64</code> was the way out.) Eight tasks that count primes with plain <code>int</code> arithmetic (file <code>native_int_tasks.ymm</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 define function count_primes(const lo: int, const hi: int) -&gt; int: {
    let n := 0
@@ -403,11 +457,11 @@ define function main() -&gt; None: {
 <pre><code class="language-text">$ ymm -t -o ip native_int_tasks.ymm
 $ for w in 1 4; do YS_WORKERS_NOTE=1 /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./ip; done
 230209
-workers 1: 2.71 s
+workers 1: 3.89 s
 230209
-workers 4: 0.98 s
+workers 4: 1.30 s
 </code></pre>
-<p>There is no note and the run scales. A variable that can hold a big integer, declared <code>bigint</code> (or a union with it), still makes the program mt-unsafe (file <code>native_bigint_tasks.ymm</code>: a task keeps a factorial in <code>let f: bigint</code>):</p>
+<p>There is no note and the run scales (approximate: two runs each, which agreed within 0.1 s, on a machine with a load of about 12; the numbers of the book of Fixes 15 were 2.71 s and 0.98 s on a quieter one). A variable that holds a big integer, declared <code>bigint</code> (or a union with it), was on the old list, and it is not any more (file <code>native_bigint_tasks.ymm</code>: a task keeps a factorial in <code>let f: bigint</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 define function fact(const n: int) -&gt; int: {
    let f: bigint = 1
@@ -423,10 +477,9 @@ define function main() -&gt; None: {
 </code></pre>
 <pre><code class="language-text">$ ymm -t -o bt native_bigint_tasks.ymm
 $ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./bt
-ys: this program uses runtime parts that are not thread safe: running on one worker
 396754 943844
 </code></pre>
-<p><code>YS_WORKERS_NOTE=1</code> makes a program say so when more workers were asked for than it can use. This one keeps a dictionary:</p>
+<p><code>YS_WORKERS_NOTE=1</code> makes a program say so when more workers were asked for than it can use. A dictionary does not make it say so any more (file <code>native_onecore.ymm</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 define function count_words(const text: str) -&gt; int: {
    let counts: dict[str, int] = {}
@@ -442,8 +495,8 @@ define function main() -&gt; None: {
    println(a.join(), b.join())
 }
 </code></pre>
-<pre><code class="language-text">$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./onecore
-ys: this program uses runtime parts that are not thread safe: running on one worker
+<pre><code class="language-text">$ ymm -t -o oc native_onecore.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./oc
 3 3
 </code></pre>
 <h3 id="17154-output-order"><a class="header" href="#17154-output-order">17.15.4 Output order</a></h3>
@@ -518,6 +571,19 @@ workers 2: 0.07 s
 workers 4: 0.11 s
 </code></pre>
 <p>More workers make it slower, and that is the rule for a program whose whole work is one hot lock: the work is serial, and the lock moves from one core to another (about 130 nanoseconds per lock operation, against 12 on one worker). The per-object locks made it much better than before (before 1.4 the same kind of program ran at 0.02 times the speed of one worker on 12 workers, now at about 0.1 times) but they cannot make it parallel.</p>
+<p><strong>Many readers of one <code>RwLock</code> get slower too.</strong> <code>RwLock</code> lets readers run side by side, but in a native build every <code>read()</code> still goes through one lock of that <code>RwLock</code>, which records the reader (the deadlock search of section 17.9.4 reads that record), so twelve tasks that read one hot <code>RwLock</code> in a loop contend for it, as the tasks of the mutex above do (file <code>native_rwlock_hot.ymm</code>: 12 tasks, 400,000 <code>read()</code> each, on one <code>RwLock[int]</code>):</p>
+<pre><code class="language-text">$ ymm -t -o rwh native_rwlock_hot.ymm
+$ for w in 1 2 4 12; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./rwh; done
+7
+workers 1: 0.16 s
+7
+workers 2: 0.49 s
+7
+workers 4: 0.87 s
+7
+workers 12: 1.20 s
+</code></pre>
+<p>(Approximate: four runs each on a machine with a load of 9 to 20: one worker 0.15 to 0.16 s, two workers 0.22 to 0.54 s, four 0.60 to 0.87 s, twelve 1.01 to 1.20 s.) The program is 7 to 8 times slower on 12 workers than on one. The project measured the same (0.08 s on one worker, 1.10 s on 12) and has not built a faster read path yet. So many tasks that do nothing but read one <code>RwLock</code> in a tight loop gain nothing from more workers (this book measured no other shape).</p>
 <p><strong>From the documentation.</strong> These rows are the table of Concurrency 1.4; section 17.15.9 has the table of 1.4.1, in which the lazy pool changed several rows. They are copied from <code>docs/concurrency-workers.md</code> (“Measured in 1.4”: <code>tests/native_rt/bench.sh</code>, the build before 1.4 against the build of this section, best of 3 runs, wall seconds, 12 hardware threads on a shared machine, so the speedups are lower bounds). They were not repeated for this book, except for the three the book ran itself (above and in section 17.15.6).</p>
 <div class="table-wrapper">
 <table>
@@ -565,20 +631,20 @@ define function main() -&gt; None: {
    println(total)
 }
 </code></pre>
-<p>The program applies a loop of three million steps to each of 48 numbers. It was built with <code>ymm -t -o pm native_par_map.ymm</code>, and timed with 1, 2 and 4 workers (seconds, approximate, three runs each at the build of Concurrency 1.5; the 12-worker speedup of the project’s own benchmark is in section 17.15.5):</p>
-<pre><code class="language-text">$ for w in 1 2 4 12; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pm &gt; /dev/null; done
+<p>The program applies a loop of three million steps to each of 48 numbers. It was built with <code>ymm -t -o pm native_par_map.ymm</code>, and timed with 1, 2 and 4 workers (seconds, approximate, three runs each at the build of Native integration N2 on a machine with a load of 8 to 14; the 12-worker speedup of the project’s own benchmark is in section 17.15.5):</p>
+<pre><code class="language-text">$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pm &gt; /dev/null; done
 workers 1: 1.01 s
-workers 2: 1.01 s
-workers 4: 0.52 s
+workers 2: 0.55 s
+workers 4: 0.32 s
 </code></pre>
-<p>The output is the same for every number of workers (<code>719751 610276</code> and <code>24920627</code>, as in the VM). Two workers still give no gain in this run: the program is cut into two chunks, one per worker. Two plain tasks spread since Concurrency 1.5 (section 17.15.9), but this case did not follow, and this book has not traced why. Starting the pool at once (<code>YS_STEAL_US=0 YS_STEAL_MIN_US=0</code>) gave 0.76 s on two workers; three workers took 0.69 s, four halve the time (0.52 s). The same program with lambdas that capture a scalar variable (<code>let k := 1</code> in <code>main</code>, and <code>define lambda function&lt;&lt;k&gt;&gt;(x: int) -&gt; int: { return heavy(x) + k }</code>, the file <code>native_par_capture.ymm</code>) gives <code>719752 610277</code> and <code>24920675</code> for every number of workers, and it is cut into chunks as well (with the same two-worker caveat; the times below are three runs each):</p>
+<p>The three runs gave 1.01 to 1.03 s, 0.53 to 0.62 s and 0.32 to 0.39 s. The output is the same for every number of workers (<code>719751 610276</code> and <code>24920627</code>, as in the VM). Two workers now halve the time. Before D197 they did not (1.01 s on one and on two workers, 0.52 s on four): a chunk is a loop <code>for i in lo..hi: f(items[i])</code>, and when <code>f</code> is a leaf function with a counted loop nothing in the chunk offered the scheduler a turn, so the pool never started and the second chunk was never taken. The chunk loops of <code>Task.each</code>, <code>Task.map</code> and <code>Task.fold</code> now offer such a turn after every element (at most one real scheduler call per millisecond). The same program with lambdas that capture a scalar variable (<code>let k := 1</code> in <code>main</code>, and <code>define lambda function&lt;&lt;k&gt;&gt;(x: int) -&gt; int: { return heavy(x) + k }</code>, the file <code>native_par_capture.ymm</code>) gives <code>719752 610277</code> and <code>24920675</code> for every number of workers, and it is cut into chunks as well (three runs each):</p>
 <pre><code class="language-text">$ ymm -t -o pc native_par_capture.ymm
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pc &gt; /dev/null; done
-workers 1: 1.00 s
-workers 2: 1.00 s
-workers 4: 0.52 s
+workers 1: 1.02 s
+workers 2: 0.60 s
+workers 4: 0.31 s
 </code></pre>
-<p>In the build of Concurrency 1.3 the same program took as long with 12 workers as with one, because a capture kept the plain loop; the project’s benchmark <code>par_capture</code> runs 4.2 times faster on 12 workers now. Capturing a list (or anything with <code>@</code>) would still run the plain loop.</p>
+<p>(The runs gave 1.01 to 1.02 s, 0.56 to 0.65 s and 0.31 to 0.50 s: this one is noisier than the other.) In the build of Concurrency 1.3 the same program took as long with 12 workers as with one, because a capture kept the plain loop; the project’s benchmark <code>par_capture</code> runs 4.2 times faster on 12 workers now. Capturing a list (or anything with <code>@</code>) would still run the plain loop.</p>
 <p><strong>The fold rule.</strong> A parallel <code>fold</code> cuts the list into chunks and folds <strong>every chunk from <code>init</code></strong>; then it joins the partial results with <code>combine</code>, in the order of the list. That equals the sequential fold when <code>combine(init, init) === init</code>, and the runtime checks exactly that, once, before it splits: a sum that starts at 0, a product that starts at 1, <code>""</code> for joining text, <code>max</code> of non-negative numbers all pass. Two cases are never split and run the plain loop in one task, with the same result and no speedup:</p>
 <ul>
 <li>an <code>init</code> that is not an identity of <code>combine</code> (a sum that starts at 100): <code>combine(100, 100)</code> is 200, not 100;</li>
@@ -740,7 +806,7 @@ $ YMM_WORKERS=1 ./nts
 55
 10
 </code></pre>
-<p>A thread is a thread even with <code>--workers=1</code> (the pool has one worker, and the thread is another thread of the process). Only <code>--deterministic</code> and a program that is <strong>mt-unsafe</strong> (section 17.15.3) keep <code>Thread.start</code> a task, so that the output stays reproducible.</p>
+<p>A thread is a thread even with <code>--workers=1</code> (the pool has one worker, and the thread is another thread of the process). Only <code>--deterministic</code> and a program that is <strong>mt-unsafe</strong> (since D197 that is a program that calls <code>exit()</code>, section 17.15.3) keep <code>Thread.start</code> a task, so that the output stays reproducible.</p>
 <p><strong>A program that calls C.</strong> An <code>extern</code> block (section 14.13) does not make the program mt-unsafe any more. It gets the other treatment: its pool stays at one worker, because a C library is not known to be thread safe and the pool would call it from several threads, and its threads are real. What such a program can do in parallel is therefore what you start with <code>Thread.start</code>: a thread that blocks in a library call does not stop the rest. <code>YS_WORKERS_NOTE=1</code> says so when more workers were asked for. Two threads that sleep in C (<code>usleep</code>, file <code>native_thread_os.ymm</code>): the one that sleeps 0.1 s must finish before the one that sleeps 0.4 s, and the program takes 0.4 s, not 0.5 s:</p>
 <pre><code class="language-ymm">#mode=strict
 extern "c": {
