@@ -1,0 +1,37 @@
+#mode=strict
+import FileStream
+
+define class Holder: {
+   #public:
+      define function __construct__(const p: Path) -> object: { let self.root: Path = p let self.mode: Permission = FileStream.Permission(0o640) }
+      define function child(const name: str) -> Path: { return self.root / name }
+   #protected:
+   #private:
+}
+
+define function leaf(const p: Path) -> str: { return p.name() }
+define function pick(const ps: list[Path], const i: int) -> Path: { return ps[i] }
+define function maybe(const flag: bool) -> Path | None: {
+   if flag: { return FileStream.Path("/x/y") }
+   return None
+}
+
+define function main() -> None: {
+   let const base := FileStream.Path("/tmp/n3") / "a" / "b.txt"
+   let const h := Holder(base)
+   println(h.child("c"), h.root, h.mode, typeof(h.root), typeof(h.mode))
+   let const ps: list[Path] = [base, base.parent(), FileStream.Path("q")]
+   println(ps, length(ps), leaf(ps[2]), leaf(pick(ps, 0)))
+   println(base === FileStream.Path("/tmp/n3/a/b.txt"), base !== ps[1], base === ps[0])
+   let const m: Path | None = maybe(true)
+   let const n: Path | None = maybe(false)
+   println(m, n, m is None, n is None)
+   if m is not None: { println(m.name()) }
+   for const p in ps do: { print(p.name(), "") }
+   println()
+   let perm: Permission = FileStream.Permission.OWNER_READ
+   perm = perm.add(FileStream.Permission.GROUP_READ)
+   println(perm, perm.to_octal(), perm.has(FileStream.Permission.GROUP_READ), perm === FileStream.Permission(0o440))
+   let q := base
+   println(q === base, string(q), "p=" + string(base), f"{base}")
+}

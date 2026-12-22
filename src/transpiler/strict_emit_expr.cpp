@@ -156,7 +156,7 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 			case K::SE: return "ys::fmt_set(" + v.c + ")";
 			case K::T: case K::TO: return "ys::dfmt(" + v.c + ")";
 			case K::FN: return "ys::fmt_fn(" + v.c + ")";
-			case K::RG: return "ys::V::str(" + v.c + ")";
+			case K::RG: if (libList(v.ty)) return "ys::show_in_list(" + v.c + ")"; return "ys::V::str(" + v.c + ")"; // N3: objects inside a list show by __inspect__
 			case K::VC: return "ys::V::str((" + v.c + ").v)";
 			case K::TL: return "ys::V::str(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
@@ -1033,7 +1033,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + g->name + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty), fk, false, e->sty};
@@ -1472,7 +1472,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (b->op == TokenType::COLON) unsup("named argument outside a call", b->line, b->col);
 		if ((b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) && (b->left->type == ExprType::CALL || b->right->type == ExprType::CALL)) {
 			StrictTest st;
-			if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json)) return tagTest(st, b->line, b->col);
+			if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty))) return tagTest(st, b->line, b->col);
 		}
 		if (b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) { // `v === None` on json
 			StrictTest st;
@@ -1482,7 +1482,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			bool neg = b->op == TokenType::IS_NOT;
 			Expr *r = b->right;
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->isSpec) return elemTest(b); // generics 6: `x is list[int]`
-			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json)) return tagTest(st, b->line, b->col); }
+			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty))) return tagTest(st, b->line, b->col); }
 			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && isClassUnion(b->left->sty)) {
 				std::string cn = static_cast<VarExpr *>(r)->name;
 				bool exact = false, related = false;
@@ -1850,6 +1850,10 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		if (ord) return Em{head + "ys::vm_ord(" + std::to_string(op == TokenType::LT ? 0 : op == TokenType::LTE ? 1 : op == TokenType::GT ? 2 : 3) + ", " + a + ", " + b2 + "); })", K::B};
 		return Em{head + "ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })", K::RG, false, op == TokenType::STAR ? (lt && lt->k == TK::Bytes ? lt : rt) : lt};
 	}
+	if (op == TokenType::PLUS && L.k == K::RG && R.k == K::RG && libList(lt) && libList(rt) && cppT(lt) == cppT(rt)) { // N3: `paths + more`: the VM's own list concatenation (a new list, the objects shared)
+		std::string a = tmp(), b2 = tmp();
+		return Em{"\001 ys::V " + a + " = " + L.c + "; ys::V " + b2 + " = " + R.c + "; ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })", K::RG, false, lt};
+	}
 	if (L.k == K::FX || R.k == K::FX) return fxBinary(op, L, R, lEff, rEff, rexpr, lexpr, line, col);
 	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
 	if (((isOrdered(L.ty) && isOrdered(R.ty)) || (L.k == K::M && R.k == K::M)) && L.ty && R.ty && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && cppT(L.ty) == cppT(R.ty)) { // D191: `===` of two ordered maps (the same keys and values) or two matrices
@@ -2082,6 +2086,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return withFT(r, L, R, op == TokenType::PLUS ? '+' : op == TokenType::MINUS ? '-' : '*', "");
 		}
 	case TokenType::SLASH:
+		if (L.k == K::RG && lt && lt->k == TK::Class && lt->name == "path") { // N3: `path / part` is the VM's own operator
+			Em R2 = R;
+			return Em{seq(L.c, "ys::V", vOf(R2, line, col), "ys::V", [&](std::string a, std::string c) { return "ys::obj_op(\"__divide__\", " + a + ", " + c + ", " + where + ")"; }), K::RG, false, lt};
+		}
 		if (!lnum || !rnum) unsup("division of these types", line, col);
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};
@@ -2199,6 +2207,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			}
 			if (L.k == K::LO && R.k == K::LO)
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
+			if (L.k == K::RG && lt && lt->k == TK::Class && (lt->name == "path" || lt->name == "permission") && (R.k == K::RG || R.k == K::S || R.k == K::I)) { // N3: the VM's own `__identical__` of Path / Permission (Path === "text" and Permission === 0o600 are true there)
+				Em R2 = R;
+				return Em{seq(L.c, "ys::V", vOf(R2, line, col), "ys::V", [&](std::string a, std::string c) { return std::string(neq ? "(!ys::as_b(" : "(ys::as_b(") + "ys::obj_op(\"__identical__\", " + a + ", " + c + ", " + where + ")))"; }), K::B};
+			}
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
 			return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
 		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
