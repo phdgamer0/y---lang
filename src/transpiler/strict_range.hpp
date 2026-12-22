@@ -10,6 +10,7 @@
 // reaching 2**61 takes 2**58 increments, years of run time (accepted by the owner).
 #pragma once
 #include "ylang/ast.hpp"
+#include "ylang/int128.hpp"
 #include "ylang/strict_types.hpp"
 #include "../strict_walk.hpp"
 #include <cerrno>
@@ -42,10 +43,10 @@ struct Hooks {
 	std::function<bool(const std::string &name, size_t pos)> refParam; // a function / method of this name has a `@x` parameter at pos
 };
 
-#if defined(__SIZEOF_INT128__) // the intervals are exact 128-bit integers; without them (cl.exe) no fact is given and every check stays
-typedef __int128 W;
+typedef y_i128 W; // the intervals are exact 128-bit integers (cl.exe: the class in int128.hpp)
 static const W MINI = -((W)1 << 63), MAXI = ((W)1 << 63) - 1;
 static const W MAXLEN = (W)1 << 40; // no list or string holds more elements than this
+static const W INF = (W)1 << 100;
 static const W CNT = ((W)1 << 61) + ((W)1 << 32); // counter bound
 struct Iv {
 	W lo = MINI, hi = MAXI;
@@ -104,7 +105,6 @@ private:
 	W recLo = MAXI;
 	int loopDepth = 0;
 	// trip counts (accumulators): a variable that a counted loop only ever bumps (`v += e`) stays within entry + trips * (what one turn can add)
-	static constexpr W INF = (W)1 << 100;
 	struct Bump { std::string var; W neg = 0, pos = 0; bool init = false; };
 	struct Coll { size_t depth; std::map<const void *, Bump> m; };
 	std::vector<W> mults;     // the trip bound of each active loop, outermost first (INF: not counted)
@@ -946,8 +946,4 @@ inline Facts analyze(const FuncStmt *self, const std::vector<ParamSpec> &params,
 	a.run(params, body, hasUserCall);
 	return f;
 }
-#else
-// shortcut: a ymm built by cl.exe emits every check (correct, slower native code); port W to a two-word integer to change that
-inline Facts analyze(const FuncStmt *, const std::vector<ParamSpec> &, const std::vector<Stmt *> &, const Hooks &, bool) { return Facts(); }
-#endif
 } // namespace rng
