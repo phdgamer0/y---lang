@@ -1,3 +1,25 @@
+# Native integration N1 (D196): inventory at 859e5755 (manifest strict 2623, native yes 2553, 70 refused)
+
+Old backend vs VM was measured for every refused row (`ymm -t` build vs `ymm`): **0 of the 70 rows differ** (the refused rows are either right on the old backend or refused there too). The wrong-output cases are the programs of `tests/strict/refused/`: 7 differed (list_field_shared x4, list_elem_call_shared, union_field_shared, r2_vector_alias). N1 made `list_elem_call_shared` native and makes `ymm -t` fail with a clear error for the others (reasons "assigned a list that something else holds", "`:=` of a vector variable", "handed out by a method").
+
+| family | rows | reason (manifest) | effort | state |
+|---|---|---|---|---|
+| Path / FileStream types (Path variable, parameter, library result, `file \| bool`, `Permission` result, `for` over a stream) | 14 | variable type Path, library result of type Path / file \| bool, ... | high (Path via VM bridge) | open |
+| modules the harness cannot find / cyclic imports (`even.ymm`, `errmod.ymm`, `leaky.ymm`, BOOK.md) | 6 | import of X (module not available or named two files) | medium | open |
+| sets: `set[None]` results and literals, `add_all`, `select`, set `and=`/`or=`, big union element set | 8 | set[None] ... | medium | open |
+| vectors: parameter, product, `list(vector)`, `__to_vector__` | 5 | vector or list-tuple parameter ... | medium | open |
+| unary minus on a class / this type | 2 | unary minus on this type | low | open |
+| declaration without a value (`let x: int`), variable type None | 4 | declaration without a value / variable type None | low | open |
+| nested dicts of depth 3, `list[dict]`, dict field of tuples | 4 | variable type ... | medium | open |
+| by nature (stdin `int(input())`, VM Warning on resize/reserve, VM re-inserts dict keys of a folded function call, `finally` returns the very object) | 9 | conversion to int, resize, function returning a dict, return in try/finally | none | stays refused, old backend equal to VM |
+| conc: `Task[<error>]`, `Channel[Task[any]]`, spawn of a function value, `.errors` of an aggregate error, lambda + `__destruct__`/`__copy__` files, `capt_top` capture list on a top-level function | 7 | see tests/concurrency/native.sh | medium (N2 touches runtime) | open |
+| single shapes: slice assignment, `__to_range__`, `__super__`, `.__var_count__`, static field in a multiple-inheritance family, unresolved method call, method call kind, call in a top-level initialiser, `int \| slice \| str` parameter, reference of this type | 12 | one row each | low to medium each | open |
+| **cell-backed list fields** (a method returns `self.items` into a list element / dict value / `?:` / and-or) | 0 rows (shape found in tests/book) | a field of an object (not a shared cell) returned by a method | medium | **done N1** for list fields (`ys::FCell`); dict fields refused (below) |
+
+N1 cell-backed fields: `ys::FCell<V>` (include/ylang/strict_rt.hpp) is a field that owns a `Cp` cell. The decision is by field name and kind (`Emitter::cellFieldNames`): a field returned by `return self.F` from a non-family, non-virtual method of cell kind (list kinds and `list[str]`, not a string) is cell-backed; its method gets the cell twin (`m__cell` returns `this->f_F.cell()`) instead of the reference twin. Every access appends `.r()` (`fsfx`); a whole-field store keeps the cell when nobody else holds it and makes a new cell otherwise (the old holders keep the old list, like the VM); the object copy (`omk`, `$x`) makes a new cell. A method returning a dict is native now (the VM folds only plain function calls).
+
+Still refused natively (and, where the old backend differs, `-t` fails): dict fields handed out by a method put in a collection (dict is not a cell kind: `isCellKind` would need K::D), a list field assigned a list held by a local variable or another field, union fields, virtual / family methods returning a field.
+
 # Native gap: strict rows without a native program
 
 Summary after long tail 8M (manifest: strict 2,446, native 2,433; before: strict 2,446, native 2,431): (a) done 8M: 2 rows (`ch05/p7/b26`, `ch08/spreaddict`); (a) done 8L: 29 rows (including `A/cached_functions_and_lambdas`, done in fixes 9); (a) left open: 0; rows that left the strict set by owner ruling: 6 (`ch09/ex39`, `ch09/ex55`, `ch10/ovl2`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`); (b) by nature: 13 (unchanged); (c): 0.

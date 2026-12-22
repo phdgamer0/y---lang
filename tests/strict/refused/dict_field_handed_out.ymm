@@ -1,0 +1,17 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.tags: dict[str, int] = {"a": 1} }
+      define function tagmap() -> dict[str, int]: { return self.tags }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Bag()
+   let dd: dict[str, dict[str, int]] = {"t": b.tagmap()}
+   dd["t"]["b"] = 2
+   println(b.tags, dd)
+   let ll: list[dict[str, int]] = [b.tagmap()]
+   ll[0]["c"] = 3
+   println(b.tags, ll)
+}

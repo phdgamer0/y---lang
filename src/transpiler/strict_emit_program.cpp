@@ -310,7 +310,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			if (fi.ret == K::VC || fi.ret == K::TL) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
 					if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
-					if (fi.ret == K::D && f->name != "__to_dict__" && !isOrdered(f->retSty)) unsup("method returning a dict (see functions)", f->line, f->col);
+					// N1 (D196): a method returning a dict is native: the VM folds a call with constant arguments only for a plain function (compiler.cpp `!isMethod`), so no method result is re-inserted
 					for (auto &prev : bySig[k]) if (prev.first == ci && prev.second->name == f->name) unsup("two methods named " + f->name + " with the same signature in one class (the VM keeps the last)", f->line, f->col);
 					bySig[k].push_back({ci, f});
 				}
@@ -373,14 +373,26 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					FnInfo &fi = fns[f];
 					if (!twinable(f, fi)) continue;
 					bool allFld = true, anyRet = false;
+					std::set<std::string> names;
 					visitStmts(f->body, [&](Stmt *st) {
 						if (st->type != StmtType::RETURN) return;
 						anyRet = true;
 						Expr *rv = static_cast<ReturnStmt *>(st)->value;
 						bool ok = rv && rv->type == ExprType::GET && static_cast<GetExpr *>(rv)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name == "self" && rv->sty && kindOf(rv->sty) == fi.ret && cppK(fi.ret, rv->sty) == cppK(fi.ret, fi.retTy);
-						if (!ok) allFld = false;
+						if (!ok) allFld = false; else names.insert(static_cast<GetExpr *>(rv)->name);
 					}, [](Expr *) {});
-					if (anyRet && allFld && fi.ret != K::S) fi.refTwin = true; // (a string field: the VM does not edit it in place consistently, the refusal stays)
+					if (anyRet && allFld && fi.ret != K::S) { // (a string field: the VM does not edit it in place consistently, the refusal stays)
+						// N1 (D196): a field that a method hands out in a shared position is a cell of its own (`ys::FCell`); the method then gets the cell twin instead of the reference twin
+						fi.refTwin = true;
+						for (auto &n : names) cellFieldNames.insert(n);
+					}
+				}
+			}
+			for (CInfo *ci : classOrder) {
+				if (!ci->decl || ci->fam) continue;
+				for (FuncStmt *f : ci->methods) {
+					FnInfo &fi = fns[f];
+					if (fi.refTwin && (fi.ret == K::LI || fi.ret == K::LF || fi.ret == K::LB || fi.ret == K::LX || fi.ret == K::G)) { fi.refTwin = false; fi.cellTwin = true; }
 				}
 			}
 		}
@@ -844,7 +856,8 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t f_" + l->name.substr(5) + "{};\n"; continue; } // a field of type None (8G): only None fits
 			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
-			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
+			if (cellField(l->name.substr(5), l->sty)) st += "    ys::FCell<" + cppK(k, l->sty) + "> f_" + l->name.substr(5) + ";\n";
+			else st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 			if (trackedOwners.count(ci.name)) {
 				std::string n = l->name.substr(5);
 				st += "    bool h_" + n + " = true;\n    " + C + " *ys_ck_" + n + "(int l, int c) { if (!h_" + n + ") ys::raise(\"AttributeError\", std::string(\"Instance of '\") + ys_cname() + \"' has no attribute '" + n + "'\", l, c); return this; }\n";
@@ -1044,7 +1057,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			if (isErr) d += " && f_message == x.f_message && f_code == x.f_code && f_line == x.f_line && f_col == x.f_col";
 			for (CInfo *x : chain)
-				for (LetStmt *l : allFields(*x)) d += " && ys::feq(f_" + l->name.substr(5) + ", x.f_" + l->name.substr(5) + ")";
+				for (LetStmt *l : allFields(*x)) d += " && ys::feq(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", x.f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ")";
 			d += ";\n}\n";
 		}
 		if (isErr) { // the class, its user ancestors, then the built-in ones (the VM's class chain of an error instance)
@@ -1080,7 +1093,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (LetStmt *l : allFields(ci)) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    o->f_" + l->name.substr(5) + " = ys::dp(o->f_" + l->name.substr(5) + ", m);\n";
-				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + ");\n";
+				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "    return o;\n}\n";
 			protos += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &);\n";
@@ -1097,7 +1110,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (LetStmt *l : dfl) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
-				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + ");\n";
+				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "}\n";
 		}

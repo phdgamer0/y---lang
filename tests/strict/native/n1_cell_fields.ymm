@@ -1,0 +1,44 @@
+#mode=strict
+~ N1 (D196): a list / dict field that a method hands out in a position the VM shares (list element, dict value, ?:, and/or, a variable bound to the result)
+define class Bag: {
+   #public:
+      define function __construct__() -> object: {
+         let self.items: list[int] = [1]
+         let self.tags: dict[str, int] = {"a": 1}
+         let self.name: str = "bag"
+      }
+      define function inner() -> list[int]: { return self.items }
+      define function reset() -> None: { self.items = [9] }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let b := Bag()
+   let d: dict[str, list[int]] = {}
+   d["own"] = b.inner()
+   d["own"].append(2)
+   println(b.items, d)
+   let ll: list[list[int]] = [[0]]
+   ll.append(b.inner())
+   ll[1].append(3)
+   println(b.items, ll)
+   let const flag := true
+   let pick: list[list[int]] = [b.inner() if flag else [7]]
+   pick[0].append(4)
+   println(b.items, pick)
+   ~ the field gets a new list: the old holders keep the old one
+   b.reset()
+   d["own"].append(5)
+   println(b.items, d["own"])
+   ~ an object copy has its own cells
+   let c := $b
+   c.items.append(100)
+   println(b.items, c.items)
+   let e := Bag()
+   let box: list[list[int]] = [e.inner()]
+   let const f := $e
+   box[0].append(8)
+   println(e.items, f.items, box)
+   println(b.name, b === c)
+}
