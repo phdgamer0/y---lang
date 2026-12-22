@@ -10059,7 +10059,26 @@ true false true true true
 true
 ```
 
-`typeof(x) === "integer"` also works, and you may prefer it when you need the type as text. A type test followed by `as` narrows a value to a name for a block (Chapter 4, section 4.5.12). Do not confuse the type name `int` with the call `int()`: `5 is int()` compares `5` with the value that `int()` returns, and is false.
+`typeof(x) === "integer"` also works, and you may prefer it when you need the type as text. A type test followed by `as` narrows a value to a name for a block (Chapter 4, section 4.5.12). `5 is int()` is the same test as `5 is int` (a type name followed by empty parentheses); with an argument, `x is int(3)` is a plain comparison with the value `int(3)` returns (Chapter 4, section 4.5.12).
+
+The type may also carry element types, and then `is` looks at the elements: `xs is list[int]` is true when `xs` is a list, is not empty, and every element is an `int`, exactly (`int` is not `float`). `dict[K, V]`, `set[T]`, `vector[T]` and `tuple[A, B]` work the same way, and a union can stand for the elements (`list[int | str]`). The test costs one look at every element, and an **empty** collection fails every element test:
+
+```ymm
+define function main(): {
+   let const xs = [1, 2]
+   println(xs is list[int], xs is list[str], [] is list[int], [1, "a"] is list[int | str])
+   println({"a": 1} is dict[str, int], (1, "x") is tuple[int, str], {1, 2} is set[int])
+   println([] is list, [] is not list[int])
+}
+```
+
+```text
+true false false true
+true true true
+true true
+```
+
+Chapter 4, section 4.5.18 ("Element type tests") gives the rules for narrowing and the native backend.
 
 ### 3.11.2 `is in` and `is not in`
 
@@ -14050,7 +14069,7 @@ define function main() -> None: {
 3 1
 ```
 
-`is` takes the bare kind (`is list`, not `is list[int]`). A plain `if x is list:` narrows `x` itself inside the block, which is enough when `x` is a variable you may change; a const parameter such as the one above cannot be changed through `.append()` at all, so the example binds a name and only reads it. A dynamic file has no such rule: a union there only restricts what is stored.
+`is list` is the bare kind; the elements can be tested too, `is list[int]` (section 4.5.18, "Element type tests"), at the cost of looking at every element, and an empty list never passes such a test. A plain `if x is list:` narrows `x` itself inside the block, which is enough when `x` is a variable you may change; a const parameter such as the one above cannot be changed through `.append()` at all, so the example binds a name and only reads it. A dynamic file has no such rule: a union there only restricts what is stored.
 
 **A field that every alternative has needs no narrowing.** The rule above is about methods. When the alternatives are all user classes that have a field of the given name, with one type, that is readable from here, the field can be read through the union. Writing through a union still needs a narrowing, and so does a method call:
 
@@ -14905,7 +14924,7 @@ error[S0047 generic-bound]: the type argument Vec for T of 'total' has no `__plu
 error: could not compile generic_has_bad.ymm (2 errors)
 ```
 
-`S0043` says which `has` to add; `S0047` says the type argument has no `__plus__`. A constraint by a method with a signature (`has size() -> int`) is not offered: a body that needs methods takes a class bound (`[S: Shape]`), and a body that needs an operation takes `has`. On the native backend nothing is added: for `T = Vec` the `acc + x` is the class's `__plus__` call, for `T = int` it is the plain `+`.
+`S0043` says which `has` to add; `S0047` says the type argument has no `__plus__`. A constraint can also name a method with a signature (`has size() -> int`, see "Method constraints" below); a body that needs the fields or methods of one family of classes can still take a class bound (`[S: Shape]`). On the native backend nothing is added: for `T = Vec` the `acc + x` is the class's `__plus__` call, for `T = int` it is the plain `+`.
 
 **Named constraints.** A constraint that is used often can be given a name on a line of its own at the top level, anywhere in the file:
 
@@ -14932,6 +14951,173 @@ define function main() -> None: {
 ```
 
 `#constraint Num = has __plus__, __minus__` makes `[T: Num]` mean exactly `[T: has __plus__ and __minus__]`, and `[T: Num and Ord]` joins two `has` constraints. A named constraint may also be a type constraint (`#constraint Small = int | float`, `#constraint Round = Shape`). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the `has` list is reported at the `#constraint` line. An imported generic carries its constraint written out, so the importing file needs no `#constraint` line.
+
+**Method constraints.** `has` also takes a method with its signature: `name(parameter types) -> result type`. It joins to operator names and to other methods with `and` (a comma inside a `#constraint` line), and a named constraint can be joined to anything. This is how a generic function asks for "anything that has a `size()` that gives an int" without a class bound:
+
+```ymm
+#mode=strict
+
+define class Bag: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function size() -> int: { return self.n }
+   #protected:
+   #private:
+}
+
+define class Crate: {
+   #public:
+      define function __construct__(const w: int, const h: int) -> object: {
+         let self.w: int = w
+         let self.h: int = h
+      }
+      define function size() -> int: { return self.w * self.h }
+      define function __plus__(const o: Crate) -> Crate: { return Crate(self.w + o.w, self.h) }
+   #protected:
+   #private:
+}
+
+define function total[T: has size() -> int](const xs: list[T]) -> int: {
+   let acc: int = 0
+   for const x in xs do: { acc += x.size() }
+   return acc
+}
+
+define function loud[T: has uppered() -> str](const x: T) -> str: { return x.uppered() + "!" }
+
+#constraint Sized = has size() -> int
+define function biggest[T: Sized and __plus__](const a: T, const b: T) -> int: { return (a + b).size() }
+
+define function main() -> None: {
+   println(total([Bag(3), Bag(4)]))
+   println(total([Crate(2, 3), Crate(1, 5)]))
+   println(loud("abc"))
+   println(biggest(Crate(2, 3), Crate(4, 3)))
+}
+```
+
+```text
+7
+11
+ABC!
+18
+```
+
+`Bag` and `Crate` have nothing in common except the method; `"abc"` passes `has uppered() -> str` because a built-in type has methods too. (`uppered()` and not `upper()`: the parameter is `const`, and `upper()` changes its receiver, which is `S0026`.) The check is structural and quiet: for a type argument the checker tries the call `x.size()` with arguments of the listed types, and the constraint holds when the call works and the result fits the listed result type. A method inherited from a base class counts, and so does a built-in method. A method that must return `-> None` accepts any result, because a mutating built-in method returns its receiver. A `#protected:` or `#private:` method does not count. In the body, `x.size()` on a `T` value is typed by the constraint: a wrong number of arguments is `S0019`, a wrong argument type is `S0017`, and a method that the constraint does not list is `S0043` as before. A `T` that a generic passes on to another generic must declare the method itself, with the same signature. The program built with `ymm -t` says `strict-native: yes` and prints the same four lines: an instance is an ordinary method call, nothing is boxed.
+
+Each way to miss the constraint has its own message:
+
+```ymm
+#mode=strict
+
+define class Bag: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function count(const k: str) -> int: { return self.n }
+      define function size() -> str: { return "big" }
+   #protected:
+      define function weight() -> int: { return self.n }
+   #private:
+}
+
+define class Plain: {
+   #public:
+      define function __construct__() -> object: { }
+   #protected:
+   #private:
+}
+
+define function counted[T: has count(int) -> int](const x: T) -> int: { return x.count(1) }
+define function sized[T: has size() -> int](const x: T) -> int: { return x.size() }
+define function weighed[T: has weight() -> int](const x: T) -> int: { return x.weight() }
+
+define function main() -> None: {
+   println(counted(Bag(1)))
+   println(sized(Bag(1)))
+   println(sized(Plain()))
+   println(weighed(Bag(1)))
+}
+```
+
+```text
+error[S0047 generic-bound]: the type argument Bag for T of 'counted' has no method `count(int) -> int`: the method of 'Bag' is count(k: str) -> int
+  --> generic_has_method_bad.ymm:25:12
+   |
+25 |    println(counted(Bag(1)))
+   |            ^^^^^^^ breaks the constraint T: has count(int) -> int
+   = help: `T: has count(int) -> int` needs `x.count(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument Bag for T of 'sized' has no method `size() -> int`: the result is str, not int
+  --> generic_has_method_bad.ymm:26:12
+   |
+26 |    println(sized(Bag(1)))
+   |            ^^^^^ breaks the constraint T: has size() -> int
+   = help: `T: has size() -> int` needs `x.size(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument Plain for T of 'sized' has no method `size() -> int`
+  --> generic_has_method_bad.ymm:27:12
+   |
+27 |    println(sized(Plain()))
+   |            ^^^^^ breaks the constraint T: has size() -> int
+   = help: `T: has size() -> int` needs `x.size(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error[S0047 generic-bound]: the type argument Bag for T of 'weighed' has no method `weight() -> int`: 'weight' is protected in 'Bag'
+  --> generic_has_method_bad.ymm:28:12
+   |
+28 |    println(weighed(Bag(1)))
+   |            ^^^^^^^ breaks the constraint T: has weight() -> int
+   = help: `T: has weight() -> int` needs `x.weight(...)` to work on a value of that type: use a type with that method, or a class that defines it with that signature
+
+error: could not compile generic_has_method_bad.ymm (4 errors)
+```
+
+The four `S0047` lines say, in turn, that the method has other parameters (and show the ones it has), that the result is `str` where `int` is needed, that there is no such method, and that the method is `protected`. The body errors are found without any call:
+
+```ymm
+#mode=strict
+
+define class Bag: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function size() -> int: { return self.n }
+   #protected:
+   #private:
+}
+
+define function bad_count[T: has size() -> int](const x: T) -> int: { return x.size(1) }
+define function bad_type[T: has size() -> int](const x: T) -> str: { return x.size() }
+define function bad_other[T: has size() -> int](const x: T) -> int: { return x.weight() }
+
+define function main() -> None: {
+   println(bad_count(Bag(1)))
+}
+```
+
+```text
+error[S0019 bad-call]: the method 'size' of T takes 0 argument(s) (the constraint says so), got 1
+  --> generic_has_method_body.ymm:11:80
+   |
+11 | define function bad_count[T: has size() -> int](const x: T) -> int: { return x.size(1) }
+   |                                                                                ^^^^ wrong number of arguments
+
+error[S0017 type-mismatch]: cannot return from 'bad_type[T]': found int, expected str
+  --> generic_has_method_body.ymm:12:78
+   |
+12 | define function bad_type[T: has size() -> int](const x: T) -> str: { return x.size() }
+   |                                                                              ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0043 generic-operation]: the method 'weight' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
+  --> generic_has_method_body.ymm:13:79
+   |
+13 | define function bad_other[T: has size() -> int](const x: T) -> int: { return x.weight() }
+   |                                                                               ^ T
+   = help: constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types
+
+error: could not compile generic_has_method_body.ymm (3 errors)
+```
+
+Not offered: a method requirement with named or default parameters, a required field, and a required static method.
 
 **Generic methods.** A method may have type parameters of its own, in a generic class or a plain one. They may be constrained. A call infers them from the arguments, or writes them after the method name, `b.map[float](half)`:
 
@@ -15030,7 +15216,7 @@ error[S0023 cannot-infer-type]: Box() needs its type arguments: the class is gen
 error: could not compile generic_ctor_bad.ymm (1 error)
 ```
 
-**Default type arguments.** A type parameter may have a default after its constraint, `[K, V = int]`. Once one parameter has a default, every later one needs one, and a use may leave them out. Inference binds first: an argument that binds a parameter keeps its type, and an unbound parameter takes its default instead of the error "cannot infer". A default may name an earlier parameter (`[A, B = A]`), may be any type (`list[int]`, a class), must satisfy the constraint of its parameter, and works in `inherits Cell[str]` too. A generic *method* takes no default (a syntax error). Too few or too many type arguments are `S0042`, and the message now gives the range (`takes 1 to 2`).
+**Default type arguments.** A type parameter may have a default after its constraint, `[K, V = int]`. Once one parameter has a default, every later one needs one, and a use may leave them out. Inference binds first: an argument that binds a parameter keeps its type, and an unbound parameter takes its default instead of the error "cannot infer". A default may name an earlier parameter (`[A, B = A]`), may be any type (`list[int]`, a class), must satisfy the constraint of its parameter, and works in `inherits Cell[str]` too. A generic *method* takes defaults the same way (below). Too few or too many type arguments are `S0042`, and the message now gives the range (`takes 1 to 2`).
 
 ```ymm
 #mode=strict
@@ -15069,7 +15255,99 @@ b [1.5]
 
 `Cell[str]` is `Cell[str, int]`, so `a.add(3)` is checked as an int, and `convert(4, label)` takes `U = str` from the function `label` while `convert(6, twice)` binds `U = int`. On the native backend an instance made from a default is the same class as the one written out in full.
 
-**Narrowing a `T` value.** A type test on a `T` value narrows it in the branch where the test holds: `x is int`, `x is not None`, `typeof(x) === "string"`, `x is Circle`, `and`, `or` and `not` of them, and the `as` binding. `x is int as const i` gives `i` the type `int`, not `T`, so `return i` from a `-> T` function is a type error while `return x` is fine; the false branch keeps `T`. In an instance the test is decided by the concrete type: for `T = str` the branch of `x is int` is dead code that is neither checked nor built, and for `T = int` it is the live one. The tests `x is list`, `x is dict`, `x is set`, `x is tuple`, `x is vector`, `x is bytes`, `x is bigint`, every fixed-width type, and `typeof(x) === "list"` are accepted too. While `T` is opaque the branch of such a test is not checked, since its value has no type yet; each instance where the test is true checks it with the real type (`T = list[int]` makes `x` a `list[int]`), so a mistake inside the branch is reported for the instance that reaches it. A test for a downcast (`T = Shape`, `x is Circle`) is an ordinary run-time class test in the instance. The element type itself cannot be tested: `x is list[int]` is not y--, because the VM keeps no element type on a list.
+**Defaults on a generic method.** A method's own type parameters take defaults by the same rules: inference binds first, the default fills what nothing binds, a default may name an earlier parameter or a parameter of the class, it must satisfy its constraint (`S0047`), and after a default every later parameter needs one (a syntax error otherwise). In `map[U = str]` the `U` is bound by the function argument whenever there is one; in `blank[K, V = int]` nothing in the arguments binds `V`, so it is `int` unless written:
+
+```ymm
+#mode=strict
+
+define function to_str(const n: int) -> str: { return "<" + string(n) + ">" }
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function map[U = str](const f: function[(T) -> U]) -> list[U]: { return [f(self.value)] }
+      define function blank[K, V = int](const k: K) -> list[V]: { let r: list[V] = [] return r }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const b := Box[int](10)
+   println(b.map(to_str))
+   let r := b.blank("a")
+   r.append(5)
+   println(r)
+   let f: list[float] = b.blank[int, float](1)
+   f.append(1.5)
+   println(f)
+   let const s: list[int] = b.blank[str]("k")
+   println(s)
+}
+```
+
+```text
+["<10>"]
+[5]
+[1.5]
+[]
+```
+
+`b.blank("a")` has `V = int` from the default, `b.blank[int, float](1)` writes both, and `b.blank[str]("k")` writes the first and leaves the second to its default. Overloaded generic methods use the same completion. The program built with `ymm -t` says `strict-native: yes` and prints the same four lines; the native instance is the instance of those arguments. Too many type arguments for a method give the range, and a default followed by a parameter without one is a syntax error:
+
+```ymm
+#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function blank[K, V = int](const k: K) -> list[V]: { let r: list[V] = [] return r }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const b := Box[int](10)
+   let const r := b.blank[str, int, int]("a")
+   println(r)
+}
+```
+
+```text
+error[S0042 generic-arity]: the method 'blank' takes 1 to 2 type argument(s), got 3
+  --> generic_method_defaults_bad.ymm:13:21
+   |
+13 |    let const r := b.blank[str, int, int]("a")
+   |                     ^^^^^ wrong number of type arguments
+
+error: could not compile generic_method_defaults_bad.ymm (1 error)
+```
+
+```ymm
+#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function pair[A = int, B](const a: A, const b: B) -> None: { }
+   #protected:
+   #private:
+}
+
+define function main() -> None: { }
+```
+
+```text
+error[E0008 SyntaxError]: the type parameter 'B' has no default but an earlier one has
+ --> generic_method_default_order_bad.ymm:6:37
+  |
+6 |       define function pair[A = int, B](const a: A, const b: B) -> None: { }
+  |                                     ^
+  = help: give it a default too, or move it before the parameters that have one
+
+error: could not compile generic_method_default_order_bad.ymm (1 error)
+```
+
+**Narrowing a `T` value.** A type test on a `T` value narrows it in the branch where the test holds: `x is int`, `x is not None`, `typeof(x) === "string"`, `x is Circle`, `and`, `or` and `not` of them, and the `as` binding. `x is int as const i` gives `i` the type `int`, not `T`, so `return i` from a `-> T` function is a type error while `return x` is fine; the false branch keeps `T`. In an instance the test is decided by the concrete type: for `T = str` the branch of `x is int` is dead code that is neither checked nor built, and for `T = int` it is the live one. The tests `x is list`, `x is dict`, `x is set`, `x is tuple`, `x is vector`, `x is bytes`, `x is bigint`, every fixed-width type, and `typeof(x) === "list"` are accepted too. While `T` is opaque the branch of such a test is not checked, since its value has no type yet; each instance where the test is true checks it with the real type (`T = list[int]` makes `x` a `list[int]`), so a mistake inside the branch is reported for the instance that reaches it. A test for a downcast (`T = Shape`, `x is Circle`) is an ordinary run-time class test in the instance. The element types of a collection can be tested too (the next paragraph).
 
 ```ymm
 #mode=strict
@@ -15114,6 +15392,117 @@ other
 ```
 
 The third call shows a `Circle` that is passed as itself, and the fourth the same object held as a `Shape` with `T = Shape`: the run-time class test still finds the `Circle`. `T = bigint` makes `x is int` true, because the test means "an integer".
+
+**Element type tests.** `x is list[int]` asks whether `x` is a list *and* every element is an `int`. `list[T]`, `set[T]`, `dict[K, V]`, `vector[T]`, `tuple[A, B]` and `tuple[T, ...]` are accepted after `is` and `is not`, in any file, strict or not, and not only in generics. The element types are numbers, `str`, `bool`, `bigint`, `None`, the fixed-width kinds, `bytes`, classes (the class or a subclass), and unions and containers of those. In the true branch the value has the tested type, and `as` binds the narrowed value:
+
+```ymm
+#mode=strict
+
+define function kind(const x: list[int] | list[str] | dict[str, int] | int | None) -> str: {
+   if x is list[int] as const ints: { return "ints, sum " + string(sum(ints)) }
+   if x is list[str] as const words: { return "words, first " + words[0] }
+   if x is dict[str, int]: { return "dict of ints" }
+   if x is int: { return "int" }
+   return "other"
+}
+
+define function widen(const x: list[int | str]) -> str: {
+   if x is list[int] as const ints: { return "all ints: " + string(sum(ints)) }
+   return "mixed or empty"
+}
+
+define function main() -> None: {
+   let const ints: list[int] = [1, 2, 3]
+   let const words: list[str] = ["a", "b"]
+   let const table: dict[str, int] = {"a" : 1}
+   println(kind(ints))
+   println(kind(words))
+   println(kind(table))
+   println(kind(7))
+   println(kind(None))
+   println(widen([1, 2]))
+   println(widen([1, "x"]))
+   println(widen([]))
+   let const e: list[int | str] = []
+   println(e is list, e is list[int], e is not list[int])
+   let const t: tuple[int, str] = (1, "a")
+   println(t is tuple[int, str], t is tuple[str, int])
+}
+```
+
+```text
+ints, sum 6
+words, first a
+dict of ints
+int
+other
+all ints: 3
+mixed or empty
+mixed or empty
+true false true
+true false
+```
+
+Three rules come with the test.
+
+- **It tests the value, and it costs O(n).** The VM keeps no element types on a list, so the test looks at the elements: all of them for a flat list, the total size for nested ones, and only for this form. `x is list` is as cheap as before. The test is exact: `int` is not `float`, a bigint is not an `int8`, and an instance of a subclass is a `Shape`. In a loop over large lists, test once and keep the narrowed name.
+- **An empty collection fails every element test.** `widen([])` printed `mixed or empty`, and `e is list[int]` is `false` for an empty `e` while `e is list` is `true` and `e is not list[int]` is `true`. "Vacuously true" would let an empty list pass `list[int]` and `list[str]` alike, and the native backend, which holds a union by the alternative that was chosen when it was bound, could not give the same answer. "Not empty" is the same everywhere.
+- **Narrowing.** In the true branch a wider member becomes the tested type (`list[int | str]` that passes `list[int]` is a `list[int]`), and a union keeps only the members that can pass (a `list[str]` member can never pass `list[int]`). The false branch narrows nothing, since a member that has the right elements still fails when it is empty.
+
+Types that cannot be told apart at run time are `S0045`: function types, and instances of generic classes (`Box[int]` cannot be told from `Box[str]`). Both messages say what to do instead:
+
+```ymm
+#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const x: list[int] | int = [1, 2]
+   if x is list[Box[int]]: { println("boxes") }
+   if x is list[function[(int) -> int]]: { println("functions") }
+}
+```
+
+```text
+error[S0045 generic-narrow]: a type test with the type list[Box[int]]: the class Box[int] cannot be told from its other instances at run time
+  --> generic_elem_test_bad.ymm:12:12
+   |
+12 |    if x is list[Box[int]]: { println("boxes") }
+   |            ^^^^ list[Box[int]]
+   = help: test the elements yourself (`for const e in x do: { ... }`), or use a type the test can check: numbers, str, bool, None, classes, and lists, dicts, sets and tuples of them
+
+error[S0045 generic-narrow]: a type test with the type list[function[(int) -> int]]: the type function[(int) -> int] cannot be checked at run time
+  --> generic_elem_test_bad.ymm:13:12
+   |
+13 |    if x is list[function[(int) -> int]]: { println("functions") }
+   |            ^^^^ list[function[(int) -> int]]
+   = help: test the elements yourself (`for const e in x do: { ... }`), or use a type the test can check: numbers, str, bool, None, classes, and lists, dicts, sets and tuples of them
+
+error: could not compile generic_elem_test_bad.ymm (2 errors)
+```
+
+Natively, a variable whose static type is exact is tested at no cost beyond "not empty", and a union member with the tested type is taken by the alternative it holds; a member whose elements are wider than the tested type (`list[int | str]` tested for `list[int]`) is refused with a reason in `--strict-report`, and the program runs on the old backend or the VM instead. This program is `strict-native: yes` and prints what the VM prints:
+
+```ymm
+#mode=strict
+
+define function main() -> None: {
+   let const e: list[int] = []
+   let const xs: list[int] = [1, 2, 3]
+   println(e is list[int], e is list, e is not list[int])
+   println(xs is list[int], xs is list[str])
+}
+```
+
+```text
+false true true
+true false
+```
 
 **Overloaded generics.** Generic functions, and generic methods, may share a name, with plain functions as further candidates. A call resolves like any overload: a generic is a candidate when its type parameters can be inferred from the arguments or are written (`show[int, str, int](...)` considers the overloads with three type parameters), its constraints hold and its instance accepts the arguments. The most exact argument types win, a tie is `S0028` "ambiguous", and no fit is `S0028` "no overload of 'show' takes (...)". One rule comes from the VM, which erases type parameters: two overloads of which one is generic are accepted only when no call can fit both on the VM, that is when the parameter counts differ or, at some position, both parameters have a definite and different kind (list, dict, set, tuple, vector, str, a number, function, or a class against a non-class). Otherwise the later one is `S0046`, because the checker and the VM would choose differently.
 
@@ -15495,9 +15884,52 @@ define function main() -> None: {
 
 `ymm --strict-report -t generic_cell51.ymm` says `strict-native: yes`, and the program built that way prints the same five lines (compared with `diff`).
 
-What stays on the old backend, with a reason in `--strict-report`: a method result that is a *field* put where the VM shares it (a list element, a dict value, a `?:` branch, an `and` / `or` operand), because the field is a plain C++ member and not a cell a list could hold; a method that returns a *string* field and is edited in place (the VM does not change a field string in place consistently, so `ss.label().upper()` would differ); a twin call with an `@` or `$` argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be `None`; and methods of classes that are not instances of a generic class. The result is never copied behind your back.
+**Plain classes get the same.** The cell and reference twins were first made only for methods of generic classes. Since version 6 every non-virtual method of every class gets them, so `return self.items[i]` and `return self.items` work in a class that is not generic, in every place listed above. An inherited method is fine as well: the twin belongs to the base class. A string result is a copy of a string field and the element itself for a string held in a list, as on the VM, so the in-place string methods work natively on a returned string: `r.label().upper()` edits a copy and leaves the field, `r.word(0).trim()` trims the string inside the list. This program does all of it, and the build with `ymm -t` says `strict-native: yes` and prints the same five lines:
 
-**What is still not there.** Constraints by a method with a signature (`has size() -> int`), a type test with an element type (`x is list[int]`), variance (refused with `S0058`), defaults on the type parameters of a generic method, and a module that calls its own generics as `m.g()` (inside the module the bare `g()` is the form). Three details of the two backends:
+```ymm
+#mode=strict
+
+define class Rows: {
+   #public:
+      define function __construct__() -> object: {
+         let self.items: list[list[int]] = [[1], [2]]
+         let self.name: str = "rows"
+         let self.words: list[str] = ["ab ", "cd"]
+      }
+      define function row(const i: int) -> list[int]: { return self.items[i] }
+      define function label() -> str: { return self.name }
+      define function word(const i: int) -> str: { return self.words[i] }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let r := Rows()
+   r.row(0).append(9)
+   let ys := [r.row(0), [7]]
+   ys[0].append(10)
+   println(r.items)
+   println(ys)
+   let d: dict[str, list[int]] = {"k": r.row(1)}
+   d["k"].append(3)
+   println(r.items)
+   println(r.label().upper(), r.name)
+   r.word(0).trim()
+   println(r.words)
+}
+```
+
+```text
+[[1, 9, 10], [2]]
+[[1, 9, 10], [7]]
+[[1, 9, 10], [2, 3]]
+ROWS rows
+["ab", "cd"]
+```
+
+What stays on the old backend, with a reason in `--strict-report`: a method result that is a *list or dict field* put where the VM shares it (a list element, a dict value, a `?:` branch, an `and` / `or` operand), because the field is a plain C++ member and not a cell a list could hold; a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an `@` or `$` argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be `None`; and a program that imports modules. `generic_plain_field_refused.ymm` (a method `get()` that returns `self.items`, put in a list literal) is the first kind: `--strict-report` says `strict-native: no: a field of an object (not a shared cell) returned by a method, put where the VM shares it`. The result is never copied behind your back on the VM.
+
+**What is still not there.** Variance (refused with `S0058`); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an `as` binding of a list, dict or fixed-width value, which stays native-refused); a list or dict *field* returned by a method and put in a list element, dict value, `?:` branch or `and` / `or` operand, natively (the field would have to become a cell); and a module that calls its own generics as `m.g()` (inside the module the bare `g()` is the form). A method that returns a dict is refused natively too, a general native limit and not a generic one. Three details of the two backends:
 
 - A literal never fits a constrained `T`: `let acc: T = 0` is refused, because `T` is erased on the VM and `0` would stay an `int` where `T` is `float`. Start from a parameter or an element instead.
 - `b.items.append(4)` on a `Box[float]` keeps the int on the VM, as shown above.
@@ -32098,7 +32530,7 @@ Exercise 8-17. Write `average(xs: list()[float()])`. Call it with `[1, 2, 3]` an
 
 Exercise 8-18. Write a function that accepts `int()|string()` and returns the integer value of either (use the `int` conversion; Chapter 4). What does the function do with `"12"`?
 
-A function that must work for any element type can name the type with a type parameter, `define function first[T](const xs: list[T]) -> T`, and the checker of a strict file fills `T` in at each call. Section 4.5.18 explains generic functions; `[T: int | float]` or `[T: has __plus__]` limits `T` to the types that have the operations the body uses, a type parameter may have a default (`[K, V = int]`), and generic functions may be overloaded when the VM can tell the overloads apart (the parameter counts differ, or a parameter is a list, a dict, a string and so on in one and not in the other). When each type needs different code, write it as an ordinary overload set (section 8.8).
+A function that must work for any element type can name the type with a type parameter, `define function first[T](const xs: list[T]) -> T`, and the checker of a strict file fills `T` in at each call. Section 4.5.18 explains generic functions; `[T: int | float]`, `[T: has __plus__]` or `[T: has size() -> int]` (a method with its signature) limits `T` to the types that have the operations the body uses, a type parameter may have a default (`[K, V = int]`), and generic functions may be overloaded when the VM can tell the overloads apart (the parameter counts differ, or a parameter is a list, a dict, a string and so on in one and not in the other). When each type needs different code, write it as an ordinary overload set (section 8.8).
 
 ## 8.6 Variable numbers of arguments
 
@@ -44941,7 +45373,7 @@ The table below lists every built-in error class. The columns give the class nam
 | `EnvironmentError` | `SystemError` | -3700200 | an environment variable is missing or invalid |
 | `SignalError` | `SystemError` | -3700300 | the process received a signal |
 | `FFIError` | `SystemError` | -3710000 | a foreign function could not be declared, loaded or called (Chapter 14) |
-| `ThreadAffinityError` | `FFIError` | -3710100 | a foreign function opened in one `Thread.start` thread was called from another (VM only; Chapters 14 and 17) |
+| `ThreadAffinityError` | `FFIError` | -3710100 | a foreign function opened in one `Thread.start` thread was called from another (VM and native builds; Chapters 14 and 17) |
 | `ClosedError` | `RuntimeError` | -3530000 | a channel was closed (Chapter 17) |
 | `TransferError` | `RuntimeError` | -3540000 | a value cannot cross a task boundary (Chapter 17) |
 | `DeadlockError` | `RuntimeError` | -3550000 | no task can ever run again (Chapter 17) |
@@ -61344,7 +61776,7 @@ Flags go to `open` and `safe_open`, one argument each. `Mode` picks text or bina
 | `Direction.READ` | read only; a write raises `PermissionError` |
 | `Direction.WRITE` | write only; a read raises `PermissionError` |
 | `Direction.READ_WRITE` | both (also the default) |
-| `Direction.APPEND` | every write goes to the end; the handle starts at the end |
+| `Direction.APPEND` | every write goes to the end (the file is opened with `O_APPEND`); the handle starts at the end |
 | `Direction.CREATE` | create the file when it is missing |
 | `Direction.TRUNCATE` | empty the file on opening |
 | `Direction.EXCLUSIVE` | with `CREATE`: fail with `IOError` when the file exists; alone it is a `ValueError` |
@@ -61588,6 +62020,44 @@ define function main(): {
 `close()` is optional: a handle flushes and closes by itself when the last variable that holds it goes away (the end of the function that opened it, or the variable set to `None`). Call it when the file must be closed at a known point. Closing twice does nothing. A file handle is not a context manager (no `with`); wrap the work in `try`/`finally` when failure is possible (Chapter 11).
 
 `write(x)` and `write_bytes(x)` write at the current position and overwrite what is there, as file writes do in other languages. Every read (`read`, `read_lines`, `read_line`, `read_bytes`, `read_raw` and `for line in f`) starts at the current position too, so after a write call `rewind()` (or `seek(0)`) to read the file from the top; a handle that is only read from after `open` needs nothing. A handle opened with `Direction.APPEND` starts at the end and always writes at the end, wherever `seek` has moved the read position.
+
+**`APPEND` is the operating system's append mode.** The file is opened with `O_APPEND`, so the system moves every write to the current end of the file by itself, and two handles that append to one file never write over each other. That matters since big file writes of a task run on a helper thread while the task waits (Chapter 17, section 17.12.1): two tasks with a handle each, appending 20 KB blocks to one file, lose nothing. Each of the two tasks below writes 30 blocks of 200 lines of 99 letters to the same file; all 1,200,000 bytes and all 12,000 lines are there, in the order the writes happened to land:
+
+```ymm
+import FileStream
+import Os
+
+define function writer(const path, const ch, const n): {
+   let const h = FileStream.open(path, FileStream.Direction.APPEND, FileStream.Direction.CREATE)
+   let const block = (ch * 99 + "\n") * 200
+   for i in range(n) do: {
+      h.write(block)
+   }
+   h.close()
+}
+
+define function main(): {
+   let const path = "/tmp/ymm_append_two.txt"
+   if Os.Exists(path): { Os.Remove(path) }
+   let const a = spawn writer(path, "a", 30)
+   let const b = spawn writer(path, "b", 30)
+   a.join()
+   b.join()
+   let const f = FileStream.open(path)
+   let const text = f.read()
+   f.close()
+   println(length(text), 2 * 30 * 200 * 100)
+   println(text.count("a"), text.count("b"), text.count("\n"))
+   Os.Remove(path)
+}
+```
+
+```text
+1200000 1200000
+594000 594000 12000
+```
+
+(Reads of an `APPEND` handle are unchanged. Which task's block lands first is not fixed, so a program should not depend on the order of the blocks.)
 
 One position serves reading and writing. A new handle is at 0, each read or write moves it, and `Direction.APPEND` makes every write go to the end anyway. After writing, call `rewind()` to read from the top:
 
@@ -63099,6 +63569,8 @@ Successfully built native executable: ffin
 1.0 1024.0 6 7
 ```
 
+An `extern` block inside a function builds natively as well, and a function it declares can be used as a value (section 14.13.11, which also shows `ThreadAffinityError` raised by a native program).
+
 Structs, callbacks, `bytes`, lists, varargs and `ptr | None` are not native yet: the build stops and says why, and the VM runs the program. In a strict file, C varargs are declared with `...`, and the checker types the variadic arguments, so a plain `int` is refused there; the variadic call of `snprintf` below needs `int32(7)` and `float64(1.5)`:
 
 ```ymm
@@ -63264,7 +63736,7 @@ The tool writes a `~ y-ffi-gen: skipped ...` line for what it cannot map: bit-fi
 
 `Thread.start` (section 17.2.6) and C libraries meet in two places. **Natively**, a program that calls C keeps its pool at one worker (a library is not known to be thread safe), and its `Thread.start` threads are real operating system threads, so a thread that blocks in a library call does not stop the others (section 17.15.8 has the `usleep` example).
 
-**In the VM**, a library that an `extern` block opens inside a `Thread.start` thread (or inside a task that thread spawned) belongs to that thread: the functions it declares are *pinned* to the thread, and a call from any other thread raises `ThreadAffinityError`, error code `E0076`, a child of `FFIError` (so `catch FFIError` sees it too; `ymm explain ThreadAffinityError`). A block outside any thread, such as the top-level block of the program, is not pinned. Two threads that run the same function each open their own copy. In the example `open_lib` returns `cos` from a thread, and `main` and another thread try to call it:
+**In the VM** (and, since Concurrency 1.5, natively, see below), a library that an `extern` block opens inside a `Thread.start` thread (or inside a task that thread spawned) belongs to that thread: the functions it declares are *pinned* to the thread, and a call from any other thread raises `ThreadAffinityError`, error code `E0076`, a child of `FFIError` (so `catch FFIError` sees it too; `ymm explain ThreadAffinityError`). A block outside any thread, such as the top-level block of the program, is not pinned. Two threads that run the same function each open their own copy. In the example `open_lib` returns `cos` from a thread, and `main` and another thread try to call it:
 
 ```ymm
 extern "m": {
@@ -63298,7 +63770,56 @@ also an FFIError
 other thread: extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3
 ```
 
-The message names the thread that opened the function and the thread that called it. The numbers count every `Thread.start` and every `spawn` of the run, in the order they were started (`thread 1`, `task 2`, as in the traces of failed tasks); `main` is the main program. Here `t` is thread 1, `u` is thread 2, and the thread that runs `call_in_thread` is thread 3. Both `open_lib` calls run the same `extern` block, and two blocks with the same text bind one declaration, so it belongs to every thread that opened it: the message lists them all ("thread 1 and thread 2 ... pinned to them"), and a handle that thread 2 opened is not reported as thread 1's. (Older builds named only the first thread, so a call from thread 3 could say "opened in thread 1" for a handle that thread 2 had opened.) `floor` is declared at the top of the file, so `main` calls it freely. Natively the error cannot happen: `extern` blocks are top level and bound when the program starts (a block inside a function is refused by the native backend), so no handle belongs to a thread. The test of the project is `tests/ffi/dyn_thread_affinity`.
+The message names the thread that opened the function and the thread that called it. The numbers count every `Thread.start` and every `spawn` of the run, in the order they were started (`thread 1`, `task 2`, as in the traces of failed tasks); `main` is the main program. Here `t` is thread 1, `u` is thread 2, and the thread that runs `call_in_thread` is thread 3. Both `open_lib` calls run the same `extern` block, and two blocks with the same text bind one declaration, so it belongs to every thread that opened it: the message lists them all ("thread 1 and thread 2 ... pinned to them"), and a handle that thread 2 opened is not reported as thread 1's. (Older builds named only the first thread, so a call from thread 3 could say "opened in thread 1" for a handle that thread 2 had opened.) `floor` is declared at the top of the file, so `main` calls it freely. The test of the project is `tests/ffi/dyn_thread_affinity`.
+
+**Natively.** Since Concurrency 1.5 a strict program may declare an `extern` block inside a function, and the native build binds it where it runs, as the VM does: each run of the block opens the library for the thread that runs it. A function that such a block declared may also be used as a value (stored in a global of type `function[(float64) -> float64]`, as below, or passed to another function), and the thread rule applies to the call wherever it is made. So `ThreadAffinityError` is raised natively, with the text of the VM. The thread number in the message is the number of the **task** that opened the function, not of the operating system thread: a child task that a pool worker stole from its thread still counts as that thread. This is the strict version of the program above (a function that is a value is the only way to reach a handle from another thread, so it is kept in a global `slot`). `ffi_affinity_native.ymm` was run in the VM and built with `ymm --strict-report -t` (`strict-native: yes`); both print the same six lines:
+
+```ymm
+#mode=strict
+
+extern "m": {
+   define function floor(x: float64) -> float64
+}
+
+let slot: function[(float64) -> float64] = floor
+
+define function open_lib() -> float64: {
+   extern "m": {
+      define function cos(x: float64) -> float64
+   }
+   slot = cos
+   return cos(0.0)
+}
+
+define function use_here() -> float64: {
+   extern "m": {
+      define function sin(x: float64) -> float64
+   }
+   return sin(0.0)
+}
+
+define function child_calls() -> float64: { return slot(0.0) }
+
+define function main() -> None: {
+   println(Thread.start(open_lib).join())
+   try: { println(slot(0.0)) } catch ThreadAffinityError as e do: { println("main:", e.message) }
+   println(Thread.start(use_here).join())
+   println(floor(3.5))
+   println(Thread.start(open_lib).join())
+   try: { println(Thread.start(child_calls).join()) } catch ThreadAffinityError as e do: { println("other thread:", e.message) }
+}
+```
+
+```text
+1.0
+main: extern cos() was opened in thread 1 and is pinned to it; it was called from main
+0.0
+3.0
+1.0
+other thread: extern cos() was opened in thread 1 and thread 3 and is pinned to them; it was called from thread 4
+```
+
+`floor` is declared at the top of the file and `use_here` opens its own `sin` and calls it itself, so neither is pinned to a thread that did not open it. The two calls of `open_lib` are two threads (1 and 3: thread 2 is `use_here`), which is why the last message lists both of them and names thread 4 as the caller.
 
 ## 14.14 Putting it together: a log summary
 
@@ -69589,7 +70110,7 @@ Some pairs of names deserve care.
 - `DivisionByZeroError`, `OverflowError`, `UnderflowError` and `DomainError` all inherit `MathError`.
 - `ConstError` is the error for changing a constant. `MutationError` is a more specific one for a container.
 - `ImportError` has four children: `ModuleNotFoundError` (no such module), `CircularImportError` (a cycle), `InvalidImportError` (a name that is not in the module) and `ModuleError` (a `#module` file run as a program, or a private name used).
-- `FFIError` has one child, `ThreadAffinityError`, the pinned-handle error of the VM (Chapter 17).
+- `FFIError` has one child, `ThreadAffinityError`, the pinned-handle error of the VM and of native builds (Chapters 14 and 17).
 - The file errors inherit `IOError`: `FileNotFoundError`, `PermissionError`, `EOFError` and `FileClosedError`; so does `SocketError`, raised by the `Socket` library.
 - `RecursionError` is raised at 20,000 nested calls, or when the value stack is full (section 15.2.8).
 - A syntax error is a `ParseError`. A program that has one is never run, so you can only catch it by compiling in a separate process.
@@ -69980,10 +70501,12 @@ function_def = "define" [ "cached" ] "function" NAME [ type_params ] "(" [ param
 type_params  = "[" type_param { "," type_param } "]" ;   (* generic function, class or method, Chapter 4, 4.5.18 *)
 type_param   = NAME [ ":" constraint ] [ "=" type_spec ] ;
               (* T: int | float, S: Shape; one constraint each; "= type" is a default type argument:
-                 once a parameter has a default every later one has one; a generic method takes no default *)
+                 once a parameter has a default every later one has one; also for a generic method *)
 constraint   = type_spec                                  (* an allowed type, or a class and its subclasses *)
-             | "has" OPNAME { ( "," | "and" ) OPNAME }    (* has __plus__ and __less__: operator methods *)
+             | "has" has_item { ( "," | "and" ) has_item }  (* has __plus__ and size() -> int *)
              | CNAME { "and" CNAME } ;                    (* names given by #constraint, joined by and *)
+has_item     = OPNAME                                     (* an operator method: __plus__, __less__ ... *)
+             | NAME "(" [ type_spec { "," type_spec } ] ")" "->" type_spec ;   (* a method and its signature *)
 lambda       = "define" [ "cached" ] "lambda" "function" "(" [ params ] ")" [ "->" ret_type ] ":" block ;
 params       = param { "," param } ;
 param        = { "@" | "$" | "const" } [ "*" | "**" ] NAME [ ":" type_spec ] [ "=" expr ] ;
@@ -70017,7 +70540,7 @@ size         = expr ;                                           (* an integer li
 
 The four `native_type` forms are types of strict files only (a dynamic file gets a `SyntaxError`, section 15.4.9). They are written in the same places as other types. The constructors are `bitset[N]()`, `bitset[N].from_uint64(x)` and `ordered_map[K, V]()`; an array is made by a list literal of exactly `N` elements or `[v] * N`.
 
-A class name is a type too: `let p: Point = Point()`, a parameter `p: Point`, a return type `-> Point`, a field. An instance of a subclass fits; any other value is a `TypeError`. The parentheses after a type name are optional: `int` and `int()` are the same spec, and `list[int]` and `list()[int()]` are the same. Arguments in the parentheses are default values (`int(5)`, `dict("k": 1)`). The `[ ... ]` part, the element types, is allowed after `list`, `set`, `vector`, `tuple`, `dict`, `pair` and the name of a generic class; `dict[K, V]` and `pair[K, V]` take exactly two, and after a generic class name the brackets are its type arguments (`Stack[int]`, `Pair[str, Stack[int]]`). A type parameter may carry a constraint after a colon, `[T: int | float]`, `[S: Shape]`, `[T: has __plus__ and __less__]` or a name given by a `#constraint` line (`[T: Num and Ord]`): a union of types, one class, or a list of operator methods; and a default after an equals sign, `[K, V = int]` (every parameter after the first default needs one; a generic method takes none). Section 4.5.18 has the rules and the errors (`S0042`, `S0043`, `S0046`, `S0047`). A file without `#mode=strict` parses the type parameters and arguments and ignores them. `const` is accepted only on the whole spec, not on an element type.
+A class name is a type too: `let p: Point = Point()`, a parameter `p: Point`, a return type `-> Point`, a field. An instance of a subclass fits; any other value is a `TypeError`. The parentheses after a type name are optional: `int` and `int()` are the same spec, and `list[int]` and `list()[int()]` are the same. Arguments in the parentheses are default values (`int(5)`, `dict("k": 1)`). The `[ ... ]` part, the element types, is allowed after `list`, `set`, `vector`, `tuple`, `dict`, `pair` and the name of a generic class; `dict[K, V]` and `pair[K, V]` take exactly two, and after a generic class name the brackets are its type arguments (`Stack[int]`, `Pair[str, Stack[int]]`). A type parameter may carry a constraint after a colon, `[T: int | float]`, `[S: Shape]`, `[T: has __plus__ and __less__]` or a name given by a `#constraint` line (`[T: Num and Ord]`): a union of types, one class, or a list of operator methods and method signatures (`has size() -> int`); and a default after an equals sign, `[K, V = int]` (every parameter after the first default needs one, also in a generic method). Section 4.5.18 has the rules and the errors (`S0042`, `S0043`, `S0046`, `S0047`). A file without `#mode=strict` parses the type parameters and arguments and ignores them. `const` is accepted only on the whole spec, not on an element type.
 
 ### E.5 Expressions
 
@@ -75690,7 +76213,7 @@ answer 42 true
 true
 ```
 
-In the VM a `Thread` is a task on the one worker. In a native build it is a real operating system thread (since Concurrency 1.4): it runs in parallel with the task that started it, and a call in it that blocks the whole thread (a foreign C function that waits, `usleep`) stops only that thread. Joins, channels, mutexes, `cancel` and `cancel_after` work between a thread and the other tasks as they do between tasks. The tasks that a thread spawns are **pinned** to it: they run on that thread and never on a worker of the pool, so what a thread opens (a C library handle, for example) stays with one operating system thread. Section 17.15.8 shows it run. Under `--deterministic`, and in a program that stays on one worker for the reasons of section 17.15.3, a `Thread` stays a task.
+In the VM a `Thread` is a task on the one worker. In a native build it is a real operating system thread (since Concurrency 1.4): it runs in parallel with the task that started it, and a call in it that blocks the whole thread (a foreign C function that waits, `usleep`) stops only that thread. Joins, channels, mutexes, `cancel` and `cancel_after` work between a thread and the other tasks as they do between tasks. The tasks that a thread spawns start on that thread, and a pool worker may steal them (since Concurrency 1.5; a program that calls C keeps them on the thread, so what a thread opens, a C library handle for example, stays with one operating system thread). Section 17.15.8 shows it run. Under `--deterministic`, and in a program that stays on one worker for the reasons of section 17.15.3, a `Thread` stays a task.
 
 ## 17.3 Structured join and errors
 
@@ -77386,7 +77909,7 @@ A test of a concurrent program has to ask the right question. "Does it print the
 ## 17.12 Limits of this version
 
 - **The VM has one worker.** All tasks of a program run by `ymm file.ymm` run on one operating system thread, so a CPU-bound computation does not speed up there. `ymm --workers N file.ymm` is accepted, so that a command line made for a native build works, and it still runs one worker; with N other than 1 it prints one line on the standard error stream (section 17.14). A native build (`ymm -t`, section 17.15) of a strict file runs its tasks on several workers.
-- **I/O that is not listed does not yield.** `input()` and reading a line from a pipe or terminal wait without blocking the other tasks, and so do the calls of libraries that are made to (the `Socket` library, section 14.12, yields inside tasks). Reads and writes of ordinary files and other `FileStream` calls block every task of the worker. `sleep`, channels, joins and locks do not. Under `--deterministic` a call that waits for the outside world blocks, because the virtual clock cannot wait for it.
+- **Waiting for the outside world.** `input()` and reading a line from a pipe or terminal wait without blocking the other tasks, and so do the calls of libraries that are made to (the `Socket` library, section 14.12, yields inside tasks, in the VM and in a native build). Operations on **regular files** park the task while a helper thread does the work (section 17.12.1). What still blocks the worker: a small write, `FileStream` reads of a pipe other than `read_line`, and calls that are not listed in 17.12.1 (`Os.ListNames` is one). `sleep`, channels, joins and locks never block it. Under `--deterministic`, and on Windows, a call that waits for the outside world blocks, because the virtual clock cannot wait for it.
 - **Native builds need a strict file** and element types that the native backend can hold (section 17.15). Any other file, and Windows, are refused:
 
 ```text
@@ -77499,7 +78022,98 @@ got 7
 ```
 
 - **A scope that ends with an error** cancels its tasks but drops their errors; `return` or `break` past tasks that are still running waits for them and does not cancel them.
-- **Not yet:** more than one worker in the VM, and a `Thread.start` thread that is an operating system thread in the VM (there it is a task; `Thread.start`, `Task.each/map/fold` and per-object locks exist natively since 1.1, 1.3 and 1.4); a parallel `Task.each`/`map`/`fold` for a function that captures a list, a dictionary, an object, a cell or anything with `@` (only scalar captures are cut into chunks, section 17.15.6); a `Task.map` inside a `Thread.start` thread that uses the pool (its chunks run on the thread, section 17.15.8); `spawn detached<<f()>> at low` (a detached task has the level of its parent); priorities that order tasks across workers (a level orders the ready tasks of one worker); tasks that migrate between workers once started; and native tasks on Windows, which exist but are experimental (section 17.15.7). The arm64 and macOS backends have not been run on those machines.
+- **Not yet:** more than one worker in the VM, and a `Thread.start` thread that is an operating system thread in the VM (there it is a task; `Thread.start`, `Task.each/map/fold` and per-object locks exist natively since 1.1, 1.3 and 1.4); a parallel `Task.each`/`map`/`fold` for a function that captures a list, a dictionary, an object, a cell or anything with `@` (only scalar captures are cut into chunks, section 17.15.6); `spawn detached<<f()>> at low` (a detached task has the level of its parent); priorities that order tasks across workers (a level orders the ready tasks of one worker); tasks that migrate between workers once started; and native tasks on Windows, which exist but are experimental (section 17.15.7). The arm64 and macOS backends have not been run on those machines.
+
+### 17.12.1 File I/O parks the task
+
+A read or write of a regular file can take a long time (a gigabyte, a slow disk). Before Concurrency 1.5 such a call blocked the whole worker: a ticker, a server, every other task stood still. Now the operation runs on one of up to four **helper threads** while the calling task is **parked**, like a task that waits for a message, and the other tasks go on. The helper touches only the stream and plain buffers, never a y-- value; the result, and an error, come back to the task as they would from a plain call.
+
+Parked while a helper works: `read`, `read_lines`, `read_line` when no line is buffered, `read_bytes`, `read_raw`, `write` and `write_bytes` of 16 KiB or more (or with `replace`), `flush`, `truncate`, `clear`, `close`, `for line in f`, `copy_to`, `Os.Copy` and `Hash.sha256_file` / `Hash.md5_file`. In this program a ticker task adds one every 2 milliseconds while the main task writes 16 MB:
+
+```ymm
+import FileStream
+import Os
+
+define function main(): {
+   let const path = "/tmp/ymm_file_io_parks.txt"
+   let ticks = Atomic[int](0)
+   let ticker = spawn<<@ticks>>: {
+      for const i in range(0, 100) do: {
+         sleep(0.002)
+         ticks.add(1)
+      }
+   }
+   let const big = "0123456789abcdef" * 1000000
+   let f = FileStream.open(path, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   let const before = ticks.load()
+   f.write(big)
+   f.close()
+   let const after = ticks.load()
+   println("written", length(big), "bytes")
+   println("ticks during the write:", after - before > 0)
+   ticker.join()
+   println("ticks in all", ticks.load())
+   Os.Remove(path)
+}
+```
+
+```text
+written 16000000 bytes
+ticks during the write: true
+ticks in all 100
+```
+
+The ticks that came during the write are the proof that the other task was not stopped. The same program in a strict file, built with `ymm -t` (`native_file_io.ymm`, `strict-native: yes`), prints the same three lines; the file layer is the same code, and the wait is done by the native scheduler:
+
+```text
+written 16000000 bytes
+ticks during the write: true
+ticks in all 100
+```
+
+Rules to know:
+
+- **Small operations stay in the task.** The helper costs about 20 microseconds a call, so a write below 16 KiB, a line that is already buffered, and a read of fewer than 4 KiB run in the task, as before. A thousand tiny writes would otherwise cost 20 ms.
+- **One operation at a time per stream.** A second task that uses the same handle waits (it looks again every millisecond) until the first operation is done. Two handles to one file are independent, as two threads would be. (A handle is local to the task that opened it anyway, section 17.4.4.)
+- **A cancel waits for the operation.** The helper holds the task's buffers, so a `cancel()` or a deadline that arrives while a file operation runs is raised when that operation has ended, not in the middle of it. In the next program the main task cancels the writer one millisecond into a 16 MB write; the file is complete, and the writer never reaches its next line:
+
+```ymm
+import FileStream
+import Os
+
+define function save(const path, const text): {
+   let f = FileStream.open(path, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   try: {
+      f.write(text)
+      println("write returned")
+   } finally do: {
+      f.close()
+   }
+   println("after the write")
+}
+
+define function main(): {
+   let const path = "/tmp/ymm_file_io_cancel.txt"
+   let const text = "0123456789abcdef" * 1000000
+   let t = spawn save(path, text)
+   sleep(0.001)
+   t.cancel()
+   t.join()
+   println("cancelled:", t.cancelled())
+   println("file size", Os.FileSize(path))
+   Os.Remove(path)
+}
+```
+
+```text
+cancelled: true
+file size 16000000
+```
+
+- **No other task, no parking.** With no other task alive, outside a task, under `--deterministic` and on Windows the call just runs and blocks, with the same result.
+- **`Direction.APPEND` is `O_APPEND`.** Two tasks that append to one file through two handles never overwrite each other (section 14.9.4).
+
+How many workers a native program that uses `FileStream` gets is a separate question, answered in section 17.15.3.
 
 ## 17.13 Putting it together: a worker pool
 
@@ -77597,7 +78211,7 @@ Ten items and three workers need four rounds of 0.2 seconds, which is the 0.8 se
 | `CancelledError` | the task was cancelled; not an `Error` |
 | `DeadlineError` | the deadline of `t.cancel_after(s)` ran out; a kind of `CancelledError` |
 | `DeadlockError` | a join or lock cycle, an `RwLock` upgrade, or every task blocked with no timer |
-| `ThreadAffinityError` (E0076) | VM only: a foreign function that an `extern` block opened inside a `Thread.start` thread is called from another thread; a kind of `FFIError` (section 14.13.11) |
+| `ThreadAffinityError` (E0076) | a foreign function that an `extern` block opened inside a `Thread.start` thread is called from another thread (VM and native; a kind of `FFIError`, section 14.13.11) |
 
 `ymm explain NAME` prints a longer description of each.
 
@@ -77827,35 +78441,46 @@ define function main() -> None: {
 }
 ```
 
-Built once, and timed with 1, 2 and 4 workers (seconds, one run each, on a machine with 12 hardware threads that carried a background load of 5 to 7 processes, at the build of Concurrency 1.4.1; the numbers change from run to run):
+Built once, and timed with 1, 2 and 4 workers (seconds, approximate: two runs each, which agreed within 0.02 s, on a machine with 12 hardware threads that carried a background load of 7 processes, at the build of Concurrency 1.5; the numbers change from run to run):
 
 ```text
 $ ymm -t -o work native_work.ymm
 Successfully built native executable: work
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work > /dev/null; done
-workers 1: 3.08 s
-workers 2: 1.51 s
-workers 4: 0.94 s
+workers 1: 3.14 s
+workers 2: 1.59 s
+workers 4: 1.07 s
 ```
 
 Two workers take half the time of one and four workers a third: the eight tasks spread over the workers (the machine was busy with other work, so four workers fall short of a quarter). This is the effect of the placement rules above. An idle worker steals the tasks that have not started, and the spawning worker leaves the batch alone for up to 2 seconds (`YS_LOCAL_US`), so no worker starts the whole batch and pins it. Older builds (the default was 200 ms) behaved differently: the first worker started the rest of a batch of long CPU-bound tasks itself after 200 ms, and with 2 and 4 workers the same program took 2.74 s and 2.11 s against 3.14 s with one worker.
 
-**Do I need `--task-budget`?** Leave it at the default. A task in a long loop is switched away after `--task-budget` loop turns (10000 by default) when another task is ready, and **that preemption turn is also what lets the pool start** (section 17.15.9). A build with a budget that never interrupts the tasks now spreads them later, not sooner, because the pool starts only when the first task ends:
+**Do I need `--task-budget`?** Leave it at the default. A task in a long loop is switched away after `--task-budget` loop turns (10000 by default) when another task is ready, and **that preemption turn is also what lets the pool start** (section 17.15.9). A build with a budget so large that the tasks are never interrupted used to start the pool only when the first task ended, and was slower than the default. Since Concurrency 1.5 a huge budget is capped at 100,000 loop turns (about 0.2 milliseconds of work) while the pool is still off, so the turn comes and the pool starts. The same program built with `--task-budget=2000000000`:
 
 ```text
 $ ymm -t --task-budget=2000000000 -o work2 native_work.ymm
 Successfully built native executable: work2
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work2 > /dev/null; done
-workers 1: 3.03 s
-workers 2: 1.87 s
-workers 4: 1.14 s
+workers 1: 3.13 s
+workers 2: 2.11 s
+workers 4: 1.06 s
 ```
 
-Against the default build (3.08, 1.51 and 0.94 seconds above, runs made a few seconds apart), the huge budget is slower on 2 and 4 workers. The old advice "build long CPU-bound tasks with a huge budget" belonged to the placement rules before Fixes 15, and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project's own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.
+(Approximate; two runs each, same machine and load as above.) On four workers the huge budget now matches the default build (1.06 s against 1.07 s); in the Concurrency 1.4.1 build it took 1.14 s against 0.94 s. On two workers it is still slower than the default (2.11 s against 1.59 s, repeated, and this book has not traced why). So the advice stays: do not build long CPU-bound tasks with a huge budget. The advice "build them with a huge budget" belonged to the placement rules before Fixes 15 and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project's own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.
 
 ### 17.15.3 Programs that stay on one worker
 
 The compiler marks a program **mt-unsafe** when its generated code reaches parts of the runtime that are not made for several threads, and such a program runs on one worker whatever `--workers` says, with the same output. There is no warning. The parts are: dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, variables that hold big integers (`bigint`), classes with a `__destruct__` or with reference cycles, `input()` and `exit()`. The list is expected to shrink as more of the runtime is checked. A program that calls C (`extern`, section 14.13) is not on it any more, but it is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8).
+
+**A library object keeps the program on one worker.** A program that uses a library object (a `FileStream`, a `Socket`, a class from a library of the library directory) stays on **one worker** as well, `FileStream` being the one on the list above. Native code reaches such an object through a bridge into the interpreter of the VM, and that bridge is not safe for two workers; a lock around it would not be enough, because the interpreter keeps state between calls and a library can call back into y-- code. Lifting this limit needs an audit of the bridge and is not done. It is a limit on parallelism, not on waiting: since Concurrency 1.5 a native task that makes a library call that waits (a file operation, section 17.12.1, or a `Socket` call) is parked like a VM task, so the other tasks of the one worker go on meanwhile. A native task cannot hold a library object itself (a task holds `int`, `float`, `bool`, `str` and lists of them), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. `YS_WORKERS_NOTE=1` makes the program say that it stays on one worker:
+
+```text
+$ ymm -t -o nfio native_file_io.ymm
+$ YMM_WORKERS=4 YS_WORKERS_NOTE=1 ./nfio
+ys: this program uses runtime parts that are not thread safe: running on one worker
+written 16000000 bytes
+ticks during the write: true
+ticks in all 100
+```
 
 A plain `int` is no longer on that list. The slow path that moves an overflowing `int` result to a big integer is used only for the short time of one operation, and it takes a lock of its own, so `int` arithmetic (`*`, `%`, `+`) does not pin a program to one worker any more. (Before Fixes 15 a loop with `d * d <= k` and `k % d` on plain `int`s made the program mt-unsafe, and `int64` was the way out.) Eight tasks that count primes with plain `int` arithmetic (file `native_int_tasks.ymm`):
 
@@ -77982,7 +78607,7 @@ B line 2
 C line 2
 ```
 
-With four workers the tasks may run apart, and the lines may come in another order than the VM's. Three runs of this tiny program, on the build of Concurrency 1.4.1, printed the same order each time (joined with commas to save space), and it is not the VM's:
+With four workers the tasks may run apart, and the lines may come in another order than the VM's. Six runs of this tiny program, on the build of Concurrency 1.5, printed the same order each time (joined with commas to save space), and it is not the VM's:
 
 ```text
 $ for i in 1 2 3; do YMM_WORKERS=4 ./print | paste -sd, -; done
@@ -78082,23 +78707,23 @@ define function main() -> None: {
 }
 ```
 
-The program applies a loop of three million steps to each of 48 numbers. It was built with `ymm -t -o pm native_par_map.ymm`, and timed with 1, 2 and 4 workers (seconds, one run each; the 12-worker speedup of the project's own benchmark is in section 17.15.5):
+The program applies a loop of three million steps to each of 48 numbers. It was built with `ymm -t -o pm native_par_map.ymm`, and timed with 1, 2 and 4 workers (seconds, approximate, three runs each at the build of Concurrency 1.5; the 12-worker speedup of the project's own benchmark is in section 17.15.5):
 
 ```text
 $ for w in 1 2 4 12; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pm > /dev/null; done
-workers 1: 1.00 s
+workers 1: 1.01 s
 workers 2: 1.01 s
-workers 4: 0.50 s
+workers 4: 0.52 s
 ```
 
-The output is the same for every number of workers (`719751 610276` and `24920627`, as in the VM). Two workers give no gain in this build: the program is cut into two chunks, and two chunks are the case that section 17.15.9 describes (the pool starts late, and with two pieces of work there is nothing left to share). Four workers halve the time, and a run with 3 workers took 0.68 s. The same program with lambdas that capture a scalar variable (`let k := 1` in `main`, and `define lambda function<<k>>(x: int) -> int: { return heavy(x) + k }`, the file `native_par_capture.ymm`) gives `719752 610277` and `24920675` for every number of workers, and it is cut into chunks as well (with the same two-worker caveat):
+The output is the same for every number of workers (`719751 610276` and `24920627`, as in the VM). Two workers still give no gain in this run: the program is cut into two chunks, one per worker. Two plain tasks spread since Concurrency 1.5 (section 17.15.9), but this case did not follow, and this book has not traced why. Starting the pool at once (`YS_STEAL_US=0 YS_STEAL_MIN_US=0`) gave 0.76 s on two workers; three workers took 0.69 s, four halve the time (0.52 s). The same program with lambdas that capture a scalar variable (`let k := 1` in `main`, and `define lambda function<<k>>(x: int) -> int: { return heavy(x) + k }`, the file `native_par_capture.ymm`) gives `719752 610277` and `24920675` for every number of workers, and it is cut into chunks as well (with the same two-worker caveat; the times below are three runs each):
 
 ```text
 $ ymm -t -o pc native_par_capture.ymm
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pc > /dev/null; done
-workers 1: 0.99 s
+workers 1: 1.00 s
 workers 2: 1.00 s
-workers 4: 0.50 s
+workers 4: 0.52 s
 ```
 
 In the build of Concurrency 1.3 the same program took as long with 12 workers as with one, because a capture kept the plain loop; the project's benchmark `par_capture` runs 4.2 times faster on 12 workers now. Capturing a list (or anything with `@`) would still run the plain loop.
@@ -78230,7 +78855,44 @@ Native tasks on Windows are written but **have not been run on Windows by the au
 
 ### 17.15.8 Threads and C libraries
 
-In a native build `Thread.start` makes a real operating system thread (section 17.2.6). Each thread has a scheduler of its own that is not part of the pool: it runs the thread's task and the tasks that task spawns, and it ends when they are all done (it is kept and reused by the next `Thread.start`). Because the thread's task is a task like the others, a thread sends and receives on channels, locks mutexes, joins and is joined, and is cancelled, through the same lists as any task (the wake-up of a thread from another worker goes through an event descriptor of the thread). The tasks that a thread spawns are **pinned**: no worker steals them, so none of them runs on the pool. A `Task.map` that a thread calls runs its chunks on that thread.
+In a native build `Thread.start` makes a real operating system thread (section 17.2.6). Each thread has a scheduler of its own that is not part of the pool: it runs the thread's task and the tasks that task spawns, and it ends when they are all done (it is kept and reused by the next `Thread.start`). Because the thread's task is a task like the others, a thread sends and receives on channels, locks mutexes, joins and is joined, and is cancelled, through the same lists as any task (the wake-up of a thread from another worker goes through an event descriptor of the thread). The tasks that a thread spawns are **not pinned** since Concurrency 1.5: they start on the thread, and a worker of the pool may steal them like any other task that has not started, so a thread that fans out CPU-bound work gets the pool's workers (the exception is a program that calls C, below: its handles belong to the thread, and its pool is one worker anyway). A `Task.map` that a thread calls is cut into chunks that the pool may take as well. A thread that spawns 24 CPU-bound tasks (`native_thread_children.ymm`, built with `ymm -t`):
+
+```ymm
+#mode=strict
+define function work(const seed: int64, const rounds: int) -> int64: {
+   let acc: int64 = seed
+   for const i in range(0, rounds) do: {
+      acc = (acc * 31 + int64(i)) % 1000003
+   }
+   return acc
+}
+
+define function fan_out() -> int64: {
+   let parts: list[Task[int64]] = []
+   for const s in range(1, 25) do: {
+      parts.append(spawn work(int64(s), 8000000))
+   }
+   let total: int64 = 0
+   for const t in parts do: { total += t.join() }
+   return total
+}
+
+define function main() -> None: {
+   let th := Thread.start(fan_out)
+   println(th.join())
+}
+```
+
+```text
+$ ymm -t -o tc native_thread_children.ymm
+$ for w in 1 2 4 8; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./tc > /dev/null; done
+workers 1: 0.96 s
+workers 2: 0.70 s
+workers 4: 0.51 s
+workers 8: 0.32 s
+```
+
+(Approximate: three runs each, which agreed within 0.02 s, load about 7; every run prints `11806699`. Before 1.5 the children never left the thread, and the time was the same for every worker count.) The VM runs the same program as one task after the other on its one worker, and the 24 loops take about a minute there.
 
 This program has a thread that sums what main sends, and counts the messages in a mutex (file `native_thread_sync.ymm`):
 
@@ -78310,7 +78972,7 @@ ys: this program calls C libraries: its tasks run on one worker (its Thread.star
 
 In the VM the thread is a task on the one worker, `usleep` blocks every task, and the threads run one after the other (0.5 s): `1`, `2`, `3`. The native program prints `2` first, because the short sleep ended while the long one still ran.
 
-**Pinned handles in the VM.** In the VM a library that an `extern` block opens inside a `Thread.start` thread belongs to that thread, and a call from another thread raises `ThreadAffinityError` (section 14.13.11). Its message reads `extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3`: it lists every thread that opened the function, and the numbers count every `Thread.start` and every `spawn` of the run in the order they were started, the same numbers as in the traces of failed tasks. Natively `extern` blocks are top level and bound at program start, so the error cannot happen.
+**Pinned handles.** A library that an `extern` block opens inside a `Thread.start` thread belongs to that thread, and a call from another thread raises `ThreadAffinityError` (section 14.13.11). Its message reads `extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3`: it lists every thread that opened the function, and the numbers count every `Thread.start` and every `spawn` of the run in the order they were started, the same numbers as in the traces of failed tasks. Natively the error is raised too, with the same message (since Concurrency 1.5; section 14.13.11 has the program and both outputs). The thread number in it is the **task** that opened the function, not the operating system thread, so a child that a pool worker stole still counts as part of its thread, as in the VM.
 
 ### 17.15.9 The pool starts late (Concurrency 1.4.1)
 
@@ -78347,7 +79009,7 @@ workers 4: 0.04 s
 
 Asking for four workers cost nothing. Before 1.4.1 such a program ran slower with more workers.
 
-**Two long tasks do not spread.** `native_concept_two.ymm` starts two tasks that each compute for about 0.9 seconds:
+**Two long tasks do spread (since Concurrency 1.5).** `native_concept_two.ymm` starts two tasks that each compute for about 0.9 seconds:
 
 ```ymm
 #mode=strict
@@ -78369,12 +79031,12 @@ define function main() -> None: {
 ```text
 $ ymm -t -o two native_concept_two.ymm
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./two; done
-workers 1: 0.91 s
-workers 2: 0.88 s
-workers 4: 0.91 s
+workers 1: 0.97 s
+workers 2: 0.48 s
+workers 4: 0.49 s
 ```
 
-(Each run also prints the two results, `334896 747107`.) Two workers, and four, give no speed-up here, although the machine has more processors than that. The eight tasks of `native_work.ymm` (section 17.15.2) take 3.08, 1.51 and 0.94 seconds with 1, 2 and 4 workers. The documentation lists the related case of a `Task.map` that is cut into only two chunks and so runs serially on two workers (section 17.15.6); this chapter has not traced why two plain tasks behave the same way, and reports what the runs show. The practical rule is the one the benchmark shows: **cut the work into many more tasks than workers**, so that the pool has something to share when it starts. A second consequence is a cost of up to 10 milliseconds: a program that starts the pool begins that period on one worker.
+(Approximate: five runs each, which agreed within 0.04 s, on a machine with a load of about 7; each run also prints the two results, `334896 747107`.) Two workers halve the time, and four give no more, because there are only two tasks to share. This was not so before 1.5: the build of Concurrency 1.4.1 took 0.91, 0.88 and 0.91 seconds for the same program with 1, 2 and 4 workers. The pool decided to start at a preemption turn, but the scheduler then picked the second task first and only afterwards asked whether a task was still waiting, so both tasks started on worker 0 and nothing was left to steal. Now the pool starts *before* the next task is picked, the second task is still unstarted, and the idle worker takes it. A program of tiny tasks is not affected (`native_concept_tiny.ymm` above: 0.05 s with 1, 2 and 4 workers). Eight tasks, as in `native_work.ymm` (section 17.15.2), take 3.14, 1.59 and 1.07 seconds with 1, 2 and 4 workers. The practical rule is the old one and it holds better now: **cut the work into many more tasks than workers**, so that the pool has something to share. A cost of up to 10 milliseconds remains: a program that starts the pool begins that period on one worker.
 
 The numbers of the project's own benchmark for 1.4.1 are in the table below. They are copied from `docs/concurrency-workers.md`, section 15 ("Measured in 1.4.1": best of 3 runs, wall seconds, 12 hardware threads on a machine shared with other builds). They were not repeated for this book, except for the two programs above.
 
@@ -78389,7 +79051,7 @@ The numbers of the project's own benchmark for 1.4.1 are in the table below. The
 | `pipeline` | 0.156 | 0.155 | 0.154 | 0.155 | 0.96 | 1.01 |
 | `spawn_only` | 0.231 | 0.230 | 0.236 | 0.239 | 0.78 | 0.97 |
 
-The last two columns are ratios of time on 1 worker to time on 12 (above 1 is faster with 12). `spawn_only`, `pipeline` and `mutex_contention` are within a few percent of one worker now, and the CPU-bound programs still scale on 4 and 12 workers. At 2 workers `par_capture` and `par_each_map` are serial in this table: their chunk tasks do not reach a preemption turn, so the pool starts only when the first chunk ends and nothing is left to share.
+The last two columns are ratios of time on 1 worker to time on 12 (above 1 is faster with 12). `spawn_only`, `pipeline` and `mutex_contention` are within a few percent of one worker now, and the CPU-bound programs still scale on 4 and 12 workers. At 2 workers `par_capture` and `par_each_map` are serial in this table (the Concurrency 1.4.1 build). The explanation given then, that the chunk tasks do not reach a preemption turn, is the one that Concurrency 1.5 removed for two plain tasks; the book's own `Task.map` and `par_capture` programs were run again with the 1.5 build and are still serial on two workers (section 17.15.6), so the two-chunk case needs another explanation that this book does not have.
 
 ### 17.15.10 Scheduling as a concept: turns and workers
 
@@ -78401,7 +79063,7 @@ The whole chapter on scheduling in one table. The columns are the two ways to ru
 | When does a task stop running? | at a wait, `yield()`, the end of a scope, or the budget (section 17.10) | the same, and the operating system may also stop its worker at any instant |
 | Do two tasks run at the same instant? | never | yes, tasks on different workers |
 | Where does a new task start? | the queue of the one worker | its parent's worker; an idle worker may steal it if it has not started and has waited 10 ms |
-| Can a started task move? | no | no: a task runs its whole life on one worker (pinned tasks of a `Thread.start` thread never leave it) |
+| Can a started task move? | no | no: a task runs its whole life on one worker (the task of a `Thread.start` thread stays on its thread) |
 | Is the order of output fixed? | yes | only with one worker |
 | Does computing get faster with more tasks? | no | yes, when the work is cut into enough tasks that last long enough |
 | How do I make a run repeatable? | `--deterministic=SEED` | `--workers=1`, or `--deterministic=SEED` baked in, and compare sorted output |
@@ -78506,7 +79168,7 @@ Exercise 17-20. In `concept_fetch_tasks.ymm`, join each task inside the loop tha
 
 Exercise 17-21. Replace the `fib` call in `concept_cpu_vm.ymm` with `sleep(0.3)`, in the sequential part and in the tasks. Predict the two times, then run it. What does the result say about the difference between waiting and computing?
 
-Exercise 17-22. Write the timeline (as in section 17.1.2, with `#`, `-` and `.`) for two tasks that each work for one step, wait for two steps, and work for one step, on one worker, when task B starts one step after task A. How many steps does the program take? Check it with two tasks that call `sleep` and `println`.
+Exercise 17-22. Write the timeline (as in section 17.1.2, with `#`, `-` and `.`) for two tasks that each work for one step, wait for two steps, and work for one step, on one worker, when task B starts one step after task A. How many steps does the program take? Check the waiting part with two tasks that call `sleep(0.2)` and `println` (the second starts one step, 0.1 seconds, after the first): the `println` calls take no time, so measure the moments at which they happen, and say where the steps of work went.
 
 Exercise 17-23. Fix `concept_race.ymm` in two ways: with `counter.add(1)`, and with a `Mutex[int]` that the task locks around the whole read-yield-write. Which of the two keeps the `yield()` between the read and the write, and why does it still give 12?
 
@@ -78518,7 +79180,7 @@ Exercise 17-26. Change the pool of `concept_fetch_pool.ymm` to 5 workers, then t
 
 Exercise 17-27. Write one program with each deadlock shape of section 17.8.1: two locks in opposite order, and a worker whose channel is never closed. Read the two messages, then fix each program.
 
-Exercise 17-28. Extend `concept_select_fanin.ymm` with a channel `stop`. A third task sends on it after 0.5 seconds, and the consumer ends its loop when it receives from it. What happens to the tasks that still send?
+Exercise 17-28. Extend `concept_select_fanin.ymm` with a channel `stop`. A third task sends on it after 0.5 seconds, and the consumer ends its loop when it receives from it. Then give `fast` the capacity 1 and let its task send 20 values. What happens to that task after the consumer has left the loop, and what does `f.join()` report? How would you end it cleanly?
 
 Exercise 17-29. Start three fetches with delays 0.1, 0.4 and 2 seconds. Give each `cancel_after(0.5)`, and print which of them timed out. Then do it again with a channel and `recv(timeout: 0.5)`. What is different about what happens to the slow fetch?
 
@@ -78526,6 +79188,6 @@ Exercise 17-30. Run `concept_lock_wait_bad.ymm` with 8 tasks instead of 4. Predi
 
 Exercise 17-31. For each job, name the tool and the section: (a) resize 200 images, independent of each other; (b) count how many requests the server has handled; (c) a cache of web pages that many tasks look up and a few refresh; (d) stop a download that takes longer than a minute; (e) log lines that arrive from three tasks and must be written by one; (f) run a C function that waits for a device.
 
-Exercise 17-32. Build `examples/ch17/native_concept_two.ymm` and time it with `YMM_WORKERS=1`, `2` and `4`. Then change it to start eight tasks with a quarter of the rounds each, and time it again. Explain the difference with section 17.15.9.
+Exercise 17-32. Build `examples/ch17/native_concept_two.ymm` and time it with `YMM_WORKERS=1`, `2` and `4`. Why do four workers give no more than two? Then change it to start eight tasks with a quarter of the rounds each, and time it again. What changed, and what does it say about how to cut work into tasks (section 17.15.9)?
 
-Exercise 17-33. Build `examples/ch17/native_concept_tiny.ymm` and time it with 1 and 4 workers. Change it to start 100 tasks that each run a loop of ten million steps, and time it again. At what size of task does the extra worker start to matter?
+Exercise 17-33. Build `examples/ch17/native_concept_tiny.ymm` and time it with 1 and 4 workers. Change it to start 100 tasks that each run a loop of ten million steps, and time it again, then with two million and with 100,000 steps. What do the timings say about the rule that an idle worker takes only tasks that have waited 10 milliseconds (section 17.15.2)?

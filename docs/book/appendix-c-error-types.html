@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -284,7 +284,7 @@
 <li><code>DivisionByZeroError</code>, <code>OverflowError</code>, <code>UnderflowError</code> and <code>DomainError</code> all inherit <code>MathError</code>.</li>
 <li><code>ConstError</code> is the error for changing a constant. <code>MutationError</code> is a more specific one for a container.</li>
 <li><code>ImportError</code> has four children: <code>ModuleNotFoundError</code> (no such module), <code>CircularImportError</code> (a cycle), <code>InvalidImportError</code> (a name that is not in the module) and <code>ModuleError</code> (a <code>#module</code> file run as a program, or a private name used).</li>
-<li><code>FFIError</code> has one child, <code>ThreadAffinityError</code>, the pinned-handle error of the VM (Chapter 17).</li>
+<li><code>FFIError</code> has one child, <code>ThreadAffinityError</code>, the pinned-handle error of the VM and of native builds (Chapters 14 and 17).</li>
 <li>The file errors inherit <code>IOError</code>: <code>FileNotFoundError</code>, <code>PermissionError</code>, <code>EOFError</code> and <code>FileClosedError</code>; so does <code>SocketError</code>, raised by the <code>Socket</code> library.</li>
 <li><code>RecursionError</code> is raised at 20,000 nested calls, or when the value stack is full (section 15.2.8).</li>
 <li>A syntax error is a <code>ParseError</code>. A program that has one is never run, so you can only catch it by compiling in a separate process.</li>

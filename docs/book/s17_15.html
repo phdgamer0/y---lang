@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -346,26 +346,34 @@ define function main() -&gt; None: {
    for const t in parts do: { println(t.join()) }
 }
 </code></pre>
-<p>Built once, and timed with 1, 2 and 4 workers (seconds, one run each, on a machine with 12 hardware threads that carried a background load of 5 to 7 processes, at the build of Concurrency 1.4.1; the numbers change from run to run):</p>
+<p>Built once, and timed with 1, 2 and 4 workers (seconds, approximate: two runs each, which agreed within 0.02 s, on a machine with 12 hardware threads that carried a background load of 7 processes, at the build of Concurrency 1.5; the numbers change from run to run):</p>
 <pre><code class="language-text">$ ymm -t -o work native_work.ymm
 Successfully built native executable: work
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work &gt; /dev/null; done
-workers 1: 3.08 s
-workers 2: 1.51 s
-workers 4: 0.94 s
+workers 1: 3.14 s
+workers 2: 1.59 s
+workers 4: 1.07 s
 </code></pre>
 <p>Two workers take half the time of one and four workers a third: the eight tasks spread over the workers (the machine was busy with other work, so four workers fall short of a quarter). This is the effect of the placement rules above. An idle worker steals the tasks that have not started, and the spawning worker leaves the batch alone for up to 2 seconds (<code>YS_LOCAL_US</code>), so no worker starts the whole batch and pins it. Older builds (the default was 200 ms) behaved differently: the first worker started the rest of a batch of long CPU-bound tasks itself after 200 ms, and with 2 and 4 workers the same program took 2.74 s and 2.11 s against 3.14 s with one worker.</p>
-<p><strong>Do I need <code>--task-budget</code>?</strong> Leave it at the default. A task in a long loop is switched away after <code>--task-budget</code> loop turns (10000 by default) when another task is ready, and <strong>that preemption turn is also what lets the pool start</strong> (section 17.15.9). A build with a budget that never interrupts the tasks now spreads them later, not sooner, because the pool starts only when the first task ends:</p>
+<p><strong>Do I need <code>--task-budget</code>?</strong> Leave it at the default. A task in a long loop is switched away after <code>--task-budget</code> loop turns (10000 by default) when another task is ready, and <strong>that preemption turn is also what lets the pool start</strong> (section 17.15.9). A build with a budget so large that the tasks are never interrupted used to start the pool only when the first task ended, and was slower than the default. Since Concurrency 1.5 a huge budget is capped at 100,000 loop turns (about 0.2 milliseconds of work) while the pool is still off, so the turn comes and the pool starts. The same program built with <code>--task-budget=2000000000</code>:</p>
 <pre><code class="language-text">$ ymm -t --task-budget=2000000000 -o work2 native_work.ymm
 Successfully built native executable: work2
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work2 &gt; /dev/null; done
-workers 1: 3.03 s
-workers 2: 1.87 s
-workers 4: 1.14 s
+workers 1: 3.13 s
+workers 2: 2.11 s
+workers 4: 1.06 s
 </code></pre>
-<p>Against the default build (3.08, 1.51 and 0.94 seconds above, runs made a few seconds apart), the huge budget is slower on 2 and 4 workers. The old advice “build long CPU-bound tasks with a huge budget” belonged to the placement rules before Fixes 15, and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project’s own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.</p>
+<p>(Approximate; two runs each, same machine and load as above.) On four workers the huge budget now matches the default build (1.06 s against 1.07 s); in the Concurrency 1.4.1 build it took 1.14 s against 0.94 s. On two workers it is still slower than the default (2.11 s against 1.59 s, repeated, and this book has not traced why). So the advice stays: do not build long CPU-bound tasks with a huge budget. The advice “build them with a huge budget” belonged to the placement rules before Fixes 15 and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project’s own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.</p>
 <h3 id="17153-programs-that-stay-on-one-worker"><a class="header" href="#17153-programs-that-stay-on-one-worker">17.15.3 Programs that stay on one worker</a></h3>
 <p>The compiler marks a program <strong>mt-unsafe</strong> when its generated code reaches parts of the runtime that are not made for several threads, and such a program runs on one worker whatever <code>--workers</code> says, with the same output. There is no warning. The parts are: dictionaries and sets, unions and vectors, <code>bytes</code>, <code>FileStream</code>, JSON, variables that hold big integers (<code>bigint</code>), classes with a <code>__destruct__</code> or with reference cycles, <code>input()</code> and <code>exit()</code>. The list is expected to shrink as more of the runtime is checked. A program that calls C (<code>extern</code>, section 14.13) is not on it any more, but it is a case of its own: its <strong>pool</strong> stays at one worker, because a C library is not known to be thread safe, while its <code>Thread.start</code> threads are real operating system threads (section 17.15.8).</p>
+<p><strong>A library object keeps the program on one worker.</strong> A program that uses a library object (a <code>FileStream</code>, a <code>Socket</code>, a class from a library of the library directory) stays on <strong>one worker</strong> as well, <code>FileStream</code> being the one on the list above. Native code reaches such an object through a bridge into the interpreter of the VM, and that bridge is not safe for two workers; a lock around it would not be enough, because the interpreter keeps state between calls and a library can call back into y– code. Lifting this limit needs an audit of the bridge and is not done. It is a limit on parallelism, not on waiting: since Concurrency 1.5 a native task that makes a library call that waits (a file operation, section 17.12.1, or a <code>Socket</code> call) is parked like a VM task, so the other tasks of the one worker go on meanwhile. A native task cannot hold a library object itself (a task holds <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code> and lists of them), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. <code>YS_WORKERS_NOTE=1</code> makes the program say that it stays on one worker:</p>
+<pre><code class="language-text">$ ymm -t -o nfio native_file_io.ymm
+$ YMM_WORKERS=4 YS_WORKERS_NOTE=1 ./nfio
+ys: this program uses runtime parts that are not thread safe: running on one worker
+written 16000000 bytes
+ticks during the write: true
+ticks in all 100
+</code></pre>
 <p>A plain <code>int</code> is no longer on that list. The slow path that moves an overflowing <code>int</code> result to a big integer is used only for the short time of one operation, and it takes a lock of its own, so <code>int</code> arithmetic (<code>*</code>, <code>%</code>, <code>+</code>) does not pin a program to one worker any more. (Before Fixes 15 a loop with <code>d * d &lt;= k</code> and <code>k % d</code> on plain <code>int</code>s made the program mt-unsafe, and <code>int64</code> was the way out.) Eight tasks that count primes with plain <code>int</code> arithmetic (file <code>native_int_tasks.ymm</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 define function count_primes(const lo: int, const hi: int) -&gt; int: {
@@ -469,7 +477,7 @@ A line 2
 B line 2
 C line 2
 </code></pre>
-<p>With four workers the tasks may run apart, and the lines may come in another order than the VM’s. Three runs of this tiny program, on the build of Concurrency 1.4.1, printed the same order each time (joined with commas to save space), and it is not the VM’s:</p>
+<p>With four workers the tasks may run apart, and the lines may come in another order than the VM’s. Six runs of this tiny program, on the build of Concurrency 1.5, printed the same order each time (joined with commas to save space), and it is not the VM’s:</p>
 <pre><code class="language-text">$ for i in 1 2 3; do YMM_WORKERS=4 ./print | paste -sd, -; done
 A line 0,A line 1,A line 2,B line 0,C line 0,B line 1,C line 1,B line 2,C line 2
 A line 0,A line 1,A line 2,B line 0,C line 0,B line 1,C line 1,B line 2,C line 2
@@ -557,18 +565,18 @@ define function main() -&gt; None: {
    println(total)
 }
 </code></pre>
-<p>The program applies a loop of three million steps to each of 48 numbers. It was built with <code>ymm -t -o pm native_par_map.ymm</code>, and timed with 1, 2 and 4 workers (seconds, one run each; the 12-worker speedup of the project’s own benchmark is in section 17.15.5):</p>
+<p>The program applies a loop of three million steps to each of 48 numbers. It was built with <code>ymm -t -o pm native_par_map.ymm</code>, and timed with 1, 2 and 4 workers (seconds, approximate, three runs each at the build of Concurrency 1.5; the 12-worker speedup of the project’s own benchmark is in section 17.15.5):</p>
 <pre><code class="language-text">$ for w in 1 2 4 12; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pm &gt; /dev/null; done
-workers 1: 1.00 s
+workers 1: 1.01 s
 workers 2: 1.01 s
-workers 4: 0.50 s
+workers 4: 0.52 s
 </code></pre>
-<p>The output is the same for every number of workers (<code>719751 610276</code> and <code>24920627</code>, as in the VM). Two workers give no gain in this build: the program is cut into two chunks, and two chunks are the case that section 17.15.9 describes (the pool starts late, and with two pieces of work there is nothing left to share). Four workers halve the time, and a run with 3 workers took 0.68 s. The same program with lambdas that capture a scalar variable (<code>let k := 1</code> in <code>main</code>, and <code>define lambda function&lt;&lt;k&gt;&gt;(x: int) -&gt; int: { return heavy(x) + k }</code>, the file <code>native_par_capture.ymm</code>) gives <code>719752 610277</code> and <code>24920675</code> for every number of workers, and it is cut into chunks as well (with the same two-worker caveat):</p>
+<p>The output is the same for every number of workers (<code>719751 610276</code> and <code>24920627</code>, as in the VM). Two workers still give no gain in this run: the program is cut into two chunks, one per worker. Two plain tasks spread since Concurrency 1.5 (section 17.15.9), but this case did not follow, and this book has not traced why. Starting the pool at once (<code>YS_STEAL_US=0 YS_STEAL_MIN_US=0</code>) gave 0.76 s on two workers; three workers took 0.69 s, four halve the time (0.52 s). The same program with lambdas that capture a scalar variable (<code>let k := 1</code> in <code>main</code>, and <code>define lambda function&lt;&lt;k&gt;&gt;(x: int) -&gt; int: { return heavy(x) + k }</code>, the file <code>native_par_capture.ymm</code>) gives <code>719752 610277</code> and <code>24920675</code> for every number of workers, and it is cut into chunks as well (with the same two-worker caveat; the times below are three runs each):</p>
 <pre><code class="language-text">$ ymm -t -o pc native_par_capture.ymm
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pc &gt; /dev/null; done
-workers 1: 0.99 s
+workers 1: 1.00 s
 workers 2: 1.00 s
-workers 4: 0.50 s
+workers 4: 0.52 s
 </code></pre>
 <p>In the build of Concurrency 1.3 the same program took as long with 12 workers as with one, because a capture kept the plain loop; the project’s benchmark <code>par_capture</code> runs 4.2 times faster on 12 workers now. Capturing a list (or anything with <code>@</code>) would still run the plain loop.</p>
 <p><strong>The fold rule.</strong> A parallel <code>fold</code> cuts the list into chunks and folds <strong>every chunk from <code>init</code></strong>; then it joins the partial results with <code>combine</code>, in the order of the list. That equals the sequential fold when <code>combine(init, init) === init</code>, and the runtime checks exactly that, once, before it splits: a sum that starts at 0, a product that starts at 1, <code>""</code> for joining text, <code>max</code> of non-negative numbers all pass. Two cases are never split and run the plain loop in one task, with the same result and no speedup:</p>
@@ -669,7 +677,39 @@ warning: warn_task_items.ymm (1 warning)
 <h3 id="17157-windows-experimental"><a class="header" href="#17157-windows-experimental">17.15.7 Windows (experimental)</a></h3>
 <p>Native tasks on Windows are written but <strong>have not been run on Windows by the author of this chapter</strong>, and they are off by default. They use Win32 fibers (one fiber per task, a guard page and the same <code>RecursionError</code> on stack overflow) and <code>WSAPoll</code> for waiting on sockets and timers. The compiler that builds <code>ymm</code> has to be MinGW g++ and <code>ymm</code> has to be configured with <code>cmake -DYLANG_WIN_FIBERS=ON</code>; MSVC is not supported for this. A <code>ymm</code> built the usual way refuses <code>ymm -t</code> of a program with tasks on Windows, exactly as in the first block of section 17.15. A continuous-integration job of the project builds the fibers and runs the runtime tests and the native concurrency tests; until it has been seen to pass, treat Windows native tasks as experimental. Known limits: waiting on a descriptor works for sockets only (not for pipes or the console), and the stress tests that need <code>mmap</code> do not run there. The VM runs tasks on Windows as everywhere else.</p>
 <h3 id="17158-threads-and-c-libraries"><a class="header" href="#17158-threads-and-c-libraries">17.15.8 Threads and C libraries</a></h3>
-<p>In a native build <code>Thread.start</code> makes a real operating system thread (section 17.2.6). Each thread has a scheduler of its own that is not part of the pool: it runs the thread’s task and the tasks that task spawns, and it ends when they are all done (it is kept and reused by the next <code>Thread.start</code>). Because the thread’s task is a task like the others, a thread sends and receives on channels, locks mutexes, joins and is joined, and is cancelled, through the same lists as any task (the wake-up of a thread from another worker goes through an event descriptor of the thread). The tasks that a thread spawns are <strong>pinned</strong>: no worker steals them, so none of them runs on the pool. A <code>Task.map</code> that a thread calls runs its chunks on that thread.</p>
+<p>In a native build <code>Thread.start</code> makes a real operating system thread (section 17.2.6). Each thread has a scheduler of its own that is not part of the pool: it runs the thread’s task and the tasks that task spawns, and it ends when they are all done (it is kept and reused by the next <code>Thread.start</code>). Because the thread’s task is a task like the others, a thread sends and receives on channels, locks mutexes, joins and is joined, and is cancelled, through the same lists as any task (the wake-up of a thread from another worker goes through an event descriptor of the thread). The tasks that a thread spawns are <strong>not pinned</strong> since Concurrency 1.5: they start on the thread, and a worker of the pool may steal them like any other task that has not started, so a thread that fans out CPU-bound work gets the pool’s workers (the exception is a program that calls C, below: its handles belong to the thread, and its pool is one worker anyway). A <code>Task.map</code> that a thread calls is cut into chunks that the pool may take as well. A thread that spawns 24 CPU-bound tasks (<code>native_thread_children.ymm</code>, built with <code>ymm -t</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function work(const seed: int64, const rounds: int) -&gt; int64: {
+   let acc: int64 = seed
+   for const i in range(0, rounds) do: {
+      acc = (acc * 31 + int64(i)) % 1000003
+   }
+   return acc
+}
+
+define function fan_out() -&gt; int64: {
+   let parts: list[Task[int64]] = []
+   for const s in range(1, 25) do: {
+      parts.append(spawn work(int64(s), 8000000))
+   }
+   let total: int64 = 0
+   for const t in parts do: { total += t.join() }
+   return total
+}
+
+define function main() -&gt; None: {
+   let th := Thread.start(fan_out)
+   println(th.join())
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o tc native_thread_children.ymm
+$ for w in 1 2 4 8; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./tc &gt; /dev/null; done
+workers 1: 0.96 s
+workers 2: 0.70 s
+workers 4: 0.51 s
+workers 8: 0.32 s
+</code></pre>
+<p>(Approximate: three runs each, which agreed within 0.02 s, load about 7; every run prints <code>11806699</code>. Before 1.5 the children never left the thread, and the time was the same for every worker count.) The VM runs the same program as one task after the other on its one worker, and the 24 loops take about a minute there.</p>
 <p>This program has a thread that sums what main sends, and counts the messages in a mutex (file <code>native_thread_sync.ymm</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 define function summer(@jobs: Channel[int], @seen: Mutex[int]) -&gt; int: {
@@ -736,7 +776,7 @@ ys: this program calls C libraries: its tasks run on one worker (its Thread.star
 0.40 s
 </code></pre>
 <p>In the VM the thread is a task on the one worker, <code>usleep</code> blocks every task, and the threads run one after the other (0.5 s): <code>1</code>, <code>2</code>, <code>3</code>. The native program prints <code>2</code> first, because the short sleep ended while the long one still ran.</p>
-<p><strong>Pinned handles in the VM.</strong> In the VM a library that an <code>extern</code> block opens inside a <code>Thread.start</code> thread belongs to that thread, and a call from another thread raises <code>ThreadAffinityError</code> (section 14.13.11). Its message reads <code>extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3</code>: it lists every thread that opened the function, and the numbers count every <code>Thread.start</code> and every <code>spawn</code> of the run in the order they were started, the same numbers as in the traces of failed tasks. Natively <code>extern</code> blocks are top level and bound at program start, so the error cannot happen.</p>
+<p><strong>Pinned handles.</strong> A library that an <code>extern</code> block opens inside a <code>Thread.start</code> thread belongs to that thread, and a call from another thread raises <code>ThreadAffinityError</code> (section 14.13.11). Its message reads <code>extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3</code>: it lists every thread that opened the function, and the numbers count every <code>Thread.start</code> and every <code>spawn</code> of the run in the order they were started, the same numbers as in the traces of failed tasks. Natively the error is raised too, with the same message (since Concurrency 1.5; section 14.13.11 has the program and both outputs). The thread number in it is the <strong>task</strong> that opened the function, not the operating system thread, so a child that a pool worker stole still counts as part of its thread, as in the VM.</p>
 <h3 id="17159-the-pool-starts-late-concurrency-141"><a class="header" href="#17159-the-pool-starts-late-concurrency-141">17.15.9 The pool starts late (Concurrency 1.4.1)</a></h3>
 <p>A native program does not start its worker threads when it starts. It begins on <strong>one</strong> worker, with no scheduler lock and with plain counts, and the other workers are started only when the program shows that they would pay for themselves. This is the lazy pool. The reason is cost: once a second thread exists, every <code>spawn</code>, every task end and every scheduling decision needs the scheduler lock, and the counts of every shared object become atomic. A program of tiny tasks pays that and gains nothing.</p>
 <p>The pool starts when two things are true together (the rule is in <code>docs/concurrency-workers.md</code>, section 15). First, a task that has not started has waited at the front of the queue for the steal age, 10 milliseconds. Second, one of these holds: a task that has ended was long (the average of the tasks that ended is at least <code>YS_STEAL_MIN_US</code>, 50 microseconds), or no task has ended since the first one started a steal age ago, which is what CPU-bound tasks that run on look like. The check runs at a preemption turn and between tasks, on worker 0 only. A program that starts a <code>Thread.start</code> thread keeps the old eager start.</p>
@@ -762,7 +802,7 @@ workers 1: 0.05 s
 workers 4: 0.04 s
 </code></pre>
 <p>Asking for four workers cost nothing. Before 1.4.1 such a program ran slower with more workers.</p>
-<p><strong>Two long tasks do not spread.</strong> <code>native_concept_two.ymm</code> starts two tasks that each compute for about 0.9 seconds:</p>
+<p><strong>Two long tasks do spread (since Concurrency 1.5).</strong> <code>native_concept_two.ymm</code> starts two tasks that each compute for about 0.9 seconds:</p>
 <pre><code class="language-ymm">#mode=strict
 define function work(const seed: int64, const rounds: int) -&gt; int64: {
    let acc: int64 = seed
@@ -780,11 +820,11 @@ define function main() -&gt; None: {
 </code></pre>
 <pre><code class="language-text">$ ymm -t -o two native_concept_two.ymm
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./two; done
-workers 1: 0.91 s
-workers 2: 0.88 s
-workers 4: 0.91 s
+workers 1: 0.97 s
+workers 2: 0.48 s
+workers 4: 0.49 s
 </code></pre>
-<p>(Each run also prints the two results, <code>334896 747107</code>.) Two workers, and four, give no speed-up here, although the machine has more processors than that. The eight tasks of <code>native_work.ymm</code> (section 17.15.2) take 3.08, 1.51 and 0.94 seconds with 1, 2 and 4 workers. The documentation lists the related case of a <code>Task.map</code> that is cut into only two chunks and so runs serially on two workers (section 17.15.6); this chapter has not traced why two plain tasks behave the same way, and reports what the runs show. The practical rule is the one the benchmark shows: <strong>cut the work into many more tasks than workers</strong>, so that the pool has something to share when it starts. A second consequence is a cost of up to 10 milliseconds: a program that starts the pool begins that period on one worker.</p>
+<p>(Approximate: five runs each, which agreed within 0.04 s, on a machine with a load of about 7; each run also prints the two results, <code>334896 747107</code>.) Two workers halve the time, and four give no more, because there are only two tasks to share. This was not so before 1.5: the build of Concurrency 1.4.1 took 0.91, 0.88 and 0.91 seconds for the same program with 1, 2 and 4 workers. The pool decided to start at a preemption turn, but the scheduler then picked the second task first and only afterwards asked whether a task was still waiting, so both tasks started on worker 0 and nothing was left to steal. Now the pool starts <em>before</em> the next task is picked, the second task is still unstarted, and the idle worker takes it. A program of tiny tasks is not affected (<code>native_concept_tiny.ymm</code> above: 0.05 s with 1, 2 and 4 workers). Eight tasks, as in <code>native_work.ymm</code> (section 17.15.2), take 3.14, 1.59 and 1.07 seconds with 1, 2 and 4 workers. The practical rule is the old one and it holds better now: <strong>cut the work into many more tasks than workers</strong>, so that the pool has something to share. A cost of up to 10 milliseconds remains: a program that starts the pool begins that period on one worker.</p>
 <p>The numbers of the project’s own benchmark for 1.4.1 are in the table below. They are copied from <code>docs/concurrency-workers.md</code>, section 15 (“Measured in 1.4.1”: best of 3 runs, wall seconds, 12 hardware threads on a machine shared with other builds). They were not repeated for this book, except for the two programs above.</p>
 <div class="table-wrapper">
 <table>
@@ -803,7 +843,7 @@ workers 4: 0.91 s
 </tbody>
 </table>
 </div>
-<p>The last two columns are ratios of time on 1 worker to time on 12 (above 1 is faster with 12). <code>spawn_only</code>, <code>pipeline</code> and <code>mutex_contention</code> are within a few percent of one worker now, and the CPU-bound programs still scale on 4 and 12 workers. At 2 workers <code>par_capture</code> and <code>par_each_map</code> are serial in this table: their chunk tasks do not reach a preemption turn, so the pool starts only when the first chunk ends and nothing is left to share.</p>
+<p>The last two columns are ratios of time on 1 worker to time on 12 (above 1 is faster with 12). <code>spawn_only</code>, <code>pipeline</code> and <code>mutex_contention</code> are within a few percent of one worker now, and the CPU-bound programs still scale on 4 and 12 workers. At 2 workers <code>par_capture</code> and <code>par_each_map</code> are serial in this table (the Concurrency 1.4.1 build). The explanation given then, that the chunk tasks do not reach a preemption turn, is the one that Concurrency 1.5 removed for two plain tasks; the book’s own <code>Task.map</code> and <code>par_capture</code> programs were run again with the 1.5 build and are still serial on two workers (section 17.15.6), so the two-chunk case needs another explanation that this book does not have.</p>
 <h3 id="171510-scheduling-as-a-concept-turns-and-workers"><a class="header" href="#171510-scheduling-as-a-concept-turns-and-workers">17.15.10 Scheduling as a concept: turns and workers</a></h3>
 <p>The whole chapter on scheduling in one table. The columns are the two ways to run a program; each row is a question you may ask about it.</p>
 <div class="table-wrapper">
@@ -816,7 +856,7 @@ workers 4: 0.91 s
 <tr><td>When does a task stop running?</td><td>at a wait, <code>yield()</code>, the end of a scope, or the budget (section 17.10)</td><td>the same, and the operating system may also stop its worker at any instant</td></tr>
 <tr><td>Do two tasks run at the same instant?</td><td>never</td><td>yes, tasks on different workers</td></tr>
 <tr><td>Where does a new task start?</td><td>the queue of the one worker</td><td>its parent’s worker; an idle worker may steal it if it has not started and has waited 10 ms</td></tr>
-<tr><td>Can a started task move?</td><td>no</td><td>no: a task runs its whole life on one worker (pinned tasks of a <code>Thread.start</code> thread never leave it)</td></tr>
+<tr><td>Can a started task move?</td><td>no</td><td>no: a task runs its whole life on one worker (the task of a <code>Thread.start</code> thread stays on its thread)</td></tr>
 <tr><td>Is the order of output fixed?</td><td>yes</td><td>only with one worker</td></tr>
 <tr><td>Does computing get faster with more tasks?</td><td>no</td><td>yes, when the work is cut into enough tasks that last long enough</td></tr>
 <tr><td>How do I make a run repeatable?</td><td><code>--deterministic=SEED</code></td><td><code>--workers=1</code>, or <code>--deterministic=SEED</code> baked in, and compare sorted output</td></tr>

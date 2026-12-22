@@ -239,6 +239,9 @@ if [ $update = 0 ]; then
 	# a corrupt or hand-edited compiled file is refused before it runs; it never crashes the VM (fixed seed, so it is repeatable).
 	# the long version of this is scripts/fuzz_compiled.py
 	crashes=0 runs=0
+	# a crash is rare and depends on the work folder's random name (the path is inside the file), so print the exact bytes: `base64 -d | gzip -d > x.ymc`
+	crashed() { crashes=$((crashes + 1)); again=0; for _ in $(seq 1 20); do $to "$ymm" "$1" >/dev/null 2>&1 </dev/null; [ $? -ge 128 ] && again=$((again + 1)); done
+		echo "crash rc=$rc on $t #$n (${1##*.}), again $again/20: $(gzip -c "$1" | base64 | tr -d '\n')"; }
 	RANDOM=20240607
 	for t in feature_basics feature_class feature_exceptions bugfix_compiler_try typed_functions feature_collections; do
 		"$ymm" -c $t.ymm >/dev/null 2>&1 && "$ymm" -c -h $t.ymm >/dev/null 2>&1 || chk "cannot compile $t"
@@ -251,11 +254,11 @@ if [ $update = 0 ]; then
 			done
 			[ $((n % 10)) = 0 ] && headc $(( (RANDOM * 32768 + RANDOM) % size )) < mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
 			$to "$ymm" mut.ymc >/dev/null 2>&1 </dev/null; rc=$?
-			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.ymc "crash_${t}_$n.ymc"; }
+			runs=$((runs + 1)); [ $rc -ge 128 ] && crashed mut.ymc
 			lines=$(wc -l < $t.yb)
 			sed "$(( RANDOM % lines + 1 ))s/[0-9][0-9]*/$((RANDOM % 70000))/" $t.yb > mut.yb
 			$to "$ymm" mut.yb >/dev/null 2>&1 </dev/null; rc=$?
-			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.yb "crash_${t}_$n.yb"; }
+			runs=$((runs + 1)); [ $rc -ge 128 ] && crashed mut.yb
 		done
 	done
 	[ $crashes = 0 ] || chk "$crashes of $runs mutated compiled files crashed ymm"

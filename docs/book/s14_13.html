@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -472,6 +472,7 @@ define function main() -&gt; None: {
 Successfully built native executable: ffin
 1.0 1024.0 6 7
 </code></pre>
+<p>An <code>extern</code> block inside a function builds natively as well, and a function it declares can be used as a value (section 14.13.11, which also shows <code>ThreadAffinityError</code> raised by a native program).</p>
 <p>Structs, callbacks, <code>bytes</code>, lists, varargs and <code>ptr | None</code> are not native yet: the build stops and says why, and the VM runs the program. In a strict file, C varargs are declared with <code>...</code>, and the checker types the variadic arguments, so a plain <code>int</code> is refused there; the variadic call of <code>snprintf</code> below needs <code>int32(7)</code> and <code>float64(1.5)</code>:</p>
 <pre><code class="language-ymm">#mode=strict
 extern "c": {
@@ -609,7 +610,7 @@ extern "m": {
 <p>The tool writes a <code>~ y-ffi-gen: skipped ...</code> line for what it cannot map: bit-fields and unions (the struct becomes opaque), flexible array members, <code>long double</code>, <code>_Complex</code>, <code>__int128</code>, macros with parameters or that are not constants, integers beyond 63 bits, inline functions with a body, variables (<code>extern int x;</code>: <code>extern</code> declares functions only) and unknown type names. A name that is a y– keyword gets a trailing underscore (<code>in_ ... as "in"</code>). <code>#pragma pack</code> is not followed, and the output says so. Gaps the book did not run: the project tested the tool on <code>&lt;math.h&gt;</code>, <code>&lt;string.h&gt;</code> and <code>&lt;stdlib.h&gt;</code> and ran it over a dozen system headers without a crash; those runs were not repeated here.</p>
 <h3 id="141311-threads-and-pinned-handles"><a class="header" href="#141311-threads-and-pinned-handles">14.13.11 Threads and pinned handles</a></h3>
 <p><code>Thread.start</code> (section 17.2.6) and C libraries meet in two places. <strong>Natively</strong>, a program that calls C keeps its pool at one worker (a library is not known to be thread safe), and its <code>Thread.start</code> threads are real operating system threads, so a thread that blocks in a library call does not stop the others (section 17.15.8 has the <code>usleep</code> example).</p>
-<p><strong>In the VM</strong>, a library that an <code>extern</code> block opens inside a <code>Thread.start</code> thread (or inside a task that thread spawned) belongs to that thread: the functions it declares are <em>pinned</em> to the thread, and a call from any other thread raises <code>ThreadAffinityError</code>, error code <code>E0076</code>, a child of <code>FFIError</code> (so <code>catch FFIError</code> sees it too; <code>ymm explain ThreadAffinityError</code>). A block outside any thread, such as the top-level block of the program, is not pinned. Two threads that run the same function each open their own copy. In the example <code>open_lib</code> returns <code>cos</code> from a thread, and <code>main</code> and another thread try to call it:</p>
+<p><strong>In the VM</strong> (and, since Concurrency 1.5, natively, see below), a library that an <code>extern</code> block opens inside a <code>Thread.start</code> thread (or inside a task that thread spawned) belongs to that thread: the functions it declares are <em>pinned</em> to the thread, and a call from any other thread raises <code>ThreadAffinityError</code>, error code <code>E0076</code>, a child of <code>FFIError</code> (so <code>catch FFIError</code> sees it too; <code>ymm explain ThreadAffinityError</code>). A block outside any thread, such as the top-level block of the program, is not pinned. Two threads that run the same function each open their own copy. In the example <code>open_lib</code> returns <code>cos</code> from a thread, and <code>main</code> and another thread try to call it:</p>
 <pre><code class="language-ymm">extern "m": {
    define function floor(x: float64) -&gt; float64
 }
@@ -638,7 +639,50 @@ main: extern cos() was opened in thread 1 and is pinned to it; it was called fro
 also an FFIError
 other thread: extern cos() was opened in thread 1 and thread 2 and is pinned to them; it was called from thread 3
 </code></pre>
-<p>The message names the thread that opened the function and the thread that called it. The numbers count every <code>Thread.start</code> and every <code>spawn</code> of the run, in the order they were started (<code>thread 1</code>, <code>task 2</code>, as in the traces of failed tasks); <code>main</code> is the main program. Here <code>t</code> is thread 1, <code>u</code> is thread 2, and the thread that runs <code>call_in_thread</code> is thread 3. Both <code>open_lib</code> calls run the same <code>extern</code> block, and two blocks with the same text bind one declaration, so it belongs to every thread that opened it: the message lists them all (“thread 1 and thread 2 … pinned to them”), and a handle that thread 2 opened is not reported as thread 1’s. (Older builds named only the first thread, so a call from thread 3 could say “opened in thread 1” for a handle that thread 2 had opened.) <code>floor</code> is declared at the top of the file, so <code>main</code> calls it freely. Natively the error cannot happen: <code>extern</code> blocks are top level and bound when the program starts (a block inside a function is refused by the native backend), so no handle belongs to a thread. The test of the project is <code>tests/ffi/dyn_thread_affinity</code>.</p>
+<p>The message names the thread that opened the function and the thread that called it. The numbers count every <code>Thread.start</code> and every <code>spawn</code> of the run, in the order they were started (<code>thread 1</code>, <code>task 2</code>, as in the traces of failed tasks); <code>main</code> is the main program. Here <code>t</code> is thread 1, <code>u</code> is thread 2, and the thread that runs <code>call_in_thread</code> is thread 3. Both <code>open_lib</code> calls run the same <code>extern</code> block, and two blocks with the same text bind one declaration, so it belongs to every thread that opened it: the message lists them all (“thread 1 and thread 2 … pinned to them”), and a handle that thread 2 opened is not reported as thread 1’s. (Older builds named only the first thread, so a call from thread 3 could say “opened in thread 1” for a handle that thread 2 had opened.) <code>floor</code> is declared at the top of the file, so <code>main</code> calls it freely. The test of the project is <code>tests/ffi/dyn_thread_affinity</code>.</p>
+<p><strong>Natively.</strong> Since Concurrency 1.5 a strict program may declare an <code>extern</code> block inside a function, and the native build binds it where it runs, as the VM does: each run of the block opens the library for the thread that runs it. A function that such a block declared may also be used as a value (stored in a global of type <code>function[(float64) -&gt; float64]</code>, as below, or passed to another function), and the thread rule applies to the call wherever it is made. So <code>ThreadAffinityError</code> is raised natively, with the text of the VM. The thread number in the message is the number of the <strong>task</strong> that opened the function, not of the operating system thread: a child task that a pool worker stole from its thread still counts as that thread. This is the strict version of the program above (a function that is a value is the only way to reach a handle from another thread, so it is kept in a global <code>slot</code>). <code>ffi_affinity_native.ymm</code> was run in the VM and built with <code>ymm --strict-report -t</code> (<code>strict-native: yes</code>); both print the same six lines:</p>
+<pre><code class="language-ymm">#mode=strict
+
+extern "m": {
+   define function floor(x: float64) -&gt; float64
+}
+
+let slot: function[(float64) -&gt; float64] = floor
+
+define function open_lib() -&gt; float64: {
+   extern "m": {
+      define function cos(x: float64) -&gt; float64
+   }
+   slot = cos
+   return cos(0.0)
+}
+
+define function use_here() -&gt; float64: {
+   extern "m": {
+      define function sin(x: float64) -&gt; float64
+   }
+   return sin(0.0)
+}
+
+define function child_calls() -&gt; float64: { return slot(0.0) }
+
+define function main() -&gt; None: {
+   println(Thread.start(open_lib).join())
+   try: { println(slot(0.0)) } catch ThreadAffinityError as e do: { println("main:", e.message) }
+   println(Thread.start(use_here).join())
+   println(floor(3.5))
+   println(Thread.start(open_lib).join())
+   try: { println(Thread.start(child_calls).join()) } catch ThreadAffinityError as e do: { println("other thread:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">1.0
+main: extern cos() was opened in thread 1 and is pinned to it; it was called from main
+0.0
+3.0
+1.0
+other thread: extern cos() was opened in thread 1 and thread 3 and is pinned to them; it was called from thread 4
+</code></pre>
+<p><code>floor</code> is declared at the top of the file and <code>use_here</code> opens its own <code>sin</code> and calls it itself, so neither is pinned to a thread that did not open it. The two calls of <code>open_lib</code> are two threads (1 and 3: thread 2 is <code>use_here</code>), which is why the last message lists both of them and names thread 4 as the caller.</p>
 
                     </main>
 

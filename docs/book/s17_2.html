@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -331,7 +331,7 @@ answer 42 true
 7 ["thread ran"]
 true
 </code></pre>
-<p>In the VM a <code>Thread</code> is a task on the one worker. In a native build it is a real operating system thread (since Concurrency 1.4): it runs in parallel with the task that started it, and a call in it that blocks the whole thread (a foreign C function that waits, <code>usleep</code>) stops only that thread. Joins, channels, mutexes, <code>cancel</code> and <code>cancel_after</code> work between a thread and the other tasks as they do between tasks. The tasks that a thread spawns are <strong>pinned</strong> to it: they run on that thread and never on a worker of the pool, so what a thread opens (a C library handle, for example) stays with one operating system thread. Section 17.15.8 shows it run. Under <code>--deterministic</code>, and in a program that stays on one worker for the reasons of section 17.15.3, a <code>Thread</code> stays a task.</p>
+<p>In the VM a <code>Thread</code> is a task on the one worker. In a native build it is a real operating system thread (since Concurrency 1.4): it runs in parallel with the task that started it, and a call in it that blocks the whole thread (a foreign C function that waits, <code>usleep</code>) stops only that thread. Joins, channels, mutexes, <code>cancel</code> and <code>cancel_after</code> work between a thread and the other tasks as they do between tasks. The tasks that a thread spawns start on that thread, and a pool worker may steal them (since Concurrency 1.5; a program that calls C keeps them on the thread, so what a thread opens, a C library handle for example, stays with one operating system thread). Section 17.15.8 shows it run. Under <code>--deterministic</code>, and in a program that stays on one worker for the reasons of section 17.15.3, a <code>Thread</code> stays a task.</p>
 
                     </main>
 

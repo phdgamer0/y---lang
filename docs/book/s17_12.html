@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -176,7 +176,7 @@
                         <h2 id="1712-limits-of-this-version"><a class="header" href="#1712-limits-of-this-version">17.12 Limits of this version</a></h2>
 <ul>
 <li><strong>The VM has one worker.</strong> All tasks of a program run by <code>ymm file.ymm</code> run on one operating system thread, so a CPU-bound computation does not speed up there. <code>ymm --workers N file.ymm</code> is accepted, so that a command line made for a native build works, and it still runs one worker; with N other than 1 it prints one line on the standard error stream (section 17.14). A native build (<code>ymm -t</code>, section 17.15) of a strict file runs its tasks on several workers.</li>
-<li><strong>I/O that is not listed does not yield.</strong> <code>input()</code> and reading a line from a pipe or terminal wait without blocking the other tasks, and so do the calls of libraries that are made to (the <code>Socket</code> library, section 14.12, yields inside tasks). Reads and writes of ordinary files and other <code>FileStream</code> calls block every task of the worker. <code>sleep</code>, channels, joins and locks do not. Under <code>--deterministic</code> a call that waits for the outside world blocks, because the virtual clock cannot wait for it.</li>
+<li><strong>Waiting for the outside world.</strong> <code>input()</code> and reading a line from a pipe or terminal wait without blocking the other tasks, and so do the calls of libraries that are made to (the <code>Socket</code> library, section 14.12, yields inside tasks, in the VM and in a native build). Operations on <strong>regular files</strong> park the task while a helper thread does the work (section 17.12.1). What still blocks the worker: a small write, <code>FileStream</code> reads of a pipe other than <code>read_line</code>, and calls that are not listed in 17.12.1 (<code>Os.ListNames</code> is one). <code>sleep</code>, channels, joins and locks never block it. Under <code>--deterministic</code>, and on Windows, a call that waits for the outside world blocks, because the virtual clock cannot wait for it.</li>
 <li><strong>Native builds need a strict file</strong> and element types that the native backend can hold (section 17.15). Any other file, and Windows, are refused:</li>
 </ul>
 <pre><code class="language-text">$ ymm -t -o prog native_refused.ymm
@@ -275,8 +275,85 @@ define function main() -&gt; None: {
 </code></pre>
 <ul>
 <li><strong>A scope that ends with an error</strong> cancels its tasks but drops their errors; <code>return</code> or <code>break</code> past tasks that are still running waits for them and does not cancel them.</li>
-<li><strong>Not yet:</strong> more than one worker in the VM, and a <code>Thread.start</code> thread that is an operating system thread in the VM (there it is a task; <code>Thread.start</code>, <code>Task.each/map/fold</code> and per-object locks exist natively since 1.1, 1.3 and 1.4); a parallel <code>Task.each</code>/<code>map</code>/<code>fold</code> for a function that captures a list, a dictionary, an object, a cell or anything with <code>@</code> (only scalar captures are cut into chunks, section 17.15.6); a <code>Task.map</code> inside a <code>Thread.start</code> thread that uses the pool (its chunks run on the thread, section 17.15.8); <code>spawn detached&lt;&lt;f()&gt;&gt; at low</code> (a detached task has the level of its parent); priorities that order tasks across workers (a level orders the ready tasks of one worker); tasks that migrate between workers once started; and native tasks on Windows, which exist but are experimental (section 17.15.7). The arm64 and macOS backends have not been run on those machines.</li>
+<li><strong>Not yet:</strong> more than one worker in the VM, and a <code>Thread.start</code> thread that is an operating system thread in the VM (there it is a task; <code>Thread.start</code>, <code>Task.each/map/fold</code> and per-object locks exist natively since 1.1, 1.3 and 1.4); a parallel <code>Task.each</code>/<code>map</code>/<code>fold</code> for a function that captures a list, a dictionary, an object, a cell or anything with <code>@</code> (only scalar captures are cut into chunks, section 17.15.6); <code>spawn detached&lt;&lt;f()&gt;&gt; at low</code> (a detached task has the level of its parent); priorities that order tasks across workers (a level orders the ready tasks of one worker); tasks that migrate between workers once started; and native tasks on Windows, which exist but are experimental (section 17.15.7). The arm64 and macOS backends have not been run on those machines.</li>
 </ul>
+<h3 id="17121-file-io-parks-the-task"><a class="header" href="#17121-file-io-parks-the-task">17.12.1 File I/O parks the task</a></h3>
+<p>A read or write of a regular file can take a long time (a gigabyte, a slow disk). Before Concurrency 1.5 such a call blocked the whole worker: a ticker, a server, every other task stood still. Now the operation runs on one of up to four <strong>helper threads</strong> while the calling task is <strong>parked</strong>, like a task that waits for a message, and the other tasks go on. The helper touches only the stream and plain buffers, never a y– value; the result, and an error, come back to the task as they would from a plain call.</p>
+<p>Parked while a helper works: <code>read</code>, <code>read_lines</code>, <code>read_line</code> when no line is buffered, <code>read_bytes</code>, <code>read_raw</code>, <code>write</code> and <code>write_bytes</code> of 16 KiB or more (or with <code>replace</code>), <code>flush</code>, <code>truncate</code>, <code>clear</code>, <code>close</code>, <code>for line in f</code>, <code>copy_to</code>, <code>Os.Copy</code> and <code>Hash.sha256_file</code> / <code>Hash.md5_file</code>. In this program a ticker task adds one every 2 milliseconds while the main task writes 16 MB:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const path = "/tmp/ymm_file_io_parks.txt"
+   let ticks = Atomic[int](0)
+   let ticker = spawn&lt;&lt;@ticks&gt;&gt;: {
+      for const i in range(0, 100) do: {
+         sleep(0.002)
+         ticks.add(1)
+      }
+   }
+   let const big = "0123456789abcdef" * 1000000
+   let f = FileStream.open(path, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   let const before = ticks.load()
+   f.write(big)
+   f.close()
+   let const after = ticks.load()
+   println("written", length(big), "bytes")
+   println("ticks during the write:", after - before &gt; 0)
+   ticker.join()
+   println("ticks in all", ticks.load())
+   Os.Remove(path)
+}
+</code></pre>
+<pre><code class="language-text">written 16000000 bytes
+ticks during the write: true
+ticks in all 100
+</code></pre>
+<p>The ticks that came during the write are the proof that the other task was not stopped. The same program in a strict file, built with <code>ymm -t</code> (<code>native_file_io.ymm</code>, <code>strict-native: yes</code>), prints the same three lines; the file layer is the same code, and the wait is done by the native scheduler:</p>
+<pre><code class="language-text">written 16000000 bytes
+ticks during the write: true
+ticks in all 100
+</code></pre>
+<p>Rules to know:</p>
+<ul>
+<li><strong>Small operations stay in the task.</strong> The helper costs about 20 microseconds a call, so a write below 16 KiB, a line that is already buffered, and a read of fewer than 4 KiB run in the task, as before. A thousand tiny writes would otherwise cost 20 ms.</li>
+<li><strong>One operation at a time per stream.</strong> A second task that uses the same handle waits (it looks again every millisecond) until the first operation is done. Two handles to one file are independent, as two threads would be. (A handle is local to the task that opened it anyway, section 17.4.4.)</li>
+<li><strong>A cancel waits for the operation.</strong> The helper holds the task’s buffers, so a <code>cancel()</code> or a deadline that arrives while a file operation runs is raised when that operation has ended, not in the middle of it. In the next program the main task cancels the writer one millisecond into a 16 MB write; the file is complete, and the writer never reaches its next line:</li>
+</ul>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function save(const path, const text): {
+   let f = FileStream.open(path, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   try: {
+      f.write(text)
+      println("write returned")
+   } finally do: {
+      f.close()
+   }
+   println("after the write")
+}
+
+define function main(): {
+   let const path = "/tmp/ymm_file_io_cancel.txt"
+   let const text = "0123456789abcdef" * 1000000
+   let t = spawn save(path, text)
+   sleep(0.001)
+   t.cancel()
+   t.join()
+   println("cancelled:", t.cancelled())
+   println("file size", Os.FileSize(path))
+   Os.Remove(path)
+}
+</code></pre>
+<pre><code class="language-text">cancelled: true
+file size 16000000
+</code></pre>
+<ul>
+<li><strong>No other task, no parking.</strong> With no other task alive, outside a task, under <code>--deterministic</code> and on Windows the call just runs and blocks, with the same result.</li>
+<li><strong><code>Direction.APPEND</code> is <code>O_APPEND</code>.</strong> Two tasks that append to one file through two handles never overwrite each other (section 14.9.4).</li>
+</ul>
+<p>How many workers a native program that uses <code>FileStream</code> gets is a separate question, answered in section 17.15.3.</p>
 
                     </main>
 
