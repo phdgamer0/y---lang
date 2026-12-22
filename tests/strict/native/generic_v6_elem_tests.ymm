@@ -1,0 +1,31 @@
+#mode=strict
+~ generics 6: `x is list[int]` on the native backend: the alternative that holds the value decides, an empty collection fails (same as the VM, which checks the elements)
+define function kind(const x: list[int] | dict[str, int] | tuple[int, str] | int | None) -> str: {
+   if x is list[int]: { return "ints " + string(sum(x)) }
+   if x is dict[str, int]: { return "dict " + string(length(x)) }
+   if x is tuple[int, str] as const p: { return "pair " + p[1] }
+   if x is not list[int]: { return "other" }
+   return "unreachable"
+}
+define function lists(const x: list[int] | list[bool] | None) -> str: {
+   if x is list[bool]: { return "bools" }
+   if x is list[int]: { return "ints " + string(length(x)) }
+   return "none"
+}
+define function describe[T](const x: T) -> str: {
+   if x is list[int]: { return "ints " + string(sum(x)) }
+   if x is dict[str, int]: { return "dict " + string(length(x)) }
+   return "other"
+}
+define function main() -> None: {
+   let const ints: list[int] = [1, 2, 3]
+   let const empty: list[int] = []
+   let const d: dict[str, int] = {"a": 1, "b": 2}
+   let const t: tuple[int, str] = (1, "x")
+   println(kind(ints), kind(d), kind(t), kind(7), kind(None), kind(empty))
+   println(ints is list[int], ints is list[bool], empty is list[int], empty is not list[int])
+   println(t is tuple[int, str], t is tuple[int, int], d is dict[str, int], d is dict[str, float])
+   let const bools: list[bool] = [true, false]
+   println(lists(bools), lists(ints), lists(None))
+   println(describe(ints), describe(d), describe(7), describe("s"), describe(bools), describe(empty))
+}

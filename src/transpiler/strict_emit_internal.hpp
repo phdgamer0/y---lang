@@ -673,6 +673,7 @@ public:
 	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	static bool jsonPure(Expr *x);
 	Em tagTest(const StrictTest &t, int line, int col);
+	Em elemTest(BinExpr *b); // generics 6: `x is list[int]`
 	void prepAs(const std::vector<Stmt *> &body);
 	void asLet(LetStmt *l, std::string &out, bool global);
 	LetStmt *letNow = nullptr;

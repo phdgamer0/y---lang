@@ -3011,7 +3011,7 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(b->right)->name)) {
 			// `x is int`: a type test, whatever `int` is in scope
 			vector<CopyMode> m(2, CopyMode::SHALLOW);
-			auto *call = new CallExpr("__istype", {b->left, new StringExpr((b->op == TokenType::IS_NOT ? "!" : "") + static_cast<VarExpr *>(b->right)->name)}, m);
+			auto *call = new CallExpr("__istype", {b->left, new StringExpr((b->op == TokenType::IS_NOT ? "!" : "") + (static_cast<VarExpr *>(b->right)->isSpec ? static_cast<VarExpr *>(b->right)->isSpec->str() : static_cast<VarExpr *>(b->right)->name))}, m);
 			call->line = b->line;
 			call->col = b->col;
 			call->args[1]->line = b->line;

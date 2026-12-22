@@ -1282,6 +1282,7 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 // same test is decided by the concrete types (T = str: `x is int` is false, the branch is dead code and is neither checked nor emitted).
 TypeP StrictTc::genericTestType(const TestInfo &ti) {
 	if (!ti.cls.empty()) return tClass(ti.cls);
+	if (ti.tested) return tInvalid(); // `x is list[int]` on a T value: not checked while T is opaque, every instance that reaches it checks it (as `x is list`)
 	TypeP found = nullptr;
 	for (TypeP c : {tNone(), tBool(), tInt(), tFloat(), tStr()})
 		if (ti.pick(c)) {
@@ -1315,6 +1316,12 @@ int StrictTc::decideTest(Expr *c) {
 	TestInfo ti;
 	if (!parseTest(c, ti) || !ti.src || !ti.src->sty) return -1;
 	TypeP t = ti.src->sty;
+	if (ti.tested) { // `x is list[int]`: the elements decide, at run time (an empty collection fails): only a value of another kind is decided (false)
+		if (t->k == TK::Invalid || t->k == TK::Var || t->k == TK::Any || t->k == TK::Json) return -1;
+		bool can = false;
+		for (TypeP a : t->k == TK::Union ? t->args : std::vector<TypeP>{t}) can = can || ti.pick(a);
+		return can ? -1 : (ti.neg ? 1 : 0);
+	}
 	int r = -1;
 	switch (t->k) {
 	case TK::Invalid: case TK::Var: case TK::Any: case TK::Json: return -1;

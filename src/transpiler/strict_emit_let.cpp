@@ -337,6 +337,47 @@ bool Emitter::jsonPure(Expr *x) {
 		return jsonPure(ix->base) || (ix->base && ix->base->sty && jsonT(ix->base->sty) && ix->base->sty->k != TK::Json && ix->base->type == ExprType::VAR && (ix->index->type == ExprType::STRING || ix->index->type == ExprType::NUMBER || ix->index->type == ExprType::VAR));
 	}
 
+// generics 6: `x is list[int]`. The VM checks the elements; here the type of the value is known, so the test is the alternative that holds it (an element type that is exactly
+// the tested one) and the rule "an empty collection fails": a member whose elements are wider than the tested type (`list[int | str]` for `list[int]`) is refused
+Em Emitter::elemTest(BinExpr *b) {
+		bool neg = b->op == TokenType::IS_NOT;
+		TypeP tt = static_cast<VarExpr *>(b->right)->isTy, st = b->left->sty;
+		if (!tt || !st) unsup("an element type test without types", b->line, b->col);
+		if (effectful(b->left)) unsup("an element type test of a value with effects", b->line, b->col);
+		Em L = ex(b->left);
+		std::string c;
+		auto member = [&](TypeP a) -> std::string { // the test for one member type: "" never, "1" always (a tuple has its length in its type), else a C++ condition on the cell `v`
+			if (a->k != tt->k || !strictTestOverlap(a, tt)) return "";
+			if (!strictTestInside(a, tt)) unsup("an element test on a " + a->str() + " (its elements are wider than " + tt->str() + ")", b->line, b->col);
+			if (tupleAlt(a)) return "1";
+			if (flatListT(a)) return "!v->empty()";
+			unsup("an element test on a " + a->str(), b->line, b->col);
+			return "";
+		};
+		if (st->k != TK::Union && (st->k != tt->k || !strictTestOverlap(st, tt)))
+			c = "((void)(" + L.c + "), false)"; // another kind of value (an instance of a generic where T is not a collection): the test is false
+		else if (L.k == K::U) {
+			TypeP ut = L.ty ? L.ty : st;
+			if (ut->k != TK::Union) unsup("an element test on this union", b->line, b->col);
+			for (TypeP a : ut->args) {
+				std::string m = member(a);
+				if (m.empty()) continue;
+				std::string alt = altCpp(a), has = "std::holds_alternative<" + alt + ">(" + L.c + ")";
+				std::string t = m == "1" ? has : "(" + has + " && [&](const auto &v) { return " + m + "; }(std::get<" + alt + ">(" + L.c + ")))";
+				c += (c.empty() ? "" : " || ") + t;
+			}
+			if (c.empty()) c = "false";
+		} else if (L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::D) {
+			std::string m = member(st);
+			c = m.empty() ? "((void)(" + L.c + "), false)" : "!(" + L.c + ").empty()";
+		} else if (L.k == K::T) {
+			std::string m = member(st);
+			c = m.empty() ? "((void)(" + L.c + "), false)" : "((void)(" + L.c + "), true)";
+		} else
+			unsup("an element type test on this type", b->line, b->col);
+		return Em{std::string(neg ? "(!(" : "(") + c + (neg ? "))" : ")"), K::B};
+	}
+
 Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 		TypeP st = t.src->sty;
 		if (!st) unsup("type test without a type", line, col);

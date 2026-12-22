@@ -83,6 +83,7 @@ struct TestInfo {
 	std::function<bool(TypeP)> pick; // does this union member pass the test
 	std::function<bool(TypeP)> keepNo; // members that can still be there when the test fails (default: those that do not pass)
 	std::string cls;						  // a class test (`x is Shape`): the class; `if o is Shape as s:` types s as Shape when o is an `object()`
+	TypeP tested = nullptr;				  // generics 6: `x is list[int]`: the whole tested type (the elements are checked at the test; an empty collection fails it)
 };
 struct NarrowRec { // a narrowing that was applied to a plain name: checked when the function is done
 	std::string name;
@@ -219,6 +220,7 @@ struct StrictTc {
 	TestInfo *asTest = nullptr;									 // set while the `as` binding of an if / while is checked
 	bool parseTest(Expr *c, TestInfo &t);
 	int decideTest(Expr *cond);					 // generics 3: 1 / 0 when a type test is decided by concrete types, -1 unknown, -2 refused (reported)
+	bool testableElems(TypeP t, std::string &why); // generics 6: an element type a test can check
 	TypeP genericTestType(const TestInfo &ti); // the type a test narrows a `T` value to (null: not supported)
 	void pruneDeadBranches(IfStmt *i);
 	TypeP narrowedBy(TypeP t, const TestInfo &ti, bool positive);

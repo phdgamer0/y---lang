@@ -110,6 +110,8 @@ struct StrictTest {
 	std::function<bool(const SType *)> pick;
 };
 bool strictTestParse(Expr *cond, StrictTest &t);
+bool strictTestInside(const SType *a, const SType *b); // generics 6: every value of type a also passes an element test for b (list[int] inside list[int | str])
+bool strictTestOverlap(const SType *a, const SType *b); // ... some value could be both
 
 // True once a union of the checked files was written with `float` before `int`: the VM then stores an int put there as a float, which a union type cannot remember (S17).
 bool strictFloatBeforeInt();

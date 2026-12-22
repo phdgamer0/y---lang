@@ -2,6 +2,9 @@
 #include "ylang/fixed.hpp"
 #include "ylang/diagnostics.hpp"
 #include <cstdlib>
+#include <mutex>
+#include <unordered_map>
+#include "ylang/type_test.hpp"
 #include <unistd.h>
 Value fileLines(FileObject *f, int l, int c); // src/stdlib/filestream.cpp
 
@@ -2799,3 +2802,78 @@ void quickenChunk(Chunk &c) {
 	}
 	c.quickOrig = std::move(orig);
 }
+
+// generics 6: `x is list[int]`. The VM keeps no element types, so the test looks at the elements (O(n), only for this form): true when the value is such a container and
+// every element fits, exactly (an int is not a float, a bigint is not an int8). An empty container passes no element type (an empty list proves nothing: the strict native
+// backend knows the type of a list by the alternative that holds it, so `[]` would be every `list[T]` there; "not a `list[T]`" is the same on every backend and keeps the narrowing sound).
+static bool exactFit(const Value &v0, const TypeSpec &s) {
+	const Value &v = (v0.type == ValueType::REFERENCE && v0.get_ptr_safe()) ? *v0.get_ptr_safe() : v0;
+	if (!s.alts.empty()) {
+		for (const auto &a : s.alts)
+			if (exactFit(v, *a)) return true;
+		return false;
+	}
+	auto all = [&](const auto &el, const TypeSpec &e) {
+		if (el.empty()) return false;
+		for (const auto &x : el)
+			if (!exactFit(x, e)) return false;
+		return true;
+	};
+	switch (s.base) {
+	case ValueType::NOTYPE: return true;
+	case ValueType::INT: return v.type == ValueType::INT || v.type == ValueType::BIGINT; // as `x is int`
+	case ValueType::BIGINT: return v.type == ValueType::BIGINT;
+	case ValueType::FLOAT: return v.type == ValueType::FLOAT;
+	case ValueType::BOOL: return v.type == ValueType::BOOL;
+	case ValueType::STRING: return v.type == ValueType::STRING;
+	case ValueType::NONE: return v.type == ValueType::NONE;
+	case ValueType::BYTES: return v.type == ValueType::BYTES;
+	case ValueType::RANGE: return v.type == ValueType::RANGE;
+	case ValueType::FIXED: return v.type == ValueType::FIXED && fwKind(v) == s.fw;
+	case ValueType::LIST: return v.type == ValueType::LIST && (s.args.empty() || all(static_cast<ListObject *>(v.ref.get())->elements, *s.args[0]));
+	case ValueType::VECTOR: return v.type == ValueType::VECTOR && (s.args.empty() || all(static_cast<VectorObject *>(v.ref.get())->elements, *s.args[0]));
+	case ValueType::SET: return v.type == ValueType::SET && (s.args.empty() || all(static_cast<SetObject *>(v.ref.get())->elements, *s.args[0]));
+	case ValueType::TUPLE: {
+		if (v.type != ValueType::TUPLE) return false;
+		const auto &el = static_cast<TupleObject *>(v.ref.get())->elements;
+		if (s.args.empty()) return true;
+		if (s.variadic) return all(el, *s.args[0]);
+		if (el.size() != s.args.size()) return false;
+		for (size_t i = 0; i < el.size(); i++)
+			if (!exactFit(el[i], *s.args[i])) return false;
+		return true;
+	}
+	case ValueType::DICT:
+		if (v.type != ValueType::DICT) return false;
+		if (s.args.size() != 2) return true;
+		if (static_cast<DictObject *>(v.ref.get())->items.empty()) return false;
+		for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items)
+			if (!exactFit(kv.first, *s.args[0]) || !exactFit(kv.second, *s.args[1])) return false;
+		return true;
+	case ValueType::INSTANCE: {
+		if (v.type != ValueType::INSTANCE) return false;
+		auto *k = static_cast<InstanceObject *>(v.ref.get())->klass;
+		const size_t cdot = s.className.rfind('.');
+		const string cname = cdot == string::npos ? s.className : s.className.substr(cdot + 1);
+		if (cname.empty() || cname == "object") return true;
+		for (auto *m : k->mro)
+			if (m->name == cname) return true;
+		return k->name == cname;
+	}
+	default: return false;
+	}
+}
+namespace ylang_tt {
+bool valueIsSpecText(const Value &v, const char *text) {
+	static std::mutex mu;
+	static std::unordered_map<std::string, std::shared_ptr<TypeSpec>> cache;
+	std::shared_ptr<TypeSpec> sp;
+	{
+		std::lock_guard<std::mutex> g(mu);
+		auto &slot = cache[text];
+		if (!slot) slot = parseTypeSpecText(text);
+		sp = slot;
+	}
+	return exactFit(v, *sp);
+}
+} // namespace ylang_tt

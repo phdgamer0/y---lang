@@ -5,6 +5,7 @@
 #include "ylang/fixed_kinds.hpp"
 #include "strict_internal.hpp"
 #include "strict_walk.hpp"
+#include "strict_generic.hpp"
 #include "ylang/type_test.hpp"
 
 static bool typeofKind(const std::string &s, std::function<bool(TypeP)> &pick) {
@@ -41,6 +42,8 @@ bool strictTestParse(Expr *c, StrictTest &t) {
 		const std::string *n = varName(b->right);
 		if (!n)
 			return false;
+		if (static_cast<VarExpr *>(b->right)->isSpec)
+			return false; // `x is list[int]` needs the type table: StrictTc::parseTest
 		t.src = b->left;
 		t.neg = b->op == TokenType::IS_NOT;
 		if (*n == "None") {
@@ -92,6 +95,47 @@ bool strictTestParse(Expr *c, StrictTest &t) {
 	return false;
 }
 
+// generics 6: how the type of a collection relates to the type an element test checks. `inside(a, b)`: every value of type a (read as a value, not written to) is also a b
+// (`list[int]` is inside `list[int | str]`; unlike assignment, a list of ints is not a list of floats: the test is exact). `overlap(a, b)`: some value could be both.
+bool strictTestInside(TypeP a, TypeP b);
+static bool inside(TypeP a, TypeP b) { return strictTestInside(a, b); }
+bool strictTestInside(TypeP a, TypeP b) {
+	if (a == b) return true;
+	if (a->k == TK::Union) {
+		for (TypeP m : a->args)
+			if (!inside(m, b)) return false;
+		return true;
+	}
+	if (b->k == TK::Union) {
+		for (TypeP m : b->args)
+			if (inside(a, m)) return true;
+		return false;
+	}
+	if (a->k == TK::Class && b->k == TK::Class) return strictAssignable(a, b);
+	if (a->k != b->k || a->args.size() != b->args.size() || a->flex != b->flex) return false;
+	if (a->k != TK::List && a->k != TK::Set && a->k != TK::Vector && a->k != TK::Dict && a->k != TK::Tuple) return false;
+	for (size_t i = 0; i < a->args.size(); i++)
+		if (!inside(a->args[i], b->args[i])) return false;
+	return true;
+}
+bool strictTestOverlap(TypeP a, TypeP b);
+static bool overlap(TypeP a, TypeP b) { return strictTestOverlap(a, b); }
+bool strictTestOverlap(TypeP a, TypeP b) {
+	if (a == b) return true;
+	if (a->k == TK::Union) {
+		for (TypeP m : a->args)
+			if (overlap(m, b)) return true;
+		return false;
+	}
+	if (b->k == TK::Union) return overlap(b, a);
+	if (a->k == TK::Class && b->k == TK::Class) return strictAssignable(a, b) || strictAssignable(b, a);
+	if (a->k != b->k || a->args.size() != b->args.size() || a->flex != b->flex) return false;
+	if (a->k != TK::List && a->k != TK::Set && a->k != TK::Vector && a->k != TK::Dict && a->k != TK::Tuple) return false;
+	for (size_t i = 0; i < a->args.size(); i++)
+		if (!overlap(a->args[i], b->args[i])) return false;
+	return true;
+}
+
 bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 	StrictTest st;
 	if (strictTestParse(c, st)) {
@@ -105,6 +149,19 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 	if (!c || c->type != ExprType::BINARY)
 		return false;
 	auto *b = static_cast<BinExpr *>(c);
+	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && b->left && static_cast<VarExpr *>(b->right)->isSpec) {
+		quiet++; // the types are reported where the test is checked (StrictTc::binary); here the type is only read
+		TypeP tt = resolveSpec(static_cast<VarExpr *>(b->right)->isSpec.get(), ValueType::NOTYPE, false, b->line, b->col, "the tested type");
+		quiet--;
+		std::string why;
+		if (tt->k == TK::Invalid || !testableElems(tt, why)) return false;
+		t.src = b->left;
+		t.neg = b->op == TokenType::IS_NOT;
+		t.tested = tt;
+		t.pick = [tt](TypeP a) { return a->k == tt->k && overlap(a, tt); }; // can pass: an empty collection never does, a non-empty one only when its elements fit
+		t.keepNo = [](TypeP) { return true; }; // a member that always has the right elements still fails when it is empty
+		return true;
+	}
 	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && b->left) {
 		const std::string &n = static_cast<VarExpr *>(b->right)->name;
 		if (findClass(n)) {
@@ -121,6 +178,18 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 
 // the type of the tested value inside the branch where the condition is true (positive) or false
 TypeP StrictTc::narrowedBy(TypeP t, const TestInfo &ti, bool positive) {
+	if (ti.tested && t->k != TK::Var && t->k != TK::Json) { // generics 6: `x is list[int]`
+		const bool holds = positive != ti.neg; // the branch where the test passed
+		TypeP tt = ti.tested;
+		auto refine = [&](TypeP a) { return inside(a, tt) ? a : inside(tt, a) ? tt : a; }; // `list[int | str]` that passed `list[int]` holds only ints
+		if (!holds) return t; // a passing member can still fail (it may be empty), nothing is excluded
+		if (t->k != TK::Union) return t->k == tt->k && overlap(t, tt) ? refine(t) : t;
+		std::vector<TypeP> keep;
+		for (TypeP a : t->args)
+			if (ti.pick(a)) keep.push_back(refine(a));
+		if (keep.empty()) return t;
+		return keep.size() == 1 ? keep[0] : tUnion(keep, t->flex);
+	}
 	if (t->k == TK::Var) { // generics 3: the true branch of a test on a T value sees the tested type, the false branch still has T
 		if (positive == ti.neg) return t;
 		TypeP tt = genericTestType(ti);
@@ -317,4 +386,19 @@ void StrictTc::finishNarrowing(FuncStmt *f) {
 				.helps.push_back("copy it instead: `as " + r.alias + "`");
 	asRefAll.clear();
 	pendingNarrow.clear();
+}
+
+// generics 6: the types a test `x is list[...]` can check: scalars, None, fixed-width kinds, bytes, ranges, classes, and collections and unions of them
+bool StrictTc::testableElems(TypeP t, std::string &why) {
+	switch (t->k) {
+	case TK::Int: case TK::Float: case TK::Bool: case TK::Str: case TK::BigInt: case TK::None: case TK::Fixed: case TK::Bytes: case TK::Range: return true;
+	case TK::Class:
+		if (strictOpaqueClass(t->name) || gen::instOf(t->name)) { why = "the class " + t->str() + " cannot be told from its other instances at run time"; return false; }
+		return findClass(t->name) != nullptr || (why = "the class " + t->str() + " is unknown", false);
+	case TK::List: case TK::Set: case TK::Vector: case TK::Dict: case TK::Tuple: case TK::Union:
+		for (TypeP a : t->args)
+			if (!testableElems(a, why)) return false;
+		return true;
+	default: why = "the type " + t->str() + " cannot be checked at run time"; return false;
+	}
 }

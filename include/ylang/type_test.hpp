@@ -14,11 +14,13 @@ inline bool isTypeName(const std::string &n) {
 			return true;
 	return false;
 }
-// tag: a type name, optionally prefixed with '!' (is not)
+bool valueIsSpecText(const Value &v, const char *spec); // generics 6: `x is list[int]`: the tag is the canonical text of the type (`list()[int()]`); true when x is such a list and every element fits (src/vm_ops.cpp)
+// tag: a type name, optionally prefixed with '!' (is not); or the text of a collection type with element types
 inline bool valueIsType(const Value &v0, const std::string &tag) {
 	bool neg = !tag.empty() && tag[0] == '!';
 	const char *t = tag.c_str() + (neg ? 1 : 0);
 	const Value &v = (v0.type == ValueType::REFERENCE && v0.get_ptr_safe()) ? *v0.get_ptr_safe() : v0;
+	if (std::strchr(t, '[')) return valueIsSpecText(v, t) != neg;
 	bool r = false;
 	switch (v.type) {
 	case ValueType::INT: r = !std::strcmp(t, "int"); break;

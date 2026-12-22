@@ -695,7 +695,17 @@ Expr *Parser::parseCompare() {
 				opToken = advance();
 				op = opToken.type;
 			}
-			Expr *right = parseShift();
+			Expr *right;
+			if ((op == TokenType::IS || op == TokenType::IS_NOT) && peek().type == TokenType::IDENTIFIER && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::LBRACKET &&
+				 (peek().value == "list" || peek().value == "dict" || peek().value == "set" || peek().value == "tuple" || peek().value == "vector")) { // generics 6: `x is list[int]`
+				Token nameTok = peek();
+				singleAlt = true;
+				auto spec = parseTypeSpec(false);
+				auto *v = new VarExpr(nameTok.value);
+				v->isSpec = spec;
+				right = setPos(v, nameTok);
+			} else
+				right = parseShift();
 			// ruling 9 (2026-12-14): `x is int()` is the type check `x is int` (every backend sees the same tree)
 			if ((op == TokenType::IS || op == TokenType::IS_NOT) && right->type == ExprType::CALL) {
 				auto *rc = static_cast<CallExpr *>(right);
@@ -1814,6 +1824,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
 }
 std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	vector<std::shared_ptr<TypeSpec>> alts;
+	const bool single = singleAlt;
+	singleAlt = false;
 	do {
 		auto a = std::make_shared<TypeSpec>();
 		while (true) {
@@ -1977,7 +1989,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 				throw SyntaxError("pair[K, V] takes a key type and a value type", nameTok.line, nameTok.col);
 		}
 		alts.push_back(a);
-	} while (match(TokenType::OR));
+	} while (!single && match(TokenType::OR));
 	if (alts.size() == 1)
 		return alts[0];
 	{ // a union has one fixed member order, the strict checker's (owner, 2026-12-19): scalars, bigint, None, then collections; the written order is not kept, so a store error lists

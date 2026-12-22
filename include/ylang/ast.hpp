@@ -43,6 +43,8 @@ struct VarExpr : Expr {
 	string name;
 	Value *cachedGlobal = nullptr;
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // `Stack[int]` / `first[int]` (generics): the VM ignores them
+	const SType *isTy = nullptr; // generics 6: the checker's type for isSpec (set when the test is checked)
+	std::shared_ptr<TypeSpec> isSpec; // generics 6: the right side of `x is list[int]` (name is `list`): the whole tested type; the test checks the elements
 	VarExpr(const string &n) : Expr(ExprType::VAR), name(n) {}
 };
 struct BinExpr : Expr {
