@@ -858,8 +858,11 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
-			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) // the VM stores the very list: both places see later changes
-				unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
+			bool cellStore = false;
+			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) { // the VM stores the very list: both places see later changes
+				if (cellField(g->name, tg->sty) && !trackedF(g->object->sty, g->name) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::METHOD_CALL || a->value->type == ExprType::CALL || a->value->type == ExprType::TERNARY || a->value->type == ExprType::BINARY)) cellStore = true; // N5 (D202): the field is an FCell: it takes the cell of a shared list
+				else unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
+			}
 			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
 				unsup("a union field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name + (a->op == TokenType::ASSIGN ? std::string() : fsfx(g->name, tg->sty));
@@ -868,7 +871,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + g->name + " = true, " + go + ")->f_" + g->name : go + "->ys_ck_" + g->name + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->f_" + g->name;
 			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
-			if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : convE(a->value, fk, sk, tg->sty)) + ";\n";
+			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
+			else if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : convE(a->value, fk, sk, tg->sty)) + ";\n";
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};

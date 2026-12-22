@@ -1186,6 +1186,11 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		return "(" + condOf(t->condition) + " ? " + handle(t->trueBranch, et) + " : " + handle(t->falseBranch, et) + ")";
 	}
 	case ExprType::GET: if (x->res && (x->res->kind == Resolved::BoundMethod || x->res->kind == Resolved::UnboundMethod || x->res->kind == Resolved::ModuleFunction)) break; // a function value: the list takes a copy
+		{
+			auto *g = static_cast<GetExpr *>(x); // N5 (D202): a field that is an FCell is shared by its cell
+			if (g->object->sty && classOfType(g->object->sty) && cellField(g->name, x->sty) && !trackedF(g->object->sty, g->name) && cppT(x->sty) == T && simpleObj(g->object))
+				return guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".cell()";
+		}
 		unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}

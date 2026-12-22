@@ -866,7 +866,7 @@ book/ch04/conv_list.ymm	strict	yes
 book/ch04/conv_special.ymm	strict	yes	
 book/ch04/conv_string.ymm	strict	yes	
 book/ch04/decl_basic.ymm	strict	yes	
-book/ch04/decl_branch.ymm	strict	no	declaration without a value at 3:4
+book/ch04/decl_branch.ymm	strict	yes	
 book/ch04/decl_dynamic.ymm	dynamic-by-purpose	no	variable changes type (typed-ness demo)
 book/ch04/decl_global.ymm	strict	yes	
 book/ch04/decl_mismatch.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Mismatch in number of variables and values)

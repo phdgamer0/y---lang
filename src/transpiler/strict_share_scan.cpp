@@ -21,12 +21,21 @@ bool isCont(TypeP t) {
 	default: return false;
 	}
 }
-// a container whose elements are containers: the VM's copy of it shares the inner ones
+// a value the VM's copy of a container shares with the original: a container or an object
+bool isInner(TypeP t) {
+	if (!t) return false;
+	if (t->k == TK::Class) return true;
+	if (t->k == TK::Union)
+		for (auto *a : t->args)
+			if (isInner(a)) return true;
+	return isCont(t);
+}
+// a container whose elements are containers or objects: the VM's copy of it shares the inner ones (the old backend copies them)
 bool nested(TypeP t) {
 	if (!t) return false;
 	switch (t->k) {
-	case TK::List: case TK::Set: case TK::Vector: return t->args.size() == 1 && isCont(t->args[0]);
-	case TK::Dict: return t->args.size() == 2 && isCont(t->args[1]);
+	case TK::List: case TK::Set: case TK::Vector: return t->args.size() == 1 && isInner(t->args[0]);
+	case TK::Dict: return t->args.size() == 2 && isInner(t->args[1]);
 	case TK::Tuple: case TK::Union:
 		for (auto *a : t->args)
 			if (nested(a)) return true;
@@ -63,7 +72,8 @@ bool strong(Expr *e) {
 	}
 	case ExprType::CALL: {
 		auto *c = static_cast<CallExpr *>(e);
-		return e->res && e->res->kind == Resolved::UserFunction && e->res->decl && gHandout.count(e->res->decl) && !c->callee;
+		if (c->callee || (e->res && e->res->kind == Resolved::FunctionValue)) return true; // a closure hands out what it captured
+		return e->res && e->res->kind == Resolved::UserFunction && e->res->decl && gHandout.count(e->res->decl);
 	}
 	case ExprType::INDEX: return strong(static_cast<IndexExpr *>(e)->base);
 	case ExprType::TERNARY: return strong(static_cast<TernaryExpr *>(e)->trueBranch) || strong(static_cast<TernaryExpr *>(e)->falseBranch);
@@ -150,7 +160,7 @@ struct Scan {
 			if (stores(m->method) && m->object && isCont(m->object->sty))
 				for (auto *a : m->args) store(a, "a list, dict or set that a field holds or a method hands out is put into a collection by a method call (the VM shares it)");
 			for (auto *a : m->args) copySite(a);
-			if (isMutator(m->method) && m->object && (m->object->type == ExprType::INDEX) && isCont(m->object->sty)) hit("elem", e);
+			if (m->object && m->object->type == ExprType::INDEX && ((isMutator(m->method) && isCont(m->object->sty)) || (m->object->sty && m->object->sty->k == TK::Class))) hit("elem", e);
 			break;
 		}
 		case ExprType::TERNARY: {
@@ -229,6 +239,8 @@ void Scan::stmt(Stmt *s) {
 		if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::GET) storeField(a->value, "a list, dict or set that a name, an element, a field or a method holds is assigned to a field (the VM shares it)");
 		if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::INDEX) store(a->value, "a list, dict or set that a field holds or a method hands out is assigned to an element (the VM shares it)");
 		if (a->target && a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->base && static_cast<IndexExpr *>(a->target)->base->type == ExprType::INDEX) hit("elem", a->target);
+		for (Expr *t = a->target; t && t->type == ExprType::GET; t = static_cast<GetExpr *>(t)->object) // `xs[i].n = v`: a field of an element
+			if (static_cast<GetExpr *>(t)->object && static_cast<GetExpr *>(t)->object->type == ExprType::INDEX) { hit("elem", a->target); break; }
 		copySite(a->value);
 		E(a->target); E(a->value);
 		break;

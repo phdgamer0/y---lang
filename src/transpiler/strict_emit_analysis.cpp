@@ -454,7 +454,10 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 		auto scanE = [&](Expr *e) {
 			if (e->type == ExprType::COMPREHENSION && e->sty && kindOf(e->sty) == K::G) mark(static_cast<CompExpr *>(e)->expression);
 			if (e->type == ExprType::LIST && e->sty && kindOf(e->sty) == K::G)
-				for (auto *el : static_cast<ListExpr *>(e)->elements) markDeep(el);
+				for (auto *el : static_cast<ListExpr *>(e)->elements) {
+					markDeep(el);
+					if (el && el->type == ExprType::GET && el->sty && isCellKind(kindOf(el->sty)) && kindOf(el->sty) != K::S) cellFieldNames.insert(static_cast<GetExpr *>(el)->name); // N5: `[o.items]` is the field's own cell
+				}
 			if (e->type == ExprType::DICT && e->sty && kindOf(e->sty) == K::D && dictCell(e->sty->args[1]) && e->sty->args[1]->k == TK::List) // 8H: a list variable that is a value of a dict literal is the dict's very list
 				for (auto &kv : static_cast<DictExpr *>(e)->items) mark(kv.second);
 			if (e->type == ExprType::CALL && e->res && e->res->decl) { // LT8B: a list variable passed to a variadic parameter of a union type is shared by the tuple
@@ -474,6 +477,13 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 			if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->op == TokenType::ASSIGN && onG(a->target)) mark(a->value);
+				// N5 (D202): `o.items = xs` / `o.items = p.items` / `o.items = p.give()`: the field holds the very list, so it is a cell (FCell) and the other holder shares it
+				if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::GET && a->target->sty && a->value && a->value->sty && isCellKind(kindOf(a->target->sty)) && kindOf(a->target->sty) != K::S && !freshListExpr(a->value)) {
+					Expr *v = a->value;
+					if (v->type == ExprType::VAR) { mark(v); cellFieldNames.insert(static_cast<GetExpr *>(a->target)->name); }
+					else if (v->type == ExprType::GET) { cellFieldNames.insert(static_cast<GetExpr *>(a->target)->name); cellFieldNames.insert(static_cast<GetExpr *>(v)->name); }
+					else if (v->type == ExprType::METHOD_CALL || v->type == ExprType::CALL) cellFieldNames.insert(static_cast<GetExpr *>(a->target)->name);
+				}
 			} else if (st->type == StmtType::MULTI_ASSIGN) {
 				auto *m = static_cast<MultiAssignStmt *>(st);
 				bool any = false;
