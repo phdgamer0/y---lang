@@ -321,6 +321,7 @@ class Batcher:
 
     def __init__(self, env, size):
         self.env, self.size, self.lock, self.pending = env, size, threading.Lock(), []
+        self.uncached = {}  # key -> result of a compile that left nothing in the cache
 
     def compile(self, key, cpp_path, text):
         if text.count(INCLUDE_LINE) + text.count(STRICT_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
@@ -335,7 +336,7 @@ class Batcher:
                     batch, self.pending = self.pending, []
         if batch:
             self.build(batch)
-        return cached(self.env, key)
+        return cached(self.env, key) or self.uncached.get(key) or (None, "compiler gave no result")
 
     def build(self, batch):
         env = self.env
@@ -344,7 +345,7 @@ class Batcher:
                 return
             for key, cpp_path, text, _ in batch:
                 if cached(env, key) is None:
-                    compile_single(env, cpp_path, text)
+                    self.uncached[key] = compile_single(env, cpp_path, text)  # a timeout or a killed compiler is not cached
         finally:
             for r in batch:
                 r[3].set()
@@ -447,6 +448,9 @@ def compile_single(env, cpp_path, text):
     bin_, errf = os.path.join(env.scratch, "cache", key + ".bin"), os.path.join(env.scratch, "cache", key + ".err")
     tmp_bin = "%s.%d.tmp" % (bin_, os.getpid())  # the scratch dir may be shared by several runs
     rc, err = run_compiler(env, cpp_path, tmp_bin, 120)
+    if rc and re.search(r"Killed|Cannot allocate|out of memory", err):  # memory was short for a moment
+        time.sleep(20)
+        rc, err = run_compiler(env, cpp_path, tmp_bin, 120)
     if rc is None:
         return None, "compiler timeout"
     r = subprocess.CompletedProcess([], rc, "", err)
