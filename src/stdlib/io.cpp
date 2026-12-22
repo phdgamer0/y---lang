@@ -264,7 +264,10 @@ void Interpreter::registerIoModules() {
 				if (!rel.empty() && *rel.begin() != "..")
 					throw IOError("cannot copy '" + args[0].asString() + "' into itself ('" + args[1].asString() + "' is inside it)", l, c);
 			}
-			fs::copy(args[0].asString(), args[1].asString(), fs::copy_options::overwrite_existing | fs::copy_options::recursive, ec);
+			{
+				const string src = args[0].asString(), dst = args[1].asString();
+				concOffload([&] { fs::copy(src, dst, fs::copy_options::overwrite_existing | fs::copy_options::recursive, ec); }, l, c); // helper thread while other tasks run
+			}
 			if (ec)
 				ioFail(ec.default_error_condition().value(), "cannot copy", args[0].asString(), l, c);
 			return Value::None();

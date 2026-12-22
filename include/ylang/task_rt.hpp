@@ -189,6 +189,7 @@ void sleep_ns(int64_t ns);                       // timer; under --deterministic
 int64_t now_ns();                                // monotonic (virtual under --deterministic)
 // Park until `fd` is ready for `events` (EPOLLIN, EPOLLOUT, ...); returns the ready events.
 uint32_t wait_fd(int fd, uint32_t events);
+uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns); // timeout_ns < 0: no limit; returns 0 when the time ran out
 bool cancelled();                                // flag of the current task
 void check_cancel();                             // throws Cancelled when flagged (not while shielded)
 void set_shield(bool on);                        // the running task: waits are not cancelled while on

@@ -2,7 +2,9 @@
 #include "ylang/task_platform.hpp"
 #ifdef YS_NATIVE_TASKS
 #include "ylang/strict_task.hpp"
+#include "ylang/conc.hpp"
 #ifndef _WIN32
+#include <poll.h>
 #include <sys/mman.h>
 #endif
 #include <algorithm>
@@ -584,6 +586,25 @@ void RwBase::acquire(bool write, int line, int col) {
 	}
 }
 
+// the library hook for a native task (src/conc.cpp, g_concNative): a library called through the VM bridge (Socket, FileStream) parks the task instead of blocking the worker
+static bool native_can_yield() { return !g_det && ys::in_task(); }
+static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
+#ifdef _WIN32
+	(void)fd; (void)forWrite; (void)timeout;
+	return -1;
+#else
+	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
+	if (poll(&p, 1, 0) != 0) return 1; // ready now (or in error: the real call reports it)
+	if (timeout == 0) return 0;
+	try {
+		return ys::wait_fd_for(fd, forWrite ? 4u : 1u, timeout < 0 ? -1 : (int64_t)(timeout * 1e9)) ? 1 : 0; // the numbers are the epoll ones: 1 in, 4 out
+	} catch (const ys::Cancelled &) {
+		raise_cancelled();
+	}
+	return 0;
+#endif
+}
+
 int run_main(const char *script, void (*body)(), const char *flags) {
 	static void (*g_body)() = nullptr;
 	static std::string g_flags;
@@ -615,6 +636,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_workers(workers < 0 ? 0 : workers);
 		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });
 		ys::set_context_hooks(&kHooks);
+		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd};
 		ys::set_quiesce_hook(on_quiesce);
 		const size_t sz = (size_t)1 << 30;
 #ifdef YS_CTX_FIBER

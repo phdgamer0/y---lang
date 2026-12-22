@@ -1,3 +1,4 @@
+#include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
@@ -2023,6 +2024,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	// ------------------ FILE METHODS ------------------
 	if (target.type == ValueType::FILE) {
 		auto *f = static_cast<FileObject *>(target.ref.get());
+		concFileWait(f, m->line, m->col);
 		if (!f->isOpen && m->method != "is_open" && m->method != "close") // closing twice is harmless
 			throw FileClosedError("Cannot perform operation on closed file",
 				m->line, m->col);
@@ -2047,30 +2049,36 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					throw TypeError("write() replace flag must be a bool", m->line, m->col);
 				replace = r.asBool();
 			}
-			if (replace)
-				f->Reset(); // replace means the old contents go, not just the first bytes
-			f->stream.clear();
-			if (f->append || replace) // APPEND handles always write at the end; replace starts from an empty file
-				f->stream.seekp(0, std::ios::end);
-			// otherwise at the current position: reads and writes share one file position
-			if (!(f->stream << msg))
-				throw PermissionError("Failed to write to file", m->line, m->col);
-			if (!f->buffered)
-				f->stream.flush();
+			concFileOp(f, [&] {
+				if (replace)
+					f->Reset(); // replace means the old contents go, not just the first bytes
+				f->stream.clear();
+				if (f->append || replace) // APPEND handles always write at the end; replace starts from an empty file
+					f->stream.seekp(0, std::ios::end);
+				// otherwise at the current position: reads and writes share one file position
+				if (!(f->stream << msg))
+					throw PermissionError("Failed to write to file", m->line, m->col);
+				if (!f->buffered)
+					f->stream.flush();
+			}, m->line, m->col, replace || msg.size() >= 16384);
 			return Value::None();
 		}
 		if (m->method == "clear") {
 			needArgs(0, 0);
-			f->Reset();
+			concFileOp(f, [&] { f->Reset(); }, m->line, m->col);
 			return Value::None();
 		}
 		if (m->method == "read") {
 			if (!m->args.empty())
 				error("read() takes no arguments", "ArgumentError");
-			f->stream.clear();
-			std::stringstream buffer;
-			buffer << f->stream.rdbuf();
-			return Value::String(buffer.str());
+			string text;
+			concFileOp(f, [&] {
+				f->stream.clear();
+				std::stringstream buffer;
+				buffer << f->stream.rdbuf();
+				text = buffer.str();
+			}, m->line, m->col, true);
+			return Value::String(text);
 		}
 		if (m->method == "read_lines") {
 			bool includeN = false;
@@ -2081,22 +2089,28 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				includeN = r.asBool();
 			} else if (m->args.size() > 1)
 				error("read_lines() takes optional boolean", "ArgumentError");
-			f->stream.clear();
+			vector<string> raw;
+			concFileOp(f, [&] {
+				f->stream.clear();
+				string line;
+				while (std::getline(f->stream, line)) {
+					if (!f->binary && !line.empty() && line.back() == '\r')
+						line.pop_back();
+					if (includeN && !f->stream.eof()) // the last line has no newline to show when the file has none
+						line += "\n";
+					raw.push_back(line);
+				}
+				f->stream.clear(); // the position stays at the end, so tell() and write() work
+			}, m->line, m->col);
 			vector<Value> lines;
-			string line;
-			while (std::getline(f->stream, line)) {
-				if (!f->binary && !line.empty() && line.back() == '\r')
-					line.pop_back();
-				if (includeN && !f->stream.eof()) // the last line has no newline to show when the file has none
-					line += "\n";
-				lines.push_back(Value::String(line));
-			}
-			f->stream.clear(); // the position stays at the end, so tell() and write() work
+			lines.reserve(raw.size());
+			for (auto &r : raw)
+				lines.push_back(Value::String(r));
 			return Value::List(lines);
 		}
 		if (m->method == "close") {
 			if (f->isOpen) {
-				f->stream.close();
+				concFileOp(f, [&] { f->stream.close(); }, m->line, m->col);
 				f->isOpen = false;
 			}
 			return Value::None();

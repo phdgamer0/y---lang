@@ -156,6 +156,7 @@ struct Task {
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
 	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
 	bool timed_out = false; // block_on_until: the timer fired before a wake
+	bool io_timed = false;  // wait_fd_for: the IOWAIT also has a timer entry (tkey) that whoever claims the task must remove
 	bool deadline_hit = false, has_dl = false; // cancel_after: the deadline fired (the cancellation is a DeadlineError) / a deadline timer is pending
 	int8_t prio = 1, base = 1;                 // 0 low, 1 normal, 2 high: the level now (after inheritance) and the task's own
 	std::pair<int64_t, uint64_t> dkey{0, 0};
@@ -579,6 +580,7 @@ void finish_wake(Task *t, State was) {
 		epoll_ctl(h->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
 #endif
 		h->io_waiters--;
+		if (t->io_timed) h->timers.erase(t->tkey);
 	}
 	make_ready(t);
 }
@@ -682,6 +684,15 @@ void fire_timers() {
 		State was;
 		if (!claim(t, was)) continue; // a wake or a cancel got it first (its winner erased the entry, or does as soon as it has the lock)
 		if (t->wq) wl_unlink(t); // block_on_until on a scheduler-lock list: the timer wins
+		if (was == IOWAIT) { // wait_fd_for ran out of time: the descriptor is no longer watched
+#ifdef YS_IO_POLL
+			W->iow.erase(std::remove(W->iow.begin(), W->iow.end(), t), W->iow.end());
+#else
+			epoll_ctl(W->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+#endif
+			W->io_waiters--;
+			t->io_events = 0;
+		}
 		t->timed_out = true;
 		make_ready(t);            // (an ObjLock list entry is removed by the task itself when it resumes)
 	}
@@ -745,6 +756,7 @@ void poll_io(int timeout_ms, bool drop = false) { // drop: see the poll(2) varia
 		if (!claim(t, was)) continue; // woken (cancelled) while the lock was off
 		t->io_events = evs[i].events;
 		W->io_waiters--;
+		if (t->io_timed) W->timers.erase(t->tkey);
 		make_ready(t);
 	}
 }
@@ -1338,9 +1350,12 @@ static bool block_ols_core(WaitList &wl, const ObjLocks &ls, bool timed, int64_t
 void block_on_ols(WaitList &wl, const ObjLocks &ls) { block_ols_core(wl, ls, false, 0); }
 bool block_on_until_ols(WaitList &wl, const ObjLocks &ls, int64_t deadline_ns) { return block_ols_core(wl, ls, true, deadline_ns); }
 
-uint32_t wait_fd(int fd, uint32_t events) {
+uint32_t wait_fd(int fd, uint32_t events) { return wait_fd_for(fd, events, -1); }
+// timeout_ns < 0: no limit. Returns the ready events, 0 when the time ran out.
+uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 	Task *t = need_task("wait_fd");
 	check_cancel();
+	t->timed_out = false;
 	Lk lk;
 #ifdef YS_IO_POLL
 	t->io_events = events;
@@ -1354,10 +1369,16 @@ uint32_t wait_fd(int fd, uint32_t events) {
 		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(errno));
 #endif
 	t->io_fd = fd;
+	if (timeout_ns >= 0) {
+		t->tkey = {now_ns() + timeout_ns, W->timer_seq++};
+		W->timers[t->tkey] = t;
+		t->io_timed = true;
+	}
 	t->state = IOWAIT;
 	W->io_waiters++;
 	park();
-	return t->io_events;
+	t->io_timed = false;
+	return t->timed_out ? 0 : t->io_events;
 }
 
 void tick_slow() {
