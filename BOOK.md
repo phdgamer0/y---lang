@@ -13322,6 +13322,58 @@ integer integer
 
 A class, a fixed-width type or `any` in a union keeps the position you wrote it in.
 
+Here are both rules in strict mode. An `int` passed to a `float | int` parameter stays an `int`, whichever way round the union is written (file `union_exact_float.ymm`; the build with `ymm -t` says `strict-native: yes` and prints the same two lines):
+
+```ymm
+#mode=strict
+define function kind(const x: float | int) -> str: {
+   return typeof(x)
+}
+
+define function main() -> None: {
+   println(kind(3), kind(3.5))
+   let const a: float | int = 4
+   let const b: int | float = 4
+   println(typeof(a), typeof(b))
+}
+```
+
+```text
+integer float
+integer integer
+```
+
+A list literal is checked against the member of its kind that it fits. `[1, 2]` against `list[int] | list[str] | int` is the `list[int]`, and `["a", "b"]` is the `list[str]`; the second function shows that an exact member wins over a converting one (file `union_exact_list.ymm`):
+
+```ymm
+#mode=strict
+define function show(const xs: list[int] | list[str] | int) -> None: {
+   println(xs)
+}
+
+define function widest(const ys: list[float] | list[int]) -> None: {
+   println(ys)
+}
+
+define function main() -> None: {
+   show([1, 2])
+   show(["a", "b"])
+   show(5)
+   widest([1, 2])
+   widest([1.5, 2])
+}
+```
+
+```text
+[1, 2]
+["a", "b"]
+5
+[1, 2]
+[1.5, 2.0]
+```
+
+`widest([1, 2])` keeps the integers because `list[int]` fits exactly; only `[1.5, 2]` goes to `list[float]`, and its `2` becomes `2.0`. The build with `ymm -t` prints the same lines, but `--strict-report` says `strict-native: no: parameter type int | list[int] | list[str]`: a native program does not take a parameter whose union holds a collection yet.
+
 ### 4.5.4 Typed collections
 
 After the name of a collection type, square brackets list the types of the elements. `list[int]` (long form `list()[int()]`) is "a list of integers":
@@ -15929,9 +15981,9 @@ ROWS rows
 ["ab", "cd"]
 ```
 
-What stays on the old backend, with a reason in `--strict-report`: a method result that is a *list or dict field* put where the VM shares it (a list element, a dict value, a `?:` branch, an `and` / `or` operand), because the field is a plain C++ member and not a cell a list could hold; a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an `@` or `$` argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be `None`; and a program that imports modules. `generic_plain_field_refused.ymm` (a method `get()` that returns `self.items`, put in a list literal) is the first kind: `--strict-report` says `strict-native: no: a field of an object (not a shared cell) returned by a method, put where the VM shares it`. The result is never copied behind your back on the VM.
+What stays on the old backend, with a reason in `--strict-report`: a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an `@` or `$` argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be `None`; and a program that imports modules. A method result that is a *list field* is not on this list any more: since D196 the field is a shared cell, and a list element, a dict value, a `?:` branch and an `and` / `or` operand are native (section 4.8.2). A *dict field* put in one of those places is refused with an error by `ymm -t`, not run on the old backend (4.8.2, "A dict field is different"). `generic_plain_field_refused.ymm` (a method `get()` that returns `self.items`, put in a list literal, then `ys[0].append(2)`) was the first kind and is native now: the VM and the build with `-t` both print `[1, 2] [[1, 2], [7]]`, and `--strict-report` says `strict-native: yes`. The result is never copied behind your back on the VM.
 
-**What is still not there.** Variance (refused with `S0058`); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an `as` binding of a list, dict or fixed-width value, which stays native-refused); a list or dict *field* returned by a method and put in a list element, dict value, `?:` branch or `and` / `or` operand, natively (the field would have to become a cell); and a module that calls its own generics as `m.g()` (inside the module the bare `g()` is the form). A method that returns a dict is refused natively too, a general native limit and not a generic one. Three details of the two backends:
+**What is still not there.** Variance (refused with `S0058`); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an `as` binding of a list, dict or fixed-width value, which stays native-refused); a *dict* field returned by a method and put in a list element, dict value, `?:` branch or `and` / `or` operand, natively (`ymm -t` stops with an error; only list fields are cells); and a module that calls its own generics as `m.g()` (inside the module the bare `g()` is the form). A method that returns a dict is refused natively too, a general native limit and not a generic one. Three details of the two backends:
 
 - A literal never fits a constrained `T`: `let acc: T = 0` is refused, because `T` is erased on the VM and `0` would stay an `int` where `T` is `float`. Start from a parameter or an element instead.
 - `b.items.append(4)` on a `Box[float]` keeps the int on the VM, as shown above.
@@ -17281,7 +17333,7 @@ through a local: Cannot change property 'n' of a const object
 
 Each file was run on the VM and built with `ymm --strict-report -t` (the report says `strict-native: yes`); the two outputs are equal. The mark belongs to the reference, not to the object: `it` and `zs` stay writable through their own names where the program declares them writable, and only the way in through the collection is const.
 
-Three shapes still run on the old backend. The strict compiler sees that it cannot keep the mark there, `--strict-report` says `strict-native: no: ...` with the reason, and the program built with `-t` is the old backend's. The first, a call whose result is a const list stored in a collection, raises the same `ConstError`:
+Two shapes still run on the old backend. The strict compiler sees that it cannot keep the mark there, `--strict-report` says `strict-native: no: ...` with the reason, and the program built with `-t` is the old backend's. The first, a call whose result is a const list stored in a collection, raises the same `ConstError`:
 
 ```ymm
 #mode=strict
@@ -17336,7 +17388,7 @@ copy of a const collection: Cannot call mutating method 'append' on const object
 
 `strict-native: no: a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 6:13`; VM and old backend print the two lines above.
 
-The third, a method that returns a list that the object holds and that is stored in a collection, is refused too (`strict-native: no: store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it) at 13:13`), but here the old backend does not agree with the VM. On the VM the stored value is the object's own list and, with a const object, the write raises:
+A third shape used to be on this list and is native now: a method that returns a list that the object holds and that is stored in a collection shares as the VM does (since Native integration N1, D196). On the VM the stored value is the object's own list and, with a const object, the write raises:
 
 ```ymm
 #mode=strict
@@ -17357,14 +17409,79 @@ define function main() -> None: {
 }
 ```
 
-The VM prints:
+The VM and the program built with `-t` print the same (`--strict-report` says `strict-native: yes`):
 
 ```text
 method result stored: Cannot call mutating method 'append' on const object
 [1] {"own" : [1]}
 ```
 
-The program built with `-t` printed `[1] {"own" : [1, 2]}` when I ran it: no error, and the append went to a copy that only the dictionary holds. The same happens without `const` (the VM prints `[1, 2] {"own" : [1, 2]}`, the built program `[1] {"own" : [1, 2]}`). Treat it as a limit of the old backend: do not rely on the list of an object being shared through a method result in a program that the strict backend refuses.
+Without `const` the list is shared in every place that the VM shares it. A list element, a dict value, a `?:` branch and the operands of `and` / `or` all work (file `native_method_list_shared.ymm`: the list is the object's own, so the appends reach `b.items`; a plain `let` copies, as on the VM):
+
+```ymm
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__(): { let self.items: list[int] = [1] }
+      define function inner() -> list[int]: { return self.items }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let b := Bag()
+   let xs: list[list[int]] = [b.inner(), [7]]
+   xs[0].append(2)
+   let d: dict[str, list[int]] = {}
+   d["own"] = b.inner()
+   d["own"].append(3)
+   let const flag := length(xs) > 1
+   let pick: list[int] = b.inner() if flag else [0]
+   pick.append(4)
+   println(b.items)
+   println(xs, d)
+}
+```
+
+```text
+[1, 2, 3]
+[[1, 2, 3], [7]] {"own" : [1, 2, 3]}
+```
+
+(The same on the VM and natively; `pick.append(4)` changed a copy, so `b.items` has no 4.) **A dict field is different.** A method that returns a dict field of the object, put where the VM shares it, is *refused* by `ymm -t`, and the build stops with an error instead of making a program whose output would differ (file `native_method_dict_refused.ymm`):
+
+```ymm
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__(): { let self.tags: dict[str, int] = {"a": 1} }
+      define function tagmap() -> dict[str, int]: { return self.tags }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let b := Bag()
+   let dd: dict[str, dict[str, int]] = {"t": b.tagmap()}
+   dd["t"]["b"] = 2
+   println(b.tags, dd)
+}
+```
+
+The VM prints `{"a" : 1, "b" : 2} {"t" : {"a" : 1, "b" : 2}}`. `ymm -t` says:
+
+```text
+error[unsupported]: `ymm -t` cannot transpile this strict program (the strict native backend refuses it: a dict value that is a list or dict handed out by a method (the VM shares the field; only list fields are cells))
+  --> native_method_dict_refused.ymm:12:40
+   |
+12 |    let dd: dict[str, dict[str, int]] = {"t": b.tagmap()}
+   |                                        ^
+   = help: run it with `ymm native_method_dict_refused.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile native_method_dict_refused.ymm (1 unsupported construct)
+```
+
+and builds no executable (exit status 1). Run the program on the VM, or put the dict where the VM does not share it (a plain `let` copies).
 
 One observable difference remains between the VM and the native program when the const value is reached at run time. A method that writes to `self`, called through a const reference, raises at the call in a native program: the text and the position are those of the first write in the method, and the native program raises before the method starts. A line that the method prints before that write is not printed natively. The VM runs the method until the write:
 
@@ -63210,7 +63327,7 @@ error[E0075 SocketError]: Socket.Socket.connect_tcp: cannot connect to 127.0.0.1
 Program crashed: error code 111, process exit status 1
 ```
 
-Two limits of the waiting described in 14.12.2: the waiting calls yield only in the VM, because a native build (`ymm -t`) reaches a library through the VM bridge, where no tasks exist, so there a socket call blocks the worker that makes it; and `Socket.select` polls in steps of 2 milliseconds while it yields. On Windows the calls block.
+Two details of the waiting described in 14.12.2: the waiting calls park the task in the VM and, since Concurrency 1.5, in a native build as well (the call gives back the bridge lock while it waits, section 17.15.3); and `Socket.select` polls in steps of 2 milliseconds while it yields. On Windows the calls block.
 
 Libraries that `ymm` loads at run time are described in section 13.5 and, for strict mode, in `docs/libraries.md`.
 
@@ -78115,7 +78232,7 @@ file size 16000000
 - **No other task, no parking.** With no other task alive, outside a task, under `--deterministic` and on Windows the call just runs and blocks, with the same result.
 - **`Direction.APPEND` is `O_APPEND`.** Two tasks that append to one file through two handles never overwrite each other (section 14.9.4).
 
-How many workers a native program that uses `FileStream` gets is a separate question, answered in section 17.15.3.
+How many workers a native program that uses `FileStream` gets is a separate question, answered in section 17.15.3 (all of them).
 
 ## 17.13 Putting it together: a worker pool
 
@@ -78443,18 +78560,18 @@ define function main() -> None: {
 }
 ```
 
-Built once, and timed with 1, 2 and 4 workers (seconds, approximate: two runs each, which agreed within 0.02 s, on a machine with 12 hardware threads that carried a background load of 7 processes, at the build of Concurrency 1.5; the numbers change from run to run):
+Built once, and timed with 1, 2 and 4 workers (seconds, approximate: two runs each, which agreed within 0.1 s, on a machine with 12 hardware threads that carried a background load of 9 to 11 processes, at the build of Native integration N2; the numbers change from run to run, and an earlier run on a quieter machine took 3.14, 1.59 and 1.07 s):
 
 ```text
 $ ymm -t -o work native_work.ymm
 Successfully built native executable: work
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work > /dev/null; done
-workers 1: 3.14 s
-workers 2: 1.59 s
-workers 4: 1.07 s
+workers 1: 3.98 s
+workers 2: 2.02 s
+workers 4: 1.11 s
 ```
 
-Two workers take half the time of one and four workers a third: the eight tasks spread over the workers (the machine was busy with other work, so four workers fall short of a quarter). This is the effect of the placement rules above. An idle worker steals the tasks that have not started, and the spawning worker leaves the batch alone for up to 2 seconds (`YS_LOCAL_US`), so no worker starts the whole batch and pins it. Older builds (the default was 200 ms) behaved differently: the first worker started the rest of a batch of long CPU-bound tasks itself after 200 ms, and with 2 and 4 workers the same program took 2.74 s and 2.11 s against 3.14 s with one worker.
+Two workers take half the time of one and four workers a third to a quarter: the eight tasks spread over the workers (the machine was busy with other work, so four workers fall short of a quarter). This is the effect of the placement rules above. An idle worker steals the tasks that have not started, and the spawning worker leaves the batch alone for up to 2 seconds (`YS_LOCAL_US`), so no worker starts the whole batch and pins it. Older builds (the default was 200 ms) behaved differently: the first worker started the rest of a batch of long CPU-bound tasks itself after 200 ms, and with 2 and 4 workers the same program took 2.74 s and 2.11 s against 3.14 s with one worker.
 
 **Do I need `--task-budget`?** Leave it at the default. A task in a long loop is switched away after `--task-budget` loop turns (10000 by default) when another task is ready, and **that preemption turn is also what lets the pool start** (section 17.15.9). A build with a budget so large that the tasks are never interrupted used to start the pool only when the first task ended, and was slower than the default. Since Concurrency 1.5 a huge budget is capped at 100,000 loop turns (about 0.2 milliseconds of work) while the pool is still off, so the turn comes and the pool starts. The same program built with `--task-budget=2000000000`:
 
@@ -78462,29 +78579,98 @@ Two workers take half the time of one and four workers a third: the eight tasks 
 $ ymm -t --task-budget=2000000000 -o work2 native_work.ymm
 Successfully built native executable: work2
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./work2 > /dev/null; done
-workers 1: 3.13 s
-workers 2: 2.11 s
-workers 4: 1.06 s
+workers 1: 3.95 s
+workers 2: 2.03 s
+workers 4: 1.02 s
 ```
 
-(Approximate; two runs each, same machine and load as above.) On four workers the huge budget now matches the default build (1.06 s against 1.07 s); in the Concurrency 1.4.1 build it took 1.14 s against 0.94 s. On two workers it is still slower than the default (2.11 s against 1.59 s, repeated, and this book has not traced why). So the advice stays: do not build long CPU-bound tasks with a huge budget. The advice "build them with a huge budget" belonged to the placement rules before Fixes 15 and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project's own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.
+(Approximate; two runs each, same machine and load as above: 3.95 / 3.97, 2.03 / 2.00 and 1.02 / 1.10 s, against 3.98 / 3.99, 2.02 / 2.00 and 1.11 / 1.02 s for the default build.) The huge budget now matches the default build on two and on four workers. The slowdown on two workers that earlier builds showed (2.11 s against 1.59 s) is gone; the project's notes trace it to the same cause as the serial `Task.map` of section 17.15.6 (a loop that never offered the scheduler a turn at which the pool could start), which the fix of D197 removed; this book did not trace it itself. In the Concurrency 1.4.1 build the huge budget took 1.14 s against 0.94 s on four workers. The advice stays anyway: there is no reason to build long CPU-bound tasks with a huge budget, and the default is never slower. The advice "build them with a huge budget" belonged to the placement rules before Fixes 15 and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project's own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.
 
 ### 17.15.3 Programs that stay on one worker
 
-The compiler marks a program **mt-unsafe** when its generated code reaches parts of the runtime that are not made for several threads, and such a program runs on one worker whatever `--workers` says, with the same output. There is no warning. The parts are: dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, variables that hold big integers (`bigint`), classes with a `__destruct__` or with reference cycles, `input()` and `exit()`. The list is expected to shrink as more of the runtime is checked. A program that calls C (`extern`, section 14.13) is not on it any more, but it is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8).
+Almost every native strict program keeps all its workers. The compiler marks a program **mt-unsafe**, and it then runs on one worker whatever `--workers` says (with the same output, and no warning), only when it calls `exit()`: `exit` has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. Everything that used to be on the list (dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, `bigint` variables, classes with a `__destruct__` or with reference cycles, `input()`, library objects) is allowed since Native integration N2 (D197). A program that calls C (`extern`, section 14.13) is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8).
 
-**A library object keeps the program on one worker.** A program that uses a library object (a `FileStream`, a `Socket`, a class from a library of the library directory) stays on **one worker** as well, `FileStream` being the one on the list above. Native code reaches such an object through a bridge into the interpreter of the VM, and that bridge is not safe for two workers; a lock around it would not be enough, because the interpreter keeps state between calls and a library can call back into y-- code. Lifting this limit needs an audit of the bridge and is not done. It is a limit on parallelism, not on waiting: since Concurrency 1.5 a native task that makes a library call that waits (a file operation, section 17.12.1, or a `Socket` call) is parked like a VM task, so the other tasks of the one worker go on meanwhile. A native task cannot hold a library object itself (a task holds `int`, `float`, `bool`, `str` and lists of them), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. `YS_WORKERS_NOTE=1` makes the program say that it stays on one worker:
+**The standard library, big integers and library objects keep all the workers.** A native program reaches the standard library (`Json`, `Math`, `Hash`, `Os`, ...), a library of the library directory (a `Socket`, a `FileStream`) and every value that only the VM knows how to hold through a **bridge** into the interpreter of the VM. The bridge is guarded by **one lock**. A task that calls into the VM takes the lock for the length of the call, so two library calls never run at the same instant, and a CPU-bound task never waits for one. The lock is given back in two places: while a call **waits** (a socket call that parks the task, a file operation, section 17.12.1), so a task that is blocked in `Socket.accept()` holds nothing and the other tasks run on every worker; and while the call **runs a callback** into y-- code (a lambda that a library function or a `sort` comparator calls), so the callback may use the bridge itself. Big integers (`bigint`) are private values of the worker that made them and take no lock at all. The consequence is simple: **the work that a program does in its own code runs in parallel, and the work that it does inside library calls does not.** A program that spends most of its time inside library calls gains nothing from more workers, and it is not made slower by them either.
+
+Here eight tasks run a CPU-bound loop and call `Json.stringify` once at the end (file `native_bridge_workers.ymm`). Before D197 this program was mt-unsafe and took the time of one worker whatever the number of workers was:
+
+```ymm
+#mode=strict
+import Json
+
+define function crunch(const seed: int, const rounds: int) -> int: {
+   let acc: int = seed
+   for const i in range(0, rounds) do: {
+      acc = (acc * 31 + i) % 1000003
+   }
+   let const text: str = Json.stringify([acc, seed])
+   return acc + length(text)
+}
+
+define function main() -> None: {
+   let parts: list[Task[int]] = []
+   for const s in range(1, 9) do: {
+      parts.append(spawn crunch(s, 30000000))
+   }
+   let total := 0
+   for const t in parts do: { total += t.join() }
+   println(total)
+}
+```
+
+```text
+$ ymm -t -o bw native_bridge_workers.ymm
+$ for w in 1 2 4; do YS_WORKERS_NOTE=1 /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./bw; done
+4321060
+workers 1: 0.97 s
+4321060
+workers 2: 0.50 s
+4321060
+workers 4: 0.27 s
+```
+
+(Approximate: three runs each, which agreed within 0.02 s except one run on four workers (0.38 s, a busy moment), on a machine with a load of 12 to 20 from other builds. The VM prints the same `4321060`, after 18 seconds.) `YS_WORKERS_NOTE=1` prints nothing: the program uses all the workers it is given. The same program with `exit(0)` after the `println` (file `native_exit_workers.ymm`) is the one case that still stays on one worker:
+
+```text
+$ ymm -t -o ex native_exit_workers.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./ex
+ys: this program uses runtime parts that are not thread safe: running on one worker
+4321060
+```
+
+It took 0.96 s with 1 worker and with 4. The pool of a program that calls C stays at one worker too. This is the same program with a C call (`labs` from the C library, file `native_ffi_pool.ymm`) in `crunch`:
+
+```text
+$ ymm -t -o fp native_ffi_pool.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./fp
+ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)
+4321016
+```
+
+(0.98 s with one worker, 0.96 s with four.) If most of the time goes into the library, the workers cannot help. Eight tasks that each call `Json.stringify` on a list of 2000 numbers 400 times (file `native_bridge_bound.ymm`):
+
+```text
+$ ymm -t -o bb native_bridge_bound.ymm
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./bb; done
+31455600
+workers 1: 0.35 s
+31455600
+workers 2: 0.31 s
+31455600
+workers 4: 0.33 s
+```
+
+(Approximate; two runs each: 0.35 / 0.38, 0.31 / 0.34, 0.33 / 0.34 s.) The time is the same for every number of workers: the calls take the lock one after the other. A library call that waits is different: while a task is parked in one (`Socket.accept()`, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (a task holds `int`, `float`, `bool`, `str` and lists of them), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. Library authors must rebuild their libraries for ABI version 3 (`docs/library-abi.md`). The VM's cycle collector is off while a native program runs on several workers, so cyclic VM garbage of such a program is not collected until it ends. The file write that parks, built natively (section 17.12.1), now prints no note either:
 
 ```text
 $ ymm -t -o nfio native_file_io.ymm
 $ YMM_WORKERS=4 YS_WORKERS_NOTE=1 ./nfio
-ys: this program uses runtime parts that are not thread safe: running on one worker
 written 16000000 bytes
 ticks during the write: true
 ticks in all 100
 ```
 
-A plain `int` is no longer on that list. The slow path that moves an overflowing `int` result to a big integer is used only for the short time of one operation, and it takes a lock of its own, so `int` arithmetic (`*`, `%`, `+`) does not pin a program to one worker any more. (Before Fixes 15 a loop with `d * d <= k` and `k % d` on plain `int`s made the program mt-unsafe, and `int64` was the way out.) Eight tasks that count primes with plain `int` arithmetic (file `native_int_tasks.ymm`):
+A plain `int` was never a reason either, since Fixes 15. The slow path that moves an overflowing `int` result to a big integer is used only for the short time of one operation, and it takes a lock of its own, so `int` arithmetic (`*`, `%`, `+`) does not pin a program to one worker any more. (Before Fixes 15 a loop with `d * d <= k` and `k % d` on plain `int`s made the program mt-unsafe, and `int64` was the way out.) Eight tasks that count primes with plain `int` arithmetic (file `native_int_tasks.ymm`):
 
 ```ymm
 #mode=strict
@@ -78517,12 +78703,12 @@ define function main() -> None: {
 $ ymm -t -o ip native_int_tasks.ymm
 $ for w in 1 4; do YS_WORKERS_NOTE=1 /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./ip; done
 230209
-workers 1: 2.71 s
+workers 1: 3.89 s
 230209
-workers 4: 0.98 s
+workers 4: 1.30 s
 ```
 
-There is no note and the run scales. A variable that can hold a big integer, declared `bigint` (or a union with it), still makes the program mt-unsafe (file `native_bigint_tasks.ymm`: a task keeps a factorial in `let f: bigint`):
+There is no note and the run scales (approximate: two runs each, which agreed within 0.1 s, on a machine with a load of about 12; the numbers of the book of Fixes 15 were 2.71 s and 0.98 s on a quieter one). A variable that holds a big integer, declared `bigint` (or a union with it), was on the old list, and it is not any more (file `native_bigint_tasks.ymm`: a task keeps a factorial in `let f: bigint`):
 
 ```ymm
 #mode=strict
@@ -78542,11 +78728,10 @@ define function main() -> None: {
 ```text
 $ ymm -t -o bt native_bigint_tasks.ymm
 $ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./bt
-ys: this program uses runtime parts that are not thread safe: running on one worker
 396754 943844
 ```
 
-`YS_WORKERS_NOTE=1` makes a program say so when more workers were asked for than it can use. This one keeps a dictionary:
+`YS_WORKERS_NOTE=1` makes a program say so when more workers were asked for than it can use. A dictionary does not make it say so any more (file `native_onecore.ymm`):
 
 ```ymm
 #mode=strict
@@ -78566,8 +78751,8 @@ define function main() -> None: {
 ```
 
 ```text
-$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./onecore
-ys: this program uses runtime parts that are not thread safe: running on one worker
+$ ymm -t -o oc native_onecore.ymm
+$ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./oc
 3 3
 ```
 
@@ -78662,6 +78847,23 @@ workers 4: 0.11 s
 
 More workers make it slower, and that is the rule for a program whose whole work is one hot lock: the work is serial, and the lock moves from one core to another (about 130 nanoseconds per lock operation, against 12 on one worker). The per-object locks made it much better than before (before 1.4 the same kind of program ran at 0.02 times the speed of one worker on 12 workers, now at about 0.1 times) but they cannot make it parallel.
 
+**Many readers of one `RwLock` get slower too.** `RwLock` lets readers run side by side, but in a native build every `read()` still goes through one lock of that `RwLock`, which records the reader (the deadlock search of section 17.9.4 reads that record), so twelve tasks that read one hot `RwLock` in a loop contend for it, as the tasks of the mutex above do (file `native_rwlock_hot.ymm`: 12 tasks, 400,000 `read()` each, on one `RwLock[int]`):
+
+```text
+$ ymm -t -o rwh native_rwlock_hot.ymm
+$ for w in 1 2 4 12; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./rwh; done
+7
+workers 1: 0.16 s
+7
+workers 2: 0.49 s
+7
+workers 4: 0.87 s
+7
+workers 12: 1.20 s
+```
+
+(Approximate: four runs each on a machine with a load of 9 to 20: one worker 0.15 to 0.16 s, two workers 0.22 to 0.54 s, four 0.60 to 0.87 s, twelve 1.01 to 1.20 s.) The program is 7 to 8 times slower on 12 workers than on one. The project measured the same (0.08 s on one worker, 1.10 s on 12) and has not built a faster read path yet. So many tasks that do nothing but read one `RwLock` in a tight loop gain nothing from more workers (this book measured no other shape).
+
 **From the documentation.** These rows are the table of Concurrency 1.4; section 17.15.9 has the table of 1.4.1, in which the lazy pool changed several rows. They are copied from `docs/concurrency-workers.md` ("Measured in 1.4": `tests/native_rt/bench.sh`, the build before 1.4 against the build of this section, best of 3 runs, wall seconds, 12 hardware threads on a shared machine, so the speedups are lower bounds). They were not repeated for this book, except for the three the book ran itself (above and in section 17.15.6).
 
 | program | 1 worker (new) | 2 | 4 | 12 | 12 / 1 (new) | 12 / 1 (before 1.4) |
@@ -78709,26 +78911,26 @@ define function main() -> None: {
 }
 ```
 
-The program applies a loop of three million steps to each of 48 numbers. It was built with `ymm -t -o pm native_par_map.ymm`, and timed with 1, 2 and 4 workers (seconds, approximate, three runs each at the build of Concurrency 1.5; the 12-worker speedup of the project's own benchmark is in section 17.15.5):
+The program applies a loop of three million steps to each of 48 numbers. It was built with `ymm -t -o pm native_par_map.ymm`, and timed with 1, 2 and 4 workers (seconds, approximate, three runs each at the build of Native integration N2 on a machine with a load of 8 to 14; the 12-worker speedup of the project's own benchmark is in section 17.15.5):
 
 ```text
-$ for w in 1 2 4 12; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pm > /dev/null; done
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pm > /dev/null; done
 workers 1: 1.01 s
-workers 2: 1.01 s
-workers 4: 0.52 s
+workers 2: 0.55 s
+workers 4: 0.32 s
 ```
 
-The output is the same for every number of workers (`719751 610276` and `24920627`, as in the VM). Two workers still give no gain in this run: the program is cut into two chunks, one per worker. Two plain tasks spread since Concurrency 1.5 (section 17.15.9), but this case did not follow, and this book has not traced why. Starting the pool at once (`YS_STEAL_US=0 YS_STEAL_MIN_US=0`) gave 0.76 s on two workers; three workers took 0.69 s, four halve the time (0.52 s). The same program with lambdas that capture a scalar variable (`let k := 1` in `main`, and `define lambda function<<k>>(x: int) -> int: { return heavy(x) + k }`, the file `native_par_capture.ymm`) gives `719752 610277` and `24920675` for every number of workers, and it is cut into chunks as well (with the same two-worker caveat; the times below are three runs each):
+The three runs gave 1.01 to 1.03 s, 0.53 to 0.62 s and 0.32 to 0.39 s. The output is the same for every number of workers (`719751 610276` and `24920627`, as in the VM). Two workers now halve the time. Before D197 they did not (1.01 s on one and on two workers, 0.52 s on four): a chunk is a loop `for i in lo..hi: f(items[i])`, and when `f` is a leaf function with a counted loop nothing in the chunk offered the scheduler a turn, so the pool never started and the second chunk was never taken. The chunk loops of `Task.each`, `Task.map` and `Task.fold` now offer such a turn after every element (at most one real scheduler call per millisecond). The same program with lambdas that capture a scalar variable (`let k := 1` in `main`, and `define lambda function<<k>>(x: int) -> int: { return heavy(x) + k }`, the file `native_par_capture.ymm`) gives `719752 610277` and `24920675` for every number of workers, and it is cut into chunks as well (three runs each):
 
 ```text
 $ ymm -t -o pc native_par_capture.ymm
 $ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./pc > /dev/null; done
-workers 1: 1.00 s
-workers 2: 1.00 s
-workers 4: 0.52 s
+workers 1: 1.02 s
+workers 2: 0.60 s
+workers 4: 0.31 s
 ```
 
-In the build of Concurrency 1.3 the same program took as long with 12 workers as with one, because a capture kept the plain loop; the project's benchmark `par_capture` runs 4.2 times faster on 12 workers now. Capturing a list (or anything with `@`) would still run the plain loop.
+(The runs gave 1.01 to 1.02 s, 0.56 to 0.65 s and 0.31 to 0.50 s: this one is noisier than the other.) In the build of Concurrency 1.3 the same program took as long with 12 workers as with one, because a capture kept the plain loop; the project's benchmark `par_capture` runs 4.2 times faster on 12 workers now. Capturing a list (or anything with `@`) would still run the plain loop.
 
 **The fold rule.** A parallel `fold` cuts the list into chunks and folds **every chunk from `init`**; then it joins the partial results with `combine`, in the order of the list. That equals the sequential fold when `combine(init, init) === init`, and the runtime checks exactly that, once, before it splits: a sum that starts at 0, a product that starts at 1, `""` for joining text, `max` of non-negative numbers all pass. Two cases are never split and run the plain loop in one task, with the same result and no speedup:
 
@@ -78931,7 +79133,7 @@ $ YMM_WORKERS=1 ./nts
 10
 ```
 
-A thread is a thread even with `--workers=1` (the pool has one worker, and the thread is another thread of the process). Only `--deterministic` and a program that is **mt-unsafe** (section 17.15.3) keep `Thread.start` a task, so that the output stays reproducible.
+A thread is a thread even with `--workers=1` (the pool has one worker, and the thread is another thread of the process). Only `--deterministic` and a program that is **mt-unsafe** (since D197 that is a program that calls `exit()`, section 17.15.3) keep `Thread.start` a task, so that the output stays reproducible.
 
 **A program that calls C.** An `extern` block (section 14.13) does not make the program mt-unsafe any more. It gets the other treatment: its pool stays at one worker, because a C library is not known to be thread safe and the pool would call it from several threads, and its threads are real. What such a program can do in parallel is therefore what you start with `Thread.start`: a thread that blocks in a library call does not stop the rest. `YS_WORKERS_NOTE=1` says so when more workers were asked for. Two threads that sleep in C (`usleep`, file `native_thread_os.ymm`): the one that sleeps 0.1 s must finish before the one that sleeps 0.4 s, and the program takes 0.4 s, not 0.5 s:
 
@@ -79154,7 +79356,7 @@ Exercise 17-12. Put a dictionary of prices in an `RwLock`. Start five readers th
 
 Exercise 17-13. Write a task that loops, sleeping 0.1 seconds per turn and counting turns. Give it `cancel_after(0.55)`, catch `DeadlineError` in the task, and print the count and `t.timed_out()` from `main`. Run it again with `--deterministic=0` and compare the time the program takes.
 
-Exercise 17-14. Build `examples/ch17/native_work.ymm` with `ymm -t`, and time it with `YMM_WORKERS=1`, `2` and `4`. Then build it with `--task-budget=2000000000` and time it again. Explain the difference with section 17.15.2.
+Exercise 17-14. Build `examples/ch17/native_work.ymm` with `ymm -t`, and time it with `YMM_WORKERS=1`, `2` and `4`. Then build it with `--task-budget=2000000000` and time it again. Is there a difference now? What did older builds do, and why (section 17.15.2)?
 
 Exercise 17-15. Take the worker pool of section 17.13 and make it a strict file. Build it natively, and run it with `YMM_WORKERS=1` and `YMM_WORKERS=4`. Which of its output lines can change order, and which cannot?
 

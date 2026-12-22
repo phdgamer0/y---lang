@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'res' is never changed
+  --> n3_file_values.Y:39:8
+   |
+39 |    let res: file | bool = FileStream.safe_open(dir + "/nope.txt", false)
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const res = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const res`
+39 ~    let const res: file | bool = FileStream.safe_open(dir + "/nope.txt", false)
+
+warning[W0044 never-changed]: 'res2' is never changed
+  --> n3_file_values.Y:41:8
+   |
+41 |    let res2: file | int = FileStream.safe_open(dir + "/nope.txt", 7)
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const res2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const res2`
+41 ~    let const res2: file | int = FileStream.safe_open(dir + "/nope.txt", 7)
+
+warning: n3_file_values.Y (2 warnings)
+["one", "two"] 2
+true true 2
+one
+one
+None true
+true
+false true false
+7
+6 scoped
+0 
+Cannot perform operation on closed file
+instance file was not opened for reading: n3_fv_scratch/l.txt
+Program finished successfully in X seconds with code 0
+rc=0

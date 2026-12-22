@@ -1,0 +1,32 @@
+#mode=strict
+import FileStream
+import Os
+
+define function buffered(const p: str) -> None: {
+   let const f := FileStream.open(p, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE, FileStream.Direction.READ_WRITE, FileStream.Mode.BUFFERED)
+   f.write("buffered text")
+   println("inside", Os.FileSize(p))
+}
+
+define function main() -> None: {
+   let const d := "n3_fs_scope"
+   Os.MkDir(d)
+   let const p := d + "/b.txt"
+   buffered(p)
+   println("after function", Os.FileSize(p))
+   if true: {
+      let const g := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.TRUNCATE, FileStream.Mode.BUFFERED)
+      g.write("block")
+      println("in block", Os.FileSize(p))
+   }
+   println("after block", Os.FileSize(p))
+   let h := FileStream.open(p, FileStream.Direction.READ_WRITE, FileStream.Mode.BUFFERED)
+   h.write("zz")
+   println("held", Os.FileSize(p), h.is_open())
+   h = FileStream.open(p)
+   println("replaced", Os.FileSize(p), h.read())
+   let const files: list[file] = [FileStream.open(p, FileStream.Direction.READ_WRITE, FileStream.Mode.BUFFERED)]
+   files[0].write("QQQQQQQQ")
+   println(Os.FileSize(p))
+   Os.RmDir(d, true)
+}

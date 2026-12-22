@@ -1,0 +1,17 @@
+warning[W0009 constant-condition]: this if condition is always true
+  --> n3_file_scope.Y:17:7
+   |
+17 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning: n3_file_scope.Y (1 warning)
+inside 0
+after function 13
+in block 0
+after block 5
+held 5 true
+replaced 5 zzock
+5
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1058,9 +1058,10 @@ static void checkFlow(Chunk *c, int initDepth) {
 			if (u16(i + 3))
 				extra.push_back({(long long)i + 1 + u16(i + 3), d});
 			break;
-		default: // MULTI_SET, AND, OR, IN, INCREMENT, ..., ASSERT: the VM raises InternalError, nothing runs after them
-			falls = false;
+		case OpCode::OP_BREAK: case OpCode::OP_CONTINUE: case OpCode::OP_SKIP: // early-exit marks (programs that spawn): no stack effect, execution goes on
 			break;
+		default: // MULTI_SET, AND, OR, IN, INCREMENT, ..., ASSERT: the compiler never emits them. A new instruction must get a case above: one missing here once let code run past its end
+			bad(i, "instruction " + opToMnemonic(op) + " is not used in compiled files");
 		}
 		if (op == OpCode::OP_JUMP_IF_NOT_LT)
 			extra.push_back({next + u16(i + 3), d});

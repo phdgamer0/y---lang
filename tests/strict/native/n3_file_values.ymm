@@ -1,0 +1,50 @@
+#mode=strict
+import FileStream
+import Os
+
+define class Log: {
+   #public:
+      define function __construct__(const p: str) -> object: {
+         let self.f: file = FileStream.open(p, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE, FileStream.Direction.READ_WRITE)
+         let self.n: int = 0
+      }
+      define function add(const s: str) -> None: { self.f.write(s + "\n") self.n += 1 }
+      define function lines() -> list[str]: { self.f.rewind() return self.f.read_lines() }
+   #protected:
+   #private:
+}
+
+define function scoped(p: str) -> None: {
+   let const g := FileStream.open(p, FileStream.Direction.READ_WRITE)
+   g.write("scoped\n")
+}
+
+define function opener(p: str) -> file | None: { return FileStream.safe_open(p) }
+
+define function main() -> None: {
+   let const dir := "n3_fv_scratch"
+   Os.MkDir(dir)
+   let lg := Log(dir + "/l.txt")
+   lg.add("one")
+   lg.add("two")
+   println(lg.lines(), lg.n)
+   let const files: list[file] = [FileStream.open(dir + "/l.txt"), lg.f]
+   println(files[0].is_open(), files[1].is_open(), length(files))
+   for const f in files do: { f.rewind() println(f.read_line()) }
+   scoped(dir + "/l.txt")
+   let const got: file | None = opener(dir + "/nope.txt")
+   println(got, got is None)
+   let const ok: file | None = opener(dir + "/l.txt")
+   if ok is None: { println("none") } else: { println(ok.is_open()) }
+   let res: file | bool = FileStream.safe_open(dir + "/nope.txt", false)
+   println(res, res is bool, res is not bool)
+   let res2: file | int = FileStream.safe_open(dir + "/nope.txt", 7)
+   println(res2)
+   let src := FileStream.open(dir + "/l.txt")
+   for const line in src do: { println(length(line), line) }
+   src.close()
+   try: { for const line in src do: { println(line) } } catch FileClosedError as e do: { println(e.message) }
+   let wr := FileStream.open(dir + "/l.txt", FileStream.Direction.WRITE)
+   try: { for const line in wr do: { println(line) } } catch Error as e do: { println(typeof(e), e.message) }
+   Os.RmDir(dir, true)
+}

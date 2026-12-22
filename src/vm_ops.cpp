@@ -709,7 +709,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			const auto &params = function->params;
 			const size_t base = stack.size() - argCount;
 			// a method read off its class (`let h = T.get`) and called as h(t): no `obj` was passed (see below)
-			bool fast = !function->isCached && function->captured.empty() && (size_t)argCount == params.size() && (!function->owner || argCount < 2 || stack[base + 1].type == ValueType::CLASS);
+			bool fast = !function->isCached && function->captureSlots == 0 && (size_t)argCount == params.size() && (!function->owner || argCount < 2 || stack[base + 1].type == ValueType::CLASS);
 			for (size_t i = 0; fast && i < params.size(); i++) {
 				const ParamSpec &p = params[i];
 				const Value &a = stack[base + i];
@@ -999,6 +999,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		for (const auto &v : finalArgs)
 			stack.push_back(v);
+		if (function->captured.size() != (size_t)function->captureSlots) // a damaged .ymc: the body was verified with that many captured locals on the stack
+			throw InternalError("function '" + function->name + "' needs " + std::to_string(function->captureSlots) + " captured values and has " + std::to_string(function->captured.size()), line, col);
 		for (const auto &v : function->captured)
 			stack.push_back(v);
 		if (anyModuleLoaded)

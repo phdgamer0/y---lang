@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4c1b8687.js";
+            window.path_to_searchindex_js = "searchindex-e593f659.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -188,7 +188,7 @@
 <p>Exercise 17-11. Spawn three tasks at the levels <code>low</code>, <code>normal</code> and <code>high</code> that each append their name to a <code>Mutex[list[str]]</code>, and print the list. Then let the <code>low</code> task hold the mutex for a while (<code>sleep</code>) before the <code>high</code> task asks for it, and explain from section 17.2.4 why the <code>high</code> task still does not wait longer than the <code>low</code> task needs.</p>
 <p>Exercise 17-12. Put a dictionary of prices in an <code>RwLock</code>. Start five readers that each look up one price and one writer that changes a price. Which of them wait for which? Then try <code>write()</code> inside a task that holds a <code>read()</code> guard and read the error.</p>
 <p>Exercise 17-13. Write a task that loops, sleeping 0.1 seconds per turn and counting turns. Give it <code>cancel_after(0.55)</code>, catch <code>DeadlineError</code> in the task, and print the count and <code>t.timed_out()</code> from <code>main</code>. Run it again with <code>--deterministic=0</code> and compare the time the program takes.</p>
-<p>Exercise 17-14. Build <code>examples/ch17/native_work.ymm</code> with <code>ymm -t</code>, and time it with <code>YMM_WORKERS=1</code>, <code>2</code> and <code>4</code>. Then build it with <code>--task-budget=2000000000</code> and time it again. Explain the difference with section 17.15.2.</p>
+<p>Exercise 17-14. Build <code>examples/ch17/native_work.ymm</code> with <code>ymm -t</code>, and time it with <code>YMM_WORKERS=1</code>, <code>2</code> and <code>4</code>. Then build it with <code>--task-budget=2000000000</code> and time it again. Is there a difference now? What did older builds do, and why (section 17.15.2)?</p>
 <p>Exercise 17-15. Take the worker pool of section 17.13 and make it a strict file. Build it natively, and run it with <code>YMM_WORKERS=1</code> and <code>YMM_WORKERS=4</code>. Which of its output lines can change order, and which cannot?</p>
 <p>Exercise 17-16. Start a <code>spawn detached</code> task that prints a line every 10 milliseconds forever, and let <code>main</code> sleep for 55 milliseconds and end. How many lines are printed, and what does the task print when it is cancelled? Then make it fail with an error. Where does the error appear?</p>
 <p>Exercise 17-17. Build <code>examples/ch17/native_par_map.ymm</code> and time it with <code>YMM_WORKERS=1</code> and <code>4</code>. Then change one lambda to capture a variable and time it again. Then change the <code>init</code> of <code>Task.fold</code> in <code>native_fold_init.ymm</code> to <code>0</code> and compare the result with 1 and 4 workers. Does the fold run in chunks now? Change the accumulator of <code>native_fold_float.ymm</code> to <code>int</code> and explain what changes in how it runs.</p>

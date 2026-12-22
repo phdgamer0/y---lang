@@ -188,6 +188,11 @@ bool Emitter::elemRefSafe(const std::string &alias) {
 
 	// the value of e converted for a store into a variable of kind `want`
 std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP wty) {
+		if (want == K::RG && wty && (libValT(wty) || fileUnionT(wty))) { // N3: a file / Path / Permission place (or a union of those with None / scalars) holds the VM's value
+			if (e.k == K::RG) return e.c;
+			if (e.k == K::NL) return "((void)(" + e.c + "), ys::V::none())";
+			if (e.k == K::I || e.k == K::F || e.k == K::B || e.k == K::S) return vOf(e, line, col);
+		}
 		if (want == K::P) { // `T | None`: None, an optional of the same type, or a T
 			if (!wty || !optInner(wty)) unsup("optional store without its type", line, col);
 			if (e.k == K::NL) return cppT(wty) + "()";
@@ -407,6 +412,18 @@ Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 			c = yes(st) ? "true" : "false";
 		} else if (L.k == K::N && st && st->k == TK::None && !L.c.empty()) { // a field of type None: read it (it may raise), then the answer is static
 			c = "((void)(" + L.c + "), " + (yes(st) ? "true" : "false") + ")";
+		} else if (L.k == K::RG && fileUnionT(st)) { // N3: `file | None`, `file | bool`...: the VM's value, tested by ys::V::tag (0 None, 1 int, 3 float, 4 bool, 5 str, -1 the file)
+			std::string orr;
+			int nlib = 0, plib = 0;
+			for (TypeP a : st->args) if (libValT(a)) { nlib++; if (yes(a)) plib++; }
+			if (nlib > 1 && plib > 0) unsup("a type test between library objects of different types", line, col); // ys::V::tag cannot tell a file from a Path
+			for (TypeP a : st->args) {
+				if (!yes(a)) continue;
+				int code = a->k == TK::None ? 0 : a->k == TK::Int ? 1 : a->k == TK::Float ? 3 : a->k == TK::Bool ? 4 : a->k == TK::Str ? 5 : -1;
+				orr += (orr.empty() ? "" : " || ") + std::string("ys::V::tag(") + L.c + ") == " + std::to_string(code);
+				if (code == 1) orr += " || ys::V::tag(" + L.c + ") == 2";
+			}
+			c = orr.empty() ? "false" : orr;
 		} else if (L.k == K::RG && st->k == TK::Json) { // json: one kind test per member the test lets through (ys::json_kind: 0 None, 1 bool, 2 int, 3 bigint, 4 float, 5 str, 6 list, 7 dict)
 			std::string orr;
 			int code = 0;

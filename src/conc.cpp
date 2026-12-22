@@ -2354,8 +2354,13 @@ void registerConcurrency(Env &env) {
 	env.set("__thread_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true, -1, true); }), false); // `Thread.start<<caps>>: {...}`
 	env.set("__spawn_detached", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false, -1, false, true); }), false);
 	env.set("__spawn_block_detached", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true, -1, false, true); }), false);
-	env.set("__spawn_at", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, false, (int)a[0].iVal); }), false);
-	env.set("__spawn_block_at", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, true, (int)a[0].iVal); }), false);
+	static const auto prioOf = [](const std::vector<Value> &a, int l, int c) { // the compiler passes 0, 1 or 2; source code that names the helper or a damaged .ymc can pass anything, and the number indexes the run queues
+		if (a.empty() || a[0].type != ValueType::INT || a[0].iVal < 0 || a[0].iVal > 2)
+			throw ValueError("a task priority is 0 (low), 1 (normal) or 2 (high)", l, c);
+		return (int)a[0].iVal;
+	};
+	env.set("__spawn_at", Value::Native([](const std::vector<Value> &a, int l, int c) { int p = prioOf(a, l, c); return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, false, p); }), false);
+	env.set("__spawn_block_at", Value::Native([](const std::vector<Value> &a, int l, int c) { int p = prioOf(a, l, c); return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, true, p); }), false);
 	env.set("yield", Value::Native([](const std::vector<Value> &a, int l, int c) -> Value {
 		needN(a, 0, 0, "yield", l, c);
 		ensureInit();
