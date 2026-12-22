@@ -4,5 +4,11 @@ got abc 0 0
 true
 still open
 true
+ready
+true trapped true
+ready
+true true true
+ready
+true true
 Program finished successfully in X seconds with code 0
 rc=0

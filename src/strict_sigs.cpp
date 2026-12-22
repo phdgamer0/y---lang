@@ -1349,7 +1349,7 @@ serial.close() -> None
 @Process.close_stdin(int) -> None
 @Process.read(int, int, bool?) -> str
 @Process.stream_open(int, int) -> bool
-@Process.free(int) -> None
+@Process.free(int, float?) -> None
 @Hash.sha256(str) -> str
 @Hash.sha1(str) -> str
 @Hash.md5(str) -> str

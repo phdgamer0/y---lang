@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -886,6 +887,7 @@ void Interpreter::registerStdlib2Modules() {
 			return Value::Bool(which == 1 ? (ch.fout >= 0 || !ch.outBuf.empty()) : (ch.ferr >= 0 || !ch.errBuf.empty()));
 		}, "handle:i, stream:i");
 		define("free", [](const vector<Value> &a, int, int) {
+			const double grace = a.size() > 1 ? a[1].asFloat() : 0.5; // seconds between SIGTERM and SIGKILL (0: kill at once)
 			std::lock_guard<std::mutex> g(childLock);
 			auto it = children.find(a[0].asInt());
 			if (it != children.end()) {
@@ -894,17 +896,24 @@ void Interpreter::registerStdlib2Modules() {
 				for (HANDLE *h : {&ch.hIn, &ch.hOut, &ch.hErr})
 					if (*h) { CloseHandle(*h); *h = nullptr; }
 				ch.fin = ch.fout = ch.ferr = -1;
-				if (!reapChild(ch, false)) { TerminateProcess(ch.hProc, 1); reapChild(ch, true); } // D188: a child that still runs is killed and reaped
+				// D192: a child that still runs gets `grace` seconds (Windows has no TERM: the pipes are closed, so a child that reads stdin ends), then it is terminated and reaped
+				for (auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(grace); !reapChild(ch, false) && std::chrono::steady_clock::now() < until;) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+				if (!reapChild(ch, false)) { TerminateProcess(ch.hProc, 1); reapChild(ch, true); }
 				CloseHandle(ch.hProc);
 #else
 				for (int *fd : {&ch.fin, &ch.fout, &ch.ferr})
 					if (*fd >= 0) { close(*fd); *fd = -1; }
-				if (!reapChild(ch, false)) { ::kill((pid_t)ch.pid, SIGKILL); reapChild(ch, true); } // D188: a child that still runs is killed and reaped (no orphan)
+				// D188/D192: a child that still runs gets SIGTERM and `grace` seconds to end, then SIGKILL; it is always reaped (no orphan, close always returns)
+				if (!reapChild(ch, false) && grace > 0) {
+					::kill((pid_t)ch.pid, SIGTERM);
+					for (auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(grace); !reapChild(ch, false) && std::chrono::steady_clock::now() < until;) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+				}
+				if (!reapChild(ch, false)) { ::kill((pid_t)ch.pid, SIGKILL); reapChild(ch, true); }
 #endif
 				children.erase(it);
 			}
 			return Value::None();
-		}, "handle:i");
+		}, "handle:i, ?grace:n");
 	});
 	mod("Hash", [](const Def &define) {
 		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(a[0].asString())); }, "data:s");
