@@ -47,7 +47,7 @@ define class Dog: inherits Animal: {
 }
 
 define function area(s: Animal) -> int: {
-   if s is Dog as d: { return length(d.name) }                  ~ narrowing: is T / is T as n
+   if s is Dog as d: { return length(d.name) }                  ~ narrowing: is T / is T as n; also `x is list[int]` (elements checked; an empty list fails)
    return 0
 }
 define function add(const a: int, b: int = 1) -> int: { return a + b }   ~ const param: read-only; default value
@@ -57,6 +57,11 @@ define function find(d: dict[str, int], k: str) -> int | None: {
    return None
 }
 define function first[T](const xs: list[T]) -> T: { return xs[0] }     ~ generic: first([4, 5]) or first[int]([4])
+define function size_sum[T: has size() -> int](const xs: list[T]) -> int: {          ~ method constraint: any type with `size() -> int`
+   let n: int = 0
+   for const x in xs do: { n += x.size() }
+   return n
+}
 define function total[T: int | float](const xs: list[T], const z: T) -> T: {
    let acc: T = z
    for const x in xs do: { acc = acc + x }
