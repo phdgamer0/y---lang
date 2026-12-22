@@ -1,0 +1,11 @@
+#mode=strict
+define function work(const k: int) -> int: {
+   let s : int = 0
+   for i in range(k * 150000000, (k + 1) * 150000000) do: { s = s + (i * i) % 7 }
+   return s
+}
+define function main() -> None: {
+   let a := spawn work(0)
+   let b := spawn work(1)
+   println(a.join() + b.join())
+}

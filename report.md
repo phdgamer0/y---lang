@@ -2628,6 +2628,21 @@ Tests: `tests/const_hole` (VM: the repro, plain `=`, returned const, `+=`, list 
 Tests: `tests/strictify/run.sh` (4 new checks, 4 `.expected` files now carry `const`).
 Corpus (tests/strictify/corpus.py, all rows): 2564 rows, 2498 pass of 2562 = 97.5% (the doc rate; the pre-change tool was not re-run, its documented rate is the same).
 
+### Bench (best of 3 wall seconds, `YMM_WORKERS` 1 / 2 / 4 / 12; base 4a36753c built in `/tmp/b_c15base`, the machine shared with other builds)
+| program | base 1 / 2 / 4 / 12 | new 1 / 2 / 4 / 12 |
+|---|---|---|
+| mutex_contention | .0047 / .0047 / .0047 / .0047 | .0043 / .0043 / .0042 / .0044 |
+| mutex_heavy | .021 / .067 / .070 / .063 | .020 / .068 / .073 / .069 |
+| no_spawn | .060 / .060 / .059 / .058 | .060 / .059 / .058 / .059 |
+| par_capture | .50 / .51 / .26 / .12 | .49 / .50 / .26 / .12 |
+| par_each_map | .75 / .81 / .41 / .21 | .75 / .72 / .39 / .19 |
+| par_map | 1.04 / .54 / .31 / .24 | .99 / .52 / .28 / .19 |
+| pipeline | .162 / .161 / .161 / .160 | .154 / .153 / .148 / .152 |
+| spawn_only | .246 / .248 / .249 / .252 | .238 / .233 / .234 / .245 (re-run after item 6: .255 / .261 / .259 / .259) |
+| thread_children (new) | 1.07 / 1.06 / 1.07 / 1.07 | .52 / .37 / .24 / .19 |
+| two_tasks (new, item 6) | .458 / .458 / .457 / .458 | .449 / .236 / .248 / .262 |
+VM `tests/bench` (17 programs, base against new, user seconds): every row within 3 % except `builtin_methods` (1.34 vs 1.48 in the first run, 1.43 vs 1.40 and 1.43 vs 1.42 in two repeats: noise).
+
 ### Decided, owner to review
 1. Native / strict is a static check, flow-insensitive across blocks: `holdsConst` is set by an assignment from a const source anywhere, but cleared only by an assignment in the same block as the declaration. A program that is correct on the VM because it rebinds to a fresh object in a branch before writing, is refused (S0026). A write textually before the const assignment inside a loop is not seen.
 2. Native sources recognised: const names, variables that hold one, `xs[i]` / `o.f` of a const value, and a call whose callee is a single user function containing `return p` of a `const` parameter p. A method returning const state, or a return through a local, is not tracked (VM still catches those at run time).
@@ -2844,6 +2859,8 @@ Branch `conc/v15` from 4a36753c (the lead's feature-transpiler HEAD with D192; p
 | 3 | nested `extern` in native | **done**: the block resolves where it runs (`Emitter::ffiBind`), pointers are written atomically, `ys::ffi_rt::opened` / `check_thread` record and check the thread (identity is per task: `Info::thr_id`, so the numbering and the message equal the VM's); an extern function may be passed as a value natively. Test `tests/ffi/strict_thread_affinity` (VM and native, `ThreadAffinityError` text identical) |
 | 4 | per-object `RwLock`, join off the global lock | **not built**: design in `docs/longtail.md` ("Concurrency 1.5"); nothing measures a gain and the deadlock search reads the holders under the scheduler lock |
 | 5 | children of a `Thread.start` thread | **done**: unpinned (pinned only when the program calls C, `ys::set_pin_children`); `bench/thread_children`: 0.575 s on 1 worker, 0.228 s on 12 (2.5x; before: pinned, 1.0x). Identity for ThreadAffinityError follows the task, not the OS thread |
+
+| 6 | (coordinator, after D192) two CPU-bound native tasks did not spread | **done**: the pool now starts before the next pick (`flip_now`), and a huge `--task-budget` is capped to 100,000 while the pool is off. `bench/two_tasks` 0.449 s (1 worker) to 0.236 s (2) / 0.248 (4) / 0.262 (12), before 0.458 for every count; `spawn_only` 0.255 s at 1 and 12 workers (1.0x); budget 2e9: 0.435 / 0.231 / 0.234 s for 1 / 2 / 3 workers. Test native_rt `mt_two_long`; native_rt plain / portable / tsan / asan pass, stress plain 2 rounds clean |
 
 Other changes: `FileStream` with `Direction.APPEND` opens with `std::ios::app` (O_APPEND): TSan-free and correct for two handles appending from two tasks (a seek + write was racy once the write runs on a helper thread: the first run of the test lost 22 MB). TSan found two real hand-off bugs in the helper (the helper wrote to the pipe after the caller closed it; a condition variable destroyed while notified) - fixed. `tests/native_rt/test_strict_tk.cpp` stubs the two new externs. `wait_fd_for` test `native_rt fd_timeout`.
 

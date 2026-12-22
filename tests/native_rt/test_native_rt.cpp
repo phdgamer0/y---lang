@@ -667,6 +667,22 @@ static void t_mt_lazy_flip() { // 1.4.1: the pool starts while tasks are parked 
 	CHECK(started_mt >= 1);
 }
 
+static void t_mt_two_long() { // 1.5: two CPU-bound tasks that never block: the pool starts at a preemption turn (before the second task is picked), so they use two workers
+	ys::set_workers(2);
+	std::atomic<unsigned> seen{0};
+	ys::run([&] {
+		auto spin = [&] {
+			double t0 = secs();
+			while (secs() - t0 < 0.15) { ys::task_tick(); seen |= 1u << ys::current_worker(); }
+		};
+		auto a = ys::spawn(spin);
+		auto b = ys::spawn(spin);
+		a.join();
+		b.join();
+	});
+	CHECK(seen == 3u);
+}
+
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {
@@ -677,7 +693,7 @@ int main(int argc, char **argv) {
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
 		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_thread", t_mt_thread}, {"mt_timers", t_mt_timers},
-		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many}, {"mt_lazy_tiny", t_mt_lazy_tiny}, {"mt_lazy_flip", t_mt_lazy_flip},
+		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many}, {"mt_lazy_tiny", t_mt_lazy_tiny}, {"mt_lazy_flip", t_mt_lazy_flip}, {"mt_two_long", t_mt_two_long},
 	};
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s NAME | list\n", argv[0]);

@@ -261,6 +261,7 @@ struct Shared {
 	// an unstarted task could be old enough to steal (steal age), and kick_idle() starts them earlier when it finds such a task at a preemption turn.
 	bool pool_pending = false, wd_armed = false, wd_stop = false;
 	int64_t first_start = 0;  // lazy: when the first task other than the root started (coarse clock)
+	bool flip_now = false;    // lazy: a preemption turn found an unstarted task a steal age old: the loop starts the pool BEFORE it picks, so that task is still unstarted (stealable) when the pool exists
 	bool flip_wanted = false; // lazy: a task that ended was long enough (svc_ns): the loop starts the pool when more than one task waits
 	bool lazy = false; // pool_pending and the scheduler lock still off: worker 0 alone runs everything until kick_idle() finds a task worth another worker; only then g_mt turns on (flip_to_mt)
 	std::vector<std::thread> pool_thr;
@@ -1115,6 +1116,7 @@ void loop() {
 		} else if ((++w->iter & 31) == 0 && (!tm_empty() || w->io_waiters)) {
 			poll_now();
 		}
+		if (G.lazy && G.flip_now) { G.flip_now = false; start_pool_threads(); } // two long tasks: the second one is still unstarted here (picking first would run it on this worker)
 		if (!t) t = pick();
 		t->state = RUNNING;
 		t->yielded = false;
@@ -1135,7 +1137,7 @@ void loop() {
 		if (!t->limit) SwitchToFiber(t->ctx.fib); // a fresh fiber only learns its stack bounds by running: fiber_entry measures them and switches straight back
 #endif
 		g_stack_limit = t->limit;
-		g_budget = G.budget;
+		g_budget = (G.lazy && G.budget > 100000 ? 100000 : G.budget);
 		if (g_hooks) g_hooks->enter(t->user);
 		do_switch(w->ctx, t->ctx);
 		g_vdepth = 0;
@@ -1383,14 +1385,14 @@ uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 }
 
 void tick_slow() {
-	g_budget = G.budget;
+	g_budget = (G.lazy && G.budget > 100000 ? 100000 : G.budget);
 	Task *t = W->cur;
 	if (!t) return;
 	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
 	{
 		Lk lk;
 		if (g_mt) kick_idle();
-		else if (G.lazy && !G.flip_wanted && lazy_wants_pool()) G.flip_wanted = true; // the loop starts the pool at the yield below
+		else if (G.lazy && !G.flip_now && lazy_wants_pool()) G.flip_now = G.flip_wanted = true; // the loop starts the pool at the yield below
 		if (runq_empty() && tm_empty() && W->io_waiters == 0) return; // alone on this worker: nothing else could run here
 	}
 	yield();
@@ -1507,7 +1509,7 @@ void worker_thread(Sched *w) {
 void start_pool_threads() { // the scheduler lock is held; workers [1, nworkers) are the pool
 	G.pool_pending = false;
 	if (G.lazy) { // worker 0, between two tasks: no task is running, so nothing can be inside a scope that took no lock except the parked ones (park() fixes those when they resume)
-		G.lazy = G.flip_wanted = false;
+		G.lazy = G.flip_wanted = G.flip_now = false;
 		g_mt = true;
 		lock_mu();
 		const int64_t b = coarse_now() - steal_age_ns(); // the tasks that wait unstarted are old enough to be taken at once: the tasks that ended showed that they are worth it
@@ -1602,7 +1604,7 @@ void run(std::function<void()> root) {
 		const bool eager = G.threads_cfg && !G.det;
 		if (eager) g_mt = true; // Thread.start threads need the locks even when the pool is one worker
 		G.pool_pending = n > 1; // the threads start when a task could be old enough to be stolen (watchdog_main, kick_idle)
-		G.flip_wanted = false;
+		G.flip_wanted = G.flip_now = false;
 		G.first_start = 0;
 			G.lazy = n > 1 && !eager; // no Thread.start: not even the locks until then
 		G.wd_armed = G.wd_stop = false;
