@@ -27,7 +27,7 @@ for f in *.ymm; do
 done
 [ $fail = 0 ] || exit 1
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) echo "SKIP native builds on Windows: scripts/transpile_check.py builds with g++ (gch, nm), not cl.exe; the strict-native report above ran, the msvc-native CI job compiles emitted C++ with cl"; rm -f "$log"; exit 0 ;; esac
-python3 "$here/../../../scripts/transpile_check.py" --ymm "$ymm" $flag "$here" > "$log" 2>&1
+python3 "$here/../../../scripts/transpile_check.py" --ymm "$ymm" $flag --json "$log.json" "$here" > "$log" 2>&1
 status=$?
 if grep -q "No space left on device" "$log"; then # not a test failure: the scratch disk (the temp dir, a RAM disk here) filled up while the programs ran
 	echo "INFRASTRUCTURE ERROR: scratch disk full: ${YMM_CHECK_RUN:-${TMPDIR:-/tmp}} (free space, or set YMM_CHECK_RUN / YMM_CHECK_TMP / TMPDIR to a bigger disk, and run again)"
@@ -36,5 +36,8 @@ if grep -q "No space left on device" "$log"; then # not a test failure: the scra
 fi
 grep -E "^NOT PASSING" "$log" | head -20
 [ $status = 0 ] && echo "native backend tests: all programs pass" || tail -15 "$log"
-rm -f "$log"
+if [ $status != 0 ] && [ -f "$log.json" ]; then # name the programs and the first differing line (a CI log has nothing else to go on)
+	python3 -c 'import json,sys; [print("  %s: %s %s" % (r.get("path", "?"), r.get("reason", ""), r.get("detail", ""))) for r in json.load(open(sys.argv[1]))["programs"] if r.get("class") != "pass"]' "$log.json"
+fi
+rm -f "$log" "$log.json"
 exit $status

@@ -2987,3 +2987,21 @@ None added (E last E0076, S last S0072, W last W0049).
 | native perf (instructions:u of the same generated C++ compiled against the old and the new `strict_rt.hpp`, `-O3`) | after `cvt<T>` gating of `op` (programs without a const store pay no handle mask): object programs 1.000 (`object_tree` 71.9M -> 71.9M, `linked_list` 118.9M -> 118.9M, `method_calls` 54.6M, `state_machine` 15.0M, `list_build_sum` 32.1M all equal); cell programs (`Cp` is masked in every program: the library shares the type): `matrix_nested` 69.0M -> 72.4M (+5.1%), `list_tuples` 105.3M -> 109.5M (+4.0%), `particles` +3.8%, `dict_lists` +1.8%, `string_list` +1.4%, `cells_objects` (new, `tests/bench_native`) 46.4M -> 47.0M (+1.3%). Cycles are less (a few percent on the cells kernel, machine load 60, wall time not usable) |
 
 Perf decision: the const bit of a list or dict cell (`ys::Cp`) costs one mask per cell access in every native program, about 1 to 5% instructions on programs that are all cell traffic. Not gated: `Cp<std::vector<..>>` types are instantiated by the shared library too, so a program-only variant would break the ABI. Object handles are gated per class (`ys::cvt<C_X>`, emitted when the program stores or returns a const value). If the owner wants the cell cost gone, the alternative is a const flag per list in a side bitmap (loses `let t := outer[0]` const views).
+
+
+Round 3 (Windows native tasks job, which had never run; msys2 fibers backend):
+| Step | Cause | Fix |
+|---|---|---|
+| native_rt tests: every test "FAILED, exit 127" | `Task` was allocated with aligned `operator new` (align 64) but freed with plain `operator delete`: on Windows that `free()`s an `_aligned_malloc` block (heap corruption 0xc0000374, found with a gdb step) | `src/task_rt.cpp` `reap`: `::operator delete(t, std::align_val_t(64))` |
+| native_rt `pingpong` | test summed in `long` (32 bit on Windows) | `long long` |
+| native_rt run.sh | `list` output carried CR; exe needs `.exe`; no `timeout` use on msys2 | `tr -d "\r"`, `.exe` suffix, no timeout there (job has its own limit); failures print the exit code |
+| concurrency conformance `task_recursion` | a fresh fiber learns its stack limit only by running, so the first context-hook `enter` saw a null limit and the software recursion check was off (the real guard page hit gave an uncatchable crash instead of a catchable RecursionError) | fiber_entry measures the limit and switches straight back before the first real switch-in (`loop()` primes it) |
+| process_child.ymm | `let a, b, c := ...` is a SyntaxError in strict mode | `=` |
+| Process.start("cmd") error 193 | `ProcessWhich` searched each PATH dir for extensions in order, `""` first: MSYS2's extension-less `/usr/bin/cmd` script came before `System32\cmd.exe` | one PATH pass per extension, `""` last for a bare name (`src/stdlib/stdlib2.cpp`); error message now names the resolved path |
+
+Round 4 (macOS, first full run since the compile fix): only failure `tests/strict/native/stdlib_process_child` (`pwd` of cwd `/tmp` prints `/private/tmp` on macOS): now uses cwd `/`.
+
+Decided, owner to review:
+- Windows skips (with reasons in the scripts): `std_streams` (shell syntax `echo a; echo b 1>&2; exit 3` through cmd.exe) on MSVC and msys2; three strict native tests on any Windows (`task_map_parallel`, `thread_os_ffi_overlap`: native tasks are Linux/macOS only; `native_methods_all_types`: only cl.exe lacks `__int128` range proofs, msys2 could run it, the skip is broader than needed).
+- `windows-tasks.yml` now also triggers on pushes to `feature-transpiler`, keeps a gdb diagnostic step (`if: failure()`) and a `which -a cmd sort` line.
+- `stdlib2_regex` uses `Os.Exists(".")` instead of `/tmp`.
