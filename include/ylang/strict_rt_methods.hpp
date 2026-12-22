@@ -40,10 +40,16 @@ i64 s_index(const std::string &s, const std::string &sub, int line, int col);
 i64 s_count(const std::string &s, const std::string &sub, i64 start, i64 end, int nargs, int line, int col);
 
 // ---- pieces
-SL s_split(const std::string &s, const std::string &d); // split(d): an empty d gives the characters
-SL s_split_ws(const std::string &s); // split(): words
-SL s_lines(const std::string &s);
-SL s_chars(const std::string &s, int nargs, i64 b, i64 e);
+// the library builds plain strings; the cells (ys::Cp) are made here, in the program's own translation unit (the library and a sanitizer build may allocate cells differently)
+std::vector<std::string> s_split_raw(const std::string &s, const std::string &d); // split(d): an empty d gives the characters
+std::vector<std::string> s_split_ws_raw(const std::string &s); // split(): words
+std::vector<std::string> s_lines_raw(const std::string &s);
+std::vector<std::string> s_chars_raw(const std::string &s, int nargs, i64 b, i64 e);
+inline SL to_sl(std::vector<std::string> &&v) { SL r; r.reserve(v.size()); for (auto &x : v) r.push_back(ys::mkc<std::string>(std::move(x))); return r; }
+inline SL s_split(const std::string &s, const std::string &d) { return to_sl(s_split_raw(s, d)); }
+inline SL s_split_ws(const std::string &s) { return to_sl(s_split_ws_raw(s)); }
+inline SL s_lines(const std::string &s) { return to_sl(s_lines_raw(s)); }
+inline SL s_chars(const std::string &s, int nargs, i64 b, i64 e) { return to_sl(s_chars_raw(s, nargs, b, e)); }
 std::tuple<std::string, std::string, std::string> s_partition(const std::string &s, const std::string &sep, bool last, int line, int col);
 std::string s_join(const SL &v, const std::string &sep);
 std::string s_join_ints(const std::vector<i64> &v, const std::string &sep);

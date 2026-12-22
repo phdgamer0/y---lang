@@ -74,57 +74,51 @@ i64 s_count(const std::string &s, const std::string &sub, i64 start, i64 end, in
 }
 
 // ---- pieces
-static SL mkl(std::vector<std::string> &&v) {
-	SL r;
-	r.reserve(v.size());
-	for (auto &x : v) r.push_back(ys::mkc<std::string>(std::move(x)));
-	return r;
-}
-SL s_split(const std::string &s, const std::string &d) {
-	SL r;
+std::vector<std::string> s_split_raw(const std::string &s, const std::string &d) {
+	std::vector<std::string> r;
 	if (d.empty()) { // the characters
 		r.reserve(s.size());
-		for (char c : s) r.push_back(ys::mkc<std::string>(std::string(1, c)));
+		for (char c : s) r.push_back(std::string(1, c));
 		return r;
 	}
 	size_t pos = 0, found;
 	r.reserve(s.size() / d.size() / 2 + 1);
 	while ((found = s.find(d, pos)) != std::string::npos) {
-		r.push_back(ys::mkc<std::string>(s.substr(pos, found - pos)));
+		r.push_back(s.substr(pos, found - pos));
 		pos = found + d.size();
 	}
-	r.push_back(ys::mkc<std::string>(s.substr(pos)));
+	r.push_back(s.substr(pos));
 	return r;
 }
-SL s_split_ws(const std::string &s) { // `in >> w` on an istringstream: runs of isspace characters separate the words
-	SL r;
+std::vector<std::string> s_split_ws_raw(const std::string &s) { // `in >> w` on an istringstream: runs of isspace characters separate the words
+	std::vector<std::string> r;
 	size_t i = 0, n = s.size();
 	while (i < n) {
 		while (i < n && std::isspace((unsigned char)s[i])) i++;
 		size_t b = i;
 		while (i < n && !std::isspace((unsigned char)s[i])) i++;
-		if (i > b) r.push_back(ys::mkc<std::string>(s.substr(b, i - b)));
+		if (i > b) r.push_back(s.substr(b, i - b));
 	}
 	return r;
 }
-SL s_lines(const std::string &s) { // splitLines
-	SL r;
+std::vector<std::string> s_lines_raw(const std::string &s) { // splitLines
+	std::vector<std::string> r;
 	size_t at = 0;
 	while (at < s.size()) {
 		size_t p = s.find('\n', at);
 		std::string l = s.substr(at, p == std::string::npos ? std::string::npos : p - at);
 		if (!l.empty() && l.back() == '\r') l.pop_back();
-		r.push_back(ys::mkc<std::string>(std::move(l)));
+		r.push_back(std::move(l));
 		if (p == std::string::npos) break;
 		at = p + 1;
 	}
 	return r;
 }
-SL s_chars(const std::string &s, int nargs, i64 b, i64 e) {
+std::vector<std::string> s_chars_raw(const std::string &s, int nargs, i64 b, i64 e) {
 	int start = 0, end = INT_MAX;
 	if (nargs >= 1) start = (int)b;
 	if (nargs >= 2) end = (int)e;
-	return mkl(::chars(s, start, end));
+	return ::chars(s, start, end);
 }
 std::tuple<std::string, std::string, std::string> s_partition(const std::string &s, const std::string &sep, bool last, int line, int col) {
 	if (sep.empty()) vm_raise(s, last ? "rpartition" : "partition", {V::of(sep)}, line, col);
