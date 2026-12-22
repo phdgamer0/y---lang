@@ -1,0 +1,24 @@
+#mode=strict
+~ N1 (D196): a list field that a method hands out in a shared position is a cell (ys::FCell); this is the hot loop over such a field
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[int] = [1, 2, 3, 4] }
+      define function inner() -> list[int]: { return self.items }
+      define function bump(const i: int) -> None: { self.items[i % 4] = self.items[i % 4] + 1 }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let bags: list[Bag] = []
+   for const i in 0..1000 do: { bags.append(Bag()) }
+   let shared: list[list[int]] = [bags[0].inner()]
+   let total := 0
+   for const r in 0..200000 do: {
+      for const i in 0..1000 do: {
+         bags[i].bump(r)
+         total += bags[i].items[r % 4] + length(bags[i].items)
+      }
+   }
+   println(total, shared[0][0])
+}
