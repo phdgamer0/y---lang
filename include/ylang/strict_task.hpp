@@ -24,7 +24,7 @@ namespace ys {
 namespace tk {
 
 struct Unit {}; // the value of a task that returns None
-template <class T> inline T opt_or_null(std::optional<T> o) { return o ? std::move(*o) : T(); } // `ch.try_recv()` of objects: `T | None` is the null handle
+template <class T> inline T try_recv_or_raise(std::optional<T> o, int line, int col) { if (!o) ys::raise("EmptyContainerError", "channel is empty", line, col); return std::move(*o); }
 
 // ---- non-template core (src/strict_task_rt.cpp) -------------------------------------------------------------------
 [[noreturn]] void raise_cancelled();

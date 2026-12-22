@@ -906,7 +906,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 				}
 				Em ce = ex(src);
 				if (xfCap) { // the closure was made with the by-value capture (a hooked object runs `__copy__` there), then the spawner copies what the task gets
-					if (taskBody && hookedT(vi->ty)) ce.c = "ys::hk_held(" + ce.c + ")";
+					if (frozenCaps.count(w.first)) {}
+					else if (taskBody && hookedT(vi->ty)) ce.c = "ys::hk_held(" + ce.c + ")";
 					else if (hookMentions(vi->ty)) unsup("native task capture of '" + w.first + "' (a collection that holds objects with __copy__)", l->line, l->col);
 					if (frozenCaps.count(w.first)) ce.c = "ys::xfer_frozen(" + ce.c + ", " + loc(l) + ")";
 					else ce.c = "ys::xfer_cap(" + ce.c + ")";

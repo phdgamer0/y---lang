@@ -145,10 +145,12 @@ bool Emitter::xferTypeOk(TypeP t, int depth) {
 		for (auto &n : cs) if (!xferClassOk(n)) return false;
 		return true;
 	}
+	case K::M: return true; // a matrix of numbers: ys::SA<ys::SA<..>>, a plain copy
 	case K::P: return optInner(t) != nullptr && !bigT(optInner(t));
 	case K::SE: return !t->args.empty() && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) && !bigT(t->args[0]);
 	case K::G: case K::TO: case K::T: case K::D:
 		if (t->args.empty()) return false;
+		if (isOrdered(t) && (xferNeeded(t->args[0]) || xferNeeded(t->args[1]))) return false; // ys::OM of scalars only
 		for (TypeP a : t->args) if (!xferTypeOk(a, depth + 1)) return false;
 		return true;
 	default: return false;
@@ -157,7 +159,7 @@ bool Emitter::xferTypeOk(TypeP t, int depth) {
 bool Emitter::xferNew(TypeP t) {
 	if (!t) return false;
 	switch (kindOf(t)) {
-	case K::O: case K::LO: case K::G: case K::TO: case K::D: case K::P: case K::T: case K::SE: return xferTypeOk(t);
+	case K::O: case K::LO: case K::G: case K::TO: case K::D: case K::P: case K::T: case K::SE: case K::M: return xferTypeOk(t);
 	default: return false;
 	}
 }
@@ -223,6 +225,11 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 		ve->sty = srcs[i]->sty;
 		ve->line = srcs[i]->line;
 		ve->col = srcs[i]->col;
+		if (hookedT(ve->sty)) { // the argument is held by the task record: the parameter binds it with the hook, as the VM does for every binding of a held object
+			const FuncStmt *d = in->res ? in->res->decl : nullptr;
+			if (!d || i >= d->params.size() || d->params[i].mode != CopyMode::SHALLOW || d->params[i].isVariadic || d->params[i].isKwargs) unsup("spawn of an object with __copy__ to a parameter that is variadic, `@` or `$`", line, col);
+			hookAt[ve] = 1;
+		}
 		syn->args.push_back(ve);
 	}
 	syn->modes.assign(syn->args.size(), CopyMode::SHALLOW);
@@ -403,8 +410,7 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 		}
 		if (mn == "try_send" && pos.size() == 1) return res(r.c + ".try_send(" + valueOf(pos[0], el) + ", " + L + ")", K::B);
 		if (mn == "try_recv" && pos.empty()) {
-			if (rk == K::O) return res("ys::tk::opt_or_null(" + r.c + ".try_recv())", K::O); // `T | None` of an object is the null handle
-			if (rk != K::P) unsup("try_recv of a channel of this element type", m->line, m->col);
+			if (rk != K::P) return res("ys::tk::try_recv_or_raise(" + r.c + ".try_recv(), " + L + ")", rk); // the VM's try_recv returns the element or raises EmptyContainerError
 			return res(r.c + ".try_recv()", K::P);
 		}
 		if (mn == "close" && pos.empty()) return res(r.c + ".close()", K::N);

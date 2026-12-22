@@ -15,19 +15,24 @@ define function main() -> None: {
       return 1
    }
    println(w.join())
-   let snap := m.lock()
-   println(snap.n, snap.log)
-   snap.bump()
+   let const flag := 1
+   if flag > 0: {
+      let snap := m.lock()
+      println(snap.n, snap.log)
+      snap.bump()
+   }
    let const again := m.lock()
-   println(again.n, snap.n)
+   println(again.n)
    let rw := RwLock[list[list[int]]]([[1], [2, 3]])
    let r := spawn<<@rw>>: {
       let v := rw.read()
       return length(v[1])
    }
    println(r.join())
-   let wr := rw.write()
-   wr[0].append(5)
+   if flag > 0: {
+      let wr := rw.write()
+      wr[0].append(5)
+   }
    println(rw.read())
    let ch := Channel[Stats](2)
    let out := Channel[Stats](2)
@@ -37,7 +42,9 @@ define function main() -> None: {
       after 1.0: { println("timeout") }
    }
    let const sent := out.try_recv()
-   if sent is Stats as const q: { println(q.n) } else: { println("none") }
-   let const nothing := ch.try_recv()
-   if nothing is Stats as const q2: { println(q2.n) } else: { println("empty") }
+   println(sent.n)
+   try: {
+      let const nothing := ch.try_recv()
+      println(nothing.n)
+   } catch EmptyContainerError as e do: { println(e.message) }
 }
