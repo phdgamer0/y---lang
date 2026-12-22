@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -246,10 +246,12 @@ import       = "import" NAME
 type_params  = "[" type_param { "," type_param } "]" ;   (* generic function, class or method, Chapter 4, 4.5.18 *)
 type_param   = NAME [ ":" constraint ] [ "=" type_spec ] ;
               (* T: int | float, S: Shape; one constraint each; "= type" is a default type argument:
-                 once a parameter has a default every later one has one; a generic method takes no default *)
+                 once a parameter has a default every later one has one; also for a generic method *)
 constraint   = type_spec                                  (* an allowed type, or a class and its subclasses *)
-             | "has" OPNAME { ( "," | "and" ) OPNAME }    (* has __plus__ and __less__: operator methods *)
+             | "has" has_item { ( "," | "and" ) has_item }  (* has __plus__ and size() -&gt; int *)
              | CNAME { "and" CNAME } ;                    (* names given by #constraint, joined by and *)
+has_item     = OPNAME                                     (* an operator method: __plus__, __less__ ... *)
+             | NAME "(" [ type_spec { "," type_spec } ] ")" "-&gt;" type_spec ;   (* a method and its signature *)
 lambda       = "define" [ "cached" ] "lambda" "function" "(" [ params ] ")" [ "-&gt;" ret_type ] ":" block ;
 params       = param { "," param } ;
 param        = { "@" | "$" | "const" } [ "*" | "**" ] NAME [ ":" type_spec ] [ "=" expr ] ;
@@ -277,7 +279,7 @@ native_type  = "stack_array" "[" type_spec "," size "]"        (* strict files o
 size         = expr ;                                           (* an integer literal or a `let const` name, with + - * // % *)
 </code></pre>
 <p>The four <code>native_type</code> forms are types of strict files only (a dynamic file gets a <code>SyntaxError</code>, section 15.4.9). They are written in the same places as other types. The constructors are <code>bitset[N]()</code>, <code>bitset[N].from_uint64(x)</code> and <code>ordered_map[K, V]()</code>; an array is made by a list literal of exactly <code>N</code> elements or <code>[v] * N</code>.</p>
-<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code>, <code>dict</code>, <code>pair</code> and the name of a generic class; <code>dict[K, V]</code> and <code>pair[K, V]</code> take exactly two, and after a generic class name the brackets are its type arguments (<code>Stack[int]</code>, <code>Pair[str, Stack[int]]</code>). A type parameter may carry a constraint after a colon, <code>[T: int | float]</code>, <code>[S: Shape]</code>, <code>[T: has __plus__ and __less__]</code> or a name given by a <code>#constraint</code> line (<code>[T: Num and Ord]</code>): a union of types, one class, or a list of operator methods; and a default after an equals sign, <code>[K, V = int]</code> (every parameter after the first default needs one; a generic method takes none). Section 4.5.18 has the rules and the errors (<code>S0042</code>, <code>S0043</code>, <code>S0046</code>, <code>S0047</code>). A file without <code>#mode=strict</code> parses the type parameters and arguments and ignores them. <code>const</code> is accepted only on the whole spec, not on an element type.</p>
+<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code>, <code>dict</code>, <code>pair</code> and the name of a generic class; <code>dict[K, V]</code> and <code>pair[K, V]</code> take exactly two, and after a generic class name the brackets are its type arguments (<code>Stack[int]</code>, <code>Pair[str, Stack[int]]</code>). A type parameter may carry a constraint after a colon, <code>[T: int | float]</code>, <code>[S: Shape]</code>, <code>[T: has __plus__ and __less__]</code> or a name given by a <code>#constraint</code> line (<code>[T: Num and Ord]</code>): a union of types, one class, or a list of operator methods and method signatures (<code>has size() -&gt; int</code>); and a default after an equals sign, <code>[K, V = int]</code> (every parameter after the first default needs one, also in a generic method). Section 4.5.18 has the rules and the errors (<code>S0042</code>, <code>S0043</code>, <code>S0046</code>, <code>S0047</code>). A file without <code>#mode=strict</code> parses the type parameters and arguments and ignores them. <code>const</code> is accepted only on the whole spec, not on an element type.</p>
 <h3 id="e5-expressions"><a class="header" href="#e5-expressions">E.5 Expressions</a></h3>
 <p>Each rule is one precedence level of Appendix B, loosest first.</p>
 <pre><code class="language-text">expr         = ternary ;

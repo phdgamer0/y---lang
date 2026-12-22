@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -207,7 +207,7 @@
 <tr><td><code>CancelledError</code></td><td>the task was cancelled; not an <code>Error</code></td></tr>
 <tr><td><code>DeadlineError</code></td><td>the deadline of <code>t.cancel_after(s)</code> ran out; a kind of <code>CancelledError</code></td></tr>
 <tr><td><code>DeadlockError</code></td><td>a join or lock cycle, an <code>RwLock</code> upgrade, or every task blocked with no timer</td></tr>
-<tr><td><code>ThreadAffinityError</code> (E0076)</td><td>VM only: a foreign function that an <code>extern</code> block opened inside a <code>Thread.start</code> thread is called from another thread; a kind of <code>FFIError</code> (section 14.13.11)</td></tr>
+<tr><td><code>ThreadAffinityError</code> (E0076)</td><td>a foreign function that an <code>extern</code> block opened inside a <code>Thread.start</code> thread is called from another thread (VM and native; a kind of <code>FFIError</code>, section 14.13.11)</td></tr>
 </tbody>
 </table>
 </div>

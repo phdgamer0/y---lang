@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -277,7 +277,20 @@ true false
 <pre><code class="language-text">true false true true true
 true
 </code></pre>
-<p><code>typeof(x) === "integer"</code> also works, and you may prefer it when you need the type as text. A type test followed by <code>as</code> narrows a value to a name for a block (Chapter 4, section 4.5.12). Do not confuse the type name <code>int</code> with the call <code>int()</code>: <code>5 is int()</code> compares <code>5</code> with the value that <code>int()</code> returns, and is false.</p>
+<p><code>typeof(x) === "integer"</code> also works, and you may prefer it when you need the type as text. A type test followed by <code>as</code> narrows a value to a name for a block (Chapter 4, section 4.5.12). <code>5 is int()</code> is the same test as <code>5 is int</code> (a type name followed by empty parentheses); with an argument, <code>x is int(3)</code> is a plain comparison with the value <code>int(3)</code> returns (Chapter 4, section 4.5.12).</p>
+<p>The type may also carry element types, and then <code>is</code> looks at the elements: <code>xs is list[int]</code> is true when <code>xs</code> is a list, is not empty, and every element is an <code>int</code>, exactly (<code>int</code> is not <code>float</code>). <code>dict[K, V]</code>, <code>set[T]</code>, <code>vector[T]</code> and <code>tuple[A, B]</code> work the same way, and a union can stand for the elements (<code>list[int | str]</code>). The test costs one look at every element, and an <strong>empty</strong> collection fails every element test:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const xs = [1, 2]
+   println(xs is list[int], xs is list[str], [] is list[int], [1, "a"] is list[int | str])
+   println({"a": 1} is dict[str, int], (1, "x") is tuple[int, str], {1, 2} is set[int])
+   println([] is list, [] is not list[int])
+}
+</code></pre>
+<pre><code class="language-text">true false false true
+true true true
+true true
+</code></pre>
+<p>Chapter 4, section 4.5.18 (“Element type tests”) gives the rules for narrowing and the native backend.</p>
 <h3 id="3112-is-in-and-is-not-in"><a class="header" href="#3112-is-in-and-is-not-in">3.11.2 <code>is in</code> and <code>is not in</code></a></h3>
 <p><code>a is in c</code> tests membership. What “member” means depends on the container.</p>
 <ul>

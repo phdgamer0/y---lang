@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-047779a7.js";
+            window.path_to_searchindex_js = "searchindex-c4e90cc0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b1028075.js"></script>
@@ -224,7 +224,7 @@ Direction has no member with value 16
 <tr><td><code>Direction.READ</code></td><td>read only; a write raises <code>PermissionError</code></td></tr>
 <tr><td><code>Direction.WRITE</code></td><td>write only; a read raises <code>PermissionError</code></td></tr>
 <tr><td><code>Direction.READ_WRITE</code></td><td>both (also the default)</td></tr>
-<tr><td><code>Direction.APPEND</code></td><td>every write goes to the end; the handle starts at the end</td></tr>
+<tr><td><code>Direction.APPEND</code></td><td>every write goes to the end (the file is opened with <code>O_APPEND</code>); the handle starts at the end</td></tr>
 <tr><td><code>Direction.CREATE</code></td><td>create the file when it is missing</td></tr>
 <tr><td><code>Direction.TRUNCATE</code></td><td>empty the file on opening</td></tr>
 <tr><td><code>Direction.EXCLUSIVE</code></td><td>with <code>CREATE</code>: fail with <code>IOError</code> when the file exists; alone it is a <code>ValueError</code></td></tr>
@@ -439,6 +439,38 @@ define function main(): {
 <p><code>g.write("ONE")</code> replaced the first three characters of the file, because the position was 0. <code>rewind()</code> and <code>read_lines()</code> read the whole file and moved the position to the end, so <code>write("three\n")</code> added a line. <code>h</code>, opened with <code>Direction.APPEND</code>, wrote <code>four</code> at the end without a read. The last line shows that <code>Os.ListNames</code> on a file gives the same lines as <code>read_lines</code>.</p>
 <p><code>close()</code> is optional: a handle flushes and closes by itself when the last variable that holds it goes away (the end of the function that opened it, or the variable set to <code>None</code>). Call it when the file must be closed at a known point. Closing twice does nothing. A file handle is not a context manager (no <code>with</code>); wrap the work in <code>try</code>/<code>finally</code> when failure is possible (Chapter 11).</p>
 <p><code>write(x)</code> and <code>write_bytes(x)</code> write at the current position and overwrite what is there, as file writes do in other languages. Every read (<code>read</code>, <code>read_lines</code>, <code>read_line</code>, <code>read_bytes</code>, <code>read_raw</code> and <code>for line in f</code>) starts at the current position too, so after a write call <code>rewind()</code> (or <code>seek(0)</code>) to read the file from the top; a handle that is only read from after <code>open</code> needs nothing. A handle opened with <code>Direction.APPEND</code> starts at the end and always writes at the end, wherever <code>seek</code> has moved the read position.</p>
+<p><strong><code>APPEND</code> is the operating system’s append mode.</strong> The file is opened with <code>O_APPEND</code>, so the system moves every write to the current end of the file by itself, and two handles that append to one file never write over each other. That matters since big file writes of a task run on a helper thread while the task waits (Chapter 17, section 17.12.1): two tasks with a handle each, appending 20 KB blocks to one file, lose nothing. Each of the two tasks below writes 30 blocks of 200 lines of 99 letters to the same file; all 1,200,000 bytes and all 12,000 lines are there, in the order the writes happened to land:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function writer(const path, const ch, const n): {
+   let const h = FileStream.open(path, FileStream.Direction.APPEND, FileStream.Direction.CREATE)
+   let const block = (ch * 99 + "\n") * 200
+   for i in range(n) do: {
+      h.write(block)
+   }
+   h.close()
+}
+
+define function main(): {
+   let const path = "/tmp/ymm_append_two.txt"
+   if Os.Exists(path): { Os.Remove(path) }
+   let const a = spawn writer(path, "a", 30)
+   let const b = spawn writer(path, "b", 30)
+   a.join()
+   b.join()
+   let const f = FileStream.open(path)
+   let const text = f.read()
+   f.close()
+   println(length(text), 2 * 30 * 200 * 100)
+   println(text.count("a"), text.count("b"), text.count("\n"))
+   Os.Remove(path)
+}
+</code></pre>
+<pre><code class="language-text">1200000 1200000
+594000 594000 12000
+</code></pre>
+<p>(Reads of an <code>APPEND</code> handle are unchanged. Which task’s block lands first is not fixed, so a program should not depend on the order of the blocks.)</p>
 <p>One position serves reading and writing. A new handle is at 0, each read or write moves it, and <code>Direction.APPEND</code> makes every write go to the end anyway. After writing, call <code>rewind()</code> to read from the top:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
