@@ -14,7 +14,7 @@ Not touched: the VM, compiler, parser, objects, `transpiler_runtime.hpp`, the ol
 
 ## What was done, with the rules
 * **Variant types.** `kindOf` gives `K::U` to a union of int, float, bool, str, None (two or more members and not an optional of one scalar). `cppT` writes `std::variant<long long, double, bool, std::string, std::monostate>` for the members present, in the order of the checker (Int, Float, Bool, Str, None). Scalars go in with `std::in_place_type`, so `bool` never becomes an `int`.
-* **Order of writing (found by the fuzzer).** The VM stores an int as a float in a union that WRITES `float` before `int` (`let x: float | int = 1` holds 1.0, `int | float` holds 1; `str | float | int` and `float | None | str | int` also give 1.0). The interned union forgets the order. The checker now records that a file wrote a union with float before int (`strictFloatBeforeInt()`), and then every union that has both int and float is refused natively (`kindOf` gives `K::X`). This also protects the old `int | float` (`ys::Num`) code, which had the same latent mistake (fuzzers always wrote `int | float`).
+* **Order of writing (found by the fuzzer; changed by D198).** The VM used to store an int as a float in a union that WRITES `float` before `int` (`let x: float | int = 1` held 1.0), and the native backend refused every union with both. Since D198 an exact member wins over a converting one in any written order (`fitSpec` in `src/vm_ops.cpp` first looks for a member the value fits without int-to-float / int-to-bigint widening), so `float | int` keeps 1 like `int | float`, `strictFloatBeforeInt()` is gone and the native backend takes both orders.
 * **Operators.** `===` between unions (or a union and a scalar / None) is `ys::ueq` (visit: same alternative, same value), `==` is `ys::utreq` (truthiness of both, probed against the VM including `-0.0`, empty string, None), every other comparison goes through the VM's `binop` (`ys::ucmp`). Reading a union from a library call (`ys::from<variant>`) uses a tag of the VM's value.
 * **Narrowing.** A name narrowed by `x === None` (None removed) is read as the narrower variant type (`ys::un_narrow`).
 * **Inferred unions.** `strict_expr.cpp` (list literal, dict literal): when the element types differ and all are simple scalars (or a union of them) the element type is the union; otherwise the old `cannot-infer-type` error. Test `ok_s17_infer_union`; `bad_infer_empty` now uses `[1, [2]]` for the still-refused case.
@@ -54,7 +54,7 @@ ALL          3870     2226     1493                1016      124       20      4
 * Not run: the 3.8k transpile corpus and `tests/run.sh` (no VM, compiler, shared runtime or old transpiler file changed; `scripts/checks_for_change.sh origin/feature-transpiler --dry-run` lists the four strict checks).
 
 ## Findings of the VM (not changed)
-* A union written with `float` before `int` stores an int as a float (`let x: float | int = 1` is 1.0; `int | float` keeps 1; `bool | float` with `1` gives 1.0). The result depends on the order of writing, which the language otherwise treats as a set. Not a bug in the strict sense, but the interned checker type cannot express it; native refuses (no file added to `checker_findings/`).
+* (Changed by D198: a union written with `float` before `int` used to store an int as a float; an exact member now wins, so `let x: float | int = 1` keeps the int, in any written order.)
 * `input()` at end of input: as in S15 / S16 (None for a `str`).
 
 ## NOT verified or not done
