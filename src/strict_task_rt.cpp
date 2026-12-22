@@ -25,6 +25,8 @@ namespace {
 struct Info { // what the DeadlockError text and CancelledError need to know about the running task
 	long id = 0;
 	std::string name = "main";
+	int thr_id = 0;       // the Thread.start thread this task belongs to (its own, or the one that spawned it): ThreadAffinityError; 0 and "main" outside one
+	std::string thr_name;
 	std::atomic<const char *> what{nullptr}; // atomics: a plain channel wait writes them without the scheduler lock
 	std::atomic<int> line{0};
 	std::atomic<bool> blocked{false};
@@ -383,22 +385,20 @@ void report_detached(const std::string &name, const std::string &what) {
 	fprintf(stderr, "error in detached %s: %s\n", name.c_str(), what.c_str());
 }
 
-static thread_local int tl_thread_id = 0;       // the Thread.start thread this OS thread runs (every task of a thread runs on it); 0: none
-static thread_local std::string tl_thread_name; // ... and its name, for ThreadAffinityError
 static int thread_ident(std::string &name) {
-	name = tl_thread_id ? tl_thread_name : "main";
-	return tl_thread_id;
+	Info &i = me();
+	name = i.thr_id ? i.thr_name : "main";
+	return i.thr_id;
 }
 ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool thread) {
 	long id = owner->id;
 	std::string name = owner->name;
-	auto body = [fn = std::move(fn), id, name, thread]() {
+	int tid = thread ? (int)id : me().thr_id; // a thread's tasks (children included, wherever they run) carry its identity
+	std::string tname = thread ? name : me().thr_name;
+	auto body = [fn = std::move(fn), id, name, tid, tname]() {
 		set_id(id, name);
-		if (thread) {
-			tl_thread_id = (int)id;
-			tl_thread_name = name;
-		}
-		struct Clear { bool on; ~Clear() { if (on) { tl_thread_id = 0; tl_thread_name.clear(); } } } clear{thread};
+		me().thr_id = tid;
+		me().thr_name = tname;
 		fn();
 	};
 	return thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
@@ -643,6 +643,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		g_default_soft = ys::soft_depth;
 		if (ffi && mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)\n"); workers = 1; }
 		ys::set_threads(threads && mt_ok && !g_det);
+		ys::set_pin_children(ffi); // a program that calls C keeps the children of a thread on it (its handles are pinned there; its pool is one worker anyway)
 		if (!mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program uses runtime parts that are not thread safe: running on one worker\n"); workers = 1; }
 		ys::set_workers(workers < 0 ? 0 : workers);
 		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });

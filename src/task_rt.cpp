@@ -253,6 +253,7 @@ struct Shared {
 	int nworkers_cfg = 1, nworkers = 1;
 	std::vector<Sched *> workers; // [0] is the main worker, then the pool, then the live Thread.start workers (changed under the scheduler lock); the pool is kept between runs
 	size_t rr = 0;
+	bool pin_children = false;    // tasks a Thread.start thread spawns stay on the thread (a program that calls C: its FFI handles must not move); otherwise pool workers steal them
 	bool threads_cfg = false;     // the program uses Thread.start: it gets OS threads (and the scheduler lock is on whatever the worker count)
 	std::vector<Sched *> solo_free; // finished Thread.start workers, reused (their stack pools stay)
 	std::atomic<int> solos{0};      // Thread.start workers whose thread has not finished
@@ -1398,8 +1399,8 @@ void tick_slow() {
 static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned);
 Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
-	// the child starts on its parent's worker (spawn + join stays local); an idle worker steals what waits unstarted for a while (steal()); a task of a Thread.start thread stays on it
-	return Handle(spawn_to(W, std::move(fn), prio, W->solo));
+	// the child starts on its parent's worker (spawn + join stays local); an idle worker steals what waits unstarted for a while (steal()); a task of a Thread.start thread is stolen like any other (unless set_pin_children: a program that calls C)
+	return Handle(spawn_to(W, std::move(fn), prio, W->solo && G.pin_children));
 }
 static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned) {
 	Lk lk; // placement, the pool's chunk table, the live lists and the run queues
@@ -1531,6 +1532,7 @@ void arm_watchdog() { // the scheduler lock is held
 } // namespace
 void set_thread_init_hook(void (*h)()) { g_thread_init = h; }
 void set_threads(bool on) { G.threads_cfg = on; }
+void set_pin_children(bool on) { G.pin_children = on; }
 
 // ---- Thread.start: an OS thread of its own ---------------------------------------------------------------------------------
 // One Sched per thread, not in the pool: its thread runs the thread's task and the tasks that one spawns (all pinned to it) and exits when they are done. A long C call or an OS sleep in the

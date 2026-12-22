@@ -1,0 +1,17 @@
+#mode=strict
+define function work(const k: int) -> int: {
+   let s : int = 0
+   for i in range(k * 30000000, (k + 1) * 30000000) do: { s = s + (i * i) % 7 }
+   return s
+}
+define function in_thread() -> int: {
+   let ts : list[Task[int]] = []
+   for const k in range(0, 24) do: { ts.append(spawn work(k)) }
+   let total : int = 0
+   for t in ts do: { total = total + t.join() }
+   return total
+}
+define function main() -> None: {
+   let t := Thread.start(in_thread)
+   println(t.join())
+}

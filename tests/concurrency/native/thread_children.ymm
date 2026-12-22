@@ -1,0 +1,21 @@
+#mode=strict
+~ the tasks a Thread.start thread spawns may run on pool workers (Concurrency 1.5); results, order of results and errors are the same as when they stay on the thread
+define function square(const k: int) -> int: { return k * k }
+define function in_thread() -> list[int]: {
+   let const xs := Task.map([1, 2, 3, 4, 5, 6, 7, 8], define lambda function<<>>(x: int) -> int: { return square(x) })
+   let ts : list[Task[int]] = []
+   for const k in range(0, 6) do: { ts.append(spawn square(k + 10)) }
+   let out : list[int] = []
+   for t in ts do: { out.append(t.join()) }
+   return xs + out
+}
+define function fails() -> int: {
+   let t := spawn square(3)
+   let u := spawn<<>>: { throw ValueError, "child failed" }
+   try: { u.join() } catch ValueError as e do: { println(e.message) }
+   return t.join()
+}
+define function main() -> None: {
+   println(Thread.start(in_thread).join())
+   println(Thread.start(fails).join())
+}
