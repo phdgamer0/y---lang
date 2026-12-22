@@ -3303,3 +3303,15 @@ Strings chapter (methods change the receiver; they are plain native code now), l
 - **scripts/transpile_check.py**: the time limit for one program grows with the load per core (at most six times): three deep recursion tests that take 1.3 s
   optimised ran into 10 s at `-O0` on a machine with load 30.
 - Known: the natively built `y-ffi-gen` goes through the old backend and is slower than the VM on `sqlite3.h` (0.95 s against 0.47 s).
+
+## Fixes 19 (D209)
+
+- **An installed library wins over the built-in module of the same name** (owner, 2026-12-23). `libraryFile(module)` (src/interpreter.cpp) is the one lookup of
+  `liby-<name>` for the VM and the strict checker. The interpreter drops a built-in module when a library file for it exists; the checker forgets the built-in
+  signatures (`strictDropModule`) and takes those of the library. Natively the names that the emitter calls directly (`Math`, `Time`, `Os`, ...) are refused with
+  a reason. Checked with the real y-lib-json. Test: tests/strict/libs/shadow (a library called `Csv`).
+- **`let n: int` assigned later** did not compile natively (`long long{}` is no C++ expression). Found by the book agent.
+- **`list.compact()`** had no in-place mark in the signature table: a const list was accepted, and a native program left the list unchanged where the VM changes
+  it. Now S0026 for a const list; natively it runs in place (`ys::list_compact`). Test: tests/strict/native/fx19_late_int_compact.
+- Known, not fixed: `spawn Lease(9)` (a class) is accepted by the checker and runs natively, the VM raises TypeError; the RangeError text of nested calls names an
+  empty item; `ymm -t` prints a second error about `__copy__` next to the real capture error.

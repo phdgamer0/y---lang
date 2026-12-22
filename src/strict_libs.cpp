@@ -152,28 +152,11 @@ std::map<std::string, TypeP> &typeTable() {
 	return m;
 }
 
-// the folder of the liby-<name>.so the VM would load: the VM's search order (Interpreter::resolveImport)
+// the folder of the liby-<name>.so the VM would load
 std::string libraryFolder(const std::string &lib, std::string &soFile) {
-#ifdef _WIN32
-	const std::string prefix = "y-", suffix = ".dll";
-#elif defined(__APPLE__)
-	const std::string prefix = "liby-", suffix = ".dylib";
-#else
-	const std::string prefix = "liby-", suffix = ".so";
-#endif
-	std::string lower = lib;
-	std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return (char)std::tolower(ch); });
-	const char *home = getenv("HOME") ? getenv("HOME") : getenv("USERPROFILE");
-	for (const std::string &name : {lib, lower}) {
-		std::vector<std::string> dirs = {".", "build"};
-		if (home) dirs.push_back(std::string(home) + "/.yenv/lib");
-		for (const std::string &d : dirs)
-			if (exists(d + "/" + prefix + name + suffix)) {
-				soFile = d + "/" + prefix + name + suffix;
-				return d;
-			}
-	}
-	return "";
+	soFile = libraryFile(lib);
+	size_t slash = soFile.find_last_of("/");
+	return slash == std::string::npos ? "" : soFile.substr(0, slash);
 }
 
 void addTypeName(std::map<std::string, TypeP> &names, const std::string &mod, const std::string &bare, TypeP t) {
@@ -195,6 +178,7 @@ const J *moduleEntry(const J &root, const std::string &module) {
 bool load(const std::string &module, const std::string &path, const J &rootIn, Entry &e, std::string &problem) {
 	const J &root = rootIn.k == J::Obj && moduleEntry(rootIn, module) ? *moduleEntry(rootIn, module) : rootIn;
 	if (root.k != J::Obj) { problem = "the signature file '" + path + "' is not a JSON object"; return false; }
+	strictDropModule(module); // a library that has the name of a built-in module replaces it
 	auto lib = std::make_unique<StrictLib>();
 	lib->module = module;
 	lib->file = path;

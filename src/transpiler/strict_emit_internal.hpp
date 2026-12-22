@@ -562,6 +562,8 @@ public:
 	bool usesLibs = false; // a library with a signature file is imported: its objects are the VM's, their __destruct__ runs through the VM
 	bool libImport(ImportStmt *im) {
 		if (!strictLibrary(im->libName)) return false;
+		static const std::set<std::string> direct = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi", "Process", "Itertools", "Collections"};
+		if (direct.count(im->libName)) unsup("a library with the name of the built-in module " + im->libName, im->line, im->col); // calls of these are emitted by name
 		usesLibs = true;
 		return true;
 	}

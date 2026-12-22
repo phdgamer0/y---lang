@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include <mutex>
 #include <cstring>
 #include "ylang/diagnostics.hpp"
 #include "ylang/objects.hpp"
@@ -9,6 +10,8 @@ Interpreter::Interpreter() {
 		env = std::make_shared<Env>();
 		env->set("None", Value::None(), true);
 		registerStdLib();
+		for (auto it = modules.begin(); it != modules.end();) // an installed library wins over the built-in module of the same name (owner, 2026-12-23)
+			it = libraryFile(it->first).empty() ? std::next(it) : modules.erase(it);
 		registerBuiltinClasses(*env);
 		if (!builtinEnv) {
 			builtinEnv = std::make_shared<Env>();
@@ -2658,15 +2661,8 @@ bool Interpreter::isGlobalAllowed(Stmt *s) {
 #include <dlfcn.h>
 #endif
 
-void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
-	if (this->modules.count(lib)) {
-		// importing the same module again is a no-op (its name is a constant)
-		if (sym.empty() && targetEnv->existsLocal(lib) && targetEnv->vars.at(lib).isConst)
-			return;
-		this->modules[lib](targetEnv, sym);
-		return;
-	}
-
+// the places where `import Raylib` looks for liby-raylib.so, in order: library files are installed lowercase
+static std::vector<std::string> libraryPaths(const std::string &lib) {
 #ifdef _WIN32
 	const std::string prefix = "y-", suffix = ".dll";
 #elif defined(__APPLE__)
@@ -2674,7 +2670,6 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 #else
 	const std::string prefix = "liby-", suffix = ".so";
 #endif
-	// `import Raylib` must find liby-raylib.so: library files are installed lowercase
 	std::string lower = lib;
 	std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return std::tolower(ch); });
 	const char *home = getenv("HOME") ? getenv("HOME") : getenv("USERPROFILE");
@@ -2686,6 +2681,31 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		if (home)
 			searchPaths.push_back(std::string(home) + "/.yenv/lib/" + file);
 	}
+	return searchPaths;
+}
+std::string libraryFile(const std::string &module) {
+	static std::mutex lock;
+	static std::unordered_map<std::string, std::string> found; // asked for every built-in module by each interpreter
+	std::lock_guard<std::mutex> g(lock);
+	auto it = found.find(module);
+	if (it != found.end()) return it->second;
+	std::string file;
+	std::error_code ec;
+	for (const std::string &p : libraryPaths(module))
+		if (std::filesystem::exists(p, ec)) { file = p; break; }
+	return found[module] = file;
+}
+
+void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
+	if (this->modules.count(lib)) {
+		// importing the same module again is a no-op (its name is a constant)
+		if (sym.empty() && targetEnv->existsLocal(lib) && targetEnv->vars.at(lib).isConst)
+			return;
+		this->modules[lib](targetEnv, sym);
+		return;
+	}
+
+	const std::vector<std::string> searchPaths = libraryPaths(lib);
 
 	void *handle = nullptr;
 	std::string loadedPath;

@@ -77,5 +77,12 @@ mkdir nosig && cp "liby-kittest.$so" nosig/ && cp "$here"/nosig_kittest.ymm nosi
 mkdir manifest && cp "liby-kittest.$so" manifest/ && cp "$here"/ok_manifest.ymm manifest/ && cp "$here"/ylib.json manifest/ && (cd manifest && out="$($to "$ymm" ok_manifest.ymm 2>&1 </dev/null | norm)"; if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/ok_manifest.expected"; else [ "$out" = "$(norm < "$here/ok_manifest.expected")" ] || { echo "FAIL ok_manifest: output differs"; diff <(printf '%s\n' "$out") <(norm < "$here/ok_manifest.expected") | head; exit 1; }; fi) || fail=1
 # a manifest with a `modules` list: the entry of the imported module is used
 mkdir multi && cp "liby-kittest.$so" multi/ && cp "$here"/ok_multi.ymm multi/ && cp "$here"/multi/ylib.json multi/ && (cd multi && out="$($to "$ymm" ok_multi.ymm 2>&1 </dev/null | norm)"; if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/ok_multi.expected"; else [ "$out" = "$(norm < "$here/ok_multi.expected")" ] || { echo "FAIL ok_multi: output differs"; diff <(printf '%s\n' "$out") <(norm < "$here/ok_multi.expected") | head; exit 1; }; fi) || fail=1
+# a library with the name of a built-in module wins, in the checker, the VM and the native build (owner, 2026-12-23)
+mkdir shadow && ${CXX:-g++} -std=c++17 -O1 -fPIC $shared -w -isystem "$root/include" -isystem "$root/include/ylang" -isystem "$root/src" -I"$here/kittest" "$here/shadow/module.cpp" -o "shadow/liby-csv.$so" && cp "$here"/shadow/*.ymm shadow/ && (cd shadow && YMM_LIB_DESCRIBE="$PWD" "$ymm" ok_shadow.ymm > /dev/null 2>&1
+	printf 'import Csv\ndefine function main(): { println(Csv.Origin()) }\n' > d.ymm && YMM_LIB_DESCRIBE="$PWD" "$ymm" d.ymm > /dev/null 2>&1
+	want="$(cat "$here/shadow/ok_shadow.expected")"
+	[ "$("$ymm" --quiet ok_shadow.ymm 2>&1 </dev/null)" = "$want" ] || { echo "FAIL shadow: the VM did not take the library"; "$ymm" --quiet ok_shadow.ymm 2>&1 | head -5; exit 1; }
+	$to "$ymm" -t ok_shadow.ymm > build.log 2>&1 && [ "$(./ok_shadow 2>&1)" = "$want" ] || { echo "FAIL shadow: the native build did not take the library"; tail -5 build.log; exit 1; }
+	"$ymm" --quiet bad_shadow.ymm 2>&1 | grep -q "parse" && ! "$ymm" --quiet bad_shadow.ymm > /dev/null 2>&1 || { echo "FAIL shadow: a function of the built-in module is still there"; exit 1; }) || fail=1
 [ $fail = 0 ] && echo "strict library tests: $n programs pass (checker, vm, native)"
 exit $fail
