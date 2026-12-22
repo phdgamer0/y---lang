@@ -1,0 +1,49 @@
+#mode=strict
+~ A library call parks a native task (docs/concurrency.md "Concurrency 1.5"): an echo server task, client tasks and a ticker share the program; the ticker keeps ticking while accept / read_line wait
+import Socket
+
+define function server(const clients: int, @ports: Channel[int]) -> None: {
+   let const srv := Socket.Socket.listen_tcp("127.0.0.1", 0)
+   let const addr := srv.local_address()
+   let const port: int = int(addr.to_str().split(":")[1]) ~ (a library property is not native yet: the text "host:port" has it)
+   for const i in 0..clients do: { ports.send(port) }
+   for const i in 0..clients do: {
+      let const conn := srv.accept()
+      let const line: str | None = conn.read_line()
+      if line is str as const s: { conn.write("echo:" + s + "\n") }
+      conn.close()
+   }
+   srv.close()
+}
+
+define function client(const port: int, const id: int) -> str: {
+   sleep(0.05)
+   let const c := Socket.Socket.connect_tcp("127.0.0.1", port)
+   c.write("hello " + string(id) + "\n")
+   let const r: str | None = c.read_line()
+   c.close()
+   if r is str as const s: { return s }
+   return "no answer"
+}
+
+define function ticker(@ticks: Atomic[int], @stop: Atomic[bool]) -> None: {
+   while not stop.load() do: { sleep(0.002) ticks.add(1) }
+}
+
+define function main() -> None: {
+   let ticks := Atomic[int](0)
+   let stop := Atomic[bool](false)
+   let ports := Channel[int](8)
+   let tk := spawn<<@ticks, @stop>>: { ticker(ticks, stop) }
+   let srv := spawn<<@ports>>: { server(4, ports) }
+   let c0 := spawn<<@ports>>: { return client(ports.recv(), 0) }
+   let c1 := spawn<<@ports>>: { return client(ports.recv(), 1) }
+   let c2 := spawn<<@ports>>: { return client(ports.recv(), 2) }
+   let c3 := spawn<<@ports>>: { return client(ports.recv(), 3) }
+   let answers: list[str] = [c0.join(), c1.join(), c2.join(), c3.join()]
+   srv.join()
+   println(answers.sorted())
+   println("ticked while the sockets waited:", ticks.load() >= 5)
+   stop.store(true)
+   tk.join()
+}
