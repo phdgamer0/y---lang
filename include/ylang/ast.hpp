@@ -343,6 +343,8 @@ struct LetStmt : Stmt {
 	bool isConst;
 	bool isLocked;
 	AccessLevel access;
+	bool isAcyclic = false; // `let acyclic self.f: C | None`: no circle is ever built through this field (the native cycle warning skips it)
+	bool isWeak = false; // `let weak self.f: C | None`: the field does not keep its object alive and reads None once the object is gone
 	bool accessExplicit = false; // `let public/private/protected ...`: wins over the class section the let sits in
 	std::shared_ptr<TypeSpec> spec = nullptr; // `let x: T = v`: every value x holds must match T
 	int eqLine = 0, eqCol = 0; // position of the `=` of `let x = v` (0: none)

@@ -373,6 +373,22 @@ std::vector<std::string> StrictTc::mroC3(const std::string &c, int depth, bool *
 				l.erase(l.begin());
 	}
 }
+// a `weak` field holds one class and None (`Node | None`): nothing else can be "gone"
+void StrictTc::checkWeakField(const FieldInfo &fi, LetStmt *l) {
+	bool ok = fi.type && fi.type->k == TK::Union;
+	int cls = 0, none = 0;
+	if (ok)
+		for (TypeP a : fi.type->args) {
+			if (a->k == TK::None) none++;
+			else if (a->k == TK::Class && findClass(a->name)) cls++;
+			else ok = false;
+		}
+	if (fi.isStatic) { err("weak-field", "a `weak` field must be an instance field (`let weak self.name`)", l->line, l->col, fi.name, "static"); return; }
+	if (!ok || none != 1 || cls != 1)
+		err("weak-field", "the type of the weak field '" + fi.name + "' must be one class and None, like `Node | None`: it reads None once the object is gone" + (fi.type ? " (it is " + fi.type->str() + ")" : ""), l->line, l->col, fi.name, "weak field")
+			.helps.push_back("write `let weak self." + fi.name + ": Node | None = None`");
+}
+
 const FieldInfo *StrictTc::findField(const std::string &cls, const std::string &name, std::string *where) {
 	for (auto &c : mro(cls)) {
 		ClassData *cd = findClass(c);
@@ -504,6 +520,7 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 				fi.access = l->accessExplicit ? l->access : sec.acc;
 				fi.isConst = l->isConst;
 				fi.isStatic = !isSelf;
+				fi.isWeak = l->isWeak; fi.acyclic = l->isAcyclic;
 				fi.line = l->line;
 				if (cd->isEnum && !isSelf) {
 					TypeP t = tInt();
@@ -517,6 +534,7 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 					fi.type = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "field '" + n + "'");
 					fi.viaTvar = l->spec->viaTvar();
 				}
+				if (fi.isWeak) checkWeakField(fi, l);
 				cd->fields[n] = fi;
 			} else if (m->type == StmtType::MULTI_LET) {
 				auto *ml = static_cast<MultiLetStmt *>(m);
@@ -556,11 +574,13 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 				fi.access = l->accessExplicit ? l->access : AccessLevel::PUBLIC;
 				fi.isConst = l->isConst;
 				fi.isStatic = l->name[0] == 'o';
+				fi.isWeak = l->isWeak; fi.acyclic = l->isAcyclic;
 				fi.line = l->line;
 				if (l->spec) {
 					fi.type = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "field '" + n + "'");
 					fi.viaTvar = l->spec->viaTvar();
 				}
+				if (fi.isWeak) checkWeakField(fi, l);
 				cd->fields[n] = fi;
 			}
 }
@@ -2920,6 +2940,7 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		}
 		if (opts.dumpOut)
 			*opts.dumpOut = ck.renderDump();
+		if (opts.cycleWarn && opts.warnings && ck.out.empty()) ck.cycleWarnings();
 		for (auto &d : ck.out) result.push_back(d);
 		if (opts.warnings)
 			for (auto &d : ck.warns) opts.warnings->push_back(d);
@@ -2933,6 +2954,121 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		return a.line != b.line ? a.line < b.line : a.col < b.col;
 	});
 	return result;
+}
+
+// D208: a native program has no cycle collector, so objects that point at each other through strong fields are freed only when the program ends. This finds the classes that can reach
+// themselves through their own and inherited fields (inside list / set / dict / tuple / union / optional, any subclass of a field's class, `object` and function fields that can hold anything)
+// and warns once per circle. A `weak` field and a field declared `acyclic` do not count.
+void StrictTc::cycleWarnings() {
+	struct Edge { std::string to, owner, field; int line; };
+	std::vector<std::string> names;
+	std::map<std::string, std::shared_ptr<ClassData>> user;
+	for (auto &kv : classes)
+		if (kv.second && kv.second->decl && !kv.second->isEnum && !kv.second->isBuiltinError) { user[kv.first] = kv.second; names.push_back(kv.first); }
+	auto isSub = [&](const std::string &c, const std::string &base) { // c is base or inherits it
+		std::function<bool(const std::string &)> up = [&](const std::string &x) {
+			if (x == base) return true;
+			auto it = user.find(x);
+			if (it != user.end()) for (auto &p : it->second->parents) if (up(p)) return true;
+			return false;
+		};
+		return up(c);
+	};
+	std::function<void(TypeP, std::set<std::string> &, bool &)> held = [&](TypeP t, std::set<std::string> &out, bool &any) {
+		if (!t) return;
+		switch (t->k) {
+		case TK::Class: if (t->name == "object") any = true; else if (user.count(t->name)) out.insert(t->name); break;
+		case TK::Any: case TK::Func: any = true; break; // (TK::Var, a type parameter of a generic declaration, is not looked through: only concrete types are)
+		case TK::List: case TK::Set: case TK::Dict: case TK::Tuple: case TK::Union: case TK::Vector:
+			for (TypeP a : t->args) held(a, out, any);
+			break;
+		default: break;
+		}
+	};
+	std::map<std::string, std::vector<Edge>> edges;
+	for (auto &n : names) { // the fields an instance of n has: its own and every ancestor's
+		std::function<void(const std::string &)> collect = [&](const std::string &c) {
+			auto it = user.find(c);
+			if (it == user.end()) return;
+			for (auto &fkv : it->second->fields) {
+				const FieldInfo &f = fkv.second;
+				if (f.isStatic || f.isWeak || f.acyclic) continue;
+				std::set<std::string> hold;
+				bool any = false;
+				held(f.type, hold, any);
+				for (auto &m : names) {
+					bool hit = any;
+					for (auto &h : hold) if (isSub(m, h)) hit = true;
+					if (hit) edges[n].push_back({m, f.owner, f.name, f.line});
+				}
+			}
+			for (auto &p : it->second->parents) collect(p);
+		};
+		collect(n);
+	}
+	// the classes each class can reach through one or more edges; a class that reaches itself is on a circle, and the circle is the set of classes that reach each other
+	std::map<std::string, std::set<std::string>> reach;
+	for (auto &n : names) {
+		std::vector<std::string> work{n};
+		while (!work.empty()) {
+			std::string c = work.back();
+			work.pop_back();
+			for (auto &e : edges[c]) if (reach[n].insert(e.to).second) work.push_back(e.to);
+		}
+	}
+	std::vector<std::string> order = names; // in the order of the file
+	std::sort(order.begin(), order.end(), [&](const std::string &a, const std::string &b) { return user[a]->decl->line != user[b]->decl->line ? user[a]->decl->line < user[b]->decl->line : a < b; });
+	std::set<std::string> reported;
+	for (auto &start : order) {
+		if (reported.count(start) || !reach[start].count(start)) continue;
+		std::set<std::string> circle{start};
+		for (auto &o : reach[start]) if (reach[o].count(start)) circle.insert(o);
+		for (auto &m : circle) reported.insert(m);
+		std::map<std::string, Edge> prev; // breadth first inside the circle: the shortest way round from start
+		std::map<std::string, std::string> from;
+		std::vector<std::string> q{start};
+		bool found = false;
+		for (size_t qi = 0; qi < q.size() && !found; qi++)
+			for (auto &e : edges[q[qi]]) {
+				if (!circle.count(e.to)) continue;
+				if (e.to == start) { prev[start] = e; from[start] = q[qi]; found = true; break; }
+				if (!from.count(e.to)) { from[e.to] = q[qi]; prev[e.to] = e; q.push_back(e.to); }
+			}
+		std::vector<Edge> path;
+		for (std::string c = start;;) {
+			path.push_back(prev[c]);
+			c = from[c];
+			if (c == start) break;
+		}
+		std::reverse(path.begin(), path.end());
+		std::string chain;
+		for (size_t i = 0; i < path.size(); i++) chain += (i ? " -> " : "") + path[i].owner + "." + path[i].field;
+		chain += " -> " + path.back().to;
+		// the field to make weak: one called parent / owner / prev ... among all the fields that stay inside the circle, else the one that closes the way round
+		const Edge *best = nullptr;
+		for (auto &m : circle)
+			for (auto &e : edges[m]) {
+				if (!circle.count(e.to)) continue;
+				std::string lo = e.field;
+				for (auto &ch : lo) ch = (char)tolower((unsigned char)ch);
+				if (lo == "parent" || lo == "owner" || lo == "prev" || lo == "previous" || lo == "back" || lo == "up" || lo == "outer" || lo == "container" || lo == "host") { best = &e; break; }
+			}
+		if (!best) best = &path.back();
+		std::string title = "objects of '" + start + "'";
+		for (auto &m : circle) if (m != start) title += ", '" + m + "'";
+		Diagnostic d;
+		d.severity = Severity::Warning;
+		d.kind = "reference-cycle";
+		d.title = title + " can form a reference cycle (" + chain + "): a native program frees such a cycle only when it ends";
+		d.line = user[start]->decl->line;
+		d.col = user[start]->decl->col;
+		d.label = "can reach itself";
+		std::string weakH = "make the field that points back `weak`: `let weak self." + best->field + ": " + best->to + " | None = None` (field '" + best->owner + "." + best->field + "', line " + std::to_string(best->line) + ")";
+		std::string acycH = "if no circle is ever built (a list node, a tree), say so on the field: `let acyclic self." + path[0].field + ": ...` (field '" + path[0].owner + "." + path[0].field + "')";
+		if (path.size() == 1 && best == &path.back()) { d.helps.push_back(acycH); d.helps.push_back(weakH); } // a class that holds its own kind and no back-reference-looking field: usually a list or a tree
+		else { d.helps.push_back(weakH); d.helps.push_back(acycH); }
+		warns.push_back(d);
+	}
 }
 
 std::string StrictTc::renderDump() {

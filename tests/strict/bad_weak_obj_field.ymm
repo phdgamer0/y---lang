@@ -1,0 +1,9 @@
+#mode=strict
+define class Node: {
+   #public:
+      let weak obj.shared: Node | None = None
+      define function __construct__() -> object: { let self.v: int = 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(1) }

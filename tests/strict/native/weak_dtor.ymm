@@ -1,0 +1,41 @@
+#mode=strict
+define class Parent: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let self.kids: list[Kid] = []
+      }
+      define function __destruct__() -> None: {
+         println("parent", self.name, "dies, kids:", length(self.kids))
+         for const k in self.kids do: { println("  kid", k.name, "sees parent:", k.owner is None) }
+      }
+   #protected:
+   #private:
+}
+define class Kid: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let weak self.owner: Parent | None = None
+      }
+      define function __destruct__() -> None: {
+         println("kid", self.name, "dies; parent gone:", self.owner is None)
+      }
+   #protected:
+   #private:
+}
+
+define function scope(k: Kid) -> None: {
+   let p := Parent("p1")
+   let a := Kid("a")
+   a.owner = p
+   p.kids.append(a)
+   k.owner = p
+   println("owner alive:", k.owner is None, a.owner is None)
+}
+
+define function main() -> None: {
+   let k := Kid("loner")
+   scope(k)
+   println("after scope: loner owner gone:", k.owner is None)
+}

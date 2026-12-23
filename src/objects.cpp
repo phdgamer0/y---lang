@@ -97,11 +97,53 @@ Value shallowCopy(const Value &v) {
 }
 
 
+Value weakValue(const std::shared_ptr<HeapObject> &instance) {
+	auto cell = std::make_shared<WeakCell>();
+	cell->target = std::static_pointer_cast<InstanceObject>(instance);
+	Value v;
+	v.type = ValueType::NONE;
+	v.ref = cell;
+	return v;
+}
+Value weakResolveSlow(const Value &slot) {
+	auto *c = dynamic_cast<WeakCell *>(slot.ref.get());
+	if (!c)
+		return slot;
+	auto t = c->target.lock();
+	if (!t)
+		return Value::None();
+	Value r;
+	r.type = ValueType::INSTANCE;
+	r.ref = t;
+	return r;
+}
+// the weak slots of the copies made by one `$` copy: the target may be copied later in the walk, so they are settled when the top-level copy is done
+struct WeakFix { std::shared_ptr<InstanceObject> holder; string field; std::shared_ptr<InstanceObject> target; };
+static thread_local std::vector<WeakFix> *g_weakFix = nullptr;
 // instances already copied by this deepCopy call: a cycle (node.next = node) copies to a cycle
 static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo);
 Value deepCopy(const Value &v) {
 	std::unordered_map<const HeapObject *, Value> memo;
-	return deepCopyImpl(v, memo);
+	std::vector<WeakFix> fixes;
+	auto *outer = g_weakFix;
+	g_weakFix = &fixes;
+	Value r;
+	try {
+		r = deepCopyImpl(v, memo);
+	} catch (...) {
+		g_weakFix = outer;
+		throw;
+	}
+	g_weakFix = outer;
+	// a weak field of a copy points at the copy of its target when that was copied too; otherwise (a `$` copy) at the original, (a task transfer) at nothing
+	for (auto &f : fixes) {
+		auto it = memo.find(f.target.get());
+		if (it != memo.end())
+			f.holder->fields[f.field] = weakValue(it->second.ref);
+		else if (!g_transferCopy)
+			f.holder->fields[f.field] = weakValue(f.target);
+	}
+	return r;
 }
 static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject *, Value> &memo) {
 	NestGuard nestGuard;
@@ -163,8 +205,16 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 		out.ref = fresh;
 		memo[old] = out;
 		std::vector<std::pair<string, Value>> snap = orderedFields(old); // declaration order, base classes first: the same on every platform (an unordered_map's order is not)
-		for (const auto &kv : snap)
+		for (const auto &kv : snap) {
+			auto raw = old->fields.find(kv.first);
+			if (raw != old->fields.end() && raw->second.type == ValueType::NONE && raw->second.ref) { // a weak slot (orderedFields resolved it)
+				fresh->fields[kv.first] = Value::None();
+				if (kv.second.type == ValueType::INSTANCE && g_weakFix)
+					g_weakFix->push_back({std::static_pointer_cast<InstanceObject>(out.ref), kv.first, std::static_pointer_cast<InstanceObject>(kv.second.ref)});
+				continue;
+			}
 			fresh->fields[kv.first] = deepCopy(kv.second);
+		}
 		break;
 	}
 	case ValueType::STRING:

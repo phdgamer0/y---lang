@@ -360,6 +360,10 @@ Representation: `Path`, `Permission` and `file` are the VM's own instances (`Ins
 Cost: (Lead, after merging N2:) these values live behind the VM bridge, whose calls take one lock, but a program that uses them keeps all its workers: two CPU-bound tasks next to an open file take 1.45 s on one worker and 0.72 s on two. A native Path (std::filesystem value type) would remove that; not done because every method, error text and the Permission / enum semantics would have to be copied from src/stdlib/filestream.cpp.
 
 
+## D208: no cycle collector natively, weak fields
+
+The strict native backend no longer has a cycle collector (`ys::CReg`, `gc_tick`, `gc_poll`, `gc_collect` are gone, one worker included); the old backend lost `__y_gc_poll` / `__y_gc_cycles` too. A circle of objects is freed when the program ends, where the survivors' destructors run (newest first, as before). The VM keeps its collector. What the native backend refused for the collector's sake is accepted now (a class in a cycle of objects with a destructor that is part of a hierarchy, has a derived class, or has a field typed as a dict, tuple or union): see `report.md` D208 for the programs that became native. Weak fields (`let weak self.parent: Node | None`) and the compile-time warning W0050 are described in `docs/weak-fields.md`. Non-strict files have no class table: a native build of one frees circles at exit and warns about nothing.
+
 ## N9 (D206)
 
 Built-ins on plain C++ with the VM's own rules (`include/ylang/conv_parse.hpp`, `applyFormatSpec`, `roundHalfAway`). Still on the bridge: methods on lists of tuples, lists or objects (`last first take map select max_by sort_by sorted transpose zip`): not started in N9, their element sharing needs a per-method probe.

@@ -1,0 +1,15 @@
+#mode=strict
+~ no circle: classes only hold scalars, or a class that does not hold them back
+define class Leaf: {
+   #public:
+      define function __construct__() -> object: { let self.v: int = 1 }
+   #protected:
+   #private:
+}
+define class Owner: {
+   #public:
+      define function __construct__() -> object: { let self.leaves: list[Leaf] = [] let self.names: dict[str, Leaf] = {} }
+   #protected:
+   #private:
+}
+define function main() -> None: { let const o := Owner() println(length(o.leaves)) }

@@ -119,6 +119,7 @@ std::vector<std::pair<string, Value>> orderedFields(const InstanceObject *inst) 
 		for (const string &n : (*it)->fieldOrder)
 			rank.emplace(n, rank.size());
 	std::vector<std::pair<string, Value>> r(inst->fields.begin(), inst->fields.end());
+	for (auto &kv : r) kv.second = weakResolve(kv.second); // a weak field reads as its object, or None once that is gone
 	auto key = [&](const string &n) { auto f = rank.find(n); return f == rank.end() ? rank.size() : f->second; };
 	std::sort(r.begin(), r.end(), [&](const auto &a, const auto &b) { size_t x = key(a.first), y = key(b.first); return x != y ? x < y : a.first < b.first; });
 	return r;

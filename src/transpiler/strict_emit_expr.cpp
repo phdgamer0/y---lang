@@ -924,7 +924,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 							int own = 0, nearAcc = 0;
 							accOfInst(&ci, n, own);
 							for (CInfo *x : ci.mro) if (accOfInst(x, n, nearAcc) || (stAcc.count(x) && stAcc[x].count(n) && (nearAcc = stAcc[x][n], true))) break;
-							items.push_back(It{n, "o_->f_" + n + fsfx(n, l->sty), l->sty, own, nearAcc, true});
+							items.push_back(It{n, "o_->f_" + n + fsfx(n, l->sty) + (l->isWeak ? ".lock()" : ""), l->sty, own, nearAcc, true});
 						}
 					for (CInfo *x : ci.mro) {
 						int perSection[3] = {0, 0, 0}; // the VM walks a class's variables in hash order: one per section is safe
@@ -1050,7 +1050,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + g->name + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
-				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty), fk, false, e->sty};
+				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + (weakF(g->object->sty, g->name) ? ".lock()" : ""), fk, false, e->sty};
 			}
 		if (libClassType(g->object->sty) && strictLibField(g->object->sty->name, g->name, nullptr)) { // a property of a library object: the field of the VM's instance
 			Em recv = ex(g->object);

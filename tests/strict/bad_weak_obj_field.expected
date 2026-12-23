@@ -1,0 +1,8 @@
+error[S0073 weak-field]: a `weak` field must be an instance field (`let weak self.name`)
+ --> bad_weak_obj_field.Y:4:20
+  |
+4 |       let weak obj.shared: Node | None = None
+  |                    ^^^^^^ static
+
+error: could not compile bad_weak_obj_field.Y (1 error)
+rc=1

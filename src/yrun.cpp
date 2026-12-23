@@ -887,6 +887,7 @@ int main(int argc, char *argv[]) {
 			capchk::desugarNestedCaptures(program, true); // nested `define function f<<...>>` becomes a local closure value
 			std::vector<Diagnostic> strictWarnings;
 			sopts.warnings = &strictWarnings;
+			sopts.cycleWarn = transpileToCpp; // W0050 only for a native build
 			auto strictErrors = strictCheckAll(program, sopts);
 			for (auto &w : strictWarnings)
 				diags.push_back(std::move(w)); // typed warnings (W0049): shown with the lints, never stop the run

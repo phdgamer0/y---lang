@@ -1,0 +1,11 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__() -> object: {
+         let weak self.mixed: Node | int | None = None
+         let weak self.fine: Node | None = None
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(1) }

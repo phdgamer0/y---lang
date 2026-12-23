@@ -545,10 +545,8 @@ public:
 	// handled by the runtime (survivors at `exit` / the end of the program, newest first: DReg; fields newest first: release_kids) or refused here:
 	// a class in a hierarchy, `self` used as a value, a cycle of holders (the VM collects it later), try/finally, a temporary in the middle of an expression
 	// (the VM destroys it as soon as nothing holds it, C++ at the end of the statement), a destructor that can fail in a file with a catch of Error / Warning.
-	std::string gcT(const std::string &c) { return gcOn ? "(ys::gc_tick(), " + c + ")" : c; } // a new list is an allocation the VM counts toward its next collection
-	std::set<std::string> cycClasses; // holder classes that can reach themselves through their fields (registered with the cycle collector)
+	std::string gcT(const std::string &c) { return c; } // a new list is an allocation the VM counts toward its next collection
 	bool pendOn = false; // pending-warning points: the end of a try body, the end of a function
-	bool gcOn = false; // the file has such a class: loops, functions and constructors poll the collector, list literals and objects tick it
 	std::set<std::string> dtorClasses, holderClasses; // classes with a __destruct__; classes that can hold such an object (directly or through fields)
 	void typeClasses(TypeP t, std::set<std::string> &out, int depth = 0) {
 		if (!t || depth > 12) return;
@@ -558,6 +556,9 @@ public:
 	bool dtorHolds(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (holderClasses.count(n)) return true; return false; }
 	bool dtorDirect(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (dtorClasses.count(n)) return true; return false; }
 	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);
+	// D208: weak fields. weakAnchors: the topmost class of a hierarchy that a weak field can point at (it carries the ys::WeakAnchor); weakFamily: those and their descendants (their ys_predtor clears the control block first)
+	std::set<std::string> weakAnchors, weakFamily;
+	void computeWeak();
 	void emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d);
 
 	bool usesLibs = false; // a library with a signature file is imported: its objects are the VM's, their __destruct__ runs through the VM
@@ -834,7 +835,7 @@ public:
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
 	void wrapBody(const std::string &body0, std::string &out, int d) {
-		const std::string body = (gcOn ? ind(d) + "ys::gc_poll();\n" : std::string()) + (gSpawnTicks ? ind(d) + "ys::tk::tick();\n" : std::string()) + body0;
+		const std::string body = (gSpawnTicks ? ind(d) + "ys::tk::tick();\n" : std::string()) + body0;
 		if (loops.back().label.empty()) { out += body; return; }
 		out += ind(d) + "{\n" + body + ind(d) + "}\n" + ind(d) + loops.back().label + ": ;\n";
 	}
@@ -896,6 +897,12 @@ public:
 	std::set<std::string> refNames; // the names the current function passes as `@name`
 	std::set<std::string> trackedOwners; // 8G: classes whose fields may be missing (an ancestor of a class whose constructor skips super().__construct__)
 	bool trackedF(TypeP ty, const std::string &fname);
+	bool weakF(TypeP ty, const std::string &fname) { // D208: `fname` of the class `ty` is a weak field (its reads are `.lock()`)
+		const SType *ct = ty ? classOfType(ty) : nullptr;
+		if (weakFamily.empty() || !ct || !classes.count(ct->name)) return false;
+		for (CInfo *x : classes[ct->name].mro) for (LetStmt *l : allFields(*x)) if (l->name == "self." + fname) return l->isWeak;
+		return false;
+	}
 	bool trackedName(const std::string &fname) {
 		for (auto &o : trackedOwners) for (LetStmt *l : allFields(classes[o])) if (l->name == "self." + fname) return true;
 		return false;

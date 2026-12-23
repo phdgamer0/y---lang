@@ -1,0 +1,19 @@
+built root
+free root parent: None
+free a parent: None
+free b parent: None
+after build
+true keep 3
+free keep parent: None
+kid sees: None
+keep
+copy of a lone kid: None
+done
+free kid parent: None
+free keep parent: None
+free kid parent: None
+free kid parent: None
+free y parent: None
+free x parent: None
+Program finished successfully in X seconds with code 0
+rc=0

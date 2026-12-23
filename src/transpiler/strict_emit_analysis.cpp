@@ -1634,7 +1634,7 @@ bool Emitter::escSelfSafe(const FuncStmt *f, std::set<const FuncStmt *> &seen) {
 	// the stack candidates of function f
 std::set<std::string> Emitter::stackObjects(FuncStmt *f) {
 		std::set<std::string> res;
-		if (!proofsOn || gcOn || !mods.empty() || !copyClasses.empty() || f->hasCaptures || !f->captures.empty()) return res;
+		if (!proofsOn || !mods.empty() || !copyClasses.empty() || f->hasCaptures || !f->captures.empty()) return res;
 		std::vector<LetStmt *> cands;
 		visitStmts(f->body, [&](Stmt *st) {
 			if (st->type != StmtType::LET) return;

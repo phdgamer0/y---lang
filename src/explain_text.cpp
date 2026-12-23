@@ -2629,6 +2629,44 @@ parameter by reference (`define function add_item(@items, x)` and call `add_item
 data in a field of an object. The lint is silent when the name is used in any other way (read, returned,
 stored, passed on, captured), so a parameter used as scratch space is not reported.
 )TXT"},
+		{"reference-cycle", R"TXT(A native program (`ymm -t`) has no garbage collector. Objects are freed the moment the last handle to them goes,
+which cannot happen for objects that hold each other: a child with a `parent` field and a parent with a list of
+children keep one another alive until the program ends. The check looks at the class definitions of a strict file
+(own and inherited fields, inside list / dict / set / tuple / optional / union types, subclasses of a field's class,
+and fields of type `object` or a function, which can hold anything) and reports a class that can reach itself.
+It is a warning, and an error with `--release`. It appears when a program is built natively, never when it runs
+on the VM (the VM has a collector).
+
+Example:
+    #mode=strict
+    define class Node: {
+       #public:
+          define function __construct__() -> object: {
+             let self.parent: Node | None = None
+             let self.kids: list[Node] = []
+          }
+       #protected:
+       #private:
+    }
+
+ymm says: objects of 'Node' can reach themselves (Node.parent -> Node.kids -> Node): a native program frees such a cycle only when it ends
+
+How to fix:
+Make the field that points back weak: `let weak self.parent: Node | None = None`. A weak field does not keep its
+object alive and reads None once the object is gone. If no circle is ever built through a field (a singly linked
+list, a tree whose children never point up), say so on the field: `let acyclic self.next: Node | None = None`. The
+warning skips that field; it is a promise, nothing checks it at run time.
+)TXT"},
+		{"weak-field", R"TXT(A `weak` field reads None once the object it points at is gone, so its type has to say so: one class and None.
+
+Example:
+    let weak self.parent: Node | None = None     ~ right
+    let weak self.parent: Node = Node()          ~ S0073 weak-field: no None in the type
+
+How to fix:
+Write the type as `Class | None`, give the field an initial value of None (or an object), and keep it an instance
+field (`let weak self.name`, not `let weak obj.name`). Only fields can be weak: a list or dict element cannot.
+)TXT"},
 		{"copied-task-items", R"TXT(Task.each, Task.map and Task.fold run their function on helper tasks. A task owns its data, so the
 list, set or dict given as `items` is deep-copied once for the helpers, unless it is a `let const` value, which they
 share. A list of numbers or strings is cheap to copy; a list of lists or of objects is copied element by element.

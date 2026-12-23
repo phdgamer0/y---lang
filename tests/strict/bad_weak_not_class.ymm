@@ -1,0 +1,11 @@
+#mode=strict
+define class Holder: {
+   #public:
+      define function __construct__() -> object: {
+         let weak self.n: int | None = None
+         let weak self.items: list[Holder] | None = None
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(1) }

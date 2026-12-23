@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: a `weak` field needs a declared type that holds an object of a class and None
+ --> bad_weak_no_none.Y:5:10
+  |
+5 |          let weak self.parent: Node = Node()
+  |          ^^^
+  = help: a weak field reads None once its object is gone: write `let weak self.parent: Class | None = None`
+
+error: could not compile bad_weak_no_none.Y (1 error)
+rc=1

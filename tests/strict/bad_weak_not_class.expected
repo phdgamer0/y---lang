@@ -1,0 +1,16 @@
+error[E0008 SyntaxError]: a `weak` field needs a declared type that holds an object of a class and None
+ --> bad_weak_not_class.Y:5:10
+  |
+5 |          let weak self.n: int | None = None
+  |          ^^^
+  = help: a weak field reads None once its object is gone: write `let weak self.n: Class | None = None`
+
+error[E0008 SyntaxError]: a `weak` field needs a declared type that holds an object of a class and None
+ --> bad_weak_not_class.Y:6:10
+  |
+6 |          let weak self.items: list[Holder] | None = None
+  |          ^^^
+  = help: a weak field reads None once its object is gone: write `let weak self.items: Class | None = None`
+
+error: could not compile bad_weak_not_class.Y (2 errors)
+rc=1

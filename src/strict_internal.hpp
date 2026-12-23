@@ -35,6 +35,8 @@ struct FieldInfo {
 	AccessLevel access = AccessLevel::PUBLIC;
 	bool isConst = false, isStatic = false;
 	int line = 0;
+	bool acyclic = false; // `let acyclic self.f: ...`: the programmer promises no circle is built through this field (the cycle warning skips it)
+	bool isWeak = false; // `let weak self.f: C | None`: the field does not keep the object alive and reads None once it is gone
 	bool viaTvar = false; // generics 4: declared with a type that came from a type parameter of an instance (the VM keeps the declared `T` erased)
 };
 struct ClassData {
@@ -150,6 +152,8 @@ struct StrictTc {
 	static void eachStmtPublic(const std::vector<Stmt *> &body, const std::function<void(Stmt *)> &fn);
 
 	// ---- reporting
+	void checkWeakField(const FieldInfo &fi, LetStmt *l);
+	void cycleWarnings();
 	Diagnostic &err(const char *kind, const std::string &title, int line, int col, const std::string &focus = "", const std::string &label = "");
 	void mismatch(const std::string &what, TypeP got, TypeP want, Expr *at, const std::string &extraHelp = "");
 

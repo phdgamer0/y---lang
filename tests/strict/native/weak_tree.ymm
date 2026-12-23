@@ -1,0 +1,41 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let weak self.parent: Node | None = None
+         let self.kids: list[Node] = []
+      }
+      define function add(k: Node) -> None: {
+         k.parent = self
+         self.kids.append(k)
+      }
+      define function path() -> str: {
+         if self.parent is None: { return self.name }
+         let p := self.parent
+         if p is Node as q: { return q.path() + "/" + self.name }
+         return "?"
+      }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let root := Node("root")
+   let a := Node("a")
+   root.add(a)
+   a.add(Node("b"))
+   println(a.kids[0].path())
+   println(a.parent === root)
+   let c := $root
+   println(c.kids[0].parent === c, c.kids[0].parent === root)
+   println(c.kids[0].kids[0].path())
+   let orphan := Node("o")
+   let tmp := Node("tmp")
+   tmp.add(orphan)
+   println(orphan.parent is None, orphan.path())
+   tmp = Node("other")
+   println(orphan.parent is None, orphan.path())
+   let kept := $orphan
+   println(kept.parent is None, kept.path())
+}

@@ -1,0 +1,51 @@
+#mode=strict
+define class Animal: {
+   #public:
+      define function kind() -> str: { return "animal " + self.name }
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let weak self.friend: Animal | None = None
+         let acyclic self.next: Animal | None = None
+      }
+   #protected:
+   #private:
+}
+define class Dog: inherits Animal: {
+   #public:
+      define function __construct__(name: str) -> object: { super().__construct__(name) }
+      define function kind() -> str: { return "dog " + self.name }
+   #protected:
+   #private:
+}
+define class Box[T]: {
+   #public:
+      define function __construct__(v: T) -> object: {
+         let self.v: T = v
+         let weak self.mate: Box[T] | None = None
+      }
+   #protected:
+   #private:
+}
+define function kind_of(x: Animal | None) -> str: {
+   if x is None: { return "nobody" }
+   return x.kind()
+}
+
+define function main() -> None: {
+   let d := Dog("rex")
+   let a := Animal("cat")
+   a.friend = d
+   d.friend = a
+   println(kind_of(a.friend), kind_of(d.friend))
+   println(a.friend === d, d.friend === a)
+   let const c := $a
+   println(c.friend === d, c.friend === a)
+   println(typeof(a.friend))
+   d = Dog("other")
+   println(a.friend is None, kind_of(a.friend))
+   let b1 := Box[int](1)
+   let b2 := Box[int](2)
+   b1.mate = b2
+   println(b1.mate is None)
+   println(a.friend)
+}

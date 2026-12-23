@@ -1238,7 +1238,6 @@ bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(bi
 struct RegSet {
 	std::mutex mu;
 	std::map<unsigned long long, DReg *> d;
-	std::vector<CReg *> c;
 	std::atomic<bool> dead{false};
 	unsigned long long seq = 0; // creation counter of this worker; a sequence number is (counter << 8 | the worker's index): in one worker exactly creation order, across workers an interleaving by age
 	unsigned idx = 0;
@@ -1254,9 +1253,6 @@ static RegSet &mine() { static thread_local TlReg t; return *t.s; }
 DReg::DReg() { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
 DReg::DReg(const DReg &) { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
 DReg::~DReg() { RegSet &r = *static_cast<RegSet *>(own); std::lock_guard<std::mutex> lk(r.mu); r.d.erase(dseq); }
-CReg::CReg() { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); cseq = (++r.seq << 8) | r.idx; cidx = r.c.size(); r.c.push_back(this); }
-CReg::CReg(const CReg &) { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); cseq = (++r.seq << 8) | r.idx; cidx = r.c.size(); r.c.push_back(this); }
-CReg::~CReg() { RegSet &r = *static_cast<RegSet *>(own); std::lock_guard<std::mutex> lk(r.mu); auto &v = r.c; v[cidx] = v.back(); v[cidx]->cidx = cidx; v.pop_back(); }
 // the sets this thread may sweep: its own and those of ended threads
 static std::vector<RegSet *> sweepable() {
 	std::vector<RegSet *> r{&mine()};
@@ -1267,64 +1263,6 @@ static std::vector<RegSet *> sweepable() {
 static bool have_dregs() {
 	for (RegSet *s : sweepable()) { std::lock_guard<std::mutex> lk(s->mu); if (!s->d.empty()) return true; }
 	return false;
-}
-// who is garbage: `held` are handles the collector itself keeps (not outside references)
-static std::vector<CReg *> gc_garbage(const std::unordered_map<const Obj *, long> &held, size_t &seen) {
-	std::vector<CReg *> all;
-	std::unordered_map<const Obj *, size_t> at;
-	std::vector<CReg *> snap;
-	{ RegSet &r = mine(); std::lock_guard<std::mutex> lk(r.mu); snap = r.c; }
-	for (CReg *c : snap) {
-		Obj *o = c->ys_cobj();
-		if (o->rc >= (1ull << 61)) continue; // being deleted right now
-		at[o] = all.size();
-		all.push_back(c);
-	}
-	seen = all.size();
-	std::vector<std::vector<Obj *>> kids(all.size());
-	std::vector<long> internal(all.size(), 0);
-	for (size_t i = 0; i < all.size(); i++) {
-		all[i]->ys_ckids(kids[i]);
-		for (Obj *k : kids[i]) { auto it = at.find(k); if (it != at.end()) internal[it->second]++; }
-	}
-	std::vector<char> live(all.size(), 0);
-	std::vector<size_t> work;
-	for (size_t i = 0; i < all.size(); i++) {
-		const Obj *o = all[i]->ys_cobj();
-		auto h = held.find(o);
-		if ((long)o->rc - internal[i] - (h == held.end() ? 0 : h->second) > 0) { live[i] = 1; work.push_back(i); }
-	}
-	while (!work.empty()) {
-		size_t i = work.back();
-		work.pop_back();
-		for (Obj *k : kids[i]) { auto it = at.find(k); if (it != at.end() && !live[it->second]) { live[it->second] = 1; work.push_back(it->second); } }
-	}
-	std::vector<CReg *> g;
-	for (size_t i = 0; i < all.size(); i++) if (!live[i]) g.push_back(all[i]);
-	std::sort(g.begin(), g.end(), [](CReg *a, CReg *b) { return a->cseq < b->cseq; });
-	return g;
-}
-void gc_collect() {
-	static bool running = false;
-	if (running) return;
-	running = true;
-	struct R { ~R() { running = false; } } reset;
-	gc_ticks = 0;
-	size_t seen = 0;
-	std::unordered_map<const Obj *, long> none;
-	std::vector<CReg *> g = gc_garbage(none, seen);
-	if (!g.empty()) {
-		std::vector<op<Obj>> hold; // everything about to go stays whole until the cycle is cut
-		std::unordered_map<const Obj *, long> held;
-		for (CReg *c : g) { hold.emplace_back(c->ys_cobj()); held[c->ys_cobj()]++; }
-		bool ran = false;
-		for (CReg *c : g)
-			if (auto *d = dynamic_cast<DReg *>(c->ys_cobj())) if (!d->ddead) { d->ys_run_dtor(); ran = true; }
-		if (ran) { size_t sn; g = gc_garbage(held, sn); } // a destructor may have stored an object somewhere: keep what is reachable again
-		for (CReg *c : g) c->ys_cclear();
-		hold.clear();
-	}
-	gc_limit = (long)std::max<size_t>(50000, seen);
 }
 void release_kids(std::vector<KidRel> k) {
 	std::stable_sort(k.begin(), k.end(), [](const KidRel &a, const KidRel &b) { return a.seq > b.seq; });

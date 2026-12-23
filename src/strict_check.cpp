@@ -79,6 +79,7 @@ const std::vector<LintInfo> &strictTable() {
 		{"native-size-mismatch", "a literal whose length is not the size of the stack_array it initialises, or an operator between two bitsets of different sizes"},
 		{"span-position", "a span[T] anywhere but a parameter type"},
 		{"span-resize", "a function with a span parameter that resizes a list it did not create (directly or through calls)"},
+		{"weak-field", "a `weak` field whose type is not one class and None, or that is not an instance field"},
 	};
 	return table;
 }

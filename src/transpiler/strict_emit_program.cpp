@@ -215,6 +215,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			for (CInfo *ci : classOrder) for (FuncStmt *f : ci->methods) scanW(f->body);
 			for (FuncStmt *f : funcs) scanW(f->body);
 		}
+		computeWeak();
 		checkDestructors(program, funcs);
 		checkHooks(program, funcs);
 		checkRefHooks(program, funcs);
@@ -652,6 +653,27 @@ void Emitter::checkHooks(const std::vector<Stmt *> &program, const std::vector<F
 		(void)program;
 	}
 
+void Emitter::computeWeak() {
+	std::set<std::string> targets;
+	for (CInfo *ci : classOrder)
+		for (LetStmt *l : allFields(*ci))
+			if (l->isWeak) {
+				const SType *c = l->sty ? classOfType(l->sty) : nullptr;
+				if (!c || !classes.count(c->name)) unsup("weak field of a type that is not a class", l->line, l->col);
+				CInfo &t = classes.at(c->name);
+				if (t.fam) unsup("weak field that points at a class of a multiple-inheritance family", l->line, l->col);
+				for (CInfo *x : classOrder) if (x == &t || isAncestor(&t, x)) targets.insert(x->name); // the class and every subclass can be the object
+				targets.insert(t.name);
+			}
+	for (const std::string &n : targets) {
+		CInfo &c = classes.at(n);
+		bool top = true;
+		for (CInfo *x : c.mro) if (x != &c && targets.count(x->name)) top = false;
+		if (top) weakAnchors.insert(n);
+		weakFamily.insert(n);
+	}
+}
+
 void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
 		std::vector<CInfo *> ds;
 		for (CInfo *ci : classOrder)
@@ -671,7 +693,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 			changed = false;
 			for (CInfo *ci : classOrder) {
 				if (holderClasses.count(ci->name)) continue;
-				for (LetStmt *l : allFields(*ci)) if (dtorHolds(l->sty)) { holderClasses.insert(ci->name); changed = true; break; }
+				for (LetStmt *l : allFields(*ci)) if (!l->isWeak && dtorHolds(l->sty)) { holderClasses.insert(ci->name); changed = true; break; }
 				if (!holderClasses.count(ci->name)) for (CInfo *pp : ci->parents) if (holderClasses.count(pp->name)) { holderClasses.insert(ci->name); changed = true; break; }
 			}
 		}
@@ -701,43 +723,6 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 			int others = 0;
 			for (LetStmt *l : allFields(*ci)) if (dtorHolds(l->sty) && !(kindOf(l->sty) == K::O && dtorDirect(l->sty))) others++;
 			if (others > 1) bad("a class with two fields that hold objects with a destructor in a container (the VM clears them in no fixed order)", ci->decl ? ci->decl->line : 0, ci->decl ? ci->decl->col : 0);
-		}
-		// a cycle of holders: the VM collects it with its garbage collector (at a call or a loop turn once 50000 objects were made). The members of such a cycle
-		// register with the runtime (ys::CReg) and a trial-deletion collector (strict_rt.cpp gc_collect) frees them at the same kind of point.
-		{
-			std::map<std::string, std::set<std::string>> edge;
-			for (CInfo *ci : classOrder) {
-				if (!holderClasses.count(ci->name)) continue;
-				std::set<std::string> m;
-				for (CInfo *x : ci->mro) for (LetStmt *l : allFields(*x)) typeClasses(l->sty, m);
-				for (auto &n : m) {
-					for (auto &kv : classes) if (holderClasses.count(kv.first) && (kv.first == n || classRelated(kv.first, n))) edge[ci->name].insert(kv.first);
-				}
-			}
-			for (CInfo *ci : classOrder) {
-				if (!holderClasses.count(ci->name)) continue;
-				std::set<std::string> seen;
-				std::vector<std::string> work(edge[ci->name].begin(), edge[ci->name].end());
-				bool cyc = false;
-				while (!work.empty() && !cyc) {
-					std::string n = work.back();
-					work.pop_back();
-					if (n == ci->name) { cyc = true; break; }
-					if (seen.insert(n).second) for (auto &m : edge[n]) work.push_back(m);
-				}
-				if (!cyc) continue;
-				int line = ci->decl ? ci->decl->line : 0, col = ci->decl ? ci->decl->col : 0;
-				if (ci->fam || ci->mro.size() > 1) bad("a class in a cycle of objects that is part of a hierarchy", line, col);
-				for (CInfo *o : classOrder) if (o != ci && isAncestor(ci, o)) bad("a class in a cycle of objects that has a derived class", line, col);
-				for (LetStmt *l : allFields(*ci)) {
-					std::set<std::string> fc;
-					typeClasses(l->sty, fc);
-					K fk = kindOf(l->sty);
-					if (!fc.empty() && fk != K::O && fk != K::LO) bad("a class in a cycle of objects with a field of type " + l->sty->str(), l->line, l->col);
-				}
-				cycClasses.insert(ci->name);
-			}
-			gcOn = !cycClasses.empty();
 		}
 		// an error in a destructor is a Warning that the VM shows (or hands to a waiting `catch Warning`: not matched)
 		bool canFail = false, catchesWarn = false;
@@ -872,7 +857,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (CInfo *p : ci.parents) baseList += (baseList.empty() ? "" : ", ") + std::string("virtual C_") + p->name;
 			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
 		} else baseList = ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
-		std::string st = "struct " + C + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (cycClasses.count(ci.name) ? ", ys::CReg" : "") + " {\n";
+		std::string st = "struct " + C + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (weakAnchors.count(ci.name) ? ", ys::WeakAnchor" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
@@ -881,6 +866,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t f_" + l->name.substr(5) + "{};\n"; continue; } // a field of type None (8G): only None fits
 			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple || libValT(l->sty) || fileUnionT(l->sty) || libList(l->sty)))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
+			if (l->isWeak) { std::string ct = cppK(k, l->sty); st += "    ys::wp" + ct.substr(ct.find('<')) + " f_" + l->name.substr(5) + ";\n"; continue; }
 			if (cellField(l->name.substr(5), l->sty)) st += "    ys::FCell<" + cppK(k, l->sty) + "> f_" + l->name.substr(5) + ";\n";
 			else st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 			if (trackedOwners.count(ci.name)) {
@@ -981,6 +967,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::string xb;
 			for (LetStmt *l : allFields(ci)) {
 				K fk = kindOf(l->sty);
+				if (l->isWeak) continue;
 				const std::string f = "f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty);
 				if (fk == K::FN) xb += "if (" + f + ".refcap) return " + f + ".refcap; ";
 				else if (fk == K::O || fk == K::LO || fk == K::G || fk == K::D || fk == K::TO) xb += "if (const char *b = ys::xbadof(" + f + ", w)) return b; "; // N7: every field, list and nested object (the VM's checkTransferable)
@@ -990,35 +977,26 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
 			std::string kidsRel, dk;
 			for (LetStmt *l : allFields(ci)) {
-				if (kindOf(l->sty) != K::O) continue;
+				if (kindOf(l->sty) != K::O || l->isWeak) continue;
 				if (dtorDirect(l->sty)) kidsRel += (kidsRel.empty() ? "" : ", ") + std::string("ys::kid_of(f_") + l->name.substr(5) + ")";
 				dk += "        if (f_" + l->name.substr(5) + ") o.push_back(f_" + l->name.substr(5) + ");\n";
 			}
+			if (!hasDtor && weakAnchors.count(ci.name)) // the object is gone for its weak handles from the moment its last strong handle goes
+				st += "    bool ys_predtor() override { wk_kill(); return " + (ci.par ? "C_" + ci.par->name : std::string("ys::Obj")) + "::ys_predtor(); }\n";
 			if (hasDtor) {
 				FuncStmt *df = nullptr;
 				for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") df = f;
-				st += "    ys::Obj *ys_dobj() override { return this; }\n    bool ys_predtor() override { ys_run_dtor(); return true; }\n";
+				st += "    ys::Obj *ys_dobj() override { return this; }\n    bool ys_predtor() override { " + std::string(weakFamily.count(ci.name) ? "wk_kill(); " : "") + "ys_run_dtor(); return true; }\n";
 				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(dn(ci.name)) + ", _de); } }\n";
 				st += "    void ys_dkids(std::vector<ys::op<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
 				d += "void " + C + "::ys_dkids(std::vector<ys::op<ys::Obj>> &o) {\n" + dk + "}\n";
-			}
-			if (cycClasses.count(ci.name)) { // the cycle collector: the objects held directly, and the way to let go of them
-				std::string ck, cc;
-				for (LetStmt *l : allFields(ci)) {
-					K fk = kindOf(l->sty);
-					const std::string f = "f_" + l->name.substr(5);
-					if (fk == K::O) { ck += "    if (" + f + ") o.push_back(" + f + ".get());\n"; cc += "    " + f + " = nullptr;\n"; }
-					else if (fk == K::LO) { ck += "    for (auto &e : " + f + ") if (e) o.push_back(e.get());\n"; cc += "    { auto _t = std::move(" + f + "); " + f + ".clear(); }\n"; }
-				}
-				st += "    ys::Obj *ys_cobj() override { return this; }\n    void ys_ckids(std::vector<ys::Obj *> &o) override;\n    void ys_cclear() override;\n";
-				d += "void " + C + "::ys_ckids(std::vector<ys::Obj *> &o) {\n" + ck + "}\nvoid " + C + "::ys_cclear() {\n" + cc + "}\n";
 			}
 			// a chain of objects of one class (`next`, `left`, `right`) would be destroyed by recursion, one C++ frame per link: the last such field is unlinked in a loop,
 			// a link at a time while this object holds the only reference to it (the order of destruction is not observable without `__destruct__`)
 			std::string chain;
 			if (!hasDtor && kidsRel.empty())
 				for (LetStmt *l : ci.fields)
-					if (kindOf(l->sty) == K::O && cppT(l->sty) == "ys::op<" + C + ">") chain = "f_" + l->name.substr(5);
+					if (!l->isWeak && kindOf(l->sty) == K::O && cppT(l->sty) == "ys::op<" + C + ">") chain = "f_" + l->name.substr(5);
 			if (!chain.empty()) {
 				st += "    ~" + C + "();\n";
 				d += C + "::~" + C + "() { while (" + chain + " && " + chain + ".use_count() == 1) { auto _n = std::move(" + chain + "); " + chain + " = std::move(_n->" + chain + "); } }\n";
@@ -1128,6 +1106,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			d += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &p) {\n    if (!p) return nullptr;\n    ys::Memo m;\n    auto o = ys::omk<" + C + ">(*p);\n    m.m[p.get()] = o;\n";
 			for (LetStmt *l : allFields(ci)) {
 				K k = kindOf(l->sty);
+				if (l->isWeak) continue;
 				if (k == K::O || k == K::LO) d += "    o->f_" + l->name.substr(5) + " = ys::dp(o->f_" + l->name.substr(5) + ", m);\n";
 				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
@@ -1145,6 +1124,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::vector<LetStmt *> dfl = allFields(ci);
 			for (LetStmt *l : dfl) {
 				K k = kindOf(l->sty);
+				if (l->isWeak) { d += "    ys::wdp(f_" + l->name.substr(5) + ", m, this, false);\n"; continue; }
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
 				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
@@ -1158,12 +1138,14 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			d += "    return o;\n}\nvoid " + C + "::ys_xdeepen_" + ci.name + "(ys::DMemo &m) {\n";
 			for (LetStmt *l : allFields(ci)) {
 				K k = kindOf(l->sty);
+				if (l->isWeak) { d += "    ys::wxf(f_" + l->name.substr(5) + ", m, this);\n"; continue; }
 				if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", m);\n";
 			}
 			d += "}\nvoid " + C + "::ys_xkids(ys::FWalk &w) const {\n";
 			for (CInfo *x : ci.mro)
 				for (LetStmt *l : allFields(*x)) {
 					K k = kindOf(l->sty);
+					if (l->isWeak) continue;
 					if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    ys::fwalk(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", w);\n";
 				}
 			d += "}\n";
@@ -1176,7 +1158,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
-			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n" + (gcOn ? "    ys::gc_poll();\n" : "") + "    auto o = ys::omk<" + C + ">();\n" + (gcOn ? "    ys::gc_tick();\n" : "") + inits + "    return o;\n}\n";
+			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n" + "    auto o = ys::omk<" + C + ">();\n" + "" + inits + "    return o;\n}\n";
 			protos += "static ys::op<" + C + "> new_" + ci.name + "_0();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
@@ -1187,7 +1169,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
 			std::string sig = "static ys::op<" + C + "> " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n" + (gcOn ? "    ys::gc_poll();\n" : "") + "    auto o = ys::omk<" + C + ">();\n" + (gcOn ? "    ys::gc_tick();\n" : "");
+			d += sig + " {\n" + "    auto o = ys::omk<" + C + ">();\n" + "";
 			for (CInfo *sk : ci.mro) // a class whose constructor skips super().__construct__ (this one or an ancestor): the fields above it do not exist yet
 				if (sk->skipSuper)
 					for (size_t xi = 1; xi < sk->mro.size(); xi++)

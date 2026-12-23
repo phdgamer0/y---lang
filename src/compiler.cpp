@@ -369,7 +369,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitIdentifier(OpCode::OP_SET_PROPERTY, propName, let->line, let->col);
 			// access of the section the declaration sits in unless tagged; 4 const, 8 locked, 16 = declaration
 			AccessLevel declAccess = let->accessExplicit ? let->access : sectionAccess;
-			chunk->write((uint8_t)((uint8_t)declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty() && !let->spec->strictTvar)) ? 8 : 0) | 16), let->line, let->col);
+			chunk->write((uint8_t)((uint8_t)declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty() && !let->spec->strictTvar)) ? 8 : 0) | (let->isWeak ? 32 : 0) | 16), let->line, let->col);
 			emitByte(OpCode::OP_POP, let->line, let->col);
 			break;
 		}
