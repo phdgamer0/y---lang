@@ -260,7 +260,6 @@ inline TaskCtx &taskCtx() {
 }
 
 struct HeapObject {
-	std::string name = "";
 	ValueType type;
 	bool typeLocked = false;
 	bool gc_marked = false;
@@ -280,17 +279,16 @@ struct HeapObject {
 		gcLink();
 	}
 
-	HeapObject(const HeapObject &other) : name(other.name), type(other.type), typeLocked(other.typeLocked) {
+	HeapObject(const HeapObject &other) : type(other.type), typeLocked(other.typeLocked) {
 		gcLink();
 	}
 
-	HeapObject(HeapObject &&other) noexcept : name(std::move(other.name)), type(other.type), typeLocked(other.typeLocked) {
+	HeapObject(HeapObject &&other) noexcept : type(other.type), typeLocked(other.typeLocked) {
 		gcLink();
 	}
 
 	HeapObject &operator=(const HeapObject &other) {
 		if (this != &other) {
-			name = other.name;
 			type = other.type;
 			typeLocked = other.typeLocked;
 		}
@@ -299,7 +297,6 @@ struct HeapObject {
 
 	HeapObject &operator=(HeapObject &&other) noexcept {
 		if (this != &other) {
-			name = std::move(other.name);
 			type = other.type;
 			typeLocked = other.typeLocked;
 		}
@@ -1588,6 +1585,7 @@ inline std::shared_ptr<ModuleInfo> currentLoadingModule; // set while a module i
 inline std::vector<std::shared_ptr<ModuleInfo>> loadedModules;
 inline bool anyModuleLoaded = false; // false: no function can belong to a module, calls skip the globals switch
 struct FunctionObject : HeapObject {
+	std::string name;
 	std::shared_ptr<ModuleInfo> module = currentLoadingModule; // null: part of the main program
 	vector<ParamSpec> params;
 	ValueType returnType;

@@ -1576,8 +1576,7 @@ std::string valueToString(const Value &shown, int line, int col) {
 		return valueToString(*(v.get_ptr_safe()));
 	}
 	case ValueType::SUPER: {
-		auto *super = static_cast<SuperObject *>(v.ref.get());
-		return "<super" + (super->name.empty() ? "" : super->name) + ">";
+		return "<super>";
 	}
 	case ValueType::PAIRED: {
 		auto *pair = static_cast<PairedObject *>(v.ref.get());
@@ -1588,7 +1587,7 @@ std::string valueToString(const Value &shown, int line, int col) {
 	}
 	case ValueType::FILE: {
 		auto *file = static_cast<FileObject *>(v.ref.get());
-		return "<File: " + file->name + "at path: " + file->path;
+		return "<File: at path: " + file->path;
 	}
 	default:
 		throw TypeError("Cannot implicitly convert this type to string " +

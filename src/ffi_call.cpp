@@ -585,7 +585,8 @@ std::shared_ptr<CbClosure> makeClosure(const Value &fn, const ffi::Type &spec, i
 	cb->spec = spec;
 	cb->fn = fn;
 	cb->owner = std::this_thread::get_id();
-	cb->name = fn.ref && !fn.ref->name.empty() ? fn.ref->name : "function";
+	const std::string fname = fn.type == ValueType::FUNCTION && fn.ref ? static_cast<FunctionObject *>(fn.ref.get())->name : "";
+	cb->name = fname.empty() ? "function" : fname;
 	for (auto &p : spec.cbParams) cb->at.push_back(p.k == ffi::K::Str ? &ffi_type_pointer : ffiOf(p, false));
 	cb->rt = spec.cbRet ? ffiOf(*spec.cbRet, false) : &ffi_type_void;
 	cb->cl = (ffi_closure *)ffi_closure_alloc(sizeof(ffi_closure), &cb->code);
