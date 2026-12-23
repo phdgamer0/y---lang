@@ -473,6 +473,7 @@ static bool sourceTreeUsable() {
 void ymmInstallCrashTrace(); // src/crash_trace.cpp
 #endif
 int main(int argc, char *argv[]) {
+	tuneAllocator();
 #ifdef _MSC_VER
 	if (std::getenv("YMM_CRASH_TRACE")) ymmInstallCrashTrace();
 #endif

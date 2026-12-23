@@ -1452,6 +1452,7 @@ static MainArgs *gArgs;
 static void bodyEntry() { gArgs->rc = runBody(gArgs->body, ((size_t)1 << 30) - ((size_t)8 << 20)); }
 #endif
 int run_main(const char *script, void (*body)()) {
+	tuneAllocator();
 	ylt::fail_hook = [](const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); };
 	gScript = script;
 	// ruling 5 (2026-12-14): System.Args() is [script, words...]; a native program has no script, so the script is the name the source had when it was transpiled

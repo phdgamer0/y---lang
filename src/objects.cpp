@@ -1,6 +1,18 @@
 #include "ylang/objects.hpp"
 #include "ylang/fixed.hpp"
 #include <set>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+// glibc gives the top of the heap back to the system after every big free and gets it again page by page: freeing and making a
+// big structure in a loop spent half its time there (D213). Up to 256 MB stay with the process instead.
+void tuneAllocator() {
+#ifdef __GLIBC__
+	mallopt(M_TRIM_THRESHOLD, 256 << 20);
+	mallopt(M_TOP_PAD, 1 << 20);
+	mallopt(M_MMAP_THRESHOLD, 32 << 20);
+#endif
+}
 
 void enableColors() {
 #ifdef _WIN32

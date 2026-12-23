@@ -426,7 +426,7 @@ void VM::deleteInstance(const Value &v) {
 
 // A collection marks every live object, so its cost grows with the heap. One every 50000 allocations made a program
 // that keeps a large structure alive spend most of its time marking it again and again (quadratic in the heap size).
-// The next collection now waits for as many allocations as there were live objects, at least 50000: the marking work
+// The next collection now waits for twice as many allocations as there were live objects, at least 50000: the marking work
 // stays in proportion to the allocation work. Small heaps behave exactly as before. The callers still test
 // `g_hot.gcAllocCount > 50000`; the counter is set below zero here to make the wait longer.
 void VM::gc_collect() {
@@ -459,7 +459,7 @@ void VM::gc_collect() {
 			if (g_hot.gcCursor == c)
 				g_hot.gcCursor = c->gc_next;
 		}
-		g_hot.gcAllocCount = 50000 - std::max(50000, live); // 0 for a small heap
+		g_hot.gcAllocCount = 50000 - std::max(50000, 2 * live); // 0 for a small heap
 	}
 
 // y-- spelling of a type, for error messages

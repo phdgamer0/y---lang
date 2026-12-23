@@ -40,6 +40,7 @@ inline long long wrapSub(long long a, long long b) { return (long long)((unsigne
 inline long long wrapMul(long long a, long long b) { return (long long)((unsigned long long)a * (unsigned long long)b); }
 using NativeFunc = std::function<Value(const std::vector<Value> &, int, int)>;
 using Inspector = std::function<std::string(const Value &)>;
+void tuneAllocator(); // called once when a program starts (src/objects.cpp)
 struct ValueHash {
 	std::size_t operator()(const Value &v) const;
 };
