@@ -21,8 +21,7 @@ using std::vector;
 namespace {
 constexpr int maxDepth = 512;
 [[noreturn]] void badText(const string &what, size_t at, int l, int c) { throw ValueError("Json.parse: " + what + " at position " + std::to_string(at), l, c); }
-// lists and dicts are filled in place: Value::List / Value::Dict would copy every element
-Value jsonValue(yyjson_val *j, int depth, int l, int c) {
+Value jsonScalar(yyjson_val *j) {
 	switch (yyjson_get_type(j)) {
 	case YYJSON_TYPE_BOOL: return Value::Bool(yyjson_get_bool(j));
 	case YYJSON_TYPE_NUM:
@@ -39,26 +38,50 @@ Value jsonValue(yyjson_val *j, int depth, int l, int c) {
 		static_cast<StringObject *>(v.ref.get())->value.assign(yyjson_get_str(j), yyjson_get_len(j));
 		return v;
 	}
-	case YYJSON_TYPE_ARR: {
-		if (depth >= maxDepth) throw ValueError("Json.parse: nesting deeper than 512", l, c);
-		Value v = Value::List();
-		auto &el = static_cast<ListObject *>(v.ref.get())->elements;
-		el.reserve(yyjson_arr_size(j));
-		yyjson_arr_iter it = yyjson_arr_iter_with(j);
-		while (yyjson_val *e = yyjson_arr_iter_next(&it)) el.push_back(jsonValue(e, depth + 1, l, c));
-		return v;
-	}
-	case YYJSON_TYPE_OBJ: {
-		if (depth >= maxDepth) throw ValueError("Json.parse: nesting deeper than 512", l, c);
-		Value v = Value::Dict({});
-		auto &items = static_cast<DictObject *>(v.ref.get())->items;
-		items.reserve(yyjson_obj_size(j));
-		yyjson_obj_iter it = yyjson_obj_iter_with(j);
-		while (yyjson_val *k = yyjson_obj_iter_next(&it)) items[jsonValue(k, depth + 1, l, c)] = jsonValue(yyjson_obj_iter_get_val(k), depth + 1, l, c); // a key given twice: the last value
-		return v;
-	}
 	default: return Value::None();
 	}
+}
+// Lists and dicts are filled in place (Value::List / Value::Dict would copy every element), with a stack of open containers
+// instead of recursion: a native task has a 64 KB stack.
+Value jsonValue(yyjson_val *root, int l, int c) {
+	struct Open {
+		HeapObject *to;
+		bool dict;
+		yyjson_arr_iter arr;
+		yyjson_obj_iter obj;
+	};
+	vector<Open> open;
+	auto put = [&](Value &slot, yyjson_val *j) {
+		if (!yyjson_is_ctn(j)) { slot = jsonScalar(j); return; }
+		if (open.size() >= maxDepth) throw ValueError("Json.parse: nesting deeper than 512", l, c);
+		Open o{};
+		o.dict = yyjson_is_obj(j);
+		if (o.dict) {
+			slot = Value::Dict({});
+			static_cast<DictObject *>(slot.ref.get())->items.reserve(yyjson_obj_size(j));
+			o.obj = yyjson_obj_iter_with(j);
+		} else {
+			slot = Value::List();
+			static_cast<ListObject *>(slot.ref.get())->elements.reserve(yyjson_arr_size(j));
+			o.arr = yyjson_arr_iter_with(j);
+		}
+		o.to = slot.ref.get();
+		open.push_back(o);
+	};
+	Value out;
+	put(out, root);
+	while (!open.empty()) {
+		Open &o = open.back(); // put may move it: not used after
+		yyjson_val *j = o.dict ? yyjson_obj_iter_next(&o.obj) : yyjson_arr_iter_next(&o.arr);
+		if (!j) open.pop_back();
+		else if (o.dict) put(static_cast<DictObject *>(o.to)->items[jsonScalar(j)], yyjson_obj_iter_get_val(j)); // a key given twice: the last value
+		else {
+			auto &el = static_cast<ListObject *>(o.to)->elements;
+			el.push_back(Value());
+			put(el.back(), j);
+		}
+	}
+	return out;
 }
 Value jsonParse(const string &text, int l, int c) {
 	yyjson_read_err err;
@@ -66,19 +89,13 @@ Value jsonParse(const string &text, int l, int c) {
 		yyjson_read_opts(const_cast<char *>(text.data()), text.size(), YYJSON_READ_BIGNUM_AS_RAW, nullptr, &err), yyjson_doc_free);
 	if (!doc) badText(text.empty() || err.code == YYJSON_READ_ERROR_EMPTY_CONTENT ? "the text is empty" : err.msg, err.pos, l, c);
 	int before = g_hot.gcAllocCount;
-	Value v = jsonValue(yyjson_doc_get_root(doc.get()), 0, l, c);
+	Value v = jsonValue(yyjson_doc_get_root(doc.get()), l, c);
 	// the new values hold no cycle: at full weight every big parse would start a collection that marks all of them for nothing.
 	// Not zero: a program may tie them into cycles later.
 	g_hot.gcAllocCount = before + (g_hot.gcAllocCount - before) / 4;
 	return v;
 }
-void jsonWrite(const Value &v, string &o, int indent, int depth, int l, int c) {
-	auto nl = [&](int d) {
-		if (indent > 0) {
-			o += '\n';
-			o.append((size_t)(d * indent), ' ');
-		}
-	};
+void jsonScalarText(const Value &v, string &o, int l, int c) {
 	switch (v.type) {
 	case ValueType::NONE: o += "null"; return;
 	case ValueType::BOOL: o += v.asBool() ? "true" : "false"; return;
@@ -116,39 +133,60 @@ void jsonWrite(const Value &v, string &o, int indent, int depth, int l, int c) {
 		o += '"';
 		return;
 	}
-	case ValueType::LIST:
-	case ValueType::TUPLE: {
-		const auto &el = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements : static_cast<TupleObject *>(v.ref.get())->elements;
-		if (depth > 512) throw ValueError("Json.stringify: nesting deeper than 512", l, c);
-		o += '[';
-		for (size_t k = 0; k < el.size(); k++) {
-			if (k) o += ',';
-			nl(depth + 1);
-			jsonWrite(el[k], o, indent, depth + 1, l, c);
-		}
-		if (!el.empty()) nl(depth);
-		o += ']';
-		return;
-	}
-	case ValueType::DICT: {
-		auto &items = static_cast<DictObject *>(v.ref.get())->items;
-		if (depth > 512) throw ValueError("Json.stringify: nesting deeper than 512", l, c);
-		o += '{';
-		bool first = true;
-		for (auto &kv : items) {
-			if (kv.first.type != ValueType::STRING) throw TypeError("Json.stringify: dict keys must be strings", l, c);
-			if (!first) o += ',';
-			first = false;
-			nl(depth + 1);
-			jsonWrite(kv.first, o, indent, depth + 1, l, c);
-			o += indent > 0 ? ": " : ":";
-			jsonWrite(kv.second, o, indent, depth + 1, l, c);
-		}
-		if (!first) nl(depth);
-		o += '}';
-		return;
-	}
 	default: throw TypeError("Json.stringify: " + nativeTypeName(v) + " has no JSON form", l, c);
+	}
+}
+void jsonWrite(const Value &root, string &o, int indent, int l, int c) {
+	struct Open {
+		const Value *next, *end;			  // a list or tuple
+		ValueMap::const_iterator entry, last; // a dict
+		bool dict, first;
+	};
+	vector<Open> open; // instead of recursion, as in jsonValue
+	auto nl = [&] {
+		if (indent > 0) {
+			o += '\n';
+			o.append(open.size() * (size_t)indent, ' ');
+		}
+	};
+	auto put = [&](const Value &v) {
+		if (v.type != ValueType::LIST && v.type != ValueType::TUPLE && v.type != ValueType::DICT) return jsonScalarText(v, o, l, c);
+		if (open.size() > maxDepth) throw ValueError("Json.stringify: nesting deeper than 512", l, c);
+		Open w{};
+		w.first = true;
+		w.dict = v.type == ValueType::DICT;
+		if (w.dict) {
+			const ValueMap &items = static_cast<DictObject *>(v.ref.get())->items;
+			w.entry = items.begin();
+			w.last = items.end();
+		} else {
+			const vector<Value> &el = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements : static_cast<TupleObject *>(v.ref.get())->elements;
+			w.next = el.data();
+			w.end = w.next + el.size();
+		}
+		o += w.dict ? '{' : '[';
+		open.push_back(w);
+	};
+	put(root);
+	while (!open.empty()) {
+		Open &w = open.back(); // put may move it: not used after
+		if (w.dict ? w.entry == w.last : w.next == w.end) {
+			const bool dict = w.dict, empty = w.first;
+			open.pop_back();
+			if (!empty) nl();
+			o += dict ? '}' : ']';
+			continue;
+		}
+		if (!w.first) o += ',';
+		w.first = false;
+		if (w.dict && w.entry->first.type != ValueType::STRING) throw TypeError("Json.stringify: dict keys must be strings", l, c);
+		nl();
+		if (!w.dict) { put(*w.next++); continue; }
+		jsonScalarText(w.entry->first, o, l, c);
+		o += indent > 0 ? ": " : ":";
+		const Value &v = w.entry->second;
+		++w.entry;
+		put(v);
 	}
 }
 } // namespace
@@ -175,7 +213,7 @@ void Interpreter::registerJsonModule() {
 		}, "text:s");
 		define("stringify", [](const vector<Value> &a, int l, int c) {
 			string o;
-			jsonWrite(a[0], o, a.size() > 1 ? (int)std::max(0LL, (long long)a[1].asInt()) : 0, 0, l, c);
+			jsonWrite(a[0], o, a.size() > 1 ? (int)std::max(0LL, (long long)a[1].asInt()) : 0, l, c);
 			return Value::String(o);
 		}, "value:a, ?indent:i");
 		Value modVal;

@@ -3384,6 +3384,8 @@ Owner, 2026-12-23: change the built-in Json and y-lib-json to a much faster libr
 - `Json.parse` fills lists and dicts in place (before: every container was built and then copied) and its values count a quarter towards the next cycle collection:
   a parsed value has no cycle, and every big parse started a collection that marked all of it for nothing. 20 parses of the 5.5 MB file: 12.0 G cycles before, 8.6 G now;
   numbers (6.7 MB): 183 ms before, 70 ms now. `Json.stringify` copies the text between two escapes in one piece: 61 ms before, 34 ms now (both on a loaded machine).
+- Both directions work without recursion: a native task has a 64 KB stack, and JSON 512 levels deep used it up (RecursionError, also before this change; the VM was
+  fine). Test: tests/strict/native/json_deep_tasks. y-lib-json still recurses, like its old version.
 - What is left is creating and freeing the values (every heap object carries a name string and a shared_ptr): for the speed round.
 - **Changed results.** Integers beyond `int` are `bigint` now, both ways (before: a `float` with lost digits; `stringify` refused a bigint). `01`, `.5`, `1.`, `+1`, a lone
   surrogate escape and bytes that are not UTF-8 are errors as the JSON standard says (before: accepted). The error texts are yyjson's, with the position as before.
