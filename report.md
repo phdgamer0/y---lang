@@ -3451,3 +3451,14 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
 - Measured and not taken: jemalloc and mimalloc. With the settings above glibc is as fast as jemalloc on the JSON test with about 140 MB against 210 MB. jemalloc was about 15%
   faster in one native test with many strings and objects.
 - Decided, owner to review: the 256 MB kept by a program; no jemalloc.
+
+## Native tasks and shared values (D214)
+- **Bug, since the multi-worker runtime:** tasks on several workers changed the same global without any guard. Three tasks that each add 30,000,000 to a global gave about 39,000,000. Reading was unsafe as well:
+  strings in lists and objects have plain reference counts. The concurrency design asked for `let const` or sync types only; nothing checked it. The VM was right (one worker).
+- **Fix:** such a program runs its tasks on one worker, with the VM's results, and `ymm -t` says why (`Emitter::sharedStateOf`, docs/concurrency.md "Shared plain values"). Counted: global variables, static fields,
+  cached functions, captured values of a function that several tasks call, methods used as function values, rebound functions.
+- **A global `Atomic`, `Mutex`, `RwLock` or `Channel`** was refused natively ("call in a top-level initialiser"); it works now. It is the way to share a value and keep all workers.
+- **Http.Server on all workers:** the emitter chose the single-thread runtime for a program without a `spawn` of its own, so a server used one core whatever `YMM_WORKERS` said. Requests per second, plain text, 64 connections, this machine
+  (Beast in C++ on one worker: 89,000; on four: 270,000): 1 worker 67,000, 2 workers 107,000, 4 workers 93,000, 8 workers 78,000. A handler that does almost nothing spends its time in the VM lock (the request and response are VM objects): next step.
+- Tests: tests/strict/one_worker, tests/strict/native/task_globals.
+- Decided, owner to review: one worker plus a note instead of a compile error; a `let const` list of strings read by tasks counts as shared too.

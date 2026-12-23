@@ -440,7 +440,8 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
-		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
+		gOneWorkerWhy = gUsesConc ? sharedStateOf(program0) : "";
+		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm || !gOneWorkerWhy.empty() ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
 		else o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
@@ -1330,6 +1331,7 @@ void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 			if (x->type != ExprType::CALL) return;
 			auto *c = static_cast<CallExpr *>(x);
 			if (c->nativeSpec) return; // `bitset[N]()`
+			if (mainTop && at && c->sty && kindOf(c->sty) == K::HD && (c->name == "Channel" || c->name == "Mutex" || c->name == "RwLock" || c->name == "Atomic")) return; // D214: a global that all tasks share
 			if (!mainTop || !at || !c->res) unsup("call in a top-level initialiser", x->line, x->col);
 			auto k = c->res->kind;
 			if (k == Resolved::Builtin || k == Resolved::ModuleFunction) return;
@@ -1834,11 +1836,13 @@ std::string prettyCpp(const std::string &s) {
 
 using namespace ysemit;
 
+std::string gOneWorkerWhy;
 void strictSetTaskFlags(const std::string &flags, bool usesSpawn) { gTaskFlags = flags; gSpawnTicks = usesSpawn && kNativeTasks; }
 
 
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why) {
 	gUsesConc = false;
+	gOneWorkerWhy.clear();
 	gUsesMeth = false;
 	gUsesThreads = false;
 	Emitter em;

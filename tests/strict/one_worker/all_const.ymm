@@ -1,0 +1,12 @@
+#mode=strict
+~ all: constants, a parameter, an Atomic and a Mutex
+let const LIMIT: int = 100000
+let const PRIMES: list[int] = [2, 3, 5, 7]
+let const total := Atomic(0)
+define function work(const k: int) -> int: {
+   let n: int = 0
+   for const i in 0..LIMIT do: { if i % PRIMES[k] === 0: { n += 1 } }
+   total.add(n)
+   return n
+}
+define function main() -> None: { let const a := spawn work(0) let const b := spawn work(1) println(a.join(), b.join(), total.load()) }

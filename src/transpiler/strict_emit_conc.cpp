@@ -1,8 +1,152 @@
 // Emitter native tasks (spawn, channels, locks) and FFI (extern blocks).
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include "../strict_walk.hpp"
+#include <algorithm>
+#include <fstream>
+#include <iterator>
 
 namespace ysemit {
+
+// ======================================================================================================= state shared between workers (D214)
+bool Emitter::libSpawnsTasks(const std::string &module) { // the library file refers to concSpawn (include/ylang/conc.hpp)
+	static std::map<std::string, bool> known;
+	auto it = known.find(module);
+	if (it != known.end()) return it->second;
+	std::ifstream in(libraryFile(module), std::ios::binary);
+	const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	return known[module] = bytes.find("concSpawn") != std::string::npos;
+}
+
+std::string Emitter::sharedStateOf(const std::vector<Stmt *> &program0) {
+	struct Code { std::string name; const std::vector<ParamSpec> *params; const std::vector<Stmt *> *body; const LambdaExpr *lam; bool cached; bool once = false; }; // once: the body of a `spawn<<...>>`, run by one task on its own copies
+	std::vector<Code> named; // functions and methods
+	std::map<std::string, LetStmt *> globals, statics;
+	std::set<std::string> funcNames, written, writtenFields;
+	std::vector<const std::vector<Stmt *> *> tops{&program0};
+	for (auto &m : mods) tops.push_back(&m.program);
+	auto addFunc = [&](FuncStmt *f) { named.push_back({f->name, &f->params, &f->body, nullptr, f->isCached}); };
+	for (auto *top : tops)
+		for (Stmt *st : *top) {
+			if (st->type == StmtType::FUNC) { addFunc(static_cast<FuncStmt *>(st)); funcNames.insert(static_cast<FuncStmt *>(st)->name); }
+			else if (st->type == StmtType::LET) globals[static_cast<LetStmt *>(st)->name] = static_cast<LetStmt *>(st);
+			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globals[n] = nullptr;
+		}
+	for (CInfo *ci : classOrder) {
+		for (FuncStmt *f : ci->methods) addFunc(f);
+		for (LetStmt *l : ci->statics) statics[l->name.substr(l->name.find('.') + 1)] = l; // "obj.made"
+	}
+	// ---- what is written anywhere, and the code that tasks start with
+	std::vector<Code> todo;
+	std::set<const void *> skip;
+	std::string bound; // a method of an object used as a function value outside a plain call
+	auto isTaskCall = [](const std::string &n) { return n.rfind("__spawn", 0) == 0 || n == "__thread_block"; };
+	auto rootName = [&](const std::string &n) { for (auto &c : named) if (c.name == n) todo.push_back(c); };
+	auto asRoot = [&](Expr *e, bool once = false) {
+		if (e->type == ExprType::LAMBDA) { auto *l = static_cast<LambdaExpr *>(e); todo.push_back({"", &l->params, &l->body, l, l->isCached, once}); }
+		else if (e->type == ExprType::VAR && funcNames.count(static_cast<VarExpr *>(e)->name)) rootName(static_cast<VarExpr *>(e)->name);
+	};
+	auto fieldRoot = [&](Expr *e) { // the static fields a write goes through: `Counter.total += 1`, `obj.rows[0] = 1`
+		for (; e; e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : e->type == ExprType::GET ? static_cast<GetExpr *>(e)->object : nullptr)
+			if (e->type == ExprType::GET) writtenFields.insert(static_cast<GetExpr *>(e)->name);
+	};
+	std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
+		for (auto &n : mutatedNames(body)) written.insert(n);
+		sw::visitStmts(body, [&](Stmt *s) {
+			if (s->type == StmtType::ASSIGN) fieldRoot(static_cast<AssignStmt *>(s)->target);
+			else if (s->type == StmtType::DELETE) fieldRoot(static_cast<DeleteStmt *>(s)->target);
+			else if (s->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(s)->targets) fieldRoot(t);
+			else if (s->type == StmtType::FUNC) { addFunc(static_cast<FuncStmt *>(s)); funcNames.insert(static_cast<FuncStmt *>(s)->name); } // a nested function
+		}, [&](Expr *x) {
+			if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (c->callee) skip.insert(c->callee);
+				if (isTaskCall(c->name)) {
+					for (auto *a : c->args) {
+						skip.insert(a);
+						if (a->type == ExprType::CALL) rootName(static_cast<CallExpr *>(a)->name);
+						else if (a->type == ExprType::METHOD_CALL) rootName(static_cast<MethodCallExpr *>(a)->method);
+						else asRoot(a, true);
+					}
+				} else if (c->res && c->res->kind == Resolved::Builtin) for (auto *a : c->args) skip.insert(a); // sorted(xs, key): called right here
+			} else if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				fieldRoot(m->object);
+				const bool lib = m->object->sty && (libClassType(m->object->sty) || m->object->sty->k == TK::Module || m->object->sty->k == TK::ClassObj);
+				const bool tasks = (lib && libTasks) || (m->res && (tkName(m->res->owner) || m->res->owner == "Task" || m->res->owner == "Thread")); // server.get("/", handler)
+				if (m->res && m->res->kind == Resolved::BuiltinMethod && !tasks) for (auto *a : m->args) skip.insert(a);
+			} else if (x->type == ExprType::INC_DEC) fieldRoot(static_cast<IncDecExpr *>(x)->expr);
+			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) fieldRoot(static_cast<OwnershipExpr *>(x)->expr);
+			else if (x->type == ExprType::LAMBDA) {
+				if (!skip.count(x) && !lamLocal(body, static_cast<LambdaExpr *>(x))) asRoot(x);
+				scan(static_cast<LambdaExpr *>(x)->body);
+			} else if (!skip.count(x)) {
+				asRoot(x);
+				if (x->type == ExprType::GET && x->sty && x->sty->k == TK::Func && bound.empty()) bound = "the method '" + static_cast<GetExpr *>(x)->name + "' of an object is used as a function value";
+			}
+		});
+	};
+	for (auto *top : tops) scan(*top);
+	for (size_t i = 0; i < named.size(); i++) scan(*named[i].body); // grows by the nested functions
+	if (todo.empty()) return "";
+	if (!bound.empty()) return bound;
+	if (!rebound.empty()) return "the function '" + *rebound.begin() + "' is assigned another function";
+	for (auto &c : named) if (c.name.size() > 4 && c.name.compare(0, 2, "__") == 0 && c.name != "__construct__") todo.push_back(c); // operators, copies and destructors run without a call by name
+	// ---- a value that any number of tasks may read at once: no reference count is touched
+	auto plainKind = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::FX || k == K::LI || k == K::LF || k == K::LB || k == K::N; };
+	auto sharable = [&](LetStmt *l, bool isWritten) {
+		if (!l || bigT(l->sty)) return false;
+		const K k = kindOf(l->sty);
+		return k == K::HD || (plainKind(k) && (l->isConst || !isWritten));
+	};
+	std::set<std::pair<const void *, bool>> seen;
+	while (!todo.empty()) {
+		const Code c = todo.back();
+		todo.pop_back();
+		if (!seen.insert({c.body, c.once}).second) continue;
+		if (c.cached) return c.name.empty() ? std::string("a cached function runs in a task") : "the cached function '" + c.name + "' runs in a task";
+		std::set<std::string> own;
+		bool wild = false;
+		for (auto &p : *c.params) own.insert(p.name);
+		if (c.lam) for (auto &cp : c.lam->captures) { if (cp.wildcard) wild = true; else own.insert(cp.name); }
+		const std::set<std::string> here = c.lam ? mutatedNames(*c.body) : std::set<std::string>();
+		std::string why;
+		sw::visitStmts(*c.body, [&](Stmt *s) {
+			if (s->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(s)->loopVars) own.insert(n);
+		}, [&](Expr *x) {
+			if (!why.empty()) return;
+			if (x->type == ExprType::CALL) {
+				const std::string &n = static_cast<CallExpr *>(x)->name;
+				rootName(n);
+				if (classes.count(n)) for (FuncStmt *f : effectiveCtors(&classes[n])) todo.push_back({f->name, &f->params, &f->body, nullptr, false});
+			} else if (x->type == ExprType::METHOD_CALL) {
+				rootName(static_cast<MethodCallExpr *>(x)->method);
+			} else if (x->type == ExprType::LAMBDA) asRoot(x, c.once || !c.lam);
+			else if (x->type == ExprType::GET) {
+				auto *g = static_cast<GetExpr *>(x);
+				auto it = statics.find(g->name);
+				if (it != statics.end() && g->object->type == ExprType::VAR && (static_cast<VarExpr *>(g->object)->name == "obj" || classes.count(static_cast<VarExpr *>(g->object)->name)) && !sharable(it->second, writtenFields.count(g->name) > 0))
+					why = "a task uses the static field '" + g->name + "'";
+			} else if (x->type == ExprType::VAR) {
+				const std::string &n = static_cast<VarExpr *>(x)->name;
+				if (own.count(n)) {
+					// a closure that several tasks may call at once (a handler): what it captured is one value for all of them
+					if (c.lam && !c.once && std::any_of(c.lam->captures.begin(), c.lam->captures.end(), [&](const CaptureSpec &cp) { return cp.name == n; })) {
+						const K k = x->sty && !bigT(x->sty) ? kindOf(x->sty) : K::X;
+						if (k != K::HD && !(plainKind(k) && !here.count(n))) why = "a function value that tasks call captured '" + n + "'";
+					}
+					return;
+				}
+				auto it = globals.find(n);
+				if (it == globals.end()) { if (wild && c.lam && !c.once && !funcNames.count(n) && !classes.count(n)) why = "a function value that tasks call captured '" + n + "'"; return; }
+				auto sc = scopes.front().find(n);
+				if (!sharable(it->second, written.count(n) > 0) || (sc != scopes.front().end() && sc->second.boxed)) why = "a task uses the global variable '" + n + "'";
+			}
+		});
+		if (!why.empty()) return why;
+	}
+	return "";
+}
 
 // ======================================================================================================= native tasks
 // spawn, Task / Channel / Mutex / Atomic methods, select, sleep / yield (docs/concurrency.md, "Native tasks"). The values a task holds are copied when they cross: the closure of a

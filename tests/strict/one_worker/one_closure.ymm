@@ -1,0 +1,11 @@
+#mode=strict
+~ one: several tasks call one closure that changes what it captured
+define function twice(const f: function[() -> int]) -> int: {
+   let const a := spawn f()
+   let const b := spawn f()
+   return a.join() + b.join()
+}
+define function main() -> None: {
+   let seen: list[int] = []
+   println(twice(define lambda function<<seen>>() -> int: { seen.append(1) return length(seen) }) > 0)
+}

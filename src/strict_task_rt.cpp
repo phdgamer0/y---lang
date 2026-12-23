@@ -705,7 +705,10 @@ static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
 }
 
 // N11 (D210): a library's task with a C++ body (concSpawn): a detached native task, on any worker, without the bridge lock
-static void native_spawn(std::function<void()> body) { spawn_detached(std::move(body)); }
+static void native_spawn(std::function<void()> body) {
+	ys::want_pool();
+	spawn_detached(std::move(body));
+}
 
 int run_main(const char *script, void (*body)(), const char *flags) {
 	static void (*g_body)() = nullptr;

@@ -1559,6 +1559,7 @@ void arm_watchdog() { // the scheduler lock is held
 void set_thread_init_hook(void (*h)()) { g_thread_init = h; }
 void set_threads(bool on) { G.threads_cfg = on; }
 void set_pin_children(bool on) { G.pin_children = on; }
+void want_pool() { if (G.lazy) G.flip_now = true; }
 
 // ---- Thread.start: an OS thread of its own ---------------------------------------------------------------------------------
 // One Sched per thread, not in the pool: its thread runs the thread's task and the tasks that one spawns (all pinned to it) and exits when they are done. A long C call or an OS sleep in the

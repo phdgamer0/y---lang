@@ -1,0 +1,4 @@
+#mode=strict
+~ one: a cached function
+define cached function sq(const n: int) -> int: { return n * n }
+define function main() -> None: { let const a := spawn sq(3) let const b := spawn sq(4) println(a.join() + b.join()) }

@@ -1,0 +1,5 @@
+#mode=strict
+~ one: a task changes a global number
+let hits: int = 0
+define function bump() -> None: { for const i in 0..200000 do: { hits += 1 } }
+define function main() -> None: { let const a := spawn bump() let const b := spawn bump() a.join() b.join() println(hits) }

@@ -1015,6 +1015,8 @@ int main(int argc, char *argv[]) {
 					strictSetTaskFlags(taskFlagsStr + (detOn ? "deterministic=" + std::to_string(detSeed) : std::string()), code.find("spawn") != std::string::npos);
 			nativeStrict = strictEmitCpp(hasGenerics ? monoProgram : program, p.stem().string(), nativeCpp, nativeWhy);
 				});
+				if (nativeStrict && !gOneWorkerWhy.empty())
+					std::cerr << "note: the tasks of this program run on one worker, because " << gOneWorkerWhy << " (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)\n";
 				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
 			}
 			CppTranspiler transpiler(&chunk);

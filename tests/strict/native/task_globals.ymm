@@ -1,0 +1,22 @@
+#mode=strict
+~ tasks that change a global, read a global list of strings and share an Atomic: the VM's results on any number of workers (D214)
+let hits: int = 0
+let const names: list[str] = ["ada", "bo", "cy"]
+let const total := Atomic(0)
+define function work(const k: int) -> int: {
+   let seen: int = 0
+   for const i in 0..3000000 do: {
+      hits += 1
+      let const n: str = names[i % 3]
+      if n === "bo": { seen += 1 }
+   }
+   total.add(k)
+   return seen
+}
+define function main() -> None: {
+   let const a := spawn work(1)
+   let const b := spawn work(2)
+   let const c := spawn work(3)
+   println(a.join() + b.join() + c.join())
+   println(hits, total.load())
+}

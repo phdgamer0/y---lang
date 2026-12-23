@@ -1,0 +1,11 @@
+#mode=strict
+~ one: a static field counts in a constructor
+define class C: {
+   #public:
+      let obj.made: int = 0
+      define function __construct__() -> object: { obj.made += 1 }
+   #private:
+   #protected:
+}
+define function make() -> None: { for const i in 0..1000 do: { let const _c := C() } }
+define function main() -> None: { let const a := spawn make() let const b := spawn make() a.join() b.join() println("made") }

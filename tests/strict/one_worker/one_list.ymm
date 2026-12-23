@@ -1,0 +1,5 @@
+#mode=strict
+~ one: tasks read a constant list of strings (its elements are counted)
+let const names: list[str] = ["ada", "bo"]
+define function pick(const i: int) -> str: { return names[i % 2] }
+define function main() -> None: { let const a := spawn pick(0) let const b := spawn pick(1) println(a.join(), b.join()) }

@@ -567,8 +567,14 @@ public:
 		static const std::set<std::string> direct = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi", "Process", "Itertools", "Collections"};
 		if (direct.count(im->libName)) unsup("a library with the name of the built-in module " + im->libName, im->line, im->col); // calls of these are emitted by name
 		usesLibs = true;
+		if (kNativeTasks && libSpawnsTasks(im->libName)) { gUsesConc = true; libTasks = true; } // its handlers run as tasks: the program gets the task runtime and its workers
 		return true;
 	}
+	bool libTasks = false; // an imported library starts tasks of its own (Http.Server)
+	static bool libSpawnsTasks(const std::string &module);
+	// D214: why the tasks of this program must share one worker ("" when they need not): ordinary values have plain reference counts and no locks, so a value that two tasks can
+	// reach without a copy (a global, a static field, what a handler closure captured, a cached function's results) is only safe on several workers when nobody can change or count it
+	std::string sharedStateOf(const std::vector<Stmt *> &program0);
 	void topStmt(Stmt *s);
 	// S25: a call in a top-level initialiser of the main file. The VM runs the top level in order: what the call reaches (by name: every function of that name,
 	// every constructor of a class, every magic method) must already be defined, and every global it names must already be declared (otherwise the VM raises

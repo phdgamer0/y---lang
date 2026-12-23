@@ -1,0 +1,10 @@
+#mode=strict
+~ all: a spawn body works on its own copy; main keeps a global of its own
+let shown: list[str] = []
+define function main() -> None: {
+   let const words: list[str] = ["a", "b"]
+   let const a := spawn<<words>>: { return length(words) }
+   let const b := spawn<<words>>: { return length(words) + 1 }
+   shown.append(string(a.join() + b.join()))
+   println(shown)
+}
