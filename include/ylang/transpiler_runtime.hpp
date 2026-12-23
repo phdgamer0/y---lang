@@ -274,7 +274,9 @@ inline void __y_stack_init(char *base) {
     __y_stack_room = size - (256L << 10);
 }
 inline void __y_stack_check() {
-    if (__y_stack_base - (char *)__builtin_frame_address(0) > __y_stack_room)
+    // a frame far outside the program's own stack (a task of the VM's scheduler, which runs on a stack of its own) is not this stack's overflow
+    unsigned long used = (unsigned long)(__y_stack_base - (char *)__builtin_frame_address(0));
+    if (used > (unsigned long)__y_stack_room && used < (unsigned long)__y_stack_room + (8UL << 20))
         throw RecursionError("Stack Overflow Maximum call stack size exceeded.", 0, 0);
 }
 
