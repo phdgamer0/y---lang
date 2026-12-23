@@ -745,6 +745,10 @@ struct ClassObject : HeapObject {
 		AccessLevel access;
 	};
 	unordered_map<string, MethodInfo> methods;
+	// the nearest __construct__ up the MRO, valid while ctorEpoch == g_classEpoch (asked for every new object). Only VM code calls it, under the bridge lock in a native program.
+	MethodInfo *ctor = nullptr;
+	ClassObject *ctorOwner = nullptr;
+	uint64_t ctorEpoch = 0;
 	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
 	bool inheritsFieldInit = false; // an ancestor has one
 	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
@@ -776,6 +780,23 @@ struct ClassObject : HeapObject {
 	}
 	ClassObject(const string &n) : HeapObject(ValueType::CLASS), name(n) {
 		mro.push_back(this);
+	}
+	MethodInfo *findCtor() {
+		const uint64_t now = g_classEpoch;
+		if (ctorEpoch != now) {
+			ctor = nullptr;
+			ctorOwner = nullptr;
+			for (auto *c : mro) {
+				auto it = c->methods.find("__construct__");
+				if (it != c->methods.end()) {
+					ctor = &it->second;
+					ctorOwner = c;
+					break;
+				}
+			}
+			ctorEpoch = now;
+		}
+		return ctor;
 	}
 	bool computeMRO(); // false: the parents' orders contradict each other (mro is left as just this class)
 	string toString() const { return "<class '" + name + "'>"; }

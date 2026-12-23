@@ -3393,3 +3393,14 @@ Owner, 2026-12-23: change the built-in Json and y-lib-json to a much faster libr
   binary forms keep nlohmann/json. Compared with 0.1.2 on 3000 random values in five output forms and 33 odd inputs: the same, except that `1e999` is a ParseError (was KeyError).
 - Tests: tests/json_module.
 - Decided, owner to review: the changed results above; key order stays alphabetical in y-lib-json and as written in the built-in Json.
+
+## Speed round (D213)
+- **Heap objects carry no name string**: 32 bytes less per value. Only functions used the field, they have their own now. Library ABI 4, so every library is rebuilt once.
+  Peak memory: JSON test 146 to 131 MB, strings 71 to 60 MB, objects 45 to 39 MB.
+- **Allocator settings** (`tuneAllocator`, glibc only, VM and native programs): glibc gave the top of the heap back after every big free and got it again page by page.
+  Parsing JSON in a loop: 2.38 to 1.47 s, 523,000 to 27,000 page faults. A program can keep up to about 256 MB that it has freed.
+- **Half as many cycle collections on a large heap**: the next one waits for twice as many allocations as there were live objects (before: once).
+- **Constructors**: the nearest `__construct__` is cached per class (`ClassObject::findCtor`, valid for one `g_classEpoch`), and a plain constructor is entered in place like a method.
+- Measured and not taken: jemalloc and mimalloc. With the settings above glibc is as fast as jemalloc on the JSON test with about 140 MB against 210 MB. jemalloc was about 15%
+  faster in one native test with many strings and objects.
+- Decided, owner to review: the 256 MB kept by a program; no jemalloc.

@@ -15,6 +15,10 @@ library and its path and says to rebuild it.
   virtual added or reordered, an opcode renumbered, a signature changed in a header libraries use.
 * Rebuild every library after a bump: `libtest.sh <library folder> <y---lang folder>` (y-lib-kit), or `yenv install <Name>`.
 
+## Version 4 (D213): smaller heap objects
+`HeapObject` has no `name` field any more: every string, list, dict and object is 32 bytes smaller. Only `FunctionObject` has a name of its own.
+`ClassObject` caches its constructor (`findCtor()`). A library has to be rebuilt; its source changes only if it read `name` of a plain heap object.
+
 ## Version 3 (N2, D197): per-thread VM state
 
 `g_hot`, `g_taskCtx` and the copy flags (`g_cloneDunders`, `g_transferCopy`, `g_shareInstances`) are `thread_local` (not on MSVC) and `g_envShape` / `g_classEpoch` are atomics, because a native program can run several workers: every `HeapObject` is linked into the collector list of the thread that makes it. A library built against version 2 headers refers to those as plain data symbols and is refused by the stamp; rebuild it.

@@ -1850,15 +1850,10 @@ void VM::run(Chunk &chunk) {
 							if (cls->isErrorClass)
 								initErrorFields(static_cast<InstanceObject *>(instance.ref.get()));
 							// the nearest __construct__ up the MRO: a subclass without one uses its parent's
-							const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
-							ClassObject *ctorOwner = nullptr;
-							for (auto *ancestor : cls->mro)
-								if (ancestor->methods.count(ctorName)) {
-									ctorOwner = ancestor;
-									break;
-								}
-							if (ctorOwner && ctorOwner->methods[ctorName].access != AccessLevel::PUBLIC && !memberAllowed(ctorOwner->methods[ctorName].access, ctorOwner)) {
-								bool priv = ctorOwner->methods[ctorName].access == AccessLevel::PRIVATE;
+							auto *ctor = cls->findCtor();
+							ClassObject *ctorOwner = cls->ctorOwner;
+							if (ctor && ctor->access != AccessLevel::PUBLIC && !memberAllowed(ctor->access, ctorOwner)) {
+								bool priv = ctor->access == AccessLevel::PRIVATE;
 								throw AccessError("Cannot create '" + cls->name + "': its constructor is " + (priv ? "private" : "protected"), line, col)
 									.help(priv ? "only methods of '" + ctorOwner->name + "' can call it" : "only '" + ctorOwner->name + "' and its subclasses can call it");
 							}
@@ -1872,19 +1867,17 @@ void VM::run(Chunk &chunk) {
 										callMethodNested(globals, methodResolver, importResolver, instance, *it, fi->second.func, {}, line, col);
 								}
 							if (ctorOwner) {
-								Value initMethod = ctorOwner->methods[ctorName].func;
-								vector<Value> args;
-								for (int i = 0; i < argCount; i++)
-									args.push_back(pop());
-								std::reverse(args.begin(), args.end());
-								stack.push_back(instance);
-								Value ownerVal;
-								ownerVal.type = ValueType::CLASS;
-								ownerVal.ref = callee.ref; // obj is the class being built, even for an inherited constructor
-								stack.push_back(ownerVal);
-								for (auto &a : args)
-									stack.push_back(std::move(a)); // moved: a held copy would make a fresh argument look shared
-								callSynced(initMethod, argCount + 2, line, col);
+								// `ctor` is looked up again: the field initialisers above ran user code
+								Value initMethod = cls->findCtor()->func;
+								Value lead[2];
+								lead[0] = std::move(instance);
+								lead[1].type = ValueType::CLASS;
+								lead[1].ref = callee.ref; // obj is the class being built, even for an inherited constructor
+								// [args...] becomes [self, obj, args...] in place: moved, a held copy would make a fresh argument look shared
+								stack.insert(stack.end() - argCount, std::make_move_iterator(lead), std::make_move_iterator(lead + 2));
+								auto *initFn = initMethod.type == ValueType::FUNCTION ? static_cast<FunctionObject *>(initMethod.ref.get()) : nullptr;
+								if (!initFn || !inlineCall(initFn, argCount + 2, ip))
+									callSynced(initMethod, argCount + 2, line, col);
 							} else {
 								for (int i = 0; i < argCount; i++)
 									pop();
