@@ -13,7 +13,7 @@ error[S0028 overload-resolution]: no signature of KitTest.Add takes (int, str)
 9 |    let a: int = KitTest.Add(1, "x")
   |                        ^
   = help: the signatures are:
-  @KitTest.Add(int, int) -> int
+  @KitTest.Add(a: int, b: int) -> int
 
 error[S0028 overload-resolution]: no signature of KitTest.Buffer takes (str)
   --> bad_kittest.Y:10:35
@@ -21,7 +21,7 @@ error[S0028 overload-resolution]: no signature of KitTest.Buffer takes (str)
 10 |    let b: KitTest.Buffer = KitTest.Buffer("n")
    |                                   ^
    = help: the signatures are:
-  @KitTest.Buffer(int) -> Buffer
+  @KitTest.Buffer(n: int) -> Buffer
 
 warning[W0044 never-changed]: 'c' is never changed
   --> bad_kittest.Y:11:8

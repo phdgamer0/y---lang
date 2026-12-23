@@ -1,0 +1,11 @@
+#mode=strict
+~ D211: named arguments of a library: functions, constructors and methods bind by the names the kit declares
+import KitTest
+
+define function main() -> None: {
+   println(KitTest.Add(%b = 2, %a = 40), KitTest.Add(1, %b = 5))
+   println(KitTest.Scale(%x = 3.0), KitTest.Scale(%k = 4.0, %x = 3.0))
+   let b := KitTest.Buffer(%n = 3)
+   b.set(%x = 2.5, %i = 1)
+   println(b.size(), b.get(%i = 1))
+}
