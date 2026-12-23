@@ -106,6 +106,33 @@ warning[W0044 never-changed]: 'args' is never changed
    = suggestion: make it const: `const args`
 13 ~ define function main(const args): {
 
+warning[W0051 bare-named-argument]: 'b = ...' names a parameter of 'kw': write it `%b = ...`
+  --> bugfix_calls_args.Y:25:9
+   |
+25 |   kw(1, b = 7)
+   |         ^ a named argument starts with %
+   = help: `kw(%b = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+25 ~   kw(1, %b = 7)
+
+warning[W0051 bare-named-argument]: 'z = ...' names a parameter of 'kw': write it `%z = ...`
+  --> bugfix_calls_args.Y:26:9
+   |
+26 |   kw(1, z = 5)
+   |         ^ a named argument starts with %
+   = help: `kw(%z = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+26 ~   kw(1, %z = 5)
+
+warning[W0051 bare-named-argument]: 'a = ...' names a parameter of 'kw': write it `%a = ...`
+  --> bugfix_calls_args.Y:27:16
+   |
+27 |   try: { kw(1, a = 2) } catch TooManyArgumentsError do: { println("given twice") }
+   |                ^ a named argument starts with %
+   = help: `kw(%a = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+27 ~   try: { kw(1, %a = 2) } catch TooManyArgumentsError do: { println("given twice") }
+
 warning[W0036 argument-count]: 'two' is called with 1 argument, but it takes 2
   --> bugfix_calls_args.Y:28:10
    |
@@ -127,12 +154,30 @@ warning[W0036 argument-count]: 'two' is called with 3 arguments, but it takes 2
    |          ^^^
    = help: the definition is on line 7; this call raises an argument error when it runs
 
+warning[W0051 bare-named-argument]: 'c = ...' names a parameter of 'two': write it `%c = ...`
+  --> bugfix_calls_args.Y:30:20
+   |
+30 |   try: { two(1, 2, c = 3) } catch UnknownArgumentError do: { println("unknown keyword") }
+   |                    ^ a named argument starts with %
+   = help: `two(%c = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+30 ~   try: { two(1, 2, %c = 3) } catch UnknownArgumentError do: { println("unknown keyword") }
+
 warning[W0036 argument-count]: 'two' is called with 3 arguments, but it takes 2
   --> bugfix_calls_args.Y:31:10
    |
 31 |   try: { two(1, 2, c = 3) } catch ArgumentError do: { println("still an ArgumentError") }
    |          ^^^
    = help: the definition is on line 7; this call raises an argument error when it runs
+
+warning[W0051 bare-named-argument]: 'c = ...' names a parameter of 'two': write it `%c = ...`
+  --> bugfix_calls_args.Y:31:20
+   |
+31 |   try: { two(1, 2, c = 3) } catch ArgumentError do: { println("still an ArgumentError") }
+   |                    ^ a named argument starts with %
+   = help: `two(%c = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+31 ~   try: { two(1, 2, %c = 3) } catch ArgumentError do: { println("still an ArgumentError") }
 
 warning[W0044 never-changed]: 'f' is never changed
   --> bugfix_calls_args.Y:35:7
@@ -152,7 +197,7 @@ warning[W0044 never-changed]: 'g' is never changed
    = suggestion: make it const: `let const g`
 36 ~   let const g = two
 
-warning: bugfix_calls_args.Y (20 warnings)
+warning: bugfix_calls_args.Y (25 warnings)
 []
 100
 [1, 9]

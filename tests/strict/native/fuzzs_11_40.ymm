@@ -41,7 +41,7 @@ define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
    try: { println(vb(true)) } catch Error as e1 do: { println("E", e1.message) }
-   try: { println(kw(label="a", y=0, p=100, q=1)) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(kw(%label="a", %y=0, %p=100, %q=1)) } catch Error as e2 do: { println("E", e2.message) }
    let sa3: set[str] = {"q", "zed"}
    let sb3: set[str] = {"", "a", "bb", "kiwi"}
    try: { println(sa3 - sb3, sb3 - sa3, sa3 + sb3, sa3 || sb3, sa3 && sb3, sa3 ^^ sb3) } catch Error as e3 do: { println("E", e3.message) }

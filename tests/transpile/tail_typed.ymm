@@ -11,8 +11,8 @@ define function inc(@x: int()): { x = x + 1 }
 define function main(): {
    println(f(1, 2), f())
    try: { f(1, "x") } catch TypeError as e do: { println(e.message) }
-   println(g(a = 1))
-   try: { g(a = "s") } catch TypeError as e do: { println(e.message) }
+   println(g(%a = 1))
+   try: { g(%a = "s") } catch TypeError as e do: { println(e.message) }
    println(total([1, 2, 3]))
    try: { total([1, "x"]) } catch TypeError as e do: { println(e.message) }
    try: { total("abc") } catch TypeError as e do: { println(e.message) }

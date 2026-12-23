@@ -19,17 +19,17 @@ define class K: {
    #protected:
 }
 define function main(): {
-   println(add(y = a(), x = b()))
-   println(add3(z = a(), y = b(), x = c()))
-   println(add3(a(), z = b(), y = c()))
-   println(add3(y = a(), x = b()))
-   println(typed(y = a(), x = b()))
-   println(rest(p = a(), q = b(), r = c()))
-   println(rest(a(), r = b(), q = c()))
-   let k = K(y = a(), x = b())
-   println(k.m(y = a(), x = b()))
+   println(add(%y = a(), %x = b()))
+   println(add3(%z = a(), %y = b(), %x = c()))
+   println(add3(a(), %z = b(), %y = c()))
+   println(add3(%y = a(), %x = b()))
+   println(typed(%y = a(), %x = b()))
+   println(rest(%p = a(), %q = b(), %r = c()))
+   println(rest(a(), %r = b(), %q = c()))
+   let k = K(%y = a(), %x = b())
+   println(k.m(%y = a(), %x = b()))
    let f = define lambda function(x, y): { return x - y }
    println(f(y = a(), x = b()))
    println(add(*[a(), b()]))
-   println(add(a(), y = b()))
+   println(add(a(), %y = b()))
 }

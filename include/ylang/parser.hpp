@@ -68,6 +68,7 @@ class Parser {
 	Token &advance();
 	bool match(TokenType t);
 	Expr *parseExpr();
+	Expr *parsePercentArg(); // `%name = value` in a call: the named argument (BinExpr COLON, argForm '%')
 	Expr *parseTernary();
 	Expr *parseRange();
 	vector<Stmt *> parseBlock();

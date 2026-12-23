@@ -49,8 +49,8 @@ define function main() -> None: {
    let la5: list[int] = [3, 3, 1, 1]
    let lb5: list[int] = [0, 3, 1, 2]
    try: { println(la5 < lb5, la5 <= lb5, la5 > lb5, la5 >= lb5) } catch Error as e5 do: { println("E", e5.message) }
-   try: { kws(alpha="", zeta="x y", w="a", bb="p", k="q") } catch Error as e6 do: { println("E", e6.message) }
-   try: { kws(y="x y", zeta="bb", bb="zed") } catch Error as e7 do: { println("E", e7.message) }
-   try: { println(va(3, b=1)) } catch Error as e8 do: { println("E", e8.message) }
+   try: { kws(%alpha="", %zeta="x y", %w="a", %bb="p", %k="q") } catch Error as e6 do: { println("E", e6.message) }
+   try: { kws(%y="x y", %zeta="bb", %bb="zed") } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(va(3, %b=1)) } catch Error as e8 do: { println("E", e8.message) }
    try: { println(va(40, omit, 7)) } catch Error as e9 do: { println("E", e9.message) }
 }

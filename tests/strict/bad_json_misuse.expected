@@ -136,7 +136,7 @@ error[S0028 overload-resolution]: no signature of 'length' takes (json)
 20 |    println(length(v))
    |            ^^^^^^
    = help: the signatures are:
-  .length(sized) -> int
+  .length(value: sized) -> int
 
 error[S0020 no-such-member]: a json has no method 'keys'
   --> bad_json_misuse.Y:21:6

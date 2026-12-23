@@ -14,7 +14,7 @@ define function main() -> None: {
    let acc := 0
    for i in 0..2000000 do: {
       acc = (acc + total(i, 1, 2, 3)) % 1000000007
-      acc = (acc + weighted(i, a=1, b=2)) % 1000000007
+      acc = (acc + weighted(i, %a=1, %b=2)) % 1000000007
    }
    println(acc)
 }

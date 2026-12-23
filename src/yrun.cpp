@@ -304,7 +304,7 @@ static void setupVM(VM &vm, Interpreter &interp) {
 }
 
 // `ymm fix file.ymm`: applies every suggestion the diagnostics carry, again and again until none is left
-static int fixCommand(const std::string &path, bool dryRun) {
+static int fixCommand(const std::string &path, bool dryRun, const std::string &onlyKind = "") {
 	std::string name = std::filesystem::path(path).filename().string();
 	std::ifstream in(path, std::ios::binary);
 	if (!in || std::filesystem::path(path).extension() != ".ymm") {
@@ -362,6 +362,8 @@ static int fixCommand(const std::string &path, bool dryRun) {
 		for (const auto &d : diags)
 			for (const auto &f : d.fixes) {
 				if (renames && d.kind == "unused-variable")
+					continue;
+				if (!onlyKind.empty() && d.kind != onlyKind) // `--only=bare-named-argument`: the one kind of fix (the conversion of a whole tree to the % form)
 					continue;
 				if (f.line < 1 || f.line > (int)lines.size())
 					continue;
@@ -512,18 +514,20 @@ int main(int argc, char *argv[]) {
 	if (std::string(argv[1]) == "strictify") return strictifyCommand(argc, argv);
 	if (std::string(argv[1]) == "fix") {
 		bool dry = false;
+		std::string only;
 		const char *file = nullptr;
 		for (int i = 2; i < argc; i++) {
 			std::string a = argv[i];
 			if (a == "--dry-run") dry = true;
 			else if (a == "--quiet") {} // fix prints only its result
+			else if (a.compare(0, 7, "--only=") == 0) only = a.substr(7);
 			else if (!file) file = argv[i];
 		}
 		if (!file) {
-			std::cerr << "usage: ymm fix [--dry-run] file.ymm\n";
+			std::cerr << "usage: ymm fix [--dry-run] [--only=lint-kind] file.ymm\n";
 			return 1;
 		}
-		return fixCommand(file, dry);
+		return fixCommand(file, dry, only);
 	}
 
 	bool compileOnly = false;

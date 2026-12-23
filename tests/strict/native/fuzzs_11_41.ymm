@@ -57,7 +57,7 @@ define class Sub: inherits Bx: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { println(va(b=1, a=40)) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(va(%b=1, %a=40)) } catch Error as e1 do: { println("E", e1.message) }
    let sa2: set[int] = {1, 7, 40, 100}
    let sb2: set[int] = {2}
    try: { println(sa2 - sb2, sb2 - sa2, sa2 + sb2, sa2 || sb2, sa2 && sb2, sa2 ^^ sb2) } catch Error as e2 do: { println("E", e2.message) }
@@ -82,8 +82,8 @@ define function main() -> None: {
    let oa15: set[int] = {0, 2}
    let ob15: set[int] = {-1, 2, 5, 10}
    try: { println(oa15 < ob15, oa15 <= ob15, oa15 > ob15, oa15 >= ob15, oa15 <= oa15, oa15 < oa15) } catch Error as e15 do: { println("E", e15.message) }
-   try: { println(kw("q", bb=-1, r=5)) } catch Error as e16 do: { println("E", e16.message) }
-   try: { println(kw("a", z=40)) } catch Error as e17 do: { println("E", e17.message) }
+   try: { println(kw("q", %bb=-1, %r=5)) } catch Error as e16 do: { println("E", e16.message) }
+   try: { println(kw("a", %z=40)) } catch Error as e17 do: { println("E", e17.message) }
    try: { println((2, 3.0, 3.0) + ("bb", 0.5, "kiwi") + ("a", 10.25)) } catch Error as e18 do: { println("E", e18.message) }
    try: { println(vs("bb", "", "p")) } catch Error as e19 do: { println("E", e19.message) }
    try: { println(vf(*spf)) } catch Error as e20 do: { println("E", e20.message) }

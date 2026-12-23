@@ -37,8 +37,8 @@ define function describe(n): {
 define function main(): {
    println(greet("Ada"))
    println(greet("Bob", "Good morning"))
-   println(greet("Cy", punctuation = "?", greeting = "Hi"))
-   println(greet(greeting = "Yo", name = "Di"))
+   println(greet("Cy", %punctuation = "?", %greeting = "Hi"))
+   println(greet(%greeting = "Yo", %name = "Di"))
 
    println(rectangle(4, 5), rectangle(6))
 

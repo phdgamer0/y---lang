@@ -2818,7 +2818,7 @@ bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, s
 	return true;
 }
 
-Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool newline) {
+Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool newline, bool toStderr) {
 	auto runMagic = [&](const Value &v, const std::string &method, std::string &out) -> bool {
 		return runInstanceMethod(v, method, out, l, c);
 	};
@@ -2829,7 +2829,7 @@ Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool new
 		return res;
 	};
 	// a container or object may hold a dead reference (ReferenceError while it is shown): build the text first so nothing half-printed is left behind
-	bool buffer = false;
+	bool buffer = toStderr; // eprint / eprintln always build the text first: one write, never torn by another task
 	for (const Value &a : args)
 		buffer = buffer || a.type == ValueType::LIST || a.type == ValueType::DICT || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::VECTOR || a.type == ValueType::REFERENCE;
 	std::ostringstream captured;
@@ -2858,7 +2858,12 @@ Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool new
 	if (buffer) {
 		std::cout.rdbuf(realBuf);
 		restore.b = nullptr;
-		std::cout << captured.str();
+		if (toStderr) {
+			const std::string text = captured.str();
+			std::cerr.write(text.data(), (std::streamsize)text.size()); // cerr is tied to cout: what stdout holds is out first
+			std::cerr.flush();
+		} else
+			std::cout << captured.str();
 	}
 	return Value::None();
 }

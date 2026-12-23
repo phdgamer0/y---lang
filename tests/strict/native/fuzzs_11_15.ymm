@@ -57,7 +57,7 @@ define class Sub: inherits Bx: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { kws(p="bb") } catch Error as e1 do: { println("E", e1.message) }
+   try: { kws(%p="bb") } catch Error as e1 do: { println("E", e1.message) }
    let sx2: str = "bb"
    let sy2: str = "x y"
    try: { println(sx2 or sy2, (sx2 or sy2) === sx2, sx2 or sy2 or "fin") } catch Error as e2 do: { println("E", e2.message) }

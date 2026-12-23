@@ -56,6 +56,7 @@ const std::vector<LintInfo> &lintTable() {
 		{"dropped-mutation", "a list, set or dict parameter that the function only changes: the caller's collection stays as it was (the parameter is a copy)"},
 		{"copied-task-items", "the list, set or dict given to Task.each / map / fold holds lists or objects and is not a `let const`: it is deeply copied for the tasks (strict mode)"},
 		{"reference-cycle", "a class whose objects can reach themselves through strong fields: a native program (`ymm -t`) has no cycle collector and frees such objects only when it ends (make the back reference `weak`, or mark a field `acyclic`)"},
+		{"bare-named-argument", "a call of your own function written `f(a = 1)`: a named argument is written `f(%a = 1)`"},
 	};
 	return table;
 }

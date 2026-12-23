@@ -985,7 +985,7 @@ void Emitter::listBumps(VarInfo &vi, const std::string &ln, std::string &out) {
 				okU.insert(static_cast<BinExpr *>(x)->right);
 			} else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) okU.insert(a);
+				if (!c->callee && (isPrintFn(c->name) || c->name == "length")) for (auto *a : c->args) okU.insert(a);
 			} else if (x->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (isL(m->object) && m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty()) {
@@ -1049,7 +1049,7 @@ void Emitter::erefCheck(LetStmt *l, const std::string &ln, VarInfo *lv) {
 		}, [&](Expr *x) {
 			if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (isPrintFn(c->name) || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
 			}
 		});
 		// any plain read of q is fine (ExprType::VAR emits q.val(): ReferenceError when dead); not inside `@q` / `$q` or a lambda (a reference to the reference, a capture)
@@ -1122,7 +1122,7 @@ bool Emitter::growSafeBody(const std::vector<Stmt *> &body, const std::string &l
 				else if (ix->base->type == ExprType::VAR) good.insert(ix->base);
 			} else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) good.insert(a);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (isPrintFn(c->name) || c->name == "length")) for (auto *a : c->args) good.insert(a);
 			} else if (x->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty() && (m->res->sig[0] != '!' || m->method == "append" || m->method == "extend" || m->method == "fill")) good.insert(m->object);
@@ -1152,7 +1152,7 @@ bool Emitter::erefLoopOk(ForEachStmt *f) {
 		}, [&](Expr *x) {
 			if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (isPrintFn(c->name) || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
 			} else if (x->type == ExprType::BINARY) { // a read in an operator (`v === 1`): ERef::val(); a statement that bumps the counter may not mention v (checked below)
 				auto *b = static_cast<BinExpr *>(x);
 				if (b->left) okQ.insert(b->left);
@@ -1190,7 +1190,7 @@ bool Emitter::rebindOnlyBody(const std::vector<Stmt *> &body, const std::string 
 			if (x->type == ExprType::LAMBDA) ok = false;
 			if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) good.insert(a);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (isPrintFn(c->name) || c->name == "length")) for (auto *a : c->args) good.insert(a);
 			}
 		});
 		visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !good.count(x)) ok = false; });
@@ -1267,7 +1267,7 @@ void Emitter::nestedAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 					else ok.insert(static_cast<IndexExpr *>(i2->base)->base);
 				}
 			}
-			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) ok.insert(a); }
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (isPrintFn(c->name) || c->name == "length")) for (auto *a : c->args) ok.insert(a); }
 			if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == ln && m->method == "append" && m->args.size() == 1 && m->args[0]->type == ExprType::LIST) ok.insert(m->object); } // a new row at the end moves nothing
 			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == qn) bad = true;
 		});
@@ -1352,7 +1352,7 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) okUse.insert(static_cast<OwnershipExpr *>(x)->expr); // `$l` copies, it does not change l
 			else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length" || (c->res && c->res->kind == Resolved::Builtin && (c->name == "sorted" || c->name == "min" || c->name == "max" || c->name == "sum" || c->name == "typeof")))) for (auto *a : c->args) okUse.insert(a);
+				if (!c->callee && (isPrintFn(c->name) || c->name == "length" || (c->res && c->res->kind == Resolved::Builtin && (c->name == "sorted" || c->name == "min" || c->name == "max" || c->name == "sum" || c->name == "typeof")))) for (auto *a : c->args) okUse.insert(a);
 			} else if (x->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->res && !m->res->sig.empty() && m->res->sig[0] != '!' && m->res->kind != Resolved::Method) okUse.insert(m->object);
@@ -1405,7 +1405,7 @@ bool Emitter::constRefUsesOk(const std::string &name, K k) {
 		}, [&](Expr *x) {
 			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == name && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) ok = false;
 			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) good.insert(static_cast<IndexExpr *>(x)->base);
-			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length" || c->name == "typeof" || c->name == "isConst")) for (auto *a : c->args) good.insert(a); }
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (!c->callee && (isPrintFn(c->name) || c->name == "length" || c->name == "typeof" || c->name == "isConst")) for (auto *a : c->args) good.insert(a); }
 			if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); good.insert(m->object); for (auto *a : m->args) if (effectful(a)) ok = false; }
 			if (x->type == ExprType::LAMBDA) ok = false;
 		});

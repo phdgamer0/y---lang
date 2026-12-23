@@ -406,7 +406,7 @@ Parser::Parser(vector<Token> &t) : tokens(t) {
 		}
 	for (size_t i = 0; i + 1 < tokens.size(); i++)
 		if (tokens[i].type == TokenType::CLASS && tokens[i + 1].type == TokenType::IDENTIFIER)
-			classNames.insert(tokens[i + 1].value);
+			classNames.insert(tokens[i + 1].value), gUserDeclared.insert(tokens[i + 1].value);
 	for (size_t i = 0; i + 3 < tokens.size(); i++) // `define class X[` / `define [cached] function f[`
 		if (tokens[i].type == TokenType::DEFINE) {
 			size_t k = i + 1;
@@ -1590,15 +1590,23 @@ Expr *Parser::parsePrimary() {
 								mode = CopyMode::REF;
 							// a leading `$` stays part of the expression (parseUnary): `f($p is p)` copies p only, not the comparison
 							Token argStart = peek();
+							if (argStart.type == TokenType::MOD && mode != CopyMode::REF) { // `%name = value`: a named argument (a prefix % where an argument starts is never the modulo operator)
+								seenKeyword = true;
+								args.push_back(parsePercentArg());
+								modes.push_back(mode);
+								continue;
+							}
 							Expr *arg = parseExpr();
 							if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
 								seenKeyword = true;
+								char form = tokens[pos - 1].type == TokenType::ASSIGN ? '=' : ':';
 								Expr *val = parseExpr();
 							if (auto v = dynamic_cast<VarExpr *>(arg)) {
-								arg = setPos(new StringExpr(v->name), tokens[pos - 2]);
+								arg = setPos(new StringExpr(v->name), argStart);
 							}
 							arg = setPos(new BinExpr(arg, val, TokenType::COLON),
-									tokens[pos - 2]);
+									argStart);
+							static_cast<BinExpr *>(arg)->argForm = form;
 							} else if (seenKeyword)
 								throw SyntaxError("Positional argument cannot follow a keyword argument", argStart.line, argStart.col);
 							if (mode == CopyMode::REF && !modNames.empty() && arg->type == ExprType::VAR && modNames.count(static_cast<VarExpr *>(arg)->name))
@@ -1690,15 +1698,21 @@ Expr *Parser::parsePrimary() {
 									args.push_back(setPos(new SpreadExpr(parseExpr(), isDict), st));
 									continue;
 								}
+								if (argStart.type == TokenType::MOD) { // `obj.m(%name = value)`
+									seenKeyword = true;
+									args.push_back(parsePercentArg());
+									continue;
+								}
 								Expr *arg = parseExpr();
 								if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
 									seenKeyword = true;
 									Token op = tokens[pos - 1];
 								Expr *val = parseExpr();
 								if (auto v = dynamic_cast<VarExpr *>(arg)) {
-									arg = setPos(new StringExpr(v->name), op);
+									arg = setPos(new StringExpr(v->name), argStart);
 								}
-								arg = setPos(new BinExpr(arg, val, TokenType::COLON), op);
+								arg = setPos(new BinExpr(arg, val, TokenType::COLON), argStart);
+								static_cast<BinExpr *>(arg)->argForm = op.type == TokenType::ASSIGN ? '=' : ':';
 								} else if (seenKeyword)
 									throw SyntaxError("Positional argument cannot follow a keyword argument", argStart.line, argStart.col);
 								args.push_back(arg);
@@ -1719,6 +1733,22 @@ Expr *Parser::parsePrimary() {
 		}
 		return expr;
 	}
+
+// `%name = value` as an argument of a call: THE form of a named argument (the bare `name = value` of a user function still works and warns, W0051)
+Expr *Parser::parsePercentArg() {
+	Token pct = advance();
+	Token nameTok = peek();
+	if (nameTok.value.empty() || !(isalpha((unsigned char)nameTok.value[0]) || nameTok.value[0] == '_') || nameTok.type == TokenType::STRING)
+		throw SyntaxError("Expected a parameter name after '%' in a named argument", nameTok.line, nameTok.col);
+	advance();
+	if (!match(TokenType::ASSIGN))
+		throw SyntaxError("Expected '=' after the name in a named argument (`%" + nameTok.value + " = value`)", peek().line, peek().col);
+	Expr *val = parseExpr();
+	Expr *key = setPos(new StringExpr(nameTok.value), nameTok);
+	Expr *arg = setPos(new BinExpr(key, val, TokenType::COLON), pct);
+	static_cast<BinExpr *>(arg)->argForm = '%';
+	return arg;
+}
 
 ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 	static const std::unordered_map<string, ValueType> names = {
@@ -2751,6 +2781,7 @@ Stmt *Parser::parseStmt() {
 					returnSpec = rspec;
 			}
 			consume(TokenType::COLON, "Expected ':' after function signature");
+			if (classDepth == 0) gUserDeclared.insert(fname);
 			if (classDepth == 0) { // remember which parameters are `@x` so a plain call `f(n)` can bind a reference
 				auto &marks = gRefParams[fname];
 				if (marks.size() < params.size())

@@ -155,7 +155,7 @@ No `str.join`: `["a", "b"].join(",")`. `list.sorted()` returns a list, `list.sor
 
 ## Library signatures (module name, then `import Name`)
 
-**global functions**: `println(*any)`, `print(*any)`, `length(x)`, `input()`, `input(prompt)` (`EOFError` at end of input), `int(x) float(x) bool(x) string(x) bigint(x)`, `range(a[, b[, step]])`, `min max sum abs round(x[, nd])`, `chr ord divmod clamp sorted(xs[, desc]) reversed enumerate(xs[, start]) zip any all typeof repr`.
+**global functions**: `println(*any)`, `print(*any)`, `eprintln(*any)`, `eprint(*any)` (the same, to stderr; one write per line, what stdout holds comes out first), `length(x)`, `input()`, `input(prompt)` (`EOFError` at end of input), `int(x) float(x) bool(x) string(x) bigint(x)`, `range(a[, b[, step]])`, `min max sum abs round(x[, nd])`, `chr ord divmod clamp sorted(xs[, desc]) reversed enumerate(xs[, start]) zip any all typeof repr`.
 
 **System**: `Exit(int?)`, `Args() -> list[str]` (script name first, `--` kept), `Argv() -> list[str]` (the words after the script, `--` dropped), `ProcessId() -> int`, `Platform() -> str`, `ReadKey() -> str`.
 Streams: `System.stdout`, `System.stderr` are `OutStream`: `write(str)`, `write_line(str?)`, `flush()`; `System.stdin` is `InStream`: `read_line() -> str`, `read() -> str`, `lines() -> list[str]` (`read_line` raises `EOFError` at the end, like `input()`).
@@ -233,6 +233,10 @@ define function main() -> None: {
 * `bitset[N]`: N bits inline, copied on assignment. `bitset[N]()` (zero), `bitset[N].from_uint64(x)`; `b[i]`, `b[i] = true`, `&& || ^^ !! << >> === !==` (same N only), `set reset flip flip_all count any all none copy to_uint64`; prints `0b...`. A constant index outside the set is S0065.
 * `ordered_map[K, V]`: sorted by key (int, float, str keys; int, float, bool, str values), `ordered_map[K, V]()`, `m[k]`, `m[k] = v`, `k is in m`, `for k in m`, `for k, v in m`, `m === n`, `delete m[k]`, `get keys values items first_key last_key lower_bound upper_bound range pop_first pop_last remove clear copy`. Key rule S0068. A dict is faster when the order does not matter.
 * Both copy on assignment, are not collection elements (S0069) and are not `list` / `dict` (S0017). In a dynamic file all four are a syntax error.
+
+## Named arguments (`docs/named-arguments.md`)
+
+`%name = value` names a parameter in **every** call: your functions, constructors, methods, lambdas, `spawn f(%n = 1)`, `super().__construct__(%x = 1)`, built-ins (`round(x, %digits = 1)`, `s.replace(%old = ",", %new = ";")`, `s.strip(%mutate = false)`), module functions (`Json.stringify(d, %indent = 2)`) and library functions. They may follow positional arguments in any order and skip optional parameters. `f(a %b)` is still the modulo. The bare `f(a = 1)` still names a parameter of your own functions (warning W0051, `ymm fix` rewrites it) but is a pair for a built-in. The names of every built-in parameter are in `docs/named-arguments.md`.
 
 ## Limits and quirks
 

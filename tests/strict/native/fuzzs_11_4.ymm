@@ -41,12 +41,12 @@ define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
    try: { println(vf(3.0)) } catch Error as e1 do: { println("E", e1.message) }
-   try: { println(both(10, 5, p=5, r=-1)) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(both(10, 5, %p=5, %r=-1)) } catch Error as e2 do: { println("E", e2.message) }
    try: { println(vf(3, 10.25, 100)) } catch Error as e3 do: { println("E", e3.message) }
-   try: { println(va(b=2, a=0)) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(va(%b=2, %a=0)) } catch Error as e4 do: { println("E", e4.message) }
    try: { println((0.0,) + (true,) + ("q", 0, false)) } catch Error as e5 do: { println("E", e5.message) }
    try: { println(va(2, 3, 3)) } catch Error as e6 do: { println("E", e6.message) }
    try: { println(vs("x y", "kiwi", "", "", "")) } catch Error as e7 do: { println("E", e7.message) }
    try: { println(vf(3.0, 1.5, 0.0, 10.25)) } catch Error as e8 do: { println("E", e8.message) }
-   try: { println(va(10, b=10)) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(va(10, %b=10)) } catch Error as e9 do: { println("E", e9.message) }
 }

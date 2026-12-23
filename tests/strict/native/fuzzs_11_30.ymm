@@ -70,10 +70,10 @@ define function main() -> None: {
    let la7: list[float] = [1.0]
    let lb7: list[float] = [1.0, 0.0, 1.5]
    try: { println(la7 < lb7, la7 <= lb7, la7 > lb7, la7 >= lb7) } catch Error as e7 do: { println("E", e7.message) }
-   try: { kws(aa="zed", p="zed") } catch Error as e8 do: { println("E", e8.message) }
+   try: { kws(%aa="zed", %p="zed") } catch Error as e8 do: { println("E", e8.message) }
    try: { println(vb(1 < 2, false, true, 3 < 2, 1 < 2)) } catch Error as e9 do: { println("E", e9.message) }
    let sx10: str = "kiwi"
    let sy10: str = "kiwi"
    try: { println(sx10 or sy10, (sx10 or sy10) === sx10, sx10 or sy10 or "fin") } catch Error as e10 do: { println("E", e10.message) }
-   try: { kws(x="x y", mid="x y", aa="p") } catch Error as e11 do: { println("E", e11.message) }
+   try: { kws(%x="x y", %mid="x y", %aa="p") } catch Error as e11 do: { println("E", e11.message) }
 }

@@ -511,7 +511,7 @@ struct EscWalk {
 	int cap = 0; // > 0 inside a lambda, nested function or comprehension: any mention of p is an escape
 	EscWalk(CppTranspiler &t, const std::string &name, const std::set<std::string> &b) : T(t), p(name), bound(b) {}
 	static bool pureBuiltin(const std::string &n) {
-		static const std::set<std::string> names = {"print", "println", "len", "length", "str", "int", "float", "bool", "abs", "min", "max", "typeof", "sqrt", "floor", "ceil", "round", "pow"};
+		static const std::set<std::string> names = {"print", "println", "eprint", "eprintln", "len", "length", "str", "int", "float", "bool", "abs", "min", "max", "typeof", "sqrt", "floor", "ceil", "round", "pow"};
 		return names.count(n) > 0;
 	}
 	void expr(Expr *e, bool raw) {

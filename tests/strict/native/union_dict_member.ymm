@@ -5,7 +5,7 @@ define function pick(n: int) -> int | dict[str, int]: {
    return {"zero": 0}
 }
 define function main() -> None: {
-   let l: list[int | dict[str, int]] = mk(1, x=2, y=3)
+   let l: list[int | dict[str, int]] = mk(1, %x=2, %y=3)
    println(l)
    println(length(l))
    let u: int | dict[str, int] = pick(0)

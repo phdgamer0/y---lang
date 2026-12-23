@@ -26,7 +26,7 @@ define function main(): {
    println(mk(50).total())
    let s = Node(4) + Node(5, Node(9))
    println(s.v, s.next.v)
-   println(dflt(), dflt(Node(1)), dflt(b = Node(2)))
+   println(dflt(), dflt(Node(1)), dflt(%b = Node(2)))
    println(c(10), c(10), c(3, Node(100)))
    let l = [Node(i, Node(i * 2)) for i in 0..4]
    println([x.total() for x in l])

@@ -57,7 +57,7 @@ define class Sub: inherits Bx: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { println(kw("x y", x=1, **{"k": 40, "mid": -1, "q": 0})) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(kw("x y", %x=1, **{"k": 40, "mid": -1, "q": 0})) } catch Error as e1 do: { println("E", e1.message) }
    let la2: list[bool] = [true]
    let lb2: list[bool] = [true, false]
    try: { println(la2 < lb2, la2 <= lb2, la2 > lb2, la2 >= lb2) } catch Error as e2 do: { println("E", e2.message) }
@@ -77,10 +77,10 @@ define function main() -> None: {
    try: { println(!ca9, ca9 and cb9, ca9 or cb9) } catch Error as e10 do: { println("E", e10.message) }
    try: { println(5 is in ca9, 2 is not in cb9) } catch Error as e11 do: { println("E", e11.message) }
    try: { println(ca9 == cb9, ca9 if cb9 else cb9) } catch Error as e12 do: { println("E", e12.message) }
-   try: { kws(z="zed", k="zed", x="bb") } catch Error as e13 do: { println("E", e13.message) }
-   try: { println(both(-1, aa=3, zeta=-1)) } catch Error as e14 do: { println("E", e14.message) }
-   try: { println(both(40, 1, 2, 40, beta=0, z=10)) } catch Error as e15 do: { println("E", e15.message) }
-   try: { kws(k="a") } catch Error as e16 do: { println("E", e16.message) }
+   try: { kws(%z="zed", %k="zed", %x="bb") } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(both(-1, %aa=3, %zeta=-1)) } catch Error as e14 do: { println("E", e14.message) }
+   try: { println(both(40, 1, 2, 40, %beta=0, %z=10)) } catch Error as e15 do: { println("E", e15.message) }
+   try: { kws(%k="a") } catch Error as e16 do: { println("E", e16.message) }
    try: { println(vf(*spf)) } catch Error as e17 do: { println("E", e17.message) }
-   try: { println(both(2, 40, 10, 1, bb=3, y=40, zeta=2)) } catch Error as e18 do: { println("E", e18.message) }
+   try: { println(both(2, 40, 10, 1, %bb=3, %y=40, %zeta=2)) } catch Error as e18 do: { println("E", e18.message) }
 }

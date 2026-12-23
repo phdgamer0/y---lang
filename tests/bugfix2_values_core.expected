@@ -85,8 +85,8 @@ string() takes at most 1 argument
 int() takes at most 1 argument
 input() takes at most 2 arguments
 pair 2 {1 : 3, 2 : 4}
-println() does not take keyword arguments
-max() does not take keyword arguments
+println() got `sep = ...`, a pair, not a named argument
+max() got `a = ...`, a pair, not a named argument
 ["a", "b", "c"] ["e", "l", "l"] ["e", "l"] ["l", "l", "o"]
 Program finished successfully in X seconds with code 0
 rc=0

@@ -24,6 +24,8 @@ static bool hasVars(TypeP t) {
 	return t->ret && hasVars(t->ret);
 }
 static bool isNamedArg(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; }
+static bool isPctArg(Expr *a) { return isNamedArg(a) && static_cast<BinExpr *>(a)->argForm == '%'; }
+static std::string argNameOf(Expr *a) { Expr *k = static_cast<BinExpr *>(a)->left; return k->type == ExprType::STRING ? static_cast<StringExpr *>(k)->val : ""; }
 
 static bool isSliceOf(Expr *e) { return e && e->type == ExprType::INDEX && static_cast<IndexExpr *>(e)->index && static_cast<IndexExpr *>(e)->index->type == ExprType::SLICE; }
 
@@ -682,7 +684,7 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		for (auto &k : knownBuiltins)
 			if (k == name) {
 				err("no-signature", "the built-in '" + name + "' has no strict signature yet", c->line, c->col, name, "no signature")
-					.helps.push_back("covered built-ins: " + std::string("println print length input int float bool bigint string list set typeof isConst isLocked repr exit range max min sum abs round chr ord divmod clamp sorted reversed enumerate any all zip swap"));
+					.helps.push_back("covered built-ins: " + std::string("println print eprintln eprint length input int float bool bigint string list set typeof isConst isLocked repr exit range max min sum abs round chr ord divmod clamp sorted reversed enumerate any all zip swap"));
 				return tInvalid();
 			}
 		if (dynImport) return tInvalid();
@@ -698,9 +700,9 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		return tInvalid();
 	}
 	for (auto *a : c->args)
-		if (isNamedArg(a)) {
-			err("bad-call", "the built-in '" + name + "' does not take named arguments in a strict file", a->line, a->col, "", "named argument")
-				.helps.push_back("pass it by position");
+		if (isNamedArg(a) && !isPctArg(a)) {
+			err("bad-call", "the built-in '" + name + "' got a pair `" + argNameOf(a) + " = ...`, not a named argument", a->line, a->col, "", "named argument")
+				.helps.push_back("a named argument is written `%" + argNameOf(a) + " = value`");
 			return tInvalid();
 		}
 	bool found = true;
@@ -729,8 +731,87 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 	return r;
 }
 
+
+// D211: `%name = value` arguments of a built-in call. Every row that can take the names gives a binding (a position for each argument); the rows with
+// the same binding stay candidates, and `args` is rewritten into the positional call (a skipped parameter gets its default as a literal), so the type check,
+// the VM bytecode and the native code are those of the positional call.
+bool StrictTc::bindNamedArgs(const std::vector<const SigRow *> &rows, const std::string &shown, std::vector<Expr *> &args, std::vector<const SigRow *> &chosen, Expr *node) {
+	std::vector<std::string> given;
+	for (auto *a : args) given.push_back(isPctArg(a) ? argNameOf(a) : "");
+	NamedBind first;
+	std::vector<NamedBind> binds;
+	std::string problem, pname;
+	std::string kind0;
+	for (const SigRow *r : rows) {
+		NamedBind nb = strictBindNames(r, given);
+		if (nb.ok) {
+			if (chosen.empty()) first = nb;
+			if (chosen.empty() || (nb.src == first.src && nb.fill == first.fill)) chosen.push_back(r);
+		} else {
+			auto rank = [](const std::string &k) { return k == "arity" || k == "nonames" ? 0 : k == "unknown" ? 1 : 2; }; // the row that came closest tells what is wrong
+			if (problem.empty() || rank(nb.kind) > rank(kind0)) { problem = nb.problem; kind0 = nb.kind; pname = nb.name; }
+		}
+	}
+	if (chosen.empty()) {
+		for (auto *a : args) if (isPctArg(a)) expr(static_cast<BinExpr *>(a)->right); else expr(a);
+		if (kind0 == "arity") { err("bad-call", "wrong number of arguments for " + shown + ": got " + std::to_string(args.size()), node->line, node->col, "", ""); return false; }
+		Diagnostic &d = err("bad-call", shown + " " + problem, node->line, node->col, pname, "named argument");
+		if (kind0 == "unknown") {
+			std::string guess = closestMatch(pname, strictParamNames(rows));
+			if (!guess.empty()) d.helps.push_back("did you mean '%" + guess + "'?");
+		}
+		std::string cands;
+		for (const SigRow *r : rows) cands += "  " + (r->text[0] == '.' ? r->text.substr(1) : r->text) + "\n";
+		d.helps.push_back("the signatures are:\n" + cands.substr(0, cands.size() - 1));
+		return false;
+	}
+	// the order of evaluation is the order written: moving an argument that can run code past another is refused
+	std::vector<Expr *> pos;
+	int lastSrc = -1;
+	bool moved = false;
+	for (size_t p = 0; p < first.src.size(); p++) {
+		int s = first.src[p];
+		if (s < 0) continue;
+		if (s < lastSrc) moved = true;
+		lastSrc = std::max(lastSrc, s);
+	}
+	if (moved)
+		for (auto *a : args) {
+			bool impure = false;
+			sw::visit(isPctArg(a) ? static_cast<BinExpr *>(a)->right : a, [&](Expr *x) { impure |= x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::INC_DEC; });
+			if (impure) {
+				err("bad-call", "the named arguments of " + shown + " are written in another order than the parameters, and one of them runs code: its order of evaluation would change", node->line, node->col, "", "named argument")
+					.helps.push_back("write them in the order of the parameters, or compute the value first with `let`");
+				for (auto *b : args) if (isPctArg(b)) expr(static_cast<BinExpr *>(b)->right); else expr(b);
+				return false;
+			}
+		}
+	for (size_t p = 0; p < first.src.size(); p++) {
+		int s = first.src[p];
+		if (s >= 0) { pos.push_back(isPctArg(args[s]) ? static_cast<BinExpr *>(args[s])->right : args[s]); continue; }
+		std::string text;
+		char k = strictDefaultKind(first.fill[p], &text);
+		Expr *lit = k == 'b' ? (Expr *)new BoolExpr(text == "true") : k == 's' ? (Expr *)new StringExpr(text) : k == 'n' ? (Expr *)new VarExpr("None") : (Expr *)new NumberExpr(atof(text.c_str()), k == 'f', text);
+		lit->line = node->line;
+		lit->col = node->col;
+		pos.push_back(lit);
+	}
+	args = pos;
+	return true;
+}
+
 TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool constRecv) {
-	auto &rows = strictRows(scope, name);
+	auto &all = strictRows(scope, name);
+	*found = !all.empty();
+	if (!all.empty() && std::any_of(args.begin(), args.end(), isPctArg)) {
+		std::vector<const SigRow *> chosen;
+		if (!bindNamedArgs(all, shown, args, chosen, node)) return tInvalid();
+		return sigCallRows(chosen, all, scope, name, shown, args, recv, node, found, kind, owner, constRecv);
+	}
+	return sigCallRows(all, all, scope, name, shown, args, recv, node, found, kind, owner, constRecv);
+}
+
+TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::vector<const SigRow *> &all, const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool constRecv) {
 	*found = !rows.empty();
 	if (rows.empty()) {
 		for (auto *a : args)
@@ -762,7 +843,7 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 			if (hint && hint->k == TK::List && hint->args[0]->k == TK::Any)
 				hint = nullptr;
 		}
-		if (!hint && scope.empty() && (name == "println" || name == "print" || name == "string" || name == "repr" || name == "typeof")) {
+		if (!hint && scope.empty() && (isPrintFn(name) || name == "string" || name == "repr" || name == "typeof")) {
 			// an empty `[]`, `{}`, `{,}`, `list()`, `set()`, `dict()` handed to print: nothing is ever stored in it, so its element type is `None` (prints as the empty collection)
 			std::string cn = a->type == ExprType::CALL && static_cast<CallExpr *>(a)->args.empty() && !static_cast<CallExpr *>(a)->callee ? static_cast<CallExpr *>(a)->name : "";
 			if ((a->type == ExprType::LIST && static_cast<ListExpr *>(a)->elements.empty()) || cn == "list")
@@ -876,7 +957,7 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 	}
 	TypeP res = strictSubst(chosen->ret, chosenB, recv ? recv : tInvalid());
 	int idx = 0;
-	for (const SigRow *r : rows) {
+	for (const SigRow *r : all) {
 		if (r == chosen)
 			break;
 		idx++;
@@ -1406,9 +1487,10 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 		}
 	}
 	for (auto *a : m->args)
-		if (isNamedArg(a)) {
+		if (isNamedArg(a) && !isPctArg(a)) {
 			expr(static_cast<BinExpr *>(a)->right);
-			err("bad-call", "the built-in method '" + m->method + "' does not take named arguments in a strict file", a->line, a->col, "", "named argument");
+			err("bad-call", "the built-in method '" + m->method + "' got a pair `" + argNameOf(a) + " = ...`, not a named argument", a->line, a->col, "", "named argument")
+				.helps.push_back("a named argument is written `%" + argNameOf(a) + " = value`");
 			return tInvalid();
 		}
 	// a reference value (`@x`) put in a typed collection: the VM raises TypeError ("Cannot put @int() into list()[int()]", S15 F2)
@@ -1431,9 +1513,11 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 		} else if (strMutatingMethod(m->method)) {
 			std::string cw0;
 			bool copyFlag = false; // `s.upper(false)`: the flag asks for a copy
-			for (auto *a : m->args)
+			for (auto *a0 : m->args) {
+				Expr *a = isPctArg(a0) && argNameOf(a0) == "mutate" ? static_cast<BinExpr *>(a0)->right : a0; // `%mutate = false` asks for a copy as well
 				if (a->type == ExprType::BOOL && !static_cast<BoolExpr *>(a)->value)
 					copyFlag = true;
+			}
 			if (!copyFlag && isConstTarget(m->object, &cw0, true)) {
 				std::string twin = strTwinOf(m->method);
 				Diagnostic &d = err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)", m->line, m->col, m->method, "const");

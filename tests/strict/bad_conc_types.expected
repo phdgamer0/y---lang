@@ -4,7 +4,7 @@ error[S0028 overload-resolution]: no signature of Channel[int].send() takes (str
 6 |    ch.send("x")
   |      ^
   = help: the signatures are:
-  channel[T].send(T, num?) -> None
+  channel[T].send(value: T, timeout: num?) -> None
 
 error[S0017 type-mismatch]: cannot initialise 's': found int, expected str
  --> bad_conc_types.Y:8:24

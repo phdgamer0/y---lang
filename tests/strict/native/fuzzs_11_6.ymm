@@ -50,7 +50,7 @@ define function main() -> None: {
    let la5: list[bool] = []
    let lb5: list[bool] = [false, true, true]
    try: { println(la5 < lb5, la5 <= lb5, la5 > lb5, la5 >= lb5) } catch Error as e5 do: { println("E", e5.message) }
-   try: { kws(aa="kiwi", mid="kiwi", z="kiwi", r="p") } catch Error as e6 do: { println("E", e6.message) }
+   try: { kws(%aa="kiwi", %mid="kiwi", %z="kiwi", %r="p") } catch Error as e6 do: { println("E", e6.message) }
    let la7: list[float] = []
    let lb7: list[float] = []
    try: { println(la7 < lb7, la7 <= lb7, la7 > lb7, la7 >= lb7) } catch Error as e7 do: { println("E", e7.message) }

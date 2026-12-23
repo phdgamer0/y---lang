@@ -200,8 +200,12 @@ static bool parseWholeFloat(const std::string &text, double &out) { return ycv::
 // keyword arguments (`f(a = 1)`) reach natives as pair objects; built-ins take none
 static void rejectKeywordArgs(const char *fn, const vector<Value> &args, int l, int c) {
 	for (const auto &a : args)
-		if (isKwPack(a))
-			throw UnknownArgumentError(std::string(fn) + "() does not take keyword arguments", l, c);
+		if (isKwPack(a)) {
+			bool pct = static_cast<PairedObject *>(a.ref.get())->pct;
+			const std::string nm = static_cast<PairedObject *>(a.ref.get())->pairs.empty() ? "name" : static_cast<PairedObject *>(a.ref.get())->pairs[0].first.asString();
+			throw UnknownArgumentError(std::string(fn) + (pct ? "() could not bind the named argument '" + nm + "' here (named arguments of a built-in are bound where the callee is known: write the name of the function, not a variable that holds it)" : "() got `" + nm + " = ...`, a pair, not a named argument"), l, c)
+				.help("a named argument is written `%" + nm + " = value`");
+		}
 }
 
 // The compiler calls the `__name` helpers with arguments of a fixed shape, but source code can name them and a damaged .ymc can pass anything:
@@ -1060,6 +1064,22 @@ void Interpreter::registerBuiltins() {
 		return args[0];
 	}),
 		false);
+	env->set("__kwp", Value::Native([](const vector<Value> &args, int l, int c) { // `%name = value` that is not resolved at compile time: a named-argument pack the callee binds by name
+		internalShape(args.size() == 2 && args[0].type == ValueType::STRING, "__kwp", l, c);
+		Value v = Value::Paired({{args[0], args[1]}});
+		static_cast<PairedObject *>(v.ref.get())->pct = true;
+		return v;
+	}),
+		false);
+	env->set("__named_fail", Value::Native([](const vector<Value> &args, int l, int c) -> Value { // a call whose named arguments cannot be bound (found at compile time): the error is raised here, where the call runs
+		internalShape(args.size() == 2 && args[0].type == ValueType::STRING && args[1].type == ValueType::STRING, "__named_fail", l, c);
+		const std::string &k = args[0].asString(), &m = args[1].asString();
+		if (k == "unknown") throw UnknownArgumentError(m, l, c);
+		if (k == "twice" || k == "arity") throw TooManyArgumentsError(m, l, c);
+		if (k == "order") throw ArgumentError(m, l, c);
+		throw MissingArgumentError(m, l, c);
+	}),
+		false);
 	env->set("pair", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("pair", args, 2, 2, l, c);
 		auto extract = [&](Value v) -> vector<Value> {
@@ -1217,6 +1237,16 @@ void Interpreter::registerBuiltins() {
 	env->set("println", Value::Native([this](const vector<Value> &args, int l, int c) {
 		rejectKeywordArgs("println", args, l, c);
 		return this->nativePrint(args, l, c, true);
+	}),
+		false);
+	env->set("eprint", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("eprint", args, l, c);
+		return this->nativePrint(args, l, c, false, true);
+	}),
+		false);
+	env->set("eprintln", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("eprintln", args, l, c);
+		return this->nativePrint(args, l, c, true, true);
 	}),
 		false);
 	env->set("input", Value::Native([this](const vector<Value> &args, int l, int c) {

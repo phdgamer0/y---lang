@@ -17,7 +17,7 @@ define function go_ctor(n): { W_ctor(n)
 define class W_ctor_kw: {
    #public:
       define function __construct__(n = 0): { let self.n = n
- if n > 0: { let self.c = W_ctor_kw(n = n - 1) } else: { let self.c = None } }
+ if n > 0: { let self.c = W_ctor_kw(%n = n - 1) } else: { let self.c = None } }
    #private:
    #protected:
 }
@@ -38,7 +38,7 @@ define class W_method_default: {
       define function __construct__(n = 0): { let self.n = n
  let self.c = None }
       define function walk(n, e = 0, k = 1): { if n === 0: { return 0 }
- return 1 + self.walk(n - 1, k = 2) }
+ return 1 + self.walk(n - 1, %k = 2) }
    #private:
    #protected:
 }

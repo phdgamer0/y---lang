@@ -57,7 +57,7 @@ define class Sub: inherits Bx: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { println(both(40, 7, -1, alpha=0)) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(both(40, 7, -1, %alpha=0)) } catch Error as e1 do: { println("E", e1.message) }
    try: { println(va(5, omit, 0)) } catch Error as e2 do: { println("E", e2.message) }
    let ca3 := Bx(0)
    let cb3 := Sub(5)
@@ -72,7 +72,7 @@ define function main() -> None: {
    let sa9: set[str] = {"x y", "zed"}
    let sb9: set[str] = {"p", "zed"}
    try: { println(sa9 - sb9, sb9 - sa9, sa9 + sb9, sa9 || sb9, sa9 && sb9, sa9 ^^ sb9) } catch Error as e9 do: { println("E", e9.message) }
-   try: { println(both(-1, 7, mid=7, aa=1, q=1)) } catch Error as e10 do: { println("E", e10.message) }
+   try: { println(both(-1, 7, %mid=7, %aa=1, %q=1)) } catch Error as e10 do: { println("E", e10.message) }
    try: { println((true,) + ("zed", false) + ("a", 2)) } catch Error as e11 do: { println("E", e11.message) }
    let sx12: str = ""
    let sy12: str = "bb"
@@ -80,5 +80,5 @@ define function main() -> None: {
    let la13: list[int] = [1, 2, 1]
    let lb13: list[int] = []
    try: { println(la13 < lb13, la13 <= lb13, la13 > lb13, la13 >= lb13) } catch Error as e13 do: { println("E", e13.message) }
-   try: { kws(y="p", zeta="zed", x="a", p="zed", z="kiwi") } catch Error as e14 do: { println("E", e14.message) }
+   try: { kws(%y="p", %zeta="zed", %x="a", %p="zed", %z="kiwi") } catch Error as e14 do: { println("E", e14.message) }
 }

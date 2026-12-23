@@ -46,9 +46,9 @@ define function main(): {
    l2.resize(2)
    println(l2)
    l2.reserve(1)
-   try: { k(**{"a": 1}, a = 2) } catch TooManyArgumentsError as e do: { println(e.message) }
-   try: { k(1, a = 2) } catch TooManyArgumentsError as e do: { println(e.message) }
-   try: { box(1, depth = 3) } catch UnknownArgumentError as e do: { println(e.message) }
+   try: { k(**{"a": 1}, %a = 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+   try: { k(1, %a = 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+   try: { box(1, %depth = 3) } catch UnknownArgumentError as e do: { println(e.message) }
    println(vector(1, 2, 3).cross(vector(2, 3, 4)))
    try: { println(vector(1).cross(vector(2))) } catch ValueError as e do: { println(e.message) }
    println(Math.Cbrt(27), Math.Cbrt(-8))

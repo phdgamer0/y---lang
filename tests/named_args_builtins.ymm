@@ -1,0 +1,31 @@
+import Math
+import Json
+~ D211: `%name = value` in calls of built-in functions, methods and module functions
+define function main(): {
+    println(round(2.567, %digits = 1))
+    println(round(%x = 2.567, %digits = 2))
+    let s = "  a,b,c  "
+    println(s.strip(%mutate = false))
+    println("a,b,c,d".replace(%old = ",", %new = ";"))
+    println("abc".center(%width = 9, %mutate = false), "|")
+    println("abc".center(%width = 9, %fill = "*", %mutate = false))
+    let xs = [3, 1, 2]
+    println(xs.sort(%reverse = true, %mutate = false))
+    println(xs)
+    xs.append(%value = 9)
+    println(xs)
+    println(xs.get(%index = 1), xs.get(%index = 77, %default = -1))
+    println(max(%a = 3, %b = 8), min(%a = 3, %b = 8))
+    println(range(%start = 1, %stop = 4))
+    println(Math.Clamp(%x = 15, %lo = 0, %hi = 10))
+    println(Json.stringify([1, 2], %indent = 2))
+    let d = {"a": 1}
+    println(d.get(%key = "b", %default = 0))
+    eprintln("to stderr")
+    eprint("a", "b")
+    eprintln()
+    try: { "x".replace(%old = "x", %nw = "y") } catch ArgumentError as e do: { println(e.message) }
+    try: { "x".replace(%old = "x") } catch ArgumentError as e do: { println(e.message) }
+    try: { "x".replace(%old = "x", %old = "y", %new = "z") } catch ArgumentError as e do: { println(e.message) }
+    try: { let _r = round(1.5, 2, %digits = 3) } catch ArgumentError as e do: { println(e.message) }
+}

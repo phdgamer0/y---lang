@@ -274,13 +274,13 @@ error[S0028 overload-resolution]: no signature of 'sum' takes (ordered_map[str, 
 30 |    println(sum(m), sorted(m))
    |            ^^^
    = help: the signatures are:
-  .sum(iter[int]) -> int
-  .sum(iter[int], *iter[int]) -> int
-  .sum(iter[list[T]]) -> list[T]
-  .sum(bytes) -> int
-  .sum(iter[float]) -> float
-  .sum(iter[float], *iter[float]) -> float
-  .sum(iter[fx]) -> fx
+  .sum(items: iter[int]) -> int
+  .sum(items: iter[int], *more: iter[int]) -> int
+  .sum(items: iter[list[T]]) -> list[T]
+  .sum(items: bytes) -> int
+  .sum(items: iter[float]) -> float
+  .sum(items: iter[float], *more: iter[float]) -> float
+  .sum(items: iter[fx]) -> fx
 
 error[S0028 overload-resolution]: no signature of 'sorted' takes (ordered_map[str, int])
   --> bad_native_ordered_map.Y:30:20
@@ -288,8 +288,8 @@ error[S0028 overload-resolution]: no signature of 'sorted' takes (ordered_map[st
 30 |    println(sum(m), sorted(m))
    |                    ^^^^^^
    = help: the signatures are:
-  .sorted(iter[T]) -> list[T]
-  .sorted(iter[T], bool) -> list[T]
+  .sorted(items: iter[T]) -> list[T]
+  .sorted(items: iter[T], reverse: bool = false) -> list[T]
 
 error[S0066 native-operation]: a ordered_map[str, int] cannot be sliced (a slice has a run-time length)
   --> bad_native_ordered_map.Y:31:13

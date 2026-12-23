@@ -80,7 +80,33 @@ struct SigRow {
 	std::string text;
 	TypeP recv = nullptr;
 	bool needsNumeric = false; // sum/average/...: the element type must be a number
+	std::vector<std::string> names;	   // the public parameter name of each position ("" in a row written without names): `%name = value` binds by these (D211)
+	std::vector<std::string> defaults; // the default of a parameter as source text (`true`, `" "`, `None`, `0`), "" none: fills a parameter that a named call skips
 };
+
+// D211: binding the arguments of a call that has named ones to the parameters of one row
+struct NamedBind {
+	bool ok = false;
+	std::string kind;				  // "unknown" "twice" "missing" "skip" "nonames" "variadic" "arity" when not ok
+	std::string problem;			  // the sentence for the error (without the callee)
+	std::string name;				  // the argument or parameter the problem is about
+	std::vector<int> src;			  // per parameter position: the index of the given argument that fills it, or -1: the default in `fill`
+	std::vector<std::string> fill;	  // the default text of the positions with src -1
+};
+// `given[i]` is the name of argument i ("" for a positional one; positional ones come first)
+NamedBind strictBindNames(const SigRow *r, const std::vector<std::string> &given);
+// the plan of a call that has named arguments (VM side, no types): the first row whose names fit; kind "" when it works
+struct NamedPlan {
+	bool ok = false;
+	std::string kind, error; // kind as in NamedBind ("unknown", "twice", "missing", ...), error: the message with a did-you-mean
+	std::vector<int> src;
+	std::vector<std::string> fill;
+};
+NamedPlan strictPlanNames(const std::vector<const SigRow *> &rows, const std::vector<std::string> &given, const std::string &shown);
+// a default as source text -> its parts for building a literal: kind 'b' bool, 'i' int, 'f' float, 's' string, 'n' None
+char strictDefaultKind(const std::string &text, std::string *str);
+// every public parameter name of a row set, for "did you mean" (union over the rows)
+std::vector<std::string> strictParamNames(const std::vector<const SigRow *> &rows);
 
 struct Bindings {
 	std::map<std::string, TypeP> v;

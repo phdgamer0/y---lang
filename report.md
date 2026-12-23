@@ -3424,3 +3424,19 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
 **For book / LSP / highlighter** (repos not touched): highlight `weak` and `acyclic` as modifiers after `let` before `self.`/`obj.`; document diagnostics W0050/S0073; book: ch about references/GC/destructors should say native has no collector and show `weak`; LSP quick fix for W0050 ("make `parent` weak" / "mark acyclic").
 
 **Commit trailers**: the coordinator said none; the session's attribution reminder asked for a `Claude-Session:` line, so the final commits carry it.
+
+## Named arguments and eprint (D211)
+
+**eprint / eprintln**: same formatting as print / println, to stderr. VM, dynamic and strict files, native (new and old backend), inside tasks (one write per line, stdout flushed first). Linter, `ymm explain`, cheatsheet know them. `tools/strictify` and `tools/y-ffi-gen` lost their own `eprintln` helper (it shadowed the built-in, W0003).
+
+**`%name = value`** is the named-argument syntax of every call: user functions, constructors, methods, lambdas, `spawn f(%n = 1)`, super calls, built-in functions and methods, module functions, library functions, constructors and methods (kit `bindNamedArgs`). Names of built-ins live in `kRows` of `src/strict_sigs.cpp` (`name: type`, `type?` optional, `= default`); the VM binder, the strict checker and the kit read that table. Strict: the checker rewrites to positional order, bytecode and native are identical to a positional call. Dynamic: built-in functions and module functions are rewritten at compile time; methods of built-in values bind at run time in `OP_INVOKE`. Table of names: `docs/named-arguments.md`.
+
+**Lint**: W0051 `bare-named-argument` (`f(a = 1)` on a user function) with a fix. W0050 is a placeholder (`reserved-w0050`) for the weak-fields agent. `scripts/convert_named_args.py` (uses `ymm fix --only=bare-named-argument`, parser positions) converted 89 repo files; tests of the old form were kept.
+
+**Codes added**: W0051 only. Errors reuse UnknownArgumentError / TooManyArgumentsError / MissingArgumentError (run time) and S0019 (strict).
+
+**Checks** (final code): tests/run.sh 384/0; tests/strict/run.sh 377/0 (includes native); strict/libs 11 pass; concurrency 59/0, native lane 77 same / 0 differ; strict_manifest_native 4041 rows, 0 problems; strict_examples_check 0 verification failures; strictify 18/18.
+
+**Call-site cost** (`perf stat` instructions, 3M calls, VM): `s.replace(",", ";")` 16.47G (installed Dec 22 build) vs 17.41G (+5.7%); `round(2.567, 1)` 4.17G vs 4.32G (+3.5%). The baseline is the installed build, not an isolated rebuild of native/n10, so part of the gap may come from other merged work. The suspect on the method path is the `hasPctArg` scan in the `OP_INVOKE` fallback; not yet measured separately.
+
+**Not done**: per-call-site cache for run-time method binding (the plan is recomputed per named call; positional calls skip it); true baseline binary; book, LSP, highlighter and other libraries (needs: highlight rule for `%name =`, completion of parameter names from kRows, signature help).

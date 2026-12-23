@@ -18,7 +18,7 @@ define function main() -> None: {
    try: { println(box(**d1)) } catch Error as e do: { println(e.message) }
    try: { println(box(**d2)) } catch Error as e do: { println(e.message) }
    try: { println(box(1, **d3)) } catch Error as e do: { println(e.message) }
-   try: { println(box(width=1, **d3)) } catch Error as e do: { println(e.message) }
+   try: { println(box(%width=1, **d3)) } catch Error as e do: { println(e.message) }
    try: { println(box(**e0)) } catch Error as e do: { println(e.message) }
    try: { println(box(**d4)) } catch Error as e do: { println(e.message) }
    try: { println(box(**d5)) } catch Error as e do: { println(e.message) }
@@ -27,7 +27,7 @@ define function main() -> None: {
    try: { println(rest(**d7)) } catch Error as e do: { println(e.message) }
    try: { println(rest(**d5)) } catch Error as e do: { println(e.message) }
    try: { println(rest(1, **d7)) } catch Error as e do: { println(e.message) }
-   try: { println(rest(a=1, **d8)) } catch Error as e do: { println(e.message) }
+   try: { println(rest(%a=1, **d8)) } catch Error as e do: { println(e.message) }
    try: { println(rest(**d8)) } catch Error as e do: { println(e.message) }
    try: { println(box(1, 2, **d4)) } catch Error as e do: { println(e.message) }
    try: { println(box(1, 2, 3, **d4)) } catch Error as e do: { println(e.message) }

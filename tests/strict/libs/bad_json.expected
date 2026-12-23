@@ -29,7 +29,7 @@ error[S0028 overload-resolution]: no signature of KitTest.JsonEcho takes (tuple[
 6 |    let b: json = KitTest.JsonEcho((1, 2))
   |                         ^
   = help: the signatures are:
-  @KitTest.JsonEcho(json) -> json
+  @KitTest.JsonEcho(v: json) -> json
 
 warning[W0001 unused-variable]: 'c' is never read
  --> bad_json.Y:7:8

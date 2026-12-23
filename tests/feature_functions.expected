@@ -16,6 +16,33 @@ warning[W0044 never-changed]: 'b' is never changed
   = suggestion: make it const: `const b`
 3 ~ define function dflt(a, const b = 10): { return a + b }
 
+warning[W0051 bare-named-argument]: 'k = ...' names a parameter of 'va': write it `%k = ...`
+ --> feature_functions.Y:8:14
+  |
+8 |    va(1,2,3, k=4)
+  |              ^ a named argument starts with %
+  = help: `va(%k = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+8 ~    va(1,2,3, %k=4)
+
+warning[W0051 bare-named-argument]: 'b = ...' names a parameter of 'dflt': write it `%b = ...`
+  --> feature_functions.Y:10:17
+   |
+10 |    println(dflt(b=3, a=1))
+   |                 ^ a named argument starts with %
+   = help: `dflt(%b = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+10 ~    println(dflt(%b=3, a=1))
+
+warning[W0051 bare-named-argument]: 'a = ...' names a parameter of 'dflt': write it `%a = ...`
+  --> feature_functions.Y:10:22
+   |
+10 |    println(dflt(b=3, a=1))
+   |                      ^ a named argument starts with %
+   = help: `dflt(%a = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+10 ~    println(dflt(b=3, %a=1))
+
 warning[W0044 never-changed]: 'f' is never changed
   --> feature_functions.Y:12:8
    |
@@ -25,7 +52,7 @@ warning[W0044 never-changed]: 'f' is never changed
    = suggestion: make it const: `let const f`
 12 ~    let const f = define lambda function(x) -> int(): { return x * 2 }
 
-warning: feature_functions.Y (3 warnings)
+warning: feature_functions.Y (6 warnings)
 2
 (1, 2, 3)
 {"k" : 4}

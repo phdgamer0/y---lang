@@ -20,7 +20,7 @@ error[S0028 overload-resolution]: no signature of 'length' takes (json)
 13 |    let const n: int = length(p.__var_pairs__)
    |                       ^^^^^^
    = help: the signatures are:
-  .length(sized) -> int
+  .length(value: sized) -> int
 
 warning[W0001 unused-variable]: 'w' is never read
   --> bad_reflection_values.Y:14:14

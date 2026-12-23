@@ -11,11 +11,11 @@ define function main() -> None: {
    println(scaled())
    base = 50
    println(scaled(), scaled(1))
-   println(chain(2), chain(2, 5), chain(2, 5, 9), chain(b = 3, a = 4))
+   println(chain(2), chain(2, 5), chain(2, 5, 9), chain(%b = 3, %a = 4))
    println(label("ab"), label("ab", "z"))
    sep = "+"
    println(label("q"))
-   println(half(3.0), half(w = 1.0, v = 2.0))
+   println(half(3.0), half(%w = 1.0, %v = 2.0))
    let n : int = 7
    println(chain(n), chain(n + 1))
 }

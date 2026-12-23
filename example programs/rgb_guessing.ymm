@@ -43,9 +43,9 @@ define function main():{
    ~ Because 'BackgroundColor' is a Raylib.Color object, passing it into the 
    ~ Slider constructor implicitly passes a reference. When the slider moves, 
    ~ it modifies this global background color directly!
-   let R_slider = Slider(<W - 170, 10>, <10, 300>, ARIAL, channel_name = 'r', colorObj = BackgroundColor)
-   let G_slider = Slider(<W - 100, 10>, <10, 300>, ARIAL, channel_name = 'g', colorObj = BackgroundColor)
-   let B_slider = Slider(<W - 30, 10>, <10, 300>, ARIAL, channel_name = 'b', colorObj = BackgroundColor)
+   let R_slider = Slider(<W - 170, 10>, <10, 300>, ARIAL, %channel_name = 'r', %colorObj = BackgroundColor)
+   let G_slider = Slider(<W - 100, 10>, <10, 300>, ARIAL, %channel_name = 'g', %colorObj = BackgroundColor)
+   let B_slider = Slider(<W - 30, 10>, <10, 300>, ARIAL, %channel_name = 'b', %colorObj = BackgroundColor)
    
    let score, frame_counter = 0, 0
    

@@ -401,7 +401,7 @@ void Emitter::computeSO(const std::vector<Stmt *> &program) {
 		}, [&](Expr *x) {
 			if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && (c->name == "length" || c->name == "println" || c->name == "print") && c->res && c->res->kind == Resolved::Builtin) for (Expr *a : c->args) okE(a);
+				if (!c->callee && (c->name == "length" || isPrintFn(c->name)) && c->res && c->res->kind == Resolved::Builtin) for (Expr *a : c->args) okE(a);
 			} else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS_IN || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT_IN)) okE(static_cast<BinExpr *>(x)->right);
 			else if (x->type == ExprType::INDEX) okE(static_cast<IndexExpr *>(x)->base);
 		});
@@ -1219,7 +1219,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			}, [&](Expr *x) {
 				if (x->type == ExprType::CALL) {
 					const std::string &n = static_cast<CallExpr *>(x)->name;
-					if (n != "println" && n != "print" && n != "len" && n != "length" && n != "typeof" && n != "str")
+					if (!isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str")
 						for (Expr *a : static_cast<CallExpr *>(x)->args) chk(a);
 				} else if (x->type == ExprType::METHOD_CALL) {
 					for (Expr *a : static_cast<MethodCallExpr *>(x)->args) chk(a);

@@ -1,0 +1,5 @@
+#mode=strict
+~ D211: a name that is no parameter (did-you-mean), a name twice, a missing required one
+define function main() -> None: {
+   println("a,b".replace(%old = ",", %nw = ";"))
+}

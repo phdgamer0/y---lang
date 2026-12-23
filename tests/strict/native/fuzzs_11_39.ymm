@@ -47,7 +47,7 @@ define function main() -> None: {
    let la3: list[bool] = [false, true, false]
    let lb3: list[bool] = [true, false, false, false]
    try: { println(la3 < lb3, la3 <= lb3, la3 > lb3, la3 >= lb3) } catch Error as e3 do: { println("E", e3.message) }
-   try: { println(both(3, 5, 7, 5, bb=5, aa=-1)) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(both(3, 5, 7, 5, %bb=5, %aa=-1)) } catch Error as e4 do: { println("E", e4.message) }
    let oa5: set[int] = {-1, 3, 5, 7}
    let ob5: set[int] = {7, 40}
    try: { println(oa5 < ob5, oa5 <= ob5, oa5 > ob5, oa5 >= ob5, oa5 <= oa5, oa5 < oa5) } catch Error as e5 do: { println("E", e5.message) }
@@ -57,7 +57,7 @@ define function main() -> None: {
    let oa7: set[int] = {0, 2, 40}
    let ob7: set[int] = {1, 5}
    try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
-   try: { println(both(0, y=40, x=5)) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(both(0, %y=40, %x=5)) } catch Error as e8 do: { println("E", e8.message) }
    try: { println((3, true) + ("kiwi", false, 7) + (3, false)) } catch Error as e9 do: { println("E", e9.message) }
    let sa10: set[int] = {0, 7, 10}
    let sb10: set[int] = {0, 3, 7}
@@ -72,7 +72,7 @@ define function main() -> None: {
    let sx14: str = "bb"
    let sy14: str = "zed"
    try: { println(sx14 or sy14, (sx14 or sy14) === sx14, sx14 or sy14 or "fin") } catch Error as e14 do: { println("E", e14.message) }
-   try: { println(va(b=2, a=3)) } catch Error as e15 do: { println("E", e15.message) }
+   try: { println(va(%b=2, %a=3)) } catch Error as e15 do: { println("E", e15.message) }
    let la16: list[float] = [2.5, 0.0, 0.0]
    let lb16: list[float] = [0.0, 0.0]
    try: { println(la16 < lb16, la16 <= lb16, la16 > lb16, la16 >= lb16) } catch Error as e16 do: { println("E", e16.message) }

@@ -468,6 +468,7 @@ struct DictObject : HeapObject {
 };
 struct PairedObject : HeapObject {
 	std::vector<std::pair<Value, Value>> pairs;
+	bool pct = false; // made by `%name = value`: a named argument (a built-in method resolves it by the names of its signature), not a pair
 	bool plain = false; // made by pair(): an ordinary value, not a keyword-argument pack
 	PairedObject(const std::vector<std::pair<Value, Value>> &p)
 		 : HeapObject(ValueType::PAIRED), pairs(p) {}
@@ -2177,7 +2178,7 @@ struct Interpreter {
 	bool vectorEnabled = false;
 	std::unordered_set<string> importStack;
 	Interpreter();
-	Value nativePrint(const vector<Value> &args, int l, int c, bool newline = true);
+	Value nativePrint(const vector<Value> &args, int l, int c, bool newline = true, bool toStderr = false); // toStderr: eprint / eprintln, the whole line goes out in one write
 	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
 	void registerStdLib();
 	void registerIoModules();

@@ -14,6 +14,7 @@ struct SType;	  // include/ylang/strict_types.hpp: the static type the strict ch
 struct Resolved; // what a call, method call or operator resolved to in a strict file
 // plain-function name -> which parameter positions are declared `@x`; lets `f(n)` bind a reference for `f(@x)`
 inline std::map<std::string, std::vector<bool>> gRefParams;
+inline std::set<std::string> gUserDeclared; // D211: names of the functions and classes the parsed programs declare: a `%name = v` call of such a name is a call of user code, not of a built-in
 struct Expr {
 	ExprType type;
 	int line = 0;
@@ -52,6 +53,7 @@ struct BinExpr : Expr {
 	TokenType op;
 	bool unary = false; // `-x` is parsed as `0 - x`; this marks it so a class can answer with __negative__
 	bool rowRepeat = false; // `[row] * N` for a matrix (a stack_array of stack_arrays, D191): the VM builds N separate copies of the row
+	char argForm = 0; // a named call argument (op COLON with a string key): '%' for `%name = v` (the one form that always means a name), '=' for the bare `name = v`, ':' for `name: v`
 	bool bar = false; // `|` / `&` / `^` (not the words): on two sets union / intersection / symmetric difference; a set on the left with a non-set right is a TypeError, otherwise `or` / `and` / `xor`
 	BinExpr(Expr *l, Expr *r, TokenType o)
 		 : Expr(ExprType::BINARY), left(l), right(r), op(o) {}
@@ -69,6 +71,8 @@ struct SpreadExpr : Expr {
 	bool isDict;
 	SpreadExpr(Expr *e, bool d) : Expr(ExprType::SPREAD), expr(e), isDict(d) {}
 };
+// print, println and their stderr twins eprint, eprintln: the built-ins that take any values and show them
+inline bool isPrintFn(const std::string &n) { return n == "println" || n == "print" || n == "eprintln" || n == "eprint"; }
 struct CallExpr : Expr {
 	string name;
 	vector<Expr *> args;

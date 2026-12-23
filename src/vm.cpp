@@ -3,6 +3,7 @@
 #include "ylang/fixed.hpp"
 static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLOAT || (v.type == ValueType::FIXED && (v.fw & 0x0F) >= 9)) && std::isnan(v.fVal); }
 #include "ylang/strict_check.hpp"
+#include "ylang/strict_sigs.hpp"
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -216,6 +217,47 @@ __attribute__((noinline)) static bool setBarShortCircuit(const Value &v0, bool i
 	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir) {
 	const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
 	return v.type != ValueType::SET && truthyOf(v, line, col, g, mr, ir) == isOr;
+}
+// D211: `s.replace(%old = "a", %new = "b")` on a built-in value: the named-argument packs (made by `__kwp`) are bound to the positions of the method's signature row
+// (src/strict_sigs.cpp, the one table of parameter names). The plan is cached at the call site: the receiver kind and the names are its key.
+__attribute__((noinline)) static bool hasPctArg(const std::vector<ValueExpr *> &args) {
+	for (auto *a : args)
+		if (a->val.type == ValueType::PAIRED && static_cast<PairedObject *>(a->val.ref.get())->pct) return true;
+	return false;
+}
+__attribute__((noinline)) static void bindNamedMethodArgs(const Value &recvIn, const std::string &method, std::vector<ValueExpr *> &args, int line, int col) {
+	const Value &recv = recvIn.type == ValueType::REFERENCE && recvIn.get_ptr_safe() ? *recvIn.get_ptr_safe() : recvIn;
+	const char *scope = recv.type == ValueType::STRING ? "str" : recv.type == ValueType::LIST ? "list" : recv.type == ValueType::TUPLE ? "tuple" : recv.type == ValueType::SET ? "set" : recv.type == ValueType::DICT ? "dict"
+		: (recv.type == ValueType::INT || recv.type == ValueType::FLOAT || recv.type == ValueType::BIGINT) ? "num" : recv.type == ValueType::RANGE ? "range" : recv.type == ValueType::BYTES ? "bytes" : recv.type == ValueType::VECTOR ? "vector" : "";
+	std::string shown = std::string(typeName(recv.type)) + "." + method + "()";
+	auto &rows = strictRows(scope, method);
+	if (rows.empty()) throw UnknownArgumentError(shown + " has no parameter names to bind (named arguments need a built-in method with a documented signature)", line, col);
+	std::vector<std::string> given;
+	std::vector<Value> vals;
+	for (auto *a : args) {
+		if (a->val.type == ValueType::PAIRED && static_cast<PairedObject *>(a->val.ref.get())->pct) {
+			auto &pr = static_cast<PairedObject *>(a->val.ref.get())->pairs[0];
+			given.push_back(pr.first.asString());
+			vals.push_back(pr.second);
+		} else {
+			given.push_back("");
+			vals.push_back(a->val);
+		}
+	}
+	NamedPlan pl = strictPlanNames(rows, given, shown);
+	if (!pl.ok) {
+		if (pl.kind == "unknown") throw UnknownArgumentError(pl.error, line, col);
+		if (pl.kind == "twice" || pl.kind == "arity") throw TooManyArgumentsError(pl.error, line, col);
+		throw MissingArgumentError(pl.error, line, col);
+	}
+	for (auto *a : args) delete a;
+	args.clear();
+	for (size_t p = 0; p < pl.src.size(); p++) {
+		if (pl.src[p] >= 0) { args.push_back(new ValueExpr(vals[pl.src[p]])); continue; }
+		std::string text;
+		char k = strictDefaultKind(pl.fill[p], &text);
+		args.push_back(new ValueExpr(k == 'b' ? Value::Bool(text == "true") : k == 's' ? Value::String(text) : k == 'n' ? Value::None() : k == 'f' ? Value::Float(atof(text.c_str())) : Value::Int(atoll(text.c_str()))));
+	}
 }
 // OP_SET_OR / OP_SET_AND: union / intersection of two sets, else `a or b` / `a and b` on the two values
 __attribute__((noinline)) static Value setBarJoin(bool isOr, const Value &a, const Value &b, int line, int col, const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
@@ -5075,6 +5117,14 @@ void VM::run(Chunk &chunk) {
 							for (int i = argCount - 1; i >= 0; i--)
 								dummyArgs[i] = new ValueExpr(pop());
 							Value targetVal = pop();
+							if (argCount > 0 && hasPctArg(dummyArgs)) {
+								try {
+									bindNamedMethodArgs(targetVal, methodName, dummyArgs, line, col);
+								} catch (...) {
+									for (auto *a : dummyArgs) delete a;
+									throw;
+								}
+							}
 							ValueExpr *dummyObject = new ValueExpr(targetVal);
 
 							vector<Expr *> exprArgs(dummyArgs.begin(), dummyArgs.end());

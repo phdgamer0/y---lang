@@ -50,7 +50,7 @@ define function main() -> None: {
    let sa4: set[int] = {-1, 2, 5, 10}
    let sb4: set[int] = {0, 3, 100}
    try: { println(sa4 - sb4, sb4 - sa4, sa4 + sb4, sa4 || sb4, sa4 && sb4, sa4 ^^ sb4) } catch Error as e4 do: { println("E", e4.message) }
-   try: { println(va(b=5, a=100)) } catch Error as e5 do: { println("E", e5.message) }
+   try: { println(va(%b=5, %a=100)) } catch Error as e5 do: { println("E", e5.message) }
    let ax6: float = 0.5
    let bx6: int = 5
    let rr6: int | float = ax6 & bx6

@@ -1,0 +1,9 @@
+error[S0019 bad-call]: the built-in method 'append' got a pair `value = ...`, not a named argument
+ --> bad_named_args_pair.Y:5:14
+  |
+5 |    xs.append(value = 2)
+  |              ^^^^^ named argument
+  = help: a named argument is written `%value = value`
+
+error: could not compile bad_named_args_pair.Y (1 error)
+rc=1

@@ -40,8 +40,8 @@ define function both(a: int, *xs: int, **o: int) -> int: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { println(both(2, 2, -1, -1, w=2, beta=100, y=5)) } catch Error as e1 do: { println("E", e1.message) }
-   try: { println(both(40, 5, q=100, mid=7)) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(both(2, 2, -1, -1, %w=2, %beta=100, %y=5)) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(both(40, 5, %q=100, %mid=7)) } catch Error as e2 do: { println("E", e2.message) }
    try: { println(vf(*spf)) } catch Error as e3 do: { println("E", e3.message) }
    try: { println((0.0,) + (5, -2.5) + (7, 7, "q")) } catch Error as e4 do: { println("E", e4.message) }
    try: { println((false,) + (-2.5, -2.5, -1)) } catch Error as e5 do: { println("E", e5.message) }
@@ -55,7 +55,7 @@ define function main() -> None: {
    let sx9: str = "bb"
    let sy9: str = "zed"
    try: { println(sx9 and sy9, (sx9 and sy9) === sx9, sx9 and sy9 and "fin") } catch Error as e9 do: { println("E", e9.message) }
-   try: { println(va(b=2, a=0)) } catch Error as e10 do: { println("E", e10.message) }
+   try: { println(va(%b=2, %a=0)) } catch Error as e10 do: { println("E", e10.message) }
    let ax11: float = 1.5
    let bx11: int = -1
    let rr11: int | float = ax11 or bx11

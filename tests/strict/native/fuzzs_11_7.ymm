@@ -40,7 +40,7 @@ define function both(a: int, *xs: int, **o: int) -> int: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { kws(p="bb", beta="") } catch Error as e1 do: { println("E", e1.message) }
+   try: { kws(%p="bb", %beta="") } catch Error as e1 do: { println("E", e1.message) }
    let ax2: float = 0.0
    let bx2: float = 0.0
    try: { let rr2 := ax2 or bx2 } catch Error as e2 do: { println("E", e2.message) }
@@ -52,8 +52,8 @@ define function main() -> None: {
    let bx5: float = 2.0
    try: { let rr5 := ax5 and bx5 } catch Error as e5 do: { println("E", e5.message) }
    try: { println(ax5 and bx5, typeof(ax5 and bx5)) } catch Error as e6 do: { println("E", e6.message) }
-   try: { println(kw("p", y=7, beta=5)) } catch Error as e7 do: { println("E", e7.message) }
-   try: { kws(w="kiwi", mid="", z="bb", q="bb") } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(kw("p", %y=7, %beta=5)) } catch Error as e7 do: { println("E", e7.message) }
+   try: { kws(%w="kiwi", %mid="", %z="bb", %q="bb") } catch Error as e8 do: { println("E", e8.message) }
    let la9: list[bool] = [false]
    let lb9: list[bool] = [false, false, true]
    try: { println(la9 < lb9, la9 <= lb9, la9 > lb9, la9 >= lb9) } catch Error as e9 do: { println("E", e9.message) }

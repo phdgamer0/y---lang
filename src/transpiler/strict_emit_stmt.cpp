@@ -72,7 +72,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 					std::set<const Expr *> okUse;
 					bool bad = false;
 					visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) bad = true; }, [&](Expr *y) {
-						if (y->type == ExprType::CALL && !static_cast<CallExpr *>(y)->callee && (static_cast<CallExpr *>(y)->name == "println" || static_cast<CallExpr *>(y)->name == "print"))
+						if (y->type == ExprType::CALL && !static_cast<CallExpr *>(y)->callee && (isPrintFn(static_cast<CallExpr *>(y)->name)))
 							for (auto *a : static_cast<CallExpr *>(y)->args) okUse.insert(a);
 						if (y->type == ExprType::LAMBDA) bad = true;
 					});
@@ -1328,7 +1328,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	{ // a loop body that only reads and prints cannot change the element strings a temporary list shares with its source
 		bool calls = false;
 		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN || st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN) calls = true; }, [&](Expr *x) {
-			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (c->callee || !(c->name == "println" || c->name == "print" || c->name == "length" || c->name == "string" || c->name == "abs")) calls = true; }
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (c->callee || !(isPrintFn(c->name) || c->name == "length" || c->name == "string" || c->name == "abs")) calls = true; }
 			else if (x->type == ExprType::METHOD_CALL || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) calls = true;
 		});
 		if (!calls) for (Expr *fc : f->collections) forColls.insert(fc);

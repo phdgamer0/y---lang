@@ -1385,16 +1385,18 @@ Em Emitter::callExpr(CallExpr *c) {
 		}
 		if (n == "vector") return vecCall(c);
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
-		if (n == "println" || n == "print") {
+		if (isPrintFn(n)) {
 			std::string s = "\001 ", post;
 			const std::string lb = tmp(); // A10: the items of the line go through one buffer; an item whose formatting can run user code flushes it first, so the order of output is unchanged
 			const std::string sep = lb + ".sp(); ", fl = lb + ".flush(); ";
+			const bool toErr = n[0] == 'e'; // eprint / eprintln: the same line, written to stderr (ys::LBE, ys::eout)
+			const std::string outFn = toErr ? "ys::eout(" : "ys::out(";
 			for (size_t i = 0; i < c->args.size(); i++) {
 				if (VarInfo *ev = erefOf(c->args[i])) { // a reference that can die prints NoType (S20)
 					std::string t = tmp();
 					K ek = ev->k;
 					s += "auto " + t + " = " + ev->cpp + (isList(ek) && ev->ty ? ".ref(); " : ".val(); "); // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
-					post += (i ? sep : "") + fl + "ys::out(" + fmtAny(Em{t, ek, false, ev->ty}, c->line, c->col) + "); ";
+					post += (i ? sep : "") + fl + outFn + fmtAny(Em{t, ek, false, ev->ty}, c->line, c->col) + "); ";
 					continue;
 				}
 				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
@@ -1425,10 +1427,10 @@ Em Emitter::callExpr(CallExpr *c) {
 				std::string item = fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col);
 				if (v.k == K::I && !v.big) post += (i ? sep : "") + lb + ".i(" + t + "); ";
 				else if (plain) post += (i ? sep : "") + lb + ".s(" + item + "); ";
-				else post += (i ? sep : "") + fl + "ys::out(" + item + "); ";
+				else post += (i ? sep : "") + fl + outFn + item + "); ";
 			}
-			s += "ys::LB " + lb + "; " + post;
-			s += n == "println" ? lb + ".nl(); " : fl;
+			s += std::string(toErr ? "ys::LBE " : "ys::LB ") + lb + "; " + post;
+			s += (n == "println" || n == "eprintln") ? lb + ".nl(); " : fl;
 			s += "})";
 			return Em{s, K::N};
 		}

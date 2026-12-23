@@ -150,7 +150,7 @@ define function main(): {
    ~ constructors: defaults, keywords, typed, failing, private
    let p1 = P(1)
    let p2 = P(1, 2)
-   let p3 = P(b = 7, a = 3)
+   let p3 = P(%b = 7, %a = 3)
    println(p1.a, p1.b, p2.a, p2.b, p3.a, p3.b)
    try: { P() } catch Error as e do: { println(e.message) }
    try: { P(1, 2, 3) } catch Error as e do: { println(e.message) }

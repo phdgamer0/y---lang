@@ -4,7 +4,7 @@ error[S0028 overload-resolution]: no signature of Events.key_press takes (str)
 6 |    Events.key_press("a")
   |          ^
   = help: the signatures are:
-  @Events.key_press(int) -> None
+  @Events.key_press(code: int) -> None
 
 error[S0019 bad-call]: wrong number of arguments for Events.mouse_move: got 1
  --> bad_stdlib_events_serial.Y:7:10
@@ -12,7 +12,7 @@ error[S0019 bad-call]: wrong number of arguments for Events.mouse_move: got 1
 7 |    Events.mouse_move(1)
   |          ^
   = help: the signatures are:
-  @Events.mouse_move(int, int) -> None
+  @Events.mouse_move(x: int, y: int) -> None
 
 error[S0028 overload-resolution]: no signature of Serial.open takes (str, str)
  --> bad_stdlib_events_serial.Y:8:10
@@ -20,7 +20,7 @@ error[S0028 overload-resolution]: no signature of Serial.open takes (str, str)
 8 |    Serial.open("/dev/null", "fast")
   |          ^
   = help: the signatures are:
-  @Serial.open(str, int) -> serial
+  @Serial.open(port: str, baud: int) -> serial
 
 error[S0028 overload-resolution]: no signature of Serial.read() takes (float) on a Serial
   --> bad_stdlib_events_serial.Y:10:13
@@ -28,7 +28,7 @@ error[S0028 overload-resolution]: no signature of Serial.read() takes (float) on
 10 |    println(s.read(1.5))
    |             ^
    = help: the signatures are:
-  serial.read(int) -> str
+  serial.read(n: int) -> str
 
 error[S0020 no-such-member]: a Serial has no method 'send'
   --> bad_stdlib_events_serial.Y:11:6

@@ -26,7 +26,7 @@ define function outer(n: int) -> int: {
 
 define function main() -> None: {
    println(avg([1.0, 2.0, 4.5]))
-   println(scale(3.0), scale(3.0, 0.5), scale(by = 4.0, x = 1.5))
+   println(scale(3.0), scale(3.0, 0.5), scale(%by = 4.0, %x = 1.5))
    println(half(7), idiv(10), idiv(10, 4), tag("ab"), tag("ab", 3, "+"), flip(true))
    println(total(), total(1, 2, 3))
    println(outer(4))

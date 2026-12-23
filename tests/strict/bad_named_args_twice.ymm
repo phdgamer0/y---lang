@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+   println(round(1.5, %digits = 1, %digits = 2))
+}
