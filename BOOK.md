@@ -58678,6 +58678,8 @@ The chapter does not teach the Raylib API. If your installation has it, the samp
 
 ### 13.5.1 Installing libraries and using them in strict files
 
+**An installed library wins over a built-in module of the same name.** `Json` and `Csv`, for example, are part of `ymm`, and there is also a larger library called `Json`. As long as that library is not installed, `import Json` gives the built-in module; once it is installed, the same line gives the library, on the VM, in the strict checker and in a native build. The members can differ, so a program that relies on a library should name it in the dependencies of its project (`ymm.json`).
+
 Libraries are installed with Yenv (Chapter 15, section 15.5): `yenv install json`, `yenv install json@0.1.0`, or `yenv install <git URL>` for a library that is not in the public index (`y-lib-index`, one JSON file per library with its repository, its versions and the ABI each version needs). `yenv install` builds a C++ library against the headers of the installed `ymm` and puts `liby-<name>.so` and its description into `~/.yenv/lib`. A pure y-- library is copied to `~/.yenv/lib/ymm/<name>/`, and `import "mathx.ymm"` finds it there after the working directory and the importing module's folder.
 
 **The ABI stamp.** A C++ library shares objects with `ymm`, so one built against other headers would crash. Every library carries a stamp (a version and the sizes of the shared object types) and `import` compares it with its own before it runs the library. A mismatch is an `ImportError` that names the library, both stamps and the cure:
@@ -58816,7 +58818,7 @@ This chapter covers the modules that come with `ymm`, one section for each: its 
 
 ## 14.1 Using the modules
 
-A standard module is built into `ymm`; there is nothing to install. `import Math` makes the name `Math` available, and `Math.Sqrt(2)` calls a member of it. `import Sqrt from Math` brings one member in as a plain name, and `import * from Math` brings all of them. Module names are case sensitive (`math` is not `Math`). Chapter 13, section 13.2 describes every import form, and a module object is a constant: you cannot assign to it.
+A standard module is built into `ymm`; there is nothing to install. (A library that you install under the same name takes its place, section 13.5.) `import Math` makes the name `Math` available, and `Math.Sqrt(2)` calls a member of it. `import Sqrt from Math` brings one member in as a plain name, and `import * from Math` brings all of them. Module names are case sensitive (`math` is not `Math`). Chapter 13, section 13.2 describes every import form, and a module object is a constant: you cannot assign to it.
 
 The modules are:
 
@@ -64658,7 +64660,9 @@ Do not use `md5`, `sha1` or `fast` where an attacker could choose the input; the
 | `Json.parse(text)` | `(str) -> json` | the value: an object is a `dict`, an array a `list`, `null` is `None` |
 | `Json.stringify(value, indent)` | `(json, int?) -> str` | compact text; with `indent` it is spread over lines with that many spaces |
 
-`Csv.parse` understands quoted fields, doubled quotes inside a quoted field, separators and newlines inside quotes, and `\r\n` line ends. `Csv.stringify` quotes a field when it needs it. A malformed JSON text is a `ValueError` that says where it stopped. In a strict file the type `json` stands for any value `Json.parse` can return; index it and check it with `is`, as with any union.
+`Csv.parse` understands quoted fields, doubled quotes inside a quoted field, separators and newlines inside quotes, and `\r\n` line ends. `Csv.stringify` quotes a field when it needs it. A malformed JSON text is a `ValueError` that says where it stopped.
+
+`Json.parse` follows the JSON standard: `01`, `.5`, `1.`, `+1`, a comma after the last element, a comment and text that is not UTF-8 are errors. A whole number that does not fit an `int` becomes a `bigint`, and `Json.stringify` writes a `bigint` with all its digits. A key that appears twice keeps its last value. Both functions accept 512 levels of nesting, in a task of a native program too. In a strict file the type `json` stands for any value `Json.parse` can return; index it and check it with `is`, as with any union.
 
 ```ymm
 import Csv
@@ -64700,7 +64704,7 @@ x;y z
     ]
   }
 ]
-ValueError: Json.parse: expected a string key at position 1
+ValueError: Json.parse: unexpected character, expected a string key at position 1
 ```
 
 ## 14.18 Itertools
@@ -71986,7 +71990,7 @@ Take one line from `price.yb`, a program used in section 16.10.
 It has three parts, and a fourth that is sometimes present.
 
 1. **The address**, `0019`: the position of the instruction's first byte in the chunk, counted from 0, in decimal, zero-padded to four digits. The assembler computes it when it writes the file. **The loader ignores it.** It reads the line, throws the first word away, and appends bytes to the chunk, so the address of an instruction is always the number of bytes that came before it, whatever the text says. The address is there for you. Jumps use byte distances, and the address column is how you count them.
-2. **The mnemonic**, `DIV`: the name of the opcode, without the `OP_` prefix that the enum has in the VM's source. A mnemonic is looked up in a table built from the whole enum, so every one of the 141 opcodes has exactly one spelling, always in capital letters.
+2. **The mnemonic**, `DIV`: the name of the opcode, without the `OP_` prefix that the enum has in the VM's source. A mnemonic is looked up in a table built from the whole enum, so every opcode has exactly one spelling, always in capital letters.
 3. **The operands**, here none. Every number after the mnemonic is one operand byte. The loader converts each to a byte and refuses a number outside 0 to 255.
 4. **The position**, `@7:16`: line 7, column 16 of the source. It starts with `@`. The column is optional: `@7` alone is allowed, and so is leaving the position out altogether. It is not stored as text but in the chunk's line table, and the VM uses it for error messages. Positions are not operands, so they never count when the loader checks how many operands an instruction has.
 
@@ -72004,9 +72008,9 @@ The widths are these. Everything else has no operand bytes at all.
 
 | Operand bytes | Opcodes |
 | --- | --- |
-| 1 | `CONSTANT`, `GET_VAR`, `SET_VAR`, `GET_LOCAL`, `SET_LOCAL`, `SET_LOCAL_POP`, `INC_LOCAL`, `REF_LOCAL`, `REF_VAR`, `REF_PROPERTY`, `GET_PROPERTY`, `DEBUG_NAME`, `SET_FLAGS`, `CALL`, `CLASS`, `METHOD`, `IMPORT`, `BUILD_LIST`, `BUILD_TUPLE`, `BUILD_SET`, `BUILD_DICT`, `BUILD_VECTOR`, `BUILD_FSTRING`, `BUILD_RANGE`, `LIST_APPEND`, `SET_ADD`, `DICT_SET`, `SKIP_ITER`, `SPREAD_ARG`, `SPREAD_EXPAND`, `INCDEC` |
-| 2 | `CONSTANT_LONG`, `DEFINE_VAR`, `JUMP`, `JUMP_IF_FALSE`, `JUMP_IF_NOT_OBJECT`, `POP_JUMP_IF_FALSE`, `LOOP`, `INVOKE`, `SET_PROPERTY`, `CLASS_FIELD`, `INC_INDEX`, `CHECK_TYPE`, `ARITH_LOCAL` |
-| 3 | `INC_PROPERTY` |
+| 1 | `CONSTANT`, `GET_VAR`, `SET_VAR`, `GET_LOCAL`, `SET_LOCAL`, `SET_LOCAL_POP`, `INC_LOCAL`, `REF_LOCAL`, `REF_VAR`, `REF_PROPERTY`, `GET_PROPERTY`, `DEBUG_NAME`, `SET_FLAGS`, `CALL`, `CLASS`, `METHOD`, `IMPORT`, `BUILD_LIST`, `BUILD_TUPLE`, `BUILD_SET`, `BUILD_DICT`, `BUILD_VECTOR`, `BUILD_FSTRING`, `BUILD_RANGE`, `LIST_APPEND`, `SET_ADD`, `DICT_SET`, `SKIP_ITER`, `SPREAD_ARG`, `SPREAD_EXPAND`, `INCDEC`, `UNPACK_N` |
+| 2 | `CONSTANT_LONG`, `DEFINE_VAR`, `JUMP`, `JUMP_IF_FALSE`, `JUMP_IF_NOT_OBJECT`, `POP_JUMP_IF_FALSE`, `LOOP`, `INVOKE`, `SET_PROPERTY`, `CLASS_FIELD`, `INC_INDEX`, `CHECK_TYPE`, `ARITH_LOCAL`, `BUILD_LIST_CONST`, `JUMP_SET_OR`, `JUMP_SET_AND` |
+| 3 | `INC_PROPERTY`, `IS_IN_CONST` |
 | 4 | `JUMP_IF_NOT_LT`, `TRY_ENTER` |
 | 5 | `FOR_ITER` |
 | variable | `CATCH` (1 + n), `SWITCH_TABLE` (2 + 2n), `DEFINE_REF` and `SET_REF` (2, or 3 when the second operand is 12) |
@@ -72058,7 +72062,7 @@ Exercise 16-13. Why can an instruction's printed address be wrong and the progra
 
 ## 16.5 A tour of the instruction set
 
-The table of section 16.6 has 141 opcodes (numbered 0 to 140) and the prefix `WIDE`, which section 16.5.14 describes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and `[a b -> c]` means "pops `b` (the top) and `a`, pushes `c`".
+The table of section 16.6 has 150 opcodes (numbered 0 to 144 and 157 to 161) and the prefix `WIDE` (162), which section 16.5.14 describes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and `[a b -> c]` means "pops `b` (the top) and `a`, pushes `c`".
 
 ### 16.5.1 Constants and stack housekeeping
 
@@ -73917,10 +73921,19 @@ Instructions that the compiler never emits, or that the VM refuses to run, are m
 | 137 | `SPREAD_EXPAND` | `kind` | `[list callee -> args callee]` | kind 0 (call); kind 1 (invoke): list on top. Patches the count of the next CALL/INVOKE |
 | 138 | `UNPACK_DICT_REF` |  | `[dict -> keys refs]` | like UNPACK_DICT with a reference to each value |
 | 139 | `INCDEC` | `flags` | `[v -> v]` | flag 1 increment, 2 postfix (old value stays below) |
-| 140 | `JUMP_IF_NOT_OBJECT` | `hi lo` | `[v -> v]` | forward unless top is an instance; does not pop |
-| 165 | `WIDE` | `hi`, then an instruction | as the wrapped instruction | the name operand of the next instruction is `hi*256 + operand` (section 16.5.14) |
+| 140 | `UNPACK_N` | `n` | `[t -> e1 .. en]` | a tuple or list of exactly n elements, pushed in order; ValueError otherwise (`let a, b = f()`) |
+| 141 | `JUMP_IF_NOT_OBJECT` | `hi lo` | `[v -> v]` | forward unless top is an instance; does not pop |
+| 142 | `BIND_ALIAS` |  | `[v -> copy]` | like `SHALLOW_COPY`, but a vector is shared |
+| 143 | `IS_IN_CONST` | `hi lo neg` | `[x -> bool]` | is x in the list, tuple or set constant hi*256+lo; neg 1: `is not in` |
+| 144 | `BUILD_LIST_CONST` | `hi lo` | `[ -> list]` | a new list with the elements of the list constant hi*256+lo (a literal of plain numbers and bools) |
+| 157 | `JUMP_SET_OR` | `hi lo` | `[v -> v]` | `a \| b`: forward when a alone is the result (truthy and not a set); does not pop |
+| 158 | `JUMP_SET_AND` | `hi lo` | `[v -> v]` | `a & b`: forward when a alone is the result (falsy and not a set); does not pop |
+| 159 | `SET_OR` |  | `[a b -> c]` | union of two sets, else the logical result |
+| 160 | `SET_AND` |  | `[a b -> c]` | intersection of two sets, else the logical result |
+| 161 | `SET_XOR` |  | `[a b -> c]` | symmetric difference of two sets, else the exclusive or |
+| 162 | `WIDE` | `hi`, then an instruction | as the wrapped instruction | the name operand of the next instruction is `hi*256 + operand` (section 16.5.14) |
 
-The numbers 141 to 164 are not in the table: the enum of the VM also holds fast forms that the VM writes into running code (they are never in a file) and the instructions `JUMP_SET_OR`, `JUMP_SET_AND`, `SET_OR`, `SET_AND` and `SET_XOR`, which this book has not described.
+The numbers 145 to 156 are not in the table: they are fast forms that the VM writes into running code. They are never in a file.
 
 Three reading aids for the table. First, "constant" in the notes always means an entry of the current chunk's constant list, and a name constant must be a string. Second, the instructions with a count operand (`CALL`, the `BUILD_` family, `IMPORT`, `CLASS`, `CATCH`) change the stack by an amount that depends on the operand, so the verifier computes the effect from the operand. Third, the verifier treats an instruction with an unknown effect as an end: a placeholder opcode never "continues", so the code after it is not required to have a consistent stack.
 
@@ -76177,7 +76190,7 @@ error[E0033 RangeError]: Too many local variables in one function (limit 256 at 
 - Constants are `INT`, `FLOAT`, `BOOL`, `STR`, `BIG`, `NONE`, `NOTY`, `OMIT`, `FUNC`, `LIST`, `TUPLE`, `VEC`, `SET` and `DICT`. Collections give a count first, and a `DICT` counts keys and values.
 - The VM has one value stack. A local variable is a slot of the current frame, assigned in order. A global is looked up by the name in a string constant. A call pushes the arguments and then the callee, and `CALL n` makes a frame that begins at the first argument.
 - An instruction line is an address (ignored by the loader), a mnemonic, operand bytes and an optional `@line:col`. The number of operand bytes is fixed by the opcode. A jump offset is two bytes, high byte first, counted from the end of the instruction (forward) or back from it (`LOOP`).
-- The 141 opcodes of the table (and the prefix `WIDE`) fall into constants, locals and globals, arithmetic and logic, jumps, loops and iteration, calls, collections, classes, references and copies, errors, imports and a few fused instructions that stand for common short sequences. A few opcodes are never emitted or do not run.
+- The 150 opcodes of the table (and the prefix `WIDE`) fall into constants, locals and globals, arithmetic and logic, jumps, loops and iteration, calls, collections, classes, references and copies, errors, imports and a few fused instructions that stand for common short sequences. A few opcodes are never emitted or do not run.
 - The verifier checks every instruction's operands and then follows every path, counting the stack. It rejects bad opcodes, indexes, slots and jumps, stack underflow, a depth that disagrees where paths meet, and code that runs off the end. It does not check types, argument counts, whether a global exists or unreachable code.
 - Because the format is plain text, a compiled program can be read, patched and written by hand. A patch must preserve the widths of the instructions or fix the jumps. The positions and the `.source` line are trusted without checking.
 
@@ -77369,6 +77382,8 @@ A native task takes and gives back the same values that the VM copies, in the fo
 | lists of objects, nested lists | `list[Item]`, `list[list[int]]` |
 | dictionaries, sets, tuples | `dict[str, list[int]]`, `set[int]`, `tuple[int, str]` |
 | `T | None` of a number or a string | `int | None` |
+| other unions of numbers, strings, objects, tuples and flat lists | `int | str`, `int | float`, `list[int] | None` |
+| `bytes`, vectors, `Path`, library objects | `bytes` |
 
 The copy shares nothing with the original: an object or a list that is reached twice from the value is copied once, and a cycle stays a cycle. The rules of the table at the start of this section are the VM's, and one program shows them (file `native_task_values.ymm`). A task changes its copy of a list of objects and of a nested list, and returns it; the parent's data is not touched. Three tasks return a dictionary of lists, a tuple and an optional:
 
@@ -77571,7 +77586,42 @@ a
 [1, 2, 3]
 ```
 
-Both backends print these lines. Values of other kinds (a union of several numbers, `bigint`, `bytes`, vectors, library objects, closures, `FileStream`) are not part of this list; `ymm --strict-report -t` says for a given program whether the native backend takes it.
+Both backends print these lines. Since December 2026 the list also holds `bytes`, unions of several kinds, vectors, `Path` and the objects of a library (file `native_task_bytes.ymm`). A task gets its own copy of a `bytes` value, a channel carries `int | str`, and `Task.map` works on a list of strings:
+
+```ymm
+#mode=strict
+define function checksum(const data: bytes) -> int: {
+   let total: int = 0
+   for const b in data do: { total = (total + int(b)) % 65521 }
+   return total
+}
+
+define function label(const id: int | str) -> str: {
+   if id is int: { return f"number {id}" }
+   return "name " + id
+}
+
+define function main() -> None: {
+   let const packet: bytes = bytes([1, 2, 250])
+   let const t := spawn checksum(packet)
+   println(t.join())
+   let const ids := Channel[int | str](2)
+   ids.send(7)
+   ids.send("ada")
+   println(label(ids.recv()), label(ids.recv()))
+   let words: list[str] = ["one", "three"]
+   words.append("five")
+   println(Task.map(words, define lambda function<<>>(const w: str) -> str: { return w + "!" }))
+}
+```
+
+```text
+253
+number 7 name ada
+["one!", "three!", "five!"]
+```
+
+A `bigint`, a closure inside a value and a `FileStream` are not part of this list (pass a `bigint` as a string); `ymm --strict-report -t` says for a given program whether the native backend takes it.
 
 ## 17.5 Channels
 
@@ -78615,6 +78665,8 @@ task recursion limit
 main fine
 ```
 
+**A finished task costs nothing.** Its result and its error live as long as somebody holds the `Task` value, and are freed with the last one; the result of a task that nobody holds is freed when the task ends. A server that starts one task per request can therefore run for months: a million tasks, one after the other, keep a native program at about 11.5 MB, and forty thousand keep the VM at 16 MB. What does cost memory is the number of tasks **in flight**: a native task that was started and has not finished holds a stack of 64 KB. When work arrives faster than it is done, limit it with a channel of a fixed capacity (section 17.5.6) or a fixed number of worker tasks (section 17.13).
+
 ### 17.10.4 Reasoning about turns
 
 Section 17.1.2 drew tasks taking turns. Here is the same picture for the program of section 17.10.1, where each task prints a line and yields. A `|` is a switch of the worker from one task to the other:
@@ -79125,7 +79177,7 @@ deadline hit
 true
 ```
 
-The element, result and capture types of tasks, channels and locks are the numbers, `bool`, `str`, objects, lists, nested lists, dictionaries, sets, tuples and `T | None` of them, section 17.4.6 has the list and the rules. Handles (`Channel`, `Mutex`, `RwLock`, `Atomic`, `Task`) are shared. A value of a kind the native backend does not hold makes the build stop, naming the construct; section 17.4.6 shows one. A task that returns a dictionary builds (file `native_refused_value.ymm`, which stopped the build in earlier versions of the book):
+The element, result and capture types of tasks, channels and locks are the numbers, `bool`, `str`, objects, lists, nested lists, dictionaries, sets, tuples, unions of them, `bytes`, vectors and library objects; section 17.4.6 has the list and the rules. Handles (`Channel`, `Mutex`, `RwLock`, `Atomic`, `Task`) are shared. A value of a kind the native backend does not hold makes the build stop, naming the construct; section 17.4.6 shows one. A task that returns a dictionary builds (file `native_refused_value.ymm`, which stopped the build in earlier versions of the book):
 
 ```ymm
 #mode=strict
@@ -79149,7 +79201,7 @@ Successfully built native executable: prog
 What differs from the VM, on purpose:
 
 - `--deterministic=SEED` is reproducible but is the native scheduler's interleaving, not the VM's: the same seed gives a different order than in the VM. `ymm -t --deterministic=SEED` bakes one seed into the program (`--deterministic=A..B` is a VM feature; run the executable once per seed with `YS_TASK_FLAGS=deterministic=N`). `--task-stack`, `--task-budget` and `--cleanup-grace` are baked in the same way, and `YS_TASK_FLAGS` overrides them when the program runs.
-- `try_read` and `try_write` of an `RwLock` are refused. `Task.each/map/fold` take lists of `int`, `float` or `bool`.
+- `try_read` and `try_write` of an `RwLock` are refused. `Task.each/map/fold` take lists of any kind that section 17.4.6 lists; only lists of `int`, `float` or `bool` are split over the workers (section 17.15.6).
 - A function that is both called and spawned and that returns `@x` raises `OwnershipError` where the VM raises `TransferError`.
 
 Earlier editions of this list had two more entries that are gone. Several unjoined failures in one scope used to raise the first one natively; they raise the `AggregateError` of the VM now (section 17.3.3, with `e.errors`), and a `TaskFailedError` is raised natively too (17.3.4). And `input()` is available in native strict programs, in a task as well: a program that spawns a function which calls `input()` printed `got hello` for the line `hello` on the VM and in the native build.
@@ -79259,7 +79311,7 @@ workers 4: 1.02 s
 
 ### 17.15.3 Programs that stay on one worker
 
-Almost every native strict program keeps all its workers. The compiler marks a program **mt-unsafe**, and it then runs on one worker whatever `--workers` says (with the same output, and no warning), only when it calls `exit()`: `exit` has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. Everything that used to be on the list (dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, `bigint` variables, classes with a `__destruct__` or with reference cycles, `input()`, library objects) is allowed since December 2026. A program that calls C (`extern`, section 14.13) is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8).
+Almost every native strict program keeps all its workers. The compiler marks a program **mt-unsafe**, and it then runs on one worker whatever `--workers` says (with the same output, and no warning), in two cases. The first is a call of `exit()`: `exit` has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. The second is a `bytes`, a vector, a `Path` or a library object that **crosses from one task to another** (section 17.4.6): these values belong to the interpreter, which keeps them in a list of the worker that made them. Using them inside one task is no problem, and strings, numbers, objects of your own classes, lists, dictionaries and sets cross freely on all workers. Everything else that used to be on the list (dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, `bigint` variables, classes with a `__destruct__` or with reference cycles, `input()`, library objects) is allowed since December 2026. A program that calls C (`extern`, section 14.13) is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8).
 
 **The standard library, big integers and library objects keep all the workers.** A native program reaches the standard library (`Json`, `Math`, `Hash`, `Os`, ...), a library of the library directory (a `Socket`, a `FileStream`) and every value that only the VM knows how to hold through a **bridge** into the interpreter of the VM. The methods of the built-in types are not on that road any more: since December 2026 the common methods of `str`, `list[int]`, `list[float]`, `list[str]`, `dict` and `set` are plain native code, with no lock (section 17.15.5, "String work scales"); only the less common ones still take the bridge (section 6.17). The bridge is guarded by **one lock**. A task that calls into the VM takes the lock for the length of the call, so two library calls never run at the same instant, and a CPU-bound task never waits for one. The lock is given back in two places: while a call **waits** (a socket call that parks the task, a file operation, section 17.12.1), so a task that is blocked in `Socket.accept()` holds nothing and the other tasks run on every worker; and while the call **runs a callback** into y-- code (a lambda that a library function or a `sort` comparator calls), so the callback may use the bridge itself. Big integers (`bigint`) are private values of the worker that made them and take no lock at all. The consequence is simple: **the work that a program does in its own code runs in parallel, and the work that it does inside library calls does not.** A program that spends most of its time inside library calls gains nothing from more workers, and it is not made slower by them either.
 
@@ -79525,6 +79577,8 @@ workers 4: 0.17 s
 ```
 
 The bridge version was slower with more workers, and with one worker it was no faster than the VM, which needs 4.27 s for the same program. The plain version scales (1.7 and 3.2 times on this busy machine). The project's own measurements of a similar program (`docs/native-gap.md`) have the same shape. The rule of section 17.15.3 is unchanged: **library calls** (`Json`, `Math`, a socket) take the lock; the methods listed in section 6.17 do not.
+
+**So do the built-in functions.** `int("42")`, `float("2.5")`, `round`, `Math.Floor`, `Math.Ceil` and `Math.Trunc`, the format parts of an f-string (`f"{x:.2f}"`), and `sorted`, `reversed`, `enumerate` and `zip` of lists of numbers or strings are plain native code too, with the texts and errors of the VM. The project measured four tasks that parse, round, format and sort: 6.6 s through the bridge against 2.7 s without it on one worker, and 12.4 s against 0.84 s on four.
 
 **Measured by the book.** `native_hot_mutex.ymm` has eight tasks that lock one `Mutex` 200000 times each (1.6 million lock operations). Built with `ymm -t`, and timed with 1, 2 and 4 workers:
 

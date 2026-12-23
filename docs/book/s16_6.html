@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -322,12 +322,21 @@
 <tr><td>137</td><td><code>SPREAD_EXPAND</code></td><td><code>kind</code></td><td><code>[list callee -&gt; args callee]</code></td><td>kind 0 (call); kind 1 (invoke): list on top. Patches the count of the next CALL/INVOKE</td></tr>
 <tr><td>138</td><td><code>UNPACK_DICT_REF</code></td><td></td><td><code>[dict -&gt; keys refs]</code></td><td>like UNPACK_DICT with a reference to each value</td></tr>
 <tr><td>139</td><td><code>INCDEC</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>flag 1 increment, 2 postfix (old value stays below)</td></tr>
-<tr><td>140</td><td><code>JUMP_IF_NOT_OBJECT</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward unless top is an instance; does not pop</td></tr>
-<tr><td>165</td><td><code>WIDE</code></td><td><code>hi</code>, then an instruction</td><td>as the wrapped instruction</td><td>the name operand of the next instruction is <code>hi*256 + operand</code> (section 16.5.14)</td></tr>
+<tr><td>140</td><td><code>UNPACK_N</code></td><td><code>n</code></td><td><code>[t -&gt; e1 .. en]</code></td><td>a tuple or list of exactly n elements, pushed in order; ValueError otherwise (<code>let a, b = f()</code>)</td></tr>
+<tr><td>141</td><td><code>JUMP_IF_NOT_OBJECT</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward unless top is an instance; does not pop</td></tr>
+<tr><td>142</td><td><code>BIND_ALIAS</code></td><td></td><td><code>[v -&gt; copy]</code></td><td>like <code>SHALLOW_COPY</code>, but a vector is shared</td></tr>
+<tr><td>143</td><td><code>IS_IN_CONST</code></td><td><code>hi lo neg</code></td><td><code>[x -&gt; bool]</code></td><td>is x in the list, tuple or set constant hi*256+lo; neg 1: <code>is not in</code></td></tr>
+<tr><td>144</td><td><code>BUILD_LIST_CONST</code></td><td><code>hi lo</code></td><td><code>[ -&gt; list]</code></td><td>a new list with the elements of the list constant hi*256+lo (a literal of plain numbers and bools)</td></tr>
+<tr><td>157</td><td><code>JUMP_SET_OR</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td><code>a | b</code>: forward when a alone is the result (truthy and not a set); does not pop</td></tr>
+<tr><td>158</td><td><code>JUMP_SET_AND</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td><code>a &amp; b</code>: forward when a alone is the result (falsy and not a set); does not pop</td></tr>
+<tr><td>159</td><td><code>SET_OR</code></td><td></td><td><code>[a b -&gt; c]</code></td><td>union of two sets, else the logical result</td></tr>
+<tr><td>160</td><td><code>SET_AND</code></td><td></td><td><code>[a b -&gt; c]</code></td><td>intersection of two sets, else the logical result</td></tr>
+<tr><td>161</td><td><code>SET_XOR</code></td><td></td><td><code>[a b -&gt; c]</code></td><td>symmetric difference of two sets, else the exclusive or</td></tr>
+<tr><td>162</td><td><code>WIDE</code></td><td><code>hi</code>, then an instruction</td><td>as the wrapped instruction</td><td>the name operand of the next instruction is <code>hi*256 + operand</code> (section 16.5.14)</td></tr>
 </tbody>
 </table>
 </div>
-<p>The numbers 141 to 164 are not in the table: the enum of the VM also holds fast forms that the VM writes into running code (they are never in a file) and the instructions <code>JUMP_SET_OR</code>, <code>JUMP_SET_AND</code>, <code>SET_OR</code>, <code>SET_AND</code> and <code>SET_XOR</code>, which this book has not described.</p>
+<p>The numbers 145 to 156 are not in the table: they are fast forms that the VM writes into running code. They are never in a file.</p>
 <p>Three reading aids for the table. First, “constant” in the notes always means an entry of the current chunk’s constant list, and a name constant must be a string. Second, the instructions with a count operand (<code>CALL</code>, the <code>BUILD_</code> family, <code>IMPORT</code>, <code>CLASS</code>, <code>CATCH</code>) change the stack by an amount that depends on the operand, so the verifier computes the effect from the operand. Third, the verifier treats an instruction with an unknown effect as an end: a placeholder opcode never “continues”, so the code after it is not required to have a consistent stack.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 16-20. Using only the table, give the stack effect of <code>BUILD_DICT 3</code> and of <code>CALL 2</code>. How many values does the stack have afterwards if it held 5 before?</p>

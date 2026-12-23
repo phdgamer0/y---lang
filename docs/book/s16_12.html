@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -180,7 +180,7 @@
 <li>Constants are <code>INT</code>, <code>FLOAT</code>, <code>BOOL</code>, <code>STR</code>, <code>BIG</code>, <code>NONE</code>, <code>NOTY</code>, <code>OMIT</code>, <code>FUNC</code>, <code>LIST</code>, <code>TUPLE</code>, <code>VEC</code>, <code>SET</code> and <code>DICT</code>. Collections give a count first, and a <code>DICT</code> counts keys and values.</li>
 <li>The VM has one value stack. A local variable is a slot of the current frame, assigned in order. A global is looked up by the name in a string constant. A call pushes the arguments and then the callee, and <code>CALL n</code> makes a frame that begins at the first argument.</li>
 <li>An instruction line is an address (ignored by the loader), a mnemonic, operand bytes and an optional <code>@line:col</code>. The number of operand bytes is fixed by the opcode. A jump offset is two bytes, high byte first, counted from the end of the instruction (forward) or back from it (<code>LOOP</code>).</li>
-<li>The 141 opcodes of the table (and the prefix <code>WIDE</code>) fall into constants, locals and globals, arithmetic and logic, jumps, loops and iteration, calls, collections, classes, references and copies, errors, imports and a few fused instructions that stand for common short sequences. A few opcodes are never emitted or do not run.</li>
+<li>The 150 opcodes of the table (and the prefix <code>WIDE</code>) fall into constants, locals and globals, arithmetic and logic, jumps, loops and iteration, calls, collections, classes, references and copies, errors, imports and a few fused instructions that stand for common short sequences. A few opcodes are never emitted or do not run.</li>
 <li>The verifier checks every instruction’s operands and then follows every path, counting the stack. It rejects bad opcodes, indexes, slots and jumps, stack underflow, a depth that disagrees where paths meet, and code that runs off the end. It does not check types, argument counts, whether a global exists or unreachable code.</li>
 <li>Because the format is plain text, a compiled program can be read, patched and written by hand. A patch must preserve the widths of the instructions or fix the jumps. The positions and the <code>.source</code> line are trusted without checking.</li>
 </ul>

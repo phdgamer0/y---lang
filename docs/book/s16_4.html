@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -181,7 +181,7 @@
 <p>It has three parts, and a fourth that is sometimes present.</p>
 <ol>
 <li><strong>The address</strong>, <code>0019</code>: the position of the instruction’s first byte in the chunk, counted from 0, in decimal, zero-padded to four digits. The assembler computes it when it writes the file. <strong>The loader ignores it.</strong> It reads the line, throws the first word away, and appends bytes to the chunk, so the address of an instruction is always the number of bytes that came before it, whatever the text says. The address is there for you. Jumps use byte distances, and the address column is how you count them.</li>
-<li><strong>The mnemonic</strong>, <code>DIV</code>: the name of the opcode, without the <code>OP_</code> prefix that the enum has in the VM’s source. A mnemonic is looked up in a table built from the whole enum, so every one of the 141 opcodes has exactly one spelling, always in capital letters.</li>
+<li><strong>The mnemonic</strong>, <code>DIV</code>: the name of the opcode, without the <code>OP_</code> prefix that the enum has in the VM’s source. A mnemonic is looked up in a table built from the whole enum, so every opcode has exactly one spelling, always in capital letters.</li>
 <li><strong>The operands</strong>, here none. Every number after the mnemonic is one operand byte. The loader converts each to a byte and refuses a number outside 0 to 255.</li>
 <li><strong>The position</strong>, <code>@7:16</code>: line 7, column 16 of the source. It starts with <code>@</code>. The column is optional: <code>@7</code> alone is allowed, and so is leaving the position out altogether. It is not stored as text but in the chunk’s line table, and the VM uses it for error messages. Positions are not operands, so they never count when the loader checks how many operands an instruction has.</li>
 </ol>
@@ -197,9 +197,9 @@
 <tr><th>Operand bytes</th><th>Opcodes</th></tr>
 </thead>
 <tbody>
-<tr><td>1</td><td><code>CONSTANT</code>, <code>GET_VAR</code>, <code>SET_VAR</code>, <code>GET_LOCAL</code>, <code>SET_LOCAL</code>, <code>SET_LOCAL_POP</code>, <code>INC_LOCAL</code>, <code>REF_LOCAL</code>, <code>REF_VAR</code>, <code>REF_PROPERTY</code>, <code>GET_PROPERTY</code>, <code>DEBUG_NAME</code>, <code>SET_FLAGS</code>, <code>CALL</code>, <code>CLASS</code>, <code>METHOD</code>, <code>IMPORT</code>, <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code>, <code>BUILD_SET</code>, <code>BUILD_DICT</code>, <code>BUILD_VECTOR</code>, <code>BUILD_FSTRING</code>, <code>BUILD_RANGE</code>, <code>LIST_APPEND</code>, <code>SET_ADD</code>, <code>DICT_SET</code>, <code>SKIP_ITER</code>, <code>SPREAD_ARG</code>, <code>SPREAD_EXPAND</code>, <code>INCDEC</code></td></tr>
-<tr><td>2</td><td><code>CONSTANT_LONG</code>, <code>DEFINE_VAR</code>, <code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>JUMP_IF_NOT_OBJECT</code>, <code>POP_JUMP_IF_FALSE</code>, <code>LOOP</code>, <code>INVOKE</code>, <code>SET_PROPERTY</code>, <code>CLASS_FIELD</code>, <code>INC_INDEX</code>, <code>CHECK_TYPE</code>, <code>ARITH_LOCAL</code></td></tr>
-<tr><td>3</td><td><code>INC_PROPERTY</code></td></tr>
+<tr><td>1</td><td><code>CONSTANT</code>, <code>GET_VAR</code>, <code>SET_VAR</code>, <code>GET_LOCAL</code>, <code>SET_LOCAL</code>, <code>SET_LOCAL_POP</code>, <code>INC_LOCAL</code>, <code>REF_LOCAL</code>, <code>REF_VAR</code>, <code>REF_PROPERTY</code>, <code>GET_PROPERTY</code>, <code>DEBUG_NAME</code>, <code>SET_FLAGS</code>, <code>CALL</code>, <code>CLASS</code>, <code>METHOD</code>, <code>IMPORT</code>, <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code>, <code>BUILD_SET</code>, <code>BUILD_DICT</code>, <code>BUILD_VECTOR</code>, <code>BUILD_FSTRING</code>, <code>BUILD_RANGE</code>, <code>LIST_APPEND</code>, <code>SET_ADD</code>, <code>DICT_SET</code>, <code>SKIP_ITER</code>, <code>SPREAD_ARG</code>, <code>SPREAD_EXPAND</code>, <code>INCDEC</code>, <code>UNPACK_N</code></td></tr>
+<tr><td>2</td><td><code>CONSTANT_LONG</code>, <code>DEFINE_VAR</code>, <code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>JUMP_IF_NOT_OBJECT</code>, <code>POP_JUMP_IF_FALSE</code>, <code>LOOP</code>, <code>INVOKE</code>, <code>SET_PROPERTY</code>, <code>CLASS_FIELD</code>, <code>INC_INDEX</code>, <code>CHECK_TYPE</code>, <code>ARITH_LOCAL</code>, <code>BUILD_LIST_CONST</code>, <code>JUMP_SET_OR</code>, <code>JUMP_SET_AND</code></td></tr>
+<tr><td>3</td><td><code>INC_PROPERTY</code>, <code>IS_IN_CONST</code></td></tr>
 <tr><td>4</td><td><code>JUMP_IF_NOT_LT</code>, <code>TRY_ENTER</code></td></tr>
 <tr><td>5</td><td><code>FOR_ITER</code></td></tr>
 <tr><td>variable</td><td><code>CATCH</code> (1 + n), <code>SWITCH_TABLE</code> (2 + 2n), <code>DEFINE_REF</code> and <code>SET_REF</code> (2, or 3 when the second operand is 12)</td></tr>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="165-a-tour-of-the-instruction-set"><a class="header" href="#165-a-tour-of-the-instruction-set">16.5 A tour of the instruction set</a></h2>
-<p>The table of section 16.6 has 141 opcodes (numbered 0 to 140) and the prefix <code>WIDE</code>, which section 16.5.14 describes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and <code>[a b -&gt; c]</code> means “pops <code>b</code> (the top) and <code>a</code>, pushes <code>c</code>”.</p>
+<p>The table of section 16.6 has 150 opcodes (numbered 0 to 144 and 157 to 161) and the prefix <code>WIDE</code> (162), which section 16.5.14 describes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and <code>[a b -&gt; c]</code> means “pops <code>b</code> (the top) and <code>a</code>, pushes <code>c</code>”.</p>
 <h3 id="1651-constants-and-stack-housekeeping"><a class="header" href="#1651-constants-and-stack-housekeeping">16.5.1 Constants and stack housekeeping</a></h3>
 <p><code>CONSTANT k</code> pushes constant number <code>k</code> of the current chunk. <code>CONSTANT_LONG hi lo</code> does the same with a 2-byte index, for chunks with more than 256 constants. The compiler switches to the long form on its own, as the next program shows. It adds 300 numbers one after another, each a separate constant, inside a function that needs no name lookup beyond its first 256 constants (the reason for that care is explained at the end of section 16.11).</p>
 <pre><code class="language-bash">ymm t_many.ymm

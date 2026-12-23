@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -194,6 +194,7 @@ Program crashed: error code -3200100, process exit status 1
 </code></pre>
 <p>The chapter does not teach the Raylib API. If your installation has it, the sample programs in <code>example programs/</code> are the place to start: <code>import * from Raylib</code> brings its functions and constants into scope in the same way as <code>import * from Math</code>.</p>
 <h3 id="1351-installing-libraries-and-using-them-in-strict-files"><a class="header" href="#1351-installing-libraries-and-using-them-in-strict-files">13.5.1 Installing libraries and using them in strict files</a></h3>
+<p><strong>An installed library wins over a built-in module of the same name.</strong> <code>Json</code> and <code>Csv</code>, for example, are part of <code>ymm</code>, and there is also a larger library called <code>Json</code>. As long as that library is not installed, <code>import Json</code> gives the built-in module; once it is installed, the same line gives the library, on the VM, in the strict checker and in a native build. The members can differ, so a program that relies on a library should name it in the dependencies of its project (<code>ymm.json</code>).</p>
 <p>Libraries are installed with Yenv (Chapter 15, section 15.5): <code>yenv install json</code>, <code>yenv install json@0.1.0</code>, or <code>yenv install &lt;git URL&gt;</code> for a library that is not in the public index (<code>y-lib-index</code>, one JSON file per library with its repository, its versions and the ABI each version needs). <code>yenv install</code> builds a C++ library against the headers of the installed <code>ymm</code> and puts <code>liby-&lt;name&gt;.so</code> and its description into <code>~/.yenv/lib</code>. A pure y– library is copied to <code>~/.yenv/lib/ymm/&lt;name&gt;/</code>, and <code>import "mathx.ymm"</code> finds it there after the working directory and the importing module’s folder.</p>
 <p><strong>The ABI stamp.</strong> A C++ library shares objects with <code>ymm</code>, so one built against other headers would crash. Every library carries a stamp (a version and the sizes of the shared object types) and <code>import</code> compares it with its own before it runs the library. A mismatch is an <code>ImportError</code> that names the library, both stamps and the cure:</p>
 <pre><code class="language-text">ImportError: the library 'json' (/home/you/.yenv/lib/liby-json.so) was built for ABI 1 (object sizes .../.../.../...) but this ymm is ABI 2 (.../.../.../...)

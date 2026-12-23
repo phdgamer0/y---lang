@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -188,7 +188,8 @@
 </tbody>
 </table>
 </div>
-<p><code>Csv.parse</code> understands quoted fields, doubled quotes inside a quoted field, separators and newlines inside quotes, and <code>\r\n</code> line ends. <code>Csv.stringify</code> quotes a field when it needs it. A malformed JSON text is a <code>ValueError</code> that says where it stopped. In a strict file the type <code>json</code> stands for any value <code>Json.parse</code> can return; index it and check it with <code>is</code>, as with any union.</p>
+<p><code>Csv.parse</code> understands quoted fields, doubled quotes inside a quoted field, separators and newlines inside quotes, and <code>\r\n</code> line ends. <code>Csv.stringify</code> quotes a field when it needs it. A malformed JSON text is a <code>ValueError</code> that says where it stopped.</p>
+<p><code>Json.parse</code> follows the JSON standard: <code>01</code>, <code>.5</code>, <code>1.</code>, <code>+1</code>, a comma after the last element, a comment and text that is not UTF-8 are errors. A whole number that does not fit an <code>int</code> becomes a <code>bigint</code>, and <code>Json.stringify</code> writes a <code>bigint</code> with all its digits. A key that appears twice keeps its last value. Both functions accept 512 levels of nesting, in a task of a native program too. In a strict file the type <code>json</code> stands for any value <code>Json.parse</code> can return; index it and check it with <code>is</code>, as with any union.</p>
 <pre><code class="language-ymm">import Csv
 import Json
 
@@ -226,7 +227,7 @@ x;y z
     ]
   }
 ]
-ValueError: Json.parse: expected a string key at position 1
+ValueError: Json.parse: unexpected character, expected a string key at position 1
 </code></pre>
 
                     </main>

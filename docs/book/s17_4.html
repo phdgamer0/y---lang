@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -354,6 +354,8 @@ true
 <tr><td>lists of objects, nested lists</td><td><code>list[Item]</code>, <code>list[list[int]]</code></td></tr>
 <tr><td>dictionaries, sets, tuples</td><td><code>dict[str, list[int]]</code>, <code>set[int]</code>, <code>tuple[int, str]</code></td></tr>
 <tr><td>`T</td><td>None` of a number or a string</td></tr>
+<tr><td>other unions of numbers, strings, objects, tuples and flat lists</td><td>`int</td></tr>
+<tr><td><code>bytes</code>, vectors, <code>Path</code>, library objects</td><td><code>bytes</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -532,7 +534,37 @@ define function main() -&gt; None: {
 a
 [1, 2, 3]
 </code></pre>
-<p>Both backends print these lines. Values of other kinds (a union of several numbers, <code>bigint</code>, <code>bytes</code>, vectors, library objects, closures, <code>FileStream</code>) are not part of this list; <code>ymm --strict-report -t</code> says for a given program whether the native backend takes it.</p>
+<p>Both backends print these lines. Since December 2026 the list also holds <code>bytes</code>, unions of several kinds, vectors, <code>Path</code> and the objects of a library (file <code>native_task_bytes.ymm</code>). A task gets its own copy of a <code>bytes</code> value, a channel carries <code>int | str</code>, and <code>Task.map</code> works on a list of strings:</p>
+<pre><code class="language-ymm">#mode=strict
+define function checksum(const data: bytes) -&gt; int: {
+   let total: int = 0
+   for const b in data do: { total = (total + int(b)) % 65521 }
+   return total
+}
+
+define function label(const id: int | str) -&gt; str: {
+   if id is int: { return f"number {id}" }
+   return "name " + id
+}
+
+define function main() -&gt; None: {
+   let const packet: bytes = bytes([1, 2, 250])
+   let const t := spawn checksum(packet)
+   println(t.join())
+   let const ids := Channel[int | str](2)
+   ids.send(7)
+   ids.send("ada")
+   println(label(ids.recv()), label(ids.recv()))
+   let words: list[str] = ["one", "three"]
+   words.append("five")
+   println(Task.map(words, define lambda function&lt;&lt;&gt;&gt;(const w: str) -&gt; str: { return w + "!" }))
+}
+</code></pre>
+<pre><code class="language-text">253
+number 7 name ada
+["one!", "three!", "five!"]
+</code></pre>
+<p>A <code>bigint</code>, a closure inside a value and a <code>FileStream</code> are not part of this list (pass a <code>bigint</code> as a string); <code>ymm --strict-report -t</code> says for a given program whether the native backend takes it.</p>
 
                     </main>
 

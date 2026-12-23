@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
+            window.path_to_searchindex_js = "searchindex-6130451b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -238,6 +238,7 @@ define function main(): {
 <pre><code class="language-text">task recursion limit
 main fine
 </code></pre>
+<p><strong>A finished task costs nothing.</strong> Its result and its error live as long as somebody holds the <code>Task</code> value, and are freed with the last one; the result of a task that nobody holds is freed when the task ends. A server that starts one task per request can therefore run for months: a million tasks, one after the other, keep a native program at about 11.5 MB, and forty thousand keep the VM at 16 MB. What does cost memory is the number of tasks <strong>in flight</strong>: a native task that was started and has not finished holds a stack of 64 KB. When work arrives faster than it is done, limit it with a channel of a fixed capacity (section 17.5.6) or a fixed number of worker tasks (section 17.13).</p>
 <h3 id="17104-reasoning-about-turns"><a class="header" href="#17104-reasoning-about-turns">17.10.4 Reasoning about turns</a></h3>
 <p>Section 17.1.2 drew tasks taking turns. Here is the same picture for the program of section 17.10.1, where each task prints a line and yields. A <code>|</code> is a switch of the worker from one task to the other:</p>
 <pre><code class="language-text">worker:   A0 | B0 | A1 | B1 | A2 | B2
