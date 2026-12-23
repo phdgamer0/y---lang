@@ -1407,7 +1407,7 @@ struct ConstLint {
 	ConstLint(const std::unordered_set<string> &b, std::vector<Diagnostic> &o) : builtins(b), out(o) {}
 
 	static bool pureBuiltin(const string &n) {
-		static const std::unordered_set<string> s = {"println", "print", "length", "string", "int", "float", "bool", "bigint", "typeof", "abs", "min", "max", "sum", "round", "repr", "chr", "ord", "divmod", "clamp", "any", "all"};
+		static const std::unordered_set<string> s = {"println", "print", "eprintln", "eprint", "length", "string", "int", "float", "bool", "bigint", "typeof", "abs", "min", "max", "sum", "round", "repr", "chr", "ord", "divmod", "clamp", "any", "all"};
 		return s.count(n) > 0;
 	}
 	static bool pureMethod(const string &n) {

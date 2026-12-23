@@ -2348,7 +2348,7 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const s
 // a loop over a list whose body only reads: the variable can name the element itself instead of holding a copy of it (a string, a list). Nothing in the body may change
 // any collection or string in place, bind a name, call user code (it could change the list), or define a closure.
 bool readOnlyBody(const std::vector<Stmt *> &body) {
-	static const std::set<std::string> pure = {"length", "println", "print", "string", "int", "float", "abs", "min", "max"};
+	static const std::set<std::string> pure = {"length", "println", "print", "eprintln", "eprint", "string", "int", "float", "abs", "min", "max"};
 	bool ok = true;
 	Emitter::visitStmts(body, [&](Stmt *s) {
 		switch (s->type) {
@@ -2457,7 +2457,7 @@ bool Emitter::tlUsesOk(const std::string &t, const std::string &list, const std:
 		else if (st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::FUNC || st->type == StmtType::DELETE) ok = false;
 		else if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == list && ++listLets > 1) ok = false; // (a second `let` of the name: another variable)
 	}, [&](Expr *x) {
-		if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (c->name == "println" || c->name == "print") for (Expr *a : c->args) if (isT(a)) allowed.insert(a); }
+		if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (isPrintFn(c->name)) for (Expr *a : c->args) if (isT(a)) allowed.insert(a); }
 		else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && isT(static_cast<OwnershipExpr *>(x)->expr)) allowed.insert(static_cast<OwnershipExpr *>(x)->expr);
 		else if (x->type == ExprType::BINARY && !static_cast<BinExpr *>(x)->unary) { auto *b = static_cast<BinExpr *>(x); if (isT(b->left)) allowed.insert(b->left); if (isT(b->right)) allowed.insert(b->right); }
 		else if (x->type == ExprType::INDEX && isT(static_cast<IndexExpr *>(x)->base)) allowed.insert(static_cast<IndexExpr *>(x)->base);

@@ -170,7 +170,7 @@ private:
 	static bool isReadOnlyBuiltin(Expr *e) { // built-in functions that only read a list they are given
 		if (!e || e->type != ExprType::CALL || static_cast<CallExpr *>(e)->callee || !e->res || e->res->kind != Resolved::Builtin) return false;
 		const std::string &n = static_cast<CallExpr *>(e)->name;
-		return n == "println" || n == "print" || n == "str" || n == "sum" || n == "min" || n == "max";
+		return isPrintFn(n) || n == "str" || n == "sum" || n == "min" || n == "max";
 	}
 	static bool isLen(Expr *e) { return (isCallNamed(e, "length") || isCallNamed(e, "len")) && static_cast<CallExpr *>(e)->args.size() == 1; }
 

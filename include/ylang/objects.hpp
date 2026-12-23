@@ -2168,7 +2168,7 @@ struct Interpreter {
 	bool vectorEnabled = false;
 	std::unordered_set<string> importStack;
 	Interpreter();
-	Value nativePrint(const vector<Value> &args, int l, int c, bool newline = true);
+	Value nativePrint(const vector<Value> &args, int l, int c, bool newline = true, bool toStderr = false); // toStderr: eprint / eprintln, the whole line goes out in one write
 	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
 	void registerStdLib();
 	void registerIoModules();

@@ -682,7 +682,7 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		for (auto &k : knownBuiltins)
 			if (k == name) {
 				err("no-signature", "the built-in '" + name + "' has no strict signature yet", c->line, c->col, name, "no signature")
-					.helps.push_back("covered built-ins: " + std::string("println print length input int float bool bigint string list set typeof isConst isLocked repr exit range max min sum abs round chr ord divmod clamp sorted reversed enumerate any all zip swap"));
+					.helps.push_back("covered built-ins: " + std::string("println print eprintln eprint length input int float bool bigint string list set typeof isConst isLocked repr exit range max min sum abs round chr ord divmod clamp sorted reversed enumerate any all zip swap"));
 				return tInvalid();
 			}
 		if (dynImport) return tInvalid();
@@ -762,7 +762,7 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 			if (hint && hint->k == TK::List && hint->args[0]->k == TK::Any)
 				hint = nullptr;
 		}
-		if (!hint && scope.empty() && (name == "println" || name == "print" || name == "string" || name == "repr" || name == "typeof")) {
+		if (!hint && scope.empty() && (isPrintFn(name) || name == "string" || name == "repr" || name == "typeof")) {
 			// an empty `[]`, `{}`, `{,}`, `list()`, `set()`, `dict()` handed to print: nothing is ever stored in it, so its element type is `None` (prints as the empty collection)
 			std::string cn = a->type == ExprType::CALL && static_cast<CallExpr *>(a)->args.empty() && !static_cast<CallExpr *>(a)->callee ? static_cast<CallExpr *>(a)->name : "";
 			if ((a->type == ExprType::LIST && static_cast<ListExpr *>(a)->elements.empty()) || cn == "list")

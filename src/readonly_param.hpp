@@ -28,7 +28,7 @@ inline bool flatCollectionSpec(const TypeSpec &s) {
 inline bool isVar(Expr *e, const std::string &n) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n; }
 // true when the body only reads parameter `name` (and calls nothing but the listed built-ins)
 inline bool onlyReads(const std::vector<Stmt *> &body, const std::string &name, const std::set<std::string> &paramNames) {
-	static const std::set<std::string> builtins = {"length", "print", "println", "sum", "min", "max", "str"};
+	static const std::set<std::string> builtins = {"length", "print", "println", "eprint", "eprintln", "sum", "min", "max", "str"};
 	bool ok = true;
 	std::set<Expr *> safe, unsafe; // VarExpr nodes of the parameter in a read-only form / index nodes that are write targets
 	auto markTarget = [&](Expr *t) { sw::visit(t, [&](Expr *x) { if (x->type == ExprType::INDEX) unsafe.insert(x); }); };

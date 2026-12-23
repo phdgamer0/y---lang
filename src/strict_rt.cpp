@@ -441,6 +441,8 @@ double pow_if(I a, double b, int line, int col) {
 // ------------------------------------------------------------------------------------------------ output
 void out(const std::string &s) { fwrite(s.data(), 1, s.size(), stdout); }
 void out(const char *s, size_t n) { fwrite(s, 1, n, stdout); }
+void eout(const char *s, size_t n) { fflush(stdout); fwrite(s, 1, n, stderr); fflush(stderr); }
+void eout(const std::string &s) { eout(s.data(), s.size()); }
 void flush() { fflush(stdout); }
 std::string fmt_f(double d) { return valueToString(Value::Float(d)); }
 std::string fmt_i(I x) { return x.b ? slow_str(x) : std::to_string(x.v); }

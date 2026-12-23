@@ -750,7 +750,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 				switch (x->type) {
 				case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: case ExprType::GET: case ExprType::FSTRING: break;
 				case ExprType::BINARY: { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR && op != TokenType::STRICT_EQ && op != TokenType::STRICT_NEQ && op != TokenType::LT && op != TokenType::GT && op != TokenType::LTE && op != TokenType::GTE) canFail = true; break; }
-				case ExprType::CALL: { const std::string &n = static_cast<CallExpr *>(x)->name; if (n != "println" && n != "print" && n != "string" && n != "length") canFail = true; break; }
+				case ExprType::CALL: { const std::string &n = static_cast<CallExpr *>(x)->name; if (!isPrintFn(n) && n != "string" && n != "length") canFail = true; break; }
 				default: canFail = true;
 				}
 			});
@@ -810,7 +810,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 					int n = 0;
 					for (Expr *a : static_cast<CallExpr *>(e)->args) if (producer(a)) n++;
 					const std::string &cn = static_cast<CallExpr *>(e)->name;
-					if (cn == "println" || cn == "print") return; // a built-in print of a temporary: not matched
+					if (isPrintFn(cn)) return; // a built-in print of a temporary: not matched
 					for (Expr *a : static_cast<CallExpr *>(e)->args) allow(a, 1);
 				} else if (e->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(e);
@@ -1309,7 +1309,7 @@ bool Emitter::globalListFrozen(const std::string &g) {
 					if (ix->base->type == ExprType::VAR && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) good.insert(ix->base);
 				} else if (x->type == ExprType::CALL) {
 					auto *c = static_cast<CallExpr *>(x);
-					if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) good.insert(a);
+					if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (isPrintFn(c->name) || c->name == "length")) for (auto *a : c->args) good.insert(a);
 				} else if (x->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(x);
 					if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty() && m->res->sig[0] != '!') good.insert(m->object);
@@ -1528,7 +1528,7 @@ void Emitter::variadicGuard(FuncStmt *f, const std::string &name, TypeP lt) {
 			if (st->type == StmtType::FOR_EACH) for (auto *c : static_cast<ForEachStmt *>(st)->collections) allow(c);
 		}, [&](Expr *x) {
 			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" &&static_cast<CallExpr *>(x)->args.size() == 1 && !static_cast<CallExpr *>(x)->callee) allow(static_cast<CallExpr *>(x)->args[0]);
-			else if (x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee && (static_cast<CallExpr *>(x)->name == "println" || static_cast<CallExpr *>(x)->name == "print" || static_cast<CallExpr *>(x)->name == "typeof")) // S23: printed as a tuple
+			else if (x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee && (isPrintFn(static_cast<CallExpr *>(x)->name) || static_cast<CallExpr *>(x)->name == "typeof")) // S23: printed as a tuple
 			{ for (Expr *a : static_cast<CallExpr *>(x)->args) if (isVar(a)) { ok.insert(a); varTuple.insert(a); } }
 			else if (x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee && static_cast<CallExpr *>(x)->name == "list" && static_cast<CallExpr *>(x)->args.size() == 1) allow(static_cast<CallExpr *>(x)->args[0]); // 8L: `list(songs)`: a copy of the list
 			else if (x->type == ExprType::INDEX) allow(static_cast<IndexExpr *>(x)->base);

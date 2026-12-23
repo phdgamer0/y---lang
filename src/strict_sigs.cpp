@@ -614,6 +614,8 @@ static const char *kRows = R"ROWS(
 .__ffi_struct(int, str, any) -> int
 .println(*any) -> None
 .print(*any) -> None
+.eprintln(*any) -> None
+.eprint(*any) -> None
 .length(sized) -> int
 .input() -> str
 .input(any) -> str

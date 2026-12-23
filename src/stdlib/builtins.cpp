@@ -1219,6 +1219,16 @@ void Interpreter::registerBuiltins() {
 		return this->nativePrint(args, l, c, true);
 	}),
 		false);
+	env->set("eprint", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("eprint", args, l, c);
+		return this->nativePrint(args, l, c, false, true);
+	}),
+		false);
+	env->set("eprintln", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("eprintln", args, l, c);
+		return this->nativePrint(args, l, c, true, true);
+	}),
+		false);
 	env->set("input", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("input", args, 0, 2, l, c);
 		string prompt = "";

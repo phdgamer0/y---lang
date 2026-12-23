@@ -514,14 +514,16 @@ std::string fmt_lf(const std::vector<double> &v);
 std::string fmt_lb(const std::vector<B8> &v);
 void out(const std::string &s);
 void out(const char *s, size_t n);
+void eout(const std::string &s); // stderr: what stdout holds is written first; one call is one write
+void eout(const char *s, size_t n);
 inline void out_nl() { out("\n", 1); }
 // the items of one print / println line collected in a stack buffer and written with one call (A10). An item that can run user code flushes it first, so the order is unchanged.
-struct LB {
+template <bool Err> struct LBT {
 	char b[1024];
 	size_t n = 0;
-	void flush() { if (n) { out(b, n); n = 0; } }
+	void flush() { if (n) { if (Err) eout(b, n); else out(b, n); n = 0; } }
 	void raw(const char *p, size_t k) {
-		if (__builtin_expect(k > sizeof b - n, 0)) { flush(); if (k > sizeof b) { out(p, k); return; } }
+		if (__builtin_expect(k > sizeof b - n, 0)) { flush(); if (k > sizeof b) { if (Err) eout(p, k); else out(p, k); return; } }
 		memcpy(b + n, p, k);
 		n += k;
 	}
@@ -538,6 +540,8 @@ struct LB {
 	void sp() { raw(" ", 1); }
 	void nl() { raw("\n", 1); flush(); }
 };
+using LB = LBT<false>;
+using LBE = LBT<true>;
 inline void out_sp() { out(" ", 1); }
 
 // ---------------------------------------------------------------------------------------------------- strings
