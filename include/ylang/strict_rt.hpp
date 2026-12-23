@@ -1381,6 +1381,7 @@ void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);
 void read_back(const V &v, std::vector<double> &dst);
 void read_back(const V &v, std::vector<B8> &dst);
+inline void read_back(const V &v, V &dst) { dst = v; } // D210: a parameter or result of a library class (an Http.Request handed to a handler) stays the VM's own object
 // lists of cells (strings and lists as elements) cross the boundary element by element
 // ---------------------------------------------------------------------------------------------------- `int | float` (docs/strict-mode-log-s8.md)
 // A number that is an int (possibly a BigInt, held as an I) or a float; every operator picks the VM's rule for the pair of kinds that meet.
