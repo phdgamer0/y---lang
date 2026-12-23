@@ -1,0 +1,20 @@
+import Json
+define function bad(text): { try: { println("accepted", Json.parse(text)) } catch ValueError as e do: { println(e.message) } }
+define function main(): {
+   println(Json.parse("[0, -0, 1.0, 1e2, -2.5E-3, 9223372036854775807, -9223372036854775808]"))
+   let const big = Json.parse("[9223372036854775808, 18446744073709551615, 18446744073709551616, -9223372036854775809, 123456789012345678901234567890]")
+   println(big, typeof(big[0]), typeof(big[4]))
+   println(Json.stringify(big))
+   println(Json.parse("{\"a\": 1, \"b\": 2, \"a\": 3}"), Json.parse("[]"), Json.parse("{}"), Json.parse(" null "), Json.parse("\"\""))
+   println(Json.parse("\"tab\\t quote\\\" slash\\/ back\\\\ e\\u00e9 \\ud83d\\ude00\""))
+   println(Json.stringify("tab\t quote\" back\\ line\n"), Json.stringify(""), Json.stringify("plain"))
+   println(Json.stringify({"x": [], "y": {}, "z": [1, {"k": None}]}, 2))
+   println(Json.stringify([1.0, 0.1, 1e100, -0.0, 1.5e-7]))
+   for t in ["", "  ", "[1, 2", "{\"a\" 1}", "[1] x", "{bad", "[1,]", "{\"a\": 1,}", "01", ".5", "1.", "+1", "nul", "\"open", "\"\\x\"", "\"\\ud800\"", "\"a\nb\"", "NaN", "[1 2]", "'a'", "// c\n1"] do: { bad(t) }
+   let deep = "[" * 512 + "]" * 512
+   println(length(Json.stringify(Json.parse(deep))))
+   bad("[" * 513 + "]" * 513)
+   bad("[" * 200000)
+   try: { Json.stringify([1.0 / 3.0, Json]) } catch TypeError as e do: { println(e.message) }
+   try: { Json.stringify({1: 2}) } catch TypeError as e do: { println(e.message) }
+}

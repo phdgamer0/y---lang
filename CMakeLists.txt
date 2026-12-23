@@ -226,8 +226,15 @@ set(CORE_SOURCES
     src/stdlib/regex_pcre.cpp
     src/stdlib/stdlib2.cpp
     src/stdlib/json.cpp
+    src/third_party/yyjson/yyjson.c
     src/std_ymm.cpp
 )
+
+# yyjson (MIT, the reader of the Json module) stays private to the core library
+set_source_files_properties(src/third_party/yyjson/yyjson.c PROPERTIES COMPILE_DEFINITIONS "yyjson_api=;YYJSON_DISABLE_WRITER=1;YYJSON_DISABLE_UTILS=1;YYJSON_DISABLE_INCR_READER=1;YYJSON_DISABLE_FILE=1")
+if(NOT MSVC)
+    set_source_files_properties(src/third_party/yyjson/yyjson.c PROPERTIES COMPILE_OPTIONS "-fvisibility=hidden")
+endif()
 
 option(YLANG_WIN_FIBERS "Windows (MinGW): native tasks on Win32 fibers (experimental, untested until CI is green)" OFF)
 # Native tasks (Linux x86-64 and arm64, macOS; include/ylang/task_platform.hpp): the task runtime and its strict glue live in libylang_core, so every native program links them

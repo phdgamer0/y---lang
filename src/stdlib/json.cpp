@@ -1,14 +1,17 @@
-// Stdlib 2 (D176): the Json module. Json.parse(text) -> json (dict / list / str / int / float / bool / None), Json.stringify(value, indent = 0) -> text.
+// Stdlib 2 (D176): the Json module; the text is read by yyjson (D212). Json.parse(text) -> json (dict / list / str / int / float / bool / None), Json.stringify(value, indent = 0) -> text.
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
+#define yyjson_api // built into this library, not exported: an external library may bring its own copy
+#include "../third_party/yyjson/yyjson.h"
 #include <algorithm>
-#include <cctype>
-#include <cerrno>
+#include <charconv>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -16,127 +19,59 @@ using std::string;
 using std::vector;
 
 namespace {
-struct JsonReader {
-	const string &s;
-	size_t i;
-	int l, c;
-	[[noreturn]] void bad(const string &what) { throw ValueError("Json.parse: " + what + " at position " + std::to_string(i), l, c); }
-	void ws() {
-		while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r')) i++;
+constexpr int maxDepth = 512;
+[[noreturn]] void badText(const string &what, size_t at, int l, int c) { throw ValueError("Json.parse: " + what + " at position " + std::to_string(at), l, c); }
+// lists and dicts are filled in place: Value::List / Value::Dict would copy every element
+Value jsonValue(yyjson_val *j, int depth, int l, int c) {
+	switch (yyjson_get_type(j)) {
+	case YYJSON_TYPE_BOOL: return Value::Bool(yyjson_get_bool(j));
+	case YYJSON_TYPE_NUM:
+		if (yyjson_is_real(j)) return Value::Float(yyjson_get_real(j));
+		if (yyjson_is_uint(j) && yyjson_get_uint(j) > (uint64_t)LLONG_MAX) return Value::BigInt(std::to_string(yyjson_get_uint(j)));
+		return Value::Int(yyjson_get_sint(j)); // one beyond 64 bits comes as raw text
+	case YYJSON_TYPE_RAW: { // a number that fits neither an int nor a float
+		string t(yyjson_get_raw(j), yyjson_get_len(j));
+		if (t.find_first_of(".eE") == string::npos) return Value::BigInt(t);
+		return Value::Float(std::strtod(t.c_str(), nullptr));
 	}
-	static void utf8(string &o, unsigned cp) {
-		if (cp < 0x80) o += (char)cp;
-		else if (cp < 0x800) { o += (char)(0xC0 | (cp >> 6)); o += (char)(0x80 | (cp & 63)); }
-		else if (cp < 0x10000) { o += (char)(0xE0 | (cp >> 12)); o += (char)(0x80 | ((cp >> 6) & 63)); o += (char)(0x80 | (cp & 63)); }
-		else { o += (char)(0xF0 | (cp >> 18)); o += (char)(0x80 | ((cp >> 12) & 63)); o += (char)(0x80 | ((cp >> 6) & 63)); o += (char)(0x80 | (cp & 63)); }
-	}
-	unsigned hex4() {
-		if (i + 4 > s.size()) bad("short \\u escape");
-		unsigned v = 0;
-		for (int k = 0; k < 4; k++) {
-			char ch = s[i++];
-			int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
-			if (d < 0) bad("bad \\u escape");
-			v = v * 16 + (unsigned)d;
-		}
+	case YYJSON_TYPE_STR: {
+		Value v = Value::String("");
+		static_cast<StringObject *>(v.ref.get())->value.assign(yyjson_get_str(j), yyjson_get_len(j));
 		return v;
 	}
-	string str() {
-		i++; // the opening quote
-		string o;
-		while (true) {
-			if (i >= s.size()) bad("unterminated string");
-			char ch = s[i++];
-			if (ch == '"') return o;
-			if ((unsigned char)ch < 0x20) bad("control character in string");
-			if (ch != '\\') { o += ch; continue; }
-			if (i >= s.size()) bad("unterminated string");
-			char e = s[i++];
-			switch (e) {
-			case '"': o += '"'; break;
-			case '\\': o += '\\'; break;
-			case '/': o += '/'; break;
-			case 'b': o += '\b'; break;
-			case 'f': o += '\f'; break;
-			case 'n': o += '\n'; break;
-			case 'r': o += '\r'; break;
-			case 't': o += '\t'; break;
-			case 'u': {
-				unsigned cp = hex4();
-				if (cp >= 0xD800 && cp < 0xDC00 && i + 1 < s.size() && s[i] == '\\' && s[i + 1] == 'u') {
-					i += 2;
-					unsigned lo = hex4();
-					cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
-				}
-				utf8(o, cp);
-				break;
-			}
-			default: bad("bad escape");
-			}
-		}
+	case YYJSON_TYPE_ARR: {
+		if (depth >= maxDepth) throw ValueError("Json.parse: nesting deeper than 512", l, c);
+		Value v = Value::List();
+		auto &el = static_cast<ListObject *>(v.ref.get())->elements;
+		el.reserve(yyjson_arr_size(j));
+		yyjson_arr_iter it = yyjson_arr_iter_with(j);
+		while (yyjson_val *e = yyjson_arr_iter_next(&it)) el.push_back(jsonValue(e, depth + 1, l, c));
+		return v;
 	}
-	Value value(int depth) {
-		if (depth > 512) bad("nesting deeper than 512");
-		ws();
-		if (i >= s.size()) bad("unexpected end");
-		char ch = s[i];
-		if (ch == '{') {
-			i++;
-			ValueMap m;
-			ws();
-			if (i < s.size() && s[i] == '}') { i++; return Value::Dict(m); }
-			while (true) {
-				ws();
-				if (i >= s.size() || s[i] != '"') bad("expected a string key");
-				string k = str();
-				ws();
-				if (i >= s.size() || s[i] != ':') bad("expected ':'");
-				i++;
-				m[Value::String(k)] = value(depth + 1);
-				ws();
-				if (i < s.size() && s[i] == ',') { i++; continue; }
-				if (i < s.size() && s[i] == '}') { i++; return Value::Dict(m); }
-				bad("expected ',' or '}'");
-			}
-		}
-		if (ch == '[') {
-			i++;
-			vector<Value> v;
-			ws();
-			if (i < s.size() && s[i] == ']') { i++; return Value::List(v); }
-			while (true) {
-				v.push_back(value(depth + 1));
-				ws();
-				if (i < s.size() && s[i] == ',') { i++; continue; }
-				if (i < s.size() && s[i] == ']') { i++; return Value::List(v); }
-				bad("expected ',' or ']'");
-			}
-		}
-		if (ch == '"') return Value::String(str());
-		if (s.compare(i, 4, "true") == 0) { i += 4; return Value::Bool(true); }
-		if (s.compare(i, 5, "false") == 0) { i += 5; return Value::Bool(false); }
-		if (s.compare(i, 4, "null") == 0) { i += 4; return Value::None(); }
-		size_t st = i;
-		bool flt = false;
-		if (i < s.size() && s[i] == '-') i++;
-		while (i < s.size() && (isdigit((unsigned char)s[i]) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {
-			if (!isdigit((unsigned char)s[i])) flt = true;
-			i++;
-		}
-		if (i == st || (i == st + 1 && s[st] == '-')) bad("unexpected character");
-		string t = s.substr(st, i - st);
-		errno = 0;
-		char *end = nullptr;
-		if (!flt) {
-			long long n = std::strtoll(t.c_str(), &end, 10);
-			if (errno == 0 && *end == 0) return Value::Int(n);
-		}
-		errno = 0;
-		double d = std::strtod(t.c_str(), &end);
-		if (*end != 0) { i = st; bad("bad number"); }
-		return Value::Float(d);
+	case YYJSON_TYPE_OBJ: {
+		if (depth >= maxDepth) throw ValueError("Json.parse: nesting deeper than 512", l, c);
+		Value v = Value::Dict({});
+		auto &items = static_cast<DictObject *>(v.ref.get())->items;
+		items.reserve(yyjson_obj_size(j));
+		yyjson_obj_iter it = yyjson_obj_iter_with(j);
+		while (yyjson_val *k = yyjson_obj_iter_next(&it)) items[jsonValue(k, depth + 1, l, c)] = jsonValue(yyjson_obj_iter_get_val(k), depth + 1, l, c); // a key given twice: the last value
+		return v;
 	}
-};
+	default: return Value::None();
+	}
+}
+Value jsonParse(const string &text, int l, int c) {
+	yyjson_read_err err;
+	std::unique_ptr<yyjson_doc, void (*)(yyjson_doc *)> doc(
+		yyjson_read_opts(const_cast<char *>(text.data()), text.size(), YYJSON_READ_BIGNUM_AS_RAW, nullptr, &err), yyjson_doc_free);
+	if (!doc) badText(text.empty() || err.code == YYJSON_READ_ERROR_EMPTY_CONTENT ? "the text is empty" : err.msg, err.pos, l, c);
+	int before = g_hot.gcAllocCount;
+	Value v = jsonValue(yyjson_doc_get_root(doc.get()), 0, l, c);
+	// the new values hold no cycle: at full weight every big parse would start a collection that marks all of them for nothing.
+	// Not zero: a program may tie them into cycles later.
+	g_hot.gcAllocCount = before + (g_hot.gcAllocCount - before) / 4;
+	return v;
+}
 void jsonWrite(const Value &v, string &o, int indent, int depth, int l, int c) {
 	auto nl = [&](int d) {
 		if (indent > 0) {
@@ -147,25 +82,37 @@ void jsonWrite(const Value &v, string &o, int indent, int depth, int l, int c) {
 	switch (v.type) {
 	case ValueType::NONE: o += "null"; return;
 	case ValueType::BOOL: o += v.asBool() ? "true" : "false"; return;
-	case ValueType::INT: o += std::to_string(v.iVal); return;
+	case ValueType::INT: {
+		char b[24];
+		o.append(b, std::to_chars(b, b + sizeof b, v.iVal).ptr);
+		return;
+	}
+	case ValueType::BIGINT: o += valueToString(v); return;
 	case ValueType::FLOAT:
 		if (!std::isfinite(v.asFloat())) throw ValueError("Json.stringify: nan and inf have no JSON form", l, c);
 		o += formatNumber(v.asFloat());
 		return;
 	case ValueType::STRING: {
+		const string &t = static_cast<StringObject *>(v.ref.get())->value;
 		o += '"';
-		for (unsigned char ch : v.asString()) {
+		size_t from = 0; // the text between two escapes is copied as one piece
+		for (size_t k = 0; k < t.size(); k++) {
+			unsigned char ch = (unsigned char)t[k];
+			if (ch >= 0x20 && ch != '"' && ch != '\\') continue;
+			o.append(t, from, k - from);
+			from = k + 1;
 			if (ch == '"') o += "\\\"";
 			else if (ch == '\\') o += "\\\\";
 			else if (ch == '\n') o += "\\n";
 			else if (ch == '\r') o += "\\r";
 			else if (ch == '\t') o += "\\t";
-			else if (ch < 0x20) {
+			else {
 				char b[8];
 				snprintf(b, sizeof b, "\\u%04x", ch);
 				o += b;
-			} else o += (char)ch;
+			}
 		}
+		o.append(t, from, string::npos);
 		o += '"';
 		return;
 	}
@@ -224,12 +171,7 @@ void Interpreter::registerJsonModule() {
 				}
 		};
 		define("parse", [](const vector<Value> &a, int l, int c) {
-			string text = a[0].asString();
-			JsonReader r{text, 0, l, c};
-			Value v = r.value(0);
-			r.ws();
-			if (r.i != text.size()) r.bad("extra text after the value");
-			return v;
+			return jsonParse(static_cast<StringObject *>(a[0].ref.get())->value, l, c);
 		}, "text:s");
 		define("stringify", [](const vector<Value> &a, int l, int c) {
 			string o;

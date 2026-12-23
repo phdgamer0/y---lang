@@ -3376,3 +3376,18 @@ Book places: ch17 (what crosses a task boundary: bytes, unions, Path; memory of 
 - **Checking a file with an endless loop took 9 seconds.** The compiler runs simple loops at compile time with a limit of 50 million turns; `while true do: { for i
   in [1, 2] do: { break } }` used all of them, on every `ymm file` and `ymm -c`. A literal `while true` / `do ... while true` without a `break` of its own is no
   longer tried. It was also the reason why `bugfix3_front_lints` timed out on a loaded machine. Test: tests/fx19_endless_loop_check.
+
+## Faster JSON (D212)
+Owner, 2026-12-23: change the built-in Json and y-lib-json to a much faster library.
+- **Reader: yyjson 0.13.0** (MIT, one C file, in src/third_party/yyjson, built into the core library and not exported). Measured on 5.5 MB of user records: yyjson
+  8.3 ms, simdjson 6.2 ms, making the y-- values about ten times that. The difference does not show in a program, and simdjson is 9 MB of C++ source.
+- `Json.parse` fills lists and dicts in place (before: every container was built and then copied) and its values count a quarter towards the next cycle collection:
+  a parsed value has no cycle, and every big parse started a collection that marked all of it for nothing. 20 parses of the 5.5 MB file: 12.0 G cycles before, 8.6 G now;
+  numbers (6.7 MB): 183 ms before, 70 ms now. `Json.stringify` copies the text between two escapes in one piece: 61 ms before, 34 ms now (both on a loaded machine).
+- What is left is creating and freeing the values (every heap object carries a name string and a shared_ptr): for the speed round.
+- **Changed results.** Integers beyond `int` are `bigint` now, both ways (before: a `float` with lost digits; `stringify` refused a bigint). `01`, `.5`, `1.`, `+1`, a lone
+  surrogate escape and bytes that are not UTF-8 are errors as the JSON standard says (before: accepted). The error texts are yyjson's, with the position as before.
+- y-lib-json 0.1.3 (branch fast-json): parse without a filter, is_valid, read_file, stringify and write_file use yyjson and a direct writer; filters, pointers, patches and
+  binary forms keep nlohmann/json. Compared with 0.1.2 on 3000 random values in five output forms and 33 odd inputs: the same, except that `1e999` is a ParseError (was KeyError).
+- Tests: tests/json_module.
+- Decided, owner to review: the changed results above; key order stays alphabetical in y-lib-json and as written in the built-in Json.

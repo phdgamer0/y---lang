@@ -15,8 +15,8 @@
 }
 [1,"two",3.0] "q\"uote" {"k":[1,2]}
 [] {:} -12 1000.0 😀
-Json.parse: expected ',' or ']' at position 5
-Json.parse: expected ':' at position 5
-Json.parse: extra text after the value at position 4
+Json.parse: unexpected end of data at position 5
+Json.parse: unexpected character, expected ':' after key at position 5
+Json.parse: unexpected content after document at position 4
 Program finished successfully in X seconds with code 0
 rc=0

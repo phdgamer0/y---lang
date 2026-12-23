@@ -1,0 +1,45 @@
+[0, 0, 1.0, 100.0, -0.0025, 9223372036854775807, -9223372036854775808]
+[9223372036854775808, 18446744073709551615, 18446744073709551616, -9223372036854775809, 123456789012345678901234567890] integer integer
+[9223372036854775808,18446744073709551615,18446744073709551616,-9223372036854775809,123456789012345678901234567890]
+{"a" : 3, "b" : 2} [] {:} None 
+tab	 quote" slash/ back\ eé 😀
+"tab\t quote\" back\\ line\n" "" "plain"
+{
+  "x": [],
+  "y": {},
+  "z": [
+    1,
+    {
+      "k": null
+    }
+  ]
+}
+[1.0,0.1,1e+100,-0.0,1.5e-07]
+Json.parse: the text is empty at position 0
+Json.parse: the text is empty at position 0
+Json.parse: unexpected end of data at position 5
+Json.parse: unexpected character, expected ':' after key at position 5
+Json.parse: unexpected content after document at position 4
+Json.parse: unexpected character, expected a string key at position 1
+Json.parse: trailing comma is not allowed at position 2
+Json.parse: trailing comma is not allowed at position 7
+Json.parse: number with leading zero is not allowed at position 0
+Json.parse: no digit after sign at position 0
+Json.parse: unexpected end of data at position 2
+Json.parse: no digit after sign at position 0
+Json.parse: unexpected end of data at position 3
+Json.parse: unexpected end of data at position 5
+Json.parse: invalid escaped sequence in string at position 1
+Json.parse: no low surrogate in string at position 1
+Json.parse: unexpected control character in string at position 2
+Json.parse: unexpected character, expected a JSON value at position 0
+Json.parse: unexpected character, expected ',' or ']' at position 3
+Json.parse: unexpected character, expected a JSON value at position 0
+Json.parse: unexpected character, expected a JSON value at position 0
+1024
+Json.parse: nesting deeper than 512
+Json.parse: unexpected end of data at position 200000
+Json.stringify: a value of another type has no JSON form
+Json.stringify: dict keys must be strings
+Program finished successfully in X seconds with code 0
+rc=0
