@@ -440,7 +440,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
-		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
+		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
 		else o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
@@ -1195,7 +1195,7 @@ void Emitter::topStmt(Stmt *s) {
 			auto *im = static_cast<ImportStmt *>(s);
 			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi", "Process", "Json", "Hash", "Encoding", "Csv", "Itertools", "Collections"};
 			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
-			if (!ok.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
+			if (!libImport(im) && !ok.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::LET: {

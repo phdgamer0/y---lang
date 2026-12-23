@@ -1,0 +1,39 @@
+#mode=strict
+~ N9: an in-place method returns its receiver itself in the VM: one expression that changes a variable twice shows the last value in every use
+define function two(const a: str, const b: str) -> str: { return a + "|" + b }
+define function id(const a: str) -> str: { return a }
+define function twol(const a: list[int], const b: list[int]) -> str: { return string(a) + "|" + string(b) }
+define function strs(s: str) -> None: {
+   println(s.upper(), s.lower())
+   println(s, s.upper())
+}
+define function main() -> None: {
+   let s: str = "aB"
+   println(s.upper(), s.lower())
+   println(two(s.upper(), s.lower()))
+   println(s.upper() + s.lower())
+   println(f"{s.upper()} {s.lower()}")
+   println(f"{s.upper()}{s.lower()}{s.upper()}")
+   println(f"{s.upper():>5} {s.lower():>5}")
+   println(s.upper() + "x" + s.lower())
+   println(id(s.upper()), id(s.lower()))
+   println(s.upper().lower().upper(), s)
+   println(s.upper() === s.lower(), s.upper() !== s.lower())
+   println(length(s.upper()) + length(s.lower()), s.upper())
+   println(string(s.upper()), string(s.lower()))
+   println(s, s.upper())
+   println(s.upper(false), s.lower())
+   let q: str = s.upper()
+   s.lower()
+   println(q, s)
+   let z: str = s.upper() + s.lower()
+   println(z)
+   strs("xY")
+   let y: list[int] = [2, 3, 1]
+   println(y.sort(), y.reverse())
+   println(twol(y.sort(), y.reverse()))
+   let y2: list[int] = [2, 3, 1]
+   println(y2.sort(), y2)
+   let u: list[int] = [5, 4, 4]
+   println(u.unique(), u.reverse(), u.sort())
+}

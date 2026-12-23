@@ -870,7 +870,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 				if (k == K::G && !xfCap) w.second = CopyMode::DEEP; // the task owns a deep copy
 				if (k == K::LI || k == K::LF || k == K::LB || k == K::LX) w.second = CopyMode::DEEP; // several workers: a shared list would share its non-atomic count; a `@const` list is a copy per task (unobservable: it is const)
 			}
-			if (k == K::X || k == K::N || k == K::NL || (k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC)
+			if (k == K::X || k == K::N || k == K::NL || (!(taskBody && xfCap) && ((k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC))) // N10: a task body copies a VM value with ys::xfer_v
 				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
 			if (vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
 				unsup("capture of '" + w.first + "' (a reference, a cell shared with a list, a big int or a list with element references is not captured natively)", l->line, l->col);
@@ -1122,6 +1122,10 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 	const std::string where = std::to_string(line) + ", " + std::to_string(col);
 	const std::string key = owner + "." + name;
 	static const bool boxedOnly = getenv("YMM_STRICT_BOXED_LIB") != nullptr; // benchmarks: the S20 path, every library call through ys::call_mod
+	if (owner == "Math" && (name == "Floor" || name == "Ceil" || name == "Trunc") && ems.size() == 1 && !boxedOnly && refDecls.empty() && !getenv("YMM_NO_BI")) { // N9: the VM's own rounding (an int, a BigInt beyond 64 bits), no bridge
+		if (ems[0].k == K::I) return ems[0]; // an int is its own floor
+		if (ems[0].k == K::F) return Em{"ys::bi_floor(" + ems[0].c + ", " + std::string(name == "Floor" ? "0" : name == "Ceil" ? "1" : "2") + ", " + quote(name) + ", " + where + ")", K::I, true};
+	}
 	for (const TypedLib &t : typedLibs) {
 		if (boxedOnly || !refDecls.empty()) break;
 		if (key != t.key || strlen(t.args) != ems.size()) continue;
@@ -1476,16 +1480,29 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 			if (n == "float") {
 				if (v.k == K::I || v.k == K::F || v.k == K::B) return Em{asDouble(v), K::F};
+				if (v.k == K::S && !getenv("YMM_NO_BI")) return Em{"ys::bi_float_str(" + v.c + ", " + where + ")", K::F}; // N9: the VM's rules, no bridge
 				if (v.k == K::S) return Em{"ys::as_f(ys::call_func(\"float\", {ys::V::of(" + v.c + ")}, " + where + "))", K::F};
 				unsup("float() of this type", c->line, c->col);
 			}
 			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ")", K::I, true} : v;
 			if (v.k == K::B) return Em{"(long long)(" + v.c + ")", K::I};
 			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
+			if (v.k == K::S && !getenv("YMM_NO_BI")) return Em{"ys::bi_int_str(" + v.c + ", " + where + ")", K::I, true}; // N9
 			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};
 			if (v.k == K::LI || v.k == K::LF || v.k == K::LB || v.k == K::G || v.k == K::N || v.k == K::NL || v.k == K::T || v.k == K::D || v.k == K::TL) // 8H: the VM's own TypeError ("Cannot cast ... to int")
 				return Em{"ys::as_I(ys::call_func(\"int\", {" + vOf(v, c->line, c->col) + "}, " + where + "))", K::I, true};
 			unsup("int() of this type", c->line, c->col);
+		}
+		if (n == "round" && !c->callee && c->res && c->res->kind == Resolved::Builtin && (c->args.size() == 1 || c->args.size() == 2) && c->args[0]->sty && !getenv("YMM_NO_BI")) { // N9: the VM's roundHalfAway, no bridge
+			bool lit = c->args.size() == 2 && c->args[1]->type == ExprType::NUMBER && !static_cast<NumberExpr *>(c->args[1])->isFloat && static_cast<NumberExpr *>(c->args[1])->val >= 0 && static_cast<NumberExpr *>(c->args[1])->val < 1000 && !static_cast<NumberExpr *>(c->args[1])->fw;
+			if (c->args[0]->sty->k == TK::Float && (c->args.size() == 1 || lit)) {
+				Em v = ex(c->args[0]);
+				if (v.k == K::F) {
+					
+					if (c->args.size() == 1) return Em{"ys::bi_round_i(" + v.c + ", " + where + ")", K::I, true};
+					return Em{"ys::bi_round_f(" + v.c + ", " + std::to_string((long long)static_cast<NumberExpr *>(c->args[1])->val) + ", " + where + ")", K::F};
+				}
+			}
 		}
 		if ((n == "list" || n == "set" || n == "tuple" || n == "dict") && c->args.size() == 1 && !c->callee && c->sty && c->args[0]->sty && kindOf(c->args[0]->sty) == K::O && c->args[0]->sty->k == TK::Class) { // LT8B: the class's own __to_list__ / __to_set__ / __to_tuple__ / __to_dict__: its result is the value (declared as the type the checker gives the call)
 			FnInfo *th = dunderOn(c->args[0]->sty, "__to_" + n + "__");
@@ -1640,15 +1657,19 @@ Em Emitter::callExpr(CallExpr *c) {
 		if ((n == "sum" || n == "max" || n == "min") && c->args.size() == 1 && c->args[0]->type != ExprType::COMPREHENSION && c->args[0]->sty && c->args[0]->sty->k == TK::List && c->args[0]->sty->args.size() == 1 && !getenv("YMM_NO_METHODS")) { // N8: one list of int / float / str: plain C++
 			TypeP et = c->args[0]->sty->args[0];
 			K lk = kindOf(c->args[0]->sty);
-			bool okT = !bigT(et) && ((et->k == TK::Int && lk == K::LI) || (et->k == TK::Float && lk == K::LF && n != "sum") || (et->k == TK::Str && lk == K::G && n != "sum"));
+			bool okT = !bigT(et) && ((et->k == TK::Int && lk == K::LI) || (et->k == TK::Float && lk == K::LF) || (et->k == TK::Str && lk == K::G && n != "sum"));
 			if (okT) {
 				Em av = ex(c->args[0]);
 				if (av.k == lk) {
 					gUsesMeth = true;
-					if (n == "sum") return Em{"ys::sm::f_sum_i(" + av.c + ", " + where + ")", K::I, true};
+					if (n == "sum") return et->k == TK::Float ? Em{"ys::sm::l_sum_f(" + av.c + ")", K::F} : Em{"ys::sm::f_sum_i(" + av.c + ", " + where + ")", K::I, true};
 					return Em{"ys::sm::f_extreme(" + av.c + ", " + (n == "max" ? "true" : "false") + ", " + quote(n) + ", " + where + ")", et->k == TK::Int ? K::I : et->k == TK::Float ? K::F : K::S};
 				}
 			}
+		}
+		if ((n == "sorted" || n == "reversed" || n == "enumerate" || n == "zip") && !c->callee && c->res && c->res->kind == Resolved::Builtin && c->sty && !getenv("YMM_NO_METHODS")) { // N9: lists of int / float / str as plain C++
+			Em r;
+			if (builtinListFn(c, r)) return r;
 		}
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) {
@@ -2289,6 +2310,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		const bool onceUse = m == printArg || forColls.count(m) > 0; // a temporary list read once (printed, looped over): nothing can see the shared element strings later
 		if (lvalue && mn == "reverse" && m->args.empty() && (disc || onceUse) && !bigT(et)) // 8L: the cells swap places in the receiver; the value (the receiver itself) is only printed or dropped
 			return disc ? Em{"(std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()), 0)", K::N} : Em{"\001 std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()); " + cppT(recv.ty ? recv.ty : m->sty) + "(" + recv.c + "); })", K::G, false, recv.ty ? recv.ty : m->sty};
+		if (lvalue && mn == "compact" && m->args.empty() && (disc || onceUse)) { // the None elements leave the receiver; the others stay the cells they are
+			gUsesMeth = true;
+			return disc ? Em{"(ys::list_compact(" + recv.c + "), 0)", K::N} : Em{"\001 ys::list_compact(" + recv.c + "); " + cppT(recv.ty ? recv.ty : m->sty) + "(" + recv.c + "); })", K::G, false, recv.ty ? recv.ty : m->sty};
+		}
 		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort" && (lvalue || onceUse)) && !(onceUse && !lvalue)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
 		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }
@@ -2330,4 +2355,53 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	return fromV(call, m->sty, m->line, m->col);
 }
 
+} // namespace ysemit
+
+namespace ysemit {
+// sorted / reversed / enumerate / zip of lists of int, float or str (list[str] holds cells: the VM's copy shares the strings, so does this one)
+bool Emitter::builtinListFn(CallExpr *c, Em &out) {
+	const std::string &n = c->name;
+	auto natList = [&](Expr *x) { TypeP t = x->sty; if (!t || t->k != TK::List || t->args.size() != 1 || bigT(t->args[0])) return false; K k = kindOf(t); return (k == K::LI && t->args[0]->k == TK::Int) || (k == K::LF && t->args[0]->k == TK::Float) || (k == K::G && t->args[0]->k == TK::Str); };
+	const std::string where = std::to_string(c->line) + ", " + std::to_string(c->col);
+	if (n == "sorted" || n == "reversed") {
+		if (c->args.size() != (size_t)(n == "sorted" ? 1 : 1) || !natList(c->args[0]) || kindOf(c->sty) != kindOf(c->args[0]->sty) || cppT(c->sty) != cppT(c->args[0]->sty)) return false;
+		Em a = ex(c->args[0]);
+		if (a.k != kindOf(c->args[0]->sty)) return false;
+		gUsesMeth = true;
+		if (a.k == K::G) out = Em{n == "sorted" ? "ys::list_sorted_str(" + a.c + ")" : "ys::list_reversed(" + a.c + ")", K::G, false, c->sty};
+		else out = Em{n == "sorted" ? "ys::sm::l_sorted(" + a.c + ", false)" : "ys::sm::l_reversed(" + a.c + ")", a.k, false, c->sty};
+		return true;
+	}
+	// the result is a list of tuples: its element type is the checker's
+	if (kindOf(c->sty) != K::G || c->sty->args.size() != 1 || c->sty->args[0]->k != TK::Tuple || kindOf(c->sty->args[0]) != K::T) return false;
+	const std::string R = cppT(c->sty), TT = cppT(c->sty->args[0]);
+	if (n == "enumerate") {
+		if (c->args.size() != 1 || !natList(c->args[0]) || c->sty->args[0]->args.size() != 2 || c->sty->args[0]->args[0]->k != TK::Int || c->sty->args[0]->args[1]->k != c->args[0]->sty->args[0]->k) return false;
+		Em a = ex(c->args[0]);
+		if (a.k != kindOf(c->args[0]->sty)) return false;
+		gUsesMeth = true;
+		out = Em{"ys::sm::l_enumerate<" + R + ", " + TT + ">(" + a.c + ")", K::G, false, c->sty};
+		return true;
+	}
+	if (n == "zip") {
+		if (c->args.size() < 2 || c->args.size() > 3 || c->sty->args[0]->args.size() != c->args.size()) return false;
+		std::vector<Em> as;
+		for (size_t i = 0; i < c->args.size(); i++) if (!natList(c->args[i]) || c->sty->args[0]->args[i]->k != c->args[i]->sty->args[0]->k) return false;
+		std::string decls, names;
+		bool impure = false;
+		for (auto *x : c->args) if (!simpleObj(x)) impure = true;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			Em a = ex(c->args[i]);
+			if (a.k != kindOf(c->args[i]->sty)) return false;
+			std::string t = tmp();
+			decls += "auto &&" + t + " = " + a.c + "; ";
+			names += (i ? ", " : "") + t;
+		}
+		gUsesMeth = true;
+		out = Em{"\001 " + decls + "ys::sm::l_zip<" + R + ", " + TT + ">(" + names + "); })", K::G, false, c->sty};
+		(void)impure;
+		return true;
+	}
+	return false;
+}
 } // namespace ysemit

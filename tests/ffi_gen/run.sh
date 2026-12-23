@@ -54,8 +54,9 @@ done
 
 # ---- the tool built natively (ymm -t) prints the same as the VM run
 if [ $update = 0 ] && [ "$(uname -s | cut -c1-5)" != MINGW ]; then
-	if ! (cd "$work" && $to "$ymm" -t "$gen" -o "$work/y-ffi-gen.bin" </dev/null >"$work/native.build" 2>&1); then
-		echo "FAIL native: ymm -t refused the tool"; head -8 "$work/native.build"; fail=$((fail + 1))
+	if ! (cd "$work" && ${to:+timeout 1200} "$ymm" -t "$gen" -o "$work/y-ffi-gen.bin" </dev/null >"$work/native.build" 2>&1); then
+		grep -q "^error" "$work/native.build" && why="refused the tool" || why="did not finish (time limit or killed)" # about 200 s of C++ compilation
+		echo "FAIL native: ymm -t $why"; grep -A6 "^error" "$work/native.build" | head -8; fail=$((fail + 1))
 	else
 		nbad=0
 		for h in "$here"/cases/*.h; do

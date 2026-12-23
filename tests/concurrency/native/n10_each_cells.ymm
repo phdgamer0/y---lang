@@ -1,0 +1,31 @@
+#mode=strict
+~ N10: Task.each / map / fold over lists of strings, objects, tuples and nested lists
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const pairs: list[tuple[int, str]] = [(1, "a"), (2, "b")]
+   let words: list[str] = ["pear", "fig", "banana"]
+   let const lens := Task.map(words, define lambda function<<>>(w: str) -> int: { return length(w) })
+   println(lens)
+   let const up := Task.map(words, define lambda function<<>>(w: str) -> str: { return w + "!" })
+   println(up)
+   println(Task.fold(words, 0, define lambda function<<>>(acc: int, w: str) -> int: { return acc + length(w) }, define lambda function<<>>(a: int, b: int) -> int: { return a + b }))
+   let log := Mutex[list[int]]([])
+   Task.each(words, define lambda function<<@log>>(w: str) -> None: {
+      let g := log.lock()
+      g.append(length(w))
+   })
+   println(log.lock())
+   let const made := Task.map([1, 2], define lambda function<<>>(i: int) -> P: { return P(i + 5) })
+   println(made[0].n, made[1].n)
+   println(Task.fold(pairs, "", define lambda function<<>>(acc: str, t: tuple[int, str]) -> str: { return acc + t[1] + string(t[0]) }, define lambda function<<>>(a: str, b: str) -> str: { return a + b }))
+   try: {
+      Task.each(words, define lambda function<<>>(w: str) -> None: { if w === "fig": { throw ValueError, "bad " + w } })
+   } catch ValueError as e do: { println(e.message) }
+   let none: list[str] = []
+   println(length(Task.map(none, define lambda function<<>>(w: str) -> str: { return w })))
+}

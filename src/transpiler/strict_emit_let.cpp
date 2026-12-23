@@ -740,7 +740,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			size_t at = 0;
 			bool as = false;
 			if (!global && cur && cur->f && !l->isConst && (k == K::I || k == K::F || k == K::B || k == K::S) && !bigT(l->sty) && l->sty && l->sty->k != TK::Union && findBlockOf(cur->f->body, l, blk, at) && assignFlow(*blk, at + 1, l->name, as)) {
-				finishLet(l->name, k, l->spec == nullptr, cppT(l->sty) + "{}", l->line, l->col, out, false, false, l->sty); // assigned on every path before it is read (N5)
+				finishLet(l->name, k, l->spec == nullptr, k == K::I ? "0LL" : cppT(l->sty) + "{}", l->line, l->col, out, false, false, l->sty); // assigned on every path before it is read (N5)
 				return;
 			}
 			unsup("declaration without a value", l->line, l->col);

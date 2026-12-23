@@ -126,11 +126,8 @@ inline TaskBase::~TaskBase() {
 		if (last != this) { v[scope_idx] = last; last->scope_idx = scope_idx; }
 	}
 }
-inline bool g_task_grave = false; // N7: set by a program with destructors: a task's result outlives its handle (the VM's task table keeps it to the end of the program)
-void grave_keep(std::shared_ptr<void> v);
 template <class R> struct TaskSt : TaskBase {
-	std::optional<R> val;
-	~TaskSt() { if constexpr (ys::XNeed<R>::value) if (g_task_grave && val) grave_keep(std::make_shared<R>(std::move(*val))); }
+	std::optional<R> val; // the result dies with the task's record, when the last handle goes (N10: nothing keeps it; the VM frees a finished task's record the same way)
 };
 // a handle of any task (a bare `Task`); Task<R> is the same handle that also knows its result type
 class TaskH {
@@ -229,7 +226,7 @@ inline Unit TaskH::join(int line, int col) {
 }
 inline void TaskH::cancel_after(double seconds, int line, int col) {
 	if (!(seconds >= 0)) ys::raise("ValueError", "cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)", line, col);
-	set_deadline_secs(s_->id, seconds);
+	if (!s_->h.done()) set_deadline_secs(s_->id, seconds); // a finished task never reads it (N10)
 	s_->h.cancel_after((int64_t)(seconds * 1e9));
 }
 template <class R> R Task<R>::join(int line, int col) {
@@ -433,6 +430,8 @@ struct SelCase {
 	bool is_send;
 	std::function<void()> fire; // runs when the case is chosen (the channel is ready)
 	std::shared_ptr<void> slot; // recv: the received value (std::optional<T>), send: the value to send (T)
+	std::function<void()> prep; // send of a kind that is copied on the way (N10): makes the copy, run with NO channel lock held (its `__copy__` hook may use any channel); empty: nothing to copy
+	bool prepped = false;
 };
 class Select {
 	std::vector<SelCase> cases_;
@@ -450,7 +449,10 @@ public:
 	template <class T> void send(const Channel<T> &c, T v) { // evaluated once; copied into the channel only when the case is chosen
 		auto slot = std::make_shared<T>(std::move(v));
 		Channel<T> ch = c;
-		cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(ys::xfer(*slot)); }, slot}); // N7: an object is copied now, when the case is chosen
+		if constexpr (ys::XNeed<T>::value) { // N7 / N10: the copy is made when the case is chosen, after the locks were given back (Select::wait), and the send moves it in
+			auto cp = std::make_shared<std::optional<T>>();
+			cases_.push_back({c.st(), true, [ch, cp]() mutable { ch.send_locked(std::move(**cp)); cp->reset(); }, slot, [slot, cp]() { *cp = ys::xfer(*slot); }});
+		} else cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(std::move(*slot)); }, slot});
 	}
 	template <class T> T value(size_t i) { return **static_cast<std::optional<T> *>(cases_[i].slot.get()); }
 	int wait(int line, int col); // the index of the case to run, or cases.size() for else / after
@@ -656,6 +658,32 @@ template <class A, class V, class F, class G> A task_fold(const std::vector<V> &
 	task_join_chunks(hs);
 	A acc = std::move(*parts[0]);
 	for (size_t c = 1; c < chunks; c++) acc = combine(acc, *parts[c]);
+	return acc;
+}
+
+
+// N10: Task.each / map / fold over a list of strings, objects, tuples or nested lists (the VM's plain loop, `eachItems`): the list is copied once as a transfer (a hooked object runs `__copy__` once; nothing
+// is copied when no element needs it), each element goes to the function read-only, every result leaves as a transfer. Not split over workers (the elements are cells / handles that share counts).
+template <class X> inline const X &task_elem(const X &x) { return x; }
+template <class X> inline const X &task_elem(const ys::Cp<X> &x) { return *x; }
+template <class T, class R> inline void task_put(std::vector<ys::Cp<T>> &v, R &&r) { v.push_back(ys::mkcell<T>(ys::xfer(std::forward<R>(r)))); }
+template <class S, class R> inline void task_put(std::vector<S> &v, R &&r) { v.push_back(ys::xfer(std::forward<R>(r))); }
+template <class C> inline C task_items(const C &items) { if constexpr (ys::XNeed<C>::value) return ys::xfer(items); else return items; }
+template <class C, class F> void task_each_g(const C &items0, F f) {
+	const C items = task_items(items0);
+	for (const auto &x : items) { tick(); f(task_elem(x)); }
+}
+template <class RT, class C, class F> RT task_map_g(const C &items0, F f) {
+	const C items = task_items(items0);
+	RT out;
+	out.reserve(items.size());
+	for (const auto &x : items) { tick(); task_put(static_cast<std::vector<typename RT::value_type> &>(out), f(task_elem(x))); }
+	return out;
+}
+template <class A, class C, class F, class G> A task_fold_g(const C &items0, A init, F f, G, bool = false) {
+	const C items = task_items(items0);
+	A acc = std::move(init);
+	for (const auto &x : items) { tick(); acc = f(acc, task_elem(x)); }
 	return acc;
 }
 

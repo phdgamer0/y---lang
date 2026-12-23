@@ -1,0 +1,30 @@
+#mode=strict
+~ N10: a select send case copies with no channel locked (a hook that waits lets other tasks use the channels), once, only for the chosen case
+define class H: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __copy__() -> H: {
+         println("copy H", self.n)
+         sleep(0.02)
+         return H(self.n + 100)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let out := Channel[H](2)
+   let full := Channel[H](1)
+   let h := H(1)
+   let h2 := H(2)
+   full.send(h2)
+   let feeder := spawn<<out>>: { sleep(0.005) out.send(H(7)) println("fed") }
+   select: {
+      when full.send(h): { println("sent to full") }
+      when out.send(h): { println("sent to out") }
+   }
+   println("out", out.len())
+   feeder.join()
+   let const a := out.recv()
+   let const b := out.recv()
+   println(a.n, b.n)
+}

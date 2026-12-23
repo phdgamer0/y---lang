@@ -1,0 +1,45 @@
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> n10_each_objs.Y:10:29
+   |
+10 |    let const ns := Task.map(objs, define lambda function<<>>(p: P) -> int: { return p.n * 10 })
+   |                             ^^^^ list[P]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> n10_each_objs.Y:13:21
+   |
+13 |    println(Task.map(nested, define lambda function<<>>(r: list[int]) -> int: { return length(r) }))
+   |                     ^^^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> n10_each_objs.Y:14:21
+   |
+14 |    println(Task.map(nested, define lambda function<<>>(r: list[int]) -> list[int]: { return r + [0] }))
+   |                     ^^^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.fold: the tasks get their own copy of every element
+  --> n10_each_objs.Y:15:22
+   |
+15 |    println(Task.fold(objs, 0, define lambda function<<>>(acc: int, p: P) -> int: { return acc + p.n }, define lambda fun...
+   |                      ^^^^ list[P]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.each: the tasks get their own copy of every element
+  --> n10_each_objs.Y:16:14
+   |
+16 |    Task.each(objs, define lambda function<<>>(p: P) -> None: { println("each", p.n) })
+   |              ^^^^ list[P]
+   = help: declare it `let const` to share it without a copy
+
+warning: n10_each_objs.Y (5 warnings)
+[10, 20, 30]
+[2, 1, 0]
+[[1, 2, 0], [3, 0], [0]]
+6
+each 1
+each 2
+each 3
+Program finished successfully in X seconds with code 0
+rc=0

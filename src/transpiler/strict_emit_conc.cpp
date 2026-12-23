@@ -69,6 +69,7 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 			if (a.big) unsup("a " + n + " holding a big int", c->line, c->col);
 			std::string v = a.c;
 			if (kindOf(et) == K::F && a.k == K::I) v = "(double)(" + v + ")";
+			if (kindOf(et) == K::U || kindOf(et) == K::NM) { Sink sk; sk.name = n; sk.line = c->line; sk.col = c->col; v = convE(args.at(0), kindOf(et), sk, et); } // N10: a narrowed value becomes the union
 			if (xferNeeded(et)) v = "ys::xfer(" + v + ")"; // N7
 			out = Em{T + "(" + v + ")", K::HD, false, c->sty};
 		}
@@ -146,6 +147,16 @@ bool Emitter::xferTypeOk(TypeP t, int depth) {
 		return true;
 	}
 	case K::M: return true; // a matrix of numbers: ys::SA<ys::SA<..>>, a plain copy
+	case K::NM: return true; // int | float: ys::Num, a value (a big int box is cloned by the copy)
+	case K::RG: case K::VC: case K::TL: gXferVm = true; return true; // N10: the VM's own values (bytes, vectors, Path, library objects, ...): ys::xfer_v copies them with the VM's transfer rules, a FileStream raises the VM's TransferError at run time
+	case K::U: { // a union of scalars, objects, tuples and flat lists: a std::variant, copied member by member
+		for (TypeP a : t->args) {
+			if (a->k == TK::Class) { std::set<std::string> cs; typeClasses(a, cs); if (cs.empty()) return false; for (auto &n : cs) if (!xferClassOk(n)) return false; }
+			else if (a->k == TK::BigInt) continue;
+			else if (!(a->k == TK::None || a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::Tuple || a->k == TK::List)) return false;
+		}
+		return true;
+	}
 	case K::P: return optInner(t) != nullptr && !bigT(optInner(t));
 	case K::SE: return !t->args.empty() && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) && !bigT(t->args[0]);
 	case K::G: case K::TO: case K::T: case K::D:
@@ -159,13 +170,13 @@ bool Emitter::xferTypeOk(TypeP t, int depth) {
 bool Emitter::xferNew(TypeP t) {
 	if (!t) return false;
 	switch (kindOf(t)) {
-	case K::O: case K::LO: case K::G: case K::TO: case K::D: case K::P: case K::T: case K::SE: case K::M: return xferTypeOk(t);
+	case K::O: case K::LO: case K::G: case K::TO: case K::D: case K::P: case K::T: case K::SE: case K::M: case K::NM: case K::U: case K::RG: case K::VC: case K::TL: return xferTypeOk(t);
 	default: return false;
 	}
 }
 bool Emitter::xferNeeded(TypeP t) {
 	switch (kindOf(t)) {
-	case K::O: case K::LO: case K::G: case K::TO: case K::D: return true;
+	case K::O: case K::LO: case K::G: case K::TO: case K::D: case K::U: case K::RG: case K::VC: case K::TL: return true;
 	default: return false;
 	}
 }
@@ -187,12 +198,13 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 		sk.line = line;
 		sk.col = col;
 		K ak = kindOf(a0->sty);
+		if (a0->sty && bigT(a0->sty)) unsup("spawn with a bigint argument (a bigint is a box in the VM's heap; native tasks do not move one between workers yet: pass it as a string)", line, col);
 		Em e;
 		const bool xfk = a0->sty && xferNew(a0->sty); // N7: the argument is copied in the spawner with the VM's transfer rules
 		if (xfk) { e = ex(a0); e.c = xferCode(e.c, a0->sty, false); }
 		else if (ak == K::G) { auto *dx = new OwnershipExpr(CopyMode::DEEP, a0); dx->sty = a0->sty; dx->line = a0->line; dx->col = a0->col; e = ex(dx); } // a list of lists / strings: the task gets a deep copy
 		else e = concHeldKind(ak) ? Em{convE(a0, ak, sk, a0->sty), ak, false, a0->sty} : ex(a0);
-		if (e.big || !(concCopiedKind(e.k) || xfk)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take int, float, bool, str, flat lists of them and handles)", line, col);
+		if (e.big || !(concCopiedKind(e.k) || xfk)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take scalars, strings, lists, dicts, sets, tuples, objects, unions of those, bytes, vectors, VM values and handles; not closures, bigints or FileStreams)", line, col);
 		ev.push_back(e);
 		srcs.push_back(a0);
 	}
@@ -267,10 +279,13 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	if (a.size() != (mn == "fold" ? 4u : 2u)) unsup("Task." + mn + " with these arguments", m->line, m->col);
 	TypeP it = a[0]->sty;
 	K ik = it ? kindOf(it) : K::X;
-	if (!it || it->k != TK::List || !(ik == K::LI || ik == K::LF || ik == K::LB)) unsup("Task." + mn + " over a collection that is not a list of int, float or bool (native tasks hold flat lists of those)", m->line, m->col);
+	const bool flatIt = it && it->k == TK::List && (ik == K::LI || ik == K::LF || ik == K::LB);
+	// N10: a list of strings, objects, tuples or lists: the plain loop over a copy (task_each_g / task_map_g / task_fold_g)
+	const bool cellIt = it && it->k == TK::List && !flatIt && (ik == K::G || ik == K::LO) && xferTypeOk(it);
+	if (!flatIt && !cellIt) unsup("Task." + mn + " over a collection that is not a list of int, float, bool, str, objects, tuples or lists (native tasks hold those)", m->line, m->col);
 	Em items = ex(a[0]);
 	if (items.big) unsup("Task." + mn + " over big ints", m->line, m->col);
-	std::string V = elemCpp(ik);
+	std::string V = flatIt ? elemCpp(ik) : std::string();
 	std::vector<std::string> fs;
 	// every function given is a lambda whose captures (if any) are scalars (int, float, bool, str, fixed-width numbers) that it reads only: it keeps no state of its own, so the chunks of a
 	// parallel run may each hold a copy (or, for `@const x`, read the caller's variable: the caller waits in the call). A list, dict, object, cell or `@x` capture keeps the plain loop.
@@ -309,9 +324,14 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 			pure = pure && a[i]->type == ExprType::LAMBDA && scalarCaps(static_cast<LambdaExpr *>(a[i]));
 		}
 	const std::string pr = pure ? ", true" : "";
-	if (mn == "each") { out = Em{"ys::tk::task_each(" + items.c + ", " + fs[0] + pr + ")", K::N, false, m->sty}; return true; }
+	if (mn == "each") { out = Em{std::string(cellIt ? "ys::tk::task_each_g(" : "ys::tk::task_each(") + items.c + ", " + fs[0] + (cellIt ? "" : pr) + ")", K::N, false, m->sty}; return true; }
 	K rk = kindOf(m->sty);
 	if (mn == "map") {
+		if (cellIt || rk == K::G || rk == K::LO) {
+			if (!(rk == K::LI || rk == K::LF || rk == K::LB || rk == K::G || rk == K::LO) || !xferTypeOk(m->sty)) unsup("Task.map giving a list of this element type", m->line, m->col);
+			out = Em{"ys::tk::task_map_g<" + cppT(m->sty) + ">(" + items.c + ", " + fs[0] + ")", rk, false, m->sty};
+			return true;
+		}
 		if (!(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("Task.map giving a list of this element type (native tasks hold flat lists of int, float and bool)", m->line, m->col);
 		out = Em{std::string("ys::tk::task_map<") + elemCpp(rk) + ">(" + items.c + ", " + fs[0] + pr + ")", rk, false, m->sty};
 		return true;
@@ -321,7 +341,7 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	Em init = ex(a[1]);
 	std::string iv = init.c;
 	if (rk == K::F && init.k == K::I) iv = "(double)(" + iv + ")";
-	out = Em{"ys::tk::task_fold<" + cppT(m->sty) + ">(" + items.c + ", " + iv + ", " + fs[0] + ", " + fs[1] + pr + ")", rk, false, m->sty};
+	out = Em{std::string(cellIt ? "ys::tk::task_fold_g<" : "ys::tk::task_fold<") + cppT(m->sty) + ">(" + items.c + ", " + iv + ", " + fs[0] + ", " + fs[1] + pr + ")", rk, false, m->sty};
 	return true;
 }
 

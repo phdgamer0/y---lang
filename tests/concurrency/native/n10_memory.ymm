@@ -1,0 +1,62 @@
+#mode=strict
+import FileStream
+~ N10: a task's record, result, error and timers die with its last handle: memory stays flat over thousands of tasks (VM and native print the same lines)
+
+define class Err: inherits Error: {
+   #public:
+      define function __construct__(m: str) -> object: { super().__construct__(m) }
+   #protected:
+   #private:
+}
+define class Res: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n let self.pad: list[int] = [n, n, n, n] }
+      define function __destruct__() -> None: { }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n let self.pad: list[int] = [n, n, n, n] }
+   #protected:
+   #private:
+}
+define function mk(n: int) -> Res: { return Res(n) }
+define function mkp(n: int) -> Plain: { return Plain(n) }
+define function boom(n: int) -> int: { if n >= 0: { throw Err("x" + string(n)) } return n }
+define function pingpong(ch: Channel[int], n: int) -> int: { ch.send(n) return n }
+
+define function rss() -> int: {
+   let const f := FileStream.open("/proc/self/statm", FileStream.Direction.READ)
+   let const s: str = f.read()
+   f.close()
+   let parts: list[str] = []
+   let cur := ""
+   for const ch in s do: { if ch === " ": { parts.append(cur) cur = "" } else: { cur += ch } }
+   return int(parts[1]) * 4
+}
+
+define function run(const mode: str, const n: int) -> int: {
+   let acc := 0
+   let ch := Channel[int](4)
+   let r10 := 0
+   for const i in 0..n do: {
+      if mode === "joined": { let t := spawn mk(i) let const r := t.join() acc += r.n }
+      elif mode === "plain": { let t := spawn mkp(i) let const r := t.join() acc += r.n }
+      elif mode === "dropped": { let _t := spawn mk(i) }
+      elif mode === "detached": { spawn detached<<mk(i)>> if i % 500 === 499: { sleep(0.003) } else: { yield() } }
+      elif mode === "failed": { try: { let t := spawn boom(i) acc += t.join() } catch Err as _e do: { acc += 1 } }
+      elif mode === "chan": { let t := spawn pingpong(ch, i) acc += ch.recv() acc += t.join() }
+      elif mode === "deadline": { let t := spawn mk(i) t.cancel_after(5.0) let const r := t.join() acc += r.n }
+      if (i + 1) * 5 === n: { r10 = rss() }
+   }
+   sleep(0.02)
+   let const grow := rss() - r10
+   println(mode, "flat:", grow < 3000)
+   if grow >= 3000: { println("  grew by", grow, "KB") }
+   return acc
+}
+
+define function main() -> None: {
+   for const m in ["joined", "plain", "dropped", "detached", "failed", "chan", "deadline"] do: { println(run(m, 6000)) }
+}

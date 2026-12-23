@@ -22,7 +22,7 @@ State = how the method is emitted now. "native" = plain C++ (no `ys::mcall`, no 
 | methods | state |
 |---|---|
 | `first last sorted([rev]) reversed index count min max` | native (`reversed` / `sorted` of `list[str]` were already) |
-| `sum average` (`list[int]`, `list[float]`; int overflow goes to the VM's BigInt) | native (`sum` of an empty `list[float]` stays bridged: the VM returns the int 0, see below) |
+| `sum average` (`list[int]`, `list[float]`; int overflow goes to the VM's BigInt) | native (N9: the VM returns `0.0` for an empty typed `list[float]`) |
 | `insert remove pop(i) extend reverse unique sort([rev])` as a statement on a variable | native |
 | `map select reject find fold sort_by` with a lambda or function value | native: the callback is a direct C++ call; the walk is over a snapshot, as in the VM |
 | `enumerate zip pairs take drop transpose windows chunk flatten partition group_by count_by max_by min_by sorted_by binary_search diff cumsum compact dedup rotate swap fill shuffle sample scan flat_map reduce any all (functions) heaps`, in-place methods used as a value (`let b := xs.sort()`), `sort(rev, mod, cmp)` | bridge |
@@ -45,9 +45,10 @@ State = how the method is emitted now. "native" = plain C++ (no `ys::mcall`, no 
 |---|---|
 | `sum(xs)` of a `list[int]`; `max(xs)`, `min(xs)` of `list[int]`, `list[float]`, `list[str]` | native |
 | `length`, `string(x)` of scalars, `print`/`println` of scalars and lists, f-strings of scalars, arithmetic, `abs`, ranges | native before N8 |
-| `sorted(xs)`, `reversed(xs)`, `enumerate`, `zip`, `sum` of floats, `max(a, b)`, `min(a, b)`, `int(str)`, `float(str)`, `round`, `__format__` (`f"{x:.2f}"`), `Math.*` (`Sqrt`, `Floor` ... go through the library bridge) | bridge: not done in N8 |
+| `sorted`, `reversed`, `enumerate`, `zip` of `list[int]`, `list[float]`, `list[str]`; `sum` of floats; `int(str)`, `float(str)`, `round(float)`, `round(float, n)` (literal n), f-string format specs of int / float / str / bool, `Math.Floor/Ceil/Trunc` | native (N9) |
+| `max(a, b)`, `min(a, b)`, `round` of an int or a non-literal digit count, format specs of BigInt / other kinds, `sorted` and friends of lists of tuples, lists or objects, `Math.*` not in the typed table | bridge |
 
-Found on the way: the VM's `sum()` of an empty `list[float]` (method and function) is the int `0`, the checker says `float`, so `println(fs.sum())` prints `0` on the VM and the native backend printed `0.0` before and after N8 (the bridged path converted with `as_f`). Not changed: it needs an owner ruling (VM returns `0.0`, or the checker types it `int | float`).
+Found on the way: the VM's `sum()` of an empty `list[float]` (method and function) is the int `0`, the checker says `float`, so `println(fs.sum())` prints `0` on the VM and the native backend printed `0.0` before and after N8 (the bridged path converted with `as_f`). N9 (owner decision): the VM now returns `0.0` when the list carries a float element type (`ListObject::elemSpec`); an untyped empty list keeps `0`.
 
 ## Measured (non-LTO Release build; `tests/bench_native/n8_run.sh`; same machine state, one run each)
 
@@ -132,6 +133,7 @@ Old backend vs VM was measured for every refused row (`ymm -t` build vs `ymm`): 
 | nested dicts of depth 3, `list[dict]`, dict field of tuples | 4 | variable type ... | medium | open |
 | by nature (stdin `int(input())`, VM Warning on resize/reserve, VM re-inserts dict keys of a folded function call, `finally` returns the very object) | 9 | conversion to int, resize, function returning a dict, return in try/finally | none | stays refused, old backend equal to VM |
 | conc: `Task[<error>]`, `Channel[Task[any]]`, spawn of a function value, `.errors` of an aggregate error | 4 programs | see tests/concurrency/native.sh | medium | **done N4** (ch17 programs; no manifest row used them) |
+| conc (N10): bytes, `int \| float`, unions, vectors, Path / library objects as task values; `Task.each/map/fold` over cell lists; select send copy outside the locks; a task's result freed with its handle | no manifest row | tasks refused these kinds | medium | **done N10** (D207; closures and bigints as task values still refused, reasons in docs/concurrency.md) |
 | conc: objects with `__copy__` / `__destruct__` crossing tasks (`capture_const`, `copy_hook`, `select_send`) | 3 programs | objects are not task values or captures at all (concCopiedKind) | high | **done N7** (D201): objects, nested lists, dicts, sets, tuples, optionals cross by `ys::xfer`; the three programs are native with the VM's output |
 | single shapes: slice assignment, `__to_range__`, `__super__`, `.__var_count__`, static field in a multiple-inheritance family, unresolved method call, method call kind, call in a top-level initialiser, `int \| slice \| str` parameter, reference of this type | 12 | one row each | low to medium each | open |
 | **cell-backed list fields** (a method returns `self.items` into a list element / dict value / `?:` / and-or) | 0 rows (shape found in tests/book) | a field of an object (not a shared cell) returned by a method | medium | **done N1** for list fields (`ys::FCell`); dict fields refused (below) |
@@ -361,3 +363,7 @@ Cost: (Lead, after merging N2:) these values live behind the VM bridge, whose ca
 ## D208: no cycle collector natively, weak fields
 
 The strict native backend no longer has a cycle collector (`ys::CReg`, `gc_tick`, `gc_poll`, `gc_collect` are gone, one worker included); the old backend lost `__y_gc_poll` / `__y_gc_cycles` too. A circle of objects is freed when the program ends, where the survivors' destructors run (newest first, as before). The VM keeps its collector. What the native backend refused for the collector's sake is accepted now (a class in a cycle of objects with a destructor that is part of a hierarchy, has a derived class, or has a field typed as a dict, tuple or union): see `report.md` D208 for the programs that became native. Weak fields (`let weak self.parent: Node | None`) and the compile-time warning W0050 are described in `docs/weak-fields.md`. Non-strict files have no class table: a native build of one frees circles at exit and warns about nothing.
+
+## N9 (D206)
+
+Built-ins on plain C++ with the VM's own rules (`include/ylang/conv_parse.hpp`, `applyFormatSpec`, `roundHalfAway`). Still on the bridge: methods on lists of tuples, lists or objects (`last first take map select max_by sort_by sorted transpose zip`): not started in N9, their element sharing needs a per-method probe.

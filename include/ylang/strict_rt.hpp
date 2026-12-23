@@ -1073,6 +1073,16 @@ std::vector<B8> as_lb(const V &v);
 // the VM's methods and functions, by name
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col);
 V call_func(const char *name, std::initializer_list<V> args, int line, int col);
+// N9 (report D206): int(str), float(str), f-string format specs, round: the VM's own rules on plain values, no bridge lock (src/strict_rt.cpp)
+I bi_int_str(const std::string &s, int line, int col);
+double bi_float_str(const std::string &s, int line, int col);
+std::string bi_fmt_i(i64 n, const std::string &spec, int line, int col);
+std::string bi_fmt_f(double d, const std::string &spec, int line, int col);
+std::string bi_fmt_s(const std::string &s, const std::string &spec, int line, int col);
+std::string bi_fmt_b(bool b, const std::string &spec, int line, int col);
+I bi_round_i(double d, int line, int col);
+double bi_round_f(double d, i64 digits, int line, int col);
+I bi_floor(double d, int mode, const char *name, int line, int col);
 V get_field(V &recv, const char *name, int line, int col); // a field of a library object (the kit's `properties`)
 V reflect_ref(const V &v); // a const reference to a private copy of v: what the VM's __variable_pairs__ holds for a field
 V make_ref(V &target); // a reference value to `target`, for a library's @x out-parameter; read the result back from `target`
@@ -1350,6 +1360,11 @@ struct Vec {
 	Vec &operator=(Vec &&o) noexcept { if (this != &o) v = o.v; return *this; }
 };
 Vec vec_new(const std::vector<V> &elems);
+V xfer_v(const V &x); // N10: a VM value leaves its task: the VM's transferOut (a copy; TransferError for what cannot cross, e.g. a FileStream), src/strict_rt.cpp
+inline V deep(const V &x, DMemo &m) { return m.xf ? xfer_v(x) : x; }
+inline Bytes deep(const Bytes &x, DMemo &m) { return m.xf ? Bytes(xfer_v(x.v)) : x; }
+inline Vec deep(const Vec &x, DMemo &m) { return m.xf ? Vec(xfer_v(x.v)) : x; }
+
 long long vec_len(const Vec &v);
 V vec_at(const Vec &v, long long i, int line, int col);	// `v[i]`: the VM's checks and errors
 void vec_set(Vec &v, long long i, const V &x, int line, int col); // `v[i] = x`
@@ -2003,7 +2018,10 @@ template <class T> inline T xfer_frozen(const T &x, int line, int col) {
 	try { fwalk(x, w); } catch (Error &e) { raise("TransferError", e.message(), line, col); }
 	return xfer_cap(x);
 }
-template <class T> struct XNeed : std::false_type {}; // does a copy of T have to walk it (an object, a shared cell)?
+template <class T> struct XNeed : std::false_type {};
+template <> struct XNeed<V> : std::true_type {};     // N10: the VM's own values are copied by the VM's transfer rules
+template <> struct XNeed<Bytes> : std::true_type {};
+template <> struct XNeed<Vec> : std::true_type {}; // does a copy of T have to walk it (an object, a shared cell)?
 template <class T> struct XNeed<op<T>> : std::true_type {};
 template <class T> struct XNeed<Cp<T>> : std::true_type {};
 template <class S> struct XNeed<std::vector<S>> : XNeed<S> {};

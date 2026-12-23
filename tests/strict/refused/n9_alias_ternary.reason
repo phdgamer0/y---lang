@@ -1,0 +1,1 @@
+strict-native: no: an expression that changes `s` twice, the first result held through a `?:` / and / or / run-time flag / string element (the VM returns the receiver itself, so every use shows the last value)

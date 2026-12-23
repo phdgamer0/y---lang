@@ -1,0 +1,52 @@
+warning[W0044 never-changed]: 'q' is never changed
+  --> n9_alias_expr.Y:26:8
+   |
+26 |    let q: str = s.upper()
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+26 ~    let const q: str = s.upper()
+
+warning[W0022 inplace-result]: 'upper' also changes 's' itself
+  --> n9_alias_expr.Y:26:17
+   |
+26 |    let q: str = s.upper()
+   |                 ^
+   = help: methods work in place and return the receiver, so 'q' and 's' both hold the new value; `($s).upper(...)` works on a copy; a string also has the twin `uppered()`, which returns a new string and leaves 's' alone
+   = suggestion: work on a copy: `($s).upper(...)`
+26 ~    let q: str = ($s).upper()
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> n9_alias_expr.Y:29:8
+   |
+29 |    let z: str = s.upper() + s.lower()
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+29 ~    let const z: str = s.upper() + s.lower()
+
+warning: n9_alias_expr.Y (3 warnings)
+ab ab
+ab|ab
+abab
+ab ab
+ABABAB
+   AB    ab
+ABxab
+AB ab
+AB AB
+true false
+4 AB
+AB ab
+AB AB
+AB ab
+AB ab
+abab
+xy xy
+XY XY
+[3, 2, 1] [3, 2, 1]
+[3, 2, 1]|[3, 2, 1]
+[1, 2, 3] [1, 2, 3]
+[4, 5] [4, 5] [4, 5]
+Program finished successfully in X seconds with code 0
+rc=0

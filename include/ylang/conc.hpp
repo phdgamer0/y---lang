@@ -15,6 +15,8 @@ void concSetDeterministic(unsigned long long seed); // --deterministic=SEED: see
 void concSetTaskStack(size_t bytes);                 // --task-stack=BYTES: the value stack of a task (default 64 KB)
 void concSetCleanupGrace(double seconds);             // --cleanup-grace=S: how long cleanup of a cancelled task may block (default 5)
 void concSetTaskBudget(long loopTurns);              // --task-budget=N: loop back-edges a task may run before others get a turn (default 10000)
+// a value leaves a task as the VM copies it (TransferError for what cannot cross); used by the native runtime for the values it holds as VM objects
+Value concTransferOut(const Value &v);
 // the end of the program: waits for every task still alive (errors of tasks nobody joined are raised)
 void concFinishMain();
 // true once any task other than main exists (the VM's hot loop ticks its budget only then)

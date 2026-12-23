@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e593f659.js";
+            window.path_to_searchindex_js = "searchindex-bf3467e6.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-b1028075.js"></script>
+        <script src="toc-2ab841a6.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -326,6 +326,70 @@ saved [[1, 0], [0, 0]]
 <pre><code class="language-text">grid  [[1, 0], [0, 0]]
 saved [[0, 0], [0, 0]]
 </code></pre>
+<h3 id="537-the-same-in-a-native-build"><a class="header" href="#537-the-same-in-a-native-build">5.3.7 The same in a native build</a></h3>
+<p>A strict file built with <code>ymm -t</code> (Chapter 15, section 15.4.6) does what the VM does: the copy of a list of lists, or of a list of objects, shares its inner values, and a change of an inner value shows in both names. This program (file <code>copy_shares_inner.ymm</code>) has a list of lists, a list of objects, and a <code>$</code> copy that does not share:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n := n }
+   #private:
+   #protected:
+}
+
+define function main() -&gt; None: {
+   let grid: list[list[int]] = [[1, 2], [3, 4]]
+   let copy := grid
+   copy[0][0] = 99
+   copy.append([5, 6])
+   println(grid)
+   println(copy)
+
+   let boxes: list[Box] = [Box(1), Box(2)]
+   let more := boxes
+   more[0].n = 50
+   more.append(Box(3))
+   println(boxes[0].n, length(boxes))
+   println(more[0].n, length(more))
+   let deep := $grid
+   deep[0][1] = -1
+   println(grid[0], deep[0])
+}
+</code></pre>
+<pre><code class="language-text">[[99, 2], [3, 4]]
+[[99, 2], [3, 4], [5, 6]]
+50 2
+50 3
+[99, 2] [99, -1]
+</code></pre>
+<p>The VM prints these lines, and so does the native executable. The outer list is a copy (the <code>append</code> shows in <code>copy</code> only) and the inner lists and the <code>Box</code> objects are shared (<code>99</code> and <code>50</code> show in both). <code>$grid</code> makes new inner lists, so the <code>-1</code> is in <code>deep</code> alone.</p>
+<p>Not every strict program can be built natively, and the <em>old</em> C++ backend, which builds the programs that the strict backend refuses, used to copy the inner values as well. Such a program built without an error and printed different numbers than the VM. Since December 2026, <code>ymm -t</code> stops with an error when a program that the strict backend refuses has this shape: a list, dictionary or set that holds lists, dictionaries or sets is copied (by <code>let</code>, a call, a return, an assignment or a closure) and an inner value is changed in place. The next program (file <code>copy_shares_refused.ymm</code>) has the loop above, and a function whose parameter is a union that holds lists, which the strict backend does not take yet:</p>
+<pre><code class="language-ymm">#mode=strict
+define function show(const xs: list[int] | list[str] | int) -&gt; None: {
+   println(xs)
+}
+
+define function main() -&gt; None: {
+   let grid: list[list[int]] = [[1, 2], [3, 4]]
+   let copy := grid
+   copy[0][0] = 99
+   println(grid, copy)
+   show(5)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm copy_shares_refused.ymm
+[[99, 2], [3, 4]] [[99, 2], [3, 4]]
+5
+$ ymm -t copy_shares_refused.ymm
+error[unsupported]: `ymm -t` cannot transpile this strict program: a list, dict or set that holds lists, dicts or sets is copied here (the VM's copy shares the inner ones) and one inner value is changed in place at line 9. The strict native backend refuses the program (parameter type int | list[int] | list[str]) and the old backend that would build it copies what the VM shares, so its output would differ; run it with `ymm copy_shares_refused.ymm`
+ --&gt; copy_shares_refused.ymm:8:16
+  |
+8 |    let copy := grid
+  |                ^^^^
+  = help: run it with `ymm copy_shares_refused.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile copy_shares_refused.ymm (1 unsupported construct)
+</code></pre>
+<p>The rule looks at the program, not at the reason for the refusal, and it errs on the safe side: it cannot see whether the alias is changed later, so a program that would have been right can get the error too. Flat lists, dictionaries and sets held by names are not an error, because the old backend is right for them. The remedy is the one the message gives: run the program with <code>ymm file.ymm</code>, or remove the construct that the strict backend refuses.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-7. Build a dict whose values are lists, copy it plainly, and append to one of the lists through the copy. Print both. Then repeat with <code>$</code>.</p>
 <p>Exercise 5-8. Write a function <code>add_row(grid)</code> that appends the list <code>[0, 0]</code> to its parameter. Call it with a list and print the list afterwards. Does the caller see the new row? Explain using the words “top level”.</p>
