@@ -3466,3 +3466,11 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
 ## The ABI check of a library reads the library's own stamp (D215)
 - On Linux an inline variable is a "unique" symbol: `dlsym(handle, "ylang_abi_stamp")` answered with the stamp of the library that was loaded first. So an outdated library passed the check, and crashed, whenever an up-to-date library was imported before it
   (`import Http` + an old `Crypto`: segmentation fault). `ownStamp` (src/interpreter.cpp) reads the symbol from the library's own symbol table. Test: tests/strict/libs/run.sh, "stale".
+
+## Native gaps and bugs of the night of 24 December 2026 (D216)
+- `spawn C(x)` of a class works on the VM too (it was a TypeError there, while the checker and the native backend took it); `spawn f(%name = x)` and `Thread.start(f, %name = x)` are native. On the VM an object with `__copy__` given by name was copied once less than a positional one; now both are the same.
+- `Task.each / map / fold` over a `let const` list of strings is native.
+- A `let const` list or dict of lists, strings or objects may be given to a `const` parameter natively: 48 pairs of programs (const argument against plain argument) behave the same on the VM. A `const` cell passed by name to a parameter that is not const was not refused; it is now.
+- A printed dict with `T | None` values: C++ error, fixed (`dfmt` for std::optional).
+- `ymm explain S0073` named the wrong code for a weak field without None (the parser refuses it, E0008).
+- CI: yyjson.c got the C++ force-include with cl.exe; three test programs with tasks ran in a Windows build that has no native tasks; `n10_memory` needs /proc.

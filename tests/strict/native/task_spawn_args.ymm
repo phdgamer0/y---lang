@@ -1,0 +1,31 @@
+#mode=strict
+define class H: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function __copy__() -> H: { return H(self.v + 100) }
+   #protected:
+   #private:
+}
+define function area(const w: int, const h: int = 2, const tag: str = "a") -> str: { return tag + string(w * h) }
+define function total(const xs: list[int], const scale: int) -> int: {
+   let s: int = 0
+   for const x in xs do: { s = s + x * scale }
+   return s
+}
+define function look(h: H, const n: int) -> int: { return h.v + n }
+define function say(const s: str) -> str: {
+   print(s)
+   return s
+}
+define function main() -> None: {
+   let const a := spawn area(3, %tag = "t")
+   let const b := spawn area(%h = 5, %w = 4)
+   let const c := spawn total(%scale = 3, %xs = [1, 2, 3])
+   let const d := spawn area(%tag = say("x"), %w = length(say("yy")))
+   println(a.join(), b.join(), c.join(), d.join())
+   let const t := Thread.start(area, 7, %h = 1)
+   println(t.join())
+   let const h: H = H(1)
+   let const e := spawn look(%n = 5, %h = h)
+   println(e.join())
+}

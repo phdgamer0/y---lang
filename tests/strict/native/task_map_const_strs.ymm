@@ -1,0 +1,10 @@
+#mode=strict
+let const NAMES: list[str] = ["a", "bb", "ccc"]
+define function size(const s: str) -> int: { return length(s) }
+define function main() -> None: {
+   println(Task.map(NAMES, size))
+   println(Task.fold(NAMES, "", define lambda function<<>>(const a: str, const b: str) -> str: { return a + b }, define lambda function<<>>(const a: str, const b: str) -> str: { return a + b }))
+   Task.each(NAMES, define lambda function<<>>(const s: str) -> None: { print(s) })
+   println("")
+   println(NAMES)
+}

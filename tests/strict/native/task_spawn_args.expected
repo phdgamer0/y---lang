@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'h' is never changed
+  --> task_spawn_args.Y:15:22
+   |
+15 | define function look(h: H, const n: int) -> int: { return h.v + n }
+   |                      ^ only read
+   = help: write `const h` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const h`
+15 ~ define function look(const h: H, const n: int) -> int: { return h.v + n }
+
+warning: task_spawn_args.Y (1 warning)
+xyyt6 a20 18 x4
+a7
+206
+Program finished successfully in X seconds with code 0
+rc=0

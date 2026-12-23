@@ -221,6 +221,7 @@ rm -rf "$nt"
 # D208: the circle check (W0050) shows in a native build of a strict file, is an error with --release, and a VM run says nothing
 # D214: a program whose tasks share plain state runs on one worker and says so (one_*); the others keep all workers (all_*)
 for f in "$here"/one_worker/*.ymm; do
+	case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) break ;; esac # no native tasks in that build
 	n="$(basename "${f%.ymm}")"
 	got="$(cd "$here/one_worker" && "$ymm" --emit-cpp "$n.ymm" -o /dev/null 2>&1 </dev/null | grep -cE '^note: the tasks of this program run on one worker|^error')"
 	case "$n" in one_*) want=1 ;; *) want=0 ;; esac

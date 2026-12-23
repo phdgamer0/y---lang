@@ -2661,7 +2661,8 @@ warning skips that field; it is a promise, nothing checks it at run time.
 
 Example:
     let weak self.parent: Node | None = None     ~ right
-    let weak self.parent: Node = Node()          ~ S0073 weak-field: no None in the type
+    let weak self.parent: Node = Node()          ~ E0008 SyntaxError, in every file: no None in the type
+    let weak self.parent: Node | int | None = 1  ~ S0073 weak-field: more than one class and None
 
 How to fix:
 Write the type as `Class | None`, give the field an initial value of None (or an object), and keep it an instance

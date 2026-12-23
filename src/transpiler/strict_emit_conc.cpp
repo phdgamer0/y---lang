@@ -333,9 +333,14 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 	if (fv && (fv->k != K::FN || !fv->ty)) unsup("spawn of a function value held in a variable of this type", line, col);
 	std::vector<Em> ev;
 	std::vector<Expr *> srcs;
+	std::vector<BinExpr *> names; // `%name = value`: the pair, else null; the call inside the task binds the name
 	for (Expr *a : in->args) {
 		Expr *a0 = a;
-		if (a0->type == ExprType::BINARY && static_cast<BinExpr *>(a0)->op == TokenType::COLON) unsup("spawn with a named argument", line, col);
+		names.push_back(a0->type == ExprType::BINARY && static_cast<BinExpr *>(a0)->op == TokenType::COLON ? static_cast<BinExpr *>(a0) : nullptr);
+		if (names.back()) {
+			if (fv || static_cast<BinExpr *>(a0)->left->type != ExprType::STRING) unsup("spawn of a function value with a named argument", line, col);
+			a0 = static_cast<BinExpr *>(a0)->right;
+		}
 		while (a0->type == ExprType::OWNERSHIP) a0 = static_cast<OwnershipExpr *>(a0)->expr;
 		Sink sk;
 		sk.name = "spawn";
@@ -383,10 +388,16 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 		ve->col = srcs[i]->col;
 		if (hookedT(ve->sty)) { // the argument is held by the task record: the parameter binds it with the hook, as the VM does for every binding of a held object
 			const FuncStmt *d = in->res ? in->res->decl : nullptr;
-			if (!d || i >= d->params.size() || d->params[i].mode != CopyMode::SHALLOW || d->params[i].isVariadic || d->params[i].isKwargs) unsup("spawn of an object with __copy__ to a parameter that is variadic, `@` or `$`", line, col);
+			size_t pi = i;
+			if (names[i]) for (pi = 0; d && pi < d->params.size() && d->params[pi].name != static_cast<StringExpr *>(names[i]->left)->val;) pi++;
+			if (!d || pi >= d->params.size() || d->params[pi].mode != CopyMode::SHALLOW || d->params[pi].isVariadic || d->params[pi].isKwargs) unsup("spawn of an object with __copy__ to a parameter that is variadic, `@` or `$`", line, col);
 			hookAt[ve] = 1;
 		}
-		syn->args.push_back(ve);
+		if (names[i]) {
+			auto *pair = new BinExpr(*names[i]);
+			pair->right = ve;
+			syn->args.push_back(pair);
+		} else syn->args.push_back(ve);
 	}
 	syn->modes.assign(syn->args.size(), CopyMode::SHALLOW);
 	Em r = callExpr(syn);

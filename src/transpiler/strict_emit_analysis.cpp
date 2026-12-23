@@ -1210,7 +1210,21 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			}
 		}
 		auto bad = [&](Expr *x) { unsup("a const list / dict of lists, strings or objects copied (the VM marks its inner values const)", x->line, x->col); };
-		auto chk = [&](Expr *x) { if (constCell(x)) bad(x); };
+		auto chk = [&](Expr *x) {
+			if (x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) x = static_cast<BinExpr *>(x)->right; // `%name = value`
+			if (constCell(x)) bad(x);
+		};
+		// a `const` parameter marks what it gets const by itself: a const list and a plain one behave the same in the function (VM: tests/strict/native/const_arg_const_param)
+		auto constParam = [](Expr *call, size_t i, Expr *a) {
+			const FuncStmt *d = call->res ? call->res->decl : nullptr;
+			if (!d) return false;
+			if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) {
+				Expr *n = static_cast<BinExpr *>(a)->left;
+				for (i = 0; n->type == ExprType::STRING && i < d->params.size() && d->params[i].name != static_cast<StringExpr *>(n)->val;) i++;
+			}
+			for (size_t k = 0; k <= i && k < d->params.size(); k++) if (d->params[k].isVariadic || d->params[k].isKwargs) return false;
+			return i < d->params.size() && d->params[i].isConst && d->params[i].mode == CopyMode::SHALLOW;
+		};
 		auto scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
 				if (st->type == StmtType::LET) chk(static_cast<LetStmt *>(st)->value);
@@ -1220,9 +1234,13 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 				if (x->type == ExprType::CALL) {
 					const std::string &n = static_cast<CallExpr *>(x)->name;
 					if (!isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str")
-						for (Expr *a : static_cast<CallExpr *>(x)->args) chk(a);
+						for (size_t i = 0; i < static_cast<CallExpr *>(x)->args.size(); i++) { Expr *a = static_cast<CallExpr *>(x)->args[i]; if (!constParam(x, i, a)) chk(a); }
 				} else if (x->type == ExprType::METHOD_CALL) {
-					for (Expr *a : static_cast<MethodCallExpr *>(x)->args) chk(a);
+					auto *m = static_cast<MethodCallExpr *>(x);
+					// Task.each / map / fold only read their list, and a string element reaches the function as a value: nothing is copied that would need the const bit
+					const bool taskReads = m->object->type == ExprType::VAR && !m->object->sty && static_cast<VarExpr *>(m->object)->name == "Task" && (m->method == "each" || m->method == "map" || m->method == "fold") &&
+						!m->args.empty() && m->args[0]->sty && m->args[0]->sty->k == TK::List && !m->args[0]->sty->args.empty() && m->args[0]->sty->args[0]->k == TK::Str;
+					for (size_t i = taskReads ? 1 : 0; i < m->args.size(); i++) if (!constParam(x, i, m->args[i])) chk(m->args[i]);
 				} else if (x->type == ExprType::LIST) {
 					for (Expr *a : static_cast<ListExpr *>(x)->elements) {
 						chk(a);

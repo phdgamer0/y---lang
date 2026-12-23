@@ -1961,6 +1961,7 @@ template <class T> inline op<T> dp(const op<T> &p, Memo &m) {
 }
 template <class T> inline std::vector<op<T>> dp(const std::vector<op<T>> &v, Memo &m) { std::vector<op<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
 template <class K, class T, class H> inline OrdMap<K, op<T>, H> dp(const OrdMap<K, op<T>, H> &d, Memo &m) { OrdMap<K, op<T>, H> r; for (auto &kv : d) r[kv.first] = dp(kv.second, m); return r; } // `$d` of a dict of objects
+template <class T> inline std::string dfmt(const std::optional<T> &p); // `T | None` inside a printed dict
 template <class T> inline std::string dfmt(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); } // an object inside a printed dict
 template <class T> inline T dp_el(const T &x, Memo &) { return x; }
 template <class T> inline op<T> dp_el(const op<T> &x, Memo &m) { return dp(x, m); }
@@ -2128,6 +2129,7 @@ template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	return r + "}";
 }
 template <class K, class V> inline std::string dfmt(const ys::Cp<Dict<K, V>> &p) { return fmt_d(*p); }
+template <class T> inline std::string dfmt(const std::optional<T> &p) { return p ? dfmt(*p) : std::string("None"); }
 // 8M: a dict member of a union is a shared cell like a list member
 template <class K, class V> inline bool utruthy_x(const ys::Cp<Dict<K, V>> &x) { return !x->empty(); }
 template <class K, class W> inline std::string fmt_ux(const ys::Cp<Dict<K, W>> &x) { return fmt_d(*x); }

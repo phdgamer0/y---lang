@@ -21,7 +21,7 @@ define class Node: {
 ```
 
 * `weak` and `acyclic` are **contextual**: they are modifiers only in `let weak self.x` / `let acyclic self.x` (also `obj.x` for a class-level field is refused by the checker: S0073). `weak` stays a normal name everywhere else (`let weak = 3`).
-* A weak field needs a declared type that is **one class and None** (`Node | None`), otherwise SyntaxError (dynamic files, from the parser) or S0073 (strict, from the checker). The subclasses of the class fit.
+* A weak field needs a declared type that is **one class and None** (`Node | None`), otherwise SyntaxError (no class or no None in the type: from the parser, in every file) or S0073 (strict files, from the checker: more than that one class and None). The subclasses of the class fit.
 * Only fields can be weak. A weak list or dict element is not offered; it would be cheap on the VM (a `WeakCell` per element) and not on native (a control block for the target, 16 bytes per element), and nobody asked for it.
 * `acyclic` has no effect at run time. It only tells the circle check (below) to skip the field.
 

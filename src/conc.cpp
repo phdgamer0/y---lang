@@ -1106,8 +1106,12 @@ void taskBody(TaskRec *t) {
 			ch.write(OpCode::OP_CONSTANT, t->line, 0);
 			ch.write((uint8_t)i, t->line, 0);
 		};
-		for (auto &a : t->args)
+		for (auto &a : t->args) {
 			pushConst(a);
+			if (isKwPack(a)) // the task's record holds a named argument like a positional one: binding it to the parameter runs __copy__
+				for (auto &kv : static_cast<PairedObject *>(a.ref.get())->pairs)
+					if (kv.second.type == ValueType::INSTANCE) ch.addConstant(kv.second);
+		}
 		pushConst(t->fn);
 		ch.write(OpCode::OP_CALL, t->line, 0);
 		ch.write((uint8_t)t->args.size(), t->line, 0);
@@ -1361,7 +1365,7 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 	Value fn = a[0];
 	while (fn.type == ValueType::REFERENCE && fn.get_ptr_safe())
 		fn = *fn.get_ptr_safe();
-	if (fn.type != ValueType::FUNCTION && fn.type != ValueType::NATIVE_FUNCTION && fn.type != ValueType::OVERLOAD)
+	if (fn.type != ValueType::FUNCTION && fn.type != ValueType::NATIVE_FUNCTION && fn.type != ValueType::OVERLOAD && fn.type != ValueType::CLASS) // `spawn C(x)`: the task makes the object
 		throw TypeError("spawn needs a function, got " + std::string(typeName(fn.type)) + "()", l, c);
 	auto rec = std::make_shared<TaskRec>();
 	rec->id = s.nextId++;
@@ -1375,7 +1379,7 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 	rec->fn = fn.type == ValueType::FUNCTION ? transferFunction(fn, direct) : fn;
 	for (size_t i = 1; i < a.size(); i++) {
 		if (isKwPack(a[i])) { // `spawn f(%n = 1)`: the named argument travels with its value copied for the task; the function binds it by name
-			if (fn.type != ValueType::FUNCTION)
+			if (fn.type != ValueType::FUNCTION && fn.type != ValueType::CLASS)
 				throw UnknownArgumentError("a named argument can only be passed to a function written in y--", l, c);
 			auto *po = static_cast<PairedObject *>(a[i].ref.get());
 			std::vector<std::pair<Value, Value>> kv;

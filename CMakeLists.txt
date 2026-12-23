@@ -394,7 +394,7 @@ endif()
 if(MSVC)
     target_link_options(transpiled_bin PRIVATE /STACK:268435456)
     foreach(t ylang_core ymm transpiled_bin)
-        target_compile_options(${t} PRIVATE /FIylang/msvc_compat.hpp)
+        target_compile_options(${t} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/FIylang/msvc_compat.hpp>) # not for yyjson.c
     endforeach()
 endif()
 

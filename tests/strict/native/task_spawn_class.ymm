@@ -1,0 +1,29 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(n: int, tag: str = "t") -> object: {
+         let self.n: int = n
+         let self.tag: str = tag
+      }
+   #protected:
+   #private:
+}
+define class Bad: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         throw ValueError("no " + string(n))
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const a := spawn P(1)
+   let const b := spawn P(2, %tag = "named")
+   println(a.join().n, b.join().n, b.join().tag)
+   try: {
+      let const c := spawn Bad(3)
+      c.join()
+   }
+   catch ValueError as e do: { println("caught " + e.message) }
+}
