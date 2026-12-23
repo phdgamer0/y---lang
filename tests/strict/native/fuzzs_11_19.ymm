@@ -81,7 +81,7 @@ define function main() -> None: {
    let oa12: set[int] = {-1, 100}
    let ob12: set[int] = {2, 5, 7}
    try: { println(oa12 < ob12, oa12 <= ob12, oa12 > ob12, oa12 >= ob12, oa12 <= oa12, oa12 < oa12) } catch Error as e12 do: { println("E", e12.message) }
-   try: { kws(p="q", zeta="bb", alpha="", aa="kiwi", bb="a") } catch Error as e13 do: { println("E", e13.message) }
+   try: { kws(%p="q", %zeta="bb", %alpha="", %aa="kiwi", %bb="a") } catch Error as e13 do: { println("E", e13.message) }
    let sa14: set[str] = {"a", "kiwi", "q"}
    let sb14: set[str] = {"bb", "p", "zed"}
    try: { println(sa14 - sb14, sb14 - sa14, sa14 + sb14, sa14 || sb14, sa14 && sb14, sa14 ^^ sb14) } catch Error as e14 do: { println("E", e14.message) }

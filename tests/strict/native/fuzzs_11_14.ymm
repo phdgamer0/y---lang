@@ -55,7 +55,7 @@ define function main() -> None: {
    try: { println(rr4, typeof(rr4)) } catch Error as e4 do: { println("E", e4.message) }
    try: { println(vs("x y", "a")) } catch Error as e5 do: { println("E", e5.message) }
    try: { println(va(10, 5)) } catch Error as e6 do: { println("E", e6.message) }
-   try: { println(kw("x y", **{"alpha": 3, "bb": 2}, r=3, z=40)) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(kw("x y", **{"alpha": 3, "bb": 2}, %r=3, %z=40)) } catch Error as e7 do: { println("E", e7.message) }
    let sx8: str = ""
    let sy8: str = "q"
    try: { println(sx8 and sy8, (sx8 and sy8) === sx8, sx8 and sy8 and "fin") } catch Error as e8 do: { println("E", e8.message) }

@@ -12,7 +12,7 @@ define function f_typed_fn(n: int) -> int: { if n === 0: { return 0 }
  return 1 + f_typed_fn(n - 1) }
 define function go_typed_fn(n): { return f_typed_fn(n) }
 define function f_default_args(n, a = 1, b = 2): { if n === 0: { return 0 }
- return 1 + f_default_args(n - 1, b = 3) }
+ return 1 + f_default_args(n - 1, %b = 3) }
 define function go_default_args(n): { return f_default_args(n) }
 define function f_varargs(n, *r): { if n === 0: { return 0 }
  return 1 + f_varargs(n - 1, 1, 2) }

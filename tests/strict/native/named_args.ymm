@@ -6,9 +6,9 @@ define function box(const w: int, const h: int, const d: int = 1) -> int: {
 }
 define class Pt: {
    #public:
-      let x: int
-      let y: int
-      define function __construct__(const x: int, const y: int = 0) -> None: {
+      let self.x: int = 0
+      let self.y: int = 0
+      define function __construct__(const x: int, const y: int = 0) -> object: {
          self.x = x
          self.y = y
       }

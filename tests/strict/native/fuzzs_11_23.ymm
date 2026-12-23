@@ -68,8 +68,8 @@ define function main() -> None: {
    let ob3: set[int] = {7, 100}
    try: { println(oa3 < ob3, oa3 <= ob3, oa3 > ob3, oa3 >= ob3, oa3 <= oa3, oa3 < oa3) } catch Error as e3 do: { println("E", e3.message) }
    try: { println(both(2, 5, 3, 0)) } catch Error as e4 do: { println("E", e4.message) }
-   try: { println(both(100, aa=-1, mid=1)) } catch Error as e5 do: { println("E", e5.message) }
-   try: { println(kw("kiwi", **{"r": 10, "aa": 7}, bb=-1)) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(both(100, %aa=-1, %mid=1)) } catch Error as e5 do: { println("E", e5.message) }
+   try: { println(kw("kiwi", **{"r": 10, "aa": 7}, %bb=-1)) } catch Error as e6 do: { println("E", e6.message) }
    let ca7 := Sub(0)
    let cb7 := Bx(0)
    try: { if ca7: { println("a yes") } else: { println("a no") } } catch Error as e7 do: { println("E", e7.message) }

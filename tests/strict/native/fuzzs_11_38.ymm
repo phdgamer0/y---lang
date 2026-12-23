@@ -60,12 +60,12 @@ define function main() -> None: {
    let sa1: set[str] = {"a", "kiwi", "p", "x y"}
    let sb1: set[str] = {"a", "q"}
    try: { println(sa1 - sb1, sb1 - sa1, sa1 + sb1, sa1 || sb1, sa1 && sb1, sa1 ^^ sb1) } catch Error as e1 do: { println("E", e1.message) }
-   try: { kws(bb="q", zeta="q", mid="bb", k="a") } catch Error as e2 do: { println("E", e2.message) }
-   try: { println(kw("q", n=2, alpha=1)) } catch Error as e3 do: { println("E", e3.message) }
+   try: { kws(%bb="q", %zeta="q", %mid="bb", %k="a") } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(kw("q", %n=2, %alpha=1)) } catch Error as e3 do: { println("E", e3.message) }
    try: { println(va(100, 100, *sp)) } catch Error as e4 do: { println("E", e4.message) }
    try: { println(vf(2, -2.5, 2)) } catch Error as e5 do: { println("E", e5.message) }
-   try: { kws(mid="zed", r="", alpha="a") } catch Error as e6 do: { println("E", e6.message) }
-   try: { println(both(7, 40, w=100, mid=2)) } catch Error as e7 do: { println("E", e7.message) }
+   try: { kws(%mid="zed", %r="", %alpha="a") } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(both(7, 40, %w=100, %mid=2)) } catch Error as e7 do: { println("E", e7.message) }
    let ca8 := Bx(1)
    let cb8 := Sub(1)
    try: { if ca8: { println("a yes") } else: { println("a no") } } catch Error as e8 do: { println("E", e8.message) }
@@ -73,5 +73,5 @@ define function main() -> None: {
    try: { println(0 is in ca8, 1 is not in cb8) } catch Error as e10 do: { println("E", e10.message) }
    try: { println(ca8 == cb8, ca8 if cb8 else cb8) } catch Error as e11 do: { println("E", e11.message) }
    try: { println((true, 0.0) + (true,)) } catch Error as e12 do: { println("E", e12.message) }
-   try: { kws(r="") } catch Error as e13 do: { println("E", e13.message) }
+   try: { kws(%r="") } catch Error as e13 do: { println("E", e13.message) }
 }

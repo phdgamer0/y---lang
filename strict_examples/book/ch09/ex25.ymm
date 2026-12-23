@@ -21,5 +21,5 @@ define function main() -> None: {
    println(a.add(1, 2, 3), a.add(10))
    println(a.fact(10))
    println(a.describe("x"))
-   println(a.describe("x", 3, bold = true))
+   println(a.describe("x", 3, %bold = true))
 }

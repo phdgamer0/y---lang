@@ -61,12 +61,12 @@ define function main() -> None: {
    let sa2: set[int] = {1, 2}
    let sb2: set[int] = {7, 100}
    try: { println(sa2 - sb2, sb2 - sa2, sa2 + sb2, sa2 || sb2, sa2 && sb2, sa2 ^^ sb2) } catch Error as e2 do: { println("E", e2.message) }
-   try: { println(kw("q", z=0, bb=3, n=5)) } catch Error as e3 do: { println("E", e3.message) }
-   try: { kws(w="q", x="q", p="a", mid="") } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(kw("q", %z=0, %bb=3, %n=5)) } catch Error as e3 do: { println("E", e3.message) }
+   try: { kws(%w="q", %x="q", %p="a", %mid="") } catch Error as e4 do: { println("E", e4.message) }
    try: { println(both(10)) } catch Error as e5 do: { println("E", e5.message) }
    try: { println((3, 40, true) + (3.0, 10.25) + (false,)) } catch Error as e6 do: { println("E", e6.message) }
    try: { println(vb(false, false, 1 < 2, false)) } catch Error as e7 do: { println("E", e7.message) }
    try: { println(vf(100, -2.5, 0)) } catch Error as e8 do: { println("E", e8.message) }
-   try: { kws(r="kiwi", beta="p", mid="x y") } catch Error as e9 do: { println("E", e9.message) }
-   try: { println(kw("q", w=1, zeta=100, bb=3)) } catch Error as e10 do: { println("E", e10.message) }
+   try: { kws(%r="kiwi", %beta="p", %mid="x y") } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(kw("q", %w=1, %zeta=100, %bb=3)) } catch Error as e10 do: { println("E", e10.message) }
 }

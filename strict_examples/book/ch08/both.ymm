@@ -6,6 +6,6 @@
 define function main() -> None: {
    show()
    show(1, "a", [2])
-   show(a = 1)
-   show(1, 2, x = "y")
+   show(%a = 1)
+   show(1, 2, %x = "y")
 }

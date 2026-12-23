@@ -8,5 +8,5 @@ define function settings(**opts: bool | str | int) -> None: {
 }
 
 define function main() -> None: {
-   settings(width = 80, color = "red", bold = true)
+   settings(%width = 80, %color = "red", %bold = true)
 }

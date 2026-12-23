@@ -57,8 +57,8 @@ define class Sub: inherits Bx: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { kws(x="kiwi") } catch Error as e1 do: { println("E", e1.message) }
-   try: { println(va(b=40, a=10)) } catch Error as e2 do: { println("E", e2.message) }
+   try: { kws(%x="kiwi") } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(va(%b=40, %a=10)) } catch Error as e2 do: { println("E", e2.message) }
    try: { println(vs("bb", "a")) } catch Error as e3 do: { println("E", e3.message) }
    let ca4 := Sub(1)
    let cb4 := Bx(5)
@@ -77,7 +77,7 @@ define function main() -> None: {
    let sx12: str = "kiwi"
    let sy12: str = "q"
    try: { println(sx12 or sy12, (sx12 or sy12) === sx12, sx12 or sy12 or "fin") } catch Error as e12 do: { println("E", e12.message) }
-   try: { println(kw("kiwi", **{"y": 1, "r": 2, "zeta": 10}, n=5)) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(kw("kiwi", **{"y": 1, "r": 2, "zeta": 10}, %n=5)) } catch Error as e13 do: { println("E", e13.message) }
    let oa14: set[int] = {2, 5, 40}
    let ob14: set[int] = {-1, 0, 5, 10}
    try: { println(oa14 < ob14, oa14 <= ob14, oa14 > ob14, oa14 >= ob14, oa14 <= oa14, oa14 < oa14) } catch Error as e14 do: { println("E", e14.message) }

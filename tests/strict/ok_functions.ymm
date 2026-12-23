@@ -54,9 +54,9 @@ define function clamp_to(n: int | None, hi: int) -> int: {
 define function counter(@n: int) -> None: { n += 1 }
 
 define function main() -> None: {
-   println(greet("ann"), greet("bob", "hi"), greet("cy", punct="?"), greet(punct="." , name="di"), greet("ed", omit, "~"))
+   println(greet("ann"), greet("bob", "hi"), greet("cy", %punct="?"), greet(%punct="." , %name="di"), greet("ed", omit, "~"))
    println(total(), total(1), total(1, 2, 3), total(*[4, 5]))
-   println(tag("a"), tag("b", x="1", y="2"), tag("c", **{"z": "9"}))
+   println(tag("a"), tag("b", %x="1", %y="2"), tag("c", **{"z": "9"}))
    println(describe(1), describe("a"), describe(2.5), describe([1, 2]))
    println(apply(twice, 4), apply(define lambda function(n: int) -> int: { return n + 1 }, 4), fib(15), slow_sq(9), slow_sq(9))
    let f: function[(int) -> int] = twice

@@ -19,7 +19,7 @@ error[S0028 overload-resolution]: no signature of Regex.match takes (int, str)
 11 |    println(Regex.match(1, "x"))
    |                 ^
    = help: the signatures are:
-  @Regex.match(text: str, pattern: str | file) -> bool
+  @Regex.match(pattern: str, subject: str | file) -> bool
 
 error[S0019 bad-call]: wrong number of arguments for Regex.replace: got 2
   --> bad_s19_library_misuse.Y:12:17
@@ -27,7 +27,7 @@ error[S0019 bad-call]: wrong number of arguments for Regex.replace: got 2
 12 |    println(Regex.replace("a", "b"))
    |                 ^
    = help: the signatures are:
-  @Regex.replace(text: str, pattern: str | file, new: str) -> str
+  @Regex.replace(pattern: str, subject: str | file, repl: str) -> str
 
 error[S0019 bad-call]: wrong number of arguments for System.Platform: got 1
   --> bad_s19_library_misuse.Y:13:18

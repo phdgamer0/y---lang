@@ -57,7 +57,7 @@ define class Sub: inherits Bx: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { println(kw(label="q")) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(kw(%label="q")) } catch Error as e1 do: { println("E", e1.message) }
    try: { println(va(0, 3, *sp)) } catch Error as e2 do: { println("E", e2.message) }
    try: { println(vf(1, 0.0, 1)) } catch Error as e3 do: { println("E", e3.message) }
    let ca4 := Sub(1)
@@ -71,8 +71,8 @@ define function main() -> None: {
    let sb9: set[int] = {0, 5, 100}
    try: { println(sa9 - sb9, sb9 - sa9, sa9 + sb9, sa9 || sb9, sa9 && sb9, sa9 ^^ sb9) } catch Error as e9 do: { println("E", e9.message) }
    try: { println(va(100, -1, *sp)) } catch Error as e10 do: { println("E", e10.message) }
-   try: { println(both(10, y=7, z=2, q=10)) } catch Error as e11 do: { println("E", e11.message) }
-   try: { kws(k="p", alpha="p", bb="kiwi") } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(both(10, %y=7, %z=2, %q=10)) } catch Error as e11 do: { println("E", e11.message) }
+   try: { kws(%k="p", %alpha="p", %bb="kiwi") } catch Error as e12 do: { println("E", e12.message) }
    let ca13 := Bx(1)
    let cb13 := Sub(5)
    try: { if ca13: { println("a yes") } else: { println("a no") } } catch Error as e13 do: { println("E", e13.message) }

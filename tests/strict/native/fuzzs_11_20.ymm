@@ -67,14 +67,14 @@ define function main() -> None: {
    let oa6: set[int] = {3, 5, 100}
    let ob6: set[int] = {3, 5}
    try: { println(oa6 < ob6, oa6 <= ob6, oa6 > ob6, oa6 >= ob6, oa6 <= oa6, oa6 < oa6) } catch Error as e6 do: { println("E", e6.message) }
-   try: { println(va(2, b=1)) } catch Error as e7 do: { println("E", e7.message) }
-   try: { println(kw("p", k=3, p=2, bb=7, q=3)) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(va(2, %b=1)) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(kw("p", %k=3, %p=2, %bb=7, %q=3)) } catch Error as e8 do: { println("E", e8.message) }
    let ax9: float = 3.0
    let bx9: int = 7
    let rr9: int | float = ax9 and bx9
    try: { println(rr9, typeof(rr9)) } catch Error as e9 do: { println("E", e9.message) }
    try: { println(va(-1, 10, *sp)) } catch Error as e10 do: { println("E", e10.message) }
-   try: { kws(x="q", p="", w="kiwi", q="kiwi") } catch Error as e11 do: { println("E", e11.message) }
+   try: { kws(%x="q", %p="", %w="kiwi", %q="kiwi") } catch Error as e11 do: { println("E", e11.message) }
    let ax12: int = 0
    let bx12: float = 2.0
    let rr12: int | float = ax12 and bx12

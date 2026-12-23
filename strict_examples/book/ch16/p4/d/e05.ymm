@@ -1,7 +1,7 @@
 #mode=strict
 define function g(a: int, b: int = a) -> int: { return a + b }
 define function main() -> None: {
-    println(g(1), g(1, 5), g(b = 3, a = 1))
+    println(g(1), g(1, 5), g(%b = 3, %a = 1))
     let n : int = 0
     while n < 3 do: {
         n += 1

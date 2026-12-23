@@ -69,7 +69,7 @@ define function main() -> None: {
    let sa6: set[int] = {2, 40}
    let sb6: set[int] = {-1}
    try: { println(sa6 - sb6, sb6 - sa6, sa6 + sb6, sa6 || sb6, sa6 && sb6, sa6 ^^ sb6) } catch Error as e6 do: { println("E", e6.message) }
-   try: { kws(y="bb", x="x y", alpha="", p="p", beta="") } catch Error as e7 do: { println("E", e7.message) }
+   try: { kws(%y="bb", %x="x y", %alpha="", %p="p", %beta="") } catch Error as e7 do: { println("E", e7.message) }
    try: { println((false,) + (1.5, -1) + (10.25, "", 2)) } catch Error as e8 do: { println("E", e8.message) }
    let sx9: str = "x y"
    let sy9: str = "kiwi"

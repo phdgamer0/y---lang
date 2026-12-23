@@ -55,7 +55,7 @@ define function main() -> None: {
    let la7: list[float] = [2.5]
    let lb7: list[float] = [1.0]
    try: { println(la7 < lb7, la7 <= lb7, la7 > lb7, la7 >= lb7) } catch Error as e7 do: { println("E", e7.message) }
-   try: { println(va(b=2, a=10)) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(va(%b=2, %a=10)) } catch Error as e8 do: { println("E", e8.message) }
    let la9: list[float] = [1.0, 0.0, 2.5]
    let lb9: list[float] = [1.5, 1.0]
    try: { println(la9 < lb9, la9 <= lb9, la9 > lb9, la9 >= lb9) } catch Error as e9 do: { println("E", e9.message) }

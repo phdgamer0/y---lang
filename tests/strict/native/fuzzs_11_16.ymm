@@ -40,7 +40,7 @@ define function both(a: int, *xs: int, **o: int) -> int: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { println(both(100, 7, 100, 3, p=100)) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(both(100, 7, 100, 3, %p=100)) } catch Error as e1 do: { println("E", e1.message) }
    try: { println(vs("", "p", "x y")) } catch Error as e2 do: { println("E", e2.message) }
    try: { println(vf(*spf)) } catch Error as e3 do: { println("E", e3.message) }
    let ax4: int = 3
@@ -57,5 +57,5 @@ define function main() -> None: {
    let sx11: str = "x y"
    let sy11: str = "bb"
    try: { println(sx11 and sy11, (sx11 and sy11) === sx11, sx11 and sy11 and "fin") } catch Error as e11 do: { println("E", e11.message) }
-   try: { println(kw(label="bb", k=3, zeta=40)) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(kw(%label="bb", %k=3, %zeta=40)) } catch Error as e12 do: { println("E", e12.message) }
 }

@@ -79,6 +79,15 @@ warning[W0044 never-changed]: 'c' is never changed
    = suggestion: make it const: `const c`
 17 ~       define function sum3(a, b, const c): {
 
+warning[W0051 bare-named-argument]: 'c = ...' names a parameter of 'kw': write it `%c = ...`
+  --> bugfix_lang_spread_comp.Y:34:18
+   |
+34 |    println(kw(1, c = 8, **{"b": 4}))
+   |                  ^ a named argument starts with %
+   = help: `kw(%c = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+34 ~    println(kw(1, %c = 8, **{"b": 4}))
+
 warning[W0044 never-changed]: 'f' is never changed
   --> bugfix_lang_spread_comp.Y:37:8
    |
@@ -124,7 +133,7 @@ warning[W0044 never-changed]: 'dd' is never changed
    = suggestion: make it const: `let const dd`
 75 ~    let const dd = {x: y for x in a for y in b if x < y}
 
-warning: bugfix_lang_spread_comp.Y (14 warnings)
+warning: bugfix_lang_spread_comp.Y (15 warnings)
 123
 239
 123

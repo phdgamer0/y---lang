@@ -12,5 +12,5 @@ define function main() -> None: {
    println(label("bob"))
    println(ranged())
    println(ranged(5))
-   println(ranged(hi = 3))
+   println(ranged(%hi = 3))
 }

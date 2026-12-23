@@ -57,7 +57,7 @@ define class Sub: inherits Bx: {
 define function main() -> None: {
    let sp: list[int] = [4, 5, 6]
    let spf: list[float] = [1.5, 2.5]
-   try: { println(va(b=10, a=10)) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(va(%b=10, %a=10)) } catch Error as e1 do: { println("E", e1.message) }
    try: { println(vb(3 < 2, true, true, 3 < 2, false)) } catch Error as e2 do: { println("E", e2.message) }
    let oa3: set[int] = {5, 40, 100}
    let ob3: set[int] = {3, 7, 10}
@@ -67,7 +67,7 @@ define function main() -> None: {
    let la6: list[bool] = []
    let lb6: list[bool] = []
    try: { println(la6 < lb6, la6 <= lb6, la6 > lb6, la6 >= lb6) } catch Error as e6 do: { println("E", e6.message) }
-   try: { println(both(7, w=100, bb=0)) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(both(7, %w=100, %bb=0)) } catch Error as e7 do: { println("E", e7.message) }
    let oa8: set[int] = {1, 2, 40}
    let ob8: set[int] = {7}
    try: { println(oa8 < ob8, oa8 <= ob8, oa8 > ob8, oa8 >= ob8, oa8 <= oa8, oa8 < oa8) } catch Error as e8 do: { println("E", e8.message) }

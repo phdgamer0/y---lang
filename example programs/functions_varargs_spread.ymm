@@ -33,7 +33,7 @@ define function logged_box(*args, **kwargs): {
 define function main(): {
    println(total(), total(1), total(1, 2, 3, 4))
    show("only label")
-   show("mixed", 1, 2, colour = "red", size = 3)
+   show("mixed", 1, 2, %colour = "red", %size = 3)
 
    println(mean_of(2, 4, 9))
    try: { mean_of(1, "x") } catch TypeError as e do: { println("typed varargs:", e.message) }
@@ -44,6 +44,6 @@ define function main(): {
    let named = {"width": 5, "height": 2, "depth": 3}
    println(box(**named))
 
-   println(logged_box(2, 3, depth = 4))
+   println(logged_box(2, 3, %depth = 4))
    println(total(*[1, 2], *(3, 4), *[5, 6]))
 }

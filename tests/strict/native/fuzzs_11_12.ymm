@@ -62,12 +62,12 @@ define function main() -> None: {
    let sa3: set[int] = {-1, 0, 100}
    let sb3: set[int] = {0}
    try: { println(sa3 - sb3, sb3 - sa3, sa3 + sb3, sa3 || sb3, sa3 && sb3, sa3 ^^ sb3) } catch Error as e3 do: { println("E", e3.message) }
-   try: { println(kw(label="a", **{"r": 7}, q=1)) } catch Error as e4 do: { println("E", e4.message) }
-   try: { println(both(40, 3, 100, 3, y=7, k=5)) } catch Error as e5 do: { println("E", e5.message) }
+   try: { println(kw(%label="a", **{"r": 7}, %q=1)) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(both(40, 3, 100, 3, %y=7, %k=5)) } catch Error as e5 do: { println("E", e5.message) }
    try: { println(vs("a", "zed", "q")) } catch Error as e6 do: { println("E", e6.message) }
-   try: { kws(beta="zed", bb="p") } catch Error as e7 do: { println("E", e7.message) }
+   try: { kws(%beta="zed", %bb="p") } catch Error as e7 do: { println("E", e7.message) }
    try: { println(vs("", "zed")) } catch Error as e8 do: { println("E", e8.message) }
-   try: { println(kw("a", r=40, p=-1, mid=10, zeta=5)) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(kw("a", %r=40, %p=-1, %mid=10, %zeta=5)) } catch Error as e9 do: { println("E", e9.message) }
    let ax10: float = 3.0
    let bx10: int = -1
    let rr10: int | float = ax10 or bx10
@@ -75,6 +75,6 @@ define function main() -> None: {
    let la11: list[float] = [2.5, 1.5, 0.0]
    let lb11: list[float] = [1.0, 1.5, 1.5]
    try: { println(la11 < lb11, la11 <= lb11, la11 > lb11, la11 >= lb11) } catch Error as e11 do: { println("E", e11.message) }
-   try: { println(kw("x y", w=5, n=40)) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(kw("x y", %w=5, %n=40)) } catch Error as e12 do: { println("E", e12.message) }
    try: { println((3.0,) + (true, "x y", 2) + ("bb", "a", 0.0)) } catch Error as e13 do: { println("E", e13.message) }
 }

@@ -22,6 +22,6 @@ define function main() -> None: {
    println(same[float](4, 5))
    let c := Box(7)
    println(c.get())
-   let n: Box[float] = Box[float](x=8)
+   let n: Box[float] = Box[float](%x=8)
    println(n.get())
 }

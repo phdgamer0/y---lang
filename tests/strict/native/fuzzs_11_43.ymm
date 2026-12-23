@@ -64,8 +64,8 @@ define function main() -> None: {
    let sa3: set[int] = {40}
    let sb3: set[int] = {-1, 0, 10, 40}
    try: { println(sa3 - sb3, sb3 - sa3, sa3 + sb3, sa3 || sb3, sa3 && sb3, sa3 ^^ sb3) } catch Error as e3 do: { println("E", e3.message) }
-   try: { println(va(b=100, a=2)) } catch Error as e4 do: { println("E", e4.message) }
-   try: { println(kw("zed", k=40, mid=40, bb=0, q=100, n=2)) } catch Error as e5 do: { println("E", e5.message) }
+   try: { println(va(%b=100, %a=2)) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(kw("zed", %k=40, %mid=40, %bb=0, %q=100, %n=2)) } catch Error as e5 do: { println("E", e5.message) }
    let oa6: set[int] = {0, 7}
    let ob6: set[int] = {3}
    try: { println(oa6 < ob6, oa6 <= ob6, oa6 > ob6, oa6 >= ob6, oa6 <= oa6, oa6 < oa6) } catch Error as e6 do: { println("E", e6.message) }

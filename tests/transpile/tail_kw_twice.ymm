@@ -3,8 +3,8 @@ define function f(a, *args, **kw): {
 }
 
 define function main(): {
-   f(1, 2, k = 3)
-   f(a = 1)
-   f(1, b = 2, c = 3)
-   f(1, a = 2)
+   f(1, 2, %k = 3)
+   f(%a = 1)
+   f(1, %b = 2, %c = 3)
+   f(1, %a = 2)
 }

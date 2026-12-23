@@ -1348,31 +1348,31 @@ serial.read(n: int) -> str
 serial.write(text: str) -> int
 serial.close() -> None
 # ---- module Regex
-@Regex.match(text: str, pattern: str | file) -> bool
-@Regex.search(text: str, pattern: str | file) -> list[str]
-@Regex.find_all(text: str, pattern: str | file) -> list[str]
-@Regex.replace(text: str, pattern: str | file, new: str) -> str
-@Regex.span(text: str, pattern: str | file, start: int?) -> list[int]
-@Regex.spans(text: str, pattern: str | file) -> list[list[int]]
-@Regex.find_iter(text: str, pattern: str | file) -> list[list[str]]
-@Regex.named(text: str, pattern: str | file) -> dict[str, str]
-@Regex.count(text: str, pattern: str | file) -> int
-@Regex.split(text: str, pattern: str | file, limit: int?) -> list[str]
+@Regex.match(pattern: str, subject: str | file) -> bool
+@Regex.search(pattern: str, subject: str | file) -> list[str]
+@Regex.find_all(pattern: str, subject: str | file) -> list[str]
+@Regex.replace(pattern: str, subject: str | file, repl: str) -> str
+@Regex.span(pattern: str, subject: str | file, start: int? = 0) -> list[int]
+@Regex.spans(pattern: str, subject: str | file) -> list[list[int]]
+@Regex.find_iter(pattern: str, subject: str | file) -> list[list[str]]
+@Regex.named(pattern: str, subject: str | file) -> dict[str, str]
+@Regex.count(pattern: str, subject: str | file) -> int
+@Regex.split(pattern: str, subject: str | file, max_splits: int?) -> list[str]
 @Regex.escape(text: str) -> str
-@Regex.replace_with(text: str, pattern: str | file, fn: function[(list[str]) -> str]) -> str
+@Regex.replace_with(pattern: str, subject: str | file, fn: function[(list[str]) -> str]) -> str
 # ---- Stdlib 2 (D176): Process, Hash, Encoding, Csv, Itertools, Collections
-@Process.run(cmd: list[str], input: str?, cwd: str?, timeout: num?, env: list[str]?) -> tuple[str, str, int]
+@Process.run(args: list[str], input: str? = "", cwd: str? = "", timeout: num? = 0.0, env: list[str]?) -> tuple[str, str, int]
 @Process.which(name: str) -> str | None
-@Process.spawn(cmd: list[str], cwd: str?, env: list[str]?) -> int
+@Process.spawn(args: list[str], cwd: str? = "", env: list[str]?) -> int
 @Process.pid(handle: int) -> int
 @Process.poll(handle: int) -> int | None
-@Process.wait(handle: int, timeout: num?) -> int
-@Process.kill(handle: int, signal: int?) -> None
+@Process.wait(handle: int, timeout: num? = 0.0) -> int
+@Process.kill(handle: int, signal: int? = 15) -> None
 @Process.write(handle: int, text: str) -> None
 @Process.close_stdin(handle: int) -> None
-@Process.read(handle: int, stream: int, block: bool?) -> str
+@Process.read(handle: int, stream: int, block: bool? = false) -> str
 @Process.stream_open(handle: int, stream: int) -> bool
-@Process.free(handle: int, grace: float?) -> None
+@Process.free(handle: int, grace: float? = 0.5) -> None
 @Hash.sha256(text: str) -> str
 @Hash.sha1(text: str) -> str
 @Hash.md5(text: str) -> str
@@ -1388,14 +1388,14 @@ serial.close() -> None
 @Encoding.url_decode(text: str) -> str
 @Json.parse(text: str) -> json
 @Json.stringify(data: json, indent: int?) -> str
-@Csv.parse(text: str, sep: str?) -> list[list[str]]
-@Csv.stringify(rows: list[list[str]], sep: str?) -> str
+@Csv.parse(text: str, separator: str? = ",") -> list[list[str]]
+@Csv.stringify(rows: list[list[str]], separator: str? = ",") -> str
 @Itertools.chain(lists: list[list[T]]) -> list[T]
 @Itertools.product(a: list[T], b: list[U]) -> list[tuple[T, U]]
 @Itertools.zip_longest(a: list[T], b: list[T], fill: T = " ") -> list[tuple[T, T]]
 @Itertools.combinations(items: list[T], k: int) -> list[list[T]]
 @Itertools.permutations(items: list[T], k: int?) -> list[list[T]]
-@Itertools.windows(items: list[T], size: int) -> list[list[T]]
+@Itertools.windows(items: list[T], n: int) -> list[list[T]]
 @Itertools.group_runs(items: list[T]) -> list[list[T]]
 @Collections.counter(items: list[T]) -> dict[T, int]
 @Collections.most_common(counts: dict[T, int], n: int?) -> list[tuple[T, int]]

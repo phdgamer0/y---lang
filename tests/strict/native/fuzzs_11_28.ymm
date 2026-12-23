@@ -44,7 +44,7 @@ define function main() -> None: {
    let sx2: str = "zed"
    let sy2: str = "q"
    try: { println(sx2 or sy2, (sx2 or sy2) === sx2, sx2 or sy2 or "fin") } catch Error as e2 do: { println("E", e2.message) }
-   try: { println(kw("kiwi", k=5, **{"z": 1, "w": 40, "alpha": 10})) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(kw("kiwi", %k=5, **{"z": 1, "w": 40, "alpha": 10})) } catch Error as e3 do: { println("E", e3.message) }
    let sa4: set[int] = {0, 5, 10}
    let sb4: set[int] = {-1, 0, 2}
    try: { println(sa4 - sb4, sb4 - sa4, sa4 + sb4, sa4 || sb4, sa4 && sb4, sa4 ^^ sb4) } catch Error as e4 do: { println("E", e4.message) }
@@ -54,7 +54,7 @@ define function main() -> None: {
    let lb7: list[int] = [1, 2]
    try: { println(la7 < lb7, la7 <= lb7, la7 > lb7, la7 >= lb7) } catch Error as e7 do: { println("E", e7.message) }
    try: { println(vb(1 < 2, 1 < 2)) } catch Error as e8 do: { println("E", e8.message) }
-   try: { println(both(-1, 40, 0, p=40, z=7, k=3)) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(both(-1, 40, 0, %p=40, %z=7, %k=3)) } catch Error as e9 do: { println("E", e9.message) }
    try: { println(vs("a", "bb")) } catch Error as e10 do: { println("E", e10.message) }
    try: { println(both(10, 10, 0)) } catch Error as e11 do: { println("E", e11.message) }
 }

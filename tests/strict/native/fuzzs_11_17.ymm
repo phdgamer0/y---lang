@@ -71,12 +71,12 @@ define function main() -> None: {
    let rr8: int | float = ax8 and bx8
    try: { println(rr8, typeof(rr8)) } catch Error as e8 do: { println("E", e8.message) }
    try: { println(vb(false)) } catch Error as e9 do: { println("E", e9.message) }
-   try: { kws(beta="p", alpha="p", w="x y", y="kiwi", x="q") } catch Error as e10 do: { println("E", e10.message) }
-   try: { println(va(5, b=1)) } catch Error as e11 do: { println("E", e11.message) }
+   try: { kws(%beta="p", %alpha="p", %w="x y", %y="kiwi", %x="q") } catch Error as e10 do: { println("E", e10.message) }
+   try: { println(va(5, %b=1)) } catch Error as e11 do: { println("E", e11.message) }
    let ax12: int = 40
    let bx12: float = 10.25
    let rr12: int | float = ax12 or bx12
    try: { println(rr12, typeof(rr12)) } catch Error as e12 do: { println("E", e12.message) }
    try: { println((5, "zed", "bb") + (true,) + (2, 0.5)) } catch Error as e13 do: { println("E", e13.message) }
-   try: { println(kw("x y", beta=100, n=40, aa=40, w=3)) } catch Error as e14 do: { println("E", e14.message) }
+   try: { println(kw("x y", %beta=100, %n=40, %aa=40, %w=3)) } catch Error as e14 do: { println("E", e14.message) }
 }

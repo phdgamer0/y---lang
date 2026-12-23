@@ -9,5 +9,5 @@ define function main() -> None: {
    println(count(l), count(l, l), count(1, 2, 3))
    show()
    show(1, "a", [2])
-   show(1, 2, x = "y")
+   show(1, 2, %x = "y")
 }

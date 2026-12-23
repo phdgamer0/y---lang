@@ -69,7 +69,7 @@ define function main() -> None: {
    try: { println(sa4 - sb4, sb4 - sa4, sa4 + sb4, sa4 || sb4, sa4 && sb4, sa4 ^^ sb4) } catch Error as e4 do: { println("E", e4.message) }
    try: { println(vf(*spf)) } catch Error as e5 do: { println("E", e5.message) }
    try: { println((-2.5, 0, "") + (true,) + (40, 0)) } catch Error as e6 do: { println("E", e6.message) }
-   try: { println(kw(label="a", k=3, x=1, bb=2)) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(kw(%label="a", %k=3, %x=1, %bb=2)) } catch Error as e7 do: { println("E", e7.message) }
    let sa8: set[str] = {"", "a", "bb", "x y"}
    let sb8: set[str] = {"a", "zed"}
    try: { println(sa8 - sb8, sb8 - sa8, sa8 + sb8, sa8 || sb8, sa8 && sb8, sa8 ^^ sb8) } catch Error as e8 do: { println("E", e8.message) }

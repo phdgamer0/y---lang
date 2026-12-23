@@ -55,7 +55,7 @@ define function main(): {
 
    ~ default / keyword / typed parameters through the same site
    let b = Base()
-   for i in 0..3 do: { println(b.opt(i), b.opt(i, 1), b.opt(i, b = 5)) }
+   for i in 0..3 do: { println(b.opt(i), b.opt(i, 1), b.opt(i, %b = 5)) }
    for i in 0..3 do: { try: { println(b.typed(i)) } catch TypeError as _e do: { println("type error") } }
    try: { b.typed("s") } catch TypeError as _e do: { println("type error 2") }
    try: { b.typed(1.5) } catch TypeError as _e do: { println("type error 3") }

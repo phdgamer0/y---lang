@@ -8,9 +8,9 @@ define function typed_neg(n: int = -5) -> int: { return n * 2 }
 define function main(): {
    let x = f()
    let y = g()
-   println(x, y, f() + g(), f(5), g(5), fl(), fl(1.0), fl(b = 3))
+   println(x, y, f() + g(), f(5), g(5), fl(), fl(1.0), fl(%b = 3))
    let z: int = f() + 10
-   println(z, mixed(1), mixed(1, 2), mixed(1, d = "abcd"), chain(3), chain(3, 5), typed_neg(), typed_neg(4))
+   println(z, mixed(1), mixed(1, 2), mixed(1, %d = "abcd"), chain(3), chain(3, 5), typed_neg(), typed_neg(4))
    let total = 0
    for i in range(3) do: { total += f(i) + g() }
    println(total)

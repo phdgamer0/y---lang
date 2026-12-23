@@ -50,25 +50,25 @@ define function main() -> None: {
    try: { println(ax3 and bx3, typeof(ax3 and bx3)) } catch Error as e4 do: { println("E", e4.message) }
    try: { println(vb()) } catch Error as e5 do: { println("E", e5.message) }
    try: { println(vf(100, 3.0, 0)) } catch Error as e6 do: { println("E", e6.message) }
-   try: { println(both(3, 100, 10, 10, beta=1, bb=0, q=10)) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(both(3, 100, 10, 10, %beta=1, %bb=0, %q=10)) } catch Error as e7 do: { println("E", e7.message) }
    let ax8: int = 10
    let bx8: float = 0.5
    let rr8: int | float = ax8 | bx8
    try: { println(rr8, typeof(rr8)) } catch Error as e8 do: { println("E", e8.message) }
-   try: { println(both(0, 5, 7, q=2, bb=3, aa=7)) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(both(0, 5, 7, %q=2, %bb=3, %aa=7)) } catch Error as e9 do: { println("E", e9.message) }
    try: { println(vf(2.0)) } catch Error as e10 do: { println("E", e10.message) }
    let sx11: str = "kiwi"
    let sy11: str = "bb"
    try: { println(sx11 or sy11, (sx11 or sy11) === sx11, sx11 or sy11 or "fin") } catch Error as e11 do: { println("E", e11.message) }
-   try: { println(va(2, b=3)) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(va(2, %b=3)) } catch Error as e12 do: { println("E", e12.message) }
    let ax13: float = 10.25
    let bx13: int = 40
    let rr13: int | float = ax13 or bx13
    try: { println(rr13, typeof(rr13)) } catch Error as e13 do: { println("E", e13.message) }
-   try: { println(va(b=3, a=3)) } catch Error as e14 do: { println("E", e14.message) }
+   try: { println(va(%b=3, %a=3)) } catch Error as e14 do: { println("E", e14.message) }
    let oa15: set[int] = {-1, 40}
    let ob15: set[int] = {-1}
    try: { println(oa15 < ob15, oa15 <= ob15, oa15 > ob15, oa15 >= ob15, oa15 <= oa15, oa15 < oa15) } catch Error as e15 do: { println("E", e15.message) }
-   try: { kws(x="q", w="") } catch Error as e16 do: { println("E", e16.message) }
+   try: { kws(%x="q", %w="") } catch Error as e16 do: { println("E", e16.message) }
    try: { println(vs("kiwi", "kiwi")) } catch Error as e17 do: { println("E", e17.message) }
 }

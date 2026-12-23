@@ -235,7 +235,7 @@ define function calls(): {
    try: { typed(1) } catch Error as e do: { println(e.message, e.line, e.col) }
    try: { add2(1, 2, 3) } catch Error as e do: { println(e.message, e.line, e.col) }
    try: { nosuch(1) } catch Error as e do: { println(e.message, e.line, e.col) }
-   println(add2(b = 1, a = 2))
+   println(add2(%b = 1, %a = 2))
    println(fib(15))
    let t = 0
    for i in range(100) do: { t = add2(t, i) }

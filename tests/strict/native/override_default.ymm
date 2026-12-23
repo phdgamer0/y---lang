@@ -26,7 +26,7 @@ define function main() -> None: {
    println(welcome(Plain("cy")))
    println(Polite("dee").twice())
    let p : Polite = Polite("eve")
-   println(p.greet(times=5))
+   println(p.greet(%times=5))
    let b : Base = p
-   println(b.greet(times=7))
+   println(b.greet(%times=7))
 }

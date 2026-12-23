@@ -1,3 +1,22 @@
+warning[W0051 bare-named-argument]: 'x = ...' names a parameter of 'f': write it `%x = ...`
+ --> bugfix4_values_dup_kwarg.Y:3:14
+  |
+3 |    println(f(x = 1, x = 2))
+  |              ^ a named argument starts with %
+  = help: `f(%x = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+3 ~    println(f(%x = 1, x = 2))
+
+warning[W0051 bare-named-argument]: 'x = ...' names a parameter of 'f': write it `%x = ...`
+ --> bugfix4_values_dup_kwarg.Y:3:21
+  |
+3 |    println(f(x = 1, x = 2))
+  |                     ^ a named argument starts with %
+  = help: `f(%x = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+3 ~    println(f(x = 1, %x = 2))
+
+warning: bugfix4_values_dup_kwarg.Y (2 warnings)
 error[E0021 TooManyArgumentsError]: Argument 'x' given twice
  --> bugfix4_values_dup_kwarg.Y:3:12  in main()
   |
