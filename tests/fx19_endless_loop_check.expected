@@ -1,0 +1,13 @@
+warning[W0035 infinite-loop]: this loop never ends
+  --> fx19_endless_loop_check.Y:25:4
+   |
+25 |    while true do: { for i in [1, 2] do: { break } }
+   |    ^^^^^
+   = help: the condition is always true and the body has no break, return or throw; add a way out
+
+warning: fx19_endless_loop_check.Y (1 warning)
+4 6
+out
+499500
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1183,6 +1183,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		endScope(w->line, w->col);
 		emitLoop(startAddr, w->line, w->col);
 		patchJump(exitJump);
+		giveUpOnEndlessLoop(w->condition);
 		for (int b : loopStack.back().breakJumps)
 			patchJump(b);
 		loopStack.pop_back();
@@ -1213,6 +1214,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitLoop(startAddr, dw->line, dw->col);
 		patchJump(exitJump);
 		emitByte(OpCode::OP_POP, dw->line, dw->col);
+		giveUpOnEndlessLoop(dw->condition);
 		for (int b : loopStack.back().breakJumps)
 			patchJump(b);
 		loopStack.pop_back();
@@ -1895,6 +1897,12 @@ static bool definesNested(const vector<Stmt *> &stmts) {
 static bool foldingOff() {
 	static const bool off = [] { const char *e = std::getenv("YMM_NO_FOLD"); return e && *e && std::string(e) != "0"; }();
 	return off;
+}
+
+// a compile-time `while true` without a break of its own would only stop at the tick limit (50 million turns, about 9 seconds)
+void ByteCodeCompiler::giveUpOnEndlessLoop(Expr *cond) {
+	if (isCTLE && loopStack.size() == 1 && loopStack.back().breakJumps.empty() && cond && cond->type == ExprType::BOOL && static_cast<BoolExpr *>(cond)->value)
+		throw CTLEAbort();
 }
 
 bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {

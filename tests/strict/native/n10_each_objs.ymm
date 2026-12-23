@@ -1,0 +1,17 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let objs: list[P] = [P(1), P(2), P(3)]
+   let const ns := Task.map(objs, define lambda function<<>>(p: P) -> int: { return p.n * 10 })
+   println(ns)
+   let nested: list[list[int]] = [[1, 2], [3], []]
+   println(Task.map(nested, define lambda function<<>>(r: list[int]) -> int: { return length(r) }))
+   println(Task.map(nested, define lambda function<<>>(r: list[int]) -> list[int]: { return r + [0] }))
+   println(Task.fold(objs, 0, define lambda function<<>>(acc: int, p: P) -> int: { return acc + p.n }, define lambda function<<>>(a: int, b: int) -> int: { return a + b }))
+   Task.each(objs, define lambda function<<>>(p: P) -> None: { println("each", p.n) })
+}

@@ -109,6 +109,7 @@ extern bool gSpawnTicks; // the source mentions `spawn`: every loop turn runs ys
 bool mtUnsafeCode(const std::string &cpp);
 bool mtBridgeCode(const std::string &cpp); // N2: reaches the VM bridge (the runtime takes its lock when several workers run)
 extern std::string gTaskFlags; // `--task-stack=..` etc. as given to `ymm -t`: baked into the program
+extern bool gXferVm; // N10: a VM object (bytes, vector, Path, ...) crosses a task boundary: the program stays on one worker (the VM heap's object lists belong to the worker that made them)
 // the C++ type of the value a task result / channel element / mutex value of static type t is held as ("" when the native backend cannot hold it)
 std::string concElem(TypeP t, bool allowNone);
 bool concHeldKind(K k);

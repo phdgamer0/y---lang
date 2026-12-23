@@ -446,12 +446,6 @@ void error_from(const std::exception_ptr &e, int, int) {
 	}
 }
 
-void grave_keep(std::shared_ptr<void> v) {
-	static std::mutex mu;
-	static std::vector<std::shared_ptr<void>> *grave = new std::vector<std::shared_ptr<void>>(); // never freed: the end-of-program sweep runs the destructors, in its own order
-	std::lock_guard<std::mutex> lk(mu);
-	grave->push_back(std::move(v));
-}
 void report_detached(const std::string &name, const std::string &what) {
 	fflush(stdout);
 	fprintf(stderr, "error in detached %s: %s\n", name.c_str(), what.c_str());
@@ -471,6 +465,7 @@ ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool 
 		set_id(id, name);
 		me().thr_id = tid;
 		me().thr_name = tname;
+		struct DlGone { long id; ~DlGone() { ys::SchedLock lk_; g_dl_secs.erase(id); } } dl_gone{id}; // N10: the cancel_after text entry of a finished task (one per task forever before)
 		fn();
 	};
 	return thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
@@ -487,8 +482,11 @@ int Select::wait(int line, int col) {
 	lk.erase(std::unique(lk.begin(), lk.end()), lk.end());
 	struct All {
 		std::vector<ys::ObjLock *> &v;
-		explicit All(std::vector<ys::ObjLock *> &x) : v(x) { for (auto *l : v) l->lock(); }
-		~All() { for (size_t i = v.size(); i-- > 0;) v[i]->unlock(); }
+		bool held = false;
+		explicit All(std::vector<ys::ObjLock *> &x) : v(x) { take(); }
+		void take() { for (auto *l : v) l->lock(); held = true; }
+		void give() { for (size_t i = v.size(); i-- > 0;) v[i]->unlock(); held = false; }
+		~All() { if (held) give(); }
 	} all(lk);
 	const ys::ObjLocks ls{lk.data(), lk.size()};
 	auto ready = [&] {
@@ -497,13 +495,27 @@ int Select::wait(int line, int col) {
 			if (cases_[i].is_send ? cases_[i].ch->send_ready() : cases_[i].ch->recv_ready()) r.push_back(i);
 		return r;
 	};
-	auto go = [&](const std::vector<int> &r) {
-		int pick = r[r.size() > 1 ? rnd() % r.size() : 0];
-		cases_[pick].fire();
-		return pick;
+	// N10: a send case copies its value (`__copy__` runs) after the locks are given back, as the VM copies with nothing locked; a case that is no longer ready afterwards waits again
+	// (the copy is kept for it: a hook runs at most once per case and select, only for a case that was chosen)
+	auto go = [&](std::vector<int> r) -> int {
+		for (;;) {
+			int pick = r[r.size() > 1 ? rnd() % r.size() : 0];
+			SelCase &c = cases_[pick];
+			if (c.prep && !c.prepped) {
+				all.give();
+				try { c.prep(); } catch (...) { all.take(); throw; }
+				c.prepped = true;
+				all.take();
+				r = ready();
+				if (r.empty()) return -1;
+				continue;
+			}
+			c.fire();
+			return pick;
+		}
 	};
 	auto r = ready();
-	if (!r.empty()) return go(r);
+	if (!r.empty()) { int p = go(r); if (p >= 0) return p; }
 	if (has_else_) return n;
 	ys::WaitList sw;
 	struct Reg {
@@ -518,11 +530,13 @@ int Select::wait(int line, int col) {
 			double left = (double)(dl - ys::now_ns()) / 1e9;
 			if (left <= 0 || block_until(sw, ls, left, "select", line, col)) {
 				auto r2 = ready();
-				return r2.empty() ? n : go(r2);
+				if (r2.empty()) return n;
+				int p = go(r2);
+				return p >= 0 ? p : n;
 			}
 		} else block(sw, ls, "select", line, col);
 		r = ready();
-		if (!r.empty()) return go(r);
+		if (!r.empty()) { int p = go(r); if (p >= 0) return p; }
 	}
 }
 
@@ -713,7 +727,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "workers") workers = std::atoi(v.c_str());
 			else if (k == "mt-bridge") usesBridge = true; // it reaches the VM bridge (library objects, built-in functions): fine on several workers where the bridge lock exists
 			else if (k == "mt-unsafe") mt_ok = false; // the emitter: this program's code reaches runtime parts that are not audited for several workers
-			else if (k == "dtors") ys::tk::g_task_grave = true; // N7: the program has `__destruct__`: the VM keeps a finished task's result until the program ends
+			else if (k == "dtors") {} // N7 flag, ignored since N10 (a task's result is no longer kept to the end of the program)
 			else if (k == "ffi") ffi = true;          // it calls C: its tasks share one worker (a C library is not known to be thread safe), its Thread.start threads are real
 			else if (k == "threads") threads = true;  // it has Thread.start
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }

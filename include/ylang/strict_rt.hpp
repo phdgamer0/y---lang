@@ -1360,6 +1360,11 @@ struct Vec {
 	Vec &operator=(Vec &&o) noexcept { if (this != &o) v = o.v; return *this; }
 };
 Vec vec_new(const std::vector<V> &elems);
+V xfer_v(const V &x); // N10: a VM value leaves its task: the VM's transferOut (a copy; TransferError for what cannot cross, e.g. a FileStream), src/strict_rt.cpp
+inline V deep(const V &x, DMemo &m) { return m.xf ? xfer_v(x) : x; }
+inline Bytes deep(const Bytes &x, DMemo &m) { return m.xf ? Bytes(xfer_v(x.v)) : x; }
+inline Vec deep(const Vec &x, DMemo &m) { return m.xf ? Vec(xfer_v(x.v)) : x; }
+
 long long vec_len(const Vec &v);
 V vec_at(const Vec &v, long long i, int line, int col);	// `v[i]`: the VM's checks and errors
 void vec_set(Vec &v, long long i, const V &x, int line, int col); // `v[i] = x`
@@ -1969,7 +1974,10 @@ template <class T> inline T xfer_frozen(const T &x, int line, int col) {
 	try { fwalk(x, w); } catch (Error &e) { raise("TransferError", e.message(), line, col); }
 	return xfer_cap(x);
 }
-template <class T> struct XNeed : std::false_type {}; // does a copy of T have to walk it (an object, a shared cell)?
+template <class T> struct XNeed : std::false_type {};
+template <> struct XNeed<V> : std::true_type {};     // N10: the VM's own values are copied by the VM's transfer rules
+template <> struct XNeed<Bytes> : std::true_type {};
+template <> struct XNeed<Vec> : std::true_type {}; // does a copy of T have to walk it (an object, a shared cell)?
 template <class T> struct XNeed<op<T>> : std::true_type {};
 template <class T> struct XNeed<Cp<T>> : std::true_type {};
 template <class S> struct XNeed<std::vector<S>> : XNeed<S> {};
