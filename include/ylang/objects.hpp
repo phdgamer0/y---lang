@@ -40,6 +40,7 @@ inline long long wrapSub(long long a, long long b) { return (long long)((unsigne
 inline long long wrapMul(long long a, long long b) { return (long long)((unsigned long long)a * (unsigned long long)b); }
 using NativeFunc = std::function<Value(const std::vector<Value> &, int, int)>;
 using Inspector = std::function<std::string(const Value &)>;
+void tuneAllocator(); // called once when a program starts (src/objects.cpp)
 struct ValueHash {
 	std::size_t operator()(const Value &v) const;
 };
@@ -260,7 +261,6 @@ inline TaskCtx &taskCtx() {
 }
 
 struct HeapObject {
-	std::string name = "";
 	ValueType type;
 	bool typeLocked = false;
 	bool gc_marked = false;
@@ -280,17 +280,16 @@ struct HeapObject {
 		gcLink();
 	}
 
-	HeapObject(const HeapObject &other) : name(other.name), type(other.type), typeLocked(other.typeLocked) {
+	HeapObject(const HeapObject &other) : type(other.type), typeLocked(other.typeLocked) {
 		gcLink();
 	}
 
-	HeapObject(HeapObject &&other) noexcept : name(std::move(other.name)), type(other.type), typeLocked(other.typeLocked) {
+	HeapObject(HeapObject &&other) noexcept : type(other.type), typeLocked(other.typeLocked) {
 		gcLink();
 	}
 
 	HeapObject &operator=(const HeapObject &other) {
 		if (this != &other) {
-			name = other.name;
 			type = other.type;
 			typeLocked = other.typeLocked;
 		}
@@ -299,7 +298,6 @@ struct HeapObject {
 
 	HeapObject &operator=(HeapObject &&other) noexcept {
 		if (this != &other) {
-			name = std::move(other.name);
 			type = other.type;
 			typeLocked = other.typeLocked;
 		}
@@ -748,6 +746,10 @@ struct ClassObject : HeapObject {
 		AccessLevel access;
 	};
 	unordered_map<string, MethodInfo> methods;
+	// the nearest __construct__ up the MRO, valid while ctorEpoch == g_classEpoch (asked for every new object). Only VM code calls it, under the bridge lock in a native program.
+	MethodInfo *ctor = nullptr;
+	ClassObject *ctorOwner = nullptr;
+	uint64_t ctorEpoch = 0;
 	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
 	bool inheritsFieldInit = false; // an ancestor has one
 	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
@@ -779,6 +781,23 @@ struct ClassObject : HeapObject {
 	}
 	ClassObject(const string &n) : HeapObject(ValueType::CLASS), name(n) {
 		mro.push_back(this);
+	}
+	MethodInfo *findCtor() {
+		const uint64_t now = g_classEpoch;
+		if (ctorEpoch != now) {
+			ctor = nullptr;
+			ctorOwner = nullptr;
+			for (auto *c : mro) {
+				auto it = c->methods.find("__construct__");
+				if (it != c->methods.end()) {
+					ctor = &it->second;
+					ctorOwner = c;
+					break;
+				}
+			}
+			ctorEpoch = now;
+		}
+		return ctor;
 	}
 	bool computeMRO(); // false: the parents' orders contradict each other (mro is left as just this class)
 	string toString() const { return "<class '" + name + "'>"; }
@@ -1598,6 +1617,7 @@ inline std::shared_ptr<ModuleInfo> currentLoadingModule; // set while a module i
 inline std::vector<std::shared_ptr<ModuleInfo>> loadedModules;
 inline bool anyModuleLoaded = false; // false: no function can belong to a module, calls skip the globals switch
 struct FunctionObject : HeapObject {
+	std::string name;
 	std::shared_ptr<ModuleInfo> module = currentLoadingModule; // null: part of the main program
 	vector<ParamSpec> params;
 	ValueType returnType;

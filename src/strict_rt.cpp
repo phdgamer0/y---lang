@@ -1394,6 +1394,7 @@ static void bodyEntry() { gArgs->rc = runBody(gArgs->body, ((size_t)1 << 30) - (
 #endif
 int run_main(const char *script, void (*body)()) {
 	g_vmGcOff = true; // D210: a native program has no VM roots: a Value held in native code (a library object, a Server) must not be finalised by the VM collector while it is in use
+	tuneAllocator();
 	ylt::fail_hook = [](const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); };
 	gScript = script;
 	// ruling 5 (2026-12-14): System.Args() is [script, words...]; a native program has no script, so the script is the name the source had when it was transpiled

@@ -3431,7 +3431,7 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
 
 **`%name = value`** is the named-argument syntax of every call: user functions, constructors, methods, lambdas, `spawn f(%n = 1)`, super calls, built-in functions and methods, module functions, library functions, constructors and methods (kit `bindNamedArgs`). Names of built-ins live in `kRows` of `src/strict_sigs.cpp` (`name: type`, `type?` optional, `= default`); the VM binder, the strict checker and the kit read that table. Strict: the checker rewrites to positional order, bytecode and native are identical to a positional call. Dynamic: built-in functions and module functions are rewritten at compile time; methods of built-in values bind at run time in `OP_INVOKE`. Table of names: `docs/named-arguments.md`.
 
-**Lint**: W0051 `bare-named-argument` (`f(a = 1)` on a user function) with a fix. W0050 is a placeholder (`reserved-w0050`) for the weak-fields agent. `scripts/convert_named_args.py` (uses `ymm fix --only=bare-named-argument`, parser positions) converted 89 repo files; tests of the old form were kept.
+**Lint**: W0051 `bare-named-argument` (`f(a = 1)` on a user function) with a fix. `scripts/convert_named_args.py` (uses `ymm fix --only=bare-named-argument`, parser positions) converted 89 repo files; tests of the old form were kept.
 
 **Codes added**: W0051 only. Errors reuse UnknownArgumentError / TooManyArgumentsError / MissingArgumentError (run time) and S0019 (strict).
 
@@ -3440,3 +3440,14 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
 **Call-site cost** (`perf stat` instructions, 3M calls, VM): `s.replace(",", ";")` 16.47G (installed Dec 22 build) vs 17.41G (+5.7%); `round(2.567, 1)` 4.17G vs 4.32G (+3.5%). The baseline is the installed build, not an isolated rebuild of native/n10, so part of the gap may come from other merged work. The suspect on the method path is the `hasPctArg` scan in the `OP_INVOKE` fallback; not yet measured separately.
 
 **Not done**: per-call-site cache for run-time method binding (the plan is recomputed per named call; positional calls skip it); true baseline binary; book, LSP, highlighter and other libraries (needs: highlight rule for `%name =`, completion of parameter names from kRows, signature help).
+
+## Speed round (D213)
+- **Heap objects carry no name string**: 32 bytes less per value. Only functions used the field, they have their own now. Library ABI 4, so every library is rebuilt once.
+  Peak memory: JSON test 146 to 131 MB, strings 71 to 60 MB, objects 45 to 39 MB.
+- **Allocator settings** (`tuneAllocator`, glibc only, VM and native programs): glibc gave the top of the heap back after every big free and got it again page by page.
+  Parsing JSON in a loop: 2.38 to 1.47 s, 523,000 to 27,000 page faults. A program can keep up to about 256 MB that it has freed.
+- **Half as many cycle collections on a large heap**: the next one waits for twice as many allocations as there were live objects (before: once).
+- **Constructors**: the nearest `__construct__` is cached per class (`ClassObject::findCtor`, valid for one `g_classEpoch`), and a plain constructor is entered in place like a method.
+- Measured and not taken: jemalloc and mimalloc. With the settings above glibc is as fast as jemalloc on the JSON test with about 140 MB against 210 MB. jemalloc was about 15%
+  faster in one native test with many strings and objects.
+- Decided, owner to review: the 256 MB kept by a program; no jemalloc.
