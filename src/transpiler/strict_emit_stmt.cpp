@@ -721,6 +721,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				K fk = kindOf(g->sty);
 				if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object) || narrowedOpt(g) || fk != rv->k || bigT(g->sty) || cppK(fk, g->sty) != cppK(rv->k, rv->ty) || (g->sty && g->sty->k == TK::Union))
 					unsup("reference to a field of this object", a->line, a->col);
+				if (weakF(g->object->sty, g->name)) unsup("a reference to a weak field", g->line, g->col);
 				out += I + rv->cpp + ".bind_obj(&(" + ex(g->object).c + ")->f_" + g->name + fsfx(g->name, g->sty) + ", ys::op<ys::Obj>(" + ex(g->object).c + "));\n";
 				return;
 			}

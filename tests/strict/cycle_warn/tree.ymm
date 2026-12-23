@@ -1,0 +1,13 @@
+#mode=strict
+~ a parent / children tree: the circle is Node.parent -> Node (suggest weak) and Node.kids -> Node
+define class Node: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let self.parent: Node | None = None
+         let self.kids: list[Node] = []
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: { let const n := Node("a") println(n.name) }

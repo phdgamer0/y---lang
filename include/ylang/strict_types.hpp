@@ -80,6 +80,7 @@ struct StrictOptions {
 	std::function<std::vector<std::string>(const std::string &)> moduleNames; // the names a built-in module has (so a misspelt `Math.sqrt` is told apart from a function without a strict signature); empty: unknown
 	bool mono = false; // native backend: instantiate the generics and rewrite the AST to the instances (never for a program the VM runs)
 	std::vector<Stmt *> *monoOut = nullptr; // with mono: the program to emit (the generic declarations replaced by their instances)
+	bool cycleWarn = false; // a native build (`-t`, `--emit-cpp`): warn about classes whose objects can form a reference cycle (W0050); the VM has a collector and never asks
 	std::vector<Diagnostic> *warnings = nullptr; // when set: the checker's warnings (severity Warning, W-codes) go here; they are never in the returned errors
 	const std::map<const FuncStmt *, const SType *> *inferredReturns = nullptr; // the linter's second pass: the result type of functions written without `-> T`
 };

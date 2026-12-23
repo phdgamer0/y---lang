@@ -2546,70 +2546,8 @@ inline Value __y_invoke_d(__YOp &op, __YDirect &d, const Value &recv, std::initi
 }
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
 // calling something that is not a plain native function: a class (constructor), a method read off a class, an object with __call__
-// Cycles of objects. The VM's collector cannot be used (it does not see C++ locals and temporaries), so this one asks the
-// reference counts instead (trial deletion): an instance that holds more references than the instances in the heap hold
-// of it is held from outside (an Env variable, a C++ temporary, a container) and is live, with everything it reaches.
-// What no outside reference reaches is garbage: destructors run oldest first, then the cycle is cut. Only instances are
-// followed (a cycle through a list or dict is left alone: those references count as outside ones, which is safe).
-inline int __y_gc_threshold = 50000;
-inline size_t __y_gc_seen = 0;
-inline std::vector<std::shared_ptr<InstanceObject>> __y_gc_garbage() {
-    std::vector<std::shared_ptr<InstanceObject>> all;
-    for (HeapObject *c = g_hot.gcHead; c; c = c->gc_next)
-        if (c->type == ValueType::INSTANCE)
-            if (auto sp = static_cast<InstanceObject *>(c)->weak_from_this().lock()) all.push_back(std::move(sp));
-    __y_gc_seen = all.size();
-    std::unordered_map<InstanceObject *, long> internal;
-    for (auto &i : all)
-        for (auto &kv : i->fields)
-            if (kv.second.type == ValueType::INSTANCE && kv.second.ref) internal[static_cast<InstanceObject *>(kv.second.ref.get())]++;
-    std::unordered_set<InstanceObject *> live;
-    std::vector<InstanceObject *> work;
-    for (auto &i : all) {
-        long ext = (long)i.use_count() - 1 /* the lock in `all` */ - internal[i.get()];
-        if (ext > 0 && live.insert(i.get()).second) work.push_back(i.get());
-    }
-    while (!work.empty()) {
-        InstanceObject *i = work.back();
-        work.pop_back();
-        for (auto &kv : i->fields)
-            if (kv.second.type == ValueType::INSTANCE && kv.second.ref) {
-                auto *t = static_cast<InstanceObject *>(kv.second.ref.get());
-                if (live.insert(t).second) work.push_back(t);
-            }
-    }
-    std::vector<std::shared_ptr<InstanceObject>> garbage;
-    for (size_t k = all.size(); k-- > 0;) // g_hot.gcHead is the newest: oldest first
-        if (!live.count(all[k].get())) garbage.push_back(std::move(all[k]));
-    return garbage;
-}
-inline void __y_gc_cycles() {
-    g_hot.gcAllocCount = 0;
-    auto garbage = __y_gc_garbage();
-    if (garbage.empty()) return;
-    bool ran = false;
-    for (auto &g : garbage)
-        if (g->needsDestruct && !g->destructed) {
-            g->destructed = true;
-            ran = true;
-            Value self;
-            self.type = ValueType::INSTANCE;
-            self.ref = g;
-            try { tryCastDunder(self, "__destruct__", 0, 0, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver); } catch (...) {}
-        }
-    if (ran) { // a destructor may have stored an object somewhere: look again
-        garbage.clear();
-        garbage = __y_gc_garbage();
-    }
-    std::vector<std::unordered_map<std::string, Value>> parked;
-    for (auto &g : garbage) parked.push_back(std::move(g->fields));
-    garbage.clear();
-    parked.clear();
-    __y_gc_threshold = (int)std::max<size_t>(50000, 2 * __y_gc_seen);
-}
-inline void __y_gc_poll() { if (__builtin_expect(g_hot.gcAllocCount > __y_gc_threshold, 0) && __y_has_destructors) __y_gc_cycles(); }
+// D208: no cycle collector in a transpiled program (owner 2026-12-23): a circle of instances lives until the program ends, where the survivors' destructors run.
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site) {
-    if (__y_has_destructors && g_hot.gcAllocCount > __y_gc_threshold) __y_gc_cycles();
     static __YOp anywhere(OpCode::OP_CALL, 2);
     if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
     // a class with a transpiled constructor, an object with a transpiled __call__: the body runs here, not inside a nested VM run

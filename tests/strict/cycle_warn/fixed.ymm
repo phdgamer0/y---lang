@@ -1,0 +1,13 @@
+#mode=strict
+~ the same tree with the back reference weak and the child list promised acyclic: no warning
+define class Node: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let weak self.parent: Node | None = None
+         let acyclic self.kids: list[Node] = []
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: { let const n := Node("a") println(n.name) }

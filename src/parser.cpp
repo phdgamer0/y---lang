@@ -2291,9 +2291,16 @@ Stmt *Parser::parseStmt() {
 			vector<std::shared_ptr<TypeSpec>> specs;
 			bool isLocked = false;
 			bool tagged = false;
+			bool acyclicField = false; // `let acyclic self.next: ...` (a promise for the native cycle warning)
+			bool weakField = false; // `let weak self.parent: Node | None = None`: `weak` is a contextual keyword (a variable may be called weak)
 			do {
 				bool isConst = false;
 				AccessLevel access = AccessLevel::PUBLIC;
+				if (peek().type == TokenType::IDENTIFIER && (peek().value == "weak" || peek().value == "acyclic") && pos + 2 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER &&
+					 (tokens[pos + 1].value == "self" || tokens[pos + 1].value == "obj") && tokens[pos + 2].type == TokenType::DOT) {
+					(peek().value == "weak" ? weakField : acyclicField) = true;
+					pos++;
+				}
 				while (peek().type == TokenType::CONST || peek().type == TokenType::PUBLIC ||
 						 peek().type == TokenType::PRIVATE || peek().type == TokenType::PROTECTED) {
 					tagged = tagged || peek().type != TokenType::CONST;
@@ -2383,10 +2390,25 @@ Stmt *Parser::parseStmt() {
 				auto *let = new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]);
 				let->spec = specs[0];
 				let->accessExplicit = tagged;
+				let->isWeak = weakField;
+				let->isAcyclic = acyclicField;
+				if (weakField) {
+					bool none = false, obj = false;
+					if (specs[0])
+						for (auto &alt : specs[0]->alts) {
+							none = none || alt->base == ValueType::NONE;
+							obj = obj || (alt->base == ValueType::INSTANCE && !alt->className.empty());
+						}
+					if (!none || !obj)
+						throw SyntaxError("a `weak` field needs a declared type that holds an object of a class and None", t.line, t.col)
+							.help("a weak field reads None once its object is gone: write `let weak self." + names[0].substr(names[0].find('.') + 1) + ": Class | None = None`");
+				}
 				let->eqLine = eqLine;
 				let->eqCol = eqCol;
 				return setPos(let, t);
 			}
+			if (weakField || acyclicField)
+				throw SyntaxError("`weak` and `acyclic` take exactly one field: `let weak self.name: Class | None = None`", t.line, t.col);
 			bool unpackOne = names.size() != values.size();
 			if (unpackOne)
 				values.resize(names.size(), nullptr);

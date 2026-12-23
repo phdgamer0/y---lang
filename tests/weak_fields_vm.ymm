@@ -1,0 +1,43 @@
+~ weak fields on the VM (dynamic file): the field does not keep its object alive and reads None once the object is gone (docs/weak-fields.md)
+define class Node: {
+   #public:
+      define function __construct__(name) -> object: {
+         let self.name = name
+         let weak self.parent: Node | None = None
+         let self.kids = []
+      }
+      define function add(k) -> None: {
+         k.parent = self
+         self.kids.append(k)
+      }
+      define function __destruct__() -> None: { println("free", self.name, "parent:", self.parent) }
+   #protected:
+   #private:
+}
+define function build() -> None: {
+   let root = Node("root")
+   root.add(Node("a"))
+   root.add(Node("b"))
+   println("built", root.kids[0].parent.name)
+}
+define function main() -> None: {
+   build()
+   println("after build")
+   let const weak = 3                         ~ `weak` is still a name
+   let keep = Node("keep")
+   let kid = Node("kid")
+   keep.add(kid)
+   let const copy = $keep
+   println(copy.kids[0].parent === copy, copy.kids[0].parent.name, weak)
+   keep = None
+   println("kid sees:", kid.parent)
+   println(copy.kids[0].parent.name)
+   let const lone = $kid
+   println("copy of a lone kid:", lone.parent)
+   ~ a strong circle is still collected by the VM
+   let x = Node("x")
+   let y = Node("y")
+   x.kids.append(y)
+   y.kids.append(x)
+   println("done")
+}

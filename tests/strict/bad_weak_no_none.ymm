@@ -1,0 +1,10 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__() -> object: {
+         let weak self.parent: Node = Node()
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(1) }

@@ -1,0 +1,63 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let weak self.parent: Node | None = None
+         let self.kids: list[Node] = []
+      }
+      define function adopt(k: Node) -> None: {
+         k.parent = self
+         self.kids.append(k)
+      }
+      define function up() -> str: {
+         if self.parent is Node as p: { return p.name }
+         return "-"
+      }
+   #protected:
+   #private:
+}
+
+define function parent_scope(kid: Node) -> bool: {
+   let p := Node("p")
+   p.adopt(kid)
+   return kid.up() === "p"
+}
+
+define function churn(const id: int) -> int: {
+   let alive_seen: int = 0
+   let gone_seen: int = 0
+   for const i in 0..2000 do: {
+      let kid := Node("k")
+      if parent_scope(kid): { alive_seen += 1 }
+      if kid.parent is None: { gone_seen += 1 }
+   }
+   return alive_seen * 10000 + gone_seen + id * 0
+}
+
+define function main() -> None: {
+   let root := Node("root")
+   let a := Node("a")
+   root.adopt(a)
+   a.adopt(Node("b"))
+   ~ the whole tree crosses: the copy's weak parents are the copied parents
+   let t := spawn<<root>>: { return root.kids[0].up() + "," + root.kids[0].kids[0].up() + "," + root.up() }
+   println(t.join())
+   ~ a leaf alone crosses: its parent is not part of the transfer, so it reads None there
+   let leaf := a.kids[0]
+   let t2 := spawn<<leaf>>: { return leaf.up() }
+   println(t2.join(), leaf.up())
+   let ch := Channel[Node](2)
+   let rx := spawn<<@ch>>: {
+      let got := ch.recv()
+      return got.name + ":" + got.up() + ":" + string(length(got.kids))
+   }
+   ch.send(a)
+   println(rx.join())
+   ~ several workers: every task builds, reads and drops parents while the others do the same
+   let ts: list[Task[int]] = []
+   for const w in 0..8 do: { ts.append(spawn churn(w)) }
+   let total: int = 0
+   for const x in ts do: { total += x.join() }
+   println(total)
+}

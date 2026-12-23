@@ -1,0 +1,24 @@
+#mode=strict
+~ a circle of two classes through an inherited field and a subclass: Team.lead -> Person, Person.team -> Team; the warning is one per circle
+define class Person: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let self.team: Team | None = None
+      }
+   #protected:
+   #private:
+}
+define class Boss: inherits Person: {
+   #public:
+      define function __construct__(name: str) -> object: { super().__construct__(name) }
+   #protected:
+   #private:
+}
+define class Team: {
+   #public:
+      define function __construct__() -> object: { let self.lead: Person | None = None }
+   #protected:
+   #private:
+}
+define function main() -> None: { let const t := Team() println(t.lead is None) }

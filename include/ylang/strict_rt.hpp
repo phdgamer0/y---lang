@@ -1695,7 +1695,69 @@ struct Obj;
 struct FWalk; // N7: the walk of a `@const` capture (frozen graph)
 // a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
-struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
+// D208: the weak fields of the copies made by one `$x` (or one task transfer) are settled when the copy is done: a weak field points at the COPY of its target when the target was copied too
+// (a deep copy of a tree gets weak parents that are the copied parents), else a `$` copy keeps pointing at the original and a transfer gets None
+struct Memo {
+	std::unordered_map<const Obj *, op<Obj>> m;
+	struct Post { const Obj *orig; op<Obj> holder; std::function<void(Obj *)> fix; };
+	std::vector<Post> post;
+	~Memo() { for (auto &p : post) { auto it = m.find(p.orig); if (it != m.end()) p.fix(it->second.get()); } }
+}; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
+// D208: weak fields. Only the classes that some weak field can point at carry a WeakAnchor (8 bytes, the topmost such class of a hierarchy); a program without `weak` has none of this.
+// The anchor holds a small control block, made at the first weak store to the object: its count is the number of weak handles plus one for the anchor while the object lives. The object
+// clears `alive` when its last strong handle goes (op_dec, before the destructor runs), so a weak read never yields a dying object. Counts are plain: an object, its weak handles and the
+// anchor are touched by one worker at a time (a task transfer copies, and never copies a weak handle: wxf).
+struct WCB { unsigned long long wc = 1; bool alive = true; };
+inline void wcb_release(WCB *b) { if (b && --b->wc == 0) delete b; }
+struct WeakAnchor {
+	WCB *wk = nullptr;
+	WeakAnchor() {}
+	WeakAnchor(const WeakAnchor &) {} // a copy is a new object: nobody points at it weakly
+	WeakAnchor &operator=(const WeakAnchor &) { return *this; }
+	~WeakAnchor() { wk_kill(); }
+	void wk_kill() { if (wk) { wk->alive = false; wcb_release(wk); wk = nullptr; } }
+};
+template <class T> class wp {
+	WCB *b_ = nullptr;
+	T *p_ = nullptr;
+public:
+	wp() = default;
+	wp(std::nullptr_t) {}
+	wp(const op<T> &o) { T *p = o.get(); if (p) { WeakAnchor *a = p; if (!a->wk) a->wk = new WCB; b_ = a->wk; ++b_->wc; p_ = p; } }
+	wp(const wp &o) : b_(o.b_), p_(o.p_) { if (b_) ++b_->wc; }
+	wp(wp &&o) noexcept : b_(o.b_), p_(o.p_) { o.b_ = nullptr; o.p_ = nullptr; }
+	~wp() { wcb_release(b_); }
+	wp &operator=(const wp &o) { wp t(o); std::swap(b_, t.b_); std::swap(p_, t.p_); return *this; }
+	wp &operator=(wp &&o) noexcept { wp t(std::move(o)); std::swap(b_, t.b_); std::swap(p_, t.p_); return *this; }
+	wp &operator=(const op<T> &o) { wp t(o); std::swap(b_, t.b_); std::swap(p_, t.p_); return *this; }
+	wp &operator=(std::nullptr_t) { wp t; std::swap(b_, t.b_); std::swap(p_, t.p_); return *this; }
+	T *get() const { return b_ && b_->alive ? p_ : nullptr; }
+	op<T> lock() const { return op<T>(get()); }
+	op<T> cview() const { return lock().cview(); }
+	op<T> plain() const { return lock(); }
+	bool cv() const { return false; }
+	operator op<T>() const { return lock(); }
+	explicit operator bool() const { return get() != nullptr; }
+	T *operator->() const { return get(); }
+	T &operator*() const { return *get(); }
+	unsigned long use_count() const { T *p = get(); return p ? static_cast<const Obj *>(p)->rc : 0; }
+};
+template <class T> inline bool operator==(const wp<T> &a, std::nullptr_t) { return a.get() == nullptr; }
+template <class T> inline bool operator!=(const wp<T> &a, std::nullptr_t) { return a.get() != nullptr; }
+template <class T, class U> inline bool operator==(const wp<T> &a, const op<U> &b) { return a.get() == b.get(); }
+template <class T, class U> inline bool operator!=(const wp<T> &a, const op<U> &b) { return a.get() != b.get(); }
+template <class T, class U> inline bool operator==(const op<U> &b, const wp<T> &a) { return a.get() == b.get(); }
+template <class T, class U> inline bool operator!=(const op<U> &b, const wp<T> &a) { return a.get() != b.get(); }
+template <class T, class U> inline bool operator==(const wp<T> &a, const wp<U> &b) { return a.get() == b.get(); }
+template <class T, class U> inline bool operator!=(const wp<T> &a, const wp<U> &b) { return a.get() != b.get(); }
+template <class T> inline bool feq(const wp<T> &, const wp<T> &) { return true; } // `===` of two objects does not look through weak fields (the VM compares the empty slot): a tree and its weak parent would never end
+// `$x`: the copy starts with the same weak target (the copy constructor); when the target is copied too, the copy's field is moved to the copy of it once the whole copy is done
+template <class T> inline void wdp(wp<T> &f, Memo &m, Obj *holder, bool xf) {
+	T *t = f.get();
+	if (!t) { f = nullptr; return; }
+	if (xf) f = nullptr;
+	m.post.push_back({t, op<Obj>(holder), [&f](Obj *c) { f = op<T>(static_cast<T *>(c)); }});
+}
 struct ClassId;
 struct Obj {
 #if YS_SLAB
@@ -1758,26 +1820,8 @@ struct DReg {
 };
 void run_exit_destructors();
 void sweep_ended_workers(); // after the workers have been joined: the objects the ended workers left behind get their destructors (newest first), as the VM's exit does
-// The cycle collector (owner 2026-12-16: match the VM). The classes of a file that can form a cycle of objects with a destructor register here (creation order). Like the VM, a
-// collection runs at a call or a loop turn once more than 50000 allocations were counted (objects, list literals: gc_tick), and the next one waits for as many allocations as there
-// were live objects. Trial deletion on the intrusive counts: an object that holds more references than the registered objects hold of it is held from outside and is live,
-// with everything it reaches; the rest is garbage: destructors run oldest first while everything is whole, what they made reachable again is kept, then the cycle is cut.
-struct CReg {
-	size_t cidx = 0;
-	void *own = nullptr;
-	unsigned long long cseq = 0;
-	CReg();
-	CReg(const CReg &);
-	CReg &operator=(const CReg &) { return *this; }
-	virtual ~CReg();
-	virtual Obj *ys_cobj() = 0;
-	virtual void ys_ckids(std::vector<Obj *> &) = 0; // the objects held directly (a handle each)
-	virtual void ys_cclear() = 0; // let go of every handle
-};
-inline YS_TLS long gc_ticks = 0, gc_limit = 50000;
-inline void gc_tick() { ++gc_ticks; }
-void gc_collect();
-inline void gc_poll() { if (__builtin_expect(gc_ticks > gc_limit, 0)) gc_collect(); }
+// D208: there is no cycle collector in native programs (owner 2026-12-23: "never GC in native"). A circle of objects is freed when the program ends; at the end the objects with a
+// `__destruct__` that are still alive get their destructors (newest first, the registry above), as the VM's exit does. `weak` fields (WeakAnchor / wp) are how a program avoids circles.
 // the fields of an object that hold objects with a destructor go newest first (the VM's InstanceObject destructor); the rest after them
 struct KidRel { unsigned long long seq; std::function<void()> f; };
 void release_kids(std::vector<KidRel> k);
@@ -1929,6 +1973,7 @@ template <class T> inline op<T> xfo(const op<T> &p, DMemo &m) {
 	if (m.silent) if (auto *dr = dynamic_cast<DReg *>(r.get())) dr->ddead = true;
 	return down<T>(r);
 }
+template <class T> inline void wxf(wp<T> &f, DMemo &m, Obj *holder) { wdp(f, *static_cast<Memo *>(m.om), holder, true); } // a weak field crossing a task: None, unless its target is part of the same transfer
 template <class... T> inline OT<T...> deep(const OT<T...> &t, DMemo &m) { OT<T...> r; std::apply([&](auto &...d) { std::apply([&](const auto &...e) { ((d = deep(e, m)), ...); }, static_cast<const std::tuple<T...> &>(t)); }, static_cast<std::tuple<T...> &>(r)); return r; }
 struct FWalk { std::unordered_set<const void *> seen; };
 template <class T> inline const char *xbadof(const T &, FWalk &) { return nullptr; }

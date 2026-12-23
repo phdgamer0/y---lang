@@ -815,6 +815,15 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 	void breakCycles() override { auto t_ = std::move(fields); }
 	string toString() const { return "<instance of '" + klass->name + "'>"; }
 };
+// A `weak` field (`let weak self.parent: Node | None`) holds a WeakCell as the `ref` of a value of type NONE: a reader that does not know about weak slots sees None (never a dangling
+// object). `weakResolve` turns the slot into the object, or None once the last strong handle is gone (the std::weak_ptr expired: that is before the destructor of the object runs).
+struct WeakCell : HeapObject {
+	std::weak_ptr<InstanceObject> target;
+	WeakCell() : HeapObject(ValueType::NONE) {}
+};
+Value weakValue(const std::shared_ptr<HeapObject> &instance); // the slot value for a store into a weak field
+Value weakResolveSlow(const Value &slot);
+inline Value weakResolve(const Value &slot) { return slot.type == ValueType::NONE && slot.ref ? weakResolveSlow(slot) : slot; }
 // the fields of an instance in declaration order: base classes first, each in the order it declared them; a field no class declared (an error's message / code) goes last, by name
 std::vector<std::pair<string, Value>> orderedFields(const InstanceObject *inst);
 struct RefObject : HeapObject {

@@ -639,8 +639,6 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "        while (" + transpileCond(wStmt->condition) + ") {\n";
 		const bool _bs = programHasDelete || bodyNeedsScope(wStmt->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
-		if (programHasDelete)
-			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : wStmt->body)
 			transpileStmt(stmt);
 		endScope(_bs);
@@ -659,8 +657,6 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "        do {\n";
 		const bool _bs = programHasDelete || bodyNeedsScope(dw->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
-		if (programHasDelete)
-			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : dw->body)
 			transpileStmt(stmt);
 		endScope(_bs);
@@ -690,8 +686,6 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += ") {\n";
 		const bool _bs = programHasDelete || bodyNeedsScope(fStmt->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
-		if (programHasDelete)
-			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : fStmt->body)
 			transpileStmt(stmt);
 		endScope(_bs);
@@ -764,8 +758,6 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += std::string("            ") + (d.kind == LocalDecl::NATIVE ? "long long " + cpp + " = _cur_" + id : "Value " + cpp + " = Value::Int(_cur_" + id + ")") + ";\n";
 			const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
 			output += beginScope(_bs ? "env_restorer_body" : "");
-			if (programHasDelete)
-				output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 			nativeScopes.back()[fe->loopVars[0]] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp};
 			shadowConst(fe->loopVars[0]);
 			for (auto stmt : fe->body)
@@ -806,8 +798,6 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "        for (; " + lp + ".next(" + idxVar + "); " + idxVar + "++) {\n";
 		const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
-		if (programHasDelete)
-			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		if (valueVar) {
 			output += "            Value " + valueCpp + " = " + lp + ".v[0];\n";
 			nativeScopes.back()[fe->loopVars[0]] = {"Value", false, false, valueCpp};

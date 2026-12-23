@@ -1,0 +1,8 @@
+owner alive: false false
+parent p1 dies, kids: 1
+  kid a sees parent: true
+kid a dies; parent gone: true
+after scope: loner owner gone: true
+kid loner dies; parent gone: true
+Program finished successfully in X seconds with code 0
+rc=0

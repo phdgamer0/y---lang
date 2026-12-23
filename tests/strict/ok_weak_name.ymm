@@ -1,0 +1,18 @@
+#mode=strict
+~ `weak` and `acyclic` are ordinary names everywhere except in `let weak self.x` / `let acyclic self.x`
+define function acyclic(const weak: int) -> int: { return weak + 1 }
+define class Pair: {
+   #public:
+      define function __construct__() -> object: {
+         let self.weak: int = 1
+         let self.acyclic: int = 2
+         let weak self.other: Pair | None = None
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let weak := 5
+   let const p := Pair()
+   println(weak, acyclic(weak), p.weak, p.acyclic, p.other is None)
+}

@@ -1,0 +1,15 @@
+#mode=strict
+~ a field of type `object` can hold anything, so the class can reach itself; a list node that is promised acyclic does not warn
+define class Slot: {
+   #public:
+      define function __construct__() -> object: { let self.what: object | None = None }
+   #protected:
+   #private:
+}
+define class Link: {
+   #public:
+      define function __construct__() -> object: { let acyclic self.next: Link | None = None }
+   #protected:
+   #private:
+}
+define function main() -> None: { let const s := Slot() let const l := Link() println(s.what is None, l.next is None) }

@@ -1348,7 +1348,7 @@ void VM::run(Chunk &chunk) {
 								}
 								auto fieldIt = instance->fields.find(name);
 								if (fieldIt != instance->fields.end())
-									stack.push_back(fieldIt->second);
+									stack.push_back(weakResolve(fieldIt->second));
 								else {
 									ClassObject *cls = instance->klass;
 									bool found = false;
@@ -1604,7 +1604,7 @@ void VM::run(Chunk &chunk) {
 									g_classEpoch++;
 								}
 								{
-									uint8_t newFlags = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+									uint8_t newFlags = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0) | (accessByte & 32 ? 4 : 0);
 									auto fl = declCls->fieldFlags.find(name);
 									if (fl == declCls->fieldFlags.end() || fl->second != newFlags) {
 										declCls->fieldFlags[name] = newFlags;
@@ -1633,6 +1633,8 @@ void VM::run(Chunk &chunk) {
 							}
 							if (val.type == ValueType::REFERENCE)
 								checkRefLoop(val, &instance->fields[name], line, col);
+							if (val.type == ValueType::INSTANCE && (fieldFlagsOf(instance->klass, name) & 4))
+								val = weakValue(val.ref); // a weak field: the object is not kept alive by it
 							instance->fields[name] = val;
 							} while (false);
 						} else if (obj.type == ValueType::CLASS) {
