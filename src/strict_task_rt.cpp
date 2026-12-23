@@ -3,6 +3,7 @@
 #ifdef YS_NATIVE_TASKS
 #include "ylang/strict_task.hpp"
 #include "ylang/conc_hook.hpp"
+namespace ys::bridge { void gc_off(); }
 #ifndef _WIN32
 #include <poll.h>
 #include <sys/mman.h>
@@ -703,6 +704,9 @@ static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
 #endif
 }
 
+// N11 (D210): a library's task with a C++ body (concSpawn): a detached native task, on any worker, without the bridge lock
+static void native_spawn(std::function<void()> body) { spawn_detached(std::move(body)); }
+
 int run_main(const char *script, void (*body)(), const char *flags) {
 	static void (*g_body)() = nullptr;
 	static std::string g_flags;
@@ -730,6 +734,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }
 		}
 		g_default_soft = ys::soft_depth;
+		if (usesBridge) ys::bridge::gc_off(); // D210: a Value held in native code (a library object, a Server) is not a root of the VM's collector, which would run its destructor while it is in use
 		if (ffi && mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)\n"); workers = 1; }
 		ys::set_threads(threads && mt_ok && !g_det);
 		ys::set_pin_children(ffi); // a program that calls C keeps the children of a thread on it (its handles are pinned there; its pool is one worker anyway)
@@ -742,7 +747,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_workers(workers < 0 ? 0 : workers);
 		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });
 		ys::set_context_hooks(&kHooks);
-		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd};
+		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd, native_spawn, [] { if (ys::bridge::g_on) ys::bridge::lock_slow(); }, [] { if (ys::bridge::g_on) ys::bridge::unlock_slow(); }};
 		ys::ffi_rt::thread_ident = thread_ident;
 		ys::set_quiesce_hook(on_quiesce);
 		const size_t sz = (size_t)1 << 30;

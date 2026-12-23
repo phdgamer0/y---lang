@@ -2492,7 +2492,21 @@ void registerConcurrency(Env &env) {
 // ---- I/O that yields (docs/concurrency.md "I/O"): the caller is about to do a blocking read or write on `fd`; when other tasks exist this one
 // parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task, in
 // --deterministic mode and on Windows this returns immediately (the call just blocks, as before).
-ConcNativeHooks g_concNative{nullptr, nullptr};
+ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr};
+void concBridgeLock() { if (g_concNative.bridge_lock) g_concNative.bridge_lock(); }
+void concBridgeUnlock() { if (g_concNative.bridge_unlock) g_concNative.bridge_unlock(); }
+void concSpawn(std::function<void()> body) {
+	if (g_concNative.spawn) {
+		g_concNative.spawn(std::move(body));
+		return;
+	}
+	// the VM: a detached task whose function is a native one that runs the body (an error of it is reported by the task)
+	Value fn = Value::Native([body = std::move(body)](const std::vector<Value> &, int, int) -> Value {
+		body();
+		return Value::None();
+	});
+	spawnImpl({fn}, 0, 0, false, -1, false, true);
+}
 void concWaitFd(int fd, bool forWrite, int line, int col) {
 #ifndef _WIN32
 	if (g_concNative.can_yield && g_concNative.can_yield()) {

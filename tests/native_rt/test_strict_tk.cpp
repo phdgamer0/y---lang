@@ -39,7 +39,7 @@ void sweep_ended_workers() {}
 namespace bridge { bool g_on = false; void enable() {} int Release::unlock_all() { return 0; } void Release::relock(int) {} } // (the VM bridge lock, src/strict_rt.cpp)
 } // namespace ys
 
-ConcNativeHooks g_concNative{nullptr, nullptr}; // (the VM's library hook, src/conc.cpp)
+ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr}; // (the VM's library hook, src/conc.cpp)
 static int g_fail = 0;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); g_fail++; } } while (0)
 using ys::tk::Unit;
