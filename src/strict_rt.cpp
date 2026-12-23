@@ -257,6 +257,7 @@ namespace bridge {
 bool g_on = false;
 static std::mutex g_mu;
 static YS_TLS int g_depth = 0; // the nesting of this thread's guards (tasks of one worker share it: a task never switches while it holds the lock, Release sees to that)
+void gc_off() { g_vmGcOff = true; } // D210: a native program that reaches the VM bridge never runs the VM's cycle collector
 void enable() { g_vmMt = true; g_vmGcOff = true; g_on = true; }
 bool lock_slow() { if (g_depth++ == 0) g_mu.lock(); return true; }
 void unlock_slow() { if (--g_depth == 0) g_mu.unlock(); }
@@ -1452,6 +1453,7 @@ static MainArgs *gArgs;
 static void bodyEntry() { gArgs->rc = runBody(gArgs->body, ((size_t)1 << 30) - ((size_t)8 << 20)); }
 #endif
 int run_main(const char *script, void (*body)()) {
+	g_vmGcOff = true; // D210: a native program has no VM roots: a Value held in native code (a library object, a Server) must not be finalised by the VM collector while it is in use
 	ylt::fail_hook = [](const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); };
 	gScript = script;
 	// ruling 5 (2026-12-14): System.Args() is [script, words...]; a native program has no script, so the script is the name the source had when it was transpiled
