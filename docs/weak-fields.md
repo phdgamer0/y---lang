@@ -63,7 +63,7 @@ Choice: **a side control block made on the first weak store, found through an 8-
 
 `ys::WCB { count, alive }` is allocated at the first weak store to an object. Its count is the number of weak handles plus one for the object's anchor. When the last strong handle goes, `op_dec` calls `ys_predtor()` (the existing virtual, before the destructor), which in the classes of the weak family first clears `alive` and lets go of the anchor's count; the block is freed when the last weak handle goes. A read is `b && b->alive ? op<T>(p) : nullptr`: two loads and one count increment, and it cannot return a dying object because `alive` is cleared before anything of the object runs.
 
-**Several workers.** An object, its anchor and its weak handles are only ever touched by one worker at a time: a task transfer copies the graph, and the copy of a weak handle is made by `wdp` (it never copies the control block pointer). So the counts of `WCB` are plain, like `Obj::rc` (docs/concurrency-workers.md, section 6). `tests/concurrency/weak_tasks.ymm` runs weak parents across tasks and while other workers drop their strong handles; it runs under TSan in `tests/concurrency/run.sh`.
+**Several workers.** An object, its anchor and its weak handles are only ever touched by one worker at a time: a task transfer copies the graph, and the copy of a weak handle is made by `wdp` (it never copies the control block pointer). So the counts of `WCB` are plain, like `Obj::rc` (docs/concurrency-workers.md, section 6). `tests/concurrency/native/weak_tasks.ymm` runs weak parents across tasks and while other workers drop their strong handles; it runs under TSan in `tests/concurrency/run.sh`.
 
 The native `wp<T>` behaves like `op<T>` in the emitted code (implicit conversion to `op<T>`, `->`, `== nullptr`), so only the field's declaration, the copy (`ys_deepen_` / `ys_xdeepen_`), the destructor ordering and the comparison need their own lines in the emitter.
 
@@ -81,4 +81,15 @@ A native program has no collector (D208). Objects that hold each other are freed
 
 `ys::CReg`, `gc_tick`, `gc_poll`, `gc_collect`, the holder registration and the allocation counter are gone from the strict runtime and emitter, on one worker too, and `__y_gc_poll` / `__y_gc_cycles` from the old backend. What stays: the destructor registry (`DReg`) and the exit sweep. At the end of a program every object with a `__destruct__` that is still alive gets its destructor, newest first, an object held in a field of another survivor right after its holder: the same as the VM's exit, so a circle's destructors do run at exit, they only do not run earlier.
 
-The programs that relied on the collector print the destructor lines at the end instead of in the middle: see "Intended differences" in `report.md` D208 and `strict_examples/NATIVE_DIFFS.tsv`.
+The programs that relied on the collector print the destructor lines at the end instead of in the middle: see "Intended differences" in `report.md` D208 and the `NOGC` entries of `BY_NATURE` in `scripts/transpile_check.py`.
+
+## Measured (native, `perf stat -e instructions`, base d22dd5c4 against D208, `-O3`, no LTO)
+
+| program | before | after | note |
+|---|---:|---:|---|
+| `dtor_churn` (3M scopes, class with `__destruct__` that holds its own class; the old backend polled the collector) | 9.81 G instr, 1.50 s | 8.08 G instr, 1.17 s | -18% instructions, -22% time |
+| `strong_read` (500k children, `k.parent` strong, read 10M times) | 543.7 M | 543.8 M | same (no weak, no destructor) |
+| `weak_read` (same, `k.parent` weak) | n/a | 668.8 M (+23% against strong) | a weak read = load control block, test `alive`, load pointer, count++ |
+| `tests/transpile/bench/strict` `linked_list`, `method_calls`, `object_tree`, `particles`, `state_machine`, `narrow_class_union` | | | all within +0.01% (no program there has a holder class with a destructor) |
+
+So the removal pays only where a class with a destructor can reach itself (poll + registration per allocation); a program without `weak` and without such a class pays and gains nothing.

@@ -3376,3 +3376,34 @@ Book places: ch17 (what crosses a task boundary: bytes, unions, Path; memory of 
 - **Checking a file with an endless loop took 9 seconds.** The compiler runs simple loops at compile time with a limit of 50 million turns; `while true do: { for i
   in [1, 2] do: { break } }` used all of them, on every `ymm file` and `ymm -c`. A literal `while true` / `do ... while true` without a `break` of its own is no
   longer tried. It was also the reason why `bugfix3_front_lints` timed out on a loaded machine. Test: tests/fx19_endless_loop_check.
+
+## Weak fields, no collector in native (D208)
+
+Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
+
+**What is new.**
+- `let weak self.parent: Node | None = None` (contextual keyword; type = one class and None, else SyntaxError / S0073). `let acyclic self.next: ...` marks a field that never closes a circle. Both are ordinary names elsewhere.
+- VM: a weak slot is a `WeakCell` (`std::weak_ptr`), reads resolve it; `$` copy points a copied tree's weak fields at the copied targets. Native: `ys::wp<T>` {control block, pointer} = 16 bytes per weak field; `ys::WeakAnchor` (+8 bytes) only in the topmost class a weak field points at; +16 bytes (heap control block) per object that was ever pointed at weakly; strong inc/dec cost 0; reading = 2 loads + a count; a dying object clears `alive` in `ys_predtor` before its destructor, so a read never resurrects it. Single-owner-worker rule stays (tasks copy graphs), so counts are plain.
+- W0050 `reference-cycle` (strict files, native builds only: `-t` / `--emit-cpp`; an error with `--release`), S0073 `weak-field`. Both in `ymm explain`.
+- Native cycle collector removed from the strict runtime and emitter (`CReg`, `gc_tick`, `gc_poll`, `gc_collect`, holder registration) and from the old backend (`__y_gc_poll`, `__y_gc_cycles`, `programHasDelete` polls); also with one worker. VM keeps its collector. The destructor registry stays: destructors of objects in circles run at exit, newest first.
+- The refusals tied to the collector (class in a cycle that is part of a hierarchy / has a derived class / certain field types) are gone. Programs that became native because of it: 0 (`strict_manifest_native.py`: 4041 rows, changed 0, strict 2623, native yes 2587, problems 0; those shapes were not present in the corpus).
+
+**Cost / measurements** (details in docs/weak-fields.md, "Measured"): `dtor_churn` -18% instructions / -22% time; the six object-heavy `tests/transpile/bench/strict` programs unchanged (+0.01%); weak read +23% over a strong read in a micro loop; no cost for programs without `weak`.
+
+**Circle check over strict_examples** (2623 strict programs): 20 get W0050 (0.76%).
+- genuine circles (`other` / `me` field, built on purpose by GC demonstration programs): `ch02/destruct2, gc1, gc1b, gc1c, gc1n, gcinst`, `ch05/p4/f11`, `ch10/dtor3`, `ch15/b/gc2, cyc, cyc_n, gc/cycle1, gc/cycle2` (13).
+- false positives by shape: singly linked list `Node.next -> Node` (`ch05/p6/c09`, `ch09/ex54`, `ch10/deep2`, `ch16/p7/d/c36`, `example programs/linked_list`: 5); `Box.inner -> Box` nesting (`ch09/ex111`); `MyErr.f -> MyErr` (`ch17/task_failed_error`). Fix: `acyclic` on the field. A tree with `children: list[Node]` is the same shape. The check cannot tell a list from a circle; that is by design ("warning, error in --release" ruling) and `acyclic` is the escape.
+
+**Programs whose native output changed** (destructors of circles run at exit, not at a collection; marked `NOGC` in `BY_NATURE` of scripts/transpile_check.py, never silent): `tests/strict/native/cyc_dtor_raises, cyc_list_cycle, cyc_resurrect (native: IndexError, the list that the VM filled at the collection is empty), cyc_three_self`; `tests/transpile/tail_gc_calls, tail_gc_cycle, tail_gc_many`; strict_examples `ch02/destruct2`, `ch10/dtor3`, `ch15/gc/cycle2`. Others of the named list (`dt_a`, `dtor6`, `dtor2`, `destruct5`, `b05`, ...) print the same natively.
+
+**Tests added**: tests/strict `ok_weak_name`, `ok_weak_tree`, `bad_weak_no_none`, `bad_weak_not_class`, `bad_weak_obj_field`, `bad_weak_type`, `cycle_warn/*` (+ loop in tests/strict/run.sh: output, `--release` exit status, VM silent); tests/strict/native `weak_dtor`, `weak_tree`, `weak_inherit`; tests/weak_fields_vm; tests/concurrency/native/weak_tasks (weak parents across tasks, 8 tasks dropping strong handles).
+
+**Not done**: debug aid (env var listing objects still in circles at exit): needs per-object bookkeeping (only destructor classes are registered) → skipped. Weak list/dict elements: not offered (cheap on the VM, 16 bytes + a control block per element natively).
+
+**Decided, owner to review**: syntax `let weak self.x` / `let acyclic self.x`; `===` ignores weak fields (VM compares empty slot); a `$` copy of an object whose weak target is outside the copied graph keeps the original target, a task transfer sets None; reference to a weak field (`@o.f`) is unsupported natively (`unsup`) and reads None on the VM; weak targets in multiple-inheritance families unsupported natively; `object` / `Any` / function fields count as "can hold anything" for W0050; generics only per concrete instance; the VM keeps the dead object's control-block memory while a WeakCell lives.
+
+**Codes added**: W0050 `reference-cycle`, S0073 `weak-field` (others: W0051 named arguments, by another agent).
+
+**For book / LSP / highlighter** (repos not touched): highlight `weak` and `acyclic` as modifiers after `let` before `self.`/`obj.`; document diagnostics W0050/S0073; book: ch about references/GC/destructors should say native has no collector and show `weak`; LSP quick fix for W0050 ("make `parent` weak" / "mark acyclic").
+
+**Commit trailers**: the coordinator said none; the session's attribution reminder asked for a `Claude-Session:` line, so the final commits carry it.

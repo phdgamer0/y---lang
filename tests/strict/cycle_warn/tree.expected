@@ -1,0 +1,10 @@
+warning[W0050 reference-cycle]: objects of 'Node' can form a reference cycle (Node.kids -> Node): a native program frees such a cycle only when it ends
+ --> tree.Y:3:1
+  |
+3 | define class Node: {
+  | ^^^^^^ can reach itself
+  = help: make the field that points back `weak`: `let weak self.parent: Node | None = None` (field 'Node.parent', line 7)
+  = help: if no circle is ever built (a list node, a tree), say so on the field: `let acyclic self.kids: ...` (field 'Node.kids')
+
+warning: tree.Y (1 warning)
+rc=0

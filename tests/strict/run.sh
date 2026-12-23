@@ -218,6 +218,18 @@ for n in list_field_shared_objs list_field_shared_ternary union_field_shared r2_
 done
 rm -rf "$nt"
 
+# D208: the circle check (W0050) shows in a native build of a strict file, is an error with --release, and a VM run says nothing
+for f in "$here"/cycle_warn/*.ymm; do
+	n="$(basename "${f%.ymm}")"
+	got="$(cd "$here/cycle_warn" && "$ymm" --emit-cpp "$n.ymm" -o /dev/null 2>&1 </dev/null; echo "rc=$?")"
+	got="$(printf '%s\n' "$got" | sed 's/\.ymm/.Y/g')"
+	[ "$got" = "$(cat "${f%.ymm}.expected")" ] && pass=$((pass + 1)) || bad "cycle_warn/$n: --emit-cpp output differs from $n.expected"
+	rel="$(cd "$here/cycle_warn" && "$ymm" --emit-cpp --release "$n.ymm" -o /dev/null >/dev/null 2>&1 </dev/null; echo "rc=$?")"
+	[ "$rel" = "$(cat "${f%.ymm}.release")" ] && pass=$((pass + 1)) || bad "cycle_warn/$n: --release exit status is not $(cat "${f%.ymm}.release")"
+	vm="$(cd "$here/cycle_warn" && "$ymm" --quiet "$n.ymm" 2>&1 </dev/null | grep -c W0050)"
+	[ "$vm" = 0 ] && pass=$((pass + 1)) || bad "cycle_warn/$n: a VM run shows W0050"
+done
+
 # the native backend tests (tests/strict/native/run.sh): each program takes the native backend and prints what the VM prints
 if [ "${STRICT_NATIVE:-1}" != 0 ] && command -v python3 >/dev/null && command -v c++ >/dev/null; then
 	nat="$(bash "$here/native/run.sh" "$ymm" 2>&1)" && pass=$((pass + 1)) || { bad "native backend tests (tests/strict/native/run.sh)"; printf '%s\n' "$nat" | tail -20; }

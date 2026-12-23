@@ -1,0 +1,10 @@
+warning[W0050 reference-cycle]: objects of 'Person', 'Boss', 'Team' can form a reference cycle (Person.team -> Team.lead -> Person): a native program frees such a cycle only when it ends
+ --> two_classes.Y:3:1
+  |
+3 | define class Person: {
+  | ^^^^^^ can reach itself
+  = help: make the field that points back `weak`: `let weak self.lead: Person | None = None` (field 'Team.lead', line 20)
+  = help: if no circle is ever built (a list node, a tree), say so on the field: `let acyclic self.team: ...` (field 'Person.team')
+
+warning: two_classes.Y (1 warning)
+rc=0

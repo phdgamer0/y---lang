@@ -24,7 +24,18 @@ CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "
 
 # Programs whose output cannot equal the VM's, whatever the transpiler does (path suffix -> reason).
 # A program listed here that passes stays `pass` (except random output); one that does not pass is filed as by_nature.
+NOGC = "D208: a native program has no cycle collector; the destructors of objects in a circle run when the program ends (newest first), the VM runs them at its next collection (docs/weak-fields.md)"
 BY_NATURE = {
+    "strict/native/cyc_dtor_raises.ymm": NOGC,
+    "strict/native/cyc_list_cycle.ymm": NOGC,
+    "strict/native/cyc_resurrect.ymm": NOGC,
+    "strict/native/cyc_three_self.ymm": NOGC,
+    "transpile/tail_gc_calls.ymm": NOGC,
+    "transpile/tail_gc_cycle.ymm": NOGC,
+    "transpile/tail_gc_many.ymm": NOGC,
+    "ch02/destruct2.ymm": NOGC,
+    "ch10/dtor3.ymm": NOGC,
+    "ch15/gc/cycle2.ymm": NOGC,
     "ch13/h1.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
     "ch14/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
     "ch15/depth3.ymm": "probes the VM's value-stack size (the count moved by one with the new binding code); a native program has no value stack",
