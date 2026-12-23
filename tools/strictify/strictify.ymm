@@ -47,10 +47,6 @@ define function trimmed(const s: str) -> str: {
    return ($s).trim()
 }
 
-define function eprintln(msg: str) -> None: {
-   Os.Console("printf '%s\\n' " + shq(msg) + " 1>&2")
-}
-
 define function isIdStart(ch: str) -> bool: {
    return ch.is_alpha() or ch === "_"
 }

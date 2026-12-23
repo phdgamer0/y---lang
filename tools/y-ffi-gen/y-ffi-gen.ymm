@@ -72,10 +72,6 @@ define function shq(const s: str) -> str: {
 }
 
 ~ The tool has no stderr stream in y--, so diagnostics go through the shell.
-define function eprintln(msg: str) -> None: {
-   Os.Console("printf '%s\\n' " + shq(msg) + " 1>&2")
-}
-
 ~ Parameter and field names: C reserves a leading double underscore for system headers (__x), y-- has no use for it.
 define function paramIdent(const name: str) -> str: {
    let at : int = 0
