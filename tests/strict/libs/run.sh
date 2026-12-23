@@ -84,5 +84,13 @@ mkdir shadow && ${CXX:-g++} -std=c++17 -O1 -fPIC $shared -w -isystem "$root/incl
 	[ "$("$ymm" --quiet ok_shadow.ymm 2>&1 </dev/null)" = "$want" ] || { echo "FAIL shadow: the VM did not take the library"; "$ymm" --quiet ok_shadow.ymm 2>&1 | head -5; exit 1; }
 	$to "$ymm" -t ok_shadow.ymm > build.log 2>&1 && [ "$(./ok_shadow 2>&1)" = "$want" ] || { echo "FAIL shadow: the native build did not take the library"; tail -5 build.log; exit 1; }
 	"$ymm" --quiet bad_shadow.ymm 2>&1 | grep -q "parse" && ! "$ymm" --quiet bad_shadow.ymm > /dev/null 2>&1 || { echo "FAIL shadow: a function of the built-in module is still there"; exit 1; }) || fail=1
+# an outdated library is refused also when an up-to-date one was loaded before it (the stamp is a "unique" symbol on Linux: dlsym gives the first library's)
+if [ "$(uname -s)" = Linux ]; then
+	mkdir stale && cp "liby-kittest.$so" stale/ && (cd stale
+		printf 'struct S { unsigned v[5]; };\nextern "C" { __attribute__((visibility("default"), used)) inline const S ylang_abi_stamp = {{1, 1, 1, 1, 1}}; void YlangLoadModule() { __builtin_trap(); } }\n' > stale.cpp
+		${CXX:-g++} -std=c++17 -fPIC $shared stale.cpp -o "liby-stale.$so" || exit 1
+		printf 'import KitTest\nimport Stale\n' > two.ymm; printf 'import Stale\n' > one.ymm
+		for f in one two; do "$ymm" $f.ymm 2>&1 | grep -q "'Stale' .* was built for ABI 1 " || { echo "FAIL stale: $f.ymm did not refuse the outdated library"; exit 1; }; done) || fail=1
+fi
 [ $fail = 0 ] && echo "strict library tests: $n programs pass (checker, vm, native)"
 exit $fail

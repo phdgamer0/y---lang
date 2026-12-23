@@ -3462,3 +3462,7 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
   (Beast in C++ on one worker: 89,000; on four: 270,000): 1 worker 67,000, 2 workers 107,000, 4 workers 93,000, 8 workers 78,000. A handler that does almost nothing spends its time in the VM lock (the request and response are VM objects): next step.
 - Tests: tests/strict/one_worker, tests/strict/native/task_globals.
 - Decided, owner to review: one worker plus a note instead of a compile error; a `let const` list of strings read by tasks counts as shared too.
+
+## The ABI check of a library reads the library's own stamp (D215)
+- On Linux an inline variable is a "unique" symbol: `dlsym(handle, "ylang_abi_stamp")` answered with the stamp of the library that was loaded first. So an outdated library passed the check, and crashed, whenever an up-to-date library was imported before it
+  (`import Http` + an old `Crypto`: segmentation fault). `ownStamp` (src/interpreter.cpp) reads the symbol from the library's own symbol table. Test: tests/strict/libs/run.sh, "stale".

@@ -2659,6 +2659,10 @@ bool Interpreter::isGlobalAllowed(Stmt *s) {
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#ifdef __linux__
+#include <elf.h>
+#include <link.h>
+#endif
 #endif
 
 // the places where `import Raylib` looks for liby-raylib.so, in order: library files are installed lowercase
@@ -2695,6 +2699,33 @@ std::string libraryFile(const std::string &module) {
 		if (std::filesystem::exists(p, ec)) { file = p; break; }
 	return found[module] = file;
 }
+
+#ifndef _WIN32
+// The stamp of this library. On Linux an inline variable is a "unique" symbol: dlsym() answers with the copy of the library that was loaded first, so an outdated
+// library passed the check whenever an up-to-date one came before it. The library's own symbol table gives its own copy.
+static const YlangAbiStamp *ownStamp(void *handle) {
+#ifdef __linux__
+	struct link_map *lm = nullptr;
+	if (dlinfo(handle, RTLD_DI_LINKMAP, &lm) == 0 && lm && lm->l_name[0]) {
+		std::ifstream in(lm->l_name, std::ios::binary);
+		const std::string f((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+		auto at = [&](size_t off, void *to, size_t n) { return off <= f.size() && n <= f.size() - off && (std::memcpy(to, f.data() + off, n), true); };
+		ElfW(Ehdr) eh;
+		if (at(0, &eh, sizeof eh) && std::memcmp(eh.e_ident, ELFMAG, SELFMAG) == 0)
+			for (size_t i = 0; i < eh.e_shnum; i++) {
+				ElfW(Shdr) sh, str;
+				if (!at(eh.e_shoff + i * sizeof sh, &sh, sizeof sh) || sh.sh_type != SHT_DYNSYM || !at(eh.e_shoff + sh.sh_link * sizeof str, &str, sizeof str)) continue;
+				ElfW(Sym) sy;
+				for (size_t k = 0; k < sh.sh_size / sizeof sy && at(sh.sh_offset + k * sizeof sy, &sy, sizeof sy); k++)
+					if (sy.st_shndx != SHN_UNDEF && f.compare(std::min<size_t>(str.sh_offset + sy.st_name, f.size()), 16, std::string("ylang_abi_stamp", 16)) == 0)
+						return reinterpret_cast<const YlangAbiStamp *>(lm->l_addr + sy.st_value);
+				return nullptr;
+			}
+	}
+#endif
+	return (const YlangAbiStamp *)dlsym(handle, "ylang_abi_stamp");
+}
+#endif
 
 void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
 	if (this->modules.count(lib)) {
@@ -2741,7 +2772,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 #ifdef _WIN32
 		const YlangAbiStamp *theirs = (const YlangAbiStamp *)GetProcAddress((HMODULE)handle, "ylang_abi_stamp");
 #else
-		const YlangAbiStamp *theirs = (const YlangAbiStamp *)dlsym(handle, "ylang_abi_stamp");
+		const YlangAbiStamp *theirs = ownStamp(handle);
 #endif
 		const YlangAbiStamp &mine = ylang_abi_stamp;
 		const std::string where = "the library '" + lib + "' (" + loadedPath + ")";
