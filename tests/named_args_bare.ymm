@@ -1,0 +1,8 @@
+~ D211: the bare `a = 1` of a user function still names the parameter (W0051 bare-named-argument; `ymm fix` writes the % form); for a built-in method it is a pair
+define function area(const w, const h): { return w * h }
+define function main(): {
+    println(area(h = 3, w = 4))
+    let xs = [1, 2]
+    xs.append(7)
+    println(xs)
+}

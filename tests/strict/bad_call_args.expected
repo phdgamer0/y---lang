@@ -72,12 +72,30 @@ error[S0019 bad-call]: cannot call 'g': 'g' has no parameter named 'c'
   |            ^
   = help: the definition is g(a: int, b: int) -> int
 
+warning[W0051 bare-named-argument]: 'c = ...' names a parameter of 'g': write it `%c = ...`
+ --> bad_call_args.Y:8:17
+  |
+8 |    println(g(1, c=2))
+  |                 ^ a named argument starts with %
+  = help: `g(%c = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+8 ~    println(g(1, %c=2))
+
 error[S0019 bad-call]: cannot call 'g': the parameter 'a' is given twice
  --> bad_call_args.Y:9:12
   |
 9 |    println(g(1, a=2))
   |            ^
   = help: the definition is g(a: int, b: int) -> int
+
+warning[W0051 bare-named-argument]: 'a = ...' names a parameter of 'g': write it `%a = ...`
+ --> bad_call_args.Y:9:17
+  |
+9 |    println(g(1, a=2))
+  |                 ^ a named argument starts with %
+  = help: `g(%a = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+9 ~    println(g(1, %a=2))
 
 error[S0017 type-mismatch]: cannot call 'f': argument 3 ('rest') is str but the parameter is int
   --> bad_call_args.Y:10:12
@@ -93,6 +111,15 @@ error[S0017 type-mismatch]: cannot call 'f': the argument 'z' is int but '**opts
    |            ^
    = help: the definition is f(a: int, b: int = ..., *rest: int, **opts: str) -> int
 
+warning[W0051 bare-named-argument]: 'z = ...' names a parameter of 'f': write it `%z = ...`
+  --> bad_call_args.Y:11:17
+   |
+11 |    println(f(1, z=5))
+   |                 ^ a named argument starts with %
+   = help: `f(%z = ...)`; `ymm fix` rewrites it
+   = suggestion: write the named argument with %
+11 ~    println(f(1, %z=5))
+
 error[S0019 bad-call]: cannot call 'g': 'omit' needs a default: 'b' has none
   --> bad_call_args.Y:12:12
    |
@@ -100,5 +127,5 @@ error[S0019 bad-call]: cannot call 'g': 'omit' needs a default: 'b' has none
    |            ^
    = help: the definition is g(a: int, b: int) -> int
 
-error: could not compile bad_call_args.Y (8 errors, 6 warnings)
+error: could not compile bad_call_args.Y (8 errors, 9 warnings)
 rc=1

@@ -82,6 +82,7 @@ struct ByteCodeCompiler {
 	void endScope(int line, int col);
 	void compile(Expr *e);
 	void compileBinary(BinExpr *b);
+	bool rewriteNamedBuiltin(vector<Expr *> &args, vector<CopyMode> *modes, const string &scope, const string &name, int line, int col, string *failKind, string *failMsg); // D211: `%name = v` of a built-in function or module function -> the positional call
 	void compileLogical(BinExpr *l);
 	void emitByte(OpCode op, int line, int col);
 	void emitConstant(Value v, int line, int col);

@@ -12,6 +12,7 @@
 #include "ylang/type_test.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/lexer.hpp"
+#include "ylang/strict_sigs.hpp"
 #include "ylang/parser.hpp"
 #include <filesystem>
 #include <fstream>
@@ -2689,6 +2690,20 @@ void ByteCodeCompiler::compile(Expr *e) {
 				emitByte(OpCode::OP_SUPER, c->line, c->col);
 				break;
 			}
+			if (!c->callee && !gUserDeclared.count(c->name) && resolveLocal(c->name) == -1) {
+				string fk, fm;
+				rewriteNamedBuiltin(c->args, &c->modes, "", c->name, c->line, c->col, &fk, &fm);
+				if (!fk.empty()) {
+					vector<CopyMode> m(2, CopyMode::SHALLOW);
+					auto *call = new CallExpr("__named_fail", {new StringExpr(fk), new StringExpr(fm)}, m);
+					call->line = c->line;
+					call->col = c->col;
+					call->args[0]->line = call->args[1]->line = c->line;
+					call->args[0]->col = call->args[1]->col = c->col;
+					compile(call);
+					break;
+				}
+			}
 			// for (auto arg : c->args) compile(arg);
 			bool spread = false;
 			for (auto *a : c->args)
@@ -2933,6 +2948,21 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::METHOD_CALL: {
 			auto m = static_cast<MethodCallExpr *>(e);
+			if (m->object->type == ExprType::VAR && !gUserDeclared.count(static_cast<VarExpr *>(m->object)->name) && resolveLocal(static_cast<VarExpr *>(m->object)->name) == -1) { // `Json.stringify(d, %indent = 2)`: a built-in module
+				const string &mod = static_cast<VarExpr *>(m->object)->name;
+				string fk, fm;
+				if (!mod.empty() && isupper((unsigned char)mod[0]) && libraryFile(mod).empty()) rewriteNamedBuiltin(m->args, nullptr, "@" + mod, m->method, m->line, m->col, &fk, &fm);
+				if (!fk.empty()) {
+					vector<CopyMode> cm(2, CopyMode::SHALLOW);
+					auto *call = new CallExpr("__named_fail", {new StringExpr(fk), new StringExpr(fm)}, cm);
+					call->line = m->line;
+					call->col = m->col;
+					call->args[0]->line = call->args[1]->line = m->line;
+					call->args[0]->col = call->args[1]->col = m->col;
+					compile(call);
+					break;
+				}
+			}
 			compile(m->object);
 			pushTemp();
 			bool spread = false;
@@ -2994,7 +3024,72 @@ bool ByteCodeCompiler::constMembershipLiteral(Expr *e, Value &out) {
 	return true;
 }
 
+static bool isPctE(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON && static_cast<BinExpr *>(a)->argForm == '%'; }
+
+// D211: the call of a built-in function / module function written with `%name = value` arguments becomes the positional call at compile time (a skipped
+// parameter gets its default). Returns false when the callee is not a known built-in: the arguments then travel as named-argument packs.
+bool ByteCodeCompiler::rewriteNamedBuiltin(vector<Expr *> &args, vector<CopyMode> *modes, const string &scope, const string &name, int line, int col, string *failKind, string *failMsg) {
+	if (!std::any_of(args.begin(), args.end(), isPctE)) return false;
+	if (name.compare(0, 2, "__") == 0) return false; // the compiler's own helpers (`spawn f(%n = 1)` is `__spawn(f, ...)`: the names belong to f)
+	auto &rows = strictRows(scope, name);
+	if (rows.empty()) return false;
+	vector<string> given;
+	for (auto *a : args) given.push_back(isPctE(a) ? static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val : "");
+	string shown = scope.empty() ? "'" + name + "'" : scope.substr(1) + "." + name;
+	NamedPlan pl = strictPlanNames(rows, given, shown);
+	if (!pl.ok) { // the error is raised when the call runs (it can be caught there): the caller compiles `__named_fail(kind, message)` in its place
+		*failKind = pl.kind;
+		*failMsg = pl.error;
+		return true;
+	}
+	int last = -1;
+	bool moved = false;
+	for (int s : pl.src) if (s >= 0) { moved |= s < last; last = std::max(last, s); }
+	auto valueOf = [](Expr *a) { return isPctE(a) ? static_cast<BinExpr *>(a)->right : a; };
+	if (moved)
+		for (auto *a : args) {
+			bool impure = false;
+			std::function<void(Expr *)> walk = [&](Expr *x) { // shortcut: only the common expression kinds are searched for calls; anything else counts as impure
+				if (!x) return;
+				switch (x->type) {
+				case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: return;
+				case ExprType::BINARY: walk(static_cast<BinExpr *>(x)->left); walk(static_cast<BinExpr *>(x)->right); return;
+				case ExprType::GET: walk(static_cast<GetExpr *>(x)->object); return;
+				case ExprType::INDEX: walk(static_cast<IndexExpr *>(x)->base); walk(static_cast<IndexExpr *>(x)->index); return;
+				default: impure = true;
+				}
+			};
+			walk(valueOf(a));
+			if (impure) {
+				*failKind = "order";
+				*failMsg = "the named arguments of " + shown + " are written in another order than its parameters and one of them runs code: write them in the order of the parameters";
+				return true;
+			}
+		}
+	vector<Expr *> pos;
+	for (size_t p = 0; p < pl.src.size(); p++) {
+		if (pl.src[p] >= 0) { pos.push_back(valueOf(args[pl.src[p]])); continue; }
+		string text;
+		char k = strictDefaultKind(pl.fill[p], &text);
+		Expr *lit = k == 'b' ? (Expr *)new BoolExpr(text == "true") : k == 's' ? (Expr *)new StringExpr(text) : k == 'n' ? (Expr *)new VarExpr("None") : (Expr *)new NumberExpr(atof(text.c_str()), k == 'f', text);
+		lit->line = line;
+		lit->col = col;
+		pos.push_back(lit);
+	}
+	args = pos;
+	if (modes) modes->assign(pos.size(), CopyMode::SHALLOW);
+	return true;
+}
+
 void ByteCodeCompiler::compileBinary(BinExpr *b) {
+		if (b->op == TokenType::COLON && b->argForm == '%') { // `%name = value` that stays a named-argument pack: `__kwp(name, value)` makes it
+			vector<CopyMode> m(2, CopyMode::SHALLOW);
+			auto *call = new CallExpr("__kwp", {b->left, b->right}, m);
+			call->line = b->line;
+			call->col = b->col;
+			compile(call);
+			return;
+		}
 		if (b->op == TokenType::NOT) {
 			compile(b->right);
 			emitByte(OpCode::OP_NOT, b->line, b->col);

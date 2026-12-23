@@ -1374,8 +1374,17 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 		s.prioUsed = true;
 	rec->fn = fn.type == ValueType::FUNCTION ? transferFunction(fn, direct) : fn;
 	for (size_t i = 1; i < a.size(); i++) {
-		if (isKwPack(a[i]))
-			throw UnknownArgumentError("spawn passes positional arguments only", l, c);
+		if (isKwPack(a[i])) { // `spawn f(%n = 1)`: the named argument travels with its value copied for the task; the function binds it by name
+			if (fn.type != ValueType::FUNCTION)
+				throw UnknownArgumentError("a named argument can only be passed to a function written in y--", l, c);
+			auto *po = static_cast<PairedObject *>(a[i].ref.get());
+			std::vector<std::pair<Value, Value>> kv;
+			for (auto &e : po->pairs) kv.push_back({e.first, transferOut(e.second)});
+			Value np = Value::Paired(kv);
+			static_cast<PairedObject *>(np.ref.get())->pct = po->pct;
+			rec->args.push_back(np);
+			continue;
+		}
 		rec->args.push_back(transferOut(a[i]));
 	}
 	VM *vm = taskCtx().activeVMs.empty() ? nullptr : taskCtx().activeVMs.back();

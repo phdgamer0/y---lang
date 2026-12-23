@@ -295,6 +295,8 @@ struct StrictTc {
 	TypeP classHookResult(CallExpr *c);
 	TypeP methodCall(MethodCallExpr *m, TypeP expected);
 	TypeP builtinMethod(MethodCallExpr *m, TypeP recv, TypeP expected);
+	TypeP sigCallRows(const std::vector<const SigRow *> &rows, const std::vector<const SigRow *> &all, const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool declaredReceiverConst);
+	bool bindNamedArgs(const std::vector<const SigRow *> &rows, const std::string &shown, std::vector<Expr *> &args, std::vector<const SigRow *> &chosen, Expr *node);
 	TypeP sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool declaredReceiverConst);
 	TypeP funcValueCall(Expr *node, TypeP fty, std::vector<Expr *> &args, const std::string &what);
 	TypeP constructorCall(CallExpr *c, ClassData *cd);

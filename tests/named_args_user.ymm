@@ -1,0 +1,38 @@
+~ D211: `%name = value` in calls of your own code
+define function box(const w, const h, const d = 1): { return w * h * d }
+define class Pt: {
+   #public:
+        define function __construct__(x, y = 0): { self.x = x
+            self.y = y }
+        define function shift(const dx, const dy = 0): { return Pt(self.x + dx, self.y + dy) }
+   #protected:
+   #private:
+}
+define class Pt3: inherits Pt: {
+   #public:
+        define function __construct__(x, y, z = 0): { super().__construct__(%y = y, %x = x)
+            self.z = z }
+   #protected:
+   #private:
+}
+define function main(): {
+    println(box(%h = 2, %w = 3))
+    println(box(2, %d = 5, %h = 4))
+    let p = Pt(%y = 5, %x = 1)
+    println(p.x, p.y)
+    let const q = p.shift(%dy = 2, %dx = 1)
+    println(q.x, q.y)
+    let const r = Pt3(1, %z = 9, %y = 4)
+    println(r.x, r.y, r.z)
+    let const f = define lambda function<<>>(a, b): { return a - b }
+    println(f(%b = 1, %a = 10))
+    let t = spawn box(%w = 2, %h = 2)
+    println(t.join())
+    let const rem = 7
+    let const b = 3
+    println(rem %b)
+    println(box(%w = rem %b, %h = 2))
+    try: { box(%w = 1, %h = 2, %w = 3) } catch ArgumentError as _e do: { println("twice") }
+    try: { box(%h = 1) } catch ArgumentError as _e do: { println("missing") }
+    try: { box(%w = 1, %q = 2) } catch ArgumentError as _e do: { println("unknown") }
+}

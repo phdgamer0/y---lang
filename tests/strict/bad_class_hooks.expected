@@ -4,15 +4,15 @@ error[S0028 overload-resolution]: no signature of 'max' takes (Plain, Plain)
 18 |    println(max(p, p))
    |            ^^^
    = help: the signatures are:
-  .max(int, int, int?) -> int
-  .max(float, float, float?) -> float
-  .max(str, str) -> str
-  .max(iter[int]) -> int
-  .max(iter[float]) -> float
-  .max(iter[str]) -> str
-  .max(bytes) -> uint8
-  .max(fx, fx, fx?) -> fx
-  .max(iter[fx]) -> fx
+  .max(a: int, b: int, c: int?) -> int
+  .max(a: float, b: float, c: float?) -> float
+  .max(a: str, b: str) -> str
+  .max(items: iter[int]) -> int
+  .max(items: iter[float]) -> float
+  .max(items: iter[str]) -> str
+  .max(items: bytes) -> uint8
+  .max(a: fx, b: fx, c: fx?) -> fx
+  .max(items: iter[fx]) -> fx
 
 error[S0028 overload-resolution]: no signature of 'max' takes (Money, Plain)
   --> bad_class_hooks.Y:19:12
@@ -20,15 +20,15 @@ error[S0028 overload-resolution]: no signature of 'max' takes (Money, Plain)
 19 |    println(max(m, p))
    |            ^^^
    = help: the signatures are:
-  .max(int, int, int?) -> int
-  .max(float, float, float?) -> float
-  .max(str, str) -> str
-  .max(iter[int]) -> int
-  .max(iter[float]) -> float
-  .max(iter[str]) -> str
-  .max(bytes) -> uint8
-  .max(fx, fx, fx?) -> fx
-  .max(iter[fx]) -> fx
+  .max(a: int, b: int, c: int?) -> int
+  .max(a: float, b: float, c: float?) -> float
+  .max(a: str, b: str) -> str
+  .max(items: iter[int]) -> int
+  .max(items: iter[float]) -> float
+  .max(items: iter[str]) -> str
+  .max(items: bytes) -> uint8
+  .max(a: fx, b: fx, c: fx?) -> fx
+  .max(items: iter[fx]) -> fx
 
 error[S0028 overload-resolution]: no signature of 'list' takes (Money)
   --> bad_class_hooks.Y:20:12
@@ -36,11 +36,11 @@ error[S0028 overload-resolution]: no signature of 'list' takes (Money)
 20 |    println(list(m))
    |            ^^^^
    = help: the signatures are:
-  .list(iter[T]) -> list[T]
-  .list(int) -> list[int]
-  .list(float) -> list[float]
-  .list(bool) -> list[bool]
-  .list(T, T, *T) -> list[T]
+  .list(items: iter[T]) -> list[T]
+  .list(items: int) -> list[int]
+  .list(items: float) -> list[float]
+  .list(items: bool) -> list[bool]
+  .list(a: T, b: T, *rest: T) -> list[T]
 
 error[S0028 overload-resolution]: no signature of 'length' takes (Plain)
   --> bad_class_hooks.Y:21:12
@@ -48,7 +48,7 @@ error[S0028 overload-resolution]: no signature of 'length' takes (Plain)
 21 |    println(length(p))
    |            ^^^^^^
    = help: the signatures are:
-  .length(sized) -> int
+  .length(value: sized) -> int
 
 error: could not compile bad_class_hooks.Y (4 errors)
 rc=1

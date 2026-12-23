@@ -277,15 +277,60 @@ inline std::string declJson(const Decl &d, const std::string &owner, bool isStat
 		bool var = !p.name.empty() && p.name[0] == '*';
 		if (var) {
 			o += std::string(i ? ", " : "") + "{\"name\": " + jsonStr(p.name.substr(1)) + ", \"type\": " + jsonStr(p.type) + ", \"optional\": true, \"variadic\": true}";
-			row += std::string(i ? ", " : "") + "*" + p.type;
+			row += std::string(i ? ", " : "") + "*" + p.name.substr(1) + ": " + p.type;
 			continue;
 		}
 		bool opt = !p.name.empty() && p.name.back() == '?';
 		o += std::string(i ? ", " : "") + "{\"name\": " + jsonStr(bareName(p)) + ", \"type\": " + jsonStr(p.type) + ", \"optional\": " + (opt ? "true" : "false") + (isRefParam(p) ? ", \"ref\": true" : "") + "}";
-		row += std::string(i ? ", " : "") + p.type + (opt ? "?" : "");
+		row += std::string(i ? ", " : "") + bareName(p) + ": " + p.type + (opt ? "?" : "");
 	}
 	row += ") -> " + d.ret;
 	return o + "], \"returns\": " + jsonStr(d.ret) + ", \"doc\": " + jsonStr(d.doc) + ", \"static\": " + (isStatic ? "true" : "false") + ", \"sig\": " + jsonStr(row) + "}";
+}
+
+// D211: `%name = value` arguments reach a library function as packs made by `__kwp` (a pair marked `pct`). They are bound to the parameter names declared
+// here: the result is the positional argument list (a skipped optional parameter holds None). Returns false when no argument is a named one.
+inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::vector<Param> &params, bool variadic, const std::string &full, std::vector<Value> &out, int l, int c) {
+	auto isPct = [](const Value &v) { return v.type == ValueType::PAIRED && static_cast<PairedObject *>(v.ref.get())->pct; };
+	size_t k = base;
+	while (k < a.size() && !isPct(a[k])) k++;
+	if (k == a.size()) return false;
+	out.assign(a.begin(), a.begin() + (long)k);
+	std::vector<std::string> names;
+	for (const auto &p : params) names.push_back(!p.name.empty() && p.name[0] == '*' ? p.name.substr(1) : bareName(p));
+	std::vector<char> given(params.size(), 0);
+	for (size_t i = 0; i < k - base && i < given.size(); i++) given[i] = 1;
+	size_t high = k - base;
+	std::vector<Value> slots(params.size());
+	for (size_t i = 0; i < k - base && i < slots.size(); i++) slots[i] = a[base + i];
+	for (size_t j = k; j < a.size(); j++) {
+		if (!isPct(a[j])) throw ArgumentError(full + ": a positional argument cannot follow a named one", l, c);
+		const auto &pr = static_cast<PairedObject *>(a[j].ref.get())->pairs[0];
+		std::string nm = pr.first.asString();
+		size_t idx = names.size();
+		for (size_t q = 0; q < names.size(); q++)
+			if (names[q] == nm) idx = q;
+		if (idx == names.size()) {
+			std::string have;
+			for (auto &n : names) have += (have.empty() ? "" : ", ") + n;
+			throw UnknownArgumentError("Unknown named argument '" + nm + "' for " + full + " (its parameters: " + have + ")", l, c);
+		}
+		if (variadic && idx + 1 == names.size()) throw ArgumentError(full + ": '" + nm + "' takes any number of values: pass them by position", l, c);
+		if (given[idx]) throw TooManyArgumentsError("Argument '" + nm + "' given twice", l, c);
+		given[idx] = 1;
+		slots[idx] = pr.second;
+		high = std::max(high, idx + 1);
+	}
+	for (size_t i = 0; i < high; i++) {
+		if (!given[i]) {
+			if (params[i].name.back() != '?') throw MissingArgumentError(full + " needs '" + names[i] + "'", l, c);
+			slots[i] = Value::None();
+		}
+		out.push_back(slots[i]);
+	}
+	for (size_t i = high; i < params.size(); i++)
+		if (!given[i] && params[i].name.back() != '?' && params[i].name[0] != '*') throw MissingArgumentError(full + " needs '" + names[i] + "'", l, c);
+	return true;
 }
 
 // wraps an implementation with the argument guard
@@ -299,8 +344,12 @@ inline NativeFunc guarded(const std::string &full, const Decl &d, Impl impl, Cla
 			required++;
 	}
 	std::vector<Param> params = d.params;
-	return [=](const std::vector<Value> &a, int l, int c) -> Value {
+	return [=](const std::vector<Value> &a0, int l, int c) -> Value {
 		size_t base = 0;
+		std::vector<Value> bound;
+		const std::vector<Value> *src = &a0;
+		if (a0.size() > (method ? 2u : 0u) && bindNamedArgs(a0, method ? 2 : 0, params, variadic, full, bound, l, c)) src = &bound;
+		const std::vector<Value> &a = *src;
 		if (method) {
 			// a method arrives as (self, class, arguments...); a method taken as a value (`let f = o.m`) arrives without self
 			if (a.size() < 2 || a[0].type != ValueType::INSTANCE || a[1].type != ValueType::CLASS)

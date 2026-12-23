@@ -1,0 +1,39 @@
+#mode=strict
+import Math
+~ D211: `%name = value` in strict files: user functions, built-in functions, methods and module functions; the checker turns them into positions
+define function box(const w: int, const h: int, const d: int = 1) -> int: {
+   return w * h * d
+}
+define class Pt: {
+   #public:
+      let x: int
+      let y: int
+      define function __construct__(const x: int, const y: int = 0) -> None: {
+         self.x = x
+         self.y = y
+      }
+      define function shift(const dx: int, const dy: int = 0) -> Pt: { return Pt(self.x + dx, self.y + dy) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(box(%h = 2, %w = 3), box(2, %d = 5, %h = 4))
+   let const p := Pt(%y = 5, %x = 1).shift(%dy = 2, %dx = 1)
+   println(p.x, p.y)
+   println(round(2.567, %digits = 1))
+   let s: str = "  a,b,c  "
+   println(s.strip(%mutate = false), "|")
+   println("a,b,c,d".replace(%old = ",", %new = ";"))
+   println("abc".center(%width = 9, %fill = "*", %mutate = false))
+   let xs: list[int] = [3, 1, 2]
+   println(xs.sort(%reverse = true, %mutate = false))
+   xs.append(%value = 9)
+   println(xs, xs.get(%index = 1), xs.get(%index = 77, %default = -1))
+   println(max(%a = 3, %b = 8), range(%start = 1, %stop = 4))
+   println(Math.Clamp(%x = 15, %lo = 0, %hi = 10))
+   let d: dict[str, int] = {"a": 1}
+   println(d.get(%key = "b", %default = 0))
+   eprintln("err line")
+   eprint("e1", "e2")
+   eprintln()
+}

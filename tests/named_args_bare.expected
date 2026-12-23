@@ -1,0 +1,23 @@
+warning[W0051 bare-named-argument]: 'h = ...' names a parameter of 'area': write it `%h = ...`
+ --> named_args_bare.Y:4:18
+  |
+4 |     println(area(h = 3, w = 4))
+  |                  ^ a named argument starts with %
+  = help: `area(%h = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+4 ~     println(area(%h = 3, w = 4))
+
+warning[W0051 bare-named-argument]: 'w = ...' names a parameter of 'area': write it `%w = ...`
+ --> named_args_bare.Y:4:25
+  |
+4 |     println(area(h = 3, w = 4))
+  |                         ^ a named argument starts with %
+  = help: `area(%w = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+4 ~     println(area(h = 3, %w = 4))
+
+warning: named_args_bare.Y (2 warnings)
+12
+[1, 2, 7]
+Program finished successfully in X seconds with code 0
+rc=0

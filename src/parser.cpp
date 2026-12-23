@@ -406,7 +406,7 @@ Parser::Parser(vector<Token> &t) : tokens(t) {
 		}
 	for (size_t i = 0; i + 1 < tokens.size(); i++)
 		if (tokens[i].type == TokenType::CLASS && tokens[i + 1].type == TokenType::IDENTIFIER)
-			classNames.insert(tokens[i + 1].value);
+			classNames.insert(tokens[i + 1].value), gUserDeclared.insert(tokens[i + 1].value);
 	for (size_t i = 0; i + 3 < tokens.size(); i++) // `define class X[` / `define [cached] function f[`
 		if (tokens[i].type == TokenType::DEFINE) {
 			size_t k = i + 1;
@@ -1602,10 +1602,10 @@ Expr *Parser::parsePrimary() {
 								char form = tokens[pos - 1].type == TokenType::ASSIGN ? '=' : ':';
 								Expr *val = parseExpr();
 							if (auto v = dynamic_cast<VarExpr *>(arg)) {
-								arg = setPos(new StringExpr(v->name), tokens[pos - 2]);
+								arg = setPos(new StringExpr(v->name), argStart);
 							}
 							arg = setPos(new BinExpr(arg, val, TokenType::COLON),
-									tokens[pos - 2]);
+									argStart);
 							static_cast<BinExpr *>(arg)->argForm = form;
 							} else if (seenKeyword)
 								throw SyntaxError("Positional argument cannot follow a keyword argument", argStart.line, argStart.col);
@@ -1709,9 +1709,9 @@ Expr *Parser::parsePrimary() {
 									Token op = tokens[pos - 1];
 								Expr *val = parseExpr();
 								if (auto v = dynamic_cast<VarExpr *>(arg)) {
-									arg = setPos(new StringExpr(v->name), op);
+									arg = setPos(new StringExpr(v->name), argStart);
 								}
-								arg = setPos(new BinExpr(arg, val, TokenType::COLON), op);
+								arg = setPos(new BinExpr(arg, val, TokenType::COLON), argStart);
 								static_cast<BinExpr *>(arg)->argForm = op.type == TokenType::ASSIGN ? '=' : ':';
 								} else if (seenKeyword)
 									throw SyntaxError("Positional argument cannot follow a keyword argument", argStart.line, argStart.col);
@@ -2759,6 +2759,7 @@ Stmt *Parser::parseStmt() {
 					returnSpec = rspec;
 			}
 			consume(TokenType::COLON, "Expected ':' after function signature");
+			if (classDepth == 0) gUserDeclared.insert(fname);
 			if (classDepth == 0) { // remember which parameters are `@x` so a plain call `f(n)` can bind a reference
 				auto &marks = gRefParams[fname];
 				if (marks.size() < params.size())

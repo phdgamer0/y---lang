@@ -57,7 +57,7 @@ error[S0028 overload-resolution]: no signature of Task[int].cancel_after() takes
 14 |    t.cancel_after("soon")
    |     ^
    = help: the signatures are:
-  task.cancel_after(num | None) -> None
+  task.cancel_after(seconds: num | None) -> None
 
 error: could not compile bad_conc_api11.Y (7 errors, 1 warning)
 rc=1

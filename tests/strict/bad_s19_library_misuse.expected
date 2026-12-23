@@ -10,8 +10,8 @@ error[S0019 bad-call]: wrong number of arguments for file.write(): got 0 on a fi
 10 |    f.write()
    |     ^
    = help: the signatures are:
-  file.write(any) -> None
-  file.write(any, bool) -> None
+  file.write(data: any) -> None
+  file.write(data: any, flush: bool) -> None
 
 error[S0028 overload-resolution]: no signature of Regex.match takes (int, str)
   --> bad_s19_library_misuse.Y:11:17
@@ -19,7 +19,7 @@ error[S0028 overload-resolution]: no signature of Regex.match takes (int, str)
 11 |    println(Regex.match(1, "x"))
    |                 ^
    = help: the signatures are:
-  @Regex.match(str, str | file) -> bool
+  @Regex.match(text: str, pattern: str | file) -> bool
 
 error[S0019 bad-call]: wrong number of arguments for Regex.replace: got 2
   --> bad_s19_library_misuse.Y:12:17
@@ -27,7 +27,7 @@ error[S0019 bad-call]: wrong number of arguments for Regex.replace: got 2
 12 |    println(Regex.replace("a", "b"))
    |                 ^
    = help: the signatures are:
-  @Regex.replace(str, str | file, str) -> str
+  @Regex.replace(text: str, pattern: str | file, new: str) -> str
 
 error[S0019 bad-call]: wrong number of arguments for System.Platform: got 1
   --> bad_s19_library_misuse.Y:13:18
@@ -65,8 +65,8 @@ error[S0028 overload-resolution]: no signature of vector[int].dot() takes (int) 
 16 |    println(v.dot(5))
    |             ^
    = help: the signatures are:
-  vector[int].dot(vector[int]) -> int
-  vector[T].dot(vector[U]) -> float
+  vector[int].dot(other: vector[int]) -> int
+  vector[T].dot(other: vector[U]) -> float
 
 error: could not compile bad_s19_library_misuse.Y (8 errors, 1 warning)
 rc=1

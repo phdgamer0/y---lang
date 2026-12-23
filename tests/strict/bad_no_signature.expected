@@ -34,7 +34,7 @@ error[S0028 overload-resolution]: no signature of 'pair' takes (int, int)
 6 |    println(t.to_tuple(), pair(1, 2), "abc".format())
   |                          ^^^^
   = help: the signatures are:
-  .pair(cont[K], cont[V]) -> pair[K, V]
+  .pair(key: cont[K], value: cont[V]) -> pair[K, V]
 
 error[S0020 no-such-member]: a str has no method 'format'
  --> bad_no_signature.Y:6:44

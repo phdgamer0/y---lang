@@ -2298,6 +2298,69 @@ static void droppedMutationLint(const std::vector<Stmt *> &program, std::vector<
 	}
 }
 
+const std::vector<std::string> &builtinMethodNames(const std::string &kind); // src/methods.cpp
+// ---- W0051 bare-named-argument (D211): `f(a = 1)` for a user function, constructor or method names a parameter; the form is now `f(%a = 1)`.
+// A built-in method keeps meaning a pair for the bare form, so a method call is judged only when the name is a method of a user class and no built-in method has it.
+static void bareNamedArgLint(const std::vector<Stmt *> &program, std::vector<Diagnostic> &out) {
+	std::unordered_set<string> userFuncs, userMethods;
+	std::vector<const std::vector<Stmt *> *> bodies{&program}; // the statement lists to walk: the program and every function body (the walker does not enter them)
+	std::function<void(const std::vector<Stmt *> &)> collect = [&](const std::vector<Stmt *> &ss) {
+		for (Stmt *s : ss) {
+			if (!s) continue;
+			if (s->type == StmtType::FUNC) {
+				auto *f = static_cast<FuncStmt *>(s);
+				userFuncs.insert(f->name);
+				bodies.push_back(&f->body);
+				collect(f->body);
+			} else if (s->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(s);
+				userFuncs.insert(c->name);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *m : *body)
+						if (m && m->type == StmtType::FUNC) {
+							userMethods.insert(static_cast<FuncStmt *>(m)->name);
+							bodies.push_back(&static_cast<FuncStmt *>(m)->body);
+							collect(static_cast<FuncStmt *>(m)->body);
+						}
+			}
+		}
+	};
+	collect(program);
+	std::unordered_set<string> builtinMethods;
+	for (const char *k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file", "bytes"})
+		for (auto &n : builtinMethodNames(k)) builtinMethods.insert(n);
+	auto check = [&](const std::vector<Expr *> &args, const string &callee) {
+		for (Expr *a : args) {
+			if (!a || a->type != ExprType::BINARY || static_cast<BinExpr *>(a)->op != TokenType::COLON || static_cast<BinExpr *>(a)->argForm != '=') continue;
+			Expr *k = static_cast<BinExpr *>(a)->left;
+			if (!k || k->type != ExprType::STRING) continue;
+			const string &nm = static_cast<StringExpr *>(k)->val;
+			Diagnostic d;
+			d.severity = Severity::Warning;
+			d.kind = "bare-named-argument";
+			d.title = "'" + nm + " = ...' names a parameter of " + callee + ": write it `%" + nm + " = ...`";
+			d.line = a->line;
+			d.col = a->col;
+			d.focus = nm;
+			d.label = "a named argument starts with %";
+			d.helps.push_back("`" + callee.substr(1, callee.size() - 2) + "(%" + nm + " = ...)`; `ymm fix` rewrites it");
+			d.fixes.push_back(Fix{a->line, a->col, nm, "%" + nm, "write the named argument with %"});
+			out.push_back(std::move(d));
+		}
+	};
+	for (auto *body : bodies)
+		sw::visitStmts(*body, [](Stmt *) {}, [&](Expr *e) {
+			if (e->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(e);
+				if (!c->callee && userFuncs.count(c->name)) check(c->args, "'" + c->name + "'");
+			} else if (e->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(e);
+				if (userMethods.count(m->method) && !builtinMethods.count(m->method)) check(m->args, "'" + m->method + "'");
+			}
+		});
+}
+
+
 std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
 	Linter l;
 	l.builtins.insert(knownNames.begin(), knownNames.end());
@@ -2367,6 +2430,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 	ConstLint(l.builtins, l.out).run(program);
 	ffiRawPointerLint(program, l.out);
 	droppedMutationLint(program, l.out);
+	bareNamedArgLint(program, l.out);
 	for (auto &kv : l.importUse)
 		if (!kv.second.used && !l.dynamicNames)
 			l.warn("unused-import", "'" + kv.first + "' is imported but never used", kv.second.line, kv.second.col,

@@ -2644,6 +2644,28 @@ How to fix:
 Declare the collection `let const rows` and pass it as it is: the helpers read the same data and nothing is copied.
 If the copy is what you want, keep the code: the warning changes nothing at run time.
 )TXT"},
+		{"reserved-w0050", R"TXT(This code is reserved for the weak-fields work (reference-cycle).
+No program gets it from this build.
+
+The number is kept free so that the codes of the lints that come after it
+(W0051 bare-named-argument and later ones) do not change when that work lands.
+Nothing to fix.
+)TXT"},
+		{"bare-named-argument", R"TXT(A named argument is written with a `%` in front of the name: `f(%size = 3)`. The older form `f(size = 3)` still
+works for your own functions, constructors and methods, but it looks like an assignment and, for the built-in
+functions and methods, it means a pair, not a name. One form that always means a name is easier to read.
+`ymm fix` rewrites the call.
+
+Example:
+    define function box(w, h): { return w * h }
+    println(box(h = 2, w = 3))
+
+ymm says: 'h = 2' names a parameter of 'box': write it `%h = 2`
+
+How to fix:
+Put a `%` in front of the name: `box(%h = 2, %w = 3)`, or run `ymm fix file.ymm`.
+With --release this warning is an error.
+)TXT"},
 		{"shadowed-builtin", R"TXT(A declaration (variable, parameter, function, class or global) has the name of a
 built-in function or class, such as list, length, string or max. While it exists, calls
 to the built-in reach your value instead, and `list(...)` fails with an error about

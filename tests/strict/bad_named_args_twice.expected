@@ -1,0 +1,12 @@
+error[S0019 bad-call]: 'round' got 'digits' twice
+ --> bad_named_args_twice.Y:3:24
+  |
+3 |    println(round(1.5, %digits = 1, %digits = 2))
+  |                        ^^^^^^ named argument
+  = help: the signatures are:
+  round(x: num) -> int
+  round(x: float, digits: int) -> int | float
+  round(x: int, digits: int) -> int | float
+
+error: could not compile bad_named_args_twice.Y (1 error)
+rc=1

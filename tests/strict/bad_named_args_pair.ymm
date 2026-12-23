@@ -1,0 +1,6 @@
+#mode=strict
+~ D211: the bare `a = 1` is a pair for a built-in: the error suggests `%`
+define function main() -> None: {
+   let xs: list[int] = [1]
+   xs.append(value = 2)
+}

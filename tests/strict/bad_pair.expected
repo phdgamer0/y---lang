@@ -17,7 +17,7 @@ error[S0028 overload-resolution]: no signature of 'pair' takes (str, list[int])
 7 |    println(pair("ab", [1, 2]))
   |            ^^^^
   = help: the signatures are:
-  .pair(cont[K], cont[V]) -> pair[K, V]
+  .pair(key: cont[K], value: cont[V]) -> pair[K, V]
 
 error[S0028 overload-resolution]: no signature of 'pair' takes (int, int)
  --> bad_pair.Y:8:12
@@ -25,7 +25,7 @@ error[S0028 overload-resolution]: no signature of 'pair' takes (int, int)
 8 |    println(pair(1, 2))
   |            ^^^^
   = help: the signatures are:
-  .pair(cont[K], cont[V]) -> pair[K, V]
+  .pair(key: cont[K], value: cont[V]) -> pair[K, V]
 
 error[S0028 overload-resolution]: no signature of 'dict' takes (pair[str, int], pair[int, int])
  --> bad_pair.Y:9:12
@@ -33,7 +33,7 @@ error[S0028 overload-resolution]: no signature of 'dict' takes (pair[str, int], 
 9 |    println(dict(p, pair([2], [3])))
   |            ^^^^
   = help: the signatures are:
-  .dict(pair[K, V], *pair[K, V]) -> dict[K, V]
+  .dict(pair: pair[K, V], *pairs: pair[K, V]) -> dict[K, V]
 
 warning[W0001 unused-variable]: 'q' is never read
   --> bad_pair.Y:10:14

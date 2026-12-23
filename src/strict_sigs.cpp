@@ -594,139 +594,139 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 static const char *kRows = R"ROWS(
 # ---- global functions
 # concurrency (VM only, docs/concurrency.md): handles are opaque classes, the element types of Channel[T] / Task / Mutex / Atomic are erased to any
-.__spawn(any, *any) -> task[any]
-.__spawn_block(any) -> task[any]
-.__spawn_detached(any, *any) -> None
-.__spawn_block_detached(any) -> None
+.__spawn(fn: any, *args: any) -> task[any]
+.__spawn_block(fn: any) -> task[any]
+.__spawn_detached(fn: any, *args: any) -> None
+.__spawn_block_detached(fn: any) -> None
 .current_task() -> task[any]
 .yield() -> None
-.sleep(num) -> None
+.sleep(seconds: num) -> None
 .__shield_end() -> None
-.Channel(*any) -> channel[any]
-.Mutex(*any) -> mutex[any]
-.RwLock(*any) -> rwlock[any]
-.__spawn_at(int, any, *any) -> task[any]
-.__spawn_block_at(int, any) -> task[any]
-.__thread_block(any) -> thread[any]
-.Atomic(*any) -> atomic[any]
-.__select_new(bool, any) -> selecth
-.__ffi_bind(int, str) -> int
-.__ffi_struct(int, str, any) -> int
-.println(*any) -> None
-.print(*any) -> None
-.eprintln(*any) -> None
-.eprint(*any) -> None
-.length(sized) -> int
+.Channel(*args: any) -> channel[any]
+.Mutex(*args: any) -> mutex[any]
+.RwLock(*args: any) -> rwlock[any]
+.__spawn_at(worker: int, fn: any, *args: any) -> task[any]
+.__spawn_block_at(worker: int, fn: any) -> task[any]
+.__thread_block(fn: any) -> thread[any]
+.Atomic(*args: any) -> atomic[any]
+.__select_new(flag: bool, arms: any) -> selecth
+.__ffi_bind(id: int, spec: str) -> int
+.__ffi_struct(id: int, name: str, spec: any) -> int
+.println(*values: any) -> None
+.print(*values: any) -> None
+.eprintln(*values: any) -> None
+.eprint(*values: any) -> None
+.length(value: sized) -> int
 .input() -> str
-.input(any) -> str
-.input(any, bool) -> bool
-.input(any, int) -> int
-.input(any, float) -> float
-.input(any, any) -> str
+.input(prompt: any) -> str
+.input(prompt: any, kind: bool) -> bool
+.input(prompt: any, kind: int) -> int
+.input(prompt: any, kind: float) -> float
+.input(prompt: any, kind: any) -> str
 .int() -> int
-.int(any) -> int
+.int(value: any) -> int
 .float() -> float
-.float(any) -> float
-.bool(any) -> bool
-.bigint(any) -> bigint
-.int8(any) -> int8
-.c_char(any) -> int8
-.int16(any) -> int16
-.int32(any) -> int32
-.int64(any) -> int64
-.uint8(any) -> uint8
-.uint16(any) -> uint16
-.uint32(any) -> uint32
-.uint64(any) -> uint64
-.byte(any) -> uint8
-.float32(any) -> float32
-.float64(any) -> float64
+.float(value: any) -> float
+.bool(value: any) -> bool
+.bigint(value: any) -> bigint
+.int8(value: any) -> int8
+.c_char(value: any) -> int8
+.int16(value: any) -> int16
+.int32(value: any) -> int32
+.int64(value: any) -> int64
+.uint8(value: any) -> uint8
+.uint16(value: any) -> uint16
+.uint32(value: any) -> uint32
+.uint64(value: any) -> uint64
+.byte(value: any) -> uint8
+.float32(value: any) -> float32
+.float64(value: any) -> float64
 .string() -> str
-.string(any) -> str
-.list(iter[T]) -> list[T]
-.list(int) -> list[int]
-.list(float) -> list[float]
-.list(bool) -> list[bool]
-.list(T, T, *T) -> list[T]
+.string(value: any) -> str
+.list(items: iter[T]) -> list[T]
+.list(items: int) -> list[int]
+.list(items: float) -> list[float]
+.list(items: bool) -> list[bool]
+.list(a: T, b: T, *rest: T) -> list[T]
 .bytes() -> bytes
-.bytes(int) -> bytes
-.bytes(str) -> bytes
-.bytes(bytes) -> bytes
-.bytes(iter[uint8]) -> bytes
-.bytes(iter[int]) -> bytes
-.set(iter[T]) -> set[T]
-.set(T, T, *T) -> set[T]
-.pair(cont[K], cont[V]) -> pair[K, V]
-.dict(pair[K, V], *pair[K, V]) -> dict[K, V]
-.typeof(any) -> str
-.isConst(any) -> bool
-.isLocked(any) -> bool
-.repr(any) -> str
+.bytes(source: int) -> bytes
+.bytes(source: str) -> bytes
+.bytes(source: bytes) -> bytes
+.bytes(source: iter[uint8]) -> bytes
+.bytes(source: iter[int]) -> bytes
+.set(items: iter[T]) -> set[T]
+.set(a: T, b: T, *rest: T) -> set[T]
+.pair(key: cont[K], value: cont[V]) -> pair[K, V]
+.dict(pair: pair[K, V], *pairs: pair[K, V]) -> dict[K, V]
+.typeof(value: any) -> str
+.isConst(value: any) -> bool
+.isLocked(value: any) -> bool
+.repr(value: any) -> str
 .exit() -> None
-.exit(int) -> None
-.range(num) -> range
-.range(num, num) -> range
-.range(num, num, num) -> range
-.range(xnum) -> range
-.range(xnum, xnum) -> range
-.range(xnum, xnum, xnum) -> range
-.max(int, int, int?) -> int
-.max(float, float, float?) -> float
-.max(str, str) -> str
-.max(iter[int]) -> int
-.max(iter[float]) -> float
-.max(iter[str]) -> str
-.min(int, int, int?) -> int
-.min(float, float, float?) -> float
-.min(str, str) -> str
-.min(iter[int]) -> int
-.min(iter[float]) -> float
-.min(iter[str]) -> str
-.sum(iter[int]) -> int
-.sum(iter[int], *iter[int]) -> int
-.sum(iter[list[T]]) -> list[T]
-.sum(bytes) -> int
-.min(bytes) -> uint8
-.max(bytes) -> uint8
-.sum(iter[float]) -> float
-.sum(iter[float], *iter[float]) -> float
-.abs(int) -> int
-.abs(float) -> float
-.abs(bigint) -> bigint
-.abs(fx) -> fx
-.max(fx, fx, fx?) -> fx
-.min(fx, fx, fx?) -> fx
-.max(iter[fx]) -> fx
-.min(iter[fx]) -> fx
-.sum(iter[fx]) -> fx
-.round(num) -> int
-.round(float, int) -> int | float
-.round(int, int) -> int | float
-.chr(int) -> str
-.ord(str) -> int
-.divmod(int, int) -> tuple[int, int]
-.divmod(num, num) -> tuple[int, float]
-.clamp(int, int, int) -> int
-.clamp(float, float, float) -> float
-.tuple(iter[T]) -> tuple[T, ...]
-.tuple(T, T, *T) -> tuple[T, ...]
-.sorted(iter[T]) -> list[T]
-.sorted(iter[T], bool) -> list[T]
-.reversed(iter[T]) -> list[T]
-.enumerate(iter[T]) -> list[tuple[int, T]]
-.enumerate(iter[T], int) -> list[tuple[int, T]]
-.any(iter[T]) -> bool
-.all(iter[T]) -> bool
-.zip(iter[A], iter[B]) -> list[tuple[A, B]]
-.zip(iter[A], iter[B], iter[C]) -> list[tuple[A, B, C]]
-.swap(T, T) -> None
-.__format__(any, str) -> str
+.exit(code: int) -> None
+.range(stop: num) -> range
+.range(start: num, stop: num) -> range
+.range(start: num, stop: num, step: num) -> range
+.range(stop: xnum) -> range
+.range(start: xnum, stop: xnum) -> range
+.range(start: xnum, stop: xnum, step: xnum) -> range
+.max(a: int, b: int, c: int?) -> int
+.max(a: float, b: float, c: float?) -> float
+.max(a: str, b: str) -> str
+.max(items: iter[int]) -> int
+.max(items: iter[float]) -> float
+.max(items: iter[str]) -> str
+.min(a: int, b: int, c: int?) -> int
+.min(a: float, b: float, c: float?) -> float
+.min(a: str, b: str) -> str
+.min(items: iter[int]) -> int
+.min(items: iter[float]) -> float
+.min(items: iter[str]) -> str
+.sum(items: iter[int]) -> int
+.sum(items: iter[int], *more: iter[int]) -> int
+.sum(items: iter[list[T]]) -> list[T]
+.sum(items: bytes) -> int
+.min(items: bytes) -> uint8
+.max(items: bytes) -> uint8
+.sum(items: iter[float]) -> float
+.sum(items: iter[float], *more: iter[float]) -> float
+.abs(x: int) -> int
+.abs(x: float) -> float
+.abs(x: bigint) -> bigint
+.abs(x: fx) -> fx
+.max(a: fx, b: fx, c: fx?) -> fx
+.min(a: fx, b: fx, c: fx?) -> fx
+.max(items: iter[fx]) -> fx
+.min(items: iter[fx]) -> fx
+.sum(items: iter[fx]) -> fx
+.round(x: num) -> int
+.round(x: float, digits: int) -> int | float
+.round(x: int, digits: int) -> int | float
+.chr(code: int) -> str
+.ord(char: str) -> int
+.divmod(a: int, b: int) -> tuple[int, int]
+.divmod(a: num, b: num) -> tuple[int, float]
+.clamp(x: int, lo: int, hi: int) -> int
+.clamp(x: float, lo: float, hi: float) -> float
+.tuple(items: iter[T]) -> tuple[T, ...]
+.tuple(a: T, b: T, *rest: T) -> tuple[T, ...]
+.sorted(items: iter[T]) -> list[T]
+.sorted(items: iter[T], reverse: bool = false) -> list[T]
+.reversed(items: iter[T]) -> list[T]
+.enumerate(items: iter[T]) -> list[tuple[int, T]]
+.enumerate(items: iter[T], start: int) -> list[tuple[int, T]]
+.any(items: iter[T]) -> bool
+.all(items: iter[T]) -> bool
+.zip(a: iter[A], b: iter[B]) -> list[tuple[A, B]]
+.zip(a: iter[A], b: iter[B], c: iter[C]) -> list[tuple[A, B, C]]
+.swap(a: T, b: T) -> None
+.__format__(value: any, spec: str) -> str
 
 # ---- sequences (list and tuple)
-list[T].get(int) -> T | None
-list[T].get(int, T) -> T
-seq[T].count(T) -> int
-seq[T].index(T) -> int
+list[T].get(index: int) -> T | None
+list[T].get(index: int, default: T) -> T
+seq[T].count(value: T) -> int
+seq[T].index(value: T) -> int
 seq[T].sum() -> T
 seq[T].min() -> T
 seq[T].max() -> T
@@ -738,144 +738,144 @@ seq[T].variance() -> float
 seq[T].product() -> T
 seq[T].minmax() -> tuple[T, T]
 seq[T].sorted() -> self
-seq[T].sorted(bool) -> self
+seq[T].sorted(reverse: bool = false) -> self
 seq[T].join() -> str
-seq[T].join(str) -> str
+seq[T].join(sep: str) -> str
 seq[T].first() -> T
 seq[T].last() -> T
 seq[T].is_empty() -> bool
 seq[T].is_sorted() -> bool
-seq[T].contains(T) -> bool
-seq[T].contains_all(iter[T]) -> bool
-seq[T].contains_any(iter[T]) -> bool
-seq[T].starts_with(iter[T]) -> bool
-seq[T].ends_with(iter[T]) -> bool
+seq[T].contains(value: T) -> bool
+seq[T].contains_all(items: iter[T]) -> bool
+seq[T].contains_any(items: iter[T]) -> bool
+seq[T].starts_with(prefix: iter[T]) -> bool
+seq[T].ends_with(suffix: iter[T]) -> bool
 seq[T].all() -> bool
 seq[T].any() -> bool
 seq[T].none() -> bool
-seq[T].all(function[(T) -> bool]) -> bool
-seq[T].any(function[(T) -> bool]) -> bool
-seq[T].none(function[(T) -> bool]) -> bool
-seq[T].All_Of(function[(T) -> bool]) -> bool
-seq[T].Any_Of(function[(T) -> bool]) -> bool
-seq[T].None_Of(function[(T) -> bool]) -> bool
-seq[T].One_Of(function[(T) -> bool]) -> bool
-seq[T].binary_search(T) -> int
-seq[T].find(function[(T) -> bool]) -> T | None
-seq[T].find_index(function[(T) -> bool]) -> int
-seq[T].find_last(function[(T) -> bool]) -> int
-seq[T].index_of_all(T) -> list[int]
-seq[T].max_by(function[(T) -> U]) -> T
-seq[T].min_by(function[(T) -> U]) -> T
-seq[T].sum_by(function[(T) -> U]) -> U
-seq[T].count_by(function[(T) -> U]) -> dict[U, int]
-seq[T].group_by(function[(T) -> U]) -> dict[U, list[T]]
-seq[T].fold(U, function[(U, T) -> U]) -> U
-seq[T].reduce(function[(T, T) -> T]) -> T
-seq[T].reduce(U, function[(U, T) -> U]) -> U
-seq[T].reduce(function[(T, T) -> T], T) -> T
-list[T].scan(function[(U, T) -> U], U) -> list[U]
-seq[T].each(function[(T) -> None]) -> self
+seq[T].all(fn: function[(T) -> bool]) -> bool
+seq[T].any(fn: function[(T) -> bool]) -> bool
+seq[T].none(fn: function[(T) -> bool]) -> bool
+seq[T].All_Of(fn: function[(T) -> bool]) -> bool
+seq[T].Any_Of(fn: function[(T) -> bool]) -> bool
+seq[T].None_Of(fn: function[(T) -> bool]) -> bool
+seq[T].One_Of(fn: function[(T) -> bool]) -> bool
+seq[T].binary_search(value: T) -> int
+seq[T].find(fn: function[(T) -> bool]) -> T | None
+seq[T].find_index(fn: function[(T) -> bool]) -> int
+seq[T].find_last(fn: function[(T) -> bool]) -> int
+seq[T].index_of_all(value: T) -> list[int]
+seq[T].max_by(fn: function[(T) -> U]) -> T
+seq[T].min_by(fn: function[(T) -> U]) -> T
+seq[T].sum_by(fn: function[(T) -> U]) -> U
+seq[T].count_by(fn: function[(T) -> U]) -> dict[U, int]
+seq[T].group_by(fn: function[(T) -> U]) -> dict[U, list[T]]
+seq[T].fold(init: U, fn: function[(U, T) -> U]) -> U
+seq[T].reduce(fn: function[(T, T) -> T]) -> T
+seq[T].reduce(init: U, fn: function[(U, T) -> U]) -> U
+seq[T].reduce(init: function[(T, T) -> T], fn: T) -> T
+list[T].scan(fn: function[(U, T) -> U], init: U) -> list[U]
+seq[T].each(fn: function[(T) -> None]) -> self
 seq[T].to_list() -> list[T]
 seq[T].to_set() -> set[T]
 seq[tuple[K, V]].to_dict() -> dict[K, V]
-list[T].chunk(int) -> list[list[T]]
-list[T].partition(function[(T) -> bool]) -> list[list[T]]
+list[T].chunk(size: int) -> list[list[T]]
+list[T].partition(fn: function[(T) -> bool]) -> list[list[T]]
 seq[T].copy() -> self
 seq[list[U]].transpose() -> list[list[U]]
 # ---- tuples: the methods that change the length give a tuple of any length (probed on the VM: they return a tuple)
-tuple[T, ...].take(int) -> tuple[T, ...]
-tuple[T, ...].drop(int) -> tuple[T, ...]
-tuple[T, ...].sample(int) -> tuple[T, ...]
+tuple[T, ...].take(n: int) -> tuple[T, ...]
+tuple[T, ...].drop(n: int) -> tuple[T, ...]
+tuple[T, ...].sample(n: int) -> tuple[T, ...]
 tuple[T, ...].reversed() -> tuple[T, ...]
 tuple[T, ...].reverse() -> tuple[T, ...]
-tuple[T, ...].map(function[(T) -> U]) -> tuple[U, ...]
-tuple[T, ...].select(function[(T) -> bool]) -> tuple[T, ...]
-tuple[T, ...].reject(function[(T) -> bool]) -> tuple[T, ...]
-tuple[T, ...].filter(function[(T) -> bool]) -> tuple[T, ...]
-tuple[T, ...].take_while(function[(T) -> bool]) -> tuple[T, ...]
-tuple[T, ...].drop_while(function[(T) -> bool]) -> tuple[T, ...]
-tuple[T, ...].sorted_by(function[(T) -> U]) -> tuple[T, ...]
+tuple[T, ...].map(fn: function[(T) -> U]) -> tuple[U, ...]
+tuple[T, ...].select(fn: function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].reject(fn: function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].filter(fn: function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].take_while(fn: function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].drop_while(fn: function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].sorted_by(fn: function[(T) -> U]) -> tuple[T, ...]
 tuple[T, ...].cumsum() -> tuple[T, ...]
 tuple[T, ...].diff() -> tuple[T, ...]
-tuple[T, ...].scan(function[(U, T) -> U], U) -> tuple[U, ...]
-tuple[T, ...].flat_map(function[(T) -> list[U]]) -> tuple[U, ...]
-tuple[T, ...].windows(int) -> tuple[tuple[T, ...], ...]
+tuple[T, ...].scan(fn: function[(U, T) -> U], init: U) -> tuple[U, ...]
+tuple[T, ...].flat_map(fn: function[(T) -> list[U]]) -> tuple[U, ...]
+tuple[T, ...].windows(size: int) -> tuple[tuple[T, ...], ...]
 tuple[T, ...].pairs() -> tuple[tuple[T, T], ...]
 tuple[T, ...].enumerate() -> tuple[tuple[int, T], ...]
-tuple[T, ...].enumerate(int) -> tuple[tuple[int, T], ...]
-tuple[T, ...].zip(iter[U]) -> tuple[tuple[T, U], ...]
-tuple[T, ...].partition(function[(T) -> bool]) -> list[tuple[T, ...]]
+tuple[T, ...].enumerate(start: int) -> tuple[tuple[int, T], ...]
+tuple[T, ...].zip(other: iter[U]) -> tuple[tuple[T, U], ...]
+tuple[T, ...].partition(fn: function[(T) -> bool]) -> list[tuple[T, ...]]
 
 # ---- list only (the length of a tuple is part of its type, so these have no tuple row)
 list[T].enumerate() -> list[tuple[int, T]]
-list[T].enumerate(int) -> list[tuple[int, T]]
+list[T].enumerate(start: int) -> list[tuple[int, T]]
 list[T].pairs() -> list[tuple[T, T]]
-list[T].windows(int) -> list[list[T]]
-list[T].sample(int) -> list[T]
+list[T].windows(size: int) -> list[list[T]]
+list[T].sample(n: int) -> list[T]
 list[T].cumsum() -> list[T]
 list[T].diff() -> list[T]
-list[T].zip(iter[U]) -> list[tuple[T, U]]
+list[T].zip(other: iter[U]) -> list[tuple[T, U]]
 list[list[U]].flatten() -> list[U]
 list[T].flatten() -> list[T]
-list[T].sorted_by(function[(T) -> U]) -> list[T]
+list[T].sorted_by(fn: function[(T) -> U]) -> list[T]
 list[T].reversed() -> list[T]
-list[T].map(function[(T) -> U]) -> list[U]
-list[T].flat_map(function[(T) -> list[U]]) -> list[U]
-list[T].select(function[(T) -> bool]) -> list[T]
-list[T].reject(function[(T) -> bool]) -> list[T]
-list[T].filter(function[(T) -> bool]) -> list[T]
-list[T].take(int) -> list[T]
-list[T].drop(int) -> list[T]
-list[T].take_while(function[(T) -> bool]) -> list[T]
-list[T].drop_while(function[(T) -> bool]) -> list[T]
+list[T].map(fn: function[(T) -> U]) -> list[U]
+list[T].flat_map(fn: function[(T) -> list[U]]) -> list[U]
+list[T].select(fn: function[(T) -> bool]) -> list[T]
+list[T].reject(fn: function[(T) -> bool]) -> list[T]
+list[T].filter(fn: function[(T) -> bool]) -> list[T]
+list[T].take(n: int) -> list[T]
+list[T].drop(n: int) -> list[T]
+list[T].take_while(fn: function[(T) -> bool]) -> list[T]
+list[T].drop_while(fn: function[(T) -> bool]) -> list[T]
 !list[T].compact() -> self
-!list[T].insert(int, T) -> self
-!list[T].remove(T) -> self
+!list[T].insert(index: int, value: T) -> self
+!list[T].remove(value: T) -> self
 !list[T].clear() -> self
-!list[T].extend(iter[T]) -> self
+!list[T].extend(items: iter[T]) -> self
 !list[T].shuffle() -> self
-!list[T].rotate(int) -> self
+!list[T].rotate(n: int) -> self
 !list[T].unique() -> self
-!list[T].fill(T) -> self
+!list[T].fill(value: T) -> self
 !list[T].reverse() -> self
-!list[T].reverse(bool) -> self
-list[T].reverse(bool, function[(T) -> U]) -> list[U]
-!list[T].append(T) -> self
+!list[T].reverse(mutate: bool = true) -> self
+list[T].reverse(mutate: bool = true, fn: function[(T) -> U]) -> list[U]
+!list[T].append(value: T) -> self
 !list[T].sort() -> self
-!list[T].sort(bool) -> self
-!list[T].sort(bool, bool) -> self
-!list[T].sort(bool, bool, function[(T, T) -> bool]) -> self
-!list[T].sort_by(function[(T) -> U]) -> self
+!list[T].sort(reverse: bool = false) -> self
+!list[T].sort(reverse: bool = false, mutate: bool = true) -> self
+!list[T].sort(reverse: bool = false, mutate: bool = true, fn: function[(T, T) -> bool]) -> self
+!list[T].sort_by(fn: function[(T) -> U]) -> self
 !list[T].dedup() -> self
-!list[T].insert_sorted(T) -> self
-!list[T].interleave(iter[T]) -> self
-!list[T].intersperse(T) -> self
-!list[T].remove_all(T) -> self
-!list[T].remove_if(function[(T) -> bool]) -> self
-!list[T].repeat(int) -> self
-!list[T].retain(function[(T) -> bool]) -> self
-!list[T].swap(int, int) -> self
-!list[T].resize(int) -> self
-!list[T].reserve(int) -> self
+!list[T].insert_sorted(value: T) -> self
+!list[T].interleave(items: iter[T]) -> self
+!list[T].intersperse(value: T) -> self
+!list[T].remove_all(value: T) -> self
+!list[T].remove_if(fn: function[(T) -> bool]) -> self
+!list[T].repeat(times: int) -> self
+!list[T].retain(fn: function[(T) -> bool]) -> self
+!list[T].swap(i: int, j: int) -> self
+!list[T].resize(size: int) -> self
+!list[T].reserve(size: int) -> self
 !list[T].pop() -> T
-!list[T].pop(int) -> T
+!list[T].pop(index: int) -> T
 !list[T].MaxHeapify() -> self
 !list[T].MinHeapify() -> self
 !list[T].MaxHeapPop() -> T
 !list[T].MinHeapPop() -> T
-!list[T].MaxHeapPush(T) -> self
-!list[T].MinHeapPush(T) -> self
+!list[T].MaxHeapPush(value: T) -> self
+!list[T].MinHeapPush(value: T) -> self
 
 # ---- strings
-str.capitalize(bool?) -> str
-str.casefold(bool?) -> str
-str.lower(bool?) -> str
-str.upper(bool?) -> str
+str.capitalize(mutate: bool? = true) -> str
+str.casefold(mutate: bool? = true) -> str
+str.lower(mutate: bool? = true) -> str
+str.upper(mutate: bool? = true) -> str
 str.swapcase() -> str
 str.title() -> str
-str.reverse(bool?) -> str
-str.sort(bool?, bool?) -> str
+str.reverse(mutate: bool? = true) -> str
+str.sort(reverse: bool? = false, mutate: bool? = true) -> str
 str.camel_case() -> str
 str.snake_case() -> str
 str.kebab_case() -> str
@@ -884,35 +884,35 @@ str.squeeze() -> str
 str.dedent() -> str
 str.escape() -> str
 str.unescape() -> str
-str.trim(str?) -> str
-str.trim_left(str?) -> str
-str.trim_right(str?) -> str
-str.strip(str?, bool?) -> str
-str.lstrip(str?, bool?) -> str
-str.rstrip(str?, bool?) -> str
-str.center(int, str?, bool?) -> str
-str.ljust(int, str?, bool?) -> str
-str.rjust(int, str?, bool?) -> str
-str.pad_left(int, str?) -> str
-str.pad_right(int, str?) -> str
-str.zfill(int) -> str
-str.replace(str, str) -> str
-str.replace_first(str, str) -> str
-str.replace_last(str, str) -> str
-str.remove(str) -> str
-str.remove_prefix(str) -> str
-str.remove_suffix(str) -> str
-str.insert(int, str) -> str
-str.append(str) -> str
-str.indent(int) -> str
-str.indent(int, str) -> str
-str.wrap(int) -> str
-str.truncate(int) -> str
-str.truncate(int, str) -> str
+str.trim(chars: str? = " \t\n\r\v\f") -> str
+str.trim_left(chars: str? = " \t\n\r\v\f") -> str
+str.trim_right(chars: str? = " \t\n\r\v\f") -> str
+str.strip(chars: str? = " \t\n\r\v\f", mutate: bool? = true) -> str
+str.lstrip(chars: str? = " \t\n\r\v\f", mutate: bool? = true) -> str
+str.rstrip(chars: str? = " \t\n\r\v\f", mutate: bool? = true) -> str
+str.center(width: int, fill: str? = " ", mutate: bool? = true) -> str
+str.ljust(width: int, fill: str? = " ", mutate: bool? = true) -> str
+str.rjust(width: int, fill: str? = " ", mutate: bool? = true) -> str
+str.pad_left(width: int, fill: str? = " ") -> str
+str.pad_right(width: int, fill: str? = " ") -> str
+str.zfill(width: int) -> str
+str.replace(old: str, new: str) -> str
+str.replace_first(old: str, new: str) -> str
+str.replace_last(old: str, new: str) -> str
+str.remove(sub: str) -> str
+str.remove_prefix(prefix: str) -> str
+str.remove_suffix(suffix: str) -> str
+str.insert(index: int, text: str) -> str
+str.append(text: str) -> str
+str.indent(width: int) -> str
+str.indent(width: int, fill: str = " ") -> str
+str.wrap(width: int) -> str
+str.truncate(width: int) -> str
+str.truncate(width: int, ellipsis: str) -> str
 str.ascii() -> int
-str.repeat(int) -> str
-str.reserve(int) -> str
-str.resize(int) -> str
+str.repeat(times: int) -> str
+str.reserve(size: int) -> str
+str.resize(size: int) -> str
 # non-mutating twins of the methods above (include/ylang/str_twins.hpp): a new string, the receiver stays
 str.uppered() -> str
 str.lowered() -> str
@@ -922,34 +922,34 @@ str.swapcased() -> str
 str.titled() -> str
 str.reversed() -> str
 str.sorted() -> str
-str.sorted(bool) -> str
-str.stripped(str?) -> str
-str.lstripped(str?) -> str
-str.rstripped(str?) -> str
-str.trimmed(str?) -> str
-str.trimmed_left(str?) -> str
-str.trimmed_right(str?) -> str
-str.centered(int, str?) -> str
-str.ljusted(int, str?) -> str
-str.rjusted(int, str?) -> str
-str.padded_left(int, str?) -> str
-str.padded_right(int, str?) -> str
-str.zfilled(int) -> str
-str.replaced(str, str) -> str
-str.replaced_first(str, str) -> str
-str.replaced_last(str, str) -> str
-str.removed(str) -> str
-str.removed_prefix(str) -> str
-str.removed_suffix(str) -> str
-str.inserted(int, str) -> str
-str.appended(str) -> str
-str.indented(int) -> str
-str.indented(int, str) -> str
+str.sorted(reverse: bool = false) -> str
+str.stripped(chars: str? = " \t\n\r\v\f") -> str
+str.lstripped(chars: str? = " \t\n\r\v\f") -> str
+str.rstripped(chars: str? = " \t\n\r\v\f") -> str
+str.trimmed(chars: str? = " \t\n\r\v\f") -> str
+str.trimmed_left(chars: str? = " \t\n\r\v\f") -> str
+str.trimmed_right(chars: str? = " \t\n\r\v\f") -> str
+str.centered(width: int, fill: str? = " ") -> str
+str.ljusted(width: int, fill: str? = " ") -> str
+str.rjusted(width: int, fill: str? = " ") -> str
+str.padded_left(width: int, fill: str? = " ") -> str
+str.padded_right(width: int, fill: str? = " ") -> str
+str.zfilled(width: int) -> str
+str.replaced(old: str, new: str) -> str
+str.replaced_first(old: str, new: str) -> str
+str.replaced_last(old: str, new: str) -> str
+str.removed(sub: str) -> str
+str.removed_prefix(prefix: str) -> str
+str.removed_suffix(suffix: str) -> str
+str.inserted(index: int, text: str) -> str
+str.appended(text: str) -> str
+str.indented(width: int) -> str
+str.indented(width: int, fill: str = " ") -> str
 str.dedented() -> str
-str.wrapped(int) -> str
-str.truncated(int) -> str
-str.truncated(int, str) -> str
-str.repeated(int) -> str
+str.wrapped(width: int) -> str
+str.truncated(width: int) -> str
+str.truncated(width: int, ellipsis: str) -> str
+str.repeated(times: int) -> str
 str.squeezed() -> str
 str.snake_cased() -> str
 str.kebab_cased() -> str
@@ -957,18 +957,18 @@ str.camel_cased() -> str
 str.slugged() -> str
 str.escaped() -> str
 str.unescaped() -> str
-str.resized(int) -> str
-str.count(str) -> int
-str.count(str, int, int) -> int
-str.index(str) -> int
-str.find(str) -> int
-str.find(str, int) -> int
-str.rfind(str) -> int
-str.endswith(str) -> bool
-str.startswith(str) -> bool
-str.starts_with(str) -> bool
-str.ends_with(str) -> bool
-str.contains(str) -> bool
+str.resized(size: int) -> str
+str.count(sub: str) -> int
+str.count(sub: str, start: int, end: int) -> int
+str.index(sub: str) -> int
+str.find(sub: str) -> int
+str.find(sub: str, start: int) -> int
+str.rfind(sub: str) -> int
+str.endswith(suffix: str) -> bool
+str.startswith(prefix: str) -> bool
+str.starts_with(prefix: str) -> bool
+str.ends_with(suffix: str) -> bool
+str.contains(sub: str) -> bool
 str.isalnum() -> bool
 str.isalpha() -> bool
 str.isdecimal() -> bool
@@ -986,112 +986,112 @@ str.is_palindrome() -> bool
 str.is_space() -> bool
 str.is_upper() -> bool
 str.chars() -> list[str]
-str.chars(int) -> list[str]
-str.chars(int, int) -> list[str]
+str.chars(start: int) -> list[str]
+str.chars(start: int, end: int) -> list[str]
 str.split() -> list[str]
-str.split(str) -> list[str]
+str.split(sep: str) -> list[str]
 str.words() -> list[str]
 str.lines() -> list[str]
 str.bytes() -> list[int]
 str.char_codes() -> list[int]
-str.partition(str) -> tuple[str, str, str]
-str.rpartition(str) -> tuple[str, str, str]
-str.split_at(int) -> tuple[str, str]
-str.after(str) -> str
-str.before(str) -> str
-str.between(str, str) -> str
-str.common_prefix(str) -> str
-str.levenshtein(str) -> int
+str.partition(sep: str) -> tuple[str, str, str]
+str.rpartition(sep: str) -> tuple[str, str, str]
+str.split_at(index: int) -> tuple[str, str]
+str.after(sub: str) -> str
+str.before(sub: str) -> str
+str.between(start: str, end: str) -> str
+str.common_prefix(other: str) -> str
+str.levenshtein(other: str) -> int
 str.to_int() -> int
-str.to_int(int) -> int
+str.to_int(base: int) -> int
 str.to_float() -> float
-str.All_Of(function[(str) -> bool]) -> bool
-str.Any_Of(function[(str) -> bool]) -> bool
-str.None_Of(function[(str) -> bool]) -> bool
-str.One_Of(function[(str) -> bool]) -> bool
-str.select(function[(str) -> bool]) -> str
-str.reject(function[(str) -> bool]) -> str
-str.map(function[(str) -> str]) -> str
-str.map(function[(str) -> U]) -> list[U]
-str.find(function[(str) -> bool]) -> str | None
-str.partition(function[(str) -> bool]) -> list[str]
+str.All_Of(fn: function[(str) -> bool]) -> bool
+str.Any_Of(fn: function[(str) -> bool]) -> bool
+str.None_Of(fn: function[(str) -> bool]) -> bool
+str.One_Of(fn: function[(str) -> bool]) -> bool
+str.select(fn: function[(str) -> bool]) -> str
+str.reject(fn: function[(str) -> bool]) -> str
+str.map(fn: function[(str) -> str]) -> str
+str.map(fn: function[(str) -> U]) -> list[U]
+str.find(sub: function[(str) -> bool]) -> str | None
+str.partition(sep: function[(str) -> bool]) -> list[str]
 
 # ---- dict
-dict[K, V].select(function[(K) -> bool]) -> dict[K, V]
-dict[K, V].reject(function[(K) -> bool]) -> dict[K, V]
-dict[K, V].partition(function[(K) -> bool]) -> list[dict[K, V]]
-dict[K, V].map(function[(K) -> U]) -> list[U]
-dict[K, V].find(function[(K) -> bool]) -> K | None
-dict[K, V].All_Of(function[(K) -> bool]) -> bool
-dict[K, V].Any_Of(function[(K) -> bool]) -> bool
-dict[K, V].None_Of(function[(K) -> bool]) -> bool
-dict[K, V].One_Of(function[(K) -> bool]) -> bool
-dict[K, V].get(K) -> V | None
-dict[K, V].get(K, V) -> V
-!dict[K, V].get_default(K, V) -> V
+dict[K, V].select(fn: function[(K) -> bool]) -> dict[K, V]
+dict[K, V].reject(fn: function[(K) -> bool]) -> dict[K, V]
+dict[K, V].partition(fn: function[(K) -> bool]) -> list[dict[K, V]]
+dict[K, V].map(fn: function[(K) -> U]) -> list[U]
+dict[K, V].find(fn: function[(K) -> bool]) -> K | None
+dict[K, V].All_Of(fn: function[(K) -> bool]) -> bool
+dict[K, V].Any_Of(fn: function[(K) -> bool]) -> bool
+dict[K, V].None_Of(fn: function[(K) -> bool]) -> bool
+dict[K, V].One_Of(fn: function[(K) -> bool]) -> bool
+dict[K, V].get(key: K) -> V | None
+dict[K, V].get(key: K, default: V) -> V
+!dict[K, V].get_default(key: K, default: V) -> V
 !dict[K, V].clear() -> self
-!dict[K, V].update(dict[K, V]) -> self
-!dict[K, V].pop(K) -> V
+!dict[K, V].update(other: dict[K, V]) -> self
+!dict[K, V].pop(key: K) -> V
 !dict[K, V].pop() -> V
-!dict[K, V].merge(dict[K, V]) -> self
-!dict[K, V].get_or_insert(K, V) -> V
+!dict[K, V].merge(other: dict[K, V]) -> self
+!dict[K, V].get_or_insert(key: K, default: V) -> V
 dict[K, V].keys() -> list[K]
 dict[K, V].values() -> list[V]
 dict[K, V].items() -> list[tuple[K, V]]
 dict[K, V].copy() -> self
-dict[K, V].count(function[(K, V) -> bool]) -> int
-dict[K, V].all(function[(K, V) -> bool]) -> bool
-dict[K, V].any(function[(K, V) -> bool]) -> bool
-dict[K, V].filter_keys(function[(K) -> bool]) -> dict[K, V]
-dict[K, V].filter_values(function[(V) -> bool]) -> dict[K, V]
-dict[K, V].find_key(V) -> K | None
-dict[K, V].has_key(K) -> bool
-dict[K, V].has_value(V) -> bool
+dict[K, V].count(fn: function[(K, V) -> bool]) -> int
+dict[K, V].all(fn: function[(K, V) -> bool]) -> bool
+dict[K, V].any(fn: function[(K, V) -> bool]) -> bool
+dict[K, V].filter_keys(fn: function[(K) -> bool]) -> dict[K, V]
+dict[K, V].filter_values(fn: function[(V) -> bool]) -> dict[K, V]
+dict[K, V].find_key(value: V) -> K | None
+dict[K, V].has_key(key: K) -> bool
+dict[K, V].has_value(value: V) -> bool
 dict[K, V].invert() -> dict[V, K]
 dict[K, V].is_empty() -> bool
 dict[K, V].key_of_max() -> K
 dict[K, V].key_of_min() -> K
-dict[K, V].map_keys(function[(K) -> U]) -> dict[U, V]
-dict[K, V].map_values(function[(V) -> U]) -> dict[K, U]
-!dict[K, V].merge_with(dict[K, V], function[(V, V) -> V]) -> self
+dict[K, V].map_keys(fn: function[(K) -> U]) -> dict[U, V]
+dict[K, V].map_values(fn: function[(V) -> U]) -> dict[K, U]
+!dict[K, V].merge_with(other: dict[K, V], fn: function[(V, V) -> V]) -> self
 dict[K, V].sorted_by_value() -> list[tuple[K, V]]
-dict[K, V].sorted_by_value(bool) -> list[tuple[K, V]]
+dict[K, V].sorted_by_value(reverse: bool = false) -> list[tuple[K, V]]
 dict[K, V].sorted_keys() -> list[K]
-dict[K, V].sorted_keys(bool) -> list[K]
+dict[K, V].sorted_keys(reverse: bool = false) -> list[K]
 dict[K, V].to_list() -> list[tuple[K, V]]
 
 # ---- set
-set[T].select(function[(T) -> bool]) -> set[T]
-set[T].reject(function[(T) -> bool]) -> set[T]
-set[T].map(function[(T) -> U]) -> set[U]
-set[T].partition(function[(T) -> bool]) -> list[set[T]]
-set[T].find(function[(T) -> bool]) -> T | None
-set[T].All_Of(function[(T) -> bool]) -> bool
-set[T].Any_Of(function[(T) -> bool]) -> bool
-set[T].None_Of(function[(T) -> bool]) -> bool
-set[T].One_Of(function[(T) -> bool]) -> bool
-!set[T].add(T) -> self
-!set[T].remove(T) -> self
-!set[T].discard(T) -> self
+set[T].select(fn: function[(T) -> bool]) -> set[T]
+set[T].reject(fn: function[(T) -> bool]) -> set[T]
+set[T].map(fn: function[(T) -> U]) -> set[U]
+set[T].partition(fn: function[(T) -> bool]) -> list[set[T]]
+set[T].find(fn: function[(T) -> bool]) -> T | None
+set[T].All_Of(fn: function[(T) -> bool]) -> bool
+set[T].Any_Of(fn: function[(T) -> bool]) -> bool
+set[T].None_Of(fn: function[(T) -> bool]) -> bool
+set[T].One_Of(fn: function[(T) -> bool]) -> bool
+!set[T].add(value: T) -> self
+!set[T].remove(value: T) -> self
+!set[T].discard(value: T) -> self
 !set[T].pop() -> T
 !set[T].clear() -> self
-!set[T].add_all(iter[T]) -> self
-!set[T].remove_all(iter[T]) -> self
-set[T].union(set[T]) -> set[T]
-set[T].intersection(set[T]) -> set[T]
-set[T].difference(set[T]) -> set[T]
-set[T].symmetric_difference(set[T]) -> set[T]
-set[T].issubset(set[T]) -> bool
-set[T].issuperset(set[T]) -> bool
-set[T].isdisjoint(set[T]) -> bool
-set[T].is_subset(set[T]) -> bool
-set[T].is_superset(set[T]) -> bool
-set[T].is_disjoint(set[T]) -> bool
-set[T].join(str) -> str
+!set[T].add_all(items: iter[T]) -> self
+!set[T].remove_all(items: iter[T]) -> self
+set[T].union(other: set[T]) -> set[T]
+set[T].intersection(other: set[T]) -> set[T]
+set[T].difference(other: set[T]) -> set[T]
+set[T].symmetric_difference(other: set[T]) -> set[T]
+set[T].issubset(other: set[T]) -> bool
+set[T].issuperset(other: set[T]) -> bool
+set[T].isdisjoint(other: set[T]) -> bool
+set[T].is_subset(other: set[T]) -> bool
+set[T].is_superset(other: set[T]) -> bool
+set[T].is_disjoint(other: set[T]) -> bool
+set[T].join(sep: str) -> str
 set[T].all() -> bool
 set[T].any() -> bool
 set[T].copy() -> self
-set[T].filter(function[(T) -> bool]) -> set[T]
+set[T].filter(fn: function[(T) -> bool]) -> set[T]
 set[T].is_empty() -> bool
 set[T].max() -> T
 set[T].min() -> T
@@ -1099,25 +1099,25 @@ set[T].sum() -> T
 set[T].to_list() -> list[T]
 
 # ---- numbers
-fixed.wrapping_add(self) -> self
-fixed.checked_add(self) -> self | None
-fixed.saturating_add(self) -> self
-fixed.overflowing_add(self) -> tuple[self, bool]
-fixed.wrapping_sub(self) -> self
-fixed.checked_sub(self) -> self | None
-fixed.saturating_sub(self) -> self
-fixed.overflowing_sub(self) -> tuple[self, bool]
-fixed.wrapping_mul(self) -> self
-fixed.checked_mul(self) -> self | None
-fixed.saturating_mul(self) -> self
-fixed.overflowing_mul(self) -> tuple[self, bool]
+fixed.wrapping_add(other: self) -> self
+fixed.checked_add(other: self) -> self | None
+fixed.saturating_add(other: self) -> self
+fixed.overflowing_add(other: self) -> tuple[self, bool]
+fixed.wrapping_sub(other: self) -> self
+fixed.checked_sub(other: self) -> self | None
+fixed.saturating_sub(other: self) -> self
+fixed.overflowing_sub(other: self) -> tuple[self, bool]
+fixed.wrapping_mul(other: self) -> self
+fixed.checked_mul(other: self) -> self | None
+fixed.saturating_mul(other: self) -> self
+fixed.overflowing_mul(other: self) -> tuple[self, bool]
 fixed.wrapping_neg() -> self
 fixed.checked_neg() -> self | None
 fixed.saturating_neg() -> self
 fixed.overflowing_neg() -> tuple[self, bool]
-fixed.wrapping_shl(any) -> self
-fixed.checked_shl(any) -> self | None
-fixed.overflowing_shl(any) -> tuple[self, bool]
+fixed.wrapping_shl(bits: any) -> self
+fixed.checked_shl(bits: any) -> self | None
+fixed.overflowing_shl(bits: any) -> tuple[self, bool]
 fixed.abs() -> self
 fixed.to_string() -> str
 num.abs() -> self
@@ -1127,62 +1127,62 @@ num.ceil() -> int
 num.floor() -> int
 num.trunc() -> int
 float.round() -> int
-float.round(int) -> float
+float.round(digits: int) -> float
 int.round() -> int
-int.round(int) -> int
+int.round(digits: int) -> int
 bigint.round() -> bigint
-num.clamp(self, self) -> self
+num.clamp(lo: self, hi: self) -> self
 num.degrees() -> float
 num.radians() -> float
 num.digit_sum() -> int
 num.digits() -> list[int]
-num.base(int) -> str
-int.divmod(int) -> tuple[int, int]
+num.base(base: int) -> str
+int.divmod(other: int) -> tuple[int, int]
 num.factorial() -> int
-num.gcd(int) -> int
-num.lcm(int) -> int
-num.is_between(num, num) -> bool
+num.gcd(other: int) -> int
+num.lcm(other: int) -> int
+num.is_between(lo: num, hi: num) -> bool
 num.is_even() -> bool
 num.is_odd() -> bool
 num.is_prime() -> bool
 num.is_integer() -> bool
 num.is_inf() -> bool
 num.is_nan() -> bool
-num.lerp(num, num) -> float
-num.percent_of(num) -> float
-int.pow(int) -> int
-float.pow(num) -> float
+num.lerp(a: num, b: num) -> float
+num.percent_of(total: num) -> float
+int.pow(exp: int) -> int
+float.pow(exp: num) -> float
 num.sign() -> int
 num.sqrt() -> float
-int.times(function[(int) -> None]) -> int
-num.to_base(int) -> str
+int.times(fn: function[(int) -> None]) -> int
+num.to_base(base: int) -> str
 num.to_binary() -> str
 num.to_hex() -> str
 num.to_octal() -> str
 num.to_string() -> str
-num.to_string(int) -> str
+num.to_string(base: int) -> str
 
 # ---- range
 # ---- bytes (docs/bytes-type.md): one uint8 per element; stores take a uint8 or a plain int literal
-!bytes.append(uint8) -> self
-!bytes.extend(bytes) -> self
-!bytes.extend(iter[uint8]) -> self
-!bytes.insert(int, uint8) -> self
-!bytes.remove(uint8) -> self
+!bytes.append(value: uint8) -> self
+!bytes.extend(items: bytes) -> self
+!bytes.extend(items: iter[uint8]) -> self
+!bytes.insert(index: int, value: uint8) -> self
+!bytes.remove(value: uint8) -> self
 !bytes.pop() -> uint8
-!bytes.pop(int) -> uint8
+!bytes.pop(index: int) -> uint8
 !bytes.clear() -> self
 !bytes.reverse() -> self
-!bytes.reverse(bool) -> self
+!bytes.reverse(mutate: bool = true) -> self
 !bytes.sort() -> self
-!bytes.sort(bool) -> self
-!bytes.sort(bool, bool) -> self
-bytes.find(uint8) -> int
-bytes.find(bytes) -> int
-bytes.index(uint8) -> int
-bytes.index(bytes) -> int
-bytes.count(uint8) -> int
-bytes.count(bytes) -> int
+!bytes.sort(reverse: bool = false) -> self
+!bytes.sort(reverse: bool = false, mutate: bool = true) -> self
+bytes.find(value: uint8) -> int
+bytes.find(value: bytes) -> int
+bytes.index(value: uint8) -> int
+bytes.index(value: bytes) -> int
+bytes.count(value: uint8) -> int
+bytes.count(value: bytes) -> int
 bytes.hex() -> str
 bytes.to_str() -> str
 bytes.decode() -> str
@@ -1190,246 +1190,246 @@ range.min() -> int | float
 range.max() -> int | float
 range.step() -> int
 range.reverse() -> range
-range.reverse(bool) -> range
+range.reverse(mutate: bool = true) -> range
 
 # ---- module Math (see strict_sigs.cpp for what is not covered)
-@Math.Abs(int) -> int
-@Math.Abs(float) -> float
-@Math.Abs(bigint) -> bigint
-@Math.Floor(num) -> int
-@Math.Ceil(num) -> int
-@Math.Trunc(num) -> int
-@Math.Sqrt(num) -> float
-@Math.Cbrt(num) -> float
-@Math.Sgn(num) -> int
-@Math.Sign(num) -> int
-@Math.RadToDeg(num) -> float
-@Math.DegToRad(num) -> float
-@Math.MapRange(num, num, num, num, num) -> float
-@Math.Sin(num) -> float
-@Math.Cos(num) -> float
-@Math.Tan(num) -> float
-@Math.Sinh(num) -> float
-@Math.Cosh(num) -> float
-@Math.Tanh(num) -> float
-@Math.Arcsin(num) -> float
-@Math.Arccos(num) -> float
-@Math.Arctan(num) -> float
-@Math.Atan2(num, num) -> float
-@Math.Log(num) -> float
-@Math.Log2(num) -> float
-@Math.Log10(num) -> float
-@Math.Exp(num) -> float
-@Math.Hypot(num, num) -> float
-@Math.Lerp(num, num, num) -> float
-@Math.Isqrt(int) -> int
-@Math.Gcd(int, int) -> int
-@Math.Gcd(bigint, bigint) -> bigint
-@Math.Lcm(int, int) -> int
-@Math.Lcm(bigint, bigint) -> bigint
-@Math.Factorial(int) -> int
-@Math.IsPrime(int) -> bool
-@Math.Fib(int) -> int
-@Math.Comb(int, int) -> int
-@Math.Perm(int, int) -> int
-@Math.Clamp(int, int, int) -> int
-@Math.Clamp(float, float, float) -> float
-@Math.Mean(iter[num]) -> float
-@Math.Median(iter[num]) -> float
-@Math.Variance(iter[num]) -> float
-@Math.StdDev(iter[num]) -> float
-@Math.Product(iter[int]) -> int
-@Math.Product(iter[float]) -> float
-@Math.ConvertToBase(str, int, int) -> str
+@Math.Abs(x: int) -> int
+@Math.Abs(x: float) -> float
+@Math.Abs(x: bigint) -> bigint
+@Math.Floor(x: num) -> int
+@Math.Ceil(x: num) -> int
+@Math.Trunc(x: num) -> int
+@Math.Sqrt(x: num) -> float
+@Math.Cbrt(x: num) -> float
+@Math.Sgn(x: num) -> int
+@Math.Sign(x: num) -> int
+@Math.RadToDeg(x: num) -> float
+@Math.DegToRad(x: num) -> float
+@Math.MapRange(x: num, in_lo: num, in_hi: num, out_lo: num, out_hi: num) -> float
+@Math.Sin(x: num) -> float
+@Math.Cos(x: num) -> float
+@Math.Tan(x: num) -> float
+@Math.Sinh(x: num) -> float
+@Math.Cosh(x: num) -> float
+@Math.Tanh(x: num) -> float
+@Math.Arcsin(x: num) -> float
+@Math.Arccos(x: num) -> float
+@Math.Arctan(x: num) -> float
+@Math.Atan2(y: num, x: num) -> float
+@Math.Log(x: num) -> float
+@Math.Log2(x: num) -> float
+@Math.Log10(x: num) -> float
+@Math.Exp(x: num) -> float
+@Math.Hypot(a: num, b: num) -> float
+@Math.Lerp(a: num, b: num, t: num) -> float
+@Math.Isqrt(n: int) -> int
+@Math.Gcd(a: int, b: int) -> int
+@Math.Gcd(a: bigint, b: bigint) -> bigint
+@Math.Lcm(a: int, b: int) -> int
+@Math.Lcm(a: bigint, b: bigint) -> bigint
+@Math.Factorial(n: int) -> int
+@Math.IsPrime(n: int) -> bool
+@Math.Fib(n: int) -> int
+@Math.Comb(n: int, k: int) -> int
+@Math.Perm(n: int, k: int) -> int
+@Math.Clamp(x: int, lo: int, hi: int) -> int
+@Math.Clamp(x: float, lo: float, hi: float) -> float
+@Math.Mean(items: iter[num]) -> float
+@Math.Median(items: iter[num]) -> float
+@Math.Variance(items: iter[num]) -> float
+@Math.StdDev(items: iter[num]) -> float
+@Math.Product(items: iter[int]) -> int
+@Math.Product(items: iter[float]) -> float
+@Math.ConvertToBase(text: str, from_base: int, to_base: int) -> str
 # ---- module Random
 @Random.RandFloat() -> float
-@Random.RandChoice(iter[T]) -> T
-@Random.Sample(set[T], int) -> set[T]
-@Random.Sample(str, int) -> str
-@Random.Sample(tuple[T, ...], int) -> tuple[T, ...]
-@Random.Sample(iter[T], int) -> list[T]
+@Random.RandChoice(items: iter[T]) -> T
+@Random.Sample(items: set[T], k: int) -> set[T]
+@Random.Sample(items: str, k: int) -> str
+@Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]
+@Random.Sample(items: iter[T], k: int) -> list[T]
 # ---- module Time
-@Time.Sleep(num) -> None
+@Time.Sleep(seconds: num) -> None
 @Time.Now() -> float
 @Time.Clock() -> float
 # ---- module Os
-@Os.Exists(str, str) -> bool
-@Os.Exists(str) -> bool
-@Os.IsDir(str) -> bool
-@Os.IsFile(str) -> bool
-@Os.FileSize(str) -> int
+@Os.Exists(path: str, name: str) -> bool
+@Os.Exists(path: str) -> bool
+@Os.IsDir(path: str) -> bool
+@Os.IsFile(path: str) -> bool
+@Os.FileSize(path: str) -> int
 @Os.Cwd() -> str
-@Os.ListNames(str) -> list[str]
-@Os.Walk(str) -> list[str]
-@Os.Glob(str) -> list[str]
-@Os.MTime(str) -> float
+@Os.ListNames(path: str) -> list[str]
+@Os.Walk(path: str) -> list[str]
+@Os.Glob(pattern: str) -> list[str]
+@Os.MTime(path: str) -> float
 # ---- vector (library Vector)
 vector[T].dimension() -> int
 vector[T].magnitude() -> float
 vector[T].unitVec() -> vector[float]
 !vector[T].vector_reversal() -> self
-!vector[int].expand(int) -> self
-!vector[T].shrink(int) -> self
-vector[int].dot(vector[int]) -> int
-vector[T].dot(vector[U]) -> float
-vector[int].cross(vector[int]) -> float | vector[int]
-vector[T].cross(vector[U]) -> float | vector[float]
-vector[T].projectOnto(vector[U]) -> vector[float]
-vector[T].All_Of(function[(T) -> bool]) -> bool
-vector[T].Any_Of(function[(T) -> bool]) -> bool
-vector[T].None_Of(function[(T) -> bool]) -> bool
-vector[T].One_Of(function[(T) -> bool]) -> bool
-vector[T].find(function[(T) -> bool]) -> T | None
-vector[T].select(function[(T) -> bool]) -> vector[T]
-vector[T].reject(function[(T) -> bool]) -> vector[T]
-vector[T].partition(function[(T) -> bool]) -> list[vector[T]]
-vector[T].map(function[(T) -> int]) -> vector[int]
-vector[T].map(function[(T) -> float]) -> vector[float]
-vector[T].map(function[(T) -> U]) -> list[U]
+!vector[int].expand(n: int) -> self
+!vector[T].shrink(n: int) -> self
+vector[int].dot(other: vector[int]) -> int
+vector[T].dot(other: vector[U]) -> float
+vector[int].cross(other: vector[int]) -> float | vector[int]
+vector[T].cross(other: vector[U]) -> float | vector[float]
+vector[T].projectOnto(other: vector[U]) -> vector[float]
+vector[T].All_Of(fn: function[(T) -> bool]) -> bool
+vector[T].Any_Of(fn: function[(T) -> bool]) -> bool
+vector[T].None_Of(fn: function[(T) -> bool]) -> bool
+vector[T].One_Of(fn: function[(T) -> bool]) -> bool
+vector[T].find(fn: function[(T) -> bool]) -> T | None
+vector[T].select(fn: function[(T) -> bool]) -> vector[T]
+vector[T].reject(fn: function[(T) -> bool]) -> vector[T]
+vector[T].partition(fn: function[(T) -> bool]) -> list[vector[T]]
+vector[T].map(fn: function[(T) -> int]) -> vector[int]
+vector[T].map(fn: function[(T) -> float]) -> vector[float]
+vector[T].map(fn: function[(T) -> U]) -> list[U]
 # ---- module Math, rest
-@Math.Arcsinh(num) -> float
-@Math.Arccosh(num) -> float
-@Math.Arctanh(num) -> float
-@Math.RoundToPower(int, num) -> int | float
-@Math.RoundToPower(float, num) -> float
+@Math.Arcsinh(x: num) -> float
+@Math.Arccosh(x: num) -> float
+@Math.Arctanh(x: num) -> float
+@Math.RoundToPower(x: int, power: num) -> int | float
+@Math.RoundToPower(x: float, power: num) -> float
 # ---- module Random, rest
-@Random.Seed(int) -> None
-@Random.Shuffle(list[T]) -> list[T]
-@Random.Shuffle(str) -> str
-@Random.Shuffle(tuple[T, ...]) -> tuple[T, ...]
+@Random.Seed(seed: int) -> None
+@Random.Shuffle(items: list[T]) -> list[T]
+@Random.Shuffle(items: str) -> str
+@Random.Shuffle(items: tuple[T, ...]) -> tuple[T, ...]
 # ---- module Time, rest
-@Time.Format(num, str) -> str
-@Time.Local(num) -> dict[str, int]
-@Time.Parse(str, str) -> float
-@Time.UtcOffset(num) -> int
+@Time.Format(time: num, pattern: str) -> str
+@Time.Local(time: num) -> dict[str, int]
+@Time.Parse(text: str, pattern: str) -> float
+@Time.UtcOffset(time: num) -> int
 # ---- module Os, rest
-@Os.Make(str, str) -> None
-@Os.Remove(str, bool?) -> None
-@Os.MkDir(str) -> None
-@Os.RmDir(str, bool?) -> None
-@Os.Cd(str) -> None
-@Os.Rename(str, str) -> None
-@Os.Env(str) -> str | None
-@Os.SetEnv(str, str) -> None
-@Os.Copy(str, str) -> None
-@Os.Direct(str, str) -> int
-@Os.Console(str) -> int
-@Os.Exec(str) -> str
+@Os.Make(path: str, name: str) -> None
+@Os.Remove(path: str, missing_ok: bool? = false) -> None
+@Os.MkDir(path: str) -> None
+@Os.RmDir(path: str, missing_ok: bool? = false) -> None
+@Os.Cd(path: str) -> None
+@Os.Rename(src: str, dst: str) -> None
+@Os.Env(name: str) -> str | None
+@Os.SetEnv(name: str, value: str) -> None
+@Os.Copy(src: str, dst: str) -> None
+@Os.Direct(command: str, file: str) -> int
+@Os.Console(command: str) -> int
+@Os.Exec(command: str) -> str
 # ---- module System
-@System.Exit(int?) -> None
+@System.Exit(code: int?) -> None
 @System.Args() -> list[str]
 @System.Argv() -> list[str]
 @System.ProcessId() -> int
 @System.Platform() -> str
-@System.Color(str, str) -> str
-@System.Beep(num, num) -> None
+@System.Color(text: str, color: str) -> str
+@System.Beep(freq: num, ms: num) -> None
 @System.ReadKey() -> str
 # the standard streams (D172): System.stdout / System.stderr are an OutStream, System.stdin an InStream
-outstream.write(str) -> None
-outstream.write_line(str) -> None
+outstream.write(text: str) -> None
+outstream.write_line(text: str) -> None
 outstream.write_line() -> None
 outstream.flush() -> None
 instream.read_line() -> str
 instream.read() -> str
 instream.lines() -> list[str]
-@Os.Run(str) -> tuple[str, str, int]
+@Os.Run(command: str) -> tuple[str, str, int]
 # ---- module Events (synthetic keyboard and mouse input; a no-op without X11/XTest)
-@Events.key_down(int) -> None
-@Events.key_up(int) -> None
-@Events.key_press(int) -> None
-@Events.mouse_move(int, int) -> None
-@Events.mouse_down(int) -> None
-@Events.mouse_up(int) -> None
-@Events.mouse_click(int) -> None
-@Events.mouse_click_every(int, int, int) -> None
+@Events.key_down(code: int) -> None
+@Events.key_up(code: int) -> None
+@Events.key_press(code: int) -> None
+@Events.mouse_move(x: int, y: int) -> None
+@Events.mouse_down(button: int) -> None
+@Events.mouse_up(button: int) -> None
+@Events.mouse_click(button: int) -> None
+@Events.mouse_click_every(button: int, interval: int, escape_key: int) -> None
 # ---- module Serial and the port it opens
-@Serial.open(str, int) -> serial
-serial.read(int) -> str
-serial.write(str) -> int
+@Serial.open(port: str, baud: int) -> serial
+serial.read(n: int) -> str
+serial.write(text: str) -> int
 serial.close() -> None
 # ---- module Regex
-@Regex.match(str, str | file) -> bool
-@Regex.search(str, str | file) -> list[str]
-@Regex.find_all(str, str | file) -> list[str]
-@Regex.replace(str, str | file, str) -> str
-@Regex.span(str, str | file, int?) -> list[int]
-@Regex.spans(str, str | file) -> list[list[int]]
-@Regex.find_iter(str, str | file) -> list[list[str]]
-@Regex.named(str, str | file) -> dict[str, str]
-@Regex.count(str, str | file) -> int
-@Regex.split(str, str | file, int?) -> list[str]
-@Regex.escape(str) -> str
-@Regex.replace_with(str, str | file, function[(list[str]) -> str]) -> str
+@Regex.match(text: str, pattern: str | file) -> bool
+@Regex.search(text: str, pattern: str | file) -> list[str]
+@Regex.find_all(text: str, pattern: str | file) -> list[str]
+@Regex.replace(text: str, pattern: str | file, new: str) -> str
+@Regex.span(text: str, pattern: str | file, start: int?) -> list[int]
+@Regex.spans(text: str, pattern: str | file) -> list[list[int]]
+@Regex.find_iter(text: str, pattern: str | file) -> list[list[str]]
+@Regex.named(text: str, pattern: str | file) -> dict[str, str]
+@Regex.count(text: str, pattern: str | file) -> int
+@Regex.split(text: str, pattern: str | file, limit: int?) -> list[str]
+@Regex.escape(text: str) -> str
+@Regex.replace_with(text: str, pattern: str | file, fn: function[(list[str]) -> str]) -> str
 # ---- Stdlib 2 (D176): Process, Hash, Encoding, Csv, Itertools, Collections
-@Process.run(list[str], str?, str?, num?, list[str]?) -> tuple[str, str, int]
-@Process.which(str) -> str | None
-@Process.spawn(list[str], str?, list[str]?) -> int
-@Process.pid(int) -> int
-@Process.poll(int) -> int | None
-@Process.wait(int, num?) -> int
-@Process.kill(int, int?) -> None
-@Process.write(int, str) -> None
-@Process.close_stdin(int) -> None
-@Process.read(int, int, bool?) -> str
-@Process.stream_open(int, int) -> bool
-@Process.free(int, float?) -> None
-@Hash.sha256(str) -> str
-@Hash.sha1(str) -> str
-@Hash.md5(str) -> str
-@Hash.fast(str) -> int
-@Hash.crc32(str) -> int
-@Hash.sha256_file(str) -> str
-@Hash.md5_file(str) -> str
-@Encoding.base64_encode(str, bool?) -> str
-@Encoding.base64_decode(str) -> str
-@Encoding.hex_encode(str) -> str
-@Encoding.hex_decode(str) -> str
-@Encoding.url_encode(str) -> str
-@Encoding.url_decode(str) -> str
-@Json.parse(str) -> json
-@Json.stringify(json, int?) -> str
-@Csv.parse(str, str?) -> list[list[str]]
-@Csv.stringify(list[list[str]], str?) -> str
-@Itertools.chain(list[list[T]]) -> list[T]
-@Itertools.product(list[T], list[U]) -> list[tuple[T, U]]
-@Itertools.zip_longest(list[T], list[T], T) -> list[tuple[T, T]]
-@Itertools.combinations(list[T], int) -> list[list[T]]
-@Itertools.permutations(list[T], int?) -> list[list[T]]
-@Itertools.windows(list[T], int) -> list[list[T]]
-@Itertools.group_runs(list[T]) -> list[list[T]]
-@Collections.counter(list[T]) -> dict[T, int]
-@Collections.most_common(dict[T, int], int?) -> list[tuple[T, int]]
-@Collections.bisect_left(list[T], T) -> int
-@Collections.bisect_right(list[T], T) -> int
+@Process.run(cmd: list[str], input: str?, cwd: str?, timeout: num?, env: list[str]?) -> tuple[str, str, int]
+@Process.which(name: str) -> str | None
+@Process.spawn(cmd: list[str], cwd: str?, env: list[str]?) -> int
+@Process.pid(handle: int) -> int
+@Process.poll(handle: int) -> int | None
+@Process.wait(handle: int, timeout: num?) -> int
+@Process.kill(handle: int, signal: int?) -> None
+@Process.write(handle: int, text: str) -> None
+@Process.close_stdin(handle: int) -> None
+@Process.read(handle: int, stream: int, block: bool?) -> str
+@Process.stream_open(handle: int, stream: int) -> bool
+@Process.free(handle: int, grace: float?) -> None
+@Hash.sha256(text: str) -> str
+@Hash.sha1(text: str) -> str
+@Hash.md5(text: str) -> str
+@Hash.fast(text: str) -> int
+@Hash.crc32(text: str) -> int
+@Hash.sha256_file(path: str) -> str
+@Hash.md5_file(path: str) -> str
+@Encoding.base64_encode(text: str, url_safe: bool? = false) -> str
+@Encoding.base64_decode(text: str) -> str
+@Encoding.hex_encode(text: str) -> str
+@Encoding.hex_decode(text: str) -> str
+@Encoding.url_encode(text: str) -> str
+@Encoding.url_decode(text: str) -> str
+@Json.parse(text: str) -> json
+@Json.stringify(data: json, indent: int?) -> str
+@Csv.parse(text: str, sep: str?) -> list[list[str]]
+@Csv.stringify(rows: list[list[str]], sep: str?) -> str
+@Itertools.chain(lists: list[list[T]]) -> list[T]
+@Itertools.product(a: list[T], b: list[U]) -> list[tuple[T, U]]
+@Itertools.zip_longest(a: list[T], b: list[T], fill: T = " ") -> list[tuple[T, T]]
+@Itertools.combinations(items: list[T], k: int) -> list[list[T]]
+@Itertools.permutations(items: list[T], k: int?) -> list[list[T]]
+@Itertools.windows(items: list[T], size: int) -> list[list[T]]
+@Itertools.group_runs(items: list[T]) -> list[list[T]]
+@Collections.counter(items: list[T]) -> dict[T, int]
+@Collections.most_common(counts: dict[T, int], n: int?) -> list[tuple[T, int]]
+@Collections.bisect_left(items: list[T], value: T) -> int
+@Collections.bisect_right(items: list[T], value: T) -> int
 # ---- module FileStream and the file handle it returns
-@FileStream.open(str | path, *int) -> file
-@FileStream.safe_open(str | path) -> file | None
-@FileStream.safe_open(str | path, T, *int) -> file | T
-@FileStream.Path(*str | path) -> path
+@FileStream.open(path: str | path, *flags: int) -> file
+@FileStream.safe_open(path: str | path) -> file | None
+@FileStream.safe_open(path: str | path, default: T, *flags: int) -> file | T
+@FileStream.Path(*parts: str | path) -> path
 @FileStream.Permission() -> permission
-@FileStream.Permission(int) -> permission
-@FileStream.Mode.name(int) -> str
-@FileStream.Direction.name(int) -> str
-@FileStream.PathOption.name(int) -> str
-@FileStream.Whence.name(int) -> str
+@FileStream.Permission(bits: int) -> permission
+@FileStream.Mode.name(value: int) -> str
+@FileStream.Direction.name(value: int) -> str
+@FileStream.PathOption.name(value: int) -> str
+@FileStream.Whence.name(value: int) -> str
 task[U].join() -> U
 task.done() -> bool
 task.cancel() -> None
 task.cancelled() -> bool
-task.cancel_after(num | None) -> None
+task.cancel_after(seconds: num | None) -> None
 task.timed_out() -> bool
 thread[U].join() -> U
 thread.done() -> bool
 thread.cancel() -> None
 thread.cancelled() -> bool
-thread.cancel_after(num | None) -> None
+thread.cancel_after(seconds: num | None) -> None
 thread.timed_out() -> bool
-@Task.each(seq[T], function[(T) -> None]) -> None
-@Task.map(seq[T], function[(T) -> U]) -> list[U]
-@Task.fold(seq[T], U, function[(U, T) -> U], function[(U, U) -> U]) -> U
-channel[T].send(T, num?) -> None
-channel[T].recv(num?) -> T
-channel[T].try_send(T) -> bool
+@Task.each(items: seq[T], fn: function[(T) -> None]) -> None
+@Task.map(items: seq[T], fn: function[(T) -> U]) -> list[U]
+@Task.fold(items: seq[T], init: U, fn: function[(U, T) -> U], combine: function[(U, U) -> U]) -> U
+channel[T].send(value: T, timeout: num?) -> None
+channel[T].recv(timeout: num?) -> T
+channel[T].try_send(value: T) -> bool
 channel[T].try_recv() -> T
 channel.close() -> None
 channel.is_closed() -> bool
@@ -1442,61 +1442,61 @@ rwlock[T].write() -> T
 rwlock[T].try_read() -> T | None
 rwlock[T].try_write() -> T | None
 atomic[T].load() -> T
-atomic[T].store(T) -> None
-atomic[T].exchange(T) -> T
-atomic[T].compare_exchange(T, T) -> bool
-atomic[T].add(T) -> T
-atomic[T].sub(T) -> T
-atomic[T].wrapping_add(T) -> T
-atomic[T].wrapping_sub(T) -> T
-atomic[T].fetch_add(T) -> T
-atomic[T].fetch_sub(T) -> T
-selecth.recv(any) -> None
-selecth.send(any, any) -> None
+atomic[T].store(value: T) -> None
+atomic[T].exchange(value: T) -> T
+atomic[T].compare_exchange(expected: T, desired: T) -> bool
+atomic[T].add(value: T) -> T
+atomic[T].sub(value: T) -> T
+atomic[T].wrapping_add(other: T) -> T
+atomic[T].wrapping_sub(other: T) -> T
+atomic[T].fetch_add(value: T) -> T
+atomic[T].fetch_sub(value: T) -> T
+selecth.recv(channel: any) -> None
+selecth.send(channel: any, value: any) -> None
 selecth.wait() -> int
-selecth.value(*int) -> any
+selecth.value(*indices: int) -> any
 file.is_open() -> bool
-file.write(any) -> None
-file.write(any, bool) -> None
+file.write(data: any) -> None
+file.write(data: any, flush: bool) -> None
 file.clear() -> None
 file.read() -> str
 file.read_lines() -> list[str]
-file.read_lines(bool) -> list[str]
+file.read_lines(keep_ends: bool = false) -> list[str]
 file.close() -> None
 file.size() -> int
-file.seek(int) -> int
-file.seek(int, int) -> int
+file.seek(offset: int) -> int
+file.seek(offset: int, whence: int) -> int
 file.tell() -> int
 file.rewind() -> None
 file.eof() -> bool
 file.flush() -> None
 file.read_line() -> str | None
-file.read_line(bool) -> str | None
+file.read_line(keep_end: bool = false) -> str | None
 file.read_bytes() -> bytes
-file.read_bytes(int) -> bytes
+file.read_bytes(n: int) -> bytes
 file.read_raw() -> str
-file.read_raw(int) -> str
-file.write_bytes(str) -> int
-file.write_bytes(list[int]) -> int
-file.write_bytes(bytes) -> int
+file.read_raw(n: int) -> str
+file.write_bytes(data: str) -> int
+file.write_bytes(data: list[int]) -> int
+file.write_bytes(data: bytes) -> int
 file.truncate() -> None
-file.truncate(int) -> None
+file.truncate(size: int) -> None
 file.is_binary() -> bool
 file.flags() -> int
 file.path() -> path
 file.permissions() -> permission
-file.set_permissions(*int | permission) -> None
-file.add_permissions(*int | permission) -> None
-file.remove_permissions(*int | permission) -> None
+file.set_permissions(*flags: int | permission) -> None
+file.add_permissions(*flags: int | permission) -> None
+file.remove_permissions(*flags: int | permission) -> None
 file.owner_id() -> int
 file.group_id() -> int
-file.set_owner(int) -> None
-file.set_owner(int, int) -> None
+file.set_owner(user: int) -> None
+file.set_owner(user: int, group: int) -> None
 file.modified_time() -> float
-file.set_modified_time(num) -> None
-file.copy_to(str | path) -> path
-file.copy_to(str | path, bool) -> path
-file.move_to(str | path) -> path
+file.set_modified_time(time: num) -> None
+file.copy_to(dest: str | path) -> path
+file.copy_to(dest: str | path, overwrite: bool = false) -> path
+file.move_to(dest: str | path) -> path
 file.remove() -> None
 path.text() -> str
 path.parent() -> path
@@ -1505,36 +1505,36 @@ path.stem() -> str
 path.extension() -> str
 path.is_absolute() -> bool
 path.parts() -> list[str]
-path.join(*str | path) -> path
+path.join(*parts: str | path) -> path
 path.absolute() -> path
 path.normalize() -> path
 path.canonical() -> path
-path.relative(str | path) -> path
-path.with_name(str | path) -> path
-path.with_extension(str | path) -> path
+path.relative(base: str | path) -> path
+path.with_name(name: str | path) -> path
+path.with_extension(ext: str | path) -> path
 path.exists() -> bool
 path.is_file() -> bool
 path.is_dir() -> bool
 path.is_symlink() -> bool
 path.list() -> list[path]
 path.make_dir() -> None
-path.open(*int) -> file
+path.open(*flags: int) -> file
 path.safe_open() -> file | None
-path.safe_open(T, *int) -> file | T
+path.safe_open(default: T, *flags: int) -> file | T
 path.size() -> int
 path.permissions() -> permission
-path.set_permissions(*int | permission) -> None
-path.add_permissions(*int | permission) -> None
-path.remove_permissions(*int | permission) -> None
+path.set_permissions(*flags: int | permission) -> None
+path.add_permissions(*flags: int | permission) -> None
+path.remove_permissions(*flags: int | permission) -> None
 path.owner_id() -> int
 path.group_id() -> int
-path.set_owner(int) -> None
-path.set_owner(int, int) -> None
+path.set_owner(user: int) -> None
+path.set_owner(user: int, group: int) -> None
 path.modified_time() -> float
-path.set_modified_time(num) -> None
-path.copy_to(str | path) -> path
-path.copy_to(str | path, bool) -> path
-path.move_to(str | path) -> path
+path.set_modified_time(time: num) -> None
+path.copy_to(dest: str | path) -> path
+path.copy_to(dest: str | path, overwrite: bool = false) -> path
+path.move_to(dest: str | path) -> path
 path.remove() -> None
 permission.owner_can_read() -> bool
 permission.owner_can_write() -> bool
@@ -1545,44 +1545,44 @@ permission.group_can_exec() -> bool
 permission.others_can_read() -> bool
 permission.others_can_write() -> bool
 permission.others_can_exec() -> bool
-permission.has(*int | permission) -> bool
-permission.add(*int | permission) -> permission
-permission.remove(*int | permission) -> permission
+permission.has(*flags: int | permission) -> bool
+permission.add(*flags: int | permission) -> permission
+permission.remove(*flags: int | permission) -> permission
 permission.to_int() -> int
 permission.to_octal() -> str
 permission.to_string() -> str
 # ---- module Ffi (docs/ffi.md): raw memory and the last errno
-@Ffi.alloc(int) -> ptr
-@Ffi.free(ptr) -> None
-@Ffi.offset(ptr, int) -> ptr
-@Ffi.sizeof(str) -> uint64
-@Ffi.read_bytes(ptr, int) -> bytes
-@Ffi.write_bytes(ptr, int, bytes) -> None
-@Ffi.cstr(ptr) -> str
+@Ffi.alloc(size: int) -> ptr
+@Ffi.free(ptr: ptr) -> None
+@Ffi.offset(ptr: ptr, n: int) -> ptr
+@Ffi.sizeof(type: str) -> uint64
+@Ffi.read_bytes(ptr: ptr, n: int) -> bytes
+@Ffi.write_bytes(ptr: ptr, offset: int, data: bytes) -> None
+@Ffi.cstr(ptr: ptr) -> str
 @Ffi.errno() -> int32
-@Ffi.strerror(int) -> str
-@Ffi.read_int8(ptr, int) -> int8
-@Ffi.write_int8(ptr, int, int8) -> None
-@Ffi.read_int16(ptr, int) -> int16
-@Ffi.write_int16(ptr, int, int16) -> None
-@Ffi.read_int32(ptr, int) -> int32
-@Ffi.write_int32(ptr, int, int32) -> None
-@Ffi.read_int64(ptr, int) -> int64
-@Ffi.write_int64(ptr, int, int64) -> None
-@Ffi.read_uint8(ptr, int) -> uint8
-@Ffi.write_uint8(ptr, int, uint8) -> None
-@Ffi.read_uint16(ptr, int) -> uint16
-@Ffi.write_uint16(ptr, int, uint16) -> None
-@Ffi.read_uint32(ptr, int) -> uint32
-@Ffi.write_uint32(ptr, int, uint32) -> None
-@Ffi.read_uint64(ptr, int) -> uint64
-@Ffi.write_uint64(ptr, int, uint64) -> None
-@Ffi.read_float32(ptr, int) -> float32
-@Ffi.write_float32(ptr, int, float32) -> None
-@Ffi.read_float64(ptr, int) -> float64
-@Ffi.write_float64(ptr, int, float64) -> None
-@Ffi.read_ptr(ptr, int) -> ptr
-@Ffi.write_ptr(ptr, int, ptr) -> None
+@Ffi.strerror(code: int) -> str
+@Ffi.read_int8(ptr: ptr, offset: int) -> int8
+@Ffi.write_int8(ptr: ptr, offset: int, value: int8) -> None
+@Ffi.read_int16(ptr: ptr, offset: int) -> int16
+@Ffi.write_int16(ptr: ptr, offset: int, value: int16) -> None
+@Ffi.read_int32(ptr: ptr, offset: int) -> int32
+@Ffi.write_int32(ptr: ptr, offset: int, value: int32) -> None
+@Ffi.read_int64(ptr: ptr, offset: int) -> int64
+@Ffi.write_int64(ptr: ptr, offset: int, value: int64) -> None
+@Ffi.read_uint8(ptr: ptr, offset: int) -> uint8
+@Ffi.write_uint8(ptr: ptr, offset: int, value: uint8) -> None
+@Ffi.read_uint16(ptr: ptr, offset: int) -> uint16
+@Ffi.write_uint16(ptr: ptr, offset: int, value: uint16) -> None
+@Ffi.read_uint32(ptr: ptr, offset: int) -> uint32
+@Ffi.write_uint32(ptr: ptr, offset: int, value: uint32) -> None
+@Ffi.read_uint64(ptr: ptr, offset: int) -> uint64
+@Ffi.write_uint64(ptr: ptr, offset: int, value: uint64) -> None
+@Ffi.read_float32(ptr: ptr, offset: int) -> float32
+@Ffi.write_float32(ptr: ptr, offset: int, value: float32) -> None
+@Ffi.read_float64(ptr: ptr, offset: int) -> float64
+@Ffi.write_float64(ptr: ptr, offset: int, value: float64) -> None
+@Ffi.read_ptr(ptr: ptr, offset: int) -> ptr
+@Ffi.write_ptr(ptr: ptr, offset: int, value: ptr) -> None
 )ROWS";
 
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
@@ -1801,9 +1801,36 @@ struct Tables {
 		pp.ws();
 		while (pp.i < params.size()) {
 			bool var = pp.eat("*");
+			std::string pname; // `name: type`: the public name of the parameter (D211)
+			{
+				pp.ws();
+				size_t save = pp.i;
+				std::string id = pp.ident();
+				pp.ws();
+				if (!id.empty() && pp.i < params.size() && params[pp.i] == ':') {
+					pname = id;
+					pp.i++;
+				} else
+					pp.i = save;
+			}
 			bool isRef = pp.eat("@");
 			TypeP t = pp.type();
 			bool opt = pp.eat("?");
+			std::string dflt;
+			if (pp.eat("=")) { // `= default`: a literal; a string runs to its closing quote (it may hold commas)
+				pp.ws();
+				size_t b = pp.i;
+				if (pp.i < params.size() && params[pp.i] == '"') {
+					pp.i++;
+					while (pp.i < params.size() && params[pp.i] != '"') pp.i += params[pp.i] == '\\' ? 2 : 1;
+					pp.i++;
+				} else
+					while (pp.i < params.size() && params[pp.i] != ',') pp.i++;
+				dflt = params.substr(b, pp.i - b);
+				while (!dflt.empty() && dflt.back() == ' ') dflt.pop_back();
+			}
+			r->names.push_back(pname);
+			r->defaults.push_back(dflt);
 			r->ref.push_back(isRef);
 			r->params.push_back(t);
 			r->optional.push_back(opt);
@@ -1951,4 +1978,103 @@ void strictCopyParentRows(const std::string &cls, const std::string &parent) { /
 	for (auto &kv : ps->second)
 		if (!t.byScope[cls].count(kv.first))
 			t.byScope[cls][kv.first] = kv.second;
+}
+
+// ------------------------------------------------------------------ D211: named arguments
+NamedBind strictBindNames(const SigRow *r, const std::vector<std::string> &given) {
+	NamedBind nb;
+	size_t P = r->params.size(), k = 0;
+	while (k < given.size() && given[k].empty()) k++;
+	bool anyName = k < given.size();
+	bool hasNames = false;
+	for (auto &n : r->names) hasNames |= !n.empty();
+	if (anyName && !hasNames) { nb.kind = "nonames"; nb.problem = "has no parameter names"; return nb; }
+	if (k > P && !r->variadic) { nb.kind = "arity"; return nb; }
+	nb.src.assign(std::max(P, k), -1);
+	nb.fill.assign(std::max(P, k), "");
+	for (size_t i = 0; i < k; i++) nb.src[i] = (int)i;
+	size_t high = k; // one past the last position that is given
+	for (size_t j = k; j < given.size(); j++) {
+		size_t idx = P;
+		for (size_t p = 0; p < P; p++)
+			if (r->names[p] == given[j]) { idx = p; break; }
+		if (idx == P) { nb.kind = "unknown"; nb.name = given[j]; nb.problem = "has no parameter '" + given[j] + "'"; return nb; }
+		if (r->variadic && idx + 1 == P) { nb.kind = "variadic"; nb.name = given[j]; nb.problem = "'" + given[j] + "' takes any number of values: pass them by position"; return nb; }
+		if (nb.src[idx] >= 0) { nb.kind = "twice"; nb.name = given[j]; nb.problem = "got '" + given[j] + "' twice"; return nb; }
+		nb.src[idx] = (int)j;
+		high = std::max(high, idx + 1);
+	}
+	for (size_t p = 0; p < P; p++) {
+		if (nb.src[p] >= 0) continue;
+		bool var = r->variadic && p + 1 == P;
+		if (p < high) {
+			if (r->defaults[p].empty()) { nb.kind = r->optional[p] ? "skip" : "missing"; nb.name = r->names[p]; nb.problem = r->optional[p] ? "cannot skip '" + r->names[p] + "' (it has no default value): pass it" : "needs '" + r->names[p] + "'"; return nb; }
+			nb.fill[p] = r->defaults[p];
+		} else if (!r->optional[p] && !var && r->defaults[p].empty()) { nb.kind = "missing"; nb.name = r->names[p]; nb.problem = "needs '" + r->names[p] + "'"; return nb; }
+	}
+	nb.src.resize(std::max(high, k));
+	nb.fill.resize(nb.src.size());
+	nb.ok = true;
+	return nb;
+}
+char strictDefaultKind(const std::string &t, std::string *str) {
+	if (t == "true" || t == "false") { if (str) *str = t; return 'b'; }
+	if (t == "None") return 'n';
+	if (!t.empty() && t[0] == '"') {
+		std::string o;
+		for (size_t i = 1; i + 1 < t.size(); i++) {
+			if (t[i] == '\\' && i + 2 < t.size()) {
+				char c = t[++i];
+				o += c == 't' ? '\t' : c == 'n' ? '\n' : c == 'r' ? '\r' : c == 'v' ? '\v' : c == 'f' ? '\f' : c;
+			} else o += t[i];
+		}
+		if (str) *str = o;
+		return 's';
+	}
+	if (str) *str = t;
+	return t.find('.') != std::string::npos ? 'f' : 'i';
+}
+std::vector<std::string> strictParamNames(const std::vector<const SigRow *> &rows) {
+	std::vector<std::string> r;
+	for (auto *row : rows)
+		for (auto &n : row->names)
+			if (!n.empty() && std::find(r.begin(), r.end(), n) == r.end()) r.push_back(n);
+	return r;
+}
+
+static int editDist(const std::string &a, const std::string &b) {
+	std::vector<int> prev(b.size() + 1), cur(b.size() + 1);
+	for (size_t j = 0; j <= b.size(); j++) prev[j] = (int)j;
+	for (size_t i = 1; i <= a.size(); i++) {
+		cur[0] = (int)i;
+		for (size_t j = 1; j <= b.size(); j++) cur[j] = std::min({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1])});
+		prev = cur;
+	}
+	return prev[b.size()];
+}
+NamedPlan strictPlanNames(const std::vector<const SigRow *> &rows, const std::vector<std::string> &given, const std::string &shown) {
+	NamedPlan pl;
+	std::string firstKind, firstProblem, firstName;
+	for (const SigRow *r : rows) {
+		NamedBind nb = strictBindNames(r, given);
+		if (nb.ok) {
+			pl.ok = true;
+			pl.src = nb.src;
+			pl.fill = nb.fill;
+			return pl;
+		}
+		auto rank = [](const std::string &k) { return k == "arity" || k == "nonames" ? 0 : k == "unknown" ? 1 : 2; }; // the row that came closest tells what is wrong
+		if (firstKind.empty() || rank(nb.kind) > rank(firstKind)) { firstKind = nb.kind; firstProblem = nb.problem; firstName = nb.name; }
+	}
+	pl.kind = firstKind.empty() ? "arity" : firstKind;
+	pl.error = shown + " " + (firstKind == "arity" || firstKind.empty() ? "got the wrong number of arguments" : firstProblem);
+	if (firstKind == "unknown") {
+		std::string best;
+		int bd = 3;
+		auto names = strictParamNames(rows);
+		for (auto &n : names) { int d = editDist(firstName, n); if (d < bd) { bd = d; best = n; } }
+		if (!best.empty()) pl.error += " (did you mean '%" + best + "'?)";
+		else if (!names.empty()) { pl.error += " (its parameters:"; for (auto &n : names) pl.error += " " + n; pl.error += ")"; }
+	}
+	return pl;
 }

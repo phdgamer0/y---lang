@@ -1,0 +1,11 @@
+error[S0019 bad-call]: str.replace() has no parameter 'nw'
+ --> bad_named_args_unknown.Y:4:39
+  |
+4 |    println("a,b".replace(%old = ",", %nw = ";"))
+  |                                       ^^ named argument
+  = help: did you mean '%new'?
+  = help: the signatures are:
+  str.replace(old: str, new: str) -> str
+
+error: could not compile bad_named_args_unknown.Y (1 error)
+rc=1
