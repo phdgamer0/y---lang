@@ -700,6 +700,14 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			return;
 		}
 		K k = kindOf(l->sty);
+		if (k == K::N && l->sty && l->sty->k == TK::None && l->value && !global && cur && cur->f) { // `let x: None = e`: e runs for its effects; every read of x is the literal None (a nullptr_t that the C++ never reads)
+			Em e = ex(l->value);
+			if (e.k != K::NL && e.k != K::N) unsup("None variable initialised with a value", l->line, l->col);
+			out += ind(1) + "(void)(" + e.c + ");\n";
+			VarInfo &vi = declare(l->name, K::N, l->spec == nullptr, l->line, l->col, l->sty);
+			out += ind(1) + "[[maybe_unused]] std::nullptr_t " + vi.cpp + " = nullptr;\n";
+			return;
+		}
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (objKeyed(l->sty) && (global || !l->value || l->isConst || (l->value->type != ExprType::SET && l->value->type != ExprType::DICT))) unsup("set of objects or dict keyed by objects in a global or const variable", l->line, l->col);
 		if (k == K::TO && (global || !l->value || (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF))) unsup("tuple of objects in a global variable or a reference to one", l->line, l->col);
