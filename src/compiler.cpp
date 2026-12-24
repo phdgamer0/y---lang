@@ -56,6 +56,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitConstant(Value::String(c->name), c->line, 0);
 		emitByte(OpCode::OP_CLASS, c->line, 0);
 		chunk->write((uint8_t)c->parents.size(), c->line, 0);
+		pushTemp(); // the class sits on the stack while the values of its fields are compiled
 		vector<Stmt *> instanceFields;
 		auto collectFields = [&](const vector<Stmt *> &body, AccessLevel access) {
 			for (auto *stmt : body) {
@@ -149,6 +150,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitByte(OpCode::OP_METHOD, c->line, 0);
 			chunk->write((uint8_t)AccessLevel::PRIVATE, c->line, 0);
 		}
+		popTemps(1);
 		if (scopeDepth > 0) {
 			addLocal(c->name);
 			emitByte(OpCode::OP_SET_LOCAL, c->line, 0);
@@ -362,7 +364,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitByte(OpCode::OP_GET_LOCAL, let->line, let->col);
 			chunk->write((uint8_t)objSlot, let->line, let->col);
 			if (let->value) {
+				pushTemp(); // the object sits on the stack while the value is compiled
 				compile(let->value);
+				popTemps(1);
 				if (let->spec)
 					emitTypeCheck(let->spec, propName, let->line, let->col);
 			} else

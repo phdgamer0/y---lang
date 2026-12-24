@@ -1,0 +1,23 @@
+#mode=strict
+import Hash
+import Encoding
+import Csv
+~ Hash, Encoding and Csv from tasks on several workers run without the shared lock of the VM bridge. Each task checks its own results.
+define function work(id: int) -> int: {
+   let ok: int = 0
+   for const i in range(200) do: {
+      let const text: str = "task " + string(id) + " & " + string(i)
+      if Hash.md5("abc") === "900150983cd24fb0d6963f7d28e17f72" and Hash.crc32("abc") === 891568578: { ok += 1 }
+      if Hash.sha256(text) === Hash.sha256(text) and length(Hash.sha1(text)) === 40: { ok += 1 }
+      if Encoding.base64_decode(Encoding.base64_encode(text)) === text: { ok += 1 }
+      if Encoding.url_decode(Encoding.url_encode(text)) === text and Encoding.hex_decode(Encoding.hex_encode(text)) === text: { ok += 1 }
+      let rows: list[list[str]] = [[text, "a,b"], ["c", string(i)]]
+      if Csv.parse(Csv.stringify(rows)) === rows: { ok += 1 }
+      try: { println(Encoding.hex_decode("zz")) } catch ValueError as _e do: { ok += 1 }
+   }
+   return ok
+}
+define function main() -> None: {
+   let const ids: list[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+   println(Task.map(ids, work))
+}

@@ -8,6 +8,7 @@
 #include "ylang/lib_typed.hpp"
 #include "ylang/stdlib2.hpp"
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cerrno>
 #include <cmath>
@@ -115,12 +116,11 @@ string Sha1(const string &s) {
 }
 string Md5(const string &s) {
 	static const int R[64] = {7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21};
-	static uint32_t K[64];
-	static bool init = false;
-	if (!init) {
-		for (int i = 0; i < 64; i++) K[i] = (uint32_t)(uint64_t)(std::fabs(std::sin((double)i + 1)) * 4294967296.0);
-		init = true;
-	}
+	static const auto K = [] { // built once, also when several threads come first
+		std::array<uint32_t, 64> t;
+		for (int i = 0; i < 64; i++) t[i] = (uint32_t)(uint64_t)(std::fabs(std::sin((double)i + 1)) * 4294967296.0);
+		return t;
+	}();
 	uint32_t h[4] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476};
 	string m = padded(s, false);
 	for (size_t off = 0; off < m.size(); off += 64) {
@@ -157,16 +157,15 @@ long long Fnv(const string &s) {
 	return (long long)(h >> 1);
 }
 long long Crc32(const string &s) {
-	static uint32_t T[256];
-	static bool init = false;
-	if (!init) {
+	static const auto T = [] {
+		std::array<uint32_t, 256> t;
 		for (uint32_t i = 0; i < 256; i++) {
 			uint32_t c = i;
 			for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-			T[i] = c;
+			t[i] = c;
 		}
-		init = true;
-	}
+		return t;
+	}();
 	uint32_t c = 0xFFFFFFFFu;
 	for (unsigned char ch : s) c = T[(c ^ ch) & 255] ^ (c >> 8);
 	return (long long)(c ^ 0xFFFFFFFFu);

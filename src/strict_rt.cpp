@@ -646,11 +646,14 @@ std::string fmt_num(const Num &a) { return a.isF ? fmt_f(a.f) : fmt_i(clone(a.i)
 
 // ------------------------------------------------------------------------------------------------ boxed values
 static Value *vp(const V &v) { return static_cast<Value *>(v.p); }
+// freeing a heap value can run a library object's __destruct__, and an object in a collector list touches its neighbours: both need the bridge lock. A string outside the lists needs nothing (its
+// reference count is atomic once a second thread runs)
+static bool needs_bridge(const Value &v) { return v.ref && (v.type != ValueType::STRING || v.ref->gc_next || v.ref->gc_prev); }
 V::V() : p(new Value(Value::None())) {}
-V::V(const V &o) : p((bridge::Guard(vp(o)->ref != nullptr), new Value(*vp(o)))) {}
+V::V(const V &o) : p((bridge::Guard(needs_bridge(*vp(o))), new Value(*vp(o)))) {}
 V &V::operator=(const V &o) {
 	if (this != &o) {
-		bridge::Guard g(vp(*this)->ref != nullptr || vp(o)->ref != nullptr);
+		bridge::Guard g(needs_bridge(*vp(*this)) || needs_bridge(*vp(o)));
 		delete vp(*this);
 		p = new Value(*vp(o));
 	}
@@ -658,7 +661,7 @@ V &V::operator=(const V &o) {
 }
 V::~V() {
 	if (!p) return;
-	bridge::Guard g(vp(*this)->ref != nullptr); // freeing a heap value can run a library object's __destruct__
+	bridge::Guard g(needs_bridge(*vp(*this)));
 	delete static_cast<Value *>(p);
 }
 static V mk(const Value &x) {
@@ -934,14 +937,19 @@ static Value construct_instance(const Value &cls, const std::vector<Value> &a, i
 	vm.run(ch);
 	return vm.stack.empty() ? Value::None() : vm.stack.back();
 }
-// Json.parse and Json.stringify only read their arguments and build new values (src/stdlib/json.cpp: no interpreter state, no y-- code): with several workers they run without the bridge lock,
-// from a namespace of this thread's own (the reference counts of a shared one are not atomic)
+// Json, Hash, Encoding and Csv only read their arguments and build new values (src/stdlib/json.cpp, stdlib2.cpp: no interpreter state, no y-- code; the hashes of a file wait for the
+// disk and keep the lock): with several workers they run without the bridge lock, from a namespace of this thread's own (the reference counts of a shared one are not atomic)
 static const Value *lock_free_mod(const char *mod, const char *fn) {
-	if (!bridge::g_on || std::strcmp(mod, "Json") != 0) return nullptr;
-	static thread_local Value ns;
+	if (!bridge::g_on) return nullptr;
+	static constexpr const char *names[] = {"Json", "Hash", "Encoding", "Csv"};
+	size_t i = 0;
+	while (i < std::size(names) && std::strcmp(mod, names[i]) != 0) i++;
+	if (i == std::size(names) || (i == 1 && std::strstr(fn, "_file"))) return nullptr;
+	static thread_local Value spaces[std::size(names)];
+	Value &ns = spaces[i];
 	if (ns.type != ValueType::CLASS) {
 		YS_BRIDGE;
-		ns = bind_builtin("Json");
+		ns = bind_builtin(names[i]);
 	}
 	auto &sf = static_cast<ClassObject *>(ns.ref.get())->staticFields;
 	auto it = sf.find(fn);

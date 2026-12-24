@@ -1,0 +1,67 @@
+warning[W0024 unused-parameter]: parameter 'y' is never read
+ --> comprehension_positions.Y:2:23
+  |
+2 | define function id(x, y = 0): { return x }
+  |                       ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0001 unused-variable]: 'left' is never read
+ --> comprehension_positions.Y:6:11
+  |
+6 |       let left, right = [q for q in ["l"]], [q for q in ["r"]]
+  |           ^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_left`
+6 ~       let _left, right = [q for q in ["l"]], [q for q in ["r"]]
+
+warning[W0001 unused-variable]: 'right' is never read
+ --> comprehension_positions.Y:6:17
+  |
+6 |       let left, right = [q for q in ["l"]], [q for q in ["r"]]
+  |                 ^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_right`
+6 ~       let left, _right = [q for q in ["l"]], [q for q in ["r"]]
+
+warning[W0044 never-changed]: 'before' is never changed
+  --> comprehension_positions.Y:22:8
+   |
+22 |    let before = 1
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const before = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const before`
+22 ~    let const before = 1
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> comprehension_positions.Y:44:8
+   |
+44 |    for v in [q for q in a] do: { println(v, [q + v for q in a]) }
+   |        ^ only read
+   = help: write `for const v in ...`
+   = suggestion: make it const: `for const`
+44 ~    for const v in [q for q in a] do: { println(v, [q + v for q in a]) }
+
+warning: comprehension_positions.Y (5 warnings)
+["a", "b", "c"] ("a", "b", "c") {"a", "b", "c"} {"a" : "a", "b" : "b", "c" : "c"}
+["a", "b", "c"] ["a", "b", "c"]
+["z", ["a", "b", "c"]] ("z", ["a", "b", "c"]) {"k" : ["a", "b", "c"]}
+["z", "a", "b", "c"] true b
+c ["a", "b"]
+["a", "b", "c"] and 3
+["a", "b", "c"] ["a", "b", "c"] ["a", "b", "c"]
+a-b-c true
+["a", "b", "c"] ["a", "b", "c"]
+{"k" : ["a", "b", "c"], "a" : ["a", "b", "c"]}
+[[0], [["a", "b", "c"], "b", "c"]]
+["a!", "b!", "c!"] ["a", "a", "b", "b", "c", "c"]
+1 ["a", "b", "c"] ["a", "b", "c"]
+a ["aa", "ba", "ca"]
+b ["ab", "bb", "cb"]
+c ["ac", "bc", "cc"]
+["a", "b", "c"] ["a", "b", "c"]
+["i", "j"] ["f"] 1
+["a", "b", "c"]
+["a", "b", "a", "b"] ["a"] {"x" : 1} [["aa", "ba"], ["ab", "bb"]] ["a", "b"] ["s", "t"] ["l"] ["r"] ["o", "p"]
+["a", "b", "a", "b", "y"] ["a", "b", "a", "b", "w"]
+Program finished successfully in X seconds with code 0
+rc=0

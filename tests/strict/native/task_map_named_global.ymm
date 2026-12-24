@@ -1,0 +1,11 @@
+#mode=strict
+let hits: int = 0
+define function deep(const id: int) -> int: {
+   hits += id
+   return hits
+}
+define function work(const id: int) -> int: { return deep(id) }
+define function main() -> None: {
+   println(Task.map([1, 2, 3, 4, 5, 6, 7, 8], work))
+   println(hits)
+}

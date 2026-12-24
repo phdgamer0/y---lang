@@ -1,0 +1,61 @@
+~ a comprehension keeps its own variables on the stack: wherever it stands in an expression, what is already there must be counted
+define function id(x, y = 0): { return x }
+define class C: {
+   #public:
+      let table = [q for q in ["s", "t"]]
+      let left, right = [q for q in ["l"]], [q for q in ["r"]]
+      let self.own: list[str] = [q for q in ["o", "p"]]
+      define function __construct__(a) -> object: {
+         let self.n = [q for q in a]
+         let self.typed: list[str] = [q for q in a if q !== "b"]
+         let self.pairs = {k: v for k, v in {"x": 1}}
+         let self.nested = [[p + q for p in a] for q in a]
+         self.later = [q for q in a]
+         self.n += [q for q in a]
+      }
+      define function get(x): { return self.n + [q for q in x] }
+      define function __index__(i): { return i }
+   #protected:
+   #private:
+}
+define function rows(a): {
+   let before = 1
+   println([q for q in a], (q for q in a), {q for q in a}, {q: q for q in a})
+   println(id([q for q in a], [q for q in a]), id(%y = 1, %x = [q for q in a]))
+   println(["z", [q for q in a]], ("z", [q for q in a]), {"k": [q for q in a]})
+   println(["z"] + [q for q in a], "b" is in [q for q in a], [q for q in a][1])
+   println(a[length([q for q in a]) - 1], a[0:length([q for q in a]) - 1])
+   println(f"{[q for q in a]} and {length([q for q in a])}")
+   println([q for q in a] if before === 1 else [], before === 1 and [q for q in a], None or [q for q in a])
+   println([q for q in a].join("-"), a.copy().contains([q for q in a][0]))
+   let x, y = [q for q in a], [q for q in a]
+   println(x, y)
+   let d = {"k": 0}
+   d["k"] = [q for q in a]
+   d[[q for q in a][0]] = [q for q in a]
+   println(d)
+   let grid = [[0], [0]]
+   grid[1] = [q for q in a]
+   grid[length([q for q in a]) - 2][0] = [q for q in a]
+   println(grid)
+   let const lam = define lambda function<<a>>(k): { return [q + k for q in a] }
+   println(lam("!"), [r for q in a for r in [q, q]])
+   for i, v in {1: [q for q in a]} do: { println(i, v, [q for q in v]) }
+   for v in [q for q in a] do: { println(v, [q + v for q in a]) }
+   try: { throw ValueError(string([q for q in a])) } catch ValueError as e do: { println(e.message, [q for q in a]) }
+   define class Local: {
+      #public:
+         let inner = [q for q in ["i", "j"]]
+         let self.f = [q for q in ["f"]]
+      #protected:
+      #private:
+   }
+   println(Local().inner, Local().f, before)
+   return [q for q in a]
+}
+define function main(): {
+   println(rows(["a", "b", "c"]))
+   let const c = C(["a", "b"])
+   println(c.n, c.typed, c.pairs, c.nested, c.later, c.table, c.left, c.right, c.own)
+   println(c.get(["y"]), c.get([q for q in ["w"]]))
+}

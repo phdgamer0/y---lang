@@ -1,0 +1,23 @@
+#mode=strict
+import Hash
+~ Task.map / each / fold with a function given by its name are split over the workers like a lambda without captures; a function that writes a global keeps the program on one worker (task_map_named_global)
+define function work(const id: int) -> int: {
+   let n: int = 0
+   for const i in range(3000) do: { n += Hash.crc32(string(i + id)) % 7 }
+   return n
+}
+define function check(const x: int) -> int: {
+   if x === 7: { throw ValueError("seven") }
+   return x
+}
+define function add(const a: int, const b: int) -> int: { return a + b }
+define function main() -> None: {
+   let items: list[int] = []
+   for const i in range(64) do: { items.append(i) }
+   let const r: list[int] = Task.map(items, work)
+   let same: bool = true
+   for const i in items do: { if r[i] !== work(i): { same = false } }
+   println(length(r), same)
+   println(Task.fold(items, 0, add, add))
+   try: { println(Task.map(items, check)) } catch ValueError as e do: { println("caught", e.message) }
+}

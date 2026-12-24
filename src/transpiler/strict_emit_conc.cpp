@@ -476,7 +476,8 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	for (size_t i = 1; i < a.size(); i++)
 		if (!(mn == "fold" && i == 1)) {
 			fs.push_back(ex(a[i]).c);
-			pure = pure && a[i]->type == ExprType::LAMBDA && scalarCaps(static_cast<LambdaExpr *>(a[i]));
+			const bool named = a[i]->type == ExprType::VAR && !find(static_cast<VarExpr *>(a[i])->name) && a[i]->sty && a[i]->sty->k == TK::Func; // a function of the program: it captures nothing
+			pure = pure && (named || (a[i]->type == ExprType::LAMBDA && scalarCaps(static_cast<LambdaExpr *>(a[i]))));
 		}
 	const std::string pr = pure ? ", true" : "";
 	if (mn == "each") { out = Em{std::string(cellIt ? "ys::tk::task_each_g(" : "ys::tk::task_each(") + items.c + ", " + fs[0] + (cellIt ? "" : pr) + ")", K::N, false, m->sty}; return true; }
