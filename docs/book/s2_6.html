@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -287,7 +287,7 @@ define function main(): {
 <p>Three practical notes follow.</p>
 <p><strong>You do not call the collector.</strong> There is no <code>gc()</code> function. It runs when the allocation count says so.</p>
 <p><strong>Collection takes time proportional to the number of live objects.</strong> A program that holds many millions of live objects pays for every collection with a walk over all of them. The threshold of 50,000 allocations makes this cheap for typical programs, and rarely visible.</p>
-<p><strong>The collector’s timing is not part of the language.</strong> You cannot say on which line a cycle will be reclaimed. Anything that must happen at a known moment, such as closing a file, is not safe to leave to a cycle. The next section shows what is guaranteed instead.</p>
+<p><strong>The collector’s timing is not part of the language.</strong> You cannot say on which line a cycle will be reclaimed. Anything that must happen at a known moment, such as closing a file, is not safe to leave to a cycle. The next section shows what is guaranteed instead. This collector belongs to the VM. A program built with <code>ymm -t</code> has no collector: objects in a cycle live until the program ends, and <code>weak</code> fields are the way to avoid cycles (Chapter 10, Section 10.3.4).</p>
 <h3 id="263-destructors"><a class="header" href="#263-destructors">2.6.3 Destructors</a></h3>
 <p>A class may define a method named <code>__destruct__</code> (Chapter 10 lists the other magic methods). The VM calls it once, when an instance of the class is about to go away. It is the place to release something the object owns, such as a file or a connection, and it is how a y– program gets deterministic cleanup. The VM runs it in four situations:</p>
 <ol>
@@ -541,7 +541,7 @@ Program crashed: error code -3070000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -282,7 +282,7 @@ define function main(): {
    println(xs.map(triple.apply))
    println(xs.map(abs))
    let const f = triple.apply
-   println(f(5), f(x = 6))
+   println(f(5), f(%x = 6))
    try: {
       f(1, 2)
    } catch Error as e do: {
@@ -295,7 +295,7 @@ define function main(): {
 15 18
 Too many arguments: 'apply' takes 1 but 2 were given
 </code></pre>
-<p><code>xs.map(triple.apply)</code> called <code>apply</code> on the same <code>Scale</code> object for every element. <code>xs.map(abs)</code> passed a native function. A bound method checks its argument count like any method, and it accepts keyword arguments by parameter name (<code>f(x = 6)</code>). An object with a <code>__call__</code> method is not a function value, so <code>map</code> rejects it with a <code>TypeError</code> (<code>map() argument must be a function or lambda</code>); pass <code>obj.__call__</code> instead.</p>
+<p><code>xs.map(triple.apply)</code> called <code>apply</code> on the same <code>Scale</code> object for every element. <code>xs.map(abs)</code> passed a native function. A bound method checks its argument count like any method, and it accepts named arguments by parameter name (<code>f(%x = 6)</code>). An object with a <code>__call__</code> method is not a function value, so <code>map</code> rejects it with a <code>TypeError</code> (<code>map() argument must be a function or lambda</code>); pass <code>obj.__call__</code> instead.</p>
 <h3 id="1012-which-operand-is-asked"><a class="header" href="#1012-which-operand-is-asked">10.1.2 Which operand is asked</a></h3>
 <p>A binary operator has two operands, and either could be an object. The VM tries the left operand first. If the left operand is an instance and its class (or a parent) defines the normal dunder, that method is called with the right operand as its argument. If not, and the right operand is an instance, the VM looks for the <strong>reverse</strong> dunder on the right operand, whose name starts with <code>__r_</code>, and calls it with the left operand as its argument.</p>
 <p>So <code>3 * v</code> cannot call anything on <code>3</code>, because integers have no dunders, and the VM calls <code>v.__r_times__(3)</code>. In <code>v + w</code>, where both are objects, only <code>v.__plus__</code> is tried first. If <code>v</code> has no <code>__plus__</code>, then <code>w.__r_plus__(v)</code> is tried. Section 10.5 has runnable examples of all of this.</p>
@@ -408,7 +408,7 @@ private times
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

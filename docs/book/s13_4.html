@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,14 +174,14 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="134-built-in-functions"><a class="header" href="#134-built-in-functions">13.4 Built-in functions</a></h2>
-<p>The built-in functions need no import. They are defined before your program starts, they live in the global scope, and every module and every function you write can call them. There are thirty-seven of them. This section groups them by purpose.</p>
+<p>The built-in functions need no import. They are defined before your program starts, they live in the global scope, and every module and every function you write can call them. There are thirty-nine of them. This section groups them by purpose.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Group</th><th>Functions</th></tr>
 </thead>
 <tbody>
-<tr><td>Output and input</td><td><code>println</code>, <code>print</code>, <code>input</code></td></tr>
+<tr><td>Output and input</td><td><code>println</code>, <code>print</code>, <code>eprintln</code>, <code>eprint</code>, <code>input</code></td></tr>
 <tr><td>Converting values</td><td><code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>bigint</code></td></tr>
 <tr><td>Building collections</td><td><code>list</code>, <code>set</code>, <code>tuple</code>, <code>dict</code>, <code>range</code>, <code>pair</code></td></tr>
 <tr><td>Inspecting values</td><td><code>typeof</code>, <code>length</code>, <code>isConst</code>, <code>isLocked</code></td></tr>
@@ -195,7 +195,7 @@
 </table>
 </div>
 <p>Because they are ordinary names, a built-in can be shadowed. If you define your own function called <code>max</code>, yours replaces the built-in in your program, and the linter reports a <code>shadowed-builtin</code> warning (Chapter 12). Do that only on purpose.</p>
-<h3 id="1341-println-and-print"><a class="header" href="#1341-println-and-print">13.4.1 println and print</a></h3>
+<h3 id="1341-println-print-eprintln-and-eprint"><a class="header" href="#1341-println-print-eprintln-and-eprint">13.4.1 println, print, eprintln and eprint</a></h3>
 <p>There are two output functions. <code>println</code> writes its arguments, separated by single spaces, and <strong>ends the line</strong>. With no arguments it writes an empty line. <code>print</code> writes its arguments in the same way but <strong>stays on the line</strong>: the next output starts right after it. Use <code>println</code> by default. Use <code>print</code> when staying on the line is the point: a prompt, a progress display, a line that you build in pieces.</p>
 <pre><code class="language-ymm">define function main(): {
    print("loading")
@@ -239,6 +239,26 @@ a 1 2.5 true None [1, "x"] (1,) {"k" : 1}
 0.33    0.333 100.0 25.6%
 </code></pre>
 <p>When an instance of your own class is printed, <code>println</code> and <code>print</code> call the class’s <code>__display__</code> method if it has one (Chapter 10, Magic Methods, Enums and Reflection). Strings print without quotes at top level and with quotes when they are inside a list, tuple or dict.</p>
+<p><strong>Messages for the error stream.</strong> <code>eprintln</code> and <code>eprint</code> are the twins of <code>println</code> and <code>print</code> that write to <strong>standard error</strong> and not to standard output. The text is made in exactly the same way (separated by spaces, <code>eprintln</code> ends the line, <code>eprint</code> does not). Use them for warnings, progress and error messages, so that the real result of a program can still be sent to a file or to another program:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("result: 42")
+   eprintln("warning: this goes to stderr")
+   eprint("progress", 1, "of ", 3)
+   eprintln()
+   eprintln("a", "b", 3)
+   println("done")
+}
+</code></pre>
+<p>Run it in a terminal and you see all the lines, in the order of the calls. Run it with <code>2&gt;/dev/null</code> and only the standard output remains; run it with <code>2&gt;&amp;1 &gt;/dev/null</code> and only standard error remains:</p>
+<pre><code class="language-text">$ ymm --quiet eprint1.ymm 2&gt;/dev/null
+result: 42
+done
+$ ymm --quiet eprint1.ymm 2&gt;&amp;1 &gt;/dev/null
+warning: this goes to stderr
+progress 1 of  3
+a b 3
+</code></pre>
+<p>Before it writes to standard error, <code>eprint</code> writes out what is waiting in standard output, so the lines of the two streams do not get mixed up on a terminal. The functions work in dynamic and strict files, in native programs (<code>ymm -t</code>) and inside tasks (a line is written with one call, so lines of different tasks do not break each other). <code>System.stderr.write_line(text)</code> (Chapter 14) does the same job through a stream object; <code>eprintln</code> is shorter.</p>
 <h3 id="1342-input"><a class="header" href="#1342-input">13.4.2 input</a></h3>
 <p><code>input(prompt)</code> writes the prompt, without a newline, flushes it so that it appears before the program waits, reads one line from standard input and returns it as a string. If the input has ended (end of file), it raises an <code>EOFError</code>.</p>
 <p>A second argument asks for a converted value. The <strong>type of the second argument</strong> selects the conversion: pass <code>0</code> to get an <code>int</code>, <code>0.0</code> to get a <code>float</code>. The value itself is ignored:</p>
@@ -704,7 +724,7 @@ range() step must not be zero
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

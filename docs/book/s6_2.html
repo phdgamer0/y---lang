@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -384,9 +384,9 @@ true false
 <p>Because <code>index</code> returns <code>-1</code> rather than throwing, check for it before using the result as an index. (A negative index is valid, so a careless <code>l[l.index(x)]</code> would silently return the last element when <code>x</code> is missing.)</p>
 <h3 id="626-sorting-and-reversing"><a class="header" href="#626-sorting-and-reversing">6.2.6 Sorting and reversing</a></h3>
 <p><code>sort()</code> sorts the list in place, ascending, and returns it. The method takes up to three optional arguments:</p>
-<pre><code class="language-text">sort(reverse_sort = false, modify_original = true, custom_lambda = None)
+<pre><code class="language-text">sort(reverse = false, mutate = true, fn = None)
 </code></pre>
-<p>With <code>reverse_sort</code> set to <code>true</code> the order is descending. With <code>modify_original</code> set to <code>false</code> the method leaves the list alone and returns a sorted copy. The third argument is a comparison lambda that takes two elements and returns <code>true</code> if the first must come before the second.</p>
+<p>With <code>reverse</code> set to <code>true</code> the order is descending. With <code>mutate</code> set to <code>false</code> the method leaves the list alone and returns a sorted copy. The third argument, <code>fn</code>, is a comparison lambda that takes two elements and returns <code>true</code> if the first must come before the second.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [4, 1, 3, 2, 2]
    l.sort()
@@ -828,7 +828,7 @@ different
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

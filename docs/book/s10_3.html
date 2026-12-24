@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -346,8 +346,8 @@ close e0
 close e2
 </code></pre>
 <p>After <code>delete a</code>, the variable <code>a</code>, its copy <code>b</code> and the reference <code>c</code> all print <code>NoType</code>: they were names for one object, and the object is gone. The destructor of the object in the dict ran at <code>delete d["k"]</code>, and the dict is empty (<code>{:}</code>). <code>delete xs[1]</code> closed <code>e1</code> and shortened the list to two elements. The two remaining elements, <code>e0</code> and <code>e2</code>, were closed at the end of the program. Deleting a name that is already <code>NoType</code> does nothing: the second <code>delete _again</code> printed no error, and <code>twice</code> was closed once.</p>
-<h3 id="1034-cycles-and-the-collector"><a class="header" href="#1034-cycles-and-the-collector">10.3.4 Cycles and the collector</a></h3>
-<p>Two objects that point at each other are never freed by counting references, because each one keeps the other held. y– has a garbage collector that finds such groups once nothing outside the group can reach them, and it runs their destructors. The collector does not run at every line; it runs after a number of allocations. The program below makes a cycle unreachable, and then allocates 60,000 small lists so that the collector has a reason to run:</p>
+<h3 id="1034-cycles-the-collector-and-weak-fields"><a class="header" href="#1034-cycles-the-collector-and-weak-fields">10.3.4 Cycles, the collector and weak fields</a></h3>
+<p>Two objects that point at each other are never freed by counting references, because each one keeps the other held. When you run a program with <code>ymm file.ymm</code> (the VM), y– has a garbage collector that finds such groups once nothing outside the group can reach them, and it runs their destructors. The collector does not run at every line; it runs after a number of allocations. A program built with <code>ymm -t</code> (a native program) has <strong>no</strong> garbage collector; see the end of this section. The program below makes a cycle unreachable, and then allocates 60,000 small lists so that the collector has a reason to run:</p>
 <pre><code class="language-ymm">define class Node: {
    #public:
       define function __construct__(name): {
@@ -375,7 +375,101 @@ free a linked to b
 free b linked to a
 after churn
 </code></pre>
-<p><code>cycle unreachable, not freed yet</code> printed first, because setting the two variables to <code>None</code> leaves the objects holding each other. During the loop the collector found them and ran both destructors, and each destructor still saw its partner whole (<code>linked to b</code>, <code>linked to a</code>): inside a destructor, every field of the object, and every object reachable from it, is still intact. The exact moment is not under your control. If the program never allocates enough, the cycle is collected at the end of the program, which is the next case.</p>
+<p>This is the output on the VM. <code>cycle unreachable, not freed yet</code> printed first, because setting the two variables to <code>None</code> leaves the objects holding each other. During the loop the collector found them and ran both destructors, and each destructor still saw its partner whole (<code>linked to b</code>, <code>linked to a</code>): inside a destructor, every field of the object, and every object reachable from it, is still intact. The exact moment is not under your control. If the program never allocates enough, the cycle is collected at the end of the program, which is the next case.</p>
+<h4 id="native-programs-have-no-collector"><a class="header" href="#native-programs-have-no-collector">Native programs have no collector</a></h4>
+<p>A native program (<code>ymm -t</code>) never pauses to look for garbage, and it has no run-time checks for it. Reference counting is all it has. An object that is part of a circle is therefore <strong>not freed until the program ends</strong>. At the end, its destructor runs, newest object first, as in Section 10.3.5. This is the same program as above, compiled with <code>ymm -t</code> and run:</p>
+<pre><code class="language-text">cycle unreachable, not freed yet
+after churn
+free b linked to a
+free a linked to b
+</code></pre>
+<p>The two destructors run after <code>after churn</code>, at the end, and not in the middle. A program that builds a million circles in a loop keeps all of them until it ends, so it can run out of memory. The VM would collect them. The next sections show how to avoid the problem.</p>
+<h4 id="weak-fields"><a class="header" href="#weak-fields">Weak fields</a></h4>
+<p>A <strong>weak</strong> field points at an object but does not keep it alive. When the last ordinary reference to the object goes, the weak field reads <code>None</code>. Write <code>weak</code> after <code>let</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(name: str) -&gt; object: {
+         let self.name: str = name
+         let weak self.parent: Node | None = None
+         let acyclic self.kids: list[Node] = []
+      }
+      define function add(kid: Node) -&gt; None: {
+         kid.parent = self
+         self.kids.append(kid)
+      }
+      define function __destruct__() -&gt; None: { println("free", self.name) }
+   #protected:
+   #private:
+}
+define function attach(kid: Node) -&gt; None: {
+   let root := Node("root")
+   root.add(kid)
+   println("inside:", kid.parent is not None)
+}
+define function main() -&gt; None: {
+   let kid := Node("kid")
+   attach(kid)
+   println("after attach:", kid.parent is None)
+}
+</code></pre>
+<pre><code class="language-text">inside: true
+free root
+after attach: true
+free kid
+</code></pre>
+<p>The parent holds its kids with strong references, and each kid points back to its parent through a weak field. There is no circle. When <code>attach</code> returns, the last strong reference to <code>root</code> goes, so <code>root</code> is destroyed at once (<code>free root</code>), and <code>kid.parent</code> reads <code>None</code>. The weak field is cleared <strong>before</strong> the destructor of the parent runs, so a read can never bring a dying object back. This program prints the same on the VM and natively.</p>
+<p>Rules for a weak field:</p>
+<ul>
+<li>The field must have a declared type that is one class and <code>None</code>, such as <code>Node | None</code>. The subclasses of the class are accepted. Any other type is an error: <code>S0073 weak-field</code> in a strict file, <code>SyntaxError</code> in a dynamic file when the type is missing. Only instance fields can be weak (<code>let weak self.x</code>); there are no weak list or dict elements.</li>
+<li><code>weak</code> and <code>acyclic</code> have a special meaning only in <code>let weak self.x</code> and <code>let acyclic self.x</code>. Everywhere else they are normal names.</li>
+<li>Test a weak field like any other value that may be <code>None</code>: <code>if x.parent is not None:</code>.</li>
+<li>A deep copy <code>$tree</code> points the weak fields of the copy at the copied objects. A weak field that points outside the copied objects keeps pointing at the original.</li>
+<li><code>===</code> does not look through weak fields.</li>
+<li>Do not take a reference (<code>@obj.parent</code>) to a weak field.</li>
+</ul>
+<p>A dynamic file may use <code>weak</code> too (the type is still required):</p>
+<pre><code class="language-ymm">define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let weak self.parent: Node | None = None
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = Node("p")
+   let c = Node("c")
+   c.parent = p
+   println(c.parent.name)
+   p = None
+   println(c.parent)
+}
+</code></pre>
+<pre><code class="language-text">p
+None
+</code></pre>
+<p>The type of a weak field is checked in a strict file. This class has a weak field with the type <code>Node | int | None</code>:</p>
+<pre><code class="language-text">error[S0073 weak-field]: the type of the weak field 'mixed' must be one class and None, like `Node | None`: it reads None once the object is gone (it is Node | int | None)
+ --&gt; weak_bad_type.ymm:5:24
+  |
+5 |          let weak self.mixed: Node | int | None = None
+  |                        ^^^^^ weak field
+  = help: write `let weak self.mixed: Node | None = None`
+</code></pre>
+<h4 id="the-circle-warning-w0050"><a class="header" href="#the-circle-warning-w0050">The circle warning W0050</a></h4>
+<p>When you build a <strong>strict</strong> file natively, the checker looks at the field types of every class. If objects of a class can reach themselves through their fields, it prints the warning <code>W0050 reference-cycle</code>. This is the circle from the beginning of the section, in a strict file (<code>cycle_native.ymm</code>):</p>
+<pre><code class="language-text">warning[W0050 reference-cycle]: objects of 'Node' can form a reference cycle (Node.other -&gt; Node): a native program frees such a cycle only when it ends
+ --&gt; cycle_native.ymm:2:1
+  |
+2 | define class Node: {
+  | ^^^^^^ can reach itself
+  = help: if no circle is ever built (a list node, a tree), say so on the field: `let acyclic self.other: ...` (field 'Node.other')
+  = help: make the field that points back `weak`: `let weak self.other: Node | None = None` (field 'Node.other', line 6)
+</code></pre>
+<p>There are two fixes. If the field is the one that points back (a <code>parent</code>, an <code>owner</code>, a <code>prev</code>), make it <code>weak</code>. If no circle is ever built through the field (the <code>next</code> of a linked list, the <code>kids</code> of a tree), mark it <code>acyclic</code>. <code>acyclic</code> has no effect at run time; it only tells the checker that you have thought about it. The checker cannot tell a list from a circle, so a class like <code>Item</code> with a field <code>next: Item | None</code> is also reported until you write <code>let acyclic self.next: Item | None = None</code>. With <code>--release</code> the warning is an error. The VM never prints W0050, because the VM has a collector, and a dynamic file is not checked, because it has no field types.</p>
+<p>If you want an explanation, run <code>ymm explain W0050</code> or <code>ymm explain S0073</code>.</p>
 <h3 id="1035-the-end-of-the-program"><a class="header" href="#1035-the-end-of-the-program">10.3.5 The end of the program</a></h3>
 <p>When the program ends, every object that is still alive is destructed, <strong>newest first</strong>, locals of <code>main</code> before globals:</p>
 <pre><code class="language-ymm">define class Res: {
@@ -571,7 +665,7 @@ done
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

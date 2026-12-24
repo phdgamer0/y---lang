@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -417,7 +417,7 @@ define function main(): {
 </tbody>
 </table>
 </div>
-<p><code>write_line()</code> with no text ends a line. In a plain file <code>write</code> takes any value and shows it as <code>print</code> does; in a strict file it takes a <code>str</code>. <code>print</code>, <code>println</code> and <code>System.stdout.write</code> use the same stream, so the order of the output is the order of the calls, and a write to <code>stderr</code> first flushes what is waiting in <code>stdout</code>, so a terminal (or <code>2&gt;&amp;1</code>) shows the lines in program order. Each call is one write: <code>write_line("a")</code> writes <code>a\n</code> at once, never as two pieces. <code>stdin</code> shares its buffer with <code>input()</code>, so <code>input()</code> and <code>System.stdin.read_line()</code> take lines in turn. <code>read_line()</code> raises <code>EOFError</code> at the end of the input exactly like <code>input()</code>, <code>lines()</code> returns what is left (an empty list at the end), and <code>read()</code> returns the rest as one string (<code>""</code> at the end). In a program with tasks (Chapter 17) a read waits without blocking the other tasks. The streams have no <code>close</code>, no <code>seek</code> and no redirection of <code>print</code>.</p>
+<p><code>System.stderr.write_line(text)</code> writes one line to standard error, like the built-in function <code>eprintln(text)</code> (section 13.4.1), which needs no import and takes several values. <code>write_line()</code> with no text ends a line. In a plain file <code>write</code> takes any value and shows it as <code>print</code> does; in a strict file it takes a <code>str</code>. <code>print</code>, <code>println</code> and <code>System.stdout.write</code> use the same stream, so the order of the output is the order of the calls, and a write to <code>stderr</code> first flushes what is waiting in <code>stdout</code>, so a terminal (or <code>2&gt;&amp;1</code>) shows the lines in program order. Each call is one write: <code>write_line("a")</code> writes <code>a\n</code> at once, never as two pieces. <code>stdin</code> shares its buffer with <code>input()</code>, so <code>input()</code> and <code>System.stdin.read_line()</code> take lines in turn. <code>read_line()</code> raises <code>EOFError</code> at the end of the input exactly like <code>input()</code>, <code>lines()</code> returns what is left (an empty list at the end), and <code>read()</code> returns the rest as one string (<code>""</code> at the end). In a program with tasks (Chapter 17) a read waits without blocking the other tasks. The streams have no <code>close</code>, no <code>seek</code> and no redirection of <code>print</code>.</p>
 <pre><code class="language-ymm">import System
 
 define function main(): {
@@ -535,7 +535,7 @@ to stderr
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

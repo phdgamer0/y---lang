@@ -9,7 +9,7 @@
 			literal: 'true false None NoType',
 			// the functions registered in src/stdlib/builtins.cpp
 			built_in: 'int float str string bool object list dict set tuple vector bigint pair self super print println input range length ' +
-				'typeof max min sum swap exit isConst isLocked yield sleep current_task ' +
+				'typeof max min sum swap exit isConst isLocked yield sleep current_task eprint eprintln abs round clamp divmod all any chr ord enumerate repr reversed sorted ' +
 				'int8 int16 int32 int64 uint8 uint16 uint32 uint64 byte float32 float64 bytes any stack_array span bitset ordered_map ptr owned_str callback ' +
 				'c_char c_uchar c_short c_ushort c_int c_uint c_long c_ulong c_longlong c_ulonglong c_size c_ssize c_wchar c_float c_double'
 		};
@@ -26,6 +26,10 @@
 				hljs.COMMENT('`', '`'),
 				{ className: 'meta', begin: '#(public|private|protected):' },
 				{ className: 'meta', begin: '^\\s*#(module|constraint)\\b' },
+				// `let weak self.x` / `let acyclic obj.x`: modifiers only there; `let weak = 3` and `weak + 1` stay names
+				{ className: 'keyword', begin: '\\blet\\s+(const\\s+)?(weak|acyclic)(?=\\s+(self|obj)\\s*\\.)' },
+				// named argument `f(%name = value)`: the % counts at the start of an argument; `a %b` and `a % b` are modulo
+				{ className: 'params', begin: '(?<=(?:^|[(,])[ \\t]*)%[A-Za-z_]\\w*(?=\\s*=(?!=))' },
 				{ className: 'keyword', begin: '\\bat(?=\\s+(low|normal|high)\\b)' },
 				{ className: 'built_in', begin: '\\b(Channel|Mutex|RwLock|Atomic|Task|Thread|Process|Hash|Encoding|Csv|Json|Itertools|Collections|Ffi|Socket|Deque|DefaultDict|OrderedMap|CappedList|BitSet|FixedArray|Date|DateTime|TimeDelta|Generator)\\b' },
 				{ className: 'meta', begin: '^\\s*#mode\\s*=\\s*(strict|dynamic)\\b' },

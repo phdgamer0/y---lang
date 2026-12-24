@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -628,7 +628,7 @@ ymm -c -h trycatch.ymm
 done
 Successfully compiled to trycatch.yb
 </code></pre>
-<pre><code class="language-text">0000  TRY_ENTER 0 53 0 0 @2
+<pre><code class="language-text">0000  TRY_ENTER 0 58 0 0 @2
 0005  TRY_ENTER 0 13 0 0 @2
 0010  CONSTANT 0 @3:27  ; bad
 0012  CONSTANT 1 @3  ; ValueError
@@ -653,15 +653,21 @@ Successfully compiled to trycatch.yb
 0046  GET_VAR 4 @7:9  ; println
 0048  CALL 1 @7:9
 0050  POP @7:9
-0051  JUMP 0 10 @2  ; -&gt; 64
-0054  CONSTANT 5 @7:17  ; done
-0056  GET_VAR 4 @7:9  ; println
-0058  CALL 1 @7:9
-0060  POP @7:9
-0061  GET_LOCAL 0 @2
-0063  RETHROW @2
-0064  NOTYPE @1:1
-0065  RETURN @1:1
+0051  GET_VAR 6 @2  ; __shield_end
+0053  CALL 0 @2
+0055  POP @2
+0056  JUMP 0 15 @2  ; -&gt; 74
+0059  CONSTANT 5 @7:17  ; done
+0061  GET_VAR 4 @7:9  ; println
+0063  CALL 1 @7:9
+0065  POP @7:9
+0066  GET_VAR 6 @2  ; __shield_end
+0068  CALL 0 @2
+0070  POP @2
+0071  GET_LOCAL 0 @2
+0073  RETHROW @2
+0074  NOTYPE @1:1
+0075  RETURN @1:1
 </code></pre>
 <p>Trace the path where the error is thrown. The frame is empty at the start, because <code>main</code> has no locals. <code>H</code> is the stack of handlers, which is kept next to the value stack.</p>
 <div class="table-wrapper">
@@ -670,7 +676,7 @@ Successfully compiled to trycatch.yb
 <tr><th>Address</th><th>Instruction</th><th>Frame</th><th>Handlers</th><th>Notes</th></tr>
 </thead>
 <tbody>
-<tr><td>0000</td><td><code>TRY_ENTER 0 53 0 0</code></td><td><code>[ ]</code></td><td>outer (catch at 54)</td><td>for the <code>finally</code></td></tr>
+<tr><td>0000</td><td><code>TRY_ENTER 0 58 0 0</code></td><td><code>[ ]</code></td><td>outer (catch at 59)</td><td>for the <code>finally</code></td></tr>
 <tr><td>0005</td><td><code>TRY_ENTER 0 13 0 0</code></td><td><code>[ ]</code></td><td>outer, inner (catch at 19)</td><td>for the <code>catch</code></td></tr>
 <tr><td>0010</td><td><code>CONSTANT 0</code></td><td><code>["bad"]</code></td><td></td><td></td></tr>
 <tr><td>0012</td><td><code>CONSTANT 1</code></td><td><code>["bad", "ValueError"]</code></td><td></td><td></td></tr>
@@ -688,11 +694,13 @@ Successfully compiled to trycatch.yb
 <tr><td>0038</td><td><code>JUMP 0 2</code></td><td><code>[ ]</code></td><td></td><td>to 0043</td></tr>
 <tr><td>0043</td><td><code>TRY_EXIT</code></td><td><code>[ ]</code></td><td>none</td><td>removes the outer handler</td></tr>
 <tr><td>0044 to 0050</td><td></td><td><code>[ ]</code></td><td></td><td><code>println("done")</code></td></tr>
-<tr><td>0051</td><td><code>JUMP 0 10</code></td><td><code>[ ]</code></td><td></td><td>over the second copy of the <code>finally</code> code, to 0064</td></tr>
+<tr><td>0051 to 0055</td><td><code>GET_VAR 6</code>, <code>CALL 0</code>, <code>POP</code></td><td><code>[ ]</code></td><td></td><td><code>__shield_end()</code>, the call that the compiler adds at the end of every <code>finally</code> block (see below)</td></tr>
+<tr><td>0056</td><td><code>JUMP 0 15</code></td><td><code>[ ]</code></td><td></td><td>over the second copy of the <code>finally</code> code, to 0074</td></tr>
 </tbody>
 </table>
 </div>
-<p>The two handlers explain the two <code>TRY_ENTER</code>s. If <code>println("caught", e.message)</code> itself threw, the VM would find the outer handler on top and jump to 0054, which runs the <code>finally</code> code and then rethrows (<code>GET_LOCAL 0</code>, <code>RETHROW</code> at 0061 and 0063). The same would happen for an error with a type that no <code>catch</code> names: it reaches 0041 (<code>POP</code>) and <code>RETHROW</code> at 0042, which throws the error again, and the outer handler runs the <code>finally</code> code.</p>
+<p>The two handlers explain the two <code>TRY_ENTER</code>s. If <code>println("caught", e.message)</code> itself threw, the VM would find the outer handler on top and jump to 0059 (<code>TRY_ENTER 0 58</code> at 0000: 1 + 58 = 59), which runs the <code>finally</code> code and then rethrows (<code>GET_LOCAL 0</code>, <code>RETHROW</code> at 0071 and 0073). The same would happen for an error with a type that no <code>catch</code> names: it reaches 0041 (<code>POP</code>) and <code>RETHROW</code> at 0042, which throws the error again, and the outer handler runs the <code>finally</code> code.</p>
+<p>Each copy of the <code>finally</code> code ends with <code>GET_VAR 6</code>, <code>CALL 0</code>, <code>POP</code>: a call of <code>__shield_end()</code>, which the compiler adds. It matters only for tasks (Chapter 17): when a task is cancelled, the cleanup code of its <code>finally</code> blocks may still wait for a short time (the cleanup grace, 5 seconds by default), and <code>__shield_end()</code> marks the end of that protected cleanup. In a program without tasks it does nothing.</p>
 <p>The path where no error occurs is shorter. After the body, <code>TRY_EXIT</code> at 0015 removes the inner handler, and <code>JUMP 0 24</code> goes to 0043, where the outer handler is removed and the <code>finally</code> code runs.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 16-23. Trace <code>sign(7)</code> through the listing of 16.7.1. At which address does it return, and what is the frame at that moment?</p>
@@ -753,7 +761,7 @@ Successfully compiled to trycatch.yb
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

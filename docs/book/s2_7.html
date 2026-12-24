@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -203,7 +203,7 @@ define function main(): {
 <h3 id="276-order-the-top-of-the-file-constants-helpers-initialisers"><a class="header" href="#276-order-the-top-of-the-file-constants-helpers-initialisers">2.7.6 Order the top of the file: constants, helpers, initialisers</a></h3>
 <p>Because a global initialiser sees only what is declared above it (section 2.2.4), a file reads best in a fixed order: constants and plain globals first, then the functions, and only then any global that has to call one of them. Function bodies can use everything, so the functions can go in any order among themselves. When you follow this order, <code>use-before-definition</code> never fires, and a reader finds the vocabulary of the file before the code that uses it.</p>
 <h3 id="277-release-resources-in-destructors-not-in-hope"><a class="header" href="#277-release-resources-in-destructors-not-in-hope">2.7.7 Release resources in destructors, not in hope</a></h3>
-<p>If an object owns something that must be released, such as an open file, give its class a <code>__destruct__</code> that releases it (section 2.6.3). The destructor runs when the last reference goes, which is deterministic for ordinary objects. Do not build the cleanup on cycles: a cycle is destroyed whenever the collector gets to it, so make the owner a plain object, or break the link yourself before dropping it.</p>
+<p>If an object owns something that must be released, such as an open file, give its class a <code>__destruct__</code> that releases it (section 2.6.3). The destructor runs when the last reference goes, which is deterministic for ordinary objects. Do not build the cleanup on cycles: a cycle is destroyed whenever the collector gets to it, so make the owner a plain object, or break the link yourself before dropping it. In a native program (<code>ymm -t</code>) the cycle is not destroyed before the program ends at all, so this advice matters even more there.</p>
 <h3 id="278-use-trycatch-at-the-edges"><a class="header" href="#278-use-trycatch-at-the-edges">2.7.8 Use try/catch at the edges</a></h3>
 <p>Because errors stop the program, the sensible place to catch them is where something truly outside your control can fail: reading a file, converting user input, talking to a network. Inside your own logic, let errors propagate and read the report. Chapter 11, Errors and Exceptions, develops this advice.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
@@ -261,7 +261,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

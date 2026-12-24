@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -233,7 +233,7 @@ define function main(): {
    println(a.add(1, 2, 3), a.add(10))
    println(a.fact(10))
    println(a.describe("x"))
-   println(a.describe("x", 3, bold = true))
+   println(a.describe("x", 3, %bold = true))
 }
 </code></pre>
 <pre><code class="language-text">6 16
@@ -431,7 +431,7 @@ define function main(): {
    try: { println(T.get()) } catch Error as e do: { println(e.__class_name__, e.message) }
    try: { let _u = T() } catch MissingArgumentError as e do: { println(e.message) }
    try: { let _u = T(1, 2) } catch TooManyArgumentsError as e do: { println(e.message, e.code) }
-   try: { let _u = T(1, z = 2) } catch UnknownArgumentError as e do: { println(e.message, e.code) }
+   try: { let _u = T(1, %z = 2) } catch UnknownArgumentError as e do: { println(e.message, e.code) }
 }
 </code></pre>
 <pre><code class="language-text">AttributeError Instance method 'ident' of class 'T' called on the class (no instance)
@@ -670,7 +670,7 @@ true false
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

@@ -36,7 +36,7 @@ Error clone_error(const Error &e) { Error r; r.p = mksp<std::string>(*static_cas
 int run_main(const char *, void (*body)()) { body(); return 0; }
 void frame_slow() {}
 void sweep_ended_workers() {}
-namespace bridge { bool g_on = false; void enable() {} int Release::unlock_all() { return 0; } void Release::relock(int) {} } // (the VM bridge lock, src/strict_rt.cpp)
+namespace bridge { bool g_on = false; void enable() {} void gc_off() {} bool lock_slow() { return false; } void unlock_slow() {} int Release::unlock_all() { return 0; } void Release::relock(int) {} } // (the VM bridge lock, src/strict_rt.cpp)
 } // namespace ys
 
 ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr}; // (the VM's library hook, src/conc.cpp)

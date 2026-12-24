@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -380,7 +380,7 @@ Program crashed: error code -3090000, process exit status 1
 </div>
 <p>The words are singular when the count is 1: <code>(1 warning)</code>, <code>(1 error)</code>.</p>
 <h3 id="1224-codes-and-ymm-explain"><a class="header" href="#1224-codes-and-ymm-explain">12.2.4 Codes and <code>ymm explain</code></a></h3>
-<p>Every error class and every lint has a code, and <code>ymm explain</code> prints a page about one of them. Without an argument it lists them all: the 76 error classes (<code>E0001</code> to <code>E0076</code>) first, then the 49 lints (<code>W0001</code> to <code>W0049</code>), then the 72 checks of strict files (<code>S0001</code> to <code>S0072</code>, Chapter 4, section 4.5.13). The first lines of the list are:</p>
+<p>Every error class and every lint has a code, and <code>ymm explain</code> prints a page about one of them. Without an argument it lists them all: the 76 error classes (<code>E0001</code> to <code>E0076</code>) first, then the 51 lints (<code>W0001</code> to <code>W0051</code>), then the 73 checks of strict files (<code>S0001</code> to <code>S0073</code>, Chapter 4, section 4.5.13). The first lines of the list are:</p>
 <pre><code class="language-text">Errors:
   E0001  Error: the root of every error
   E0002  InternalError: a bug inside ymm itself
@@ -468,7 +468,7 @@ Run `ymm explain` to list them all.
 status 1
 </code></pre>
 <p>The pages are written for the reader who has just seen the message in a header and wants the longer answer. The book describes the same behaviour in the rest of this chapter, but the pages are always at your fingertips.</p>
-<p>The checks of strict files (<code>S0001</code> to <code>S0072</code>) are described where the feature is: types in Chapter 4, generics (<code>S0042</code> to <code>S0047</code>, <code>S0058</code>) in section 4.5.18, modules (<code>S0059</code> to <code>S0062</code>) in section 13.3.9, the four native container types (<code>S0063</code> to <code>S0072</code>) in section 15.4.9. The ten that were added with tasks and the FFI are:</p>
+<p>The checks of strict files (<code>S0001</code> to <code>S0073</code>) are described where the feature is: types in Chapter 4, generics (<code>S0042</code> to <code>S0047</code>, <code>S0058</code>) in section 4.5.18, modules (<code>S0059</code> to <code>S0062</code>) in section 13.3.9, the four native container types (<code>S0063</code> to <code>S0072</code>) in section 15.4.9. The ten that were added with tasks and the FFI are:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -506,6 +506,7 @@ status 1
 <tr><td>S0070</td><td>native-size-mismatch</td><td>a literal of the wrong length, or an operator between two bitsets of different sizes</td></tr>
 <tr><td>S0071</td><td>span-position</td><td>a <code>span[T]</code> anywhere but a parameter type</td></tr>
 <tr><td>S0072</td><td>span-resize</td><td>a function with a span parameter that resizes a list it did not create</td></tr>
+<tr><td>S0073</td><td>weak-field</td><td>a <code>weak</code> field whose type is not one class and <code>None</code>, or that is not an instance field (Chapter 10, section 10.3.4)</td></tr>
 </tbody>
 </table>
 </div>
@@ -668,7 +669,7 @@ status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

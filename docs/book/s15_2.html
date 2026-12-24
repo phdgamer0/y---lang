@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -301,6 +301,7 @@ locked: Cannot change type of locked variable (an int() stays an int(); no growi
 </code></pre>
 <p>A big integer costs more per operation than a machine integer, but computing 3 to the power 2,999 by repeated multiplication takes about a millisecond (section 15.3), so it is not a cliff.</p>
 <h3 id="1526-memory-reference-counting-and-a-cycle-collector"><a class="header" href="#1526-memory-reference-counting-and-a-cycle-collector">15.2.6 Memory: reference counting and a cycle collector</a></h3>
+<p>This section describes the VM. A native program (<code>ymm -t</code>) has the first layer only: it has no cycle collector, no pauses and no allocation counter, and an object in a cycle is freed when the program ends (Chapter 10, Section 10.3.4). The <code>weak</code> field is the way to avoid cycles there.</p>
 <p>Heap objects (strings, lists, instances, and so on) are managed in two layers.</p>
 <ol>
 <li><strong>Reference counting.</strong> Every <code>Value</code> that points at a heap object holds a counted pointer. When the last value that points to an object goes away, the object is freed immediately, at that moment, deterministically. Most garbage disappears this way: a list built inside a function and not returned is freed when the function returns.</li>
@@ -311,10 +312,10 @@ locked: Cannot change type of locked variable (an int() stays an int(); no growi
 <li>You never free anything and you cannot leak by forgetting to. <code>delete x</code> removes a variable, not memory.</li>
 <li>Memory use in a program that builds and discards many objects stays flat, because counting frees them as they die, and the collector reclaims the cycles.</li>
 <li>The collector runs at allocation-count intervals, not on a timer and not when memory is low, so its cost is proportional to how many heap objects your program creates. A program that mostly does arithmetic never triggers it.</li>
-<li>Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the collector frees once nothing outside can reach it.</li>
+<li>Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the VM’s collector frees once nothing outside can reach it. In a native program it is freed only when the program ends: make the back-pointer <code>weak</code> there.</li>
 </ul>
 <h4 id="destructors"><a class="header" href="#destructors">Destructors</a></h4>
-<p>A class can define <code>__destruct__</code> (Chapter 10). The VM calls it at four moments:</p>
+<p>A class can define <code>__destruct__</code> (Chapter 10). The VM calls it at four moments (a native program has no collector, so for it the second moment does not exist: a cycle is destroyed at the end of the program, the third moment):</p>
 <ol>
 <li>when the last reference to the instance goes away (counting drops it to zero);</li>
 <li>when the collector frees a cycle that contains it;</li>
@@ -448,7 +449,7 @@ end of main
 free b
 free a
 </code></pre>
-<p>A program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:</p>
+<p>On the VM, a program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:</p>
 <pre><code class="language-ymm">let freed = 0
 
 define class Node: {
@@ -475,7 +476,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">destructors run before the loop ended: true
 </code></pre>
-<p>The destructors that the collector ran are visible in <code>freed</code>. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
+<p>The destructors that the collector ran are visible in <code>freed</code>. Natively (<code>ymm -t</code>) the same program prints <code>destructors run before the loop ended: false</code>: there is no collector, so the 200,000 instances stay alive until the program ends, and their destructors run then. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
 <h3 id="1527-references-to-locals-and-why-they-die"><a class="header" href="#1527-references-to-locals-and-why-they-die">15.2.7 References to locals and why they die</a></h3>
 <p>Chapter 5 said that a reference to a local variable dies when the local does, and that a dead reference raises a <code>ReferenceError</code>. The VM implements this with a small structure called the stack life table. When you take <code>@x</code> of a local, the VM records, for that stack slot, a generation number, and the reference remembers it. When a function returns, the VM clears the generation numbers of all its slots. A later read through the reference compares the numbers, sees that they differ, and raises a <code>ReferenceError</code> instead of reading whatever now lives in that slot. A dead reference stays dead: the generation numbers only go up, so even when a later call puts a different variable in the same slot, the old reference still raises a <code>ReferenceError</code>. If no reference to a local was ever taken in the program, the table is never touched and the bookkeeping costs nothing.</p>
 <p>References to heap objects, such as an element of a list, work differently: they keep the owning object alive, so they stay valid as long as the owner exists.</p>
@@ -708,7 +709,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

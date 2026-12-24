@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -324,7 +324,7 @@ define function main(): {
 define function main(): {
    println(f(1))
    println(f(1, 5))
-   println(f(1, c = 0))
+   println(f(1, %c = 0))
 }
 </code></pre>
 <pre><code class="language-text">[1, 2, 3]
@@ -350,17 +350,18 @@ define function main(): {
 [1, 0]
 </code></pre>
 <p>Notice <code>===</code> here. We use strict comparison throughout this chapter whenever we compare for exact equality. Loose <code>==</code> and <code>!=</code> compare only whether two values are both true or both false in the boolean sense, so <code>4 == 5</code> is true. Chapter 3 explains this fully.</p>
-<h3 id="833-keyword-arguments"><a class="header" href="#833-keyword-arguments">8.3.3 Keyword arguments</a></h3>
-<p>At the call you may name an argument: <code>f(b = 2)</code>. Named arguments can be given in any order and can be mixed with positional ones, with all the positional ones first.</p>
+<h3 id="833-named-keyword-arguments"><a class="header" href="#833-named-keyword-arguments">8.3.3 Named (keyword) arguments</a></h3>
+<p>At the call you may name an argument. A named argument is written with a percent sign in front of the name: <code>f(%b = 2)</code>. Named arguments can be given in any order and can be mixed with positional ones, with all the positional ones first. The same form works for your own functions, constructors and methods, for the built-in functions and methods, and for library functions. The error messages call them “keyword arguments”.</p>
+<p>The <code>%</code> only means “a name” at the start of an argument. Everywhere else <code>%</code> is still the remainder operator, so <code>f(a % b)</code> is a remainder, and <code>f(%b = 2)</code> is a named argument.</p>
 <pre><code class="language-ymm">define function box(const width, const height, const depth = 1): {
    return width * height * depth
 }
 
 define function main(): {
    println(box(2, 3))
-   println(box(height = 3, width = 2))
-   println(box(2, 3, depth = 4))
-   println(box(2, depth = 4, height = 3))
+   println(box(%height = 3, %width = 2))
+   println(box(2, 3, %depth = 4))
+   println(box(2, %depth = 4, %height = 3))
 }
 </code></pre>
 <pre><code class="language-text">6
@@ -368,27 +369,27 @@ define function main(): {
 24
 24
 </code></pre>
-<p>Naming makes calls with many parameters easier to read, and it lets you skip a default in the middle and set a later one: in <code>box(2, 3, depth = 4)</code> there is nothing to skip, but with <code>f(a, b = 1, c = 2)</code> the call <code>f(0, c = 9)</code> leaves <code>b</code> alone.</p>
+<p>Naming makes calls with many parameters easier to read, and it lets you skip a default in the middle and set a later one: in <code>box(2, 3, %depth = 4)</code> there is nothing to skip, but with <code>f(a, b = 1, c = 2)</code> the call <code>f(0, %c = 9)</code> leaves <code>b</code> alone.</p>
 <p>Keyword arguments are checked against the parameter names. Each kind of mistake has its own error. A name that does not exist is an <code>UnknownArgumentError</code>; a parameter that is given both by position and by keyword is a <code>TooManyArgumentsError</code>, because that parameter received two values:</p>
 <pre><code class="language-ymm">define function box(const width, const height): { return width * height }
 
 define function main(): {
-   try: { box(1, 2, depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
-   try: { box(1, width = 2, height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
-   try: { box(width = 1) } catch MissingArgumentError as e do: { println("missing:", e.message) }
+   try: { box(1, 2, %depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
+   try: { box(1, %width = 2, %height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
+   try: { box(%width = 1) } catch MissingArgumentError as e do: { println("missing:", e.message) }
 }
 </code></pre>
 <pre><code class="language-text">warning[W0036 argument-count]: 'box' is called with 3 arguments, but it takes 2
  --&gt; keyworderrors.ymm:4:11
   |
-4 |    try: { box(1, 2, depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
+4 |    try: { box(1, 2, %depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
   |           ^^^
   = help: the definition is on line 1; this call raises an argument error when it runs
 
 warning[W0036 argument-count]: 'box' is called with 3 arguments, but it takes 2
  --&gt; keyworderrors.ymm:5:11
   |
-5 |    try: { box(1, width = 2, height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
+5 |    try: { box(1, %width = 2, %height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e....
   |           ^^^
   = help: the definition is on line 1; this call raises an argument error when it runs
 
@@ -398,23 +399,112 @@ given twice: Argument 'width' given twice (by position and by keyword) -3040200
 missing: Missing required argument 'height'
 </code></pre>
 <p>The <code>argument-count</code> lint warns about the first two calls, because neither can succeed, and the third call is clean. The messages show how the three mistakes differ, and <code>MissingArgumentError</code> and <code>UnknownArgumentError</code> carry different codes (<code>-3040100</code> and <code>-3040300</code>).</p>
-<p>All three messages name the parameter or the function, so they are easy to act on. <code>UnknownArgumentError</code> has the code <code>-3040300</code>. The checks run in a fixed order: an unknown keyword is reported before a missing required parameter, so <code>box(1, depth = 3)</code> complains about <code>depth</code> first, and only a call with correct names and a missing value reports the missing parameter.</p>
-<p>The third mistake, a positional argument placed after a keyword one, never reaches run time. It is a syntax error, found when the file is compiled, so the whole program refuses to start:</p>
+<p>All three messages name the parameter or the function, so they are easy to act on. <code>UnknownArgumentError</code> has the code <code>-3040300</code>. The checks run in a fixed order: an unknown keyword is reported before a missing required parameter, so <code>box(1, %depth = 3)</code> complains about <code>depth</code> first, and only a call with correct names and a missing value reports the missing parameter.</p>
+<p>The third mistake, a positional argument placed after a named one, never reaches run time. It is a syntax error, found when the file is compiled, so the whole program refuses to start:</p>
 <pre><code class="language-ymm">define function box(width, height): { return width * height }
 
 define function main(): {
-   println(box(height = 1, 2))
+   println(box(%height = 1, 2))
 }
 </code></pre>
 <pre><code class="language-text">error[E0008 SyntaxError]: Positional argument cannot follow a keyword argument
- --&gt; positionallast.ymm:4:28
+ --&gt; positionallast.ymm:4:29
   |
-4 |    println(box(height = 1, 2))
-  |                            ^
+4 |    println(box(%height = 1, 2))
+  |                             ^
 
 error: could not compile positionallast.ymm (1 error)
 </code></pre>
-<p>Keyword arguments work for functions you define in y–. The built-in functions (<code>println</code>, <code>max</code>, <code>range</code>, <code>typeof</code>, and so on) are native code and take their arguments by position only. A keyword given to one of them raises an <code>ArgumentError</code> whose message says so (<code>max(a = 1, b = 2)</code> reports that <code>max()</code> does not take keyword arguments). The methods of the built-in types are a different matter: <code>d.sorted_keys(reverse = true)</code> accepts its option by name, as the man pages in <code>Documentations/ValueTypeDoc</code> show.</p>
+<p><strong>The old bare form.</strong> Older programs write a named argument without the percent sign: <code>box(h = 2, w = 3)</code>. For your own functions, constructors and methods this still works, but the compiler prints the warning <code>W0051 bare-named-argument</code>, because <code>h = 2</code> looks like an assignment (with <code>--release</code> the warning is an error). <code>ymm fix --only=bare-named-argument file.ymm</code> rewrites every such call:</p>
+<pre><code class="language-ymm">define function box(const w, const h): { return w * h }
+define function main(): {
+   println(box(h = 2, w = 3))
+}
+</code></pre>
+<pre><code class="language-text">warning[W0051 bare-named-argument]: 'h = ...' names a parameter of 'box': write it `%h = ...`
+ --&gt; bare_user.ymm:3:16
+  |
+3 |    println(box(h = 2, w = 3))
+  |                ^ a named argument starts with %
+  = help: `box(%h = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+3 ~    println(box(%h = 2, w = 3))
+
+warning[W0051 bare-named-argument]: 'w = ...' names a parameter of 'box': write it `%w = ...`
+ --&gt; bare_user.ymm:3:23
+  |
+3 |    println(box(h = 2, w = 3))
+  |                       ^ a named argument starts with %
+  = help: `box(%w = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+3 ~    println(box(h = 2, %w = 3))
+
+warning: bare_user.ymm (2 warnings)
+6
+</code></pre>
+<p>After <code>ymm fix --only=bare-named-argument bare_user.ymm</code> the call reads <code>box(%h = 2, %w = 3)</code>. The warning is only given for functions that are written in the same file. The examples in this book use the <code>%</code> form.</p>
+<p><strong>Built-in functions and methods.</strong> They take named arguments too, with the same <code>%</code> form. A bare <code>a = 1</code> in a call of a built-in function or method is <strong>not</strong> a name: it is a pair (Section 13.4.4), as it always was. The program below uses names with <code>round</code>, with <code>replace</code>, with <code>upper</code> (the flag that decides whether the string itself changes is called <code>mutate</code>), and with <code>sort</code>. The last two calls make a mistake on purpose:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(round(2.567, %digits = 1))
+   println("a,b".replace(%old = ",", %new = ";"))
+   let word = "banana"
+   println(word.upper(%mutate = false), word)
+   let xs = [3, 1, 2]
+   println(xs.sort(%reverse = true, %mutate = false), xs)
+   try: { println(round(2.5, %places = 1)) } catch Error as e do: { println(e.message) }
+   try: { println(max(a = 1, b = 2)) } catch Error as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">2.6
+a;b
+BANANA banana
+[3, 2, 1] [3, 1, 2]
+'round' has no parameter 'places' (its parameters: x digits)
+max() got `a = ...`, a pair, not a named argument
+</code></pre>
+<p><code>word.upper(%mutate = false)</code> returned a new string and left <code>word</code> alone, and <code>xs.sort(%reverse = true, %mutate = false)</code> returned a sorted copy. A wrong name is an error that lists the real names, and the bare <code>max(a = 1, b = 2)</code> is refused with a message that says what to write instead. A parameter can be skipped with a name only when it has a default: the table of names below shows the defaults.</p>
+<p><strong>Names of the common built-ins.</strong> The names are the same everywhere, by a few simple rules: <code>value</code> is one element, <code>index</code> a position, <code>key</code> a dictionary key, <code>items</code> an iterable, <code>fn</code> a function that you pass, <code>n</code> a number of elements, <code>size</code> a length, <code>width</code> a text width, <code>old</code> and <code>new</code> for <code>replace</code>, and <code>mutate</code> for the flag that decides whether the receiver is changed (<code>true</code>) or a copy is returned (<code>false</code>). The flag was called <code>modify_original</code> in older versions of y–.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Call</th><th>Parameter names (<code>= default</code> when it can be left out)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>round(x, digits)</code></td><td><code>x</code>, <code>digits</code></td></tr>
+<tr><td><code>max(a, b)</code>, <code>min(a, b)</code></td><td><code>a</code>, <code>b</code> (or one <code>items</code>)</td></tr>
+<tr><td><code>sum(items)</code>, <code>sorted(items, reverse = false)</code></td><td><code>items</code>, <code>reverse</code></td></tr>
+<tr><td><code>range(start, stop, step)</code></td><td><code>start</code>, <code>stop</code>, <code>step</code></td></tr>
+<tr><td><code>input(prompt, kind)</code></td><td><code>prompt</code>, <code>kind</code></td></tr>
+<tr><td><code>exit(code)</code>, <code>sleep(seconds)</code></td><td><code>code</code>, <code>seconds</code></td></tr>
+<tr><td><code>s.replace(old, new)</code></td><td><code>old</code>, <code>new</code></td></tr>
+<tr><td><code>s.strip(chars, mutate = true)</code>, <code>lstrip</code>, <code>rstrip</code></td><td><code>chars</code>, <code>mutate</code></td></tr>
+<tr><td><code>s.upper(mutate = true)</code>, <code>lower</code>, <code>capitalize</code>, <code>reverse</code></td><td><code>mutate</code></td></tr>
+<tr><td><code>s.center(width, fill = " ", mutate = true)</code>, <code>ljust</code>, <code>rjust</code></td><td><code>width</code>, <code>fill</code>, <code>mutate</code></td></tr>
+<tr><td><code>s.pad_left(width, fill = " ")</code>, <code>pad_right</code>, <code>s.zfill(width)</code></td><td><code>width</code>, <code>fill</code></td></tr>
+<tr><td><code>s.insert(index, text)</code>, <code>s.append(text)</code></td><td><code>index</code>, <code>text</code></td></tr>
+<tr><td><code>s.remove_prefix(prefix)</code>, <code>s.remove_suffix(suffix)</code></td><td><code>prefix</code>, <code>suffix</code></td></tr>
+<tr><td><code>s.repeat(times)</code></td><td><code>times</code></td></tr>
+<tr><td><code>s.sort(reverse = false, mutate = true)</code></td><td><code>reverse</code>, <code>mutate</code></td></tr>
+<tr><td><code>xs.sort(reverse = false, mutate = true, fn)</code></td><td><code>reverse</code>, <code>mutate</code>, <code>fn</code></td></tr>
+<tr><td><code>xs.reverse(mutate = true)</code></td><td><code>mutate</code></td></tr>
+<tr><td><code>xs.append(value)</code>, <code>xs.remove(value)</code></td><td><code>value</code></td></tr>
+<tr><td><code>xs.insert(index, value)</code></td><td><code>index</code>, <code>value</code></td></tr>
+<tr><td><code>xs.extend(items)</code></td><td><code>items</code></td></tr>
+<tr><td><code>xs.get(index, default)</code></td><td><code>index</code>, <code>default</code></td></tr>
+<tr><td><code>xs.pop(index)</code></td><td><code>index</code></td></tr>
+<tr><td><code>xs.take(n)</code>, <code>xs.drop(n)</code>, <code>xs.sample(n)</code>, <code>xs.rotate(n)</code></td><td><code>n</code></td></tr>
+<tr><td><code>xs.chunk(size)</code>, <code>xs.windows(size)</code></td><td><code>size</code></td></tr>
+<tr><td><code>xs.map(fn)</code>, <code>xs.select(fn)</code>, <code>xs.reject(fn)</code></td><td><code>fn</code></td></tr>
+<tr><td><code>xs.zip(other)</code></td><td><code>other</code></td></tr>
+<tr><td><code>xs.swap(i, j)</code></td><td><code>i</code>, <code>j</code></td></tr>
+<tr><td><code>d.get(key, default)</code>, <code>d.pop(key)</code></td><td><code>key</code>, <code>default</code></td></tr>
+<tr><td><code>d.sorted_keys(reverse = false)</code>, <code>d.sorted_by_value(reverse = false)</code></td><td><code>reverse</code></td></tr>
+<tr><td><code>d.update(other)</code>, <code>d.merge(other)</code></td><td><code>other</code></td></tr>
+<tr><td><code>d.has_key(key)</code>, <code>d.has_value(value)</code></td><td><code>key</code>, <code>value</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>If you give a wrong name, the error message lists the real names of that function (as <code>'round' has no parameter 'places' (its parameters: x digits)</code> did above). The reference <code>Documentations/ValueTypeDoc</code> has one page per type. Libraries declare the names of their own functions, so <code>Json.stringify(data, %indent = 2)</code> works the same way (Chapter 14), and so do the functions of the libraries in Chapter 13.</p>
 <h3 id="834-skipping-an-argument-with-omit"><a class="header" href="#834-skipping-an-argument-with-omit">8.3.4 Skipping an argument with <code>omit</code></a></h3>
 <p>Sometimes you want to give a later argument but let an earlier one fall back to its default, and you do not want to use names. The keyword <code>omit</code> stands for “use the default here”.</p>
 <pre><code class="language-ymm">define function connect(const host = "localhost", const port = 8080, const secure = false): {
@@ -519,7 +609,7 @@ error: could not compile dupparam.ymm (1 error)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -235,33 +235,33 @@ hé
 
 Program crashed: error code -3020000, process exit status 1
 </code></pre>
-<h3 id="683-the-modify-original-argument"><a class="header" href="#683-the-modify-original-argument">6.8.3 The modify-original argument</a></h3>
-<p>Strings are mutable, and most methods that transform a string take an optional last argument, <code>modify_original</code>. Its default is <code>true</code>, so by default the method <strong>changes the string itself</strong> and returns it. Pass <code>false</code> to leave the original alone and get a new string back.</p>
+<h3 id="683-the-mutate-argument"><a class="header" href="#683-the-mutate-argument">6.8.3 The <code>mutate</code> argument</a></h3>
+<p>Strings are mutable, and most methods that transform a string take an optional last argument, <code>mutate</code> (older versions of y– called it <code>modify_original</code>). Its default is <code>true</code>, so by default the method <strong>changes the string itself</strong> and returns it. Pass <code>false</code> to leave the original alone and get a new string back.</p>
 <pre><code class="language-ymm">define function main(): {
    let word = "xyz"
    word.upper()
    println(word)
    let again = "hello"
-   println(again.upper(false), again)
+   println(again.upper(%mutate = false), again)
 }
 </code></pre>
 <pre><code class="language-text">XYZ
 HELLO hello
 </code></pre>
-<p><code>word.upper()</code> changed the variable <code>word</code>; <code>again.upper(false)</code> left <code>again</code> alone and returned a new string. Because the default is to change the string, writing <code>let loud = again.upper()</code> would make <code>loud</code> and <code>again</code> the same text, and the compiler warns about it (lint <code>inplace-result</code>, with a copy as the suggestion); pass <code>false</code>, as here, or copy first with <code>($again).upper()</code>. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. <strong>Make passing <code>false</code> your habit</strong> unless you really want the change; the twin methods of section 6.8.10 (<code>uppered</code>, <code>trimmed</code>, …) do the same and read better. The methods that take it are <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>casefold</code>, <code>center</code>, <code>ljust</code>, <code>rjust</code>, <code>strip</code>, <code>lstrip</code>, <code>rstrip</code>, <code>reverse</code> and <code>sort</code>. Where the method has other optional arguments, <code>modify_original</code> comes after them.</p>
+<p><code>word.upper()</code> changed the variable <code>word</code>; <code>again.upper(%mutate = false)</code> left <code>again</code> alone and returned a new string. Because the default is to change the string, writing <code>let loud = again.upper()</code> would make <code>loud</code> and <code>again</code> the same text, and the compiler warns about it (lint <code>inplace-result</code>, with a copy as the suggestion); pass <code>false</code>, as here, or copy first with <code>($again).upper()</code>. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. <strong>Make passing <code>%mutate = false</code> your habit</strong> unless you really want the change; the twin methods of section 6.8.10 (<code>uppered</code>, <code>trimmed</code>, …) do the same and read better. The methods that take it are <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>casefold</code>, <code>center</code>, <code>ljust</code>, <code>rjust</code>, <code>strip</code>, <code>lstrip</code>, <code>rstrip</code>, <code>reverse</code> and <code>sort</code>. Where the method has other optional arguments, <code>mutate</code> comes after them. You can write the flag by position (<code>again.upper(false)</code>) or by name (<code>again.upper(%mutate = false)</code>); the name says what the <code>false</code> means, so the examples use it, and with a name you do not have to fill in the arguments before it (<code>s.center(%width = 9, %mutate = false)</code>).</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Call</th><th>Notes</th></tr>
 </thead>
 <tbody>
-<tr><td><code>s.upper(false)</code></td><td>uppercase copy</td></tr>
-<tr><td><code>s.lower(false)</code>, <code>s.capitalize(false)</code>, <code>s.casefold(false)</code></td><td>likewise</td></tr>
-<tr><td><code>s.center(width, fill, false)</code></td><td>all three arguments are needed to reach the flag</td></tr>
+<tr><td><code>s.upper(%mutate = false)</code></td><td>uppercase copy</td></tr>
+<tr><td><code>s.lower(%mutate = false)</code>, <code>s.capitalize(%mutate = false)</code>, <code>s.casefold(%mutate = false)</code></td><td>likewise</td></tr>
+<tr><td><code>s.center(width, fill, false)</code></td><td>by position all three arguments are needed to reach the flag; <code>s.center(width, %mutate = false)</code> skips <code>fill</code></td></tr>
 <tr><td><code>s.ljust(width, fill, false)</code>, <code>s.rjust(width, fill, false)</code></td><td>likewise</td></tr>
 <tr><td><code>s.strip(chars, false)</code>, <code>s.lstrip(chars, false)</code>, <code>s.rstrip(chars, false)</code></td><td>pass <code>" "</code> for whitespace</td></tr>
 <tr><td><code>s.reverse(false)</code></td><td>reversed copy</td></tr>
-<tr><td><code>s.sort(false, false)</code></td><td>sorted copy (<code>reverse_sort</code>, then <code>modify_original</code>)</td></tr>
+<tr><td><code>s.sort(false, false)</code></td><td>sorted copy (<code>reverse</code>, then <code>mutate</code>); by name: <code>s.sort(%mutate = false)</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -402,7 +402,7 @@ true true false false
 string size cannot exceed 1
 </code></pre>
 <h3 id="688-sorting-reversing-and-building-strings"><a class="header" href="#688-sorting-reversing-and-building-strings">6.8.8 Sorting, reversing and building strings</a></h3>
-<p><code>sort</code> orders the characters, <code>reverse</code> reverses them, and both take the <code>modify_original</code> flag. To sort a string in the order of its characters, then, write <code>s.sort(false, false)</code>.</p>
+<p><code>sort</code> orders the characters, <code>reverse</code> reverses them, and both take the <code>mutate</code> flag. To sort a string in the order of its characters, then, write <code>s.sort(%mutate = false)</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    println("dcba".sort(false, false), "dcba".sort(true, false))
    println("abc".reverse(false))
@@ -442,7 +442,7 @@ true
 ["aaa", "bnn"]
 </code></pre>
 <h3 id="689-the-extended-string-methods"><a class="header" href="#689-the-extended-string-methods">6.8.9 The extended string methods</a></h3>
-<p>The extended methods follow the convention of section 6.2.11 with one difference from the core ones. The <em>editing</em> methods (<code>pad_left</code>, <code>title</code>, <code>replace</code>, <code>trim</code> and the others in the second table) change the string and return it, and they take no <code>modify_original</code> flag. To keep the original, apply them to a copy, <code>($s).title()</code>. The <em>query</em> methods (searching, testing, splitting, parsing) never change the string.</p>
+<p>The extended methods follow the convention of section 6.2.11 with one difference from the core ones. The <em>editing</em> methods (<code>pad_left</code>, <code>title</code>, <code>replace</code>, <code>trim</code> and the others in the second table) change the string and return it, and they take no <code>mutate</code> flag. To keep the original, apply them to a copy, <code>($s).title()</code>. The <em>query</em> methods (searching, testing, splitting, parsing) never change the string.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -545,7 +545,7 @@ string.insert() index 9 is out of range for a string of 3
 aaabnn nnbaaa ananab bnana
 ..banana **banana** Banana banana
 </code></pre>
-<p><code>name</code> is a <code>let const</code> and was never changed, <code>word</code> is still <code>"banana"</code>, and every call returned a new string. The twin takes the arguments of the original without the <code>modify_original</code> flag. <code>sorted(true)</code> sorts in descending order, as <code>sort(true)</code> does. The 42 twins are in the table; <code>reserve</code> has none, because it only asks for capacity.</p>
+<p><code>name</code> is a <code>let const</code> and was never changed, <code>word</code> is still <code>"banana"</code>, and every call returned a new string. The twin takes the arguments of the original without the <code>mutate</code> flag. <code>sorted(true)</code> sorts in descending order, as <code>sort(true)</code> does. The 42 twins are in the table; <code>reserve</code> has none, because it only asks for capacity.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -655,7 +655,7 @@ error: could not compile str_twins_strict.ymm (1 error)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

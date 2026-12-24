@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -465,7 +465,7 @@ static __attribute__((hot)) void f_main_0() {
 <ul>
 <li>namespaces of imported files and the alias <code>let const d := @mod</code>, with calls <code>d.fn()</code> and constants <code>mod.NAME</code>;</li>
 <li>multiple inheritance, with the same C3 order as the VM, worked out at run time, and <code>super()</code> through that order;</li>
-<li>the cycle collector, with the VM’s rule (a collection once more than 50,000 heap objects were allocated), so objects that only refer to each other are destroyed and their destructors run;</li>
+<li>no cycle collector: objects that only refer to each other are destroyed, and their destructors run, when the program ends. <code>weak</code> fields avoid the circles, and the warning W0050 points at classes that can form one (Chapter 10, Section 10.3.4);</li>
 <li>functions and methods that return references (<code>return @self.items</code>, <code>return self.items[i]</code>);</li>
 <li><code>__parents__</code> and <code>__mro__</code> on classes and instances, and tuple comprehensions;</li>
 <li>unions of fixed-width kinds such as <code>uint8 | uint16</code> or <code>int32 | float32</code>, with or without <code>None</code> (a value is stored in the first member that takes it, trying the integer kinds first, smallest to largest, and then the float kinds, whatever order you wrote them in; the VM and the native build do the same, so <code>let const a: float32 | uint8 = 3</code> holds a <code>uint8</code>, and <code>let const c: float32 | int8 = 2.0</code> holds a <code>float32</code>);</li>
@@ -1490,7 +1490,7 @@ define function main() -&gt; None: {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 
