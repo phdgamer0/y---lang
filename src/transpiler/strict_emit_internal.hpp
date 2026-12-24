@@ -384,6 +384,7 @@ public:
 	bool ownedReturns(FuncStmt *f);
 	static bool returnsConstParam(const FuncStmt *f); // D189
 	bool freshListExpr(Expr *e);
+	bool freshContExpr(Expr *e);
 	bool descDefines(const CInfo *c, const std::string &n); // a subclass of c (not c) defines n
 	FnInfo *dunderOn(TypeP t, const std::string &n);
 	struct EnumVal { bool isStr = false, isF = false; long long i = 0; double d = 0; std::string s; };
@@ -624,6 +625,15 @@ public:
 		if (!t || t->k != TK::Dict || t->args.size() != 2 || bigT(t->args[0]) || bigT(t->args[1])) return false;
 		K kk = kindOf(t->args[0]), vk = kindOf(t->args[1]);
 		return (kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S);
+	}
+	// D218: `$x` of a dict held in a field: the objects it holds are copied through the memo of the whole copy (sharing between fields is kept), the cells of lists and dicts by a deep copy
+	std::string dictDeep(const std::string &f, TypeP t) { return kindOf(t->args[1]) == K::O ? "ys::dp(" + f + ", m)" : "ys::deep(" + f + ")"; }
+	// D218: `let self.f : list[...] = <non-literal>`: the VM copies the list and shares the element cells. Lists of lists share them as the native cells do (probed, list_field_init_forms);
+	// a string cell that two lists hold sees an in-place `+=` of the other (probed: the native vector does not), so a list with strings is taken only from what makes new strings
+	static bool typeHasStr(TypeP t) { if (!t) return false; if (t->k == TK::Str) return true; for (TypeP a : t->args) if (typeHasStr(a)) return true; return false; }
+	bool gFieldInitOk(LetStmt *l) {
+		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty)) return true;
+		return l->value->type == ExprType::METHOD_CALL && l->value->res && l->value->res->kind == Resolved::BuiltinMethod && static_cast<MethodCallExpr *>(l->value)->object->sty && static_cast<MethodCallExpr *>(l->value)->object->sty->k == TK::Str; // `text.chars()`, `s.split(",")`
 	}
 	TypeP variadicList(const ParamSpec &p) {
 		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;

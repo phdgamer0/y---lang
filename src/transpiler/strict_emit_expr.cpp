@@ -457,7 +457,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(v.ty && (isStackArray(v.ty) || isBitset(v.ty)) ? cppT(v.ty) : cppOf(v.k)) + "(" + v.c + ")"; // N7: `$` of a stack_array / bitset is its own C++ type
 			else if (v.k == K::LX) v.c = cppT(v.ty) + "(" + v.c + ")";
 			else if (v.k == K::TO) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
-			else if (v.k == K::D && v.ty->args[1]->k == TK::Class) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
+			else if (v.k == K::D && kindOf(v.ty->args[1]) == K::O) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
 			else if (v.k == K::D) v.c = std::string(dictCell(v.ty->args[1]) ? "ys::ddeep(" : "ys::dcopy(") + v.c + ")";
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
 			else if (v.k == K::TL) v.c = "ys::tl_deep(" + v.c + ")";
@@ -1047,7 +1047,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + g->name + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + (weakF(g->object->sty, g->name) ? ".lock()" : ""), fk, false, e->sty};

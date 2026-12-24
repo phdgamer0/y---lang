@@ -1,0 +1,16 @@
+error[S0026 const-write]: cannot assign to 'mine': it is const (ConstError at run time) (the variable holds a const object)
+  --> bad_const_held_index.Y:13:11
+   |
+13 |    mine.xs[0] = 9
+   |           ^ const
+   = help: 'mine' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error[S0026 const-write]: cannot assign to 'mine': it is const (ConstError at run time) (the variable holds a const object)
+  --> bad_const_held_index.Y:14:10
+   |
+14 |    mine.d["b"] = [2]
+   |          ^ const
+   = help: 'mine' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`
+
+error: could not compile bad_const_held_index.Y (2 errors)
+rc=1

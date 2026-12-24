@@ -1,0 +1,40 @@
+#mode=strict
+define class Index: {
+   #public:
+      define function __construct__() -> object: {
+         let self.by_file : dict[str, dict[str, int]] = {}
+         let self.seen : set[str] = set()
+         let self.ids : set[int] = {1, 2}
+      }
+      define function note(file: str, sym: str, n: int) -> None: {
+         if not (file is in self.by_file): { self.by_file[file] = {} }
+         self.by_file[file][sym] = n
+         self.seen.add(sym)
+      }
+      define function total() -> int: {
+         let t : int = 0
+         for f, syms in self.by_file do: { for s, n in syms do: { t += n } }
+         return t
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let ix : Index = Index()
+   ix.note("a.h", "x", 1)
+   ix.note("a.h", "y", 2)
+   ix.note("b.h", "x", 5)
+   println(ix.by_file, ix.total(), length(ix.seen), "x" is in ix.seen)
+   ix.ids.add(7)
+   ix.ids.remove(1)
+   println(ix.ids, 7 is in ix.ids, 1 is in ix.ids)
+   ix.by_file["a.h"]["z"] = 9
+   let c : Index = $ix
+   c.note("a.h", "q", 100)
+   c.seen.add("q")
+   c.ids.add(50)
+   println(ix.by_file["a.h"], c.by_file["a.h"], length(ix.seen), length(c.seen), length(ix.ids), length(c.ids))
+   ix.seen = {"only"}
+   ix.by_file = {"fresh": {"k": 1}}
+   println(ix.seen, ix.by_file, c.seen)
+}

@@ -1,0 +1,42 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> dict_field_lists.Y:10:28
+   |
+10 |       define function link(a: str, b: str) -> None: {
+   |                            ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+10 ~       define function link(const a: str, b: str) -> None: {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> dict_field_lists.Y:15:31
+   |
+15 |       define function targets(a: str) -> list[str]: { return self.edges[a] }
+   |                               ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+15 ~       define function targets(const a: str) -> list[str]: { return self.edges[a] }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dict_field_lists.Y:55:59
+   |
+55 |    try: { println(g.edges["missing"]) } catch KeyError as e do: { println("KeyError") }
+   |                                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+55 ~    try: { println(g.edges["missing"]) } catch KeyError as _e do: { println("KeyError") }
+
+warning: dict_field_lists.Y (3 warnings)
+{"root" : ["x"], "a" : ["b", "c"], "b" : ["c"]} {"none" : [], "b" : [1], "c" : [1]} 4
+["root", "a", "b"] true false
+["b", "c"] ["b", "c", "lost"]
+{"root" : ["x!"], "a" : ["b", "c", "d"], "b" : ["c"]} ["x", "later"]
+{"root" : ["x!"], "a" : ["b", "c", "d"], "b" : ["c"]} {"root" : ["x!"], "a" : ["b", "c", "d", "deep"], "b" : ["c"], "z" : ["y"]}
+2 4
+root ["x!"]
+a ["b", "c", "d", "deep"]
+b ["c"]
+z ["y"]
+{"root" : ["x!"], "a" : ["b", "c", "d", "copy-shares-lists"]} {"root" : ["x!"], "a" : ["b", "c", "d", "copy-shares-lists"], "new" : ["n"]}
+KeyError
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,16 @@
+warning[W0044 never-changed]: 'file' is never changed
+ --> dict_field_dicts.Y:9:28
+  |
+9 |       define function note(file: str, sym: str, n: int) -> None: {
+  |                            ^^^^ only read
+  = help: write `const file` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const file`
+9 ~       define function note(const file: str, sym: str, n: int) -> None: {
+
+warning: dict_field_dicts.Y (1 warning)
+{"a.h" : {"x" : 1, "y" : 2}, "b.h" : {"x" : 5}} 8 2 true
+{2, 7} true false
+{"x" : 1, "y" : 2, "z" : 9} {"x" : 1, "y" : 2, "z" : 9, "q" : 100} 2 3 2 3
+{"only"} {"fresh" : {"k" : 1}} {"x", "y", "q"}
+Program finished successfully in X seconds with code 0
+rc=0

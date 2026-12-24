@@ -862,7 +862,11 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
+				bool fresh = freshContExpr(a->value);
+				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
+			}
 			bool cellStore = false;
 			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) { // the VM stores the very list: both places see later changes
 				if (cellField(g->name, tg->sty) && !trackedF(g->object->sty, g->name) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::METHOD_CALL || a->value->type == ExprType::CALL || a->value->type == ExprType::TERNARY || a->value->type == ExprType::BINARY)) cellStore = true; // N5 (D202): the field is an FCell: it takes the cell of a shared list
@@ -930,9 +934,9 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				return;
 			}
 			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
-				if (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && dictScalar(ix->base->sty) && static_cast<GetExpr *>(ix->base)->object->type == ExprType::VAR)) { // (a dict field of a variable or `self`: a C++ lvalue)
+				if (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && kindOf(ix->base->sty) == K::D && static_cast<GetExpr *>(ix->base)->object->type == ExprType::VAR)) { // (a dict field of a variable or `self`: a C++ lvalue)
 					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr; // LT-B5: `d[a][b] = v` of a dict of dicts: the inner dict is the cell `(*ys::dat(d, a))`
-					if (!(ib && ib->base->type == ExprType::VAR && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
+					if (!(ib && (ib->base->type == ExprType::VAR || (ib->base->type == ExprType::GET && static_cast<GetExpr *>(ib->base)->object->type == ExprType::VAR)) && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
 				}
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
 				K kk = kindOf(kt), vk = kindOf(vt);
@@ -946,6 +950,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				out += I + "{\n" + I + "    " + cppKey(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col, kt) + ";\n";
 				if (dictCell(vt)) {
 					if (a->op == TokenType::ASSIGN && cellShape(a->value, false)) { // generics v5.1: `d[k] = first(xs)`: the dict holds the very list
+						out += I + "    ys::Cp<" + cppT(vt) + "> " + val + " = " + handle(a->value, vt) + ";\n";
+					} else if (a->op == TokenType::ASSIGN && a->value->type == ExprType::VAR && vt->k == TK::List) { // D218: the variable's own cell (it is boxed: computeBoxed), as in a dict literal: the dict holds the very list
 						out += I + "    ys::Cp<" + cppT(vt) + "> " + val + " = " + handle(a->value, vt) + ";\n";
 					} else {
 					if (a->op != TokenType::ASSIGN || !(a->value->type == ExprType::LIST || a->value->type == ExprType::DICT || a->value->type == ExprType::COMPREHENSION)) unsup("store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it)", a->line, a->col);
@@ -1426,7 +1432,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (f->loopVars.size() > 2 || f->varStys.size() != f->loopVars.size()) unsup("dict loop variables", f->line, f->col);
 		if (bigT(f->collections[0]->sty->args[1])) unsup("loop over a dict with bigint values", f->line, f->col);
 		const bool cellVals = dictCell(f->collections[0]->sty->args[1]); // LT3: `for k, v in d` / `for k, @v in d` over a dict of lists: v is a copy of the list / the list itself
-		if (cellVals && f->loopVars.size() == 2 && !(f->isRef.size() > 1 && f->isRef[1]) && f->collections[0]->type != ExprType::VAR) unsup("loop over the lists of a computed dict (the VM shares them)", f->line, f->col);
+		if (cellVals && f->loopVars.size() == 2 && !(f->isRef.size() > 1 && f->isRef[1]) && f->collections[0]->type != ExprType::VAR && !(f->collections[0]->type == ExprType::GET && static_cast<GetExpr *>(f->collections[0])->object->type == ExprType::VAR)) unsup("loop over the lists of a computed dict (the VM shares them)", f->line, f->col);
 		// S20: `for k, @v in d` over a local dict of scalars that the body never mentions: v is the entry itself (a C++ reference), the loop runs over a snapshot of the keys
 		bool dictRef = false;
 		struct { Stmt *st = nullptr; int line = 0, col = 0; } goneGuard;

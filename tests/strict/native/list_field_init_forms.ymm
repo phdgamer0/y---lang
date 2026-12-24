@@ -1,0 +1,46 @@
+#mode=strict
+~ `let self.f : list[...] = <expression>` in a constructor: the VM copies the list and shares the element cells.
+~ Lists of lists are native for every form of the right-hand side; a list with strings is native only when the strings are new (`text.chars()`)
+define function mkl(xs: list[list[int]]) -> list[list[int]]: { return xs }
+define function mkl2(xs: list[list[int]]) -> list[list[int]]: {
+   let r: list[list[int]] = []
+   for x in xs do: { r.append(x) }
+   return r
+}
+define class Src: {
+   #public:
+      define function __construct__() -> object: {
+         let self.rows : list[list[int]] = [[1], [2]]
+      }
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      define function __construct__(const t: str, l: list[list[int]], s: Src) -> object: {
+         let self.d : list[str] = t.chars()
+         let self.g : list[list[int]] = l
+         let self.h : list[list[int]] = mkl(l)
+         let self.i : list[list[int]] = mkl2(l)
+         let self.j : list[list[int]] = s.rows
+         let self.k : list[list[int]] = l + l
+         let self.o : list[list[int]] = self.g
+         let self.p : list[list[int]] = $l
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let l: list[list[int]] = [[1], [2]]
+   let s: Src = Src()
+   let h: H = H("pq", l, s)
+   l[0].append(5)
+   l.append([3])
+   s.rows[1].append(8)
+   println(h.d, h.g, h.h, h.i, h.j, h.k, l)
+   println(h.o, h.p)
+   h.g[0].append(7)
+   h.d[0] += "!"
+   h.d[0] += "!"
+   println(h.d, h.g, h.h, h.i, h.j, h.k, h.o, h.p, l)
+}

@@ -1,0 +1,10 @@
+1 1 2 C
+{"A" : Macro(A, uses=2), "B" : Macro(B, uses=1)} {1 : Macro(A, uses=2), 2 : Macro(B, uses=1)}
+Macro(A, uses=3)
+Macro(A, uses=3) Macro(A, uses=4) Macro(A, uses=4)
+{"A" : Macro(A, uses=0), "B" : Macro(B, uses=1)} {1 : Macro(A, uses=3), 2 : Macro(B, uses=1)}
+1 2
+A 1
+B 2
+Program finished successfully in X seconds with code 0
+rc=0

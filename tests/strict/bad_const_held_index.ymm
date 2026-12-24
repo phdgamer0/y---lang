@@ -1,0 +1,19 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: {
+         let self.d : dict[str, list[int]] = {"a": [1]}
+         let self.xs : list[int] = [1, 2]
+      }
+   #protected:
+   #private:
+}
+define function pick(const a: Bag) -> int: {
+   let mine := a
+   mine.xs[0] = 9
+   mine.d["b"] = [2]
+   return mine.xs[0]
+}
+define function main() -> None: {
+   println(pick(Bag()))
+}

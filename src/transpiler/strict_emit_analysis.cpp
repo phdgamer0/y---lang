@@ -611,6 +611,10 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 			if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->op == TokenType::ASSIGN && onG(a->target)) mark(a->value);
+				if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::INDEX) { // D218: `d[k] = xs` of a dict of lists: the dict holds the very list of the variable
+					TypeP bt = static_cast<IndexExpr *>(a->target)->base->sty;
+					if (bt && kindOf(bt) == K::D && bt->args.size() == 2 && bt->args[1]->k == TK::List && dictCell(bt->args[1])) mark(a->value);
+				}
 				// N5 (D202): `o.items = xs` / `o.items = p.items` / `o.items = p.give()`: the field holds the very list, so it is a cell (FCell) and the other holder shares it
 				if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::GET && a->target->sty && a->value && a->value->sty && isCellKind(kindOf(a->target->sty)) && kindOf(a->target->sty) != K::S && !freshListExpr(a->value)) {
 					Expr *v = a->value;
@@ -760,9 +764,30 @@ bool Emitter::ownedReturns(FuncStmt *f) {
 		for (Expr *r : rets) {
 			if (!r) return false;
 			if (r->type == ExprType::VAR) { if (!mine.count(static_cast<VarExpr *>(r)->name)) return false; continue; }
-			if (!(r->type == ExprType::LIST || r->type == ExprType::COMPREHENSION || r->type == ExprType::OWNERSHIP)) return false;
+			if (!(r->type == ExprType::LIST || r->type == ExprType::DICT || r->type == ExprType::SET || r->type == ExprType::COMPREHENSION || r->type == ExprType::OWNERSHIP)) return false;
 		}
 		return true;
+	}
+
+	// D218: an expression whose dict or set nobody else holds (the VM stores the very dict / set on `o.f = x`, so only these can be moved into a field natively)
+bool Emitter::freshContExpr(Expr *e) {
+		if (!e) return false;
+		switch (e->type) {
+		case ExprType::DICT: case ExprType::SET: case ExprType::COMPREHENSION: case ExprType::OWNERSHIP: return true;
+		case ExprType::CALL: {
+			if (!e->res) return false;
+			if (e->res->kind == Resolved::Builtin) return static_cast<CallExpr *>(e)->name == "set" || static_cast<CallExpr *>(e)->name == "dict";
+			if (e->res->kind == Resolved::UserFunction) { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && ownedReturns(f); }
+			return false;
+		}
+		case ExprType::METHOD_CALL: {
+			if (!e->res) return false;
+			if (e->res->kind == Resolved::BuiltinMethod) return static_cast<MethodCallExpr *>(e)->method == "copy";
+			if (e->res->kind == Resolved::Method) { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && classes.count(e->res->owner) && !descDefines(&classes[e->res->owner], f->name) && ownedReturns(f); }
+			return false;
+		}
+		default: return false;
+		}
 	}
 
 	// LT8I: an expression whose list nobody else holds (the VM stores the very list on `o.f = x`, so only these can be copied natively)

@@ -1,0 +1,48 @@
+#mode=strict
+define class Macro: {
+   #public:
+      define function __construct__(name: str, body: str) -> object: {
+         let self.name : str = name
+         let self.body : str = body
+         let self.uses : int = 0
+      }
+      define function use() -> str: { self.uses += 1
+         return self.body }
+      define function __display__() -> str: { return f"Macro({self.name}, uses={self.uses})" }
+   #protected:
+   #private:
+}
+define class Env: {
+   #public:
+      define function __construct__() -> object: {
+         let self.macros : dict[str, Macro] = {}
+         let self.ids : dict[int, Macro] = {}
+      }
+      define function define_(name: str, body: str) -> None: {
+         self.macros[name] = Macro(name, body)
+         self.ids[length(self.macros)] = self.macros[name]
+      }
+      define function expand(name: str) -> str: {
+         if name is in self.macros: { return self.macros[name].use() }
+         return name
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let e : Env = Env()
+   e.define_("A", "1")
+   e.define_("B", "2")
+   println(e.expand("A"), e.expand("A"), e.expand("B"), e.expand("C"))
+   println(e.macros, e.ids)
+   e.ids[1].use()
+   println(e.macros["A"])
+   let c : Env = $e
+   c.macros["A"].use()
+   println(e.macros["A"], c.macros["A"], c.ids[1])
+   e.macros["A"] = Macro("A", "9")
+   println(e.macros, e.ids)
+   delete e.macros["B"]
+   println(length(e.macros), length(c.macros))
+   for k, m in c.macros do: { println(k, m.use()) }
+}

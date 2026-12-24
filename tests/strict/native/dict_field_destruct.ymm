@@ -1,0 +1,32 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(n: str) -> object: { let self.n : str = n }
+      define function __destruct__() -> None: { println(f"close {self.n}") }
+   #protected:
+   #private:
+}
+define class Pool: {
+   #public:
+      define function __construct__() -> object: { let self.items : dict[str, Res] = {} }
+      define function add(k: str) -> None: { self.items[k] = Res(k) }
+   #protected:
+   #private:
+}
+define function scope() -> None: {
+   let p : Pool = Pool()
+   p.add("one")
+   p.add("two")
+   println("in scope")
+   delete p.items["one"]
+   println("deleted one")
+   p.add("two")
+   println("replaced two")
+}
+define function main() -> None: {
+   scope()
+   println("after scope")
+   let q : Pool = Pool()
+   q.add("last")
+   println("end")
+}
