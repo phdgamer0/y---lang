@@ -28,7 +28,7 @@ for name in $names; do
 	[ -f "$f" ] || { echo "BAD $name: no such program"; fail=$((fail + 1)); continue; }
 	why="$(sed -n "s/^$name: *//p" "$vmonly" 2>/dev/null | head -1)"
 	if [ -n "$why" ]; then echo "VM-ONLY $name: $why" | cut -c1-120; vmo=$((vmo + 1)); continue; fi
-	[ $name = n10_memory ] && [ ! -r /proc/self/statm ] && { echo "SKIP $name: it reads its memory size from /proc"; continue; }
+	[ $name = n10_memory ] && { [ ! -r /proc/self/statm ] || case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) true ;; *) false ;; esac; } && { echo "SKIP $name: it reads its memory size from /proc"; continue; }
 	flags="$(sed -n 's/^~ flags: *//p' "$f" | head -1)"
 	mkdir -p "$work/$name" && cp "$f" "$work/$name/" && cd "$work/$name" || exit 1
 	vm="$($to "$ymm" $flags "$name.ymm" </dev/null 2>&1; echo "rc=$?")"
