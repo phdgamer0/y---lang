@@ -260,6 +260,7 @@ K kindOf(TypeP t) {
 			if (isClassUnion(t->args[0])) return K::G; // LT8K: a list of a union of objects: shared cells of a variant of handles
 			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || bigT(t->args[0])) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
+			if ((t->args[0]->k == TK::Dict || t->args[0]->k == TK::Set) && kindOf(t->args[0]) == (t->args[0]->k == TK::Dict ? K::D : K::SE) && flatCellElem(t->args[0])) return K::G; // a list of flat dicts / sets: shared cells (ys::Cp) like a list of lists
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
 				if (e == K::LI || e == K::LF || e == K::LB || e == K::G || e == K::LO) return K::G;
@@ -268,6 +269,12 @@ K kindOf(TypeP t) {
 		return K::X;
 	default: return K::X;
 	}
+}
+
+bool flatCellElem(TypeP a) { // dict[int | str, int | float | bool | str] and set[int | str]: no object, no inner cell
+	auto sc = [](TypeP x) { return x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str; };
+	if (a->k == TK::Dict) return a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && sc(a->args[1]);
+	return a->k == TK::Set && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str);
 }
 
 bool isList(K k) { return k == K::LI || k == K::LF || k == K::LB; } // flat lists of scalars

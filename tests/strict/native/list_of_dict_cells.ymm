@@ -1,0 +1,26 @@
+#mode=strict define function main() -> None: {
+   let d : dict[str, int] = {"a": 1}
+   let xs : list[dict[str, int]] = [{"a": 1}]
+   d["b"] = 2
+   println(xs, d)
+   println(xs, d)
+   xs.append({"a": 1})
+   d["z"] = 9
+   println(xs)
+   let ys : list[dict[str, int]] = $xs
+   println(xs, ys)
+   let zs : list[dict[str, int]] = xs.copy()
+   println(xs, zs)
+   let e : dict[str, int] = xs[0]
+   e["shared"] = 1
+   println(xs[0], d)
+   for k in xs do: { k["loop"] = 1 }
+   println(xs)
+   xs.insert(0, {"n": 0})
+   println(length(xs), xs[0], xs.pop(), length(xs))
+   xs.extend(ys)
+   println(xs)
+   println(xs === ys, xs[1] === xs[2], xs[0] === {"n": 0})
+   xs.clear()
+   println(xs, ys)
+}

@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   let s : set[int] = {1}
+   let xs : list[set[int]] = [s, {2}]
+   s.add(5)
+   println(xs, s)
+}
