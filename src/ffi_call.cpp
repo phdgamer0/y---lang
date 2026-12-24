@@ -8,6 +8,7 @@
 #include "ylang/conc.hpp" // concThreadId: the Thread.start thread an extern handle is pinned to
 #include "ylang/ffi.hpp"
 #include "ylang/fixed.hpp"
+#include "installed_ymm.hpp"
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
@@ -31,19 +32,14 @@ struct LibH {
 };
 std::map<std::string, LibH> g_libs; // by the declared name, never unloaded: function pointers stay valid
 
-std::string homeDir() {
-	const char *h = std::getenv("HOME");
-	if (!h || !*h) h = std::getenv("USERPROFILE");
-	return h ? h : "";
-}
 bool endsWith(const std::string &s, const char *suf) {
 	size_t n = std::strlen(suf);
 	return s.size() >= n && s.compare(s.size() - n, n, suf) == 0;
 }
 std::vector<std::string> candidates(const std::string &n) {
 	std::vector<std::string> c;
-	std::string home = homeDir();
-	std::string yenv = home.empty() ? "" : home + "/.yenv/lib/";
+	std::string yenv = yenvDir();
+	if (!yenv.empty()) yenv += "/lib/";
 #ifdef _WIN32
 	const char *os = "win";
 #elif defined(__APPLE__)
@@ -74,8 +70,8 @@ std::vector<std::string> candidates(const std::string &n) {
 // libfoo.so is a development symlink; users have libfoo.so.6: look for the highest version in the usual places
 std::string versionedSo(const std::string &n) {
 	std::vector<std::string> dirs = {"/lib", "/usr/lib", "/lib64", "/usr/lib64", "/usr/local/lib", "/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu"};
-	std::string home = homeDir();
-	if (!home.empty()) dirs.push_back(home + "/.yenv/lib");
+	const std::string yenv = yenvDir();
+	if (!yenv.empty()) dirs.push_back(yenv + "/lib");
 	std::string best, prefix = "lib" + n + ".so.";
 	for (auto &d : dirs) {
 		std::error_code ec;

@@ -5,12 +5,19 @@
 #include <filesystem>
 #include <string>
 
+// yenv's folder: $YENV_HOME, or .yenv in the home folder (as in yenv itself); "" when neither is known
+inline std::string yenvDir() {
+	if (const char *y = getenv("YENV_HOME")) if (*y) return y;
+	const char *h = getenv("HOME");
+	if (!h || !*h) h = getenv("USERPROFILE");
+	return h && *h ? std::string(h) + "/.yenv" : "";
+}
 inline std::string installedYmmPath(const std::string &name) {
 	namespace fs = std::filesystem;
-	const char *home = getenv("HOME") ? getenv("HOME") : getenv("USERPROFILE");
+	const std::string yenv = yenvDir();
 	fs::path p(name);
-	if (!home || !p.is_relative() || p.has_parent_path()) return "";
-	fs::path root = fs::path(home) / ".yenv" / "lib" / "ymm";
+	if (yenv.empty() || !p.is_relative() || p.has_parent_path()) return "";
+	fs::path root = fs::path(yenv) / "lib" / "ymm";
 	std::error_code ec;
 	for (const fs::path &c : {root / p, root / p.stem() / p})
 		if (fs::is_regular_file(c, ec)) return c.string();

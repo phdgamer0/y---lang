@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "../installed_ymm.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -104,8 +105,7 @@ void Interpreter::registerFfi() {
 					for (auto d = exe.parent_path(); d.has_parent_path() && roots.size() < 4; d = d.parent_path())
 						roots.push_back(d);
 #endif
-				if (const char *home = getenv("HOME"))
-					roots.push_back(std::filesystem::path(home) / ".yenv");
+				if (const std::string yenv = yenvDir(); !yenv.empty()) roots.push_back(yenv);
 				roots.push_back(std::filesystem::current_path());
 				for (auto &r : roots)
 					if (std::filesystem::exists(r / "include/ylang/objects.hpp", ec)) {

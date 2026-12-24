@@ -4,6 +4,7 @@
 #include "ylang/diagnostics.hpp"
 #include "ylang/objects.hpp"
 #include "ylang/diagnostics.hpp"
+#include "installed_ymm.hpp"
 
 Interpreter::Interpreter() {
 		enableColors();
@@ -2676,14 +2677,14 @@ static std::vector<std::string> libraryPaths(const std::string &lib) {
 #endif
 	std::string lower = lib;
 	std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return std::tolower(ch); });
-	const char *home = getenv("HOME") ? getenv("HOME") : getenv("USERPROFILE");
+	const std::string yenv = yenvDir();
 	std::vector<std::string> searchPaths;
 	for (const std::string &name : {lib, lower}) {
 		std::string file = prefix + name + suffix;
 		searchPaths.push_back("./" + file);
 		searchPaths.push_back("build/" + file);
-		if (home)
-			searchPaths.push_back(std::string(home) + "/.yenv/lib/" + file);
+		if (!yenv.empty())
+			searchPaths.push_back(yenv + "/lib/" + file);
 	}
 	return searchPaths;
 }

@@ -92,5 +92,10 @@ if [ "$(uname -s)" = Linux ]; then
 		printf 'import KitTest\nimport Stale\n' > two.ymm; printf 'import Stale\n' > one.ymm
 		for f in one two; do "$ymm" $f.ymm 2>&1 | grep -q "'Stale' .* was built for ABI 1 " || { echo "FAIL stale: $f.ymm did not refuse the outdated library"; exit 1; }; done) || fail=1
 fi
+# a library is found in $YENV_HOME/lib too (yenv's second installs), not only in ~/.yenv/lib
+mkdir -p yh/lib/ymm yhp && cp "liby-kittest.$so" yh/lib/ && printf 'define function twice(x): { return x * 2 }\n' > yh/lib/ymm/twicer.ymm && (cd yhp
+	printf 'import KitTest\nimport "twicer.ymm"\ndefine function main(): { println(twicer.twice(21)) }\n' > yh.ymm
+	[ "$(YENV_HOME="$PWD/../yh" "$ymm" --quiet yh.ymm 2>/dev/null </dev/null)" = 42 ] || { echo "FAIL yenv_home: a library in \$YENV_HOME/lib is not found"; exit 1; }
+	HOME="$PWD" "$ymm" --quiet yh.ymm >/dev/null 2>&1 </dev/null && { echo "FAIL yenv_home: found without YENV_HOME"; exit 1; }; exit 0) || exit 1
 [ $fail = 0 ] && echo "strict library tests: $n programs pass (checker, vm, native)"
 exit $fail
