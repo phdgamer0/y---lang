@@ -1390,6 +1390,14 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (n == "pair") return Em{call, K::RG, false, c->sty};
 			return fromV(call, c->sty, c->line, c->col);
 		}
+		if ((n == "vector" || n == "range") && c->args.size() == 1 && !c->callee && c->sty && c->args[0]->sty && kindOf(c->args[0]->sty) == K::O && c->args[0]->sty->k == TK::Class) { // the class's own __to_vector__ / __to_range__: its result is the value
+			FnInfo *th = dunderOn(c->args[0]->sty, "__to_" + n + "__");
+			if (th && th->f->params.empty() && th->f->retSty && kindOf(c->sty) == (n == "vector" ? K::VC : K::RG) && kindOf(th->f->retSty) == kindOf(c->sty) && (n == "range" || vecChar(th->f->retSty) == vecChar(c->sty)) && !mayBeNull(c->args[0])) {
+				Em v = ex(c->args[0]);
+				std::string o = tmp();
+				return Em{"\001 auto " + o + " = (" + v.c + "); " + o + "->" + th->cpp + "(); })", kindOf(c->sty), false, c->sty};
+			}
+		}
 		if (n == "vector") return vecCall(c);
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (isPrintFn(n)) {

@@ -1,0 +1,19 @@
+#mode=strict define function same(@v: vector[int]) -> vector[int]: { return v }
+define function mk() -> vector[int]: {
+   let t := <1, 2>
+   return t
+}
+define function main() -> None: {
+   let a := <1, 2, 3>
+   let b := same(@a)
+   b[0] = 99
+   println(a, b)
+   let c : vector[int] = same(@a)
+   c[1] = 77
+   println(a, c)
+   let d := mk()
+   d[0] = 5
+   println(d)
+   same(@a)[2] = 11
+   println(a)
+}

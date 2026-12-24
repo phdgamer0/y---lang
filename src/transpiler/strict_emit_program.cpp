@@ -8,6 +8,7 @@ bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_REL
 bool gPrettyCpp = false; // --emit-cpp: readable output (Perf 1): readable variable names, `ys::i64`, indentation by brace depth
 
 namespace ysemit {
+static bool vecReturnsOwned(FuncStmt *f);
 
 bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
 		{ static Emitter *self; self = this; gXferOk = [](TypeP t) { return self->xferTypeOk(t); }; }
@@ -278,7 +279,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			fi.f = f;
 			fi.cpp = "f_" + f->name + "_" + std::to_string(counts[f->name]++);
 			fi.ret = kindOf(f->retSty);
-			if (fi.ret == K::VC || fi.ret == K::TL) unsup("vector or list-tuple result", f->line, f->col);
+			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 			fi.retTy = f->retSty;
 			if (f->name == "main") {
 				// S16: `main(args: list[...])`: the VM passes the list of the script's own arguments, empty when the program runs without any
@@ -307,7 +308,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					if (!sigIds.count(k)) { int n = (int)sigIds.size(); sigIds[k] = n; }
 					fi.cpp = "m_" + f->name + "_" + std::to_string(sigIds[k]);
 					fi.ret = kindOf(f->retSty);
-			if (fi.ret == K::VC || fi.ret == K::TL) unsup("vector or list-tuple result", f->line, f->col);
+			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
 					if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
 					// N1 (D196): a method returning a dict is native: the VM folds a call with constant arguments only for a plain function (compiler.cpp `!isMethod`), so no method result is re-inserted
@@ -1544,6 +1545,21 @@ void Emitter::variadicGuard(FuncStmt *f, const std::string &name, TypeP lt) {
 			u->sty = lt;
 		}
 	}
+
+// a function that returns a vector: the native result is a copy, the VM returns the very vector of a reference parameter or a global (probed), so only fresh values and plain locals are taken
+static bool vecReturnsOwned(FuncStmt *f) {
+	bool ok = true;
+	std::set<std::string> refs;
+	for (auto &p : f->params) if (p.mode == CopyMode::REF) refs.insert(p.name);
+	Emitter::visitStmts(f->body, [&](Stmt *st) {
+		if (st->type != StmtType::RETURN) return;
+		Expr *v = static_cast<ReturnStmt *>(st)->value;
+		if (!v) { ok = false; return; }
+		if (v->type == ExprType::VAR) { if (refs.count(static_cast<VarExpr *>(v)->name)) ok = false; else for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(v)->name && p.isConst) ok = false; }
+		else if (!(v->type == ExprType::VECTOR || v->type == ExprType::BINARY || v->type == ExprType::CALL || v->type == ExprType::METHOD_CALL)) ok = false;
+	}, [](Expr *) {});
+	return ok;
+}
 
 std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &mut, int line, int col) {
 		K k = kindOf(p.sty);

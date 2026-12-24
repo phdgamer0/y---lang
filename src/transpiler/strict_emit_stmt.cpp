@@ -1647,7 +1647,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 					auto *r = static_cast<RangeExpr *>(col);
 					if (!r->startInclusive) unsup("range with an open start", f->line, f->col);
 					ra = r->start; rb = r->end; rs = r->step; incl = r->endInclusive; isRng = true;
-				} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range") {
+				} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range" && !(static_cast<CallExpr *>(col)->args.size() == 1 && static_cast<CallExpr *>(col)->args[0]->sty && static_cast<CallExpr *>(col)->args[0]->sty->k == TK::Class)) { // (`range(obj)` runs its __to_range__: an ordinary range value)
 					auto *c = static_cast<CallExpr *>(col);
 					for (auto *x : c->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", f->line, f->col);
 					if (c->args.size() == 1) rb = c->args[0];
@@ -1745,7 +1745,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		auto *r = static_cast<RangeExpr *>(col);
 		if (!r->startInclusive) unsup("range with an open start", f->line, f->col);
 		a = r->start; b = r->end; st = r->step; inclusive = r->endInclusive;
-	} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range") {
+	} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range" && !(static_cast<CallExpr *>(col)->args.size() == 1 && static_cast<CallExpr *>(col)->args[0]->sty && static_cast<CallExpr *>(col)->args[0]->sty->k == TK::Class)) { // (`range(obj)` runs its __to_range__: an ordinary range value)
 		auto *c = static_cast<CallExpr *>(col);
 		for (auto *x : c->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", f->line, f->col);
 		if (c->args.size() == 1) b = c->args[0];
