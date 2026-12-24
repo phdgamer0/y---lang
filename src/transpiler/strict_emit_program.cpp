@@ -866,7 +866,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			if (dupField.count(l)) continue;
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
 			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t f_" + l->name.substr(5) + "{};\n"; continue; } // a field of type None (8G): only None fits
-			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple || libValT(l->sty) || fileUnionT(l->sty) || libList(l->sty)))))
+			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || k == K::D || k == K::SE || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple || libValT(l->sty) || fileUnionT(l->sty) || libList(l->sty)))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			if (l->isWeak) { std::string ct = cppK(k, l->sty); st += "    ys::wp" + ct.substr(ct.find('<')) + " f_" + l->name.substr(5) + ";\n"; continue; }
 			if (cellField(l->name.substr(5), l->sty)) st += "    ys::FCell<" + cppK(k, l->sty) + "> f_" + l->name.substr(5) + ";\n";
@@ -1025,7 +1025,6 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			if (!ci.errRoot.empty()) body += "    this->f_message = std::string(); this->f_code = ys::err_code(" + quote(ci.errRoot) + "); this->f_line = 0; this->f_col = 0;\n";
 			for (LetStmt *l : ci.fields) {
 				K k = kindOf(l->sty);
-				if (k == K::G && l->value->type != ExprType::LIST) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 				Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
 				body += "    this->f_" + l->name.substr(5) + " = " + convE(l->value, k, sk, l->sty) + ";\n";
 			}
@@ -1110,6 +1109,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				K k = kindOf(l->sty);
 				if (l->isWeak) continue;
 				if (k == K::O || k == K::LO) d += "    o->f_" + l->name.substr(5) + " = ys::dp(o->f_" + l->name.substr(5) + ", m);\n";
+				else if (k == K::D && !dictScalar(l->sty)) d += "    o->f_" + l->name.substr(5) + " = " + dictDeep("o->f_" + l->name.substr(5), l->sty) + ";\n"; // D218
 				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "    return o;\n}\n";
@@ -1128,6 +1128,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				K k = kindOf(l->sty);
 				if (l->isWeak) { d += "    ys::wdp(f_" + l->name.substr(5) + ", m, this, false);\n"; continue; }
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
+				else if (k == K::D && !dictScalar(l->sty)) d += "    f_" + l->name.substr(5) + " = " + dictDeep("f_" + l->name.substr(5), l->sty) + ";\n"; // D218
 				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "}\n";

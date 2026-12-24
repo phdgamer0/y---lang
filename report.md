@@ -3530,3 +3530,38 @@ Flat strings (`dict[str, str]`, some `list[str]`) have no cell to carry a mark. 
 | `scripts/strict_manifest_native.py --dry` | rows 4041, changed 1 (`book/ch04/generic_bound` refused -> native), problems 0 |
 | `tests/strictify/run.sh`, `tests/ffi_gen/run.sh` | 18 of 18, 13 passed |
 | `scripts/strict_sanitize.py` on the three new tests | clean 3 |
+
+## Dict fields in native classes (D218)
+
+The strict native backend refused a class field of any dict type that was not a table of plain values (`dict[str, list[str]]`, `dict[str, Macro]`, `dict[int, P]`, `dict[str, dict[str, int]]`, `dict[str, P | None]`) with "field of type ...". Such dicts were already native as variables and parameters, so the field was the only missing piece. Two real programs were blocked by it: `tools/strictify/strictify.ymm` (587:10) and `tools/y-ffi-gen/y-ffi-gen.ymm` (465:44).
+
+### What is native now
+- A field of every dict type the backend already takes as a variable (the kind `D`), and a `set[int]` / `set[str]` field, which is the next refusal of y-ffi-gen (`field of type set[str]` at 1158:10).
+- Reading, `in`, `length`, loops over keys, values and items (also over a field of a variable or `self`), inserting, replacing, deleting, and storing into the inner dict of a dict of dicts (`self.d[a][b] = x`), all in place on the field, as in the VM.
+- `$obj` copies the dict field: objects through the memo of the whole copy (an object held by two fields is copied once), lists and dicts as new cells (`ys::dp` / `ys::deep`).
+- `let self.f : list[str] = <expression>` in a constructor and in a field initialiser is no longer refused for lists of strings or lists. The VM copies the list on a `let` of a field and shares the element cells, which is what the native vector of cells does; a test crosses eight forms of the right-hand side (parameter, call, method result, `+`, a field of another object, `$`).
+- `d[k] = xs` for a dict of lists where `xs` is a local list variable: the variable is boxed (computeBoxed) and the dict holds its own cell, the same as in a dict literal. Before, only a fresh list was accepted.
+- `dict[str, P | None]` (P a class) is a dict of handles. It fell out of the kind rule once the value kind `O` (class or None) was accepted; `$` of it copies the objects.
+
+### What stays refused, and why
+- Assigning a whole dict or set to a field: the VM stores the very dict, so both places see later changes (probed: `h.v = w; w["b"] = 1` changes `h.v`). The native backend takes only a dict or set that nothing else holds: a literal, a comprehension, `$x`, `dict()` / `set()`, `x.copy()`, and a user function or method whose every `return` is a literal, a comprehension, `$x` or a local or parameter (the VM copies a returned local, and the function's own `ownedReturns` already says so). Anything else: "a dict field assigned a dict that something else holds (the VM shares it)".
+- `@h.v` (a field passed by reference), `h.get().clear()` and other in-place methods on a returned dict, `clear` / `values` of a dict of lists, `===` between two dict fields of objects: refused with the reasons the same shapes already had on variables.
+- A method that stores a list parameter into a dict field (`self.v[k] = x`, x a parameter): the VM shares the list with the argument; refused.
+- `dict[str, list[P]]` (a list of objects as a value) is not a native dict kind at all, so it stays "variable type" / "parameter type".
+- A dict held by a class with a destructor keeps the existing rule: a class with two fields that hold such objects in a container is refused.
+
+### Const objects (checker change)
+A non-const alias of a const object (`let h2 = h` with `let const h`) is const, and the VM raises when `h2.v[k] = x` writes into its field. The checker already reported `h2.n = 1` and `h2.v.append(7)` (S0026), but not an index store through a field, and the native program silently wrote into the field. This was already wrong for list fields before this change. The checker now reports the index store too (`strict_types.cpp`, `isConstTarget`): `S0026 const-write`, "the variable holds a const object", the same text as the neighbours. Test: `tests/strict/bad_const_held_index`. A VM program that relied on getting the ConstError at run time from such a store is now a compile error; the other three shapes already were.
+
+### Tests
+`scripts/dict_field_pairs.py <ymm> <folder>` writes one program for every pair of 9 field types and 37 operations (plain object and const object), says which the native backend took, and compares native with VM. `tests/strict/native/dict_field_lists`, `dict_field_objects`, `dict_field_dicts` (also set fields), `dict_field_destruct`, `list_field_init_forms`; `tests/strict/bad_const_held_index`; the reason of `refused/n5_set_field_tuple` now names the tuple (the set field itself is native).
+
+### Decided, owner to review
+1. Whole-assignment of a shared dict or set to a field stays refused (see above); making the field a shared cell like `FCell` for lists is possible but was not needed by the two programs.
+2. The const-object index store became a compile error, see above.
+3. A VM bug found on the way, not fixed: `let self.n : list[str] = [q for q in a]` in a constructor raises "Type mismatch for 'n': expected list()[string()], got list()[int()]" on the VM (also on `d3abd423`).
+
+### Next blockers of the two programs
+- strictify: `a method call whose result the VM shares, kept here` at 1205:24 (`return self.ty.best(lits)`): `best` is treated as returning a shared cell because a variable called `m` is boxed somewhere in the file (the analysis works by name). After that: `conditional that yields a list of lists or strings` at 1325:71.
+- y-ffi-gen: `in-place method on a const variable (the VM raises ConstError)` at 1209:27 (`body.append(...)`): `constNames` holds every name declared `let const` anywhere in the file, and `body` is a const in other functions. After that: `conditional in a list element` at 1433:48.
+These are by-name analyses and conditional expressions that yield shared lists, not containers in fields, and were not changed.

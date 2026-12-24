@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 't' is never changed
+  --> list_field_init_forms.Y:25:51
+   |
+25 |       define function __construct__(a: list[str], t: str, l: list[list[int]], s: Src) -> object: {
+   |                                                   ^ only read
+   = help: write `const t` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const t`
+25 ~       define function __construct__(a: list[str], const t: str, l: list[list[int]], s: Src) -> object: {
+
+warning: list_field_init_forms.Y (1 warning)
+["x", "y"] ["x", "y"] ["x", "y"] ["p", "q"] ["x", "y", "x", "y"] ["p##", "q"] ["x!!", "y", "z"]
+[[1, 5], [2]] [[1, 5], [2]] [[1], [2]] [[1], [2, 8]] [[1, 5], [2], [1, 5], [2]] [[1, 5], [2], [3]]
+["x", "y"] [[1], [2]]
+["x%%", "y??"] ["x", "y"] ["x", "y"] ["p", "q"] ["x", "y", "x", "y"] ["p##", "q"] ["x%%", "y??"] ["x!!", "y", "z"]
+[[1, 5, 7], [2]] [[1, 5, 7], [2]] [[1], [2]] [[1], [2, 8]] [[1, 5, 7], [2], [1, 5, 7], [2]] [[1], [2]] [[1, 5, 7], [2], [3]]
+Program finished successfully in X seconds with code 0
+rc=0

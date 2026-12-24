@@ -1,0 +1,11 @@
+in scope
+close one
+deleted one
+close two
+replaced two
+close two
+after scope
+end
+close last
+Program finished successfully in X seconds with code 0
+rc=0

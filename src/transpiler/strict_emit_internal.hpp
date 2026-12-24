@@ -384,6 +384,7 @@ public:
 	bool ownedReturns(FuncStmt *f);
 	static bool returnsConstParam(const FuncStmt *f); // D189
 	bool freshListExpr(Expr *e);
+	bool freshContExpr(Expr *e);
 	bool descDefines(const CInfo *c, const std::string &n); // a subclass of c (not c) defines n
 	FnInfo *dunderOn(TypeP t, const std::string &n);
 	struct EnumVal { bool isStr = false, isF = false; long long i = 0; double d = 0; std::string s; };
@@ -625,6 +626,8 @@ public:
 		K kk = kindOf(t->args[0]), vk = kindOf(t->args[1]);
 		return (kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S);
 	}
+	// D218: `$x` of a dict held in a field: the objects it holds are copied through the memo of the whole copy (sharing between fields is kept), the cells of lists and dicts by a deep copy
+	std::string dictDeep(const std::string &f, TypeP t) { return kindOf(t->args[1]) == K::O ? "ys::dp(" + f + ", m)" : "ys::deep(" + f + ")"; }
 	TypeP variadicList(const ParamSpec &p) {
 		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
 		K k = kindOf(p.sty);

@@ -1,0 +1,56 @@
+#mode=strict
+~ a dict[str, list[str]] field: the lists inside are the field's own; every copy of the object, of the field, and of a value taken out of it follows the VM
+define class Graph: {
+   #public:
+      define function __construct__(first: list[str]) -> object: {
+         let self.edges : dict[str, list[str]] = {}
+         let self.back : dict[str, list[int]] = {"none": []}
+         self.edges["root"] = first
+      }
+      define function link(a: str, b: str) -> None: {
+         if not (a is in self.edges): { self.edges[a] = [] }
+         self.edges[a].append(b)
+         self.back[b] = [1]
+      }
+      define function targets(a: str) -> list[str]: { return self.edges[a] }
+      define function count() -> int: {
+         let n : int = 0
+         for k, v in self.edges do: { n += length(v) }
+         return n
+      }
+   #protected:
+   #private:
+}
+define function names(const g: Graph) -> list[str]: {
+   let r : list[str] = []
+   for const k in g.edges.keys() do: { r.append(k) }
+   return r
+}
+define function main() -> None: {
+   let seed : list[str] = ["x"]
+   let g : Graph = Graph(seed)
+   seed.append("later")
+   g.link("a", "b")
+   g.link("a", "c")
+   g.link("b", "c")
+   println(g.edges, g.back, g.count())
+   println(names(g), "a" is in g.edges, "q" is in g.edges)
+   let t : list[str] = g.targets("a")
+   t.append("lost")
+   println(g.edges["a"], t)
+   g.edges["a"].append("d")
+   g.edges["root"][0] += "!"
+   println(g.edges, seed)
+   let h : Graph = $g
+   h.edges["a"].append("deep")
+   h.link("z", "y")
+   println(g.edges, h.edges)
+   delete g.edges["b"]
+   println(length(g.edges), length(h.edges))
+   for k, v in h.edges do: { println(k, v) }
+   let w : dict[str, list[str]] = g.edges
+   w["new"] = ["n"]
+   w["a"].append("copy-shares-lists")
+   println(g.edges, w)
+   try: { println(g.edges["missing"]) } catch KeyError as e do: { println("KeyError") }
+}

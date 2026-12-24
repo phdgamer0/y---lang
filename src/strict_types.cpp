@@ -1667,7 +1667,9 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 			lastConstWasGuard = vi->readGuard;
 			return true;
 		}
-		if (vi && vi->holdsConst && t->type == ExprType::GET) { // `best.n = 1` where best may hold a const object
+		bool viaField = t->type == ExprType::GET; // D218: also `best.items[0] = x` / `best.d[k] = x`: an element of a field of the object
+		for (Expr *x = t; !viaField && x && x != r;) { if (x->type == ExprType::GET) viaField = true; x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : r; }
+		if (vi && vi->holdsConst && viaField) { // `best.n = 1` where best may hold a const object
 			*what = static_cast<VarExpr *>(r)->name;
 			lastConstHeld = true;
 			return true;
