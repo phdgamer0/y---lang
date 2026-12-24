@@ -1,16 +1,7 @@
-error[E0010 UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
- --> num_union_field_assign.Y:3:93
-  |
-3 | ... define function __construct__(n: int | float) -> object: { let self.n: int | float = n; let self.m: int | float = 2.5 }
-  |                                                                                           ^
-  = help: remove the ';' and put each statement on its own line
-
-error[E0010 UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
- --> num_union_field_assign.Y:4:64
-  |
-4 |       define function set(k: int | float) -> None: { self.n = k; self.m = self.m * 2 }
-  |                                                                ^
-  = help: remove the ';' and put each statement on its own line
-
-error: could not compile num_union_field_assign.Y (2 errors)
-rc=1
+1 2.5
+7 5.0 12.0
+8 10.0 integer float
+9223372036854775807
+3.0
+Program finished successfully in X seconds with code 0
+rc=0
