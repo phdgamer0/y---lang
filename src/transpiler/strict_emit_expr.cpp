@@ -1950,7 +1950,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		bool neg = op == TokenType::STRICT_NEQ;
 		return Em{seq(cUo(L), tyUo(L), cUo(R), tyUo(R), [&](std::string x, std::string y) { return std::string(neg ? "(!" : "(") + "ys::ueq(" + x + ", " + y + "))"; }), K::B};
 	}
-	if (L.k == K::U || R.k == K::U) { // a union of scalars: the VM's own comparison (arithmetic can leave 64 bits, whose store wording per place was not probed: refused)
+	if ((L.k == K::U || R.k == K::U) && !((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && (R.k == K::D || R.k == K::SE) && L.k == K::U)) { // a union of scalars: the VM's own comparison (arithmetic can leave 64 bits, whose store wording per place was not probed: refused)
 		switch (op) {
 		case TokenType::EQ: case TokenType::NEQ: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ:
 		case TokenType::LT: case TokenType::LTE: case TokenType::GT: case TokenType::GTE: break;
