@@ -124,7 +124,7 @@ TypeP StrictTc::expr(Expr *e, TypeP expected) {
 		if (isConstTarget(e, &cw))
 			gConstShared.insert(e);
 	}
-	if ((e->type == ExprType::VAR || e->type == ExprType::INDEX || e->type == ExprType::GET || e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) && (t->k == TK::List || t->k == TK::Dict || t->k == TK::Set || t->k == TK::Class) && constSrcAny(e))
+	if ((e->type == ExprType::VAR || e->type == ExprType::INDEX || e->type == ExprType::GET || e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) && (t->k == TK::List || t->k == TK::Dict || t->k == TK::Set || t->k == TK::Class || (t->k == TK::Str && e->type == ExprType::INDEX && static_cast<IndexExpr *>(e)->index->type != ExprType::SLICE && static_cast<IndexExpr *>(e)->index->type != ExprType::RANGE)) && constSrcAny(e)) // D217: a string element of a const list / dict is a cell the VM marks too
 		gConstSrc.insert(e);
 	if (callCanMutate(e))
 		killPaths();

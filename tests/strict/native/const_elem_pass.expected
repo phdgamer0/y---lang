@@ -1,0 +1,11 @@
+3
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+Cannot change property 'n' of a const object
+Cannot call mutating method 'upper' on const object
+Cannot change property 'n' of a const object
+3 [[1], [2]] 1 2 ["a", "b"]
+[[4, 1]]
+Program finished successfully in X seconds with code 0
+rc=0

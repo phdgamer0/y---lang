@@ -1,0 +1,43 @@
+#mode=strict
+~ D217: a const container given to a parameter that can change, store or return an element is passed with const elements; a callee that only reads it still gets the list as it is
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define class Worker: {
+   #public:
+      define function run(ys: list[list[int]]) -> None: { ys[0].append(7) }
+   #protected:
+   #private:
+}
+define function total(ys: list[list[int]]) -> int: {
+   let t: int = 0
+   for r in ys do: { for const v in r do: { t += v } }
+   return t
+}
+define function grow(ys: list[list[int]], k: int = 1) -> None: { ys[0].append(k) }
+define function grow_all(ys: list[P]) -> None: { ys[0].bump() }
+define function shout(ys: list[str]) -> None: { ys[0].upper() }
+define function bump_one(p: P) -> None: { p.bump() }
+define function outer(const xs: list[list[int]], const ps: list[P], const ss: list[str]) -> None: {
+   println(total(xs))
+   try: { grow(xs) } catch Error as e do: { println(e.message) }
+   try: { grow(%ys = xs, %k = 5) } catch Error as e do: { println(e.message) }
+   try: { Worker().run(xs) } catch Error as e do: { println(e.message) }
+   try: { grow_all(ps) } catch Error as e do: { println(e.message) }
+   try: { shout(ss) } catch Error as e do: { println(e.message) }
+   try: { bump_one(ps[1]) } catch Error as e do: { println(e.message) }
+}
+define function main() -> None: {
+   let const rows: list[list[int]] = [[1], [2]]
+   let const ps: list[P] = [P(1), P(2)]
+   let const ss: list[str] = ["a", "b"]
+   outer(rows, ps, ss)
+   println(total(rows), rows, ps[0].n, ps[1].n, ss)
+   let w: list[list[int]] = [[4]]
+   grow(w)
+   println(w)
+}

@@ -1,0 +1,24 @@
+#mode=strict
+~ D217: `let r = xs` of a const list / dict copies it with const elements (r itself is writable); a copy of a copy keeps them; `$xs` is a deep copy and is writable all the way
+define function put(ys: dict[str, list[int]]) -> None: { ys["k"].append(1) }
+define function put2(ys: list[list[int]]) -> None: { ys[1].append(3) }
+define function pick(const xs: list[list[int]], const m: dict[str, list[int]]) -> None: {
+   let r: list[list[int]] = xs
+   let q: list[list[int]] = r
+   r.append([0])
+   println(length(r), length(xs))
+   try: { q[0].append(1) } catch Error as e do: { println(e.message) }
+   let d: dict[str, list[int]] = m
+   try: { put(d) } catch Error as e do: { println(e.message) }
+   let deep: list[list[int]] = $xs
+   deep[0].append(2)
+   println(deep, xs, m)
+}
+define function main() -> None: {
+   let const rows: list[list[int]] = [[1], [2]]
+   let const m: dict[str, list[int]] = {"k" : [5]}
+   pick(rows, m)
+   let own: list[list[int]] = rows
+   try: { put2(own) } catch Error as e do: { println(e.message) }
+   println(own, rows)
+}

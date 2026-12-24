@@ -430,6 +430,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		std::string cids;
 		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(dn(ci->name)) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\ninline const ys::ClassId *C_" + ci->name + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
+		for (Expr *w : markWant) if (!markDone.count(w)) unsup("a const list / dict / object that is copied where the marks of its elements cannot be set (D217)", w->line, w->col); // the VM marks the inner values of the copy
 		o << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
 		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty() || usesLibs) {

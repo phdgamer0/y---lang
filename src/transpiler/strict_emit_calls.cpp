@@ -520,6 +520,13 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				ar.e.c = hoistStatic(ar.e.c);
 				ar.keep = true;
 			}
+			if (constTags && markWant.count(x)) { // D217: the callee can change, store or return an element: it gets a copy whose elements carry the const mark
+				if (ar.e.k != ar.want || ar.e.big || ar.e.c.empty() || ar.e.c[0] == '\001' || i == vIdx || i == kIdx) unsup("a const list / dict / object given to a parameter of another form (marked elements are not carried through the conversion)", line, col);
+				ar.e.c = "ys::ctag(" + ar.e.c + ")";
+				ar.keep = false;
+				ar.cp = false;
+				markDone.insert(x);
+			}
 		}
 		int eff = 0;
 		bool anyBig = false;
@@ -2012,7 +2019,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	Em recv;
 	{ // D190: an in-place method: the chain of the receiver is checked for the const bit
 		WCtx wsv = wctx;
-		if (constTags && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') wctx = WCtx{true, m->method, m->line, m->col, false};
+		const bool strInPlace = m->res && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value); // D217: `s.upper()` changes s (the VM raises on a const one)
+		if (constTags && m->res && ((!m->res->sig.empty() && m->res->sig[0] == '!') || strInPlace)) wctx = WCtx{true, m->method, m->line, m->col, false};
 		recv = ex(m->object);
 		wctx = wsv;
 	}
