@@ -3473,4 +3473,5 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
 - A `let const` list or dict of lists, strings or objects may be given to a `const` parameter natively: 48 pairs of programs (const argument against plain argument) behave the same on the VM. A `const` cell passed by name to a parameter that is not const was not refused; it is now.
 - A printed dict with `T | None` values: C++ error, fixed (`dfmt` for std::optional).
 - `ymm explain S0073` named the wrong code for a weak field without None (the parser refuses it, E0008).
+- `weak` in a non-strict file: `ymm -t` ignored it without a word (the field kept its object alive and never read None, the VM reads None); now it is refused with the way out, `#mode=strict`.
 - CI: yyjson.c got the C++ force-include with cl.exe; three test programs with tasks ran in a Windows build that has no native tasks; `n10_memory` needs /proc.

@@ -227,6 +227,9 @@ for f in "$here"/one_worker/*.ymm; do
 	case "$n" in one_*) want=1 ;; *) want=0 ;; esac
 	[ "$got" = "$want" ] && pass=$((pass + 1)) || bad "one_worker/$n: the one-worker note is $([ "$want" = 1 ] && echo missing || echo there)"
 done
+# D216: only the strict native backend has weak fields: a native build of a non-strict file refuses them (it used to ignore the word)
+got="$(printf 'define class N: {\n   #public:\n      define function __construct__(): { let weak self.up: N | None = None }\n   #private:\n   #protected:\n}\ndefine function main(): { println(N().up) }\n' > "$work/weak_dyn.ymm" && "$ymm" --emit-cpp "$work/weak_dyn.ymm" -o /dev/null 2>&1 </dev/null | grep -c 'cannot transpile a `weak` field')"
+[ "$got" = 1 ] && pass=$((pass + 1)) || bad "weak_dyn: a weak field in a non-strict file is not refused by the native build"
 for f in "$here"/cycle_warn/*.ymm; do
 	n="$(basename "${f%.ymm}")"
 	got="$(cd "$here/cycle_warn" && "$ymm" --emit-cpp "$n.ymm" -o /dev/null 2>&1 </dev/null; echo "rc=$?")"

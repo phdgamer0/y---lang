@@ -149,6 +149,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 
 	switch (s->type) {
 	case StmtType::LET: {
+		if (static_cast<LetStmt *>(s)->isWeak) // this backend would keep the object alive: the field never read None
+			unsupportedAt("a `weak` field (only the strict native backend has them: write `#mode=strict` on the first line)", s->line, s->col);
 		auto let = static_cast<LetStmt *>(s);
 		if (let->name.rfind("self.", 0) == 0 || let->name.rfind("obj.", 0) == 0) {
 			transpileFieldLet(let);

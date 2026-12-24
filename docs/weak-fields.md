@@ -75,7 +75,7 @@ A native program has no collector (D208). Objects that hold each other are freed
 * not edges: a `weak` field, a field marked `acyclic`, static fields, scalars;
 * one warning per circle: it names the fields in order (`Node.parent -> Node.kids -> Node`), suggests `weak` for the field called `parent` / `owner` / `prev` / `back` / `up` / `outer` / `container` / `host`, else the field that closes the circle, and shows `let acyclic self.next: ...` for the case "this is a list or a tree";
 * a warning normally, **an error with `--release`** (the rule "warnings are errors with `--release`" already covers every W-code; no extra code);
-* only strict files and only in a native build. A VM run never shows it (the VM has a collector). A non-strict (dynamic) file has no class table, so nothing is checked: its native build (`ymm -t`, the old backend) frees circles when the program ends, like a strict one.
+* only strict files and only in a native build. A VM run never shows it (the VM has a collector). A native build of a non-strict file refuses `weak` with a message (the old backend has no weak references; before December 24, 2026 it ignored the word and the field kept its object). A non-strict (dynamic) file has no class table, so nothing is checked: its native build (`ymm -t`, the old backend) frees circles when the program ends, like a strict one.
 
 ## Removed: the native cycle collector (D119)
 
