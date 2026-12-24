@@ -2360,6 +2360,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (recv.k == K::S || recv.k == K::LI || recv.k == K::LF) { Em nr; if ((recv.k == K::S ? strMethodNative(m, recv, lvalue, disc, nr) : listMethodNative(m, recv, lvalue, disc, nr))) return nr; } // N8
 	std::string list;
+	if (recv.k == K::LI || recv.k == K::LB) for (auto *a : m->args) if (a->sty && (a->sty->k == TK::Float || (a->sty->k == TK::List && a->sty->args.size() == 1 && a->sty->args[0]->k == TK::Float))) unsup("a float put into a list of ints through the VM (the VM raises a TypeError, the native list does not check)", m->line, m->col);
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
 	if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};

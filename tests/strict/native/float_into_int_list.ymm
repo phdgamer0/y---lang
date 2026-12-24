@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let xs : list[int] = [1]
+   let f : float = 2.7
+   try: { xs.append(f) } catch TypeError as e do: { println(e.message) }
+   try: { xs.append(f * 2.0) } catch TypeError as e do: { println(e.message) }
+   xs.append(5)
+   println(xs)
+}

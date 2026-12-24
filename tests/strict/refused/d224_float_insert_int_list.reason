@@ -1,0 +1,1 @@
+strict-native: no: a float put into a list of ints through the VM (the VM raises a TypeError, the native list does not check)
