@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6c731ff7.js";
+            window.path_to_searchindex_js = "searchindex-d6f31329.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -520,7 +520,7 @@ HTTP/1.1 400 Bad Request
 </tbody>
 </table>
 </div>
-<p>With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. The handler with <code>Json</code> gains less from more workers, and eight are slower than four: a built-in module works under one lock that all workers share. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.</p>
+<p>With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. The handler with <code>Json</code> gained less from more workers, and eight were slower than four, because at the time of this measurement <code>Json</code> worked under one lock that all workers share. <code>Json</code> has needed no lock since the end of December 2026 (section 17.15.3), so this column should look better now; it has not been measured again. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.</p>
 <p><strong>What changed against version 0.2.</strong> The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:</p>
 <div class="table-wrapper">
 <table>

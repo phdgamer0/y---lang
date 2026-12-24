@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6c731ff7.js";
+            window.path_to_searchindex_js = "searchindex-d6f31329.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -179,17 +179,27 @@
 <pre><code class="language-bash">yenv help
 </code></pre>
 <pre><code class="language-text">Yenv - Ymm Package &amp; Language Manager
-Usage: yenv &lt;command&gt; [options]
+Usage: yenv &lt;command&gt; [options]      (yenv &lt;command&gt; --help for details)
 
 Commands:
-  install ymm      Globally installs the Ymm compiler toolchain.
-  install &lt;lib&gt;[@ref]  Installs a library (optionally a git tag/branch).
-  install          Inside a project: installs ymm.json dependencies.
-  init &lt;name&gt;      Initializes a new Ymm project.
-  build [mode]     Builds the project (modes: dev, release).
-  run [mode]       Runs the project (modes: default, dev, release).
-  update           Updates Yenv and the Ymm toolchain.
-  help             Shows this help message.
+  install toolchain [--branch b]   ymm + kit + all libraries + lsp + editors.
+  install ymm [--branch b]         The language (any branch, e.g. feature-transpiler, unified, main).
+  install lsp [--branch b]         The language server.
+  install editors [vscode|nvim|emacs]...   Editor support (alias syntax-highlighter).
+  install &lt;lib&gt;[@ref] | &lt;git URL&gt;  A library from the index (raylib, sdl3, audio, tui, httplib, crypto, json, qrgen, opennn, ...).
+  submit [folder]                  Checks a library's ylib.json and prints the index pull request steps.
+  install                          Inside a project: syncs ymm.json with the imports, installs dependencies.
+  uninstall &lt;component...&gt;         Removes libraries, ymm, lsp, editors, kit, toolchain (all of it) or yenv.
+  update [component...]            Updates everything installed (or the named ones), following stored branches.
+  outdated | check                 Shows installed vs remote commit per component; changes nothing.
+  list                             Installed components, branch and commit.
+  deps [part...]                   Installs the system packages the parts need (done by install too).
+  init &lt;name&gt;                      Initializes a new Ymm project.
+  delete &lt;folder&gt;                  Deletes a project (asks for its name first).
+  build [mode]                     Builds the project (modes: dev, release, native = an executable).
+  export                           Builds one executable that runs on machines without y--.
+  run [mode]                       Runs the project (modes: default, dev, release, native).
+  help [command]                   Shows help.
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -203,6 +213,11 @@ Commands:
 <tr><td><code>yenv init &lt;name&gt;</code></td><td>Creates a project directory with a starter program and a manifest.</td></tr>
 <tr><td><code>yenv build [dev|release]</code></td><td>Compiles the project to bytecode in <code>build/</code>.</td></tr>
 <tr><td><code>yenv run [dev|release]</code></td><td>Runs the project: from source, or from the compiled bytecode.</td></tr>
+<tr><td><code>yenv build native</code></td><td>Compiles the project to an executable, <code>build/&lt;project name&gt;</code>. It uses the language core and the libraries of this machine’s installation. Needs a C++ compiler.</td></tr>
+<tr><td><code>yenv run native</code></td><td>Runs that executable, building it first when it is missing or older than a source file.</td></tr>
+<tr><td><code>yenv export</code></td><td>The same executable with the core and the libraries inside, for machines without y– (section 15.5.4).</td></tr>
+<tr><td><code>yenv delete &lt;folder&gt;</code></td><td>Deletes a project folder. It shows what is in it and asks for its name first; <code>--yes</code> skips the question.</td></tr>
+<tr><td><code>yenv uninstall &lt;name...&gt;</code></td><td>Removes libraries, <code>ymm</code>, <code>lsp</code>, <code>editors</code>, <code>kit</code>, <code>yenv</code> itself, or <code>toolchain</code> (everything but Yenv). Inside a project a library is taken out of <code>ymm.json</code> too.</td></tr>
 <tr><td><code>yenv update</code></td><td>Checks for newer versions of Yenv and of the language, and rebuilds if there are any.</td></tr>
 </tbody>
 </table>
@@ -272,6 +287,45 @@ main.yb
 main.ymc
 </code></pre>
 <p><code>yenv build dev</code> runs <code>ymm -c -h</code> on the entry point (a readable <code>.yb</code>) and <code>yenv build release</code> runs <code>ymm -c</code> (a compact <code>.ymc</code>). The result goes into <code>build/</code>. <code>yenv run dev</code> and <code>yenv run release</code> run the compiled file, building it first if it does not exist yet. Extra arguments after the mode are passed to the compiler or to the program.</p>
+<p><strong>An executable.</strong> <code>yenv build native</code> compiles the project with <code>ymm -t</code> (section 15.4) and <code>yenv run native</code> runs the result:</p>
+<pre><code class="language-bash">yenv build native
+yenv run native
+</code></pre>
+<pre><code class="language-text">==&gt; Building demo in native mode...
+Writing build/demo.cpp and executable build/demo (files with these names are replaced)
+Successfully transpiled C++ code to build/demo.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: build/demo
+✓ Build completed. Output saved to build/demo
+
+==&gt; Running build/demo
+Hello, Ymm! Welcome to demo✓ Process completed.
+</code></pre>
+<p>This executable loads the language core and the imported libraries from <code>~/.yenv</code>, so it runs on the machine that built it. To give a program to somebody who does not have y–, export it:</p>
+<pre><code class="language-bash">yenv export
+ldd build/demo
+</code></pre>
+<pre><code class="language-text">==&gt; Building demo in native mode...
+Writing build/demo.cpp and executable build/demo (files with these names are replaced)
+-- Compiling and linking...
+-- Self-contained: runs on any Linux x86_64 machine.
+Successfully built native executable: build/demo
+✓ Build completed. Output saved to build/demo
+	not a dynamic executable
+</code></pre>
+<p>Now everything is inside one file of about 10 MB. <code>yenv build native --static</code> does the same, and without a project it is <code>ymm -t --static prog.ymm</code>. The first export takes several minutes, because the core (and OpenSSL, for a program that uses <code>Http</code>, <code>Socket</code> or <code>Crypto</code>) is compiled once for this purpose; later ones take seconds. What the result needs depends on what the program uses:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>The program uses</th><th>What the other machine needs</th></tr>
+</thead>
+<tbody>
+<tr><td>built-in modules, and the libraries <code>httplib</code>, <code>json</code>, <code>crypto</code>, <code>qrgen</code></td><td>nothing but Linux on the same kind of processor</td></tr>
+<tr><td><code>Events</code>, <code>extern</code> blocks, or a library that opens windows (<code>raylib</code>)</td><td>the system libraries that <code>ymm</code> names at the end of the build, and a glibc at least as new as the one of the build machine</td></tr>
+</tbody>
+</table>
+</div>
+<p>So build a game on the oldest Linux it has to run on. HTTPS uses the certificates of the machine the program runs on. <code>--static</code> does not exist on Windows yet, and on macOS it has not been tried.</p>
 <h3 id="1555-the-working-directory"><a class="header" href="#1555-the-working-directory">15.5.5 The working directory</a></h3>
 <p>Yenv’s second convenience is that it fixes the working directory. When one of the arguments you give it is a directory that contains <code>ymm.json</code>, as in <code>yenv run release /path/to/project</code>, Yenv changes into that directory first and then runs the program from there. A program that opens <code>data/input.txt</code> therefore finds it relative to the project root, no matter where you were when you typed the command. This is the only way Yenv finds a project: without such an argument it looks for <code>ymm.json</code> in the current directory and nowhere else, so from a subdirectory of the project it stops with <code>No ymm.json found in the current directory.</code> With a plain <code>ymm</code>, relative paths are relative to wherever you ran the command.</p>
 <pre><code class="language-bash">cd ..

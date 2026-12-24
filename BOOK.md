@@ -64130,7 +64130,7 @@ HTTP/1.1 400 Bad Request
 | 4 | 184,000 | 105,000 | 266,000 |
 | 8 | 200,000 | 87,000 | 360,000 |
 
-With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. The handler with `Json` gains less from more workers, and eight are slower than four: a built-in module works under one lock that all workers share. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.
+With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. The handler with `Json` gained less from more workers, and eight were slower than four, because at the time of this measurement `Json` worked under one lock that all workers share. `Json` has needed no lock since the end of December 2026 (section 17.15.3), so this column should look better now; it has not been measured again. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.
 
 **What changed against version 0.2.** The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:
 
@@ -69308,17 +69308,27 @@ yenv help
 
 ```text
 Yenv - Ymm Package & Language Manager
-Usage: yenv <command> [options]
+Usage: yenv <command> [options]      (yenv <command> --help for details)
 
 Commands:
-  install ymm      Globally installs the Ymm compiler toolchain.
-  install <lib>[@ref]  Installs a library (optionally a git tag/branch).
-  install          Inside a project: installs ymm.json dependencies.
-  init <name>      Initializes a new Ymm project.
-  build [mode]     Builds the project (modes: dev, release).
-  run [mode]       Runs the project (modes: default, dev, release).
-  update           Updates Yenv and the Ymm toolchain.
-  help             Shows this help message.
+  install toolchain [--branch b]   ymm + kit + all libraries + lsp + editors.
+  install ymm [--branch b]         The language (any branch, e.g. feature-transpiler, unified, main).
+  install lsp [--branch b]         The language server.
+  install editors [vscode|nvim|emacs]...   Editor support (alias syntax-highlighter).
+  install <lib>[@ref] | <git URL>  A library from the index (raylib, sdl3, audio, tui, httplib, crypto, json, qrgen, opennn, ...).
+  submit [folder]                  Checks a library's ylib.json and prints the index pull request steps.
+  install                          Inside a project: syncs ymm.json with the imports, installs dependencies.
+  uninstall <component...>         Removes libraries, ymm, lsp, editors, kit, toolchain (all of it) or yenv.
+  update [component...]            Updates everything installed (or the named ones), following stored branches.
+  outdated | check                 Shows installed vs remote commit per component; changes nothing.
+  list                             Installed components, branch and commit.
+  deps [part...]                   Installs the system packages the parts need (done by install too).
+  init <name>                      Initializes a new Ymm project.
+  delete <folder>                  Deletes a project (asks for its name first).
+  build [mode]                     Builds the project (modes: dev, release, native = an executable).
+  export                           Builds one executable that runs on machines without y--.
+  run [mode]                       Runs the project (modes: default, dev, release, native).
+  help [command]                   Shows help.
 ```
 
 | Command | What it does |
@@ -69329,6 +69339,11 @@ Commands:
 | `yenv init <name>` | Creates a project directory with a starter program and a manifest. |
 | `yenv build [dev\|release]` | Compiles the project to bytecode in `build/`. |
 | `yenv run [dev\|release]` | Runs the project: from source, or from the compiled bytecode. |
+| `yenv build native` | Compiles the project to an executable, `build/<project name>`. It uses the language core and the libraries of this machine's installation. Needs a C++ compiler. |
+| `yenv run native` | Runs that executable, building it first when it is missing or older than a source file. |
+| `yenv export` | The same executable with the core and the libraries inside, for machines without y-- (section 15.5.4). |
+| `yenv delete <folder>` | Deletes a project folder. It shows what is in it and asks for its name first; `--yes` skips the question. |
+| `yenv uninstall <name...>` | Removes libraries, `ymm`, `lsp`, `editors`, `kit`, `yenv` itself, or `toolchain` (everything but Yenv). Inside a project a library is taken out of `ymm.json` too. |
 | `yenv update` | Checks for newer versions of Yenv and of the language, and rebuilds if there are any. |
 
 `install` and `update` talk to GitHub and build C++ code; they are described below but not run in this book. The other commands work on local files and are shown with real output.
@@ -69424,6 +69439,51 @@ main.ymc
 ```
 
 `yenv build dev` runs `ymm -c -h` on the entry point (a readable `.yb`) and `yenv build release` runs `ymm -c` (a compact `.ymc`). The result goes into `build/`. `yenv run dev` and `yenv run release` run the compiled file, building it first if it does not exist yet. Extra arguments after the mode are passed to the compiler or to the program.
+
+**An executable.** `yenv build native` compiles the project with `ymm -t` (section 15.4) and `yenv run native` runs the result:
+
+```bash
+yenv build native
+yenv run native
+```
+
+```text
+==> Building demo in native mode...
+Writing build/demo.cpp and executable build/demo (files with these names are replaced)
+Successfully transpiled C++ code to build/demo.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: build/demo
+✓ Build completed. Output saved to build/demo
+
+==> Running build/demo
+Hello, Ymm! Welcome to demo✓ Process completed.
+```
+
+This executable loads the language core and the imported libraries from `~/.yenv`, so it runs on the machine that built it. To give a program to somebody who does not have y--, export it:
+
+```bash
+yenv export
+ldd build/demo
+```
+
+```text
+==> Building demo in native mode...
+Writing build/demo.cpp and executable build/demo (files with these names are replaced)
+-- Compiling and linking...
+-- Self-contained: runs on any Linux x86_64 machine.
+Successfully built native executable: build/demo
+✓ Build completed. Output saved to build/demo
+	not a dynamic executable
+```
+
+Now everything is inside one file of about 10 MB. `yenv build native --static` does the same, and without a project it is `ymm -t --static prog.ymm`. The first export takes several minutes, because the core (and OpenSSL, for a program that uses `Http`, `Socket` or `Crypto`) is compiled once for this purpose; later ones take seconds. What the result needs depends on what the program uses:
+
+| The program uses | What the other machine needs |
+| --- | --- |
+| built-in modules, and the libraries `httplib`, `json`, `crypto`, `qrgen` | nothing but Linux on the same kind of processor |
+| `Events`, `extern` blocks, or a library that opens windows (`raylib`) | the system libraries that `ymm` names at the end of the build, and a glibc at least as new as the one of the build machine |
+
+So build a game on the oldest Linux it has to run on. HTTPS uses the certificates of the machine the program runs on. `--static` does not exist on Windows yet, and on macOS it has not been tried.
 
 ### 15.5.5 The working directory
 
@@ -79354,7 +79414,7 @@ got 7
 ```
 
 - **A scope that ends with an error** cancels its tasks but drops their errors; `return` or `break` past tasks that are still running waits for them and does not cancel them.
-- **Not yet:** more than one worker in the VM, and a `Thread.start` thread that is an operating system thread in the VM (there it is a task; `Thread.start`, `Task.each/map/fold` and per-object locks exist natively since 1.1, 1.3 and 1.4); a parallel `Task.each`/`map`/`fold` for a function that captures a list, a dictionary, an object, a cell or anything with `@` (only scalar captures are cut into chunks, section 17.15.6); `spawn detached<<f()>> at low` (a detached task has the level of its parent); priorities that order tasks across workers (a level orders the ready tasks of one worker); tasks that migrate between workers once started; and native tasks on Windows, which exist but are experimental (section 17.15.7). The arm64 and macOS backends have not been run on those machines.
+- **Not yet:** more than one worker in the VM, and a `Thread.start` thread that is an operating system thread in the VM (there it is a task; `Thread.start`, `Task.each/map/fold` and per-object locks exist natively since 1.1, 1.3 and 1.4); a parallel `Task.each`/`map`/`fold` for a lambda that captures a list, a dictionary, an object, a cell or anything with `@` (named functions and lambdas with scalar captures are cut into chunks, section 17.15.6); `spawn detached<<f()>> at low` (a detached task has the level of its parent); priorities that order tasks across workers (a level orders the ready tasks of one worker); tasks that migrate between workers once started; and native tasks on Windows, which exist but are experimental (section 17.15.7). The arm64 and macOS backends have not been run on those machines.
 
 ### 17.12.1 File I/O parks the task
 
@@ -79797,7 +79857,7 @@ workers 4: 1.02 s
 
 Almost every native strict program keeps all its workers. The compiler marks a program **mt-unsafe**, and it then runs on one worker whatever `--workers` says (with the same output, and no warning), in three cases. The first is a call of `exit()`: `exit` has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. The second is a `bytes`, a vector, a `Path` or a library object that **crosses from one task to another** (section 17.4.6): these values belong to the interpreter, which keeps them in a list of the worker that made them. Using them inside one task is no problem, and strings, numbers, objects of your own classes, lists, dictionaries and sets cross freely on all workers. Everything else that used to be on the list (dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, `bigint` variables, classes with a `__destruct__` or with reference cycles, `input()`, library objects) is allowed since December 2026. A program that calls C (`extern`, section 14.13) is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8). The third case, a program whose tasks use a plain value that all of them can reach, is described at the end of this section ("What tasks may share on several workers"), and it prints a note.
 
-**The standard library, big integers and library objects keep all the workers.** A native program reaches the standard library (`Json`, `Math`, `Hash`, `Os`, ...), a library of the library directory (a `Socket`, a `FileStream`) and every value that only the VM knows how to hold through a **bridge** into the interpreter of the VM. The methods of the built-in types are not on that road any more: since December 2026 the common methods of `str`, `list[int]`, `list[float]`, `list[str]`, `dict` and `set` are plain native code, with no lock (section 17.15.5, "String work scales"); only the less common ones still take the bridge (section 6.17). The bridge is guarded by **one lock**. A task that calls into the VM takes the lock for the length of the call, so two library calls never run at the same instant, and a CPU-bound task never waits for one. The lock is given back in two places: while a call **waits** (a socket call that parks the task, a file operation, section 17.12.1), so a task that is blocked in `Socket.accept()` holds nothing and the other tasks run on every worker; and while the call **runs a callback** into y-- code (a lambda that a library function or a `sort` comparator calls), so the callback may use the bridge itself. Big integers (`bigint`) are private values of the worker that made them and take no lock at all. The consequence is simple: **the work that a program does in its own code runs in parallel, and the work that it does inside library calls does not.** A program that spends most of its time inside library calls gains nothing from more workers, and it is not made slower by them either.
+**The standard library, big integers and library objects keep all the workers.** A native program reaches the standard library (`Json`, `Math`, `Hash`, `Os`, ...), a library of the library directory (a `Socket`, a `FileStream`) and every value that only the VM knows how to hold through a **bridge** into the interpreter of the VM. The methods of the built-in types are not on that road any more: since December 2026 the common methods of `str`, `list[int]`, `list[float]`, `list[str]`, `dict` and `set` are plain native code, with no lock (section 17.15.5, "String work scales"); only the less common ones still take the bridge (section 6.17). The same is true of the calls of `Regex` that search, match and replace. The bridge is guarded by **one lock**. Four modules cross it without the lock, because they only read their arguments and build new values: `Json`, `Encoding`, `Csv` and `Hash` (except the hashes of a file, which wait for the disk). A task that calls into the VM takes the lock for the length of the call, so two library calls never run at the same instant, and a CPU-bound task never waits for one. The lock is given back in two places: while a call **waits** (a socket call that parks the task, a file operation, section 17.12.1), so a task that is blocked in `Socket.accept()` holds nothing and the other tasks run on every worker; and while the call **runs a callback** into y-- code (a lambda that a library function or a `sort` comparator calls), so the callback may use the bridge itself. Big integers (`bigint`) are private values of the worker that made them and take no lock at all. The consequence is simple: **the work that a program does in its own code runs in parallel, and the work that it does inside library calls does not.** A program that spends most of its time inside library calls gains nothing from more workers, and it is not made slower by them either.
 
 Here eight tasks run a CPU-bound loop and call `Json.stringify` once at the end (file `native_bridge_workers.ymm`). Before December 2026 this program was mt-unsafe and took the time of one worker whatever the number of workers was:
 
@@ -79854,20 +79914,37 @@ ys: this program calls C libraries: its tasks run on one worker (its Thread.star
 4321016
 ```
 
-(0.98 s with one worker, 0.96 s with four.) If most of the time goes into the library, the workers cannot help. Eight tasks that each call `Json.stringify` on a list of 2000 numbers 400 times (file `native_bridge_bound.ymm`):
+(0.98 s with one worker, 0.96 s with four.) If most of the time goes into a library that takes the lock, the workers cannot help. Eight tasks that each call `Time.Format` 60,000 times (file `native_bridge_time.ymm`):
 
-```text
-$ ymm -t -o bb native_bridge_bound.ymm
-$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./bb; done
-31455600
-workers 1: 0.35 s
-31455600
-workers 2: 0.31 s
-31455600
-workers 4: 0.33 s
+```ymm
+#mode=strict
+import Time
+
+define function work(const id: int) -> int: {
+   let total: int = 0
+   for const i in 0..60000 do: { total += length(Time.Format(1766620800.0 + float(i), "%Y-%m-%d %H:%M")) }
+   return total + id
+}
+
+define function main() -> None: {
+   println(Task.map([1, 2, 3, 4, 5, 6, 7, 8], work))
+}
 ```
 
-(Approximate; two runs each: 0.35 / 0.38, 0.31 / 0.34, 0.33 / 0.34 s.) The time is the same for every number of workers: the calls take the lock one after the other. A library call that waits is different: while a task is parked in one (`Socket.accept()`, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (the kinds of section 17.4.6 do not include one), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. Library authors must rebuild their libraries for ABI version 3 (`docs/library-abi.md`). A native program has no cycle collector at all, with one worker or with many: objects in a cycle live until the program ends (Chapter 10, section 10.3.4). The file write that parks, built natively (section 17.12.1), now prints no note either:
+```text
+$ ymm -t -o bt native_bridge_time.ymm
+$ for w in 1 2 4; do /usr/bin/time -f "workers $w: %e s" env YMM_WORKERS=$w ./bt; done
+[960001, 960002, 960003, 960004, 960005, 960006, 960007, 960008]
+workers 1: 0.71 s
+[960001, 960002, 960003, 960004, 960005, 960006, 960007, 960008]
+workers 2: 0.93 s
+[960001, 960002, 960003, 960004, 960005, 960006, 960007, 960008]
+workers 4: 0.77 s
+```
+
+(Approximate, on a machine that was doing other work; a second run gave 0.70, 0.97 and 0.78 s.) More workers do not make it faster, and handing the lock from one worker to another costs a little: the calls take the lock one after the other.
+
+A module without the lock scales. Eight tasks that each call `Json.stringify` on a list of 2000 numbers 400 times (file `native_bridge_bound.ymm`, named when `Json` still took the lock) needed 0.24 s with one worker, 0.16 s with two and 0.14 s with four. A library call that waits is different: while a task is parked in one (`Socket.accept()`, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (the kinds of section 17.4.6 do not include one), so each task opens its own socket or file, while reading a property of a library object (`response.status`) and assigning one (`res.status = 201`) are native. Library authors must rebuild their libraries for ABI version 3 (`docs/library-abi.md`). A native program has no cycle collector at all, with one worker or with many: objects in a cycle live until the program ends (Chapter 10, section 10.3.4). The file write that parks, built natively (section 17.12.1), now prints no note either:
 
 ```text
 $ ymm -t -o nfio native_file_io.ymm
@@ -80208,7 +80285,7 @@ What to read from the table:
 
 ### 17.15.6 Parallel `Task.each`, `Task.map` and `Task.fold`
 
-With several workers, a native build cuts the list given to `Task.each`, `Task.map` or `Task.fold` into one chunk per worker. Each chunk is a task that the call joins before it returns, and the results are put together in the order of the list. The call is parallel only when **every function given to it is a lambda whose captures are scalars that it reads**: an empty capture list (`<<>>`), or captures of `int`, `float`, `bool`, `str` and fixed-width numbers (since Concurrency 1.4; before that, only the empty list). Each chunk holds its own copy of the closure, so copying the captured scalars cannot be seen. A `@const` capture of a scalar is read from the caller's variable (the caller waits inside the call). A capture of a list, a dictionary, an object or a cell, or an `@x` capture that the lambda could write, keeps the plain loop, with the same output, because those values would be shared by several workers that use non-atomic counts. The checker decides at build time. The VM and `--deterministic` always run the plain loop. If one element fails, the first failing chunk in the order of the list raises the error, and the other chunks are cancelled and waited for.
+With several workers, a native build cuts the list given to `Task.each`, `Task.map` or `Task.fold` into one chunk per worker. Each chunk is a task that the call joins before it returns, and the results are put together in the order of the list. The call is parallel when **every function given to it is a function of your program given by its name, or a lambda whose captures are scalars that it reads**. A named function is split since the end of December 2026; when it, or a function it calls, writes a global variable, the program stays on one worker. For a lambda that means an empty capture list (`<<>>`), or captures of `int`, `float`, `bool`, `str` and fixed-width numbers (since Concurrency 1.4; before that, only the empty list). Each chunk holds its own copy of the closure, so copying the captured scalars cannot be seen. A `@const` capture of a scalar is read from the caller's variable (the caller waits inside the call). A capture of a list, a dictionary, an object or a cell, or an `@x` capture that the lambda could write, keeps the plain loop, with the same output, because those values would be shared by several workers that use non-atomic counts. The checker decides at build time. The VM and `--deterministic` always run the plain loop. If one element fails, the first failing chunk in the order of the list raises the error, and the other chunks are cancelled and waited for.
 
 ```ymm
 #mode=strict
