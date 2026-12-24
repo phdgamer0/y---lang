@@ -693,6 +693,22 @@ static void t_mt_two_long() { // 1.5: two CPU-bound tasks that never block: the 
 	CHECK(seen == 3u);
 }
 
+static void t_mt_spread() { // a server's connection tasks (want_pool before spawn): they start on all workers, evenly, though one task spawns them all and they hardly ever run
+	ys::set_workers(4);
+	std::atomic<int> on[4] = {};
+	ys::run([&] {
+		ys::want_pool();
+		ys::spawn([] {}).join(); // the accept loop of a server: the pool is on after it
+		std::vector<ys::Handle> hs;
+		for (int i = 0; i < 40; i++) {
+			ys::want_pool();
+			hs.push_back(ys::spawn([&] { on[ys::current_worker()]++; ys::sleep_ns(50000000); }));
+		}
+		for (auto &h : hs) h.join();
+	});
+	for (int i = 0; i < 4; i++) CHECK(on[i] >= 8 && on[i] <= 12);
+}
+
 int main(int argc, char **argv) {
 	struct T { const char *name; void (*fn)(); };
 	static const T tests[] = {
@@ -703,7 +719,7 @@ int main(int argc, char **argv) {
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
 		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_thread", t_mt_thread}, {"mt_timers", t_mt_timers},
-		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many}, {"mt_lazy_tiny", t_mt_lazy_tiny}, {"mt_lazy_flip", t_mt_lazy_flip}, {"mt_two_long", t_mt_two_long},
+		{"mt_deadlock", t_mt_deadlock}, {"mt_cancel", t_mt_cancel}, {"mt_det", t_mt_det}, {"mt_many", t_mt_many}, {"mt_lazy_tiny", t_mt_lazy_tiny}, {"mt_lazy_flip", t_mt_lazy_flip}, {"mt_spread", t_mt_spread}, {"mt_two_long", t_mt_two_long},
 	};
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s NAME | list\n", argv[0]);

@@ -226,6 +226,7 @@ struct Sched {
 	std::atomic<uint32_t> hint{0}; // bumped when another worker queues a task here: a worker that spins before it sleeps looks at it
 	int64_t young_wait = 0; // set by steal(): ns until the youngest-but-closest unstarted task of another worker may be stolen (0: none seen)
 	bool sleeping = false, busy = false; // idle in poll_io (a nudge is needed) / running a task
+	bool spread = false;                 // want_pool: the next spawn of this worker may go to another one
 	bool solo = false;                   // the worker of a Thread.start OS thread: it runs its own tasks only, never steals, nobody steals from it
 	std::thread thr;                     // that thread (joined when the Sched is reused and at the end of run())
 	uint64_t rng = 0;
@@ -1426,6 +1427,17 @@ static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool
 Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
 	// the child starts on its parent's worker (spawn + join stays local); an idle worker steals what waits unstarted for a while (steal()); a task of a Thread.start thread is stolen like any other (unless set_pin_children: a program that calls C)
+	if (W->spread) {
+		W->spread = false;
+		if (g_mt && !G.det && !W->solo) { // want_pool: the task goes to the worker with the fewest live tasks at once and stays there (left here, all of a server's connections would start on the worker that accepts)
+			Lk lk;
+			Sched *h = W;
+			for (int i = 0; i < G.nworkers; i++) if (G.workers[(size_t)i]->live < h->live) h = G.workers[(size_t)i];
+			Handle r(spawn_to(h, std::move(fn), prio, true));
+			if (h != W) nudge(h);
+			return r;
+		}
+	}
 	return Handle(spawn_to(W, std::move(fn), prio, W->solo && G.pin_children));
 }
 static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned) {
@@ -1559,7 +1571,7 @@ void arm_watchdog() { // the scheduler lock is held
 void set_thread_init_hook(void (*h)()) { g_thread_init = h; }
 void set_threads(bool on) { G.threads_cfg = on; }
 void set_pin_children(bool on) { G.pin_children = on; }
-void want_pool() { if (G.lazy) G.flip_now = true; }
+void want_pool() { if (G.lazy) G.flip_now = true; W->spread = true; }
 
 // ---- Thread.start: an OS thread of its own ---------------------------------------------------------------------------------
 // One Sched per thread, not in the pool: its thread runs the thread's task and the tasks that one spawns (all pinned to it) and exits when they are done. A long C call or an OS sleep in the

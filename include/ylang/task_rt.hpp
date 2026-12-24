@@ -177,7 +177,7 @@ Handle spawn(std::function<void()> fn, int prio = -1); // prio: 0 low, 1 normal,
 // `Thread.start`: the task gets an OS thread of its own (see set_threads); a task it spawns stays on that thread. Without set_threads(true), under --deterministic and outside run() it is spawn().
 Handle spawn_thread(std::function<void()> fn, int prio = -1);
 void set_pin_children(bool on);                 // before run(): tasks that a Thread.start thread spawns never leave it (default: pool workers may steal them)
-void want_pool(); // the tasks to come are worth other workers (a server's connections: they never end, so nothing measures them): the pool starts before the next task is picked
+void want_pool(); // call before spawn: that task is worth another worker (a server's connection: it never ends, so nothing measures it): the pool starts before the next task is picked, and the task goes to the worker with the fewest tasks
 void set_threads(bool on);                      // before run(): the program may call spawn_thread (the scheduler lock is then on even with one worker)
 // Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and
 // drained. Rethrows the root's exception; throws DeadlockError on quiescence.
