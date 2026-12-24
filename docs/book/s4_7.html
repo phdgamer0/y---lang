@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -332,7 +332,7 @@ destroying second
 <li>On <code>delete</code>, the destructor runs at once, even if other names refer to the same object. Those other names then read <code>NoType</code>: <code>other</code> holds nothing after <code>delete b</code>. Delete is the way to say “this object is finished”, whoever else still has a name for it.</li>
 <li><code>delete items[0]</code> removes the element and destroys the object it held (<code>first</code>).</li>
 </ul>
-<p>The object <code>second</code> is still alive when <code>main</code> ends, so it is destroyed then. At the end of the program every object that is still alive is destroyed, the newest first. The garbage collector also destroys objects that are only reachable from each other (a cycle) when it frees them. If a destructor itself raises an error, the error becomes a <code>Warning</code> (Chapter 11), so one failing cleanup does not stop the program. You can catch that warning with <code>catch Warning</code>:</p>
+<p>The object <code>second</code> is still alive when <code>main</code> ends, so it is destroyed then. At the end of the program every object that is still alive is destroyed, the newest first. The VM’s garbage collector also destroys objects that are only reachable from each other (a cycle) when it frees them; a native program (<code>ymm -t</code>) has no collector and destroys such objects at its end. If a destructor itself raises an error, the error becomes a <code>Warning</code> (Chapter 11), so one failing cleanup does not stop the program. You can catch that warning with <code>catch Warning</code>:</p>
 <pre><code class="language-ymm">define class Fragile: {
    #public:
       define function __destruct__(): { throw ValueError("cleanup failed") }
@@ -431,7 +431,7 @@ ConstError: Cannot delete a const value
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

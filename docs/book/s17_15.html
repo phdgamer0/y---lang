@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -358,7 +358,7 @@ workers 4: 1.02 s
 </code></pre>
 <p>(Approximate; two runs each, same machine and load as above: 3.95 / 3.97, 2.03 / 2.00 and 1.02 / 1.10 s, against 3.98 / 3.99, 2.02 / 2.00 and 1.11 / 1.02 s for the default build.) The huge budget now matches the default build on two and on four workers. The slowdown on two workers that earlier builds showed (2.11 s against 1.59 s) is gone; the project’s notes trace it to the same cause as the serial <code>Task.map</code> of section 17.15.6 (a loop that never offered the scheduler a turn at which the pool could start), which a later fix removed; this book did not trace it itself. In the Concurrency 1.4.1 build the huge budget took 1.14 s against 0.94 s on four workers. The advice stays anyway: there is no reason to build long CPU-bound tasks with a huge budget, and the default is never slower. The advice “build them with a huge budget” belonged to the placement rules before Fixes 15 and it is wrong now. (The budget can still make sense for a program of long loops that must not be interleaved on one worker; leave it at the default otherwise.) One caveat of the 2 s wait: a fresh task that is queued behind CPU-bound tasks on a worker, when no worker is idle, may wait up to 2 s before the busy worker starts it. The project’s own benchmark, 24 shorter CPU-bound tasks on 12 hardware threads, ran 4.15 times faster than with one worker (that figure comes from the documentation, section 17.15.5): a program is as parallel as the way its work is cut into tasks, and many tasks that each run briefly spread well.</p>
 <h3 id="17153-programs-that-stay-on-one-worker"><a class="header" href="#17153-programs-that-stay-on-one-worker">17.15.3 Programs that stay on one worker</a></h3>
-<p>Almost every native strict program keeps all its workers. The compiler marks a program <strong>mt-unsafe</strong>, and it then runs on one worker whatever <code>--workers</code> says (with the same output, and no warning), in two cases. The first is a call of <code>exit()</code>: <code>exit</code> has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. The second is a <code>bytes</code>, a vector, a <code>Path</code> or a library object that <strong>crosses from one task to another</strong> (section 17.4.6): these values belong to the interpreter, which keeps them in a list of the worker that made them. Using them inside one task is no problem, and strings, numbers, objects of your own classes, lists, dictionaries and sets cross freely on all workers. Everything else that used to be on the list (dictionaries and sets, unions and vectors, <code>bytes</code>, <code>FileStream</code>, JSON, <code>bigint</code> variables, classes with a <code>__destruct__</code> or with reference cycles, <code>input()</code>, library objects) is allowed since December 2026. A program that calls C (<code>extern</code>, section 14.13) is a case of its own: its <strong>pool</strong> stays at one worker, because a C library is not known to be thread safe, while its <code>Thread.start</code> threads are real operating system threads (section 17.15.8).</p>
+<p>Almost every native strict program keeps all its workers. The compiler marks a program <strong>mt-unsafe</strong>, and it then runs on one worker whatever <code>--workers</code> says (with the same output, and no warning), in three cases. The first is a call of <code>exit()</code>: <code>exit</code> has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. The second is a <code>bytes</code>, a vector, a <code>Path</code> or a library object that <strong>crosses from one task to another</strong> (section 17.4.6): these values belong to the interpreter, which keeps them in a list of the worker that made them. Using them inside one task is no problem, and strings, numbers, objects of your own classes, lists, dictionaries and sets cross freely on all workers. Everything else that used to be on the list (dictionaries and sets, unions and vectors, <code>bytes</code>, <code>FileStream</code>, JSON, <code>bigint</code> variables, classes with a <code>__destruct__</code> or with reference cycles, <code>input()</code>, library objects) is allowed since December 2026. A program that calls C (<code>extern</code>, section 14.13) is a case of its own: its <strong>pool</strong> stays at one worker, because a C library is not known to be thread safe, while its <code>Thread.start</code> threads are real operating system threads (section 17.15.8). The third case, a program whose tasks use a plain value that all of them can reach, is described at the end of this section (“What tasks may share on several workers”), and it prints a note.</p>
 <p><strong>The standard library, big integers and library objects keep all the workers.</strong> A native program reaches the standard library (<code>Json</code>, <code>Math</code>, <code>Hash</code>, <code>Os</code>, …), a library of the library directory (a <code>Socket</code>, a <code>FileStream</code>) and every value that only the VM knows how to hold through a <strong>bridge</strong> into the interpreter of the VM. The methods of the built-in types are not on that road any more: since December 2026 the common methods of <code>str</code>, <code>list[int]</code>, <code>list[float]</code>, <code>list[str]</code>, <code>dict</code> and <code>set</code> are plain native code, with no lock (section 17.15.5, “String work scales”); only the less common ones still take the bridge (section 6.17). The bridge is guarded by <strong>one lock</strong>. A task that calls into the VM takes the lock for the length of the call, so two library calls never run at the same instant, and a CPU-bound task never waits for one. The lock is given back in two places: while a call <strong>waits</strong> (a socket call that parks the task, a file operation, section 17.12.1), so a task that is blocked in <code>Socket.accept()</code> holds nothing and the other tasks run on every worker; and while the call <strong>runs a callback</strong> into y– code (a lambda that a library function or a <code>sort</code> comparator calls), so the callback may use the bridge itself. Big integers (<code>bigint</code>) are private values of the worker that made them and take no lock at all. The consequence is simple: <strong>the work that a program does in its own code runs in parallel, and the work that it does inside library calls does not.</strong> A program that spends most of its time inside library calls gains nothing from more workers, and it is not made slower by them either.</p>
 <p>Here eight tasks run a CPU-bound loop and call <code>Json.stringify</code> once at the end (file <code>native_bridge_workers.ymm</code>). Before December 2026 this program was mt-unsafe and took the time of one worker whatever the number of workers was:</p>
 <pre><code class="language-ymm">#mode=strict
@@ -414,7 +414,7 @@ workers 2: 0.31 s
 31455600
 workers 4: 0.33 s
 </code></pre>
-<p>(Approximate; two runs each: 0.35 / 0.38, 0.31 / 0.34, 0.33 / 0.34 s.) The time is the same for every number of workers: the calls take the lock one after the other. A library call that waits is different: while a task is parked in one (<code>Socket.accept()</code>, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (the kinds of section 17.4.6 do not include one), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. Library authors must rebuild their libraries for ABI version 3 (<code>docs/library-abi.md</code>). The VM’s cycle collector is off while a native program runs on several workers, so cyclic VM garbage of such a program is not collected until it ends. The file write that parks, built natively (section 17.12.1), now prints no note either:</p>
+<p>(Approximate; two runs each: 0.35 / 0.38, 0.31 / 0.34, 0.33 / 0.34 s.) The time is the same for every number of workers: the calls take the lock one after the other. A library call that waits is different: while a task is parked in one (<code>Socket.accept()</code>, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (the kinds of section 17.4.6 do not include one), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. Library authors must rebuild their libraries for ABI version 3 (<code>docs/library-abi.md</code>). A native program has no cycle collector at all, with one worker or with many: objects in a cycle live until the program ends (Chapter 10, section 10.3.4). The file write that parks, built natively (section 17.12.1), now prints no note either:</p>
 <pre><code class="language-text">$ ymm -t -o nfio native_file_io.ymm
 $ YMM_WORKERS=4 YS_WORKERS_NOTE=1 ./nfio
 written 16000000 bytes
@@ -492,6 +492,61 @@ define function main() -&gt; None: {
 $ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./oc
 3 3
 </code></pre>
+<h4 id="what-tasks-may-share-on-several-workers"><a class="header" href="#what-tasks-may-share-on-several-workers">What tasks may share on several workers</a></h4>
+<p>A task normally gets a <strong>copy</strong> of what it needs, as section 17.4 explained. A few things are not copied, because every task can reach them without being given them: a <strong>global variable</strong>, a <strong>static field</strong> of a class, the memory of a <code>define cached function</code>, and a value that a function or lambda has <strong>captured</strong>. If two tasks that run at the same moment on two workers touch the same plain number, string, list or object, nobody guards it. Plain values carry a reference count that is not atomic, and <code>total += 1</code> is a read and a write. The result is a lost update.</p>
+<p>This was a real bug in the native runtime, found and fixed in December 2026: such a program ran its tasks on all workers, and updates to a global got lost (three tasks that each added 30,000,000 to a global ended with about 39,000,000 and not 90,000,000). The VM was always right, because it has one worker.</p>
+<p>The rule now is simple. What tasks may share on all workers:</p>
+<ul>
+<li>a <code>let const</code> number, string or flat list of numbers (nobody changes it, so nobody can disturb it). The same kinds without <code>const</code> are shared too when no part of the program ever changes them;</li>
+<li>an <code>Atomic</code>, a <code>Mutex</code>, an <code>RwLock</code>, a <code>Channel</code> or a task handle. They exist for sharing and they are safe. Since December 2026 they may also be <strong>global variables</strong>; before, a global <code>Atomic</code> could not be built natively.</li>
+</ul>
+<p>If the tasks of a program reach anything else through a global, a static field, a cached function or a captured value, the program still builds and still prints what the VM prints, but all its tasks run on <strong>one worker</strong>, and <code>ymm -t</code> says why. This program adds to a plain global (<code>native_shared_global.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+let total: int = 0
+
+define function add_many(const n: int) -&gt; None: {
+   for const i in range(0, n) do: { total += 1 }
+}
+
+define function main() -&gt; None: {
+   let tasks: list[Task[None]] = []
+   for const k in range(0, 3) do: { tasks.append(spawn add_many(10000000)) }
+   for const t in tasks do: { t.join() }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">$ ymm -t -o sbad native_shared_global.ymm
+note: the tasks of this program run on one worker, because a task uses the global variable 'total' (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)
+Writing sbad.cpp and executable sbad (files with these names are replaced)
+Successfully transpiled C++ code to sbad.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: sbad
+$ YMM_WORKERS=4 ./sbad
+30000000
+</code></pre>
+<p>The answer is right, and it is the answer of the VM, but the three tasks take turns. The note names the reason, here the global <code>total</code>. A cached function gives a note of the same kind (<code>native_shared_cached.ymm</code>):</p>
+<pre><code class="language-text">note: the tasks of this program run on one worker, because the cached function 'square' runs in a task (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)
+</code></pre>
+<p>The fix is to share an <code>Atomic</code>, which is made for it. This is the same program with an <code>Atomic</code> global and 1,000,000 steps per task (<code>native_shared_atomic.ymm</code>); it builds without a note and uses all workers:</p>
+<pre><code class="language-ymm">#mode=strict
+let const total := Atomic[int](0)
+
+define function add_many(const n: int) -&gt; None: {
+   for const i in range(0, n) do: { total.add(1) }
+}
+
+define function main() -&gt; None: {
+   let tasks: list[Task[None]] = []
+   for const k in range(0, 3) do: { tasks.append(spawn add_many(1000000)) }
+   for const t in tasks do: { t.join() }
+   println(total.load())
+}
+</code></pre>
+<pre><code class="language-text">$ YMM_WORKERS=4 ./sgood
+3000000
+</code></pre>
+<p>A <code>let const</code> global of numbers, strings or a flat list of numbers needs no fix. This program reads three of them from two tasks, and <code>ymm -t</code> prints no note (<code>native_shared_const.ymm</code>; it prints <code>213</code>).</p>
+<p>When the tasks must work on a list or a dictionary together, use a <code>Mutex</code> (section 17.9), or give each task its own part and collect the results with <code>join()</code> or a channel. The check follows calls by name, so it may report a reason in a program where, in fact, the tasks never touch the value at the same time; it never misses a real one.</p>
 <h3 id="17154-output-order"><a class="header" href="#17154-output-order">17.15.4 Output order</a></h3>
 <p>In the VM, tasks switch only at the points of section 17.10, so the order of the lines of printing tasks is fixed by the program. With several workers the tasks run side by side, and the <strong>order of lines from different tasks is the order in which they happened to run</strong>. Each <code>println</code> is still one whole line. This program has three tasks that print three lines each and yield after each line:</p>
 <pre><code class="language-ymm">#mode=strict
@@ -1008,7 +1063,7 @@ workers 4: 0.49 s
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

@@ -556,6 +556,8 @@ end
 Program finished successfully in 5.6078e-05 seconds with code 0
 ```
 
+`print` and `println` write to standard output. Their twins `eprint` and `eprintln` write the same text to **standard error**, the second output stream that a terminal also shows. Use them for messages that are not the result of the program, for example `eprintln("warning: file not found")`. Chapter 13, section 13.4.1, shows how the two streams are separated on the command line.
+
 The first line was built from five calls: `print("Loading")`, three calls of `print(" .")` and `println(" done")`, which ended it. The call `print("a", "b", 3)` left the line open, and the following `println("")` wrote nothing and closed it. The last call to `println()` wrote the empty line before `end`. Every other program in this book uses `println`, unless it says why not.
 
 ```ymm
@@ -5243,7 +5245,7 @@ Three practical notes follow.
 
 **Collection takes time proportional to the number of live objects.** A program that holds many millions of live objects pays for every collection with a walk over all of them. The threshold of 50,000 allocations makes this cheap for typical programs, and rarely visible.
 
-**The collector's timing is not part of the language.** You cannot say on which line a cycle will be reclaimed. Anything that must happen at a known moment, such as closing a file, is not safe to leave to a cycle. The next section shows what is guaranteed instead.
+**The collector's timing is not part of the language.** You cannot say on which line a cycle will be reclaimed. Anything that must happen at a known moment, such as closing a file, is not safe to leave to a cycle. The next section shows what is guaranteed instead. This collector belongs to the VM. A program built with `ymm -t` has no collector: objects in a cycle live until the program ends, and `weak` fields are the way to avoid cycles (Chapter 10, Section 10.3.4).
 
 ### 2.6.3 Destructors
 
@@ -5538,7 +5540,7 @@ Because a global initialiser sees only what is declared above it (section 2.2.4)
 
 ### 2.7.7 Release resources in destructors, not in hope
 
-If an object owns something that must be released, such as an open file, give its class a `__destruct__` that releases it (section 2.6.3). The destructor runs when the last reference goes, which is deterministic for ordinary objects. Do not build the cleanup on cycles: a cycle is destroyed whenever the collector gets to it, so make the owner a plain object, or break the link yourself before dropping it.
+If an object owns something that must be released, such as an open file, give its class a `__destruct__` that releases it (section 2.6.3). The destructor runs when the last reference goes, which is deterministic for ordinary objects. Do not build the cleanup on cycles: a cycle is destroyed whenever the collector gets to it, so make the owner a plain object, or break the link yourself before dropping it. In a native program (`ymm -t`) the cycle is not destroyed before the program ends at all, so this advice matters even more there.
 
 ### 2.7.8 Use try/catch at the edges
 
@@ -8741,7 +8743,7 @@ warning[W0005 self-comparison]: 'a' is compared with itself
 warning: eq7.ymm (1 warning)
 ```
 
-Chapter 12 describes all 49 lints. Warnings do not stop the program, as the `true` printed after the warning shows.
+Chapter 12 describes all 51 lints. Warnings do not stop the program, as the `true` printed after the warning shows.
 
 ### 3.7.4 Common mistakes
 
@@ -16823,7 +16825,7 @@ destroying second
 - On `delete`, the destructor runs at once, even if other names refer to the same object. Those other names then read `NoType`: `other` holds nothing after `delete b`. Delete is the way to say "this object is finished", whoever else still has a name for it.
 - `delete items[0]` removes the element and destroys the object it held (`first`).
 
-The object `second` is still alive when `main` ends, so it is destroyed then. At the end of the program every object that is still alive is destroyed, the newest first. The garbage collector also destroys objects that are only reachable from each other (a cycle) when it frees them. If a destructor itself raises an error, the error becomes a `Warning` (Chapter 11), so one failing cleanup does not stop the program. You can catch that warning with `catch Warning`:
+The object `second` is still alive when `main` ends, so it is destroyed then. At the end of the program every object that is still alive is destroyed, the newest first. The VM's garbage collector also destroys objects that are only reachable from each other (a cycle) when it frees them; a native program (`ymm -t`) has no collector and destroys such objects at its end. If a destructor itself raises an error, the error becomes a `Warning` (Chapter 11), so one failing cleanup does not stop the program. You can catch that warning with `catch Warning`:
 
 ```ymm
 define class Fragile: {
@@ -22780,10 +22782,10 @@ Because `index` returns `-1` rather than throwing, check for it before using the
 `sort()` sorts the list in place, ascending, and returns it. The method takes up to three optional arguments:
 
 ```text
-sort(reverse_sort = false, modify_original = true, custom_lambda = None)
+sort(reverse = false, mutate = true, fn = None)
 ```
 
-With `reverse_sort` set to `true` the order is descending. With `modify_original` set to `false` the method leaves the list alone and returns a sorted copy. The third argument is a comparison lambda that takes two elements and returns `true` if the first must come before the second.
+With `reverse` set to `true` the order is descending. With `mutate` set to `false` the method leaves the list alone and returns a sorted copy. The third argument, `fn`, is a comparison lambda that takes two elements and returns `true` if the first must come before the second.
 
 ```ymm
 define function main(): {
@@ -24893,9 +24895,9 @@ error[E0015 AttributeError]: string() has no method 'format'
 Program crashed: error code -3020000, process exit status 1
 ```
 
-### 6.8.3 The modify-original argument
+### 6.8.3 The `mutate` argument
 
-Strings are mutable, and most methods that transform a string take an optional last argument, `modify_original`. Its default is `true`, so by default the method **changes the string itself** and returns it. Pass `false` to leave the original alone and get a new string back.
+Strings are mutable, and most methods that transform a string take an optional last argument, `mutate` (older versions of y-- called it `modify_original`). Its default is `true`, so by default the method **changes the string itself** and returns it. Pass `false` to leave the original alone and get a new string back.
 
 ```ymm
 define function main(): {
@@ -24903,7 +24905,7 @@ define function main(): {
    word.upper()
    println(word)
    let again = "hello"
-   println(again.upper(false), again)
+   println(again.upper(%mutate = false), again)
 }
 ```
 
@@ -24912,17 +24914,17 @@ XYZ
 HELLO hello
 ```
 
-`word.upper()` changed the variable `word`; `again.upper(false)` left `again` alone and returned a new string. Because the default is to change the string, writing `let loud = again.upper()` would make `loud` and `again` the same text, and the compiler warns about it (lint `inplace-result`, with a copy as the suggestion); pass `false`, as here, or copy first with `($again).upper()`. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. **Make passing `false` your habit** unless you really want the change; the twin methods of section 6.8.10 (`uppered`, `trimmed`, ...) do the same and read better. The methods that take it are `upper`, `lower`, `capitalize`, `casefold`, `center`, `ljust`, `rjust`, `strip`, `lstrip`, `rstrip`, `reverse` and `sort`. Where the method has other optional arguments, `modify_original` comes after them.
+`word.upper()` changed the variable `word`; `again.upper(%mutate = false)` left `again` alone and returned a new string. Because the default is to change the string, writing `let loud = again.upper()` would make `loud` and `again` the same text, and the compiler warns about it (lint `inplace-result`, with a copy as the suggestion); pass `false`, as here, or copy first with `($again).upper()`. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. **Make passing `%mutate = false` your habit** unless you really want the change; the twin methods of section 6.8.10 (`uppered`, `trimmed`, ...) do the same and read better. The methods that take it are `upper`, `lower`, `capitalize`, `casefold`, `center`, `ljust`, `rjust`, `strip`, `lstrip`, `rstrip`, `reverse` and `sort`. Where the method has other optional arguments, `mutate` comes after them. You can write the flag by position (`again.upper(false)`) or by name (`again.upper(%mutate = false)`); the name says what the `false` means, so the examples use it, and with a name you do not have to fill in the arguments before it (`s.center(%width = 9, %mutate = false)`).
 
 | Call | Notes |
 |------|-------|
-| `s.upper(false)` | uppercase copy |
-| `s.lower(false)`, `s.capitalize(false)`, `s.casefold(false)` | likewise |
-| `s.center(width, fill, false)` | all three arguments are needed to reach the flag |
+| `s.upper(%mutate = false)` | uppercase copy |
+| `s.lower(%mutate = false)`, `s.capitalize(%mutate = false)`, `s.casefold(%mutate = false)` | likewise |
+| `s.center(width, fill, false)` | by position all three arguments are needed to reach the flag; `s.center(width, %mutate = false)` skips `fill` |
 | `s.ljust(width, fill, false)`, `s.rjust(width, fill, false)` | likewise |
 | `s.strip(chars, false)`, `s.lstrip(chars, false)`, `s.rstrip(chars, false)` | pass `" "` for whitespace |
 | `s.reverse(false)` | reversed copy |
-| `s.sort(false, false)` | sorted copy (`reverse_sort`, then `modify_original`) |
+| `s.sort(false, false)` | sorted copy (`reverse`, then `mutate`); by name: `s.sort(%mutate = false)` |
 
 `append` has no such flag; it always changes the string. To build a new string, use `+`.
 
@@ -25113,7 +25115,7 @@ string size cannot exceed 1
 
 ### 6.8.8 Sorting, reversing and building strings
 
-`sort` orders the characters, `reverse` reverses them, and both take the `modify_original` flag. To sort a string in the order of its characters, then, write `s.sort(false, false)`.
+`sort` orders the characters, `reverse` reverses them, and both take the `mutate` flag. To sort a string in the order of its characters, then, write `s.sort(%mutate = false)`.
 
 ```ymm
 define function main(): {
@@ -25169,7 +25171,7 @@ true
 
 ### 6.8.9 The extended string methods
 
-The extended methods follow the convention of section 6.2.11 with one difference from the core ones. The *editing* methods (`pad_left`, `title`, `replace`, `trim` and the others in the second table) change the string and return it, and they take no `modify_original` flag. To keep the original, apply them to a copy, `($s).title()`. The *query* methods (searching, testing, splitting, parsing) never change the string.
+The extended methods follow the convention of section 6.2.11 with one difference from the core ones. The *editing* methods (`pad_left`, `title`, `replace`, `trim` and the others in the second table) change the string and return it, and they take no `mutate` flag. To keep the original, apply them to a copy, `($s).title()`. The *query* methods (searching, testing, splitting, parsing) never change the string.
 
 | Group | Methods |
 |-------|---------|
@@ -25302,7 +25304,7 @@ aaabnn nnbaaa ananab bnana
 ..banana **banana** Banana banana
 ```
 
-`name` is a `let const` and was never changed, `word` is still `"banana"`, and every call returned a new string. The twin takes the arguments of the original without the `modify_original` flag. `sorted(true)` sorts in descending order, as `sort(true)` does. The 42 twins are in the table; `reserve` has none, because it only asks for capacity.
+`name` is a `let const` and was never changed, `word` is still `"banana"`, and every call returned a new string. The twin takes the arguments of the original without the `mutate` flag. `sorted(true)` sorts in descending order, as `sort(true)` does. The 42 twins are in the table; `reserve` has none, because it only asks for capacity.
 
 | Changing method | Twin | Changing method | Twin |
 |---|---|---|---|
@@ -26373,7 +26375,7 @@ cy 4
 ann 3
 ```
 
-Here `sort(true, true, lambda)` receives the `reverse_sort` flag as its first argument, and the lambda decides how two tuples compare. Notice that the lambda compares only the number `a[0]`.
+Here `sort(true, true, lambda)` receives the `reverse` flag as its first argument, and the lambda decides how two tuples compare. Notice that the lambda compares only the number `a[0]`.
 
 A shorter route is `votes.sorted_by_value(true)`, which returns the `(key, value)` tuples ordered by value, largest first (section 6.5.8).
 
@@ -26607,7 +26609,7 @@ Until December 2026 most methods used the bridge. Since then the common ones are
 | `dict[int \| str, int \| float \| str]` | `get`, `keys`, `values`, `items`, `has_key`, `has_value`, `is_empty`, `update`, `merge`, `pop`, `get_or_insert`, `find_key`, `copy` | `get_default`, `select`, `reject`, `partition`, `map`, `filter_keys`, `filter_values`, `invert`, `key_of_max`, `key_of_min`, `count`, `to_list` |
 | `set[int]`, `set[str]` | the usual set methods, and `min`, `max`, `sum`, `select`, `reject`, `find`, `any`, `all`, `All_Of`, `Any_Of`, `None_Of`, `One_Of` | `map`, `partition`, `count`, `fold`, `reduce`, `average`, `filter` |
 
-(The table is the project's inventory of the native runtime; this book ran the programs below, not every method of it. A call whose arguments have a shape the runtime does not mirror, for example a `modify_original` flag that is not the literal `true` or `false`, keeps the bridge too.) The first program calls methods of the left column (file `methods_plain.ymm`):
+(The table is the project's inventory of the native runtime; this book ran the programs below, not every method of it. A call whose arguments have a shape the runtime does not mirror, for example a `mutate` flag that is not the literal `true` or `false`, keeps the bridge too.) The first program calls methods of the left column (file `methods_plain.ymm`):
 
 ```ymm
 #mode=strict
@@ -32041,7 +32043,7 @@ define function f(a, b = a + 1, c = a + b): {
 define function main(): {
    println(f(1))
    println(f(1, 5))
-   println(f(1, c = 0))
+   println(f(1, %c = 0))
 }
 ```
 
@@ -32077,9 +32079,11 @@ define function main(): {
 
 Notice `===` here. We use strict comparison throughout this chapter whenever we compare for exact equality. Loose `==` and `!=` compare only whether two values are both true or both false in the boolean sense, so `4 == 5` is true. Chapter 3 explains this fully.
 
-### 8.3.3 Keyword arguments
+### 8.3.3 Named (keyword) arguments
 
-At the call you may name an argument: `f(b = 2)`. Named arguments can be given in any order and can be mixed with positional ones, with all the positional ones first.
+At the call you may name an argument. A named argument is written with a percent sign in front of the name: `f(%b = 2)`. Named arguments can be given in any order and can be mixed with positional ones, with all the positional ones first. The same form works for your own functions, constructors and methods, for the built-in functions and methods, and for library functions. The error messages call them "keyword arguments".
+
+The `%` only means "a name" at the start of an argument. Everywhere else `%` is still the remainder operator, so `f(a % b)` is a remainder, and `f(%b = 2)` is a named argument.
 
 ```ymm
 define function box(const width, const height, const depth = 1): {
@@ -32088,9 +32092,9 @@ define function box(const width, const height, const depth = 1): {
 
 define function main(): {
    println(box(2, 3))
-   println(box(height = 3, width = 2))
-   println(box(2, 3, depth = 4))
-   println(box(2, depth = 4, height = 3))
+   println(box(%height = 3, %width = 2))
+   println(box(2, 3, %depth = 4))
+   println(box(2, %depth = 4, %height = 3))
 }
 ```
 
@@ -32101,7 +32105,7 @@ define function main(): {
 24
 ```
 
-Naming makes calls with many parameters easier to read, and it lets you skip a default in the middle and set a later one: in `box(2, 3, depth = 4)` there is nothing to skip, but with `f(a, b = 1, c = 2)` the call `f(0, c = 9)` leaves `b` alone.
+Naming makes calls with many parameters easier to read, and it lets you skip a default in the middle and set a later one: in `box(2, 3, %depth = 4)` there is nothing to skip, but with `f(a, b = 1, c = 2)` the call `f(0, %c = 9)` leaves `b` alone.
 
 Keyword arguments are checked against the parameter names. Each kind of mistake has its own error. A name that does not exist is an `UnknownArgumentError`; a parameter that is given both by position and by keyword is a `TooManyArgumentsError`, because that parameter received two values:
 
@@ -32109,9 +32113,9 @@ Keyword arguments are checked against the parameter names. Each kind of mistake 
 define function box(const width, const height): { return width * height }
 
 define function main(): {
-   try: { box(1, 2, depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
-   try: { box(1, width = 2, height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
-   try: { box(width = 1) } catch MissingArgumentError as e do: { println("missing:", e.message) }
+   try: { box(1, 2, %depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
+   try: { box(1, %width = 2, %height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
+   try: { box(%width = 1) } catch MissingArgumentError as e do: { println("missing:", e.message) }
 }
 ```
 
@@ -32119,14 +32123,14 @@ define function main(): {
 warning[W0036 argument-count]: 'box' is called with 3 arguments, but it takes 2
  --> keyworderrors.ymm:4:11
   |
-4 |    try: { box(1, 2, depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
+4 |    try: { box(1, 2, %depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
   |           ^^^
   = help: the definition is on line 1; this call raises an argument error when it runs
 
 warning[W0036 argument-count]: 'box' is called with 3 arguments, but it takes 2
  --> keyworderrors.ymm:5:11
   |
-5 |    try: { box(1, width = 2, height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
+5 |    try: { box(1, %width = 2, %height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e....
   |           ^^^
   = help: the definition is on line 1; this call raises an argument error when it runs
 
@@ -32138,29 +32142,125 @@ missing: Missing required argument 'height'
 
 The `argument-count` lint warns about the first two calls, because neither can succeed, and the third call is clean. The messages show how the three mistakes differ, and `MissingArgumentError` and `UnknownArgumentError` carry different codes (`-3040100` and `-3040300`).
 
-All three messages name the parameter or the function, so they are easy to act on. `UnknownArgumentError` has the code `-3040300`. The checks run in a fixed order: an unknown keyword is reported before a missing required parameter, so `box(1, depth = 3)` complains about `depth` first, and only a call with correct names and a missing value reports the missing parameter.
+All three messages name the parameter or the function, so they are easy to act on. `UnknownArgumentError` has the code `-3040300`. The checks run in a fixed order: an unknown keyword is reported before a missing required parameter, so `box(1, %depth = 3)` complains about `depth` first, and only a call with correct names and a missing value reports the missing parameter.
 
-The third mistake, a positional argument placed after a keyword one, never reaches run time. It is a syntax error, found when the file is compiled, so the whole program refuses to start:
+The third mistake, a positional argument placed after a named one, never reaches run time. It is a syntax error, found when the file is compiled, so the whole program refuses to start:
 
 ```ymm
 define function box(width, height): { return width * height }
 
 define function main(): {
-   println(box(height = 1, 2))
+   println(box(%height = 1, 2))
 }
 ```
 
 ```text
 error[E0008 SyntaxError]: Positional argument cannot follow a keyword argument
- --> positionallast.ymm:4:28
+ --> positionallast.ymm:4:29
   |
-4 |    println(box(height = 1, 2))
-  |                            ^
+4 |    println(box(%height = 1, 2))
+  |                             ^
 
 error: could not compile positionallast.ymm (1 error)
 ```
 
-Keyword arguments work for functions you define in y--. The built-in functions (`println`, `max`, `range`, `typeof`, and so on) are native code and take their arguments by position only. A keyword given to one of them raises an `ArgumentError` whose message says so (`max(a = 1, b = 2)` reports that `max()` does not take keyword arguments). The methods of the built-in types are a different matter: `d.sorted_keys(reverse = true)` accepts its option by name, as the man pages in `Documentations/ValueTypeDoc` show.
+**The old bare form.** Older programs write a named argument without the percent sign: `box(h = 2, w = 3)`. For your own functions, constructors and methods this still works, but the compiler prints the warning `W0051 bare-named-argument`, because `h = 2` looks like an assignment (with `--release` the warning is an error). `ymm fix --only=bare-named-argument file.ymm` rewrites every such call:
+
+```ymm
+define function box(const w, const h): { return w * h }
+define function main(): {
+   println(box(h = 2, w = 3))
+}
+```
+
+```text
+warning[W0051 bare-named-argument]: 'h = ...' names a parameter of 'box': write it `%h = ...`
+ --> bare_user.ymm:3:16
+  |
+3 |    println(box(h = 2, w = 3))
+  |                ^ a named argument starts with %
+  = help: `box(%h = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+3 ~    println(box(%h = 2, w = 3))
+
+warning[W0051 bare-named-argument]: 'w = ...' names a parameter of 'box': write it `%w = ...`
+ --> bare_user.ymm:3:23
+  |
+3 |    println(box(h = 2, w = 3))
+  |                       ^ a named argument starts with %
+  = help: `box(%w = ...)`; `ymm fix` rewrites it
+  = suggestion: write the named argument with %
+3 ~    println(box(h = 2, %w = 3))
+
+warning: bare_user.ymm (2 warnings)
+6
+```
+
+After `ymm fix --only=bare-named-argument bare_user.ymm` the call reads `box(%h = 2, %w = 3)`. The warning is only given for functions that are written in the same file. The examples in this book use the `%` form.
+
+**Built-in functions and methods.** They take named arguments too, with the same `%` form. A bare `a = 1` in a call of a built-in function or method is **not** a name: it is a pair (Section 13.4.4), as it always was. The program below uses names with `round`, with `replace`, with `upper` (the flag that decides whether the string itself changes is called `mutate`), and with `sort`. The last two calls make a mistake on purpose:
+
+```ymm
+define function main(): {
+   println(round(2.567, %digits = 1))
+   println("a,b".replace(%old = ",", %new = ";"))
+   let word = "banana"
+   println(word.upper(%mutate = false), word)
+   let xs = [3, 1, 2]
+   println(xs.sort(%reverse = true, %mutate = false), xs)
+   try: { println(round(2.5, %places = 1)) } catch Error as e do: { println(e.message) }
+   try: { println(max(a = 1, b = 2)) } catch Error as e do: { println(e.message) }
+}
+```
+
+```text
+2.6
+a;b
+BANANA banana
+[3, 2, 1] [3, 1, 2]
+'round' has no parameter 'places' (its parameters: x digits)
+max() got `a = ...`, a pair, not a named argument
+```
+
+`word.upper(%mutate = false)` returned a new string and left `word` alone, and `xs.sort(%reverse = true, %mutate = false)` returned a sorted copy. A wrong name is an error that lists the real names, and the bare `max(a = 1, b = 2)` is refused with a message that says what to write instead. A parameter can be skipped with a name only when it has a default: the table of names below shows the defaults.
+
+**Names of the common built-ins.** The names are the same everywhere, by a few simple rules: `value` is one element, `index` a position, `key` a dictionary key, `items` an iterable, `fn` a function that you pass, `n` a number of elements, `size` a length, `width` a text width, `old` and `new` for `replace`, and `mutate` for the flag that decides whether the receiver is changed (`true`) or a copy is returned (`false`). The flag was called `modify_original` in older versions of y--.
+
+| Call | Parameter names (`= default` when it can be left out) |
+|---|---|
+| `round(x, digits)` | `x`, `digits` |
+| `max(a, b)`, `min(a, b)` | `a`, `b` (or one `items`) |
+| `sum(items)`, `sorted(items, reverse = false)` | `items`, `reverse` |
+| `range(start, stop, step)` | `start`, `stop`, `step` |
+| `input(prompt, kind)` | `prompt`, `kind` |
+| `exit(code)`, `sleep(seconds)` | `code`, `seconds` |
+| `s.replace(old, new)` | `old`, `new` |
+| `s.strip(chars, mutate = true)`, `lstrip`, `rstrip` | `chars`, `mutate` |
+| `s.upper(mutate = true)`, `lower`, `capitalize`, `reverse` | `mutate` |
+| `s.center(width, fill = " ", mutate = true)`, `ljust`, `rjust` | `width`, `fill`, `mutate` |
+| `s.pad_left(width, fill = " ")`, `pad_right`, `s.zfill(width)` | `width`, `fill` |
+| `s.insert(index, text)`, `s.append(text)` | `index`, `text` |
+| `s.remove_prefix(prefix)`, `s.remove_suffix(suffix)` | `prefix`, `suffix` |
+| `s.repeat(times)` | `times` |
+| `s.sort(reverse = false, mutate = true)` | `reverse`, `mutate` |
+| `xs.sort(reverse = false, mutate = true, fn)` | `reverse`, `mutate`, `fn` |
+| `xs.reverse(mutate = true)` | `mutate` |
+| `xs.append(value)`, `xs.remove(value)` | `value` |
+| `xs.insert(index, value)` | `index`, `value` |
+| `xs.extend(items)` | `items` |
+| `xs.get(index, default)` | `index`, `default` |
+| `xs.pop(index)` | `index` |
+| `xs.take(n)`, `xs.drop(n)`, `xs.sample(n)`, `xs.rotate(n)` | `n` |
+| `xs.chunk(size)`, `xs.windows(size)` | `size` |
+| `xs.map(fn)`, `xs.select(fn)`, `xs.reject(fn)` | `fn` |
+| `xs.zip(other)` | `other` |
+| `xs.swap(i, j)` | `i`, `j` |
+| `d.get(key, default)`, `d.pop(key)` | `key`, `default` |
+| `d.sorted_keys(reverse = false)`, `d.sorted_by_value(reverse = false)` | `reverse` |
+| `d.update(other)`, `d.merge(other)` | `other` |
+| `d.has_key(key)`, `d.has_value(value)` | `key`, `value` |
+
+If you give a wrong name, the error message lists the real names of that function (as `'round' has no parameter 'places' (its parameters: x digits)` did above). The reference `Documentations/ValueTypeDoc` has one page per type. Libraries declare the names of their own functions, so `Json.stringify(data, %indent = 2)` works the same way (Chapter 14), and so do the functions of the libraries in Chapter 13.
 
 ### 8.3.4 Skipping an argument with `omit`
 
@@ -32789,7 +32889,7 @@ define function main(): {
    println(label("bob"))
    println(ranged())
    println(ranged(5))
-   println(ranged(hi = 3))
+   println(ranged(%hi = 3))
 }
 ```
 
@@ -33103,7 +33203,7 @@ define function settings(**opts): {
 }
 
 define function main(): {
-   settings(width = 80, color = "red", bold = true)
+   settings(%width = 80, %color = "red", %bold = true)
 }
 ```
 
@@ -33126,8 +33226,8 @@ define function show(*args, **kwargs): {
 define function main(): {
    show()
    show(1, "a", [2])
-   show(a = 1)
-   show(1, 2, x = "y")
+   show(%a = 1)
+   show(1, 2, %x = "y")
 }
 ```
 
@@ -33152,10 +33252,10 @@ define function f(const a, *args, **kw): {
 }
 
 define function main(): {
-   f(1, 2, k = 3)
-   f(a = 1)
-   f(1, b = 2, c = 3)
-   f(1, a = 2)
+   f(1, 2, %k = 3)
+   f(%a = 1)
+   f(1, %b = 2, %c = 3)
+   f(1, %a = 2)
 }
 ```
 
@@ -33166,7 +33266,7 @@ define function main(): {
 error[E0021 TooManyArgumentsError]: Argument 'a' given twice (by position and by keyword)
  --> kwquirk.ymm:9:4  in main()
   |
-9 |    f(1, a = 2)
+9 |    f(1, %a = 2)
   |    ^
   = note: TooManyArgumentsError (code -3040200): more arguments than parameters were passed
 
@@ -33192,8 +33292,8 @@ define function main(): {
    println(f(1, 2))
    println(f())
    try: { f(1, "x") } catch TypeError as e do: { println(e.message) }
-   println(g(a = 1))
-   try: { g(a = "s") } catch TypeError as e do: { println(e.message) }
+   println(g(%a = 1))
+   try: { g(%a = "s") } catch TypeError as e do: { println(e.message) }
 }
 ```
 
@@ -33928,8 +34028,8 @@ define cached function add(const a, const b = 2): {
 define function main(): {
    add(1)
    add(1, 2)
-   add(a = 1)
-   add(1, b = 2)
+   add(%a = 1)
+   add(1, %b = 2)
    println(calls)
    add(1, 3)
    println(calls)
@@ -34456,7 +34556,7 @@ Everything from the earlier sections about parameters applies to lambdas: defaul
 ```ymm
 define function main(): {
    let const add = define lambda function(a, b = 10): { return a + b }
-   println(add(1), add(1, 2), add(b = 1, a = 5))
+   println(add(1), add(1, 2), add(%b = 1, %a = 5))
 
    let const count = define lambda function(*xs): { return length(xs) }
    println(count(1, 2, 3))
@@ -36653,8 +36753,8 @@ define class Version: {
 define function main(): {
    println(Version(1).text())
    println(Version(1, 4).text())
-   println(Version(2, label = "beta").text())
-   println(Version(minor = 3, major = 9).text())
+   println(Version(2, %label = "beta").text())
+   println(Version(%minor = 3, %major = 9).text())
    try: { let _v = Version() } catch MissingArgumentError as e do: { println(e.message) }
    try: { let _v = Version("x") } catch TypeError as e do: { println(e.message) }
 }
@@ -36669,7 +36769,7 @@ Missing required argument 'major'
 Type mismatch for 'major': expected int(), got string()
 ```
 
-Default values make the common case short (`Version(1)`). Keyword arguments let the caller skip over parameters (`Version(2, label = "beta")`) and make a call with many parameters readable (`Version(minor = 3, major = 9)`). A missing required argument throws `MissingArgumentError`, a value of the wrong type throws `TypeError`, and the message names the parameter and both types (`expected int(), got string()`). `MissingArgumentError`, `TooManyArgumentsError` and `UnknownArgumentError` are all kinds of `ArgumentError`, so a single `catch ArgumentError` handles any of them (Chapter 11 lists the hierarchy).
+Default values make the common case short (`Version(1)`). Named arguments let the caller skip over parameters (`Version(2, %label = "beta")`) and make a call with many parameters readable (`Version(%minor = 3, %major = 9)`). A missing required argument throws `MissingArgumentError`, a value of the wrong type throws `TypeError`, and the message names the parameter and both types (`expected int(), got string()`). `MissingArgumentError`, `TooManyArgumentsError` and `UnknownArgumentError` are all kinds of `ArgumentError`, so a single `catch ArgumentError` handles any of them (Chapter 11 lists the hierarchy).
 
 Variadic parameters work in constructors too:
 
@@ -36770,7 +36870,7 @@ define function main(): {
    println(p.hello())
    try: { let _n = Needs() } catch Error as e do: { println(e.message) }
    try: { let _p = Plain(5) } catch Error as e do: { println(e.message) }
-   try: { let _p = Plain(size = 5) } catch Error as e do: { println(e.message) }
+   try: { let _p = Plain(%size = 5) } catch Error as e do: { println(e.message) }
    println("done")
 }
 ```
@@ -36872,7 +36972,7 @@ define function main(): {
    println(a.add(1, 2, 3), a.add(10))
    println(a.fact(10))
    println(a.describe("x"))
-   println(a.describe("x", 3, bold = true))
+   println(a.describe("x", 3, %bold = true))
 }
 ```
 
@@ -37121,7 +37221,7 @@ define function main(): {
    try: { println(T.get()) } catch Error as e do: { println(e.__class_name__, e.message) }
    try: { let _u = T() } catch MissingArgumentError as e do: { println(e.message) }
    try: { let _u = T(1, 2) } catch TooManyArgumentsError as e do: { println(e.message, e.code) }
-   try: { let _u = T(1, z = 2) } catch UnknownArgumentError as e do: { println(e.message, e.code) }
+   try: { let _u = T(1, %z = 2) } catch UnknownArgumentError as e do: { println(e.message, e.code) }
 }
 ```
 
@@ -38265,7 +38365,7 @@ caught: pop from empty stack
 
 Each `Node` knows its value and the next node; the `Stack` knows only the top node and the count. `push` creates a node whose `next` is the old top and makes it the new top; `pop` reads the top's value and moves `top` to the next node. An empty stack has `top` equal to `None`. The test `self.top is None` uses `is`, which for `None` is the clearest way to ask "is there nothing here?".
 
-Notice what the example does *not* do: it never frees a node. When the last handle to a node disappears (here, when `pop` moves `top` along), the interpreter's garbage collector reclaims it (Chapter 15).
+Notice what the example does *not* do: it never frees a node. When the last handle to a node disappears (here, when `pop` moves `top` along), reference counting frees it at once (Chapter 15).
 
 ### 9.7.7 Composition: objects that own objects
 
@@ -39683,7 +39783,7 @@ Exercise 9-42. Pick a program you wrote for an earlier chapter that passes a dic
 - Objects are handles: assignment and passing share the object, `$obj` makes a deep copy (also for objects inside lists, tuples and dictionaries). `is` compares identity, `===` compares class and fields, `==` compares truthiness. `x is SomeClass` is the instance-of test.
 - A method read off an object (`let g = t.get`) is a bound method that remembers the object. A method can have any number of overloads.
 - `let const obj = Class()` makes the whole object constant; the check runs when a field is changed.
-- `__destruct__` runs when the last handle to an object goes away, on `delete`, when the collector frees a cycle, and at program end.
+- `__destruct__` runs when the last handle to an object goes away, on `delete`, when the VM's collector frees a cycle (a native program has none), and at program end.
 - `inherits A, B` builds a subclass. `super()` moves to the next class in the MRO, for constructors and other methods alike. A subclass constructor should call the parent's. Inconsistent parent orders raise a `TypeError` when the class is created.
 - Prefer composition for "has a", inheritance for "is a", and mixins for small additive behaviour. Keep fields private and invariants in methods.
 
@@ -39828,7 +39928,7 @@ define function main(): {
    println(xs.map(triple.apply))
    println(xs.map(abs))
    let const f = triple.apply
-   println(f(5), f(x = 6))
+   println(f(5), f(%x = 6))
    try: {
       f(1, 2)
    } catch Error as e do: {
@@ -39844,7 +39944,7 @@ define function main(): {
 Too many arguments: 'apply' takes 1 but 2 were given
 ```
 
-`xs.map(triple.apply)` called `apply` on the same `Scale` object for every element. `xs.map(abs)` passed a native function. A bound method checks its argument count like any method, and it accepts keyword arguments by parameter name (`f(x = 6)`). An object with a `__call__` method is not a function value, so `map` rejects it with a `TypeError` (`map() argument must be a function or lambda`); pass `obj.__call__` instead.
+`xs.map(triple.apply)` called `apply` on the same `Scale` object for every element. `xs.map(abs)` passed a native function. A bound method checks its argument count like any method, and it accepts named arguments by parameter name (`f(%x = 6)`). An object with a `__call__` method is not a function value, so `map` rejects it with a `TypeError` (`map() argument must be a function or lambda`); pass `obj.__call__` instead.
 
 ### 10.1.2 Which operand is asked
 
@@ -40501,9 +40601,9 @@ close e2
 
 After `delete a`, the variable `a`, its copy `b` and the reference `c` all print `NoType`: they were names for one object, and the object is gone. The destructor of the object in the dict ran at `delete d["k"]`, and the dict is empty (`{:}`). `delete xs[1]` closed `e1` and shortened the list to two elements. The two remaining elements, `e0` and `e2`, were closed at the end of the program. Deleting a name that is already `NoType` does nothing: the second `delete _again` printed no error, and `twice` was closed once.
 
-### 10.3.4 Cycles and the collector
+### 10.3.4 Cycles, the collector and weak fields
 
-Two objects that point at each other are never freed by counting references, because each one keeps the other held. y-- has a garbage collector that finds such groups once nothing outside the group can reach them, and it runs their destructors. The collector does not run at every line; it runs after a number of allocations. The program below makes a cycle unreachable, and then allocates 60,000 small lists so that the collector has a reason to run:
+Two objects that point at each other are never freed by counting references, because each one keeps the other held. When you run a program with `ymm file.ymm` (the VM), y-- has a garbage collector that finds such groups once nothing outside the group can reach them, and it runs their destructors. The collector does not run at every line; it runs after a number of allocations. A program built with `ymm -t` (a native program) has **no** garbage collector; see the end of this section. The program below makes a cycle unreachable, and then allocates 60,000 small lists so that the collector has a reason to run:
 
 ```ymm
 define class Node: {
@@ -40536,7 +40636,127 @@ free b linked to a
 after churn
 ```
 
-`cycle unreachable, not freed yet` printed first, because setting the two variables to `None` leaves the objects holding each other. During the loop the collector found them and ran both destructors, and each destructor still saw its partner whole (`linked to b`, `linked to a`): inside a destructor, every field of the object, and every object reachable from it, is still intact. The exact moment is not under your control. If the program never allocates enough, the cycle is collected at the end of the program, which is the next case.
+This is the output on the VM. `cycle unreachable, not freed yet` printed first, because setting the two variables to `None` leaves the objects holding each other. During the loop the collector found them and ran both destructors, and each destructor still saw its partner whole (`linked to b`, `linked to a`): inside a destructor, every field of the object, and every object reachable from it, is still intact. The exact moment is not under your control. If the program never allocates enough, the cycle is collected at the end of the program, which is the next case.
+
+#### Native programs have no collector
+
+A native program (`ymm -t`) never pauses to look for garbage, and it has no run-time checks for it. Reference counting is all it has. An object that is part of a circle is therefore **not freed until the program ends**. At the end, its destructor runs, newest object first, as in Section 10.3.5. This is the same program as above, compiled with `ymm -t` and run:
+
+```text
+cycle unreachable, not freed yet
+after churn
+free b linked to a
+free a linked to b
+```
+
+The two destructors run after `after churn`, at the end, and not in the middle. A program that builds a million circles in a loop keeps all of them until it ends, so it can run out of memory. The VM would collect them. The next sections show how to avoid the problem.
+
+#### Weak fields
+
+A **weak** field points at an object but does not keep it alive. When the last ordinary reference to the object goes, the weak field reads `None`. Write `weak` after `let`:
+
+```ymm
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let weak self.parent: Node | None = None
+         let acyclic self.kids: list[Node] = []
+      }
+      define function add(kid: Node) -> None: {
+         kid.parent = self
+         self.kids.append(kid)
+      }
+      define function __destruct__() -> None: { println("free", self.name) }
+   #protected:
+   #private:
+}
+define function attach(kid: Node) -> None: {
+   let root := Node("root")
+   root.add(kid)
+   println("inside:", kid.parent is not None)
+}
+define function main() -> None: {
+   let kid := Node("kid")
+   attach(kid)
+   println("after attach:", kid.parent is None)
+}
+```
+
+```text
+inside: true
+free root
+after attach: true
+free kid
+```
+
+The parent holds its kids with strong references, and each kid points back to its parent through a weak field. There is no circle. When `attach` returns, the last strong reference to `root` goes, so `root` is destroyed at once (`free root`), and `kid.parent` reads `None`. The weak field is cleared **before** the destructor of the parent runs, so a read can never bring a dying object back. This program prints the same on the VM and natively.
+
+Rules for a weak field:
+
+- The field must have a declared type that is one class and `None`, such as `Node | None`. The subclasses of the class are accepted. Any other type is an error: `S0073 weak-field` in a strict file, `SyntaxError` in a dynamic file when the type is missing. Only instance fields can be weak (`let weak self.x`); there are no weak list or dict elements.
+- `weak` and `acyclic` have a special meaning only in `let weak self.x` and `let acyclic self.x`. Everywhere else they are normal names.
+- Test a weak field like any other value that may be `None`: `if x.parent is not None:`.
+- A deep copy `$tree` points the weak fields of the copy at the copied objects. A weak field that points outside the copied objects keeps pointing at the original.
+- `===` does not look through weak fields.
+- Do not take a reference (`@obj.parent`) to a weak field.
+
+A dynamic file may use `weak` too (the type is still required):
+
+```ymm
+define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let weak self.parent: Node | None = None
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = Node("p")
+   let c = Node("c")
+   c.parent = p
+   println(c.parent.name)
+   p = None
+   println(c.parent)
+}
+```
+
+```text
+p
+None
+```
+
+The type of a weak field is checked in a strict file. This class has a weak field with the type `Node | int | None`:
+
+```text
+error[S0073 weak-field]: the type of the weak field 'mixed' must be one class and None, like `Node | None`: it reads None once the object is gone (it is Node | int | None)
+ --> weak_bad_type.ymm:5:24
+  |
+5 |          let weak self.mixed: Node | int | None = None
+  |                        ^^^^^ weak field
+  = help: write `let weak self.mixed: Node | None = None`
+```
+
+#### The circle warning W0050
+
+When you build a **strict** file natively, the checker looks at the field types of every class. If objects of a class can reach themselves through their fields, it prints the warning `W0050 reference-cycle`. This is the circle from the beginning of the section, in a strict file (`cycle_native.ymm`):
+
+```text
+warning[W0050 reference-cycle]: objects of 'Node' can form a reference cycle (Node.other -> Node): a native program frees such a cycle only when it ends
+ --> cycle_native.ymm:2:1
+  |
+2 | define class Node: {
+  | ^^^^^^ can reach itself
+  = help: if no circle is ever built (a list node, a tree), say so on the field: `let acyclic self.other: ...` (field 'Node.other')
+  = help: make the field that points back `weak`: `let weak self.other: Node | None = None` (field 'Node.other', line 6)
+```
+
+There are two fixes. If the field is the one that points back (a `parent`, an `owner`, a `prev`), make it `weak`. If no circle is ever built through the field (the `next` of a linked list, the `kids` of a tree), mark it `acyclic`. `acyclic` has no effect at run time; it only tells the checker that you have thought about it. The checker cannot tell a list from a circle, so a class like `Item` with a field `next: Item | None` is also reported until you write `let acyclic self.next: Item | None = None`. With `--release` the warning is an error. The VM never prints W0050, because the VM has a collector, and a dynamic file is not checked, because it has no field types.
+
+If you want an explanation, run `ymm explain W0050` or `ymm explain S0073`.
 
 ### 10.3.5 The end of the program
 
@@ -45318,7 +45538,7 @@ The runtime says `Object is not iterable` and points at the `for`. The fix is to
 - `xor`, `nxor`, `nand` and `nor` (and `^`) call dunders; `and`, `or` and `not` do not.
 - `__display__`, `__inspect__` and `__to_string__` produce text for `println`, containers, `repr()`, f-strings and `string()` in the orders of Section 10.4.4. The default text is `<ClassName instance>`.
 - `__copy__` runs when an already-held object is stored with `let`; a deep copy (`$x`, a `$` parameter, nested objects) runs `__clone__` for every instance of the class; `@x` runs `__ref__`.
-- `__destruct__` runs when the last reference goes, at scope end in reverse declaration order, on `delete`, when the collector frees a cycle, and at program end newest first. An error in it is a printed warning.
+- `__destruct__` runs when the last reference goes, at scope end in reverse declaration order, on `delete`, when the VM's collector frees a cycle, and at program end newest first. A native program has no collector: objects in a circle live until the program ends (use `weak`, Section 10.3.4). An error in it is a printed warning.
 - `__count__`, `__at__`, `__put__`, `__has__`, `__lacks__` and `__call__` make an object a container or a function; `__has__` and `__lacks__` derive from each other. `__traverse__` (and `__advance__` on an iterator object, ending with `IteratorError`) make it iterable, and `list(obj)` walks it.
 - The conversion dunders `__to_int__`, `__to_float__`, `__to_bool__`, `__to_list__`, `__to_set__`, `__to_tuple__`, `__to_dict__`, `__to_vector__` and `__to_range__` hook the built-in conversion functions and hand back what they return. `__to_bool__` also controls `if` and `while`.
 - An enum is a class that inherits `Enum`. Its members are constants numbered from 0, and `names`, `values`, `items`, `count`, `name`, `value` and `has` work on the class. An enum rejects new members, changes and deletions with a `ConstError`.
@@ -46185,7 +46405,7 @@ define function main(): {
    try: { for @const v in d do: { println(v) } } catch Error as e do: { show("for @v over a dict", e) }
    try: { println(length()) } catch Error as e do: { show("length()", e) }
    try: { println(length(xs, xs)) } catch Error as e do: { show("length(xs, xs)", e) }
-   try: { println(sum(xs, bogus=1)) } catch Error as e do: { show("unknown keyword", e) }
+   try: { println(sum(xs, %bogus = 1)) } catch Error as e do: { show("unknown keyword", e) }
    try: { println(chr(-1)) } catch Error as e do: { show("chr(-1)", e) }
    try: { println("abc".pad_left()) } catch Error as e do: { show("pad_left()", e) }
    try: { println("abc".to_int()) } catch Error as e do: { show("to_int", e) }
@@ -46208,7 +46428,7 @@ delete from const: ConstError | Cannot delete from a const list()
 for @v over a dict: OwnershipError | Cannot loop over the keys of a dictionary by reference
 length(): MissingArgumentError | length() needs an argument
 length(xs, xs): TooManyArgumentsError | length() takes at most 1 argument
-unknown keyword: UnknownArgumentError | sum() does not take keyword arguments
+unknown keyword: UnknownArgumentError | 'sum' has no parameter 'bogus' (its parameters: items more)
 chr(-1): ValueError | chr() needs a code point between 0 and 1114111 (not a surrogate), got -1
 pad_left(): MissingArgumentError | string.pad_left() takes at least 1 argument, got 0
 to_int: ValueError | cannot convert "abc" to an int
@@ -47506,7 +47726,7 @@ A nesting of 500 levels prints without trouble. At 2000 levels `string()` and th
 
 ### 11.6.6 Errors inside destructors
 
-A destructor, the `__destruct__` method of Chapter 10, runs when the last reference to an object goes away. That can happen at a moment when no caller is waiting for a result: a `delete` statement, the end of a scope, the collector freeing an unreachable cycle, or the end of the program. An error thrown from a destructor is not allowed to unwind the program. ymm turns it into a `Warning` that names the class and the original error. If nothing catches that warning, it is printed and the program carries on:
+A destructor, the `__destruct__` method of Chapter 10, runs when the last reference to an object goes away. That can happen at a moment when no caller is waiting for a result: a `delete` statement, the end of a scope, the VM's collector freeing an unreachable cycle (a native program has no collector), or the end of the program. An error thrown from a destructor is not allowed to unwind the program. ymm turns it into a `Warning` that names the class and the original error. If nothing catches that warning, it is printed and the program carries on:
 
 ```ymm
 define class Resource: {
@@ -49082,7 +49302,7 @@ The words are singular when the count is 1: `(1 warning)`, `(1 error)`.
 
 ### 12.2.4 Codes and `ymm explain`
 
-Every error class and every lint has a code, and `ymm explain` prints a page about one of them. Without an argument it lists them all: the 76 error classes (`E0001` to `E0076`) first, then the 49 lints (`W0001` to `W0049`), then the 72 checks of strict files (`S0001` to `S0072`, Chapter 4, section 4.5.13). The first lines of the list are:
+Every error class and every lint has a code, and `ymm explain` prints a page about one of them. Without an argument it lists them all: the 76 error classes (`E0001` to `E0076`) first, then the 51 lints (`W0001` to `W0051`), then the 73 checks of strict files (`S0001` to `S0073`, Chapter 4, section 4.5.13). The first lines of the list are:
 
 ```text
 Errors:
@@ -49189,7 +49409,7 @@ status 1
 
 The pages are written for the reader who has just seen the message in a header and wants the longer answer. The book describes the same behaviour in the rest of this chapter, but the pages are always at your fingertips.
 
-The checks of strict files (`S0001` to `S0072`) are described where the feature is: types in Chapter 4, generics (`S0042` to `S0047`, `S0058`) in section 4.5.18, modules (`S0059` to `S0062`) in section 13.3.9, the four native container types (`S0063` to `S0072`) in section 15.4.9. The ten that were added with tasks and the FFI are:
+The checks of strict files (`S0001` to `S0073`) are described where the feature is: types in Chapter 4, generics (`S0042` to `S0047`, `S0058`) in section 4.5.18, modules (`S0059` to `S0062`) in section 13.3.9, the four native container types (`S0063` to `S0072`) in section 15.4.9. The ten that were added with tasks and the FFI are:
 
 | Code | Name | When | Section |
 |---|---|---|---|
@@ -49220,6 +49440,7 @@ The ten checks of the native container types (`stack_array`, `span`, `bitset`, `
 | S0070 | native-size-mismatch | a literal of the wrong length, or an operator between two bitsets of different sizes |
 | S0071 | span-position | a `span[T]` anywhere but a parameter type |
 | S0072 | span-resize | a function with a span parameter that resizes a list it did not create |
+| S0073 | weak-field | a `weak` field whose type is not one class and `None`, or that is not an instance field (Chapter 10, section 10.3.4) |
 
 ### 12.2.5 Suggestions and `ymm fix`
 
@@ -50163,7 +50384,7 @@ define function f(x, y): {
    return x
 }
 define function main(): {
-   println(f(y = 1, 2))
+   println(f(%y = 1, 2))
    add(1, 2) = 5
    let n = 3
    println(1 +) println(2 +)
@@ -50178,10 +50399,10 @@ error[E0008 SyntaxError]: Duplicate parameter name 'a'
   |                        ^
 
 error[E0008 SyntaxError]: Positional argument cannot follow a keyword argument
- --> q02.ymm:8:21
+ --> q02.ymm:8:22
   |
-8 |    println(f(y = 1, 2))
-  |                     ^
+8 |    println(f(%y = 1, 2))
+  |                      ^
 
 error[E0008 SyntaxError]: Cannot assign to a function call; the left side of '=' must be a variable, an index or a field
  --> q02.ymm:9:4
@@ -50282,7 +50503,7 @@ Exercise 12-12. Make a string that is never closed in the middle of a file that 
 
 A *lint* is a warning about code that is legal but probably not what you meant. The name comes from the C tool `lint`, which picked fluff off programs. In y--, the lints are computed once, before the program runs, by walking the syntax tree. They never change what your program does, and they never stop it from running.
 
-There are 49 lints, each with a code (`W0001` to `W0049`, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.
+There are 51 lints, each with a code (`W0001` to `W0051`, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.
 
 | Group | Lint | What it flags | Section |
 |---|---|---|---|
@@ -50335,6 +50556,8 @@ There are 49 lints, each with a code (`W0001` to `W0049`, section 12.2.4). They 
 | | `dropped-mutation` | a list, set or dict parameter that the function only changes: the change is lost, the parameter is a copy | 12.4.21 |
 | | `ffi-raw-pointer` | a call of an extern function that takes or returns a raw `ptr`, or is variadic, outside a class method | Chapter 14 (FFI) |
 | | `copied-task-items` | the list, set or dict given to `Task.each`, `map` or `fold` holds lists or objects and is not a `let const`: it is deeply copied for the tasks (strict files) | Chapter 17 |
+| | `reference-cycle` | a class whose objects can reach themselves through strong fields, in a native build of a strict file | Chapter 10 |
+| | `bare-named-argument` | a call of your own function that names an argument as `f(a = 1)` instead of `f(%a = 1)` | Chapter 8 |
 
 The sections keep the order in which the checker grew: the first ten lints, 12.4.1 to 12.4.9, the next six, 12.4.10 to 12.4.15 (with their exercises in 12.4.16), and then 29 more in five groups of related lints, 12.4.17 to 12.4.21. Section 12.4.22 puts the lints together in one program.
 
@@ -56000,7 +56223,7 @@ The code in the brackets is `E` and four digits for an error class and `W` and f
 
 ### 12.10.2 Lint summary
 
-Every lint has a code, `W0001` to `W0049`, in the order of the table below. The severity is `warning` except where the table says `error`. A `suggestion` in the last column means that the report carries a suggestion that `ymm fix` can apply.
+Every lint has a code, `W0001` to `W0051`, in the order of the table below. The severity is `warning` except where the table says `error`. A `suggestion` in the last column means that the report carries a suggestion that `ymm fix` can apply.
 
 | Code | Lint | Severity | Where it points | Silence by |
 |---|---|---|---|---|
@@ -56053,6 +56276,8 @@ Every lint has a code, `W0001` to `W0049`, in the order of the table below. The 
 | W0047 | `ffi-raw-pointer` | warning | the called name | a class method that owns the pointer |
 | W0048 | `dropped-mutation` | warning | the changed parameter | `return` it, `@p`, or a field |
 | W0049 | `copied-task-items` | warning (strict files only) | `items` | `let const` for the collection |
+| W0050 | `reference-cycle` | warning (error with `--release`; strict files, native builds only) | the class | `weak` or `acyclic` on a field (Chapter 10, section 10.3.4) |
+| W0051 | `bare-named-argument` | warning (error with `--release`) | the name in `f(a = 1)` | `%a = 1`, applied by `ymm fix` (Chapter 8, section 8.3.3) |
 
 ### 12.10.3 Message cheat sheet
 
@@ -58006,11 +58231,11 @@ Exercise 13-9. Make two modules that import each other and catch the `CircularIm
 
 ## 13.4 Built-in functions
 
-The built-in functions need no import. They are defined before your program starts, they live in the global scope, and every module and every function you write can call them. There are thirty-seven of them. This section groups them by purpose.
+The built-in functions need no import. They are defined before your program starts, they live in the global scope, and every module and every function you write can call them. There are thirty-nine of them. This section groups them by purpose.
 
 | Group | Functions |
 |---|---|
-| Output and input | `println`, `print`, `input` |
+| Output and input | `println`, `print`, `eprintln`, `eprint`, `input` |
 | Converting values | `int`, `float`, `bool`, `string`, `bigint` |
 | Building collections | `list`, `set`, `tuple`, `dict`, `range`, `pair` |
 | Inspecting values | `typeof`, `length`, `isConst`, `isLocked` |
@@ -58023,7 +58248,7 @@ The built-in functions need no import. They are defined before your program star
 
 Because they are ordinary names, a built-in can be shadowed. If you define your own function called `max`, yours replaces the built-in in your program, and the linter reports a `shadowed-builtin` warning (Chapter 12). Do that only on purpose.
 
-### 13.4.1 println and print
+### 13.4.1 println, print, eprintln and eprint
 
 There are two output functions. `println` writes its arguments, separated by single spaces, and **ends the line**. With no arguments it writes an empty line. `print` writes its arguments in the same way but **stays on the line**: the next output starts right after it. Use `println` by default. Use `print` when staying on the line is the point: a prompt, a progress display, a line that you build in pieces.
 
@@ -58083,6 +58308,33 @@ define function main(): {
 ```
 
 When an instance of your own class is printed, `println` and `print` call the class's `__display__` method if it has one (Chapter 10, Magic Methods, Enums and Reflection). Strings print without quotes at top level and with quotes when they are inside a list, tuple or dict.
+
+**Messages for the error stream.** `eprintln` and `eprint` are the twins of `println` and `print` that write to **standard error** and not to standard output. The text is made in exactly the same way (separated by spaces, `eprintln` ends the line, `eprint` does not). Use them for warnings, progress and error messages, so that the real result of a program can still be sent to a file or to another program:
+
+```ymm
+define function main(): {
+   println("result: 42")
+   eprintln("warning: this goes to stderr")
+   eprint("progress", 1, "of ", 3)
+   eprintln()
+   eprintln("a", "b", 3)
+   println("done")
+}
+```
+
+Run it in a terminal and you see all the lines, in the order of the calls. Run it with `2>/dev/null` and only the standard output remains; run it with `2>&1 >/dev/null` and only standard error remains:
+
+```text
+$ ymm --quiet eprint1.ymm 2>/dev/null
+result: 42
+done
+$ ymm --quiet eprint1.ymm 2>&1 >/dev/null
+warning: this goes to stderr
+progress 1 of  3
+a b 3
+```
+
+Before it writes to standard error, `eprint` writes out what is waiting in standard output, so the lines of the two streams do not get mixed up on a terminal. The functions work in dynamic and strict files, in native programs (`ymm -t`) and inside tasks (a line is written with one call, so lines of different tasks do not break each other). `System.stderr.write_line(text)` (Chapter 14) does the same job through a stream object; `eprintln` is shorter.
 
 ### 13.4.2 input
 
@@ -61574,7 +61826,7 @@ $ ymm system_argv.ymm p q
 | `System.stdout`, `System.stderr` | `OutStream` | `write(text)`, `write_line(text)`, `flush()` |
 | `System.stdin` | `InStream` | `read_line() -> str`, `read() -> str`, `lines() -> list[str]` |
 
-`write_line()` with no text ends a line. In a plain file `write` takes any value and shows it as `print` does; in a strict file it takes a `str`. `print`, `println` and `System.stdout.write` use the same stream, so the order of the output is the order of the calls, and a write to `stderr` first flushes what is waiting in `stdout`, so a terminal (or `2>&1`) shows the lines in program order. Each call is one write: `write_line("a")` writes `a\n` at once, never as two pieces. `stdin` shares its buffer with `input()`, so `input()` and `System.stdin.read_line()` take lines in turn. `read_line()` raises `EOFError` at the end of the input exactly like `input()`, `lines()` returns what is left (an empty list at the end), and `read()` returns the rest as one string (`""` at the end). In a program with tasks (Chapter 17) a read waits without blocking the other tasks. The streams have no `close`, no `seek` and no redirection of `print`.
+`System.stderr.write_line(text)` writes one line to standard error, like the built-in function `eprintln(text)` (section 13.4.1), which needs no import and takes several values. `write_line()` with no text ends a line. In a plain file `write` takes any value and shows it as `print` does; in a strict file it takes a `str`. `print`, `println` and `System.stdout.write` use the same stream, so the order of the output is the order of the calls, and a write to `stderr` first flushes what is waiting in `stdout`, so a terminal (or `2>&1`) shows the lines in program order. Each call is one write: `write_line("a")` writes `a\n` at once, never as two pieces. `stdin` shares its buffer with `input()`, so `input()` and `System.stdin.read_line()` take lines in turn. `read_line()` raises `EOFError` at the end of the input exactly like `input()`, `lines()` returns what is left (an empty list at the end), and `read()` returns the rest as one string (`""` at the end). In a program with tasks (Chapter 17) a read waits without blocking the other tasks. The streams have no `close`, no `seek` and no redirection of `print`.
 
 ```ymm
 import System
@@ -63502,7 +63754,7 @@ error[E0041 ModuleNotFoundError]: Unknown module 'Socket'
 Program crashed: error code -3200100, process exit status 1
 ```
 
-The library is at version 0.2.0. This book's programs for it were run with the library file placed in a `build` folder next to the program (the usual `./build` place); nothing was installed with `yenv`. A program can test whether the library is installed, because `import` is an ordinary statement:
+The library is at version 0.3.0 (the `Socket` layer is unchanged since 0.2.0; 0.3.0 added the `Http` layer, section 14.12.5). This book's programs for it were run with the library file placed in a `build` folder next to the program (the usual `./build` place); nothing was installed with `yenv`. A program can test whether the library is installed, because `import` is an ordinary statement:
 
 ```ymm
 define function main(): {
@@ -63519,7 +63771,7 @@ define function main(): {
 no Socket module: Unknown module 'Socket'
 ```
 
-In a `#mode=strict` file `import Socket` needs a signature file next to the library (`Socket.json`, or a `signatures` list in its `ylib.json`; `docs/libraries.md`). Without one the file is refused at compile time:
+In a `#mode=strict` file `import Socket` needs a signature file next to the library (`Socket.json`, or a `signatures` list in its `ylib.json`; `docs/libraries.md`; the library can write its own description when it is run once with the environment variable `YMM_LIB_DESCRIBE=<folder>` set). Without one the file is refused at compile time:
 
 ```ymm
 #mode=strict
@@ -63553,7 +63805,7 @@ The library is made of objects. Everything below was run against the library bui
 
 The module functions are `Socket.resolve(host, port, family, type)` (a list of `Address`), `reverse_lookup`, `get_host_name`, `is_ip_address(text)` and `Socket.select(readable, writable, errors, timeout)`. The fixed sets of values are enums: `Socket.Family` (`INET`, `INET6`, `UNIX`, `UNSPEC`), `Socket.Type` (`STREAM`, `DGRAM`, `RAW`), `Socket.Protocol`, `Socket.Shutdown`, `Socket.MessageFlag` and `Socket.Option`. Data is a `str` (taken as its bytes) or a list of ints from 0 to 255. Every socket frees its descriptor when its last reference goes, or with `close()`.
 
-Version 0.2.0 added `read(n, timeout)` (up to `n` bytes), `read_line(timeout)` (one line without its `\r\n` or `\n`, or `None` at the end of the stream), `write(data)` (all of it), a per-call timeout for the receiving calls, `connect_tls` (a TLS client built on OpenSSL) and `is_tls()`. A receiving call that waits longer than its timeout raises `TimeoutError`.
+Version 0.2.0 (and every later version) has `read(n, timeout)` (up to `n` bytes), `read_line(timeout)` (one line without its `\r\n` or `\n`, or `None` at the end of the stream), `write(data)` (all of it), a per-call timeout for the receiving calls, `connect_tls` (a TLS client built on OpenSSL) and `is_tls()`. A receiving call that waits longer than its timeout raises `TimeoutError`.
 
 ### 14.12.2 A server and a client in one program
 
@@ -63689,6 +63941,204 @@ Program crashed: error code 111, process exit status 1
 ```
 
 Two details of the waiting described in 14.12.2: the waiting calls park the task in the VM and, since Concurrency 1.5, in a native build as well (the call gives back the bridge lock while it waits, section 17.15.3); and `Socket.select` polls in steps of 2 milliseconds while it yields. On Windows the calls block.
+
+### 14.12.5 The `Http` layer (library version 0.3.0)
+
+The same library folder builds a second module, `Http` (`liby-http`): an HTTP and HTTPS client and server and WebSocket, written for y-- tasks. It is built with Boost.Beast (header files only) and OpenSSL. You install both modules with `yenv install httplib`, or you copy `liby-http.so` and `liby-socket.so` next to your program, as this section's programs did. There are two layers. `Socket` is the thin layer over the operating system's sockets. `Http` is the abstract layer for fast scripts: `Http.get(url)` is one line.
+
+**Every connection is a y-- task.** The server does not run its own thread pool and does not need to be "pumped". `server.start(host, port)` returns at once with the port number, and from then on each connection is a task of your program (Chapter 17). A handler is called inside that task, so it may wait, spawn tasks, use channels and call other libraries. In the VM all tasks share the one worker. In a native program (`ymm -t`) all the workers of the program serve requests.
+
+This is a small server and a client in one program. The handlers have the form `handler(request, response)`:
+
+```ymm
+import Http
+
+define function hello(const req, res): {
+   res.set_content("hello " + req.query["name"], "text/plain")
+}
+
+define function user(const req, res): {
+   res.set_json({"id" : req.params["id"]})
+}
+
+define function main(): {
+   let server = Http.Server()
+   server.get("/hello", hello)
+   server.get("/users/:id", user)
+   let const port = server.start("127.0.0.1", 0)
+   let const base = f"http://127.0.0.1:{port}"
+   let const r = Http.get(base + "/hello?name=ada")
+   println(r.status, r.ok, r.text, r.headers["content-type"])
+   println(Http.get(base + "/users/7").json())
+   println(Http.post_json(base + "/users/7", {"x" : 1}).status)
+   println(Http.get(base + "/nothing").status)
+   server.stop()
+   println(server.is_running())
+}
+```
+
+```text
+200 true hello ada text/plain
+{"id" : "7"}
+405
+404
+false
+```
+
+Port `0` asks the system for a free port, and `start` returns it. `/users/:id` is a pattern: the part after the colon goes into `req.params`. The query string is in `req.query`. The one-line functions `Http.get`, `head`, `post`, `put`, `patch`, `remove`, `post_json` and `post_form` make one request and return a `Response` with `status`, `ok`, `text`, `headers`, `json()` and `raise_for_status()`. The `POST` to `/users/7` got `405` (method not allowed), because that path has only a `GET` route, and an unknown path got `404`. `server.stop()` is graceful: the listener closes, idle connections end and running requests finish. `server.listen(host, port)` is the same as `start`, but it waits until `stop()` is called. For many requests to one server, make an `Http.Client(base_url)` and call `get`, `post_json`, `download`, `stream` and the others on it.
+
+The names of the parameters of the library's functions can be used as named arguments (Section 8.3.3). A name must be one that the library declares (`Http.get` has `url` and `headers`):
+
+```ymm
+import Http
+
+define function who(const req, res): {
+   res.set_content(req.header("X-User") + " sent " + req.body, "text/plain")
+}
+
+define function main(): {
+   let server = Http.Server()
+   server.post("/who", who)
+   let const port = server.start(%host = "127.0.0.1", %port = 0)
+   let const r = Http.post(f"http://127.0.0.1:{port}/who", "hello", %content_type = "text/plain", %headers = {"X-User" : "ada"})
+   println(r.status, r.text)
+   try: { Http.get(f"http://127.0.0.1:{port}/who", %timeout = 5) } catch Error as e do: { println(e.message) }
+   server.stop()
+}
+```
+
+```text
+200 ada sent hello
+Unknown named argument 'timeout' for Http.get (its parameters: url, headers)
+```
+
+**Typed handlers and several workers.** In a `#mode=strict` file the handler takes an `Http.Request` and an `Http.ServerResponse` and uses the methods `req.query_value("n")`, `req.param("id")`, `req.cookie`, `req.form_value`, `req.header(...)` and `res.set_content`, `res.set_json`, `res.set_header`, `res.set_cookie`, `res.set_redirect`. The strict file needs the description files of the library (see the beginning of this section). The next program builds natively. Its three clients are tasks of the same program, and the handler counts the requests in a global `Atomic`, which is shared by all workers (Chapter 17, section 17.15.3: a plain global counter would have kept the program on one worker):
+
+```ymm
+#mode=strict
+import Http
+
+let const hits := Atomic[int](0)
+
+define function count(const req: Http.Request, res: Http.ServerResponse) -> None: {
+   let const n: int = hits.add(1)
+   res.set_content("request " + string(n) + " for " + req.query_value("who"), "text/plain")
+}
+
+define function ask(const base: str, const who: str) -> str: {
+   let const r := Http.get(base + "/count?who=" + who)
+   return r.text
+}
+
+define function main() -> None: {
+   let const server := Http.Server()
+   server.get("/count", count)
+   let const port: int = server.start("127.0.0.1", 0)
+   let const base: str = f"http://127.0.0.1:{port}"
+   let const a := spawn<<base>>: { return ask(base, "ann") }
+   let const b := spawn<<base>>: { return ask(base, "bob") }
+   let const c := spawn<<base>>: { return ask(base, "cy") }
+   let answers: list[str] = [a.join(), b.join(), c.join()]
+   let names: list[str] = []
+   for const line in answers do: { names.append(line.split(" for ")[1]) }
+   println(names.sorted(), hits.load())
+   server.stop()
+}
+```
+
+```text
+["ann", "bob", "cy"] 3
+```
+
+The VM printed this, and so did the native build, run three times with `YMM_WORKERS=4`. Which client got which request number is not fixed, so the program prints only the names and the total.
+
+**Limits and safe defaults.** A server that is open to a network must not trust what it receives. The library refuses these cases itself, before any handler runs. The limits can be changed with `set_max_header`, `set_max_body`, `set_max_connections`, `set_header_timeout`, `set_read_timeout`, `set_write_timeout`, `set_keep_alive` and `set_max_requests`.
+
+| What | Default | Answer |
+|---|---|---|
+| request head (request line and headers) | 16 KiB | 431 |
+| request body | 8 MiB | 413 |
+| time to receive the head | 10 s | 408 |
+| time to read the body, time to write | 30 s each | the connection ends |
+| idle keep-alive connection | 5 s | the connection ends |
+| requests on one connection | 1000 | the connection ends |
+| open connections | 10000 | 503 |
+| one WebSocket message | 16 MiB | refused |
+
+A request that has both `Content-Length` and `Transfer-Encoding` is refused with `400` (this is how request smuggling works). A header or cookie with a carriage return or line feed is refused, in a request and in a response: a handler that sets one gets a `500`. `server.mount("/files", "site")` serves a folder, and never leaves it: `..`, a backslash, a NUL byte, encoded forms of these and symbolic links that point out of the folder are refused. A client follows redirects, but never from `https` to `http`, and it drops the `Authorization` and `Cookie` headers when the redirect goes to another host. The certificate of an `https` server is checked by default; `set_verify(false)` is the explicit way to turn the check off. This program sends bad requests with a raw `Socket` to a server whose limits are set low (header 2000 bytes, body 100 bytes) and prints the first line of each answer:
+
+```ymm
+import Http
+import Socket
+
+define function ok(const _req, res): {
+   res.set_content("ok", "text/plain")
+}
+
+define function raw(const port, const text): {
+   let sock = Socket.Socket.connect_tcp("127.0.0.1", port, 2.0)
+   sock.set_timeout(1.0)
+   sock.send_all(text)
+   let out = ""
+   try: {
+      while true do: {
+         let const part = sock.recv(65536)
+         if part === "": { break }
+         out = out + part
+      }
+   } catch TimeoutError as _e then do: { out = out + "<timeout>" } catch IOError as _e do: { out = out + "<reset>" }
+   sock.close()
+   return out.split("\r\n")[0]
+}
+
+define function main(): {
+   let server = Http.Server()
+   server.get("/ok", ok)
+   server.mount("/files", "site")
+   server.set_max_body(100)
+   server.set_max_header(2000)
+   let const port = server.start("127.0.0.1", 0)
+   println(raw(port, "GET /ok HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /files/index.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /files/../secret.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /files/%2e%2e/secret.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /ok HTTP/1.1\r\nHost: x\r\nX-Big: " + "a" * 3000 + "\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "POST /ok HTTP/1.1\r\nHost: x\r\nContent-Length: 500\r\nConnection: close\r\n\r\n" + "b" * 500))
+   println(raw(port, "POST /ok HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n"))
+   server.stop()
+}
+```
+
+```text
+HTTP/1.1 200 OK
+HTTP/1.1 200 OK
+HTTP/1.1 404 Not Found
+HTTP/1.1 404 Not Found
+HTTP/1.1 431 Request Header Fields Too Large
+HTTP/1.1 413 Content Too Large
+HTTP/1.1 400 Bad Request
+```
+
+(The folder `site` held one file, `index.txt`, and `secret.txt` lay beside it. The program ran twice with the same result.) Every connection task needs a stack slot of about 64 KB, and an idle connection costs about 37 KB of memory, so keep `set_max_connections` in line with the memory you have.
+
+**Speed.** The library's authors measured a native server on a machine with 12 hardware threads that was busy with other work: a handler that only returns a short text answers about ten thousand requests per second, which is roughly a tenth of a server written in C++ with Beast alone. The reason is that every request crosses the lock of the VM bridge twice, once to make the request value and call your handler and once to read the answer. More workers help when handlers wait (six handlers that wait 0.3 seconds each take 0.3 seconds in total), and help little for a trivial handler. Treat these numbers as a rough guide; this book did not repeat the measurement.
+
+**What changed against version 0.2.** The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:
+
+| Old (0.2) | New (0.3) |
+|---|---|
+| a loop that calls `server.handle(timeout)` to serve requests | `handle()` is gone: `start` and `listen` serve at once, and every handler runs as a task |
+| handlers ran on the thread of the program, one after the other | handlers are tasks, so a slow handler does not stop the others, and a native program uses all its workers |
+| `Server.set_workers`, `set_idle_interval`, `set_no_delay`, `set_ipv6_only`, `set_trusted_proxies`, `set_tls_versions`, `unmount` and some other settings | removed: the workers are the program's workers, and TLS is version 1.2 and up |
+| (not there) | new: `set_max_connections`, `set_max_header`, `set_max_requests`, `set_header_timeout`, `served()`, `connection_count()`, `use`, `head`, `ServerResponse.set_json`, `set_cookie`, `WebSocketConnection.ping` |
+| a request needed `Http.Client(base_url)` | one-liners `Http.get`, `post`, `post_json`, `post_form`, ... for a full URL; `Response` has `.text`, `.json()`, `.ok`, `.raise_for_status()` |
+| `Client.set_read_timeout`, `set_write_timeout`, `set_connection_timeout`, `set_max_time` | one deadline per call: `set_timeout(seconds)` |
+| `Client` proxy, digest authentication, compression switches, progress callbacks, `upload`, host map | removed (a gzip body is decoded when zlib is there) |
+| the body of a binary WebSocket message was a `list[int]` | it is a `bytes` value; `send_bytes` takes bytes, a list of ints or a string |
+| the text of an error thrown by a native handler was shown | the client gets `500` and the server logs "handler failed"; native errors cannot be read by the library |
+| malformed or oversized requests reached the handler or were cut off differently | answered by the library: 400, 408, 413 or 431 |
+
+What stays: `Http.Server`, `Http.Client(base_url)` and its methods, the handler form `handler(req, res)`, `req.query`, `params`, `matches`, `form`, `files`, `headers` and `cookies`, `res.body`, `status`, `content_type` and `headers`, `set_content`, `set_redirect`, `set_file`, `set_stream`, `set_events`, `mount`, the hooks, `websocket`, `Http.WebSocketClient` and all of `Socket`. The library's own page is `docs/http.txt` (or `man -l docs/http.man`) in its folder, and `docs/design.md` explains why Asio was not used.
 
 Libraries that `ymm` loads at run time are described in section 13.5 and, for strict mode, in `docs/libraries.md`.
 
@@ -66413,6 +66863,8 @@ A big integer costs more per operation than a machine integer, but computing 3 t
 
 ### 15.2.6 Memory: reference counting and a cycle collector
 
+This section describes the VM. A native program (`ymm -t`) has the first layer only: it has no cycle collector, no pauses and no allocation counter, and an object in a cycle is freed when the program ends (Chapter 10, Section 10.3.4). The `weak` field is the way to avoid cycles there.
+
 Heap objects (strings, lists, instances, and so on) are managed in two layers.
 
 1. **Reference counting.** Every `Value` that points at a heap object holds a counted pointer. When the last value that points to an object goes away, the object is freed immediately, at that moment, deterministically. Most garbage disappears this way: a list built inside a function and not returned is freed when the function returns.
@@ -66423,11 +66875,11 @@ The practical consequences:
 - You never free anything and you cannot leak by forgetting to. `delete x` removes a variable, not memory.
 - Memory use in a program that builds and discards many objects stays flat, because counting frees them as they die, and the collector reclaims the cycles.
 - The collector runs at allocation-count intervals, not on a timer and not when memory is low, so its cost is proportional to how many heap objects your program creates. A program that mostly does arithmetic never triggers it.
-- Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the collector frees once nothing outside can reach it.
+- Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the VM's collector frees once nothing outside can reach it. In a native program it is freed only when the program ends: make the back-pointer `weak` there.
 
 #### Destructors
 
-A class can define `__destruct__` (Chapter 10). The VM calls it at four moments:
+A class can define `__destruct__` (Chapter 10). The VM calls it at four moments (a native program has no collector, so for it the second moment does not exist: a cycle is destroyed at the end of the program, the third moment):
 
 1. when the last reference to the instance goes away (counting drops it to zero);
 2. when the collector frees a cycle that contains it;
@@ -66589,7 +67041,7 @@ free b
 free a
 ```
 
-A program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:
+On the VM, a program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:
 
 ```ymm
 let freed = 0
@@ -66623,7 +67075,7 @@ ymm cycle2.ymm
 destructors run before the loop ended: true
 ```
 
-The destructors that the collector ran are visible in `freed`. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use `delete` when cleanup code has to run at a known point, and `try`/`finally` (Chapter 11) when cleanup must happen even if an error leaves the block. `finally` is the better tool for files and locks, because it does not depend on who else still holds the object.
+The destructors that the collector ran are visible in `freed`. Natively (`ymm -t`) the same program prints `destructors run before the loop ended: false`: there is no collector, so the 200,000 instances stay alive until the program ends, and their destructors run then. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use `delete` when cleanup code has to run at a known point, and `try`/`finally` (Chapter 11) when cleanup must happen even if an error leaves the block. `finally` is the better tool for files and locks, because it does not depend on who else still holds the object.
 
 ### 15.2.7 References to locals and why they die
 
@@ -67202,7 +67654,7 @@ same inside a try:           35 ms 499999500000
 
 - **`let copy = big` copies a string.** Assigning a string to another variable gives the new variable its own text, so that changing one can never change the other (Chapter 5). For a one-megabyte string that is a real copy: 500 of them cost about 15 milliseconds, and 500 references to the same string, `@big`, cost nothing measurable. If a loop only reads a large string, take a reference, or pass it to a function as `@const`.
 - **A `try` block costs a little, not a lot.** Entering and leaving a handler is two instructions. A million iterations with a `try` inside took roughly a quarter to a half longer than the same loop without it, in the runs made for this chapter. Use `try` where an error can happen; there is no need to hoist it out of a hot loop out of fear, and no reason to wrap code that cannot fail.
-- **Cycles cost a collection.** Creating 100,000 pairs of instances that point at each other took longer than 100,000 pairs that do not, because the collector has to find them. It does not make them leak or crash. If your design allows a choice between a back-pointer and an index, the index is still cheaper, but a back-pointer is a normal thing to write.
+- **Cycles cost a collection.** Creating 100,000 pairs of instances that point at each other took longer than 100,000 pairs that do not, because the VM's collector has to find them. It does not make them leak or crash. In a native program the pairs are not collected at all before the program ends, so a loop that makes millions of them can use all memory: use `weak` for the back-pointer. If your design allows a choice between a back-pointer and an index, the index is still cheaper, but a back-pointer is a normal thing to write.
 
 ### 15.3.5 A checklist
 
@@ -67619,7 +68071,7 @@ The strict backend has grown past plain functions, lists and simple classes. The
 
 - namespaces of imported files and the alias `let const d := @mod`, with calls `d.fn()` and constants `mod.NAME`;
 - multiple inheritance, with the same C3 order as the VM, worked out at run time, and `super()` through that order;
-- the cycle collector, with the VM's rule (a collection once more than 50,000 heap objects were allocated), so objects that only refer to each other are destroyed and their destructors run;
+- no cycle collector: objects that only refer to each other are destroyed, and their destructors run, when the program ends. `weak` fields avoid the circles, and the warning W0050 points at classes that can form one (Chapter 10, Section 10.3.4);
 - functions and methods that return references (`return @self.items`, `return self.items[i]`);
 - `__parents__` and `__mro__` on classes and instances, and tuple comprehensions;
 - unions of fixed-width kinds such as `uint8 | uint16` or `int32 | float32`, with or without `None` (a value is stored in the first member that takes it, trying the integer kinds first, smallest to largest, and then the float kinds, whatever order you wrote them in; the VM and the native build do the same, so `let const a: float32 | uint8 = 3` holds a `uint8`, and `let const c: float32 | int8 = 2.0` holds a `float32`);
@@ -70910,6 +71362,8 @@ The warnings come in source order, and the program still runs, so it ends with t
 | W0047 | `ffi-raw-pointer` | A call of an extern function that takes or returns a raw `ptr`, or is variadic, outside a class method. | Keep the call in a class that owns the pointer and frees it in `__destruct__`. |
 | W0048 | `dropped-mutation` | A list, set or dict parameter that the function only changes: the caller's collection stays as it was. | Return the collection and use the result, take it as `@p`, or keep the data in a field. False alarm: none known; the lint is silent when the name is used in any other way. |
 | W0049 | `copied-task-items` | The collection given to `Task.each`, `map` or `fold` holds lists or objects and is not a `let const`, so it is deep-copied for the tasks (strict files only). | Declare it `let const` and pass it as it is. |
+| W0050 | `reference-cycle` | A class whose objects can reach themselves through strong fields (strict files, native builds). | Make the back reference `weak`, or mark a field `acyclic`. |
+| W0051 | `bare-named-argument` | A call of your own function written `f(a = 1)`. | Write `f(%a = 1)`; `ymm fix` does it. |
 
 The lints are heuristics. They look at one file, not at the whole program: imports of your own files and of `*` are tracked, but a name defined in an imported module may still be flagged by `undefined-name`; every lint says what it saw and where, so you can judge. They produce no false report for a name that comes from `import`, for functions nested inside a function and defined later, or for your own `Warning` classes. Chapter 12 describes the report format and how the linter treats each construct.
 
@@ -71407,6 +71861,8 @@ The loader reads every payload as a sequence of space-separated words. A word th
 | `INT` | a whole number | an integer. A number outside the 64-bit range is refused. |
 | `FLOAT` | a decimal number, or `inf`, `-inf`, `nan` | a float. The writer prints 17 significant digits, enough to read back the exact same number. |
 | `BOOL` | `true` or `false` | a boolean. Anything other than `true` reads as false. |
+| `LINT` | a whole number | an integer, like `INT`. The compiler writes `LINT` for a number that stands as an operand in an expression (the `1` of `n - 1`, the `0` of `n > 0`): the VM marks such a literal, so that it takes the type of the fixed-width number it meets (Chapter 4). A number that is stored alone, as in `let n = 3`, stays `INT`, and a constant list can hold the same number once as `INT` and once as `LINT`. |
+| `LFLOAT` | a decimal number | a float, like `FLOAT`, with the same mark (the `2.5` of `y + 2.5`). |
 | `STR` | a quoted string | a string |
 | `BIG` | decimal digits | a BigInt (an integer too large for 64 bits) |
 | `NONE` | none | `None` |
@@ -71493,7 +71949,7 @@ ymm consts.yb
 
 Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The `FLOAT 3` inside the nested list printed as `3.0`, because a float is a float whatever the digits look like. The set and the dictionary printed their elements in the order of the file (`{7, 8}` for `SET 2 INT 7 INT 8`), the same insertion order a literal in source code gives. The vector printed `<1.0, 2.0, 3.5>`: a vector holds floats, so the two `INT` elements became floats. And the dictionary has both of its entries because its count was 4. A common slip is to write `DICT 2` for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 16.11 lists this among the common mistakes.
 
-The compiler itself uses only some of these tags. `INT`, `FLOAT`, `STR`, `BIG`, `BOOL` and `FUNC` appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions `BUILD_LIST`, `BUILD_TUPLE` and `BUILD_DICT` (section 16.5), not stored as a constant. The collection tags, `NOTY` and `OMIT` exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.
+The compiler itself uses only some of these tags. `INT`, `LINT`, `FLOAT`, `LFLOAT`, `STR`, `BIG`, `BOOL` and `FUNC` appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions `BUILD_LIST`, `BUILD_TUPLE` and `BUILD_DICT` (section 16.5), not stored as a constant. The collection tags, `NOTY` and `OMIT` exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.
 
 One more rule about the pool: instructions that need a name (`GET_VAR`, `DEFINE_VAR`, `GET_PROPERTY` and several others) take the index of a `STR` constant. The text format does not have a separate table of names. The name `println` is a string constant like any other, and each chunk keeps its own copy. That is why `println` is in the constant list of every function that calls it.
 
@@ -71589,38 +72045,39 @@ Successfully compiled to deflt.yb
       0000  CONSTANT 0 @1:41
       0002  RETURN @1:1
       .endchunk
-  .body
-    .const
-    0 : INT 0
-    1 : STR "length"
-    2 : INT 1
-    .code
-    0000  CONSTANT 0 @2:14
-    0002  GET_LOCAL 0 @2:25
-    0004  GET_VAR 1 @2:18  ; length
-    0006  CALL 1 @2:18
-    0008  CONSTANT 2 @2:31
-    0010  SUB @2:29
-    0011  CONSTANT 2 @2:14
-    0013  BUILD_RANGE 3 @2:14
-    0015  TO_STREAM @2:5
-    0016  CONSTANT 0 @2:5
-    0018  FOR_ITER 0 24 1 0 0 @2:5
-    0024  GET_LOCAL 0 @3:12
-    0026  GET_LOCAL 4 @3:15
-    0028  GET_INDEX @3:14
-    0029  GET_LOCAL 1 @3:22
-    0031  STRICT_EQ @3:18
-    0032  POP_JUMP_IF_FALSE 0 6 @3:9  ; -> 41
-    0035  GET_LOCAL 4 @3:37
-    0037  RETURN @3:30
-    0038  JUMP 0 0 @3:9  ; -> 41
-    0041  POP @2:5
-    0042  LOOP 0 27 @2:5  ; -> 18
-    0045  POP @2:5
-    0046  POP @2:5
-    0047  NOTYPE @1:1
-    0048  RETURN @1:1
+      .body
+      .const
+      0 : INT 0
+      1 : STR "length"
+      2 : LINT 1
+      3 : INT 1
+      .code
+      0000  CONSTANT 0 @2:14
+      0002  GET_LOCAL 0 @2:25
+      0004  GET_VAR 1 @2:18  ; length
+      0006  CALL 1 @2:18
+      0008  CONSTANT 2 @2:31
+      0010  SUB @2:29
+      0011  CONSTANT 3 @2:14
+      0013  BUILD_RANGE 3 @2:14
+      0015  TO_STREAM @2:5
+      0016  CONSTANT 0 @2:5
+      0018  FOR_ITER 0 24 1 0 0 @2:5
+      0024  GET_LOCAL 0 @3:12
+      0026  GET_LOCAL 4 @3:15
+      0028  GET_INDEX @3:14
+      0029  GET_LOCAL 1 @3:22
+      0031  STRICT_EQ @3:18
+      0032  POP_JUMP_IF_FALSE 0 6 @3:9  ; -> 41
+      0035  GET_LOCAL 4 @3:37
+      0037  RETURN @3:30
+      0038  JUMP 0 0 @3:9  ; -> 41
+      0041  POP @2:5
+      0042  LOOP 0 27 @2:5  ; -> 18
+      0045  POP @2:5
+      0046  POP @2:5
+      0047  NOTYPE @1:1
+      0048  RETURN @1:1
 ```
 
 The header line `.retChunks 1` is followed by `.retchunk` and a chunk of its own: push `-1`, return. The body's last two instructions, `NOTYPE` and `RETURN`, make the function return the marker "no value", and the VM turns that marker into the result of the default-return chunk. A function without a declared default returns `None` in the same way. That is the whole mechanism of "falling off the end".
@@ -72131,7 +72588,7 @@ The global instructions carry the index of a name constant.
 | `SET_VAR n` | `[v -> v]` | assign to an existing global; `NameError` if it does not exist |
 | `DEFINE_VAR n flags` | `[v -> ]` | create the global named by constant `n` with the top as its value |
 
-The second operand of `DEFINE_VAR` is a set of flags: bit 0 (value 1) makes the variable `const`, bit 1 (value 2) locks its type, as `:=` does. The main chunk of the next program defines a variable, a const, a reference and a class. Read the `DEFINE_VAR` lines.
+The second operand of `DEFINE_VAR` is a set of flags: bit 0 (value 1) makes the variable `const`, bit 1 (value 2) locks its type, as `:=` does, and bit 5 (value 32) marks a named import (section 16.5.12), which makes a function or class const. The main chunk of the next program defines a variable, a const, a reference and a class. Read the `DEFINE_VAR` lines.
 
 ```ymm
 let counter = 10
@@ -72262,7 +72719,6 @@ Successfully compiled to t_typed.yb
   .retChunks 0
   .body
     .typespec int()
-    .typespec int()
     .const
     0 : INT 30
     1 : STR "age"
@@ -72285,13 +72741,13 @@ Successfully compiled to t_typed.yb
     0023  POP @5:5
     0024  CONSTANT 5 @6:11  ; old
     0026  SHALLOW_COPY @6:9
-    0027  CHECK_TYPE 1 1 @6:9
+    0027  CHECK_TYPE 0 1 @6:9
     0030  SET_LOCAL_POP 0 @6:9
     0032  NOTYPE @1:1
     0033  RETURN @1:1
 ```
 
-The `.typespec` lines are numbered in order of use: `CHECK_TYPE 0 1` uses the first, `int()`, and the constant `STR "age"` for its message. Four things happen in the first half of `main`. `let age: int() = 30` is `CONSTANT 0`, `CHECK_TYPE 0 1`. `let mode := 5` is `CONSTANT 2` and `SET_FLAGS 2`: push, then mark the top as type-locked. `let const limit = 9` is `SET_FLAGS 1`. The assignment `age = "old"` pushes the string and checks it against the spec `int()` again (the second `.typespec` line repeats the first, because every declaration and every assignment to a typed variable has its own entry), so the error is raised by `CHECK_TYPE`, not by the store, and it names the variable.
+The `.typespec` lines are numbered in order of use, and a spec that is used twice is written once: `CHECK_TYPE 0 1` uses the first, `int()`, and the constant `STR "age"` for its message. Four things happen in the first half of `main`. `let age: int() = 30` is `CONSTANT 0`, `CHECK_TYPE 0 1`. `let mode := 5` is `CONSTANT 2` and `SET_FLAGS 2`: push, then mark the top as type-locked. `let const limit = 9` is `SET_FLAGS 1`. The assignment `age = "old"` pushes the string and checks it against the same spec `int()` again (`CHECK_TYPE 0 1` at 0027 names spec 0 once more, because the compiler writes an identical spec only once), so the error is raised by `CHECK_TYPE`, not by the store, and it names the variable.
 
 ### 16.5.3 Arithmetic, comparison and logic
 
@@ -72407,52 +72863,52 @@ true false
 ```
 
 ```text
-0010  GET_LOCAL 0 @5:13
-0012  GET_LOCAL 1 @5:17
-0014  LT @5:15
-0015  GET_LOCAL 0 @5:20
-0017  GET_LOCAL 1 @5:26
-0019  STRICT_EQ @5:22
-0020  GET_LOCAL 0 @5:29
-0022  GET_LOCAL 1 @5:35
-0024  STRICT_NEQ @5:31
-0025  TRUE @5:42
-0026  NOT @5:38
-0027  GET_VAR 3 @5:5  ; println
-0029  CALL 4 @5:5
-0031  POP @5:5
-0032  GET_LOCAL 0 @6:13
-0034  GET_LOCAL 1 @6:17
-0036  LT @6:15
-0037  JUMP_IF_FALSE 0 6 @6:19  ; -> 46
-0040  POP @6:19
-0041  GET_LOCAL 1 @6:23
-0043  CONSTANT 4 @6:27
-0045  LT @6:25
-0046  GET_LOCAL 0 @6:30
-0048  GET_LOCAL 1 @6:34
-0050  GT @6:32
-0051  JUMP_IF_FALSE 0 3 @6:36  ; -> 57
-0054  JUMP 0 6 @6:36  ; -> 63
-0057  POP @6:36
-0058  GET_LOCAL 1 @6:39
-0060  CONSTANT 5 @6:43
-0062  GT @6:41
-0063  GET_VAR 3 @6:5  ; println
-0065  CALL 2 @6:5
-0067  POP @6:5
+0007  GET_LOCAL 0 @5:13
+0009  GET_LOCAL 1 @5:17
+0011  LT @5:15
+0012  GET_LOCAL 0 @5:20
+0014  GET_LOCAL 1 @5:26
+0016  STRICT_EQ @5:22
+0017  GET_LOCAL 0 @5:29
+0019  GET_LOCAL 1 @5:35
+0021  STRICT_NEQ @5:31
+0022  TRUE @5:42
+0023  NOT @5:38
+0024  GET_VAR 3 @5:5  ; println
+0026  CALL 4 @5:5
+0028  POP @5:5
+0029  GET_LOCAL 0 @6:13
+0031  GET_LOCAL 1 @6:17
+0033  LT @6:15
+0034  JUMP_IF_FALSE 0 6 @6:19  ; -> 43
+0037  POP @6:19
+0038  GET_LOCAL 1 @6:23
+0040  CONSTANT 4 @6:27
+0042  LT @6:25
+0043  GET_LOCAL 0 @6:30
+0045  GET_LOCAL 1 @6:34
+0047  GT @6:32
+0048  JUMP_IF_FALSE 0 3 @6:36  ; -> 54
+0051  JUMP 0 6 @6:36  ; -> 60
+0054  POP @6:36
+0055  GET_LOCAL 1 @6:39
+0057  CONSTANT 5 @6:43
+0059  GT @6:41
+0060  GET_VAR 3 @6:5  ; println
+0062  CALL 2 @6:5
+0064  POP @6:5
 ```
 
 Two things stand out. First, `a === b` is `STRICT_EQ` and `a !== b` is `STRICT_NEQ`. The loose `==` and `!=` are `EQ` and `NEQ`. They are different instructions, as Chapter 3 said they should be. Second, `and` and `or` are not instructions at all, although the enum has `AND` and `OR` (see section 16.5.11). They are compiled to **short-circuit jumps**. For `a < b and b < 9`:
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
-| 0032 to 0036 | `GET_LOCAL 0`, `GET_LOCAL 1`, `LT` | the left operand |
-| 0037 | `JUMP_IF_FALSE 0 6` (to 46) | if the left operand is false, skip the right operand. The value is **not** popped, so the false value is the result of the whole expression. |
-| 0040 | `POP` | the left operand was true; discard it |
-| 0041 to 0045 | `GET_LOCAL 1`, `CONSTANT 4`, `LT` | the right operand, which becomes the result |
+| 0029 to 0033 | `GET_LOCAL 0`, `GET_LOCAL 1`, `LT` | the left operand |
+| 0034 | `JUMP_IF_FALSE 0 6` (to 43) | if the left operand is false, skip the right operand. The value is **not** popped, so the false value is the result of the whole expression. |
+| 0037 | `POP` | the left operand was true; discard it |
+| 0038 to 0042 | `GET_LOCAL 1`, `CONSTANT 4`, `LT` | the right operand, which becomes the result |
 
-For `or` the code is the mirror image: `JUMP_IF_FALSE` jumps to the right operand and a `JUMP` skips it when the left operand was already true. `not` is the one-operand `NOT`. The `nand` and `nor` operators have a further wrinkle: they need to test whether the left side is an object, because an object may define the operator itself. `JUMP_IF_NOT_OBJECT hi lo` is "jump unless the value on top is an instance, leaving it on the stack". It exists only for them.
+For `or` the code is the mirror image: `JUMP_IF_FALSE` jumps to the right operand and a `JUMP` skips it when the left operand was already true. `not` is the one-operand `NOT`. The `nand` and `nor` operators have a further wrinkle: they need to test whether the left side is an object, because an object may define the operator itself. `JUMP_IF_NOT_OBJECT hi lo` is "jump unless the value on top is an instance, leaving it on the stack". It exists for them and for `switch` (section 16.5.4), where it protects the objects that define `__identical__`.
 
 ### 16.5.4 Jumps
 
@@ -72523,7 +72979,7 @@ Successfully compiled to ifelse.yb
 
 Read it as a map. `POP_JUMP_IF_FALSE 0 6` at 0005 skips the `then` part when `n > 0` is false (target 14). The `then` part is `CONSTANT 1`, `RETURN`, and then a `JUMP 0 17` to 31, the end of the whole chain, which can never run here because of the `RETURN`, but which the compiler writes anyway. At 14 the `elif` repeats the pattern with `n < 0`. At 28 is the `else` part. At 31 is the end of the function. Every branch of an `if` ends with a jump to the end except the last, which falls through to it.
 
-A conditional expression `a if c else b` is the same pattern with `JUMP_IF_FALSE` and `POP`s, in `t_logic.yb` at addresses 0083 to 0098. A `switch` is a table: `SWITCH_TABLE minConst count e0 e1 ...` looks at the value on top of the stack; if it is an integer in the range from the integer constant `minConst` up to `minConst + count - 1`, it jumps to the entry for that value, and otherwise it falls through past the table. The compiler uses it only when every case is an integer literal in a small dense range. Here is the one from section 7.9, with its listing.
+A conditional expression `a if c else b` is the same pattern with `JUMP_IF_FALSE` and `POP`s, in `t_logic.yb` at addresses 0080 to 0095. A `switch` is a table: `SWITCH_TABLE minConst count e0 e1 ...` looks at the value on top of the stack; if it is an integer in the range from the integer constant `minConst` up to `minConst + count - 1`, it jumps to the entry for that value, and otherwise it falls through past the table. The compiler uses it only when every case is an integer literal in a small dense range. Here is the one from section 7.9, with its listing.
 
 ```ymm
 define function main(): {
@@ -72578,34 +73034,49 @@ Successfully compiled to t_switch.yb
 ```text
 0000  CONSTANT 0 @2:13
 0002  GET_LOCAL 0 @3:12
-0004  SWITCH_TABLE 1 2 0 16 0 28 @3:5
-0011  CONSTANT 2 @13:21  ; many
-0013  GET_VAR 3 @13:13  ; println
-0015  CALL 1 @13:13
-0017  POP @13:13
-0018  JUMP 0 32 @14:13  ; -> 53
-0021  POP @3:5
-0022  LOOP 0 23 @3:5  ; -> 2
-0025  CONSTANT 4 @5:21  ; one
-0027  GET_VAR 3 @5:13  ; println
-0029  CALL 1 @5:13
-0031  POP @5:13
-0032  JUMP 0 18 @6:13  ; -> 53
+0004  SWITCH_TABLE 1 2 0 45 0 57 @3:5
+0011  JUMP_IF_NOT_OBJECT 0 26 @3:5  ; -> 40
+0014  GET_LOCAL 1 @3:5
+0016  CONSTANT 1 @4:14
+0018  STRICT_EQ @3:5
+0019  JUMP_IF_FALSE 0 4 @3:5  ; -> 26
+0022  POP @3:5
+0023  JUMP 0 28 @3:5  ; -> 54
+0026  POP @3:5
+0027  GET_LOCAL 1 @3:5
+0029  CONSTANT 0 @8:14
+0031  STRICT_EQ @3:5
+0032  JUMP_IF_FALSE 0 4 @3:5  ; -> 39
 0035  POP @3:5
-0036  LOOP 0 37 @3:5  ; -> 2
-0039  CONSTANT 5 @9:21  ; two
-0041  GET_VAR 3 @9:13  ; println
-0043  CALL 1 @9:13
-0045  POP @9:13
-0046  JUMP 0 4 @10:13  ; -> 53
-0049  POP @3:5
-0050  LOOP 0 51 @3:5  ; -> 2
-0053  POP @3:5
-0054  NOTYPE @1:1
-0055  RETURN @1:1
+0036  JUMP 0 29 @3:5  ; -> 68
+0039  POP @3:5
+0040  CONSTANT 2 @13:21  ; many
+0042  GET_VAR 3 @13:13  ; println
+0044  CALL 1 @13:13
+0046  POP @13:13
+0047  JUMP 0 32 @14:13  ; -> 82
+0050  POP @3:5
+0051  LOOP 0 52 @3:5  ; -> 2
+0054  CONSTANT 4 @5:21  ; one
+0056  GET_VAR 3 @5:13  ; println
+0058  CALL 1 @5:13
+0060  POP @5:13
+0061  JUMP 0 18 @6:13  ; -> 82
+0064  POP @3:5
+0065  LOOP 0 66 @3:5  ; -> 2
+0068  CONSTANT 5 @9:21  ; two
+0070  GET_VAR 3 @9:13  ; println
+0072  CALL 1 @9:13
+0074  POP @9:13
+0075  JUMP 0 4 @10:13  ; -> 82
+0078  POP @3:5
+0079  LOOP 0 80 @3:5  ; -> 2
+0082  POP @3:5
+0083  NOTYPE @1:1
+0084  RETURN @1:1
 ```
 
-`SWITCH_TABLE 1 2 0 16 0 28` at 0004 has the minimum in constant 1 (`INT 1`), two entries, and the offsets 16 and 28. The entry for case 1 is the two bytes at addresses 7 and 8, and its target is the end of the entry plus its offset: 7 + 2 + 16 = 25, the body of `case 1`. The entry for case 2 is at 9, so its target is 9 + 2 + 28 = 39. A value outside the table falls through to 0011, which is the code of the `default` branch. The compiler puts `default` first, then each case. After a body, `POP` removes the switched value and `LOOP 0 23` jumps back to address 2, the `GET_LOCAL` that evaluates the value again. That is the "repeat until you leave" rule of Chapter 7, made visible: a `switch` is a loop, and `break` is the `JUMP` to address 53, past the end.
+`SWITCH_TABLE 1 2 0 45 0 57` at 0004 has the minimum in constant 1 (`INT 1`), two entries, and the offsets 45 and 57. The entry for case 1 is the two bytes at addresses 7 and 8, and its target is the end of the entry plus its offset: 7 + 2 + 45 = 54, the body of `case 1`. The entry for case 2 is at 9, so its target is 9 + 2 + 57 = 68. A value that is not an integer of the table falls through to 0011. There the compiler has put a guard, `JUMP_IF_NOT_OBJECT 0 26`: if the value is not an object, it jumps to 0040, the `default` branch. If the value is an object, it may have its own `__identical__` method (Chapter 10), and a table cannot ask it. So the guard lets an object continue into a copy of the plain comparison chain (`GET_LOCAL 1`, `CONSTANT`, `STRICT_EQ`, `JUMP_IF_FALSE` for each case in the order of the source), which calls the method. A hit in the table costs nothing extra; only a miss pays for the guard. The compiler puts `default` after the chain, then each case. After a body, `POP` removes the switched value and `LOOP 0 52` jumps back to address 2, the `GET_LOCAL` that evaluates the value again. That is the "repeat until you leave" rule of Chapter 7, made visible: a `switch` is a loop, and `break` is the `JUMP` to address 82, past the end.
 
 ### 16.5.5 Loops and iteration
 
@@ -72685,7 +73156,7 @@ The `do`/`while` loop has no test at the top. The body comes first, at 0024, the
 0026  INCDEC 0 @7:11
 0028  SET_LOCAL_POP 0 @7:11
 0030  GET_LOCAL 0 @8:13
-0032  CONSTANT 0 @8:17
+0032  CONSTANT 3 @8:17
 0034  GT @8:15
 0035  JUMP_IF_FALSE 0 4 @6:5  ; -> 42
 0038  POP @6:5
@@ -72698,9 +73169,9 @@ The test for `n > 0` is not a `JUMP_IF_NOT_LT`, because `>` is not `<`. A genera
 **The for-each loop.** `for x in collection` is the most elaborate loop, because the machine must keep an iterator and a position. Look at the whole loop over a range.
 
 ```text
-0050  CONSTANT 3 @10:14
-0052  CONSTANT 4 @10:18
-0054  CONSTANT 3 @10:14
+0050  CONSTANT 4 @10:14
+0052  CONSTANT 5 @10:18
+0054  CONSTANT 4 @10:14
 0056  BUILD_RANGE 3 @10:14
 0058  TO_STREAM @10:5
 0059  CONSTANT 0 @10:5
@@ -72757,40 +73228,40 @@ Successfully compiled to t_multi.yb
 ```
 
 ```text
-0019  GET_LOCAL 0 @8:17
-0021  TO_STREAM @8:5
-0022  GET_LOCAL 1 @8:20
-0024  TO_STREAM @8:5
-0025  CONSTANT 5 @8:5
-0027  FOR_ITER 0 17 2 0 0 @8:5
-0033  GET_LOCAL 6 @9:17
-0035  GET_LOCAL 7 @9:20
-0037  GET_VAR 6 @9:9  ; println
-0039  CALL 2 @9:9
-0041  POP @9:9
+0013  GET_LOCAL 0 @8:17
+0015  TO_STREAM @8:5
+0016  GET_LOCAL 1 @8:20
+0018  TO_STREAM @8:5
+0019  CONSTANT 4 @8:5
+0021  FOR_ITER 0 17 2 0 0 @8:5
+0027  GET_LOCAL 6 @9:17
+0029  GET_LOCAL 7 @9:20
+0031  GET_VAR 5 @9:9  ; println
+0033  CALL 2 @9:9
+0035  POP @9:9
+0036  POP @8:5
+0037  POP @8:5
+0038  LOOP 0 20 @8:5  ; -> 21
+0041  POP @8:5
 0042  POP @8:5
 0043  POP @8:5
-0044  LOOP 0 20 @8:5  ; -> 27
-0047  POP @8:5
-0048  POP @8:5
-0049  POP @8:5
-0050  GET_LOCAL 2 @11:18
-0052  UNPACK_DICT_REF @11:5
-0053  CONSTANT 5 @11:5
-0055  FOR_ITER 0 12 2 0 0 @11:5
-0061  INC_LOCAL 7 @12:11
-0063  SET_LOCAL_POP 7 @12:11
+0044  GET_LOCAL 2 @11:18
+0046  UNPACK_DICT_REF @11:5
+0047  CONSTANT 4 @11:5
+0049  FOR_ITER 0 12 2 0 0 @11:5
+0055  INC_LOCAL 7 @12:11
+0057  SET_LOCAL_POP 7 @12:11
+0059  POP @11:5
+0060  POP @11:5
+0061  LOOP 0 15 @11:5  ; -> 49
+0064  POP @11:5
 0065  POP @11:5
 0066  POP @11:5
-0067  LOOP 0 15 @11:5  ; -> 55
-0070  POP @11:5
-0071  POP @11:5
-0072  POP @11:5
 ```
 
 In the first loop the two lists `a` and `b` are slots 0 and 1, and the dictionary is slot 2. Each list becomes a stream (`TO_STREAM` twice), so the stack holds `[a, b, d, S1, S2, position]`, and `FOR_ITER 0 17 2 0 0` has a stream count of 2. Each step pushes two values, which are slots 6 and 7, and the body reads them with `GET_LOCAL 6` and `GET_LOCAL 7`. At the end of a step two `POP`s remove them, and at the exit three `POP`s remove the position and the two streams. In the second loop, `UNPACK_DICT_REF` replaces the dictionary by two lists, the keys and the references to the values, and the loop then runs over those two lists as a loop with 2 streams. The variable `v` is slot 7 and holds a reference, which is why `v += 1` is an `INC_LOCAL 7` that changes the dictionary: the dictionary prints as `{"k" : 2}` after the loop.
 
-`break` is a `JUMP` to the exit code, after the `POP` that removes the loop variable. `continue` is a `POP` of the loop variable and a `LOOP` back to the header. `skip n` skips the next `n - 1` elements and ends the pass, so it is `CONSTANT n-1`, `SKIP_ITER s`, which adds that amount to the position counter at slot `s` and pops it, and then the same `POP` and `LOOP` as `continue`; the next `FOR_ITER` sees the later position. The test program here uses `skip 2`, so it prints every other element.
+`break` is a `JUMP` to the exit code, after the `POP` that removes the loop variable. `continue` is a `POP` of the loop variable and a `LOOP` back to the header. `skip n` skips the next `n - 1` elements and ends the pass, so it is `CONSTANT n`, `SKIP_ITER s`, which pops `n` and adds `n - 1` to the position counter at slot `s` (`skip 0` is a `ValueError`, and a negative `n` goes back), and then the same `POP` and `LOOP` as `continue`; the next `FOR_ITER` sees the later position. The test program here uses `skip 2`, so it prints every other element.
 
 ```ymm
 define function main(): {
@@ -72824,25 +73295,25 @@ true true
 ```
 
 ```text
-0010  BUILD_LIST 5 @2:14
-0012  TO_STREAM @2:5
-0013  CONSTANT 5 @2:5
-0015  FOR_ITER 0 22 1 0 0 @2:5
-0021  GET_LOCAL 2 @3:17
-0023  GET_VAR 6 @3:9  ; println
-0025  CALL 1 @3:9
-0027  POP @3:9
-0028  CONSTANT 1 @4:14
-0030  SKIP_ITER 1 @4:9
-0032  POP @4:9
-0033  LOOP 0 21 @4:9  ; -> 15
-0036  POP @2:5
-0037  LOOP 0 25 @2:5  ; -> 15
-0040  POP @2:5
-0041  POP @2:5
+0000  BUILD_LIST_CONST 0 0 @2:14
+0003  TO_STREAM @2:5
+0004  CONSTANT 1 @2:5
+0006  FOR_ITER 0 22 1 0 0 @2:5
+0012  GET_LOCAL 2 @3:17
+0014  GET_VAR 2 @3:9  ; println
+0016  CALL 1 @3:9
+0018  POP @3:9
+0019  CONSTANT 3 @4:14
+0021  SKIP_ITER 1 @4:9
+0023  POP @4:9
+0024  LOOP 0 21 @4:9  ; -> 6
+0027  POP @2:5
+0028  LOOP 0 25 @2:5  ; -> 6
+0031  POP @2:5
+0032  POP @2:5
 ```
 
-`SKIP_ITER 1` at 0030 adds 1 to the position in slot 1 (the stream is slot 0 here, because the list was never given a name). The loop variable is slot 2. The next `FOR_ITER` finds the position advanced by one extra step, so the element after the current one is skipped. The `break` and `continue` forms are in `t_skip.yb`.
+`SKIP_ITER 1` at 0021 pops the 2 that `CONSTANT 3` pushed (the `skip 2` of the source) and adds 2 - 1 = 1 to the position in slot 1 (the stream is slot 0 here, because the list was never given a name). The loop variable is slot 2. The next `FOR_ITER` finds the position advanced by one extra step, so the element after the current one is skipped. The `break` and `continue` forms are in `t_skip.yb`.
 
 ```ymm
 define function main(): {
@@ -72855,31 +73326,28 @@ define function main(): {
 ```
 
 ```text
-0019  GET_LOCAL 2 @3:12
-0021  CONSTANT 5 @3:18
-0023  STRICT_EQ @3:14
-0024  POP_JUMP_IF_FALSE 0 7 @3:9  ; -> 34
-0027  POP @3:21
-0028  LOOP 0 18 @3:21  ; -> 13
-0031  JUMP 0 0 @3:9  ; -> 34
-0034  GET_LOCAL 2 @4:12
-0036  CONSTANT 6 @4:18
-0038  STRICT_EQ @4:14
-0039  POP_JUMP_IF_FALSE 0 7 @4:9  ; -> 49
-0042  POP @4:21
-0043  JUMP 0 14 @4:21  ; -> 60
-0046  JUMP 0 0 @4:9  ; -> 49
-0049  GET_LOCAL 2 @5:17
-0051  GET_VAR 7 @5:9  ; println
-0053  CALL 1 @5:9
-0055  POP @5:9
-0056  POP @2:5
-0057  LOOP 0 47 @2:5  ; -> 13
-0060  POP @2:5
-0061  POP @2:5
+0012  GET_LOCAL 2 @3:12
+0014  CONSTANT 2 @3:18
+0016  STRICT_EQ @3:14
+0017  POP_JUMP_IF_FALSE 0 7 @3:9  ; -> 27
+0020  POP @3:21
+0021  LOOP 0 18 @3:21  ; -> 6
+0024  JUMP 0 0 @3:9  ; -> 27
+0027  GET_LOCAL 2 @4:12
+0029  CONSTANT 3 @4:18
+0031  STRICT_EQ @4:14
+0032  POP_JUMP_IF_FALSE 0 7 @4:9  ; -> 42
+0035  POP @4:21
+0036  JUMP 0 14 @4:21  ; -> 53
+0039  JUMP 0 0 @4:9  ; -> 42
+0042  GET_LOCAL 2 @5:17
+0044  GET_VAR 4 @5:9  ; println
+0046  CALL 1 @5:9
+0048  POP @5:9
+0049  POP @2:5
 ```
 
-The `continue` at 0027 is `POP`, `LOOP 0 18` (back to 13, the header). The `break` at 0042 is `POP` and `JUMP 0 14`, to 60, which is the exit, where the position and the stream are popped. Both jump to the same loop header or exit that the normal flow uses.
+The `continue` at 0020 is `POP`, `LOOP 0 18` (back to 6, the header). The `break` at 0035 is `POP` and `JUMP 0 14`, to 53, which is the exit, where the position and the stream are popped. Both jump to the same loop header or exit that the normal flow uses.
 
 ### 16.5.6 Calls and returns
 
@@ -72895,7 +73363,7 @@ define function show(const a, const b = 2, *rest): {
 define function main(): {
     show(1)
     show(1, 5, 6, 7)
-    show(b = 9, a = 8)
+    show(%b = 9, %a = 8)
     let xs = [1, 2]
     show(*xs)
 }
@@ -72926,30 +73394,30 @@ Successfully compiled to t_args.yb
 0015  GET_VAR 1 @7:5  ; show
 0017  CALL 4 @7:5
 0019  POP @7:5
-0020  CONSTANT 5 @8:12  ; b
-0022  CONSTANT 6 @8:14
-0024  COLON @8:12
-0025  CONSTANT 7 @8:19  ; a
-0027  CONSTANT 8 @8:21
-0029  COLON @8:19
-0030  GET_VAR 1 @8:5  ; show
-0032  CALL 2 @8:5
-0034  POP @8:5
-0035  CONSTANT 0 @9:15
-0037  CONSTANT 9 @9:18
-0039  BUILD_LIST 2 @9:14
-0041  BUILD_LIST 0 @10:5
-0043  GET_LOCAL 0 @10:11
-0045  SPREAD_ARG 1 @10:5
-0047  GET_VAR 1 @10:5  ; show
-0049  SPREAD_EXPAND 0 @10:5
-0051  CALL 0 @10:5
-0053  POP @10:5
-0054  NOTYPE @5:1
-0055  RETURN @5:1
+0020  CONSTANT 5 @8:11  ; b
+0022  CONSTANT 6 @8:15
+0024  GET_VAR 7 @8:10  ; __kwp
+0026  CALL 2 @8:10
+0028  CONSTANT 8 @8:19  ; a
+0030  CONSTANT 9 @8:23
+0032  GET_VAR 7 @8:18  ; __kwp
+0034  CALL 2 @8:18
+0036  GET_VAR 1 @8:5  ; show
+0038  CALL 2 @8:5
+0040  POP @8:5
+0041  BUILD_LIST_CONST 0 10 @9:14
+0044  BUILD_LIST 0 @10:5
+0046  GET_LOCAL 0 @10:11
+0048  SPREAD_ARG 1 @10:5
+0050  GET_VAR 1 @10:5  ; show
+0052  SPREAD_EXPAND 0 @10:5
+0054  CALL 0 @10:5
+0056  POP @10:5
+0057  NOTYPE @5:1
+0058  RETURN @5:1
 ```
 
-`show(1)` is `CONSTANT`, `GET_VAR`, `CALL 1`: one argument, and `show` expects up to three. The VM sees the shortfall, runs the default chunk of `b` (which pushes 2) and builds an empty tuple for the rest parameter. `show(b = 9, a = 8)` pushes two **pairs**, built by `COLON` (`[key value -> pair]`), and calls with 2 arguments. The VM sees pairs, and sorts them by name. `show(*xs)` cannot be a plain `CALL`, because the compiler does not know how many elements `xs` has. It builds an argument list in a list object (`BUILD_LIST 0`), adds `xs` to it with `SPREAD_ARG 1` (kind 1 means "append every element"), pushes the callee, and then `SPREAD_EXPAND 0` pours the list's elements onto the stack and **writes their number into the operand of the `CALL` that follows**. The `CALL 0` in the file has a placeholder count, which the VM replaces just before it executes. This is the one place where the VM changes the code it is running. The verifier knows it and refuses any file in which another instruction jumps into the middle of such a pair. A spread argument list is limited to 255 elements, the largest count that fits in `CALL`'s operand.
+`show(1)` is `CONSTANT`, `GET_VAR`, `CALL 1`: one argument, and `show` expects up to three. The VM sees the shortfall, runs the default chunk of `b` (which pushes 2) and builds an empty tuple for the rest parameter. `show(%b = 9, %a = 8)` makes two **named-argument packs**. For each one the compiler pushes the name as a string constant and the value, and calls the hidden built-in function `__kwp` (`GET_VAR 7`, `CALL 2`), which returns the pack. Then `show` is called with 2 arguments. The VM sees packs, and binds them to the parameters by name. (The old bare form `show(b = 9, a = 8)` is a `COLON` pair, `[key value -> pair]`; for your own functions the VM still reads such a pair as a name, and the compiler warns, Chapter 8, section 8.3.3.) `show(*xs)` cannot be a plain `CALL`, because the compiler does not know how many elements `xs` has. It builds an argument list in a list object (`BUILD_LIST 0`), adds `xs` to it with `SPREAD_ARG 1` (kind 1 means "append every element"), pushes the callee, and then `SPREAD_EXPAND 0` pours the list's elements onto the stack and **writes their number into the operand of the `CALL` that follows**. The `CALL 0` in the file has a placeholder count, which the VM replaces just before it executes. This is the one place where the VM changes the code it is running. The verifier knows it and refuses any file in which another instruction jumps into the middle of such a pair. A spread argument list is limited to 255 elements, the largest count that fits in `CALL`'s operand.
 
 Method calls and class constructors have extra hidden parameters, `self` and `obj`. They are discussed with the classes, in 16.5.8.
 
@@ -73064,85 +73532,78 @@ Successfully compiled to t_coll.yb
 0002  CONSTANT 1 @2:17
 0004  CONSTANT 2 @2:20
 0006  BUILD_VECTOR 3 @2:13
-0008  CONSTANT 3 @3:14
-0010  CONSTANT 4 @3:18
-0012  CONSTANT 5 @3:22
-0014  BUILD_LIST 3 @3:13
-0016  GET_LOCAL 1 @4:5
-0018  CONSTANT 0 @4:7
-0020  CONSTANT 6 @4:12
-0022  SET_INDEX @4:10
-0023  POP @4:10
-0024  GET_LOCAL 1 @5:13
-0026  CONSTANT 7 @5:15
-0028  GET_INDEX @5:14
-0029  SHALLOW_COPY @5:5
-0030  CONSTANT 8 @6:14  ; a
-0032  CONSTANT 0 @6:19
-0034  COLON @6:13
-0035  BUILD_DICT 1 @6:13
-0037  GET_LOCAL 3 @7:5
-0039  CONSTANT 9 @7:7  ; b
-0041  CONSTANT 1 @7:14
-0043  SET_INDEX @7:12
-0044  POP @7:12
-0045  GET_LOCAL 0 @8:13
-0047  GET_LOCAL 1 @8:16
-0049  GET_LOCAL 2 @8:19
-0051  GET_LOCAL 3 @8:22
-0053  GET_LOCAL 1 @8:25
-0055  CONSTANT 0 @8:27
-0057  CONSTANT 2 @8:29
-0059  NONE @8:26
-0060  BUILD_SLICE @8:26
-0061  GET_INDEX @8:26
-0062  CONSTANT 10 @8:33  ; abc
-0064  CONSTANT 7 @8:39
-0066  GET_INDEX @8:38
-0067  GET_VAR 11 @8:5  ; println
-0069  CALL 6 @8:5
-0071  POP @8:5
-0072  BUILD_SET 0 @9:13
+0008  BUILD_LIST_CONST 0 3 @3:13
+0011  GET_LOCAL 1 @4:5
+0013  CONSTANT 0 @4:7
+0015  CONSTANT 4 @4:12
+0017  SET_INDEX @4:10
+0018  POP @4:10
+0019  GET_LOCAL 1 @5:13
+0021  CONSTANT 5 @5:15
+0023  GET_INDEX @5:14
+0024  SHALLOW_COPY @5:5
+0025  CONSTANT 6 @6:14  ; a
+0027  CONSTANT 0 @6:19
+0029  COLON @6:13
+0030  BUILD_DICT 1 @6:13
+0032  GET_LOCAL 3 @7:5
+0034  CONSTANT 7 @7:7  ; b
+0036  CONSTANT 1 @7:14
+0038  SET_INDEX @7:12
+0039  POP @7:12
+0040  GET_LOCAL 0 @8:13
+0042  GET_LOCAL 1 @8:16
+0044  GET_LOCAL 2 @8:19
+0046  GET_LOCAL 3 @8:22
+0048  GET_LOCAL 1 @8:25
+0050  CONSTANT 0 @8:27
+0052  CONSTANT 2 @8:29
+0054  NONE @8:26
+0055  BUILD_SLICE @8:26
+0056  GET_INDEX @8:26
+0057  CONSTANT 8 @8:33  ; abc
+0059  CONSTANT 5 @8:39
+0061  GET_INDEX @8:38
+0062  GET_VAR 9 @8:5  ; println
+0064  CALL 6 @8:5
+0066  POP @8:5
+0067  BUILD_SET 0 @9:13
 ```
 
-`let v = <1, 2, 3>` is three constants and `BUILD_VECTOR 3`. `l[1] = 99` is `GET_LOCAL 1`, `CONSTANT 0`, `CONSTANT 6`, `SET_INDEX`, `POP`: the list, the index, the new value, the store, and a `POP` because the store leaves the value as the result of the assignment. `d["b"] = 2` is the same. The slice `l[1:3]` pushes the list, then `CONSTANT 0`, `CONSTANT 2` and `NONE` (no step), `BUILD_SLICE`, `GET_INDEX`. A string index is also `GET_INDEX`.
+`let v = <1, 2, 3>` is three constants and `BUILD_VECTOR 3`. `let l = [10, 20, 30]` is one instruction, `BUILD_LIST_CONST 0 3` (at 0008): a list literal of plain numbers is stored as a constant and copied when it runs, which is why no `BUILD_LIST` appears (section 16.11 explains the rule). `l[1] = 99` is `GET_LOCAL 1`, `CONSTANT 0`, `CONSTANT 4`, `SET_INDEX`, `POP`: the list, the index, the new value, the store, and a `POP` because the store leaves the value as the result of the assignment. `d["b"] = 2` is the same. The slice `l[1:3]` pushes the list, then `CONSTANT 0`, `CONSTANT 2` and `NONE` (no step), `BUILD_SLICE`, `GET_INDEX`. A string index is also `GET_INDEX`.
 
 A **comprehension** has no instruction of its own. It builds an empty collection, loops over the source with `FOR_ITER`, computes the element, and appends it with `LIST_APPEND`, `SET_ADD` or `DICT_SET`.
 
 ```text
-0072  BUILD_SET 0 @9:13
-0074  CONSTANT 0 @9:30
-0076  CONSTANT 1 @9:33
-0078  BUILD_LIST 2 @9:29
-0080  TO_STREAM @9:13
-0081  CONSTANT 7 @9:13
-0083  FOR_ITER 0 14 1 128 0 @9:13
-0089  GET_LOCAL 7 @9:14
-0091  CONSTANT 1 @9:18
-0093  MUL @9:16
-0094  SET_ADD 4 @9:13
-0096  POP @9:13
-0097  LOOP 0 17 @9:13  ; -> 83
-0100  POP @9:13
-0101  POP @9:13
-0102  SHALLOW_COPY @9:5
-0103  BUILD_DICT 0 @10:13
-0105  CONSTANT 0 @10:33
-0107  CONSTANT 1 @10:36
-0109  BUILD_LIST 2 @10:32
-0111  TO_STREAM @10:13
-0112  CONSTANT 7 @10:13
-0114  FOR_ITER 0 16 1 128 0 @10:13
-0120  GET_LOCAL 8 @10:14
-0122  GET_LOCAL 8 @10:17
-0124  CONSTANT 0 @10:21
-0126  ADD @10:19
-0127  DICT_SET 4 @10:13
-0129  POP @10:13
-0130  LOOP 0 19 @10:13  ; -> 114
-0133  POP @10:13
-0134  POP @10:13
-0135  SHALLOW_COPY @10:5
+0067  BUILD_SET 0 @9:13
+0069  BUILD_LIST_CONST 0 10 @9:29
+0072  TO_STREAM @9:13
+0073  CONSTANT 5 @9:13
+0075  FOR_ITER 0 14 1 128 0 @9:13
+0081  GET_LOCAL 7 @9:14
+0083  CONSTANT 11 @9:18
+0085  MUL @9:16
+0086  SET_ADD 4 @9:13
+0088  POP @9:13
+0089  LOOP 0 17 @9:13  ; -> 75
+0092  POP @9:13
+0093  POP @9:13
+0094  SHALLOW_COPY @9:5
+0095  BUILD_DICT 0 @10:13
+0097  BUILD_LIST_CONST 0 12 @10:32
+0100  TO_STREAM @10:13
+0101  CONSTANT 5 @10:13
+0103  FOR_ITER 0 16 1 128 0 @10:13
+0109  GET_LOCAL 8 @10:14
+0111  GET_LOCAL 8 @10:17
+0113  CONSTANT 13 @10:21
+0115  ADD @10:19
+0116  DICT_SET 4 @10:13
+0118  POP @10:13
+0119  LOOP 0 19 @10:13  ; -> 103
+0122  POP @10:13
+0123  POP @10:13
+0124  SHALLOW_COPY @10:5
 ```
 
 Look at the `{x * 2 for x in [1, 2]}` set comprehension. `BUILD_SET 0` makes the empty set (slot 4). The loop machinery is the same as for a plain loop, and the first mask is 128, because the loop variable need not be copied. The element `x * 2` is computed, and `SET_ADD 4` adds it to the set. The operand 4 is the distance: counting from the top of the stack after the element has been popped, the set is the 4th value from the top. The stack at that moment is `[set, stream, position, x]`, so the set is 4 down. `LIST_APPEND` and `DICT_SET` take the same distance operand. The distance depends on the loop's hidden slots, and the verifier checks that it is not zero and that the stack is deep enough.
@@ -73282,20 +73743,18 @@ The next program shows the property instructions in compound statements: `p.hits
 0031  GET_LOCAL 0 @19:5
 0033  INC_PROPERTY 3 1 0 @19:11
 0037  POP @19:11
-0038  CONSTANT 4 @20:15
-0040  CONSTANT 5 @20:18
-0042  BUILD_LIST 2 @20:14
-0044  GET_LOCAL 1 @21:5
-0046  CONSTANT 4 @21:8
-0048  INC_INDEX 1 0 @21:10
-0051  POP @21:10
-0052  CONSTANT 6 @22:13
-0054  GET_LOCAL 2 @23:16
-0056  DUP @23:16
-0057  INCDEC 3 @23:16
-0059  SET_LOCAL 2 @23:16
-0061  POP @23:16
-0062  SHALLOW_COPY @23:5
+0038  BUILD_LIST_CONST 0 5 @20:14
+0041  GET_LOCAL 1 @21:5
+0043  CONSTANT 6 @21:8
+0045  INC_INDEX 1 0 @21:10
+0048  POP @21:10
+0049  CONSTANT 7 @22:13
+0051  GET_LOCAL 2 @23:22
+0053  DUP @23:22
+0054  INCDEC 3 @23:22
+0056  SET_LOCAL 2 @23:22
+0058  POP @23:22
+0059  SHALLOW_COPY @23:5
 ```
 
 The first `SET_PROPERTY` in every constructor in this chapter has the operands `0 16`: name constant 0 and the flag 16, "declare this field". A later assignment `self.n = ...` in an ordinary method is `SET_PROPERTY 0 0`. Reading a module member such as `Math.Sqrt` is an `INVOKE` on the module object, which is why the compiler writes `import Math` as an `IMPORT` that defines a global (section 16.5.12).
@@ -73341,44 +73800,41 @@ Successfully compiled to refs.yb
 0002  REF_LOCAL 0 @7:13
 0004  CONSTANT 1 @8:9
 0006  SET_LOCAL_POP 1 @8:7
-0008  CONSTANT 0 @9:14
-0010  CONSTANT 2 @9:17
-0012  CONSTANT 3 @9:20
-0014  BUILD_LIST 3 @9:13
-0016  GET_LOCAL 2 @10:14
-0018  CONSTANT 0 @10:16
-0020  REF_INDEX @10:13
-0021  CONSTANT 4 @11:9
-0023  SET_LOCAL_POP 3 @11:7
-0025  REF_LOCAL 0 @12:5
-0027  GET_VAR 5 @12:5  ; bump
-0029  CALL 1 @12:5
-0031  POP @12:5
-0032  GET_LOCAL 2 @13:14
-0034  DEEP_COPY @13:13
-0035  REF_LOCAL 4 @14:5
-0037  DELETE @14:5
-0038  POP @14:5
-0039  GET_LOCAL 0 @15:13
-0041  GET_LOCAL 2 @15:16
-0043  GET_VAR 6 @15:5  ; println
-0045  CALL 2 @15:5
-0047  POP @15:5
-0048  CONSTANT 3 @16:19
-0050  SET_FLAGS 1 @16:5
-0052  GET_LOCAL 5 @17:13
-0054  GET_VAR 6 @17:5  ; println
-0056  CALL 1 @17:5
-0058  POP @17:5
+0008  BUILD_LIST_CONST 0 2 @9:13
+0011  GET_LOCAL 2 @10:14
+0013  CONSTANT 0 @10:16
+0015  REF_INDEX @10:13
+0016  CONSTANT 3 @11:9
+0018  SET_LOCAL_POP 3 @11:7
+0020  REF_LOCAL 0 @12:5
+0022  GET_VAR 4 @12:5  ; bump
+0024  CALL 1 @12:5
+0026  POP @12:5
+0027  GET_LOCAL 2 @13:14
+0029  DEEP_COPY @13:13
+0030  REF_LOCAL 4 @14:5
+0032  DELETE @14:5
+0033  POP @14:5
+0034  GET_LOCAL 0 @15:13
+0036  GET_LOCAL 2 @15:16
+0038  GET_VAR 5 @15:5  ; println
+0040  CALL 2 @15:5
+0042  POP @15:5
+0043  CONSTANT 6 @16:19
+0045  SET_FLAGS 1 @16:5
+0047  GET_LOCAL 5 @17:13
+0049  GET_VAR 5 @17:5  ; println
+0051  CALL 1 @17:5
+0053  POP @17:5
 ```
 
-Every `let` whose value is not a literal number, boolean, list, dictionary, set, vector or lambda is followed by `SHALLOW_COPY`, as you have seen after `let s = "x"` and after `GET_INDEX` in the listings of this chapter. `SHALLOW_COPY` pops a value and pushes a copy of it. For numbers, booleans and `None` the copy is the value itself, so the instruction just clears the flags. `DEEP_COPY` is `$x`: at 0032 and 0034, `GET_LOCAL 2` followed by `DEEP_COPY` makes `let c = $l`.
+Every `let` whose value is not a literal number, boolean, list, dictionary, set, vector or lambda is followed by `SHALLOW_COPY`, as you have seen after `let s = "x"` and after `GET_INDEX` in the listings of this chapter. `SHALLOW_COPY` pops a value and pushes a copy of it. For numbers, booleans and `None` the copy is the value itself, so the instruction just clears the flags. `DEEP_COPY` is `$x`: at 0027 and 0029, `GET_LOCAL 2` followed by `DEEP_COPY` makes `let c = $l`.
 
 `let r = @x` has no `GET_LOCAL`. It is `REF_LOCAL 0` at 0002, which pushes a **reference** to slot 0. `r` is slot 1, a slot that holds a reference. `r = 5` at 0004 and 0006 is `CONSTANT 1` and `SET_LOCAL_POP 1`, and this works on the target, because `SET_LOCAL` and `GET_LOCAL` see through a reference: assigning to a slot that holds a reference assigns to what it refers to. `REF_LOCAL` of a slot that is already a reference passes the reference on.
 
-`let e = @l[1]` is the list, the index and `REF_INDEX`, which pushes a reference to element 1. `bump(@x)` at 0025 is `REF_LOCAL 0` as the argument, so `bump` receives a reference and its `n += 1` changes `x`. `REF_VAR n` is the same for a global variable. `REF_PROPERTY n` is for a field.
+`let e = @l[1]` is the list (the literal `[1, 2, 3]` is one `BUILD_LIST_CONST` at 0008), the index and `REF_INDEX`, which pushes a reference to element 1. `bump(@x)` at 0020 is `REF_LOCAL 0` as the argument, so `bump` receives a reference and its `n += 1` changes `x`. `REF_VAR n` is the same for a global variable. `REF_PROPERTY n` is for a field.
 
-`delete c` is `REF_LOCAL 4` at 0035 and `DELETE` at 0037: a reference to the variable, and the instruction that empties what it refers to (the variable keeps its slot and now holds `NoType`; the list that was in it is released). `DELETE` pushes `None`, so a `POP` follows. The slot stays on the stack, which is the reason why `delete` leaves the name valid, as Chapter 4 explained.
+`delete c` is `REF_LOCAL 4` at 0030 and `DELETE` at 0032: a reference to the variable, and the instruction that empties what it refers to (the variable keeps its slot and now holds `NoType`; the list that was in it is released). `DELETE` pushes `None`, so a `POP` follows. The slot stays on the stack, which is the reason why `delete` leaves the name valid, as Chapter 4 explained.
 
 One more fact about references and the stack: a reference to a local slot knows which stack position it points to and checks, whenever it is used, that the position is still the same variable. After the function returns, the position is gone and using the reference raises a `ReferenceError`. This is the "dead reference" of Chapter 5, and `RETURN` is where it is enforced. If the returned value is a reference to a slot of the frame that is ending, the VM raises an `OwnershipError`.
 
@@ -73426,7 +73882,7 @@ Successfully compiled to t_throw.yb
 ```
 
 ```text
-0000  TRY_ENTER 0 72 0 0 @15
+0000  TRY_ENTER 0 77 0 0 @15
 0005  TRY_ENTER 0 30 0 0 @15
 0010  CONSTANT 0 @16:23
 0012  GET_VAR 1 @16:17  ; risky
@@ -73461,29 +73917,35 @@ Successfully compiled to t_throw.yb
 0065  GET_VAR 2 @21:9  ; println
 0067  CALL 1 @21:9
 0069  POP @21:9
-0070  JUMP 0 10 @15  ; -> 83
-0073  CONSTANT 7 @21:17  ; cleanup
-0075  GET_VAR 2 @21:9  ; println
-0077  CALL 1 @21:9
-0079  POP @21:9
-0080  GET_LOCAL 0 @15
-0082  RETHROW @15
-0083  CONSTANT 8 @23:14
-0085  JUMP_IF_FALSE 0 4 @23  ; -> 92
-0088  POP @23
-0089  JUMP 0 6 @23  ; -> 98
-0092  POP @23
-0093  CONSTANT 9 @23:19  ; never fails
-0095  CONSTANT 10 @23  ; AssertionError
-0097  THROW @23:5
-0098  NOTYPE @14:1
+0070  GET_VAR 8 @15  ; __shield_end
+0072  CALL 0 @15
+0074  POP @15
+0075  JUMP 0 15 @15  ; -> 93
+0078  CONSTANT 7 @21:17  ; cleanup
+0080  GET_VAR 2 @21:9  ; println
+0082  CALL 1 @21:9
+0084  POP @21:9
+0085  GET_VAR 8 @15  ; __shield_end
+0087  CALL 0 @15
+0089  POP @15
+0090  GET_LOCAL 0 @15
+0092  RETHROW @15
+0093  CONSTANT 9 @23:14
+0095  JUMP_IF_FALSE 0 4 @23  ; -> 102
+0098  POP @23
+0099  JUMP 0 6 @23  ; -> 108
+0102  POP @23
+0103  CONSTANT 10 @23:19  ; never fails
+0105  CONSTANT 11 @23  ; AssertionError
+0107  THROW @23:5
+0108  NOTYPE @14:1
 ```
 
-The structure has two nested handlers because of the `finally`. (The `return` inside a `try` is shown a little further down.) At 0000 the outer `TRY_ENTER 0 72 0 0` registers a handler for the whole statement; its first offset says the handler code is at 1 + 72 = 73. At 0005 the inner `TRY_ENTER 0 30 0 0` registers the handler for the `try` body, whose code is at 5 + 1 + 30 = 36, the `CATCH`. The offsets of `TRY_ENTER` are counted from the first operand byte, not from the end of the instruction, and the last two bytes, a second offset for an optional `finally` address, are 0 in compiled code.
+The structure has two nested handlers because of the `finally`. (The `return` inside a `try` is shown a little further down.) At 0000 the outer `TRY_ENTER 0 77 0 0` registers a handler for the whole statement; its first offset says the handler code is at 1 + 77 = 78. At 0005 the inner `TRY_ENTER 0 30 0 0` registers the handler for the `try` body, whose code is at 5 + 1 + 30 = 36, the `CATCH`. The offsets of `TRY_ENTER` are counted from the first operand byte, not from the end of the instruction, and the last two bytes, a second offset for an optional `finally` address, are 0 in compiled code.
 
 The body runs from 0010 to 0031. When it finishes normally, `TRY_EXIT` removes the inner handler (0032) and `JUMP 0 26` goes to 62, past all the `catch` code. When an error is thrown, the VM jumps to 0036 with the error on the stack, slot 0 here. `CATCH 1 4` peeks at the error and pushes a boolean: does it match any of the `n` named types, here one, the name in constant 4 (`MyError`)? `JUMP_IF_FALSE 0 18` at 0039 skips this clause when it does not match. When it matches, `POP` removes the boolean, and the clause runs with the error as the variable `e` (`GET_LOCAL 0`). At 0056 the `POP` removes `e`. If no clause matches, 0060 `POP`s the boolean and `RETHROW` throws the same error again, with its original position. A `catch A, B` clause has `CATCH 2 a b`, with both names in the instruction. A clause with no `as` pops the error right away.
 
-The code from 0062 is the `finally` part, and the compiler **writes it twice** (three times if the `try` contains a `return`). At 0062, `TRY_EXIT` removes the outer handler and the first copy of the `finally` code (0063 to 0069) runs on the normal path, followed by a `JUMP` over the second copy. The second copy (0073 to 0079) is the outer handler's code: an error that no clause caught, or that a clause threw itself, lands there. After the cleanup it runs `GET_LOCAL 0` and `RETHROW` to continue with the error. A `return` inside the `try` gets a copy of the cleanup of its own, because it leaves the statement by a third way. The next program returns from inside the `try`.
+The code from 0062 is the `finally` part, and the compiler **writes it twice** (three times if the `try` contains a `return`). At 0062, `TRY_EXIT` removes the outer handler and the first copy of the `finally` code (0063 to 0069) runs on the normal path. Each copy ends with the three instructions `GET_VAR 8`, `CALL 0`, `POP`, a call of `__shield_end()` that the compiler adds (it matters only for cancelled tasks, Chapter 17; section 16.7.6 shows the same call). After the first copy comes a `JUMP` over the second copy. The second copy (0078 to 0089) is the outer handler's code: an error that no clause caught, or that a clause threw itself, lands there. After the cleanup it runs `GET_LOCAL 0` and `RETHROW` to continue with the error. A `return` inside the `try` gets a copy of the cleanup of its own, because it leaves the statement by a third way. The next program returns from inside the `try`.
 
 ```ymm
 define function f(): {
@@ -73511,7 +73973,7 @@ Successfully compiled to tfret.yb
 ```
 
 ```text
-0000  TRY_ENTER 0 26 0 0 @2
+0000  TRY_ENTER 0 31 0 0 @2
 0005  CONSTANT 0 @3:16
 0007  TRY_EXIT @3:9
 0008  CONSTANT 1 @5:17  ; cleanup
@@ -73524,18 +73986,24 @@ Successfully compiled to tfret.yb
 0019  GET_VAR 2 @5:9  ; println
 0021  CALL 1 @5:9
 0023  POP @5:9
-0024  JUMP 0 10 @2  ; -> 37
-0027  CONSTANT 1 @5:17  ; cleanup
-0029  GET_VAR 2 @5:9  ; println
-0031  CALL 1 @5:9
-0033  POP @5:9
-0034  GET_LOCAL 0 @2
-0036  RETHROW @2
-0037  NOTYPE @1:1
-0038  RETURN @1:1
+0024  GET_VAR 3 @2  ; __shield_end
+0026  CALL 0 @2
+0028  POP @2
+0029  JUMP 0 15 @2  ; -> 47
+0032  CONSTANT 1 @5:17  ; cleanup
+0034  GET_VAR 2 @5:9  ; println
+0036  CALL 1 @5:9
+0038  POP @5:9
+0039  GET_VAR 3 @2  ; __shield_end
+0041  CALL 0 @2
+0043  POP @2
+0044  GET_LOCAL 0 @2
+0046  RETHROW @2
+0047  NOTYPE @1:1
+0048  RETURN @1:1
 ```
 
-The value to return is computed (`CONSTANT 0` at 0005), `TRY_EXIT` removes the handler (0007), the cleanup runs (0008 to 0014), and only then does `RETURN` execute (0015). That is the third copy of the `println("cleanup")` code: the first is on this path, the second is the normal path at 0017, and the third is the handler for errors at 0027. The output shows `cleanup` before `1`, as it must.
+The value to return is computed (`CONSTANT 0` at 0005), `TRY_EXIT` removes the handler (0007), the cleanup runs (0008 to 0014), and only then does `RETURN` execute (0015). That is the third copy of the `println("cleanup")` code: the first is on this path, the second is the normal path at 0017, and the third is the handler for errors at 0032. The second and the third copy end with a call of `__shield_end()` (`GET_VAR 3`, `CALL 0`, `POP`), which the compiler adds at the end of a `finally` block; the copy on the `return` path has none. It matters only for cancelled tasks (Chapter 17). The output shows `cleanup` before `1`, as it must.
 
 `THROW` is `[value type -> ]`. The type is a name string: `throw ValueError, "bad"` pushes the message and then the string `ValueError`. The form `throw MyError("too big", 7)` creates the instance with a normal call and then pushes an empty string as the type, which means "the value is already an error object". In `risky`, the function that throws, the compiler writes `CONSTANT 4`, the empty string, and then `THROW`.
 
@@ -73629,21 +74097,19 @@ Successfully compiled to arith.yb
 0050  GET_VAR 6 @11:5  ; println
 0052  CALL 3 @11:5
 0054  POP @11:5
-0055  CONSTANT 7 @12:14
-0057  CONSTANT 2 @12:17
-0059  BUILD_LIST 2 @12:13
-0061  GET_LOCAL 3 @13:5
-0063  CONSTANT 0 @13:7
-0065  DUP_2 @13:10
-0066  GET_INDEX @13:10
-0067  CONSTANT 5 @13:13
-0069  IADD @13:10
-0070  SET_INDEX @13:10
-0071  POP @13:10
-0072  CONSTANT 0 @14:13
+0055  BUILD_LIST_CONST 0 7 @12:13
+0058  GET_LOCAL 3 @13:5
+0060  CONSTANT 0 @13:7
+0062  DUP_2 @13:10
+0063  GET_INDEX @13:10
+0064  CONSTANT 8 @13:13
+0066  IADD @13:10
+0067  SET_INDEX @13:10
+0068  POP @13:10
+0069  CONSTANT 0 @14:13
 ```
 
-`n += 3` on the plain local `n` is `GET_LOCAL 0`, `CONSTANT 1`, `IADD`, `SET_LOCAL_POP 0` (0002 to 0007). `k += 2` on the type-locked `k` is `CONSTANT 2` and `ARITH_LOCAL 2 0` (0039 and 0041): slot 2, kind 0. Notice also `n -= 1` at 0009, which is again an `INCDEC 0`, and `n += 1` at 0022, which is `INC_LOCAL`. The compound assignment `a[0] += 5` at the end (0061 to 0071) shows `DUP_2`: after `GET_LOCAL 3` and `CONSTANT 0` the stack holds the list and the index, `DUP_2` copies both, `GET_INDEX` consumes the copies and leaves the old element, the constant 5 is added with `IADD`, and `SET_INDEX` uses the original list and index, which are still on the stack, to store the sum. A final `POP` discards the value that the store leaves.
+`n += 3` on the plain local `n` is `GET_LOCAL 0`, `CONSTANT 1`, `IADD`, `SET_LOCAL_POP 0` (0002 to 0007). `k += 2` on the type-locked `k` is `CONSTANT 2` and `ARITH_LOCAL 2 0` (0039 and 0041): slot 2, kind 0. Notice also `n -= 1` at 0009, which is again an `INCDEC 0`, and `n += 1` at 0022, which is `INC_LOCAL`. The list literal `[1, 2]` at 0055 is a `BUILD_LIST_CONST 0 7`, one instruction that copies a list constant (section 16.11). The compound assignment `a[0] += 5` at the end (0058 to 0068) shows `DUP_2`: after `GET_LOCAL 3` and `CONSTANT 0` the stack holds the list and the index, `DUP_2` copies both, `GET_INDEX` consumes the copies and leaves the old element, the constant 5 is added with `IADD`, and `SET_INDEX` uses the original list and index, which are still on the stack, to store the sum. A final `POP` discards the value that the store leaves.
 
 `INC_LOCAL` has a peculiarity that the verifier checks: it must be followed by a `SET_LOCAL_POP` for the same job. When the local holds an integer or a float, `INC_LOCAL` increments it in place and the VM **skips** the `SET_LOCAL_POP` that follows. When it holds anything else (a string, a BigInt, an object with `__increment__`), `INC_LOCAL` computes the new value by the general path and leaves it on the stack, and the `SET_LOCAL_POP` stores it. That is why the pair always travels together, as in `INC_LOCAL 0` and `SET_LOCAL_POP 0` in the counting loop above.
 
@@ -73655,7 +74121,7 @@ Successfully compiled to arith.yb
 0000  CONSTANT 0 @1  ; Math
 0002  CONSTANT 1 @1  ; *
 0004  IMPORT 1 @1  ; *
-0006  DEFINE_VAR 1 0 @1  ; *
+0006  DEFINE_VAR 1 32 @1  ; *
 0009  CONSTANT 2 @4:1
 0011  DEFINE_VAR 3 0 @4:1  ; main
 ```
@@ -73696,15 +74162,15 @@ Successfully compiled to t_import.yb
 0009  CONSTANT 1 @2  ; Sqrt
 0011  CONSTANT 2 @2  ; Abs
 0013  IMPORT 2 @2  ; Abs
-0015  DEFINE_VAR 2 0 @2  ; Abs
-0018  DEFINE_VAR 1 0 @2  ; Sqrt
+0015  DEFINE_VAR 2 32 @2  ; Abs
+0018  DEFINE_VAR 1 32 @2  ; Sqrt
 0021  CONSTANT 3 @4:1
 0023  DEFINE_VAR 4 0 @4:1  ; main
 0026  NOTYPE @4:1
 0027  RETURN @4:1
 ```
 
-`import Math` is `CONSTANT 0` (the name `Math`), `IMPORT 0`, `DEFINE_VAR 0 1`: the module object is stored in the global `Math`, const, so it cannot be replaced. `import Sqrt, Abs from Math` pushes the module name and the two member names and runs `IMPORT 2`. The two functions come back in order, and the two `DEFINE_VAR`s store them in reverse. A module that is a `.ymm` file is imported with a string ending in `.ymm`, and the VM loads and compiles it at that moment, so a `.ymc` or a `.yb` of the importing program still needs the imported source file next to it when it runs. Chapter 13 describes the search rules. An import inside a function or block is the same instruction with bit 7 of its count set. The VM then loads the module without touching the global table and leaves the values on the stack, where the compiler has already given them local slots; the const flag of a function, class or whole-module name travels with the value.
+`import Math` is `CONSTANT 0` (the name `Math`), `IMPORT 0`, `DEFINE_VAR 0 1`: the module object is stored in the global `Math`, const, so it cannot be replaced. `import Sqrt, Abs from Math` pushes the module name and the two member names and runs `IMPORT 2`. The two functions come back in order, and the two `DEFINE_VAR`s store them in reverse. Their second operand is 32: bit 5 says "this is a named import", and when the value is a function or a class, the VM makes the new global const, so an imported function cannot be replaced by an assignment (`Sqrt = 1` is a `ConstError`). A module that is a `.ymm` file is imported with a string ending in `.ymm`, and the VM loads and compiles it at that moment, so a `.ymc` or a `.yb` of the importing program still needs the imported source file next to it when it runs. Chapter 13 describes the search rules. An import inside a function or block is the same instruction with bit 7 of its count set. The VM then loads the module without touching the global table and leaves the values on the stack, where the compiler has already given them local slots; the const flag of a function, class or whole-module name travels with the value.
 
 ### 16.5.13 Opcodes that exist but never run
 
@@ -73900,7 +74366,7 @@ Instructions that the compiler never emits, or that the VM refuses to run, are m
 | 116 | `SKIP` |  |  | not implemented |
 | 117 | `OMIT` |  |  | not implemented |
 | 118 | `FOR_ITER` | `hi lo c rm cm` | `[s1..sc pos -> s1..sc pos v1..vc]` | at the end: jump, stack unchanged |
-| 119 | `SKIP_ITER` | `s` | `[n -> ]` | add n to the position counter in slot s |
+| 119 | `SKIP_ITER` | `s` | `[n -> ]` | add n - 1 to the position counter in slot s (`skip n`); n = 0 is a `ValueError` |
 | 120 | `SWITCH_TABLE` | `k n e1..en` | `[v -> v]` | integer jump table, entries are 2-byte offsets |
 | 121 | `THROW` |  | `[value type -> ]` | type "" means value is an error object |
 | 122 | `ASSERT` |  |  | not implemented (assert is compiled to a THROW) |
@@ -74439,7 +74905,7 @@ Successfully compiled to trycatch.yb
 ```
 
 ```text
-0000  TRY_ENTER 0 53 0 0 @2
+0000  TRY_ENTER 0 58 0 0 @2
 0005  TRY_ENTER 0 13 0 0 @2
 0010  CONSTANT 0 @3:27  ; bad
 0012  CONSTANT 1 @3  ; ValueError
@@ -74464,22 +74930,28 @@ Successfully compiled to trycatch.yb
 0046  GET_VAR 4 @7:9  ; println
 0048  CALL 1 @7:9
 0050  POP @7:9
-0051  JUMP 0 10 @2  ; -> 64
-0054  CONSTANT 5 @7:17  ; done
-0056  GET_VAR 4 @7:9  ; println
-0058  CALL 1 @7:9
-0060  POP @7:9
-0061  GET_LOCAL 0 @2
-0063  RETHROW @2
-0064  NOTYPE @1:1
-0065  RETURN @1:1
+0051  GET_VAR 6 @2  ; __shield_end
+0053  CALL 0 @2
+0055  POP @2
+0056  JUMP 0 15 @2  ; -> 74
+0059  CONSTANT 5 @7:17  ; done
+0061  GET_VAR 4 @7:9  ; println
+0063  CALL 1 @7:9
+0065  POP @7:9
+0066  GET_VAR 6 @2  ; __shield_end
+0068  CALL 0 @2
+0070  POP @2
+0071  GET_LOCAL 0 @2
+0073  RETHROW @2
+0074  NOTYPE @1:1
+0075  RETURN @1:1
 ```
 
 Trace the path where the error is thrown. The frame is empty at the start, because `main` has no locals. `H` is the stack of handlers, which is kept next to the value stack.
 
 | Address | Instruction | Frame | Handlers | Notes |
 | --- | --- | --- | --- | --- |
-| 0000 | `TRY_ENTER 0 53 0 0` | `[ ]` | outer (catch at 54) | for the `finally` |
+| 0000 | `TRY_ENTER 0 58 0 0` | `[ ]` | outer (catch at 59) | for the `finally` |
 | 0005 | `TRY_ENTER 0 13 0 0` | `[ ]` | outer, inner (catch at 19) | for the `catch` |
 | 0010 | `CONSTANT 0` | `["bad"]` | | |
 | 0012 | `CONSTANT 1` | `["bad", "ValueError"]` | | |
@@ -74497,9 +74969,12 @@ Trace the path where the error is thrown. The frame is empty at the start, becau
 | 0038 | `JUMP 0 2` | `[ ]` | | to 0043 |
 | 0043 | `TRY_EXIT` | `[ ]` | none | removes the outer handler |
 | 0044 to 0050 | | `[ ]` | | `println("done")` |
-| 0051 | `JUMP 0 10` | `[ ]` | | over the second copy of the `finally` code, to 0064 |
+| 0051 to 0055 | `GET_VAR 6`, `CALL 0`, `POP` | `[ ]` | | `__shield_end()`, the call that the compiler adds at the end of every `finally` block (see below) |
+| 0056 | `JUMP 0 15` | `[ ]` | | over the second copy of the `finally` code, to 0074 |
 
-The two handlers explain the two `TRY_ENTER`s. If `println("caught", e.message)` itself threw, the VM would find the outer handler on top and jump to 0054, which runs the `finally` code and then rethrows (`GET_LOCAL 0`, `RETHROW` at 0061 and 0063). The same would happen for an error with a type that no `catch` names: it reaches 0041 (`POP`) and `RETHROW` at 0042, which throws the error again, and the outer handler runs the `finally` code.
+The two handlers explain the two `TRY_ENTER`s. If `println("caught", e.message)` itself threw, the VM would find the outer handler on top and jump to 0059 (`TRY_ENTER 0 58` at 0000: 1 + 58 = 59), which runs the `finally` code and then rethrows (`GET_LOCAL 0`, `RETHROW` at 0071 and 0073). The same would happen for an error with a type that no `catch` names: it reaches 0041 (`POP`) and `RETHROW` at 0042, which throws the error again, and the outer handler runs the `finally` code.
+
+Each copy of the `finally` code ends with `GET_VAR 6`, `CALL 0`, `POP`: a call of `__shield_end()`, which the compiler adds. It matters only for tasks (Chapter 17): when a task is cancelled, the cleanup code of its `finally` blocks may still wait for a short time (the cleanup grace, 5 seconds by default), and `__shield_end()` marks the end of that protected cleanup. In a program without tasks it does nothing.
 
 The path where no error occurs is shorter. After the body, `TRY_EXIT` at 0015 removes the inner handler, and `JUMP 0 24` goes to 0043, where the outer handler is removed and the `finally` code runs.
 
@@ -75754,8 +76229,8 @@ Successfully compiled to price.ymc
 2 : INT 3
 3 : STR "total"
 4 : STR "println"
-5 : INT 10
-6 : INT 0
+5 : LINT 10
+6 : LINT 0
 ```
 
 The compiler prints a lint warning, `division-by-zero`, for the literal `10 / 0`, as the output above shows. It does not fold that expression, so the `DIV` is in the file, and the error happens when the program runs.
@@ -79311,7 +79786,7 @@ workers 4: 1.02 s
 
 ### 17.15.3 Programs that stay on one worker
 
-Almost every native strict program keeps all its workers. The compiler marks a program **mt-unsafe**, and it then runs on one worker whatever `--workers` says (with the same output, and no warning), in two cases. The first is a call of `exit()`: `exit` has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. The second is a `bytes`, a vector, a `Path` or a library object that **crosses from one task to another** (section 17.4.6): these values belong to the interpreter, which keeps them in a list of the worker that made them. Using them inside one task is no problem, and strings, numbers, objects of your own classes, lists, dictionaries and sets cross freely on all workers. Everything else that used to be on the list (dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, `bigint` variables, classes with a `__destruct__` or with reference cycles, `input()`, library objects) is allowed since December 2026. A program that calls C (`extern`, section 14.13) is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8).
+Almost every native strict program keeps all its workers. The compiler marks a program **mt-unsafe**, and it then runs on one worker whatever `--workers` says (with the same output, and no warning), in three cases. The first is a call of `exit()`: `exit` has to run the destructors of objects that other, still running workers hold, and it cannot stop those workers. The second is a `bytes`, a vector, a `Path` or a library object that **crosses from one task to another** (section 17.4.6): these values belong to the interpreter, which keeps them in a list of the worker that made them. Using them inside one task is no problem, and strings, numbers, objects of your own classes, lists, dictionaries and sets cross freely on all workers. Everything else that used to be on the list (dictionaries and sets, unions and vectors, `bytes`, `FileStream`, JSON, `bigint` variables, classes with a `__destruct__` or with reference cycles, `input()`, library objects) is allowed since December 2026. A program that calls C (`extern`, section 14.13) is a case of its own: its **pool** stays at one worker, because a C library is not known to be thread safe, while its `Thread.start` threads are real operating system threads (section 17.15.8). The third case, a program whose tasks use a plain value that all of them can reach, is described at the end of this section ("What tasks may share on several workers"), and it prints a note.
 
 **The standard library, big integers and library objects keep all the workers.** A native program reaches the standard library (`Json`, `Math`, `Hash`, `Os`, ...), a library of the library directory (a `Socket`, a `FileStream`) and every value that only the VM knows how to hold through a **bridge** into the interpreter of the VM. The methods of the built-in types are not on that road any more: since December 2026 the common methods of `str`, `list[int]`, `list[float]`, `list[str]`, `dict` and `set` are plain native code, with no lock (section 17.15.5, "String work scales"); only the less common ones still take the bridge (section 6.17). The bridge is guarded by **one lock**. A task that calls into the VM takes the lock for the length of the call, so two library calls never run at the same instant, and a CPU-bound task never waits for one. The lock is given back in two places: while a call **waits** (a socket call that parks the task, a file operation, section 17.12.1), so a task that is blocked in `Socket.accept()` holds nothing and the other tasks run on every worker; and while the call **runs a callback** into y-- code (a lambda that a library function or a `sort` comparator calls), so the callback may use the bridge itself. Big integers (`bigint`) are private values of the worker that made them and take no lock at all. The consequence is simple: **the work that a program does in its own code runs in parallel, and the work that it does inside library calls does not.** A program that spends most of its time inside library calls gains nothing from more workers, and it is not made slower by them either.
 
@@ -79383,7 +79858,7 @@ workers 2: 0.31 s
 workers 4: 0.33 s
 ```
 
-(Approximate; two runs each: 0.35 / 0.38, 0.31 / 0.34, 0.33 / 0.34 s.) The time is the same for every number of workers: the calls take the lock one after the other. A library call that waits is different: while a task is parked in one (`Socket.accept()`, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (the kinds of section 17.4.6 do not include one), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. Library authors must rebuild their libraries for ABI version 3 (`docs/library-abi.md`). The VM's cycle collector is off while a native program runs on several workers, so cyclic VM garbage of such a program is not collected until it ends. The file write that parks, built natively (section 17.12.1), now prints no note either:
+(Approximate; two runs each: 0.35 / 0.38, 0.31 / 0.34, 0.33 / 0.34 s.) The time is the same for every number of workers: the calls take the lock one after the other. A library call that waits is different: while a task is parked in one (`Socket.accept()`, a file write of 16 MB, section 17.12.1) the others run, and that holds with one worker as with many. A native task cannot hold a library object itself (the kinds of section 17.4.6 do not include one), so each task opens its own socket or file, and a property of a library object is not native yet: use a method that returns text. Library authors must rebuild their libraries for ABI version 3 (`docs/library-abi.md`). A native program has no cycle collector at all, with one worker or with many: objects in a cycle live until the program ends (Chapter 10, section 10.3.4). The file write that parks, built natively (section 17.12.1), now prints no note either:
 
 ```text
 $ ymm -t -o nfio native_file_io.ymm
@@ -79478,6 +79953,79 @@ $ ymm -t -o oc native_onecore.ymm
 $ YS_WORKERS_NOTE=1 YMM_WORKERS=4 ./oc
 3 3
 ```
+
+#### What tasks may share on several workers
+
+A task normally gets a **copy** of what it needs, as section 17.4 explained. A few things are not copied, because every task can reach them without being given them: a **global variable**, a **static field** of a class, the memory of a `define cached function`, and a value that a function or lambda has **captured**. If two tasks that run at the same moment on two workers touch the same plain number, string, list or object, nobody guards it. Plain values carry a reference count that is not atomic, and `total += 1` is a read and a write. The result is a lost update.
+
+This was a real bug in the native runtime, found and fixed in December 2026: such a program ran its tasks on all workers, and updates to a global got lost (three tasks that each added 30,000,000 to a global ended with about 39,000,000 and not 90,000,000). The VM was always right, because it has one worker.
+
+The rule now is simple. What tasks may share on all workers:
+
+- a `let const` number, string or flat list of numbers (nobody changes it, so nobody can disturb it). The same kinds without `const` are shared too when no part of the program ever changes them;
+- an `Atomic`, a `Mutex`, an `RwLock`, a `Channel` or a task handle. They exist for sharing and they are safe. Since December 2026 they may also be **global variables**; before, a global `Atomic` could not be built natively.
+
+If the tasks of a program reach anything else through a global, a static field, a cached function or a captured value, the program still builds and still prints what the VM prints, but all its tasks run on **one worker**, and `ymm -t` says why. This program adds to a plain global (`native_shared_global.ymm`):
+
+```ymm
+#mode=strict
+let total: int = 0
+
+define function add_many(const n: int) -> None: {
+   for const i in range(0, n) do: { total += 1 }
+}
+
+define function main() -> None: {
+   let tasks: list[Task[None]] = []
+   for const k in range(0, 3) do: { tasks.append(spawn add_many(10000000)) }
+   for const t in tasks do: { t.join() }
+   println(total)
+}
+```
+
+```text
+$ ymm -t -o sbad native_shared_global.ymm
+note: the tasks of this program run on one worker, because a task uses the global variable 'total' (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)
+Writing sbad.cpp and executable sbad (files with these names are replaced)
+Successfully transpiled C++ code to sbad.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: sbad
+$ YMM_WORKERS=4 ./sbad
+30000000
+```
+
+The answer is right, and it is the answer of the VM, but the three tasks take turns. The note names the reason, here the global `total`. A cached function gives a note of the same kind (`native_shared_cached.ymm`):
+
+```text
+note: the tasks of this program run on one worker, because the cached function 'square' runs in a task (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)
+```
+
+The fix is to share an `Atomic`, which is made for it. This is the same program with an `Atomic` global and 1,000,000 steps per task (`native_shared_atomic.ymm`); it builds without a note and uses all workers:
+
+```ymm
+#mode=strict
+let const total := Atomic[int](0)
+
+define function add_many(const n: int) -> None: {
+   for const i in range(0, n) do: { total.add(1) }
+}
+
+define function main() -> None: {
+   let tasks: list[Task[None]] = []
+   for const k in range(0, 3) do: { tasks.append(spawn add_many(1000000)) }
+   for const t in tasks do: { t.join() }
+   println(total.load())
+}
+```
+
+```text
+$ YMM_WORKERS=4 ./sgood
+3000000
+```
+
+A `let const` global of numbers, strings or a flat list of numbers needs no fix. This program reads three of them from two tasks, and `ymm -t` prints no note (`native_shared_const.ymm`; it prints `213`).
+
+When the tasks must work on a list or a dictionary together, use a `Mutex` (section 17.9), or give each task its own part and collect the results with `join()` or a channel. The check follows calls by name, so it may report a reason in a program where, in fact, the tasks never touch the value at the same time; it never misses a real one.
 
 ### 17.15.4 Output order
 

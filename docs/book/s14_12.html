@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -191,7 +191,7 @@ define function main(): {
 
 Program crashed: error code -3200100, process exit status 1
 </code></pre>
-<p>The library is at version 0.2.0. This book’s programs for it were run with the library file placed in a <code>build</code> folder next to the program (the usual <code>./build</code> place); nothing was installed with <code>yenv</code>. A program can test whether the library is installed, because <code>import</code> is an ordinary statement:</p>
+<p>The library is at version 0.3.0 (the <code>Socket</code> layer is unchanged since 0.2.0; 0.3.0 added the <code>Http</code> layer, section 14.12.5). This book’s programs for it were run with the library file placed in a <code>build</code> folder next to the program (the usual <code>./build</code> place); nothing was installed with <code>yenv</code>. A program can test whether the library is installed, because <code>import</code> is an ordinary statement:</p>
 <pre><code class="language-ymm">define function main(): {
    try: {
       import Socket
@@ -203,7 +203,7 @@ Program crashed: error code -3200100, process exit status 1
 </code></pre>
 <pre><code class="language-text">no Socket module: Unknown module 'Socket'
 </code></pre>
-<p>In a <code>#mode=strict</code> file <code>import Socket</code> needs a signature file next to the library (<code>Socket.json</code>, or a <code>signatures</code> list in its <code>ylib.json</code>; <code>docs/libraries.md</code>). Without one the file is refused at compile time:</p>
+<p>In a <code>#mode=strict</code> file <code>import Socket</code> needs a signature file next to the library (<code>Socket.json</code>, or a <code>signatures</code> list in its <code>ylib.json</code>; <code>docs/libraries.md</code>; the library can write its own description when it is run once with the environment variable <code>YMM_LIB_DESCRIBE=&lt;folder&gt;</code> set). Without one the file is refused at compile time:</p>
 <pre><code class="language-ymm">#mode=strict
 import Socket
 
@@ -235,7 +235,7 @@ error: could not compile socket_strict.ymm (1 error)
 </table>
 </div>
 <p>The module functions are <code>Socket.resolve(host, port, family, type)</code> (a list of <code>Address</code>), <code>reverse_lookup</code>, <code>get_host_name</code>, <code>is_ip_address(text)</code> and <code>Socket.select(readable, writable, errors, timeout)</code>. The fixed sets of values are enums: <code>Socket.Family</code> (<code>INET</code>, <code>INET6</code>, <code>UNIX</code>, <code>UNSPEC</code>), <code>Socket.Type</code> (<code>STREAM</code>, <code>DGRAM</code>, <code>RAW</code>), <code>Socket.Protocol</code>, <code>Socket.Shutdown</code>, <code>Socket.MessageFlag</code> and <code>Socket.Option</code>. Data is a <code>str</code> (taken as its bytes) or a list of ints from 0 to 255. Every socket frees its descriptor when its last reference goes, or with <code>close()</code>.</p>
-<p>Version 0.2.0 added <code>read(n, timeout)</code> (up to <code>n</code> bytes), <code>read_line(timeout)</code> (one line without its <code>\r\n</code> or <code>\n</code>, or <code>None</code> at the end of the stream), <code>write(data)</code> (all of it), a per-call timeout for the receiving calls, <code>connect_tls</code> (a TLS client built on OpenSSL) and <code>is_tls()</code>. A receiving call that waits longer than its timeout raises <code>TimeoutError</code>.</p>
+<p>Version 0.2.0 (and every later version) has <code>read(n, timeout)</code> (up to <code>n</code> bytes), <code>read_line(timeout)</code> (one line without its <code>\r\n</code> or <code>\n</code>, or <code>None</code> at the end of the stream), <code>write(data)</code> (all of it), a per-call timeout for the receiving calls, <code>connect_tls</code> (a TLS client built on OpenSSL) and <code>is_tls()</code>. A receiving call that waits longer than its timeout raises <code>TimeoutError</code>.</p>
 <h3 id="14122-a-server-and-a-client-in-one-program"><a class="header" href="#14122-a-server-and-a-client-in-one-program">14.12.2 A server and a client in one program</a></h3>
 <p>The calls that wait (<code>accept</code>, <code>read_line</code>, <code>recv</code>, <code>connect_tcp</code>) do not block the other tasks of the program: inside a task (Chapter 17) a call that has to wait parks its task and the others run, and a cancel or a deadline of the task ends the wait. That makes it possible to write a server and its client in one program:</p>
 <pre><code class="language-text">$ ymm socket_echo.ymm
@@ -348,6 +348,186 @@ error[E0075 SocketError]: Socket.Socket.connect_tcp: cannot connect to 127.0.0.1
 Program crashed: error code 111, process exit status 1
 </code></pre>
 <p>Two details of the waiting described in 14.12.2: the waiting calls park the task in the VM and, since Concurrency 1.5, in a native build as well (the call gives back the bridge lock while it waits, section 17.15.3); and <code>Socket.select</code> polls in steps of 2 milliseconds while it yields. On Windows the calls block.</p>
+<h3 id="14125-the-http-layer-library-version-030"><a class="header" href="#14125-the-http-layer-library-version-030">14.12.5 The <code>Http</code> layer (library version 0.3.0)</a></h3>
+<p>The same library folder builds a second module, <code>Http</code> (<code>liby-http</code>): an HTTP and HTTPS client and server and WebSocket, written for y– tasks. It is built with Boost.Beast (header files only) and OpenSSL. You install both modules with <code>yenv install httplib</code>, or you copy <code>liby-http.so</code> and <code>liby-socket.so</code> next to your program, as this section’s programs did. There are two layers. <code>Socket</code> is the thin layer over the operating system’s sockets. <code>Http</code> is the abstract layer for fast scripts: <code>Http.get(url)</code> is one line.</p>
+<p><strong>Every connection is a y– task.</strong> The server does not run its own thread pool and does not need to be “pumped”. <code>server.start(host, port)</code> returns at once with the port number, and from then on each connection is a task of your program (Chapter 17). A handler is called inside that task, so it may wait, spawn tasks, use channels and call other libraries. In the VM all tasks share the one worker. In a native program (<code>ymm -t</code>) all the workers of the program serve requests.</p>
+<p>This is a small server and a client in one program. The handlers have the form <code>handler(request, response)</code>:</p>
+<pre><code class="language-ymm">import Http
+
+define function hello(const req, res): {
+   res.set_content("hello " + req.query["name"], "text/plain")
+}
+
+define function user(const req, res): {
+   res.set_json({"id" : req.params["id"]})
+}
+
+define function main(): {
+   let server = Http.Server()
+   server.get("/hello", hello)
+   server.get("/users/:id", user)
+   let const port = server.start("127.0.0.1", 0)
+   let const base = f"http://127.0.0.1:{port}"
+   let const r = Http.get(base + "/hello?name=ada")
+   println(r.status, r.ok, r.text, r.headers["content-type"])
+   println(Http.get(base + "/users/7").json())
+   println(Http.post_json(base + "/users/7", {"x" : 1}).status)
+   println(Http.get(base + "/nothing").status)
+   server.stop()
+   println(server.is_running())
+}
+</code></pre>
+<pre><code class="language-text">200 true hello ada text/plain
+{"id" : "7"}
+405
+404
+false
+</code></pre>
+<p>Port <code>0</code> asks the system for a free port, and <code>start</code> returns it. <code>/users/:id</code> is a pattern: the part after the colon goes into <code>req.params</code>. The query string is in <code>req.query</code>. The one-line functions <code>Http.get</code>, <code>head</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>remove</code>, <code>post_json</code> and <code>post_form</code> make one request and return a <code>Response</code> with <code>status</code>, <code>ok</code>, <code>text</code>, <code>headers</code>, <code>json()</code> and <code>raise_for_status()</code>. The <code>POST</code> to <code>/users/7</code> got <code>405</code> (method not allowed), because that path has only a <code>GET</code> route, and an unknown path got <code>404</code>. <code>server.stop()</code> is graceful: the listener closes, idle connections end and running requests finish. <code>server.listen(host, port)</code> is the same as <code>start</code>, but it waits until <code>stop()</code> is called. For many requests to one server, make an <code>Http.Client(base_url)</code> and call <code>get</code>, <code>post_json</code>, <code>download</code>, <code>stream</code> and the others on it.</p>
+<p>The names of the parameters of the library’s functions can be used as named arguments (Section 8.3.3). A name must be one that the library declares (<code>Http.get</code> has <code>url</code> and <code>headers</code>):</p>
+<pre><code class="language-ymm">import Http
+
+define function who(const req, res): {
+   res.set_content(req.header("X-User") + " sent " + req.body, "text/plain")
+}
+
+define function main(): {
+   let server = Http.Server()
+   server.post("/who", who)
+   let const port = server.start(%host = "127.0.0.1", %port = 0)
+   let const r = Http.post(f"http://127.0.0.1:{port}/who", "hello", %content_type = "text/plain", %headers = {"X-User" : "ada"})
+   println(r.status, r.text)
+   try: { Http.get(f"http://127.0.0.1:{port}/who", %timeout = 5) } catch Error as e do: { println(e.message) }
+   server.stop()
+}
+</code></pre>
+<pre><code class="language-text">200 ada sent hello
+Unknown named argument 'timeout' for Http.get (its parameters: url, headers)
+</code></pre>
+<p><strong>Typed handlers and several workers.</strong> In a <code>#mode=strict</code> file the handler takes an <code>Http.Request</code> and an <code>Http.ServerResponse</code> and uses the methods <code>req.query_value("n")</code>, <code>req.param("id")</code>, <code>req.cookie</code>, <code>req.form_value</code>, <code>req.header(...)</code> and <code>res.set_content</code>, <code>res.set_json</code>, <code>res.set_header</code>, <code>res.set_cookie</code>, <code>res.set_redirect</code>. The strict file needs the description files of the library (see the beginning of this section). The next program builds natively. Its three clients are tasks of the same program, and the handler counts the requests in a global <code>Atomic</code>, which is shared by all workers (Chapter 17, section 17.15.3: a plain global counter would have kept the program on one worker):</p>
+<pre><code class="language-ymm">#mode=strict
+import Http
+
+let const hits := Atomic[int](0)
+
+define function count(const req: Http.Request, res: Http.ServerResponse) -&gt; None: {
+   let const n: int = hits.add(1)
+   res.set_content("request " + string(n) + " for " + req.query_value("who"), "text/plain")
+}
+
+define function ask(const base: str, const who: str) -&gt; str: {
+   let const r := Http.get(base + "/count?who=" + who)
+   return r.text
+}
+
+define function main() -&gt; None: {
+   let const server := Http.Server()
+   server.get("/count", count)
+   let const port: int = server.start("127.0.0.1", 0)
+   let const base: str = f"http://127.0.0.1:{port}"
+   let const a := spawn&lt;&lt;base&gt;&gt;: { return ask(base, "ann") }
+   let const b := spawn&lt;&lt;base&gt;&gt;: { return ask(base, "bob") }
+   let const c := spawn&lt;&lt;base&gt;&gt;: { return ask(base, "cy") }
+   let answers: list[str] = [a.join(), b.join(), c.join()]
+   let names: list[str] = []
+   for const line in answers do: { names.append(line.split(" for ")[1]) }
+   println(names.sorted(), hits.load())
+   server.stop()
+}
+</code></pre>
+<pre><code class="language-text">["ann", "bob", "cy"] 3
+</code></pre>
+<p>The VM printed this, and so did the native build, run three times with <code>YMM_WORKERS=4</code>. Which client got which request number is not fixed, so the program prints only the names and the total.</p>
+<p><strong>Limits and safe defaults.</strong> A server that is open to a network must not trust what it receives. The library refuses these cases itself, before any handler runs. The limits can be changed with <code>set_max_header</code>, <code>set_max_body</code>, <code>set_max_connections</code>, <code>set_header_timeout</code>, <code>set_read_timeout</code>, <code>set_write_timeout</code>, <code>set_keep_alive</code> and <code>set_max_requests</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>What</th><th>Default</th><th>Answer</th></tr>
+</thead>
+<tbody>
+<tr><td>request head (request line and headers)</td><td>16 KiB</td><td>431</td></tr>
+<tr><td>request body</td><td>8 MiB</td><td>413</td></tr>
+<tr><td>time to receive the head</td><td>10 s</td><td>408</td></tr>
+<tr><td>time to read the body, time to write</td><td>30 s each</td><td>the connection ends</td></tr>
+<tr><td>idle keep-alive connection</td><td>5 s</td><td>the connection ends</td></tr>
+<tr><td>requests on one connection</td><td>1000</td><td>the connection ends</td></tr>
+<tr><td>open connections</td><td>10000</td><td>503</td></tr>
+<tr><td>one WebSocket message</td><td>16 MiB</td><td>refused</td></tr>
+</tbody>
+</table>
+</div>
+<p>A request that has both <code>Content-Length</code> and <code>Transfer-Encoding</code> is refused with <code>400</code> (this is how request smuggling works). A header or cookie with a carriage return or line feed is refused, in a request and in a response: a handler that sets one gets a <code>500</code>. <code>server.mount("/files", "site")</code> serves a folder, and never leaves it: <code>..</code>, a backslash, a NUL byte, encoded forms of these and symbolic links that point out of the folder are refused. A client follows redirects, but never from <code>https</code> to <code>http</code>, and it drops the <code>Authorization</code> and <code>Cookie</code> headers when the redirect goes to another host. The certificate of an <code>https</code> server is checked by default; <code>set_verify(false)</code> is the explicit way to turn the check off. This program sends bad requests with a raw <code>Socket</code> to a server whose limits are set low (header 2000 bytes, body 100 bytes) and prints the first line of each answer:</p>
+<pre><code class="language-ymm">import Http
+import Socket
+
+define function ok(const _req, res): {
+   res.set_content("ok", "text/plain")
+}
+
+define function raw(const port, const text): {
+   let sock = Socket.Socket.connect_tcp("127.0.0.1", port, 2.0)
+   sock.set_timeout(1.0)
+   sock.send_all(text)
+   let out = ""
+   try: {
+      while true do: {
+         let const part = sock.recv(65536)
+         if part === "": { break }
+         out = out + part
+      }
+   } catch TimeoutError as _e then do: { out = out + "&lt;timeout&gt;" } catch IOError as _e do: { out = out + "&lt;reset&gt;" }
+   sock.close()
+   return out.split("\r\n")[0]
+}
+
+define function main(): {
+   let server = Http.Server()
+   server.get("/ok", ok)
+   server.mount("/files", "site")
+   server.set_max_body(100)
+   server.set_max_header(2000)
+   let const port = server.start("127.0.0.1", 0)
+   println(raw(port, "GET /ok HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /files/index.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /files/../secret.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /files/%2e%2e/secret.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "GET /ok HTTP/1.1\r\nHost: x\r\nX-Big: " + "a" * 3000 + "\r\nConnection: close\r\n\r\n"))
+   println(raw(port, "POST /ok HTTP/1.1\r\nHost: x\r\nContent-Length: 500\r\nConnection: close\r\n\r\n" + "b" * 500))
+   println(raw(port, "POST /ok HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n"))
+   server.stop()
+}
+</code></pre>
+<pre><code class="language-text">HTTP/1.1 200 OK
+HTTP/1.1 200 OK
+HTTP/1.1 404 Not Found
+HTTP/1.1 404 Not Found
+HTTP/1.1 431 Request Header Fields Too Large
+HTTP/1.1 413 Content Too Large
+HTTP/1.1 400 Bad Request
+</code></pre>
+<p>(The folder <code>site</code> held one file, <code>index.txt</code>, and <code>secret.txt</code> lay beside it. The program ran twice with the same result.) Every connection task needs a stack slot of about 64 KB, and an idle connection costs about 37 KB of memory, so keep <code>set_max_connections</code> in line with the memory you have.</p>
+<p><strong>Speed.</strong> The library’s authors measured a native server on a machine with 12 hardware threads that was busy with other work: a handler that only returns a short text answers about ten thousand requests per second, which is roughly a tenth of a server written in C++ with Beast alone. The reason is that every request crosses the lock of the VM bridge twice, once to make the request value and call your handler and once to read the answer. More workers help when handlers wait (six handlers that wait 0.3 seconds each take 0.3 seconds in total), and help little for a trivial handler. Treat these numbers as a rough guide; this book did not repeat the measurement.</p>
+<p><strong>What changed against version 0.2.</strong> The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Old (0.2)</th><th>New (0.3)</th></tr>
+</thead>
+<tbody>
+<tr><td>a loop that calls <code>server.handle(timeout)</code> to serve requests</td><td><code>handle()</code> is gone: <code>start</code> and <code>listen</code> serve at once, and every handler runs as a task</td></tr>
+<tr><td>handlers ran on the thread of the program, one after the other</td><td>handlers are tasks, so a slow handler does not stop the others, and a native program uses all its workers</td></tr>
+<tr><td><code>Server.set_workers</code>, <code>set_idle_interval</code>, <code>set_no_delay</code>, <code>set_ipv6_only</code>, <code>set_trusted_proxies</code>, <code>set_tls_versions</code>, <code>unmount</code> and some other settings</td><td>removed: the workers are the program’s workers, and TLS is version 1.2 and up</td></tr>
+<tr><td>(not there)</td><td>new: <code>set_max_connections</code>, <code>set_max_header</code>, <code>set_max_requests</code>, <code>set_header_timeout</code>, <code>served()</code>, <code>connection_count()</code>, <code>use</code>, <code>head</code>, <code>ServerResponse.set_json</code>, <code>set_cookie</code>, <code>WebSocketConnection.ping</code></td></tr>
+<tr><td>a request needed <code>Http.Client(base_url)</code></td><td>one-liners <code>Http.get</code>, <code>post</code>, <code>post_json</code>, <code>post_form</code>, … for a full URL; <code>Response</code> has <code>.text</code>, <code>.json()</code>, <code>.ok</code>, <code>.raise_for_status()</code></td></tr>
+<tr><td><code>Client.set_read_timeout</code>, <code>set_write_timeout</code>, <code>set_connection_timeout</code>, <code>set_max_time</code></td><td>one deadline per call: <code>set_timeout(seconds)</code></td></tr>
+<tr><td><code>Client</code> proxy, digest authentication, compression switches, progress callbacks, <code>upload</code>, host map</td><td>removed (a gzip body is decoded when zlib is there)</td></tr>
+<tr><td>the body of a binary WebSocket message was a <code>list[int]</code></td><td>it is a <code>bytes</code> value; <code>send_bytes</code> takes bytes, a list of ints or a string</td></tr>
+<tr><td>the text of an error thrown by a native handler was shown</td><td>the client gets <code>500</code> and the server logs “handler failed”; native errors cannot be read by the library</td></tr>
+<tr><td>malformed or oversized requests reached the handler or were cut off differently</td><td>answered by the library: 400, 408, 413 or 431</td></tr>
+</tbody>
+</table>
+</div>
+<p>What stays: <code>Http.Server</code>, <code>Http.Client(base_url)</code> and its methods, the handler form <code>handler(req, res)</code>, <code>req.query</code>, <code>params</code>, <code>matches</code>, <code>form</code>, <code>files</code>, <code>headers</code> and <code>cookies</code>, <code>res.body</code>, <code>status</code>, <code>content_type</code> and <code>headers</code>, <code>set_content</code>, <code>set_redirect</code>, <code>set_file</code>, <code>set_stream</code>, <code>set_events</code>, <code>mount</code>, the hooks, <code>websocket</code>, <code>Http.WebSocketClient</code> and all of <code>Socket</code>. The library’s own page is <code>docs/http.txt</code> (or <code>man -l docs/http.man</code>) in its folder, and <code>docs/design.md</code> explains why Asio was not used.</p>
 <p>Libraries that <code>ymm</code> loads at run time are described in section 13.5 and, for strict mode, in <code>docs/libraries.md</code>.</p>
 
                     </main>
@@ -401,7 +581,7 @@ Program crashed: error code 111, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

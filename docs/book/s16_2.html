@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -323,6 +323,8 @@ Successfully compiled to typed_fn.yb
 <tr><td><code>INT</code></td><td>a whole number</td><td>an integer. A number outside the 64-bit range is refused.</td></tr>
 <tr><td><code>FLOAT</code></td><td>a decimal number, or <code>inf</code>, <code>-inf</code>, <code>nan</code></td><td>a float. The writer prints 17 significant digits, enough to read back the exact same number.</td></tr>
 <tr><td><code>BOOL</code></td><td><code>true</code> or <code>false</code></td><td>a boolean. Anything other than <code>true</code> reads as false.</td></tr>
+<tr><td><code>LINT</code></td><td>a whole number</td><td>an integer, like <code>INT</code>. The compiler writes <code>LINT</code> for a number that stands as an operand in an expression (the <code>1</code> of <code>n - 1</code>, the <code>0</code> of <code>n &gt; 0</code>): the VM marks such a literal, so that it takes the type of the fixed-width number it meets (Chapter 4). A number that is stored alone, as in <code>let n = 3</code>, stays <code>INT</code>, and a constant list can hold the same number once as <code>INT</code> and once as <code>LINT</code>.</td></tr>
+<tr><td><code>LFLOAT</code></td><td>a decimal number</td><td>a float, like <code>FLOAT</code>, with the same mark (the <code>2.5</code> of <code>y + 2.5</code>).</td></tr>
 <tr><td><code>STR</code></td><td>a quoted string</td><td>a string</td></tr>
 <tr><td><code>BIG</code></td><td>decimal digits</td><td>a BigInt (an integer too large for 64 bits)</td></tr>
 <tr><td><code>NONE</code></td><td>none</td><td><code>None</code></td></tr>
@@ -400,7 +402,7 @@ Successfully compiled to typed_fn.yb
 [1, "two", [3.0]] (1, 2) &lt;1.0, 2.0, 3.5&gt; {7, 8} {"k" : 5, "j" : [1, 2]} inf
 </code></pre>
 <p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set and the dictionary printed their elements in the order of the file (<code>{7, 8}</code> for <code>SET 2 INT 7 INT 8</code>), the same insertion order a literal in source code gives. The vector printed <code>&lt;1.0, 2.0, 3.5&gt;</code>: a vector holds floats, so the two <code>INT</code> elements became floats. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 16.11 lists this among the common mistakes.</p>
-<p>The compiler itself uses only some of these tags. <code>INT</code>, <code>FLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code> and <code>FUNC</code> appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 16.5), not stored as a constant. The collection tags, <code>NOTY</code> and <code>OMIT</code> exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
+<p>The compiler itself uses only some of these tags. <code>INT</code>, <code>LINT</code>, <code>FLOAT</code>, <code>LFLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code> and <code>FUNC</code> appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 16.5), not stored as a constant. The collection tags, <code>NOTY</code> and <code>OMIT</code> exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
 <p>One more rule about the pool: instructions that need a name (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and several others) take the index of a <code>STR</code> constant. The text format does not have a separate table of names. The name <code>println</code> is a string constant like any other, and each chunk keeps its own copy. That is why <code>println</code> is in the constant list of every function that calls it.</p>
 <h3 id="1624-functions-the-main-chunk-and-the-null-chunk"><a class="header" href="#1624-functions-the-main-chunk-and-the-null-chunk">16.2.4 Functions, the main chunk and the null chunk</a></h3>
 <p>The blocks appear in this order in a compiled file: first the <code>.function</code> blocks, numbered from 0 in the order in which a depth-first walk over the constants of the main chunk meets them, then <code>.main</code>. Methods of a class are functions like any other. The compiler writes them as ordinary <code>.function</code> blocks, and the class is assembled at run time by the main chunk (section 16.5.8). Their name is the method’s name, with no mention of the class.</p>
@@ -482,38 +484,39 @@ Successfully compiled to deflt.yb
       0000  CONSTANT 0 @1:41
       0002  RETURN @1:1
       .endchunk
-  .body
-    .const
-    0 : INT 0
-    1 : STR "length"
-    2 : INT 1
-    .code
-    0000  CONSTANT 0 @2:14
-    0002  GET_LOCAL 0 @2:25
-    0004  GET_VAR 1 @2:18  ; length
-    0006  CALL 1 @2:18
-    0008  CONSTANT 2 @2:31
-    0010  SUB @2:29
-    0011  CONSTANT 2 @2:14
-    0013  BUILD_RANGE 3 @2:14
-    0015  TO_STREAM @2:5
-    0016  CONSTANT 0 @2:5
-    0018  FOR_ITER 0 24 1 0 0 @2:5
-    0024  GET_LOCAL 0 @3:12
-    0026  GET_LOCAL 4 @3:15
-    0028  GET_INDEX @3:14
-    0029  GET_LOCAL 1 @3:22
-    0031  STRICT_EQ @3:18
-    0032  POP_JUMP_IF_FALSE 0 6 @3:9  ; -&gt; 41
-    0035  GET_LOCAL 4 @3:37
-    0037  RETURN @3:30
-    0038  JUMP 0 0 @3:9  ; -&gt; 41
-    0041  POP @2:5
-    0042  LOOP 0 27 @2:5  ; -&gt; 18
-    0045  POP @2:5
-    0046  POP @2:5
-    0047  NOTYPE @1:1
-    0048  RETURN @1:1
+      .body
+      .const
+      0 : INT 0
+      1 : STR "length"
+      2 : LINT 1
+      3 : INT 1
+      .code
+      0000  CONSTANT 0 @2:14
+      0002  GET_LOCAL 0 @2:25
+      0004  GET_VAR 1 @2:18  ; length
+      0006  CALL 1 @2:18
+      0008  CONSTANT 2 @2:31
+      0010  SUB @2:29
+      0011  CONSTANT 3 @2:14
+      0013  BUILD_RANGE 3 @2:14
+      0015  TO_STREAM @2:5
+      0016  CONSTANT 0 @2:5
+      0018  FOR_ITER 0 24 1 0 0 @2:5
+      0024  GET_LOCAL 0 @3:12
+      0026  GET_LOCAL 4 @3:15
+      0028  GET_INDEX @3:14
+      0029  GET_LOCAL 1 @3:22
+      0031  STRICT_EQ @3:18
+      0032  POP_JUMP_IF_FALSE 0 6 @3:9  ; -&gt; 41
+      0035  GET_LOCAL 4 @3:37
+      0037  RETURN @3:30
+      0038  JUMP 0 0 @3:9  ; -&gt; 41
+      0041  POP @2:5
+      0042  LOOP 0 27 @2:5  ; -&gt; 18
+      0045  POP @2:5
+      0046  POP @2:5
+      0047  NOTYPE @1:1
+      0048  RETURN @1:1
 </code></pre>
 <p>The header line <code>.retChunks 1</code> is followed by <code>.retchunk</code> and a chunk of its own: push <code>-1</code>, return. The body’s last two instructions, <code>NOTYPE</code> and <code>RETURN</code>, make the function return the marker “no value”, and the VM turns that marker into the result of the default-return chunk. A function without a declared default returns <code>None</code> in the same way. That is the whole mechanism of “falling off the end”.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
@@ -572,7 +575,7 @@ Successfully compiled to deflt.yb
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

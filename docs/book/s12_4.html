@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="124-the-lints-one-by-one"><a class="header" href="#124-the-lints-one-by-one">12.4 The lints, one by one</a></h2>
 <p>A <em>lint</em> is a warning about code that is legal but probably not what you meant. The name comes from the C tool <code>lint</code>, which picked fluff off programs. In y–, the lints are computed once, before the program runs, by walking the syntax tree. They never change what your program does, and they never stop it from running.</p>
-<p>There are 49 lints, each with a code (<code>W0001</code> to <code>W0049</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
+<p>There are 51 lints, each with a code (<code>W0001</code> to <code>W0051</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -231,6 +231,8 @@
 <tr><td></td><td><code>dropped-mutation</code></td><td>a list, set or dict parameter that the function only changes: the change is lost, the parameter is a copy</td><td>12.4.21</td></tr>
 <tr><td></td><td><code>ffi-raw-pointer</code></td><td>a call of an extern function that takes or returns a raw <code>ptr</code>, or is variadic, outside a class method</td><td>Chapter 14 (FFI)</td></tr>
 <tr><td></td><td><code>copied-task-items</code></td><td>the list, set or dict given to <code>Task.each</code>, <code>map</code> or <code>fold</code> holds lists or objects and is not a <code>let const</code>: it is deeply copied for the tasks (strict files)</td><td>Chapter 17</td></tr>
+<tr><td></td><td><code>reference-cycle</code></td><td>a class whose objects can reach themselves through strong fields, in a native build of a strict file</td><td>Chapter 10</td></tr>
+<tr><td></td><td><code>bare-named-argument</code></td><td>a call of your own function that names an argument as <code>f(a = 1)</code> instead of <code>f(%a = 1)</code></td><td>Chapter 8</td></tr>
 </tbody>
 </table>
 </div>
@@ -3763,7 +3765,7 @@ rt
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -600,7 +600,7 @@ define function main(): {
    try: { for @const v in d do: { println(v) } } catch Error as e do: { show("for @v over a dict", e) }
    try: { println(length()) } catch Error as e do: { show("length()", e) }
    try: { println(length(xs, xs)) } catch Error as e do: { show("length(xs, xs)", e) }
-   try: { println(sum(xs, bogus=1)) } catch Error as e do: { show("unknown keyword", e) }
+   try: { println(sum(xs, %bogus = 1)) } catch Error as e do: { show("unknown keyword", e) }
    try: { println(chr(-1)) } catch Error as e do: { show("chr(-1)", e) }
    try: { println("abc".pad_left()) } catch Error as e do: { show("pad_left()", e) }
    try: { println("abc".to_int()) } catch Error as e do: { show("to_int", e) }
@@ -621,7 +621,7 @@ delete from const: ConstError | Cannot delete from a const list()
 for @v over a dict: OwnershipError | Cannot loop over the keys of a dictionary by reference
 length(): MissingArgumentError | length() needs an argument
 length(xs, xs): TooManyArgumentsError | length() takes at most 1 argument
-unknown keyword: UnknownArgumentError | sum() does not take keyword arguments
+unknown keyword: UnknownArgumentError | 'sum' has no parameter 'bogus' (its parameters: items more)
 chr(-1): ValueError | chr() needs a code point between 0 and 1114111 (not a surrogate), got -1
 pad_left(): MissingArgumentError | string.pad_left() takes at least 1 argument, got 0
 to_int: ValueError | cannot convert "abc" to an int
@@ -768,7 +768,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

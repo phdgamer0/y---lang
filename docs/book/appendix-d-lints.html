@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -444,6 +444,8 @@ error[E0050 DivisionByZeroError]: Division by zero
 <tr><td>W0047</td><td><code>ffi-raw-pointer</code></td><td>A call of an extern function that takes or returns a raw <code>ptr</code>, or is variadic, outside a class method.</td><td>Keep the call in a class that owns the pointer and frees it in <code>__destruct__</code>.</td></tr>
 <tr><td>W0048</td><td><code>dropped-mutation</code></td><td>A list, set or dict parameter that the function only changes: the caller’s collection stays as it was.</td><td>Return the collection and use the result, take it as <code>@p</code>, or keep the data in a field. False alarm: none known; the lint is silent when the name is used in any other way.</td></tr>
 <tr><td>W0049</td><td><code>copied-task-items</code></td><td>The collection given to <code>Task.each</code>, <code>map</code> or <code>fold</code> holds lists or objects and is not a <code>let const</code>, so it is deep-copied for the tasks (strict files only).</td><td>Declare it <code>let const</code> and pass it as it is.</td></tr>
+<tr><td>W0050</td><td><code>reference-cycle</code></td><td>A class whose objects can reach themselves through strong fields (strict files, native builds).</td><td>Make the back reference <code>weak</code>, or mark a field <code>acyclic</code>.</td></tr>
+<tr><td>W0051</td><td><code>bare-named-argument</code></td><td>A call of your own function written <code>f(a = 1)</code>.</td><td>Write <code>f(%a = 1)</code>; <code>ymm fix</code> does it.</td></tr>
 </tbody>
 </table>
 </div>
@@ -500,7 +502,7 @@ error[E0050 DivisionByZeroError]: Division by zero
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -311,7 +311,7 @@ freed
 </code></pre>
 <p>A nesting of 500 levels prints without trouble. At 2000 levels <code>string()</code> and the <code>$</code> copy both raise a <code>RecursionError</code>, which the handlers catch, and <code>delete</code> still releases the whole structure. Throwing a message built from such a list fails the same way, because the message is made with <code>string()</code>. Real data rarely nests more than a few dozen levels; a depth near the limit usually means a loop that wraps a list in a list by mistake.</p>
 <h3 id="1166-errors-inside-destructors"><a class="header" href="#1166-errors-inside-destructors">11.6.6 Errors inside destructors</a></h3>
-<p>A destructor, the <code>__destruct__</code> method of Chapter 10, runs when the last reference to an object goes away. That can happen at a moment when no caller is waiting for a result: a <code>delete</code> statement, the end of a scope, the collector freeing an unreachable cycle, or the end of the program. An error thrown from a destructor is not allowed to unwind the program. ymm turns it into a <code>Warning</code> that names the class and the original error. If nothing catches that warning, it is printed and the program carries on:</p>
+<p>A destructor, the <code>__destruct__</code> method of Chapter 10, runs when the last reference to an object goes away. That can happen at a moment when no caller is waiting for a result: a <code>delete</code> statement, the end of a scope, the VM’s collector freeing an unreachable cycle (a native program has no collector), or the end of the program. An error thrown from a destructor is not allowed to unwind the program. ymm turns it into a <code>Warning</code> that names the class and the original error. If nothing catches that warning, it is printed and the program carries on:</p>
 <pre><code class="language-ymm">define class Resource: {
    #public:
       define function __construct__(name): { let self.name = name }
@@ -420,7 +420,7 @@ end
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

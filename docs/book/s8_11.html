@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -191,7 +191,7 @@ function
 <p>Everything from the earlier sections about parameters applies to lambdas: defaults, <code>@</code>, <code>$</code>, <code>const</code>, types, variadics, and the <code>-&gt;</code> return clause.</p>
 <pre><code class="language-ymm">define function main(): {
    let const add = define lambda function(a, b = 10): { return a + b }
-   println(add(1), add(1, 2), add(b = 1, a = 5))
+   println(add(1), add(1, 2), add(%b = 1, %a = 5))
 
    let const count = define lambda function(*xs): { return length(xs) }
    println(count(1, 2, 3))
@@ -467,7 +467,7 @@ Type mismatch for 'p': expected P, got int()
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

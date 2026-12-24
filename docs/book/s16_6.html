@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -301,7 +301,7 @@
 <tr><td>116</td><td><code>SKIP</code></td><td></td><td></td><td>not implemented</td></tr>
 <tr><td>117</td><td><code>OMIT</code></td><td></td><td></td><td>not implemented</td></tr>
 <tr><td>118</td><td><code>FOR_ITER</code></td><td><code>hi lo c rm cm</code></td><td><code>[s1..sc pos -&gt; s1..sc pos v1..vc]</code></td><td>at the end: jump, stack unchanged</td></tr>
-<tr><td>119</td><td><code>SKIP_ITER</code></td><td><code>s</code></td><td><code>[n -&gt; ]</code></td><td>add n to the position counter in slot s</td></tr>
+<tr><td>119</td><td><code>SKIP_ITER</code></td><td><code>s</code></td><td><code>[n -&gt; ]</code></td><td>add n - 1 to the position counter in slot s (<code>skip n</code>); n = 0 is a <code>ValueError</code></td></tr>
 <tr><td>120</td><td><code>SWITCH_TABLE</code></td><td><code>k n e1..en</code></td><td><code>[v -&gt; v]</code></td><td>integer jump table, entries are 2-byte offsets</td></tr>
 <tr><td>121</td><td><code>THROW</code></td><td></td><td><code>[value type -&gt; ]</code></td><td>type “” means value is an error object</td></tr>
 <tr><td>122</td><td><code>ASSERT</code></td><td></td><td></td><td>not implemented (assert is compiled to a THROW)</td></tr>
@@ -394,7 +394,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 

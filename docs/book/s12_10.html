@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6130451b.js";
+            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -190,7 +190,7 @@ N ~ the corrected source line
 </code></pre>
 <p>The code in the brackets is <code>E</code> and four digits for an error class and <code>W</code> and four digits for a lint. <code>ymm explain CODE</code> prints the page for it, and <code>ymm fix file.ymm</code> applies the <code>suggestion</code> lines. A class that you define yourself has no code, and its header reads <code>error[Kind]</code>.</p>
 <h3 id="12102-lint-summary"><a class="header" href="#12102-lint-summary">12.10.2 Lint summary</a></h3>
-<p>Every lint has a code, <code>W0001</code> to <code>W0049</code>, in the order of the table below. The severity is <code>warning</code> except where the table says <code>error</code>. A <code>suggestion</code> in the last column means that the report carries a suggestion that <code>ymm fix</code> can apply.</p>
+<p>Every lint has a code, <code>W0001</code> to <code>W0051</code>, in the order of the table below. The severity is <code>warning</code> except where the table says <code>error</code>. A <code>suggestion</code> in the last column means that the report carries a suggestion that <code>ymm fix</code> can apply.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -246,6 +246,8 @@ N ~ the corrected source line
 <tr><td>W0047</td><td><code>ffi-raw-pointer</code></td><td>warning</td><td>the called name</td><td>a class method that owns the pointer</td></tr>
 <tr><td>W0048</td><td><code>dropped-mutation</code></td><td>warning</td><td>the changed parameter</td><td><code>return</code> it, <code>@p</code>, or a field</td></tr>
 <tr><td>W0049</td><td><code>copied-task-items</code></td><td>warning (strict files only)</td><td><code>items</code></td><td><code>let const</code> for the collection</td></tr>
+<tr><td>W0050</td><td><code>reference-cycle</code></td><td>warning (error with <code>--release</code>; strict files, native builds only)</td><td>the class</td><td><code>weak</code> or <code>acyclic</code> on a field (Chapter 10, section 10.3.4)</td></tr>
+<tr><td>W0051</td><td><code>bare-named-argument</code></td><td>warning (error with <code>--release</code>)</td><td>the name in <code>f(a = 1)</code></td><td><code>%a = 1</code>, applied by <code>ymm fix</code> (Chapter 8, section 8.3.3)</td></tr>
 </tbody>
 </table>
 </div>
@@ -350,7 +352,7 @@ N ~ the corrected source line
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-5e0e7aac.js"></script>
+        <script src="ymm-highlight-73e97e6e.js"></script>
 
 
 
