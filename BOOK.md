@@ -64125,12 +64125,12 @@ HTTP/1.1 400 Bad Request
 
 | Workers (`YMM_WORKERS`) | short text | small dict through `Json.stringify` | short text, plain C++ server on Beast |
 |---|---|---|---|
-| 1 | 72,000 requests/s | 50,000 requests/s | 97,000 requests/s |
-| 2 | 111,000 | 81,000 | 163,000 |
-| 4 | 113,000 | 86,000 | 266,000 |
-| 8 | 113,000 | 82,000 | 360,000 |
+| 1 | 71,000 requests/s | 48,000 requests/s | 97,000 requests/s |
+| 2 | 117,000 | 82,000 | 163,000 |
+| 4 | 184,000 | 105,000 | 266,000 |
+| 8 | 200,000 | 87,000 | 360,000 |
 
-One worker comes close to plain C++. From two workers on, the y-- server gains little for handlers as small as these, and with several workers the slowest one percent of the answers took 5 to 9 milliseconds instead of about 1. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.
+With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. The handler with `Json` gains less from more workers, and eight are slower than four: a built-in module works under one lock that all workers share. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.
 
 **What changed against version 0.2.** The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:
 
