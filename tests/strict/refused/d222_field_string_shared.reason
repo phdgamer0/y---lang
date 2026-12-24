@@ -1,0 +1,1 @@
+strict-native: no: a string field assigned a string that something else holds (the VM shares the string cell)

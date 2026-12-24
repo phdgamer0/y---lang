@@ -86,15 +86,21 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		Value v = P.make(nullptr);
 		static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(0);
 		static_cast<InstanceObject *>(v.ref.get())->fields["tag"] = Value::String("origin");
+		static_cast<InstanceObject *>(v.ref.get())->fields["n"] = Value::Int(1);
+		static_cast<InstanceObject *>(v.ref.get())->fields["w"] = Value::Float(0.5);
+		static_cast<InstanceObject *>(v.ref.get())->fields["ok"] = Value::Bool(false);
 		return v;
 	});
 	P.staticFn("at", {{"x", "int"}}, "Pt", "A point at x.", [&P](Args &a) {
 		Value v = P.make(nullptr);
 		static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(a.i(0));
 		static_cast<InstanceObject *>(v.ref.get())->fields["tag"] = Value::String("at");
+		static_cast<InstanceObject *>(v.ref.get())->fields["n"] = Value::Int(1);
+		static_cast<InstanceObject *>(v.ref.get())->fields["w"] = Value::Float(0.5);
+		static_cast<InstanceObject *>(v.ref.get())->fields["ok"] = Value::Bool(false);
 		return v;
 	});
-	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.");
+	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.").property("n", "int", "A count.").property("w", "float", "A weight.").property("ok", "bool", "A flag.");
 	P.constant("LIMIT", Value::Int(99), "int", "A constant.");
 	m.enumeration("Opt", "Flags.", {{"A", 1}, {"B", 2}, {"C", 4}});
 	m.fn("Combine", {{"base", "int"}, {"*flags", "Opt | list | int"}}, "int", "base ORed with every flag given.", [](Args &a) { return Value::Int(a.i(0) | a.flags(1)); });

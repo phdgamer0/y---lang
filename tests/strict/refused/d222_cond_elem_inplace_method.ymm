@@ -1,0 +1,9 @@
+#mode=strict
+~ D222: a string is changed in place by a method (`append`) somewhere, so the conditional string put in a list stays refused: the VM shares the cell between the list and the copy of the list
+define function main() -> None: {
+   let lines : list[str] = []
+   let n : int = 3
+   lines.append("a" if n === 3 else "b")
+   lines[0].append("!")
+   println(lines)
+}

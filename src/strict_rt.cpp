@@ -856,6 +856,22 @@ V get_field(V &recv, const char *name, int line, int col) {
 	});
 	return V();
 }
+void set_field(V &recv, const char *name, const V &val, int line, int col) {
+	GUARD(line, col, {
+		Value obj = *vp(recv);
+		if (obj.isConst || obj.frozen) throw ConstError(std::string("Cannot change property '") + name + "' of a const object", line, col);
+		if (obj.type == ValueType::REFERENCE) {
+			if (obj.get_ptr_safe() == nullptr) throw RuntimeError("Null pointer dereference.", line, col);
+			obj = *(obj.get_ptr_safe());
+		}
+		if (obj.type != ValueType::INSTANCE) throw AttributeError(std::string("object has no field '") + name + "'", line, col);
+		auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+		Value v = *vp(val);
+		auto it = inst->fields.find(name);
+		if (it != inst->fields.end()) v.isLocked = it->second.isLocked;
+		inst->fields[name] = v;
+	});
+}
 V reflect_ref(const V &v) {
 	auto cell = std::make_shared<ListObject>();
 	cell->elements.push_back(*vp(v));

@@ -1,0 +1,36 @@
+#mode=strict
+~ D222: assigning the properties of a library object (int, float, bool, str; `=` and the compound operators), read back; no string is changed in place here
+import KitTest
+
+define function bump(q: KitTest.Pt) -> None: {
+   q.n += 10
+}
+
+define function main() -> None: {
+   let p := KitTest.Pt.at(7)
+   p.tag = "a" + "b"
+   p.tag += "c"
+   p.n = 5
+   p.n += 2
+   p.n *= 3
+   p.w = 1.5
+   p.w += 1.0
+   p.ok = true
+   p.ok = not p.ok
+   println(p.tag, p.n, p.w, p.ok, p.x)
+   let alias := p
+   alias.n = 100
+   bump(p)
+   println(p.n, alias.n)
+   let const xs : list[str] = [p.tag]
+   p.tag = f"{p.n}-tag"
+   println(xs, p.tag)
+   let s : str = "var"
+   p.tag = s
+   let const big : int = 4611686018427387904
+   p.n = big * 4
+   println(p.tag, p.n, p.n + 1)
+   let const t : str = p.tag
+   p.tag = ""
+   println(t, p.tag === "")
+}
