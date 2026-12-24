@@ -15,6 +15,7 @@
 #
 # usage: tests/strict/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files)
 set -u
+export YENV_HOME=/nonexistent-yenv # the libraries installed on this machine must not change the results
 here="$(cd "$(dirname "$0")" && pwd)"
 ymm="${1:-$here/../../build/release/ymm}"
 [ -x "$ymm" ] || { echo "ymm binary not found: $ymm"; exit 1; }
