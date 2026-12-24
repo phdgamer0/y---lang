@@ -683,7 +683,7 @@ static void t_mt_two_long() { // 1.5: two CPU-bound tasks that never block: the 
 	ys::run([&] {
 		auto spin = [&] {
 			double t0 = secs();
-			while (secs() - t0 < 0.15) { ys::task_tick(); seen |= 1u << ys::current_worker(); }
+			while (secs() - t0 < 0.15 || (seen != 3u && secs() - t0 < 3)) { ys::task_tick(); seen |= 1u << ys::current_worker(); } // (up to 3 s: a busy CI machine can take longer than 0.15 s to start the second thread)
 		};
 		auto a = ys::spawn(spin);
 		auto b = ys::spawn(spin);

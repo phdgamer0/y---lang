@@ -1760,7 +1760,7 @@ public:
 	explicit operator bool() const { return get() != nullptr; }
 	T *operator->() const { return get(); }
 	T &operator*() const { return *get(); }
-	unsigned long use_count() const { T *p = get(); return p ? static_cast<const Obj *>(p)->rc : 0; }
+	template <class O = Obj> unsigned long use_count() const { T *p = get(); return p ? static_cast<const O *>(p)->rc : 0; } // (a template: Obj is only declared here, clang looks inside a plain function at once)
 };
 template <class T> inline bool operator==(const wp<T> &a, std::nullptr_t) { return a.get() == nullptr; }
 template <class T> inline bool operator!=(const wp<T> &a, std::nullptr_t) { return a.get() != nullptr; }

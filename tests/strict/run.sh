@@ -233,8 +233,8 @@ got="$(printf 'define class N: {\n   #public:\n      define function __construct
 for f in "$here"/cycle_warn/*.ymm; do
 	n="$(basename "${f%.ymm}")"
 	got="$(cd "$here/cycle_warn" && "$ymm" --emit-cpp "$n.ymm" -o /dev/null 2>&1 </dev/null; echo "rc=$?")"
-	got="$(printf '%s\n' "$got" | sed 's/\.ymm/.Y/g')"
-	[ "$got" = "$(cat "${f%.ymm}.expected")" ] && pass=$((pass + 1)) || bad "cycle_warn/$n: --emit-cpp output differs from $n.expected"
+	got="$(printf '%s\n' "$got" | tr -d '\r' | sed 's/\.ymm/.Y/g')" # (Windows ends the lines of a warning with CR LF)
+	[ "$got" = "$(cat "${f%.ymm}.expected")" ] && pass=$((pass + 1)) || { bad "cycle_warn/$n: --emit-cpp output differs from $n.expected"; diff <(printf '%s\n' "$got") "${f%.ymm}.expected" | head -6; }
 	rel="$(cd "$here/cycle_warn" && "$ymm" --emit-cpp --release "$n.ymm" -o /dev/null >/dev/null 2>&1 </dev/null; echo "rc=$?")"
 	[ "$rel" = "$(cat "${f%.ymm}.release")" ] && pass=$((pass + 1)) || bad "cycle_warn/$n: --release exit status is not $(cat "${f%.ymm}.release")"
 	vm="$(cd "$here/cycle_warn" && "$ymm" --quiet "$n.ymm" 2>&1 </dev/null | grep -c W0050)"
