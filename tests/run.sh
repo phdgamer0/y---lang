@@ -267,6 +267,12 @@ if [ $update = 0 ]; then
 		done
 	done
 	[ $crashes = 0 ] || chk "$crashes of $runs mutated compiled files crashed ymm"
+	# tasks that start other tasks and never end: out of stacks the program ends with an error, not with an abort
+	if [ $cap != unlimited ] && [ "$(uname -s)" = Linux ]; then
+		printf 'define function g(): { spawn detached<<g()>>\n spawn detached<<g()>>\n sleep(100) }\ndefine function main(): { g() }\n' > manytasks.ymm
+		out="$(ulimit -v 2000000; ulimit -c 0; $to "$ymm" --quiet manytasks.ymm 2>&1 </dev/null)"; rc=$?
+		{ [ $rc = 1 ] && echo "$out" | grep -q 'MemoryError'; } || chk "endless tasks: rc=$rc $(echo "$out" | tail -n 2)"
+	fi
 	# a handcrafted bad file: a stack underflow is caught by the verifier
 	printf 'define function main(): {\n let x = 1\n println(x + 2)\n}\n' > vf.ymm
 	"$ymm" -c -h vf.ymm >/dev/null 2>&1
