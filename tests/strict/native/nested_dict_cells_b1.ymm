@@ -1,0 +1,20 @@
+#mode=strict define function total(d: dict[str, dict[str, dict[str, int]]]) -> int: {
+   let t : int = 0
+   for a in d.keys() do: { for b in d[a].keys() do: { for c, v in d[a][b].items() do: { t += v } } }
+   return t
+}
+define function main() -> None: {
+   let db : dict[str, dict[str, dict[str, int]]] = {"u": {"ann": {"age": 31}}, "v": {}}
+   db["u"]["bob"] = {"age": 27, "h": 3}
+   db["u"]["ann"]["age"] += 1
+   db["v"]["x"] = {}
+   db["v"]["x"]["k"] = 4
+   println(db, total(db), length(db["u"]["bob"]), "ann" is in db["u"])
+   let c : dict[str, dict[str, dict[str, int]]] = $db
+   c["u"]["ann"]["age"] = 0
+   println(db["u"]["ann"], c["u"]["ann"])
+   let e : dict[str, dict[str, dict[str, int]]] = db
+   e["u"]["ann"]["age"] = 100
+   println(db["u"]["ann"])
+   db["u"]["zed"]["q"] = 1
+}

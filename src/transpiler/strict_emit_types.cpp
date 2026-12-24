@@ -69,6 +69,7 @@ bool dictCell(TypeP vt) {
 		TK k = vt->args[0]->k, v = vt->args[1]->k;
 		if (!(k == TK::Int || k == TK::Str)) return false;
 		if (v == TK::List && vt->args[1]->args.size() == 1) { TK e = vt->args[1]->args[0]->k; return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str; } // inner lists: the inner dict holds list cells too
+		if (v == TK::Dict) return dictCell(vt->args[1]); // a dict of dicts of dicts: every level is a shared cell
 		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str;
 	}
 	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
@@ -78,6 +79,7 @@ bool dictCell(TypeP vt) {
 
 bool flatListT(TypeP a) { // (8M: also a dict[str, scalar] member)
 	if (a && a->k == TK::Dict && a->args.size() == 2 && a->args[0]->k == TK::Str) return a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str;
+	if (a && a->k == TK::Set && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str)) return true; // a set[int] / set[str] member: a shared cell too
 	return a && a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool);
 } // LT8B: a list member of a union is a shared cell (ys::Cp) in the variant
 

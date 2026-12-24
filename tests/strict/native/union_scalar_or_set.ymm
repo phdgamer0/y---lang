@@ -1,0 +1,21 @@
+#mode=strict define function pick(const a: set[int], const n: int) -> int | set[int]: {
+   return n | a
+}
+define function main() -> None: {
+   let a : set[int] = {1, 2}
+   let n : int = 0
+   let r : int | set[int] = n | a
+   a.add(3)
+   println(r, a)
+   let q : int | set[int] = 4 & a
+   println(q)
+   let e : set[int] = {,}
+   let z : int | set[int] = 0 | e
+   println(z, 7 | e, 0 & a, 3 & e)
+   println(pick(a, 0), pick(e, 5), pick(e, 0))
+   let s : str | set[str] = "" | {"k"}
+   println(s)
+   let sets : set[str] = {"p", "q"}
+   let t : str | set[str] = "s" & sets
+   println(t)
+}

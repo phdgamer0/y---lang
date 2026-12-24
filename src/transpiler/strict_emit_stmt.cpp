@@ -962,8 +962,14 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
 				if (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && kindOf(ix->base->sty) == K::D && getChainOfVar(ix->base))) { // (a dict field of a variable or `self`: a C++ lvalue)
-					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr; // LT-B5: `d[a][b] = v` of a dict of dicts: the inner dict is the cell `(*ys::dat(d, a))`
-					if (!(ib && (ib->base->type == ExprType::VAR || (ib->base->type == ExprType::GET && getChainOfVar(ib->base))) && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
+					std::function<bool(Expr *)> cellChain = [&](Expr *e) { // LT-B5: `d[a][b] = v` of a dict of dicts (any depth): each inner dict is the cell `(*ys::dat(d, a))`
+						if (e->type == ExprType::VAR || (e->type == ExprType::GET && getChainOfVar(e))) return e->sty && kindOf(e->sty) == K::D;
+						if (e->type != ExprType::INDEX) return false;
+						auto *ie = static_cast<IndexExpr *>(e);
+						return ie->base->sty && kindOf(ie->base->sty) == K::D && dictCell(ie->base->sty->args[1]) && cellChain(ie->base);
+					};
+					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr;
+					if (!(ib && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]) && cellChain(ib->base))) unsup("store into a dict that is not a variable", a->line, a->col);
 				}
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
 				K kk = kindOf(kt), vk = kindOf(vt);
