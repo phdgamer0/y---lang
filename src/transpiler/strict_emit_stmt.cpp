@@ -859,9 +859,36 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				}
 				return;
 			}
+			if (g->object->sty && !classOfType(g->object->sty) && libClassType(g->object->sty)) { // D222: a property of a library object (the kit's `properties`): the VM's instance field, stored through the bridge
+				bool ro = false;
+				TypeP pt = strictLibField(g->object->sty->name, g->name, &ro);
+				if (!pt || ro) unsup("assignment to this attribute", a->line, a->col);
+				if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
+				K fk = kindOf(tg->sty);
+				Em recv = ex(g->object);
+				Em nv;
+				if (a->op == TokenType::ASSIGN) nv = ex(a->value);
+				else {
+					if (!(fk == K::I || fk == K::F || fk == K::S)) unsup("compound assignment to a library property of this type", a->line, a->col); // the type of an `any` property is not known here
+					nv = compound(a, ex(tg));
+				}
+				if (!(nv.k == K::I || nv.k == K::F || nv.k == K::B || nv.k == K::S || (nv.k == K::D && a->op == TokenType::ASSIGN && freshContExpr(a->value)))) unsup("a library property assigned a value of this type", a->line, a->col);
+				if (fk == K::F && nv.k != K::F) unsup("an int stored in a float library property (the VM keeps it an int)", a->line, a->col);
+				if (nv.k == K::S && a->op == TokenType::ASSIGN) { // the VM stores the very string cell of a variable, an element or a field (a later in-place change shows in the property): only a new string, or a program that changes no string in place, is told apart
+					ExprType vt = a->value->type;
+					if (!(vt == ExprType::STRING || vt == ExprType::FSTRING || (vt == ExprType::BINARY && static_cast<BinExpr *>(a->value)->op == TokenType::PLUS)) && !strFrozen) unsup("a library property assigned a string that something else holds (the VM shares the string cell)", a->line, a->col);
+				}
+				out += I + "{ ys::V _o = " + recv.c + "; ys::set_field(_o, " + quote(g->name) + ", " + vOf(nv, a->line, a->col) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); }\n";
+				return;
+			}
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
+			if (fk == K::S && a->op == TokenType::ASSIGN && a->value) { // D222: the VM stores the very string cell of a variable, an element or a field: an in-place change of either shows in the other (probed)
+				ExprType vt = a->value->type;
+				bool shared = vt == ExprType::VAR ? (strCellInPlace || strVarInPlace.count(static_cast<VarExpr *>(a->value)->name)) : (vt == ExprType::INDEX || vt == ExprType::GET) ? strCellInPlace : false;
+				if (shared) unsup("a string field assigned a string that something else holds (the VM shares the string cell)", a->line, a->col);
+			}
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
 				bool fresh = freshContExpr(a->value);

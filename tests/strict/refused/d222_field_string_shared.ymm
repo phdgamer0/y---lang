@@ -1,0 +1,15 @@
+#mode=strict
+~ D222: the VM stores the very string cell of a variable in a field (`h.a = u`), so `u.append` later shows in the field; native refuses it
+define class H: {
+   #public:
+      define function __construct__(a: str) -> object: { let self.a : str = a }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let h : H = H("x")
+   let u : str = "z"
+   h.a = u
+   u.append("3")
+   println(h.a, u)
+}

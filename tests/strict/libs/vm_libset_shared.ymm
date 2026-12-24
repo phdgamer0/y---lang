@@ -1,0 +1,14 @@
+#mode=strict
+~ D222: the VM stores the very string cell of a variable in a library property, so an in-place change later shows in the property; native refuses it
+import KitTest
+
+define function main() -> None: {
+   let p := KitTest.Pt.at(7)
+   let s : str = "t"
+   p.tag = s
+   s.append("Q")
+   println(p.tag, s)
+   let xs : list[str] = [p.tag]
+   xs[0].append("Z")
+   println(p.tag, xs)
+}
