@@ -1,0 +1,31 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> capture_top_const_global.Y:6:38
+  |
+6 | define function scaled<<base, rate>>(x: int) -> float: { return x * base * rate }
+  |                                      ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+6 ~ define function scaled<<base, rate>>(const x: int) -> float: { return x * base * rate }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> capture_top_const_global.Y:7:37
+  |
+7 | define function label<<name, flag>>(x: int) -> str: {
+  |                                     ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+7 ~ define function label<<name, flag>>(const x: int) -> str: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> capture_top_const_global.Y:11:27
+   |
+11 | define function plain<<>>(x: int) -> int: { return x + 1 }
+   |                           ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+11 ~ define function plain<<>>(const x: int) -> int: { return x + 1 }
+
+warning: capture_top_const_global.Y (3 warnings)
+45.0 n4 2
+Program finished successfully in X seconds with code 0
+rc=0

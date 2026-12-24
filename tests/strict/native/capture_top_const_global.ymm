@@ -1,0 +1,14 @@
+#mode=strict let const base : int = 10
+let const name : str = "n"
+let const rate : float = 1.5
+let const flag : bool = true
+
+define function scaled<<base, rate>>(x: int) -> float: { return x * base * rate }
+define function label<<name, flag>>(x: int) -> str: {
+   if flag: return name + string(x)
+   return name
+}
+define function plain<<>>(x: int) -> int: { return x + 1 }
+define function main() -> None: {
+   println(scaled(3), label(4), plain(1))
+}

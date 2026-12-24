@@ -1196,7 +1196,16 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 void Emitter::topStmt(Stmt *s) {
 		switch (s->type) {
 		case StmtType::FUNC:
-			if (static_cast<FuncStmt *>(s)->hasCaptures) unsup("a capture list on a top-level function (only `define lambda function<<...>>` closures are native)", s->line, s->col);
+			if (static_cast<FuncStmt *>(s)->hasCaptures) { // `define function f<<base>>(...)`: the VM binds the value of `base` when the function is defined; a global `let const` scalar defined before it never changes, so reading the global is the same
+				auto *fd = static_cast<FuncStmt *>(s);
+				for (auto &cs : fd->captures) {
+					VarInfo *cv = cs.wildcard ? nullptr : find(cs.name);
+					bool plainK = cv && (cv->k == K::I || cv->k == K::F || cv->k == K::B || cv->k == K::S) && !(cv->ty && bigT(cv->ty));
+					bool shadow = false;
+					for (auto &pp : fd->params) if (pp.name == cs.name) shadow = true;
+					if (!cv || cs.mode != CopyMode::SHALLOW || !cv->global || cv->boxed || !isConstName(cs.name) || !plainK || shadow) unsup("a capture list on a top-level function (only `define lambda function<<...>>` closures, and the names of global `let const` scalars, are native)", s->line, s->col);
+				}
+			}
 			return;
 		case StmtType::CLASS: return;
 		case StmtType::IMPORT: {
