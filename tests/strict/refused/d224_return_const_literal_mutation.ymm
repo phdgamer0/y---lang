@@ -1,0 +1,16 @@
+#mode=strict let store : list[int] = [10, 20, 30]
+
+define function whole() -> const list[int]: {
+   return store
+}
+define function mk() -> const list[int]: {
+   return [1, 2]
+}
+define function main() -> None: {
+   try: { whole().append(1) } catch ConstError as e do: { println(e.message) }
+   try: { mk().clear() } catch ConstError as e do: { println(e.message) }
+   try: { mk().insert(0, 9) } catch ConstError as e do: { println(e.message) }
+   let w : list[int] = whole()
+   w.append(5)
+   println(w, store, mk())
+}

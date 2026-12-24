@@ -1,0 +1,4 @@
+Cannot call mutating method 'append' on const object
+[10, 20, 30, 5] [10, 20, 30]
+Program finished successfully in X seconds with code 0
+rc=0

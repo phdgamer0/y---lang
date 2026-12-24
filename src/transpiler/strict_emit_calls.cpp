@@ -2261,6 +2261,16 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}, [](Expr *) {});
 		return !shared;
 	};
+	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && m->object->res->decl && m->object->res->decl->returnsConst && m->res && m->res->sig.size() && m->res->sig[0] == '!' && ((m->sty && m->sty->k == TK::None) || m == discardExpr) && m->object->res->kind == Resolved::UserFunction && [&] { // only a function whose every `return` is a global variable (probed: a literal or a local that is returned stays a plain list on the VM)
+			const FuncStmt *cf = m->object->res->decl;
+			bool all = true, any = false;
+			std::set<std::string> own;
+			for (auto &pp : cf->params) own.insert(pp.name);
+			visitStmts(cf->body, [&](Stmt *st) { if (st->type == StmtType::LET) own.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {});
+			visitStmts(cf->body, [&](Stmt *st) { if (st->type != StmtType::RETURN) return; any = true; Expr *rv = static_cast<ReturnStmt *>(st)->value; VarInfo *gv = rv && rv->type == ExprType::VAR ? find(static_cast<VarExpr *>(rv)->name) : nullptr; if (!gv || !gv->global || own.count(static_cast<VarExpr *>(rv)->name)) all = false; }, [](Expr *) {});
+			return any && all;
+		}())
+		return Em{"((void)(" + recv.c + "), ys::raise(\"ConstError\", \"Cannot call mutating method '" + m->method + "' on const object\", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N}; // the function returns `const list[...]`: the VM hands out a const view, a change raises
 	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')) && !copiedStr(m->object))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
 	bool lvalue = isPlace(m->object) || dictStr;
