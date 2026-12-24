@@ -1064,6 +1064,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		case TokenType::NOR:
 			return "__y_logic(3, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 		case TokenType::COLON:
+			if (bin->argForm == '%') return "__y_named(__y_val(" + left + "), __y_val(" + right + "))";
 			return "Value::Paired({ {__y_val(" + left + "), __y_val(" + right + ")} })";
 		default:
 			break;

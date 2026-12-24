@@ -6,6 +6,7 @@
 #include "ylang/type_test.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/conc.hpp"
+#include "strict_sigs.hpp"
 #include <cmath>
 #include <cstdio>
 
@@ -222,6 +223,25 @@ static void checkArgs(const char *fn, const vector<Value> &args, size_t lo, long
 		throw MissingArgumentError(std::string(fn) + "() needs " + (lo == 1 ? "an argument" : std::to_string(lo) + " arguments"), l, c);
 	if (hi >= 0 && args.size() > (size_t)hi)
 		throw TooManyArgumentsError(std::string(fn) + "() takes at most " + std::to_string(hi) + (hi == 1 ? " argument" : " arguments"), l, c);
+}
+
+void namedArgFail(const std::string &fn, const std::vector<Value> &args, const std::string &usage, int line, int col) {
+	const size_t dot = fn.find('.');
+	auto &rows = dot == std::string::npos ? strictRows("", fn) : strictRows("@" + fn.substr(0, dot), fn.substr(dot + 1));
+	std::vector<std::string> given;
+	bool pct = false;
+	for (const Value &a : args) {
+		const bool named = isKwPack(a) && static_cast<PairedObject *>(a.ref.get())->pct;
+		pct |= named;
+		given.push_back(named ? static_cast<PairedObject *>(a.ref.get())->pairs[0].first.asString() : "");
+	}
+	if (pct && !rows.empty()) {
+		const NamedPlan pl = strictPlanNames(rows, given, dot == std::string::npos ? "'" + fn + "'" : fn);
+		if (!pl.ok && pl.kind == "unknown") throw UnknownArgumentError(pl.error, line, col);
+		if (!pl.ok && (pl.kind == "twice" || pl.kind == "arity")) throw TooManyArgumentsError(pl.error, line, col);
+		if (!pl.ok) throw MissingArgumentError(pl.error, line, col);
+	}
+	throw UnknownArgumentError(fn + "() does not take keyword arguments", line, col).help("usage: " + fn + "(" + usage + ")");
 }
 
 void Interpreter::registerBuiltins() {

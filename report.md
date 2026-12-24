@@ -3538,3 +3538,10 @@ Flat strings (`dict[str, str]`, some `list[str]`) have no cell to carry a mark. 
 | `scripts/strict_manifest_native.py --dry` | rows 4041, changed 1 (`book/ch04/generic_bound` refused -> native), problems 0 |
 | `tests/strictify/run.sh`, `tests/ffi_gen/run.sh` | 18 of 18, 13 passed |
 | `scripts/strict_sanitize.py` on the three new tests | clean 3 |
+
+## Named arguments at run time in native programs, and YENV_HOME (D219)
+- A native build of a non-strict file dropped the `%` of a named argument that could not be bound at compile time. A call such as `s.replace(%new = m, %old = "a")` on a parameter without a type then failed with a TypeError ("needs a string for 'old', got pair()"). The mark is kept now (`__y_named`), and the native method call uses the VM's own binder (`bindNamedMethodValues` in `src/vm.cpp`).
+- The error texts for a wrong name are the VM's in native programs too (`namedArgFail`): before, a module or global function said "does not take keyword arguments".
+- With several signatures the message could name a parameter that exists: `d.get(%default = 0, %index = 1)` said "has no parameter 'default' (did you mean '%default'?)". It names `index` now, in the VM, in native programs and in the strict checker (`strictUnknownName`). When each name is known to some signature but none takes them together, the text says so.
+- `ymm` looks for installed libraries in `$YENV_HOME` when it is set, as yenv does (`yenvDir()` in `src/installed_ymm.hpp`); the language server does the same.
+- Tests: `tests/named_args_builtins`, `tests/strict/bad_named_args_overload`, the `yenv_home` step of `tests/strict/libs/run.sh`.

@@ -1,6 +1,7 @@
 import Math
 import Json
 ~ D211: `%name = value` in calls of built-in functions, methods and module functions
+define function swapped(s, by): { return s.replace(%new = by, %old = "a") }
 define function main(): {
     println(round(2.567, %digits = 1))
     println(round(%x = 2.567, %digits = 2))
@@ -28,4 +29,10 @@ define function main(): {
     try: { "x".replace(%old = "x") } catch ArgumentError as e do: { println(e.message) }
     try: { "x".replace(%old = "x", %old = "y", %new = "z") } catch ArgumentError as e do: { println(e.message) }
     try: { let _r = round(1.5, 2, %digits = 3) } catch ArgumentError as e do: { println(e.message) }
+    ~ the receiver's type is only known when the call runs; the message names the parameter that does not exist
+    println(swapped("banana", "o"))
+    try: { println(swapped([1], "o")) } catch ArgumentError as e do: { println(e.message) }
+    try: { println(d.get(%default = 0, %index = 1)) } catch ArgumentError as e do: { println(e.message) }
+    try: { println(Json.stringify([1], %value = 2)) } catch ArgumentError as e do: { println(e.message) }
+    try: { println(sorted([2, 1], %revers = true)) } catch ArgumentError as e do: { println(e.message) }
 }

@@ -225,7 +225,7 @@ __attribute__((noinline)) static bool hasPctArg(const std::vector<ValueExpr *> &
 		if (a->val.type == ValueType::PAIRED && static_cast<PairedObject *>(a->val.ref.get())->pct) return true;
 	return false;
 }
-__attribute__((noinline)) static void bindNamedMethodArgs(const Value &recvIn, const std::string &method, std::vector<ValueExpr *> &args, int line, int col) {
+__attribute__((noinline)) std::vector<Value> bindNamedMethodValues(const Value &recvIn, const std::string &method, const std::vector<Value> &args, int line, int col) {
 	const Value &recv = recvIn.type == ValueType::REFERENCE && recvIn.get_ptr_safe() ? *recvIn.get_ptr_safe() : recvIn;
 	const char *scope = recv.type == ValueType::STRING ? "str" : recv.type == ValueType::LIST ? "list" : recv.type == ValueType::TUPLE ? "tuple" : recv.type == ValueType::SET ? "set" : recv.type == ValueType::DICT ? "dict"
 		: (recv.type == ValueType::INT || recv.type == ValueType::FLOAT || recv.type == ValueType::BIGINT) ? "num" : recv.type == ValueType::RANGE ? "range" : recv.type == ValueType::BYTES ? "bytes" : recv.type == ValueType::VECTOR ? "vector" : "";
@@ -234,14 +234,14 @@ __attribute__((noinline)) static void bindNamedMethodArgs(const Value &recvIn, c
 	if (rows.empty()) throw UnknownArgumentError(shown + " has no parameter names to bind (named arguments need a built-in method with a documented signature)", line, col);
 	std::vector<std::string> given;
 	std::vector<Value> vals;
-	for (auto *a : args) {
-		if (a->val.type == ValueType::PAIRED && static_cast<PairedObject *>(a->val.ref.get())->pct) {
-			auto &pr = static_cast<PairedObject *>(a->val.ref.get())->pairs[0];
+	for (const Value &a : args) {
+		if (a.type == ValueType::PAIRED && static_cast<PairedObject *>(a.ref.get())->pct) {
+			auto &pr = static_cast<PairedObject *>(a.ref.get())->pairs[0];
 			given.push_back(pr.first.asString());
 			vals.push_back(pr.second);
 		} else {
 			given.push_back("");
-			vals.push_back(a->val);
+			vals.push_back(a);
 		}
 	}
 	NamedPlan pl = strictPlanNames(rows, given, shown);
@@ -250,14 +250,22 @@ __attribute__((noinline)) static void bindNamedMethodArgs(const Value &recvIn, c
 		if (pl.kind == "twice" || pl.kind == "arity") throw TooManyArgumentsError(pl.error, line, col);
 		throw MissingArgumentError(pl.error, line, col);
 	}
-	for (auto *a : args) delete a;
-	args.clear();
+	std::vector<Value> out;
 	for (size_t p = 0; p < pl.src.size(); p++) {
-		if (pl.src[p] >= 0) { args.push_back(new ValueExpr(vals[pl.src[p]])); continue; }
+		if (pl.src[p] >= 0) { out.push_back(vals[pl.src[p]]); continue; }
 		std::string text;
 		char k = strictDefaultKind(pl.fill[p], &text);
-		args.push_back(new ValueExpr(k == 'b' ? Value::Bool(text == "true") : k == 's' ? Value::String(text) : k == 'n' ? Value::None() : k == 'f' ? Value::Float(atof(text.c_str())) : Value::Int(atoll(text.c_str()))));
+		out.push_back(k == 'b' ? Value::Bool(text == "true") : k == 's' ? Value::String(text) : k == 'n' ? Value::None() : k == 'f' ? Value::Float(atof(text.c_str())) : Value::Int(atoll(text.c_str())));
 	}
+	return out;
+}
+static void bindNamedMethodArgs(const Value &recv, const std::string &method, std::vector<ValueExpr *> &args, int line, int col) {
+	std::vector<Value> vals;
+	for (auto *a : args) vals.push_back(a->val);
+	vals = bindNamedMethodValues(recv, method, vals, line, col);
+	for (auto *a : args) delete a;
+	args.clear();
+	for (Value &v : vals) args.push_back(new ValueExpr(std::move(v)));
 }
 // OP_SET_OR / OP_SET_AND: union / intersection of two sets, else `a or b` / `a and b` on the two values
 __attribute__((noinline)) static Value setBarJoin(bool isOr, const Value &a, const Value &b, int line, int col, const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,

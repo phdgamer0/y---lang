@@ -755,8 +755,9 @@ bool StrictTc::bindNamedArgs(const std::vector<const SigRow *> &rows, const std:
 	if (chosen.empty()) {
 		for (auto *a : args) if (isPctArg(a)) expr(static_cast<BinExpr *>(a)->right); else expr(a);
 		if (kind0 == "arity") { err("bad-call", "wrong number of arguments for " + shown + ": got " + std::to_string(args.size()), node->line, node->col, "", ""); return false; }
+		if (kind0 == "unknown") problem = strictUnknownName(rows, given, pname);
 		Diagnostic &d = err("bad-call", shown + " " + problem, node->line, node->col, pname, "named argument");
-		if (kind0 == "unknown") {
+		if (kind0 == "unknown" && !pname.empty()) {
 			std::string guess = closestMatch(pname, strictParamNames(rows));
 			if (!guess.empty()) d.helps.push_back("did you mean '%" + guess + "'?");
 		}

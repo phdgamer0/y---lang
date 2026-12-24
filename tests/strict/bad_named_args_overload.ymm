@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let const d: dict[str, int] = {"k": 1}
+   println(d.get(%default = 0, %index = 1))
+}

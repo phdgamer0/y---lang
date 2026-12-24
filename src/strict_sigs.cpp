@@ -2052,6 +2052,13 @@ static int editDist(const std::string &a, const std::string &b) {
 	}
 	return prev[b.size()];
 }
+std::string strictUnknownName(const std::vector<const SigRow *> &rows, const std::vector<std::string> &given, std::string &name) {
+	auto names = strictParamNames(rows);
+	for (auto &n : given)
+		if (!n.empty() && std::find(names.begin(), names.end(), n) == names.end()) { name = n; return "has no parameter '" + n + "'"; }
+	name.clear();
+	return "has no signature that takes these names together";
+}
 NamedPlan strictPlanNames(const std::vector<const SigRow *> &rows, const std::vector<std::string> &given, const std::string &shown) {
 	NamedPlan pl;
 	std::string firstKind, firstProblem, firstName;
@@ -2066,9 +2073,10 @@ NamedPlan strictPlanNames(const std::vector<const SigRow *> &rows, const std::ve
 		auto rank = [](const std::string &k) { return k == "arity" || k == "nonames" ? 0 : k == "unknown" ? 1 : 2; }; // the row that came closest tells what is wrong
 		if (firstKind.empty() || rank(nb.kind) > rank(firstKind)) { firstKind = nb.kind; firstProblem = nb.problem; firstName = nb.name; }
 	}
+	if (firstKind == "unknown") firstProblem = strictUnknownName(rows, given, firstName);
 	pl.kind = firstKind.empty() ? "arity" : firstKind;
 	pl.error = shown + " " + (firstKind == "arity" || firstKind.empty() ? "got the wrong number of arguments" : firstProblem);
-	if (firstKind == "unknown") {
+	if (firstKind == "unknown" && !firstName.empty()) {
 		std::string best;
 		int bd = 3;
 		auto names = strictParamNames(rows);

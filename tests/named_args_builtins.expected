@@ -22,5 +22,10 @@ string.replace() has no parameter 'nw' (did you mean '%new'?)
 string.replace() needs 'new'
 string.replace() got 'old' twice
 'round' got 'digits' twice
+bonono
+list.replace() has no parameter names to bind (named arguments need a built-in method with a documented signature)
+dict.get() has no parameter 'index' (its parameters: key default)
+Json.stringify has no parameter 'value' (its parameters: data indent)
+'sorted' has no parameter 'revers' (did you mean '%reverse'?)
 Program finished successfully in X seconds with code 0
 rc=0

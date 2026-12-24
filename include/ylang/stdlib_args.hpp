@@ -32,6 +32,9 @@ inline std::string nativeTypeName(const Value &v) {
 	}
 }
 
+// a call with `%name = value` that was not bound to positions before it got here (a native build of a non-strict file binds the good ones): the error the VM raises for it (src/stdlib/builtins.cpp)
+[[noreturn]] void namedArgFail(const std::string &fn, const std::vector<Value> &args, const std::string &usage, int line, int col);
+
 // wraps f so that the arguments are checked against spec first
 inline NativeFunc guardNative(const std::string &fn, const std::string &spec, NativeFunc f) {
 	auto params = std::make_shared<std::vector<NativeParam>>();
@@ -55,7 +58,7 @@ inline NativeFunc guardNative(const std::string &fn, const std::string &spec, Na
 	NativeFunc core = [=](const std::vector<Value> &args, int l, int c) {
 		for (const auto &a : args) // `f(x, name = 1)` reaches a native as a pair object, which no spec type matches
 			if (isKwPack(a))
-				throw UnknownArgumentError(fn + "() does not take keyword arguments", l, c).help("usage: " + fn + "(" + usage + ")");
+				namedArgFail(fn, args, usage, l, c);
 		for (size_t i = 0; i < params->size(); i++) {
 			const NativeParam &p = (*params)[i];
 			if (i >= args.size()) {

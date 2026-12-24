@@ -1842,6 +1842,7 @@ struct __YLease {
     }
 };
 
+std::vector<Value> bindNamedMethodValues(const Value &recv, const std::string &method, const std::vector<Value> &args, int line, int col); // src/vm.cpp
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args, int line = 0, int col = 0) {
     if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) { bool c = obj.isConst; obj = *obj.get_ptr_safe(); if (c) obj.isConst = true; } // `let const r = @l`: the reference's const stays
     if (obj.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
@@ -1850,6 +1851,8 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
         if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
             return static_cast<NativeFunctionObject *>(it->second.ref.get())->func(args, 0, 0);
     }
+    for (const Value &a : args)
+        if (a.type == ValueType::PAIRED && static_cast<PairedObject *>(a.ref.get())->pct) { args = bindNamedMethodValues(obj, method, args, line, col); break; }
     if (obj.type == ValueType::LIST && args.size() == 1 && args[0].type == ValueType::FUNCTION) {
         Value r;
         if (__y_list_functional(method, obj, args[0], r)) return r;
@@ -3045,6 +3048,8 @@ inline void __y_nested_dup(Env &env, const char *name, Value &val, const void *s
 }
 // `f(a, *xs, **d)`: the argument list with the spread markers expanded (OP_SPREAD_ARG / OP_SPREAD_EXPAND)
 struct __YSpread { int kind; Value v; };
+// `%name = value` that was not bound at compile time: a named argument, not a pair (`__kwp` in the VM)
+inline Value __y_named(const Value &k, const Value &v) { Value p = Value::Paired({{k, v}}); static_cast<PairedObject *>(p.ref.get())->pct = true; return p; }
 inline Value __y_spread_marker(int kind, const Value &v) { Value m = Value::Paired({{Value::String("\x01spread"), Value::Int(kind)}, {Value::String("\x01v"), v}}); return m; }
 inline std::vector<Value> __y_spread_args(const std::vector<Value> &in, int line, int col) {
     std::vector<Value> out;

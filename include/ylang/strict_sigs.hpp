@@ -102,6 +102,8 @@ struct NamedPlan {
 	std::vector<int> src;
 	std::vector<std::string> fill;
 };
+// words the "unknown" problem of a call no signature takes: `name` becomes the given name that no signature has ("" when each is known to some signature)
+std::string strictUnknownName(const std::vector<const SigRow *> &rows, const std::vector<std::string> &given, std::string &name);
 NamedPlan strictPlanNames(const std::vector<const SigRow *> &rows, const std::vector<std::string> &given, const std::string &shown);
 // a default as source text -> its parts for building a literal: kind 'b' bool, 'i' int, 'f' float, 's' string, 'n' None
 char strictDefaultKind(const std::string &text, std::string *str);
