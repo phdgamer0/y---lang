@@ -3467,6 +3467,14 @@ HTTP speed on a quiet machine (i7-10750H, 6 cores / 12 threads, load tool on the
 
 Native calls of built-in modules (`Json.stringify(x)`, `Hash.md5(s)`, `Encoding.hex_encode(s)`): `call_mod` bound the whole module anew on every call (a new namespace with a guarded closure per function); now once, like the VM's import. `Json.parse` / `Json.stringify` also run without the bridge lock when several workers run (they keep no state and run no y-- code; each thread has its own namespace, because the reference counts are plain). Per call, before / after: Json.stringify of a small dict 1.71 / 0.49 us, Hash.md5 4.10 / 0.49 us, Encoding.hex_encode 4.00 / 0.20 us. Test: tests/strict/native/json_many_tasks.
 
+### Decided in the night of December 24, 2026, owner to review
+1. yenv builds a library whose index entry names only older ABI numbers, with a warning (before: refused, which blocked every library since ABI 2), and picks the newest version that fits the installed ymm.
+2. The library kit stays one unversioned file that every install uses; it must therefore compile with every ymm in use (`YLANG_ABI_VERSION` guards). The stable `main` branch of the language cannot build any library with the published kit, neither the old nor the new one: release the new language to `main`, or version the kit.
+3. The connections of a server (every task that a library starts with `concSpawn`) go to the worker with the fewest live tasks and are never stolen. Tasks of y-- code start on their parent's worker as before.
+4. `Json.parse` and `Json.stringify` run without the bridge lock in native programs. The other built-in modules keep it (`Hash` and `Encoding` are candidates: they look pure too, not checked yet).
+5. A native build of a non-strict file refuses `weak`.
+6. Language server 0.4.0 and VS Code extension 1.5.0: `%name` completions come last; W0050 is shown only for strict files with classes.
+
 ## The ABI check of a library reads the library's own stamp (D215)
 - On Linux an inline variable is a "unique" symbol: `dlsym(handle, "ylang_abi_stamp")` answered with the stamp of the library that was loaded first. So an outdated library passed the check, and crashed, whenever an up-to-date library was imported before it
   (`import Http` + an old `Crypto`: segmentation fault). `ownStamp` (src/interpreter.cpp) reads the symbol from the library's own symbol table. Test: tests/strict/libs/run.sh, "stale".
