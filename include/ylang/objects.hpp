@@ -260,7 +260,6 @@ inline TaskCtx &taskCtx() {
 	return *c;
 }
 
-inline bool g_vmGcOff = false; // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
 struct HeapObject {
 	ValueType type;
 	bool typeLocked = false;
@@ -269,7 +268,6 @@ struct HeapObject {
 	HeapObject *gc_prev = nullptr;
 
 	void gcLink() {
-		if (g_vmGcOff) return; // nobody walks the list; it belongs to one thread, and an object outside it can be freed by any thread
 		if (g_hot.gcHead) {
 			g_hot.gcHead->gc_prev = this;
 			this->gc_next = g_hot.gcHead;
@@ -1315,6 +1313,7 @@ struct ShapeCtr {
 	}
 };
 inline ShapeCtr g_envShape;
+inline bool g_vmGcOff = false; // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
 struct VarMap : unordered_map<string, Var> {
 	using Base = unordered_map<string, Var>;
 	using Base::Base;

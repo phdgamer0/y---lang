@@ -646,9 +646,18 @@ std::string fmt_num(const Num &a) { return a.isF ? fmt_f(a.f) : fmt_i(clone(a.i)
 
 // ------------------------------------------------------------------------------------------------ boxed values
 static Value *vp(const V &v) { return static_cast<Value *>(v.p); }
-// freeing a heap value can run a library object's __destruct__, and an object in a collector list touches its neighbours: both need the bridge lock. A string outside the lists needs nothing (its
-// reference count is atomic once a second thread runs)
+// Freeing a heap value can run a library object's __destruct__, and an object in a collector list touches its neighbours there: both need the bridge lock. A string outside the lists needs nothing (its
+// reference count is atomic once a second thread runs), so a string that this runtime makes leaves the list at once: the VM's collector never runs in a strict native program.
 static bool needs_bridge(const Value &v) { return v.ref && (v.type != ValueType::STRING || v.ref->gc_next || v.ref->gc_prev); }
+static void unlist(const Value &v) { // v: a string this thread has just made (nobody else refers to it)
+	if (v.type != ValueType::STRING || v.ref.use_count() != 1) return;
+	HeapObject *h = v.ref.get();
+	if (g_hot.gcHead == h) g_hot.gcHead = h->gc_next;
+	else if (!h->gc_prev) return;
+	if (h->gc_prev) h->gc_prev->gc_next = h->gc_next;
+	if (h->gc_next) h->gc_next->gc_prev = h->gc_prev;
+	h->gc_next = h->gc_prev = nullptr;
+}
 V::V() : p(new Value(Value::None())) {}
 V::V(const V &o) : p((bridge::Guard(needs_bridge(*vp(o))), new Value(*vp(o)))) {}
 V &V::operator=(const V &o) {
@@ -681,7 +690,11 @@ long long as_fx_bits(const V &v) { return deref(v).iVal; }
 double as_fx_d(const V &v) { return deref(v).fVal; }
 } // namespace fx
 V V::b(bool x) { return mk(Value::Bool(x)); }
-V V::s(const std::string &x) { return mk(Value::String(x)); }
+V V::s(const std::string &x) {
+	Value v = Value::String(x);
+	unlist(v);
+	return mk(v);
+}
 V V::none() { return mk(Value::None()); }
 V V::li(const std::vector<i64> &x) {
 	std::vector<Value> e;
@@ -961,7 +974,9 @@ V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int l
 			std::vector<Value> a;
 			a.reserve(args.size());
 			for (const V &x : args) a.push_back(*vp(x));
-			return mk(static_cast<NativeFunctionObject *>(f->ref.get())->func(a, line, col));
+			Value r = static_cast<NativeFunctionObject *>(f->ref.get())->func(a, line, col);
+			unlist(r);
+			return mk(r);
 		});
 	YS_BRIDGE;
 	GUARD(line, col, {
