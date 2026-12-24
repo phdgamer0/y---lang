@@ -1,0 +1,32 @@
+#mode=strict
+~ D217: a const container that is returned (also through a second function) keeps its elements const: a write through the result raises ConstError, the const data is unchanged
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define function same_ll(const xs: list[list[int]]) -> list[list[int]]: { return xs }
+define function same_lp(const xs: list[P]) -> list[P]: { return xs }
+define function same_ls(const xs: list[str]) -> list[str]: { return xs }
+define function same_dl(const xs: dict[str, list[int]]) -> dict[str, list[int]]: { return xs }
+define function twice(const xs: list[list[int]]) -> list[list[int]]: { return same_ll(xs) }
+define function main() -> None: {
+   let const rows: list[list[int]] = [[1], [2]]
+   let const ps: list[P] = [P(1), P(2)]
+   let const names: list[str] = ["a", "b"]
+   let const dl: dict[str, list[int]] = {"k" : [1]}
+   let a: list[list[int]] = same_ll(rows)
+   a.append([3])
+   println(length(a), rows)
+   try: { a[0].append(9) } catch Error as e do: { println(e.message) }
+   try: { twice(rows)[1].append(9) } catch Error as e do: { println(e.message) }
+   let b: list[P] = same_lp(ps)
+   try: { b[0].bump() } catch Error as e do: { println(e.message) }
+   let c: list[str] = same_ls(names)
+   try: { c[1].upper() } catch Error as e do: { println(e.message) }
+   let d: dict[str, list[int]] = same_dl(dl)
+   try: { d["k"].append(9) } catch Error as e do: { println(e.message) }
+   println(rows, ps[0].n, names, dl)
+}

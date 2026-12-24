@@ -3474,3 +3474,54 @@ Branch `native/weak` (merged `native/n10`). Design: `docs/weak-fields.md`.
 - A printed dict with `T | None` values: C++ error, fixed (`dfmt` for std::optional).
 - `ymm explain S0073` named the wrong code for a weak field without None (the parser refuses it, E0008).
 - CI: yyjson.c got the C++ force-include with cl.exe; three test programs with tasks ran in a Windows build that has no native tasks; `n10_memory` needs /proc.
+
+## Const marks on the elements of a copied container (D217)
+
+Branch `fix/const-elems` from `edbbe9e7`. Build `/tmp/b_constel` (3 jobs). `scripts/const_pairs.py` writes 136 shapes x 2 (272 programs, was 48 x 2) and `transpile_check.py --strict` compares native with the VM: before 34 of 96 programs printed something else than the VM (36 by the owner's count), 12 were refused; now **0 differ**, 234 pass, 38 refused (19 shapes, reasons below).
+
+### How it works
+The VM's copy of a const container (a returned parameter, an argument for a non-const parameter, `let r = xs`, a field store) holds const-marked inner values; the native copy shared the unmarked cells. Now the copy is made marked:
+
+| part | what |
+|---|---|
+| runtime (`strict_rt.hpp`) | `ys::ctag(x)` also takes a `std::vector` / `ys::Lst` / `ys::Dict` whose elements are handles (`ys::op`, `ys::Cp`): a copy with every element `cview()`ed (one pass, one level; deeper levels are marked when a marked element is copied or read); a raw pointer passes through |
+| checker (`strict_expr.cpp`) | `gConstSrc` also holds a string element `xs[i]` of a const list / dict (not a slice): the cell the VM marks |
+| analysis (`computeConstTags`) | `argMarks(arg, call, i)`: 0 as it is, 1 marked copy, 2 refuse. 1 when the argument is a const source (list / dict with cell elements, or an object of a user class), the parameter is a plain by-value one (a `const` parameter marks by itself) and `tameParam` says the callee can change, store or return an element. `tameParam` is true only if every use of the parameter is a read form (`length(p)`, print, `p[i]...` ending in a number / bool, an operand of a scalar operation, `for x in p` with a number or string variable), and the body has no lambda, nested function, dict / set / tuple literal, `@`, `++`: those are not walked by `kids()` or can hide a use. A list that is only read stays a borrowed `const &` and no mark is made. Whole containers that are returned, bound by `let`, assigned (also to a field) and `let self.f = v` get the mark (`ctagCont`) |
+| emitter | `bindCall` wraps the argument (`markWant` / `markDone` must meet: a source the call path could not mark is a refusal at the end of the program, never a silent copy); `return`, `let`, assignment and field initialisation call `ctagCont`; an in-place string method (`s.upper()`) on an element now checks the const bit like a list method does (the `wcm` chain), which a `sig` without `!` had skipped |
+| `checkConstAlias` | decides by `gConstSrc`, not by the name: `constNames` is program wide and one function's `let const out` refused another function's plain `out` (this was the whole refusal of `tools/strictify` and `tools/y-ffi-gen`). `let const` lists passed to user functions are no longer refused: they are marked or the callee only reads them. `string(x)` reads only (added next to `str`) |
+
+Flat strings (`dict[str, str]`, some `list[str]`) have no cell to carry a mark. They only matter when the program changes a string in place through an index of that container type (`d[k].upper()`), or has a lambda / nested function (not walked): then a copy of a const one is refused (reason "flat strings"); otherwise the copy stays as before.
+
+### Shapes (`scripts/const_pairs.py`, const and plain variant each; types LL list[list[int]], LP list[P], LS list[str], DL dict[str, list[int]], DP dict[str, P], DS dict[str, str], LLL, TL tuple[list[int], int])
+| shape | VM = native | refused |
+|---|---|---|
+| `ret_elem`, `local_elem`, `loopvar`, `deep` (`$xs`), `let_all`, `let_twice`, `pass_all_plain`, `pass_plain` (element), `method_param`, `named_arg`, `default_arg`, `ctor_param` | all 8 types | only `loopvar` of LLL (a used loop variable over a list of lists of lists) |
+| `ret_all`, `two_fns` (returned through two functions) | LL LP LS DL DP LLL | DS (flat strings), TL (tuple result: older reason) |
+| `store_elem` (`o.append(xs[i])`) | LL LP LS DP DS LLL (a string element is a marked cell) | DL (a list held by a dict put in a list: older reason), TL (tuple parameter: older reason) |
+| `hold` (`Hold(xs)` that stores it in a field) | LP | LL LS LLL DL DS DP TL (older reasons: list / dict field initialised from a non-literal, field of dict type, tuple parameter) |
+| `lambda_param` (call through a function value) | LS DS TL (the VM and the native program print the same) | LL LP DL DP LLL (the callee is unknown) |
+
+### Changed C++ for other programs
+`--emit-cpp` of all 1138 files of `tests/strict/native` with a build of `edbbe9e7` and with the branch: 1133 identical. Different: `generic_first` and `generic_nested` (the VM marks the element list returned by `first(const xs: list[list[str]])` / the string element put in a list literal: `ys::ctag(...)` added around that one expression, no other change; checked against the VM), and the new `const_elem_*` tests (`const_elem_ret` was on the old backend). Manifest dry run (`strict_manifest_native.py --dry`): rows 4041; `book/ch04/generic_bound` refused -> native; `example programs/state_machine` stays native (an earlier version of this change refused it through a too broad "string changed in place" test, fixed: the test is per container type and ignores top-level functions).
+
+### Tests
+`tests/strict/native/const_elem_ret`, `const_elem_pass`, `const_elem_let` (VM = native; ConstError messages, const data unchanged, the read-only callee `total`).
+
+### Decided, owner to review
+1. Marking costs one pass over the copy, made only where the callee can change, store or return an element (`tameParam` false); a read-only callee keeps `const &`. The marks go one level deep (the elements of the copy); a nested `list[list[list[int]]]` copy marks the middle cells, and the write through the inner cell raised ConstError in all LLL shapes tested (the marked cell's content is read through a marked handle).
+2. Objects of user classes are marked the same way when a const object (a variable, an element) is given to a non-const parameter that is not read-only (VM: `h(a)` with `h(p: P) { p.bump() }` raises). A call through a function value is only refused for containers; an object given to one stays as before (its parameter's constness is not known). FileStream and other built-in classes are not marked (the VM does not).
+3. String elements of const lists / dicts are const sources now, but only where they are stored in a collection (`handle()`): a returned or passed string is a copy.
+4. Refusal over silent copy for flat strings, function values and variadic parameters; the reason text for function values says "variadic parameter or flat strings" (not reworded).
+5. `tests/strict/native/dict_optional` fails on `edbbe9e7` itself (const refusal at 16:22 for `string(s)`, which this change fixes; after it `let const o: dict[str, P | None]` is `variable type` refused: a dict of optional objects is no native kind). Not fixed here.
+6. `tools/strictify/strictify.ymm` and `tools/y-ffi-gen/y-ffi-gen.ymm` are no longer refused by this class. Next blockers: strictify `field of type dict[str, list[str]]` (587:10), y-ffi-gen `field of type dict[str, Macro]` (465:44): dict-typed fields, not small.
+
+### Checks (build `/tmp/b_constel`, release, 3 jobs)
+| check | result |
+|---|---|
+| `scripts/const_pairs.py` + `transpile_check.py --strict` | 272 programs: 234 pass (VM = native), 38 refused, 0 differ (before: 34 differ, 12 refused of 96) |
+| `tests/strict/native` (folder copy without `dict_optional`, `--expected --strict`) | 1117 pass; 4 `cyc_*` runtime_diff (the known NOGC by-nature rows, listed by path suffix in `BY_NATURE`, which a scratch folder does not match) |
+| `tests/strict/native/run.sh` | the only failing program is `dict_optional`, which fails the same way on `edbbe9e7` (see decision 5) |
+| `tests/strict/run.sh` | 404 passed, 1 failed (`native/dict_optional`, as above) |
+| `scripts/strict_manifest_native.py --dry` | rows 4041, changed 1 (`book/ch04/generic_bound` refused -> native), problems 0 |
+| `tests/strictify/run.sh`, `tests/ffi_gen/run.sh` | 18 of 18, 13 passed |
+| `scripts/strict_sanitize.py` on the three new tests | clean 3 |

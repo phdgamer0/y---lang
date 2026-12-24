@@ -693,7 +693,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 				for (auto &p : cur->f->params) if (p.isVariadic && p.name == static_cast<VarExpr *>(static_cast<CallExpr *>(l->value)->args[0])->name) listOfVariadic = true;
 			if (fk == K::G && l->value->type != ExprType::LIST && !listOfVariadic) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 			Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
-			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + convE(l->value, fk, sk, l->sty) + ";\n";
+			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + ctagCont(l->value, convE(l->value, fk, sk, l->sty)) + ";\n";
 			return;
 		}
 		K k = kindOf(l->sty);
@@ -844,7 +844,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		if (!locked && (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST)) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		if (k == K::VC && l->spec) vecTarget = l->sty;
-		std::string v = convE(l->value, k, sk, l->sty);
+		std::string v = ctagCont(l->value, convE(l->value, k, sk, l->sty));
 		vecTarget = nullptr;
 		tlLetOk = false;
 		if (tlCopy) v = "ys::tl_copy(" + v + ")";

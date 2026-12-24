@@ -246,7 +246,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		else {
 			if (Expr *tc = (cur->cellTwin || cur->refTwin) ? twinCallOf(r->value, false) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
-			emitJump('r', I, out, cur->ret == K::O ? ctagIf(r->value, convE(r->value, cur->ret, sk, cur->retTy)) : convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
+			emitJump('r', I, out, cur->ret == K::O ? ctagIf(r->value, convE(r->value, cur->ret, sk, cur->retTy)) : ctagCont(r->value, convE(r->value, cur->ret, sk, cur->retTy)), s->line, s->col);
 		}
 		tupSinkExpr = nullptr;
 		compSinkExpr = nullptr;
@@ -877,7 +877,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
-			else if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : convE(a->value, fk, sk, tg->sty)) + ";\n";
+			else if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty))) + ";\n";
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};

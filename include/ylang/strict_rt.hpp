@@ -870,6 +870,12 @@ template <class V> struct FCell {
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
 template <class T> inline ys::Cp<T> mkc(T v) { return ys::mkcell<T>(std::move(v)); }
 template <class T> inline Cp<T> ctag(const Cp<T> &p) { return p.cview(); }
+// D217: the copy of a const container (returned, given to a non-const parameter, bound by `let`) holds const views of its elements, like the VM's copy of a const value
+template <class T> struct is_handle : std::false_type {};
+template <class T> struct is_handle<op<T>> : std::true_type {};
+template <class T> struct is_handle<Cp<T>> : std::true_type {};
+template <class T> inline T *ctag(T *p) { return p; } // a raw pointer is an object on the stack or a borrowed one: never a const view
+template <class S, class = std::enable_if_t<is_handle<S>::value>> inline std::vector<S> ctag(const std::vector<S> &v) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(ctag(e)); return r; }
 template <class T> inline const Cp<T> &wcm(const Cp<T> &c, const char *method, int line, int col) { // `l.append(v)` on a list held by a cell
 	if (__builtin_expect(c.cv(), 0)) raise("ConstError", std::string("Cannot call mutating method '") + method + "' on const object", line, col);
 	return c;
@@ -896,6 +902,7 @@ template <class S> struct Lst : std::vector<S> {
 	Lst &operator=(B &&o) { ord(); B::operator=(std::move(o)); return *this; }
 	Lst &operator=(const B &o) { B t(o); return *this = std::move(t); }
 };
+template <class S, class = std::enable_if_t<is_handle<S>::value>> inline Lst<S> ctag(const Lst<S> &v) { Lst<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(ctag(e)); return r; }
 // 8J: a tuple that holds objects: its members die first to last on every platform (libc++'s std::tuple destroys back to front)
 template <class... T> struct OT : std::tuple<T...> {
 	using B = std::tuple<T...>;
@@ -2088,6 +2095,7 @@ template <class X> inline const X &unkey(const X &x) { return x; }
 template <class T> inline std::string dfmt(const OKey<T> &k) { return k.p ? k.p->ys_lstr() : std::string("None"); }
 template <class T> inline std::string dkey_str(const OKey<T> &k) { return k.p->ys_str(); }
 template <class K, class V> using Dict = OrdMap<K, V, DH<K>>;
+template <class K, class V, class = std::enable_if_t<is_handle<V>::value>> inline Dict<K, V> ctag(const Dict<K, V> &d) { Dict<K, V> r(d); for (auto &kv : r) kv.second = ctag(kv.second); return r; }
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }

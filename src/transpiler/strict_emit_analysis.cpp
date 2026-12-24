@@ -407,18 +407,152 @@ void Emitter::computeSO(const std::vector<Stmt *> &program) {
 		});
 	}
 
+// D217: the body of `d` only reads the parameter `name`: every use is one of the read forms below, so no element of the container can be changed, stored or returned through it.
+// Anything else (a call or method call on it, a loop variable that is used, a store, a literal / lambda / nested function that may hold it) keeps the answer false.
+bool Emitter::tameParam(const FuncStmt *d, const std::string &name) { return tameBody(d->body, name); }
+bool Emitter::tameBody(const std::vector<Stmt *> &body, const std::string &name) {
+	bool ok = true;
+	std::set<Expr *> good;
+	auto chain = [&](Expr *e) -> Expr * { while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET)) e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object; return e; };
+	auto isMe = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name; };
+	auto scalar = [](TypeP t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool); };
+	auto allow = [&](Expr *e) { Expr *r = chain(e); if (isMe(r)) good.insert(r); };
+	visitStmts(body, [&](Stmt *st) {
+		switch (st->type) {
+		case StmtType::LET: case StmtType::ASSIGN: case StmtType::RETURN: case StmtType::EXPR: case StmtType::IF: case StmtType::WHILE: case StmtType::FOR: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::TRY: case StmtType::THROW: break;
+		case StmtType::FOR_EACH: {
+			auto *f = static_cast<ForEachStmt *>(st);
+			if (f->collections.size() == 1 && isMe(f->collections[0]) && f->loopVars.size() == 1 && !f->isRef[0] && f->varStys.size() == 1 && (scalar(f->varStys[0]) || (f->varStys[0] && f->varStys[0]->k == TK::Str))) good.insert(f->collections[0]);
+			break;
+		}
+		default: ok = false; break;
+		}
+		if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (chain(t) && isMe(chain(t))) ok = false; }
+	}, [&](Expr *x) {
+		switch (x->type) {
+		case ExprType::INDEX: case ExprType::GET: if (scalar(x->sty)) allow(x); break;
+		case ExprType::CALL: {
+			auto *c = static_cast<CallExpr *>(x);
+			if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "length" || c->name == "len" || isPrintFn(c->name))) for (Expr *a : c->args) allow(a);
+			break;
+		}
+		case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); if (scalar(x->sty)) { allow(b->left); allow(b->right); } break; }
+		case ExprType::VAR: case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::TERNARY: case ExprType::FSTRING: case ExprType::LIST: case ExprType::METHOD_CALL: case ExprType::RANGE: case ExprType::SLICE: case ExprType::COMPREHENSION: break;
+		default: ok = false; break; // dict / set / tuple / lambda literals are not walked by kids(): a use inside could be hidden
+		}
+	});
+	if (!ok) return false;
+	visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (isMe(x) && !good.count(x)) ok = false; });
+	return ok;
+}
+
+// D217: a whole const container (not a module's member or a class name)
+bool Emitter::srcCont(Expr *x) {
+	if (!x || !x->sty || !gConstSrc.count(x) || !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET)) return false;
+	if (x->type == ExprType::GET && (!static_cast<GetExpr *>(x)->object->sty || static_cast<GetExpr *>(x)->object->sty->k == TK::Module)) return false;
+	return (x->sty->k == TK::List || x->sty->k == TK::Dict) && cellType(x->sty);
+}
+
+// D217: how the argument `x` of `call` (position i, or `%name = x`) is passed: 0 as it is, 1 the callee can change, store or return an element: it gets a marked copy, 2 not coverable
+int Emitter::argMarks(Expr *x, Expr *call, size_t i) {
+	std::string nm;
+	if (x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) {
+		Expr *n = static_cast<BinExpr *>(x)->left;
+		if (n->type == ExprType::STRING) nm = static_cast<StringExpr *>(n)->val;
+		x = static_cast<BinExpr *>(x)->right;
+	}
+	if (!x || !x->sty || !gConstSrc.count(x) || !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET)) return 0;
+	const bool obj = x->sty->k == TK::Class && classOfType(x->sty) && kindOf(x->sty) == K::O, cont = srcCont(x); // a user class (a FileStream is not marked by the VM)
+	if (!obj && !cont) return 0;
+	const FuncStmt *d = call->res ? call->res->decl : nullptr;
+	if (call->res && (call->res->kind == Resolved::FunctionValue || call->res->kind == Resolved::BoundMethod || call->res->kind == Resolved::UnboundMethod) && cont && !flatNoMark(x->sty)) return 2; // a call through a function value: the callee is unknown (an object given to one stays as before: its parameter's constness is not known)
+	if (!d || call->res->kind == Resolved::Builtin) return 0;
+	if (!nm.empty()) { for (i = 0; i < d->params.size() && d->params[i].name != nm; i++) {} }
+	for (size_t k = 0; k <= i && k < d->params.size(); k++) if (d->params[k].isVariadic || d->params[k].isKwargs) return 2;
+	if (i >= d->params.size()) return 0;
+	const ParamSpec &p = d->params[i];
+	if (p.mode != CopyMode::SHALLOW || p.isConst) return 0; // a const parameter marks what it gets by itself; `@` / `$` are other rules
+	if (tameParam(d, p.name)) return 0;
+	if (cont && !taggedCont(x->sty)) return flatNoMark(x->sty) ? 0 : 2;
+	return 1;
+}
+
+// D217: a list / dict of flat strings (native `std::string` elements) has no cell to carry a mark. That only shows when the program changes a string in place through an index
+// (`xs[i].upper()`, also through a parameter): a program without such a call cannot tell
+bool Emitter::flatNoMark(TypeP t) {
+	if (!t || taggedCont(t) || idxStrMut || idxStrMutTypes.count(t->str())) return false; // only a string changed in place through an index of this very type can show
+	return (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str) || (t->k == TK::Dict && t->args.size() == 2 && t->args[1]->k == TK::Str);
+}
+
+bool Emitter::taggedCont(TypeP t) {
+	std::string s = cppK(kindOf(t), t);
+	return s.find("<ys::Cp<") != std::string::npos || s.find("<ys::op<") != std::string::npos || s.find(", ys::Cp<") != std::string::npos || s.find(", ys::op<") != std::string::npos;
+}
+
+// D217: a const source container that is returned, bound by `let` or stored whole: the copy holds const views of the elements
+std::string Emitter::ctagCont(Expr *x, const std::string &c) {
+	if (!constTags || !srcCont(x)) return c;
+	if (!taggedCont(x->sty) && flatNoMark(x->sty)) return c;
+	if (!taggedCont(x->sty) || (!c.empty() && c[0] == '\001')) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col);
+	markDone.insert(x);
+	return "ys::ctag(" + c + ")";
+}
+
 void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
-	auto src = [&](Expr *x) { return x && gConstSrc.count(x) > 0; };
+	auto src = [&](Expr *x) { return x && gConstSrc.count(x) > 0 && !(x->sty && x->sty->k == TK::Str); }; // a string that is returned or passed is a copy: nothing to mark
+	auto srcS = [&](Expr *x) { return x && gConstSrc.count(x) > 0; }; // a string element stored in a list / dict shares its cell
+	{ // D217: does any function change a string in place through an index?
+		auto scanM = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::FUNC) idxStrMut = true; }, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) idxStrMut = true; // the walker does not enter lambda bodies or nested functions: assume the worst
+				if (x->type != ExprType::METHOD_CALL) return;
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->object->type == ExprType::INDEX && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value)) {
+					Expr *b = static_cast<IndexExpr *>(m->object)->base;
+					if (b->sty) idxStrMutTypes.insert(b->sty->str()); else idxStrMut = true;
+				}
+			});
+		};
+		{ std::vector<Stmt *> top; for (Stmt *st : program) if (st->type != StmtType::FUNC && st->type != StmtType::CLASS) top.push_back(st); scanM(top); }
+		for (Stmt *st : program) {
+			if (st->type == StmtType::FUNC) scanM(static_cast<FuncStmt *>(st)->body);
+			else if (st->type == StmtType::CLASS) { auto *cs = static_cast<ClassStmt *>(st); for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody}) for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) scanM(static_cast<FuncStmt *>(mb)->body); }
+		}
+	}
+	// a string element of a flat const container stored where the VM shares the string (and the program changes strings in place through an index): no cell to mark
+	auto flatStr = [&](Expr *x) { if (srcS(x) && x->type == ExprType::INDEX && x->sty && x->sty->k == TK::Str && (idxStrMut || !idxStrMutTypes.empty())) { Expr *b = static_cast<IndexExpr *>(x)->base; if (b->sty && !taggedCont(b->sty)) unsup("a string element of a const list / dict of flat strings stored in a collection (the VM keeps it const)", x->line, x->col); } };
 	auto scanE = [&](Expr *e) {
+		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) flatStr(el);
+		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) flatStr(kv.second);
+		if (e->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(e); if ((m->method == "append" || m->method == "insert" || m->method == "add" || m->method == "push") && !m->args.empty()) flatStr(m->args.back()); }
+		if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) { // D217: a const source given to a parameter that can change, store or return its elements
+			const std::vector<Expr *> &as = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
+			for (size_t i = 0; i < as.size(); i++) {
+				int m = argMarks(as[i], e, i);
+				if (m == 2) unsup("a const list / dict of lists, strings or objects given to a variadic parameter or one of flat strings that the callee can change", as[i]->line, as[i]->col);
+				if (m == 1) { constTags = true; Expr *a = as[i]; if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) a = static_cast<BinExpr *>(a)->right; markWant.insert(a); }
+			}
+		}
 		if (constTags) return;
-		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (src(el)) constTags = true;
-		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (src(kv.second)) constTags = true;
+		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (srcS(el)) constTags = true;
+		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (srcS(kv.second)) constTags = true;
 		if (e->type == ExprType::METHOD_CALL) {
 			auto *m = static_cast<MethodCallExpr *>(e);
-			if ((m->method == "append" || m->method == "insert" || m->method == "add" || m->method == "push") && !m->args.empty() && src(m->args.back())) constTags = true;
+			if ((m->method == "append" || m->method == "insert" || m->method == "add" || m->method == "push") && !m->args.empty() && srcS(m->args.back())) constTags = true;
 		}
 	};
+	auto wholeCont = [&](Expr *v) { // D217: a const source container, whole, that is returned, bound or assigned: its copy gets marked elements
+		if (srcCont(v) && taggedCont(v->sty)) { constTags = true; markWant.insert(v); }
+	};
 	auto scanS = [&](Stmt *st) {
+		if (st->type == StmtType::FOR_EACH) { // the loop variable is a copy of an element: a container element of a const container shares inner cells the VM marks
+			auto *f = static_cast<ForEachStmt *>(st);
+			for (Expr *c : f->collections) if (src(c) && c->sty && ((c->sty->k == TK::List && c->sty->args.size() == 1 && (c->sty->args[0]->k == TK::List || c->sty->args[0]->k == TK::Dict) && cellType(c->sty->args[0])) || (c->sty->k == TK::Dict && c->sty->args.size() == 2 && (c->sty->args[1]->k == TK::List || c->sty->args[1]->k == TK::Dict) && cellType(c->sty->args[1]))) && !flatNoMark(c->sty->k == TK::List ? c->sty->args[0] : c->sty->args[1]) && !(f->loopVars.size() == 1 && tameBody(f->body, f->loopVars[0])))
+				unsup("a loop over a const container of lists whose elements hold lists, strings or objects (the VM marks the inner values of each element)", c->line, c->col);
+		}
+		if (st->type == StmtType::LET) wholeCont(static_cast<LetStmt *>(st)->value);
+		else if (st->type == StmtType::RETURN) wholeCont(static_cast<ReturnStmt *>(st)->value);
+		else if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->op == TokenType::ASSIGN) wholeCont(static_cast<AssignStmt *>(st)->value);
 		if (constTags) return;
 		if (st->type == StmtType::RETURN && src(static_cast<ReturnStmt *>(st)->value)) constTags = true;
 		else if (st->type == StmtType::ASSIGN) {
@@ -1199,7 +1333,6 @@ bool Emitter::constCell(Expr *x) {
 	}
 
 void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
-		if (constNames.empty()) return;
 		std::vector<FuncStmt *> all;
 		for (Stmt *st : program) {
 			if (st->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(st));
@@ -1210,10 +1343,13 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			}
 		}
 		auto bad = [&](Expr *x) { unsup("a const list / dict of lists, strings or objects copied (the VM marks its inner values const)", x->line, x->col); };
+		// D217: only what the checker calls a const source counts (the name set is program-wide: another function's `let const out` must not refuse this `out`)
 		auto chk = [&](Expr *x) {
 			if (x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) x = static_cast<BinExpr *>(x)->right; // `%name = value`
-			if (constCell(x)) bad(x);
+			if (constCell(x) && gConstSrc.count(x)) bad(x);
 		};
+		// a whole container that is returned, bound or assigned gets marked elements (ctagCont); a flat one cannot carry them
+		auto chkV = [&](Expr *x) { if (srcCont(x) && !taggedCont(x->sty) && !flatNoMark(x->sty)) bad(x); };
 		// a `const` parameter marks what it gets const by itself: a const list and a plain one behave the same in the function (VM: tests/strict/native/const_arg_const_param)
 		auto constParam = [](Expr *call, size_t i, Expr *a) {
 			const FuncStmt *d = call->res ? call->res->decl : nullptr;
@@ -1225,22 +1361,23 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			for (size_t k = 0; k <= i && k < d->params.size(); k++) if (d->params[k].isVariadic || d->params[k].isKwargs) return false;
 			return i < d->params.size() && d->params[i].isConst && d->params[i].mode == CopyMode::SHALLOW;
 		};
+		auto userCall = [](Expr *call) { return call->res && call->res->decl && call->res->kind != Resolved::Builtin; }; // D217: bindCall marks (argMarks) or the callee only reads
 		auto scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
-				if (st->type == StmtType::LET) chk(static_cast<LetStmt *>(st)->value);
-				else if (st->type == StmtType::ASSIGN) chk(static_cast<AssignStmt *>(st)->value);
-				else if (st->type == StmtType::RETURN) chk(static_cast<ReturnStmt *>(st)->value);
+				if (st->type == StmtType::LET) chkV(static_cast<LetStmt *>(st)->value);
+				else if (st->type == StmtType::ASSIGN) chkV(static_cast<AssignStmt *>(st)->value);
+				else if (st->type == StmtType::RETURN) chkV(static_cast<ReturnStmt *>(st)->value);
 			}, [&](Expr *x) {
 				if (x->type == ExprType::CALL) {
 					const std::string &n = static_cast<CallExpr *>(x)->name;
-					if (!isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str")
-						for (size_t i = 0; i < static_cast<CallExpr *>(x)->args.size(); i++) { Expr *a = static_cast<CallExpr *>(x)->args[i]; if (!constParam(x, i, a)) chk(a); }
+					if (!isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str" && n != "string")
+						for (size_t i = 0; i < static_cast<CallExpr *>(x)->args.size(); i++) { Expr *a = static_cast<CallExpr *>(x)->args[i]; if (!constParam(x, i, a) && !userCall(x)) chk(a); }
 				} else if (x->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(x);
 					// Task.each / map / fold only read their list, and a string element reaches the function as a value: nothing is copied that would need the const bit
 					const bool taskReads = m->object->type == ExprType::VAR && !m->object->sty && static_cast<VarExpr *>(m->object)->name == "Task" && (m->method == "each" || m->method == "map" || m->method == "fold") &&
 						!m->args.empty() && m->args[0]->sty && m->args[0]->sty->k == TK::List && !m->args[0]->sty->args.empty() && m->args[0]->sty->args[0]->k == TK::Str;
-					for (size_t i = taskReads ? 1 : 0; i < m->args.size(); i++) if (!constParam(x, i, m->args[i])) chk(m->args[i]);
+					for (size_t i = taskReads ? 1 : 0; i < m->args.size(); i++) if (!constParam(x, i, m->args[i]) && !userCall(x)) chk(m->args[i]);
 				} else if (x->type == ExprType::LIST) {
 					for (Expr *a : static_cast<ListExpr *>(x)->elements) {
 						chk(a);

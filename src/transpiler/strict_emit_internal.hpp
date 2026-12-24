@@ -333,7 +333,22 @@ public:
 	void computeBoxed(const std::vector<Stmt *> &program);
 	void computeConstTags(const std::vector<Stmt *> &program); // D190: does the program store or return a const source (then references carry a const bit and writes check it)
 	bool constTags = false;
-	std::string ctagIf(Expr *x, const std::string &c) { return constTags && gConstSrc.count(x) ? "ys::ctag(" + c + ")" : c; }
+	std::string ctagIf(Expr *x, const std::string &c) {
+		if (!constTags || !gConstSrc.count(x)) return c;
+		if (x->sty && x->sty->k == TK::Str && c.compare(0, 7, "ys::at(") != 0 && c.compare(0, 8, "ys::dat(") != 0) return c; // D217: only the cell of a string element can carry the mark
+		return "ys::ctag(" + c + ")";
+	}
+	// D217: marks on the elements of a copied const container
+	bool tameParam(const FuncStmt *d, const std::string &name);
+	bool tameBody(const std::vector<Stmt *> &body, const std::string &name);
+	int argMarks(Expr *x, Expr *call, size_t i);
+	bool taggedCont(TypeP t);
+	bool srcCont(Expr *x);
+	bool flatNoMark(TypeP t);
+	bool idxStrMut = false; // a lambda / nested function may do anything
+	std::set<std::string> idxStrMutTypes; // the container types whose strings are changed in place through an index
+	std::string ctagCont(Expr *x, const std::string &c);
+	std::set<Expr *> markWant, markDone; // arguments that must be passed marked / that bindCall marked (the two must meet at the end)
 	std::string convO(Expr *x, const Sink &sk);
 	std::string handleRaw(Expr *x, TypeP et); // an object expression put where the VM shares it (a list, a field, a return): a const source keeps its const bit
 	struct WCtx { bool on = false; std::string method; int line = 0, col = 0; bool index = false; } wctx; // D190: the expression being emitted is the target of a write (method or element / property store)
