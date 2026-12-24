@@ -3649,3 +3649,10 @@ a socket server and client and an HTTPS client, built on Arch, run in bare Ubunt
 - New: `cmake/static_app.cmake`, `cmake/static_app/CMakeLists.txt`, `Interpreter::addStaticModule`, the CMake options `YLANG_STATIC_CORE` and `YLANG_NO_X11`, `tests/static_app/run.sh` (a CI step on Ubuntu and macOS).
 - Decided, owner to review: OpenSSL 3.5.10 and zlib 1.3.2 are built from pinned releases, since distributions ship no static ones; a static program never looks at the libraries of the machine it runs on;
   not on Windows yet; which libraries may be fully static is a list in the script (`httplib`, `json`, `crypto`, `qrgen`) plus `"static": "full"` in a library's `ylib.json`.
+
+## An import inside `try` crashed in untyped native programs
+
+`try: { import Socket } catch ..` (any library or `.ymm` file, in a function of a program that is not `#mode=strict`) ended with signal 11 natively. While a transpiled `try` runs, a
+stand-in frame sits on the VM's frame list, and `VM::run` left only when that list was empty, so the RETURN of the import went on in the stand-in frame. `run()` now ends with the frame it
+pushed itself (the only one without a function). VM instructions: fib 4,106 M to 4,071 M. Older than this month's work: found because the sockets library is now installed on the test machine
+(`examples/ch14/socket_try.ymm` had always taken the "not installed" path). Test: `tests/transpile/import_in_try.ymm`.

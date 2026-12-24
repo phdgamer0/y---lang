@@ -1,0 +1,45 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> import_in_try.Y:2:22
+  |
+2 | define function load(k): {
+  |                      ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+2 ~ define function load(const k): {
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> import_in_try.Y:11:36
+   |
+11 |       } catch FileNotFoundError as e do: { println("never") }
+   |                                    ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+11 ~       } catch FileNotFoundError as _e do: { println("never") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> import_in_try.Y:13:33
+   |
+13 |    catch ModuleNotFoundError as e then do: { println(k, "no module") }
+   |                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+13 ~    catch ModuleNotFoundError as _e then do: { println(k, "no module") }
+
+warning: import_in_try.Y (3 warnings)
+file 5
+finally 0
+1 no module
+finally 1
+2 Invalid literal for int(): 'in module'
+finally 2
+file 5
+finally 0
+1 no module
+finally 1
+2 Invalid literal for int(): 'in module'
+finally 2
+5
+after
+end
+Program finished successfully in X seconds with code 0
+rc=0

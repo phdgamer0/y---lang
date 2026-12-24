@@ -1,0 +1,27 @@
+~ an import inside a `try` of a function: the VM run of the import ended in the stand-in frame of the transpiled try (crash)
+define function load(k): {
+   try: {
+      try: {
+         if k === 0: {
+            import "imptry_lib.ymm"
+            println("file", imptry_lib.g())
+         }
+         else if k === 1: { import "no_such_file.ymm" }
+         else: { import "imptry_throws.ymm" }
+      } catch FileNotFoundError as e do: { println("never") }
+   }
+   catch ModuleNotFoundError as e then do: { println(k, "no module") }
+   catch ValueError as e do: { println(k, e.message) }
+   finally do: { println("finally", k) }
+}
+define function main(): {
+   for r in 0..2 do: {
+      for k in 0..3 do: { load(k) }
+   }
+   try: {
+      import "imptry_lib.ymm"
+      println(imptry_lib.g())
+      throw ValueError("after")
+   } catch ValueError as e do: { println(e.message) }
+   println("end")
+}

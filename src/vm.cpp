@@ -5671,7 +5671,7 @@ void VM::run(Chunk &chunk) {
 								globalsStack.pop_back();
 							}
 							frames.pop_back();
-							if (frames.empty()) {
+							if (!func) { // the frame run() itself pushed: what is below belongs to an outer run() or is the stand-in frame of a transpiled `try` (__YTryReg)
 								stack.push_back(result);
 								shouldReturnFromVM = true;
 							} else {
