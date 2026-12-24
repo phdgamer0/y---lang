@@ -40695,14 +40695,14 @@ The parent holds its kids with strong references, and each kid points back to it
 
 Rules for a weak field:
 
-- The field must have a declared type that is one class and `None`, such as `Node | None`. The subclasses of the class are accepted. Any other type is an error: `S0073 weak-field` in a strict file, `SyntaxError` in a dynamic file when the type is missing. Only instance fields can be weak (`let weak self.x`); there are no weak list or dict elements.
+- The field must have a declared type that is one class and `None`, such as `Node | None`. The subclasses of the class are accepted. A type without a class or without `None` is a `SyntaxError` in every file. A type that holds more than that, such as `Node | int | None`, is `S0073 weak-field` in a strict file. Only instance fields can be weak (`let weak self.x`); there are no weak list or dict elements.
 - `weak` and `acyclic` have a special meaning only in `let weak self.x` and `let acyclic self.x`. Everywhere else they are normal names.
 - Test a weak field like any other value that may be `None`: `if x.parent is not None:`.
 - A deep copy `$tree` points the weak fields of the copy at the copied objects. A weak field that points outside the copied objects keeps pointing at the original.
 - `===` does not look through weak fields.
 - Do not take a reference (`@obj.parent`) to a weak field.
 
-A dynamic file may use `weak` too (the type is still required):
+A dynamic file may use `weak` too when it runs on the VM (the type is still required). A native build does not take it: `ymm -t` refuses a dynamic file with a weak field and asks for `#mode=strict` on the first line.
 
 ```ymm
 define class Node: {

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2e624a6b.js";
+            window.path_to_searchindex_js = "searchindex-ac7d3664.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -421,14 +421,14 @@ free kid
 <p>The parent holds its kids with strong references, and each kid points back to its parent through a weak field. There is no circle. When <code>attach</code> returns, the last strong reference to <code>root</code> goes, so <code>root</code> is destroyed at once (<code>free root</code>), and <code>kid.parent</code> reads <code>None</code>. The weak field is cleared <strong>before</strong> the destructor of the parent runs, so a read can never bring a dying object back. This program prints the same on the VM and natively.</p>
 <p>Rules for a weak field:</p>
 <ul>
-<li>The field must have a declared type that is one class and <code>None</code>, such as <code>Node | None</code>. The subclasses of the class are accepted. Any other type is an error: <code>S0073 weak-field</code> in a strict file, <code>SyntaxError</code> in a dynamic file when the type is missing. Only instance fields can be weak (<code>let weak self.x</code>); there are no weak list or dict elements.</li>
+<li>The field must have a declared type that is one class and <code>None</code>, such as <code>Node | None</code>. The subclasses of the class are accepted. A type without a class or without <code>None</code> is a <code>SyntaxError</code> in every file. A type that holds more than that, such as <code>Node | int | None</code>, is <code>S0073 weak-field</code> in a strict file. Only instance fields can be weak (<code>let weak self.x</code>); there are no weak list or dict elements.</li>
 <li><code>weak</code> and <code>acyclic</code> have a special meaning only in <code>let weak self.x</code> and <code>let acyclic self.x</code>. Everywhere else they are normal names.</li>
 <li>Test a weak field like any other value that may be <code>None</code>: <code>if x.parent is not None:</code>.</li>
 <li>A deep copy <code>$tree</code> points the weak fields of the copy at the copied objects. A weak field that points outside the copied objects keeps pointing at the original.</li>
 <li><code>===</code> does not look through weak fields.</li>
 <li>Do not take a reference (<code>@obj.parent</code>) to a weak field.</li>
 </ul>
-<p>A dynamic file may use <code>weak</code> too (the type is still required):</p>
+<p>A dynamic file may use <code>weak</code> too when it runs on the VM (the type is still required). A native build does not take it: <code>ymm -t</code> refuses a dynamic file with a weak field and asks for <code>#mode=strict</code> on the first line.</p>
 <pre><code class="language-ymm">define class Node: {
    #public:
       define function __construct__(name): {
