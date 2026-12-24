@@ -1,0 +1,10 @@
+#mode=strict define function main() -> None: {
+   let v := <1, 2, 3>
+   let r := @v
+   r[1] = 60
+   v[2] = 9
+   println(v, r)
+   let x : vector[int] = v
+   x[2] = 0
+   println(v, x)
+}

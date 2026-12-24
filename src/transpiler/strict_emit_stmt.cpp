@@ -1275,7 +1275,13 @@ void Emitter::vecAssign(AssignStmt *a, std::string &out, int d) {
 	std::string I = ind(d);
 	Expr *tg = a->target;
 	const std::string where = std::to_string(a->line) + ", " + std::to_string(a->col);
-	if (a->op != TokenType::ASSIGN || !a->value) unsup("compound assignment on a vector or one of its elements", a->line, a->col);
+	Expr *valueE = a->value;
+	if (a->op != TokenType::ASSIGN && a->value && tg->type == ExprType::VAR && (a->op == TokenType::PLUS_EQ || a->op == TokenType::MINUS_EQ || a->op == TokenType::STAR_EQ || a->op == TokenType::DIV_EQ) && find(static_cast<VarExpr *>(tg)->name) && find(static_cast<VarExpr *>(tg)->name)->vrefVec.empty() && !find(static_cast<VarExpr *>(tg)->name)->isAlias) { // `u += w` makes a new vector and rebinds u (probed: a vector that shares u's old value is unchanged), so it is `u = u + w`
+		auto *nb = new BinExpr(tg, a->value, a->op == TokenType::PLUS_EQ ? TokenType::PLUS : a->op == TokenType::MINUS_EQ ? TokenType::MINUS : a->op == TokenType::STAR_EQ ? TokenType::STAR : TokenType::SLASH);
+		nb->line = a->line; nb->col = a->col; nb->sty = tg->sty;
+		valueE = nb;
+	}
+	if ((a->op != TokenType::ASSIGN && valueE == a->value) || !a->value) unsup("compound assignment on a vector or one of its elements", a->line, a->col);
 	if (tg->type == ExprType::VAR) {
 		VarInfo *vv = find(static_cast<VarExpr *>(tg)->name);
 		if (!vv->vrefVec.empty()) { // the variable of `for @e in v`
@@ -1291,8 +1297,8 @@ void Emitter::vecAssign(AssignStmt *a, std::string &out, int d) {
 			out += I + "ys::vec_set(" + vv->vrefVec + ", (long long)" + vv->vrefIdx + ", " + (want == 'I' ? "ys::V::i(" : "ys::V::f(") + vv->cpp + "), " + where + ");\n";
 			return;
 		}
-		if (isMixed(a->value)) unsup("a vector with unchecked element kinds assigned to a variable", a->line, a->col);
-		Em val = ex(a->value);
+		if (isMixed(valueE)) unsup("a vector with unchecked element kinds assigned to a variable", a->line, a->col);
+		Em val = ex(valueE);
 		Sink sk{"ys::S_TYPED", static_cast<VarExpr *>(tg)->name, a->line, a->col};
 		out += I + vv->cpp + " = " + conv(val, K::VC, sk, a->line, a->col, vv->ty ? vv->ty : tg->sty) + ";\n";
 		return;
@@ -1300,7 +1306,7 @@ void Emitter::vecAssign(AssignStmt *a, std::string &out, int d) {
 	auto *ti = static_cast<IndexExpr *>(tg);
 	if (ti->base->type != ExprType::VAR || ti->index->type == ExprType::SLICE || ti->index->type == ExprType::RANGE) unsup("assignment into a vector that is not a variable, or a slice", a->line, a->col);
 	VarInfo *bv = find(static_cast<VarExpr *>(ti->base)->name);
-	if (!bv || bv->k != K::VC || bv->isAlias) unsup("assignment into this vector", a->line, a->col);
+	if (!bv || bv->k != K::VC || bv->eref) unsup("assignment into this vector", a->line, a->col);
 	noMixed(ti->base);
 	if (!vecPure(ti->index) || !vecPure(a->value)) unsup("vector element assignment with a call in it", a->line, a->col);
 	Em idx = ex(ti->index), val = ex(a->value);

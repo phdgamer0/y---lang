@@ -1692,7 +1692,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (av.k == K::RG && !rangeKnown(c->args[i])) unsup("range of unknown element type passed to " + n + "()", c->line, c->col);
 			if (c->args[i]->sty && c->args[i]->sty->k == TK::Bytes && !(n == "list" || n == "sorted" || n == "sum" || n == "bytes" || n == "repr" || n == "string")) unsup("bytes passed to " + n + "()", c->line, c->col);
 			if (av.k == K::VC) { // LT3: only the folds whose result kind follows from the element kind
-				if (!(n == "sum" || n == "max" || n == "min") || c->args.size() != 1) unsup("vector passed to " + n + "()", c->line, c->col);
+				if (!(n == "sum" || n == "max" || n == "min" || n == "list" || n == "tuple") || c->args.size() != 1) unsup("vector passed to " + n + "()", c->line, c->col);
 				noMixed(c->args[i]);
 				if (n == "sum" && av.ty && av.ty->args[0]->k == TK::Float) unsup("sum of a float vector (an empty one gives the int 0)", c->line, c->col);
 			}

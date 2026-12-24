@@ -1615,6 +1615,10 @@ Em Emitter::binExpr(BinExpr *b) {
 	}
 	if (b->unary && b->op == TokenType::MINUS) {
 		Em v = ex(b->right);
+		if (v.k == K::VC && vecPure(b->right) && kindOf(b->sty) == K::VC && v.ty && vecChar(v.ty) == vecChar(b->sty)) { // `-v`: the VM negates every element, as `v * -1` does
+			noMixed(b->right);
+			return Em{"ys::Vec(ys::vec_vcall(" + std::to_string((int)TokenType::STAR) + ", (" + v.c + ").v, ys::V::of(-1LL), " + loc(b) + "))", K::VC, false, b->sty};
+		}
 		if (v.k == K::FX) {
 			uint8_t fk = fxK(v.ty);
 			if (!fwIsSigned(fk) && !fwIsFloat(fk)) unsup("unary minus on an unsigned number", b->line, b->col);
@@ -2593,6 +2597,11 @@ Em Emitter::vecBinary(BinExpr *b) {
 		sameElem(ch(L) == 'I' && ch(R) == 'I' ? 'I' : 'F');
 		return Em{"ys::Vec(" + call + ")", K::VC, false, b->sty};
 	case TokenType::STAR:
+		if (lv && rv) { // the dot product: a number (int for two int vectors), computed by the VM
+			K pk = kindOf(b->sty);
+			if (!((pk == K::I && ch(L) == 'I' && ch(R) == 'I') || (pk == K::F && !(ch(L) == 'I' && ch(R) == 'I'))) || bigT(b->sty)) unsup("product of two vectors whose result type the checker states differently", b->line, b->col);
+			return fromV(call, b->sty, b->line, b->col);
+		}
 		if (lv == rv) unsup("product of two vectors", b->line, b->col);
 		sameElem(ch(L) == 'I' && ch(R) == 'I' ? 'I' : 'F');
 		return Em{"ys::Vec(" + call + ")", K::VC, false, b->sty};

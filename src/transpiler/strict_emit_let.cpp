@@ -732,7 +732,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			}
 			if (!safe) unsup(global ? "vector in a global variable" : "const vector", l->line, l->col);
 		}
-		if (k == K::VC && l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) unsup("reference to a vector", l->line, l->col);
+		if (k == K::VC && l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF && (global || static_cast<OwnershipExpr *>(l->value)->expr->type != ExprType::VAR)) unsup("reference to a vector", l->line, l->col); // (a local name of a vector variable is a C++ reference to it)
 		if (l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { // LT3: `let r := @t[i]` of a tuple that holds lists: the VM refuses (probed)
 			Expr *in = static_cast<OwnershipExpr *>(l->value)->expr;
 			if (in->type == ExprType::INDEX && static_cast<IndexExpr *>(in)->base->type == ExprType::VAR && static_cast<IndexExpr *>(in)->base->sty && kindOf(static_cast<IndexExpr *>(in)->base->sty) == K::TL && !global) {
@@ -761,7 +761,23 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			unsup("declaration without a value", l->line, l->col);
 		}
 		if (!global && cur && stackSet.count(l->name) && l->value->type == ExprType::CALL) { stackLet(l, out); return; }
-		if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR) unsup("`:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
+		if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR && !global && cur && cur->f) { // `let u := v`: the VM shares the vector; the native copy is the same while neither name is changed in place (`u += w` makes a new vector: probed)
+			const std::string vn = static_cast<VarExpr *>(l->value)->name;
+			bool safe = !isConstName(l->name);
+			auto rootIs = [&](Expr *e) { while (e && e->type == ExprType::INDEX) e = static_cast<IndexExpr *>(e)->base; return e && e->type == ExprType::VAR && (static_cast<VarExpr *>(e)->name == l->name || static_cast<VarExpr *>(e)->name == vn); };
+			visitStmts(cur->f->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN && rootIs(static_cast<AssignStmt *>(st)->target) && static_cast<AssignStmt *>(st)->target->type != ExprType::VAR) safe = false;
+				else if (st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN) safe = false;
+				else if (st->type == StmtType::FOR_EACH) for (auto *c : static_cast<ForEachStmt *>(st)->collections) if (rootIs(c)) for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) safe = false;
+			}, [&](Expr *x) {
+				if (x->type == ExprType::METHOD_CALL && rootIs(static_cast<MethodCallExpr *>(x)->object)) { const std::string &mn = static_cast<MethodCallExpr *>(x)->method; if (mn == "vector_reversal" || mn == "expand" || mn == "shrink") safe = false; }
+				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && rootIs(static_cast<OwnershipExpr *>(x)->expr)) safe = false;
+				else if (x->type == ExprType::INC_DEC && rootIs(static_cast<IncDecExpr *>(x)->expr)) safe = false;
+				else if (x->type == ExprType::CALL && x->res && x->res->decl) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size() && i < c->res->decl->params.size(); i++) if (c->res->decl->params[i].mode == CopyMode::REF && rootIs(c->args[i])) safe = false; }
+				else if (x->type == ExprType::LAMBDA) safe = false;
+			});
+			if (!safe) unsup("`:=` of a vector variable that is changed in place (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
+		} else if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR) unsup("`:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
 			auto *dv = static_cast<OwnershipExpr *>(l->value);
 			if (dv->expr->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(dv->expr)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(dv->expr)->expr->type == ExprType::VAR) dv->expr = static_cast<OwnershipExpr *>(dv->expr)->expr;
