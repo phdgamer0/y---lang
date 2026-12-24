@@ -1025,6 +1025,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			if (!ci.errRoot.empty()) body += "    this->f_message = std::string(); this->f_code = ys::err_code(" + quote(ci.errRoot) + "); this->f_line = 0; this->f_col = 0;\n";
 			for (LetStmt *l : ci.fields) {
 				K k = kindOf(l->sty);
+				if (k == K::G && !gFieldInitOk(l)) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 				Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
 				body += "    this->f_" + l->name.substr(5) + " = " + convE(l->value, k, sk, l->sty) + ";\n";
 			}

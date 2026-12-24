@@ -1,10 +1,6 @@
 #mode=strict
-define function mk(xs: list[str]) -> list[str]: { return xs }
-define function mk2(xs: list[str]) -> list[str]: {
-   let r: list[str] = []
-   for x in xs do: { r.append(x) }
-   return r
-}
+~ `let self.f : list[...] = <expression>` in a constructor: the VM copies the list and shares the element cells.
+~ Lists of lists are native for every form of the right-hand side; a list with strings is native only when the strings are new (`text.chars()`)
 define function mkl(xs: list[list[int]]) -> list[list[int]]: { return xs }
 define function mkl2(xs: list[list[int]]) -> list[list[int]]: {
    let r: list[list[int]] = []
@@ -15,52 +11,36 @@ define class Src: {
    #public:
       define function __construct__() -> object: {
          let self.rows : list[list[int]] = [[1], [2]]
-         let self.names : list[str] = ["p", "q"]
       }
    #protected:
    #private:
 }
 define class H: {
    #public:
-      define function __construct__(a: list[str], t: str, l: list[list[int]], s: Src) -> object: {
-         let self.a : list[str] = a
-         let self.b : list[str] = mk(a)
-         let self.c : list[str] = mk2(a)
+      define function __construct__(const t: str, l: list[list[int]], s: Src) -> object: {
          let self.d : list[str] = t.chars()
-         let self.e : list[str] = a + a
-         let self.f : list[str] = s.names
          let self.g : list[list[int]] = l
          let self.h : list[list[int]] = mkl(l)
          let self.i : list[list[int]] = mkl2(l)
          let self.j : list[list[int]] = s.rows
          let self.k : list[list[int]] = l + l
-         let self.o : list[str] = self.a
+         let self.o : list[list[int]] = self.g
          let self.p : list[list[int]] = $l
       }
    #protected:
    #private:
 }
 define function main() -> None: {
-   let w: list[str] = ["x", "y"]
    let l: list[list[int]] = [[1], [2]]
    let s: Src = Src()
-   let h: H = H(w, "pq", l, s)
-   w.append("z")
-   w[0] += "!"
-   w[0] += "!"
+   let h: H = H("pq", l, s)
    l[0].append(5)
    l.append([3])
-   s.names[0] += "#"
-   s.names[0] += "#"
    s.rows[1].append(8)
-   println(h.a, h.b, h.c, h.d, h.e, h.f, w)
-   println(h.g, h.h, h.i, h.j, h.k, l)
+   println(h.d, h.g, h.h, h.i, h.j, h.k, l)
    println(h.o, h.p)
-   h.a[1] += "?"
-   h.a[1] += "?"
    h.g[0].append(7)
-   h.o[0] += "%"
-   h.o[0] += "%"
-   println(h.a, h.b, h.c, h.d, h.e, h.f, h.o, w)
-   println(h.g, h.h, h.i, h.j, h.k, h.p, l)
+   h.d[0] += "!"
+   h.d[0] += "!"
+   println(h.d, h.g, h.h, h.i, h.j, h.k, h.o, h.p, l)
 }

@@ -688,6 +688,10 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		if (l->name.compare(0, 5, "self.") == 0) { // a field created by the constructor
 			if (!cur || !cur->isCtor || !cur->cls) unsup("let self.x outside a constructor", l->line, l->col);
 			K fk = kindOf(l->sty);
+			bool listOfVariadic = false; // 8L: `list(songs)` of the constructor's own `*songs`: the argument tuple is fresh, nothing else holds its strings
+			if (l->value->type == ExprType::CALL && !static_cast<CallExpr *>(l->value)->callee && static_cast<CallExpr *>(l->value)->name == "list" && static_cast<CallExpr *>(l->value)->args.size() == 1 && static_cast<CallExpr *>(l->value)->args[0]->type == ExprType::VAR && cur->f)
+				for (auto &p : cur->f->params) if (p.isVariadic && p.name == static_cast<VarExpr *>(static_cast<CallExpr *>(l->value)->args[0])->name) listOfVariadic = true;
+			if (fk == K::G && !listOfVariadic && !gFieldInitOk(l)) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 			Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
 			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + ctagCont(l->value, convE(l->value, fk, sk, l->sty)) + ";\n";
 			return;
