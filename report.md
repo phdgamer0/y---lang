@@ -3611,3 +3611,13 @@ Still refused in strictify (line 1421): `self.last = e2` where `e2` is a `let co
 - A conditional of two lists of strings returns a copy of the list of the branch taken, not the branch itself. This is equal to the VM only because no string is changed in place, which `strFrozen` guarantees; the object elements of a list of objects are not covered and stay refused.
 - `+=` on a string field (`self.s += x`) does not count as an in-place change: probed, the VM copies the field's string into a list that took it and `+=` does not reach back.
 - The per-function boxed set keeps the marks of global variables for every function. This is conservative: it can leave a variable boxed that a finer analysis would unbox, never the reverse.
+
+## Static programs: `ymm -t --static` and `yenv export` (D223)
+
+`ymm -t --static prog.ymm` links the core and the imported libraries into the program (docs/static-programs.md). On Linux a program without `Events`, `extern` blocks and
+window or sound libraries needs no shared library at all; the others get a line that names what the target machine must have. Checked: a plain program, the strict JSON server,
+a socket server and client and an HTTPS client, built on Arch, run in bare Ubuntu 22.04 and Debian 12 containers (10 to 17 MB each).
+
+- New: `cmake/static_app.cmake`, `cmake/static_app/CMakeLists.txt`, `Interpreter::addStaticModule`, the CMake options `YLANG_STATIC_CORE` and `YLANG_NO_X11`, `tests/static_app/run.sh` (a CI step on Ubuntu and macOS).
+- Decided, owner to review: OpenSSL 3.5.10 and zlib 1.3.2 are built from pinned releases, since distributions ship no static ones; a static program never looks at the libraries of the machine it runs on;
+  not on Windows yet; which libraries may be fully static is a list in the script (`httplib`, `json`, `crypto`, `qrgen`) plus `"static": "full"` in a library's `ylib.json`.
