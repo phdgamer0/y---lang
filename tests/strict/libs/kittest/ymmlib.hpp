@@ -298,7 +298,11 @@ inline std::string declJson(const Decl &d, const std::string &owner, bool isStat
 // D211: `%name = value` arguments reach a library function as packs made by `__kwp` (a pair marked `pct`). They are bound to the parameter names declared
 // here: the result is the positional argument list (a skipped optional parameter holds None). Returns false when no argument is a named one.
 inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::vector<Param> &params, bool variadic, const std::string &full, std::vector<Value> &out, int l, int c) {
+#if YLANG_ABI_VERSION >= 4
 	auto isPct = [](const Value &v) { return v.type == ValueType::PAIRED && static_cast<PairedObject *>(v.ref.get())->pct; };
+#else // an older ymm has no named arguments
+	auto isPct = [](const Value &) { return false; };
+#endif
 	size_t k = base;
 	while (k < a.size() && !isPct(a[k])) k++;
 	if (k == a.size()) return false;
