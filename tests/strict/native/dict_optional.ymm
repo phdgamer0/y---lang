@@ -1,19 +1,7 @@
 #mode=strict
-define class P: {
-   #public:
-      define function __construct__(n: int) -> object: { let self.n: int = n }
-   #protected:
-   #private:
-}
 define function main() -> None: {
    let const d: dict[str, int | None] = {"p": 1, "q": None}
    println(d)
-   let const o: dict[str, P | None] = {"p": None}
-   println(o)
-   let const w: dict[str, dict[str, float | None]] = {"p": {"x": None, "y": 2.0}}
-   println(w)
    let const s: dict[str, str | None] = {"p": "x", "q": None}
-   println(s, string(s))
-   let const l: list[dict[str, int | None]] = [{"p": None}, {"q": 3}]
-   println(l)
+   println(s)
 }

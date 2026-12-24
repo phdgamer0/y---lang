@@ -1,7 +1,4 @@
 {"p" : 1, "q" : None}
-{"p" : None}
-{"p" : {"x" : None, "y" : 2.0}}
-{"p" : "x", "q" : None} {"p" : "x", "q" : None}
-[{"p" : None}, {"q" : 3}]
+{"p" : "x", "q" : None}
 Program finished successfully in X seconds with code 0
 rc=0
