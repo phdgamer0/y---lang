@@ -2688,7 +2688,16 @@ static std::vector<std::string> libraryPaths(const std::string &lib) {
 	}
 	return searchPaths;
 }
+static std::map<std::string, void (*)(std::shared_ptr<Env>, const std::vector<std::string> &)> &staticModules() {
+	static std::map<std::string, void (*)(std::shared_ptr<Env>, const std::vector<std::string> &)> m; // filled before main by the file cmake/static_app writes
+	return m;
+}
+bool Interpreter::addStaticModule(const std::string &lowerName, void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &)) {
+	return staticModules().emplace(lowerName, load).second;
+}
+
 std::string libraryFile(const std::string &module) {
+	if (!staticModules().empty()) return ""; // a self-contained program never looks at the libraries of the machine it runs on
 	static std::mutex lock;
 	static std::unordered_map<std::string, std::string> found; // asked for every built-in module by each interpreter
 	std::lock_guard<std::mutex> g(lock);
@@ -2729,6 +2738,15 @@ static const YlangAbiStamp *ownStamp(void *handle) {
 #endif
 
 void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
+	if (!staticModules().empty()) {
+		std::string low = lib;
+		for (char &c : low) c = (char)std::tolower((unsigned char)c);
+		auto it = staticModules().find(low);
+		if (it != staticModules().end()) {
+			it->second(targetEnv, sym);
+			return;
+		}
+	}
 	if (this->modules.count(lib)) {
 		// importing the same module again is a no-op (its name is a constant)
 		if (sym.empty() && targetEnv->existsLocal(lib) && targetEnv->vars.at(lib).isConst)
@@ -2737,7 +2755,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		return;
 	}
 
-	const std::vector<std::string> searchPaths = libraryPaths(lib);
+	const std::vector<std::string> searchPaths = staticModules().empty() ? libraryPaths(lib) : std::vector<std::string>();
 
 	void *handle = nullptr;
 	std::string loadedPath;

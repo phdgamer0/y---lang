@@ -92,6 +92,11 @@ jobs:
       - name: Concurrency conformance (pending tests are reported, not failures)
         run: bash tests/concurrency/run.sh build/release/ymm
 
+      - name: Static programs (ymm -t --static)
+        if: matrix.name == 'ubuntu' || matrix.name == 'macos'
+        continue-on-error: ${{ matrix.name == 'macos' }}  # until it has been seen to pass once
+        run: bash tests/static_app/run.sh build/release/ymm
+
       - name: Regression - main() without params
         run: |
           printf 'define function main():{\n   print(7)\n}\n' > nomain.ymm

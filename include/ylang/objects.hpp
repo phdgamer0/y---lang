@@ -2190,6 +2190,8 @@ struct Interpreter {
 		std::function<void(std::shared_ptr<Env>, const vector<string> &)>;
 	std::unordered_map<string, ModuleLoader> modules;
 	void resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv);
+	// a library that is linked into the program (`ymm -t --static`): its entry point, found by the module's name in lower case before any file is searched
+	static bool addStaticModule(const std::string &lowerName, void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &));
 	bool returning = false;
 	Value returnValue;
 	bool breaking = false;

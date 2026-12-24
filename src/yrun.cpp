@@ -1,5 +1,6 @@
 #define REPLXX_STATIC
 #include "capture_check.hpp"
+#include "installed_ymm.hpp"
 #include <cstdio>
 #include <cstring>
 #include <replxx.hxx>
@@ -194,6 +195,7 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm -c -h file.ymm           compile to the readable file.yb\n"
 		 << "       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile\n"
 		 << "       ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)\n"
+		 << "       ymm -t --static file.ymm     the same with the core and the imported libraries linked in: one file that needs no y-- installation\n"
 		 << "       ymm --quiet file.ymm        no \"Program finished successfully\" line on stderr (also YMM_QUIET=1)\n"
 		 << "       ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising\n"
 		 << "       ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint\n"
@@ -536,6 +538,7 @@ int main(int argc, char *argv[]) {
 	bool transpileToCpp = false;
 	long workersAsked = 1; // --workers N: honoured by native builds; the VM runs tasks on one worker (docs/concurrency.md, "Concurrency 1.3")
 	bool emitOnly = false; // --emit-cpp: write the C++ and stop
+	bool staticApp = false; // --static: the core and the libraries are linked into the program
 	bool releaseBuild = false; // --release (with -c / -t): fixed-width overflow wraps instead of raising
 	int intOverflow = 0; // --int-overflow=bigint|raise|wrap (native strict code): what a plain `int` does when it leaves 64 bits
 	bool dumpTypes = false; // --dump-types: print the static types of a strict file (undocumented, for tests)
@@ -645,6 +648,8 @@ int main(int argc, char *argv[]) {
 			strictReport = true;
 		} else if (scriptArgs.empty() && arg == "--emit-cpp") {
 			transpileToCpp = emitOnly = true;
+		} else if (arg == "--static" && (scriptArgs.empty() || transpileToCpp)) {
+			staticApp = true;
 		} else if (transpileToCpp && arg == "-o" && i + 1 < argc) { // may follow the file name
 			emitPath = argv[++i];
 		} else if (scriptArgs.empty() && arg.size() > 1 && arg[0] == '-') {
@@ -659,6 +664,10 @@ int main(int argc, char *argv[]) {
 	if (scriptArgs.empty()) {
 		std::cerr << "FATAL ERROR: No input file provided.\n";
 		std::cerr << "Usage: ymm [-c [-h] | -t] <file.ymm|file.ymc|file.yb> [args...], ymm fix <file.ymm>, ymm explain [code]   (ymm --help for more)\n";
+		return 1;
+	}
+	if (staticApp && !transpileToCpp) {
+		std::cerr << "FATAL ERROR: --static only applies together with -t (ymm -t --static file.ymm)\n";
 		return 1;
 	}
 	if (humanReadable && !compileOnly) {
@@ -1174,6 +1183,23 @@ int main(int argc, char *argv[]) {
 					std::cerr << "FATAL ERROR: cannot write " << outCpp.string() << " (is the directory read-only? use -o <path> to write elsewhere)\n";
 					return 1;
 				}
+			}
+			if (staticApp) {
+#ifdef _WIN32
+				std::cerr << "error: `ymm -t --static` is not available on Windows yet (a program made with `ymm -t` has the core linked in there; only imported libraries stay separate files)\n";
+				return 1;
+#endif
+				if (!sourceTreeUsable() || !std::filesystem::exists(std::filesystem::path(YLANG_SOURCE_DIR) / "cmake" / "static_app.cmake")) {
+					std::cerr << "error: `ymm -t --static` compiles the language core as well and needs the source tree ymm was built from (yenv keeps it in ~/.yenv/toolchain)\n";
+					return 1;
+				}
+				std::cout.flush();
+				const std::filesystem::path src = YLANG_SOURCE_DIR;
+				std::vector<std::string> cmd = {"cmake", "-DAPP_CPP=" + std::filesystem::absolute(outCpp).string(), "-DAPP_OUT=" + std::filesystem::absolute(outBinPath).string(), "-DYLANG_DIR=" + src.string(),
+					"-DYENV_DIR=" + yenvDir(), "-DCACHE=" + std::string(YLANG_BUILD_DIR) + "/static", "-P", (src / "cmake" / "static_app.cmake").string()};
+				if (runArgv(cmd, false) != 0) return 1;
+				std::cout << "Successfully built native executable: " << outBinPath.string() << "\n";
+				return 0;
 			}
 			std::filesystem::path instInc, instLib;
 			if (installedLayout(argv[0], instInc, instLib)) {

@@ -108,7 +108,12 @@ else()
 endif()
 
 # PCRE2 (the Regex engine, with JIT): a system copy when there is one, else fetched and built static like replxx
-find_library(PCRE2_LIBRARY NAMES pcre2-8)
+option(YLANG_STATIC_CORE "Build libylang_core as a static archive (ymm -t --static, cmake/static_app.cmake)" OFF)
+if(YLANG_STATIC_CORE)
+    find_library(PCRE2_LIBRARY NAMES ${CMAKE_STATIC_LIBRARY_PREFIX}pcre2-8${CMAKE_STATIC_LIBRARY_SUFFIX}) # no static copy here: fetched below
+else()
+    find_library(PCRE2_LIBRARY NAMES pcre2-8)
+endif()
 find_path(PCRE2_INCLUDE_DIR NAMES pcre2.h)
 if(PCRE2_LIBRARY AND PCRE2_INCLUDE_DIR AND NOT YLANG_FETCH_PCRE2)
     message(STATUS "Found PCRE2 locally")
@@ -251,7 +256,7 @@ elseif(WIN32 AND NOT MSVC AND YLANG_WIN_FIBERS)
 endif()
 
 # Windows: static, since MinGW can't import data (globals) from a DLL without dllimport annotations
-if(WIN32)
+if(WIN32 OR YLANG_STATIC_CORE)
     add_library(ylang_core STATIC ${CORE_SOURCES})
 else()
     add_library(ylang_core SHARED ${CORE_SOURCES})
@@ -312,7 +317,7 @@ else()
     endif()
     # X11/XTest only power the Events module; without them it builds as a no-op
     find_package(X11)
-    if(X11_FOUND AND X11_XTest_FOUND)
+    if(X11_FOUND AND X11_XTest_FOUND AND NOT YLANG_NO_X11) # YLANG_NO_X11: a static program that does not import Events
         target_compile_definitions(ylang_core PRIVATE YLANG_HAS_XTEST)
         target_link_libraries(ylang_core PUBLIC X11::X11 X11::Xtst)
     else()
@@ -371,6 +376,15 @@ endif()
 
 # Link the main executable to the core library
 target_link_libraries(ymm PUBLIC ylang_core ${REPLXX_LIBRARY})
+
+if(YLANG_STATIC_CORE) # what cmake/static_app/CMakeLists.txt links besides the archive
+    if(TARGET pcre2-8-static)
+        set(core_pcre2 "$<TARGET_FILE:pcre2-8-static>")
+    else()
+        set(core_pcre2 "${PCRE2_LINK}")
+    endif()
+    file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/core_link.cmake CONTENT "set(CORE_LIB \"$<TARGET_FILE:ylang_core>\")\nset(CORE_PCRE2 \"${core_pcre2}\")\n")
+endif()
 
 # Add a permanent target for transpiled scripts to avoid CMake reconfiguration overhead
 # yrun overwrites this file on every `ymm -t`; create a stub so a fresh clone configures
