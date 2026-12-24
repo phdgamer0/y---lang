@@ -1,0 +1,21 @@
+#mode=strict define class N: {
+   #public:
+      define function __construct__(n: int | float) -> object: { let self.n: int | float = n; let self.m: int | float = 2.5 }
+      define function set(k: int | float) -> None: { self.n = k; self.m = self.m * 2 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : N = N(1)
+   println(a.n, a.m)
+   a.n = 3.5
+   a.set(7)
+   println(a.n, a.m, a.n + a.m)
+   a.n += 1
+   a.m *= 2
+   println(a.n, a.m, typeof(a.n), typeof(a.m))
+   a.n = 9223372036854775807
+   println(a.n)
+   a.n = 1.0 * 3
+   println(a.n)
+}
