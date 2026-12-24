@@ -337,9 +337,16 @@ TaskRec *g_asanPrev = nullptr; // the coroutine that switched to the one now run
 void asanLanded(void *fake); // after a switch: tell ASan (defined below, needs TaskRec)
 #endif
 #endif
+// The stack of a task is made at its first switch, half way between two tasks: no handler of the program can take an error there, so the program ends with a message instead of an abort
+[[noreturn]] void noTaskStack() {
+	std::cout.flush();
+	std::cerr << "error[MemoryError]: cannot allocate the stack of a new task (too many tasks have started and not ended)\n\nProgram crashed: error code -3600000, process exit status 1\n";
+	std::_Exit(1);
+}
 void coroPrepare(TaskRec *t) {
 #ifdef _WIN32
 	t->co.fiber = CreateFiber(kCStack, fiberEntry, nullptr);
+	if (!t->co.fiber) noTaskStack();
 #else
 	Sched &s = S();
 	void *stk;
@@ -354,7 +361,7 @@ void coroPrepare(TaskRec *t) {
 												 ,
 			-1, 0);
 		if (stk == MAP_FAILED)
-			throw MemoryError("cannot allocate the stack of a new task", 0, 0);
+			noTaskStack();
 	}
 	getcontext(&t->co.uc);
 	t->co.stack = stk;
