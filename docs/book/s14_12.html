@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ac7d3664.js";
+            window.path_to_searchindex_js = "searchindex-2965c6ee.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -506,7 +506,21 @@ HTTP/1.1 413 Content Too Large
 HTTP/1.1 400 Bad Request
 </code></pre>
 <p>(The folder <code>site</code> held one file, <code>index.txt</code>, and <code>secret.txt</code> lay beside it. The program ran twice with the same result.) Every connection task needs a stack slot of about 64 KB, and an idle connection costs about 37 KB of memory, so keep <code>set_max_connections</code> in line with the memory you have.</p>
-<p><strong>Speed.</strong> The library’s authors measured a native server on a machine with 12 hardware threads that was busy with other work: a handler that only returns a short text answers about ten thousand requests per second, which is roughly a tenth of a server written in C++ with Beast alone. The reason is that every request crosses the lock of the VM bridge twice, once to make the request value and call your handler and once to read the answer. More workers help when handlers wait (six handlers that wait 0.3 seconds each take 0.3 seconds in total), and help little for a trivial handler. Treat these numbers as a rough guide; this book did not repeat the measurement.</p>
+<p><strong>Speed.</strong> The library’s authors measured a native server in December 2026 on a quiet laptop with 6 cores and 12 hardware threads. The program that made the requests ran on the same machine and kept 64 connections open. The middle of three runs:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Workers (<code>YMM_WORKERS</code>)</th><th>short text</th><th>small dict through <code>Json.stringify</code></th><th>short text, plain C++ server on Beast</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>72,000 requests/s</td><td>50,000 requests/s</td><td>97,000 requests/s</td></tr>
+<tr><td>2</td><td>111,000</td><td>81,000</td><td>163,000</td></tr>
+<tr><td>4</td><td>113,000</td><td>86,000</td><td>266,000</td></tr>
+<tr><td>8</td><td>113,000</td><td>82,000</td><td>360,000</td></tr>
+</tbody>
+</table>
+</div>
+<p>One worker comes close to plain C++. From two workers on, the y– server gains little for handlers as small as these, and with several workers the slowest one percent of the answers took 5 to 9 milliseconds instead of about 1. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.</p>
 <p><strong>What changed against version 0.2.</strong> The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:</p>
 <div class="table-wrapper">
 <table>

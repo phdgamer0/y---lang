@@ -64121,7 +64121,16 @@ HTTP/1.1 400 Bad Request
 
 (The folder `site` held one file, `index.txt`, and `secret.txt` lay beside it. The program ran twice with the same result.) Every connection task needs a stack slot of about 64 KB, and an idle connection costs about 37 KB of memory, so keep `set_max_connections` in line with the memory you have.
 
-**Speed.** The library's authors measured a native server on a machine with 12 hardware threads that was busy with other work: a handler that only returns a short text answers about ten thousand requests per second, which is roughly a tenth of a server written in C++ with Beast alone. The reason is that every request crosses the lock of the VM bridge twice, once to make the request value and call your handler and once to read the answer. More workers help when handlers wait (six handlers that wait 0.3 seconds each take 0.3 seconds in total), and help little for a trivial handler. Treat these numbers as a rough guide; this book did not repeat the measurement.
+**Speed.** The library's authors measured a native server in December 2026 on a quiet laptop with 6 cores and 12 hardware threads. The program that made the requests ran on the same machine and kept 64 connections open. The middle of three runs:
+
+| Workers (`YMM_WORKERS`) | short text | small dict through `Json.stringify` | short text, plain C++ server on Beast |
+|---|---|---|---|
+| 1 | 72,000 requests/s | 50,000 requests/s | 97,000 requests/s |
+| 2 | 111,000 | 81,000 | 163,000 |
+| 4 | 113,000 | 86,000 | 266,000 |
+| 8 | 113,000 | 82,000 | 360,000 |
+
+One worker comes close to plain C++. From two workers on, the y-- server gains little for handlers as small as these, and with several workers the slowest one percent of the answers took 5 to 9 milliseconds instead of about 1. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.
 
 **What changed against version 0.2.** The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:
 
