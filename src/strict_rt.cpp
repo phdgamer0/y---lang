@@ -884,21 +884,23 @@ V call_func(const char *name, std::initializer_list<V> args, int line, int col) 
 	});
 	return V();
 }
-// the namespace of module `top`: a built-in module is bound into a scratch environment on each use; a library loaded from a shared
-// object (docs/libraries.md) is loaded once, into the globals (its enums inherit Enum from there), and the namespace is kept
+// a new namespace of the built-in module `top` (its functions are made here: a few microseconds)
+static Value bind_builtin(const std::string &top) {
+	auto scratch = std::make_shared<Env>();
+	boot().interp.resolveImport(top, {}, scratch);
+	return scratch->get(top);
+}
+// the namespace of module `top`, bound once like the VM's import: a built-in module into a scratch environment, a library loaded from a shared
+// object (docs/libraries.md) into the globals (its enums inherit Enum from there)
 static Value module_ns(const std::string &top) {
 	YS_BRIDGE;
 	Boot &b = boot();
-	if (b.interp.modules.count(top)) {
-		auto scratch = std::make_shared<Env>();
-		b.interp.resolveImport(top, {}, scratch);
-		return scratch->get(top);
-	}
-	static std::map<std::string, Value> libs;
-	auto it = libs.find(top);
-	if (it != libs.end()) return it->second;
+	static std::map<std::string, Value> bound;
+	auto it = bound.find(top);
+	if (it != bound.end()) return it->second;
+	if (b.interp.modules.count(top)) return bound[top] = bind_builtin(top);
 	b.interp.resolveImport(top, {}, b.interp.env);
-	return libs[top] = b.interp.env->get(top);
+	return bound[top] = b.interp.env->get(top);
 }
 // `KitTest.Pt` -> the class Pt inside the namespace KitTest (a library's class or enum)
 static Value module_path(const std::string &full) {
@@ -932,7 +934,27 @@ static Value construct_instance(const Value &cls, const std::vector<Value> &a, i
 	vm.run(ch);
 	return vm.stack.empty() ? Value::None() : vm.stack.back();
 }
+// Json.parse and Json.stringify only read their arguments and build new values (src/stdlib/json.cpp: no interpreter state, no y-- code): with several workers they run without the bridge lock,
+// from a namespace of this thread's own (the reference counts of a shared one are not atomic)
+static const Value *lock_free_mod(const char *mod, const char *fn) {
+	if (!bridge::g_on || std::strcmp(mod, "Json") != 0) return nullptr;
+	static thread_local Value ns;
+	if (ns.type != ValueType::CLASS) {
+		YS_BRIDGE;
+		ns = bind_builtin("Json");
+	}
+	auto &sf = static_cast<ClassObject *>(ns.ref.get())->staticFields;
+	auto it = sf.find(fn);
+	return it != sf.end() && it->second.type == ValueType::NATIVE_FUNCTION ? &it->second : nullptr;
+}
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col) {
+	if (const Value *f = lock_free_mod(mod, fn))
+		GUARD(line, col, {
+			std::vector<Value> a;
+			a.reserve(args.size());
+			for (const V &x : args) a.push_back(*vp(x));
+			return mk(static_cast<NativeFunctionObject *>(f->ref.get())->func(a, line, col));
+		});
 	YS_BRIDGE;
 	GUARD(line, col, {
 		Value m = module_path(mod);

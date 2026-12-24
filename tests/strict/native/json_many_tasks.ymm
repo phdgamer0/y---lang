@@ -1,0 +1,20 @@
+#mode=strict
+import Json
+import Hash
+~ Json from tasks on several workers runs without the shared lock of the VM bridge; Hash takes it. Each task checks its own results.
+define function work(id: int) -> int: {
+   let ok: int = 0
+   for i in range(200) do: {
+      let const text: str = Json.stringify({"id": id, "i": i})
+      if text === "{\"id\":" + string(id) + ",\"i\":" + string(i) + "}": { ok += 1 }
+      let const back: json = Json.parse(text)
+      if Json.stringify(back) === text: { ok += 1 }
+      if length(Hash.md5(text)) === 32: { ok += 1 }
+      try: { println(Json.parse("[1, ")) } catch ValueError as _e do: { ok += 1 }
+   }
+   return ok
+}
+define function main() -> None: {
+   let const ids: list[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+   println(Task.map(ids, work))
+}
