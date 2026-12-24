@@ -1549,7 +1549,8 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 		K k = kindOf(p.sty);
 		if (k == K::N && p.sty && p.sty->k == TK::None && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) return "std::nullptr_t v_" + p.name; // LT2: a parameter of type None
 		if (k == K::X || k == K::N || k == K::TO || objKeyed(p.sty)) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
-		if (k == K::VC || k == K::TL) unsup("vector or list-tuple parameter", line, col);
+		if (k == K::TL || (k == K::VC && (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP || (p.isConst && p.mode == CopyMode::REF)))) unsup("vector or list-tuple parameter", line, col);
+		if (k == K::VC) return (p.mode == CopyMode::REF ? "ys::Vec &v_" : p.isConst ? "const ys::Vec &v_" : "ys::Vec v_") + p.name; // a vector argument is copied into the callee (the VM copies it); `@v` binds the caller's vector
 		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S && !(k == K::U && (variadicList(p) || kwargsDict(p)))) unsup("variadic parameter of type " + p.sty->str(), line, col);
 		if (p.isKwargs) {
 			TypeP dt = kwargsDict(p);

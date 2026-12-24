@@ -1,0 +1,12 @@
+warning[W0048 dropped-mutation]: 'v' is a copy: the change made with an element store is lost when 'by_value' returns
+ --> vector_param_ref.Y:1:67
+  |
+1 | #mode=strict define function by_value(v: vector[int]) -> None: { v[0] = 100 }
+  |                                                                   ^ the caller's collection is not changed
+  = help: return it (`return v`) and use the result, take it by reference (`@v`), or keep it in a field
+
+warning: vector_param_ref.Y (1 warning)
+<1, 2>
+<100, 2>
+Program finished successfully in X seconds with code 0
+rc=0
