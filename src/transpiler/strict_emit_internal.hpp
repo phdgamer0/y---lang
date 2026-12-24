@@ -295,6 +295,25 @@ public:
 	size_t hideLo = 0, hideHi = 0; // scopes [hideLo, hideHi) belong to a function around the lambda being emitted: invisible (a lambda sees its parameters and the globals)
 	VarInfo *find(const std::string &n);
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
+	// D221: the same, per function. computeBoxed records the names each function body (its closures included) marks; while a function is analysed or emitted `boxedNames` is narrowed to
+	// those, plus what the top level marks, plus the marked names that are global variables. Outside a function it is the union over the program, as before.
+	std::set<std::string> boxedAll, boxedTop, globalVarNames;
+	std::map<const FuncStmt *, std::set<std::string>> boxedPerFn;
+	std::set<std::string> *boxTarget = nullptr;
+	struct BoxScope {
+		Emitter &e; std::set<std::string> saved; bool on = false;
+		BoxScope(Emitter &em, const FuncStmt *f) : e(em) {
+			auto it = e.boxedPerFn.find(f);
+			if (!f || it == e.boxedPerFn.end()) return;
+			on = true;
+			saved = e.boxedNames;
+			std::set<std::string> n = it->second;
+			n.insert(e.boxedTop.begin(), e.boxedTop.end());
+			for (auto &g : e.boxedAll) if (e.globalVarNames.count(g)) n.insert(g);
+			e.boxedNames = std::move(n);
+		}
+		~BoxScope() { if (on) e.boxedNames = std::move(saved); }
+	};
 	std::string cppK(K k, TypeP t) { return isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t) ? cppT(t) : k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr);
@@ -383,6 +402,7 @@ public:
 	static bool hasListAlt(const SType *t);
 	bool ownedReturns(FuncStmt *f);
 	static bool returnsConstParam(const FuncStmt *f); // D189
+	static bool getChainOfVar(Expr *e) { while (e && e->type == ExprType::GET) e = static_cast<GetExpr *>(e)->object; return e && e->type == ExprType::VAR; } // `a.b.c`: fields of a variable
 	bool freshListExpr(Expr *e);
 	bool freshContExpr(Expr *e);
 	bool descDefines(const CInfo *c, const std::string &n); // a subclass of c (not c) defines n
@@ -428,6 +448,17 @@ public:
 	// passed as `@name` (the callee cannot reassign it), `self` (alive by the same argument one frame up), a super call, a fresh constructor result.
 	// docs/strict-mode-log-s11.md. Off when the file imports strict modules (their calls were not scanned).
 	std::set<std::string> constNames; // names declared `let const` anywhere: an in-place method on such a variable raises in the VM (ConstError), the native code would run it
+	// D221: the same, per function. While a function is emitted, a name counts as const when this function (its closures included) declares it `let const`, or the top level does;
+	// a `let const body` of another function says nothing about this one. Outside a function (a field initialiser, the top level) the program-wide set is used.
+	std::set<std::string> globalConsts;
+	const std::set<std::string> *fnConsts = nullptr;
+	std::set<std::string> fnConstSet;
+	bool isConstName(const std::string &n) { return fnConsts ? (fnConsts->count(n) > 0 || globalConsts.count(n) > 0) : constNames.count(n) > 0; }
+	void enterFnConsts(const FuncStmt *f);
+	// D221: no code of the program changes a string in place (`s[i] = c`, `+=` on an element, a reference to a string element, an in-place string method on an element): two lists that
+	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
+	bool strFrozen = false;
+	void computeStrFrozen(const std::vector<Stmt *> &program);
 	static bool cellType(TypeP t);
 	bool constCell(Expr *x);
 	void checkConstAlias(const std::vector<Stmt *> &program);
@@ -632,7 +663,7 @@ public:
 	// a string cell that two lists hold sees an in-place `+=` of the other (probed: the native vector does not), so a list with strings is taken only from what makes new strings
 	static bool typeHasStr(TypeP t) { if (!t) return false; if (t->k == TK::Str) return true; for (TypeP a : t->args) if (typeHasStr(a)) return true; return false; }
 	bool gFieldInitOk(LetStmt *l) {
-		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty)) return true;
+		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty) || strFrozen) return true;
 		return l->value->type == ExprType::METHOD_CALL && l->value->res && l->value->res->kind == Resolved::BuiltinMethod && static_cast<MethodCallExpr *>(l->value)->object->sty && static_cast<MethodCallExpr *>(l->value)->object->sty->k == TK::Str; // `text.chars()`, `s.split(",")`
 	}
 	TypeP variadicList(const ParamSpec &p) {

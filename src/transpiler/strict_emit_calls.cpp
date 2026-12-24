@@ -459,7 +459,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					ar.ref = true;
 					continue;
 				}
-				if (constNames.count(static_cast<VarExpr *>(x)->name) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+				if (isConstName(static_cast<VarExpr *>(x)->name) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
@@ -699,7 +699,7 @@ Em Emitter::callValue(CallExpr *c) {
 		Expr *x = c->args[i];
 		VarInfo *av = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr;
 		K ak = kindOf(fv.ty->args[i]);
-		if (!av || av->k != ak || !(ak == K::I || ak == K::F || ak == K::B || ak == K::S) || bigT(fv.ty->args[i]) || av->boxed || av->dyn || av->typedBig || av->constRef || av->eref || av->isAlias || av->capBoxed || constNames.count(static_cast<VarExpr *>(x)->name) || !x->sty || cppT(x->sty) != cppT(fv.ty->args[i]))
+		if (!av || av->k != ak || !(ak == K::I || ak == K::F || ak == K::B || ak == K::S) || bigT(fv.ty->args[i]) || av->boxed || av->dyn || av->typedBig || av->constRef || av->eref || av->isAlias || av->capBoxed || isConstName(static_cast<VarExpr *>(x)->name) || !x->sty || cppT(x->sty) != cppT(fv.ty->args[i]))
 			unsup("an @ argument to a function value that is not a plain variable of the parameter's type", c->line, c->col);
 		atArg[i] = true;
 		anyAt = true;
@@ -1323,7 +1323,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			Expr *x = c->args[i];
 			if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
 			const ParamSpec &pp = it->second.f->params[i];
-			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR || !constNames.count(static_cast<VarExpr *>(x)->name)) continue;
+			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR || !isConstName(static_cast<VarExpr *>(x)->name)) continue;
 			K pk = kindOf(pp.sty);
 			auto bi = binds.find(static_cast<VarExpr *>(x)->name);
 			VarInfo *cv = find(static_cast<VarExpr *>(x)->name);
@@ -1628,14 +1628,14 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (t->type == ExprType::VAR) {
 					VarInfo *vi = find(static_cast<VarExpr *>(t)->name);
 					K k = vi ? vi->k : K::X;
-					if (!vi || vi->boxed || vi->dyn || vi->typedBig || vi->bound != INFINITY || constNames.count(static_cast<VarExpr *>(t)->name) || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("swap of this variable", c->line, c->col);
+					if (!vi || vi->boxed || vi->dyn || vi->typedBig || vi->bound != INFINITY || isConstName(static_cast<VarExpr *>(t)->name) || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("swap of this variable", c->line, c->col);
 					if (vi->ty && vi->ty->k == TK::Union) unsup("swap of this variable", c->line, c->col);
 					sides[i] = vi->cpp;
 				} else if (t->type == ExprType::INDEX) {
 					auto *ix = static_cast<IndexExpr *>(t);
 					if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || ix->base->type != ExprType::VAR) unsup("swap of this element", c->line, c->col);
 					VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
-					if (!lv || lv->boxed || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB) || constNames.count(static_cast<VarExpr *>(ix->base)->name)) unsup("swap of this element", c->line, c->col);
+					if (!lv || lv->boxed || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB) || isConstName(static_cast<VarExpr *>(ix->base)->name)) unsup("swap of this element", c->line, c->col);
 					Em idx = ex(ix->index);
 					if (idx.k != K::I || idx.big) unsup("swap of this element", c->line, c->col);
 					sides[i] = "ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ")";
@@ -1989,8 +1989,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			}
 		}
 	}
-	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
-	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
+	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
+	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
 		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
 	if (m->object->type == ExprType::INDEX && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::TL && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') return tlMutCall(m);
 	if (m == discardExpr && m->object->type == ExprType::METHOD_CALL && m->res->kind == Resolved::BuiltinMethod) { // `s.add(1).add(2)`: every add / remove / discard of a set gives the set back; run as statements, innermost first
@@ -2091,7 +2091,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		auto al = algebra.find(mn);
 		auto ts = tests.find(mn);
 		if ((al != algebra.end() || ts != tests.end()) && m->args.size() == 1) { // the VM's own loops, in the same order (methods.cpp, methods_ext_misc.cpp)
-			bool constGlobal = m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && binds.count(static_cast<VarExpr *>(m->object)->name) && binds[static_cast<VarExpr *>(m->object)->name].n == 1 && binds[static_cast<VarExpr *>(m->object)->name].isConst; // N6: a never-rebound `let const` global reads the same before and after the argument
+			bool constGlobal = m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name) && binds.count(static_cast<VarExpr *>(m->object)->name) && binds[static_cast<VarExpr *>(m->object)->name].n == 1 && binds[static_cast<VarExpr *>(m->object)->name].isConst; // N6: a never-rebound `let const` global reads the same before and after the argument
 			if (effectful(m->object) && effectful(m->args[0]) && !constGlobal) unsup("set method with two effectful operands", m->line, m->col);
 			Em a = ex(m->args[0]);
 			if (a.k != K::SE || cppT(a.ty) != cppT(recv.ty)) unsup("set method with a set of another type", m->line, m->col);
@@ -2230,7 +2230,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) {
 		Expr *db = static_cast<IndexExpr *>(m->object)->base;
 		VarInfo *dv = db->type == ExprType::VAR ? find(static_cast<VarExpr *>(db)->name) : nullptr;
-		if (!dv || dv->k != K::D || dv->global || dv->boxed || dv->isAlias || dv->eref || constNames.count(static_cast<VarExpr *>(db)->name) || m->object->sty->k != TK::Str) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
+		if (!dv || dv->k != K::D || dv->global || dv->boxed || dv->isAlias || dv->eref || isConstName(static_cast<VarExpr *>(db)->name) || m->object->sty->k != TK::Str) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
 		dictStr = true;
 	}
 	if (m->object->type == ExprType::GET && recv.k == K::S && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
@@ -2243,6 +2243,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		FnInfo &fi = it->second;
 		if (fi.ret != K::S || fi.cellTwin || fi.refTwin || fi.isVirtual || fi.wide || fi.retRef || fi.retGlob || fi.retFld || fi.retFldElem || fi.retElem >= 0 || fi.f->returnsRef) return false;
 		bool shared = false;
+		BoxScope boxScope(*this, fi.f); // D221: the callee's own names
 		visitStmts(fi.f->body, [&](Stmt *st) {
 			if (st->type != StmtType::RETURN) return;
 			Expr *rv = static_cast<ReturnStmt *>(st)->value;

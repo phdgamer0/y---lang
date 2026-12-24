@@ -1,0 +1,47 @@
+#mode=strict
+~ D221: the analyses of const names and of boxed (shared cell) variables work per function: a name that is const or put in a list in one function does not change another function's variable of that name
+
+define function constHere() -> None: {
+   let const m : list[str] = ["a", "b"]
+   let const body : list[int] = [1, 2]
+   println(m, body)
+}
+
+define function plainHere() -> list[str]: {
+   let m : list[str] = ["c"]
+   let body : list[int] = [3]
+   m.append("d")
+   body.append(4)
+   println(body)
+   return m
+}
+
+define function boxedHere() -> None: {
+   let t : str = "x"
+   let holder : list[str] = [t]
+   let other : list[str] = holder
+   other[0] = "y"
+   println(holder, other, t)
+}
+
+define function plainT(t: str) -> str: {
+   let u : str = t
+   u += "!"
+   return u
+}
+
+define function plainT2() -> list[int]: {
+   let t : list[int] = [1, 2]
+   t.append(3)
+   return t
+}
+
+define function main() -> None: {
+   constHere()
+   let r : list[str] = plainHere()
+   r[0] += "1"
+   println(r)
+   boxedHere()
+   println(plainT("q"))
+   println(plainT2())
+}

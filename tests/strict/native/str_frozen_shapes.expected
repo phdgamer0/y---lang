@@ -1,0 +1,43 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> str_frozen_shapes.Y:7:27
+  |
+7 |       define function get(k: str) -> list[str]: {
+  |                           ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+7 ~       define function get(const k: str) -> list[str]: {
+
+warning[W0044 never-changed]: 'flag' is never changed
+  --> str_frozen_shapes.Y:36:8
+   |
+36 |    let flag : bool = length(s.obs) > 0
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const flag = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const flag`
+36 ~    let const flag : bool = length(s.obs) > 0
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> str_frozen_shapes.Y:41:8
+   |
+41 |    let n : int = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+41 ~    let const n : int = 3
+
+warning[W0044 never-changed]: 'named' is never changed
+  --> str_frozen_shapes.Y:54:8
+   |
+54 |    let named : list[str] = [h.name]
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const named = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const named`
+54 ~    let const named : list[str] = [h.name]
+
+warning: str_frozen_shapes.Y (4 warnings)
+["x", "y"] {"a" : ["x", "y", "later"]}
+["~ enum 3", "a"]
+["a", "Z", "c"] [" ", "b", "c"] ["x", "y"] ["q", "y", "z"]
+["cc", "gcc", "clang"] ["abc"] changed
+Program finished successfully in X seconds with code 0
+rc=0

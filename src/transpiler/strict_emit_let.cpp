@@ -120,6 +120,7 @@ static bool findBlockOf(const std::vector<Stmt *> &b, Stmt *target, const std::v
 
 void Emitter::emitFunc0(FnInfo &fi) {
 		FuncStmt *f = fi.f;
+		BoxScope boxScope(*this, f); // D221
 		computePure();
 		borrowSet = borrowNames(f, fi);
 		stackSet = stackObjects(f);
@@ -191,6 +192,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			protos += sig + ";\n";
 		}
 		cur = &fi;
+		enterFnConsts(f);
 		zeroSign = 0;
 		std::string body;
 		if (!f->ffiKey.empty()) body = ffiBody(f);
@@ -228,6 +230,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		if (f->isCached) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
+		fnConsts = nullptr;
 		capBox.clear();
 	}
 
@@ -778,7 +781,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 					if (ae) { ln = static_cast<VarExpr *>(ae)->name; lv = find(ln); }
 					if (!lv || lv->gcnt.empty() || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->k == K::D || elemOf(lv->k) != k) unsup("function returning a reference into a list that the caller can resize (the list has no generation counter)", l->line, l->col);
 					if (k == K::I && bigT(l->sty)) unsup("reference of this type", l->line, l->col);
-					if ((l->sty && l->sty->k == TK::Union) || cppK(k, l->sty) != cppK(cf.ret, cf.retTy) || constNames.count(l->name) || constNames.count(ln) || global) unsup("reference of this type", l->line, l->col);
+					if ((l->sty && l->sty->k == TK::Union) || cppK(k, l->sty) != cppK(cf.ret, cf.retTy) || isConstName(l->name) || isConstName(ln) || global) unsup("reference of this type", l->line, l->col);
 					erefCheck(l, ln, lv);
 					Em e = ex(c);
 					std::string pre = cf.cpp + "(";
@@ -809,7 +812,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 					bool simple = ro.k == K::O && !ro.c.empty() && ro.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_>-.") == std::string::npos;
 					Em e = ex(mc);
 					std::string pre = "(" + ro.c + ")->";
-					if (!simple || e.c.compare(0, pre.size(), pre) != 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty) || (k == K::I && bigT(l->sty)) || (l->sty && l->sty->k == TK::Union) || constNames.count(l->name))
+					if (!simple || e.c.compare(0, pre.size(), pre) != 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty) || (k == K::I && bigT(l->sty)) || (l->sty && l->sty->k == TK::Union) || isConstName(l->name))
 						unsup("function returning a reference called with computed arguments or into another type", l->line, l->col);
 					if (cf.retFldElem && !elemRefSafe(l->name)) unsup("reference to a list element of a field that the code after the binding can resize", l->line, l->col);
 					redeclNames.insert(l->name);
@@ -1072,7 +1075,7 @@ void Emitter::elemERef(LetStmt *l, IndexExpr *ix, VarInfo *lv, std::string &out)
 		if (isDict && !(ek == K::I || ek == K::F || ek == K::B || ek == K::LI || ek == K::LF || ek == K::LB)) unsup("reference to a dict entry of this type", l->line, l->col);
 		if (isDict && bigT(lv->ty->args[1])) unsup("reference to a dict entry of this type", l->line, l->col);
 		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
-		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || constNames.count(l->name) || constNames.count(ln)) unsup("reference of this type", l->line, l->col);
+		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || isConstName(l->name) || isConstName(ln)) unsup("reference of this type", l->line, l->col);
 		if (ek == K::O && !(lv->k == K::LO && lv->ty && lv->ty->args.size() == 1 && l->sty && cppT(l->sty) == cppT(lv->ty->args[0]) && classOfType(l->sty) && !refHookOf(classOfType(l->sty)->name) && !copyClasses.count(classOfType(l->sty)->name))) unsup("reference of this type", l->line, l->col);
 		const std::string &qn = l->name;
 		erefCheck(l, ln, lv);
@@ -1137,7 +1140,7 @@ bool Emitter::erefLoopOk(ForEachStmt *f) {
 		const std::string &qn = f->loopVars[0];
 		const std::string &ln = static_cast<VarExpr *>(f->collections[0])->name;
 		VarInfo *lv = find(ln);
-		if (!lv || lv->gcnt.empty() || lv->k == K::D || kindOf(f->varStys[0]) != elemOf(lv->k) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || constNames.count(qn) || constNames.count(ln)) return false;
+		if (!lv || lv->gcnt.empty() || lv->k == K::D || kindOf(f->varStys[0]) != elemOf(lv->k) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || isConstName(qn) || isConstName(ln)) return false;
 		bool bad = false;
 		std::set<Expr *> okQ;
 		visitStmts(f->body, [&](Stmt *st) {
@@ -1229,7 +1232,7 @@ void Emitter::nestedAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		if (ix1->base->type != ExprType::VAR || ix1->index->type == ExprType::RANGE || ix1->index->type == ExprType::SLICE || ix2->index->type == ExprType::RANGE || ix2->index->type == ExprType::SLICE || !cur || !cur->f) unsup("reference expression", l->line, l->col);
 		const std::string &ln = static_cast<VarExpr *>(ix1->base)->name, &qn = l->name;
 		VarInfo *lv = ln == "self" ? nullptr : find(ln);
-		if (!lv || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || lv->capBoxed || lv->k != K::G || !lv->ty || lv->ty->k != TK::List || lv->ty->args.size() != 1 || constNames.count(ln) || constNames.count(qn) || ln == qn) unsup("reference into this list", l->line, l->col);
+		if (!lv || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || lv->capBoxed || lv->k != K::G || !lv->ty || lv->ty->k != TK::List || lv->ty->args.size() != 1 || isConstName(ln) || isConstName(qn) || ln == qn) unsup("reference into this list", l->line, l->col);
 		TypeP rowT = lv->ty->args[0];
 		K rk = kindOf(rowT);
 		if (!(rk == K::LI || rk == K::LF || rk == K::LB) || rowT->args.size() != 1 || bigT(rowT->args[0])) unsup("reference into this list", l->line, l->col);
@@ -1308,10 +1311,10 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		// 8M: `let r: bigint = @l[i]` of a `list[bigint | int]`: r is the element's ys::Num cell (kept alive by the reference) seen as an owning int
 		const bool numElem = lv && lv->k == K::G && lv->ty && lv->ty->k == TK::List && lv->ty->args.size() == 1 && bigT(lv->ty->args[0]) && l->sty && l->sty->k == TK::BigInt && l->spec != nullptr && cppK(lv->k, lv->ty) == "std::vector<ys::Cp<ys::Num>>";
 		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || gElem || oElem || numElem || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
-		if (!lv->gcnt.empty() && constNames.count(ln)) unsup("reference into a const list that the function changes (a write raises ConstError)", l->line, l->col);
+		if (!lv->gcnt.empty() && isConstName(ln)) unsup("reference into a const list that the function changes (a write raises ConstError)", l->line, l->col);
 		if (!lv->gcnt.empty()) { elemERef(l, ix, lv, out); return; }
 		K ek = numElem ? K::I : oElem ? K::O : gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
-		if (!gElem && !oElem && constNames.count(ln) && !constNames.count(l->name) && kindOf(l->sty) == ek && !bigT(l->sty) && !(l->sty && l->sty->k == TK::Union)) { // LT7: `@l[i]` of a `let const` list: the list never changes, so the reference is a const copy of the element; a write raises ConstError
+		if (!gElem && !oElem && isConstName(ln) && !isConstName(l->name) && kindOf(l->sty) == ek && !bigT(l->sty) && !(l->sty && l->sty->k == TK::Union)) { // LT7: `@l[i]` of a `let const` list: the list never changes, so the reference is a const copy of the element; a write raises ConstError
 			auto bi = binds.find(ln);
 			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || ln == l->name || !constRefUsesOk(l->name, ek)) unsup("reference to or of a const variable", l->line, l->col);
 			Em idx = ex(ix->index);
@@ -1323,7 +1326,7 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 			nv->aliasOk = false;
 			return;
 		}
-		if (kindOf(l->sty) != ek || (gElem && cppT(l->sty) != cppT(lv->ty->args[0])) || (l->sty && l->sty->k == TK::Union) || constNames.count(ln) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
+		if (kindOf(l->sty) != ek || (gElem && cppT(l->sty) != cppT(lv->ty->args[0])) || (l->sty && l->sty->k == TK::Union) || isConstName(ln) || isConstName(l->name)) unsup("reference of this type", l->line, l->col);
 		bool bad = false;
 		std::set<Expr *> okUse;
 		int decls = 0;
@@ -1420,7 +1423,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		K fk = kindOf(g->sty);
 		const bool elemObj = g->object->type == ExprType::INDEX && simpleObj(g->object) && static_cast<IndexExpr *>(g->object)->base->type == ExprType::VAR && static_cast<IndexExpr *>(g->object)->base->sty && static_cast<IndexExpr *>(g->object)->base->sty->k == TK::List; // 8D: `@l[0].f`: the reference holds the object the element had
 		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !(g->object->type == ExprType::VAR || elemObj) || mayBeNull(g->object) || narrowedOpt(g)) unsup("reference to a field of this object", l->line, l->col);
-		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
+		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || isConstName(l->name)) unsup("reference of this type", l->line, l->col);
 		if (!elemObj) for (CInfo *ci : classOrder) for (FuncStmt *m : ci->methods) if (m->name == "__destruct__") unsup("reference to a field in a program with destructors (the reference would keep the object alive)", l->line, l->col);
 		std::string keep = tmp();
 		out += ind(1) + "auto " + keep + " = " + ex(g->object).c + ";\n";
@@ -1440,7 +1443,7 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 			const std::string &gn = static_cast<VarExpr *>(o->expr)->name;
 			VarInfo *gv = gn == "self" ? nullptr : find(gn);
 			K gk = kindOf(l->sty);
-			if (!gv || !gv->global || gv->dyn || gv->boxed || gv->eref || gv->isAlias || gv->bound != INFINITY || gk != gv->k || cppK(gk, l->sty) != cppK(gv->k, gv->ty) || !(gk == K::I || gk == K::F || gk == K::B || gk == K::S || gk == K::LI || gk == K::LF || gk == K::LB) || constNames.count(gn) || constNames.count(l->name) || gn == l->name) unsup("reference expression at the top level", l->line, l->col);
+			if (!gv || !gv->global || gv->dyn || gv->boxed || gv->eref || gv->isAlias || gv->bound != INFINITY || gk != gv->k || cppK(gk, l->sty) != cppK(gv->k, gv->ty) || !(gk == K::I || gk == K::F || gk == K::B || gk == K::S || gk == K::LI || gk == K::LF || gk == K::LB) || isConstName(gn) || isConstName(l->name) || gn == l->name) unsup("reference expression at the top level", l->line, l->col);
 			redeclNames.insert(gn); redeclNames.insert(l->name);
 			VarInfo &vi = declare(l->name, gk, l->spec == nullptr, l->line, l->col, gv->ty);
 			vi.isAlias = true; vi.aliasOk = false; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef;
@@ -1453,7 +1456,7 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 			VarInfo *gv = ix->base->type == ExprType::VAR ? find(static_cast<VarExpr *>(ix->base)->name) : nullptr;
 			K gk = kindOf(l->sty);
 			if (!gv || !gv->global || gv->dyn || gv->boxed || gv->eref || gv->isAlias || !(gv->k == K::LI || gv->k == K::LF) || bigT(gv->ty) || elemOf(gv->k) != gk || cppK(gk, l->sty) != cppK(elemOf(gv->k), nullptr) || (l->sty && l->sty->k == TK::Union)
-				|| ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || constNames.count(static_cast<VarExpr *>(ix->base)->name) || constNames.count(l->name) || !globalListFrozen(static_cast<VarExpr *>(ix->base)->name))
+				|| ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || isConstName(static_cast<VarExpr *>(ix->base)->name) || isConstName(l->name) || !globalListFrozen(static_cast<VarExpr *>(ix->base)->name))
 				unsup("reference expression at the top level", l->line, l->col);
 			Em idx = ex(ix->index);
 			if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
@@ -1489,12 +1492,12 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 			return;
 		}
 		bool xConst = false; // a variable declared `let const` exactly once: a reference to it is a const reference
-		if (constNames.count(xn)) {
+		if (isConstName(xn)) {
 			auto bi = binds.find(xn);
 			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || xn == l->name) unsup("reference to or of a const variable", l->line, l->col);
 			xConst = true;
 		}
-		if (constNames.count(l->name)) unsup("reference to or of a const variable", l->line, l->col);
+		if (isConstName(l->name)) unsup("reference to or of a const variable", l->line, l->col);
 		if (xv->constRef) xConst = true;
 		if (xConst && !constRefUsesOk(l->name, k)) unsup("reference to or of a const variable", l->line, l->col);
 		if (xn == l->name) unsup("a name of a reference declared more than once", l->line, l->col);
@@ -1531,13 +1534,13 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 			val = cellInit ? val0 : "ys::mkc<" + ty + ">(" + val0 + ")";
 			ty = "ys::Cp<" + ty + ">";
 		}
-		if (global && k == K::D && !isOrdered(sty) && !(constNames.count(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst)) unsup("dict held in a global variable (a function could change it while a caller reads it)", line, col);
+		if (global && k == K::D && !isOrdered(sty) && !(isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst)) unsup("dict held in a global variable (a function could change it while a caller reads it)", line, col);
 		if (global && dyn) dynGlobals.push_back(vi.cpp);
 		if (global && (k == K::O || k == K::LO)) objGlobals.push_back(vi.cpp);
 		if (global) {
 			globals += "static " + ty + " " + vi.cpp + ";\n";
 			out += "    " + vi.cpp + " = " + val + ";\n";
-		} else if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && !bigT(sty) && vrefInfo(cur->f).targets.count(name) && !constNames.count(name) && !capBox.count(name)) {
+		} else if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && !bigT(sty) && vrefInfo(cur->f).targets.count(name) && !isConstName(name) && !capBox.count(name)) {
 			if (locked || (sty && sty->k == TK::Union)) unsup("variable rebound by `r = @y` that is locked or a union", line, col);
 			vi.eref = true; vi.vref = true; vi.aliasOk = false; vi.viaRef = false;
 			out += ind(1) + "ys::VRef<" + ty + "> " + vi.cpp + "{" + val + "};\n";

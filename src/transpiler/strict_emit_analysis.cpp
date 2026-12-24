@@ -575,7 +575,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 
 void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 		auto mark = [&](Expr *x) {
-			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) boxedNames.insert(static_cast<VarExpr *>(x)->name);
+			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) { boxedNames.insert(static_cast<VarExpr *>(x)->name); if (boxTarget) boxTarget->insert(static_cast<VarExpr *>(x)->name); }
 		};
 		// N5 (D202): `[a or b.inner()]`, `[x if c else y]`: a variable that is an operand of a choice put in a list is the list's very element when it is chosen
 		std::function<void(Expr *)> markDeep = [&](Expr *x) {
@@ -585,7 +585,14 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR) && !static_cast<BinExpr *>(x)->bar) { markDeep(static_cast<BinExpr *>(x)->left); markDeep(static_cast<BinExpr *>(x)->right); }
 		};
 		auto onG = [&](Expr *t) { return t && t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && kindOf(static_cast<IndexExpr *>(t)->base->sty) == K::G; };
-		auto scanE = [&](Expr *e) {
+		std::function<void(Expr *)> scanE;
+		std::function<void(Stmt *)> scanS;
+		scanE = [&](Expr *e) {
+			if (e->type == ExprType::LAMBDA && boxTarget) { // D221: a name a closure marks is marked for the function that holds it (the union over the program is left as it was)
+				std::set<std::string> *keep = boxTarget; std::set<std::string> before = boxedNames;
+				visitStmts(static_cast<LambdaExpr *>(e)->body, scanS, scanE);
+				boxedNames = before; boxTarget = keep;
+			}
 			if (e->type == ExprType::COMPREHENSION && e->sty && kindOf(e->sty) == K::G) mark(static_cast<CompExpr *>(e)->expression);
 			if (e->type == ExprType::LIST && e->sty && kindOf(e->sty) == K::G)
 				for (auto *el : static_cast<ListExpr *>(e)->elements) {
@@ -605,9 +612,9 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 				if (m->object->sty && kindOf(m->object->sty) == K::G && (m->method == "append" || m->method == "insert") && !m->args.empty()) mark(m->args.back());
 			}
 		};
-		auto scanS = [&](Stmt *st) {
+		scanS = [&](Stmt *st) {
 			if (st->type == StmtType::MULTI_LET && static_cast<MultiLetStmt *>(st)->unpack && !static_cast<MultiLetStmt *>(st)->values.empty() && static_cast<MultiLetStmt *>(st)->values[0] && unpackCells(static_cast<MultiLetStmt *>(st)->values[0]))
-				for (auto &n : static_cast<MultiLetStmt *>(st)->names) boxedNames.insert(n); // 8J: `let a, b = o` of a list of lists: the names are the elements' own cells
+				for (auto &n : static_cast<MultiLetStmt *>(st)->names) { boxedNames.insert(n); if (boxTarget) boxTarget->insert(n); } // 8J: `let a, b = o` of a list of lists: the names are the elements' own cells
 			if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->op == TokenType::ASSIGN && onG(a->target)) mark(a->value);
@@ -630,18 +637,21 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 			}
 		};
 		for (Stmt *st : program) {
-			if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, scanS, scanE);
+			if (st->type == StmtType::FUNC) { boxTarget = &boxedPerFn[static_cast<FuncStmt *>(st)]; visitStmts(static_cast<FuncStmt *>(st)->body, scanS, scanE); }
 			else if (st->type == StmtType::CLASS) {
 				auto *cs = static_cast<ClassStmt *>(st);
 				for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
 					for (Stmt *mb : *bd) {
-						if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, scanS, scanE);
-						else if (mb->type == StmtType::LET) visit(static_cast<LetStmt *>(mb)->value, scanE);
+						if (mb->type == StmtType::FUNC) { boxTarget = &boxedPerFn[static_cast<FuncStmt *>(mb)]; visitStmts(static_cast<FuncStmt *>(mb)->body, scanS, scanE); }
+						else if (mb->type == StmtType::LET) { boxTarget = &boxedTop; visit(static_cast<LetStmt *>(mb)->value, scanE); }
 					}
 			}
-			else if (st->type == StmtType::LET) visit(static_cast<LetStmt *>(st)->value, scanE);
-			else if (st->type == StmtType::MULTI_LET) for (auto *v : static_cast<MultiLetStmt *>(st)->values) visit(v, scanE);
+			else if (st->type == StmtType::LET) { boxTarget = &boxedTop; visit(static_cast<LetStmt *>(st)->value, scanE); }
+			else if (st->type == StmtType::MULTI_LET) { boxTarget = &boxedTop; for (auto *v : static_cast<MultiLetStmt *>(st)->values) visit(v, scanE); }
 		}
+		boxTarget = nullptr;
+		boxedAll = boxedNames;
+		visitStmts(program, [&](Stmt *st) { if (st->type == StmtType::LET) globalVarNames.insert(static_cast<LetStmt *>(st)->name); else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globalVarNames.insert(n); }, [](Expr *) {});
 	}
 
 bool Emitter::topCallsSuperCtor(const FuncStmt *f) {
@@ -1271,6 +1281,7 @@ bool Emitter::returnsMemberOrGlobal(FnInfo &fi) {
 	}
 
 void Emitter::prepFn(FnInfo &fi) {
+		BoxScope boxScope(*this, fi.f); // D221
 		FuncStmt *f = fi.f;
 		if (f->isCached) checkCached(f->params, f->retSty, !!fi.cls, f->line, f->col);
 		if ((f->returnsRef || returnsAtRef(f)) && returnsMemberOrGlobal(fi)) {} // handled: retRef / retFld / retGlob are set
@@ -1415,9 +1426,46 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 		for (FuncStmt *f : all) scan(f->body);
 	}
 
+void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
+		strFrozen = true;
+		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				switch (st->type) {
+				case StmtType::FUNC: scan(static_cast<FuncStmt *>(st)->body); break;
+				case StmtType::CLASS: { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) scan(*bd); break; }
+				case StmtType::ASSIGN: {
+					auto *a = static_cast<AssignStmt *>(st);
+					Expr *t = a->target;
+					if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && static_cast<IndexExpr *>(t)->base->sty->k == TK::Str) strFrozen = false; // s[i] = c
+					if (a->op != TokenType::ASSIGN && t->type == ExprType::INDEX && (!t->sty || t->sty->k == TK::Str || t->sty->k == TK::Union)) strFrozen = false; // xs[i] += s (a field's `+=` is probed to leave the lists that held its string alone)
+					break;
+				}
+				case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) strFrozen = false; break;
+				default: break;
+				}
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(x)->body);
+				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false;
+				else if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (m->object->sty && m->object->sty->k == TK::Str && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') strFrozen = false; }
+			});
+		};
+		scan(program);
+	}
+
+void Emitter::enterFnConsts(const FuncStmt *f) { // D221
+		fnConstSet.clear();
+		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->isConst) fnConstSet.insert(static_cast<LetStmt *>(st)->name); },
+				[&](Expr *x) { if (x->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(x)->body); });
+		};
+		if (f) scan(f->body);
+		fnConsts = f ? &fnConstSet : nullptr;
+	}
+
 void Emitter::computeConsts(const std::vector<Stmt *> &program) {
 		auto scan = [&](const std::vector<Stmt *> &body) { visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->isConst) constNames.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {}); };
 		scan(program);
+		globalConsts = constNames; // D221: what the top level declares (before any function body is scanned)
 		for (Stmt *st : program) {
 			if (st->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(st)->body);
 			else if (st->type == StmtType::CLASS) {

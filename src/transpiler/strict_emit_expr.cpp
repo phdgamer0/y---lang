@@ -506,7 +506,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			r.c = "(" + condOf(t->condition) + " ? " + asDouble(a) + " : " + asDouble(b) + ")";
 		} else {
 			if (a.k != k || b.k != k) unsup("conditional with mixed types", e->line, e->col);
-			if (k == K::G) unsup("conditional that yields a list of lists or strings", e->line, e->col);
+			if (k == K::G) { // D221: a list of strings, when no code of the program changes a string in place: the cells the VM shares cannot be seen
+				if (!strFrozen || e->sty->args.size() != 1 || kindOf(e->sty->args[0]) != K::S || a.ty == nullptr || b.ty == nullptr || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional that yields a list of lists or strings", e->line, e->col);
+				std::string T = cppT(e->sty);
+				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", K::G, false, e->sty};
+			}
 			if (k == K::D || k == K::T || k == K::SE || k == K::LO) unsup("conditional that yields a dict, set, tuple or list of objects", e->line, e->col);
 			if (k == K::FN) {
 				if (!a.ty || !b.ty || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional of function values of different types", e->line, e->col);
@@ -1175,6 +1179,10 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		if (!vi->boxed && kindOf(et) == K::D && retLit && fins.empty() && !vi->global && !vi->viaRef && !vi->capBoxed && !vi->eref && !vi->isAlias && !vi->dyn && !vi->borrowed) { // 8M: shortcut: only `return [.., d]` of a local or by-value dict: nothing can reach d after the return
 			for (Expr *el : static_cast<ListExpr *>(retLit)->elements) if (el == x) return "ys::mkc<" + cppT(et) + ">(" + vi->cpp + ")";
 		}
+		if (!vi->boxed && strFrozen && kindOf(et) == K::S && et->k == TK::Str && x->sty && x->sty->k == TK::Str) { // D221: no string is changed in place anywhere: the cell the VM shares with the variable cannot be told from a copy
+			Em v = ex(x);
+			if (v.k == K::S) return "ys::mkc<" + T + ">(" + v.c + ")";
+		}
 		if (!vi->boxed) unsup("sharing a variable that is not held in a cell", x->line, x->col);
 		return vi->cpp;
 	}
@@ -1194,7 +1202,12 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		return "ys::mkc<" + T + ">(" + ex(x).c + ")";
 	}
 	case ExprType::TERNARY: {
-		if (!shapeAny && !cellShape(x, false)) unsup("conditional in a list element", x->line, x->col);
+		if (!shapeAny && !cellShape(x, false)) {
+			// D221: a conditional of strings put in a list: with no in-place string change in the program, the element is a new cell holding the string of the branch taken
+			auto *tt = static_cast<TernaryExpr *>(x);
+			if (strFrozen && kindOf(et) == K::S && et->k == TK::Str && x->sty && x->sty->k == TK::Str && tt->trueBranch->sty && tt->falseBranch->sty && tt->trueBranch->sty->k == TK::Str && tt->falseBranch->sty->k == TK::Str) return "ys::mkc<" + T + ">(" + ex(x).c + ")";
+			unsup("conditional in a list element", x->line, x->col);
+		}
 		auto *t = static_cast<TernaryExpr *>(x); // generics v5.1: `[a if c else b]` with a generic call whose result the VM shares: the element is the cell of the branch taken
 		return "(" + condOf(t->condition) + " ? " + handle(t->trueBranch, et) + " : " + handle(t->falseBranch, et) + ")";
 	}
@@ -1204,6 +1217,8 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 			if (g->object->sty && classOfType(g->object->sty) && cellField(g->name, x->sty) && !trackedF(g->object->sty, g->name) && cppT(x->sty) == T && simpleObj(g->object))
 				return guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".cell()";
 		}
+		// D221: a string field put in a list is a copy of the string when nothing changes a string in place (probed: the VM keeps the field and the element apart)
+		if (strFrozen && kindOf(et) == K::S && et->k == TK::Str && x->sty && x->sty->k == TK::Str) return "ys::mkc<" + T + ">(" + ex(x).c + ")";
 		unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}

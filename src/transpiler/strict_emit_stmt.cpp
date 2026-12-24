@@ -68,7 +68,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 				const std::string nm = static_cast<VarExpr *>(mc->object)->name;
 				VarInfo *vi = find(nm);
 				K ik = vi && vi->ty && vi->ty->k == TK::List && vi->ty->args.size() == 1 ? kindOf(vi->ty->args[0]) : K::X;
-				if (vi && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !constNames.count(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
+				if (vi && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !isConstName(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
 					std::set<const Expr *> okUse;
 					bool bad = false;
 					visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) bad = true; }, [&](Expr *y) {
@@ -712,7 +712,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					VarInfo *yv = yn == "self" ? nullptr : find(yn);
 					bool param = false;
 					if (cur && cur->f) for (auto &cp : cur->f->params) if (cp.name == yn) param = true;
-					if (!yv || yv == rv || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->global || yv->boxed || yv->dyn || yv->isAlias || yv->eref || yv->capBoxed || yv->borrowed || yv->bound != INFINITY || constNames.count(yn) || (yv->ty && yv->ty->k == TK::Union) || !(yv->alive.size() || (param && yv->aliasOk)))
+					if (!yv || yv == rv || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->global || yv->boxed || yv->dyn || yv->isAlias || yv->eref || yv->capBoxed || yv->borrowed || yv->bound != INFINITY || isConstName(yn) || (yv->ty && yv->ty->k == TK::Union) || !(yv->alive.size() || (param && yv->aliasOk)))
 						unsup("reference variable that is assigned a reference again", a->line, a->col);
 					out += I + rv->cpp + ".bind_var(&" + yv->cpp + ", " + (yv->alive.empty() ? "nullptr" : yv->alive + ".a") + ");\n";
 					return;
@@ -738,7 +738,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (!rv || !rv->isAlias || !rv->aliasOk || rv->boxed || rv->refElem || rv->eref || rv->global || !scopes.back().count(tn)) unsup("reference variable that is assigned a reference again", a->line, a->col);
 			bool globalOk = yv && yv->global && !yv->dyn && (yv->k == K::I || yv->k == K::F || yv->k == K::B || yv->k == K::S || yv->k == K::LI || yv->k == K::LF || yv->k == K::LB || yv->k == K::G);
-			if (!yv || !(yv->aliasOk || globalOk) || yv->boxed || yv->bound != INFINITY || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->k == K::P || constNames.count(yn) || constNames.count(tn) || (yv->ty && yv->ty->k == TK::Union)) unsup("reference variable that is assigned a reference again", a->line, a->col);
+			if (!yv || !(yv->aliasOk || globalOk) || yv->boxed || yv->bound != INFINITY || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->k == K::P || isConstName(yn) || isConstName(tn) || (yv->ty && yv->ty->k == TK::Union)) unsup("reference variable that is assigned a reference again", a->line, a->col);
 			VarInfo copy = *yv;
 			copy.cpp = "v_" + tn + "_r" + std::to_string(++uniq);
 			copy.home = yv->home.empty() ? yv->cpp : yv->home;
@@ -807,7 +807,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				const char *bn = a->op == TokenType::PLUS_EQ ? "__plus__" : a->op == TokenType::MINUS_EQ ? "__minus__" : a->op == TokenType::STAR_EQ ? "__times__" : a->op == TokenType::DIV_EQ ? "__divide__" : a->op == TokenType::FLOOR_DIV_EQ ? "__int_divide__" : a->op == TokenType::MOD_EQ ? "__modulo__" : a->op == TokenType::POW_EQ ? "__power__" : a->op == TokenType::BITWISE_AND_EQ ? "__bit_and__" : a->op == TokenType::BITWISE_OR_EQ ? "__bit_or__" : a->op == TokenType::BITWISE_XOR_EQ ? "__bit_xor__" : a->op == TokenType::BITWISE_SHL_EQ ? "__bit_shl__" : "__bit_shr__";
 				FnInfo *bf = dunderOn(tg->sty, bn);
 				VarInfo *bv = tg->type == ExprType::VAR ? find(static_cast<VarExpr *>(tg)->name) : nullptr;
-				if (!bf || !bv || bv->boxed || bv->isAlias || bv->eref || bv->viaRef || bv->constRef || constNames.count(static_cast<VarExpr *>(tg)->name) || tg->sty->k != TK::Class || bf->ret != K::O || !bf->retTy || bf->retTy->k != TK::Class || bf->retTy->name != tg->sty->name || bf->wide)
+				if (!bf || !bv || bv->boxed || bv->isAlias || bv->eref || bv->viaRef || bv->constRef || isConstName(static_cast<VarExpr *>(tg)->name) || tg->sty->k != TK::Class || bf->ret != K::O || !bf->retTy || bf->retTy->k != TK::Class || bf->retTy->name != tg->sty->name || bf->wide)
 					unsup("compound assignment on an object whose class has no " + std::string(nm), a->line, a->col);
 				Em call = bindCall(*bf, {a->value}, a->line, a->col, bv->cpp, bf->cpp, bf->ret);
 				out += I + bv->cpp + " = " + call.c + ";\n";
@@ -901,7 +901,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
 				auto lit = [](Expr *x) { return x && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->isFloat && static_cast<NumberExpr *>(x)->val >= 0 && static_cast<NumberExpr *>(x)->val < 1e12; };
 				Em rhs = ex(a->value);
-				if (!r->step && r->startInclusive && lit(r->start) && lit(r->end) && rhs.k == base.k && lv && !lv->global && lv->gcnt.empty() && !lv->isAlias && !lv->eref && !lv->refElem && !lv->viaRef && !lv->constRef && !constNames.count(static_cast<VarExpr *>(ix->base)->name)) {
+				if (!r->step && r->startInclusive && lit(r->start) && lit(r->end) && rhs.k == base.k && lv && !lv->global && lv->gcnt.empty() && !lv->isAlias && !lv->eref && !lv->refElem && !lv->viaRef && !lv->constRef && !isConstName(static_cast<VarExpr *>(ix->base)->name)) {
 					long long S = (long long)static_cast<NumberExpr *>(r->start)->val, E = (long long)static_cast<NumberExpr *>(r->end)->val + (r->endInclusive ? 1 : 0);
 					out += I + "ys::splice(" + base.c + ", " + std::to_string(S) + ", " + std::to_string(E) + ", " + rhs.c + ");\n";
 					return;
@@ -911,7 +911,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				// N6: `xs[a:b] = ys` on a local list of scalars (the VM: bounds clamped, a negative one counts from the back, the span is replaced by the list or tuple; a step raises ValueError)
 				auto *sl = static_cast<SliceExpr *>(ix->index);
 				VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
-				bool ok = !sl->step && lv && !lv->global && lv->gcnt.empty() && !lv->isAlias && !lv->eref && !lv->refElem && !lv->viaRef && !lv->constRef && !constNames.count(static_cast<VarExpr *>(ix->base)->name) && !effectful(a->value) && !(sl->start && effectful(sl->start)) && !(sl->end && effectful(sl->end));
+				bool ok = !sl->step && lv && !lv->global && lv->gcnt.empty() && !lv->isAlias && !lv->eref && !lv->refElem && !lv->viaRef && !lv->constRef && !isConstName(static_cast<VarExpr *>(ix->base)->name) && !effectful(a->value) && !(sl->start && effectful(sl->start)) && !(sl->end && effectful(sl->end));
 				Em rhs = ok ? ex(a->value) : Em{};
 				if (ok && (rhs.k == base.k || (rhs.k == K::T && rhs.ty && !rhs.ty->args.empty() && !rhs.ty->flex))) {
 					bool tup = rhs.k == K::T;
@@ -934,9 +934,9 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				return;
 			}
 			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
-				if (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && kindOf(ix->base->sty) == K::D && static_cast<GetExpr *>(ix->base)->object->type == ExprType::VAR)) { // (a dict field of a variable or `self`: a C++ lvalue)
+				if (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && kindOf(ix->base->sty) == K::D && getChainOfVar(ix->base))) { // (a dict field of a variable or `self`: a C++ lvalue)
 					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr; // LT-B5: `d[a][b] = v` of a dict of dicts: the inner dict is the cell `(*ys::dat(d, a))`
-					if (!(ib && (ib->base->type == ExprType::VAR || (ib->base->type == ExprType::GET && static_cast<GetExpr *>(ib->base)->object->type == ExprType::VAR)) && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
+					if (!(ib && (ib->base->type == ExprType::VAR || (ib->base->type == ExprType::GET && getChainOfVar(ib->base))) && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
 				}
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
 				K kk = kindOf(kt), vk = kindOf(vt);
@@ -1010,7 +1010,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				return;
 			}
 			// S25: `s[i] = "c"` of a string variable (the VM replaces one byte, after the index and the value; the value must be one byte long)
-			if (base.k == K::S && a->op == TokenType::ASSIGN && ix->base->type == ExprType::VAR && !constNames.count(static_cast<VarExpr *>(ix->base)->name)) {
+			if (base.k == K::S && a->op == TokenType::ASSIGN && ix->base->type == ExprType::VAR && !isConstName(static_cast<VarExpr *>(ix->base)->name)) {
 				Em idx = ex(ix->index);
 				if (idx.k != K::I || (idx.big && !safeInt(ix->index))) unsup("index of this type", a->line, a->col);
 				Sink sk{"ys::S_INDEX", "", a->line, a->col};
@@ -1399,7 +1399,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == static_cast<VarExpr *>(rc)->name) mentioned = true; });
 			if (mentioned) {
 				if (!scalarsOk || cv->isAlias || cv->boxed || cv->eref || cv->dyn) unsup("reference loop over a list that the body mentions", f->line, f->col);
-				if (cv->gcnt.empty() && !constNames.count(static_cast<VarExpr *>(rc)->name) && cur && cur->f && rebindOnlyBody(f->body, static_cast<VarExpr *>(rc)->name, rebindStmts) && !reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name, &rebindStmts)) rebindLoop = true;
+				if (cv->gcnt.empty() && !isConstName(static_cast<VarExpr *>(rc)->name) && cur && cur->f && rebindOnlyBody(f->body, static_cast<VarExpr *>(rc)->name, rebindStmts) && !reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name, &rebindStmts)) rebindLoop = true;
 				else if (cur && cur->f && growSafeBody(f->body, static_cast<VarExpr *>(rc)->name, f->loopVars[0], cur->f->body)) growLoop = true;
 				else if (!cv->gcnt.empty() && erefLoopOk(f)) ergLoop = true;
 				else unsup("reference loop over a list that the body changes in a way the generation counter cannot follow", f->line, f->col);
@@ -1548,7 +1548,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		bool tupRef = f->isRef.size() && f->isRef[0];
 		if (tupRef) {
 			K ek = f->varStys.empty() ? K::X : kindOf(f->varStys[0]);
-			if (!(ek == K::I || ek == K::F || ek == K::B) || bigT(f->varStys[0]) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || constNames.count(f->loopVars[0]) || !constRefUsesOk(f->loopVars[0], ek)) unsup("for with a reference variable", f->line, f->col);
+			if (!(ek == K::I || ek == K::F || ek == K::B) || bigT(f->varStys[0]) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || isConstName(f->loopVars[0]) || !constRefUsesOk(f->loopVars[0], ek)) unsup("for with a reference variable", f->line, f->col);
 		}
 		Em c = ex(f->collections[0]);
 		if (c.ty && c.ty->args.empty()) unsup("loop over an empty tuple", f->line, f->col); // LT2

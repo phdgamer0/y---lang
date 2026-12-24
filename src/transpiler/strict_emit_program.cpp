@@ -169,6 +169,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		progPtr = &program;
 		computeRisky(program);
 		computeConsts(program);
+		computeStrFrozen(program);
 		checkConstAlias(program);
 		computeBinds(program);
 		std::vector<FuncStmt *> funcs;
@@ -352,6 +353,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					FnInfo &fi = fns[f];
 					if (!twinable(f, fi) || (f->genericOrigin.empty() && !mods.empty())) continue;
 					bool sh = false;
+					BoxScope boxScope(*this, f); // D221
 					visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN && twinShared(static_cast<ReturnStmt *>(st)->value)) sh = true; }, [](Expr *) {});
 					if (sh) { fi.cellTwin = true; more = true; }
 				}
@@ -361,6 +363,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 						FnInfo &fi = fns[f];
 						if (!twinable(f, fi)) continue;
 						bool sh = false;
+						BoxScope boxScope(*this, f); // D221
 						visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN && twinShared(static_cast<ReturnStmt *>(st)->value)) sh = true; }, [](Expr *) {});
 						if (sh) { fi.cellTwin = true; more = true; }
 					}

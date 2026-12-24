@@ -1,0 +1,8 @@
+["a", "b"] [1, 2]
+[3, 4]
+["c1", "d"]
+["x"] ["y"] x
+q!
+[1, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

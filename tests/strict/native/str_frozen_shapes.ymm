@@ -1,0 +1,57 @@
+#mode=strict
+~ D221: a program that changes no string in place: a list of strings from a conditional, a string variable or field put in a list, a list-of-strings field from a parameter or a call
+
+define class Src: {
+   #public:
+      define function __construct__() -> object: { let self.obs : dict[str, list[str]] = {"a": ["x", "y"]} }
+      define function get(k: str) -> list[str]: {
+         if k is in self.obs: { return self.obs[k] }
+         return []
+      }
+   #protected:
+   #private:
+}
+
+define function mask(const tc: list[str]) -> list[str]: {
+   let out : list[str] = []
+   for const c in tc do: { out.append(c) }
+   out[0] = " "
+   return out
+}
+
+define class H: {
+   #public:
+      define function __construct__(const text: str, a: list[str]) -> object: {
+         let self.tc : list[str] = text.chars()
+         let self.mc : list[str] = mask(self.tc)
+         let self.a : list[str] = a
+         let self.name : str = text
+      }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let s : Src = Src()
+   let flag : bool = length(s.obs) > 0
+   let const o : list[str] = s.get("a") if flag else s.get("b")
+   s.obs["a"].append("later")
+   println(o, s.obs)
+   let lines : list[str] = []
+   let n : int = 3
+   lines.append("~ enum" if n === 0 else f"~ enum {n}")
+   lines.append("a" if n === 3 else "b")
+   println(lines)
+   let w : list[str] = ["x", "y"]
+   let h : H = H("abc", w)
+   w[0] = "q"
+   w.append("z")
+   h.tc[1] = "Z"
+   println(h.tc, h.mc, h.a, w)
+   let const fromEnv : str = "cc"
+   let cands : list[str] = ["gcc", "clang"]
+   cands = [fromEnv] + cands
+   let named : list[str] = [h.name]
+   h.name = "changed"
+   println(cands, named, h.name)
+}

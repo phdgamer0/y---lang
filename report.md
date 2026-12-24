@@ -3587,3 +3587,27 @@ These are by-name analyses and conditional expressions that yield shared lists, 
 - The VM's collector never runs in a strict native program, so a string that the native runtime makes leaves the collector's list at once (`unlist` in `src/strict_rt.cpp`) and is copied and freed without the bridge lock. `Hash.crc32` in 8 mapped tasks: 0.59 s before, 0.33 s on one worker, 0.115 s on four.
 - A comprehension in `let self.x = [...]`, or in a class-level field, read the wrong stack slot in the VM: `[q for q in ["a", "b"]]` gave `[1, 2]`. The object (or the class) on the stack was not counted while the value was compiled. `tests/comprehension_positions` puts a comprehension in every expression position.
 - ThreadSanitizer with an instrumented core: 0 reports for `task_map_named`, `pure_modules_many_tasks`, `json_many_tasks`, `json_deep_tasks`, `task_map_parallel` on 4 and 12 workers, and for the Http server (175,000 requests on 6 workers).
+
+## y-ffi-gen native, analyses per function (D221)
+
+`tools/y-ffi-gen/y-ffi-gen.ymm` now builds with the strict native backend (`strict-native: yes`). `tools/strictify/strictify.ymm` still does not; the next blocker needs a decision (below).
+
+What changed in the emitter:
+
+- **Const names per function.** `constNames` was one set of every name declared `let const` anywhere in the file, so `body.append(x)` was refused in one function because another function had a `let const body`. `isConstName` now asks the set of the function being emitted (its own `let const` names, closures included) plus the top-level names. Analysis steps that run before emission keep the whole-file set.
+- **Boxed names per function.** `computeBoxed` records the names each function marks (a variable that the VM shares with a list element). While a function is analysed or emitted (`BoxScope`) `boxedNames` is narrowed to that function's marks, the top-level marks, and the marked names that are global variables. The twin test for a callee's return values (`twinShared`) uses the callee's own marks. The emitted C++ of 11 of the 1147 programs in `tests/strict/native` changed: variables that were boxed only because another function boxed a variable of the same name are now plain (`std::string x_` instead of `ys::Cp<std::string> x_ = ys::mkc<...>`). All 1147 still print what the VM prints.
+- **Programs that change no string in place (`strFrozen`).** The VM shares one cell between two lists that hold the same string, and between a list element and a string variable. This is visible only when some code changes a string in place: `s[i] = c`, `xs[i] += ...`, a reference `@` to a string, or an in-place string method (`append`, `insert`, ...). `computeStrFrozen` checks the whole program, closures and methods included. When there is no such code, the native backend does not have to reproduce the sharing, and these shapes become native: a list-of-strings field filled from a parameter or a user function (`let self.mc : list[str] = maskText(self.tc)`), a conditional that yields a list of strings, a conditional string, a string field or a string variable put in a list. When any such code exists, the old refusals stay.
+- A store through a chain of fields (`self.env.enumConsts[name] = next`) is accepted when the chain starts at a variable (`getChainOfVar`), as before for one field.
+
+Probed against the VM (`scripts/name_scope_pairs.py`): 75 programs (4 types, const / boxed name in another function, const global, store, return, parameter, plus the conditional and field-init shapes). 72 native and equal to the VM, 3 refused (the three that change a string in place), 0 different.
+
+Checks: `tests/strict/run.sh` 408 passed, 0 failed; `tests/strictify/run.sh` 18 of 18; `tests/ffi_gen/run.sh` 13 passed. The native tool and the VM print the same bytes for the 6 header cases and for `<math.h>`; the native tool takes 0.06 s and the VM 0.53 s for `<math.h>`. New tests: `native/name_scope_analyses`, `native/str_frozen_shapes`, `refused/d221_cond_elem_inplace`.
+
+Still refused in strictify (line 1421): `self.last = e2` where `e2` is a `let const` list of objects. The VM keeps the list const inside the field (`self.last.append(...)` raises ConstError, probed); native has no const bit on a field list. Making it native needs a rule for the const bit of a list stored in a field.
+
+### Decided, owner to review
+
+- `strFrozen` is a whole-program switch: one in-place string change anywhere turns every D221 shape back into a refusal. A finer rule (per cell, per variable) was not tried.
+- A conditional of two lists of strings returns a copy of the list of the branch taken, not the branch itself. This is equal to the VM only because no string is changed in place, which `strFrozen` guarantees; the object elements of a list of objects are not covered and stay refused.
+- `+=` on a string field (`self.s += x`) does not count as an in-place change: probed, the VM copies the field's string into a list that took it and `+=` does not reach back.
+- The per-function boxed set keeps the marks of global variables for every function. This is conservative: it can leave a variable boxed that a finer analysis would unbox, never the reverse.

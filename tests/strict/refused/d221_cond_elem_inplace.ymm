@@ -1,0 +1,10 @@
+#mode=strict
+~ D221: a string is changed in place somewhere (here `+=` on an element), so a conditional string put in a list stays refused: the VM shares the cell
+define function main() -> None: {
+   let lines : list[str] = []
+   let n : int = 3
+   lines.append("~ enum" if n === 0 else f"~ enum {n}")
+   lines[0] += "!"
+   lines[0] += "!"
+   println(lines)
+}
