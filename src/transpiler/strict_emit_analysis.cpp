@@ -507,9 +507,9 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 	auto src = [&](Expr *x) { return x && gConstSrc.count(x) > 0 && !(x->sty && x->sty->k == TK::Str); }; // a string that is returned or passed is a copy: nothing to mark
 	auto srcS = [&](Expr *x) { return x && gConstSrc.count(x) > 0; }; // a string element stored in a list / dict shares its cell
 	{ // D217: does any function change a string in place through an index?
-		auto scanM = [&](const std::vector<Stmt *> &body) {
-			visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::FUNC) idxStrMut = true; }, [&](Expr *x) {
-				if (x->type == ExprType::LAMBDA) idxStrMut = true; // the walker does not enter lambda bodies or nested functions: assume the worst
+		std::function<void(const std::vector<Stmt *> &)> scanM = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::FUNC) scanM(static_cast<FuncStmt *>(st)->body); }, [&](Expr *x) { // the walker does not enter lambda bodies and nested functions by itself
+				if (x->type == ExprType::LAMBDA) scanM(static_cast<LambdaExpr *>(x)->body);
 				if (x->type != ExprType::METHOD_CALL) return;
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->object->type == ExprType::INDEX && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value)) {
@@ -525,7 +525,12 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 		}
 	}
 	// a string element of a flat const container stored where the VM shares the string (and the program changes strings in place through an index): no cell to mark
-	auto flatStr = [&](Expr *x) { if (srcS(x) && x->type == ExprType::INDEX && x->sty && x->sty->k == TK::Str && (idxStrMut || !idxStrMutTypes.empty())) { Expr *b = static_cast<IndexExpr *>(x)->base; if (b->sty && !taggedCont(b->sty)) unsup("a string element of a const list / dict of flat strings stored in a collection (the VM keeps it const)", x->line, x->col); } };
+	auto flatStr = [&](Expr *x) {
+		if (!idxStrMut && idxStrMutTypes.empty()) return;
+		if (gConstStrVar.count(x)) unsup("a const string stored in a collection of a program that changes strings through an index (the VM keeps the element const)", x->line, x->col);
+		if (!srcS(x) || !x->sty || x->sty->k != TK::Str) return;
+		if (x->type == ExprType::INDEX) { Expr *b = static_cast<IndexExpr *>(x)->base; if (b->sty && !taggedCont(b->sty)) unsup("a string element of a const list / dict of flat strings stored in a collection (the VM keeps it const)", x->line, x->col); }
+	};
 	auto scanE = [&](Expr *e) {
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) flatStr(el);
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) flatStr(kv.second);

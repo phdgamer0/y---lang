@@ -46,6 +46,7 @@ inline std::set<const Expr *> gConstShared;
 // D190: values that are const sources (a const name or one that may hold a const value, an element / field of one, a call returning a const parameter): where one is stored in a collection or returned, the native
 // reference gets the const bit (a later write through the collection raises the VM's ConstError); calls of methods that provably write to `self` (the receiver is checked for the bit)
 inline std::set<const Expr *> gConstSrc;
+inline std::set<const Expr *> gConstStrVar; // a const string variable or field that is read (stored in a collection, the element stays const on the VM)
 struct MutInfo { std::string msg; int line = 0, col = 0; }; // the ConstError the VM raises where the method first writes to self
 inline std::map<const Expr *, MutInfo> gMutCalls;
 inline std::set<const Expr *> gConstOverrides; // calls on a const receiver whose method does not write to self, but the override of a subclass does: ConstError on the VM when the object is of that subclass

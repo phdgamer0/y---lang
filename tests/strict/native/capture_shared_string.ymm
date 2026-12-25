@@ -1,0 +1,25 @@
+#mode=strict
+~ a closure that captures a string by value gets the text: the list element that shares the variable's cell stays apart
+define class Names: {
+   #public:
+      define function __construct__() -> object: { let self.xs: list[str] = ["a", "b"] }
+      define function add(const name: str) -> int: { self.xs.append(name) return self.xs.find_index(define lambda function<<name>>(c: str) -> bool: { return c === name }) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := "abc"
+   let l: list[str] = [s]
+   let f := define lambda function<<s>>() -> str: { s.upper() return s }
+   println(f(), s, l)
+   s.upper()
+   println(f(), s, l)
+   s = "new"
+   println(f(), s, l)
+   let g := define lambda function<<$s>>() -> str: { s += "!" return s }
+   println(g(), g(), s, l)
+   l[0].capitalize()
+   println(s, l, f(), g())
+   let names := Names()
+   println(names.add("q"), names.add("a"))
+}

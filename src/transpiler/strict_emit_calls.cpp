@@ -916,7 +916,9 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			}
 			if (k == K::X || k == K::N || k == K::NL || (!(taskBody && xfCap) && ((k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC))) // N10: a task body copies a VM value with ys::xfer_v
 				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
-			if (vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
+			// a string that shares its cell with a list element: the closure gets the text, in a cell of its own (`<<s>>` copies a string on the VM)
+			const bool cellStr = vi->boxed && k == K::S && w.second != CopyMode::REF && !taskBody && !vi->isAlias && !vi->viaRef;
+			if ((vi->boxed && !cellStr) || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
 				unsup("capture of '" + w.first + "' (a reference, a cell shared with a list, a big int or a list with element references is not captured natively)", l->line, l->col);
 			Cap c;
 			c.name = w.first;
@@ -1070,7 +1072,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			prologue += "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n";
 		} else {
 			v.cpp = VN(c.name);
-			prologue += c.persist ? "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
+			if (v.boxed) prologue += "        auto " + v.cpp + " = ys::mkc<" + c.ctype + ">(" + c.cname + ");\n";
+			else prologue += c.persist ? "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
 		}
 		scopes.back()[c.name] = v;
 	}

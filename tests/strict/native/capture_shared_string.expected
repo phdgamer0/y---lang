@@ -1,0 +1,7 @@
+ABC abc ["abc"]
+ABC ABC ["ABC"]
+ABC new ["ABC"]
+new! new! new ["ABC"]
+new ["ABC"] ABC new!
+2 0
+rc=0
