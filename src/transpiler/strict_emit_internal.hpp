@@ -347,6 +347,8 @@ public:
 	double mag(Expr *e);
 	bool safeInt(Expr *e) { return mag(e) <= 4.0e18; }
 	bool readsOnly(FuncStmt *f, int depth = 0);
+	bool selfFreeFn(const FuncStmt *f, std::set<const FuncStmt *> &seen); // D229: the body (and what it reaches through obj.m() / super().m()) never names `self`: it can run with no instance
+	bool selfFreeName(const std::string &method);
 	bool effectful(Expr *e);
 
 	// 8J: an element of a tuple of objects is const for the VM (a write through it raises ConstError) unless the tuple came from `$`; the native tuple has no such flag, so an object element

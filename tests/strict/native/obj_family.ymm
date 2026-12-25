@@ -1,0 +1,32 @@
+#mode=strict
+define class A: {
+   #public:
+      define function tag() -> str: { return "A" }
+      define function run() -> str: {
+         return obj.tag() + obj.tag()
+      }
+      define function fresh() -> A: { return obj() }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function tag() -> str: { return "B" }
+   #protected:
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      define function tag() -> str: { return "C" }
+   #protected:
+   #private:
+}
+define class D: inherits B, C: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(A().run(), B().run(), C().run(), D().run(), D.run())
+   println(D().fresh().__class_name__, B.fresh().__class_name__)
+}

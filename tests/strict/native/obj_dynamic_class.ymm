@@ -1,0 +1,33 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function name() -> str: { return "shape" }
+      define function describe() -> str: { return "I am a " + obj.name() }
+      define function create() -> Shape: { return obj() }
+      define function twice() -> str: { return obj.name() + "/" + obj.name() + "/" + obj.__class_name__ }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function name() -> str: { return "circle" }
+      define function describe() -> str: { return super().describe() + "!" }
+   #protected:
+   #private:
+}
+define class Ring: inherits Circle: {
+   #public:
+      define function name() -> str: { return "ring" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Shape().describe())
+   println(Circle().describe())
+   println(Circle.describe())
+   println(Ring().describe(), Ring.describe(), Ring.twice(), Shape.twice())
+   let const c: Shape = Circle().create()
+   println(c.__class_name__, Circle.create().__class_name__, Ring().create().__class_name__)
+   let shapes: list[Shape] = [Shape(), Circle(), Ring()]
+   for const s in shapes do: { println(s.describe(), s.create().__class_name__, s.create() is Ring) }
+}

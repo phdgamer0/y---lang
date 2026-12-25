@@ -2622,7 +2622,7 @@ book/ch09/ex89.ymm	dynamic-by-purpose	no	deliberate error test: the original fai
 book/ch09/ex90.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Version': '__construct__' is missing the argument 'major' (the original catches an error and prints it)
 book/ch09/ex91.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Needs': '__construct__' is missing the argument 'v' (the original catches an error and prints it)
 book/ch09/ex92.ymm	strict	yes	
-book/ch09/ex94.ymm	strict	no	method call kind at 4:66
+book/ch09/ex94.ymm	strict	yes	
 book/ch09/ex95.ymm	dynamic-by-purpose	no	`A.__super__` on a class without parent: deliberate AttributeError
 book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'ident' is declared `-> None` but returns a T (the original catches an error and prints it)
 book/ch09/ex97.ymm	dynamic-by-purpose	no	deliberate MissingArgument error: `h = T.get; h()` calls an unbound method without its instance (the checker refuses the call)

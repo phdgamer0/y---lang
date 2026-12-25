@@ -687,8 +687,11 @@ Em Emitter::callValue(CallExpr *c) {
 	if (c->callee) fv = ex(c->callee);
 	else {
 		VarInfo *vi = find(c->name);
-		if (!vi || (vi->k != K::FN && vi->k != K::CL)) unsup("call of this name", c->line, c->col);
-		fv = Em{vi->cpp, vi->k, false, vi->ty};
+		if (!vi && c->name == "obj" && cur && cur->cls && !cur->isCtor) fv = Em{"this->ys_clsid()", K::CL, false, nullptr}; // D229: `obj(...)` in a method: a new object of the run-time class of the receiver
+		else {
+			if (!vi || (vi->k != K::FN && vi->k != K::CL)) unsup("call of this name", c->line, c->col);
+			fv = Em{vi->cpp, vi->k, false, vi->ty};
+		}
 	}
 	if (fv.k == K::CL) return classCall(c, fv);
 	if (fv.k != K::FN || !fv.ty || fv.ty->args.size() != c->args.size()) unsup("call of this value", c->line, c->col);
@@ -1954,6 +1957,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	std::string staticCls; // the class a class-called method belongs to: `A.f()`, or `self.__super__.f()` (the VM's `__super__` is lexical: the parent of the class that wrote the method, so the checker's static type is the target)
 	if (m->object->type == ExprType::VAR && classes.count(static_cast<VarExpr *>(m->object)->name)) staticCls = static_cast<VarExpr *>(m->object)->name;
 	else if (m->object->type == ExprType::GET && static_cast<GetExpr *>(m->object)->name == "__super__" && m->object->sty && m->object->sty->k == TK::ClassObj && classes.count(m->object->sty->name) && cur && cur->cls) staticCls = m->object->sty->name;
+	if (m->res->kind == Resolved::StaticMethod && m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == "obj" && cur && cur->cls && !cur->isCtor && fns.count(m->res->decl)) {
+		// D229: `obj.m(...)` in a method: the VM calls m on the class of the receiver with no instance (S0039 refuses a body that names `self`, but only for the static class);
+		// native: the virtual call on `this`, when every method of that name in the program is free of `self`
+		FnInfo &fi = fns[m->res->decl];
+		if (!fi.cls || fi.isCtor || m->method == "__destruct__" || m->method == "__construct__" || !selfFreeName(m->method)) unsup("obj.method() reaching a method that uses self", m->line, m->col);
+		for (auto *a : m->args)
+			if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to obj.method()", m->line, m->col);
+		return bindCall(fi, m->args, m->line, m->col, "this", fi.cpp, fi.ret);
+	}
 	if (m->res->kind == Resolved::StaticMethod && !staticCls.empty() && fns.count(m->res->decl)) {
 		// LT2: `Util.area(2)`: the method runs with `obj` = the named class and no instance; native: on a throw-away object of that class when the body touches neither `self` nor a method of `obj`
 		FnInfo &fi = fns[m->res->decl];
@@ -1966,12 +1978,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		for (CInfo *x : ci.mro) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
 		if (!bad) {
-			bool usesSelf = false;
-			visitStmts(fi.f->body, [](Stmt *) {}, [&](Expr *x) {
-				if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self") usesSelf = true;
-				if (x->type == ExprType::METHOD_CALL) { Expr *o = static_cast<MethodCallExpr *>(x)->object; if (o->type == ExprType::VAR && static_cast<VarExpr *>(o)->name == "obj") usesSelf = true; if (x->res && x->res->kind == Resolved::SuperCall) usesSelf = true; }
-			});
-			bad = usesSelf;
+			std::set<const FuncStmt *> seen;
+			bad = !selfFreeFn(fi.f, seen); // D229: `obj.m()` and `super().m()` in the body are fine when every method they can reach is free of `self` too
 		}
 		if (bad) unsup("class-called method that uses self or obj methods", m->line, m->col);
 		return bindCall(fi, m->args, m->line, m->col, "ys::omk<" + CN(ci.name) + ">()", fi.cpp, fi.ret);
@@ -2442,4 +2450,35 @@ bool Emitter::builtinListFn(CallExpr *c, Em &out) {
 	}
 	return false;
 }
+
+bool Emitter::selfFreeFn(const FuncStmt *f, std::set<const FuncStmt *> &seen) {
+	if (!f) return false;
+	if (!seen.insert(f).second) return true;
+	bool ok = true;
+	std::function<void(Expr *)> ef;
+	ef = [&](Expr *x) {
+		if (!ok) return;
+		if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self") ok = false;
+		else if (x->type == ExprType::LAMBDA) visitStmts(static_cast<LambdaExpr *>(x)->body, [](Stmt *) {}, ef);
+		else if (x->type == ExprType::METHOD_CALL && x->res) {
+			auto *mc = static_cast<MethodCallExpr *>(x);
+			bool viaObj = mc->object->type == ExprType::VAR && static_cast<VarExpr *>(mc->object)->name == "obj";
+			if (x->res->kind == Resolved::SuperCall || (viaObj && x->res->kind == Resolved::StaticMethod)) {
+				for (auto &c : classOrder)
+					for (FuncStmt *g : c->methods)
+						if (g->name == mc->method && !selfFreeFn(g, seen)) ok = false; // every method of that name: the run-time class decides
+			}
+		}
+	};
+	visitStmts(const_cast<FuncStmt *>(f)->body, [](Stmt *) {}, ef);
+	return ok;
+}
+
+bool Emitter::selfFreeName(const std::string &method) {
+	for (auto &c : classOrder)
+		for (FuncStmt *g : c->methods)
+			if (g->name == method) { std::set<const FuncStmt *> seen; if (!selfFreeFn(g, seen)) return false; }
+	return true;
+}
+
 } // namespace ysemit
