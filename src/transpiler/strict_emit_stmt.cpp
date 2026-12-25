@@ -1278,6 +1278,7 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 			if ((!calls || (verCalc.count(a) && !otherCalls(a->value, true))) && ((arith && factSafe(a)) || (divs && factNonneg(a))))
 				return Em{"(" + cur2.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + rhs.c + ")", K::I};
 		}
+		if (verCalc.count(a) && cur2.k == K::FX && rhs.k == K::FX && op != TokenType::FLOOR_DIV && !otherCalls(a->value, true)) return fxExact(op, cur2, rhs);
 		std::string snapT; // `target op= call()`: the VM read the target before the call stored a new value into it
 		Em left = cur2;
 		const bool snap = laterWrites(a->target, a->value) == 1 && snapKind(cur2, a->target->sty, snapT);

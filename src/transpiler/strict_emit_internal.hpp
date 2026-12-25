@@ -892,6 +892,7 @@ public:
 	bool exactMode = false; // emitting the `__x` copy of a helper
 	std::vector<FuncStmt *> pendingExact; // the helpers that need one
 	void emitExact(FuncStmt *f);
+	Em fxExact(TokenType op, const Em &L, const Em &R);
 	bool otherCalls(Expr *e, bool pure); // does e call anything but the exact copy of a helper (pure: and but the built-ins of an int expression)?
 	// ---- LT3 vectors
 	std::set<Expr *> mixedVec;

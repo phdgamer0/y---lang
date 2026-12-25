@@ -350,6 +350,7 @@ bool Emitter::effectful(Expr *e) {
 			case ExprType::METHOD_CALL: case ExprType::INC_DEC: case ExprType::FSTRING: r = true; break;
 			case ExprType::BINARY: {
 				auto op = static_cast<BinExpr *>(x)->op;
+				if (verCalc.count(x)) break; // D236: an int operation proven to stay inside its type
 				if (op == TokenType::SLASH || op == TokenType::FLOOR_DIV || op == TokenType::MOD || op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR || op == TokenType::POW) r = true;
 				if ((op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR) && x->sty && x->sty->k == TK::Fixed) r = true; // a fixed-width result that does not fit raises
 				break;

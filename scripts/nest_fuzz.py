@@ -498,17 +498,74 @@ def program3(seed):
     return "\n".join(out) + "\n"
 
 
+def program4(seed):
+    """Fixed-width lists and accumulators whose sums end close to the limits of their type."""
+    r = random.Random(seed)
+    top = {"int8": 127, "uint8": 255, "int16": 32767, "int32": 2147483647, "uint32": 4294967295, "int64": 9223372036854775807}
+    pick = r.choice
+    out, calls = ["#mode=strict", f"~ nest_fuzz seed {seed} (fixed-width values)"], []
+    for k in range(r.randint(2, 3)):
+        T = pick(list(top))
+        n = r.randint(2, 6)
+        el = lambda vs: pick([f"a[{pick(vs)}]", f"b[{pick(vs)}]", f"a[{pick(vs)} * n + {pick(vs)}]", f"b[{pick(vs)} * n + {pick(vs)}]", "x"])
+        def val(vs):
+            c = r.random()
+            if c < 0.5:
+                return el(vs)
+            return f"{el(vs)} {pick(['*', '*', '+', '-', '%', '//'] if T == 'int64' else ['*', '*', '+', '-', '%'])} {el(vs)}"
+        def st(vs, pad):
+            c, i, j = r.random(), pick(vs), vs[-1]
+            if c < 0.25:
+                return f"{pad}c[{pick([f'{i} * n + {j}', f'{j} * n + {i}', j, f'{j} + 1', f'{i} + {j}', f'n * {i} + {j}'])}] {pick(['+=', '+=', '-='])} {val(vs)}"
+            if c < 0.45:
+                return f"{pad}d[{pick([i, j, f'{j} + 1', f'{i} * n + {j}'])}] {pick(['+=', '+=', '=', '-='])} {val(vs)}"
+            if c < 0.65:
+                return f"{pad}s {pick(['+=', '+=', '-='])} {val(vs)}"
+            if c < 0.75:
+                return f"{pad}s = {pick(['min', 'max'])}(s, {el(vs)})"
+            if c < 0.85:
+                return f"{pad}c[{j} + 1] = c[{j}] + {el(vs)}"
+            return f"{pad}if {el(vs)} {pick(['<', '>', '===', '>='])} {el(vs)}: {{ {st(vs, '')} }}"
+        vs = ["i", "k", "j"][: r.randint(2, 3)]
+        out += [f"define function f{k}(a: list[{T}], b: list[{T}], @c: list[{T}], @d: list[{T}], n: int, x: {T}) -> None: {{", f"   let s: {T} = {pick(['0', '1', 'x'])}"]
+        pad = "   "
+        for d, v in enumerate(vs):
+            out.append(f"{pad}for {v} in {pick(['0', '0', '0', '1'])}..{pick(['n', 'n', 'n', 'n * n'] if v == 'j' and T != 'int8' else ['n'])} do: {{" if v != "j" or r.random() < 0.8 else f"{pad}for {v} in 0..n do: {{")
+            pad += "   "
+            if d + 1 < len(vs) and r.random() < 0.4:
+                out.append(st(vs[: d + 1], pad))
+        out += [st(vs, pad) for _ in range(r.randint(1, 2))]
+        for _ in vs:
+            pad = pad[:-3]
+            out.append(pad + "}")
+        out += ["   println(s)", "}"]
+        for case in range(3):
+            big = pick([3, 9, max(1, top[T] // (n * pick([1, 2, 3, 4, n]))), max(1, int((top[T] // n) ** 0.5)), top[T]])
+            lo = 0 if T[0] == "u" or r.random() < 0.6 else -big
+            row = lambda w: "[" + ", ".join(str(pick([r.randint(lo, big), big, 1, 0])) for _ in range(w)) + "]"
+            cn = f"case{case}_{k}"
+            calls.append(cn)
+            out += [f"define function {cn}() -> None: {{", f"   let a: list[{T}] = {row(n * n + 6)}", f"   let b: list[{T}] = {row(n * n + 6)}", f"   let c: list[{T}] = {'a' if r.random() < 0.2 else '[' + ', '.join(['0'] * (n * n + 6)) + ']'}",
+                    f"   let d: list[{T}] = {row(n * n + 6)}",
+                    f"   try: {{ f{k}(a, {'a' if r.random() < 0.2 else 'b'}, @c, {'@c' if r.random() < 0.1 else '@d'}, {n}, {r.randint(0, min(big, 9))}) }} catch Error as e do: {{ println(e, e.line, e.col) }}", "   println(a, b, c, d)", "}"]
+    out.append("define function main() -> None: {")
+    out += [f"   {c}()" for c in calls]
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--count", type=int, default=100)
     ap.add_argument("--out", required=True)
     ap.add_argument("--values", action="store_true", help="only programs of program3 (sums and chains close to the 64-bit limits)")
+    ap.add_argument("--fixed", action="store_true", help="only programs of program4 (fixed-width lists and sums)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     for i in range(a.count):
         s = a.seed * 100000 + i
-        open(os.path.join(a.out, f"nfz_{s}.ymm"), "w").write(program3(s) if a.values or i % 4 == 3 else program(s) if i % 4 == 0 else program2(s))
+        open(os.path.join(a.out, f"nfz_{s}.ymm"), "w").write(program4(s) if a.fixed or (not a.values and i % 8 == 7) else program3(s) if a.values or i % 4 == 3 else program(s) if i % 4 == 0 else program2(s))
 
 
 if __name__ == "__main__":

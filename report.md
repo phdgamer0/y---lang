@@ -4094,3 +4094,36 @@ Tests: `scripts/nest_fuzz.py` (two programs of three are of the new kind), `test
 ### Decided, owner to review
 - `[x] * n` makes lists of up to 50,000,000 elements in the VM and natively (the limit was 1,000,000). Text keeps its limit.
 - No new flag: `--int-overflow=wrap` already is the promise.
+
+## Overflow checks of loops: a bound worked out in front of the nest (D236)
+
+Owner request (2026-12-26): find a way to drop the overflow checks.
+
+**Idea.** An `int` operation needs no check when its result is known to fit. For a sum that is not known at compile time, but it is cheap to know at run time, once, in front of the loops. Everything the nest stores into starts at a known value and grows by a known step:
+
+    bound = start values + (turns of the loops) x (largest step)
+
+For `s += a[i][k] * b[k][j]` the largest step comes from the smallest and largest element of `a` and `b`. When the bound fits 64 bits, no operation of the innermost loop can overflow, and a copy of the loop without checks runs. When it does not fit, the loop runs as before, and the overflow is found at the same turn, with the same text and position. Nothing is promised by the user and nothing can wrap.
+
+**How** (`strict_emit_nest.cpp`, `struct Planner`). Each scalar the region assigns is a pool, all lists it stores into are one. Pools that feed each other form a class. A class is solved from its stores: `itself + step` counts as growth, everything else must be an interval (`x % m` always is one). Two values of one class added to each other (`fib`) have no bound by turns: those loops keep their checks. A variable declared inside a loop starts anew in each turn, so only the loops inside its block count. `c[i * n + j] += x` meets one element once per `k`, not once per turn, which matters for `int32`.
+
+**Helper functions.** A loop that calls a small function which only computes (`around(g, r, c, n)`, `at(m, r, c, w)`) used to lose every proof at the call. The body is now looked at with the intervals of the arguments, and the loop calls a copy of the function without checks (`around__x`) when all of it is proven.
+
+**Fixed-width numbers.** The same for `int8` .. `int64`, `uint8` .. `uint32`, with the limits of the type.
+
+| kernel | D235 | D236 |
+|---|---:|---:|
+| game of life with `%` wrap-around in a function | 5.29 | 1.33 |
+| matrix product, flat `list[int32]` | 3.55 | 1.25 |
+| knapsack | 1.67 | 1.34 |
+| matrix product, int | 1.14 | 0.96 |
+| matrix product, global lists | 1.14 | 0.96 |
+| matrix product, `while` loops | 1.26 | 1.14 |
+
+(instructions compared with `g++ -O3`)
+
+**Not covered.** A single loop over a list (`for i: s += a[i]`): looking for the largest element would take as long as the loop. Lists as deep as the nest that the nest stores into (longest common subsequence), for the same reason. Methods, and helpers that call other functions.
+
+**Bugs of D235, found by the bug hunt and fixed.** `if i < m * k` took the overflow check from `m * k` itself; the element-value copies of two loops did not ask each other's questions; a name hidden by an inner `let` was still tracked at a `break`.
+
+Tests: `scripts/nest_fuzz.py --values` and `--fixed`, `tests/strict/native/{nest_sum_limit,nest_helper,nest_fixed_limit,nest_other_side_overflow,range_shadow_break}`. The fuzzer was checked against a broken bound (turns left out): it finds it.

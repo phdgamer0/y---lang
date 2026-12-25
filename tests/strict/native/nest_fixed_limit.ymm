@@ -1,0 +1,23 @@
+#mode=strict
+~ D236: the sums of fixed-width elements, just inside and just past the limit of the type
+define function mul(const a: list[int32], const b: list[int32], @c: list[int32], const n: int) -> None: {
+   for const i in 0..n do: {
+      for const k in 0..n do: {
+         let const x: int32 = a[i * n + k]
+         for const j in 0..n do: { c[i * n + j] += x * b[k * n + j] }
+      }
+   }
+}
+define function run(const v: int32) -> None: {
+   let const n: int = 4
+   let const a: list[int32] = [v] * (n * n)
+   let c: list[int32] = [int32(0)] * (n * n)
+   try: { mul(a, a, @c, n) } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(c)
+}
+define function main() -> None: {
+   run(3)
+   run(23170)
+   run(23171)
+   run(-23171)
+}
