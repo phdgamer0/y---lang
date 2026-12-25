@@ -1295,6 +1295,7 @@ bool StrictTc::terminates(const std::vector<Stmt *> &body) {
 		case StmtType::THROW:
 		case StmtType::BREAK:
 		case StmtType::CONTINUE:
+		case StmtType::SKIP: // (it ends the round, like `continue`)
 			return true;
 		case StmtType::IF: {
 			auto *i = static_cast<IfStmt *>(s);

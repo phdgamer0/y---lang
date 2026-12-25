@@ -1,0 +1,13 @@
+#mode=strict
+~ `if x is None: { skip }` leaves the round like `continue`, so x is not None behind it
+define class C: { #public: define function __construct__(const n: int) -> object: { let self.v: int = n } #protected: #private: }
+define function main() -> None: {
+   let const d: dict[int, C] = {1: C(10), 3: C(30)}
+   let missing := 0
+   for const i in 0..4 do: {
+      let const c: C | None = d.get(i)
+      if c is None: { missing++ skip }
+      println(i, c.v)
+   }
+   println(missing)
+}
