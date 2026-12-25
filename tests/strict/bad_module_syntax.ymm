@@ -1,0 +1,5 @@
+#mode=strict
+~ an imported strict module with a syntax error: the error names the module and its line, not only what follows from it
+import Report from "mod_syntax_error.ymm"
+define function show(const r: Report) -> None: { println(r.size) }
+define function main() -> None: { show(Report()) }

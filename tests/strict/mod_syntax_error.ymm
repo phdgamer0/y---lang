@@ -1,0 +1,9 @@
+#mode=strict
+#module mod_syntax_error
+#public:
+define class Report: {
+   #public:
+      let size: int = = 1
+   #protected:
+   #private:
+}

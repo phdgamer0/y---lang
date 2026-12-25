@@ -812,6 +812,11 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		if (Stmt *st = parser.parseStmtRecovering())
 			mod->program.push_back(st);
 	bool bad = !lexErrors.empty() || !parser.errors.empty();
+	if (bad) { // said here: otherwise only what follows from it is shown ("unknown type 'Report'")
+		const LangError &first = !lexErrors.empty() ? lexErrors.front() : parser.errors.front();
+		err("interop-import", "the strict module \"" + path + "\" has a syntax error (line " + std::to_string(first.line) + ": " + first.message + ")", at->line, at->col, "", "module has errors")
+			.helps.push_back("run `ymm " + path + "` to see it");
+	}
 	mod->privateNames = parser.privateNames;
 	lexErrors = saveLex;
 	if (bad) {
