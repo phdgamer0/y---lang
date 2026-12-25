@@ -1477,6 +1477,23 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
 	std::string iv = idx.c;
+	if ((runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
+		if (base.k == K::S) {
+			std::string t = tmp(), i = tmp();
+			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at(" + t + ", " + i + ", " + where + "); })", K::S};
+		}
+		if (base.k == K::G || base.k == K::LO || base.k == K::LX || isList(base.k)) {
+			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the list", ix->line, ix->col);
+			std::string at = "ys::AtSeq{" + base.c + ", " + iv + "}.at(" + where + ")";
+			if (base.k == K::LO) return Em{at, K::O, false, base.ty->args[0]};
+			if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + at + "))", K::FX, false, base.ty->args[0]}; }
+			if (base.k != K::G) return Em{(base.k == K::LB ? "(bool)" : "") + at, elemOf(base.k)};
+			TypeP et = base.ty->args[0];
+			if (bigT(et)) return Em{"ys::num_I(ys::cp(" + at + "))", K::I, true, et};
+			if (kindOf(et) == K::T || kindOf(et) == K::NM || kindOf(et) == K::U) return Em{"ys::cp(" + at + ")", kindOf(et), false, et};
+			return Em{"ys::dr(" + wcell(at) + ")", kindOf(et), false, et};
+		}
+	}
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
@@ -2211,6 +2228,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return Em{call, op == TokenType::FLOOR_DIV ? K::I : K::F, op == TokenType::FLOOR_DIV};
 		}
 	}
+	auto fnSeq = [&](const std::string &fn, const std::string &r) { // fn(L, r), L first when both sides run code
+		if (!runsCode(lexpr) || !runsCode(rexpr)) return fn + "(" + L.c + ", " + r + ")";
+		std::string a = tmp();
+		return "\001 auto &&" + a + " = " + L.c + "; " + fn + "(std::forward<decltype(" + a + ")>(" + a + "), " + r + "); })";
+	};
 	switch (op) {
 	case TokenType::PLUS:
 		if (L.k == K::S || R.k == K::S) {
@@ -2225,15 +2247,15 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			std::string t1 = tmp(), t2 = tmp();
 			return Em{"\001 std::string " + t1 + " = " + a + "; std::string " + t2 + " = " + c + "; " + t1 + " + " + t2 + "; })", K::S};
 		}
-			if ((isList(L.k) || L.k == K::G || L.k == K::LO) && L.k == R.k) return Em{"ys::list_cat(" + L.c + ", " + R.c + ")", L.k, false, L.ty};
-			if (L.k == K::LX && R.k == K::LX && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return Em{"ys::list_cat(" + L.c + ", " + R.c + ")", K::LX, false, L.ty};
+			if ((isList(L.k) || L.k == K::G || L.k == K::LO) && L.k == R.k) return Em{fnSeq("ys::list_cat", R.c), L.k, false, L.ty};
+			if (L.k == K::LX && R.k == K::LX && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return Em{fnSeq("ys::list_cat", R.c), K::LX, false, L.ty};
 		[[fallthrough]];
 	case TokenType::MINUS:
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
-			if (L.k == K::S && rint) return Em{"ys::str_mul(" + L.c + ", " + asIntLike(R) + ")", K::S};
-				if ((isList(L.k) || L.k == K::LO) && rint) return Em{"ys::list_mul(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
-				if (L.k == K::G && rint) return Em{"ys::list_rep_c(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
+			if (L.k == K::S && rint) return Em{fnSeq("ys::str_mul", asIntLike(R)), K::S};
+				if ((isList(L.k) || L.k == K::LO) && rint) return Em{fnSeq("ys::list_mul", asIntLike(R)), L.k, false, L.ty};
+				if (L.k == K::G && rint) return Em{fnSeq("ys::list_rep_c", asIntLike(R)), L.k, false, L.ty};
 		}
 		if (!lnum || !rnum) unsup("operator on these types", line, col);
 		if (anyF) {

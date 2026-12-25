@@ -1,0 +1,14 @@
+2 1
+f 77
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 30
+2 77
+f 5
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 34
+2 5
+f 1
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 38
+2 77
+y1 x2
+[4, 2, 3, 3]
+Program finished successfully in X seconds with code 0
+rc=0

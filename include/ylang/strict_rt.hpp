@@ -764,6 +764,8 @@ template <class T> inline const T &at(const std::vector<T> &v, I i, int line, in
 // an element of a temporary list is read by value: a reference would dangle
 template <class T> inline T at(std::vector<T> &&v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class L, class N> struct AtSeq { L &&v; N i; decltype(auto) at(int line, int col) { return ys::at(std::forward<L>(v), i, line, col); } }; // `f()[g()]`: AtSeq{f(), g()} evaluates left to right
+template <class L, class N> AtSeq(L &&, N) -> AtSeq<L, N>;
 template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);

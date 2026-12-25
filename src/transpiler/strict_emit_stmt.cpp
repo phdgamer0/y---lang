@@ -919,6 +919,35 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		}
 		if (tg->type == ExprType::INDEX) {
 			auto *ix = static_cast<IndexExpr *>(tg);
+			if (replacesPlace(ix->base, a->value)) unsup("a store whose value puts another list in the place the store goes to", a->line, a->col); // the VM stores into the list it read first
+			std::vector<Expr **> once; // the parts of the target that run code, innermost first: each runs once, before the index and the value
+			Expr **root = &ix->base;
+			while ((*root)->type == ExprType::GET || (*root)->type == ExprType::INDEX) {
+				if ((*root)->type == ExprType::INDEX) {
+					Expr *&at = static_cast<IndexExpr *>(*root)->index;
+					if (runsCode(at) && at->sty && (kindOf(at->sty) == K::I || kindOf(at->sty) == K::S) && !bigT(at->sty)) once.insert(once.begin(), &at);
+				}
+				root = (*root)->type == ExprType::GET ? &static_cast<GetExpr *>(*root)->object : &static_cast<IndexExpr *>(*root)->base;
+			}
+			if (((*root)->type == ExprType::CALL || (*root)->type == ExprType::METHOD_CALL) && (*root)->sty && kindOf((*root)->sty) == K::O && !mayBeNull(*root)) once.insert(once.begin(), root);
+			if (!once.empty()) {
+				Expr **part = once[0], *call = *part;
+				const std::string o = tmp("part");
+				Em v0 = ex(call);
+				if (v0.big) unsup("a store through an index that can be a BigInt", a->line, a->col);
+				out += I + "{\n" + I + "    auto " + o + " = " + v0.c + ";\n";
+				push();
+				const std::string name = "ys_" + o;
+				declare(name, v0.k, false, a->line, a->col, call->sty).cpp = o;
+				VarExpr v(name);
+				v.sty = call->sty; v.line = call->line; v.col = call->col;
+				*part = &v;
+				try { assign(a, out, d + 1); } catch (...) { *part = call; throw; }
+				*part = call;
+				pop();
+				out += I + "}\n";
+				return;
+			}
 			Em base;
 			{ WCtx wsv = wctx; if (constTags) wctx = WCtx{true, "", a->line, a->col, true}; base = ex(ix->base); wctx = wsv; } // D190
 			if (ix->index->type == ExprType::RANGE && a->op == TokenType::ASSIGN && (base.k == K::LI || base.k == K::LF || base.k == K::LB) && ix->base->type == ExprType::VAR && loops.empty()) {
@@ -1259,8 +1288,18 @@ void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 		std::vector<std::string> ts;
 		std::vector<K> ks;
 		out += I + "{\n";
+		std::vector<Em> vals;
+		for (Expr *x : m->values) vals.push_back(ex(x));
+		// a value that may be a BigInt the target refuses: the check belongs to the store, after the other values and the later targets, unless nobody can tell
+		auto checkLater = [&](size_t i) {
+			for (size_t j = i + 1; j < vals.size(); j++) {
+				VarInfo *vi = m->targets[j]->type == ExprType::VAR ? find(static_cast<VarExpr *>(m->targets[j])->name) : nullptr;
+				if (vals[j].big || runsCode(m->values[j]) || !tryCatches.empty() || !vi || vi->global || vi->boxed || vi->capBoxed || vi->isAlias || vi->viaRef) return true;
+			}
+			return false;
+		};
 		for (size_t i = 0; i < m->values.size(); i++) {
-			Em v = ex(m->values[i]);
+			const Em &v = vals[i];
 			K k = kindOf(m->targets[i]->sty);
 			if (k == K::X || k == K::N) unsup("assignment type", m->line, m->col);
 			std::string t = tmp();
@@ -1270,16 +1309,21 @@ void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 				VarInfo *vi = find(static_cast<VarExpr *>(m->targets[i])->name);
 				if (vi) { sk.name = static_cast<VarExpr *>(m->targets[i])->name; if (vi->locked) sk.kind = "ys::S_LOCKED"; }
 			} else sk.kind = "ys::S_ELEM";
-			out += I + "    " + cppK(k, m->targets[i]->sty) + " " + t + " = " + conv(v, k, sk, m->line, m->col, m->targets[i]->sty) + ";\n";
-			ts.push_back(t);
+			if (v.big && checkLater(i)) {
+				out += I + "    ys::IT " + t + " = " + v.c + ";\n";
+				ts.push_back(conv(Em{t, K::I, true, v.ty}, k, sk, m->line, m->col, m->targets[i]->sty));
+			} else {
+				out += I + "    " + cppK(k, m->targets[i]->sty) + " " + t + " = " + conv(v, k, sk, m->line, m->col, m->targets[i]->sty) + ";\n";
+				ts.push_back("std::move(" + t + ")");
+			}
 			ks.push_back(k);
 		}
-		for (size_t i = 0; i < m->targets.size(); i++) {
+		for (size_t i = m->targets.size(); i-- > 0;) { // the last target first, as the VM
 			Expr *tg = m->targets[i];
 			if (tg->type == ExprType::VAR) {
 				VarInfo *vi = find(static_cast<VarExpr *>(tg)->name);
 				if (!vi) unsup("assignment to an unknown name", m->line, m->col);
-				out += I + "    " + (vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(vi->k, vi->ty) + ">(std::move(" + ts[i] + "));\n" : vi->cpp + " = std::move(" + ts[i] + ");\n");
+				out += I + "    " + (vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(vi->k, vi->ty) + ">(" + ts[i] + ");\n" : vi->cpp + " = " + ts[i] + ";\n");
 			} else if (tg->type == ExprType::INDEX) {
 				auto *ix = static_cast<IndexExpr *>(tg);
 				Em base = ex(ix->base);

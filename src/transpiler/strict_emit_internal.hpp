@@ -353,6 +353,8 @@ public:
 	const std::vector<Stmt *> *prog0 = nullptr; // the top-level statements of the file being emitted
 	bool memberNamed(const std::string &n); // D229: some `x.n` (read, store, call target) appears anywhere in the program
 	bool effectful(Expr *e);
+	bool runsCode(Expr *e); // evaluating it can run user code or change something: its place among the other operands is visible
+	bool replacesPlace(Expr *place, Expr *writer); // a call in the writer assigns a field or global of that name as a whole
 
 	// 8J: an element of a tuple of objects is const for the VM (a write through it raises ConstError) unless the tuple came from `$`; the native tuple has no such flag, so an object element
 	// may only be READ through (`t[0].n`, `t[0] is x`); anything else (a call on it, a store, a binding, a reference) is refused

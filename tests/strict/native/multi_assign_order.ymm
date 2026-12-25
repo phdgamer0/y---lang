@@ -1,0 +1,47 @@
+#mode=strict
+~ `a, b = x, y`: every value first, then the stores from the last target to the first; a refused BigInt leaves the later targets stored
+let total: int = 0
+define function f(n: int) -> int: {
+	println("f", n)
+	return n
+}
+define function big() -> int: {
+	let q := 9223372036854775807
+	return q
+}
+define class R: {
+	#public:
+	define function __construct__() -> object: { let self.items: list[int] = [1, 2, 3] }
+	define function make() -> int: { return length(self.items) }
+	define function go() -> None: {
+		self.items.append(self.make())
+		self.items[0] = self.make()
+		println(self.items)
+	}
+	#protected:
+	#private:
+}
+define function main() -> None: {
+	let a := 1
+	let b := 2
+	a, b = b, a
+	println(a, b)
+	try: {
+		a, b = big() + 1, f(77)
+	} catch Error as e do: { println(e.message, e.line) }
+	println(a, b)
+	try: {
+		a, total = big() + b, f(5)
+	} catch Error as e do: { println(e.message, e.line) }
+	println(a, total)
+	try: {
+		a, b = f(1), big() * 2
+	} catch Error as e do: { println(e.message, e.line) }
+	println(a, b)
+	let s := "x"
+	let t := "y"
+	s, t = t + "1", s + "2"
+	println(s, t)
+	let r := R()
+	r.go()
+}

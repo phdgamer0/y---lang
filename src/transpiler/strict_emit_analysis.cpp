@@ -1744,7 +1744,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			if (!t) return;
 			if (compound && (!t->sty || classOfType(t->sty))) w.all = true; // an operator method of the object
 			switch (t->type) {
-			case ExprType::VAR: if (!isOwn(t)) type(t->sty, refs.count(static_cast<VarExpr *>(t)->name) > 0); break;
+			case ExprType::VAR: if (!isOwn(t)) w.fields.insert("$" + static_cast<VarExpr *>(t)->name), type(t->sty, refs.count(static_cast<VarExpr *>(t)->name) > 0); break;
 			case ExprType::INDEX: {
 				Expr *b = static_cast<IndexExpr *>(t)->base;
 				if (!b->sty || classOfType(b->sty)) { w.all = true; break; }
@@ -1882,6 +1882,19 @@ bool Emitter::mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t) {
 
 // An operand read before the other one runs: a string, list or number the VM already holds when the right operand's call changes the variable it came from.
 // Calls that store a new value are told apart from built-in methods that change the object itself (`s.strip()`, `l.append(x)`): the VM's reader sees those.
+bool Emitter::runsCode(Expr *e) {
+		bool r = false;
+		if (e) visit(e, [&](Expr *x) {
+			if (x->type == ExprType::INC_DEC) r = true;
+			if (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) return;
+			static const std::set<std::string> pure = {"length", "abs", "min", "max", "sum", "string", "int", "float", "bool", "round", "ord", "chr", "typeof"};
+			if (x->res && x->res->kind == Resolved::Builtin && pure.count(x->res->name)) return;
+			if (x->res && x->res->kind == Resolved::BuiltinMethod && x->type == ExprType::METHOD_CALL && readOnlyMethods().count(static_cast<MethodCallExpr *>(x)->method)) return;
+			r = true;
+		});
+		return r;
+	}
+
 int Emitter::laterWrites(Expr *reader, Expr *writer) {
 		if (!reader || !writer) return 0;
 		std::function<void(Expr *, const std::function<void(Expr *)> &)> deep = [&](Expr *e, const std::function<void(Expr *)> &f) { // `visit` does not enter tuple, set and dict literals
@@ -1954,6 +1967,21 @@ bool Emitter::replacesField(const std::vector<Stmt *> &body, const std::string &
 		f->params.clear();
 		f->body = body;
 		return writesOf(f, false).fields.count(field) > 0;
+	}
+
+// `place` (a chain of fields and elements) names a field or a global variable that a call in `writer` assigns as a whole
+bool Emitter::replacesPlace(Expr *place, Expr *writer) {
+		std::set<std::string> names;
+		for (Expr *p = place; p; p = p->type == ExprType::GET ? static_cast<GetExpr *>(p)->object : p->type == ExprType::INDEX ? static_cast<IndexExpr *>(p)->base : nullptr) {
+			if (p->type == ExprType::GET) names.insert(static_cast<GetExpr *>(p)->name);
+			else if (p->type == ExprType::VAR) { VarInfo *v = find(static_cast<VarExpr *>(p)->name); if (v && v->global) names.insert("$" + static_cast<VarExpr *>(p)->name); }
+		}
+		bool r = false;
+		visit(writer, [&](Expr *x) {
+			if (r || (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) || !x->res || !x->res->decl || !fns.count(x->res->decl)) return;
+			for (const std::string &n : writesOf(x->res->decl, x->res->kind != Resolved::UserFunction).fields) if (names.count(n)) r = true;
+		});
+		return r;
 	}
 
 bool Emitter::liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c) {
