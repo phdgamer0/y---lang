@@ -121,12 +121,12 @@ static std::string runArgvCapture(const std::vector<std::string> &args, int &sta
 	return out;
 }
 // --deterministic=A..B: the program runs once per seed (a new process each: a program leaves global state behind); the first seed that fails is reported
-static int runSeedRange(int argc, char **argv, unsigned long long first, unsigned long long last) {
+static int runSeedRange(int argc, char **argv, int scriptAt, unsigned long long first, unsigned long long last) {
 	for (unsigned long long seed = first; seed <= last; seed++) {
 		std::vector<std::string> cmd;
 		for (int i = 0; i < argc; i++) {
 			std::string a = argv[i];
-			cmd.push_back(i > 0 && a.compare(0, 16, "--deterministic=") == 0 ? "--deterministic=" + std::to_string(seed) : a);
+			cmd.push_back(i > 0 && i < scriptAt && a.compare(0, 16, "--deterministic=") == 0 ? "--deterministic=" + std::to_string(seed) : a);
 		}
 		int st = 0;
 		std::string out = runArgvCapture(cmd, st);
@@ -549,6 +549,7 @@ int main(int argc, char *argv[]) {
 	unsigned long long detSeed = 0, detLast = 0;
 	std::string taskFlagsStr; // --task-stack=.. --task-budget=.. --cleanup-grace=.. as written (baked into native programs that use tasks)
 	std::vector<std::string> scriptArgs;
+	int scriptAt = 0; // where the script path is in argv: what follows belongs to the script
 	if (const char *q = std::getenv("YMM_QUIET")) g_quiet = *q && std::string(q) != "0";
 
 	// flags only before the script path; everything after it belongs to the script
@@ -656,6 +657,7 @@ int main(int argc, char *argv[]) {
 			std::cerr << "FATAL ERROR: unknown option '" << arg << "' (ymm --help lists the options)\n";
 			return 1;
 		} else {
+			if (scriptArgs.empty()) scriptAt = i;
 			scriptArgs.push_back(arg);
 		}
 	}
@@ -676,7 +678,7 @@ int main(int argc, char *argv[]) {
 	}
 
 	if (detOn && detRange)
-		return runSeedRange(argc, argv, detSeed, detLast);
+		return runSeedRange(argc, argv, scriptAt, detSeed, detLast);
 	if (detOn)
 		concSetDeterministic(detSeed);
 	if (workersAsked != 1 && !transpileToCpp && !compileOnly && !g_quiet)

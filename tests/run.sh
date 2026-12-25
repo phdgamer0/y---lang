@@ -217,6 +217,13 @@ repl="$(printf 'println("(")\nprintln("a [") ~ (\nprintln(\n"b")\nexit\n' | $to 
 if [ "$repl" != "$(printf '(\na [\nb\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl brackets:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# --deterministic=A..B runs every seed; an argument of the script that looks the same is the script's
+detd="$(mktemp -d)"
+printf 'import System\ndefine function main(): { if System.Args()[1:] !== ["--deterministic=7", "x"]: { throw ValueError(System.Args()) } }\n' > "$detd/d.ymm"
+det="$($to "$ymm" --quiet --deterministic=1..2 "$detd/d.ymm" --deterministic=7 x 2>&1 </dev/null | tr -d '\r')"
+if [ "$det" = "seeds 1..2: all passed" ]; then pass=$((pass + 1))
+else echo "FAIL deterministic range with script arguments: $det"; fail=$((fail + 1)); fi
+rm -rf "$detd"
 # compiled-file robustness: header checks, truncated files, -t failing cleanly on an error in the source
 if [ $update = 0 ]; then
 	fails=0
