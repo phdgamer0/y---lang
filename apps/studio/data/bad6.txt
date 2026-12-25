@@ -1,0 +1,2 @@
+voice a sine 1
+a: r -

@@ -1,0 +1,42 @@
+#mode=strict
+#module synth
+~ from notes to samples: oscillators, an envelope, an echo, a limiter
+import Math
+import Tune, Note from "score.ymm"
+#public:
+let const RATE: int = 22050
+define function render(const tune: Tune) -> list[float]: {
+   let const total := int(tune.seconds() * RATE) + RATE // 2
+   let out: list[float] = [0.0] * total
+   let seed := 12345
+   for const n in tune.notes do: {
+      let const voice := tune.voices[n.voice]
+      let const begin := int(n.start * 60.0 / tune.tempo * RATE)
+      let const count := int(n.beats * 60.0 / tune.tempo * RATE)
+      let const step := n.hertz() / RATE
+      let phase := 0.0
+      for const i in 0..count do: {
+         let const env := min(1.0, i / 200.0) * min(1.0, (count - i) / 800.0) * (0.4 + 0.6 * Math.Exp(-3.0 * i / RATE))
+         let v := 0.0
+         switch voice.wave: {
+            case "sine" then do: { v = Math.Sin(2.0 * Math.PI * phase) break }
+            case "square" then do: { v = 1.0 if phase < 0.5 else -1.0 break }
+            case "saw" then do: { v = 2.0 * phase - 1.0 break }
+            case "triangle" then do: { v = 4.0 * Math.Abs(phase - 0.5) - 1.0 break }
+            default do: { seed = (seed * 1103515245 + 12345) % 2147483648 v = seed / 1073741824.0 - 1.0 break }
+         }
+         phase += step
+         if phase >= 1.0: { phase -= 1.0 }
+         if begin + i < total: { out[begin + i] += v * env * voice.volume }
+      }
+   }
+   return out
+}
+define function echo(@samples: list[float], const delay: int, const gain: float) -> None: { for const i in delay..length(samples) do: { samples[i] += samples[i - delay] * gain } }
+~ the loudest sample becomes 0.9
+define function limit(@samples: list[float]) -> float: {
+   let peak := 0.0
+   for const v in samples do: { if Math.Abs(v) > peak: { peak = Math.Abs(v) } }
+   if peak > 0.0: { for const i in 0..length(samples) do: { samples[i] = samples[i] / peak * 0.9 } }
+   return peak
+}

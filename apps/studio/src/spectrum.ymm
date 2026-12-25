@@ -1,0 +1,70 @@
+#mode=strict
+#module spectrum
+~ a fast Fourier transform and what is made of it: the strongest pitch and a spectrogram
+import Math
+import Raylib
+import RATE from "synth.ymm"
+#public:
+~ in place, length a power of two
+define function fft(@re: list[float], @im: list[float]) -> None: {
+   let const n := length(re)
+   if n === 0 or (n && (n - 1)) !== 0 or length(im) !== n: { throw ValueError(f"fft of {n} values: the length must be a power of two") }
+   let j := 0
+   for const i in 1..n do: {
+      let bit := n >> 1
+      while (j && bit) !== 0 do: { j = j ^^ bit bit = bit >> 1 }
+      j = j ^^ bit
+      if i < j: {
+         let const a := re[i] re[i] = re[j] re[j] = a
+         let const b := im[i] im[i] = im[j] im[j] = b
+      }
+   }
+   let size := 2
+   while size <= n do: {
+      let const angle := -2.0 * Math.PI / size
+      let const half := size // 2
+      let const wr := [Math.Cos(angle * k) for k in 0..half]
+      let const wi := [Math.Sin(angle * k) for k in 0..half]
+      let start := 0
+      while start < n do: {
+         for const k in 0..half do: {
+            let const p := start + k
+            let const q := p + half
+            let const tr := re[q] * wr[k] - im[q] * wi[k]
+            let const ti := re[q] * wi[k] + im[q] * wr[k]
+            re[q] = re[p] - tr
+            im[q] = im[p] - ti
+            re[p] += tr
+            im[p] += ti
+         }
+         start += size
+      }
+      size *= 2
+   }
+}
+define function magnitudes(const samples: list[float], const at: int, const size: int) -> list[float]: {
+   let re := [(samples[at + i] if at + i < length(samples) else 0.0) * (0.5 - 0.5 * Math.Cos(2.0 * Math.PI * i / size)) for i in 0..size]
+   let im: list[float] = [0.0] * size
+   fft(@re, @im)
+   return [Math.Sqrt(re[i] * re[i] + im[i] * im[i]) for i in 0..size // 2]
+}
+define function strongest(const samples: list[float], const at: int, const size: int = 4096) -> float: {
+   let const m := magnitudes(samples, at, size)
+   let best := 1
+   for const i in 1..length(m) do: { if m[i] > m[best]: { best = i } }
+   return best * RATE / size
+}
+define function spectrogram(const samples: list[float], const width: int, const height: int) -> Raylib.Image: {
+   let const size := 1024
+   let image := Raylib.Image.gen_color(width, height, Raylib.Color(0, 0, 0, 255))
+   for const x in 0..width do: {
+      let const m := magnitudes(samples, x * max(1, length(samples) - size) // width, size)
+      for const y in 0..height do: {
+         ~ low tones at the bottom, one octave is as high as the next
+         let const bin := int(2.0 ** (1.0 + 8.0 * y / height))
+         let const level := int(min(1.0, Math.Log10(1.0 + m[min(bin, length(m) - 1)]) / 2.0) * 255.0)
+         image.draw_pixel(x, height - 1 - y, Raylib.Color(level, level * level // 255, 60 if level > 20 else 0, 255))
+      }
+   }
+   return image
+}

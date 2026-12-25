@@ -1,0 +1,128 @@
+#mode=strict
+#module score
+~ a tune as text:
+~   tempo 120
+~   voice lead saw 0.3          a name, a wave (sine, square, saw, triangle, noise), a volume
+~   lead: c4 e4 g4 - c5. r e4/2   a bar of steps: a note, `-` holds, `r` is a rest, `.` dotted, `/2` half a step
+~   repeat 2 { ... }
+import FileStream
+import Math
+import Regex
+#public:
+define class TuneError: inherits Error: {
+   #public:
+      define function __construct__(const what: str, const line: int) -> object: { super().__construct__(f"line {line}: {what}") }
+   #protected:
+   #private:
+}
+define class Voice: {
+   #public:
+      define function __construct__(const name: str, const wave: str, const volume: float) -> object: {
+         let self.name: str = name
+         let self.wave: str = wave
+         let self.volume: float = volume
+         let self.at: float = 0.0 ~ where the next note starts, in beats
+      }
+   #protected:
+   #private:
+}
+define class Note: {
+   #public:
+      define function __construct__(const voice: str, const pitch: int, const start: float, const beats: float) -> object: {
+         let self.voice: str = voice
+         let self.pitch: int = pitch
+         let self.start: float = start
+         let self.beats: float = beats
+      }
+      define function hertz() -> float: { return 440.0 * 2.0 ** ((self.pitch - 69) / 12.0) }
+      define function __to_string__() -> str: { return f"{self.voice} {name_of(self.pitch)} at {self.start:.2f} for {self.beats:.2f}" }
+   #protected:
+   #private:
+}
+define class Tune: {
+   #public:
+      define function __construct__() -> object: {
+         let self.tempo: float = 120.0
+         let self.voices: dict[str, Voice] = {}
+         let self.notes: list[Note] = []
+      }
+      define function beats() -> float: { return max([n.start + n.beats for n in self.notes] + [0.0]) }
+      define function seconds() -> float: { return self.beats() * 60.0 / self.tempo }
+   #protected:
+   #private:
+}
+define function read_tune(const path: str) -> Tune: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return parse(text)
+}
+define function parse(const text: str) -> Tune: {
+   let tune := Tune()
+   let const lines := text.split("\n")
+   let const end := block(tune, lines, 0, 0)
+   if end < length(lines): { throw TuneError("a } without a {", end + 1) }
+   if length(tune.notes) === 0: { throw TuneError("no notes", length(lines)) }
+   return tune
+}
+define function name_of(const pitch: int) -> str: { return ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"][pitch % 12] + string(pitch // 12 - 1) }
+#private:
+~ reads lines up to the end or a closing brace and says where it stopped
+define function block(tune: Tune, const lines: list[str], const from_line: int, const depth: int) -> int: {
+   let i := from_line
+   while i < length(lines) do: {
+      let const line := lines[i].split(";")[0].trimmed()
+      i++
+      if line === "": { skip }
+      if line === "}": {
+         if depth === 0: { return i - 1 }
+         return i
+      }
+      let const words := [w for w in line.split(" ") if w !== ""]
+      if words[0] === "tempo": {
+         if length(words) !== 2: { throw TuneError("tempo needs a number", i) }
+         tune.tempo = number(words[1], i)
+         if tune.tempo < 20.0 or tune.tempo > 400.0: { throw TuneError(f"a tempo of {words[1]} is not allowed", i) }
+      } elif words[0] === "voice": {
+         if length(words) !== 4: { throw TuneError("write: voice NAME WAVE VOLUME", i) }
+         if words[2] is not in ["sine", "square", "saw", "triangle", "noise"]: { throw TuneError(f"unknown wave '{words[2]}'", i) }
+         tune.voices[words[1]] = Voice(words[1], words[2], number(words[3], i))
+      } elif words[0] === "repeat": {
+         if length(words) !== 3 or words[2] !== "{": { throw TuneError("write: repeat COUNT {", i) }
+         let const times := int(number(words[1], i))
+         if times < 1: { throw TuneError("repeat at least once", i) }
+         let const body := i
+         for const _t in 0..times do: { i = block(tune, lines, body, depth + 1) }
+      } elif words[0].endswith(":"): { bar(tune, words[0][0:length(words[0]) - 1], words[1:length(words)], i) }
+      else: { throw TuneError(f"'{words[0]}' is not understood", i) }
+   }
+   if depth > 0: { throw TuneError("a { is not closed", from_line) }
+   return i
+}
+define function bar(tune: Tune, const name: str, const steps: list[str], const line: int) -> None: {
+   if name is not in tune.voices: { throw TuneError(f"there is no voice '{name}'", line) }
+   let voice := tune.voices[name]
+   let last := -1
+   for const s in steps do: {
+      if s === "-": {
+         if last < 0: { throw TuneError("nothing to hold", line) }
+         tune.notes[last].beats += 1.0
+         voice.at += 1.0
+         skip
+      }
+      if not Regex.match("^[a-gr]#?[0-8]?\\.?(/[1-9])?$", s): { throw TuneError(f"'{s}' is no note", line) }
+      let beats := 1.5 if s.find(".") >= 0 else 1.0
+      if s.find("/") >= 0: { beats /= float(s[-1]) }
+      if s[0] === "r": { last = -1 }
+      else: {
+         let const octave := [c for c in s.split("/")[0] if c.isdigit()]
+         tune.notes.append(Note(name, 12 * ((int(octave[0]) if length(octave) > 0 else 4) + 1) + [0, 2, 4, 5, 7, 9, 11]["cdefgab".find(s[0])] + (1 if s.find("#") > 0 else 0), voice.at, beats))
+         last = length(tune.notes) - 1
+      }
+      voice.at += beats
+   }
+}
+define function number(const text: str, const line: int) -> float: {
+   try: { return float(text) }
+   catch ValueError as _e do: { throw TuneError(f"'{text}' is not a number", line) }
+}

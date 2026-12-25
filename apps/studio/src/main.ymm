@@ -1,0 +1,107 @@
+#mode=strict
+~ studio: turns a tune written as text into sound and looks at the sound.
+~   studio notes FILE                the notes
+~   studio render FILE [WAV] [PNG]   figures; writes the sound and its spectrogram
+~   studio check FILE                hears the tune again: compares the strongest pitch at each note of a one-voice tune
+~   studio bench SIZE ROUNDS         fft there and back
+import System
+import Math
+import Time
+import Audio
+import Raylib
+import Crypto
+import Tui
+import Tune, read_tune, name_of from "score.ymm"
+import render, echo, limit, RATE from "synth.ymm"
+import fft, strongest, spectrogram from "spectrum.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define function mixed(const tune: Tune) -> list[float]: {
+   let samples := render(tune)
+   echo(@samples, RATE // 4, 0.25)
+   limit(@samples)
+   return samples
+}
+define function wave(const samples: list[float], const cols: int) -> str: {
+   let rows: list[Tui.Element] = []
+   for const c in 0..cols do: {
+      let top := 0.0
+      for const i in c * length(samples) // cols..(c + 1) * length(samples) // cols do: { top = max(top, Math.Abs(samples[i])) }
+      rows.append(Tui.HBox([Tui.Text(f"{c * length(samples) / cols / RATE:>5.1f} s "), Tui.Gauge(min(1.0, top)).flex()]))
+   }
+   return Tui.VBox(rows).to_text(50)
+}
+~ equal sound, equal text: the samples as 16 bit numbers, hashed
+define function digest(const samples: list[float]) -> str: {
+   let bytes_of: list[int] = []
+   for const v in samples do: {
+      let const n := int(round(v * 32767.0)) + 32768
+      bytes_of.append(n // 256)
+      bytes_of.append(n % 256)
+   }
+   return Crypto.sha256(bytes_of)[0:16]
+}
+define function bench(const size: int, const rounds: int) -> None: {
+   let re := [Math.Sin(0.1 * i) + 0.5 * Math.Sin(0.37 * i) for i in 0..size]
+   let im: list[float] = [0.0] * size
+   let const first := re.copy()
+   let const t0 := Time.Now()
+   for const _r in 0..rounds do: {
+      fft(@re, @im)
+      for const i in 0..size do: { im[i] = -im[i] }
+      fft(@re, @im)
+      for const i in 0..size do: { re[i] /= float(size) im[i] = -im[i] / float(size) }
+   }
+   let worst := 0.0
+   for const i in 0..size do: { worst = max(worst, Math.Abs(re[i] - first[i])) }
+   println("the signal came back:", worst < 0.000001)
+   eprintln(f"fft: {Time.Now() - t0:.3f} s")
+}
+define function main() -> None: {
+   Raylib.set_trace_log_level(Raylib.LogLevel.WARNING)
+   let const argv := System.Argv()
+   let status := 0
+   try: {
+      let const command := argv[0] if length(argv) > 0 else ""
+      if command === "bench" and length(argv) === 3: { bench(int(argv[1]), int(argv[2])) return }
+      if length(argv) < 2: { throw Usage("studio notes|render|check FILE, studio bench SIZE ROUNDS") }
+      let const tune := read_tune(argv[1])
+      switch command: {
+         case "notes" then do: {
+            for const n in tune.notes do: { println(n) }
+            println(f"{length(tune.notes)} notes, {tune.beats():.2f} beats, {tune.seconds():.2f} s")
+            break
+         }
+         case "render" then do: {
+            let const samples := mixed(tune)
+            println(f"{length(samples)} samples, {digest(samples)}")
+            println(wave(samples, 12))
+            if length(argv) > 2: {
+               let const writer := Audio.WavWriter(argv[2], {"channels": 1, "sample_rate": RATE})
+               println("written:", writer.write_pcm_frames(samples))
+               writer.close()
+               let const back := Audio.Wav(argv[2])
+               let const again := back.read_pcm_frames_f32(length(samples))
+               println("read:", length(again), max([Math.Abs(again[i] - samples[i]) for i in 0..length(again)]) < 0.0001)
+            }
+            if length(argv) > 3: { println("picture:", spectrogram(samples, 160, 96).export(argv[3])) }
+            break
+         }
+         case "check" do: {
+            let const samples := render(tune)
+            let good := 0
+            for const n in tune.notes do: {
+               let const heard := strongest(samples, int(n.start * 60.0 / tune.tempo * RATE))
+               let const pitch := int(round(69.0 + 12.0 * Math.Log2(heard / 440.0)))
+               if pitch === n.pitch: { good++ } else: { println(f"{n}: heard {heard:.1f} Hz, {name_of(pitch)}") }
+            }
+            println(f"{good} of {length(tune.notes)} notes heard")
+            break
+         }
+         default do: { throw Usage(f"unknown command '{command}'") }
+      }
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("studio:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

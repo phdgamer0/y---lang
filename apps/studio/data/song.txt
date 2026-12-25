@@ -1,0 +1,13 @@
+tempo 140
+voice lead square 0.25
+voice bass triangle 0.5
+voice drum noise 0.2
+repeat 2 {
+  lead: c5 e5 g5 e5 a4 c5 e5 -
+  bass: c3 - - - a2 - - -
+  repeat 4 {
+    drum: r c4/4 r. r/4
+  }
+}
+lead: g4. b4/2 d5 - c5 - - -   ; the end
+bass: g2 - g2 - c3 - - -

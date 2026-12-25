@@ -1,0 +1,2 @@
+voice a sine 1
+a: c4 h4

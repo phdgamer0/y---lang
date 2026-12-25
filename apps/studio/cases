@@ -1,0 +1,17 @@
+notes data/song.txt
+render data/song.txt
+render data/song.txt work/song.wav work/song.png
+check data/scale.txt
+check data/song.txt
+bench 4096 20
+bench 1000 1
+notes data/bad1.txt
+notes data/bad2.txt
+notes data/bad3.txt
+notes data/bad4.txt
+notes data/bad5.txt
+notes data/bad6.txt
+notes data/bad7.txt
+notes none.txt
+play data/song.txt
+-
