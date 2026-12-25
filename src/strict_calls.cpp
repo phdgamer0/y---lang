@@ -864,8 +864,11 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					hint = pt;
 					break;
 				}
+			// a library's bare `dict` or `list`: an empty literal says nothing about its elements, and needs not
+			if (hint && hint->k == TK::Dict && hint->args[1]->k == TK::Any && a->type == ExprType::DICT && static_cast<DictExpr *>(a)->items.empty())
+				hint = tDict(tNone(), tNone());
 			if (hint && hint->k == TK::List && hint->args[0]->k == TK::Any)
-				hint = nullptr;
+				hint = a->type == ExprType::LIST && static_cast<ListExpr *>(a)->elements.empty() ? tList(tNone()) : nullptr;
 		}
 		if (!hint && scope.empty() && (isPrintFn(name) || name == "string" || name == "repr" || name == "typeof")) {
 			// an empty `[]`, `{}`, `{,}`, `list()`, `set()`, `dict()` handed to print: nothing is ever stored in it, so its element type is `None` (prints as the empty collection)

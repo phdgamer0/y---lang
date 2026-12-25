@@ -1,0 +1,5 @@
+#mode=strict
+~ `[]` for a library parameter that is a bare list needs no element type
+import KitTest
+define function add(const a: int, const b: int) -> int: { return a + b }
+define function main() -> None: { println(KitTest.Fold(add, [], 7), KitTest.Fold(add, [1, 2], 7)) }

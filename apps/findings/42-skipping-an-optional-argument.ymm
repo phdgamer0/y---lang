@@ -1,0 +1,10 @@
+#mode=strict
+~ The headers are the third parameter of Client.get(path, query, headers).
+import Http
+define function main() -> None: {
+   let const c := Http.Client("http://127.0.0.1:9")
+   try: { c.get("/a", {}, {"If-None-Match": "x"}) }              ~ S0023: the key and value types of `{}` cannot be inferred
+   catch Error as e do: { println(e.message) }
+   try: { c.get("/a", %headers = {"If-None-Match": "x"}) }       ~ S0019: Http.Client.get() has no parameter names
+   catch Error as e do: { println(e.message) }
+}
