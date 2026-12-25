@@ -67,6 +67,7 @@ extern TypeP (*gStrictEnumUnder)(const std::string &name);
 bool strictAssignable(TypeP from, TypeP to); // may a value of type `from` be stored where `to` is declared (int -> float and int -> bigint widen)
 TypeP strictJoin(TypeP a, TypeP b);			// the one type of two list elements / ternary branches, or null
 TypeP strictIterElem(TypeP container);		// the type of the elements a `for` over `container` gives, or null when it cannot be iterated
+TypeP strictNumResult(const std::string &name, const std::vector<TypeP> &args, TypeP res); // the result of the `int | float` rows of abs, max, min and sum: float when no int can be among the values
 
 struct SigRow {
 	std::string scope; // "" global function, "@Math" module function, else the receiver pattern (`list[T]`, `str`, `seq[T]`)

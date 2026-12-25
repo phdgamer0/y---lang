@@ -1,0 +1,10 @@
+#mode=strict
+define function ap(f: function[(float) -> float], x: float) -> float: { return f(x) }
+define function am(f: function[(int | float) -> int | float], x: int | float) -> int | float: { return f(x) }
+define function two(f: function[(float, float) -> float], x: float, y: float) -> float: { return f(x, y) }
+define function main() -> None: { let xs: list[int] = [-1, 2, -3]
+   let ys: list[float] = [-1.5, 2.5, -4.0]
+   let zs: list[int | float] = [-1, 2.5, -4.0, -7]
+   println(xs.map(abs), ys.map(abs), zs.map(abs))
+   println(ap(abs, -3.0), am(abs, -3), am(abs, -3.0), two(max, 1.0, 2.0), two(min, 1.0, 2.0))
+   for z in zs.map(abs) do: { println(typeof(z), z) } }

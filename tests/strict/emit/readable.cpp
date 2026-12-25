@@ -82,19 +82,7 @@ __attribute__((hot)) void Counter::ctor_0(int64_t start) {
 
 __attribute__((hot)) int64_t Counter::bump(int64_t by) {
     ys::leaf_check();
-    this->n = [&]() __attribute__((always_inline)) {
-        int64_t _t1 = this->n;
-        int64_t _t2 = by;
-        return [&]() __attribute__((always_inline)) {
-            int64_t _t5;
-            if (__builtin_expect(__builtin_add_overflow(_t1, _t2, &_t5), 0)) ys::ovf_bin2(ys::ADD, _t1, _t2,
-                [&]() __attribute__((always_inline)) {
-                    static const ys::OvfSite _st{ys::S_FIELD, "n", 9, 17};
-                    return &_st;
-                }());
-            return _t5;
-        }();
-    }();
+    this->n = ys::addk<ys::S_FIELD, 9, 17>(this->n, by, "n");
     return this->n;
 }
 
@@ -107,23 +95,15 @@ static __attribute__((hot)) int64_t a_function_with_a_long_head(const std::vecto
     const std::vector<ys::Cp<std::vector<int64_t>>> &second_list, int64_t n) {
     ys::leaf_check();
     return [&]() __attribute__((always_inline)) {
-        int64_t _t10 = (int64_t)(first_list).size();
-        int64_t _t11 = (int64_t)(second_list).size();
-        int64_t _t12 = n;
+        int64_t operand = (int64_t)(first_list).size();
+        int64_t operand_2 = (int64_t)(second_list).size();
+        int64_t operand_3 = n;
         bool _ovf = false;
-        int64_t _t13 = ys::addo(_t10, _t11, _ovf);
+        int64_t lhs = ys::addo(operand, operand_2, _ovf);
         return __builtin_expect(_ovf, 0) ? ([=]() __attribute__((noinline, cold)) {
-            return ys::to_int(ys::add(ys::add(ys::mk(_t10), ys::mk(_t11)), ys::mk(_t12)), ys::S_RETURN,
+            return ys::to_int(ys::add(ys::add(ys::mk(operand), ys::mk(operand_2)), ys::mk(operand_3)), ys::S_RETURN,
                 "a_function_with_a_long_head", 17, 4);
-        })() : ([&]() __attribute__((always_inline)) {
-            int64_t _t15;
-            if (__builtin_expect(__builtin_add_overflow(_t13, _t12, &_t15), 0)) ys::ovf_bin2(ys::ADD, _t13, _t12,
-                [&]() __attribute__((always_inline)) {
-                    static const ys::OvfSite _st{ys::S_RETURN, "a_function_with_a_long_head", 17, 4};
-                    return &_st;
-                }());
-            return _t15;
-        }());
+        })() : (ys::addk<ys::S_RETURN, 17, 4>(lhs, operand_3, "a_function_with_a_long_head"));
     }();
 }
 
@@ -138,69 +118,21 @@ static __attribute__((hot)) void main() {
     for (int64_t i = 0; i < 10; ++i) {
         if ((i % 2) == INT64_C(0)) {
             total = [&]() __attribute__((always_inline)) {
-                int64_t _t20 = total;
-                int64_t _t21 = c->bump(i);
-                return [&]() __attribute__((always_inline)) {
-                    int64_t _t24;
-                    if (__builtin_expect(__builtin_add_overflow(_t20, _t21, &_t24), 0)) ys::ovf_bin2(ys::ADD, _t20,
-                        _t21, [&]() __attribute__((always_inline)) {
-                            static const ys::OvfSite _st{ys::S_TYPED, "total", 23, 31};
-                            return &_st;
-                        }());
-                    return _t24;
-                }();
+                int64_t operand = total;
+                return ys::addk<ys::S_TYPED, 23, 31>(operand, c->bump(i), "total");
             }();
         } else {
-            total = [&]() __attribute__((always_inline)) {
-                int64_t _t25 = total;
-                int64_t _t27 = 1;
-                return [&]() __attribute__((always_inline)) {
-                    int64_t _t28;
-                    if (__builtin_expect(__builtin_sub_overflow(_t25, _t27, &_t28), 0)) ys::ovf_bin2(ys::SUB, _t25,
-                        _t27, [&]() __attribute__((always_inline)) {
-                            static const ys::OvfSite _st{ys::S_TYPED, "total", 23, 60};
-                            return &_st;
-                        }());
-                    return _t28;
-                }();
-            }();
+            total = ys::subk_c<ys::S_TYPED, 23, 60>(total, INT64_C(1), "total");
         }
     }
     while ((int64_t)(total) > (int64_t)(100)) {
         total = total - 7;
     }
-    [&]() __attribute__((always_inline)) {
-        auto _t30 = a_function_with_a_long_head(std::vector<ys::Cp<std::vector<int64_t>>>{ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{1})},
-            std::vector<ys::Cp<std::vector<int64_t>>>{ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{2}),
-            ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{3})}, 4);
-        ys::LB _t29;
-        _t29.i(_t30);
-        return _t29.nl();
-    }();
-    [&]() __attribute__((always_inline)) {
-        auto _t32 = c->label;
-        auto _t33 = c->n;
-        auto _t34 = total;
-        ys::LB _t31;
-        _t31.s(_t32);
-        _t31.sp();
-        _t31.i(_t33);
-        _t31.sp();
-        _t31.i(_t34);
-        return _t31.nl();
-    }();
-    [&]() __attribute__((always_inline)) {
-        auto _t36 = area(2.5, 1e-07);
-        auto _t37 = std::string("line\n{next;}", 12);
-        auto _t38 = std::string("x", 1);
-        ys::LB _t35;
-        _t35.s(ys::fmt_f(_t36));
-        _t35.sp();
-        _t35.s(_t37);
-        _t35.sp();
-        _t35.s(_t38);
-        return _t35.nl();
-    }();
+    ys::Line{a_function_with_a_long_head(std::vector<ys::Cp<std::vector<int64_t>>>{ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{1})},
+        std::vector<ys::Cp<std::vector<int64_t>>>{ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{2}),
+        ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{3})}, 4)}.println();
+    ys::Line{c->label, c->n, total}.println();
+    ys::Line{ys::fmt_f(area(2.5, 1e-07)), std::string("line\n{next;}", 12), std::string("x", 1)}.println();
 }
 
 static void y_top() { main(); }

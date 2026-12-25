@@ -957,14 +957,7 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 				.helps.push_back("work on a copy: `$x`, or drop `const`");
 	}
 	TypeP res = strictSubst(chosen->ret, chosenB, recv ? recv : tInvalid());
-	if (res->k == TK::Union && !recv && (name == "abs" || name == "max" || name == "min" || name == "sum")) { // the `int | float` rows: that type only when an int can be among the values
-		bool allFloat = true;
-		for (TypeP t : types) {
-			TypeP e = t->k == TK::Float ? t : strictIterElem(t);
-			allFloat = allFloat && e && e->k == TK::Float;
-		}
-		if (allFloat) res = tFloat();
-	}
+	if (!recv) res = strictNumResult(name, types, res);
 	int idx = 0;
 	for (const SigRow *r : all) {
 		if (r == chosen)
@@ -973,6 +966,15 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 	}
 	node->res = newRes(kind, name, owner, nullptr, idx, chosen->text);
 	return res;
+}
+
+TypeP strictNumResult(const std::string &name, const std::vector<TypeP> &args, TypeP res) {
+	if (res->k != TK::Union || !(name == "abs" || name == "max" || name == "min" || name == "sum")) return res;
+	for (TypeP t : args) {
+		TypeP e = t->k == TK::Float ? t : strictIterElem(t);
+		if (!e || e->k != TK::Float) return res;
+	}
+	return tFloat();
 }
 
 TypeP StrictTc::enumCall(MethodCallExpr *m, ClassData *cd) {

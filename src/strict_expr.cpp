@@ -894,6 +894,8 @@ TypeP StrictTc::rowAsValue(const std::string &scope, const std::string &name, Ty
 		for (TypeP p : r->params)
 			ps.push_back(valueType(p));
 		TypeP ft = tFunc(ps, valueType(r->ret));
+		if (scope.empty() && expected && expected->k == TK::Func && expected->args.size() == ft->args.size())
+			ft = tFunc(ft->args, strictNumResult(name, expected->args, ft->ret));
 		if (expected && expected->k == TK::Func && expected->args.size() == ft->args.size() && strictAssignable(ft->ret, expected->ret)) {
 			bool fits = true;
 			for (size_t k = 0; k < ft->args.size(); k++)

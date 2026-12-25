@@ -780,7 +780,7 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 			as += (i ? ", " : "") + (ak == K::RG ? "a" + std::to_string(i) : vOf(Em{"a" + std::to_string(i), ak, false, e->sty->args[i]}, e->line, e->col));
 		}
 		K rk = kindOf(e->sty->ret);
-		if (!(rk == K::N || rk == K::I || rk == K::F || rk == K::B || rk == K::S)) unsup("function value from '" + name + "' (result of this type)", e->line, e->col);
+		if (!(rk == K::N || rk == K::I || rk == K::F || rk == K::B || rk == K::S || (rk == K::NM && e->sty->ret->k == TK::Union))) unsup("function value from '" + name + "' (result of this type)", e->line, e->col);
 		bool lib = e->res && e->res->kind == Resolved::ModuleFunction;
 		std::string call = lib ? "ys::call_mod(" + quote(e->res->owner) + ", " + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")" : "ys::call_func(" + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
 		std::string R = rk == K::N ? "void" : cppT(e->sty->ret);
