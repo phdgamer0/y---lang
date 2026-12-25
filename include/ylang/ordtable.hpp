@@ -184,6 +184,7 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
   private:
 	void kill(std::size_t f, std::size_t at) {
 		idx_[at] = DEL;
+		T dying = std::move(nodes_[f].v); // freed last: a destructor may be user code that changes this table
 		nodes_[f].v = T();
 		nodes_[f].live = false;
 		live_--;
