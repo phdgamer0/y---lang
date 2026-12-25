@@ -50,7 +50,7 @@ def main():
     with open(lst, "w") as f:
         f.write("\n".join(files) + "\n")
     print("staged %d native programs in %s" % (len(files), root), file=sys.stderr)
-    cmd = [sys.executable, os.path.join(HERE, "transpile_check.py"), "--ymm", a.ymm, "-j", str(a.j), "--native", "--scratch", os.path.join(root, "_scratch")] + files
+    cmd = [sys.executable, os.path.join(HERE, "transpile_check.py"), "--ymm", a.ymm, "-j", str(a.j), "--native", "--fail", "--scratch", os.path.join(root, "_scratch")] + files
     sys.exit(subprocess.call(cmd))
 
 

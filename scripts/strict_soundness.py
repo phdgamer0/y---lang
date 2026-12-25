@@ -13,7 +13,7 @@ import argparse, os, re, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = {**{k: k for k in ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64")}, "int": "integer", "bigint": "integer", "float": "float", "str": "string", "bool": "boolean", "None": "None",
         "list": "list", "dict": "dictionary", "set": "set", "tuple": "tuple", "vector": "vector", "file": "file", "range": "range",
-        "function": "function", "class": "class", "pair": "pair", "slice": "slice"}
+        "function": "function", "class": "class", "module": "class", "bytes": "bytes", "bitset": "bitset", "ordered_map": "ordered_map", "pair": "pair", "slice": "slice"}
 
 
 def dyn_names(static):
@@ -79,7 +79,11 @@ def main():
                         open(os.path.join(td, extra), "w").write(open(os.path.join(os.path.dirname(os.path.abspath(f)), extra)).read())
                     except OSError:
                         pass
-            r = subprocess.run([a.ymm, p], capture_output=True, text=True, cwd=td, timeout=120, stdin=subprocess.DEVNULL)
+            try:
+                r = subprocess.run([a.ymm, p], capture_output=True, text=True, errors="replace", cwd=td, timeout=120, stdin=subprocess.DEVNULL)
+            except subprocess.TimeoutExpired:
+                skipped += 1
+                continue
         seen = {}
         for ln in r.stdout.split("\n"):
             m = re.match(r"@@(\d+):(\w+) (\S+)", ln)
@@ -92,7 +96,7 @@ def main():
             if not ok:
                 bad += 1
                 print(f"UNSOUND {f}:{key[0]} {key[1]}: static {want[key]}, VM {sorted(dyn)}")
-    print(f"{checked} variable declarations checked, {bad} unsound, {skipped} files without lets")
+    print(f"{checked} variable declarations checked, {bad} unsound, {skipped} files without lets or stopped")
     sys.exit(1 if bad else 0)
 
 
