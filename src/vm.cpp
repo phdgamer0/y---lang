@@ -958,6 +958,32 @@ void VM::run(Chunk &chunk) {
 	};
 	// PROTOTYPE: the body of `catch (LangError &)` as a function, so OP_THROW can run it without throwing.
 	// Returns when a handler of this run() took the error (ip and frame are set); otherwise the error leaves run().
+	// An error no `catch` took goes on from where it happened: the file and the calls it had left when its handler was entered (they are gone from `frames` by then).
+	std::weak_ptr<HeapObject> caughtErr; // the last error a handler of this run() took
+	std::vector<TraceEntry> caughtTrace;
+	bool topRecorded = false; // e.trace already ends with the current frame
+	auto recordFrames = [&](std::vector<TraceEntry> &out, size_t last) { // the frames from the top (without it when it is recorded) down to `last`
+		for (size_t i = frames.size() - (topRecorded ? 1 : 0); i-- > last;) {
+			const CallFrame &f = frames[i];
+			Chunk *fc = f.function ? f.function->chunk : &chunk;
+			const uint8_t *at = i + 1 == frames.size() ? instrStart : f.ip - 1;
+			size_t off = at && fc && at >= fc->code.data() ? (size_t)(at - fc->code.data()) : 0;
+			int fl = off < fc->lines.size() ? fc->lines[off] : 0, fcol = off < fc->columns.size() ? fc->columns[off] : 0;
+			out.push_back({f.function ? f.function->name : "", fl, fcol, f.function && f.function->module ? f.function->module->file : ""});
+		}
+		topRecorded = false;
+	};
+	auto thrownAgain = [&](const Value &v, bool passThrough) { // passThrough: no catch took it; else `throw e` of an error value
+		LangError err = *buildThrownError(v, line, col, passThrough);
+		if (!isCTLE && v.ref && !caughtTrace.empty() && caughtErr.lock() == v.ref) {
+			if (passThrough) {
+				err.trace = caughtTrace;
+				topRecorded = true;
+			} else if (err.rethrown)
+				err.file = caughtTrace[0].file;
+		}
+		return err;
+	};
 	auto handleLangError = [&](LangError &e, bool inCatch) {
 			if (e.line == 0) { // thrown by code that does not know the position (Env::set, a stdlib loader): this instruction
 				e.line = line;
@@ -966,6 +992,7 @@ void VM::run(Chunk &chunk) {
 			if (isWarningError(e) && !warningCaught(e)) { // a warning no try catches: shown, and the code after the throw runs
 				if (isCTLE)
 					{ if (inCatch) throw; else throw e; } // not folded: the real run prints it, once
+				topRecorded = false;
 				std::cout.flush();
 				renderDiagnostic(std::cerr, toDiagnostic(e, true), diagSourceText, diagSourceName);
 			} else {
@@ -978,19 +1005,15 @@ void VM::run(Chunk &chunk) {
 						throw e; // no handler: the catch around the dispatch loop records the trace and leaves run(), as for any error
 					// escaping this run(): record the calls it passes through (innermost first) for the traceback
 					if (!isCTLE) {
-						for (size_t i = frames.size(); i-- > runBase;) {
-							const CallFrame &f = frames[i];
-							Chunk *fc = f.function ? f.function->chunk : &chunk;
-							const uint8_t *at = i + 1 == frames.size() ? instrStart : f.ip - 1;
-							size_t off = at && fc && at >= fc->code.data() ? (size_t)(at - fc->code.data()) : 0;
-							int fl = off < fc->lines.size() ? fc->lines[off] : 0, fcol = off < fc->columns.size() ? fc->columns[off] : 0;
-							e.trace.push_back({f.function ? f.function->name : "", fl, fcol, f.function && f.function->module ? f.function->module->file : ""});
-						}
+						recordFrames(e.trace, runBase);
 						if (e.file.empty() && !e.trace.empty())
 							e.file = e.trace[0].file;
 					}
 					{ if (inCatch) throw; else throw e; }
 				}
+				std::vector<TraceEntry> left = std::move(e.trace);
+				if (!isCTLE)
+					recordFrames(left, handlerFrame);
 				size_t switched = 0; // frames dropped here that had switched globals: the outermost one's caller is where the handler runs
 				for (size_t i = frames.size(); i-- > handlerFrame + 1;)
 					switched += frames[i].switchedGlobals;
@@ -1008,7 +1031,10 @@ void VM::run(Chunk &chunk) {
 					stack.pop_back();
 				g_hot.unwinding--;
 				mergeUnwound(e); // tasks of the dropped scopes that failed: one AggregateError holds the error and theirs
+				if (e.line == 0) left.clear(); // that error happened at the exit of the scope, not where the first one was thrown
 				Value errVal = errorInstance(e); // what `catch ... as name` binds
+				caughtErr = errVal.ref;
+				caughtTrace = std::move(left);
 				if (h.catchAddress != -1) {
 					stack.push_back(errVal);
 					Chunk *currentChunk =
@@ -5212,7 +5238,7 @@ void VM::run(Chunk &chunk) {
 						if (typeVal.asString().empty()) {
 #ifdef USE_COMPUTED_GOTOS
 							if (isThrowableValue(thrown)) { // `throw err`: also straight to the handler
-								LangError err = *buildThrownError(thrown, line, col, false);
+								LangError err = thrownAgain(thrown, false);
 								handleLangError(err, false);
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								goto dispatch_scoped;
@@ -5251,7 +5277,7 @@ void VM::run(Chunk &chunk) {
 						Value errorVal = pop();
 #ifdef USE_COMPUTED_GOTOS
 						if (isThrowableValue(errorVal)) {
-							LangError err = *buildThrownError(errorVal, line, col, true);
+							LangError err = thrownAgain(errorVal, true);
 							handleLangError(err, false);
 							currentChunk = frame->function ? frame->function->chunk : &chunk;
 							goto dispatch_scoped;
@@ -5270,7 +5296,7 @@ void VM::run(Chunk &chunk) {
 							pendingError = Value::NoType();
 #ifdef USE_COMPUTED_GOTOS
 							if (isThrowableValue(err)) {
-								LangError le = *buildThrownError(err, line, col, true);
+								LangError le = thrownAgain(err, true);
 								handleLangError(le, false);
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								goto dispatch_scoped;

@@ -1,0 +1,15 @@
+~ an error that no catch of a try takes is reported where it happened (its own file and calls), not at the try
+import pick from "modules_data/error_pick.ymm"
+
+define function mid(): { return pick([1], 3) }
+
+define function again(): {
+   try: { mid() } catch IndexError as e do: { throw e }
+}
+
+define function main(): {
+   try: { again() } catch IndexError as e do: { println(e.message, e.line) }
+   try: {
+      try: { println(mid()) } finally do: { println("finally") }
+   } catch KeyError as e do: { println("not here", e.message) }
+}

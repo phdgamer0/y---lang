@@ -1,0 +1,14 @@
+List index out of range 4
+finally
+error[E0031 IndexError]: List index out of range
+ --> modules_data/error_pick.Y:4:13  in pick()
+  |
+4 |    return xs[n]
+  |             ^
+  = note: IndexError (code -3080000): an index is out of range
+  = called from:
+      mid() at error_passes_catch.Y:4:33
+      main() at error_passes_catch.Y:13:22
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

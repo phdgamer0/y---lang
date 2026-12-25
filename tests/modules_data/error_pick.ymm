@@ -1,0 +1,5 @@
+~ helper of error_passes_catch.ymm
+
+define function pick(xs, n): {
+   return xs[n]
+}

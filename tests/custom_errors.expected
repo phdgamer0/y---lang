@@ -29,11 +29,13 @@ Error: root 1
 -3050000 -1000000 -3075000
 finally runs before it escapes
 error[NotFound]: missing /x
-  --> custom_errors.Y:22:21  in main()
+  --> custom_errors.Y:22:21  in fetch()
    |
 22 |    if p === "/x": { throw NotFound("missing " + p, 404) }
    |                     ^^^^^
    = note: NotFound (code 4404) inherits HttpError -> IOError -> RuntimeError -> Error
+   = called from:
+       main() at custom_errors.Y:35:11
 
 Program crashed: error code 4404, process exit status 1
 rc=1
