@@ -946,14 +946,20 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
 				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + FLD(g->name) + " = true, " + go + ")->" + FLD(g->name) : go + "->ys_ck_" + FLD(g->name) + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->" + FLD(g->name);
 			}
+			// D190: a compound store reads the field, computes, and then writes through a reference that may carry the const bit
+			std::string wplace = place;
+			if (constTags && a->op != TokenType::ASSIGN && !mayBeNull(g->object)) {
+				const std::string r0 = guardObj(g->object, 'g', g->name, a->line, a->col), w0 = guardObj(g->object, 's', g->name, a->line, a->col);
+				if (place.compare(0, r0.size(), r0) == 0) wplace = w0 + place.substr(r0.size());
+			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
 			else if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty))) + ";\n";
-			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
+			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1 && (wplace == place || a->value->type == ExprType::STRING || a->value->type == ExprType::VAR)) out += I + strAppend(wplace, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};
 				Em res = compound(a, cur2);
-				out += I + place + " = " + conv(res, fk, sk, a->line, a->col) + ";\n";
+				out += I + wplace + " = " + conv(res, fk, sk, a->line, a->col) + ";\n";
 			}
 			return;
 		}
@@ -1065,7 +1071,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					out += I + "    ys::Cp<" + cppT(vt) + "> " + val + " = ys::mkc<" + cppT(vt) + ">(" + convE(a->value, vk, vsk, vt) + ");\n";
 					}
 				} else if (a->op == TokenType::ASSIGN) {
-					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
+					out += I + "    " + cppT(vt) + " " + val + " = " + (vk == K::O ? ctagIf(a->value, convE(a->value, vk, vsk, vt)) : convE(a->value, vk, vsk, vt)) + ";\n";
 				} else {
 					bool userCall = false;
 					visit(a->value, [&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && (!x->res || (x->res->kind != Resolved::Builtin && x->res->kind != Resolved::BuiltinMethod))) userCall = true; });

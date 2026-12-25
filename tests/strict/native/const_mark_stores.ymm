@@ -1,0 +1,55 @@
+#mode=strict
+~ D190: an object reached through a const name keeps its const mark where it is stored; every kind of write through it raises the VM's error, compound writes too
+define class C: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.v: int = n let self.f: float = 1.0 let self.s: str = "a" }
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      define function __construct__() -> object: {
+         let self.l: list[C] = []
+         let self.d: dict[int, C] = {}
+         let self.o: C = C(0)
+         let self.n: int = 1
+      }
+      define function put(const which: int, const xs: list[C], const d: dict[int, C], const c: C) -> C: {
+         if which === 0: { self.d[1] = xs[0] return self.d[1] }
+         if which === 1: { self.d[1] = d[1] return self.d[1] }
+         if which === 2: { self.d = {1: c} return self.d[1] }
+         if which === 3: { self.d = {1: xs[0], 2: C(5)} return self.d[1] }
+         if which === 4: { self.o = c if self.n > 0 else xs[0] return self.o }
+         if which === 5: { self.o = c or C(9) return self.o }
+         if which === 6: { self.l.append(xs[0] if self.n > 5 else c) return self.l[0] }
+         if which === 7: { for const _k, const x in d do: { self.d[2] = x } return self.d[2] }
+         if which === 8: { for x in xs do: { self.d[1] = x } return self.d[1] }
+         self.d = {k: x for k, x in d}
+         return self.d[1]
+      }
+   #protected:
+   #private:
+}
+define function write(x: C, const how: int) -> None: {
+   try: {
+      if how === 0: { x.v = 7 }
+      if how === 1: { x.v += 7 }
+      if how === 2: { x.v++ }
+      if how === 3: { x.f *= 2.0 }
+      if how === 4: { x.s += "b" }
+      if how === 5: { x.s += string(x.v) }
+      if how === 6: { x.v //= x.v - x.v }
+      println(how, "written", x.v, x.f, x.s)
+   } catch Error as e do: { println(how, e.message, e.line, e.col) }
+}
+define function main() -> None: {
+   for const which in 0..10 do: {
+      let h := H()
+      let const x := h.put(which, [C(1)], {1: C(2)}, C(3))
+      println(which, x.v)
+      write(h.d.get(1, h.o) if which !== 7 else h.d[2], which % 7)
+   }
+   let h := H()
+   for const how in 0..7 do: { write(h.put(0, [C(1)], {1: C(2)}, C(3)), how) }
+   for const how in 0..7 do: { write(C(4), how) }
+}

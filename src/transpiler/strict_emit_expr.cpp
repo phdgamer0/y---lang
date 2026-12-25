@@ -541,6 +541,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if ((isList(kindOf(e->sty)) || kindOf(e->sty) == K::G || kindOf(e->sty) == K::S) && cellShape(e, false)) return Em{"(*" + handle(e, e->sty) + ")", kindOf(e->sty), false, e->sty}; // generics v5.1: a copy of the branch taken
 		Em a = ex(t->trueBranch), b = ex(t->falseBranch);
 		K k = kindOf(e->sty);
+		if (k == K::O) { a.c = ctagIf(t->trueBranch, a.c); b.c = ctagIf(t->falseBranch, b.c); } // D190: what is stored is the branch taken, with its mark
 		if (k == K::X && e->sty && e->sty->k == TK::Union && e->sty->args.size() == 2 && ((e->sty->args[0]->k == TK::Int && e->sty->args[1]->k == TK::BigInt) || (e->sty->args[0]->k == TK::BigInt && e->sty->args[1]->k == TK::Int)) && a.k == K::I && b.k == K::I) {
 			// `int | bigint`: the value of the branch taken, an int or a BigInt as it is
 			Em u{"(" + condOf(t->condition) + " ? " + asI(a) + " : " + asI(b) + ")", K::I, true, nullptr};
@@ -807,6 +808,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		for (auto &kv : dl->items) {
 			bool cellV = dictCell(e->sty->args[1]) && !objKey(e->sty->args[0]) && cellShape(kv.second, false); // generics v5.1: the value is taken as a cell below
 			Em k = ex(kv.first), v = cellV ? Em() : ex(kv.second);
+			if (vk == K::O) v.c = ctagIf(kv.second, v.c); // D190
 			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
 			std::string tk = r + "k" + std::to_string(n), tv = r + "v" + std::to_string(n);
 			if (objKey(e->sty->args[0])) { if (!k.ty || cppT(k.ty) != cppT(e->sty->args[0])) unsup("dict keyed by objects built from another class", e->line, e->col); s += " " + cppKey(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";"; rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));"; n++; continue; }
@@ -1794,6 +1796,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
 			auto wrap = [&](const Em &e) { return nm ? (e.k == K::F ? "ys::Num(" + e.c + ")" : "ys::Num((long long)(" + e.c + "))") : e.c; };
 			std::string t = tmp();
+			if (l.k == K::O) { l.c = ctagIf(b->left, l.c); r.c = ctagIf(b->right, r.c); } // D190: the operand chosen, with its mark
 			if (l.k == K::O && (!l.ty || !r.ty || cppT(l.ty) != cppT(r.ty) || cppT(l.ty) != cppT(b->sty))) unsup("`and`/`or` of objects of different classes", b->line, b->col);
 			std::string ty = l.k == K::I ? "long long" : l.k == K::F ? "double" : l.k == K::B ? "bool" : l.k == K::O ? cppT(l.ty) : "std::string";
 			Em lt{t, l.k, false, l.ty};

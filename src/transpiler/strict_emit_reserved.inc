@@ -215,6 +215,7 @@
 "d_has_value",
 "d_pop",
 "d_pop0",
+"d_pop_obj",
 "d_update",
 "dat",
 "data",

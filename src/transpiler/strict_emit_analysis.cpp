@@ -543,8 +543,16 @@ std::string Emitter::ctagCont(Expr *x, const std::string &c) {
 }
 
 void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
-	auto src = [&](Expr *x) { return x && gConstSrc.count(x) > 0 && !(x->sty && x->sty->k == TK::Str); }; // a string that is returned or passed is a copy: nothing to mark
-	auto srcS = [&](Expr *x) { return x && gConstSrc.count(x) > 0; }; // a string element stored in a list / dict shares its cell
+	std::function<bool(Expr *)> src = [&](Expr *x) {
+		if (x && x->type == ExprType::TERNARY) return src(static_cast<TernaryExpr *>(x)->trueBranch) || src(static_cast<TernaryExpr *>(x)->falseBranch);
+		if (x && x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR)) return src(static_cast<BinExpr *>(x)->left) || src(static_cast<BinExpr *>(x)->right);
+		return x && gConstSrc.count(x) > 0 && !(x->sty && x->sty->k == TK::Str);
+	}; // a string that is returned or passed is a copy: nothing to mark
+	std::function<bool(Expr *)> srcS = [&](Expr *x) {
+		if (x && x->type == ExprType::TERNARY) return srcS(static_cast<TernaryExpr *>(x)->trueBranch) || srcS(static_cast<TernaryExpr *>(x)->falseBranch);
+		if (x && x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR)) return srcS(static_cast<BinExpr *>(x)->left) || srcS(static_cast<BinExpr *>(x)->right);
+		return x && gConstSrc.count(x) > 0;
+	}; // a string element stored in a list / dict shares its cell
 	{ // D217: does any function change a string in place through an index?
 		std::function<void(const std::vector<Stmt *> &)> scanM = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::FUNC) scanM(static_cast<FuncStmt *>(st)->body); }, [&](Expr *x) { // the walker does not enter lambda bodies and nested functions by itself
