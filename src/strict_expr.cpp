@@ -1148,7 +1148,7 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 		auto &p = l->params[i];
 		VarInfo vi;
 		vi.kind = VarInfo::Param;
-		vi.type = p.isVariadic ? tList(pts[i]) : p.isKwargs ? tDict(tStr(), pts[i]) : pts[i];
+		vi.type = p.isVariadic ? tVarTuple(pts[i]) : p.isKwargs ? tDict(tStr(), pts[i]) : pts[i];
 		vi.isConst = p.isConst;
 		declare(p.name, vi);
 	}

@@ -1,0 +1,6 @@
+#mode=strict
+~ `*q` of a lambda is a tuple, as in a function: it cannot be appended to
+define function main() -> None: {
+   let const f := define lambda function(*q: int) -> int: { q.append(3) return length(q) }
+   println(f(1))
+}

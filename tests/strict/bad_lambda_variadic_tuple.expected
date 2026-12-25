@@ -1,0 +1,8 @@
+error[S0020 no-such-member]: a tuple[int, ...] has no method 'append'
+ --> bad_lambda_variadic_tuple.Y:4:63
+  |
+4 |    let const f := define lambda function(*q: int) -> int: { q.append(3) return length(q) }
+  |                                                               ^^^^^^ no such method
+
+error: could not compile bad_lambda_variadic_tuple.Y (1 error)
+rc=1
