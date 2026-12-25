@@ -1,0 +1,14 @@
+import Math
+~ int / bigint next to a float: the product is a float like the sum and the quotient, a bigint is below inf, vector // is exact
+define function main(): {
+   let b := 10 ** 30
+   println(b * 1.5, 1.5 * b, b * 1.5 === 10 ** 30 * 1.5, b * -0.0)
+   let h := 10 ** 400
+   println(h * 1.5, h * -0.5, typeof(h * 1.5), h * float("nan"), h * Math.INF)
+   println(h < Math.INF, h <= Math.INF, h > Math.INF, h >= Math.INF, Math.INF > h)
+   println(-h > -Math.INF, -h < -Math.INF, -h < Math.INF, h > 1e308)
+   println([Math.INF, h, -Math.INF, 1].sorted() === [-Math.INF, 1, h, Math.INF])
+   let v := <9007199254740995, 9223372036854775807, -7>
+   println(v // 1, v // 2, <7.5, 2> // 2)
+   try: { println(<1e300, 1.0> // 1e-10) } catch Error as e do: { println(e.message) }
+}

@@ -1,0 +1,80 @@
+#mode=strict
+~ a task that was woken with a lock or a value and cancelled in the same turn still takes it (else the other waiters sleep for ever); a cancel before the start, during a cleanup and after the end
+define function lk(const m: Mutex[int], const name: str) -> None: {
+   let const g := m.lock()
+   println(name, "got", g)
+}
+define function rc(const ch: Channel[int], const name: str) -> None: {
+   let const v := ch.recv()
+   println(name, "got", v)
+}
+define function w(const name: str) -> None: { println(name, "ran") }
+define function cl(const ch: Channel[int]) -> None: {
+   try: { ch.send(3) println("sent 3") } catch ClosedError as e do: { println("send:", e.message) }
+}
+define function sd(const ch: Channel[int]) -> None: { ch.send(9) println("sent 9") }
+define function cleanup() -> None: {
+   try: { sleep(5) } finally do: { println("fin start") sleep(0.2) println("fin end") }
+}
+define function hold(const m: Mutex[int]) -> None: {
+   let const g := m.lock()
+   sleep(0.05)
+   println("held", g)
+}
+define function locks() -> None: {
+   let const m := Mutex[int](1)
+   let const a := spawn lk(m, "a")
+   let const b := spawn lk(m, "b")
+   hold(m)
+   a.cancel()
+   a.join()
+   b.join()
+   println("done")
+}
+define function values() -> None: {
+   let const ch := Channel[int](4)
+   let const a := spawn rc(ch, "a")
+   let const b := spawn rc(ch, "b")
+   sleep(0.05)
+   ch.send(7)
+   a.cancel()
+   a.join()
+   sleep(0.05)
+   println(ch.len())
+   if ch.len() === 0: { ch.send(8) }
+   b.join()
+   println("done")
+}
+define function main() -> None: {
+   locks()
+   values()
+   let const a := spawn w("a")
+   a.cancel()
+   a.join()
+   println(a.cancelled(), a.done())
+   let const ch := Channel[int](0)
+   let const b := spawn cl(ch)
+   sleep(0.05)
+   println("len", ch.len())
+   ch.close()
+   b.join()
+   try: { println(ch.recv()) } catch ClosedError as e do: { println("recv:", e.message) }
+   try: { println(ch.try_send(1)) } catch ClosedError as e do: { println("try_send:", e.message) }
+   try: { println(ch.try_recv()) } catch ClosedError as e do: { println("try_recv:", e.message) }
+   try: { ch.send(1) } catch ClosedError as e do: { println("send:", e.message) }
+   let const c2 := Channel[int](0)
+   let const d := spawn sd(c2)
+   sleep(0.05)
+   d.cancel()
+   d.join()
+   try: { println(c2.recv(timeout: 0.05)) } catch TimeoutError as e do: { println(e.message) }
+   try: { println(c2.try_recv()) } catch EmptyContainerError as e do: { println("try_recv:", e.message) }
+   let const f := spawn cleanup()
+   sleep(0.05)
+   f.cancel()
+   sleep(0.05)
+   f.cancel()
+   f.join()
+   spawn detached<<w("det")>>
+   println("end")
+}

@@ -1,0 +1,10 @@
+import Regex
+~ a long subject is not "no match", a search that gives up is an error, an empty match at the start is not a split
+define function main(): {
+   println(Regex.match("(?:a|b)*", "ab" * 100000), Regex.match("(a|b)*", "ab" * 1000), length(Regex.search("(a|b)*c", "ab" * 10000 + "c")[0]))
+   println(Regex.match("(?:a|b)*", "ab" * 1000 + "c"))
+   try: { println(Regex.search("(a|aa)+$", "a" * 60 + "b")) } catch Error as e do: { println(e.message) }
+   try: { println(Regex.match("(*UTF).*", "\xff")) } catch Error as e do: { println(e.message) }
+   println(Regex.count("(*UTF).", "é" * 50000), Regex.replace("(*UTF)é*", "éaé", "-"))
+   println(Regex.split("x*", "abc", 1), Regex.split("x*", "abc"), Regex.split(",", "a,b,c", 1))
+}

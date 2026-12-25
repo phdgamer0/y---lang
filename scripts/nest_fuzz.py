@@ -7,7 +7,7 @@ Each program has a few functions with one to three nested range loops over `list
 variables, bounds, literals (also negative), `k - 1`; sums, stores, side effects in front of an access, break / continue, and now and then a
 statement that can change a list (append, pop, replace a row, reassign, a call that takes `@a`), which must keep the loop as written. main builds
 ragged lists (rows shared on purpose), calls every function for several bounds inside try / catch and prints results, errors with line and
-column, and the lists after the call. Compare the VM with the native program: scripts/transpile_check.py --ymm build/release/ymm --strict DIR"""
+column, and the lists after the call. Two programs of three come from `program2` (report D235). Compare the VM with the native program: scripts/transpile_check.py --ymm build/release/ymm --strict DIR"""
 import argparse, os, random
 
 
@@ -187,6 +187,168 @@ def program(seed):
     return "\n".join(out) + "\n"
 
 
+# D235: what the interval planner reasons about: flat `i * n + j` indexes, `while` counters, guards that narrow a variable, scalar and list fields, globals,
+# reference parameters, elements used as indexes, `% //`, min / max / abs, three levels of lists, numbers near the end of 64 bits
+class Ival:
+    def __init__(self, r):
+        self.r, self.k = r, 0
+
+    def pick(self, xs):
+        return self.r.choice(xs)
+
+    def name(self, p):
+        self.k += 1
+        return f"{p}{self.k}"
+
+    def atom(self, vs):
+        c = self.r.random()
+        if vs and c < 0.62:
+            return self.pick(vs)
+        if c < 0.78:
+            return self.pick(["n", "m", "w.n", "GN"])
+        if c < 0.80:
+            return self.pick(["big", "w.off"])
+        return str(self.r.randint(0, 4))
+
+    def ix(self, vs, d=0):
+        c = self.r.random()
+        if c < 0.38 or d > 2:
+            return self.atom(vs)
+        if c < 0.56 and len(vs) >= 2:
+            return f"{self.pick(vs)} * {self.pick(['n', 'm', 'w.n', '3', 'GN'])} + {self.pick(vs)}"
+        if c < 0.72:
+            return f"{self.ix(vs, d + 1)} {self.pick(['+', '-', '+', '-'])} {self.pick(['1', '1', '2', self.atom(vs)])}"
+        if c < 0.80:
+            return f"({self.ix(vs, d + 1)}) {self.pick(['%', '//'])} {self.pick(['n', 'm', '3', '4', 'length(p)', 'length(v)', '(m - 2)'])}"
+        if c < 0.86:
+            return f"{self.pick(['min', 'max'])}({self.ix(vs, d + 1)}, {self.atom(vs)})"
+        if c < 0.88:
+            return f"abs({self.ix(vs, d + 1)})"
+        if c < 0.96:
+            return f"p[{self.ix(vs, d + 1)}]"
+        return f"length({self.pick(['v', 'p', 'w.d', 'G'])}) - {self.r.randint(0, 2)}"
+
+    def place(self, vs):
+        c = self.r.random()
+        if c < 0.5:
+            return f"{self.pick(['v', 'v', 'u', 'p', 'w.d', 'w.d', 'G'])}[{self.ix(vs)}]"
+        if c < 0.88:
+            return f"{self.pick(['a', 'a', 'w.g'])}[{self.ix(vs)}][{self.ix(vs)}]"
+        return f"q[{self.ix(vs)}][{self.ix(vs)}][{self.ix(vs)}]"
+
+    def val(self, vs):
+        c = self.r.random()
+        if c < 0.5:
+            return self.place(vs)
+        if c < 0.7:
+            return self.ix(vs)
+        return f"{self.place(vs)} {self.pick(['+', '-', '*'])} {self.pick([self.place(vs), self.atom(vs), '7'])}"
+
+    def cond(self, vs):
+        c = f"{self.ix(vs)} {self.pick(['<', '<=', '>', '>=', '===', '!=='])} {self.pick([self.atom(vs), 'length(v)', 'length(a)', self.place(vs), '0'])}"
+        if vs and self.r.random() < 0.6:
+            c = f"{self.pick(vs)} {self.pick(['<', '<=', '>', '>=', '==='])} {self.pick(['n', 'm', '1', '2', '3', 'length(v)', 'length(p)', 'n - 1'])}"
+        if self.r.random() < 0.3:
+            c += f" {self.pick(['and', 'and', 'or'])} {self.cond(vs)}"
+        return c
+
+    def stmt(self, vs, muts, pad, loop):
+        c = self.r.random()
+        if c < 0.30:
+            return [f"{pad}t += {self.val(vs)}"]
+        if c < 0.48:
+            return [f"{pad}{self.place(vs)} {self.pick(['=', '=', '+='])} {self.val(vs)}"]
+        if c < 0.60:
+            x = self.name("x")
+            out = [f"{pad}let {x}: int = {self.ix(vs)}"]
+            vs.append(x)
+            return out + [f"{pad}t += {self.place(vs)}"]
+        if c < 0.68 and muts:
+            m = self.pick(muts)
+            return [f"{pad}{m} {self.pick(['=', '+=', '-='])} {self.pick(['1', '2', self.atom(vs)])}"]
+        if c < 0.72:
+            return [f"{pad}{self.pick(['w.n', 'w.off', 'GN', 'rn'])} {self.pick(['+=', '='])} {self.pick(['1', '2', 'n'])}"]
+        if c < 0.76 and loop:
+            return [f"{pad}if {self.cond(vs)}: {{ {self.pick(['break', 'continue'])} }}"]
+        if c < 0.94:
+            out = [f"{pad}if {self.cond(vs)}: {{"] + self.stmt(list(vs), muts, pad + "   ", loop)
+            if self.r.random() < 0.3:
+                out += [f"{pad}}} elif {self.cond(vs)}: {{"] + self.stmt(list(vs), muts, pad + "   ", loop)
+            if self.r.random() < 0.4:
+                out += [f"{pad}}} else: {{"] + self.stmt(list(vs), muts, pad + "   ", loop)
+            return out + [f"{pad}}}"]
+        return [f"{pad}steps += 1"]
+
+    def loop(self, vs, muts, pad, d):
+        out, vs, muts = [], list(vs), list(muts)
+        v = self.name("k")
+        hi = self.pick(["n", "m", "n", "m", "w.n", "GN", "rn", "length(v)", "length(a)", "n - 1", "n * m", "3", "p[0]"] + vs)
+        lo = self.pick(["0", "0", "0", "1", "-1", "2"] + vs)
+        inner = pad + "   "
+        if self.r.random() < 0.5:
+            head = self.pick([f"{lo}..{hi}", f"{lo}..{hi}", f"{lo}...{hi}", f"range({lo}, {hi}, {self.pick(['1', '2', '3'])})", f"range({hi}, {lo}, -1)"])
+            out.append(f"{pad}for {v} in {head} do: {{")
+            tail = []
+            vs.append(v)
+        else:
+            up = self.r.random() < 0.65
+            step = self.pick(["1", "1", "1", "2"])
+            out.append(f"{pad}let {v}: int = {lo if up else hi}")
+            vs.append(v)
+            g = f"{v} {self.pick(['<', '<', '<='])} {hi}" if up else f"{v} {self.pick(['>=', '>'])} {self.pick(['0', '0', lo])}"
+            if self.r.random() < 0.3:
+                g = self.pick([f"{g} and {self.cond(vs)}", f"{self.cond(vs)} and {g}"])
+            tail = [f"{inner}{v} {'+=' if up else '-='} {step}"] if self.r.random() < 0.8 else [f"{inner}{v}{'++' if up else '--'}"]
+            # a fuse: some bodies change the counter or `continue` past the step
+            tail = [f"{inner}fuse += 1", f"{inner}if fuse > 400: {{ return -1 }}"] + tail
+            out.append(f"{pad}while {g} do: {{")
+            if self.r.random() < 0.3:
+                tail, pre = [], tail
+                out += pre
+        body = []
+        for _ in range(self.r.randint(1, 3)):
+            if d < 3 and self.r.random() < 0.45:
+                body += self.loop(vs, muts + ([v] if tail and self.r.random() < 0.15 else []), inner, d + 1)
+            else:
+                body += self.stmt(vs, muts, inner, not tail)
+        return out + body + tail + [f"{pad}}}"]
+
+    def func(self, k):
+        lines = [f"define function f{k}(a: list[list[int]], q: list[list[list[int]]], @v: list[int], u: list[int], p: list[int], w: W, n: int, m: int, @rn: int, big: int) -> int: {{",
+                 "   let t: int = 0", "   let steps: int = 0", "   let fuse: int = 0", "   let z: int = 1"]
+        for _ in range(self.r.randint(1, 2)):
+            lines += self.loop([], ["z"], "   ", 1)
+        return lines + ["   return t * 10 + steps + z", "}"]
+
+
+def program2(seed):
+    r = random.Random(seed)
+    g = Ival(r)
+    small = lambda lo, hi: "[" + ", ".join(str(r.randint(0, 4)) if r.random() < 0.97 else str(r.choice([-1, 9223372036854775807, -9223372036854775807, 7])) for _ in range(r.randint(lo, hi))) + "]"
+    grid = lambda: "[" + ", ".join(small(3, 6) for _ in range(r.randint(2, 6))) + "]"
+    out = ["#mode=strict", f"~ nest_fuzz seed {seed} (intervals)", f"let GN: int = {r.randint(0, 4)}", f"let G: list[int] = {small(4, 12)}",
+           "define class W: {", "   #public:", "   let self.n: int = 0", "   let self.off: int = 0", "   let self.d: list[int] = []", "   let self.g: list[list[int]] = []",
+           "   define function __construct__(n: int, off: int, d: list[int], g: list[list[int]]) -> None: {", "      self.n = n", "      self.off = off", "      self.d = d", "      self.g = g", "   }",
+           "   #protected:", "   #private:", "}"]
+    nf = r.randint(2, 3)
+    for k in range(nf):
+        out += g.func(k)
+    calls = []
+    for case in range(r.randint(3, 5)):
+        for k in range(nf):
+            cn = f"case{case}_{k}"
+            calls.append(cn)
+            out += [f"define function {cn}() -> None: {{", f"   GN = {r.randint(0, 4)}", f"   let a: list[list[int]] = {grid()}", f"   let q: list[list[list[int]]] = [{grid()}, {grid()}, {grid()}]",
+                    f"   let v: list[int] = {small(4, 16)}", f"   let u: list[int] = {'v' if r.random() < 0.3 else small(4, 16)}", f"   let p: list[int] = {small(3, 6)}",
+                    f"   let w: W = W({r.randint(0, 4)}, {r.randint(-1, 3)}, {'v' if r.random() < 0.3 else small(4, 16)}, {'a' if r.random() < 0.3 else grid()})", f"   let rn: int = {r.randint(0, 4)}",
+                    f"   try: {{ println(f{k}(a, q, @v, u, p, w, {r.randint(0, 4)}, {r.randint(0, 5)}, @rn, {r.choice(['1', '9223372036854775807', '4611686018427387904', '0'])})) }} catch Error as e do: {{ println(e, e.line, e.col) }}",
+                    "   println(a, q, v, u, p, G, GN, rn)", "   println(w.n, w.off, w.d, w.g)", "}"]
+    out.append("define function main() -> None: {")
+    out += [f"   {c}()" for c in calls]
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -196,7 +358,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     for i in range(a.count):
         s = a.seed * 100000 + i
-        open(os.path.join(a.out, f"nfz_{s}.ymm"), "w").write(program(s))
+        open(os.path.join(a.out, f"nfz_{s}.ymm"), "w").write(program(s) if i % 3 == 0 else program2(s))
 
 
 if __name__ == "__main__":

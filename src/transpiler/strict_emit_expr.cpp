@@ -240,6 +240,7 @@ void Emitter::ftInlineLast(std::string &pre, std::string &text) {
 
 std::string Emitter::ftGen(const FT &f) {
 		if (!f.op) return "ys::mk(" + f.leaf + ")";
+		if (f.op == '>' || f.op == '<') return std::string("ys::Ext<") + (f.op == '>' ? "true" : "false") + ", ys::I, 2>{{" + ftGen(*f.a) + ", " + ftGen(*f.b) + "}}.get()"; // (braces: left first)
 		const char *fn = f.op == '+' ? "ys::add" : f.op == '-' ? "ys::sub" : f.op == '*' ? "ys::mul" : f.op == '%' ? "ys::mod" : "ys::fdiv";
 		std::string w = f.where.empty() ? "" : ", " + f.where;
 		if (f.a->op && f.b->op) { // two operations that can each raise: left first
@@ -251,6 +252,7 @@ std::string Emitter::ftGen(const FT &f) {
 
 std::string Emitter::ftFast(const FT &f) {
 		if (!f.op) return f.leaf;
+		if (f.op == '>' || f.op == '<') return std::string("ys::Ext<") + (f.op == '>' ? "true" : "false") + ", int64_t, 2>{{" + ftFast(*f.a) + ", " + ftFast(*f.b) + "}}.get()";
 		if ((f.op == '%' || f.op == '/') && !f.b->op && litVal(f.b->leaf)) // floor % and // by a positive literal: no zero / -1 case, no overflow (A5)
 			return std::string(f.op == '%' ? "ys::modc<" : "ys::fdivc<") + f.b->leaf + ">(" + ftFast(*f.a) + ")";
 		if (f.op == '*') { // a literal factor in 2..2**31: one range compare instead of imul + jo (A6)
@@ -321,6 +323,12 @@ std::string Emitter::ftSink(const Em &e, const Sink &sk) {
 		std::string fa = la ? tmp("lhs") : xa, fb = lb ? tmp("rhs") : xb;
 		return "\001 " + pre + "bool _ovf = false; " + (la ? "long long " + fa + " = " + xa + "; " : "") + (lb ? "long long " + fb + " = " + xb + "; " : "") + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail(fa, fb) + "); })";
 	}
+
+// `xs[i * n + j]`: the index worked out in 64 bits; only when an operation overflows the generic way runs, and a BigInt becomes a number no list has an element for
+Em Emitter::ixNative(const Em &e) {
+	if (!ftOk(e)) return e;
+	return Em{ftUse({&e}, [](const std::vector<std::string> &f) { return f[0]; }, [](const std::vector<std::string> &g) { return "ys::ix_of(" + g[0] + ")"; }), K::I};
+}
 
 Em Emitter::withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {
 		auto a = ftOf(L), b = ftOf(R);
@@ -408,7 +416,12 @@ Em Emitter::fromV(const std::string &v, TypeP t, int line, int col) {
 		case K::LB: r.c = "ys::as_lb(" + v + ")"; break;
 		case K::G: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
-		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+		case K::U:
+			for (TypeP a : t->args) { // ys::read_back knows the scalar members
+				const K ak = kindOf(a);
+				if (ak != K::I && ak != K::F && ak != K::B && ak != K::S && ak != K::N) unsup("a union with a member of type " + a->str() + " from a library call", line, col);
+			}
+		 r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::SE: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::D: if ((dictCell(t->args[1]) && !(t->args[1]->k == TK::List && (kindOf(t->args[1]) == K::LI || kindOf(t->args[1]) == K::LF || kindOf(t->args[1]) == K::LB || (strFrozen && t->args[1]->args.size() == 1 && t->args[1]->args[0]->k == TK::Str)))) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
@@ -1489,6 +1502,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
+	if (base.k != K::S) idx = ixNative(idx);
 	std::string iv = idx.c;
 	if ((runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
 		if (base.k == K::S) {
@@ -1507,6 +1521,8 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			return Em{"ys::dr(" + wcell(at) + ")", kindOf(et), false, et};
 		}
 	}
+	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so the index is handed over unevaluated
+	if (ix->base->type == ExprType::INDEX && !verFast.count(ix) && effectful(ix->base) && effectful(ix->index) && quiet(ix->index)) iv = "ys::later([&] { return " + iv + "; })";
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
@@ -1515,7 +1531,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		return Em{"ys::dr(" + wcell(atR(base.c, iv, where, ix, idx.big)) + ")", kindOf(et), false, et};
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
-	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::FX, false, base.ty->args[0]}; }
+	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + atR(base.c, iv, where, ix, idx.big) + "))", K::FX, false, base.ty->args[0]}; }
 	if (base.k == K::S) return Em{"ys::str_at(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
 	std::string v = atR(base.c, iv, where, ix, idx.big);
@@ -1826,7 +1842,9 @@ Em Emitter::binExpr(BinExpr *b) {
 		bool divs = bop == TokenType::MOD || bop == TokenType::FLOOR_DIV;
 		bool calls = false;
 		visit(b, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
-		if (!calls && !(effectful(b->left) && effectful(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
+		if ((verSafe.count(key) || verDiv.count(key)) && quiet(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
+			return Em{divs && !factNonneg(key) ? std::string(bop == TokenType::MOD ? "ys::modp(" : "ys::fdivp(") + L.c + ", " + R.c + ")" : "(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
+		if (!calls && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 	}
 	std::string lSnap, lSnapT; // the left operand is read first, before a call on the right changes it (or after a call on the left, before the right reads): bound to a temporary
@@ -2267,7 +2285,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
 			if (L.k == K::S && rint) return Em{fnSeq("ys::str_mul", asIntLike(R)), K::S};
-				if ((isList(L.k) || L.k == K::LO) && rint) return Em{fnSeq("ys::list_mul", asIntLike(R)), L.k, false, L.ty};
+				if ((isList(L.k) || L.k == K::LO || L.k == K::LX) && rint) return Em{fnSeq("ys::list_mul", asIntLike(R)), L.k, false, L.ty};
 				if (L.k == K::G && rint) return Em{fnSeq("ys::list_rep_c", asIntLike(R)), L.k, false, L.ty};
 		}
 		if (!lnum || !rnum) unsup("operator on these types", line, col);

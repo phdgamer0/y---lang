@@ -456,7 +456,7 @@ std::string fmt_lb(const std::vector<B8> &v) {
 // ------------------------------------------------------------------------------------------------ strings and lists
 void check_rep(size_t n, I k) {
 	if (k.b) raise("MemoryError", "List repetition too large");
-	if (k.v > 0 && n > 0 && (uint64_t)k.v > 1000000ULL / n) raise("MemoryError", "List repetition too large");
+	if (k.v > 0 && n > 0 && (uint64_t)k.v > 50000000ULL / n) raise("MemoryError", "List repetition too large");
 }
 std::string str_mul(const std::string &s, I n) {
 	if (n.b) raise("MemoryError", "String repetition too large");
@@ -520,15 +520,12 @@ std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int l
 	return r;
 }
 SliceRun slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
-	// the VM's getSliceIndices (vm_ops.cpp indexValue); a BigInt (boxed) bound or step is clamped (sliceBound)
-	auto plain = [](I &x) {
-		if (!x.b) return x.v;
-		const int64_t r = static_cast<BigIntObject *>(bigv(x.b).ref.get())->isNegative ? INT64_MIN / 2 : INT64_MAX / 2;
-		big_free(x.b);
-		return r;
-	};
-	const bool sa = ha, sb = hb;
-	a.v = plain(a), b.v = plain(b), c.v = plain(c);
+	// the VM's buildSlice and getSliceIndices (vm_ops.cpp): a bound or step that outgrew the int range is an error
+	const bool big = a.b || b.b || c.b, sa = ha, sb = hb;
+	if (a.b) big_free(a.b);
+	if (b.b) big_free(b.b);
+	if (c.b) big_free(c.b);
+	if (big) raise("TypeError", "Slice bounds and steps must be int, got bigint()", line, col);
 	int64_t len = (int64_t)n, step = hc ? c.v : 1;
 	if (step == 0) raise("ValueError", "Slice step cannot be zero", line, col);
 	int64_t start, end;
@@ -1074,7 +1071,7 @@ V vm_index(const V &base, const V &idx, int line, int col) {
 }
 V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col) {
 	YS_BRIDGE;
-	GUARD(line, col, return mk(indexValue(*vp(base), Value::Slice(*vp(lo), *vp(hi), *vp(step)), line, col)););
+	GUARD(line, col, return mk(indexValue(*vp(base), buildSlice(*vp(lo), *vp(hi), *vp(step), line, col), line, col)););
 	return V();
 }
 bool vm_ord(int mode, const V &a, const V &b) {
@@ -1139,7 +1136,7 @@ void bytes_slice_store(V &bv, const V &lo, const V &hi, const V &step, const V &
 	GUARD(line, col, {
 		auto &d = bytesOf(*vp(bv));
 		const Value &val = *vp(valv);
-		Value sl = Value::Slice(*vp(lo), *vp(hi), *vp(step));
+		Value sl = buildSlice(*vp(lo), *vp(hi), *vp(step), line, col);
 		auto *so = static_cast<SliceObject *>(sl.ref.get());
 		if (so->step.type == ValueType::INT && so->step.asInt() != 1) throw ValueError("Slice assignment does not support a step", line, col);
 		if (val.type != ValueType::BYTES && val.type != ValueType::LIST && val.type != ValueType::TUPLE) throw TypeError("Slice assignment needs a bytes, list or tuple", line, col);

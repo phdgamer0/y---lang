@@ -308,44 +308,87 @@ static LangError undefinedName(const string &key, Env *env, int line, int col) {
 	return err;
 }
 
-// the method `name` of an object's class or its nearest ancestor, or nullptr
-static const ClassObject::MethodInfo *methodOf(const Value &obj, const string &name) {
-	for (auto *c : static_cast<InstanceObject *>(obj.ref.get())->klass->mro)
-		if (auto it = c->methods.find(name); it != c->methods.end())
-			return &it->second;
-	return nullptr;
+namespace {
+// Building a VM (value stack, frames, Env) and the chunk that calls the function costs more than most dunders run: finished ones are kept and used again.
+struct NestedVM {
+	VM vm;
+	Chunk call; // OP_CALL n, OP_RETURN
+	NestedVM() {
+		call.write(OpCode::OP_CALL, 0, 0);
+		call.write((uint8_t)0, 0, 0);
+		call.write(OpCode::OP_RETURN, 0, 0);
+		vm.leave();
+	}
+};
+YLANG_VM_TLS std::vector<std::unique_ptr<NestedVM>> idleVMs;
+
+struct NestedUse {
+	std::unique_ptr<NestedVM> n;
+	NestedUse() {
+		if (idleVMs.empty())
+			n = std::make_unique<NestedVM>();
+		else {
+			n = std::move(idleVMs.back());
+			idleVMs.pop_back();
+		}
+		taskCtx().activeVMs.push_back(&n->vm);
+		n->vm.active = true;
+	}
+	~NestedUse() { // after an error the frames and the stack are mid-call: everything is reset, and references to its locals are dead
+		VM &vm = n->vm;
+		if (vm.stackLife->any)
+			vm.stackLife = std::make_shared<StackLife>(&vm.stack);
+		vm.stack.clear();
+		vm.frames.clear();
+		vm.globalsStack.clear();
+		vm.pendingErrors.clear();
+		vm.importStack.clear();
+		vm.moduleDir.clear();
+		vm.globals.reset();
+		vm.homeGlobals.reset();
+		vm.leave();
+		if (idleVMs.size() < 8)
+			idleVMs.push_back(std::move(n));
+	}
+};
+} // namespace
+
+Value callNested(const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir,
+	const Value &fn, const Value *args, size_t count, int l, int c) {
+	if (count > 250)
+		throw TooManyArgumentsError("Too many arguments for a bound method", l, c);
+	VM *outer = taskCtx().activeVMs.empty() ? nullptr : taskCtx().activeVMs.back();
+	NestedUse use;
+	VM &vm = use.n->vm;
+	vm.globals = g;
+	vm.methodResolver = mr;
+	vm.importResolver = ir;
+	if (outer) { // a function of the main program called from inside a module's function runs against the main program's globals
+		vm.homeGlobals = outer->homeGlobals;
+		vm.moduleDir = outer->moduleDir;
+	}
+	Chunk &ch = use.n->call;
+	ch.code[1] = (uint8_t)count;
+	ch.lines[0] = ch.lines[1] = ch.lines[2] = l;
+	ch.columns[0] = ch.columns[1] = ch.columns[2] = c;
+	vm.stack.insert(vm.stack.end(), args, args + count);
+	vm.stack.push_back(fn);
+	vm.run(ch);
+	return vm.stack.empty() ? Value::None() : std::move(vm.stack.back());
 }
+
 // run one method to completion on a nested VM (bound methods, field initialisers)
 static Value callMethodNested(const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
 	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir,
 	const Value &self, ClassObject *owner, const Value &func, const std::vector<Value> &args, int l, int c) {
-	if (args.size() > 250)
-		throw TooManyArgumentsError("Too many arguments for a bound method", l, c);
-	VM tempVM;
-	tempVM.globals = g;
-	tempVM.methodResolver = mr;
-	tempVM.importResolver = ir;
-	Chunk ch;
-	auto pushConst = [&](const Value &v) {
-		int i = ch.addConstant(v);
-		ch.write(OpCode::OP_CONSTANT, l, c);
-		ch.write((uint8_t)i, l, c);
-	};
 	Value cv;
 	cv.type = ValueType::CLASS;
 	// `obj` is the class of the object the method runs on, not the class that defines it
 	ClassObject *objCls = self.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(self.ref.get())->klass : self.type == ValueType::CLASS ? static_cast<ClassObject *>(self.ref.get()) : owner;
 	cv.ref = std::shared_ptr<HeapObject>(objCls, [](HeapObject *) {});
-	pushConst(self);
-	pushConst(cv);
-	for (auto &a : args)
-		pushConst(a);
-	pushConst(func);
-	ch.write(OpCode::OP_CALL, l, c);
-	ch.write((uint8_t)(args.size() + 2), l, c);
-	ch.write(OpCode::OP_RETURN, l, c);
-	tempVM.run(ch);
-	return tempVM.stack.empty() ? Value::None() : tempVM.stack.back();
+	std::vector<Value> all{self, cv};
+	all.insert(all.end(), args.begin(), args.end());
+	return callNested(g, mr, ir, func, all.data(), all.size(), l, c);
 }
 
 std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> g, std::function<Value(MethodCallExpr *)> mr, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> ir, int l, int c) {
@@ -1787,7 +1830,7 @@ void VM::run(Chunk &chunk) {
 							auto &mro = staticOwner->mro;
 							auto has = std::find_if(mro.begin(), mro.end(), [&](ClassObject *c) { return c->staticFields.count(name) > 0; });
 							if (has == mro.end())
-								throw AttributeError((obj.type == ValueType::CLASS ? "Class '" + staticOwner->name + "' has no property '" : "Instance has no property '") + name + "'", line, col);
+								throw AttributeError((obj.type == ValueType::CLASS ? "Class '" + staticOwner->name + "' has no attribute '" : "Instance has no property '") + name + "'", line, col);
 							if (obj.type == ValueType::INSTANCE)
 								staticOwner = *has; // through the class itself a write makes the subclass's own field, as `C.x = v` does
 							oldVal = (*has)->staticFields[name];
@@ -1801,8 +1844,20 @@ void VM::run(Chunk &chunk) {
 								if (fieldFlagsOf(instance->klass, name) & 1)
 									throw ConstError("Cannot assign to const field '" + name + "'", line, col);
 							} else {
-								throw AttributeError("Instance has no property '" + name + "'", line, col);
+								for (auto *anc : instance->klass->mro)
+									if (!staticOwner && anc->staticFields.count(name))
+										staticOwner = anc;
+								if (!staticOwner)
+									throw AttributeError("Instance has no property '" + name + "'", line, col);
 							}
+						}
+						if (staticOwner) {
+							oldVal = staticOwner->staticFields[name];
+							if (staticOwner->mro.size() > 1 && classIsA(staticOwner, "Enum"))
+								throw ConstError("Cannot change member '" + name + "' of enum '" + staticOwner->name + "'", line, col).help("declare every member inside the enum body");
+							if (oldVal.isConst)
+								throw ConstError("Cannot assign to const field '" + staticOwner->name + "." + name + "'", line, col);
+						} else if (obj.type == ValueType::INSTANCE) { // read above
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
 							Value key = Value::String(name);
@@ -2997,7 +3052,7 @@ void VM::run(Chunk &chunk) {
 								long long count = b.asInt();
 								vector<Value> res;
 								if (count > 0 && !listObj->elements.empty()) {
-									if ((unsigned long long)count > 1000000ULL / listObj->elements.size()) // not size * count: that wraps for a huge count
+									if ((unsigned long long)count > 50000000ULL / listObj->elements.size()) // not size * count: that wraps for a huge count
 										throw MemoryError("List repetition too large", line, col);
 									res.reserve(listObj->elements.size() * count);
 									ShareInstancesScope share_; // [obj] * n: every slot holds the same object
@@ -4310,33 +4365,9 @@ void VM::run(Chunk &chunk) {
 									Value classObjVal;
 									classObjVal.type = ValueType::CLASS;
 									classObjVal.ref = std::shared_ptr<HeapObject>(cls, [](HeapObject *) {});
-									VM tempVM;
-									tempVM.globals = this->globals;
-									tempVM.methodResolver = this->methodResolver;
-									tempVM.importResolver = this->importResolver;
-									Chunk tempChunk;
-									int selfIdx = tempChunk.addConstant(stream);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)selfIdx, line, col);
-									int objIdx = tempChunk.addConstant(classObjVal);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)objIdx, line, col);
-									int stepIdx = tempChunk.addConstant(Value::Int(stepCount));
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)stepIdx, line, col);
-									int methIdx = tempChunk.addConstant(advMethod->func);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)methIdx, line, col);
-									tempChunk.write(OpCode::OP_CALL, line, col);
-									tempChunk.write((uint8_t)3, line, col);
-									tempChunk.write(OpCode::OP_RETURN, line, col);
+									const Value args[] = {stream, classObjVal, Value::Int(stepCount)};
 									try {
-										tempVM.run(tempChunk);
-										if (!tempVM.stack.empty()) {
-											nextValues.push_back(tempVM.stack.back());
-										} else {
-											nextValues.push_back(Value::None());
-										}
+										nextValues.push_back(callNested(globals, methodResolver, importResolver, advMethod->func, args, 3, line, col));
 									} catch (const LangError &e) {
 										if (e.type == "IteratorError") {
 											valid = false;
@@ -4402,14 +4433,7 @@ void VM::run(Chunk &chunk) {
 						Value step = pop();
 						Value end = pop();
 						Value start = pop();
-						auto slice = std::make_shared<SliceObject>(start, end, step);
-						for (const Value *part : {&slice->start, &slice->end, &slice->step})
-							if (part->type != ValueType::INT && part->type != ValueType::NONE && part->type != ValueType::NOTYPE)
-								throw TypeError(string("Slice bounds and steps must be int, got ") + typeName(part->type) + "()", line, col);
-						Value v;
-						v.type = ValueType::SLICE;
-						v.ref = slice;
-						stack.push_back(v);
+						stack.push_back(buildSlice(std::move(start), std::move(end), std::move(step), line, col));
 					}
 					DISPATCH();
 				}
@@ -4688,34 +4712,8 @@ void VM::run(Chunk &chunk) {
 									std::vector<Value> args = {base, classObjVal, index, val};
 									nat->func(args, line, col);
 								} else {
-									VM tempVM;
-									tempVM.globals = this->globals;
-									tempVM.methodResolver = this->methodResolver;
-									tempVM.importResolver = this->importResolver;
-									Chunk tempChunk;
-									int selfIdx = tempChunk.addConstant(base);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)selfIdx, line, col);
-									int objIdx = tempChunk.addConstant(classObjVal);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)objIdx, line, col);
-									int keyIdx = tempChunk.addConstant(index);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)keyIdx, line, col);
-									int valIdx = tempChunk.addConstant(val);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)valIdx, line, col);
-									int methIdx = tempChunk.addConstant(putMethod->func);
-									tempChunk.write(OpCode::OP_CONSTANT, line, col);
-									tempChunk.write((uint8_t)methIdx, line, col);
-									tempChunk.write(OpCode::OP_CALL, line, col);
-									tempChunk.write((uint8_t)4, line, col);
-									tempChunk.write(OpCode::OP_RETURN, line, col);
-									try {
-										tempVM.run(tempChunk);
-									} catch (...) {
-										throw;
-									}
+									const Value args[] = {base, classObjVal, index, val};
+									callNested(globals, methodResolver, importResolver, putMethod->func, args, 4, line, col);
 								}
 								stack.push_back(val);
 							}
@@ -4899,6 +4897,16 @@ void VM::run(Chunk &chunk) {
 								throw RuntimeError("Null pointer dereference.", line, col);
 							obj = *(obj.get_ptr_safe());
 						}
+						if (index.type == ValueType::FIXED && !fwIsFloat(fwKind(index)) && obj.type != ValueType::DICT && obj.type != ValueType::INSTANCE)
+							index = fixedToPlain(index);
+						auto elementHook = [&](const char *hook, const std::vector<Value> &args) -> Value { // `o[i]++` of an object: __at__, then __put__
+							for (auto *c : static_cast<InstanceObject *>(obj.ref.get())->klass->mro)
+								if (auto it = c->methods.find(hook); it != c->methods.end())
+									return callMethodNested(globals, methodResolver, importResolver, obj, c, it->second.func, args, line, col);
+							if (string_view(hook) == "__put__")
+								throw MutationError("Object does not support item assignment", line, col); // as `o[i] += 1`
+							throw TypeError("Cannot increment index on this object type", line, col).help(string("define ") + hook + " in the class");
+						};
 
 						Value oldVal;
 						if (obj.type == ValueType::DICT) {
@@ -4920,8 +4928,8 @@ void VM::run(Chunk &chunk) {
 							oldVal = listObj->elements[i];
 						} else if (obj.type == ValueType::VECTOR || obj.type == ValueType::BYTES) {
 							oldVal = indexValue(obj, index, line, col);
-						} else if (const ClassObject::MethodInfo *at = obj.type == ValueType::INSTANCE ? methodOf(obj, "__at__") : nullptr) {
-							oldVal = callMethodNested(globals, methodResolver, importResolver, obj, static_cast<InstanceObject *>(obj.ref.get())->klass, at->func, {index}, line, col);
+						} else if (obj.type == ValueType::INSTANCE) {
+							oldVal = elementHook("__at__", {index});
 						} else {
 							throw TypeError("Cannot increment index on this object type", line, col);
 						}
@@ -4959,10 +4967,7 @@ void VM::run(Chunk &chunk) {
 							auto &d = bytesOf(obj);
 							d[index.asInt() < 0 ? index.asInt() + (long long)d.size() : index.asInt()] = (uint8_t)newVal.iVal; // a uint8 + 1 that does not fit has raised already
 						} else if (obj.type == ValueType::INSTANCE) {
-							const ClassObject::MethodInfo *put = methodOf(obj, "__put__");
-							if (!put)
-								throw MutationError("Object does not support item assignment", line, col);
-							callMethodNested(globals, methodResolver, importResolver, obj, static_cast<InstanceObject *>(obj.ref.get())->klass, put->func, {index, newVal}, line, col);
+							elementHook("__put__", {index, newVal});
 						} else if (obj.type == ValueType::LIST) {
 							auto *listObj = static_cast<ListObject *>(obj.ref.get());
 							long long i = index.iVal;

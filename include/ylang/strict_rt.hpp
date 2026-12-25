@@ -454,6 +454,33 @@ inline bool lt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)
 inline bool le(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v <= b.v : slow_cmp(1, a, b); }
 inline bool gt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v > b.v : slow_cmp(2, a, b); }
 inline bool ge(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v >= b.v : slow_cmp(3, a, b); }
+// max(a, b, ..) / min(a, b, ..) of ints, floats or strings: the VM's rule: the first of equals stays, a value replaces the best only when it is greater (less) than it, so a
+// `nan` wins only in first place. Braces at the call (`ys::Ext<true, double, 2>{{a, b}}.get()`) evaluate the arguments left to right
+template <bool Max, class T, size_t N> struct Ext {
+	T v[N];
+	T get() const { size_t b = 0; for (size_t i = 1; i < N; ++i) if (Max ? v[b] < v[i] : v[i] < v[b]) b = i; return v[b]; }
+};
+template <bool Max, size_t N> struct Ext<Max, i64, N> { // by value, so that GCC makes a conditional move or a vector maximum of it
+	i64 v[N];
+	i64 get() const { i64 b = v[0]; for (size_t i = 1; i < N; ++i) b = Max ? (b < v[i] ? v[i] : b) : (v[i] < b ? v[i] : b); return b; }
+};
+template <bool Max, size_t N> struct Ext<Max, double, N> {
+	double v[N];
+	double get() const { double b = v[0]; for (size_t i = 1; i < N; ++i) b = Max ? (b < v[i] ? v[i] : b) : (v[i] < b ? v[i] : b); return b; }
+};
+template <bool Max, size_t N> struct Ext<Max, I, N> { // ints that can be a BigInt
+	IT v[N];
+	I get() {
+		I b = v[0];
+		for (size_t i = 1; i < N; ++i) {
+			I x = v[i];
+			const bool take = __builtin_expect(((uintptr_t)b.b | (uintptr_t)x.b) == 0, 1) ? (Max ? b.v < x.v : x.v < b.v) : (Max ? slow_cmp(0, clone(b), clone(x)) : slow_cmp(0, clone(x), clone(b)));
+			if (take) std::swap(b, x);
+			if (__builtin_expect(x.b != nullptr, 0)) big_free(x.b);
+		}
+		return b;
+	}
+};
 inline bool ieq(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v == b.v : slow_cmp(4, a, b); }
 inline bool ine(I a, I b) { return !ieq(a, b); }
 inline bool itruthy(I a) { return a.b ? slow_truthy(a) : a.v != 0; }
@@ -640,6 +667,7 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 	return (size_t)i;
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
+inline i64 ix_of(I i) { if (i.b) { big_free(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
 // `xs[i]++`: the VM's text for a bad index is "List index out of bounds"
 inline void inc_check(size_t n, i64 i, int line, int col) { if (i < 0) i += (i64)n; if ((uint64_t)i >= (uint64_t)n) raise("IndexError", "List index out of bounds", line, col); }
 inline void inc_check(size_t n, I i, int line, int col) { if (i.b) { big_free(i.b); raise("TypeError", "List indices must be integers", line, col); } inc_check(n, i.v, line, col); }
@@ -716,6 +744,8 @@ template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, 
 // an access the compiler proved is inside the list (src/transpiler/strict_range.hpp): no check
 template <class T> inline T &atu(std::vector<T> &v, i64 i) { return v[(size_t)i]; }
 template <class T> inline const T &atu(const std::vector<T> &v, i64 i) { return v[(size_t)i]; }
+template <class T> inline T &atu(std::vector<T> &v, I i) { return v[(size_t)i.v]; } // (an index inside a list is never a BigInt)
+template <class T> inline const T &atu(const std::vector<T> &v, I i) { return v[(size_t)i.v]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
 [[noreturn]] __attribute__((cold)) void raise_index_w(int line, int col); // "List assignment index out of range"
 inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte
@@ -766,6 +796,13 @@ template <class T> inline T at(std::vector<T> &&v, i64 i, int line, int col) { r
 template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
 template <class L, class N> struct AtSeq { L &&v; N i; decltype(auto) at(int line, int col) { return ys::at(std::forward<L>(v), i, line, col); } }; // `f()[g()]`: AtSeq{f(), g()} evaluates left to right
 template <class L, class N> AtSeq(L &&, N) -> AtSeq<L, N>;
+// an index evaluated after the list it is used on (indexExpr): `at(q[i], later(p[j]))`
+template <class F> struct Later { F f; };
+template <class F> inline Later<F> later(F f) { return {f}; }
+template <class T, class F> inline decltype(auto) at(std::vector<T> &v, const Later<F> &i, int line, int col) { return at(v, i.f(), line, col); }
+template <class T, class F> inline decltype(auto) at(const std::vector<T> &v, const Later<F> &i, int line, int col) { return at(v, i.f(), line, col); }
+template <class V, class F> inline decltype(auto) atu(V &v, const Later<F> &i) { return atu(v, i.f()); }
+template <class T, class F> inline T at(std::vector<T> &&v, const Later<F> &i, int line, int col) { return at(std::move(v), i.f(), line, col); }
 template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
@@ -969,30 +1006,72 @@ template <class T> inline T dr(ys::Cp<T> &&p) { return *p; } // a pointer that i
 template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
 // Nest versioning (docs/native-optimisation-hunt.md B8, report D226): before a loop nest the emitter asks once whether every index the nest uses is inside its list; if so the
 // innermost loops run with `atu`, else they run as written. These only answer yes or no: they never raise, and they read nothing a loop could have changed.
-struct IxSpan { i64 lo, hi; bool pt; }; // the indexes [lo, hi) a loop variable takes, or the one index lo (pt)
-inline IxSpan ix_span(i64 lo, i64 hi) { return {lo, hi, false}; }
-inline IxSpan ix_at(i64 i) { return {i, i, true}; }
-inline bool ix_empty(IxSpan s) { return !s.pt && s.lo >= s.hi; } // the access is never run
-inline bool ix_in(IxSpan s, size_t n) { return s.pt ? (uint64_t)s.lo < n : (s.lo >= s.hi || (s.lo >= 0 && (uint64_t)s.hi <= n)); }
-template <class T> inline bool ix_fit(const std::vector<T> &v, IxSpan a) { return ix_in(a, v.size()); }
-template <class R> inline bool ix_fit(const std::vector<Cp<R>> &v, IxSpan a, IxSpan b) { // v[a][b] for every a and b of the spans
-	if (ix_empty(a) || ix_empty(b)) return true;
-	if (!ix_in(a, v.size())) return false;
-	for (i64 r = a.lo, e = a.pt ? a.lo + 1 : a.hi; r < e; ++r) if (!ix_in(b, v[(size_t)r]->size())) return false;
+// D235: an index is an interval worked out at run time from the bounds of the loops around it. Every interval holds all values the expression can take in the nest (it may hold more).
+struct Rg { i64 lo, hi; int st; }; // the values lo .. hi (both included); st 1: the expression is never evaluated (a loop with no turn, a condition that cannot hold); 2: nothing is known
+constexpr Rg rg_bad{0, 0, 2}, rg_none{0, -1, 1};
+inline Rg rg_at(i64 v) { return {v, v, 0}; }
+inline Rg rg_mk(i64 lo, i64 hi) { return lo > hi ? rg_none : Rg{lo, hi, 0}; }
+inline Rg rg2(Rg a, Rg b) { return a.st == 1 || b.st == 1 ? rg_none : rg_bad; } // the answer when one operand is not a plain interval
+inline Rg rg_add(Rg a, Rg b) { i64 l, h; if (a.st | b.st) return rg2(a, b); if (__builtin_add_overflow(a.lo, b.lo, &l) || __builtin_add_overflow(a.hi, b.hi, &h)) return rg_bad; return {l, h, 0}; }
+inline Rg rg_sub(Rg a, Rg b) { i64 l, h; if (a.st | b.st) return rg2(a, b); if (__builtin_sub_overflow(a.lo, b.hi, &l) || __builtin_sub_overflow(a.hi, b.lo, &h)) return rg_bad; return {l, h, 0}; }
+inline Rg rg_mul(Rg a, Rg b) {
+	i64 p, q, r, s;
+	if (a.st | b.st) return rg2(a, b);
+	if (__builtin_mul_overflow(a.lo, b.lo, &p) || __builtin_mul_overflow(a.lo, b.hi, &q) || __builtin_mul_overflow(a.hi, b.lo, &r) || __builtin_mul_overflow(a.hi, b.hi, &s)) return rg_bad;
+	return {std::min(std::min(p, q), std::min(r, s)), std::max(std::max(p, q), std::max(r, s)), 0};
+}
+inline i64 fdivp(i64 a, i64 b) { i64 q = a / b; return q - (a % b < 0); } // floor `//` and `%` by a positive divisor
+inline i64 modp(i64 a, i64 b) { i64 r = a % b; return r < 0 ? r + b : r; }
+inline Rg rg_mod(Rg a, Rg b) { if (a.st | b.st) return rg2(a, b); if (b.lo <= 0) return rg_bad; return a.lo >= 0 && a.hi < b.lo ? a : Rg{0, b.hi - 1, 0}; }
+inline Rg rg_div(Rg a, Rg b) { if (a.st | b.st) return rg2(a, b); if (b.lo <= 0) return rg_bad; return {std::min(fdivp(a.lo, b.lo), fdivp(a.lo, b.hi)), std::max(fdivp(a.hi, b.lo), fdivp(a.hi, b.hi)), 0}; }
+inline Rg rg_min(Rg a, Rg b) { return a.st | b.st ? rg2(a, b) : Rg{std::min(a.lo, b.lo), std::min(a.hi, b.hi), 0}; }
+inline Rg rg_max(Rg a, Rg b) { return a.st | b.st ? rg2(a, b) : Rg{std::max(a.lo, b.lo), std::max(a.hi, b.hi), 0}; }
+inline Rg rg_or(Rg a, Rg b) { return a.st == 1 ? b : b.st == 1 ? a : a.st | b.st ? rg_bad : Rg{std::min(a.lo, b.lo), std::max(a.hi, b.hi), 0}; } // one of the two
+// a loop variable: from a up to (not) b in positive steps / down to (not) b in negative steps
+inline Rg rg_up(Rg a, Rg b, bool incl) { if (a.st | b.st) return rg2(a, b); if (!incl) { if (b.hi == INT64_MIN) return rg_none; b.hi--; } return rg_mk(a.lo, b.hi); }
+inline Rg rg_down(Rg a, Rg b, bool incl) { if (a.st | b.st) return rg2(a, b); if (!incl) { if (b.lo == INT64_MAX) return rg_none; b.lo++; } return rg_mk(b.lo, a.hi); }
+// what is left of a where `a < b` (`<=`, `>`, `>=`, `===`) holds
+inline Rg rg_lt(Rg a, Rg b, bool incl) { if (a.st || b.st == 2) return a; if (b.st == 1) return rg_none; if (!incl) { if (b.hi == INT64_MIN) return rg_none; b.hi--; } return rg_mk(a.lo, std::min(a.hi, b.hi)); }
+inline Rg rg_gt(Rg a, Rg b, bool incl) { if (a.st || b.st == 2) return a; if (b.st == 1) return rg_none; if (!incl) { if (b.lo == INT64_MAX) return rg_none; b.lo++; } return rg_mk(std::max(a.lo, b.lo), a.hi); }
+inline Rg rg_eq(Rg a, Rg b) { return rg_gt(rg_lt(a, b, true), b, true); }
+inline bool rg_ok(Rg a) { return a.st != 2; }
+inline bool rg_in(Rg a, size_t n) { return a.st == 0 && a.lo >= 0 && (uint64_t)a.hi < n; }
+// the turns of the loops around an access, at most: a question that has to look at more rows or elements than that is not worth asking and gets the answer no
+inline i64 rg_turns(Rg a) { return a.st == 1 ? 0 : a.st == 2 ? 64 : (uint64_t)a.hi - (uint64_t)a.lo >= (1ull << 40) ? 1ll << 40 : a.hi - a.lo + 1; }
+template <class... S> inline i64 rg_work(S... r) { i64 w = 1; ((w = std::min<i64>(w * std::min<i64>(rg_turns(r), 1 << 20), 1ll << 40)), ...); return w; }
+template <class T> inline bool rg_fit(i64, const std::vector<T> &v, Rg a) { return a.st == 1 || rg_in(a, v.size()); }
+template <class R, class... S> inline bool rg_fit(i64 work, const std::vector<Cp<R>> &v, Rg a, Rg b, S... rest) { // v[a][b].. for every a, b, .. of the intervals
+	if (a.st == 1) return true;
+	if (!rg_in(a, v.size()) || (a.hi != a.lo && a.hi - a.lo >= work)) return false;
+	work /= a.hi - a.lo + 1;
+	for (i64 r = a.lo; r <= a.hi; ++r) if (!rg_fit(work, *v[(size_t)r], b, rest...)) return false;
 	return true;
 }
-// the same indexes, and every element they name is in [lo, hi]: read once before a nest whose stores cannot reach these lists (ix_apart)
-inline bool ix_vals_row(const std::vector<i64> &v, IxSpan b, i64 lo, i64 hi) {
-	if (!ix_in(b, v.size())) return false;
-	if (ix_empty(b)) return true;
-	for (i64 k = b.lo, e = b.pt ? b.lo + 1 : b.hi; k < e; ++k) if (v[(size_t)k] < lo || v[(size_t)k] > hi) return false;
-	return true;
+// the row `v[i]`, or null when there is none (then the access that names it is never run: rg_fit was true)
+template <class R> inline R *rowq(const std::vector<Cp<R>> &v, i64 i) { return (uint64_t)i < v.size() ? &*v[(size_t)i] : nullptr; }
+template <class R> inline R *rowq(const std::vector<Cp<R>> *v, i64 i) { return v ? rowq(*v, i) : nullptr; }
+// the interval of the elements v[a] (read once: only lists that no store of the nest can reach)
+inline Rg rg_el(i64 work, const std::vector<i64> &v, Rg a) {
+	if (a.st == 1) return rg_none;
+	if (!rg_in(a, v.size()) || (a.hi != a.lo && a.hi - a.lo >= work)) return rg_bad;
+	i64 lo = v[(size_t)a.lo], hi = lo;
+	for (i64 k = a.lo + 1; k <= a.hi; ++k) { const i64 x = v[(size_t)k]; lo = std::min(lo, x); hi = std::max(hi, x); }
+	return {lo, hi, 0};
 }
-inline bool ix_vals(const std::vector<i64> &v, IxSpan a, i64 lo, i64 hi) { return ix_vals_row(v, a, lo, hi); }
-inline bool ix_vals(const std::vector<Cp<std::vector<i64>>> &v, IxSpan a, IxSpan b, i64 lo, i64 hi) {
-	if (ix_empty(a) || ix_empty(b)) return true;
-	if (!ix_in(a, v.size())) return false;
-	for (i64 r = a.lo, e = a.pt ? a.lo + 1 : a.hi; r < e; ++r) if (!ix_vals_row(*v[(size_t)r], b, lo, hi)) return false;
+template <class R> inline Rg rg_len(i64 work, const std::vector<Cp<R>> &v, Rg a) { // the interval of `length(v[a])`
+	if (a.st == 1) return rg_none;
+	if (!rg_in(a, v.size()) || (a.hi != a.lo && a.hi - a.lo >= work)) return rg_bad;
+	i64 lo = (i64)v[(size_t)a.lo]->size(), hi = lo;
+	for (i64 r = a.lo + 1; r <= a.hi; ++r) { const i64 n = (i64)v[(size_t)r]->size(); lo = std::min(lo, n); hi = std::max(hi, n); }
+	return {lo, hi, 0};
+}
+// the same indexes, and every element they name is in [lo, hi]
+inline bool ix_vals(i64 lo, i64 hi, i64 work, const std::vector<i64> &v, Rg a) { const Rg e = rg_el(work, v, a); return e.st == 1 || (e.st == 0 && e.lo >= lo && e.hi <= hi); }
+template <class R, class... S> inline bool ix_vals(i64 lo, i64 hi, i64 work, const std::vector<Cp<R>> &v, Rg a, Rg b, S... rest) {
+	if (a.st == 1) return true;
+	if (!rg_in(a, v.size()) || (a.hi != a.lo && a.hi - a.lo >= work)) return false;
+	work /= a.hi - a.lo + 1;
+	for (i64 r = a.lo; r <= a.hi; ++r) if (!ix_vals(lo, hi, work, *v[(size_t)r], b, rest...)) return false;
 	return true;
 }
 // no row of t is a row of x (lists of rows share cells): a store into t cannot change what a scan of x found
@@ -1010,6 +1089,8 @@ template <class T> inline bool ix_apart(const std::vector<T> &t, const std::vect
 	for (const Cp<std::vector<T>> &c : x) if (&*c == &t) return false;
 	return true;
 }
+template <class T> inline bool ix_apart(const std::vector<Cp<std::vector<T>>> &t, const std::vector<T> &x) { return ix_apart(x, t); }
+template <class A, class B> inline bool ix_apart(const std::vector<A> &, const std::vector<B> &) { return true; } // lists of different element types
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 // the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth

@@ -1,0 +1,13 @@
+import Os
+~ `./` in a Glob pattern, Glob without `**` stays in the directories it names, Exec keeps NUL bytes, Run takes a comment, Exists does not open a fifo
+define function main(): {
+   let d := Os.Exec("mktemp -d").trimmed()
+   let old := Os.Cwd()
+   Os.Cd(d)
+   Os.Exec("mkdir -p a/b; touch x.txt a/y.txt a/b/z.txt; mkfifo p")
+   println(Os.Glob("*.txt"), Os.Glob("./*.txt"), Os.Glob("a/*.txt"), Os.Glob("*/*.txt"), Os.Glob("./a/**/*.txt"), Os.Glob("**/*.txt"), Os.Glob("./x.txt"))
+   println(Os.Exists(d, "p"), Os.Exists(d, "x.txt"), Os.Exists(d, "q"))
+   Os.Cd(old)
+   Os.RmDir(d, true)
+   println(length(Os.Exec("printf 'a\\0b\\nc'")), Os.Run("echo hi # comment"))
+}

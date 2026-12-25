@@ -1690,6 +1690,7 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		}
 		rng::Hooks h;
 		h.refParam = [&](const std::string &n, size_t pos) { auto it = refPosMap.find(n); return it != refPosMap.end() && it->second.count(pos) > 0; };
+		h.isGlobal = [&](const std::string &n) { auto it = scopes.front().find(n); return it != scopes.front().end() && it->second.global; };
 		bool userCode = false, userNoSelf = false; // anything that can run user code or hold an object: a list parameter could then be changed behind the function's back
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->sty && (x->sty->k == TK::Class || x->sty->k == TK::ClassObj)) userCode = true;

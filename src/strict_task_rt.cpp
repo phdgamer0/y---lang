@@ -212,22 +212,23 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 		if (i.shielded) { // a handler of a CancelledError may block, but only up to --cleanup-grace seconds
 			int64_t now = ys::now_ns();
 			int64_t dl = i.shield_deadline;
-			if (timed) dl = std::min<int64_t>(dl, now + (int64_t)(secs * 1e9));
+			const int64_t mine = timed ? deadline_ns(secs) : INT64_MAX;
+			dl = std::min(dl, mine);
 			if (dl <= now) {
 				i.blocked = false;
-				if (timed && now + (int64_t)(secs * 1e9) <= i.shield_deadline) return true;
+				if (mine <= i.shield_deadline) return true;
 				i.shielded = false;
 				ys::set_shield(false);
 				ys::raise("CancelledError", "cleanup did not finish within " + num(g_grace) + " s: " + i.name + " is blocked in " + what, line, 0);
 			}
 			to = ls ? ys::block_on_until_ols(wl, *ls, dl) : ys::block_on_until(wl, dl);
-			if (to && !(timed && now + (int64_t)(secs * 1e9) <= i.shield_deadline)) {
+			if (to && mine > i.shield_deadline) {
 				i.blocked = false;
 				i.shielded = false;
 				ys::set_shield(false);
 				ys::raise("CancelledError", "cleanup did not finish within " + num(g_grace) + " s: " + i.name + " is blocked in " + what, line, 0);
 			}
-		} else if (timed) to = ls ? ys::block_on_until_ols(wl, *ls, ys::now_ns() + (int64_t)(secs * 1e9)) : ys::block_on_until(wl, ys::now_ns() + (int64_t)(secs * 1e9));
+		} else if (timed) to = ls ? ys::block_on_until_ols(wl, *ls, deadline_ns(secs)) : ys::block_on_until(wl, deadline_ns(secs));
 		else if (ls) ys::block_on_ols(wl, *ls);
 		else ys::block_on(wl);
 	} catch (const ys::Cancelled &) {
@@ -250,6 +251,7 @@ void raise_cancelled() {
 	ys::raise("CancelledError", "task '" + i.name + "' was cancelled", 0, 0);
 }
 void set_deadline_secs(long id, double secs) { ys::SchedLock lk_; g_dl_secs[id] = secs; }
+int64_t deadline_ns(double seconds) { return ys::now_ns() + (seconds < 4e9 ? (int64_t)(seconds * 1e9) : INT64_MAX / 2); }
 void raise_timeout(const char *what, double seconds, int line, int col) { ys::raise("TimeoutError", std::string(what) + " timed out after " + num(seconds) + " seconds", line, col); }
 long current_id() { return me().id; }
 void raise_closed(bool empty, int line, int col) { ys::raise("ClosedError", empty ? "channel is closed and empty" : "channel is closed", line, col); }
@@ -258,8 +260,9 @@ bool block_until(ys::WaitList &wl, double seconds, const char *what, int line, i
 void block(ys::WaitList &wl, const ys::ObjLocks &ls, const char *what, int line, int col) { wait_core(wl, false, 0, what, line, col, &ls); }
 bool block_until(ys::WaitList &wl, const ys::ObjLocks &ls, double seconds, const char *what, int line, int col) { return wait_core(wl, true, seconds, what, line, col, &ls); }
 void sleep_s(double seconds, int line, int col) {
+	if (!(seconds >= 0)) ys::raise("ValueError", "sleep() takes a number of seconds that is not negative", line, col);
 	sync();
-	if (!(seconds > 0)) { yield_(line, col); return; }
+	if (seconds == 0) { yield_(line, col); return; }
 	ys::WaitList w;
 	wait_core(w, true, seconds, "sleep", line, col);
 }
@@ -466,6 +469,7 @@ ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool 
 		set_id(id, name);
 		me().thr_id = tid;
 		me().thr_name = tname;
+		if (ys::cancel_pending()) raise_cancelled(); // cancelled before it started: the function never runs
 		struct DlGone { long id; ~DlGone() { ys::SchedLock lk_; g_dl_secs.erase(id); } } dl_gone{id}; // N10: the cancel_after text entry of a finished task (one per task forever before)
 		fn();
 	};
@@ -511,31 +515,46 @@ int Select::wait(int line, int col) {
 				if (r.empty()) return -1;
 				continue;
 			}
-			c.fire();
-			return pick;
+			if (c.fire(line, col)) return pick;
+			r = ready();
+			if (r.empty()) return -1;
 		}
 	};
 	auto r = ready();
 	if (!r.empty()) { int p = go(r); if (p >= 0) return p; }
 	if (has_else_) return n;
-	ys::WaitList sw;
+	SelWait sw;
 	struct Reg {
 		std::vector<SelCase> &c;
-		ys::WaitList *w;
-		Reg(std::vector<SelCase> &cs, ys::WaitList *wl) : c(cs), w(wl) { for (auto &x : c) x.ch->selw.push_back(w); }
-		~Reg() { for (auto &x : c) { auto &v = x.ch->selw; v.erase(std::remove(v.begin(), v.end(), w), v.end()); } }
+		SelWait *w;
+		Reg(std::vector<SelCase> &cs, SelWait *sel) : c(cs), w(sel) { for (size_t i = 0; i < c.size(); i++) c[i].ch->selw.push_back({w, (int)i, c[i].is_send, c[i].slot.get()}); }
+		~Reg() { for (auto &x : c) { auto &v = x.ch->selw; v.erase(std::remove_if(v.begin(), v.end(), [this](const SelReg &r) { return r.w == w; }), v.end()); } }
 	} reg(cases_, &sw);
-	int64_t dl = has_after_ ? ys::now_ns() + (int64_t)(after_ * 1e9) : 0;
+	int64_t dl = has_after_ ? deadline_ns(std::max(0.0, after_)) : 0;
 	for (;;) {
-		if (has_after_) {
-			double left = (double)(dl - ys::now_ns()) / 1e9;
-			if (left <= 0 || block_until(sw, ls, left, "select", line, col)) {
-				auto r2 = ready();
-				if (r2.empty()) return n;
-				int p = go(r2);
-				return p >= 0 ? p : n;
+		bool to = false;
+		double left = has_after_ ? (double)(dl - ys::now_ns()) / 1e9 : 0;
+		if (has_after_ && left <= 0) to = true;
+		else {
+			for (auto &c : cases_) if (!c.is_send) c.ch->notify_senders(&sw); // a select that waits to send there can now hand its value to this one
+			sw.chosen.store(-1, std::memory_order_release);
+			try {
+				if (has_after_) to = block_until(sw.wl, ls, left, "select", line, col);
+				else block(sw.wl, ls, "select", line, col);
+			} catch (...) {
+				const int ch = sw.chosen.exchange(-2);
+				if (ch >= 0) return ch; // the value is here already: the cancel takes effect at the next wait
+				throw;
 			}
-		} else block(sw, ls, "select", line, col);
+			const int ch = sw.chosen.exchange(-2);
+			if (ch >= 0) return ch;
+		}
+		if (to) {
+			auto r2 = ready();
+			if (r2.empty()) return n;
+			int p = go(r2);
+			return p >= 0 ? p : n;
+		}
 		r = ready();
 		if (!r.empty()) { int p = go(r); if (p >= 0) return p; }
 	}
@@ -696,7 +715,7 @@ static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
 	if (timeout == 0) return 0;
 	ys::bridge::Release rel; // the task parks: the VM bridge lock goes back for the whole wait (the other tasks, on every worker, keep calling libraries)
 	try {
-		return ys::wait_fd_for(fd, forWrite ? 4u : 1u, timeout < 0 ? -1 : (int64_t)(timeout * 1e9)) ? 1 : 0; // the numbers are the epoll ones: 1 in, 4 out
+		return ys::wait_fd_for(fd, forWrite ? 4u : 1u, timeout < 0 ? -1 : (int64_t)(std::min(timeout, 4e9) * 1e9)) ? 1 : 0; // the numbers are the epoll ones: 1 in, 4 out
 	} catch (const ys::Cancelled &) {
 		raise_cancelled();
 	}

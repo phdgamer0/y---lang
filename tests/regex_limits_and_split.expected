@@ -1,5 +1,5 @@
 true
 ["a", "bxc"] ["a", "b", "c,d"]
-RuntimeError: Regex error: match limit exceeded
+RuntimeError: Regex error: match limit exceeded (pattern '(a+)+$')
 Program finished successfully in X seconds with code 0
 rc=0

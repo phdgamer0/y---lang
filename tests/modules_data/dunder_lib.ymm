@@ -1,0 +1,9 @@
+define function store(o, v): { o[1] = v return o is in o }
+define function has(o, v): { return v is in o }
+define function len(o): { return length(o) }
+define function each(xs, f): { return xs.map(f) }
+define function items(o): { let r = [] for e in o do: { r.append(e) } return r }
+define function add(o): { o += 1 return o }
+define function truth(o): { if o: { return "yes" } return "no" }
+define function call(o): { return o.name() }
+define function cmp(a, b): { return a < b }

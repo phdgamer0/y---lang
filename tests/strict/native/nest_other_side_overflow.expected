@@ -1,0 +1,101 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_other_side_overflow.ymm:30:8
+   |
+30 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+30 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> nest_other_side_overflow.ymm:31:11
+   |
+31 |       for j in 0..n do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+31 ~       for const j in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_other_side_overflow.ymm:33:14
+   |
+33 |          for k in 0..n do: { s = a[i][k] }
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+33 ~          for const k in 0..n do: { s = a[i][k] }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_other_side_overflow.ymm:35:14
+   |
+35 |          for k in 0..n do: { let t: int = s * b[k][j] u = t % 7 }
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+35 ~          for const k in 0..n do: { let t: int = s * b[k][j] u = t % 7 }
+
+warning[W0044 never-changed]: 't' is never changed
+  --> nest_other_side_overflow.ymm:35:34
+   |
+35 |          for k in 0..n do: { let t: int = s * b[k][j] u = t % 7 }
+   |                                  ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+35 ~          for k in 0..n do: { let const t: int = s * b[k][j] u = t % 7 }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_other_side_overflow.ymm:42:8
+   |
+42 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+42 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> nest_other_side_overflow.ymm:43:11
+   |
+43 |       for j in 0..n do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+43 ~       for const j in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_other_side_overflow.ymm:45:14
+   |
+45 |          for k in 0..n do: { s = a[i][k] }
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+45 ~          for const k in 0..n do: { s = a[i][k] }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_other_side_overflow.ymm:46:14
+   |
+46 |          for k in 0..n do: { let t: int = s * b[k][j] o[k] = t % 7 }
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+46 ~          for const k in 0..n do: { let t: int = s * b[k][j] o[k] = t % 7 }
+
+warning[W0044 never-changed]: 't' is never changed
+  --> nest_other_side_overflow.ymm:46:34
+   |
+46 |          for k in 0..n do: { let t: int = s * b[k][j] o[k] = t % 7 }
+   |                                  ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+46 ~          for k in 0..n do: { let const t: int = s * b[k][j] o[k] = t % 7 }
+
+warning: nest_other_side_overflow.ymm (10 warnings)
+15 50 50 0
+15 50 50
+6 1 0 0 0
+Modulo by zero 12 16
+Division by zero 19 16
+[0, 2, 6, 1, 5, 0, 4, 6, 3, 0, 2, 6, 1, 5, 0, 4, 6, 3, 0, 2, 6, 1, 5, 0, 4, 6, 3, 0, 2, 6, 1, 5, 0, 4, 6, 3, 0, 2, 6, 1, 5, 0, 4, 6, 3, 0, 2, 6, 1, 5, 0, 4, 6, 3, 0, 2, 6, 1, 5, 0]
+Type mismatch for 't': expected int(), got bigint() 46 30
+[0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Program finished successfully in X seconds with code 0
+rc=0

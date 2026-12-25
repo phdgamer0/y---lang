@@ -5,6 +5,7 @@
 #include "ylang/objects.hpp"
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -127,8 +128,7 @@ bool OsExists(const std::string &loc, const std::string &name) {
 	std::string fullPath = loc;
 	if (!fullPath.empty() && fullPath.back() != '/' && fullPath.back() != '\\') fullPath += "/";
 	fullPath += name;
-	std::ifstream f(fullPath);
-	return f.good();
+	return OsExistsPath(fullPath); // (opening it instead waits forever on a fifo, and misses a file that may not be read)
 }
 bool OsExistsPath(const std::string &path) {
 	std::error_code ec;

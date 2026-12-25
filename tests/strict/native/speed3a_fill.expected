@@ -82,11 +82,11 @@ warning[W0044 never-changed]: 's' is never changed
 warning[W0044 never-changed]: 'k' is never changed
   --> speed3a_fill.Y:29:8
    |
-29 |    let k: int = 1000001
+29 |    let k: int = 50000001
    |        ^ only read
    = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const k`
-29 ~    let const k: int = 1000001
+29 ~    let const k: int = 50000001
 
 warning[W0044 never-changed]: 'big' is never changed
   --> speed3a_fill.Y:31:11

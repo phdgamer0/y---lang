@@ -6,6 +6,7 @@
 #include "ylang/conc.hpp"
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <iostream>
 #include <sstream>
 
@@ -156,8 +157,12 @@ void Interpreter::registerIoModules() {
 			return Value::List(out);
 		}, "path:s");
 		define("Glob", [=](const vector<Value> &args, int l, int c) {
-			string pat = valueToString(args[0]);
+			string pat = valueToString(args[0]), dot;
 			std::replace(pat.begin(), pat.end(), '\\', '/');
+			while (pat.compare(0, 2, "./") == 0) { // the names found carry the `./` of the pattern
+				dot += "./";
+				pat.erase(0, 2);
+			}
 			size_t wild = pat.find_first_of("*?"), slash = wild == string::npos ? pat.rfind('/') : pat.rfind('/', wild);
 			const string prefix = slash == string::npos ? "" : pat.substr(0, slash + 1); // the paths start as the pattern does
 			string root = prefix.empty() ? "." : prefix;
@@ -182,7 +187,7 @@ void Interpreter::registerIoModules() {
 			for (auto &f : walkFiles(root, depth, l, c)) {
 				string rel = f.substr(root == "/" ? 1 : root.size() + 1);
 				if (ylt::RegexMatch(rx, rel, l, c))
-					out.push_back(Value::String(prefix + rel));
+					out.push_back(Value::String(dot + prefix + rel));
 			}
 			return Value::List(out);
 		}, "pattern:s");
@@ -328,8 +333,7 @@ void Interpreter::registerIoModules() {
 			if (!pipe)
 				throw RuntimeError("popen() failed!", l, c);
 
-			size_t n;
-			while ((n = fread(buffer, 1, sizeof buffer, pipe)) > 0) // not fgets: the output may hold NUL bytes
+			for (size_t n; (n = fread(buffer, 1, sizeof buffer, pipe)) > 0;) // (fgets loses what follows a NUL byte)
 				result.append(buffer, n);
 
 #ifdef _WIN32

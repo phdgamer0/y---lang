@@ -1402,6 +1402,7 @@ Expr *Parser::parsePrimary() {
 		} else if (match(TokenType::NUMBER)) {
 			string v = tokens[pos - 1].value;
 			bool isFloat = v.find_first_of(".eE") != string::npos;
+			if (!isFloat) v.erase(0, std::min(v.find_first_not_of('0'), v.size() - 1)); // `010` is ten: to the C++ of the native backends a leading 0 means octal
 			double parsedVal = 0.0;
 			parsedVal = std::strtod(v.c_str(), nullptr); // stod would throw on denormals; huge ints are re-read as BigInt
 			expr = setPos(new NumberExpr(parsedVal, isFloat, v), tokens[pos - 1]);

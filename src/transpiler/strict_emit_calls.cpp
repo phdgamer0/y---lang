@@ -1656,6 +1656,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "abs" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
 			if (v.k == K::I || v.k == K::B) return Em{"ys::iabs(" + asIntLike(v) + ")", K::I, true};
+			if (v.k == K::F) return Em{"std::fabs(" + v.c + ")", K::F};
 		}
 		if ((n == "isConst" || n == "isLocked") && c->args.size() == 1 && c->args[0]->type == ExprType::VAR) {
 			const std::string &vn = static_cast<VarExpr *>(c->args[0])->name;
@@ -1729,6 +1730,28 @@ Em Emitter::callExpr(CallExpr *c) {
 			std::string items;
 			for (size_t i = 0; i < c->args.size(); i++) items += (i ? ", " : "") + ex(c->args[i]).c;
 			return Em{std::string("ys::pick_") + n + "([](const " + cppT(ot) + " &a, const " + cppT(ot) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }, std::initializer_list<" + cppT(ot) + ">{" + items + "})", K::O, false, ot};
+		}
+		if ((n == "max" || n == "min") && c->args.size() >= 2 && c->sty && (kindOf(c->sty) == K::I || kindOf(c->sty) == K::F || kindOf(c->sty) == K::S) && !bigT(c->sty)) { // ints, floats or strings: plain C++, not the VM's function
+			const K rk = kindOf(c->sty);
+			bool same = true;
+			for (Expr *a : c->args) if (!a->sty || bigT(a->sty) || kindOf(a->sty) != rk || a->type == ExprType::OWNERSHIP || a->type == ExprType::SPREAD || named(a)) same = false;
+			if (same) {
+				std::vector<Em> av;
+				bool big = false;
+				for (Expr *a : c->args) { av.push_back(ex(a)); if (av.back().k != rk) unsup(n + " of these types", c->line, c->col); big = big || av.back().big; }
+				std::string list;
+				for (Em &v : av) list += (list.empty() ? "" : ", ") + (big ? asI(v) : v.c);
+				if (big && std::all_of(av.begin(), av.end(), [&](const Em &v) { return ftOf(v) != nullptr; })) { // operands with a 64-bit way of their own (`max(a[i], b[j] + v)`): so has the result
+					Em r = av[0];
+					for (size_t i = 1; i < av.size(); i++) {
+						Em next{"ys::Ext<" + std::string(n == "max" ? "true" : "false") + ", ys::I, 2>{{" + asI(r) + ", " + asI(av[i]) + "}}.get()", K::I, true};
+						r = withFT(next, r, av[i], n == "max" ? '>' : '<', "");
+					}
+					return r;
+				}
+				const char *T = rk == K::I ? (big ? "ys::I" : "int64_t") : rk == K::F ? "double" : "std::string";
+				return Em{std::string("ys::Ext<") + (n == "max" ? "true, " : "false, ") + T + ", " + std::to_string(av.size()) + ">{{" + list + "}}.get()", rk, big};
+			}
 		}
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		if ((n == "sum" || n == "max" || n == "min") && c->args.size() == 1 && c->args[0]->type != ExprType::COMPREHENSION && c->args[0]->sty && c->args[0]->sty->k == TK::List && c->args[0]->sty->args.size() == 1 && !getenv("YMM_NO_METHODS")) { // N8: one list of int / float / str: plain C++

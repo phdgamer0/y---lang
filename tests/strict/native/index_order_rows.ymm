@@ -1,0 +1,21 @@
+#mode=strict
+define function f(const q: list[list[int]], const p: list[int], const i: int) -> int: {
+   return q[i][p[i + 20]]
+}
+define function g(const q: list[list[list[int]]], const p: list[int], const i: int) -> int: {
+   return q[0][i][p[i + 20]]
+}
+define function h(q: list[list[int]], const p: list[int], const i: int) -> int: {
+   q[i][p[i + 20]] = p[i + 40]
+   return q[0][0]
+}
+define function k(const q: list[list[list[int]]], const p: list[int], const i: int) -> int: {
+   if 3 > q[0][i][p[i + 20]]: { return 1 }
+   return 2
+}
+define function main() -> None: {
+   try: { println(f([[1]], [2], 9)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(g([[[1]]], [2], 9)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(h([[1]], [2], 9)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(k([[[1]]], [2], 9)) } catch Error as e do: { println(e, e.line, e.col) }
+}

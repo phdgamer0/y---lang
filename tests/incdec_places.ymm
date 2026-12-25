@@ -1,0 +1,29 @@
+~ `++` and `--` on every kind of place: a static field through the class and through an object, a fixed-width field and element, a vector, a bytes
+import Vector
+define class P: {
+   #public:
+      let total: int = 0
+      let self.small: uint8 = 254
+   #protected:
+   #private:
+}
+define function main(): {
+   let p = P()
+   p.total++
+   P.total++
+   println(P.total, p.total)
+   p.small++
+   println(p.small)
+   try: { p.small++ } catch OverflowError as e do: { println(e) }
+   let v = <1, 2, 3>
+   v[0]++
+   v[-1]--
+   println(v)
+   let small = [uint8(1), uint8(255)]
+   small[uint8(0)]++
+   println(small)
+   try: { small[1]++ } catch OverflowError as e do: { println(e) }
+   let b = bytes([1, 2, 255])
+   b[0]++
+   println(b)
+}

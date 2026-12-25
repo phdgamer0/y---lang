@@ -155,7 +155,7 @@ std::string intLit(long long v);
 // the shape of an int expression built from + - * % // over native ints: it can be evaluated in plain 64-bit arithmetic with an overflow flag, and only
 // when the flag is set (a BigInt appears somewhere) through the generic ys::I code (docs/longtail.md, native speed 2)
 struct FT {
-	char op = 0; // 0: a leaf (a native int expression `leaf`), or one of + - * % /
+	char op = 0; // 0: a leaf (a native int expression `leaf`), or one of + - * % /, or > < (the greater / the less of the two: max, min)
 	std::string leaf, where; // where: "line, col" of a % or // (its zero-divide error)
 	std::shared_ptr<FT> a, b;
 };
@@ -355,6 +355,10 @@ public:
 	bool effectful(Expr *e);
 	bool runsCode(Expr *e); // evaluating it can run user code or change something: its place among the other operands is visible
 	bool replacesPlace(Expr *place, Expr *writer); // a call in the writer assigns a field or global of that name as a whole
+	bool raises(Expr *e);
+	bool quiet(Expr *e);
+	bool quietRow(Expr *e);
+	bool globalReads = true;
 
 	// 8J: an element of a tuple of objects is const for the VM (a write through it raises ConstError) unless the tuple came from `$`; the native tuple has no such flag, so an object element
 	// may only be READ through (`t[0].n`, `t[0] is x`); anything else (a call on it, a store, a binding, a reference) is refused
@@ -744,7 +748,7 @@ public:
 	void computeFacts(FuncStmt *f, const std::set<const void *> *assume = nullptr, rng::Facts *only = nullptr);
 	rng::Facts rfv; // D226: the facts of the versioned copies whose element values were checked at run time
 	bool verVal = false; // the copy being emitted is one of them
-	bool factSafe(const void *k) const { return rf.safe.count(k) || (verVal && rfv.safe.count(k)); }
+	bool factSafe(const void *k) const { return rf.safe.count(k) || verSafe.count(k) || (verVal && rfv.safe.count(k)); }
 	bool factNonneg(const void *k) const { return rf.nonneg.count(k) || (verVal && rfv.nonneg.count(k)); }
 	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx);
 	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix);
@@ -853,6 +857,7 @@ public:
 	bool hasJump(const std::vector<Stmt *> &ss);
 	void emitJump(char kind, const std::string &I, std::string &out, const std::string &rv, int line, int col);
 	void tryStmt(TryStmt *t, std::string &out, int d);
+	std::string relabel(const std::string &code);
 	std::set<std::string> errVars;
 	bool isBuiltinErr(const std::string &n) {
 		static const std::set<std::string> names = {"Error", "RuntimeError", "TypeError", "ValueError", "IndexError", "LookupError", "KeyError", "DivisionByZeroError", "MathError",
@@ -872,15 +877,17 @@ public:
 
 	void forEach(ForEachStmt *f, std::string &out, int d);
 	void forEachBody(ForEachStmt *f, std::string &out, int d);
-	void forEachBodyV(ForEachStmt *f, std::string &out, int d);
+	void versioned(Stmt *f, std::string &out, int d, const std::function<void(std::string &, int)> &emit);
+	void versionedInner(Stmt *f, std::string &out, int d, const std::function<void(std::string &, int)> &emit);
 	// B8 for nests (strict_emit_nest.cpp, report D226): the innermost loops of a counted loop nest that cannot resize a list run unchecked behind one question asked before the nest
-	struct NestRow { IndexExpr *node; std::string name; };
-	struct NestInner { std::string guard; std::vector<const void *> nodes; std::vector<NestRow> rows; std::map<const void *, std::string> rowOf; bool valued = false; };
+	struct NestRow { IndexExpr *node; std::string key; std::vector<const void *> nodes; };
+	struct NestInner { std::string guard; std::vector<const void *> nodes, safe, div; std::vector<NestRow> rows; bool valued = false; };
 	std::map<const void *, std::string> verRow; // `x[i]` of the unchecked copy being emitted -> the reference to that row, fetched in front of the loop
-	std::map<const ForEachStmt *, NestInner> nestInner; // innermost loop -> the flags it needs and the accesses it may run unchecked
+	std::map<const Stmt *, NestInner> nestInner; // innermost loop -> the flags it needs and the accesses it may run unchecked
 	std::set<const void *> verFast; // the accesses of the copy being emitted that run unchecked
+	std::set<const void *> verSafe, verDiv; // D235: the arithmetic of the indexes of that copy: `+ - *` that stay in 64 bits, `% //` by a positive divisor
 	bool inNest = false;
-	void nestPlan(ForEachStmt *f, std::string &out, int d);
+	void nestPlan(Stmt *f, std::string &out, int d);
 	// ---- LT3 vectors
 	std::set<Expr *> mixedVec;
 	TypeP vecTarget = nullptr;
@@ -1000,6 +1007,7 @@ public:
 	std::string ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen);
 	std::string ftSink(const Em &e, const Sink &sk);
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where);
+	Em ixNative(const Em &e); // an index as a plain int64
 	bool ftOk(const Em &e) { return e.k == K::I && e.big && e.ft && e.ftc == e.c; }
 	Em binExpr(BinExpr *b);
 	Em fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col);

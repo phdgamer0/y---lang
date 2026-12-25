@@ -182,23 +182,7 @@ vector<Value> XCtx::iter(size_t i, const char *what) const {
 		fail<TypeError>(recv() + " needs an iterable (list, tuple, set, range, string) for '" + what + "', got " + tn(a[i]));
 	return out;
 }
-Value XCtx::call(const Value &fn, vector<Value> args) {
-	if (!vm) {
-		vm = std::make_unique<VM>();
-		vm->globals = in.env;
-		vm->methodResolver = [this](MethodCallExpr *e) { return in.Resolve_methods(e); };
-	}
-	Chunk ch;
-	ch.write(OpCode::OP_CALL, m->line, m->col);
-	ch.write((uint8_t)args.size(), m->line, m->col);
-	ch.write(OpCode::OP_RETURN, m->line, m->col);
-	vm->stack.clear();
-	for (auto &v : args)
-		vm->stack.push_back(v);
-	vm->stack.push_back(fn);
-	vm->run(ch);
-	return vm->stack.empty() ? Value::None() : vm->stack.back();
-}
+Value XCtx::call(const Value &fn, const vector<Value> &args) { return in.callFunction(fn, args.data(), args.size(), m->line, m->col); }
 bool XCtx::less(const Value &x, const Value &y) const {
 	auto mRes = [this](MethodCallExpr *e) { return in.Resolve_methods(e); };
 	auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> te) { in.resolveImport(lib, sym, te); };

@@ -1,0 +1,67 @@
+#mode=strict
+define function f(@xs: list[int], const n: int, const m: int, const k: int) -> int: {
+   let c: int = 0
+   for i in 0..n do: {
+      if i < m * k: { xs[i] = i  c += 1 }
+   }
+   return c
+}
+define function g(@xs: list[int], const n: int, const m: int, const k: int) -> int: {
+   let c: int = 0
+   for i in 0..n do: {
+      if i < m % k: { xs[i] = i  c += 1 }
+   }
+   return c
+}
+define function g2(@xs: list[int], const n: int, const m: int, const k: int) -> int: {
+   let c: int = 0
+   for i in 0..n do: {
+      if i < m // k: { xs[i] = i  c += 1 }
+   }
+   return c
+}
+define function w(@xs: list[int], const n: int, const m: int, const k: int) -> int: {
+   let i: int = 0
+   while i < n & i < m * k do: { xs[i] = i i += 1 }
+   return i
+}
+define function h(const a: list[list[int]], const b: list[list[int]], const n: int) -> int: {
+   let r: int = 0
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s = a[i][k] }
+         let u: int = 0
+         for k in 0..n do: { let t: int = s * b[k][j] u = t % 7 }
+         println(u)
+      }
+   }
+   return r
+}
+define function h2(const a: list[list[int]], const b: list[list[int]], const n: int, @o: list[int]) -> None: {
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s = a[i][k] }
+         for k in 0..n do: { let t: int = s * b[k][j] o[k] = t % 7 }
+      }
+   }
+}
+define function main() -> None: {
+   let xs: list[int] = [0] * 50
+   let big: int = 4611686018427387904
+   println(f(xs, 50, 3, 5), f(xs, 50, big, 4), f(xs, 50, big, 3), f(xs, 50, -big, 3))
+   println(w(xs, 50, 3, 5), w(xs, 50, big, 4), w(xs, 50, big, 3))
+   println(g(xs, 50, 13, 7), g(xs, 50, -13, 7), g(xs, 50, 13, -7), g2(xs, 50, 13, -7), g2(xs, 50, -13, 2))
+   try: { println(g(xs, 50, 13, 0)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(g2(xs, 50, 13, 0)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let n: int = 60
+   let a: list[list[int]] = [[i + j for j in 0..60] for i in 0..60]
+   let b: list[list[int]] = [[i * j % 9 for j in 0..60] for i in 0..60]
+   let o: list[int] = [0] * 60
+   h2(a, b, n, o)
+   println(o)
+   a[3][59] = big
+   try: { h2(a, b, n, o) } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(o)
+}

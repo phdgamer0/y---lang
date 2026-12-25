@@ -18,7 +18,6 @@ struct XCtx {
 	bool constView;
 	vector<Value> a;		// evaluated arguments
 	bool declined = false; // the handler leaves the call to the older code (same name, different argument kinds)
-	std::unique_ptr<VM> vm;
 	XCtx(Interpreter &i, MethodCallExpr *mc, Value &s, bool cv) : in(i), m(mc), self(s), constView(cv) {}
 
 	template <class E> [[noreturn]] void fail(const string &msg) const { throw E(msg, m->line, m->col); }
@@ -35,7 +34,7 @@ struct XCtx {
 	const string &strArg(size_t i, const char *what) const;
 	Value fnArg(size_t i) const;
 	vector<Value> iter(size_t i, const char *what) const; // list/tuple/set/range/string/vector as a vector
-	Value call(const Value &fn, vector<Value> args);
+	Value call(const Value &fn, const vector<Value> &args);
 	bool test(const Value &fn, const Value &v) { return call(fn, {v}).isTruthy(); }
 	bool less(const Value &x, const Value &y) const;
 	const std::vector<Value> &seq() const; // elements of the list or tuple receiver
