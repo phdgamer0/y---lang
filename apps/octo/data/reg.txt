@@ -1,0 +1,2 @@
+cls
+set vz, 1

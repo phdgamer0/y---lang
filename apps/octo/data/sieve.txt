@@ -1,0 +1,31 @@
+; primes below 256 by trial division, one point for each on the screen, over and over
+        set i, dot
+start:  cls
+        set v0, 2
+try:    set v1, 2
+divide: set v2, v0
+        set v3, v1
+        if v2, =, v3
+        jump prime
+less:   sub v2, v1
+        if vf, =, 0
+        jump other
+        if v2, !=, 0
+        jump less
+        jump done
+other:  add v1, 1
+        jump divide
+prime:  set v4, v0
+        set v5, v0
+        shr v5
+        shr v5
+        shr v5
+        set v6, 63
+        and v4, v6
+        shr v5
+        draw v4, v5, 1
+done:   add v0, 1
+        if v0, !=, 0
+        jump try
+        jump start
+dot:    db 0x80

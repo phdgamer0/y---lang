@@ -1,0 +1,90 @@
+#mode=strict
+~ octo: a small 8 bit game console (CHIP-8) and its assembler
+~   octo asm FILE [OUT.ch8]            the bytes, in hexadecimal; also into a file
+~   octo run FILE STEPS [KEYS] [PNG]   runs a program (.txt or .ch8) and shows the screen; KEYS: the keys held down, `05`
+~   octo trace FILE STEPS              the registers after every step
+~   octo bench FILE STEPS              only the time and a checksum
+import System
+import Time
+import FileStream
+import Crypto
+import Raylib
+import Cpu, Fault, Screen, WIDTH, HEIGHT from "cpu.ymm"
+import Assembler, digits from "asm.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define function load(const path: str) -> list[uint8]: {
+   let const f := FileStream.open(path, FileStream.Direction.READ, FileStream.Mode.BINARY)
+   let const whole := f.read_bytes()
+   f.close()
+   if path.ends_with(".ch8"): { return [uint8(b) for b in whole] }
+   return Assembler().assemble(whole.decode())
+}
+define function save(const path: str, const program: list[uint8]) -> None: {
+   let f := FileStream.open(path, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE, FileStream.Mode.BINARY)
+   f.write_bytes(bytes([int(b) for b in program]))
+   f.close()
+}
+define function number(const text: str, const what: str) -> int: {
+   try: {
+      let const n := int(text)
+      if n >= 0: { return n }
+   }
+   catch ValueError as _e do: { throw Usage(f"{what} must be a number, not '{text}'") }
+   throw Usage(f"{what} must not be negative")
+}
+define function state(const c: Cpu) -> str: {
+   return f"{c.steps:>5} {c.pc:03x} i={c.index:03x} " + [f"{int(x):02x}" for x in c.v.to_list()].join(" ")
+}
+define function picture(const s: Screen, const path: str) -> None: {
+   Raylib.set_trace_log_level(Raylib.LogLevel.WARNING)
+   let const size := 8
+   let image := Raylib.Image.gen_color(WIDTH * size, HEIGHT * size, Raylib.Color(16, 24, 40))
+   for const i, const on in enumerate(s.points) do: {
+      if on: { image.draw_rectangle((i % WIDTH) * size, i // WIDTH * size, size - 1, size - 1, Raylib.Color(240, 180, 40)) }
+   }
+   image.export(path)
+}
+define function sum_of(const c: Cpu) -> str: { return Crypto.sha256([f"{int(b):02x}" for b in c.memory].join("") + c.screen.text() + state(c))[0:16] }
+
+define function command(const w: list[str]) -> None: {
+   if length(w) < 2: { throw Usage("octo asm|run|trace|bench FILE ...") }
+   let const program := load(w[1])
+   if w[0] === "asm": {
+      for const row in program.chunk(16) do: { println([f"{int(b):02x}" for b in row].join(" ")) }
+      if length(w) > 2: { save(w[2], program) }
+      return
+   }
+   if length(w) < 3: { throw Usage(f"octo {w[0]} FILE STEPS") }
+   let const steps := number(w[2], "STEPS")
+   let c := Cpu(program, 1)
+   switch w[0]: {
+      case "run" then do: {
+         if length(w) > 3 and w[3] !== "-": { for const k in w[3] do: { c.keys.add(digits(k, 16)) } }
+         let failed: str | None = None
+         try: { c.run(steps, 10) } catch Fault as e do: { failed = e.message }
+         println(c.screen.text())
+         println(f"{c.steps} steps, {c.screen.lit()} points on, {c.beeps} beeps{", halted" if c.halted else ""}")
+         if length(w) > 4: { picture(c.screen, w[4]) }
+         if failed is not None as what: { throw ValueError(what) }
+         break
+      }
+      case "trace" then do: { for const _i in 0..steps do: { c.step() println(state(c)) } break }
+      case "bench" then do: {
+         let const t0 := Time.Now()
+         c.run(steps, 10)
+         eprintln(f"octo: {Time.Now() - t0:.2f} s")
+         println(c.steps, sum_of(c))
+         break
+      }
+      default do: { throw Usage(f"no command '{w[0]}'") }
+   }
+}
+define function main() -> None: {
+   let status := 0
+   try: { command(System.Argv()) }
+   catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("octo:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

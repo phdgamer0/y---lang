@@ -1,0 +1,25 @@
+asm data/maze.txt
+asm data/score.txt work/score.ch8
+run data/maze.txt 5000 - work/maze.png
+run data/score.txt 2000
+run data/score.txt 2000 05
+run data/bounce.txt 4001
+trace data/score.txt 30
+run data/sieve.txt 200000
+bench data/bounce.txt 100000
+bench data/sieve.txt 1000000
+run data/twice.txt 10
+run data/big.txt 10
+run data/reg.txt 10
+run data/fly.txt 10
+run data/few.txt 10
+run data/place.txt 10
+run data/cond.txt 10
+run data/deep.txt 100
+run data/ret.txt 100
+run data/mem.txt 100
+run data/none.txt 100
+run data/maze.txt many
+run data/maze.txt
+play data/maze.txt 5
+-

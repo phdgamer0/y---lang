@@ -1,0 +1,143 @@
+#mode=strict
+#module asm
+~ text to bytes. One instruction in a line; `name:` marks a place; `db 1, 0xff, name...` writes bytes; `;` starts a comment
+import Regex
+import START from "cpu.ymm"
+#public:
+define class AsmError: inherits Error: {
+   #public:
+      define function __construct__(const line: int, const what: str) -> object: { super().__construct__(f"line {line}: {what}") }
+   #protected:
+   #private:
+}
+define class Line: {
+   #public:
+      define function __construct__(const number: int, const name: str, const args: list[str], const at: int) -> object: {
+         let self.number: int = number
+         let self.name: str = name
+         let self.args: list[str] = args
+         let self.at: int = at
+      }
+      define function fail(const what: str) -> AsmError: { return AsmError(self.number, what) }
+   #protected:
+   #private:
+}
+define class Assembler: {
+   #public:
+      define function __construct__() -> object: { let self.places: dict[str, int] = {} let self.lines: list[Line] = [] }
+      define function assemble(const text: str) -> list[uint8]: {
+         self.read(text)
+         let out: list[uint8] = []
+         for const l in self.lines do: {
+            if l.name === "db": { for const a in l.args do: { out.append(self.small(l, a)) } skip }
+            let const op := self.encode(l)
+            out.append(uint8(op >> 8))
+            out.append(uint8(op && 255))
+         }
+         return out
+      }
+   #protected:
+   #private:
+      ~ first pass: the lines and where they will be
+      define function read(const text: str) -> None: {
+         let at := START
+         for const i, const whole in enumerate(text.lines()) do: {
+            let rest := whole.split(";")[0].trimmed()
+            while Regex.match("[a-z_][a-z0-9_]*:.*", rest) do: {
+               let const colon := rest.find(":")
+               let const name := rest[0:colon]
+               if self.places.has_key(name): { throw AsmError(i + 1, f"'{name}' is there twice") }
+               self.places[name] = at
+               rest = rest[colon + 1:length(rest)].trimmed()
+            }
+            if rest === "": { skip }
+            let const words := rest.split(" ")
+            let const args := [a.trimmed() for a in rest[length(words[0]):length(rest)].split(",") if a.trimmed() !== ""]
+            let const l := Line(i + 1, words[0].lowered(), args, at)
+            self.lines.append(l)
+            at += length(args) if l.name === "db" else 2
+         }
+      }
+      define function number(const l: Line, const text: str, const most: int) -> int: {
+         let n := 0
+         if self.places.has_key(text): { n = self.places[text] }
+         elif Regex.match("0x[0-9a-fA-F]+", text): { n = digits(text[2:length(text)], 16) }
+         elif Regex.match("0b[01]+", text): { n = digits(text[2:length(text)], 2) }
+         elif Regex.match("[0-9]+", text): { n = int(text) }
+         else: { throw l.fail(f"'{text}' is no number and no place") }
+         if n > most: { throw l.fail(f"{text} is more than {most}") }
+         return n
+      }
+      define function small(const l: Line, const text: str) -> uint8: { return uint8(self.number(l, text, 255)) }
+      ~ v0 to vf, or None
+      define function register(const text: str) -> int | None: {
+         return digits(text[1:2], 16) if Regex.match("v[0-9a-fA-F]", text) else None
+      }
+      define function reg(const l: Line, const text: str) -> int: {
+         let const r: int | None = self.register(text)
+         if r is None: { throw l.fail(f"'{text}' is no register") }
+         return r
+      }
+      define function encode(const l: Line) -> int: {
+         let const a := l.args
+         let const wants := {"cls": [0], "ret": [0], "halt": [0], "jump": [1, 2], "call": [1], "if": [3], "set": [2], "add": [2], "or": [2], "and": [2], "xor": [2], "sub": [2], "rsub": [2],
+            "shr": [1], "shl": [1], "random": [2], "draw": [3], "ifkey": [1], "ifnokey": [1], "key": [1], "delay": [1], "getdelay": [1], "sound": [1], "digit": [1], "decimal": [1], "store": [1], "load": [1]}
+         if not wants.has_key(l.name): { throw l.fail(f"no instruction '{l.name}'") }
+         if length(a) is not in wants[l.name]: { throw l.fail(f"{l.name} takes {[string(n) for n in wants[l.name]].join(" or ")} arguments, not {length(a)}") }
+         switch l.name: {
+            case "cls" then do: { return 0xe0 }
+            case "ret" then do: { return 0xee }
+            case "halt" then do: { return 0x1000 || l.at }
+            case "jump" then do: { return (0xb000 if length(a) === 2 else 0x1000) || self.number(l, a[0], 0xfff) }
+            case "call" then do: { return 0x2000 || self.number(l, a[0], 0xfff) }
+            case "if" then do: { return self.condition(l) }
+            case "set" then do: {
+               if a[0] === "i": { return 0xa000 || self.number(l, a[1], 0xfff) }
+               let const from_: int | None = self.register(a[1])
+               return 0x6000 || self.reg(l, a[0]) << 8 || self.number(l, a[1], 255) if from_ is None else self.two(l, 0)
+            }
+            case "add" then do: {
+               if a[0] === "i": { return self.one(l, 1, 0x1e) }
+               let const from_: int | None = self.register(a[1])
+               return 0x7000 || self.reg(l, a[0]) << 8 || self.number(l, a[1], 255) if from_ is None else self.two(l, 4)
+            }
+            case "or" then do: { return self.two(l, 1) }
+            case "and" then do: { return self.two(l, 2) }
+            case "xor" then do: { return self.two(l, 3) }
+            case "sub" then do: { return self.two(l, 5) }
+            case "rsub" then do: { return self.two(l, 7) }
+            case "shr" then do: { return 0x8006 || self.reg(l, a[0]) << 8 }
+            case "shl" then do: { return 0x800e || self.reg(l, a[0]) << 8 }
+            case "random" then do: { return 0xc000 || self.reg(l, a[0]) << 8 || self.number(l, a[1], 255) }
+            case "draw" then do: { return 0xd000 || self.reg(l, a[0]) << 8 || self.reg(l, a[1]) << 4 || self.number(l, a[2], 15) }
+            case "ifkey" then do: { return 0xe000 || self.reg(l, a[0]) << 8 || 0xa1 }
+            case "ifnokey" then do: { return 0xe000 || self.reg(l, a[0]) << 8 || 0x9e }
+            case "getdelay" then do: { return self.one(l, 0, 0x7) }
+            case "key" then do: { return self.one(l, 0, 0xa) }
+            case "delay" then do: { return self.one(l, 0, 0x15) }
+            case "sound" then do: { return self.one(l, 0, 0x18) }
+            case "digit" then do: { return self.one(l, 0, 0x29) }
+            case "decimal" then do: { return self.one(l, 0, 0x33) }
+            case "store" then do: { return self.one(l, 0, 0x55) }
+            default do: { return self.one(l, 0, 0x65) }
+         }
+      }
+      define function one(const l: Line, const which: int, const kind: int) -> int: { return 0xf000 || self.reg(l, l.args[which]) << 8 || kind }
+      define function two(const l: Line, const kind: int) -> int: { return 0x8000 || self.reg(l, l.args[0]) << 8 || self.reg(l, l.args[1]) << 4 || kind }
+      ~ `if v1 = 5` runs the next instruction only when it is true: the machine skips on the opposite
+      define function condition(const l: Line) -> int: {
+         let const a := l.args
+         let const equal := a[1] === "="
+         if not equal and a[1] !== "!=": { throw l.fail("write `if v1, =, 5` or `if v1, !=, 5`") }
+         let const x := self.reg(l, a[0]) << 8
+         let const other: int | None = self.register(a[2])
+         if other is None: { return (0x4000 if equal else 0x3000) || x || self.number(l, a[2], 255) }
+         return (0x9000 if equal else 0x5000) || x || other << 4
+      }
+}
+~ (`int(text)` reads base 10 only)
+define function digits(const text: str, const base: int) -> int: {
+   let n := 0
+   for const c in text.lowered() do: { n = n * base + "0123456789abcdef".find(c) }
+   return n
+}

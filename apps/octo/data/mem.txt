@@ -1,0 +1,3 @@
+set i, 4090
+set v0, 1
+store vf

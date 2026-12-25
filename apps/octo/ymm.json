@@ -1,0 +1,10 @@
+{
+    "dependencies": {
+        "raylib": "v0.1.1"
+    },
+    "project": {
+        "entry_point": "src/main.ymm",
+        "name": "octo",
+        "version": "0.1.0"
+    }
+}

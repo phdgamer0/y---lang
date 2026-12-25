@@ -1,0 +1,21 @@
+; a ball that bounces for ever, drawn and wiped with the same instruction
+        set v0, 3
+        set v1, 5
+        set v2, 1           ; dx
+        set v3, 1           ; dy
+        set i, ball
+        draw v0, v1, 3
+loop:   draw v0, v1, 3
+        add v0, v2
+        add v1, v3
+        draw v0, v1, 3
+        if v0, =, 61
+        set v2, 255
+        if v0, =, 0
+        set v2, 1
+        if v1, =, 29
+        set v3, 255
+        if v1, =, 0
+        set v3, 1
+        jump loop
+ball:   db 0b01000000, 0b11100000, 0b01000000

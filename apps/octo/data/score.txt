@@ -1,0 +1,45 @@
+; counts keys and time: shows 3 digits, 8 bit arithmetic with carry, a beep
+        cls
+        set v5, 250
+        set v6, 9
+        add v5, v6          ; 259: v5 = 3, vf = 1
+        set v7, 0
+        set v8, 0
+        set v9, 2
+again:  set i, room
+        decimal v5
+        load v2             ; v0 v1 v2: hundreds, tens, ones
+        set v7, 2
+        digit v0
+        draw v7, v9, 5
+        add v7, 6
+        digit v1
+        draw v7, v9, 5
+        add v7, 6
+        digit v2
+        draw v7, v9, 5
+        call grow
+        add v9, 7
+        if v9, !=, 30
+        jump again
+        set va, 30
+        sound va
+        delay va
+wait:   getdelay vb
+        if vb, !=, 0
+        jump wait
+        set vc, 5
+        ifkey vc
+        jump pressed
+        halt
+pressed: set v0, 40
+        set v1, 4
+        digit vc
+        draw v0, v1, 5
+stop:   jump stop
+grow:   shl v5
+        shl v5
+        add v5, v6
+        xor v6, v5
+        ret
+room:   db 0, 0, 0

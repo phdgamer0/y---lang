@@ -1,0 +1,19 @@
+; the classic: random diagonals over the whole screen
+        cls
+        set v0, 0
+        set v1, 0
+next:   set i, left
+        random v2, 1
+        if v2, =, 1
+        set i, right
+        draw v0, v1, 4
+        add v0, 4
+        if v0, !=, 64
+        jump next
+        set v0, 0
+        add v1, 4
+        if v1, !=, 32
+        jump next
+end:    halt
+left:   db 0x80, 0x40, 0x20, 0x10
+right:  db 0x20, 0x40, 0x80, 0x10

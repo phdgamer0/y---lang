@@ -1,0 +1,195 @@
+#mode=strict
+#module cpu
+~ the machine: 4 KB of memory, 16 registers of 8 bits, a picture of 64 x 32 points, two timers
+import Random
+#public:
+let const MEMORY: int = 4096
+let const START: int = 512
+let const WIDTH: int = 64
+let const HEIGHT: int = 32
+~ the digits 0 to F, 5 bytes each, at address 0
+let const FONT := [
+   240, 144, 144, 144, 240,  32, 96, 32, 32, 112,  240, 16, 240, 128, 240,  240, 16, 240, 16, 240,
+   144, 144, 240, 16, 16,  240, 128, 240, 16, 240,  240, 128, 240, 144, 240,  240, 16, 32, 64, 64,
+   240, 144, 240, 144, 240,  240, 144, 240, 16, 240,  240, 144, 240, 144, 144,  224, 144, 224, 144, 224,
+   240, 128, 128, 128, 240,  224, 144, 144, 144, 224,  240, 128, 240, 128, 240,  240, 128, 240, 128, 128]
+
+define class Fault: inherits Error: {
+   #public:
+      define function __construct__(const what: str, const at: int) -> object: { super().__construct__(f"{what} at {at:03x}") }
+   #protected:
+   #private:
+}
+define class Screen: {
+   #public:
+      define function __construct__() -> object: { let self.points: list[bool] = [false] * (WIDTH * HEIGHT) }
+      define function clear() -> None: { self.points = [false] * (WIDTH * HEIGHT) }
+      ~ turns the points of one byte over; true if one of them was on
+      define function flip(const x: int, const y: int, const row: uint8) -> bool: {
+         let hit := false
+         for const bit in 0..8 do: {
+            if (int(row) && (128 >> bit)) === 0: { continue }
+            let const px := x + bit
+            if px >= WIDTH or y >= HEIGHT: { continue }
+            let const at := y * WIDTH + px
+            hit = hit or self.points[at]
+            self.points[at] = not self.points[at]
+         }
+         return hit
+      }
+      ~ two rows of points in one line of text
+      define function text() -> str: {
+         let const marks := [" ", "'", ".", ":"]
+         let lines: list[str] = []
+         for const y in range(0, HEIGHT, 2) do: {
+            let line := ""
+            for const x in 0..WIDTH do: { line += marks[int(self.points[y * WIDTH + x]) + 2 * int(self.points[(y + 1) * WIDTH + x])] }
+            lines.append(line.rstrip())
+         }
+         return lines.join("\n").rstrip()
+      }
+      define function lit() -> int: { return self.points.count(true) }
+   #protected:
+   #private:
+}
+define class Cpu: {
+   #public:
+      define function __construct__(const program: list[uint8], const seed: int) -> object: {
+         if length(program) > MEMORY - START: { throw ValueError(f"the program has {length(program)} bytes, there is room for {MEMORY - START}") }
+         let self.memory: list[uint8] = [uint8(0)] * MEMORY
+         let self.v: stack_array[uint8, 16] = [uint8(0)] * 16
+         let self.index: int = 0
+         let self.pc: int = START
+         let self.calls: list[int] = []
+         let self.delay: uint8 = uint8(0)
+         let self.sound: uint8 = uint8(0)
+         let self.beeps: int = 0
+         let self.steps: int = 0
+         let self.keys: set[int] = set()
+         let self.halted: bool = false
+         let self.screen: Screen = Screen()
+         let self.random: Random.Generator = Random.Generator(seed)
+         for const i, const b in enumerate(FONT) do: { self.memory[i] = uint8(b) }
+         for const i, const b in enumerate(program) do: { self.memory[START + i] = b }
+      }
+      ~ 1/60 second
+      define function tick() -> None: {
+         if self.delay > uint8(0): { self.delay -= uint8(1) }
+         if self.sound > uint8(0): { self.sound -= uint8(1) self.beeps++ }
+      }
+      define function run(const steps: int, const per_tick: int) -> None: {
+         for const i in 1...steps do: {
+            if self.halted: { return }
+            self.step()
+            if i % per_tick === 0: { self.tick() }
+         }
+      }
+      define function step() -> None: {
+         if self.pc < 0 or self.pc + 1 >= MEMORY: { throw Fault("the program left the memory", self.pc) }
+         let const op := (int(self.memory[self.pc]) << 8) || int(self.memory[self.pc + 1])
+         let const at := self.pc
+         self.pc += 2
+         self.steps++
+         let const x := (op >> 8) && 15
+         let const y := (op >> 4) && 15
+         let const n := op && 15
+         let const kk := uint8(op && 255)
+         let const nnn := op && 0xfff
+         switch op >> 12: {
+            case 0 then do: {
+               if op === 0xe0: { self.screen.clear() }
+               elif op === 0xee: {
+                  if length(self.calls) === 0: { throw Fault("return without a call", at) }
+                  self.pc = self.calls.pop()
+               } else: { throw Fault(f"no instruction {op:04x}", at) }
+               break
+            }
+            case 1 then do: {
+               if nnn === at: { self.halted = true }
+               self.pc = nnn
+               break
+            }
+            case 2 then do: {
+               if length(self.calls) >= 16: { throw Fault("more than 16 calls inside each other", at) }
+               self.calls.append(self.pc)
+               self.pc = nnn
+               break
+            }
+            case 3 then do: { self.skip_if(self.v[x] === kk) break }
+            case 4 then do: { self.skip_if(self.v[x] !== kk) break }
+            case 5 then do: { self.skip_if(self.v[x] === self.v[y]) break }
+            case 6 then do: { self.v[x] = kk break }
+            case 7 then do: { self.v[x] = self.v[x].wrapping_add(kk) break }
+            case 8 then do: { self.arithmetic(x, y, n, at) break }
+            case 9 then do: { self.skip_if(self.v[x] !== self.v[y]) break }
+            case 10 then do: { self.index = nnn break }
+            case 11 then do: { self.pc = nnn + int(self.v[0]) break }
+            case 12 then do: { self.v[x] = uint8(self.random.below(256)) && kk break }
+            case 13 then do: { self.draw(int(self.v[x]) % WIDTH, int(self.v[y]) % HEIGHT, n, at) break }
+            case 14 then do: {
+               let const down := int(self.v[x]) is in self.keys
+               if kk === uint8(0x9e): { self.skip_if(down) }
+               elif kk === uint8(0xa1): { self.skip_if(not down) }
+               else: { throw Fault(f"no instruction {op:04x}", at) }
+               break
+            }
+            default do: { self.special(x, int(kk), at) break }
+         }
+      }
+   #protected:
+   #private:
+      define function skip_if(const yes: bool) -> None: { if yes: { self.pc += 2 } }
+      define function arithmetic(const x: int, const y: int, const n: int, const at: int) -> None: {
+         let const a := self.v[x]
+         let const b := self.v[y]
+         let flag: uint8 = self.v[15]
+         let r: uint8 = a
+         switch n: {
+            case 0 then do: { r = b break }
+            case 1 then do: { r = a || b break }
+            case 2 then do: { r = a && b break }
+            case 3 then do: { r = a ^^ b break }
+            case 4 then do: { r = a.wrapping_add(b) flag = uint8(int(int(a) + int(b) > 255)) break }
+            case 5 then do: { r = a.wrapping_sub(b) flag = uint8(int(a >= b)) break }
+            case 6 then do: { r = a >> 1 flag = a && uint8(1) break }
+            case 7 then do: { r = b.wrapping_sub(a) flag = uint8(int(b >= a)) break }
+            case 14 then do: { r = a.wrapping_shl(1) flag = a >> 7 break }
+            default do: { throw Fault(f"no arithmetic {n}", at) }
+         }
+         self.v[x] = r
+         self.v[15] = flag if n >= 4 else self.v[15]
+      }
+      define function draw(const x: int, const y: int, const rows: int, const at: int) -> None: {
+         self.need(self.index, rows, at)
+         let hit := false
+         for const r in 0..rows do: { if self.screen.flip(x, y + r, self.memory[self.index + r]): { hit = true } }
+         self.v[15] = uint8(int(hit))
+      }
+      define function special(const x: int, const kind: int, const at: int) -> None: {
+         let const value := self.v[x]
+         switch kind: {
+            case 0x7 then do: { self.v[x] = self.delay break }
+            case 0xa then do: {
+               if length(self.keys) === 0: { self.pc = at } else: { self.v[x] = uint8(min(self.keys.to_list())) }
+               break
+            }
+            case 0x15 then do: { self.delay = value break }
+            case 0x18 then do: { self.sound = value break }
+            case 0x1e then do: { self.index = (self.index + int(value)) && 0xfff break }
+            case 0x29 then do: { self.index = int(value && uint8(15)) * 5 break }
+            case 0x33 then do: {
+               self.need(self.index, 3, at)
+               self.memory[self.index] = uint8(int(value) // 100)
+               self.memory[self.index + 1] = uint8(int(value) // 10 % 10)
+               self.memory[self.index + 2] = value % 10
+               break
+            }
+            case 0x55 then do: { self.need(self.index, x + 1, at) for const i in 0...x do: { self.memory[self.index + i] = self.v[i] } break }
+            case 0x65 then do: { self.need(self.index, x + 1, at) for const i in 0...x do: { self.v[i] = self.memory[self.index + i] } break }
+            default do: { throw Fault(f"no instruction F.{kind:02x}", at) }
+         }
+      }
+      define function need(const first: int, const n: int, const at: int) -> None: {
+         if first + n > MEMORY: { throw Fault("outside the memory", at) }
+      }
+}

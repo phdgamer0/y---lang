@@ -101,6 +101,8 @@ Same on the VM and natively. A developer looks for `OverflowError`.
 * a callback of a library is not checked: a WebSocket handler with `data: str` compiles and fails at the closing event with "expected string(), got None()"; the library's documentation has to say `str | bytes | None`
 * `Http`'s `any` cannot be written in a strict file ("Unknown type 'any'") although signatures and error texts use the word
 * a statement followed by `if` on the same line is read as a conditional expression: `xs.sort() if xs[0] < 0: { ... }` is E0008 "needs 'else'". One-line bodies are the style of the cheat sheet, so this is met often; the message could say "start `if` on a new line"
+* fixed-width numbers (`apps/octo`): `uint8(128) >> bit` wants the shift count as `uint8` too, `value // uint8(100)` is an `int64`, so the usual byte arithmetic goes through `int(...)` and back
+* `int("ff", 16)` does not exist: no way to read hexadecimal or binary text; `1..=n` is "Expected expression" without a word about `1...n`; `" or ".join(xs)` is "a str has no method 'join'" without the y-- form `xs.join(" or ")`
 * `spawn obj.method(x)` is refused: a function that calls the method is needed each time
 * a range has no `to_list()`; no `sort` with a comparison function; no unwrap for `T | None`; no abstract methods (`throw NotImplementedError` by hand)
 * `Json.stringify` of a nested literal with mixed kinds needs a variable declared `json` first
@@ -189,6 +191,8 @@ Still refused, with the program that needs it:
 | `list[tuple[Object, Object]]` | ydb |
 | `is` against a class related to a union member | tarn |
 | a lambda that captures `self` and outlives the method | tickets |
+| a field `list[uint8]` or `stack_array[uint8, N]` | octo |
+| `list[tuple[int, UserClass]]` as a method result (`items` of an `OrderedMap`) | bourse |
 | `bigint` in a method signature | ledger |
 | a spread into a variadic function | finding 38 |
 
@@ -207,4 +211,28 @@ Recommendation: in this order, `Mutex`/`Channel` of user objects, `enumerate` ov
 A module without generics of its own, with a field `orders: Deque[Order]` (Collections) or `Stack[int]` (another module), compiled alone and failed when imported: "class 'Deque[Order]' has no method 'push_back'", or "'Box' takes 1 type argument(s): write Box[T]" when the module is in another folder. Two modules that both use `Stack[int]` were refused natively. Both work now, and the importer can use `holder.stack.count()`. Test `tests/strict/native/module_generic_instances.ymm`.
 
 ### 52 B: `Math.Abs` was a call of the VM's library (fixed, 334c2553)
-Each call looked the function up by name under a lock. `apps/glimmer` was 5 times slower for it, and slower with 4 workers than with 1.
+Each call looked the function up by name under a lock. `apps/glimmer`, 320 x 192 with 2 samples: 5.0 s with 1 worker, 7.4 s with 2, 10.8 s with 4. After the fix, with twice the samples: 2.0 s, 1.2 s and 0.7 s.
+
+## Assessment
+
+29 programs, 13,900 lines, all in strict mode; the largest has 1750 lines (`ydb`), so nothing here says how a program of 10,000 lines feels. Every library was used at least once.
+
+### What the language carried well
+
+* Ordinary application code. Classes, closures, generics, f-strings, comprehensions, `switch`, `try` and modules were enough for a SQL database, an interpreter, a spreadsheet with undo, a chess engine and a ledger; the design never had to be bent for lack of a feature.
+* The checker. Most mistakes were found before the first run, with a message that names the fix. `vault` and `reader` ran correctly almost at once.
+* Tasks and channels. Servers, a crew of workers, a task per row of a picture: short code, no data race, equal output with 1 and 4 workers. `glimmer` gives bit-identical floats on the VM and natively.
+* The libraries together. `tickets` (Http, Json, QRgen, Crypto, Tui), `studio` (Audio, Raylib, Regex, Tui) and `arena` (WebSocket, Json) needed no glue. `yenv init`, `install`, `run`, `build native` worked for all projects.
+* The strict native backend, when it accepts the program: 10 to 60 times faster than the VM, a tenth of the memory, and after this night no known difference in output.
+
+### What hurt, in this order
+
+1. **Native speed is all or nothing.** One refused construct in one function sends the whole program to the old backend, which was as slow as the VM or slower (`tarn` 10.4 s on the VM, 14.5 s native; `bourse` 4.0 and 5.2 s), and nothing says so unless `--strict-report` is given. A developer sees "native" and measures no gain. The most useful change would be to refuse per function and keep the rest on the strict backend; the cheapest is a note with the reason and the file.
+2. **`const` is a property of the object, not of the name.** The lint recommends `let const`, the program then stores or returns the object, and a write far away stops at run time (01, 14, 27, 32, 43). I met it in most programs over 300 lines, and it is the only part of the language I never learned to predict. The checker knows enough to report it.
+3. **The VM's garbage collector had two holes** (31, 48) that only show in programs that run long: a server lost a module, a closure lost its captures. Both are fixed. No test ran the collector often; see the measurement below.
+4. **Unions have to be written out.** No type alias, no inference of a union result, `as` needed at each narrowing, no triples in loops. `tarn` repeats one union 60 times.
+5. **Small syntax traps**: a `switch` case without `break` repeats, `if` after a statement on one line is a conditional expression, list parameters are copies, `===` between a float and an int is false.
+
+### What a developer would miss most
+
+A type alias; `json` that can be indexed; interfaces or abstract methods; a profiler; the backend's name in the normal output of `ymm -t`; a formatter; error messages of native refusals with a file name; a debugger was not needed, the traces are good.
