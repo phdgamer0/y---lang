@@ -55,6 +55,7 @@ extern std::map<std::string, K> gEnumKind; // enum class -> the kind its members
 extern std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
 extern std::set<std::string> gHashCls; // 8J: classes usable as a set element / dict key (no base, scalar fields, no dunder that changes equality, copy or death): the VM hashes and compares them by their fields
 extern std::map<std::string, std::vector<std::string>> gClassParents;
+bool pureIndex(Expr *e); // strict_emit_nest.cpp: D226
 bool classRelated(const std::string &a, const std::string &b);
 const SType *classOfType(TypeP t);
 
@@ -715,7 +716,11 @@ public:
 	std::map<const FuncStmt *, std::pair<int, long long>> recInfo; // B4: functions whose depth is bounded by a decreasing int parameter: (parameter, lowest value at a self call)
 	std::map<std::string, std::set<size_t>> refPosMap;
 	bool refPosBuilt = false;
-	void computeFacts(FuncStmt *f);
+	void computeFacts(FuncStmt *f, const std::set<const void *> *assume = nullptr, rng::Facts *only = nullptr);
+	rng::Facts rfv; // D226: the facts of the versioned copies whose element values were checked at run time
+	bool verVal = false; // the copy being emitted is one of them
+	bool factSafe(const void *k) const { return rf.safe.count(k) || (verVal && rfv.safe.count(k)); }
+	bool factNonneg(const void *k) const { return rf.nonneg.count(k) || (verVal && rfv.nonneg.count(k)); }
 	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx);
 	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix);
 	// --int-overflow=raise|wrap: both operands are plain native ints (a `bigint` or an operand that can already be a BigInt keeps the generic path)
@@ -845,7 +850,7 @@ public:
 	void forEachBodyV(ForEachStmt *f, std::string &out, int d);
 	// B8 for nests (strict_emit_nest.cpp, report D226): the innermost loops of a counted loop nest that cannot resize a list run unchecked behind one question asked before the nest
 	struct NestRow { IndexExpr *node; std::string name; };
-	struct NestInner { std::string guard; std::vector<const void *> nodes; std::vector<NestRow> rows; std::map<const void *, std::string> rowOf; };
+	struct NestInner { std::string guard; std::vector<const void *> nodes; std::vector<NestRow> rows; std::map<const void *, std::string> rowOf; bool valued = false; };
 	std::map<const void *, std::string> verRow; // `x[i]` of the unchecked copy being emitted -> the reference to that row, fetched in front of the loop
 	std::map<const ForEachStmt *, NestInner> nestInner; // innermost loop -> the flags it needs and the accesses it may run unchecked
 	std::set<const void *> verFast; // the accesses of the copy being emitted that run unchecked

@@ -126,12 +126,32 @@ class Gen:
         return lines
 
 
+def val(r):
+    c = r.random()
+    if c < 0.8:
+        return str(r.randint(0, 9))
+    if c < 0.88:
+        return str(-r.randint(1, 9))
+    return str(r.choice([2147483647, 2147483648, 3037000500, 4000000000, -2147483648]))
+
+
+def mm_func(r, k):
+    op = r.choice(["a[i][k] * b[k][j] % 1000", "a[i][k] * b[k][j]", "a[i][k] * b[k][j] // 7", "a[i][k] + b[k][j] % 10", "a[i][k] * a[j][k] % 100"])
+    tgt = r.choice(["c", "c", "c", "a"])
+    st = r.choice(["s", "s", "s + 4000000000", "-s"])
+    lo = r.choice(["0", "0", "1"])
+    return [f"define function f{k}(a: list[list[int]], b: list[list[int]], c: list[list[int]], v: list[int], n: int, m: int) -> int: {{",
+            f"   for i in {lo}..n do: {{", f"      for j in 0..{r.choice(['m', 'n'])} do: {{", "         let s: int = 0",
+            f"         for k in 0..{r.choice(['n', 'm'])} do: {{ s += {op} }}",
+            f"         {tgt}[i][j] = {st}", "      }", "   }", "   return 0", "}"]
+
+
 def shape(r, name):
     kind = r.random()
     rows = r.randint(2, 4) if r.random() < 0.85 else r.randint(0, 1)
     if kind < 0.6:
         w = r.randint(2, 4) if r.random() < 0.9 else r.randint(0, 1)
-        body = ", ".join("[" + ", ".join(str(r.randint(0, 9)) for _ in range(w)) + "]" for _ in range(rows))
+        body = ", ".join("[" + ", ".join(val(r) for _ in range(w)) + "]" for _ in range(rows))
     elif kind < 0.85:
         body = ", ".join("[" + ", ".join(str(r.randint(0, 9)) for _ in range(r.randint(1, 4))) + "]" for _ in range(rows))
     else:  # shared rows
@@ -146,19 +166,23 @@ def program(seed):
            "define function shrink(@m: list[list[int]]) -> None: {", "   if length(m) > 0 and length(m[0]) > 0: { m[0].pop() }", "}"]
     nf = r.randint(2, 4)
     for k in range(nf):
-        out += g.func(k)
-    out.append("define function main() -> None: {")
+        out += mm_func(r, k) if r.random() < 0.4 else g.func(k)
+    calls = []
     for case in range(r.randint(3, 5)):
         for k in range(nf):
             n, m = r.randint(0, 4), r.randint(0, 4) if r.random() < 0.9 else 0
-            out.append("   {")
+            cn = f"case{case}_{k}"
+            calls.append(cn)
+            out.append(f"define function {cn}() -> None: {{")
             for name in "abc":
-                out.append(f"      let {name}r: list[int] = [{r.randint(0, 9)}, {r.randint(0, 9)}, {r.randint(0, 9)}]")
-                out.append(f"      let {name}: list[list[int]] = [{shape(r, name)}]")
-            out.append(f"      let v: list[int] = [{', '.join(str(r.randint(0, 9)) for _ in range(r.randint(0, 5)))}]")
-            out.append(f"      try: {{ println(f{k}(a, b, c, v, {n}, {m})) }} catch Error as e do: {{ println(e, e.line, e.col) }}")
-            out.append("      println(a, b, c, v)")
-            out.append("   }")
+                out.append(f"   let {name}r: list[int] = [{r.randint(0, 9)}, {r.randint(0, 9)}, {r.randint(0, 9)}]")
+                out.append(f"   let {name}: list[list[int]] = [{shape(r, name)}]")
+            out.append(f"   let v: list[int] = [{', '.join(str(r.randint(0, 9)) for _ in range(r.randint(0, 5)))}]")
+            out.append(f"   try: {{ println(f{k}(a, b, c, v, {n}, {m})) }} catch Error as e do: {{ println(e, e.line, e.col) }}")
+            out.append("   println(a, b, c, v)")
+            out.append("}")
+    out.append("define function main() -> None: {")
+    out += [f"   {c}()" for c in calls]
     out.append("}")
     return "\n".join(out) + "\n"
 

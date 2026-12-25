@@ -938,6 +938,29 @@ template <class R> inline bool ix_fit(const std::vector<Cp<R>> &v, IxSpan a, IxS
 	for (i64 r = a.lo, e = a.pt ? a.lo + 1 : a.hi; r < e; ++r) if (!ix_in(b, v[(size_t)r]->size())) return false;
 	return true;
 }
+// the same indexes, and every element they name is in [lo, hi]: read once before a nest whose stores cannot reach these lists (ix_apart)
+inline bool ix_vals_row(const std::vector<i64> &v, IxSpan b, i64 lo, i64 hi) {
+	if (!ix_in(b, v.size())) return false;
+	if (ix_empty(b)) return true;
+	for (i64 k = b.lo, e = b.pt ? b.lo + 1 : b.hi; k < e; ++k) if (v[(size_t)k] < lo || v[(size_t)k] > hi) return false;
+	return true;
+}
+inline bool ix_vals(const std::vector<i64> &v, IxSpan a, i64 lo, i64 hi) { return ix_vals_row(v, a, lo, hi); }
+inline bool ix_vals(const std::vector<Cp<std::vector<i64>>> &v, IxSpan a, IxSpan b, i64 lo, i64 hi) {
+	if (ix_empty(a) || ix_empty(b)) return true;
+	if (!ix_in(a, v.size())) return false;
+	for (i64 r = a.lo, e = a.pt ? a.lo + 1 : a.hi; r < e; ++r) if (!ix_vals_row(*v[(size_t)r], b, lo, hi)) return false;
+	return true;
+}
+// no row of t is a row of x (lists of rows share cells): a store into t cannot change what a scan of x found
+template <class R> inline bool ix_apart(const std::vector<Cp<R>> &t, const std::vector<Cp<R>> &x) {
+	std::vector<const void *> ids;
+	ids.reserve(t.size());
+	for (const Cp<R> &c : t) ids.push_back(c.id());
+	std::sort(ids.begin(), ids.end());
+	for (const Cp<R> &c : x) if (std::binary_search(ids.begin(), ids.end(), c.id())) return false;
+	return true;
+}
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 // the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth

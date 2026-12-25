@@ -1,0 +1,62 @@
+#mode=strict
+~ the elements a three-deep nest reads are scanned once: in [0, 2**31) the products are plain; otherwise (negative, large, shared with a list the nest stores into) the loop is the checked one
+define function total(c: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for j in 0..n do: { t += c[i][j] }
+   }
+   return t
+}
+define function mul(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int) -> int: {
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+         c[i][j] = s
+      }
+   }
+   return total(c, n)
+}
+define function mul_store(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int, big: int) -> int: {
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+         c[i][j] = big + s
+      }
+   }
+   return total(c, n)
+}
+define function mk(n: int, f: int) -> list[list[int]]: {
+   return [[(i * 7 + j * 3 + f) % 10 for j in 0..n] for i in 0..n]
+}
+define function main() -> None: {
+   let n: int = 4
+   let c: list[list[int]] = mk(n, 0)
+   println(mul(mk(n, 1), mk(n, 2), c, n), c)
+   println(mul(mk(n, 1), mk(n, 2), mk(n, 0), 0))
+   ~ negative elements: floor modulo, no plain remainder
+   let neg: list[list[int]] = [[-1, 2, -3, 4], [5, -6, 7, -8], [-9, 10, -11, 12], [13, -14, 15, -16]]
+   println(mul(neg, mk(n, 2), mk(n, 0), n), mul(mk(n, 1), neg, mk(n, 0), n))
+   ~ elements beyond 2**31 whose products leave 64 bits: the exact value, as the VM computes it
+   let huge: list[list[int]] = [[3037000500, 1, 2, 3], [4, 5, 6, 7], [8, 9, 3037000500, 1], [2, 3, 4, 5]]
+   println(mul(huge, huge, mk(n, 0), n))
+   let edge: list[list[int]] = [[2147483647, 2147483647, 1, 1], [2147483648, 2147483647, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]]
+   println(mul(edge, edge, mk(n, 0), n))
+   ~ the stored list shares its rows with a scanned one: what the nest stores is read by it later
+   let shared: list[list[int]] = mk(n, 1)
+   let alias: list[list[int]] = [shared[0], shared[1], shared[2], shared[3]]
+   try: { println(mul_store(shared, shared, alias, n, 4000000000), shared) } catch Error as e do: { println(e, e.line, e.col) }
+   let sh2: list[list[int]] = mk(n, 3)
+   let al2: list[list[int]] = [sh2[0], mk(n, 0)[0], sh2[2], mk(n, 1)[3]]
+   try: { println(mul_store(sh2, mk(n, 5), al2, n, 4000000000), sh2) } catch Error as e do: { println(e, e.line, e.col) }
+   ~ the stored list is the scanned one
+   let self_: list[list[int]] = mk(n, 1)
+   try: { println(mul(self_, self_, self_, n), self_) } catch Error as e do: { println(e, e.line, e.col) }
+   ~ a row that is too short, and one value out of range
+   let ragged: list[list[int]] = mk(n, 1)
+   ragged[2] = [1, 2, 3]
+   try: { println(mul(ragged, mk(n, 2), mk(n, 0), n)) } catch Error as e do: { println(e, e.line, e.col) }
+   ragged[2] = [1, 2, 3, 2147483648]
+   println(mul(ragged, mk(n, 2), mk(n, 0), n))
+}

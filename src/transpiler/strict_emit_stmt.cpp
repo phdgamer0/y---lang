@@ -1143,6 +1143,12 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 			std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 			out += I + "{\n";
+			{ // `c[i][j] = v`: the VM fetches the row c[i] before it evaluates v, so an index error of the row comes first
+				bool simple = a->op == TokenType::ASSIGN && ix->base->type == ExprType::INDEX;
+				for (Expr *q = ix->base; simple && q->type == ExprType::INDEX; q = static_cast<IndexExpr *>(q)->base)
+					if (!pureIndex(static_cast<IndexExpr *>(q)->index) || (static_cast<IndexExpr *>(q)->base->type != ExprType::VAR && static_cast<IndexExpr *>(q)->base->type != ExprType::INDEX)) simple = false;
+				if (simple) out += I + "    (void)" + base.c + ";\n";
+			}
 			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first. The value may change
 			// the list (append, clear), so no C++ reference into it is held across the value: the old value is copied, the store looks the slot up again
 			std::string iv = tmp();
@@ -1201,7 +1207,7 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 			bool divs = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
 			bool calls = false;
 			visit(a->value, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
-			if (!calls && ((arith && rf.safe.count(a)) || (divs && rf.nonneg.count(a))))
+			if (!calls && ((arith && factSafe(a)) || (divs && factNonneg(a))))
 				return Em{"(" + cur2.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + rhs.c + ")", K::I};
 		}
 		return binary(op, cur2, rhs, false, effectful(a->value), a->value, nullptr, a->line, a->col, a->target->sty, a->value->sty);

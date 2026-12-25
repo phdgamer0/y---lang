@@ -1,0 +1,57 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_rowfirst.Y:3:61
+  |
+3 | define function put(c: list[list[int]], a: list[list[int]], i: int) -> None: {
+  |                                                             ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+3 ~ define function put(c: list[list[int]], a: list[list[int]], const i: int) -> None: {
+
+warning[W0048 dropped-mutation]: 'c' is a copy: the change made with an element store is lost when 'put' returns
+ --> nest_rowfirst.Y:4:12
+  |
+4 |    c[i - 1][0] = a[i + 5][0]
+  |            ^ the caller's collection is not changed
+  = help: return it (`return c`) and use the result, take it by reference (`@c`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'c' is a copy: the change made with an element store is lost when 'put_neg' returns
+ --> nest_rowfirst.Y:7:9
+  |
+7 |    c[-3][1] = a[9][9]
+  |         ^ the caller's collection is not changed
+  = help: return it (`return c`) and use the result, take it by reference (`@c`), or keep it in a field
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> nest_rowfirst.Y:9:44
+  |
+9 | define function put_ok(c: list[list[int]], a: list[list[int]], i: int) -> None: {
+  |                                            ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+9 ~ define function put_ok(c: list[list[int]], const a: list[list[int]], i: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_rowfirst.Y:9:64
+  |
+9 | define function put_ok(c: list[list[int]], a: list[list[int]], i: int) -> None: {
+  |                                                                ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+9 ~ define function put_ok(c: list[list[int]], a: list[list[int]], const i: int) -> None: {
+
+warning[W0048 dropped-mutation]: 'c' is a copy: the change made with an element store is lost when 'put_ok' returns
+  --> nest_rowfirst.Y:10:8
+   |
+10 |    c[i][0] = a[i][0] + 1
+   |        ^ the caller's collection is not changed
+   = help: return it (`return c`) and use the result, take it by reference (`@c`), or keep it in a field
+
+warning: nest_rowfirst.Y (6 warnings)
+IndexError: List index out of range 4 5
+IndexError: List index out of range 4 19
+IndexError: List index out of range 4 19
+IndexError: List index out of range 7 5
+[[1, 2], [8, 4]]
+IndexError: List index out of range 10 5
+Program finished successfully in X seconds with code 0
+rc=0

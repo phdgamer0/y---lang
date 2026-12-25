@@ -18,6 +18,7 @@ bool listT(const SType *t) { return t && t->k == TK::List; }
 
 struct Pure {
 	std::set<std::string> assigned; // names a `let`, an assignment, `++` or a loop header of the region binds
+	std::set<std::string> lets, targets; // the `let`s of the region; the scalars it assigns or increments
 	bool ok = true;
 	bool hasLoop = false;
 };
@@ -70,12 +71,13 @@ bool pureStmt(Stmt *s, Pure &p) {
 	case StmtType::LET: {
 		auto *l = static_cast<LetStmt *>(s);
 		p.assigned.insert(l->name);
+		p.lets.insert(l->name);
 		return l->value && pureExpr(l->value, p);
 	}
 	case StmtType::ASSIGN: {
 		auto *a = static_cast<AssignStmt *>(s);
 		if (!a->value || !pureExpr(a->value, p) || !scalarT(a->target->sty)) return false;
-		if (a->target->type == ExprType::VAR) { p.assigned.insert(static_cast<VarExpr *>(a->target)->name); return !a->target->res; }
+		if (a->target->type == ExprType::VAR) { p.assigned.insert(static_cast<VarExpr *>(a->target)->name); p.targets.insert(static_cast<VarExpr *>(a->target)->name); return !a->target->res; }
 		if (a->target->type != ExprType::INDEX) return false;
 		auto *ix = static_cast<IndexExpr *>(a->target); // a store of a scalar into an element: no list changes its size or its cells
 		return pureExpr(ix->index, p) && ix->index->sty->k == TK::Int && listPlace(ix->base, p);
@@ -86,6 +88,7 @@ bool pureStmt(Stmt *s, Pure &p) {
 		Expr *t = static_cast<IncDecExpr *>(x)->expr;
 		if (t->type != ExprType::VAR || t->sty == nullptr || t->sty->k != TK::Int) return false;
 		p.assigned.insert(static_cast<VarExpr *>(t)->name);
+		p.targets.insert(static_cast<VarExpr *>(t)->name);
 		return true;
 	}
 	case StmtType::IF: {
@@ -118,8 +121,9 @@ bool pureBlock(const std::vector<Stmt *> &b, Pure &p) {
 
 struct Bound { bool ok = false; std::string txt; };
 struct LoopVar { std::string name; bool ok = false; std::string lo, hi; };
-struct Access { IndexExpr *inner = nullptr, *outer = nullptr; std::string list; std::string key; };
+struct Access { IndexExpr *inner = nullptr, *outer = nullptr; std::string list, listName, s1, s2; std::string key; unsigned mask = 0; bool intElem = false; size_t depth = 0; };
 } // namespace
+bool pureIndex(Expr *e) { Pure p; return pureExpr(e, p); } // D226: a scalar index with no effect but a read of an element; evaluating it twice is not observable
 
 // the parts of a counted loop: start (null: 0), end, and whether the shape is the plain `a..b` / `range(a, b)` the spans understand
 static bool rangeParts(ForEachStmt *f, Expr *&a, Expr *&b) {
@@ -166,7 +170,9 @@ void Emitter::forEachBodyV(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    auto &" + r.name + " = ys::dr(ys::atu(" + base.c + ", " + idx.c + "));\n";
 	}
 	verRow = pl.rowOf;
+	verVal = pl.valued;
 	forEachBody(f, out, d + 1);
+	verVal = false;
 	verRow.clear();
 	for (const void *n : pl.nodes) verFast.erase(n);
 	out += I + "} else {\n";
@@ -240,9 +246,11 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 	std::map<std::string, std::string> flagOf; // the question as text -> its flag
 	std::string pre;
 	std::map<const ForEachStmt *, NestInner> plans;
+	std::map<const ForEachStmt *, std::vector<Access>> accOf;
 	bool any = false;
 
 	// the span of one index expression: a loop variable of the region, a plain int local the region keeps, or a non-negative literal
+	unsigned usedMask = 0; // the loops of the scope whose variable the spans of the access being collected use
 	auto spanOf = [&](Expr *e, std::string &txt) {
 		if (!e || !e->sty || e->sty->k != TK::Int) return false;
 		std::string l;
@@ -251,6 +259,7 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 		const std::string &n = static_cast<VarExpr *>(e)->name;
 		for (size_t i = scope.size(); i-- > 0;) if (scope[i].name == n) {
 			if (!scope[i].ok) return false;
+			usedMask |= 1u << i;
 			txt = "ys::ix_span(" + scope[i].lo + ", " + scope[i].hi + ")";
 			return true;
 		}
@@ -272,12 +281,14 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 				const std::string &ln = static_cast<VarExpr *>(vb)->name;
 				VarInfo *lv = plainList(ln, inner != nullptr);
 				std::string s1, s2;
+				usedMask = 0;
 				bool good = lv && spanOf(inner ? inner->index : ix->index, s1) && (!inner || spanOf(ix->index, s2));
 				if (good && inner && !(listT(inner->sty) && ix->sty && scalarT(ix->sty) == true)) good = false; // two levels: a row, then a scalar of it
 				if (good && !inner && lv->k == K::G && ix->sty && !scalarT(ix->sty)) good = false;
 				if (good) {
 					Access a;
-					a.inner = inner; a.outer = ix; a.list = lv->cpp;
+					a.inner = inner; a.outer = ix; a.list = lv->cpp; a.listName = ln; a.s1 = s1; a.s2 = s2; a.mask = usedMask; a.depth = scope.size();
+					a.intElem = ix->sty && ix->sty->k == TK::Int && !bigT(ix->sty);
 					a.key = "ys::ix_fit(" + lv->cpp + ", " + s1 + (inner ? ", " + s2 : "") + ")";
 					acc.push_back(a);
 				}
@@ -348,12 +359,83 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 				pl.rowOf[a2.inner] = nr.name;
 			}
 			if (!pl.rows.empty()) pl.guard += " && " + lv.lo + " < " + lv.hi;
-			if (!pl.nodes.empty()) { plans[l] = pl; any = true; }
+			if (!pl.nodes.empty()) { plans[l] = pl; accOf[l] = acc; any = true; }
 		}
 		scope.pop_back();
 	};
 	loop(f);
 	if (!any) return;
+	// Element values (D226 (d)): a loop three deep whose access leaves one loop out (`a[i][k] * b[k][j]` in i, j, k) reads each element many times. The elements the
+	// copy reads are scanned once (O(rows x columns), against O(n**3) turns); when all lie in [0, 2**31 - 1] the copy is analysed again with that as the value of
+	// those reads, so a product of two cannot overflow and a `%` has a non-negative operand. Sound only if (1) every scalar the region assigns is declared inside it
+	// (what the assumption gives a variable cannot flow into a copy that was not taken), (2) no store of the region can reach a scanned list: not the same name, and
+	// for lists of rows the row cells are compared at run time (ix_apart), a flat list never shares storage with another.
+	if (cur && cur->f && !compBodies.count(f)) {
+		bool locals = true;
+		for (const std::string &t : p.targets) if (!p.lets.count(t)) locals = false;
+		std::set<std::string> roots; // lists the region stores into
+		bool storesOk = locals;
+		visitStmts({f}, [&](Stmt *st) {
+			if (st->type != StmtType::ASSIGN || static_cast<AssignStmt *>(st)->target->type != ExprType::INDEX) return;
+			Expr *t = static_cast<AssignStmt *>(st)->target;
+			int lvls = 0;
+			while (t->type == ExprType::INDEX) { t = static_cast<IndexExpr *>(t)->base; lvls++; }
+			if (t->type != ExprType::VAR || lvls > 2) storesOk = false; else roots.insert(static_cast<VarExpr *>(t)->name);
+		}, [](Expr *) {});
+		bool inFn = false;
+		visitStmts(cur->f->body, [&](Stmt *st) { if (st == f) inFn = true; }, [](Expr *) {});
+		std::set<const void *> assume;
+		std::map<const ForEachStmt *, std::vector<std::string>> need;
+		std::map<std::string, std::string> valFlag, apartFlag;
+		std::string pre2;
+		for (auto &kv : accOf) {
+			if (!storesOk || !inFn) break;
+			for (Access &a2 : kv.second) {
+				if (!a2.intElem || a2.depth < 3 || (size_t)__builtin_popcount(a2.mask) >= a2.depth || roots.count(a2.listName)) continue;
+				VarInfo *xv = find(a2.listName);
+				bool ok = xv != nullptr;
+				std::vector<std::string> aps;
+				for (const std::string &t : roots) {
+					VarInfo *tv = find(t);
+					if (!tv || t == a2.listName) { ok = false; break; }
+					if (tv->k == K::G && xv->k == K::G && cppT(tv->ty) == cppT(xv->ty)) {
+						auto fo = apartFlag.find(t + "|" + a2.listName);
+						if (fo == apartFlag.end()) {
+							const std::string fl = tmp("apart");
+							pre2 += ind(d) + "const bool " + fl + " = ys::ix_apart(" + tv->cpp + ", " + xv->cpp + ");\n";
+							fo = apartFlag.emplace(t + "|" + a2.listName, fl).first;
+						}
+						aps.push_back(fo->second);
+					}
+				}
+				if (!ok) continue;
+				const std::string key = "ys::ix_vals(" + a2.list + ", " + a2.s1 + (a2.inner ? ", " + a2.s2 : "") + ", 0, 2147483647)";
+				auto fo = valFlag.find(key);
+				if (fo == valFlag.end()) {
+					const std::string fl = tmp("vals");
+					pre2 += ind(d) + "const bool " + fl + " = " + key + ";\n";
+					fo = valFlag.emplace(key, fl).first;
+				}
+				need[kv.first].push_back(fo->second);
+				for (auto &x : aps) need[kv.first].push_back(x);
+				assume.insert(a2.outer);
+			}
+		}
+		if (!assume.empty()) {
+			rng::Facts got;
+			computeFacts(cur->f, &assume, &got);
+			if (std::getenv("YS_DEBUG_PROOFS")) fprintf(stderr, "nest %s: assumed %zu nodes, %zu safe %zu nonneg\n", cur->f->name.c_str(), assume.size(), got.safe.size(), got.nonneg.size());
+			for (auto *q : got.safe) rfv.safe.insert(q);
+			for (auto *q : got.nonneg) rfv.nonneg.insert(q);
+			pre += pre2;
+			for (auto &kv : need) {
+				NestInner &pl = plans[kv.first];
+				std::set<std::string> seen;
+				for (auto &fl : kv.second) if (seen.insert(fl).second) pl.guard += " && " + fl;
+				pl.valued = true;
+			}
+		}
+	}
 	out += pre;
 	inNest = true;
 	nestInner = std::move(plans);

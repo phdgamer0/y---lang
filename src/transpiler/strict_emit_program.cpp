@@ -1676,7 +1676,7 @@ FnInfo *Emitter::constVariant(FnInfo &base, unsigned mask, int line, int col) {
 		return &fns[nf];
 	}
 
-void Emitter::computeFacts(FuncStmt *f) {
+void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rng::Facts *only) {
 		if (!proofsOn) return;
 		if (!refPosBuilt) {
 			refPosBuilt = true;
@@ -1704,7 +1704,8 @@ void Emitter::computeFacts(FuncStmt *f) {
 		});
 		bool nested = false;
 		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::TRY) nested = true; }, [](Expr *) {});
-		rng::Facts nf = rng::analyze(f, f->params, f->body, h, userCode);
+		rng::Facts nf = rng::analyze(f, f->params, f->body, h, userCode, assume);
+		if (assume) { if (only) *only = nf; return; } // D226: the facts under an assumption belong to one versioned copy: not merged
 		if (std::getenv("YS_DEBUG_PROOFS")) fprintf(stderr, "proofs %s: rec=%d user=%d other=%d nested=%d\n", f->name.c_str(), (int)nf.recOk, (int)userCode, (int)otherCalls, (int)nested);
 		if (nf.recOk && !userNoSelf && !otherCalls && !nested) recInfo[f] = {nf.recParam, nf.recLo};
 		for (auto *p : nf.safe) rf.safe.insert(p);

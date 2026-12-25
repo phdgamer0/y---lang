@@ -71,6 +71,7 @@ class Analysis {
 public:
 	Analysis(Facts &f, const Hooks &h) : F(f), H(h) {}
 	std::string selfName;
+	const std::set<const void *> *assume = nullptr; // D226: IndexExpr nodes whose value the emitter checks at run time to lie in [0, 2**31 - 1] (a versioned copy of a loop)
 	const FuncStmt *selfDecl = nullptr;
 	void run(const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, bool hasUserCall) {
 		userCalls = hasUserCall;
@@ -509,6 +510,7 @@ private:
 				if (ok && record) F.inb.insert(ix);
 				if (!ok && record && trusted(ln) && ix->index->type == ExprType::VAR) F.cand[ix] = {ln, static_cast<VarExpr *>(ix->index)->name};
 			}
+			if (assume && assume->count(x)) return mk(0, ((W)1 << 31) - 1);
 			return Iv();
 		}
 		case ExprType::TERNARY: {
@@ -941,9 +943,10 @@ private:
 	}
 };
 
-inline Facts analyze(const FuncStmt *self, const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, const Hooks &h, bool hasUserCall) {
+inline Facts analyze(const FuncStmt *self, const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, const Hooks &h, bool hasUserCall, const std::set<const void *> *assume = nullptr) {
 	Facts f;
 	Analysis a(f, h);
+	a.assume = assume;
 	if (self) { a.selfName = self->name; a.selfDecl = self; }
 	a.run(params, body, hasUserCall);
 	return f;

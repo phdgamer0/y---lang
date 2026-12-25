@@ -1,0 +1,20 @@
+#mode=strict
+~ the rows of a copy of a const list are const views: a store through one raises ConstError, in a versioned nest too
+define function fill(a: list[list[int]], c: list[list[int]], n: int) -> int: {
+   for i in 0..n do: {
+      for j in 0..n do: {
+         for k in 0..n do: { c[i][j] += a[i][k] * a[k][j] % 10 }
+      }
+   }
+   return 0
+}
+define function main() -> None: {
+   let const src: list[list[int]] = [[1, 2], [3, 4]]
+   let a: list[list[int]] = [[1, 2], [3, 4]]
+   let c: list[list[int]] = [[0, 0], [0, 0]]
+   println(fill(a, c, 2), c)
+   let d: list[list[int]] = src
+   try: { println(fill(a, d, 2), d) } catch Error as e do: { println(e, e.line, e.col) }
+   println(d, src)
+   try: { println(fill(d, c, 2), c) } catch Error as e do: { println(e, e.line, e.col) }
+}

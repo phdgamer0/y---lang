@@ -1,0 +1,22 @@
+#mode=strict
+~ `c[i][j] = v`: the VM fetches the row c[i] before it evaluates v, so a bad row index is reported before a bad index in v
+define function put(c: list[list[int]], a: list[list[int]], i: int) -> None: {
+   c[i - 1][0] = a[i + 5][0]
+}
+define function put_neg(c: list[list[int]], a: list[list[int]]) -> None: {
+   c[-3][1] = a[9][9]
+}
+define function put_ok(c: list[list[int]], a: list[list[int]], i: int) -> None: {
+   c[i][0] = a[i][0] + 1
+}
+define function main() -> None: {
+   let c: list[list[int]] = [[1, 2], [3, 4]]
+   let a: list[list[int]] = [[5, 6], [7, 8]]
+   try: { put(c, a, 5) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { put(c, a, 0) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { put(c, a, 1) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { put_neg(c, a) } catch Error as e do: { println(e, e.line, e.col) }
+   put_ok(c, a, 1)
+   println(c)
+   try: { put_ok(c, a, 2) } catch Error as e do: { println(e, e.line, e.col) }
+}

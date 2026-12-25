@@ -1,0 +1,166 @@
+warning[W0044 never-changed]: 'c' is never changed
+ --> nest_values.Y:3:23
+  |
+3 | define function total(c: list[list[int]], n: int) -> int: {
+  |                       ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+3 ~ define function total(const c: list[list[int]], n: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_values.Y:3:43
+  |
+3 | define function total(c: list[list[int]], n: int) -> int: {
+  |                                           ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function total(c: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_values.Y:5:8
+  |
+5 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+ --> nest_values.Y:6:11
+  |
+6 |       for j in 0..n do: { t += c[i][j] }
+  |           ^ only read
+  = help: write `for const j in ...`
+  = suggestion: make it const: `for const`
+6 ~       for const j in 0..n do: { t += c[i][j] }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_values.Y:10:21
+   |
+10 | define function mul(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int) -> int: {
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+10 ~ define function mul(const a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int) -> int: {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> nest_values.Y:10:41
+   |
+10 | define function mul(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int) -> int: {
+   |                                         ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+10 ~ define function mul(a: list[list[int]], const b: list[list[int]], c: list[list[int]], n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_values.Y:11:8
+   |
+11 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+11 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> nest_values.Y:12:11
+   |
+12 |       for j in 0..n do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+12 ~       for const j in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_values.Y:14:14
+   |
+14 |          for k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+14 ~          for const k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_values.Y:20:27
+   |
+20 | define function mul_store(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int, big: int) -> int: {
+   |                           ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+20 ~ define function mul_store(const a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int, big: int) -> int: {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> nest_values.Y:20:47
+   |
+20 | define function mul_store(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int, big: int) -> int: {
+   |                                               ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+20 ~ define function mul_store(a: list[list[int]], const b: list[list[int]], c: list[list[int]], n: int, big: int) -> int: {
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> nest_values.Y:20:95
+   |
+20 | define function mul_store(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int, big: int) -> int: {
+   |                                                                                               ^^^ only read
+   = help: write `const big` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const big`
+20 ~ define function mul_store(a: list[list[int]], b: list[list[int]], c: list[list[int]], n: int, const big: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_values.Y:21:8
+   |
+21 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+21 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> nest_values.Y:22:11
+   |
+22 |       for j in 0..n do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+22 ~       for const j in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_values.Y:24:14
+   |
+24 |          for k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+24 ~          for const k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_values.Y:30:20
+   |
+30 | define function mk(n: int, f: int) -> list[list[int]]: {
+   |                    ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+30 ~ define function mk(const n: int, f: int) -> list[list[int]]: {
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> nest_values.Y:30:28
+   |
+30 | define function mk(n: int, f: int) -> list[list[int]]: {
+   |                            ^ only read
+   = help: write `const f` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const f`
+30 ~ define function mk(n: int, const f: int) -> list[list[int]]: {
+
+warning: nest_values.Y (17 warnings)
+1368 [[80, 76, 42, 68], [70, 120, 140, 50], [100, 74, 118, 82], [100, 98, 66, 84]]
+0
+31952 30012
+2920
+13856
+64000015150 [[4000000068, 4000000332, 4000000811, 4000000568], [4000000586, 4000000620, 4000000786, 4000001339], [4000001041, 4000001600, 4000000884, 4000001228], [4000001396, 4000001377, 4000000558, 4000001956]]
+64000005796 [[4000000120, 4000001026, 4000000377, 4000000532], [0, 3, 6, 9], [4000000098, 4000000844, 4000000877, 4000001282], [4, 7, 0, 3]]
+15150 [[68, 332, 811, 568], [586, 620, 786, 1339], [1041, 1600, 884, 1228], [1396, 1377, 558, 1956]]
+IndexError: List index out of range 14 39
+4084
+Program finished successfully in X seconds with code 0
+rc=0

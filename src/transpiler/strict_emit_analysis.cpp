@@ -335,6 +335,7 @@ bool Emitter::effectful(Expr *e) {
 			case ExprType::INDEX: {
 				auto *ix = static_cast<IndexExpr *>(x);
 				if (ix->base->sty && kindOf(ix->base->sty) == K::TO && ix->index->type == ExprType::NUMBER) break; // 8J: a literal index of a tuple of objects (the checker has bounded it)
+				if (verFast.count(x)) break; // D226: an access of the unchecked copy of a versioned loop: inside the list, raises nothing
 				r = true;
 				break;
 			}
