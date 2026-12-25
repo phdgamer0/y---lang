@@ -1122,6 +1122,7 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 	narrows.assign(1, Narrow());
 	fn = FnCtx();
 	fn.name = "lambda";
+	assignedIn(l->body, fn.assigned);
 	fn.isLambda = true;
 	fn.ret = ret;
 	std::vector<TypeP> collected;

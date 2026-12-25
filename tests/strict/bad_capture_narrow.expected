@@ -1,0 +1,16 @@
+error[S0024 possibly-none]: '+' on a value that may be None (int | None)
+ --> bad_capture_narrow.Y:5:75
+  |
+5 |    let const f := define lambda function<<@const x>>() -> int: { return x + 1 }
+  |                                                                           ^ may be None
+  = help: test `x is not None` first
+
+error[S0035 unsafe-narrowing]: 'y' cannot be narrowed by this store: a reference to it is taken in this function (`@y`), so its type could change behind the test
+ --> bad_capture_narrow.Y:8:8
+  |
+8 |    let y: int | None = 5
+  |        ^ not a stable name
+  = help: bind the checked value with `as`: `if y is int as n:` and use n inside
+
+error: could not compile bad_capture_narrow.Y (2 errors)
+rc=1

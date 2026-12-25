@@ -349,7 +349,31 @@ void StrictTc::finishNarrowing(FuncStmt *f) {
 		Expr *r = rootVar(e);
 		return r ? static_cast<VarExpr *>(r)->name : std::string();
 	};
+	// a closure that holds `@x` and assigns x, itself or through a closure inside it
+	std::function<std::set<std::string>(const std::vector<CaptureSpec> &, const std::vector<Stmt *> &)> assigns = [&](const std::vector<CaptureSpec> &caps, const std::vector<Stmt *> &body) {
+		std::set<std::string> names, out;
+		auto target = [&](Expr *t) { if (t && t->type == ExprType::VAR) names.insert(static_cast<VarExpr *>(t)->name); };
+		if (std::none_of(caps.begin(), caps.end(), [](const CaptureSpec &c) { return c.mode == CopyMode::REF && !c.isConst; }))
+			return out;
+		sw::visitStmts(body, [&](Stmt *s) {
+			if (s->type == StmtType::ASSIGN) target(static_cast<AssignStmt *>(s)->target);
+			else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) target(t);
+			else if (s->type == StmtType::FUNC) for (auto &n : assigns(static_cast<FuncStmt *>(s)->captures, static_cast<FuncStmt *>(s)->body)) names.insert(n);
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) for (auto &n : assigns(static_cast<LambdaExpr *>(x)->captures, static_cast<LambdaExpr *>(x)->body)) names.insert(n);
+		});
+		for (auto &c : caps)
+			if (c.mode == CopyMode::REF && !c.isConst)
+				for (auto &n : names)
+					if (c.wildcard || c.name == n) out.insert(n);
+		return out;
+	};
+	auto captured = [&](const std::vector<CaptureSpec> &caps, const std::vector<Stmt *> &body) {
+		for (auto &n : assigns(caps, body)) refTaken.insert(n);
+	};
 	sw::visitStmts(f->body, [&](Stmt *s) {
+		if (s->type == StmtType::FUNC)
+			captured(static_cast<FuncStmt *>(s)->captures, static_cast<FuncStmt *>(s)->body);
 		if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->asNarrow && static_cast<LetStmt *>(s)->value)
 			asNodes.insert(static_cast<LetStmt *>(s)->value);
 		if (s->type == StmtType::FOR_EACH) {
@@ -359,6 +383,8 @@ void StrictTc::finishNarrowing(FuncStmt *f) {
 					refTaken.insert(rootName(fe->collections[0]));
 		}
 	}, [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA)
+			captured(static_cast<LambdaExpr *>(x)->captures, static_cast<LambdaExpr *>(x)->body);
 		if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && !asNodes.count(x))
 			refTaken.insert(rootName(x));
 		const std::vector<Expr *> *args = nullptr;

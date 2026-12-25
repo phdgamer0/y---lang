@@ -108,6 +108,7 @@ struct FnCtx {
 	bool sawReturnValue = false;
 	std::vector<std::shared_ptr<FuncInfo>> *dummy = nullptr;
 	int loopDepth = 0;
+	std::set<std::string> assigned; // the names the body assigns (not the closures inside it)
 	std::vector<TypeP> *retCollect = nullptr; // a spawn body without `-> T`: the types of its `return` values
 };
 

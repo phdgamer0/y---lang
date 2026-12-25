@@ -1882,6 +1882,10 @@ void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
 		assignTargetNode = t && t->type == ExprType::GET ? static_cast<GetExpr *>(t) : nullptr;
 		tts.push_back(t ? expr(t) : tInvalid());
 		assignTargetNode = nullptr;
+		if (t && t->type == ExprType::VAR)
+			if (VarInfo *vi = lookup(static_cast<VarExpr *>(t)->name))
+				if ((vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global) && vi->type)
+					tts.back() = vi->type; // the declared type, not the narrowed one
 	}
 	for (size_t k = 0; k < m->targets.size(); k++) {
 		std::string cw;
@@ -2416,7 +2420,9 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 		seen.insert(n);
 		VarInfo cv;
 		cv.kind = VarInfo::Local;
-		cv.type = varType(n, vi);
+		// a reference sees the variable, not today's value: the narrowed type holds only while nothing can assign the variable again
+		const bool fixed = vi->isConst || (ro && vi->kind != VarInfo::Global && !vi->isRefParam && !fn.assigned.count(n));
+		cv.type = mode == CopyMode::REF && !fixed ? vi->type : varType(n, vi);
 		cv.isConst = ro || (mode == CopyMode::REF && vi->isConst); // a reference to a const stays const, `@const a` is read-only; a copy is a new, writable variable
 		out.push_back({n, cv});
 	};
@@ -2444,6 +2450,7 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 		err("generic-unsupported", "the nested function '" + f->name + "' has type parameters of its own: generics are allowed on a top-level function, a class and a method", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "type parameters here")
 			.helps.push_back("move the function to the top level, or put the type parameter on the enclosing generic");
 	fn = FnCtx();
+	assignedIn(f->body, fn.assigned);
 	fn.name = f->name;
 	fn.cls = cls;
 	fn.isCtor = cls && f->name == "__construct__";
