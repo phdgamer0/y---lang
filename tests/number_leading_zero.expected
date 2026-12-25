@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'g' is never changed
+ --> number_leading_zero.Y:3:5
+  |
+3 | let g: int = 010
+  |     ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+3 ~ let const g: int = 010
+
+warning: number_leading_zero.Y (1 warning)
+10 17 0 8 8 15 10 1.5
+Program finished successfully in X seconds with code 0
+rc=0
