@@ -4001,7 +4001,7 @@ example programs/game_of_life.ymm	strict	yes
 example programs/huffman_tree.ymm	dynamic-by-purpose	no	the tree is built from `Node | None` links that are walked without a check (`start.data`), `other:object()` is compared, nodes hold tuples or None
 example programs/julian.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/linked_list.ymm	strict	yes	
-example programs/list_functional_methods.ymm	strict	no	library result of type dict[str, list[str]] at 31:45
+example programs/list_functional_methods.ymm	strict	yes	
 example programs/lists_and_slices.ymm	dynamic-by-purpose	no	`[1, [2, [3, 4]], 5].flatten()` mixed nested list and `xs.get(10, "none")` (int or str)
 example programs/magic_methods_containers.ymm	strict	yes	
 example programs/magic_methods_operators.ymm	strict	yes	

@@ -1,0 +1,30 @@
+#mode=strict
+define function main() -> None: {
+   more()
+   let words: list[str] = ["apple", "avocado", "banana", "blueberry", "cherry"]
+   let first := define lambda function(w: str) -> str: { return w[0] }
+   let g: dict[str, list[str]] = words.group_by(first)
+   for const k in g.sorted_keys() do: { println(k, g[k]) }
+   g["a"].append("zz")
+   g["q"] = ["new"]
+   let l: list[str] = g["a"]
+   l.append("copy")
+   println(g, l, words)
+   let none: list[str] = []
+   let const h: dict[str, list[str]] = none.group_by(first)
+   println(h, length(h))
+   let const c: dict[str, list[int]] = [1, 2, 3].group_by(define lambda function(w: int) -> str: { return string(w % 2) })
+   println(c)
+   try: {
+      let const bad: dict[str, list[str]] = words.group_by(define lambda function(w: str) -> str: { return w[9] })
+      println(bad)
+   } catch Error as e do: { println(e, e.line, e.col) }
+}
+define function more() -> None: {
+   let d: dict[int, list[int]] = {5: [1], 2: [2, 3], 9: []}
+   println(d.sorted_keys(), d.sorted_keys(true), d)
+   let e: dict[str, list[str]] = {"b": ["x"], "a": [], "": ["y"]}
+   println(e.sorted_keys(), e.sorted_keys(true))
+   let ee: dict[str, list[str]] = {}
+   println(ee.sorted_keys())
+}

@@ -2148,7 +2148,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
 		K kk = kindOf(kt), vk = kindOf(vt);
 		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
-		if (dictCell(vt) && mn != "keys") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
+		if (dictCell(vt) && mn != "keys" && mn != "sorted_keys") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
 		const bool unionVals = (vk == K::NM || vk == K::U) && !isClassUnion(vt); // 8L: the VM's own method on a dict of scalar unions (merge, invert, has_value ...)
 		if ((vk == K::NM || vk == K::U) && mn != "keys" && !(unionVals && mn != "get" && mn != "values" && mn != "items" && mn != "sorted_by_value" && mn != "clear")) unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
 		Sink sk{"ys::S_PARAM", "", m->line, m->col};
@@ -2166,7 +2166,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (kindOf(m->sty) != K::G || m->sty->args.size() != 1 || kindOf(m->sty->args[0]) != K::T) unsup("dict items() of this type", m->line, m->col);
 			return Em{"ys::ditems<" + cppT(m->sty) + ">(" + recv.c + ")", K::G, false, m->sty};
 		}
-		if ((mn == "sorted_keys" || mn == "sorted_by_value") && m->args.size() <= 1 && (vk == K::I || vk == K::F || vk == K::B || vk == K::S || (vk == K::FN && mn == "sorted_keys"))) { // stable sort, then reversed when asked
+		if ((mn == "sorted_keys" || mn == "sorted_by_value") && m->args.size() <= 1 && (vk == K::I || vk == K::F || vk == K::B || vk == K::S || (vk == K::FN && mn == "sorted_keys") || (dictCell(vt) && mn == "sorted_keys"))) { // stable sort, then reversed when asked
 			std::string rv = "false";
 			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::B) unsup("dict " + mn + " argument", m->line, m->col); rv = a.c; }
 			K rk = kindOf(m->sty);
