@@ -275,5 +275,24 @@ template <class R, class TT, class... L> inline R l_zip(const L &...ls) {
 	for (size_t i = 0; i < n; i++) r.push_back(ys::mkc<TT>(TT(elv(ls[i])...)));
 	return r;
 }
+// lists of objects: the elements are handles, the results hold the same objects. A callback sees a snapshot, as above
+template <class L, class F> inline L l_filter(const L &v, F &&f) { return l_select(v, f, true); }
+template <class L, class F> inline L l_reject(const L &v, F &&f) { return l_select(v, f, false); }
+template <class L, class F> inline bool l_any_f(const L &v, F &&f) { L snap(v); for (auto &e : snap) if ((bool)f(elv(e))) return true; return false; }
+template <class L, class F> inline bool l_all_f(const L &v, F &&f) { L snap(v); for (auto &e : snap) if (!(bool)f(elv(e))) return false; return true; }
+template <class L, class F> inline bool l_none_f(const L &v, F &&f) { return !l_any_f(v, f); }
+template <class L, class F> inline i64 l_find_index(const L &v, F &&f) { L snap(v); for (size_t i = 0; i < snap.size(); i++) if ((bool)f(elv(snap[i]))) return (i64)i; return -1; }
+template <class L, class F> inline void l_each(const L &v, F &&f) { L snap(v); for (auto &e : snap) f(elv(e)); }
+template <class L, class F> inline typename L::value_type l_find_o(const L &v, F &&f) { L snap(v); for (auto &e : snap) if ((bool)f(e)) return e; return nullptr; }
+template <class L, class F> inline void l_sort_by_o(L &v, F &&f) { if (!v.empty()) l_sort_by(v, f, false); }
+template <class L, class F> inline L l_sorted_by(const L &v, F &&f) { L r(v); l_sort_by_o(r, f); return r; }
+template <class T> inline T l_end_o(const std::vector<T> &v, bool last, int line, int col) {
+	if (__builtin_expect(v.empty(), 0)) raise("EmptyContainerError", last ? "list.last() on an empty list" : "list.first() on an empty list", line, col);
+	return last ? v.back() : v.front();
+}
+template <class T> inline void l_remove_o(std::vector<T> &v, const T &x, int line, int col) {
+	for (size_t i = 0; i < v.size(); i++) if (oeq(v[i], x)) { v.erase(v.begin() + (std::ptrdiff_t)i); return; }
+	raise("ValueError", "list.remove(x): x not in list", line, col);
+}
 } // namespace sm
 } // namespace ys

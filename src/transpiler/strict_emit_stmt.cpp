@@ -1823,6 +1823,35 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
+	if (f->loopVars.size() == 2 && f->collections.size() == 1 && f->varStys.size() == 2 && !compBodies.count(f) && std::find(f->isRef.begin(), f->isRef.end(), true) == f->isRef.end() && f->collections[0]->type == ExprType::CALL) {
+		// `for i, x in enumerate(list)` over a list of objects or of lists: the VM's list of pairs holds the elements themselves, so a copy of the outer list is walked by index
+		auto *ce = static_cast<CallExpr *>(f->collections[0]);
+		Expr *src = ce->name == "enumerate" && !ce->callee && ce->res && ce->res->kind == Resolved::Builtin && ce->args.size() == 1 ? ce->args[0] : nullptr;
+		const K sk = src && src->sty ? kindOf(src->sty) : K::X;
+		if ((sk == K::LO || (sk == K::G && !bigT(src->sty->args[0]))) && kindOf(f->varStys[0]) == K::I && cppT(f->varStys[1]) == cppT(src->sty->args[0])) {
+			Em c = ex(src);
+			if (c.k != sk) unsup("enumerate over this value", f->line, f->col);
+			const std::string cc = tmp(), ii = tmp("pos");
+			TypeP et = src->sty->args[0];
+			out += I + "{\n" + I + "    " + cppT(c.ty) + " " + cc + " = " + c.c + ";\n";
+			out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
+			push();
+			VarInfo &vi = declare(f->loopVars[0], K::I, false, f->line, f->col, f->varStys[0]);
+			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+			out += I + "        long long " + vi.cpp + " = (long long)" + ii + ";\n";
+			VarInfo &vx = declare(f->loopVars[1], kindOf(et), false, f->line, f->col, et);
+			const std::string at = cc + "[" + ii + "]";
+			if (sk == K::LO) out += I + "        " + cppT(et) + " " + vx.cpp + " = " + at + ";\n";
+			else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
+			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && readOnlyBody(f->body) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
+			loops.push_back({ii + " += "});
+			bodyOf(f, out, d + 2);
+			loops.pop_back();
+			pop();
+			out += I + "    }\n" + I + "}\n";
+			return;
+		}
+	}
 	if (f->loopVars.size() != 1 || f->collections.size() != 1) unsup("for over several collections", f->line, f->col);
 	// (a reference loop that is not the list shape was refused at the top)
 	Expr *col = f->collections[0];

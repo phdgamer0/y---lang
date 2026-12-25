@@ -297,7 +297,7 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		if (n) B(0);
 		c.tmpl = std::string("(ys::sm::l_sort($R, ") + (n ? "$0" : "false") + "), 0)";
 		rk = K::N;
-	} else if ((mn == "map" || mn == "select" || mn == "reject" || mn == "find") && n == 1 && isTy(0, TK::Func) && m->args[0]->sty->args.size() == 1 && elemKind(m->args[0]->sty->args[0])) {
+	} else if ((mn == "map" || mn == "select" || mn == "filter" || mn == "reject" || mn == "find") && n == 1 && isTy(0, TK::Func) && m->args[0]->sty->args.size() == 1 && elemKind(m->args[0]->sty->args[0])) {
 		TypeP ft = m->args[0]->sty;
 		if (mn == "map") {
 			TypeP ot = m->sty && m->sty->k == TK::List && m->sty->args.size() == 1 ? m->sty->args[0] : nullptr;
@@ -317,7 +317,7 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		} else {
 			if (!kindIs(ft->ret, TK::Bool)) return false;
 			FN(0);
-			c.tmpl = std::string("ys::sm::l_select($R, $0, ") + (mn == "select" ? "true" : "false") + ")";
+			c.tmpl = std::string("ys::sm::l_select($R, $0, ") + (mn == "reject" ? "false" : "true") + ")";
 			rk = recv.k;
 			rty = recv.ty;
 		}

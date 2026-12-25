@@ -2128,15 +2128,52 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			Em f = ex(m->args[0]);
 			K rk = kindOf(m->sty);
 			if (f.k != K::FN || !f.ty || f.ty->args.size() != 1 || cppT(f.ty->args[0]) != cppT(et) || !(isList(rk) || rk == K::G) || cppT(m->sty->args[0]) != cppT(f.ty->ret)) unsup("map on a list of objects with this function", m->line, m->col);
+			if (rk == K::G && kindOf(m->sty->args[0]) == K::S && m->args[0]->type == ExprType::LAMBDA && (m == printArg || forColls.count(m) || strFrozen)) { gUsesMeth = true; return Em{"ys::sm::l_map<" + cppT(m->sty) + ">(" + recv.c + ", " + f.c + ")", rk, false, m->sty}; } // new cells: only a program that changes a string in place could tell them from the function's own
 			if (rk == K::G && (kindOf(m->sty->args[0]) != K::NM && kindOf(m->sty->args[0]) != K::T)) unsup("map on a list of objects returning cells", m->line, m->col);
 			return Em{"ys::list_map<" + cppT(m->sty) + ">(" + recv.c + ", " + f.c + ")", rk, false, m->sty};
 		}
-		if (lv && dc && mn == "sort" && m->args.empty()) { // LT7: a stable sort by the class's own __less__ (a hook without calls: its order of evaluation cannot be seen)
+		if ((lv && dc && mn == "sort" && m->args.empty()) || (mn == "sorted" && m->args.empty())) { // LT7: a stable sort by the class's own __less__ (a hook without calls: its order of evaluation cannot be seen)
 			FnInfo *lt = dunderOn(et, "__less__");
 			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
 			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
-			if (!pure) unsup("list method sort on a list of objects whose __less__ is missing or has calls", m->line, m->col);
+			if (!pure) unsup("list method " + mn + " on a list of objects whose __less__ is missing or has calls", m->line, m->col);
+			if (mn == "sorted") return Em{"[](" + cppT(recv.ty) + " l) { std::stable_sort(l.begin(), l.end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }); return l; }(" + recv.c + ")", K::LO, false, recv.ty};
 			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }), 0)", K::N};
+		}
+		{ // the methods that only pick, test or order the elements: the result holds the very objects, as in the VM
+			const std::string sm = "ys::sm::";
+			const size_t n = m->args.size();
+			TypeP ft = n == 1 && m->args[0]->sty && m->args[0]->sty->k == TK::Func ? m->args[0]->sty : nullptr;
+			if (ft && (ft->args.size() != 1 || cppT(ft->args[0]) != cppT(et))) ft = nullptr;
+			const bool test = ft && ft->ret && ft->ret->k == TK::Bool;
+			std::string pick; // the runtime template of a method that takes one function
+			K rk = K::B;
+			TypeP rty = nullptr;
+			if (test && (mn == "filter" || mn == "select" || mn == "reject")) { pick = mn == "reject" ? "l_reject" : "l_filter"; rk = K::LO; rty = recv.ty; }
+			else if (test && (mn == "any" || mn == "all" || mn == "none")) pick = "l_" + mn + "_f";
+			else if (test && mn == "find" && kindOf(m->sty) == K::O) { pick = "l_find_o"; rk = K::O; rty = m->sty; }
+			else if (test && mn == "find_index") { pick = "l_find_index"; rk = K::I; }
+			else if (ft && dc && mn == "each") { pick = "l_each"; rk = K::N; }
+			else if (ft && ft->ret && (ft->ret->k == TK::Int || ft->ret->k == TK::Float || ft->ret->k == TK::Str) && !bigT(ft->ret) && (mn == "sorted_by" || (lv && dc && mn == "sort_by"))) { pick = mn == "sort_by" ? "l_sort_by_o" : "l_sorted_by"; rk = mn == "sort_by" ? K::N : K::LO; rty = rk == K::N ? nullptr : recv.ty; }
+			if (!pick.empty()) {
+				Em f = ex(m->args[0]);
+				if (f.k != K::FN || !(m->args[0]->type == ExprType::LAMBDA || m->args[0]->type == ExprType::VAR)) unsup("list method " + mn + " with this function", m->line, m->col);
+				gUsesMeth = true;
+				std::string call = sm + pick + "(" + recv.c + ", " + f.c + ")";
+				return Em{rk == K::N ? "(" + call + ", 0)" : call, rk, false, rty};
+			}
+			if ((mn == "first" || mn == "last") && n == 0) { gUsesMeth = true; return Em{sm + "l_end_o(" + recv.c + ", " + (mn == "last" ? "true" : "false") + ", " + where + ")", K::O, false, et}; }
+			if (mn == "is_empty" && n == 0) return Em{"(" + recv.c + ").empty()", K::B};
+			if (n == 1 && (lv || simpleObj(m->args[0])) && m->args[0]->sty && cppT(m->args[0]->sty) == cppT(et) && !mayBeNull(m->args[0]) && (mn == "contains" || (lv && dc && mn == "remove"))) {
+				Em x = ex(m->args[0]);
+				gUsesMeth = true;
+				if (x.k == K::O) return mn == "contains" ? Em{"ys::list_has_o(" + cppT(et) + "(" + x.c + "), " + recv.c + ")", K::B} : Em{"(" + sm + "l_remove_o(" + recv.c + ", " + cppT(et) + "(" + x.c + "), " + where + "), 0)", K::N};
+			}
+			if (lv && dc && mn == "extend" && n == 1 && m->args[0]->sty && cppT(m->args[0]->sty) == cppT(recv.ty)) {
+				Em x = ex(m->args[0]);
+				gUsesMeth = true;
+				if (x.k == K::LO) return Em{"(" + sm + "l_extend(" + recv.c + ", " + x.c + "), 0)", K::N};
+			}
 		}
 		unsup("list method " + mn + " on a list of objects", m->line, m->col);
 	}
@@ -2145,6 +2182,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP et = recv.ty->args[0];
 		K ek = kindOf(et);
 		if ((mn == "add" || mn == "remove" || mn == "discard") && m->args.size() == 1 && isPlace(m->object) && m == discardExpr) {
+			TupSink ts(*this, mn == "add" ? m->args[0] : nullptr, "Cannot put ", m->args[0]->type == ExprType::TUPLE && ek == K::T ? "set()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
 			Em a = ex(m->args[0]);
 			if (a.k != ek) unsup("set element of this kind", m->line, m->col);
 			Sink sk{"ys::S_TYPED", "", m->line, m->col};
@@ -2182,7 +2220,6 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			std::string sep = "std::string()";
 			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::S) unsup("set join with a separator that is not a str", m->line, m->col); sep = a.c; }
 			return Em{"ys::set_join(" + recv.c + ", " + sep + ")", K::S};
-			TupSink ts(*this, mn == "add" ? m->args[0] : nullptr, "Cannot put ", m->args[0]->type == ExprType::TUPLE && ek == K::T ? "set()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
 		}
 		{ Em nr; if (setMethodNative(m, recv, nr)) return nr; } // N8
 		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};

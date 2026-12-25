@@ -1,0 +1,70 @@
+#mode=strict
+~ list[object]: the methods that pick, test or order elements
+define class T: {
+   #public:
+      define function __construct__(const n: int, const s: str) -> object: { let self.n: int = n let self.s: str = s }
+      define function __less__(const o: T) -> bool: { return self.n < o.n }
+   #protected:
+   #private:
+}
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [T(3, "c"), T(1, "a"), T(2, "b"), T(1, "z")] }
+      define function drop_small(const limit: int) -> None: { self.items = self.items.filter(define lambda function<<limit>>(const t: T) -> bool: { return t.n >= limit }) }
+   #protected:
+   #private:
+}
+define function show(const what: str, const xs: list[T]) -> None: { println(what, [f"{t.n}{t.s}" for t in xs]) }
+define function main() -> None: {
+   let bag := Bag()
+   let xs := [T(3, "c"), T(1, "a"), T(2, "b"), T(1, "z")]
+   let const none: list[T] = []
+   try: { println(none.first().n) } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { println(none.last().n) } catch Error as e do: { println(e.__class_name__, e.message) }
+   println(xs.first().s, xs.last().s, xs.is_empty(), none.is_empty())
+   let small := xs.filter(define lambda function<<>>(const t: T) -> bool: { return t.n < 3 })
+   small[0].s = "changed"
+   show("filter", small)
+   show("shared", xs)
+   show("select", xs.select(define lambda function<<>>(const t: T) -> bool: { return t.n === 1 }))
+   show("reject", xs.reject(define lambda function<<>>(const t: T) -> bool: { return t.n === 1 }))
+   println(xs.any(define lambda function<<>>(const t: T) -> bool: { print("?") return t.n < 3 }), none.any(define lambda function<<>>(const t: T) -> bool: { return t.n < 3 }))
+   println(xs.all(define lambda function<<>>(const t: T) -> bool: { print("!") return t.n > 1 }), none.all(define lambda function<<>>(const t: T) -> bool: { return t.n > 1 }))
+   println(xs.none(define lambda function<<>>(const t: T) -> bool: { return t.n > 5 }))
+   let const hit: T | None = xs.find(define lambda function<<>>(const t: T) -> bool: { return t.n === 2 })
+   if hit is T as h: { println("found", h.s) }
+   println(xs.find(define lambda function<<>>(const t: T) -> bool: { return t.n === 20 }) === None)
+   println(xs.find_index(define lambda function<<>>(const t: T) -> bool: { return t.s === "z" }), xs.find_index(define lambda function<<>>(const t: T) -> bool: { return t.s === "q" }))
+   xs.each(define lambda function<<>>(const t: T) -> None: { print(t.n, "") })
+   println()
+   show("sorted", xs.sorted())
+   show("sorted_by", xs.sorted_by(define lambda function<<>>(const t: T) -> str: { return t.s }))
+   xs.sort_by(define lambda function<<>>(const t: T) -> int: { return -t.n })
+   show("sort_by", xs)
+   let const second := xs[1]
+   println(xs.contains(second), xs.contains(T(2, "b")), xs.contains(T(2, "x")))
+   xs.remove(second)
+   show("remove", xs)
+   try: { xs.remove(T(50, "none")) } catch Error as e do: { println(e.__class_name__, e.message) }
+   xs.extend(xs)
+   xs.extend(small)
+   show("extend", xs)
+   println(xs.map(define lambda function<<>>(const t: T) -> str: { return t.s }))
+   bag.drop_small(2)
+   show("field", bag.items)
+   for i, t in enumerate(bag.items) do: {
+      if i === 0: { bag.items.append(T(9, "new")) }
+      t.n += 10 * i
+      println(i, t.n, t.s, length(bag.items))
+   }
+   let grid := [[1, 2], [3, 4], [5]]
+   for i, row in enumerate(grid) do: {
+      if i === 0: { grid[1][0] = 77 grid[2] = [8, 8] }
+      row.append(i)
+      println(i, row)
+   }
+   println(grid)
+   let const words := ["ab", "cd", "ae"]
+   println(words.filter(define lambda function<<>>(const w: str) -> bool: { return w.startswith("a") }), [4, 5, 6].filter(define lambda function<<>>(const n: int) -> bool: { return n % 2 === 0 }))
+   none.first()
+}

@@ -1,0 +1,49 @@
+warning[W0044 never-changed]: 'h' is never changed
+  --> list_object_methods.Y:35:19
+   |
+35 |    if hit is T as h: { println("found", h.s) }
+   |                   ^ only read
+   = help: bind it with `as const h`
+   = suggestion: make it const: `const h`
+35 ~    if hit is T as const h: { println("found", h.s) }
+
+warning: list_object_methods.Y (1 warning)
+EmptyContainerError list.first() on an empty list
+EmptyContainerError list.last() on an empty list
+c z false true
+filter ["1changed", "2b", "1z"]
+shared ["3c", "1changed", "2b", "1z"]
+select ["1changed", "1z"]
+reject ["3c", "2b"]
+??true false
+!!false true
+true
+found b
+true
+3 -1
+3 1 2 1 
+sorted ["1changed", "1z", "2b", "3c"]
+sorted_by ["2b", "3c", "1changed", "1z"]
+sort_by ["3c", "2b", "1changed", "1z"]
+true true false
+remove ["3c", "1changed", "1z"]
+ValueError list.remove(x): x not in list
+extend ["3c", "1changed", "1z", "3c", "1changed", "1z", "1changed", "2b", "1z"]
+["c", "changed", "z", "c", "changed", "z", "changed", "b", "z"]
+field ["3c", "2b"]
+0 3 c 3
+1 12 b 3
+0 [1, 2, 0]
+1 [77, 4, 1]
+2 [5, 2]
+[[1, 2], [77, 4], [8, 8]]
+["ab", "ae"] [4, 6]
+error[E0024 EmptyContainerError]: list.first() on an empty list
+  --> list_object_methods.Y:69:8  in main()
+   |
+69 |    none.first()
+   |        ^
+   = note: EmptyContainerError (code -3050100): an operation needs a non-empty container
+
+Program crashed: error code -3050100, process exit status 1
+rc=1
