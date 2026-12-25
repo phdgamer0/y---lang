@@ -70,8 +70,7 @@ ymm says: parameter 'a' of 'add' has no type
 How to fix:
 Write the type after the name: `a: int`. A default value goes after the type:
 `step: int = 1`. A lambda is written `define lambda function(a: int) -> int: { ... }`.
-`function` and `lambda` are accepted as types (a function type with a signature does not
-exist yet).
+A function value has a type with its signature: `f: function[(int, int) -> int]`.
 )TXT"},
 		{"missing-return-type", R"TXT(Every function, method and lambda of a strict file says what it returns. A function that
 returns nothing is written `-> None`. A constructor is written `-> object` (or
@@ -357,15 +356,16 @@ ymm says: 'a' is both a parameter and a capture
 How to fix:
 Rename the parameter or remove the name from the capture list.
 )TXT"},
-		{"no-signature", R"TXT(Built-in functions, methods and library modules need a static signature. Those without one are refused; a bare `function` type also has none.
+		{"no-signature", R"TXT(Every value of a strict file has a type that is known before the program runs. A bare `function` says only that the value can be called: not with what, and not what comes back. The same error names a built-in function or method whose signature the checker does not know.
 
 Example:
-    import Regex
+    #mode=strict
+    define function twice(const f: function, const x: int) -> int: { return f(f(x)) }
 
-ymm says: the library 'Regex' has no strict signatures yet
+ymm says: the type of parameter 'f' of 'twice' is a bare 'function': it has no signature
 
 How to fix:
-Use a covered function, write the signature (`function[(int) -> int]`), or keep this code in a file without `#mode=strict`.
+Write the signature: `f: function[(int) -> int]`. For a built-in without one use another function, or keep this code in a file without `#mode=strict`.
 )TXT"},
 		{"overload-resolution", R"TXT(Overloads are chosen when the file is compiled, from the static argument types.
 
@@ -397,15 +397,19 @@ ymm says: "legacy.ymm" is not a strict file
 How to fix:
 Add `#mode=strict` and the types to the module.
 )TXT"},
-		{"unsupported-in-strict", R"TXT(Multiple inheritance, an enum used as a type, a method used as a value and a tuple comprehension have no static type.
+		{"unsupported-in-strict", R"TXT(A few things have no single static type. The common one: a built-in function with several signatures (`abs` takes an int and gives an int, or takes a float and gives a float) used as a value.
 
 Example:
-    define class C: inherits A, B: { ... }
+    #mode=strict
+    define function main() -> None: {
+        let f := abs
+        println(f(-1))
+    }
 
-ymm says: class 'C' has several parents
+ymm says: the built-in function 'abs' has several signatures: it cannot be used as a value in a strict file
 
 How to fix:
-Use one parent and fields; write `int` for an enum; call methods instead of passing them.
+Say which signature you want with a lambda: `let f := define lambda function(const x: int) -> int: { return abs(x) }`. Where the parameter has a function type (`xs.map(abs)`) the built-in can be passed as it is.
 )TXT"},
 		{"bad-subscript", R"TXT(Index types, slice bounds, the number of names in an unpack and the thing looped over are checked against the static type.
 
@@ -466,7 +470,7 @@ Write `Stack[int]`, one type argument for each name in the brackets of the decla
 Example:
     define function add[T](a: T, b: T) -> T: { return a + b }
 
-ymm says: '+' on a value of type T: a type parameter has no operators or members
+ymm says: '+' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
 
 How to fix:
 Write the function for the concrete types (two overloads), or take a function argument that does the work: `define function fold[T](xs: list[T], f: function[(T, T) -> T]) -> T`.
@@ -495,7 +499,7 @@ Test where the type is known (at the call site), or write one function per type 
 		{"generic-bound", R"TXT(A type parameter can carry a constraint: `[T: int | float]` allows only those types, `[T: Shape]` allows Shape and its subclasses. A call or a type argument that gives T another type breaks it.
 
 Example:
-    define function total[T: int | float](const xs: list[T], const start: T) -> T: { let t: T = start for x in xs: { t = t + x } return t }
+    define function total[T: int | float](const xs: list[T], const start: T) -> T: { let t: T = start for x in xs do: { t = t + x } return t }
     println(total(["a"], "b"))
 
 ymm says: the type argument str for T of 'total' is not one of int | float
@@ -692,7 +696,7 @@ Example:
     #mode=strict
     let names: stack_array[str, 3] = ["a", "b", "c"]
 
-ymm says: stack_array holds numbers and bool, not str
+ymm says: stack_array holds numbers and bool (int, float, bool, int8 ... uint64, float32, float64) or another stack_array (a matrix), not str
 
 How to fix:
 Use list[str] for strings, or a class with fields for a record.
@@ -779,7 +783,7 @@ Example:
     #mode=strict
     let s: span[int] = [1, 2, 3]
 
-ymm says: span[int] is only a parameter type
+ymm says: a span[T] is only a parameter type: it is a view that cannot outlive the call
 
 How to fix:
 Pass the list or array to a function that takes `@const xs: span[int]`.
@@ -801,7 +805,7 @@ Example:
     define function first[T](xs: list[T]) -> T: { return xs[0] }
     let f = first
 
-ymm says: 'first' has type parameters: write first[int]
+ymm says: 'first' has type parameters: write the type arguments, `first[int]`
 
 How to fix:
 Write the type arguments (`first[int]`), give the generic its own name, or (for an imported generic that uses a helper of its module) pass the helper as an argument or move the generic into the file that uses it.
@@ -1289,7 +1293,7 @@ Example:
         println(length(1, 2))
     }
 
-ymm says: length() takes exactly one argument
+ymm says: length() takes at most 1 argument
 
 How to fix:
 Call the function with the arguments it documents. Check the parameter list of your own
@@ -2525,7 +2529,7 @@ Example:
         xs.reserve(1)
     }
 
-ymm says: Redundant reserve() call: the requested capacity is already allocated.
+ymm says: reserve() has no effect: the container already has at least the requested capacity
 
 How to fix:
 Remove the redundant call, or catch the warning if it is expected.
