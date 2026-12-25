@@ -851,6 +851,7 @@ public:
 	bool hasJump(const std::vector<Stmt *> &ss);
 	void emitJump(char kind, const std::string &I, std::string &out, const std::string &rv, int line, int col);
 	void tryStmt(TryStmt *t, std::string &out, int d);
+	std::string relabel(const std::string &code);
 	std::set<std::string> errVars;
 	bool isBuiltinErr(const std::string &n) {
 		static const std::set<std::string> names = {"Error", "RuntimeError", "TypeError", "ValueError", "IndexError", "LookupError", "KeyError", "DivisionByZeroError", "MathError",
