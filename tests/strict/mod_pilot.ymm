@@ -1,0 +1,19 @@
+#mode=strict
+#module mod_pilot
+#public:
+define class Pilot: {
+   #public:
+      define function __construct__() -> object: { let self.at: int = 0 }
+      define function keys() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Tape: inherits Pilot: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function keys() -> int: { self.at++ return self.at }
+   #protected:
+   #private:
+}
+define class Log: { #public: define function __construct__() -> object: { let self.n: int = 4 } #protected: #private: }
+define function log() -> Log: { return Log() }

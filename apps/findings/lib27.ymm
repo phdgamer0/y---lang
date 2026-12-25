@@ -1,0 +1,16 @@
+#mode=strict
+#module lib27
+#public:
+define class Pilot: {
+   #public:
+      let at: int = 0
+      define function keys() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Tape: inherits Pilot: {
+   #public:
+      define function keys() -> int: { self.at++ return self.at }
+   #protected:
+   #private:
+}

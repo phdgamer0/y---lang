@@ -1395,6 +1395,7 @@ struct ConstLint {
 		string fixOld, fixNew;
 		int fixLine = 0, fixCol = 0;
 		int seq = 0;
+		bool userObj = false; // a parameter whose type is a class: its `keys` or `count` is a method somebody wrote (maybe in another file)
 		bool plainColl = false; // a parameter written as a list / dict / set / tuple / str: iterating it cannot run user code (a Channel or an iterator object could)
 	};
 	const std::unordered_set<string> &builtins;
@@ -1509,6 +1510,9 @@ struct ConstLint {
 		case ExprType::METHOD_CALL: {
 			auto *m = static_cast<MethodCallExpr *>(e);
 			bool pure = pureMethod(m->method) && !userMethods.count(m->method);
+			if (Expr *r = root(m->object))
+				if (D *d = find(static_cast<VarExpr *>(r)->name); d && d->userObj)
+					pure = false;
 			if (pure)
 				ex(m->object, false);
 			else {
@@ -2011,6 +2015,11 @@ struct ConstLint {
 				continue;
 			if (p.spec && (p.spec->base == ValueType::LIST || p.spec->base == ValueType::DICT || p.spec->base == ValueType::SET || p.spec->base == ValueType::TUPLE || p.spec->base == ValueType::STRING))
 				d->plainColl = true;
+			auto isClass = [](const TypeSpec &t) { // not the classes of the standard library: their methods are known
+				static const std::unordered_set<string> std{"Path", "Permission", "Serial", "OutStream", "InStream"};
+				return t.base == ValueType::INSTANCE && !t.className.empty() && t.className.find('.') == string::npos && !std.count(t.className);
+			};
+			d->userObj = p.spec && (isClass(*p.spec) || std::any_of(p.spec->alts.begin(), p.spec->alts.end(), [&](auto &a) { return a && isClass(*a); }));
 			if (p.isConst || p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || p.line <= 0)
 				d->written = true;
 			else {
@@ -2432,7 +2441,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 	droppedMutationLint(program, l.out);
 	bareNamedArgLint(program, l.out);
 	for (auto &kv : l.importUse)
-		if (!kv.second.used && !l.dynamicNames)
+		if (!kv.second.used && !l.dynamicNames && !gTypeNames.count(kv.first))
 			l.warn("unused-import", "'" + kv.first + "' is imported but never used", kv.second.line, kv.second.col,
 				"remove the import, or use the name", "", kv.first);
 	return l.out;

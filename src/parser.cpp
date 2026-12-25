@@ -1905,6 +1905,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 				alts.push_back(a);
 				continue;
 			}
+			gTypeNames.insert(t);
 			// a library class or enum: `KitTest.Buffer` (the module name, then the name inside it)
 			while (isupper((unsigned char)t[0]) && peek().type == TokenType::DOT && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
 				advance();

@@ -14,6 +14,7 @@ struct SType;	  // include/ylang/strict_types.hpp: the static type the strict ch
 struct Resolved; // what a call, method call or operator resolved to in a strict file
 // plain-function name -> which parameter positions are declared `@x`; lets `f(n)` bind a reference for `f(@x)`
 inline std::map<std::string, std::vector<bool>> gRefParams;
+inline std::set<std::string> gTypeNames; // names read as (the first part of) a type: an import that only a type mentions is used
 inline std::set<std::string> gUserDeclared; // D211: names of the functions and classes the parsed programs declare: a `%name = v` call of such a name is a call of user code, not of a built-in
 struct Expr {
 	ExprType type;

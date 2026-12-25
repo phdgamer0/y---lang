@@ -1,0 +1,6 @@
+#mode=strict
+~ lints and classes of another file: `keys` of an imported class may write (no W0044 for `pilot`), and an import that only a type names is used (no W0025 for `Log`)
+import Pilot, Tape, Log, log from "mod_pilot.ymm"
+define function play(pilot: Pilot) -> int: { return pilot.keys() + pilot.keys() }
+define function size(const l: Log) -> int: { return l.n }
+define function main() -> None: { println(play(Tape()), size(log())) }
