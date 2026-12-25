@@ -1456,6 +1456,17 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			return i < d->params.size() && d->params[i].isConst && d->params[i].mode == CopyMode::SHALLOW;
 		};
 		auto userCall = [](Expr *call) { return call->res && call->res->decl && call->res->kind != Resolved::Builtin; }; // D217: bindCall marks (argMarks) or the callee only reads
+		// a C++ library, Json and Csv get VM values made from the arguments: nothing that goes on in the program shares them. (A module function that returns
+		// a container could hand its argument back: not covered.)
+		auto libReads = [](const MethodCallExpr *m) {
+			TypeP o = m->object->sty, r = m->sty;
+			if (!o) return false;
+			if (libClassType(o)) return true;
+			if (o->k != TK::Module && o->k != TK::ClassObj) return false;
+			const std::string top = o->name.substr(0, o->name.find('.'));
+			if (top != "Json" && top != "Csv" && !strictLibrary(top)) return false;
+			return r && (r->k == TK::None || r->k == TK::Bool || r->k == TK::Int || r->k == TK::Float || r->k == TK::Str || r->k == TK::Class);
+		};
 		std::set<const Expr *> onlyRead; // `for i, w in enumerate(words)`: the loop holds copies of the strings (or const names), as in `for w in words`: nothing carries the mark
 		auto scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
@@ -1487,7 +1498,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 					// Task.each / map / fold only read their list, and a string element reaches the function as a value: nothing is copied that would need the const bit
 					const bool taskReads = m->object->type == ExprType::VAR && !m->object->sty && static_cast<VarExpr *>(m->object)->name == "Task" && (m->method == "each" || m->method == "map" || m->method == "fold") &&
 						!m->args.empty() && m->args[0]->sty && m->args[0]->sty->k == TK::List && !m->args[0]->sty->args.empty() && m->args[0]->sty->args[0]->k == TK::Str;
-					for (size_t i = taskReads ? 1 : 0; i < m->args.size(); i++) if (!constParam(x, i, m->args[i]) && !userCall(x)) chk(m->args[i]);
+					for (size_t i = taskReads ? 1 : 0; i < m->args.size(); i++) if (!constParam(x, i, m->args[i]) && !userCall(x) && !libReads(m)) chk(m->args[i]);
 				} else if (x->type == ExprType::LIST) {
 					for (Expr *a : static_cast<ListExpr *>(x)->elements) {
 						chk(a);

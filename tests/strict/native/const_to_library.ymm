@@ -1,0 +1,13 @@
+#mode=strict
+~ a const container given to Json or Csv is only read
+import Json
+import Csv
+define function show(const j: json, const rows: list[list[str]], const d: dict[str, list[int]]) -> None: {
+   println(Json.stringify(j), Json.stringify(rows), Json.stringify(d, 1))
+   println(Csv.stringify(rows))
+}
+define function main() -> None: {
+   let const rows := [["a", "b"], ["c", "d,e"]]
+   show({"k": [1, "x"]}, rows, {"n": [1, 2]})
+   println(Json.stringify(rows))
+}
