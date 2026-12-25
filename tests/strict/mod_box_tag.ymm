@@ -1,0 +1,3 @@
+#mode=strict
+define class Tag: { #public: let name: str = "t" #protected: #private: }
+define class Box: { #public: let tag: Tag = Tag() #protected: #private: }

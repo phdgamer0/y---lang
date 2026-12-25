@@ -8,40 +8,40 @@ error[S0018 unknown-name]: unknown type 'Tag' in the type of 'tag'
 warning[W0002 undefined-name]: 'Tag' is not defined
  --> bad_class_not_imported.Y:6:12
   |
-6 |    println(Tag("a").show(), tag is Tag, box.tag.nothing())
+6 |    println(Tag().name, tag is Tag, box.tag.nothing())
   |            ^^^ not found in this scope
   = help: did you mean 'tag'?
   = suggestion: rename it to `tag`
-6 ~    println(tag("a").show(), tag is Tag, box.tag.nothing())
+6 ~    println(tag().name, tag is Tag, box.tag.nothing())
 
 error[S0018 unknown-name]: 'Tag' is not defined
  --> bad_class_not_imported.Y:6:12
   |
-6 |    println(Tag("a").show(), tag is Tag, box.tag.nothing())
+6 |    println(Tag().name, tag is Tag, box.tag.nothing())
   |            ^^^ not declared
   = help: did you mean 'tag'?
 
 warning[W0002 undefined-name]: 'Tag' is not defined
- --> bad_class_not_imported.Y:6:36
+ --> bad_class_not_imported.Y:6:31
   |
-6 |    println(Tag("a").show(), tag is Tag, box.tag.nothing())
-  |                                    ^^^ not found in this scope
+6 |    println(Tag().name, tag is Tag, box.tag.nothing())
+  |                               ^^^ not found in this scope
   = help: did you mean 'tag'?
   = suggestion: rename it to `tag`
-6 ~    println(Tag("a").show(), tag is tag, box.tag.nothing())
+6 ~    println(Tag().name, tag is tag, box.tag.nothing())
 
 error[S0018 unknown-name]: 'Tag' is not defined
- --> bad_class_not_imported.Y:6:36
+ --> bad_class_not_imported.Y:6:31
   |
-6 |    println(Tag("a").show(), tag is Tag, box.tag.nothing())
-  |                                    ^^^ not declared
+6 |    println(Tag().name, tag is Tag, box.tag.nothing())
+  |                               ^^^ not declared
   = help: did you mean 'tag'?
 
 error[S0020 no-such-member]: class 'Tag' has no method 'nothing'
- --> bad_class_not_imported.Y:6:49
+ --> bad_class_not_imported.Y:6:44
   |
-6 |    println(Tag("a").show(), tag is Tag, box.tag.nothing())
-  |                                                 ^^^^^^^ no such method
+6 |    println(Tag().name, tag is Tag, box.tag.nothing())
+  |                                            ^^^^^^^ no such method
 
 error: could not compile bad_class_not_imported.Y (4 errors, 2 warnings)
 rc=1
