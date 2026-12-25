@@ -69,7 +69,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 				const std::string nm = static_cast<VarExpr *>(mc->object)->name;
 				VarInfo *vi = find(nm);
 				K ik = vi && vi->ty && vi->ty->k == TK::List && vi->ty->args.size() == 1 ? kindOf(vi->ty->args[0]) : K::X;
-				if (vi && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !isConstName(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
+				if (vi && scopes.back().count(nm) && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !isConstName(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
 					std::set<const Expr *> okUse;
 					bool bad = false;
 					visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) bad = true; }, [&](Expr *y) {
