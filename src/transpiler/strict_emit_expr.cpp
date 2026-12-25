@@ -1401,7 +1401,15 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		}
 		std::string b = tmp();
 		std::string fn = base.k == K::S ? "ys::str_pslice" : "ys::list_pslice";
-		return Em{"\001 auto " + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
+		// a variable, or a field / element reached from one, outlives this expression: read in place. Anything else, and a base that a bound replaces, is held in a copy
+		std::function<bool(Expr *)> stays = [&](Expr *x) {
+			if (x->type == ExprType::VAR) return true;
+			if (x->type == ExprType::GET) return !x->res && stays(static_cast<GetExpr *>(x)->object);
+			return x->type == ExprType::INDEX && !x->res && (base.k != K::S || kindOf(static_cast<IndexExpr *>(x)->base->sty) != K::S) && static_cast<IndexExpr *>(x)->index->type != ExprType::SLICE && static_cast<IndexExpr *>(x)->index->type != ExprType::RANGE && stays(static_cast<IndexExpr *>(x)->base);
+		};
+		bool inPlace = stays(ix->base);
+		for (Expr *p : parts) if (p && laterWrites(ix->base, p) == 1) inPlace = false;
+		return Em{"\001 " + std::string(inPlace ? "const auto &" : "auto ") + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
 	}
 	if (ix->index->type == ExprType::RANGE) {
 		auto *r = static_cast<RangeExpr *>(ix->index);
@@ -1417,8 +1425,13 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			st = asI(c);
 			hc = "true";
 		}
-		std::string sa = tmp(), sb = tmp(), sc = tmp();
-		std::string code = "\001 ys::IT " + sa + " = " + asI(a) + "; ys::IT " + sb + " = " + asI(b) + "; ys::IT " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
+		std::string sa = tmp(), sb = tmp(), sc = tmp(), pre;
+		if (runsCode(ix->base) && (runsCode(r->start) || runsCode(r->end) || runsCode(r->step))) { // the base first
+			std::string t = tmp();
+			pre = "auto &&" + t + " = " + base.c + "; ";
+			base.c = t;
+		}
+		std::string code = "\001 " + pre + "ys::IT " + sa + " = " + asI(a) + "; ys::IT " + sb + " = " + asI(b) + "; ys::IT " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
 		return Em{code, base.k, false, base.ty};
 	}
 	Em base = ex(ix->base);
