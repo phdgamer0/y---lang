@@ -1,0 +1,22 @@
+#mode=strict define function scale(v: vector[int], k: int) -> int: {
+   v[0] = v[0] * k
+   let r := v * k
+   return sum(r)
+}
+define function total(const v: vector[float]) -> float: { return v.magnitude() }
+define function keep(v: vector[int]) -> int: {
+   let own : vector[int] = v
+   own[1] = 5
+   return sum(own)
+}
+define function bump(@v: vector[int], d: vector[int]) -> None: { v[0] = v[0] + d[0] }
+define function mag(v: vector[int]) -> int: { return v * v }
+define function main() -> None: {
+   let a := <1, 2, 3>
+   let b := scale(a, 2)
+   println(a, b)
+   println(total(<3.0, 4.0>), keep(a), a, mag(a), mag(<3, 4>))
+   bump(@a, <1, 1, 1>)
+   println(a)
+   println(keep(<7, 8>))
+}

@@ -889,7 +889,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				bool shared = vt == ExprType::VAR ? (strCellInPlace || strVarInPlace.count(static_cast<VarExpr *>(a->value)->name)) : (vt == ExprType::INDEX || vt == ExprType::GET) ? strCellInPlace : false;
 				if (shared) unsup("a string field assigned a string that something else holds (the VM shares the string cell)", a->line, a->col);
 			}
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
 				bool fresh = freshContExpr(a->value);
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
@@ -962,8 +962,14 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
 				if (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && kindOf(ix->base->sty) == K::D && getChainOfVar(ix->base))) { // (a dict field of a variable or `self`: a C++ lvalue)
-					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr; // LT-B5: `d[a][b] = v` of a dict of dicts: the inner dict is the cell `(*ys::dat(d, a))`
-					if (!(ib && (ib->base->type == ExprType::VAR || (ib->base->type == ExprType::GET && getChainOfVar(ib->base))) && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
+					std::function<bool(Expr *)> cellChain = [&](Expr *e) { // LT-B5: `d[a][b] = v` of a dict of dicts (any depth): each inner dict is the cell `(*ys::dat(d, a))`
+						if (e->type == ExprType::VAR || (e->type == ExprType::GET && getChainOfVar(e))) return e->sty && kindOf(e->sty) == K::D;
+						if (e->type != ExprType::INDEX) return false;
+						auto *ie = static_cast<IndexExpr *>(e);
+						return ie->base->sty && kindOf(ie->base->sty) == K::D && dictCell(ie->base->sty->args[1]) && cellChain(ie->base);
+					};
+					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr;
+					if (!(ib && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]) && cellChain(ib->base))) unsup("store into a dict that is not a variable", a->line, a->col);
 				}
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
 				K kk = kindOf(kt), vk = kindOf(vt);
@@ -1269,7 +1275,13 @@ void Emitter::vecAssign(AssignStmt *a, std::string &out, int d) {
 	std::string I = ind(d);
 	Expr *tg = a->target;
 	const std::string where = std::to_string(a->line) + ", " + std::to_string(a->col);
-	if (a->op != TokenType::ASSIGN || !a->value) unsup("compound assignment on a vector or one of its elements", a->line, a->col);
+	Expr *valueE = a->value;
+	if (a->op != TokenType::ASSIGN && a->value && tg->type == ExprType::VAR && (a->op == TokenType::PLUS_EQ || a->op == TokenType::MINUS_EQ || a->op == TokenType::STAR_EQ || a->op == TokenType::DIV_EQ) && find(static_cast<VarExpr *>(tg)->name) && find(static_cast<VarExpr *>(tg)->name)->vrefVec.empty() && !find(static_cast<VarExpr *>(tg)->name)->isAlias) { // `u += w` makes a new vector and rebinds u (probed: a vector that shares u's old value is unchanged), so it is `u = u + w`
+		auto *nb = new BinExpr(tg, a->value, a->op == TokenType::PLUS_EQ ? TokenType::PLUS : a->op == TokenType::MINUS_EQ ? TokenType::MINUS : a->op == TokenType::STAR_EQ ? TokenType::STAR : TokenType::SLASH);
+		nb->line = a->line; nb->col = a->col; nb->sty = tg->sty;
+		valueE = nb;
+	}
+	if ((a->op != TokenType::ASSIGN && valueE == a->value) || !a->value) unsup("compound assignment on a vector or one of its elements", a->line, a->col);
 	if (tg->type == ExprType::VAR) {
 		VarInfo *vv = find(static_cast<VarExpr *>(tg)->name);
 		if (!vv->vrefVec.empty()) { // the variable of `for @e in v`
@@ -1285,8 +1297,8 @@ void Emitter::vecAssign(AssignStmt *a, std::string &out, int d) {
 			out += I + "ys::vec_set(" + vv->vrefVec + ", (long long)" + vv->vrefIdx + ", " + (want == 'I' ? "ys::V::i(" : "ys::V::f(") + vv->cpp + "), " + where + ");\n";
 			return;
 		}
-		if (isMixed(a->value)) unsup("a vector with unchecked element kinds assigned to a variable", a->line, a->col);
-		Em val = ex(a->value);
+		if (isMixed(valueE)) unsup("a vector with unchecked element kinds assigned to a variable", a->line, a->col);
+		Em val = ex(valueE);
 		Sink sk{"ys::S_TYPED", static_cast<VarExpr *>(tg)->name, a->line, a->col};
 		out += I + vv->cpp + " = " + conv(val, K::VC, sk, a->line, a->col, vv->ty ? vv->ty : tg->sty) + ";\n";
 		return;
@@ -1294,7 +1306,7 @@ void Emitter::vecAssign(AssignStmt *a, std::string &out, int d) {
 	auto *ti = static_cast<IndexExpr *>(tg);
 	if (ti->base->type != ExprType::VAR || ti->index->type == ExprType::SLICE || ti->index->type == ExprType::RANGE) unsup("assignment into a vector that is not a variable, or a slice", a->line, a->col);
 	VarInfo *bv = find(static_cast<VarExpr *>(ti->base)->name);
-	if (!bv || bv->k != K::VC || bv->isAlias) unsup("assignment into this vector", a->line, a->col);
+	if (!bv || bv->k != K::VC || bv->eref) unsup("assignment into this vector", a->line, a->col);
 	noMixed(ti->base);
 	if (!vecPure(ti->index) || !vecPure(a->value)) unsup("vector element assignment with a call in it", a->line, a->col);
 	Em idx = ex(ti->index), val = ex(a->value);
@@ -1635,7 +1647,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 					auto *r = static_cast<RangeExpr *>(col);
 					if (!r->startInclusive) unsup("range with an open start", f->line, f->col);
 					ra = r->start; rb = r->end; rs = r->step; incl = r->endInclusive; isRng = true;
-				} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range") {
+				} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range" && !(static_cast<CallExpr *>(col)->args.size() == 1 && static_cast<CallExpr *>(col)->args[0]->sty && static_cast<CallExpr *>(col)->args[0]->sty->k == TK::Class)) { // (`range(obj)` runs its __to_range__: an ordinary range value)
 					auto *c = static_cast<CallExpr *>(col);
 					for (auto *x : c->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", f->line, f->col);
 					if (c->args.size() == 1) rb = c->args[0];
@@ -1733,7 +1745,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		auto *r = static_cast<RangeExpr *>(col);
 		if (!r->startInclusive) unsup("range with an open start", f->line, f->col);
 		a = r->start; b = r->end; st = r->step; inclusive = r->endInclusive;
-	} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range") {
+	} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range" && !(static_cast<CallExpr *>(col)->args.size() == 1 && static_cast<CallExpr *>(col)->args[0]->sty && static_cast<CallExpr *>(col)->args[0]->sty->k == TK::Class)) { // (`range(obj)` runs its __to_range__: an ordinary range value)
 		auto *c = static_cast<CallExpr *>(col);
 		for (auto *x : c->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", f->line, f->col);
 		if (c->args.size() == 1) b = c->args[0];

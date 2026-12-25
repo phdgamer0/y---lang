@@ -1450,7 +1450,7 @@ inline bool utruthy_x(i64 x) { return x != 0; }
 inline bool utruthy_x(const Num &x) { return ntruthy(x); }
 inline bool utruthy_x(double x) { return x != 0.0; }
 inline bool utruthy_x(bool x) { return x; }
-template <class T> inline bool utruthy_x(const ys::Cp<std::vector<T>> &x) { return !x->empty(); } // LT8B: a list member of a union
+template <class T> inline bool utruthy_x(const ys::Cp<T> &x) { return !x->empty(); } // LT8B: a list, dict or set member of a union
 template <class... T> inline bool utruthy_x(const std::tuple<T...> &) { return sizeof...(T) != 0; }
 template <class... T> inline bool utruthy(const std::variant<T...> &u) { return std::visit([](const auto &x) { return utruthy_x(x); }, u); }
 inline std::string fmt_ux(std::monostate) { return "None"; }
@@ -1459,7 +1459,8 @@ inline std::string fmt_ux(i64 x) { return std::to_string(x); }
 inline std::string fmt_ux(const Num &x) { return fmt_num(x); }
 inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
-template <class T> inline std::string fmt_ux(const ys::Cp<std::vector<T>> &x) { return V::str(vof(*x)); }
+template <class T> struct CellFmt; // the text of a list / dict / set member of a union (specialised after fmt_set and fmt_d)
+template <class T> inline std::string fmt_ux(const ys::Cp<T> &x) { return CellFmt<T>::f(*x); }
 template <class... T> inline std::string fmt_ux(const std::tuple<T...> &x) { return V::str(vof(x)); } // LT8E: a tuple member of a union
 template <class T> inline std::string fmt_o(const op<T> &p); // defined below
 template <class T> inline std::string fmt_ux(const op<T> &x) { return fmt_o(x); } // LT8K: an object member of a union (a null handle is None)
@@ -2137,6 +2138,11 @@ template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	for (auto &kv : d) { if (!first) r += ", "; first = false; r += dfmt(kv.first) + " : " + dfmt(kv.second); }
 	return r + "}";
 }
+template <class T> struct CellFmt<std::vector<T>> { static std::string f(const std::vector<T> &x) { return V::str(vof(x)); } };
+template <class K, class H> struct CellFmt<OrdSet<K, H>> { static std::string f(const OrdSet<K, H> &x) { return fmt_set(x); } };
+template <class K, class V, class H> struct CellFmt<OrdMap<K, V, H>> { static std::string f(const OrdMap<K, V, H> &x) { return fmt_d(x); } };
+template <class K> inline std::string fmt_g(const std::vector<Cp<Set<K>>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + fmt_set(*v[i]); return r + "]"; } // a list of sets
+template <class K, class W> inline std::string fmt_g(const std::vector<Cp<Dict<K, W>>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + fmt_d(*v[i]); return r + "]"; } // a list of dicts
 template <class K, class V> inline std::string dfmt(const ys::Cp<Dict<K, V>> &p) { return fmt_d(*p); }
 template <class T> inline std::string dfmt(const std::optional<T> &p) { return p ? dfmt(*p) : std::string("None"); }
 // 8M: a dict member of a union is a shared cell like a list member

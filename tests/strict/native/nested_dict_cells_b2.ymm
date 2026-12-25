@@ -1,0 +1,9 @@
+#mode=strict define function main() -> None: {
+   let db : dict[int, dict[int, dict[int, list[int]]]] = {1: {2: {3: [1]}}}
+   db[1][2][3].append(4)
+   db[1][2][5] = [9]
+   println(db, length(db[1][2]))
+   let inner : dict[int, dict[int, list[int]]] = db[1]
+   inner[7] = {}
+   println(db)
+}

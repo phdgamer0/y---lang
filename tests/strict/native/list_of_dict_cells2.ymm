@@ -1,0 +1,14 @@
+#mode=strict define function main() -> None: {
+   let xs : list[dict[str, int]] = [{"a": 1}, {"b": 2}]
+   let c := xs[0]
+   c["x"] = 1
+   println(xs)
+   let r := xs[1]
+   r["y"] = 2
+   println(xs)
+   xs[0] = {"fresh": 1}
+   println(xs, c)
+   let w : list[list[dict[str, int]]] = [xs]
+   println(w)
+   println(xs)
+}

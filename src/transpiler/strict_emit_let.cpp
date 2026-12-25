@@ -330,6 +330,10 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
+			if (e.k == K::F && std::string(sk.kind) == "ys::S_ELEM" && !e.c.empty() && e.c[0] != '\001') // a float put into a list[int] (append, insert, extend): the VM raises at run time (probed)
+				return "((void)(" + e.c + "), ys::raise(\"TypeError\", \"Cannot put float() into list()[int()]\", " + std::to_string(line) + ", " + std::to_string(col) + "), 0LL)";
+			if (e.k == K::P && e.ty && optInner(e.ty) && optInner(e.ty)->k == TK::Float && std::string(sk.kind) == "ys::S_ELEM" && !e.c.empty() && e.c[0] != '\001') // `float | None` appended to a list[int]: the VM names the kind of the value (probed)
+				return "[&]() -> long long { auto o_ = " + e.c + "; ys::raise(\"TypeError\", o_ ? \"Cannot put float() into list()[int()]\" : \"Cannot put None() into list()[int()]\", " + std::to_string(line) + ", " + std::to_string(col) + "); }()";
 			if (e.k != K::I) unsup("conversion to int", line, col);
 			if (ftOk(e)) return ftSink(e, sk.args(), sk.raw);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
@@ -377,7 +381,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 				return T + "(std::in_place_type<" + P + ">, " + e.c + ")";
 			}
 			if (e.k == K::T && e.ty) { for (auto *m : wty->args) if (tupleAlt(m) && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, " + e.c + ")"; }
-			if (isList(e.k) || e.k == K::D) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
+			if (isList(e.k) || e.k == K::D || e.k == K::SE) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
 			if (e.big && e.k == K::I && hasMember(wty, TK::Float)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
 			if (e.k == K::I && hasMember(wty, TK::BigInt) && !hasMember(wty, TK::Float)) return "ys::to_un_int<" + T + ">(" + (e.big ? e.c : "ys::mk(" + e.c + ")") + ")"; // 8L
 			if (e.big) unsup("bigint into a union of scalars", line, col);
@@ -700,6 +704,14 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			return;
 		}
 		K k = kindOf(l->sty);
+		if (k == K::N && l->sty && l->sty->k == TK::None && l->value && !global && cur && cur->f) { // `let x: None = e`: e runs for its effects; every read of x is the literal None (a nullptr_t that the C++ never reads)
+			Em e = ex(l->value);
+			if (e.k != K::NL && e.k != K::N) unsup("None variable initialised with a value", l->line, l->col);
+			out += ind(1) + "(void)(" + e.c + ");\n";
+			VarInfo &vi = declare(l->name, K::N, l->spec == nullptr, l->line, l->col, l->sty);
+			out += ind(1) + "[[maybe_unused]] std::nullptr_t " + vi.cpp + " = nullptr;\n";
+			return;
+		}
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (objKeyed(l->sty) && (global || !l->value || l->isConst || (l->value->type != ExprType::SET && l->value->type != ExprType::DICT))) unsup("set of objects or dict keyed by objects in a global or const variable", l->line, l->col);
 		if (k == K::TO && (global || !l->value || (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF))) unsup("tuple of objects in a global variable or a reference to one", l->line, l->col);
@@ -720,7 +732,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			}
 			if (!safe) unsup(global ? "vector in a global variable" : "const vector", l->line, l->col);
 		}
-		if (k == K::VC && l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) unsup("reference to a vector", l->line, l->col);
+		if (k == K::VC && l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF && (global || static_cast<OwnershipExpr *>(l->value)->expr->type != ExprType::VAR)) unsup("reference to a vector", l->line, l->col); // (a local name of a vector variable is a C++ reference to it)
 		if (l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { // LT3: `let r := @t[i]` of a tuple that holds lists: the VM refuses (probed)
 			Expr *in = static_cast<OwnershipExpr *>(l->value)->expr;
 			if (in->type == ExprType::INDEX && static_cast<IndexExpr *>(in)->base->type == ExprType::VAR && static_cast<IndexExpr *>(in)->base->sty && kindOf(static_cast<IndexExpr *>(in)->base->sty) == K::TL && !global) {
@@ -749,7 +761,23 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			unsup("declaration without a value", l->line, l->col);
 		}
 		if (!global && cur && stackSet.count(l->name) && l->value->type == ExprType::CALL) { stackLet(l, out); return; }
-		if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR) unsup("`:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
+		if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR && !global && cur && cur->f) { // `let u := v`: the VM shares the vector; the native copy is the same while neither name is changed in place (`u += w` makes a new vector: probed)
+			const std::string vn = static_cast<VarExpr *>(l->value)->name;
+			bool safe = !isConstName(l->name);
+			auto rootIs = [&](Expr *e) { while (e && e->type == ExprType::INDEX) e = static_cast<IndexExpr *>(e)->base; return e && e->type == ExprType::VAR && (static_cast<VarExpr *>(e)->name == l->name || static_cast<VarExpr *>(e)->name == vn); };
+			visitStmts(cur->f->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN && rootIs(static_cast<AssignStmt *>(st)->target) && static_cast<AssignStmt *>(st)->target->type != ExprType::VAR) safe = false;
+				else if (st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN) safe = false;
+				else if (st->type == StmtType::FOR_EACH) for (auto *c : static_cast<ForEachStmt *>(st)->collections) if (rootIs(c)) for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) safe = false;
+			}, [&](Expr *x) {
+				if (x->type == ExprType::METHOD_CALL && rootIs(static_cast<MethodCallExpr *>(x)->object)) { const std::string &mn = static_cast<MethodCallExpr *>(x)->method; if (mn == "vector_reversal" || mn == "expand" || mn == "shrink") safe = false; }
+				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && rootIs(static_cast<OwnershipExpr *>(x)->expr)) safe = false;
+				else if (x->type == ExprType::INC_DEC && rootIs(static_cast<IncDecExpr *>(x)->expr)) safe = false;
+				else if (x->type == ExprType::CALL && x->res && x->res->decl) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size() && i < c->res->decl->params.size(); i++) if (c->res->decl->params[i].mode == CopyMode::REF && rootIs(c->args[i])) safe = false; }
+				else if (x->type == ExprType::LAMBDA) safe = false;
+			});
+			if (!safe) unsup("`:=` of a vector variable that is changed in place (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
+		} else if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR) unsup("`:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
 			auto *dv = static_cast<OwnershipExpr *>(l->value);
 			if (dv->expr->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(dv->expr)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(dv->expr)->expr->type == ExprType::VAR) dv->expr = static_cast<OwnershipExpr *>(dv->expr)->expr;
@@ -1480,7 +1508,7 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 		K k = kindOf(l->sty);
 		const bool bigOnInt = l->sty && l->sty->k == TK::BigInt && xv->k == K::I && !xv->dyn && !xv->typedBig && !bigT(xv->ty) && !xv->boxed; // 8D: `let r: bigint = @x` of an int: r is x; a store of a bigint raises the locked-type TypeError
 		if (bigOnInt) k = xv->k;
-		if (k != xv->k || (!bigOnInt && cppK(k, l->sty) != cppK(xv->k, xv->ty)) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
+		if (k != xv->k || (!bigOnInt && cppK(k, l->sty) != cppK(xv->k, xv->ty)) || k == K::X || (k != K::P && ((l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union))) || (k == K::P && (!l->sty || !xv->ty || cppT(l->sty) != cppT(xv->ty)))) unsup("reference of this type", l->line, l->col); // (`int | None` aliases `int | None`: a C++ reference to the std::optional)
 		if (k == K::O && xv->ty && xv->ty->k == TK::Class && refHookOf(xv->ty->name)) { // the hook decides what `@x` is: the variable gets its result as an ordinary value (the VM: `r = other` then leaves x alone, even when the hook returned x's own object)
 			FuncStmt *h = refHookOf(xv->ty->name);
 			if (xv->boxed || cppK(k, l->sty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);

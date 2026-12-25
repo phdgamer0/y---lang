@@ -1,0 +1,16 @@
+#mode=strict define function main() -> None: {
+   let v := <1, 2, 3>
+   let w := v
+   println(v, w, v * w, w * w, v * <0, 1, 0>)
+   let f := <1.5, 2.5>
+   println(f * f, -f, -v, f * 2)
+   let y := -v
+   y -= v
+   y *= 3
+   w += <1, 1, 1>
+   println(v, w, y, list(y), tuple(y), list(f), tuple(f))
+   println(sum(v), max(v), y / 2)
+   let c : vector[int] = v
+   c[0] = 77
+   println(v, c)
+}

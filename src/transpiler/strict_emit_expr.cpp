@@ -1236,6 +1236,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		if (cppT(fns[tc->res->decl].retTy) != T) unsup("a generic call whose result the VM shares, put in a list of another type", x->line, x->col);
 		return twinCell(tc);
 	}
+	if ((kindOf(et) == K::D || kindOf(et) == K::SE) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::GET || x->type == ExprType::INDEX) && !freshContExpr(x)) unsup("a dict or set that may be held elsewhere, put in a list (the VM shares it)", x->line, x->col); // D224: a list of dicts / sets
 	if (x->type == ExprType::METHOD_CALL && (isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && !freshListExpr(x)) unsup("a list handed out by a method (virtual, inherited or of a family: the VM shares the field) put in a list", x->line, x->col); // N1 (D196)
 	if ((isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !freshListExpr(x)) // LT8I: a call can return a list that is held elsewhere (`return self.items`); the VM puts that very list into this one
 		unsup("a call that may return a list held elsewhere, put in a list (the VM shares it)", x->line, x->col);
@@ -1615,6 +1616,10 @@ Em Emitter::binExpr(BinExpr *b) {
 	}
 	if (b->unary && b->op == TokenType::MINUS) {
 		Em v = ex(b->right);
+		if (v.k == K::VC && vecPure(b->right) && kindOf(b->sty) == K::VC && v.ty && vecChar(v.ty) == vecChar(b->sty)) { // `-v`: the VM negates every element, as `v * -1` does
+			noMixed(b->right);
+			return Em{"ys::Vec(ys::vec_vcall(" + std::to_string((int)TokenType::STAR) + ", (" + v.c + ").v, ys::V::of(-1LL), " + loc(b) + "))", K::VC, false, b->sty};
+		}
 		if (v.k == K::FX) {
 			uint8_t fk = fxK(v.ty);
 			if (!fwIsSigned(fk) && !fwIsFloat(fk)) unsup("unary minus on an unsigned number", b->line, b->col);
@@ -1950,7 +1955,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		bool neg = op == TokenType::STRICT_NEQ;
 		return Em{seq(cUo(L), tyUo(L), cUo(R), tyUo(R), [&](std::string x, std::string y) { return std::string(neg ? "(!" : "(") + "ys::ueq(" + x + ", " + y + "))"; }), K::B};
 	}
-	if (L.k == K::U || R.k == K::U) { // a union of scalars: the VM's own comparison (arithmetic can leave 64 bits, whose store wording per place was not probed: refused)
+	if ((L.k == K::U || R.k == K::U) && !((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && (R.k == K::D || R.k == K::SE) && L.k == K::U)) { // a union of scalars: the VM's own comparison (arithmetic can leave 64 bits, whose store wording per place was not probed: refused)
 		switch (op) {
 		case TokenType::EQ: case TokenType::NEQ: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ:
 		case TokenType::LT: case TokenType::LTE: case TokenType::GT: case TokenType::GTE: break;
@@ -2593,6 +2598,11 @@ Em Emitter::vecBinary(BinExpr *b) {
 		sameElem(ch(L) == 'I' && ch(R) == 'I' ? 'I' : 'F');
 		return Em{"ys::Vec(" + call + ")", K::VC, false, b->sty};
 	case TokenType::STAR:
+		if (lv && rv) { // the dot product: a number (int for two int vectors), computed by the VM
+			K pk = kindOf(b->sty);
+			if (!((pk == K::I && ch(L) == 'I' && ch(R) == 'I') || (pk == K::F && !(ch(L) == 'I' && ch(R) == 'I'))) || bigT(b->sty)) unsup("product of two vectors whose result type the checker states differently", b->line, b->col);
+			return fromV(call, b->sty, b->line, b->col);
+		}
 		if (lv == rv) unsup("product of two vectors", b->line, b->col);
 		sameElem(ch(L) == 'I' && ch(R) == 'I' ? 'I' : 'F');
 		return Em{"ys::Vec(" + call + ")", K::VC, false, b->sty};

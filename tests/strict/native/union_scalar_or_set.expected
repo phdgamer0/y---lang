@@ -1,0 +1,72 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> union_scalar_or_set.Y:6:8
+  |
+6 |    let n : int = 0
+  |        ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+6 ~    let const n : int = 0
+
+warning[W0044 never-changed]: 'r' is never changed
+ --> union_scalar_or_set.Y:7:8
+  |
+7 |    let r : int | set[int] = n | a
+  |        ^ only read
+  = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const r`
+7 ~    let const r : int | set[int] = n | a
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> union_scalar_or_set.Y:10:8
+   |
+10 |    let q : int | set[int] = 4 & a
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+10 ~    let const q : int | set[int] = 4 & a
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> union_scalar_or_set.Y:13:8
+   |
+13 |    let z : int | set[int] = 0 | e
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+13 ~    let const z : int | set[int] = 0 | e
+
+warning[W0044 never-changed]: 's' is never changed
+  --> union_scalar_or_set.Y:16:8
+   |
+16 |    let s : str | set[str] = "" | {"k"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+16 ~    let const s : str | set[str] = "" | {"k"}
+
+warning[W0044 never-changed]: 'sets' is never changed
+  --> union_scalar_or_set.Y:18:8
+   |
+18 |    let sets : set[str] = {"p", "q"}
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const sets = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sets`
+18 ~    let const sets : set[str] = {"p", "q"}
+
+warning[W0044 never-changed]: 't' is never changed
+  --> union_scalar_or_set.Y:19:8
+   |
+19 |    let t : str | set[str] = "s" & sets
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+19 ~    let const t : str | set[str] = "s" & sets
+
+warning: union_scalar_or_set.Y (7 warnings)
+{1, 2} {1, 2, 3}
+{1, 2, 3}
+{,} 7 0 {,}
+{1, 2, 3} 5 {,}
+{"k"}
+{"p", "q"}
+Program finished successfully in X seconds with code 0
+rc=0

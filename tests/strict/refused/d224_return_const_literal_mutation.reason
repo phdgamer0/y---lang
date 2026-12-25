@@ -1,0 +1,1 @@
+strict-native: no: in-place method on the result of a user call (the VM returns the very object)

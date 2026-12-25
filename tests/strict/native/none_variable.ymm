@@ -1,0 +1,9 @@
+#mode=strict define function side() -> None: { println("side") }
+define function main() -> None: {
+   let x: None = None
+   let y: None = $x
+   let z: None = side()
+   println(x, y, z, typeof(x))
+   x = None
+   println(x === None, x !== None)
+}

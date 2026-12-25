@@ -1,0 +1,22 @@
+#mode=strict define class T: {
+   #public:
+      define function __construct__() -> object: {
+         let self.d : dict[str, int] = {"a": 1}
+         let self.xs : list[dict[str, int]] = [{"f": 1}]
+      }
+      define function inner() -> dict[str, int]: { return self.d }
+      define function fresh() -> dict[str, int]: { return {"n": 1} }
+      define function lst() -> list[dict[str, int]]: { return self.xs }
+   #protected:
+   #private:
+}
+define function mk(d: dict[str, int]) -> dict[str, int]: { return d }
+define function mutate(xs: list[dict[str, int]]) -> None: { xs.append({"m": 1}) }
+define function ident(xs: list[dict[str, int]]) -> list[dict[str, int]]: { return xs }
+define function main() -> None: {
+   let t := T()
+   let d : dict[str, int] = {"a": 1}
+   let other : list[dict[str, int]] = [{"o": 1}, {"p": 2}]
+   let xs : list[dict[str, int]] = [t.fresh(), {"q": 2}]
+   println(xs)
+}

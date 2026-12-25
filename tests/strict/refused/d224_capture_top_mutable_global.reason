@@ -1,0 +1,1 @@
+strict-native: no: a capture list on a top-level function (only `define lambda function<<...>>` closures, and the names of global `let const` scalars, are native)

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d6f31329.js";
+            window.path_to_searchindex_js = "searchindex-1e7ff176.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -506,21 +506,21 @@ HTTP/1.1 413 Content Too Large
 HTTP/1.1 400 Bad Request
 </code></pre>
 <p>(The folder <code>site</code> held one file, <code>index.txt</code>, and <code>secret.txt</code> lay beside it. The program ran twice with the same result.) Every connection task needs a stack slot of about 64 KB, and an idle connection costs about 37 KB of memory, so keep <code>set_max_connections</code> in line with the memory you have.</p>
-<p><strong>Speed.</strong> The library’s authors measured a native server in December 2026 on a quiet laptop with 6 cores and 12 hardware threads. The program that made the requests ran on the same machine and kept 64 connections open. The middle of three runs:</p>
+<p><strong>Speed.</strong> A native server, measured on 25 December 2026 on an idle laptop with 6 cores and 12 hardware threads. The program that made the requests ran on the same machine and kept 64 connections open. The middle of three runs:</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Workers (<code>YMM_WORKERS</code>)</th><th>short text</th><th>small dict through <code>Json.stringify</code></th><th>short text, plain C++ server on Beast</th></tr>
 </thead>
 <tbody>
-<tr><td>1</td><td>71,000 requests/s</td><td>48,000 requests/s</td><td>97,000 requests/s</td></tr>
-<tr><td>2</td><td>117,000</td><td>82,000</td><td>163,000</td></tr>
-<tr><td>4</td><td>184,000</td><td>105,000</td><td>266,000</td></tr>
-<tr><td>8</td><td>200,000</td><td>87,000</td><td>360,000</td></tr>
+<tr><td>1</td><td>69,000 requests/s</td><td>59,000 requests/s</td><td>95,000 requests/s</td></tr>
+<tr><td>2</td><td>120,000</td><td>102,000</td><td>166,000</td></tr>
+<tr><td>4</td><td>183,000</td><td>155,000</td><td>262,000</td></tr>
+<tr><td>8</td><td>204,000</td><td>170,000</td><td>355,000</td></tr>
 </tbody>
 </table>
 </div>
-<p>With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. The handler with <code>Json</code> gained less from more workers, and eight were slower than four, because at the time of this measurement <code>Json</code> worked under one lock that all workers share. <code>Json</code> has needed no lock since the end of December 2026 (section 17.15.3), so this column should look better now; it has not been measured again. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.</p>
+<p>With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. With eight workers the server and the program that makes the requests compete for the 12 hardware threads. The handler with <code>Json</code> gains from more workers like the other one: <code>Json</code> has needed no lock since the end of December 2026 (section 17.15.3; before that, eight workers gave 87,000 requests per second, fewer than four). More workers also help when handlers wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide.</p>
 <p><strong>What changed against version 0.2.</strong> The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:</p>
 <div class="table-wrapper">
 <table>

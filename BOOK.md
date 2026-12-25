@@ -64121,16 +64121,16 @@ HTTP/1.1 400 Bad Request
 
 (The folder `site` held one file, `index.txt`, and `secret.txt` lay beside it. The program ran twice with the same result.) Every connection task needs a stack slot of about 64 KB, and an idle connection costs about 37 KB of memory, so keep `set_max_connections` in line with the memory you have.
 
-**Speed.** The library's authors measured a native server in December 2026 on a quiet laptop with 6 cores and 12 hardware threads. The program that made the requests ran on the same machine and kept 64 connections open. The middle of three runs:
+**Speed.** A native server, measured on 25 December 2026 on an idle laptop with 6 cores and 12 hardware threads. The program that made the requests ran on the same machine and kept 64 connections open. The middle of three runs:
 
 | Workers (`YMM_WORKERS`) | short text | small dict through `Json.stringify` | short text, plain C++ server on Beast |
 |---|---|---|---|
-| 1 | 71,000 requests/s | 48,000 requests/s | 97,000 requests/s |
-| 2 | 117,000 | 82,000 | 163,000 |
-| 4 | 184,000 | 105,000 | 266,000 |
-| 8 | 200,000 | 87,000 | 360,000 |
+| 1 | 69,000 requests/s | 59,000 requests/s | 95,000 requests/s |
+| 2 | 120,000 | 102,000 | 166,000 |
+| 4 | 183,000 | 155,000 | 262,000 |
+| 8 | 204,000 | 170,000 | 355,000 |
 
-With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. The handler with `Json` gained less from more workers, and eight were slower than four, because at the time of this measurement `Json` worked under one lock that all workers share. `Json` has needed no lock since the end of December 2026 (section 17.15.3), so this column should look better now; it has not been measured again. More workers do help when handlers compute or wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide; this book did not repeat the measurement.
+With up to four workers the server reaches about 70 percent of plain C++ for the short text, and the slowest one percent of those answers took 1.1 milliseconds with one worker and 0.5 with four. With eight workers the server and the program that makes the requests compete for the 12 hardware threads. The handler with `Json` gains from more workers like the other one: `Json` has needed no lock since the end of December 2026 (section 17.15.3; before that, eight workers gave 87,000 requests per second, fewer than four). More workers also help when handlers wait: six handlers that wait 0.3 seconds each take 0.3 seconds in total. Treat these numbers as a rough guide.
 
 **What changed against version 0.2.** The server was moved from cpp-httplib to Boost.Beast and tasks. If you wrote a server for the old library, check these points:
 

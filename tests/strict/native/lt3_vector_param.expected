@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> lt3_vector_param.Y:2:22
+  |
+2 | define function size(v: vector[int]) -> int: {
+  |                      ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+2 ~ define function size(const v: vector[int]) -> int: {
+
+warning: lt3_vector_param.Y (1 warning)
+2
+Program finished successfully in X seconds with code 0
+rc=0

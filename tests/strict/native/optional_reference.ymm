@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let o : int | None = None
+   let r : int | None = @o
+   r = 3
+   println(o, r)
+   let y : int | None = $o
+   println(y)
+}

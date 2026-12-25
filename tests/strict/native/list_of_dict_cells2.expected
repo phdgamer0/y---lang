@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'w' is never changed
+  --> list_of_dict_cells2.Y:11:8
+   |
+11 |    let w : list[list[dict[str, int]]] = [xs]
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+11 ~    let const w : list[list[dict[str, int]]] = [xs]
+
+warning: list_of_dict_cells2.Y (1 warning)
+[{"a" : 1}, {"b" : 2}]
+[{"a" : 1}, {"b" : 2}]
+[{"fresh" : 1}, {"b" : 2}] {"a" : 1, "x" : 1}
+[[{"fresh" : 1}, {"b" : 2}]]
+[{"fresh" : 1}, {"b" : 2}]
+Program finished successfully in X seconds with code 0
+rc=0

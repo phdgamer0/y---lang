@@ -58,6 +58,7 @@ bool builtinErrType(const std::string &n);
 // a dict value that is a list of ints, floats, bools or strings is held as a shared cell (std::shared_ptr to the vector): `d[k].append(x)` changes the list the dict holds,
 // `let l: list[int] = d[k]` and a list argument copy it, a list literal or a store into a dict keeps the very list (probed: docs/strict-mode-log-s11.md)
 bool dictCell(TypeP vt);
+bool flatCellElem(TypeP a);
 bool flatListT(TypeP a);
 bool tupleAlt(TypeP a);
 bool isScalarUnion(TypeP t);

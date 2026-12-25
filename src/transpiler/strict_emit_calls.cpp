@@ -1390,6 +1390,14 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (n == "pair") return Em{call, K::RG, false, c->sty};
 			return fromV(call, c->sty, c->line, c->col);
 		}
+		if ((n == "vector" || n == "range") && c->args.size() == 1 && !c->callee && c->sty && c->args[0]->sty && kindOf(c->args[0]->sty) == K::O && c->args[0]->sty->k == TK::Class) { // the class's own __to_vector__ / __to_range__: its result is the value
+			FnInfo *th = dunderOn(c->args[0]->sty, "__to_" + n + "__");
+			if (th && th->f->params.empty() && th->f->retSty && kindOf(c->sty) == (n == "vector" ? K::VC : K::RG) && kindOf(th->f->retSty) == kindOf(c->sty) && (n == "range" || vecChar(th->f->retSty) == vecChar(c->sty)) && !mayBeNull(c->args[0])) {
+				Em v = ex(c->args[0]);
+				std::string o = tmp();
+				return Em{"\001 auto " + o + " = (" + v.c + "); " + o + "->" + th->cpp + "(); })", kindOf(c->sty), false, c->sty};
+			}
+		}
 		if (n == "vector") return vecCall(c);
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (isPrintFn(n)) {
@@ -1692,7 +1700,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (av.k == K::RG && !rangeKnown(c->args[i])) unsup("range of unknown element type passed to " + n + "()", c->line, c->col);
 			if (c->args[i]->sty && c->args[i]->sty->k == TK::Bytes && !(n == "list" || n == "sorted" || n == "sum" || n == "bytes" || n == "repr" || n == "string")) unsup("bytes passed to " + n + "()", c->line, c->col);
 			if (av.k == K::VC) { // LT3: only the folds whose result kind follows from the element kind
-				if (!(n == "sum" || n == "max" || n == "min") || c->args.size() != 1) unsup("vector passed to " + n + "()", c->line, c->col);
+				if (!(n == "sum" || n == "max" || n == "min" || n == "list" || n == "tuple") || c->args.size() != 1) unsup("vector passed to " + n + "()", c->line, c->col);
 				noMixed(c->args[i]);
 				if (n == "sum" && av.ty && av.ty->args[0]->k == TK::Float) unsup("sum of a float vector (an empty one gives the int 0)", c->line, c->col);
 			}
@@ -2253,6 +2261,16 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}, [](Expr *) {});
 		return !shared;
 	};
+	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && m->object->res->decl && m->object->res->decl->returnsConst && m->res && m->res->sig.size() && m->res->sig[0] == '!' && ((m->sty && m->sty->k == TK::None) || m == discardExpr) && m->object->res->kind == Resolved::UserFunction && [&] { // only a function whose every `return` is a global variable (probed: a literal or a local that is returned stays a plain list on the VM)
+			const FuncStmt *cf = m->object->res->decl;
+			bool all = true, any = false;
+			std::set<std::string> own;
+			for (auto &pp : cf->params) own.insert(pp.name);
+			visitStmts(cf->body, [&](Stmt *st) { if (st->type == StmtType::LET) own.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {});
+			visitStmts(cf->body, [&](Stmt *st) { if (st->type != StmtType::RETURN) return; any = true; Expr *rv = static_cast<ReturnStmt *>(st)->value; VarInfo *gv = rv && rv->type == ExprType::VAR ? find(static_cast<VarExpr *>(rv)->name) : nullptr; if (!gv || !gv->global || own.count(static_cast<VarExpr *>(rv)->name)) all = false; }, [](Expr *) {});
+			return any && all;
+		}())
+		return Em{"((void)(" + recv.c + "), ys::raise(\"ConstError\", \"Cannot call mutating method '" + m->method + "' on const object\", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N}; // the function returns `const list[...]`: the VM hands out a const view, a change raises
 	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')) && !copiedStr(m->object))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
 	bool lvalue = isPlace(m->object) || dictStr;
@@ -2360,6 +2378,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (recv.k == K::S || recv.k == K::LI || recv.k == K::LF) { Em nr; if ((recv.k == K::S ? strMethodNative(m, recv, lvalue, disc, nr) : listMethodNative(m, recv, lvalue, disc, nr))) return nr; } // N8
 	std::string list;
+	if ((recv.k == K::LI || recv.k == K::LB) && m->res && m->res->sig.size() && m->res->sig[0] == '!') for (auto *a : m->args) if (a->sty && (a->sty->k == TK::Float || (a->sty->k == TK::List && a->sty->args.size() == 1 && a->sty->args[0]->k == TK::Float))) unsup("a float put into a list of ints through the VM (the VM raises a TypeError, the native list does not check)", m->line, m->col);
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
 	if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};

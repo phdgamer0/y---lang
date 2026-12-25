@@ -1,0 +1,31 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> nested_dict_cells_b1.Y:3:8
+  |
+3 |    for a in d.keys() do: { for b in d[a].keys() do: { for c, v in d[a][b].items() do: { t += v } } }
+  |        ^ only read
+  = help: write `for const a in ...`
+  = suggestion: make it const: `for const`
+3 ~    for const a in d.keys() do: { for b in d[a].keys() do: { for c, v in d[a][b].items() do: { t += v } } }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> nested_dict_cells_b1.Y:3:32
+  |
+3 |    for a in d.keys() do: { for b in d[a].keys() do: { for c, v in d[a][b].items() do: { t += v } } }
+  |                                ^ only read
+  = help: write `for const b in ...`
+  = suggestion: make it const: `for const`
+3 ~    for a in d.keys() do: { for const b in d[a].keys() do: { for c, v in d[a][b].items() do: { t += v } } }
+
+warning: nested_dict_cells_b1.Y (2 warnings)
+{"u" : {"ann" : {"age" : 32}, "bob" : {"age" : 27, "h" : 3}}, "v" : {"x" : {"k" : 4}}} 66 2 true
+{"age" : 32} {"age" : 0}
+{"age" : 100}
+error[E0032 KeyError]: Key not found: zed
+  --> nested_dict_cells_b1.Y:19:11  in main()
+   |
+19 |    db["u"]["zed"]["q"] = 1
+   |           ^
+   = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1

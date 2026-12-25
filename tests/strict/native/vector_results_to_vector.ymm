@@ -1,0 +1,23 @@
+#mode=strict import Vector
+define class W: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __to_vector__() -> vector[int]: {
+         let t := <self.n, self.n * 2>
+         return t
+      }
+      define function make(k: int) -> vector[int]: { return <k, k, k> * 2 }
+      define function __to_range__() -> range: { return range(self.n) }
+   #private:
+   #protected:
+}
+define function twice(v: vector[int]) -> vector[int]: { return v + v }
+define function main() -> None: {
+   let w : W = W(4)
+   let v := vector(w)
+   v[0] = 100
+   let m := w.make(1)
+   let t := twice(m)
+   println(v, w.make(2), twice(v), t, v * m)
+   println(range(w), typeof(range(w)))
+}

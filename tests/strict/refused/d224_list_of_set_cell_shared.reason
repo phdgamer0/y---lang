@@ -1,0 +1,1 @@
+strict-native: no: sharing a variable that is not held in a cell

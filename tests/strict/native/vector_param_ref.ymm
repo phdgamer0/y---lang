@@ -1,0 +1,10 @@
+#mode=strict define function by_value(v: vector[int]) -> None: { v[0] = 100 }
+define function by_ref(@v: vector[int]) -> None: { v[0] = 100 }
+
+define function main() -> None: {
+   let v := <1, 2>
+   by_value(v)
+   println(v)
+   by_ref(@v)
+   println(v)
+}
