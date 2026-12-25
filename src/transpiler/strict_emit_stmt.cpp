@@ -929,7 +929,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				bool shared = vt == ExprType::VAR ? (strCellInPlace || strVarInPlace.count(static_cast<VarExpr *>(a->value)->name)) : (vt == ExprType::INDEX || vt == ExprType::GET) ? strCellInPlace : false;
 				if (shared) unsup("a string field assigned a string that something else holds (the VM shares the string cell)", a->line, a->col);
 			}
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || libClassType(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
 				bool fresh = freshContExpr(a->value);
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);

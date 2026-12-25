@@ -305,7 +305,7 @@ bool Emitter::elemRefSafe(const std::string &alias) {
 
 	// the value of e converted for a store into a variable of kind `want`
 std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP wty) {
-		if (want == K::RG && wty && (libValT(wty) || fileUnionT(wty))) { // N3: a file / Path / Permission place (or a union of those with None / scalars) holds the VM's value
+		if (want == K::RG && wty && (libValT(wty) || libClassType(wty) || fileUnionT(wty))) { // N3: a file / Path / Permission place (or a union of those with None / scalars) holds the VM's value
 			if (e.k == K::RG) return e.c;
 			if (e.k == K::NL) return "((void)(" + e.c + "), ys::V::none())";
 			if (e.k == K::I || e.k == K::F || e.k == K::B || e.k == K::S) return vOf(e, line, col);

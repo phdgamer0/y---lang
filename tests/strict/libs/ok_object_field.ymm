@@ -1,0 +1,36 @@
+#mode=strict
+~ an object of a library in a field: shared like every object, replaced, passed on, closed, released with its owner
+import KitTest
+define class Track: {
+   #public:
+      define function __construct__(const name: str, const samples: KitTest.Buffer) -> object: {
+         let self.name: str = name
+         let self.samples: KitTest.Buffer = samples
+         let self.spare: KitTest.Buffer = KitTest.Ramp(2)
+         let self.others: list[KitTest.Buffer] = []
+      }
+      define function level() -> float: { return self.samples.get(1) + self.spare.get(1) }
+      define function change(const b: KitTest.Buffer) -> None: { self.spare = b }
+      define function keep() -> None: { self.others = [self.samples, self.spare] }
+   #protected:
+   #private:
+}
+define function run() -> None: {
+   let const ramp := KitTest.Ramp(3)
+   let t := Track("a", ramp)
+   println(t.level(), KitTest.Live())
+   ramp.set(1, 7.5)
+   println(t.level(), t.samples.size(), t.spare.size())
+   t.change(ramp)
+   println(t.level(), KitTest.Live())
+   t.keep()
+   t.others[1].set(1, 1.0)
+   println(t.level(), length(t.others), KitTest.TotalSize(t.others))
+   let u := t
+   u.spare = KitTest.Ramp(6)
+   println(t.spare.size(), t.samples.mix(t.spare))
+   t.samples.close()
+   println(ramp.closed(), KitTest.Live())
+   try: { println(t.level()) } catch Error as e do: { println(e.message) }
+}
+define function main() -> None: { run() println(KitTest.Live()) }
