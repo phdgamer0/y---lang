@@ -692,6 +692,7 @@ public:
 		if (t->k == TK::Class) out.insert(t->name);
 		for (TypeP a : t->args) typeClasses(a, out, depth + 1);
 	}
+	std::set<const Expr *> dtorWrap; // calls and field reads with a temporary operand that holds an object with a destructor: the temporary dies when the call is over, not at the end of the statement
 	bool dtorHolds(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (holderClasses.count(n)) return true; return false; }
 	bool dtorDirect(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (dtorClasses.count(n)) return true; return false; }
 	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);

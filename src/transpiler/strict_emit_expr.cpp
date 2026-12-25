@@ -46,6 +46,7 @@ Em Emitter::ex(Expr *e, bool discard) {
 			r = Em{"ys::tl_of(" + r.c + ")", K::TL, false, e->sty};
 		}
 		if (!r.ty) r.ty = e->sty;
+		if (!discard && r.k != K::N && r.k != K::NL && dtorWrap.count(e)) { const std::string v = tmp(); r.c = "\001 auto " + v + " = " + r.c + "; " + v + "; })"; }
 		if (!hookAt.empty()) if (auto h = hookAt.find(e); h != hookAt.end() && h->second != 3 && r.k == K::O) r.c = std::string(h->second == 1 ? "ys::hk_held(" : "ys::hk_fresh(") + r.c + ")"; // __copy__ (checkHooks)
 		return r;
 	}

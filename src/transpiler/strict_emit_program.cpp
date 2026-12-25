@@ -865,6 +865,16 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 				default: break;
 				}
 			}, [](Expr *) {});
+			std::set<const Expr *> recv; // `f().name.upper()`: the string is changed in place, not a value
+			visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+				std::vector<Expr *> ops;
+				if (x->type == ExprType::METHOD_CALL) recv.insert(static_cast<MethodCallExpr *>(x)->object);
+				const bool user = x->res && (x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::Method || x->res->kind == Resolved::Constructor) && x->res->decl && !x->res->decl->returnsRef;
+				if (user && x->type == ExprType::CALL) ops = static_cast<CallExpr *>(x)->args;
+				else if (user && x->type == ExprType::METHOD_CALL) { ops = static_cast<MethodCallExpr *>(x)->args; ops.push_back(static_cast<MethodCallExpr *>(x)->object); }
+				else if (x->type == ExprType::GET && x->sty && (kindOf(x->sty) == K::I || kindOf(x->sty) == K::F || kindOf(x->sty) == K::B || kindOf(x->sty) == K::O || (kindOf(x->sty) == K::S && !recv.count(x)))) ops = {static_cast<GetExpr *>(x)->object};
+				for (Expr *o : ops) if (o && producer(o)) { dtorWrap.insert(x); okE.insert(o); }
+			});
 			visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
 				if (producer(x) && !okE.count(x)) bad("a temporary object in the middle of an expression (the VM destroys it earlier than C++ would)", x->line, x->col);
 			});

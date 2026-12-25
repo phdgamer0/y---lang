@@ -1,0 +1,115 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> destruct_temporaries.Y:21:21
+   |
+21 | define function two(a: D, b: D) -> str: { println("two", a.n, b.n) return a.n + b.n }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+21 ~ define function two(const a: D, b: D) -> str: { println("two", a.n, b.n) return a.n + b.n }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> destruct_temporaries.Y:21:27
+   |
+21 | define function two(a: D, b: D) -> str: { println("two", a.n, b.n) return a.n + b.n }
+   |                           ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+21 ~ define function two(a: D, const b: D) -> str: { println("two", a.n, b.n) return a.n + b.n }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> destruct_temporaries.Y:22:21
+   |
+22 | define function bad(a: D) -> int: { throw ValueError("no " + a.n) }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+22 ~ define function bad(const a: D) -> int: { throw ValueError("no " + a.n) }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> destruct_temporaries.Y:34:8
+   |
+34 |    let d: dict[str, D] = {"p": mk("p").twin("1"), "q": D("q")}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+34 ~    let const d: dict[str, D] = {"p": mk("p").twin("1"), "q": D("q")}
+
+warning: destruct_temporaries.Y (4 warnings)
++ old
++ a
++ a1
+- a
+- old
+1 a1
++ b
++ b1
+- b
++ c
++ d
++ e
+- d
+2 3
++ f
++ f1
+- f
++ g
++ g1
+- g
+two f1 g1
+- g1
+- f1
++ h
+two h a1
+- h
+3 f1g1 ha1
++ i
++ i1
+- i
++ j
++ k
+- k
+4 i1 j
++ l
++ l1
+- l
+- i1
++ m
+- m
++ n
++ n1
+- n
+- n1
++ o
+- o
+5 3 o
++ p
++ p1
+- p
++ q
+6 2
++ r
+- r
++ s
++ s1
+- s
+- s1
+no s1
++ t
++ u
+- t
+- b1
++ w
++ w1
+- w
+end
+- p1
+- q
+- l1
+- j
+- u
+- c
+- e
+- w1
+- a1
+Program finished successfully in X seconds with code 0
+rc=0

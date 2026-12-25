@@ -1,0 +1,40 @@
+#mode=strict
+~ a temporary object dies when the call it was made for is over, also in the middle of an expression
+define class D: {
+   #public:
+      let self.n: str = ""
+      define function __construct__(const n: str) -> object: { self.n = n println("+", n) }
+      define function __destruct__() -> None: { println("-", self.n) }
+      define function twin(const s: str) -> D: { return D(self.n + s) }
+      define function size() -> int: { return length(self.n) }
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      define function __construct__(a: D, b: D) -> object: { let self.a: D = a let self.b: D = b }
+   #protected:
+   #private:
+}
+define function mk(const s: str) -> D: { return D(s) }
+define function pick(a: D, b: D, const f: bool) -> D: { if f: { return a } return b }
+define function two(a: D, b: D) -> str: { println("two", a.n, b.n) return a.n + b.n }
+define function bad(a: D) -> int: { throw ValueError("no " + a.n) }
+define function main() -> None: {
+   let v := D("old")
+   v = mk("a").twin("1")
+   println("1", v.n)
+   let l: list[D] = [mk("b").twin("1"), D("c"), pick(D("d"), D("e"), false)]
+   println("2", length(l))
+   println("3", two(mk("f").twin("1"), mk("g").twin("1")), two(D("h"), v))
+   let h := H(mk("i").twin("1"), pick(D("j"), D("k"), true))
+   println("4", h.a.n, h.b.n)
+   h.a = mk("l").twin("1")
+   println("5", mk("m").size() + mk("n").twin("1").size(), D("o").n)
+   let d: dict[str, D] = {"p": mk("p").twin("1"), "q": D("q")}
+   println("6", length(d))
+   try: { println(D("r").size() + bad(mk("s").twin("1"))) } catch ValueError as e do: { println(e.message) }
+   l[0] = pick(D("t"), D("u"), false)
+   l.append(mk("w").twin("1"))
+   println("end")
+}
