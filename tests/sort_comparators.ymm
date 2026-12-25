@@ -1,0 +1,29 @@
+~ list.sort is stable and stays inside the list whatever the comparator answers; a callback gets the element itself, not a copy that marks it
+define function le(a, b): { return a <= b }
+define function yes(_a, _b): { return true }
+define function first(a, b): { return a[0] < b[0] }
+define function id(x): { return x }
+define function grow(@row): { row.append(0) return length(row) }
+define function main(): {
+   let same = [1] * 200
+   println(length(same.sort(false, true, le)), sum(same))
+   let odd = [3, 1, 2] * 50
+   println(length(odd.sort(false, true, yes)), sum(odd))
+   let pairs = [(i % 3, 100 - i) for i in 0..39]
+   println(pairs.sort(false, true, first))
+   let nans = [float("nan") if i % 2 === 0 else float(200 - i) for i in 0..200]
+   nans.sort()
+   println(length([x for x in nans if x === x]), length(nans))
+   println([0.0, -0.0, 0.0, -0.0].sort())
+   println([i * 7919 % 100 for i in 0..100].sort() === [i for i in 0..100])
+   let word = "ab" + string(1)
+   let words = [word]
+   words.map(id)
+   word.upper()
+   println(word)
+   let rows = [[1], [2, 3]]
+   println(rows.map(grow), rows)
+   let typed: list[int] = [1, 2]
+   try: { typed.reverse(true, define lambda function(x): { return "s" + string(x) }) } catch Error as e do: { println(e.message) }
+   println(typed)
+}

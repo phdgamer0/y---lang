@@ -6,6 +6,7 @@
 #include "ylang/conc.hpp"
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <iostream>
 #include <sstream>
 
@@ -131,7 +132,7 @@ void Interpreter::registerIoModules() {
 			return Value::List(results);
 		}, "path:s");
 		// Stdlib 2: Os.Walk(dir) = every file below dir (not the directories), as paths that start with dir, sorted; Os.Glob(pattern) with * ? and **; Os.MTime(path) = modification time in seconds, like Time.Now
-		auto walkFiles = [](const string &root, int l, int c) {
+		auto walkFiles = [](const string &root, int l, int c, int levels = INT_MAX) { // levels: how many directories deep to look
 			std::error_code ec;
 			if (!fs::is_directory(root, ec))
 				throw FileNotFoundError("Path is not a directory: " + root, l, c);
@@ -139,6 +140,8 @@ void Interpreter::registerIoModules() {
 			for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; it != end; it.increment(ec)) {
 				if (ec)
 					break;
+				if (it.depth() >= levels)
+					it.disable_recursion_pending();
 				std::error_code e2;
 				if (it->is_regular_file(e2))
 					found.push_back(it->path().generic_string());
@@ -153,12 +156,18 @@ void Interpreter::registerIoModules() {
 			return Value::List(out);
 		}, "path:s");
 		define("Glob", [=](const vector<Value> &args, int l, int c) {
-			string pat = valueToString(args[0]);
+			string pat = valueToString(args[0]), dot;
 			std::replace(pat.begin(), pat.end(), '\\', '/');
+			while (pat.compare(0, 2, "./") == 0) { // the names found carry the `./` of the pattern
+				dot += "./";
+				pat.erase(0, 2);
+			}
 			size_t wild = pat.find_first_of("*?"), slash = wild == string::npos ? pat.rfind('/') : pat.rfind('/', wild);
 			string root = slash == string::npos ? "." : (slash == 0 ? "/" : pat.substr(0, slash));
 			string rx;
-			for (size_t i = slash == string::npos || root == "." ? 0 : slash + 1; i < pat.size(); i++) {
+			const size_t from = slash == string::npos ? 0 : slash + 1;
+			const int levels = pat.find("**", from) != string::npos ? INT_MAX : (int)std::count(pat.begin() + from, pat.end(), '/'); // only `**` reaches below the directories the pattern names
+			for (size_t i = from; i < pat.size(); i++) {
 				char ch = pat[i];
 				if (ch == '*' && i + 2 < pat.size() + 0 && pat[i + 1] == '*' && pat[i + 2] == '/') { rx += "(?:.*/)?"; i += 2; }
 				else if (ch == '*' && i + 1 < pat.size() && pat[i + 1] == '*') { rx += ".*"; i++; }
@@ -171,10 +180,10 @@ void Interpreter::registerIoModules() {
 			if (!fs::is_directory(root, ec))
 				return Value::List(out);
 			string prefix = slash == string::npos ? "" : root == "/" ? "/" : root + "/";
-			for (auto &f : walkFiles(root, l, c)) {
+			for (auto &f : walkFiles(root, l, c, levels)) {
 				string rel = f.compare(0, 2, "./") == 0 && root == "." ? f.substr(2) : f.substr(root == "/" ? 1 : (root == "." ? 0 : root.size() + 1));
 				if (ylt::RegexMatch(rx, rel, l, c))
-					out.push_back(Value::String(prefix + rel));
+					out.push_back(Value::String(dot + prefix + rel));
 			}
 			return Value::List(out);
 		}, "pattern:s");
@@ -298,7 +307,7 @@ void Interpreter::registerIoModules() {
 				throw ArgumentError("Exec() expects 1 argument (command)", l, c);
 			string cmd = valueToString(args[0]);
 			string result = "";
-			char buffer[128];
+			char buffer[4096];
 #ifdef _WIN32
 			FILE *pipe = _popen(cmd.c_str(), "r");
 #else
@@ -307,9 +316,8 @@ void Interpreter::registerIoModules() {
 			if (!pipe)
 				throw RuntimeError("popen() failed!", l, c);
 
-			while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
-				result += buffer;
-			}
+			for (size_t n; (n = fread(buffer, 1, sizeof buffer, pipe)) > 0;) // (fgets loses what follows a NUL byte)
+				result.append(buffer, n);
 
 #ifdef _WIN32
 			_pclose(pipe);
@@ -331,7 +339,7 @@ void Interpreter::registerIoModules() {
 #ifdef _WIN32
 			FILE *pipe = _popen(("(" + cmd + ") 2>\"" + errFile.string() + "\"").c_str(), "r");
 #else
-			FILE *pipe = popen(("(" + cmd + ") 2>'" + errFile.string() + "'").c_str(), "r");
+			FILE *pipe = popen(("(" + cmd + "\n) 2>'" + errFile.string() + "'").c_str(), "r");
 #endif
 			if (!pipe)
 				throw RuntimeError("popen() failed!", l, c);

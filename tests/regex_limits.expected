@@ -1,0 +1,8 @@
+true true 20001
+false
+Regex error: match limit exceeded (pattern '(a|aa)+$')
+Regex error: UTF-8 error: illegal byte (0xfe or 0xff) (pattern '(*UTF).*')
+50000 --a--
+["a", "bc"] ["a", "b", "c"] ["a", "b,c"]
+Program finished successfully in X seconds with code 0
+rc=0

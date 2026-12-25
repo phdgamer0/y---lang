@@ -1,0 +1,38 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> range_shadowed_global.Y:5:5
+  |
+5 | let n: int = 9
+  |     ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+5 ~ let const n: int = 9
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> range_shadowed_global.Y:6:5
+  |
+6 | let i: int = 7
+  |     ^ only read
+  = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const i`
+6 ~ let const i: int = 7
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_shadowed_global.Y:36:8
+   |
+36 |    for i in 0..3 do: { print(v[i], "") }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+36 ~    for const i in 0..3 do: { print(v[i], "") }
+
+warning: range_shadowed_global.Y (3 warnings)
+2
+TypeError: Return type mismatch in 'sum1': expected int(), got bigint() 13
+9
+IndexError: List index out of range 25
+3
+1 2 3 
+IndexError: List index out of range 38
+TypeError: Return type mismatch in 'twice': expected int(), got bigint() 48
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,32 @@
+#mode=strict
+define function a(const b: bool) -> int: {
+   let xs: list[int] = [7, 8, 9]
+   let x: int = 0
+   while true do: {
+      x = 100000
+      if b: { let x: int = 0 println("in", x) break }
+      x = 0
+   }
+   return xs[x]
+}
+define function b(const c: bool) -> int: {
+   let xs: list[int] = [7, 8, 9]
+   let x: int = 0
+   if c: { x = 100000 let x: int = 1 println("in", x) }
+   return xs[x]
+}
+define function c(const n: int) -> int: {
+   let xs: list[int] = [7, 8, 9]
+   let x: int = 0
+   for i in 0..n do: {
+      x = 100000
+      if i === 1: { let x: int = 0 println("in", x) continue }
+      x = 0
+   }
+   return xs[x]
+}
+define function main() -> None: {
+   try: { println(a(true)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(b(true)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(c(2)) } catch Error as e do: { println(e.message, e.line, e.col) }
+}

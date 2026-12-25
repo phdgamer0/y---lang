@@ -586,8 +586,7 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 		}
 		if (mn == "try_send" && pos.size() == 1) return res(r.c + ".try_send(" + valueOf(pos[0], el) + ", " + L + ")", K::B);
 		if (mn == "try_recv" && pos.empty()) {
-			if (rk != K::P) return res("ys::tk::try_recv_or_raise(" + r.c + ".try_recv(), " + L + ")", rk); // the VM's try_recv returns the element or raises EmptyContainerError
-			return res(r.c + ".try_recv()", K::P);
+			return res(r.c + ".try_recv(" + L + ")", rk);
 		}
 		if (mn == "close" && pos.empty()) return res(r.c + ".close()", K::N);
 		if (mn == "is_closed" && pos.empty()) return res(r.c + ".is_closed()", K::B);

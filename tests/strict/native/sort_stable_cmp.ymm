@@ -1,0 +1,22 @@
+#mode=strict
+define function by(const a: list[int], const b: list[int]) -> bool: { return a[0] < b[0] }
+define function le(const a: list[int], const b: list[int]) -> bool: { return a[0] <= b[0] }
+define function big(const x: int) -> bool: { return x > 2 }
+define function main() -> None: {
+   let rows: list[list[int]] = [[i % 3, 100 - i] for i in 0..39]
+   rows.sort(false, true, by)
+   println(rows)
+   rows.sort(true, true, by)
+   println(rows)
+   let same: list[list[int]] = [[1, i] for i in 0..100]
+   same.sort(false, true, le)
+   println(length(same))
+   let fs: list[float] = [float("nan") if i % 2 === 0 else float(200 - i) for i in 0..200]
+   fs.sort()
+   println(fs)
+   let zeros: list[float] = [0.0, -0.0, 0.0, -0.0]
+   zeros.sort()
+   println(zeros)
+   let ns: list[int] = [1, 5, 3, 2]
+   println(ns.find_last(big), [1].find_last(big))
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define function f(const c: bool) -> None: {
+   let rows: list[list[int]] = [[1, 2], [3]]
+   if (c): { rows.flatten() }
+   println(rows)
+}
+define function g() -> None: {
+   let rows: list[list[int]] = [[1, 2], [3]]
+   for _i in 0..2 do: { rows.flatten() }
+   println(rows)
+}
+define function main() -> None: {
+   f(true)
+   f(false)
+   g()
+}

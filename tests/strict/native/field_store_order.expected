@@ -1,0 +1,50 @@
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+  --> field_store_order.Y:20:17
+   |
+20 | define function swap(v: int) -> int: {
+   |                 ^^^^
+   = help: rename it; while it exists, calls to the built-in 'swap' reach this variable instead
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> field_store_order.Y:54:8
+   |
+54 |    for q in ps do: { println(q.x, q.f, q.n === ps[0]) }
+   |        ^ only read
+   = help: write `for const q in ...`
+   = suggestion: make it const: `for const`
+54 ~    for const q in ps do: { println(q.x, q.f, q.n === ps[0]) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> field_store_order.Y:60:8
+   |
+60 |    for i in 0..length(a) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+60 ~    for const i in 0..length(a) do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> field_store_order.Y:61:11
+   |
+61 |       for j in 0..length(a) do: { a[i].f += a[j].f * 0.5 + float(k) }
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+61 ~       for const j in 0..length(a) do: { a[i].f += a[j].f * 0.5 + float(k) }
+
+warning: field_store_order.Y (4 warnings)
+i 0 v 3 3
+i 1 v 3 3
+3 7
+7 73
+2
+IndexError: List index out of range 41 13
+IndexError: List index out of range 42 13
+v 1 TypeError: Cannot change type of locked field 'x': it holds int(), got bigint() 43 19
+v 1 TypeError: Cannot change type of locked field 'x': it holds int(), got bigint() 45 19
+i 0 5.0 -4 13
+4 6.0 true
+3 12.0 true
+5
+Program finished successfully in X seconds with code 0
+rc=0

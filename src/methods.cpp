@@ -1,3 +1,4 @@
+#include "ylang/stable_sort.hpp"
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/vm.hpp"
@@ -309,28 +310,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (modifyOriginal) {
 			checkConst();
 		}
-		VM tempVM;
-		if (isCallable(customLambda)) {
-			tempVM.globals = this->env;
-			tempVM.methodResolver = [&](MethodCallExpr *expr) {
-				return this->Resolve_methods(expr);
-			};
-		}
-		auto applyLambda = [&](Value &elem) {
-			Chunk tempChunk;
-			int lambdaIdx = tempChunk.addConstant(customLambda);
-			int argIdx = tempChunk.addConstant(elem);
-			tempChunk.write(OpCode::OP_CONSTANT, m->line, m->col);
-			tempChunk.write((uint8_t)argIdx, m->line, m->col);
-			tempChunk.write(OpCode::OP_CONSTANT, m->line, m->col);
-			tempChunk.write((uint8_t)lambdaIdx, m->line, m->col);
-			tempChunk.write(OpCode::OP_CALL, m->line, m->col);
-			tempChunk.write((uint8_t)1, m->line, m->col);
-			tempChunk.write(OpCode::OP_RETURN, m->line, m->col);
-			tempVM.stack.clear();
-			tempVM.run(tempChunk);
-			elem = tempVM.stack.empty() ? Value::None() : tempVM.stack.back();
-		};
+		auto applyLambda = [&](Value &elem) { elem = callFunction(customLambda, &elem, 1, m->line, m->col); };
 		if (target.type == ValueType::STRING) {
 			auto *strObj = static_cast<StringObject *>(target.ref.get());
 			string s = strObj->value;
@@ -357,6 +337,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (isCallable(customLambda)) {
 				for (auto &elem : elems) {
 					applyLambda(elem);
+					if (modifyOriginal)
+						checkElementWrite(target, elem, m->line, m->col);
 				}
 			}
 			if (modifyOriginal) {
@@ -549,31 +531,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *listObj = static_cast<ListObject *>(target.ref.get());
 			vector<Value> elems = listObj->elements;
 			if (elems.size() > 1) {
-				VM tempVM;
-				Chunk callChunk;
-				if (isCallable(customLambda)) {
-					tempVM.globals = this->env;
-					tempVM.methodResolver = [&](MethodCallExpr *expr) {
-						return this->Resolve_methods(expr);
-					};
-					callChunk.write(OpCode::OP_CALL, m->line, m->col);
-					callChunk.write((uint8_t)2, m->line, m->col);
-					callChunk.write(OpCode::OP_RETURN, m->line, m->col);
-				}
-				auto cmp = [&](const Value &a, const Value &b) {
-					if (isCallable(customLambda)) {
-						tempVM.stack.clear();
-						tempVM.stack.push_back(a);
-						tempVM.stack.push_back(b);
-						tempVM.stack.push_back(customLambda);
-						tempVM.run(callChunk);
-						Value ret = tempVM.stack.empty() ? Value::None() : tempVM.stack.back();
-						return ret.isTruthy();
-					} else {
+				safeStableSort(elems, [&](const Value &a, const Value &b) {
+					if (!isCallable(customLambda))
 						return lessValue(a, b, this->env, mRes, iRes);
-					}
-				};
-				std::sort(elems.begin(), elems.end(), cmp);
+					const Value args[] = {a, b};
+					return callFunction(customLambda, args, 2, m->line, m->col).isTruthy();
+				});
 				if (reverseSort)
 					std::reverse(elems.begin(), elems.end());
 			}
@@ -621,23 +584,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		vector<Value> resultsMap;
 		int matchCount = 0;
 		for (const auto &elem : elements) {
-			Chunk tempChunk;
-			int lambdaIdx = tempChunk.addConstant(lambda);
-			int argIdx = tempChunk.addConstant(elem);
-			tempChunk.write(OpCode::OP_CONSTANT, m->line, m->col);
-			tempChunk.write((uint8_t)argIdx, m->line, m->col);
-			tempChunk.write(OpCode::OP_CONSTANT, m->line, m->col);
-			tempChunk.write((uint8_t)lambdaIdx, m->line, m->col);
-			tempChunk.write(OpCode::OP_CALL, m->line, m->col);
-			tempChunk.write((uint8_t)1, m->line, m->col);
-			tempChunk.write(OpCode::OP_RETURN, m->line, m->col);
-			VM tempVM;
-			tempVM.globals = this->env;
-			tempVM.methodResolver = [&](MethodCallExpr *m) {
-				return this->Resolve_methods(m);
-			};
-			tempVM.run(tempChunk);
-			Value ret = tempVM.stack.empty() ? Value::None() : tempVM.stack.back();
+			Value ret = callFunction(lambda, &elem, 1, m->line, m->col);
 			bool matches = ret.isTruthy();
 			if (m->method == "All_Of") {
 				if (!matches)

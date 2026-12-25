@@ -1,0 +1,65 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      let self.f: float = 0.0
+      let self.n: P | None = None
+   #protected:
+   #private:
+}
+let log: list[int] = []
+let ps: list[P] = [P(), P(), P()]
+define function at(i: int) -> int: {
+   print("i", i, "")
+   return i
+}
+define function val(v: int) -> int: {
+   print("v", v, "")
+   return v
+}
+define function swap(v: int) -> int: {
+   let t: P = ps[0]
+   ps[0] = ps[1]
+   ps[1] = t
+   return v
+}
+define function drop() -> int: {
+   ps.pop()
+   return 5
+}
+define function main() -> None: {
+   ps[at(0)].x = val(3)
+   println(ps[0].x)
+   ps[at(1)].x += val(3)
+   println(ps[1].x)
+   ps[0].x = swap(7)
+   println(ps[0].x, ps[1].x)
+   ps[0].x += swap(70)
+   println(ps[0].x, ps[1].x)
+   ps[2].x += drop()
+   println(length(ps))
+   try: { ps[9].x = val(1) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { ps[9].x += val(1) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { ps[0].x = 9223372036854775807 + val(1) } catch Error as e do: { println(e, e.line, e.col) }
+   ps[1].x = 9223372036854775807
+   try: { ps[1].x += val(1) } catch Error as e do: { println(e, e.line, e.col) }
+   let g: list[list[P]] = [[P(), P()], [P()]]
+   g[0][1].f += 2.5
+   g[0][1].f *= 2.0
+   g[1][at(0)].x -= 4
+   ps[-1].x = 12
+   ps[1].x++
+   println(g[0][1].f, g[1][0].x, ps[1].x)
+   side(ps, 3)
+   for q in ps do: { println(q.x, q.f, q.n === ps[0]) }
+   let d: dict[str, P] = {"a": P()}
+   d["a"].x += 5
+   println(d["a"].x)
+}
+define function side(a: list[P], const k: int) -> None: {
+   for i in 0..length(a) do: {
+      for j in 0..length(a) do: { a[i].f += a[j].f * 0.5 + float(k) }
+      a[i].n = a[0]
+      a[length(a) - 1 - i].x = i + k
+   }
+}

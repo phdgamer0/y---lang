@@ -1,6 +1,7 @@
 // Emitter statements: `stmt0`, try / throw, assignment, for / switch, loops over collections.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include <regex>
 
 namespace ysemit {
 
@@ -68,7 +69,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 				const std::string nm = static_cast<VarExpr *>(mc->object)->name;
 				VarInfo *vi = find(nm);
 				K ik = vi && vi->ty && vi->ty->k == TK::List && vi->ty->args.size() == 1 ? kindOf(vi->ty->args[0]) : K::X;
-				if (vi && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !isConstName(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
+				if (vi && scopes.back().count(nm) && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !isConstName(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
 					std::set<const Expr *> okUse;
 					bool bad = false;
 					visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) bad = true; }, [&](Expr *y) {
@@ -275,11 +276,13 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::WHILE: {
 			auto *w = static_cast<WhileStmt *>(s);
 			prepAs(w->body);
-			out += I + "while (" + condOf(w->condition) + ") {\n";
-			loops.push_back({});
-			{ std::string b; scoped(w->body, b, d + 1); wrapBody(b, out, d + 1); }
-			loops.pop_back();
-			out += I + "}\n";
+			versioned(w, out, d, [&](std::string &o, int dd) {
+				o += ind(dd) + "while (" + condOf(w->condition) + ") {\n";
+				loops.push_back({});
+				{ std::string b; scoped(w->body, b, dd + 1); wrapBody(b, o, dd + 1); }
+				loops.pop_back();
+				o += ind(dd) + "}\n";
+			});
 			return;
 		}
 		case StmtType::DO_WHILE: {
@@ -383,6 +386,18 @@ void Emitter::emitJump(char kind, const std::string &I, std::string &out, const 
 		}
 	}
 
+// the second copy of a finally block: a C++ label is visible in the whole function, so the labels defined in the copy get names of their own
+std::string Emitter::relabel(const std::string &code) {
+		static const std::regex def("\\n *((?:cont_|_fin)[0-9_]+): ;");
+		std::string r = code;
+		for (std::sregex_iterator it(code.begin(), code.end(), def), end; it != end; ++it) {
+			const std::string from = (*it)[1].str(), to = from + "_" + std::to_string(++uniq);
+			for (const std::string &tail : {std::string(": ;"), std::string(";")})
+				for (size_t p = 0; (p = r.find(from + tail, p)) != std::string::npos; p += to.size()) r.replace(p, from.size(), to);
+		}
+		return r;
+	}
+
 void Emitter::tryStmt(TryStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
 		bool fin = !t->finallyBlock.empty();
@@ -482,7 +497,7 @@ void Emitter::tryStmt(TryStmt *t, std::string &out, int d) {
 				o += I + "    _fin" + id + ": ;\n";
 			}
 			o += I + "    } catch (...) {\n" + finBody + I + "        throw;\n" + I + "    }\n";
-			o += I + "    {\n" + finBody + I + "    }\n";
+			o += I + "    {\n" + relabel(finBody) + I + "    }\n";
 			if (fc.ret) { post += I + "    if (_j" + id + " == 1) {\n"; emitJump('r', I + "        ", post, cur->ret == K::N ? "" : "std::move(_rv" + id + ")", t->line, t->col); post += I + "    }\n"; }
 			if (fc.brk) { post += I + "    if (_j" + id + " == 2) {\n"; emitJump('b', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
 			if (fc.cnt) { post += I + "    if (_j" + id + " == 3) {\n"; emitJump('c', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
@@ -613,6 +628,7 @@ AssignStmt *Emitter::incToAssign(IncDecExpr *inc) {
 		a->line = inc->line;
 		a->col = inc->col;
 		if (rf.safe.count(inc)) rf.safe.insert(a);
+		if (verSafe.count(inc)) verSafe.insert(a);
 		return a;
 	}
 
@@ -884,28 +900,28 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				return;
 			}
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
-			if ((!simpleObj(g->object) || (g->object->type != ExprType::VAR && effectful(a->value))) && kindOf(g->object->sty) == K::O && !constTags && !mayBeNull(g->object)) { // `cells[y][x].n += 1`, `f(i).n = v`: the VM evaluates the object first, once: held in a variable, then a plain field assignment
-				Em o = ex(g->object);
-				if (o.k != K::O) unsup("field assignment through this object", a->line, a->col);
-				out += I + "{\n";
-				push();
-				auto *hv = new VarExpr(tmp("obj")); // emitted nodes live as long as the program's
-				hv->sty = g->object->sty;
-				hv->line = g->object->line;
-				hv->col = g->object->col;
-				VarInfo &vi = declare(hv->name, K::O, false, a->line, a->col, hv->sty);
-				out += I + "    " + cppT(hv->sty) + " " + vi.cpp + " = " + o.c + ";\n";
-				auto *g2 = new GetExpr(*g);
-				g2->object = hv;
-				auto *a2 = new AssignStmt(*a);
-				a2->target = g2;
-				if (rf.safe.count(a)) rf.safe.insert(a2);
-				assign(a2, out, d + 1);
-				pop();
+			// `ps[i].v += f(x)`: the VM evaluates the object, holds it, then evaluates the value: the object under a name of its own, and the store through that name
+			bool calm = true; // nothing in the value can take the object out of its place: no need to hold it
+			visit(a->value, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::INC_DEC || x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION || x->type == ExprType::FSTRING || x->res) calm = false; });
+			bool elem = false;
+			visit(g->object, [&](Expr *x) { if (x->type == ExprType::INDEX) elem = true; });
+			const bool canHold = kindOf(g->object->sty) == K::O && g->object->sty->k == TK::Class;
+			if (!canHold && !simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
+			if (canHold && (elem || !simpleObj(g->object) || (!calm && g->object->type == ExprType::GET))) {
+				Expr *const obj = g->object;
+				const std::string t = tmp("target");
+				VarInfo v;
+				v.cpp = t; v.k = K::O; v.ty = obj->sty;
+				VarExpr held("\x01" + t);
+				held.sty = obj->sty; held.line = obj->line; held.col = obj->col;
+				out += I + "{\n" + I + "    " + (calm ? "auto &&" : "const auto ") + t + " = " + objRef(obj) + ";\n";
+				scopes.back()[held.name] = v;
+				struct Back { GetExpr *g; Expr *obj; std::map<std::string, VarInfo> &sc; const std::string &n; ~Back() { g->object = obj; sc.erase(n); } } back{g, obj, scopes.back(), held.name};
+				g->object = &held;
+				assign(a, out, d + 1);
 				out += I + "}\n";
 				return;
 			}
-			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
 			if (fk == K::S && a->op == TokenType::ASSIGN && a->value) { // D222: the VM stores the very string cell of a variable, an element or a field: an in-place change of either shows in the other (probed)
 				ExprType vt = a->value->type;
@@ -1063,7 +1079,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (base.k == K::LO) {
 				if (a->op != TokenType::ASSIGN) unsup("compound assignment on an object element", a->line, a->col);
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				Sink sk{"ys::S_ELEM", "", a->line, a->col};
 				// the index and the value first, then the store looks the slot up: the value may change the list (a held C++ reference would dangle)
@@ -1076,7 +1092,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (base.k == K::G) {
 				TypeP et = base.ty->args[0];
 				std::string ref = tmp();
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
@@ -1162,21 +1178,21 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				TypeP et = base.ty->args[0];
 				std::string T = cppT(et);
 				Sink sk{"ys::S_ELEM", "", a->line, a->col};
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I || idx.big) unsup("index of this type", a->line, a->col);
 				std::string ref = tmp(), where2 = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
 				if (a->op == TokenType::ASSIGN) { // the VM evaluates the index and the value (which can raise) before the store checks the index
 					std::string iv = tmp(), vv = tmp();
 					out += I + "    long long " + iv + " = " + idx.c + ";\n" + I + "    " + T + " " + vv + " = " + convE(a->value, K::FX, sk, et) + ";\n";
-					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where2 + ") = " + vv + ";\n";
+					out += I + "    " + atW(base.c, iv, where2, ix) + " = " + vv + ";\n";
 				} else {
 					std::string iv = tmp(); // old value by copy, the store looks the slot up again after the value was evaluated
 					out += I + "    long long " + iv + " = " + idx.c + ";\n";
-					out += I + "    " + T + " " + ref + " = ys::at(" + base.c + ", " + iv + ", " + where2 + ");\n";
+					out += I + "    " + T + " " + ref + " = " + atR(base.c, iv, where2, ix, false) + ";\n";
 					Em cur2{"((" + T + ")(" + ref + "))", K::FX, false, et};
 					Em res = compound(a, cur2);
-					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where2 + ") = " + conv(res, K::FX, sk, a->line, a->col, et) + ";\n";
+					out += I + "    " + atW(base.c, iv, where2, ix) + " = " + conv(res, K::FX, sk, a->line, a->col, et) + ";\n";
 				}
 				out += I + "}\n";
 				return;
@@ -1196,16 +1212,12 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			K ek = elemOf(base.k);
 			Sink sk{"ys::S_ELEM", "", a->line, a->col};
 			std::string ref = tmp();
-			Em idx = ex(ix->index);
+			Em idx = ixNative(ex(ix->index));
 			if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 			std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 			out += I + "{\n";
-			{ // `c[i][j] = v`: the VM fetches the row c[i] before it evaluates v, so an index error of the row comes first
-				bool simple = a->op == TokenType::ASSIGN && ix->base->type == ExprType::INDEX;
-				for (Expr *q = ix->base; simple && q->type == ExprType::INDEX; q = static_cast<IndexExpr *>(q)->base)
-					if (!pureIndex(static_cast<IndexExpr *>(q)->index) || (static_cast<IndexExpr *>(q)->base->type != ExprType::VAR && static_cast<IndexExpr *>(q)->base->type != ExprType::INDEX)) simple = false;
-				if (simple) out += I + "    (void)" + base.c + ";\n";
-			}
+			// `c[i][j] = v`, `c[i][j] += v`: the VM fetches the row c[i] before it evaluates j and v, so an index error of the row comes first
+			if (ix->base->type == ExprType::INDEX && quietRow(ix->base) && !verFast.count(ix->base)) out += I + "    (void)" + base.c + ";\n";
 			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first. The value may change
 			// the list (append, clear), so no C++ reference into it is held across the value: the old value is copied, the store looks the slot up again
 			std::string iv = tmp();

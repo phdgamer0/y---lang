@@ -1,0 +1,42 @@
+~ a dunder or a callback that a module function triggers runs in the main program, and a callback may import
+import store, has, len, each, items, add, truth, call, cmp from "modules_data/dunder_lib.ymm"
+let factor = 10
+define function helper(x): { return x * factor }
+define class It: {
+   #public:
+      define function __advance__(i): { if i > 2: { throw IteratorError("end") } return helper(i) }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      let v = 0
+      define function __construct__(v) -> object: { self.v = v }
+      define function __put__(k, v): { self.v = helper(v) }
+      define function __contains__(x): { return helper(1) === x }
+      define function __count__(): { return helper(2) }
+      define function __traverse__(): { return It() }
+      define function __plus__(n): { return Box(helper(n)) }
+      define function __to_bool__(): { return helper(1) > 5 }
+      define function __less__(o): { return helper(self.v) < o.v }
+      define function __display__(): { return "Box" + string(helper(self.v)) }
+      define function name(): { return helper(3) }
+   #protected:
+   #private:
+}
+define function t(f): { try: { println(f()) } catch Error as e do: { println("ERR", e.message) } }
+define function main(): {
+   let b = Box(1)
+   t(define lambda function<<b>>(): { store(b, 3) return b.v })
+   t(define lambda function<<b>>(): { return has(b, 10) })
+   t(define lambda function<<b>>(): { return len(b) })
+   t(define lambda function(): { return each([1, 2], helper) })
+   t(define lambda function<<b>>(): { return items(b) })
+   t(define lambda function<<b>>(): { return add(b).v })
+   t(define lambda function<<b>>(): { return truth(b) })
+   t(define lambda function<<b>>(): { return call(b) })
+   t(define lambda function<<b>>(): { return cmp(b, Box(500)) })
+   t(define lambda function(): { return [16, 9].map(define lambda function(x): { import Math return Math.Sqrt(x) }) })
+   t(define lambda function(): { return [16, 9].each(define lambda function(x): { import Math println(Math.Sqrt(x)) }) })
+   t(define lambda function(): { let a = [3, 1] a.sort(false, true, define lambda function(x, y): { import Math return Math.Sqrt(x) < Math.Sqrt(y) }) return a })
+}

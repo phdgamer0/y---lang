@@ -587,7 +587,7 @@ void runNext() {
 			else {
 				double d = dl - nowSecs();
 				if (d > 0)
-					std::this_thread::sleep_for(std::chrono::duration<double>(d));
+					std::this_thread::sleep_for(std::chrono::duration<double>(std::min(d, 1e6))); // (infinity does not fit the clock: the loop looks again)
 			}
 			fireDue(nowSecs());
 			continue;
@@ -984,27 +984,7 @@ Value callFn(const Value &fn, const std::vector<Value> &args, int l, int c) {
 	VM *cur = taskCtx().activeVMs.empty() ? nullptr : taskCtx().activeVMs.back();
 	if (!cur)
 		throw InternalError("Task.each/map/fold outside a running program", l, c);
-	VM vm;
-	vm.globals = cur->globals;
-	vm.homeGlobals = cur->homeGlobals;
-	vm.methodResolver = cur->methodResolver;
-	vm.importResolver = cur->importResolver;
-	vm.moduleDir = cur->moduleDir;
-	Chunk ch;
-	auto pushConst = [&](const Value &v) {
-		int i = ch.addConstant(v);
-		ch.write(OpCode::OP_CONSTANT, l, c);
-		ch.write((uint8_t)i, l, c);
-	};
-	for (auto &a : args)
-		pushConst(a);
-	pushConst(fn);
-	ch.write(OpCode::OP_CALL, l, c);
-	ch.write((uint8_t)args.size(), l, c);
-	ch.write(OpCode::OP_RETURN, l, c);
-	vm.run(ch);
-	Value r = vm.stack.empty() ? Value::None() : vm.stack.back();
-	vm.stack.clear();
+	Value r = callNested(cur->globals, cur->methodResolver, cur->importResolver, fn, args.data(), args.size(), l, c);
 	return r.type == ValueType::NOTYPE ? Value::None() : r;
 }
 bool isScalarValue(const Value &v) {
@@ -1621,7 +1601,7 @@ int selectWait(SelRec &sr, int l, int cc) {
 	sr.done = false;
 	sr.chosen = -1;
 	me->waiting = ws;
-	Wake wk = park("select", l, sr.hasAfter ? sr.after : -1);
+	Wake wk = park("select", l, sr.hasAfter ? (sr.after > 0 ? sr.after : 0) : -1); // a time that is already over: it fires at once
 	me->waiting.clear();
 	for (size_t i = 0; i < ws.size(); i++)
 		removeWaiter(ws[i]->isSend ? sr.cases[i].ch->sq : sr.cases[i].ch->rq, ws[i]);
@@ -1887,7 +1867,7 @@ bool takeTimeout(ArgView &a, double &secs, int l, int c) {
 				secs = t.fVal;
 			else
 				throw TypeError("timeout must be a number of seconds", l, c);
-			if (secs < 0)
+			if (!(secs >= 0)) // NaN too: it would break the order of the timers
 				throw ValueError("timeout must not be negative", l, c);
 			a.n--;
 			return true;
@@ -2414,7 +2394,7 @@ void registerConcurrency(Env &env) {
 	env.set("sleep", Value::Native([](const std::vector<Value> &a, int l, int c) -> Value {
 		needN(a, 1, 1, "sleep", l, c);
 		double secs = secondsOf(a[0], "sleep", l, c);
-		if (secs < 0)
+		if (!(secs >= 0))
 			throw ValueError("sleep() takes a number of seconds that is not negative", l, c);
 		ensureInit();
 		checkCancel(l);

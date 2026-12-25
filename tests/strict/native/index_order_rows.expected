@@ -1,0 +1,6 @@
+IndexError: List index out of range 3 12
+IndexError: List index out of range 6 15
+IndexError: List index out of range 9 5
+IndexError: List index out of range 13 15
+Program finished successfully in X seconds with code 0
+rc=0

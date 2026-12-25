@@ -1067,37 +1067,8 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 				std::vector<Value> args = {v, classObjVal};
 				return {true, nat->func(args, l, c)};
 			} else {
-				// ---> INJECT THE CONTEXT INTO THE TEMP VM <---
-				VM tempVM;
-				tempVM.globals = globals;
-				tempVM.methodResolver = methodResolver;
-				tempVM.importResolver = importResolver;
-
-				Chunk tempChunk;
-				int selfIdx = tempChunk.addConstant(v);
-				tempChunk.write(OpCode::OP_CONSTANT, l, c);
-				tempChunk.write((uint8_t)selfIdx, l, c);
-
-				int objIdx = tempChunk.addConstant(classObjVal);
-				tempChunk.write(OpCode::OP_CONSTANT, l, c);
-				tempChunk.write((uint8_t)objIdx, l, c);
-
-				int methIdx = tempChunk.addConstant(dunderMethod->func);
-				tempChunk.write(OpCode::OP_CONSTANT, l, c);
-				tempChunk.write((uint8_t)methIdx, l, c);
-
-				tempChunk.write(OpCode::OP_CALL, l, c);
-				tempChunk.write((uint8_t)2, l, c);
-				tempChunk.write(OpCode::OP_RETURN, l, c);
-
-				try {
-					tempVM.run(tempChunk);
-					if (!tempVM.stack.empty())
-						return {true, tempVM.stack.back()};
-				} catch (...) {
-					throw;
-				}
-				return {true, Value::None()};
+				const Value args[] = {v, classObjVal};
+				return {true, callNested(globals, methodResolver, importResolver, dunderMethod->func, args, 2, l, c)};
 			}
 		}
 	}
@@ -1168,46 +1139,8 @@ bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globa
 			}
 			// PATH B: y-- Bytecode Dunder (Temp VM)
 			else {
-				VM tempVM;
-				tempVM.globals = globals;
-				tempVM.methodResolver = methodResolver;
-				tempVM.importResolver = importResolver;
-
-				Chunk tempChunk;
-
-				// Push self
-				int selfIdx = tempChunk.addConstant(a);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)selfIdx, 0, 0);
-
-				// Push classObj
-				int objIdx = tempChunk.addConstant(classObjVal);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)objIdx, 0, 0);
-
-				// Push other (b)
-				int otherIdx = tempChunk.addConstant(b);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)otherIdx, 0, 0);
-
-				// Push method
-				int methIdx = tempChunk.addConstant(lessMethod->func);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)methIdx, 0, 0);
-
-				// Call (self, class, other)
-				tempChunk.write(OpCode::OP_CALL, 0, 0);
-				tempChunk.write((uint8_t)3, 0, 0);
-				tempChunk.write(OpCode::OP_RETURN, 0, 0);
-
-				try {
-					tempVM.run(tempChunk);
-					if (!tempVM.stack.empty())
-						return tempVM.stack.back().isTruthy();
-				} catch (...) {
-					throw;
-				} // Let user crashes propagate cleanly
-				return false;
+				const Value args[] = {a, classObjVal, b};
+				return callNested(globals, methodResolver, importResolver, lessMethod->func, args, 3, 0, 0).isTruthy();
 			}
 		}
 	}
@@ -1450,6 +1383,8 @@ static int numCompare(const Value &a, const Value &b) {
 		double x = a.asFloat(), y = b.asFloat();
 		if (std::isnan(x) || std::isnan(y))
 			return 2;
+		if (a.type != b.type && x == y && std::isinf(x)) // an int too large for a double against the infinity it rounded to
+			return (a.type == ValueType::FLOAT) == (x > 0) ? 1 : -1;
 		if (x == y && std::isfinite(x) && (a.type != ValueType::FLOAT || b.type != ValueType::FLOAT)) { // an int beyond 2**53 rounded onto the float: compare exactly
 			double f = a.type == ValueType::FLOAT ? x : y;
 			Value fv = floorToInt(f); // f is whole here (it equals a rounded int)
@@ -1798,8 +1733,10 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			for (const auto &elem : v->elements) {
 				if (elem.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
 					res.push_back(BigIntObject::div(elem, b));
+				} else if (elem.type == ValueType::INT && b.type == ValueType::INT) {
+					res.push_back(EvaluateConstBinary(op, elem, b)); // exact beyond 2**53
 				} else {
-					res.push_back(Value::Int((long long)std::floor(elem.asFloat() / db)));
+					res.push_back(floorToInt(elem.asFloat() / db));
 				}
 			}
 			return Value::Vector(res);
@@ -1996,6 +1933,15 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 // `catch X` matches X and every error type below it (also used by transpiled code)
 
 // base[index] without dunders: the VM's OP_GET_INDEX, also called by transpiled code
+Value buildSlice(Value start, Value end, Value step, int line, int col) {
+	for (Value *part : {&start, &end, &step}) {
+		if (part->type == ValueType::FIXED && (part->fw & 0x0F) < 9) // `xs[uint8(2):]`: any integer kind, as for an index
+			*part = fixedToPlain(*part);
+		if (part->type != ValueType::INT && part->type != ValueType::NONE && part->type != ValueType::NOTYPE)
+			throw TypeError("Slice bounds and steps must be int, got " + typeSpecName(part->type), line, col);
+	}
+	return Value::Slice(start, end, step);
+}
 Value indexValue(Value base, const Value &index0, int line, int col) {
 	const Value index = index0.type == ValueType::FIXED && (index0.fw & 0x0F) < 9 ? fixedToPlain(index0) : index0;
 	while (base.type == ValueType::REFERENCE) {
@@ -2023,7 +1969,7 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		long long len = (long long)rawLen;
 		long long step = 1;
 		if (s->step.type == ValueType::INT)
-			step = s->step.asInt();
+			step = std::clamp(s->step.asInt(), -len - 1, len + 1); // a longer step selects the same single element, and `i += step` cannot wrap
 		if (step == 0)
 			throw ValueError("Slice step cannot be zero", line,
 				col);

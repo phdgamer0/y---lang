@@ -1,0 +1,28 @@
+warning[W0044 never-changed]: 'b' is never changed
+ --> bigint_float_mixed.Y:4:8
+  |
+4 |    let b := 10 ** 30
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~    let const b := 10 ** 30
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bigint_float_mixed.Y:11:8
+   |
+11 |    let v := <9007199254740995, 9223372036854775807, -7>
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+11 ~    let const v := <9007199254740995, 9223372036854775807, -7>
+
+warning: bigint_float_mixed.Y (2 warnings)
+1.5000000000000002e+30 1.5000000000000002e+30 true -0.0
+inf -inf float nan inf
+true true false false true
+true false true true
+true
+<9007199254740995, 9223372036854775807, -7> <4503599627370497, 4611686018427387903, -4> <3, 1>
+Floor division result is inf, which is not an int
+Program finished successfully in X seconds with code 0
+rc=0

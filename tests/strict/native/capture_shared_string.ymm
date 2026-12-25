@@ -3,7 +3,7 @@
 define class Names: {
    #public:
       define function __construct__() -> object: { let self.xs: list[str] = ["a", "b"] }
-      define function add(const name: str) -> int: { self.xs.append(name) return self.xs.find_index(define lambda function<<name>>(c: str) -> bool: { return c === name }) }
+      define function add(name: str) -> int: { self.xs.append(name) return self.xs.find_index(define lambda function<<name>>(c: str) -> bool: { return c === name }) }
    #protected:
    #private:
 }
