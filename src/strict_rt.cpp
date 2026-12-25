@@ -408,7 +408,10 @@ I int_of(I x, int line, int col) { // int(x) of a bigint: the VM's own int(): an
 	});
 	return I{0, nullptr};
 }
-double powf_(double a, double b, int line, int col) { return valBin(TokenType::POW, Value::Float(a), Value::Float(b), line, col).asFloat(); }
+double powf_(double a, double b, int line, int col) { // not in the header: a compiler that sees the exponent turns pow(x, 2.0) into x * x, which rounds differently now and then
+	if (a == 0.0 && b < 0) return valBin(TokenType::POW, Value::Float(a), Value::Float(b), line, col).asFloat(); // raises
+	return std::pow(a, b);
+}
 double mix_slow(int op, I a, double b, bool flip, int line, int col) {
 	Value x = toValue(a), y = Value::Float(b);
 	if (a.b) big_free(a.b);
@@ -420,6 +423,7 @@ I mix_floordiv_slow(I a, double b, bool flip, int line, int col) {
 	return fromValue(flip ? valBin(TokenType::FLOOR_DIV, y, x, line, col) : valBin(TokenType::FLOOR_DIV, x, y, line, col));
 }
 double pow_if(I a, double b, int line, int col) {
+	if (!a.b) return powf_((double)a.v, b, line, col);
 	Value x = toValue(a);
 	if (a.b) big_free(a.b);
 	return valBin(TokenType::POW, x, Value::Float(b), line, col).asFloat();
