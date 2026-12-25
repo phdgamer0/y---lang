@@ -861,7 +861,8 @@ Value BigIntObject::pow(Value a, Value b) {
 				carry = nextCarry;
 			}
 			exp.trim();
-			base = base * base;
+			if (exp.chunks.size() > 1 || exp.chunks[0])
+				base = base * base;
 		}
 		return Value::BigInt(std::make_shared<BigIntObject>(res));
 	}

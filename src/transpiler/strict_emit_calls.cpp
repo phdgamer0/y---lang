@@ -1851,6 +1851,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float)
 		for (auto *a : m->args) if (a->sty && a->sty->k != TK::Float) unsup("float.clamp with a bound that is not a float (the VM returns the bound as it is)", m->line, m->col);
+	if (m->method == "round" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float && m->args.size() == 1 && m->args[0]->type != ExprType::NUMBER)
+		unsup("float.round with digits that may be negative (the VM returns an int then)", m->line, m->col);
 	std::string where = loc(m);
 	for (auto *a : m->args)
 		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);

@@ -641,8 +641,8 @@ const vector<Value> &elemsOf(const Value &v, const char *what, int l, int c) {
 	return static_cast<ListObject *>(v.ref.get())->elements;
 }
 bool lessV(const Value &a, const Value &b, int l, int c) {
-	auto num = [](const Value &v) { return v.type == ValueType::INT || v.type == ValueType::FLOAT; };
-	if (num(a) && num(b)) return a.asFloat() < b.asFloat();
+	auto num = [](const Value &v) { return v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BIGINT || v.type == ValueType::FIXED; };
+	if (num(a) && num(b)) return EvaluateConstBinary(TokenType::LT, a, b).bVal; // whole numbers exactly, also above 2**53
 	if (a.type == ValueType::STRING && b.type == ValueType::STRING) return a.asString() < b.asString();
 	throw TypeError("Collections.bisect needs a list of numbers or of strings", l, c);
 }

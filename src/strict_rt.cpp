@@ -277,6 +277,7 @@ static I fromValue(const Value &v0) {
 	if (v.type == ValueType::BOOL) return I{v.bVal ? 1 : 0, nullptr};
 	if (v.type == ValueType::BIGINT) return I{0, mkbig(v)}; // a BigInt value stays boxed, even one that fits 64 bits (S9: a small BigInt differs from an int under `===` and as an index)
 	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
+		if (v.fVal != std::trunc(v.fVal)) raise("TypeError", "internal: the float " + valueToString(v) + " came back where an int was expected"); // `2.pow(-1)` is 0.5: never cut it to 0
 		if (!(v.fVal >= -9223372036854775808.0 && v.fVal < 9223372036854775808.0)) raise("TypeError", "internal: a float outside the int64 range came back where an int was expected"); // a C++ cast of it is undefined
 		return I{(int64_t)v.fVal, nullptr};
 	}

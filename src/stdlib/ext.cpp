@@ -8,8 +8,8 @@ using Args = const vector<Value> &;
 static Value normBig(const Value &v) { // a BigInt that fits comfortably in an int becomes an int again
 	if (v.type != ValueType::BIGINT)
 		return v;
-	string s = valueToString(v);
-	return s.size() <= 18 ? Value::Int(std::stoll(s)) : v;
+	long long small;
+	return static_cast<BigIntObject *>(v.ref.get())->fitsInt64(small) ? Value::Int(small) : v;
 }
 static vector<Value> seqArg(Args a, size_t i, const char *fn, int l, int c) {
 	vector<Value> out;
@@ -27,8 +27,8 @@ Value roundHalfAway(double v, long long digits, bool given, int l, int c) { // n
 	if (!std::isfinite(v))
 		throw ValueError("round() needs a finite number", l, c);
 	if (given && digits >= 0) {
-		double p = std::pow(10.0, (double)std::min<long long>(digits, 300));
-		return Value::Float(std::round(v * p) / p);
+		double p = std::pow(10.0, (double)std::min<long long>(digits, 300)), scaled = v * p;
+		return Value::Float(std::fabs(scaled) < 4503599627370496.0 ? std::round(scaled) / p : v); // from 2**52 on there is nothing after the point to round (and v * p can overflow)
 	}
 	double p = std::pow(10.0, (double)std::min<long long>(std::max<long long>(-digits, 0), 300));
 	double r = std::round(v / p) * p;
@@ -176,11 +176,12 @@ void registerExtBuiltins(Interpreter &in) {
 	def("divmod", "a:n, b:n", [](Args a, int l, int c) { return floorDivMod(a[0], a[1], l, c); });
 	def("repr", "x:a", [](Args a, int, int) { return Value::String(reprOf(a[0])); });
 	def("clamp", "x:n, lo:n, hi:n", [](Args a, int l, int c) {
-		if (a[1].asFloat() > a[2].asFloat())
+		auto less = [](const Value &x, const Value &y) { return EvaluateConstBinary(TokenType::LT, x, y).bVal; }; // whole numbers exactly, also above 2**53
+		if (less(a[2], a[1]))
 			throw ValueError("clamp() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
-		if (a[0].asFloat() < a[1].asFloat())
+		if (less(a[0], a[1]))
 			return a[1];
-		if (a[0].asFloat() > a[2].asFloat())
+		if (less(a[2], a[0]))
 			return a[2];
 		return a[0];
 	});

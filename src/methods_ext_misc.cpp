@@ -143,6 +143,9 @@ const XTable &extSetTable() {
 }
 
 // ---------------- numbers ----------------
+static bool numLess(XCtx &x, const Value &a, const Value &b) { // whole numbers exactly, also above 2**53
+	return a.type == ValueType::FLOAT || b.type == ValueType::FLOAT ? a.asFloat() < b.asFloat() : x.less(a, b);
+}
 static bool isF(XCtx &x) { return x.self.type == ValueType::FLOAT; }
 static long long reqInt(XCtx &x) {
 	if (x.self.type != ValueType::INT)
@@ -206,6 +209,7 @@ static Value powM(XCtx &x) {
 	}
 	return Value::Float(std::pow(x.self.asFloat(), x.a[0].asFloat()));
 }
+Value roundHalfAway(double v, long long digits, bool given, int l, int c); // stdlib/ext.cpp
 static Value roundTo(XCtx &x) {
 	x.argc(0, 1);
 	if (x.a.empty()) return isF(x) ? (std::isfinite(x.self.fVal) ? fromD(std::round(x.self.fVal)) : (x.fail<ValueError>(x.recv() + " needs a finite number"), x.self)) : x.self;
@@ -214,7 +218,7 @@ static Value roundTo(XCtx &x) {
 	if (x.self.type == ValueType::BIGINT) return x.self;
 	double v = x.self.asFloat();
 	if (!std::isfinite(v)) return x.self;
-	if (d >= 0) { if (!isF(x)) return x.self; double p = std::pow(10.0, (double)std::min<long long>(d, 300)); return Value::Float(std::round(v * p) / p); }
+	if (d >= 0) { if (!isF(x)) return x.self; return roundHalfAway(v, d, true, 0, 0); }
 	double p = std::pow(10.0, (double)std::min<long long>(-d, 300));
 	return fromD(std::round(v / p) * p);
 }
@@ -235,8 +239,8 @@ const XTable &extNumberTable() {
 			long long v = x.self.iVal; return v >= 0 ? x.self : v == LLONG_MIN ? BigIntObject::sub(Value::Int(0), x.self) : Value::Int(-v);)},
 		{"sign", XF(x.argc(0, 0); if (x.self.type == ValueType::BIGINT) return Value::Int(static_cast<BigIntObject *>(x.self.ref.get())->isNegative ? -1 : 1);
 			double v = x.self.asFloat(); return Value::Int(v > 0 ? 1 : v < 0 ? -1 : 0);)},
-		{"clamp", XF(x.argc(2, 2); x.numArg(0, "lo"); x.numArg(1, "hi"); if (x.a[0].asFloat() > x.a[1].asFloat()) x.fail<ValueError>(x.recv() + " needs lo <= hi, got " + valueToString(x.a[0]) + " and " + valueToString(x.a[1]));
-			double v = x.self.asFloat(); if (v < x.a[0].asFloat()) return x.a[0]; if (v > x.a[1].asFloat()) return x.a[1]; return x.self;)},
+		{"clamp", XF(x.argc(2, 2); x.numArg(0, "lo"); x.numArg(1, "hi"); if (numLess(x, x.a[1], x.a[0])) x.fail<ValueError>(x.recv() + " needs lo <= hi, got " + valueToString(x.a[0]) + " and " + valueToString(x.a[1]));
+			if (numLess(x, x.self, x.a[0])) return x.a[0]; if (numLess(x, x.a[1], x.self)) return x.a[1]; return x.self;)},
 		{"is_even", XF(x.argc(0, 0); if (x.self.type == ValueType::BIGINT) return Value::Bool(!(static_cast<BigIntObject *>(x.self.ref.get())->chunks[0] & 1)); return Value::Bool(reqInt(x) % 2 == 0);)},
 		{"is_odd", XF(x.argc(0, 0); if (x.self.type == ValueType::BIGINT) return Value::Bool(static_cast<BigIntObject *>(x.self.ref.get())->chunks[0] & 1); return Value::Bool(reqInt(x) % 2 != 0);)},
 		{"is_prime", XF(x.argc(0, 0); long long v = reqInt(x); return Value::Bool(v > 1 && isPrime64(v));)},
@@ -251,7 +255,7 @@ const XTable &extNumberTable() {
 		{"pow", XF(return powM(x);)},
 		{"gcd", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"); return Value::Int(gcdLL(a, b));)},
 		{"lcm", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"); if (!a || !b) return Value::Int(0); long long g = gcdLL(a, b); Value r = numMul(Value::Int(a / g), Value::Int(b));
-			return r.type == ValueType::INT ? Value::Int(r.iVal < 0 ? -r.iVal : r.iVal) : r;)},
+			return r.asFloat() < 0 ? numSub(Value::Int(0), r) : r;)},
 		{"factorial", XF(x.argc(0, 0); long long n = reqInt(x); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n)); if (n > 20000) x.fail<ValueError>(x.recv() + " needs n <= 20000, got " + std::to_string(n)); return numFactorial(n);)},
 		{"digits", XF(x.argc(0, 0); if (isF(x)) x.fail<TypeError>(x.recv() + " needs an int, got float()"); vector<Value> out; for (char c : digitsOf(x.self)) out.push_back(Value::Int(c - '0')); return Value::List(out);)},
 		{"digit_sum", XF(x.argc(0, 0); if (isF(x)) x.fail<TypeError>(x.recv() + " needs an int, got float()"); long long s = 0; for (char c : digitsOf(x.self)) s += c - '0'; return Value::Int(s);)},
@@ -265,7 +269,7 @@ const XTable &extNumberTable() {
 		{"divmod", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"); if (b == 0) x.fail<DivisionByZeroError>("divmod by zero");
 			if (a == LLONG_MIN && b == -1) return Value::Tuple({BigIntObject::sub(Value::Int(0), Value::Int(a)), Value::Int(0)});
 			long long q = a / b, r = a % b; if (r != 0 && ((r < 0) != (b < 0))) { q--; r += b; } return Value::Tuple({Value::Int(q), Value::Int(r)});)},
-		{"is_between", XF(x.argc(2, 2); x.numArg(0, "lo"); x.numArg(1, "hi"); double v = x.self.asFloat(); return Value::Bool(v >= x.a[0].asFloat() && v <= x.a[1].asFloat());)},
+		{"is_between", XF(x.argc(2, 2); x.numArg(0, "lo"); x.numArg(1, "hi"); return Value::Bool(!(isF(x) && std::isnan(x.self.fVal)) && !std::isnan(x.a[0].asFloat()) && !std::isnan(x.a[1].asFloat()) && !numLess(x, x.self, x.a[0]) && !numLess(x, x.a[1], x.self));)},
 		{"lerp", XF(x.argc(2, 2); double a = x.numArg(0, "a"), b = x.numArg(1, "b"); return Value::Float(a + (b - a) * x.self.asFloat());)},
 		{"to_string", XF(return toStr(x);)},
 		{"degrees", XF(x.argc(0, 0); return Value::Float(x.self.asFloat() * 180.0 / 3.141592653589793);)},
