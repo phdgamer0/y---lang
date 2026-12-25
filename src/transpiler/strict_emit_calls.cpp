@@ -1824,6 +1824,7 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
+	if (gConstOverrides.count(m)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col);
 	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
 	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
 	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file

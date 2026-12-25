@@ -1,0 +1,24 @@
+#mode=strict
+~ the method of the static type leaves the object alone, the override writes to it: ConstError on a const receiver, also natively
+define class Expr: {
+   #public:
+      define function bind(const n: int) -> None: { if n < 0: { println("negative") } }
+      define function eval() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Column: inherits Expr: {
+   #public:
+      define function __construct__() -> object: { let self.slot: int = -1 }
+      define function bind(const n: int) -> None: { self.slot = n }
+      define function eval() -> int: { return self.slot }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let exprs: list[Expr] = [Column()]
+   for const e in exprs do: {
+      try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println(exprs[0].eval())
+}

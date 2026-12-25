@@ -328,6 +328,7 @@ struct StrictTc {
 	bool constSource(Expr *e); // D184: the value of `e` is a const object of a class type (const name, element or field of one, a variable that holds one, a call returning a const parameter)
 	bool methodMutatesSelf(const std::string &cls, const std::string &name, std::set<std::string> &visiting); // D172: a method that provably writes to `self` (a const receiver refuses it at run time)
 	bool typeMatchesLiteralContext(Expr *e, TypeP want);
+	bool overrideMutatesSelf(const std::string &cls, const std::string &name); // of some subclass
 	Resolved *newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl = nullptr, int ov = 0, const std::string &sig = "");
 	std::string describeFn(const FuncInfo &f);
 	TypeP checkAgainst(Expr *e, TypeP want, const std::string &what);
