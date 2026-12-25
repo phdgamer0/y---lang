@@ -1337,7 +1337,7 @@ void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 			ts.push_back(t);
 			ks.push_back(k);
 		}
-		for (size_t i = 0; i < m->targets.size(); i++) {
+		for (size_t i = m->targets.size(); i-- > 0;) { // last first, as the VM stores them (the order in which the old objects end)
 			Expr *tg = m->targets[i];
 			if (tg->type == ExprType::VAR) {
 				VarInfo *vi = find(static_cast<VarExpr *>(tg)->name);
