@@ -1043,7 +1043,7 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const s
 bool readOnlyBody(const std::vector<Stmt *> &body);
 size_t skipLit(const std::string &s, size_t i);
 std::string lowerStmtExprs(const std::string &s);
-std::string prettyCpp(const std::string &s);
+std::string formatCpp(const std::string &s);
 std::string polishCpp(const std::string &s, const std::set<std::string> &callees); // strict_emit_polish.cpp: int64_t, literals without LL
 std::string shapeCpp(const std::string &s); // strict_emit_shape.cpp: redundant parentheses, `(void)((x, 0))`, unreachable raise
 std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val);

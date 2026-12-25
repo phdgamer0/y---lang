@@ -1005,7 +1005,7 @@ int main(int argc, char *argv[]) {
 			if (pragma.strict) {
 				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
 				else onBigStack([&] {
-					gFxRelease = releaseBuild; gIntOverflow = intOverflow; gPrettyCpp = emitOnly;
+					gFxRelease = releaseBuild; gIntOverflow = intOverflow;
 					for (Stmt *t : program)
 						if (t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()))) hasGenerics = true;
 						else if (t && t->type == StmtType::IMPORT && static_cast<ImportStmt *>(t)->libName.find(".ymm") != std::string::npos) hasGenerics = true; // also the namespace form (generics 4) // generics may come in from a module

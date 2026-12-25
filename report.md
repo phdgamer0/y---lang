@@ -3750,3 +3750,23 @@ __attribute__((hot)) int64_t C_Counter::m_bump_0(int64_t by_) { ...          |  
 
 ### Not checked
 - Steps 3 and 4 (not done). MSVC and Windows (nothing relies on `int64_t` being `long`, but `$`-free output was only compiled with GCC and, as syntax, with clang). `strict_sanitize.py`. The whole of `tests/strict/native` after the last fix (only the 21 programs, and the sample). The old (untyped) backend: its files are untouched, `tests/transpile` was not run.
+
+### D225, steps 3 and 4: shape and layout
+
+`-t` and `--emit-cpp` write the same text now.
+
+- **Loops:** `for (int64_t i = 0; i < 10; ++i)` when start and step are literals, the end is a literal or an `int` local that nothing in the body changes, and the body leaves the variable alone
+  (no `skip`, closure, comprehension or second binding of the name). `ys::range_check` stays in front of the loop when the end is a variable; a literal of 2**53 or more takes the general path.
+- **Numbers:** floats are the shortest decimal that reads back to the same bits (`0.1`).
+- **Noise:** needless parentheses, `(void)((x, 0))`, lambdas of one plain `return`, renaming temporaries and the unreachable `ys::raise` after a `return` are gone (`strict_emit_shape.cpp`).
+- **Constructors:** `new_Counter`; a number only for one of several constructors, and for a class called `X_<digits>`.
+- **Layout:** `strict_emit_format.cpp`, no outside tool: 4 spaces, one statement per line, blank lines between functions, lines wrapped near 120 columns. It changes white space only: when the tokens
+  of its result differ from the input, the input is used. The layout depends on the tokens alone, so formatting twice changes nothing (all 1177 programs of `tests/strict/native`).
+- `tests/strict/emit/readable.ymm` with `readable.cpp` pins names, shape and layout.
+
+Speed: all 53 benchmarks give the same output with between 0.89 percent fewer and 0.29 percent more instructions than step 2 (measured before the constructor names and the layout).
+Single programs differ in their machine code (0.02 percent more instructions in the sample of 220): with the simpler loops GCC makes other choices when it unrolls.
+
+Bug found on the way: a loop up to the literal 9007199254740993 ran for ever instead of raising "range bound is too large", because the literal reads as exactly 2**53 in a `double` (`range_forms`).
+
+Still to do: overflow checks and `println` are lambdas in the text (`total += c.bump(i)` takes 12 lines), most temporaries are `_t1`, `_t2`; the passes need about 75 ms for the largest program (154 KB of C++).

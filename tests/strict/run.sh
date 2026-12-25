@@ -256,5 +256,9 @@ fi
 # the names a native program's functions may not take (src/transpiler/strict_emit_reserved.inc) come from the runtime headers: stale after a header change
 python3 "$here/../../scripts/gen_emit_reserved.py" --check && pass=$((pass + 1)) || bad "src/transpiler/strict_emit_reserved.inc is out of date: run scripts/gen_emit_reserved.py"
 
+# the C++ text for a reader: names, shape and layout (after a wanted change: ymm --emit-cpp tests/strict/emit/readable.ymm -o tests/strict/emit/readable.cpp)
+"$ymm" --emit-cpp "$here/emit/readable.ymm" -o "$work/readable.cpp" > /dev/null 2>&1
+diff "$here/emit/readable.cpp" "$work/readable.cpp" && pass=$((pass + 1)) || bad "emit/readable: the emitted C++ differs from readable.cpp"
+
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

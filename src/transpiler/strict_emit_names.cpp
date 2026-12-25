@@ -146,7 +146,7 @@ struct Ent {
 
 std::string resolveNames(const std::string &text, std::set<std::string> &callees) {
 	std::vector<Tok> toks = idTokens(text);
-	// the bodies of the helper members the emitter generates (`ys_clone`, `ys_ideq`, `new_X`, ...): their locals (`o`, `m`, `x`) share no scope with a variable of the program
+	// the bodies of the helper members the emitter generates (`ys_clone`, `ys_ideq`, ...): their locals (`o`, `m`, `x`) share no scope with a variable of the program
 	std::vector<std::pair<size_t, size_t>> helperBodies;
 	{
 		std::vector<CTok> lt = lexCpp(text);
@@ -164,7 +164,7 @@ std::string resolveNames(const std::string &text, std::set<std::string> &callees
 			if (!isP(o, '(') || o == 0 || lt[sg[o - 1]].k != CTK::Id) continue;
 			std::string fn = text.substr(lt[sg[o - 1]].a, lt[sg[o - 1]].b - lt[sg[o - 1]].a);
 			static const char *const helpers[] = {"ys_str", "ys_ideq", "ys_clone", "ys_deepen_", "ys_xfer", "ys_xdeepen_", "ys_xkids", "ys_vhash"};
-			bool helper = fn.compare(0, 4, "new_") == 0;
+			bool helper = false;
 			for (const char *h : helpers) if (fn.compare(0, strlen(h), h) == 0) helper = true;
 			if (!helper) continue;
 			int dd = 0;

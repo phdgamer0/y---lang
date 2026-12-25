@@ -1,0 +1,41 @@
+#mode=strict
+~ names of constructors in the C++ text: `new_X`, `new_X_0`, a function called `new_X`, parameters called like the locals of the generated functions
+define class Box: {
+   #public:
+      let self.o: int = 0
+      define function __construct__(o: int, ys_new: int) -> object: { self.o = o + ys_new }
+   #private:
+   #protected:
+}
+define class Pt: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __construct__(x: int, o: int) -> object: { self.x = x * o }
+   #private:
+   #protected:
+}
+define class Pt_1: {
+   #public:
+      let self.y: int = 5
+      define function __construct__(y: int) -> object: { self.y = y }
+   #private:
+   #protected:
+}
+define class Pt_: {
+   #public:
+      let self.z: int = 9
+   #private:
+   #protected:
+}
+define function new_Box(o: int) -> int: { return o * 100 }
+define function new_Pt(m: int) -> int: { return m + 1 }
+define function main() -> None: {
+   let o := Box(1, 2)
+   let p := Pt(3)
+   let q := Pt(3, 4)
+   let r := Pt_1(6)
+   let s := Pt_()
+   println(o.o, p.x, q.x, r.y, s.z)
+   println(new_Box(7), new_Pt(8))
+}

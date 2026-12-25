@@ -11,7 +11,6 @@
 // caller falls back to the old backend for the whole file.
 extern int gIntOverflow; // `--int-overflow=`: 0 bigint (the VM's rule), 1 raise OverflowError, 2 wrap, for `+ - * // %` and unary minus of plain ints
 extern bool gFxRelease; // `--release`: the generated program wraps fixed-width overflow instead of raising
-extern bool gPrettyCpp; // `--emit-cpp`: readable names, `ys::i64`, indentation (the text `-t` compiles is not rewritten)
 // `--task-stack=N --cleanup-grace=S --task-budget=N --deterministic=SEED` of `ymm -t`: baked into a program that uses native tasks (include/ylang/strict_task.hpp)
 void strictSetTaskFlags(const std::string &flags, bool usesSpawn);
 // N5 (D202): a checked strict program with a route where the VM shares a list / dict / set that the old backend would copy (src/transpiler/strict_share_scan.cpp)

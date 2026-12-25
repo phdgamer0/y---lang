@@ -5,10 +5,16 @@
 int gIntOverflow = 0;
 bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_RELEASE in the generated file)
 
-bool gPrettyCpp = false; // --emit-cpp: readable output (Perf 1): readable variable names, indentation by brace depth
 
 namespace ysemit {
 static bool vecReturnsOwned(FuncStmt *f);
+
+// `new_X`; `new_X_<i>` for one of several constructors, and for a class `X_<digits>` (it would read as the i-th constructor of a class `X`)
+static std::string factoryName(const std::string &cls, size_t i, size_t n) {
+	size_t e = cls.find_last_not_of("0123456789");
+	bool numbered = e != std::string::npos && e + 1 < cls.size() && cls[e] == '_';
+	return "new_" + cls + (n > 1 || numbered ? "_" + std::to_string(i) : "");
+}
 
 bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
 		{ static Emitter *self; self = this; gXferOk = [](TypeP t) { return self->xferTypeOk(t); }; }
@@ -401,8 +407,8 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		for (CInfo *ci : classOrder) {
 			std::vector<FuncStmt *> cts = effectiveCtors(ci);
-			if (cts.empty()) ci->factories[nullptr] = "new_" + ci->name + "_0";
-			for (size_t i = 0; i < cts.size(); i++) ci->factories[cts[i]] = "new_" + ci->name + "_" + std::to_string(i);
+			if (cts.empty()) ci->factories[nullptr] = factoryName(ci->name, 0, 1);
+			for (size_t i = 0; i < cts.size(); i++) ci->factories[cts[i]] = factoryName(ci->name, i, cts.size());
 		}
 		std::string fwd, structs, classDefs;
 		for (auto &m : mods) { // each module's top level becomes a function that runs once, when first imported
@@ -1161,34 +1167,34 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		// factories: argument evaluation, then the object, then the constructor
 		std::vector<FuncStmt *> cts = effectiveCtors(&ci);
 		if (cts.empty()) {
-			ci.factories[nullptr] = "new_" + ci.name + "_0";
+			std::string nm = ci.factories[nullptr] = factoryName(ci.name, 0, 1);
 			std::string inits;
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
-			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
-			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n" + "    auto o = ys::omk<" + C + ">();\n" + "" + inits + "    return o;\n}\n";
-			protos += "static ys::op<" + C + "> new_" + ci.name + "_0();\n";
+			for (CInfo *x : chain) inits += "    ys_new->ys_init_" + x->name + "();\n";
+			d += "static ys::op<" + C + "> " + nm + "() {\n" + "    auto ys_new = ys::omk<" + C + ">();\n" + "" + inits + "    return ys_new;\n}\n";
+			protos += "static ys::op<" + C + "> " + nm + "();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
 			FnInfo &fi = fns[cts[i]];
-			std::string nm = "new_" + ci.name + "_" + std::to_string(i);
+			std::string nm = factoryName(ci.name, i, cts.size());
 			ci.factories[cts[i]] = nm;
 			std::string args;
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
 			std::string sig = "static ys::op<" + C + "> " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n" + "    auto o = ys::omk<" + C + ">();\n" + "";
+			d += sig + " {\n" + "    auto ys_new = ys::omk<" + C + ">();\n" + "";
 			for (CInfo *sk : ci.mro) // a class whose constructor skips super().__construct__ (this one or an ancestor): the fields above it do not exist yet
 				if (sk->skipSuper)
 					for (size_t xi = 1; xi < sk->mro.size(); xi++)
-						for (LetStmt *l : allFields(*sk->mro[xi])) d += "    o->h_" + FLD(l->name.substr(5)) + " = false;\n";
-			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
+						for (LetStmt *l : allFields(*sk->mro[xi])) d += "    ys_new->h_" + FLD(l->name.substr(5)) + " = false;\n";
+			if (fi.cls != &ci) d += "    ys_new->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
 			else if (ci.mro.size() > 1 && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
 				chain.assign(ci.mro.rbegin(), ci.mro.rend() - 1);
-				for (CInfo *x : chain) d += "    o->ys_init_" + x->name + "();\n";
+				for (CInfo *x : chain) d += "    ys_new->ys_init_" + x->name + "();\n";
 			}
-			d += "    o->" + std::string(fi.cls != &ci ? CN(fi.cls->name) + "::" : "") + fi.cpp + "(" + args + ");\n    return o;\n}\n";
+			d += "    ys_new->" + std::string(fi.cls != &ci ? CN(fi.cls->name) + "::" : "") + fi.cpp + "(" + args + ");\n    return ys_new;\n}\n";
 		}
 		for (FuncStmt *f : ci.methods) emitFunc(fns[f]);
 	}
@@ -1794,69 +1800,6 @@ std::string lowerStmtExprs(const std::string &s) {
 	return out;
 }
 
-// Perf 1, item 5. The emitted text is rewritten for a reader only when --emit-cpp is asked for; `-t` compiles the unchanged text.
-//  1. `v_count` becomes `count_` when no other name of the file is `count_` (a user variable never clashes with the emitter's `_t12`, `f_main_0`, `ys`, `std`)
-//  2. every line is indented by its brace depth (the lowered lambdas arrive with the indentation of the statement that held them)
-std::string prettyCpp(const std::string &s) {
-	auto idStart = [](char c) { return isalpha((unsigned char)c) || c == '_'; };
-	auto idChar = [](char c) { return isalnum((unsigned char)c) || c == '_'; };
-	// identifier tokens outside literals and comments; onId(a, b) gets the span of each
-	auto scan = [&](const std::function<void(size_t, size_t)> &onId) {
-		for (size_t i = 0; i < s.size();) {
-			char c = s[i];
-			if (c == '"' || c == '\'') { i = skipLit(s, i); continue; }
-			if (c == '/' && i + 1 < s.size() && s[i + 1] == '/') { size_t e = s.find('\n', i); i = e == std::string::npos ? s.size() : e; continue; }
-			if (isdigit((unsigned char)c)) { while (i < s.size() && (idChar(s[i]) || s[i] == '.')) i++; continue; } // a number (`0x1p+0`, `1LL`): one token, never a name
-			if (idStart(c)) { size_t e = i; while (e < s.size() && idChar(s[e])) e++; onId(i, e); i = e; continue; }
-			i++;
-		}
-	};
-	std::map<std::string, std::string> ren; // (the names are spelled by resolveNames before)
-	std::string out;
-	out.reserve(s.size());
-	size_t last = 0;
-	scan([&](size_t a, size_t b) {
-		std::string t = s.substr(a, b - a), rep;
-		auto it = ren.find(t);
-		size_t end = b;
-		if (it != ren.end()) rep = it->second;
-		if (rep.empty()) return;
-		out.append(s, last, a - last);
-		out += rep;
-		last = end;
-	});
-	out.append(s, last, std::string::npos);
-	// indentation by brace depth
-	std::string res;
-	res.reserve(out.size() + out.size() / 8);
-	int depth = 0;
-	for (size_t i = 0; i < out.size();) {
-		size_t e = out.find('\n', i);
-		if (e == std::string::npos) e = out.size();
-		std::string body = out.substr(i, e - i);
-		i = e + 1;
-		size_t f = body.find_first_not_of(" \t");
-		if (f == std::string::npos) { res += "\n"; continue; }
-		body.erase(0, f);
-		int d = 0, lead = 0;
-		bool seenOther = false;
-		for (size_t k = 0; k < body.size(); k++) {
-			char c = body[k];
-			if (c == '"' || c == '\'') { k = skipLit(body, k) - 1; seenOther = true; continue; }
-			if (c == '/' && k + 1 < body.size() && body[k + 1] == '/') break;
-			if (c == '{') { d++; seenOther = true; }
-			else if (c == '}') { d--; if (!seenOther) lead++; }
-			else if (c != ' ') seenOther = true;
-		}
-		int ind = body[0] == '#' ? 0 : std::max(0, depth - lead);
-		res.append((size_t)ind * 4, ' ');
-		res += body;
-		res += "\n";
-		depth = std::max(0, depth + d);
-	}
-	return res;
-}
-
 } // namespace ysemit
 
 
@@ -1883,7 +1826,7 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 		cpp = resolveNames(cpp, callees);
 		cpp = polishCpp(cpp, callees);
 		cpp = shapeCpp(cpp);
-		if (gPrettyCpp) cpp = prettyCpp(cpp);
+		cpp = formatCpp(cpp);
 		return true;
 	} catch (const Unsup &u) {
 		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);

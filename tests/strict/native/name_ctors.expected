@@ -1,0 +1,104 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> name_ctors.Y:6:37
+  |
+6 |       define function __construct__(o: int, ys_new: int) -> object: { self.o = o + ys_new }
+  |                                     ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+6 ~       define function __construct__(const o: int, ys_new: int) -> object: { self.o = o + ys_new }
+
+warning[W0044 never-changed]: 'ys_new' is never changed
+ --> name_ctors.Y:6:45
+  |
+6 |       define function __construct__(o: int, ys_new: int) -> object: { self.o = o + ys_new }
+  |                                             ^^^^^^ only read
+  = help: write `const ys_new` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const ys_new`
+6 ~       define function __construct__(o: int, const ys_new: int) -> object: { self.o = o + ys_new }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> name_ctors.Y:14:37
+   |
+14 |       define function __construct__(x: int, o: int) -> object: { self.x = x * o }
+   |                                     ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+14 ~       define function __construct__(const x: int, o: int) -> object: { self.x = x * o }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> name_ctors.Y:14:45
+   |
+14 |       define function __construct__(x: int, o: int) -> object: { self.x = x * o }
+   |                                             ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+14 ~       define function __construct__(x: int, const o: int) -> object: { self.x = x * o }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> name_ctors.Y:31:25
+   |
+31 | define function new_Box(o: int) -> int: { return o * 100 }
+   |                         ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+31 ~ define function new_Box(const o: int) -> int: { return o * 100 }
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> name_ctors.Y:32:24
+   |
+32 | define function new_Pt(m: int) -> int: { return m + 1 }
+   |                        ^ only read
+   = help: write `const m` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const m`
+32 ~ define function new_Pt(const m: int) -> int: { return m + 1 }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> name_ctors.Y:34:8
+   |
+34 |    let o := Box(1, 2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o`
+34 ~    let const o := Box(1, 2)
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> name_ctors.Y:35:8
+   |
+35 |    let p := Pt(3)
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+35 ~    let const p := Pt(3)
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> name_ctors.Y:36:8
+   |
+36 |    let q := Pt(3, 4)
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+36 ~    let const q := Pt(3, 4)
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> name_ctors.Y:37:8
+   |
+37 |    let r := Pt_1(6)
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+37 ~    let const r := Pt_1(6)
+
+warning[W0044 never-changed]: 's' is never changed
+  --> name_ctors.Y:38:8
+   |
+38 |    let s := Pt_()
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+38 ~    let const s := Pt_()
+
+warning: name_ctors.Y (11 warnings)
+3 3 12 6 9
+700 9
+Program finished successfully in X seconds with code 0
+rc=0

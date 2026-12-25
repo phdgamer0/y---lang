@@ -1,0 +1,25 @@
+#mode=strict
+~ the C++ text of this program is compared with readable.cpp (names, shape and layout of `ymm --emit-cpp`)
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      let self.label: string = "a { b } // \"c\"; d"
+      define function __construct__(const start: int) -> object: { self.n = start }
+      define function bump(const by: int) -> int: {
+         self.n += by
+         return self.n
+      }
+   #private:
+   #protected:
+}
+define function area(const w: float, const h: float) -> float: { return w * h * 0.1 }
+define function main() -> None: {
+   let c := Counter(3)
+   let total: int = 0
+   for i in 0..10 do: {
+      if i % 2 === 0: { total += c.bump(i) } else: { total -= 1 }
+   }
+   while total > 100 do: { total -= 7 }
+   println(c.label, c.n, total)
+   println(area(2.5, 1e-7), "line\n{next;}", 'x')
+}

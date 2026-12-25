@@ -1772,7 +1772,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 				bool neg = x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS; // `-2`
 				if (neg) x = static_cast<BinExpr *>(x)->right;
 				auto *nx = x && x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : nullptr;
-				if (!nx || nx->isFloat || nx->fw || !(std::fabs(nx->val) <= 9007199254740992.0)) return false;
+				if (!nx || nx->isFloat || nx->fw || !(std::fabs(nx->val) < 9007199254740992.0)) return false; // 2**53 + 1, which range_check refuses, reads as 2**53 here
 				v = neg ? -nx->val : nx->val;
 				return true;
 			};
@@ -1791,7 +1791,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 				bool up = sv > 0;
 				std::string cmp = up ? (inclusive ? " <= " : " < ") : (inclusive ? " >= " : " > ");
 				std::string step = std::fabs(sv) == 1 ? (up ? "++" + std::string("$L$") : "--" + std::string("$L$")) : "$L$" + std::string(up ? " += " : " -= ") + Si;
-				if (!(aLit && bLit && std::fabs(av) <= 9007199254740992.0 && std::fabs(bv) <= 9007199254740992.0)) { // a variable bound: the check can fail at run time
+				if (!bLit) { // a variable bound: the check can fail at run time
 					out += I + "ys::range_check(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 				}
 				for (const std::string &lst : appendsOf(f->body)) out += I + "ys::reserve_for(" + lst + ", ys::range_count(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + (inclusive ? "true" : "false") + "));\n";
