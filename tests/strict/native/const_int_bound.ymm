@@ -1,0 +1,13 @@
+#mode=strict
+~ int expressions over constants of the file cannot overflow; one over a big constant can, and is checked
+let const SIDE: int = 10
+let const AREA: int = SIDE * SIDE
+let const BIG: int = 4611686018427387904
+define function first(const xs: list[int]) -> int: { return xs[0] }
+define function twice(const n: int) -> int: { return BIG * n }
+define function main() -> None: {
+   println(first([SIDE * SIDE]), first([AREA * 3 - SIDE]), [SIDE + 1, AREA])
+   println(length([0 for _i in 0..AREA]))
+   try: { println(twice(2)) } catch Error as e do: { println(e.message) }
+   println(BIG + BIG - 1)
+}

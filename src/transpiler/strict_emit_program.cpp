@@ -1233,6 +1233,8 @@ void Emitter::topStmt(Stmt *s) {
 			std::string body;
 			letStmt(l, body, true);
 			top += body;
+			if (l->isConst && kindOf(l->sty) == K::I && !bigT(l->sty)) // `let const SIDE: int = 10`: SIDE * SIDE cannot overflow
+				if (VarInfo *v = find(l->name); v && l->value) v->bound = std::min(v->bound, mag(l->value));
 			return;
 		}
 		case StmtType::MULTI_LET: {
