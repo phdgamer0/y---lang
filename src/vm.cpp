@@ -1749,6 +1749,13 @@ void VM::run(Chunk &chunk) {
 						}
 
 						Value oldVal;
+						ClassObject *staticOwner = nullptr; // `C.n++`, or `obj.n++` of a static field: the class-wide field, as `+= 1` writes it
+						if (obj.type == ValueType::CLASS) {
+							staticOwner = static_cast<ClassObject *>(obj.ref.get());
+							if (!staticOwner->staticFields.count(name))
+								throw AttributeError("Class '" + staticOwner->name + "' has no attribute '" + name + "'", line, col);
+							checkFieldAccess(staticOwner, name, line, col);
+						}
 						if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldAccess(instance->klass, name, line, col);
@@ -1757,8 +1764,20 @@ void VM::run(Chunk &chunk) {
 								if (fieldFlagsOf(instance->klass, name) & 1)
 									throw ConstError("Cannot assign to const field '" + name + "'", line, col);
 							} else {
-								throw AttributeError("Instance has no property '" + name + "'", line, col);
+								for (auto *anc : instance->klass->mro)
+									if (!staticOwner && anc->staticFields.count(name))
+										staticOwner = anc;
+								if (!staticOwner)
+									throw AttributeError("Instance has no property '" + name + "'", line, col);
 							}
+						}
+						if (staticOwner) {
+							oldVal = staticOwner->staticFields[name];
+							if (staticOwner->mro.size() > 1 && classIsA(staticOwner, "Enum"))
+								throw ConstError("Cannot change member '" + name + "' of enum '" + staticOwner->name + "'", line, col).help("declare every member inside the enum body");
+							if (oldVal.isConst)
+								throw ConstError("Cannot assign to const field '" + staticOwner->name + "." + name + "'", line, col);
+						} else if (obj.type == ValueType::INSTANCE) { // read above
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
 							Value key = Value::String(name);
@@ -1778,7 +1797,7 @@ void VM::run(Chunk &chunk) {
 							newVal = BigIntObject::add(oldVal, Value::BigInt(isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
-						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
+						} else if (oldVal.type == ValueType::INSTANCE || oldVal.type == ValueType::FIXED) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
 							Value cur = oldVal;
 							if (!isPrefix)
 								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
@@ -1788,9 +1807,17 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("Increment/Decrement requires numeric property", line, col);
 						}
 
-						if (obj.type == ValueType::INSTANCE) {
+						if (staticOwner) {
+							const string what = staticOwner->name + "." + name;
+							checkFieldWrite(staticOwner, name, &oldVal, newVal, what, line, col);
+							if (auto sp = fieldSpecOf(staticOwner, name))
+								enforceType(newVal, sp, "field '" + what + "'", line, col);
+							newVal.isLocked = oldVal.isLocked;
+							staticOwner->staticFields[name] = newVal;
+						} else if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldWrite(instance->klass, name, &oldVal, newVal, name, line, col); // `a.x++` past INT_MAX must not grow a locked int
+							newVal.isLocked = oldVal.isLocked;
 							instance->fields[name] = newVal;
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
@@ -4835,6 +4862,14 @@ void VM::run(Chunk &chunk) {
 								throw RuntimeError("Null pointer dereference.", line, col);
 							obj = *(obj.get_ptr_safe());
 						}
+						if (index.type == ValueType::FIXED && !fwIsFloat(fwKind(index)) && obj.type != ValueType::DICT && obj.type != ValueType::INSTANCE)
+							index = fixedToPlain(index);
+						auto elementHook = [&](const char *hook, const std::vector<Value> &args) -> Value { // `o[i]++` of an object: __at__, then __put__
+							for (auto *c : static_cast<InstanceObject *>(obj.ref.get())->klass->mro)
+								if (auto it = c->methods.find(hook); it != c->methods.end())
+									return callMethodNested(globals, methodResolver, importResolver, obj, c, it->second.func, args, line, col);
+							throw TypeError("Cannot increment index on this object type", line, col).help(string("define ") + hook + " in the class");
+						};
 
 						Value oldVal;
 						if (obj.type == ValueType::DICT) {
@@ -4854,6 +4889,10 @@ void VM::run(Chunk &chunk) {
 							if (i < 0 || i >= listObj->elements.size())
 								throw IndexError("List index out of bounds", line, col);
 							oldVal = listObj->elements[i];
+						} else if (obj.type == ValueType::INSTANCE) {
+							oldVal = elementHook("__at__", {index});
+						} else if ((obj.type == ValueType::BYTES || obj.type == ValueType::VECTOR) && index.type == ValueType::INT) {
+							oldVal = indexValue(obj, index, line, col);
 						} else {
 							throw TypeError("Cannot increment index on this object type", line, col);
 						}
@@ -4865,7 +4904,7 @@ void VM::run(Chunk &chunk) {
 							newVal = BigIntObject::add(oldVal, Value::BigInt(isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
-						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
+						} else if (oldVal.type == ValueType::INSTANCE || oldVal.type == ValueType::FIXED) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
 							Value cur = oldVal;
 							if (!isPrefix)
 								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
@@ -4888,6 +4927,16 @@ void VM::run(Chunk &chunk) {
 							if (i < 0)
 								i += listObj->elements.size();
 							listObj->elements[i] = newVal;
+						} else if (obj.type == ValueType::INSTANCE) {
+							elementHook("__put__", {index, newVal});
+						} else if (obj.type == ValueType::BYTES) {
+							auto &d = bytesOf(obj);
+							d[index.iVal < 0 ? index.iVal + (long long)d.size() : index.iVal] = bytesElemOf(newVal);
+						} else if (obj.type == ValueType::VECTOR) {
+							if (newVal.type == ValueType::BIGINT)
+								throw OverflowError("an int element of a vector must fit 64 bits", line, col);
+							auto &el = static_cast<VectorObject *>(obj.ref.get())->elements;
+							el[index.iVal < 0 ? index.iVal + (long long)el.size() : index.iVal] = newVal;
 						}
 
 						stack.push_back(isPrefix ? newVal : oldVal);

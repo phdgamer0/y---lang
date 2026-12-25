@@ -1,0 +1,40 @@
+~ `++` and `--` work wherever `+= 1` does: static fields, fixed-width fields and elements, bytes, vectors, objects with __at__ / __put__
+define class A: {
+   #public:
+      static n: int = 0
+      static let const K = 3
+      static u: uint8 = 254u8
+      define function __construct__() -> object: { let self.w: uint8 = 254u8 let self.z = 1 }
+      define function __at__(i): { return self.z + i }
+      define function __put__(i, v): { self.z = v - i }
+   #protected:
+   #private:
+}
+define class NoPut: {
+   #public:
+      define function __at__(i): { return i }
+   #protected:
+   #private:
+}
+define function t(f): { try: { println(f()) } catch Error as e do: { println(e.message) } }
+define function main(): {
+   let a := A()
+   t(define lambda function<<@a>>(): { a.n++ return (a.n, A.n) })
+   t(define lambda function(): { let old := A.n++ let now := ++A.n A.n-- return (old, now, A.n) })
+   t(define lambda function(): { A.K++ return A.K })
+   t(define lambda function<<@a>>(): { a.K-- return A.K })
+   t(define lambda function(): { A.nope++ return 0 })
+   t(define lambda function(): { A.u++ return (A.u, typeof(A.u)) })
+   t(define lambda function(): { A.u++ return A.u })
+   t(define lambda function<<@a>>(): { a.w++ return (a.w, typeof(a.w)) })
+   t(define lambda function<<@a>>(): { a.w++ return a.w })
+   t(define lambda function<<@a>>(): { let old := a[5]++ return (old, a.z) })
+   t(define lambda function(): { let o := NoPut() o[1]++ return 0 })
+   t(define lambda function(): { let x: list[uint8] = [1u8, 255u8] x[0]++ x[uint8(1)]-- return x })
+   t(define lambda function(): { let x: list[uint8] = [255u8] x[0]++ return x })
+   t(define lambda function(): { let b := bytes([1, 255]) b[0]++ b[-1]-- return b })
+   t(define lambda function(): { let b := bytes([255]) b[0]++ return b })
+   t(define lambda function(): { let v := <1, 2.5> v[0]++ v[-1]-- return v })
+   t(define lambda function(): { let v := <1, 2> v[2]++ return v })
+   t(define lambda function(): { let s := "ab" s[0]++ return s })
+}
