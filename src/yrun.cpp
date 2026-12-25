@@ -773,7 +773,9 @@ int main(int argc, char *argv[]) {
 			std::unique_ptr<Chunk> chunk;
 			CompiledSource from;
 			try {
-				chunk.reset(ext == ".ymc" ? loadCompiled(file, from) : loadAssembly(file, &from));
+				std::stringstream whole; // in memory: the loader asks how many bytes are left at every count, a system call each time on a file
+				whole << file.rdbuf();
+				chunk.reset(ext == ".ymc" ? loadCompiled(whole, from) : loadAssembly(whole, &from));
 				if (chunk)
 					verifyChunk(chunk.get());
 				g_fixedRelease = from.release; // a `--release` build: fixed-width arithmetic wraps
