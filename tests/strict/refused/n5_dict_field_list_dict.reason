@@ -1,1 +1,1 @@
-strict-native: no: store into a dict that is not a variable
+strict-native: no: a dict or set that may be held elsewhere, put in a list (the VM shares it)
