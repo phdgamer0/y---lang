@@ -1,0 +1,191 @@
+warning[W0003 shadowed-builtin]: 'min' hides the built-in of the same name
+  --> name_macros.Y:15:17
+   |
+15 | define function min(const a: int, const b: int) -> int: {
+   |                 ^^^
+   = help: rename it; while it exists, calls to the built-in 'min' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'max' hides the built-in of the same name
+  --> name_macros.Y:19:17
+   |
+19 | define function max(const a: int, const b: int) -> int: {
+   |                 ^^^
+   = help: rename it; while it exists, calls to the built-in 'max' reach this variable instead
+
+warning[W0044 never-changed]: 'errno' is never changed
+  --> name_macros.Y:24:8
+   |
+24 |    let errno: int = 1
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const errno = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const errno`
+24 ~    let const errno: int = 1
+
+warning[W0044 never-changed]: 'NULL' is never changed
+  --> name_macros.Y:25:8
+   |
+25 |    let NULL: int = 2
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const NULL = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const NULL`
+25 ~    let const NULL: int = 2
+
+warning[W0044 never-changed]: 'EOF' is never changed
+  --> name_macros.Y:26:8
+   |
+26 |    let EOF: int = 3
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const EOF = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const EOF`
+26 ~    let const EOF: int = 3
+
+warning[W0044 never-changed]: 'linux' is never changed
+  --> name_macros.Y:27:8
+   |
+27 |    let linux: int = 4
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const linux = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const linux`
+27 ~    let const linux: int = 4
+
+warning[W0044 never-changed]: 'unix' is never changed
+  --> name_macros.Y:28:8
+   |
+28 |    let unix: int = 5
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const unix = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const unix`
+28 ~    let const unix: int = 5
+
+warning[W0044 never-changed]: 'assert_' is never changed
+  --> name_macros.Y:29:8
+   |
+29 |    let assert_: int = 6
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const assert_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const assert_`
+29 ~    let const assert_: int = 6
+
+warning[W0044 never-changed]: 'INT_MAX' is never changed
+  --> name_macros.Y:30:8
+   |
+30 |    let INT_MAX: int = 7
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const INT_MAX = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const INT_MAX`
+30 ~    let const INT_MAX: int = 7
+
+warning[W0044 never-changed]: 'BUFSIZ' is never changed
+  --> name_macros.Y:31:8
+   |
+31 |    let BUFSIZ: int = 8
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const BUFSIZ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const BUFSIZ`
+31 ~    let const BUFSIZ: int = 8
+
+warning[W0044 never-changed]: 'RAND_MAX' is never changed
+  --> name_macros.Y:32:8
+   |
+32 |    let RAND_MAX: int = 9
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const RAND_MAX = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const RAND_MAX`
+32 ~    let const RAND_MAX: int = 9
+
+warning[W0044 never-changed]: 'TRUE' is never changed
+  --> name_macros.Y:33:8
+   |
+33 |    let TRUE: int = 10
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const TRUE = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const TRUE`
+33 ~    let const TRUE: int = 10
+
+warning[W0044 never-changed]: 'FALSE' is never changed
+  --> name_macros.Y:34:8
+   |
+34 |    let FALSE: int = 11
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const FALSE = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const FALSE`
+34 ~    let const FALSE: int = 11
+
+warning[W0044 never-changed]: 'ERROR' is never changed
+  --> name_macros.Y:35:8
+   |
+35 |    let ERROR: int = 12
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const ERROR = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ERROR`
+35 ~    let const ERROR: int = 12
+
+warning[W0044 never-changed]: 'DOMAIN' is never changed
+  --> name_macros.Y:36:8
+   |
+36 |    let DOMAIN: int = 13
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const DOMAIN = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const DOMAIN`
+36 ~    let const DOMAIN: int = 13
+
+warning[W0044 never-changed]: 'SIGINT' is never changed
+  --> name_macros.Y:37:8
+   |
+37 |    let SIGINT: int = 14
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const SIGINT = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const SIGINT`
+37 ~    let const SIGINT: int = 14
+
+warning[W0044 never-changed]: 'major' is never changed
+  --> name_macros.Y:38:8
+   |
+38 |    let major: int = 15
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const major = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const major`
+38 ~    let const major: int = 15
+
+warning[W0044 never-changed]: 'minor' is never changed
+  --> name_macros.Y:39:8
+   |
+39 |    let minor: int = 16
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const minor = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const minor`
+39 ~    let const minor: int = 16
+
+warning[W0044 never-changed]: 'stat' is never changed
+  --> name_macros.Y:40:8
+   |
+40 |    let stat: int = 17
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const stat = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const stat`
+40 ~    let const stat: int = 17
+
+warning[W0044 never-changed]: 'environ' is never changed
+  --> name_macros.Y:41:8
+   |
+41 |    let environ: int = 18
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const environ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const environ`
+41 ~    let const environ: int = 18
+
+warning[W0044 never-changed]: 'signal' is never changed
+  --> name_macros.Y:42:8
+   |
+42 |    let signal: int = 19
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const signal = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const signal`
+42 ~    let const signal: int = 19
+
+warning: name_macros.Y (21 warnings)
+55
+135
+15 8 10 3 3 4
+Program finished successfully in X seconds with code 0
+rc=0

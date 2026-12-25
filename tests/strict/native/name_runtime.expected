@@ -1,0 +1,135 @@
+warning[W0003 shadowed-builtin]: 'exit' hides the built-in of the same name
+ --> name_runtime.Y:8:17
+  |
+8 | define function exit(const code: int) -> int: { return code + 7 }
+  |                 ^^^^
+  = help: rename it; while it exists, calls to the built-in 'exit' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+  --> name_runtime.Y:14:17
+   |
+14 | define function swap(const a: int, const b: int) -> int: { return a - b }
+   |                 ^^^^
+   = help: rename it; while it exists, calls to the built-in 'swap' reach this variable instead
+
+warning[W0044 never-changed]: 'std' is never changed
+  --> name_runtime.Y:20:8
+   |
+20 |    let std: int = 1
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const std = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const std`
+20 ~    let const std: int = 1
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> name_runtime.Y:21:8
+   |
+21 |    let ys: int = 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ys`
+21 ~    let const ys: int = 2
+
+warning[W0044 never-changed]: 'ys_cname' is never changed
+  --> name_runtime.Y:22:8
+   |
+22 |    let ys_cname: int = 3
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const ys_cname = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ys_cname`
+22 ~    let const ys_cname: int = 3
+
+warning[W0044 never-changed]: 'y_top' is never changed
+  --> name_runtime.Y:23:8
+   |
+23 |    let y_top: int = 4
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const y_top = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y_top`
+23 ~    let const y_top: int = 4
+
+warning[W0044 never-changed]: 'rc' is never changed
+  --> name_runtime.Y:24:8
+   |
+24 |    let rc: int = 5
+   |        ^^ only read
+   = help: a variable that is only read can be `let const rc = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const rc`
+24 ~    let const rc: int = 5
+
+warning[W0044 never-changed]: 'wk' is never changed
+  --> name_runtime.Y:25:8
+   |
+25 |    let wk: int = 6
+   |        ^^ only read
+   = help: a variable that is only read can be `let const wk = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const wk`
+25 ~    let const wk: int = 6
+
+warning[W0044 never-changed]: 'int64_t' is never changed
+  --> name_runtime.Y:26:8
+   |
+26 |    let int64_t: int = 7
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const int64_t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const int64_t`
+26 ~    let const int64_t: int = 7
+
+warning[W0044 never-changed]: 'size_t' is never changed
+  --> name_runtime.Y:27:8
+   |
+27 |    let size_t: int = 8
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const size_t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const size_t`
+27 ~    let const size_t: int = 8
+
+warning[W0044 never-changed]: 'printf' is never changed
+  --> name_runtime.Y:28:8
+   |
+28 |    let printf: int = 9
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const printf = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const printf`
+28 ~    let const printf: int = 9
+
+warning[W0044 never-changed]: 'strlen' is never changed
+  --> name_runtime.Y:29:8
+   |
+29 |    let strlen: int = 10
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const strlen = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const strlen`
+29 ~    let const strlen: int = 10
+
+warning[W0003 shadowed-builtin]: 'abs' hides the built-in of the same name
+  --> name_runtime.Y:30:8
+   |
+30 |    let abs: int = 11
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'abs' reach this variable instead
+
+warning[W0044 never-changed]: 'abs' is never changed
+  --> name_runtime.Y:30:8
+   |
+30 |    let abs: int = 11
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const abs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const abs`
+30 ~    let const abs: int = 11
+
+warning[W0044 never-changed]: 'sqrt' is never changed
+  --> name_runtime.Y:31:8
+   |
+31 |    let sqrt: int = 12
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const sqrt = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sqrt`
+31 ~    let const sqrt: int = 12
+
+warning: name_runtime.Y (15 warnings)
+78
+2 6 12 4 106 14 8 11
+4 5 6 2 -4 1 2 3
+Program finished successfully in X seconds with code 0
+rc=0

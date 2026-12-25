@@ -148,7 +148,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		for (size_t i = 0; i < f->params.size(); i++) {
 			const ParamSpec &p = f->params[i];
 			VarInfo v;
-			v.cpp = "v_" + p.name;
+			v.cpp = VN(p.name);
 			v.k = kindOf(p.sty);
 			v.ty = p.sty;
 			if (p.isVariadic) {
@@ -170,23 +170,23 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			v.lockedDecl = p.mode != CopyMode::REF && v.k == K::I && !bigT(p.sty); // a by-value parameter is locked to its type in the VM: a store of a bigint says "locked variable"
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
-			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
-			if (p.mode == CopyMode::DEEP && v.k == K::G && deepScalarList(p.sty) && !v.boxed && !capBoxParam(p) && mutatedNames(f->body).count(p.name)) prologue += "    v_" + p.name + " = ys::deep(v_" + p.name + ");\n"; // `$p`: the callee's own cells
-			if (v.boxed) prologue += "    auto v_" + p.name + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(pi_" + p.name + "));\n";
+			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + "(ys::to_bg(" + PN(p.name) + "));\n"; }
+			if (p.mode == CopyMode::DEEP && v.k == K::G && deepScalarList(p.sty) && !v.boxed && !capBoxParam(p) && mutatedNames(f->body).count(p.name)) prologue += "    " + VN(p.name) + " = ys::deep(" + VN(p.name) + ");\n"; // `$p`: the callee's own cells
+			if (v.boxed) prologue += "    auto " + VN(p.name) + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(" + PN(p.name) + "));\n";
 			else if (capBoxParam(p)) {
 				std::string T = cppK(v.k, p.sty);
-				v.box = "bx_v_" + p.name;
+				v.box = "bx_" + VN(p.name);
 				v.capBoxed = true;
-				prologue += "    auto " + v.box + " = std::make_shared<" + T + ">(std::move(pi_" + p.name + "));\n    " + T + " &v_" + p.name + " = *" + v.box + ";\n";
+				prologue += "    auto " + v.box + " = std::make_shared<" + T + ">(std::move(" + PN(p.name) + "));\n    " + T + " &" + VN(p.name) + " = *" + v.box + ";\n";
 			}
 			scopes.back()[p.name] = v;
 		}
 		std::string sig;
 		// GCC treats a function that only `main` calls as run-once and then optimises its loops for size (a constant `%` stays an idiv: 2.5x on a matrix product)
 		const char *hotAttr = "__attribute__((hot)) ";
-		if (fi.cls && cellMode) sig = std::string(hotAttr) + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> C_" + fi.cls->name + "::" + fi.cpp + "__cell(" + fi.params + ")"; // generics v5.1: the cell twin of a method
-		else if (fi.cls && refMode) sig = std::string(hotAttr) + cppK(fi.ret, fi.retTy) + " & C_" + fi.cls->name + "::" + fi.cpp + "__ref(" + fi.params + ")"; // generics v5.1: the reference twin of a method
-		else if (fi.cls) sig = std::string(hotAttr) + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " C_" + fi.cls->name + "::" + fi.cpp + "(" + fi.params + ")";
+		if (fi.cls && cellMode) sig = std::string(hotAttr) + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + CN(fi.cls->name) + "::" + fi.cpp + "__cell(" + fi.params + ")"; // generics v5.1: the cell twin of a method
+		else if (fi.cls && refMode) sig = std::string(hotAttr) + cppK(fi.ret, fi.retTy) + " & " + CN(fi.cls->name) + "::" + fi.cpp + "__ref(" + fi.params + ")"; // generics v5.1: the reference twin of a method
+		else if (fi.cls) sig = std::string(hotAttr) + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + CN(fi.cls->name) + "::" + fi.cpp + "(" + fi.params + ")";
 		else {
 			sig = slotMode ? std::string("static ") + hotAttr + "size_t " + fi.cpp + "__slot(" + fi.params + ")" : cellMode ? std::string("static ") + hotAttr + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + fi.params + ")" : std::string("static ") + hotAttr + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
 			protos += sig + ";\n";
@@ -223,9 +223,9 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			usig.replace(usig.find(" " + fi.cpp + "(") + 1, fi.cpp.size(), un);
 			protos += usig + ";\n";
 			std::string args;
-			for (size_t i = 0; i < f->params.size(); i++) args += (i ? ", " : "") + std::string("v_") + f->params[i].name;
+			for (size_t i = 0; i < f->params.size(); i++) args += (i ? ", " : "") + VN(f->params[i].name);
 			defs += usig + " {\n" + ub + tail + "}\n";
-			inner = "    if (ys::rec_ok(v_" + f->params[rit->second.first].name + ", " + std::to_string(rit->second.second) + "LL)) return " + un + "(" + args + ");\n" + inner;
+			inner = "    if (ys::rec_ok(" + VN(f->params[rit->second.first].name) + ", " + std::to_string(rit->second.second) + "LL)) return " + un + "(" + args + ");\n" + inner;
 		}
 		if (f->isCached) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		else defs += sig + " {\n" + inner + "}\n";
@@ -629,12 +629,12 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			get = "(*" + L.c + ")";
 			if (nk == K::O && nt->k == TK::Class && gUserClasses.count(nt->name) && cppT(nt) != cppT(st->k == TK::Union ? optInner(st) : st)) { // `s is Circle as c` with s a `Shape | None`: the subclass handle
 				if (isRef) unsup("`as @n` to a subclass", l->line, l->col);
-				get = "ys::downcast<C_" + nt->name + ">(" + get + ")";
+				get = "ys::downcast<" + CN(nt->name) + ">(" + get + ")";
 				lval = false;
 			}
 		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && nt->k == TK::Class && st->name != nt->name && gUserClasses.count(nt->name) && st->name != "object") { // `s is Circle as c` with s a Shape: the subclass handle
 			if (isRef) unsup("`as @n` to a subclass", l->line, l->col);
-			get = "ys::downcast<C_" + nt->name + ">(" + L.c + ")";
+			get = "ys::downcast<" + CN(nt->name) + ">(" + L.c + ")";
 			lval = false;
 		} else if (L.k == K::NM) {
 			if (nk != K::F || isRef) unsup("`as` binding of an `int | float`", l->line, l->col);
@@ -642,7 +642,7 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			lval = false;
 		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && st->name == "object" && nt->k == TK::Class && gUserClasses.count(nt->name)) { // `o is C as v` on an `object()`: the handle of the class
 			if (isRef) unsup("`as @n` of an `object()`", l->line, l->col);
-			get = "ys::downcast<C_" + nt->name + ">(" + L.c + ")";
+			get = "ys::downcast<" + CN(nt->name) + ">(" + L.c + ")";
 			lval = false;
 		} else if (L.k == nk && nk != K::U) {
 			get = L.c;
@@ -676,7 +676,7 @@ void Emitter::stackLet(LetStmt *l, std::string &out) {
 		VarInfo &vi = declare(l->name, K::O, l->isLocked, l->line, l->col, l->sty);
 		vi.aliasOk = true;
 		vi.borrowed = true;
-		const std::string obj = "so_" + vi.cpp, C = "C_" + ci.name;
+		const std::string obj = "so_" + vi.cpp, C = CN(ci.name);
 		out += ind(1) + C + " " + obj + ";\n" + ind(1) + obj + ".rc = 1ull << 40;\n" + (d ? "" : ind(1) + obj + ".ys_init_" + ci.name + "();\n"); // like the factory: the initialisers run here only when there is no constructor
 		out += ind(1) + C + " *" + vi.cpp + " = &" + obj + ";\n";
 		if (d) {
@@ -700,7 +700,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 				for (auto &p : cur->f->params) if (p.isVariadic && p.name == static_cast<VarExpr *>(static_cast<CallExpr *>(l->value)->args[0])->name) listOfVariadic = true;
 			if (fk == K::G && !listOfVariadic && !gFieldInitOk(l)) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 			Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
-			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + ctagCont(l->value, convE(l->value, fk, sk, l->sty)) + ";\n";
+			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + ctagCont(l->value, convE(l->value, fk, sk, l->sty)) + ";\n";
 			return;
 		}
 		K k = kindOf(l->sty);
@@ -837,7 +837,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 				if (it != fns.end() && it->second.retFld) {
 					FnInfo &cf = it->second;
 					Em ro = ex(mc->object);
-					bool simple = ro.k == K::O && !ro.c.empty() && ro.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_>-.") == std::string::npos;
+					bool simple = ro.k == K::O && !ro.c.empty() && ro.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$>-.") == std::string::npos;
 					Em e = ex(mc);
 					std::string pre = "(" + ro.c + ")->";
 					if (!simple || e.c.compare(0, pre.size(), pre) != 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty) || (k == K::I && bigT(l->sty)) || (l->sty && l->sty->k == TK::Union) || isConstName(l->name))
@@ -1462,7 +1462,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		vi.viaRef = l->spec == nullptr;
 		if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", l->line, l->col);
 		if (weakF(g->object->sty, g->name)) unsup("a reference to a weak field", g->line, g->col);
-		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->f_" + g->name + fsfx(g->name, g->sty) + ";\n";
+		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->" + FLD(g->name) + fsfx(g->name, g->sty) + ";\n";
 	}
 
 void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
@@ -1553,7 +1553,7 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 		vi.typedBig = dyn && bigT(sty);
 		std::string ty = dyn ? "ys::IOwn" : cppK(k, sty);
 		std::string val = val0;
-		if (!global && !dyn && k == K::O && cur && borrowSet.count(name) && ty.compare(0, 8, "ys::op<C") == 0) { // a handle that only walks a frozen object graph: a raw pointer
+		if (!global && !dyn && k == K::O && cur && borrowSet.count(name) && ty.compare(0, 9, "ys::op<$c") == 0) { // a handle that only walks a frozen object graph: a raw pointer
 			vi.borrowed = true;
 			ty = ty.substr(7, ty.size() - 8) + " *";
 			val = "(" + val0 + ").get()";

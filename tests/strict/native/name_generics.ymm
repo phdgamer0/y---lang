@@ -1,0 +1,33 @@
+#mode=strict
+~ a class that is named like the instance of a generic class, a function named like a generic function's instance, overloaded methods
+define class Stack[T]: {
+   #public:
+      let self.items: list[T] = []
+      define function __construct__() -> object: { }
+      define function push(const x: T) -> int: { self.items.append(x)
+         return length(self.items) }
+      define function top() -> T: { return self.items[length(self.items) - 1] }
+   #protected:
+   #private:
+}
+define class Stack_int: {
+   #public:
+      let self.n: int = 7
+      define function __construct__() -> object: { }
+      define function top() -> int: { return self.n }
+      define function top(const k: int) -> int: { return self.n + k }
+      define function top(const k: str) -> str: { return k + "!" }
+   #protected:
+   #private:
+}
+define function ident[T](const v: T) -> T: { return v }
+define function ident_int(const v: int) -> int: { return v + 1000 }
+define function main() -> None: {
+   let s: Stack[int] = Stack[int]()
+   s.push(4)
+   s.push(5)
+   let t := Stack_int()
+   let Stack_int_: int = 3
+   println(s.top(), t.top(), t.top(2), t.top("a"), Stack_int_)
+   println(ident(5), ident("x"), ident_int(1))
+}

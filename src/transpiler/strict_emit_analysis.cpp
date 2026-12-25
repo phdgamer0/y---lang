@@ -22,7 +22,7 @@ std::string Emitter::vmTypeName(TypeP t, FuncStmt *f) {
 	}
 
 std::string Emitter::mainCall(FuncStmt *f, const std::string &script) {
-		if (f->params.empty()) return "    f_main_0();\n";
+		if (f->params.empty()) return "    " + FNC("main", 0) + "();\n";
 		auto &p0 = f->params[0];
 		std::string pre, args;
 		auto line = std::to_string(f->line), col = std::to_string(f->col);
@@ -41,7 +41,7 @@ std::string Emitter::mainCall(FuncStmt *f, const std::string &script) {
 			else args = "(ys::has_words() ? (ys::raise(\"TypeError\", " + quote("Type mismatch for '" + p0.name + "': expected " + vmTypeName(t, f) + ", got list()[string()]") + ", " + line + ", " + col + "), " + cppK(pk, t) + "{}) : " + cppK(pk, t) + "{})";
 		}
 		pre = "    auto _m0 = " + args + ";\n";
-		std::string call = "f_main_0(_m0";
+		std::string call = FNC("main", 0) + "(_m0";
 		for (size_t i = 1; i < f->params.size(); i++) {
 			auto &p = f->params[i];
 			if (p.mode == CopyMode::REF) unsup("main with parameters", f->line, f->col);
@@ -173,7 +173,7 @@ VarInfo &Emitter::declare(const std::string &n, K k, bool locked, int line, int 
 				unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		}
 		VarInfo v;
-		v.cpp = "v_" + n;
+		v.cpp = VN(n);
 		if (find(n)) v.cpp += "_s" + std::to_string(++uniq); // a name that hides an outer one: its initialiser reads the OUTER one (S15 n02), C++ `T v_x = v_x * 2` would read itself
 		v.k = k;
 		v.ty = ty;
@@ -1196,7 +1196,7 @@ std::string Emitter::memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP ret
 			K k = kindOf(ps[i].sty);
 			bool boxedP = k == K::S && (lam || boxedNames.count(ps[i].name));
 			keyT += (i ? ", " : "") + (isList(k) || k == K::U ? cppT(ps[i].sty) : std::string(k == K::I ? "long long" : k == K::F ? "double" : k == K::B ? "bool" : "std::string"));
-			key += (i ? ", " : "") + std::string(boxedP ? "pi_" : "v_") + ps[i].name;
+			key += (i ? ", " : "") + (boxedP ? PN(ps[i].name) : VN(ps[i].name));
 		}
 		std::string o = I + "static ys::CallMemo<" + V + (keyT.empty() ? "" : ", ") + keyT + "> _memo;\n";
 		o += I + "auto _key = std::make_tuple(" + key + ");\n";
@@ -1343,9 +1343,9 @@ void Emitter::prepFn(FnInfo &fi) {
 			if (i) fi.params += ", ";
 			std::string decl = paramDecl(p, mut, f->line, f->col);
 			fi.params += decl;
-			fi.cref.push_back(isCellKind(kindOf(p.sty)) && decl.compare(0, 6, "const ") == 0 && decl.find(" &v_") != std::string::npos);
+			fi.cref.push_back(isCellKind(kindOf(p.sty)) && decl.compare(0, 6, "const ") == 0 && decl.find(" &" + VN(p.name)) != std::string::npos);
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
-			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? "pi_" : "v_") + p.name);
+			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? PN(p.name) : VN(p.name)));
 		}
 		capBox.clear();
 	}
@@ -1964,7 +1964,7 @@ std::set<std::string> Emitter::borrowNames(FuncStmt *f, FnInfo &fi) {
 		std::set<std::string> cands;
 		for (auto &kv : lets) {
 			LetStmt *l = kv.second;
-			if (declared[kv.first] != 1 || l->isConst || !l->sty || kindOf(l->sty) != K::O || cppT(l->sty).compare(0, 8, "ys::op<C") != 0) continue;
+			if (declared[kv.first] != 1 || l->isConst || !l->sty || kindOf(l->sty) != K::O || cppT(l->sty).compare(0, 9, "ys::op<$c") != 0) continue;
 			cands.insert(kv.first);
 		}
 		std::function<bool(Expr *, const std::string &)> chain = [&](Expr *e, const std::string &var) -> bool {

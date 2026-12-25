@@ -18,8 +18,8 @@ Syntax recap: `define lambda function<<@a, @const b, $c, d, *>>(x: int) -> int: 
 
 | capture | C++ |
 |---|---|
-| `@a` / `@const a`, closure only called (bound by `let f = ...` and `f` only ever called, or called on the spot) | the lambda holds a C++ reference to the variable (`[&v_a]`) |
-| `@a` / `@const a`, closure may outlive the call (returned, passed, stored, compared, anything but called) | the variable is declared in a box: `auto bx_v_a = std::make_shared<T>(init); T &v_a = *bx_v_a;` (`finishLet`; a by-value parameter is moved into one at the top of the function). All code of the function keeps using `v_a`; the lambda holds `bx_v_a` by value and binds `T &v_a = *c;` per call |
+| `@a` / `@const a`, closure only called (bound by `let f = ...` and `f` only ever called, or called on the spot) | the lambda holds a C++ reference to the variable (`[&a]`) |
+| `@a` / `@const a`, closure may outlive the call (returned, passed, stored, compared, anything but called) | the variable is declared in a box: `auto bx_a = std::make_shared<T>(init); T &a = *bx_a;` (`finishLet`; a by-value parameter is moved into one at the top of the function). All code of the function keeps using `a`; the lambda holds `bx_a` by value and binds `T &a = *c;` per call |
 | a global with `@` | nothing to capture, the body names the global |
 | `x`, `$x` of a number, string, tuple, optional, function, object handle, enum | the value is captured when the closure is made (`$x` through the emitter's deep copy); each call starts from it, as the VM resets a number per call; an object handle shares the object |
 | `x`, `$x` of a list of anything, dict, set, list of objects | one `std::shared_ptr<T>` made when the closure is made and shared by every call and every copy of the closure value (what the VM's captured value does); `x` copies the container shallowly (elements stay shared), `$x` deeply |

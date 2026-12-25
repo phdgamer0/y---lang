@@ -1,0 +1,47 @@
+#mode=strict
+~ names that are macros of the C library and the platform headers
+define class stdin: {
+   #public:
+      let self.errno: int = 1
+      let self.NULL: int = 2
+      let self.EOF: int = 3
+      define function __construct__() -> object: { self.errno = 10 }
+      define function check() -> int: { return self.errno + self.NULL + self.EOF }
+      define function major(const minor: int) -> int: { return minor * 2 }
+   #protected:
+   #private:
+}
+define function stdout(const stderr: int) -> int: { return stderr + 1 }
+define function min(const a: int, const b: int) -> int: {
+   if a < b: { return a }
+   return b
+}
+define function max(const a: int, const b: int) -> int: {
+   if a > b: { return a }
+   return b
+}
+define function main() -> None: {
+   let errno: int = 1
+   let NULL: int = 2
+   let EOF: int = 3
+   let linux: int = 4
+   let unix: int = 5
+   let assert_: int = 6
+   let INT_MAX: int = 7
+   let BUFSIZ: int = 8
+   let RAND_MAX: int = 9
+   let TRUE: int = 10
+   let FALSE: int = 11
+   let ERROR: int = 12
+   let DOMAIN: int = 13
+   let SIGINT: int = 14
+   let major: int = 15
+   let minor: int = 16
+   let stat: int = 17
+   let environ: int = 18
+   let signal: int = 19
+   println(errno + NULL + EOF + linux + unix + assert_ + INT_MAX + BUFSIZ + RAND_MAX + TRUE)
+   println(FALSE + ERROR + DOMAIN + SIGINT + major + minor + stat + environ + signal)
+   let s := stdin()
+   println(s.check(), s.major(4), s.errno, stdout(2), min(3, 4), max(3, 4))
+}

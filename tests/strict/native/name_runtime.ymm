@@ -1,0 +1,35 @@
+#mode=strict
+~ names of libc functions, of the runtime and of the emitted program's own namespaces
+define function read(const fd: int) -> int: { return fd + 1 }
+define function write(const fd: int, const n: int) -> int: { return fd * n }
+define function time(const t: int) -> int: { return t * 3 }
+define function y0(const x: int) -> int: { return x - 1 }
+define function index(const i: int) -> int: { return i + 100 }
+define function exit(const code: int) -> int: { return code + 7 }
+define function signal(const s: int) -> int: { return s }
+define function prog(const p: int) -> int: { return p + 2 }
+define function deep(const d: int) -> int: { return d + 3 }
+define function mk(const d: int) -> int: { return d + 4 }
+define function out(const d: int) -> int: { return d + 5 }
+define function swap(const a: int, const b: int) -> int: { return a - b }
+define function move(const a: int) -> int: { return -a }
+define function get(const a: int) -> int: { return a }
+define function size(const a: int) -> int: { return a }
+define function data(const a: int) -> int: { return a }
+define function main() -> None: {
+   let std: int = 1
+   let ys: int = 2
+   let ys_cname: int = 3
+   let y_top: int = 4
+   let rc: int = 5
+   let wk: int = 6
+   let int64_t: int = 7
+   let size_t: int = 8
+   let printf: int = 9
+   let strlen: int = 10
+   let abs: int = 11
+   let sqrt: int = 12
+   println(std + ys + ys_cname + y_top + rc + wk + int64_t + size_t + printf + strlen + abs + sqrt)
+   println(read(1), write(2, 3), time(4), y0(5), index(6), exit(7), signal(8), prog(9))
+   println(deep(1), mk(1), out(1), swap(5, 3), move(4), get(1), size(2), data(3))
+}

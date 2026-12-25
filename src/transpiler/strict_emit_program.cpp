@@ -277,7 +277,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		for (FuncStmt *f : funcs) {
 			FnInfo fi;
 			fi.f = f;
-			fi.cpp = "f_" + f->name + "_" + std::to_string(counts[f->name]++);
+			fi.cpp = FNC(f->name, counts[f->name]++);
 			fi.ret = kindOf(f->retSty);
 			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 			fi.retTy = f->retSty;
@@ -306,7 +306,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				} else {
 					std::string k = sigKey(f);
 					if (!sigIds.count(k)) { int n = (int)sigIds.size(); sigIds[k] = n; }
-					fi.cpp = "m_" + f->name + "_" + std::to_string(sigIds[k]);
+					fi.cpp = MNC(f->name, sigIds[k]);
 					fi.ret = kindOf(f->retSty);
 			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
@@ -433,9 +433,9 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			gfnDefs += "static " + cppT(fd->sty) + " gfn_" + n + " = " + namedFnValueRaw(n, ve).c + ";\n";
 		}
 		std::string cids;
-		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(dn(ci->name)) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\ninline const ys::ClassId *C_" + ci->name + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
+		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(dn(ci->name)) + ", [](const ys::Obj *o) { return dynamic_cast<const " + CN(ci->name) + " *>(o) != nullptr; }};\ninline const ys::ClassId *" + CN(ci->name) + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
 		for (Expr *w : markWant) if (!markDone.count(w)) unsup("a const list / dict / object that is copied where the marks of its elements cannot be set (D217)", w->line, w->col); // the VM marks the inner values of the copy
-		o << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
+		o << "\002" << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
 		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty() || usesLibs) {
 			o << "    struct _Free { ~_Free() {" << (dtorClasses.empty() && !usesLibs ? "" : " ys::run_exit_destructors();");
@@ -446,8 +446,8 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
 		gOneWorkerWhy = gUsesConc ? sharedStateOf(program0) : "";
-		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm || !gOneWorkerWhy.empty() ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
-		else o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
+		if (gUsesConc) o << "}\n\003int main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", prog::y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm || !gOneWorkerWhy.empty() ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
+		else o << "}\n\003int main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", prog::y_top); }\n";
 		cpp = o.str();
 		return true;
 	}
@@ -845,10 +845,10 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 
 	// ---------------------------------------------------------------------------------------------- classes
 void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d) {
-		const std::string C = "C_" + ci.name;
+		const std::string C = CN(ci.name);
 		fwd += "struct " + C + ";\n";
-		if (constTags) fwd += "template <> struct ys::cvt<" + C + "> : std::true_type {};\n";
-		if (ci.fam) fwd += "namespace ys { template <> struct IsFam<" + C + "> : std::true_type {}; }\n";
+		if (constTags) fwd += "\003template <> struct ys::cvt<prog::" + C + "> : std::true_type {};\n\002";
+		if (ci.fam) fwd += "\003namespace ys { template <> struct IsFam<prog::" + C + "> : std::true_type {}; }\n\002"; // a specialization of the runtime's template stands in the runtime's namespace
 		const bool isErr = isErrC(&ci);
 		bool hasDtor = false;
 		for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") hasDtor = true;
@@ -860,24 +860,24 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		}
 		std::string baseList;
 		if (ci.fam) {
-			for (CInfo *p : ci.parents) baseList += (baseList.empty() ? "" : ", ") + std::string("virtual C_") + p->name;
+			for (CInfo *p : ci.parents) baseList += std::string(baseList.empty() ? "" : ", ") + "virtual " + CN(p->name);
 			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
-		} else baseList = ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
+		} else baseList = ci.par ? CN(ci.par->name) : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
 		std::string st = "struct " + C + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (weakAnchors.count(ci.name) ? ", ys::WeakAnchor" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (dupField.count(l)) continue;
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t f_" + l->name.substr(5) + "{};\n"; continue; } // a field of type None (8G): only None fits
+			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t " + FLD(l->name.substr(5)) + "{};\n"; continue; } // a field of type None (8G): only None fits
 			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || k == K::D || k == K::SE || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple || libValT(l->sty) || fileUnionT(l->sty) || libList(l->sty)))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
-			if (l->isWeak) { std::string ct = cppK(k, l->sty); st += "    ys::wp" + ct.substr(ct.find('<')) + " f_" + l->name.substr(5) + ";\n"; continue; }
-			if (cellField(l->name.substr(5), l->sty)) st += "    ys::FCell<" + cppK(k, l->sty) + "> f_" + l->name.substr(5) + ";\n";
-			else st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
+			if (l->isWeak) { std::string ct = cppK(k, l->sty); st += "    ys::wp" + ct.substr(ct.find('<')) + " " + FLD(l->name.substr(5)) + ";\n"; continue; }
+			if (cellField(l->name.substr(5), l->sty)) st += "    ys::FCell<" + cppK(k, l->sty) + "> " + FLD(l->name.substr(5)) + ";\n";
+			else st += "    " + cppK(k, l->sty) + " " + FLD(l->name.substr(5)) + "{};\n";
 			if (trackedOwners.count(ci.name)) {
 				std::string n = l->name.substr(5);
-				st += "    bool h_" + n + " = true;\n    " + C + " *ys_ck_" + n + "(int l, int c) { if (!h_" + n + ") ys::raise(\"AttributeError\", std::string(\"Instance of '\") + ys_cname() + \"' has no attribute '" + n + "'\", l, c); return this; }\n";
+				st += "    bool h_" + FLD(n) + " = true;\n    " + C + " *ys_ck_" + FLD(n) + "(int l, int c) { if (!h_" + FLD(n) + ") ys::raise(\"AttributeError\", std::string(\"Instance of '\") + ys_cname() + \"' has no attribute '" + n + "'\", l, c); return this; }\n";
 			}
 		}
 		st += "    void ys_init_" + ci.name + "();\n";
@@ -913,7 +913,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 					seen.insert(fi.cpp);
 					std::string args;
 					for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
-					st += "    " + std::string(fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ") override { return C_" + ci.mro[xi]->name + "::" + fi.cpp + "(" + args + "); }\n";
+					st += "    " + std::string(fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ") override { return " + CN(ci.mro[xi]->name) + "::" + fi.cpp + "(" + args + "); }\n";
 				}
 		}
 		{ // static fields (S13): a slot of this class per visible field; a read walks up to the first class with a slot; `obj.f` goes through the run-time class
@@ -974,7 +974,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (LetStmt *l : allFields(ci)) {
 				K fk = kindOf(l->sty);
 				if (l->isWeak) continue;
-				const std::string f = "f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty);
+				const std::string f = TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty);
 				if (fk == K::FN) xb += "if (" + f + ".refcap) return " + f + ".refcap; ";
 				else if (fk == K::O || fk == K::LO || fk == K::G || fk == K::D || fk == K::TO) xb += "if (const char *b = ys::xbadof(" + f + ", w)) return b; "; // N7: every field, list and nested object (the VM's checkTransferable)
 			}
@@ -984,11 +984,11 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::string kidsRel, dk;
 			for (LetStmt *l : allFields(ci)) {
 				if (kindOf(l->sty) != K::O || l->isWeak) continue;
-				if (dtorDirect(l->sty)) kidsRel += (kidsRel.empty() ? "" : ", ") + std::string("ys::kid_of(f_") + l->name.substr(5) + ")";
-				dk += "        if (f_" + l->name.substr(5) + ") o.push_back(f_" + l->name.substr(5) + ");\n";
+				if (dtorDirect(l->sty)) kidsRel += std::string(kidsRel.empty() ? "" : ", ") + "ys::kid_of(" + TF(l->name.substr(5)) + ")";
+				dk += "        if (" + TF(l->name.substr(5)) + ") o.push_back(" + TF(l->name.substr(5)) + ");\n";
 			}
 			if (!hasDtor && weakAnchors.count(ci.name)) // the object is gone for its weak handles from the moment its last strong handle goes
-				st += "    bool ys_predtor() override { wk_kill(); return " + (ci.par ? "C_" + ci.par->name : std::string("ys::Obj")) + "::ys_predtor(); }\n";
+				st += "    bool ys_predtor() override { wk_kill(); return " + (ci.par ? CN(ci.par->name) : std::string("ys::Obj")) + "::ys_predtor(); }\n";
 			if (hasDtor) {
 				FuncStmt *df = nullptr;
 				for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") df = f;
@@ -1002,7 +1002,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::string chain;
 			if (!hasDtor && kidsRel.empty())
 				for (LetStmt *l : ci.fields)
-					if (!l->isWeak && kindOf(l->sty) == K::O && cppT(l->sty) == "ys::op<" + C + ">") chain = "f_" + l->name.substr(5);
+					if (!l->isWeak && kindOf(l->sty) == K::O && cppT(l->sty) == "ys::op<" + C + ">") chain = FLD(l->name.substr(5));
 			if (!chain.empty()) {
 				st += "    ~" + C + "();\n";
 				d += C + "::~" + C + "() { while (" + chain + " && " + chain + ".use_count() == 1) { auto _n = std::move(" + chain + "); " + chain + " = std::move(_n->" + chain + "); } }\n";
@@ -1026,12 +1026,12 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			cur = &initFi;
 			zeroSign = 0;
 			std::string body;
-			if (!ci.errRoot.empty()) body += "    this->f_message = std::string(); this->f_code = ys::err_code(" + quote(ci.errRoot) + "); this->f_line = 0; this->f_col = 0;\n";
+			if (!ci.errRoot.empty()) body += "    this->" + FLD("message") + " = std::string(); this->" + FLD("code") + " = ys::err_code(" + quote(ci.errRoot) + "); this->" + FLD("line") + " = 0; this->" + FLD("col") + " = 0;\n";
 			for (LetStmt *l : ci.fields) {
 				K k = kindOf(l->sty);
 				if (k == K::G && !gFieldInitOk(l)) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 				Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
-				body += "    this->f_" + l->name.substr(5) + " = " + convE(l->value, k, sk, l->sty) + ";\n";
+				body += "    this->" + FLD(l->name.substr(5)) + " = " + convE(l->value, k, sk, l->sty) + ";\n";
 			}
 			cur = nullptr;
 			pop();
@@ -1046,8 +1046,8 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				for (FuncStmt *f : x->methods) if (f->name == "__to_string__" && f->params.empty()) { tos = f; break; }
 			FuncStmt *use = disp ? disp : isErr ? nullptr : tos; // an error instance ignores __to_string__ (probed)
 			d += "std::string " + C + "::ys_str() const {\n";
-			if (use && kindOf(use->retSty) != K::S) d += "    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n    ys::raise(\"TypeError\", " + quote(use->name + "() must return a string, got " + vmTypeName(use->retSty, use->line, use->col)) + ", ys::g_disp_line, ys::g_disp_col);\n";
-			else if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
+			if (use && kindOf(use->retSty) != K::S) d += "    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->" + CN(fns[use].cls->name) + "::" + fns[use].cpp + "();\n    ys::raise(\"TypeError\", " + quote(use->name + "() must return a string, got " + vmTypeName(use->retSty, use->line, use->col)) + ", ys::g_disp_line, ys::g_disp_col);\n";
+			else if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->" + CN(fns[use].cls->name) + "::" + fns[use].cpp + "();\n";
 			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(dn(ci.name)) + ");\n";
 			else d += "    return \"<" + dn(ci.name) + " instance>\";\n";
 			d += "}\n";
@@ -1056,8 +1056,8 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				for (CInfo *x : ci.mro) if (!insp)
 					for (FuncStmt *f : x->methods) if (f->name == "__inspect__" && f->params.empty()) { insp = f; break; }
 				if (!insp || isErr) unsup("__inspect__ with parameters or in an error class", ci.decl ? ci.decl->line : 0, 0);
-				if (kindOf(insp->retSty) != K::S) d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n    ys::raise(\"TypeError\", " + quote("__inspect__() must return a string, got " + vmTypeName(insp->retSty, insp->line, insp->col)) + ", ys::g_disp_line, ys::g_disp_col);\n}\n";
-				else d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n}\n";
+				if (kindOf(insp->retSty) != K::S) d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->" + CN(fns[insp].cls->name) + "::" + fns[insp].cpp + "();\n    ys::raise(\"TypeError\", " + quote("__inspect__() must return a string, got " + vmTypeName(insp->retSty, insp->line, insp->col)) + ", ys::g_disp_line, ys::g_disp_col);\n}\n";
+				else d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->" + CN(fns[insp].cls->name) + "::" + fns[insp].cpp + "();\n}\n";
 			}
 		}
 		if (gHashCls.count(ci.name)) { // the VM's ValueHash of an instance (objects.cpp): the class name, then the xor of one hash per (field name, field value) pair
@@ -1065,7 +1065,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (LetStmt *l : allFields(ci)) {
 				std::string n = l->name.substr(5);
 				TypeP ft = l->sty;
-				std::string vh = ft->k == TK::Int ? "std::hash<long long>{}(f_" + n + ")" : ft->k == TK::Float ? "std::hash<double>{}(f_" + n + ")" : ft->k == TK::Bool ? "std::hash<bool>{}(f_" + n + ")" : "std::hash<std::string>{}(f_" + n + ")";
+				std::string vh = ft->k == TK::Int ? "std::hash<long long>{}(" + TF(n) + ")" : ft->k == TK::Float ? "std::hash<double>{}(" + TF(n) + ")" : ft->k == TK::Bool ? "std::hash<bool>{}(" + TF(n) + ")" : "std::hash<std::string>{}(" + TF(n) + ")";
 				d += "    ph = std::hash<std::string>{}(" + quote(n) + ");\n    ph ^= (" + vh + " + 0x9e3779b9) + 0x9e3779b9 + (ph << 6) + (ph >> 2);\n    fx ^= ph;\n";
 			}
 			d += "    std::size_t seed = 0;\n    seed ^= std::hash<std::string>{}(" + quote(dn(ci.name)) + ") + 0x9e3779b9 + (seed << 6) + (seed >> 2);\n    seed ^= fx + 0x9e3779b9 + (seed << 6) + (seed >> 2);\n    return seed;\n}\n";
@@ -1075,9 +1075,9 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			d += "bool " + C + "::ys_ideq(const ys::Obj &o) const {\n    if (typeid(*this) != typeid(o)) return false;\n    auto &x = " + (ci.fam ? "dynamic_cast" : "static_cast") + "<const " + C + " &>(o);\n    return true";
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
-			if (isErr) d += " && f_message == x.f_message && f_code == x.f_code && f_line == x.f_line && f_col == x.f_col";
+			if (isErr) d += " && " + FLD("message") + " == x." + FLD("message") + " && " + FLD("code") + " == x." + FLD("code") + " && " + FLD("line") + " == x." + FLD("line") + " && " + FLD("col") + " == x." + FLD("col");
 			for (CInfo *x : chain)
-				for (LetStmt *l : allFields(*x)) d += " && ys::feq(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", x.f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ")";
+				for (LetStmt *l : allFields(*x)) d += " && ys::feq(" + TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ", x." + FLD(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ")";
 			d += ";\n}\n";
 		}
 		if (isErr) { // the class, its user ancestors, then the built-in ones (the VM's class chain of an error instance)
@@ -1104,18 +1104,18 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == "self")
 					unsup("__clone__ that copies self", x->line, x->col);
 			});
-			if (cloneNone) d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &) const {\n    const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    ys::raise(\"TypeError\", \"__clone__ must return the new object (it returned nothing)\", ys::g_clone_line, ys::g_clone_col);\n}\n";
+			if (cloneNone) d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &) const {\n    const_cast<" + C + " *>(this)->" + CN(ci.name) + "::" + fns[cloneHook].cpp + "();\n    ys::raise(\"TypeError\", \"__clone__ must return the new object (it returned nothing)\", ys::g_clone_line, ys::g_clone_col);\n}\n";
 			else
-			d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::op<" + C + "> r = const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
+			d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::op<" + C + "> r = const_cast<" + C + " *>(this)->" + CN(ci.name) + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
 			// `c++` as a value: the VM copies the old value field by field, without running the hook (probed: ch10/inc4)
 			d += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &p) {\n    if (!p) return nullptr;\n    ys::Memo m;\n    auto o = ys::omk<" + C + ">(*p);\n    m.m[p.get()] = o;\n";
 			for (LetStmt *l : allFields(ci)) {
 				K k = kindOf(l->sty);
 				if (l->isWeak) continue;
-				if (k == K::O || k == K::LO) d += "    o->f_" + l->name.substr(5) + " = ys::dp(o->f_" + l->name.substr(5) + ", m);\n";
-				else if (k == K::D && !dictScalar(l->sty)) d += "    o->f_" + l->name.substr(5) + " = " + dictDeep("o->f_" + l->name.substr(5), l->sty) + ";\n"; // D218
-				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
+				if (k == K::O || k == K::LO) d += "    o->" + FLD(l->name.substr(5)) + " = ys::dp(o->" + FLD(l->name.substr(5)) + ", m);\n";
+				else if (k == K::D && !dictScalar(l->sty)) d += "    o->" + FLD(l->name.substr(5)) + " = " + dictDeep("o->" + FLD(l->name.substr(5)), l->sty) + ";\n"; // D218
+				else if (k == K::G) d += "    o->" + FLD(l->name.substr(5)) + " = ys::deep(o->" + FLD(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "    return o;\n}\n";
 			protos += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &);\n";
@@ -1131,10 +1131,10 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::vector<LetStmt *> dfl = allFields(ci);
 			for (LetStmt *l : dfl) {
 				K k = kindOf(l->sty);
-				if (l->isWeak) { d += "    ys::wdp(f_" + l->name.substr(5) + ", m, this, false);\n"; continue; }
-				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
-				else if (k == K::D && !dictScalar(l->sty)) d += "    f_" + l->name.substr(5) + " = " + dictDeep("f_" + l->name.substr(5), l->sty) + ";\n"; // D218
-				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ");\n";
+				if (l->isWeak) { d += "    ys::wdp(" + TF(l->name.substr(5)) + ", m, this, false);\n"; continue; }
+				if (k == K::O || k == K::LO) d += "    " + TF(l->name.substr(5)) + " = ys::dp(" + TF(l->name.substr(5)) + ", m);\n";
+				else if (k == K::D && !dictScalar(l->sty)) d += "    " + TF(l->name.substr(5)) + " = " + dictDeep(TF(l->name.substr(5)), l->sty) + ";\n"; // D218
+				else if (k == K::G) d += "    " + TF(l->name.substr(5)) + " = ys::deep(" + TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "}\n";
 		}
@@ -1146,15 +1146,15 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			d += "    return o;\n}\nvoid " + C + "::ys_xdeepen_" + ci.name + "(ys::DMemo &m) {\n";
 			for (LetStmt *l : allFields(ci)) {
 				K k = kindOf(l->sty);
-				if (l->isWeak) { d += "    ys::wxf(f_" + l->name.substr(5) + ", m, this);\n"; continue; }
-				if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", m);\n";
+				if (l->isWeak) { d += "    ys::wxf(" + TF(l->name.substr(5)) + ", m, this);\n"; continue; }
+				if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    " + TF(l->name.substr(5)) + " = ys::deep(" + TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ", m);\n";
 			}
 			d += "}\nvoid " + C + "::ys_xkids(ys::FWalk &w) const {\n";
 			for (CInfo *x : ci.mro)
 				for (LetStmt *l : allFields(*x)) {
 					K k = kindOf(l->sty);
 					if (l->isWeak) continue;
-					if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    ys::fwalk(f_" + l->name.substr(5) + fsfx(l->name.substr(5), l->sty) + ", w);\n";
+					if (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::TO) d += "    ys::fwalk(" + TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ", w);\n";
 				}
 			d += "}\n";
 		}
@@ -1181,14 +1181,14 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (CInfo *sk : ci.mro) // a class whose constructor skips super().__construct__ (this one or an ancestor): the fields above it do not exist yet
 				if (sk->skipSuper)
 					for (size_t xi = 1; xi < sk->mro.size(); xi++)
-						for (LetStmt *l : allFields(*sk->mro[xi])) d += "    o->h_" + l->name.substr(5) + " = false;\n";
+						for (LetStmt *l : allFields(*sk->mro[xi])) d += "    o->h_" + FLD(l->name.substr(5)) + " = false;\n";
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
 			else if (ci.mro.size() > 1 && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
 				chain.assign(ci.mro.rbegin(), ci.mro.rend() - 1);
 				for (CInfo *x : chain) d += "    o->ys_init_" + x->name + "();\n";
 			}
-			d += "    o->" + std::string(fi.cls != &ci ? "C_" + fi.cls->name + "::" : "") + fi.cpp + "(" + args + ");\n    return o;\n}\n";
+			d += "    o->" + std::string(fi.cls != &ci ? CN(fi.cls->name) + "::" : "") + fi.cpp + "(" + args + ");\n    return o;\n}\n";
 		}
 		for (FuncStmt *f : ci.methods) emitFunc(fns[f]);
 	}
@@ -1572,40 +1572,40 @@ static bool vecReturnsOwned(FuncStmt *f) {
 
 std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &mut, int line, int col) {
 		K k = kindOf(p.sty);
-		if (k == K::N && p.sty && p.sty->k == TK::None && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) return "std::nullptr_t v_" + p.name; // LT2: a parameter of type None
+		if (k == K::N && p.sty && p.sty->k == TK::None && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) return "std::nullptr_t " + VN(p.name); // LT2: a parameter of type None
 		if (k == K::X || k == K::N || k == K::TO || objKeyed(p.sty)) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		if (k == K::TL || (k == K::VC && (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP || (p.isConst && p.mode == CopyMode::REF)))) unsup("vector or list-tuple parameter", line, col);
-		if (k == K::VC) return (p.mode == CopyMode::REF ? "ys::Vec &v_" : p.isConst ? "const ys::Vec &v_" : "ys::Vec v_") + p.name; // a vector argument is copied into the callee (the VM copies it); `@v` binds the caller's vector
+		if (k == K::VC) return (p.mode == CopyMode::REF ? "ys::Vec &" : p.isConst ? "const ys::Vec &" : "ys::Vec ") + VN(p.name); // a vector argument is copied into the callee (the VM copies it); `@v` binds the caller's vector
 		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S && !(k == K::U && (variadicList(p) || kwargsDict(p)))) unsup("variadic parameter of type " + p.sty->str(), line, col);
 		if (p.isKwargs) {
 			TypeP dt = kwargsDict(p);
 			if (!dt) unsup("keyword-collecting parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
-			return (mut.count(p.name) ? cppT(dt) + " v_" : "const " + cppT(dt) + " &v_") + p.name;
+			return (mut.count(p.name) ? cppT(dt) + " " : "const " + cppT(dt) + " &") + VN(p.name);
 		}
 		if (p.isVariadic) {
 			TypeP lt = variadicList(p);
 			if (!lt) unsup("variadic parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
-			return cppT(lt) + " v_" + p.name; // the callee owns a copy of the arguments
+			return cppT(lt) + " " + VN(p.name); // the callee owns a copy of the arguments
 		}
-		if (isSpan(p.sty)) return nativeCpp(p.sty) + " v_" + p.name; // D187: a view (pointer and length), passed by value
+		if (isSpan(p.sty)) return nativeCpp(p.sty) + " " + VN(p.name); // D187: a view (pointer and length), passed by value
 		std::string t = cppK(k, p.sty);
 		bool boxed = isCellKind(k) && boxedNames.count(p.name);
 		if (p.mode == CopyMode::DEEP && k == K::G && deepScalarList(p.sty) && !boxed && !capBoxParam(p)) { /* 8D: the callee copies the cells at the top of its body (prologue) */ }
 		else if (p.mode == CopyMode::DEEP && (k == K::G || k == K::D || k == K::SE || k == K::FN)) unsup("a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook)", line, col); // S17: it was passed as the caller's object
 		if (bigT(p.sty)) {
 			if (p.mode == CopyMode::REF) unsup("a reference parameter of type bigint", line, col);
-			return "ys::I pi_" + p.name; // owned by the callee: turned into a ys::IOwn (a BigInt) at the top of its body
+			return "ys::I " + PN(p.name); // owned by the callee: turned into a ys::IOwn (a BigInt) at the top of its body
 		}
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
-			if (constRefP.count(&p) || (p.isConst && k == K::U)) return "const " + t + " &v_" + p.name; // 8J: `@const x: int | list[int]`: the call binds a converted copy
-			return t + " &v_" + p.name;
+			if (constRefP.count(&p) || (p.isConst && k == K::U)) return "const " + t + " &" + VN(p.name); // 8J: `@const x: int | list[int]`: the call binds a converted copy
+			return t + " &" + VN(p.name);
 		}
-		if (capBoxParam(p)) return t + " pi_" + p.name; // moved into a heap box at the top of the function (a closure holds it by reference)
-		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
-		if (boxed) return t + " pi_" + p.name; // copied into a shared cell at the top of the function
-		if (isCellKind(k)) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
-		return t + " v_" + p.name;
+		if (capBoxParam(p)) return t + " " + PN(p.name); // moved into a heap box at the top of the function (a closure holds it by reference)
+		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " " + VN(p.name) : "const " + t + " &" + VN(p.name);
+		if (boxed) return t + " " + PN(p.name); // copied into a shared cell at the top of the function
+		if (isCellKind(k)) return mut.count(p.name) ? t + " " + VN(p.name) : "const " + t + " &" + VN(p.name);
+		return t + " " + VN(p.name);
 	}
 
 bool Emitter::intRangeExpr(Expr *e) {
@@ -1811,11 +1811,7 @@ std::string prettyCpp(const std::string &s) {
 			i++;
 		}
 	};
-	std::set<std::string> all;
-	scan([&](size_t a, size_t b) { all.insert(s.substr(a, b - a)); });
-	std::map<std::string, std::string> ren;
-	for (const std::string &t : all)
-		if (t.size() > 2 && t.compare(0, 2, "v_") == 0 && !all.count(t.substr(2) + "_")) ren[t] = t.substr(2) + "_";
+	std::map<std::string, std::string> ren; // (the names are spelled by resolveNames before)
 	std::string out;
 	out.reserve(s.size());
 	size_t last = 0;
@@ -1883,7 +1879,9 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 			for (char c : cpp) { if (c == '\001') g += "({"; else g += c; }
 			cpp = g;
 		} else cpp = lowerStmtExprs(cpp);
-		cpp = polishCpp(cpp);
+		std::set<std::string> callees;
+		cpp = resolveNames(cpp, callees);
+		cpp = polishCpp(cpp, callees);
 		if (gPrettyCpp) cpp = prettyCpp(cpp);
 		return true;
 	} catch (const Unsup &u) {

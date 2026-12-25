@@ -1871,20 +1871,20 @@ template <class T> op<T> hk_held(const op<T> &s) {
 template <class T> op<T> hk_fresh(op<T> s) { if (s && s.use_count() > 1) return hk_held(s); return s; }
 // the root of a user class that inherits a built-in error: the fields the VM's Error instances have
 struct ErrObj : Obj {
-	std::string f_message;
-	int64_t f_code = 0, f_line = 0, f_col = 0;
+	std::string message;
+	int64_t code = 0, line = 0, col = 0;
 	virtual std::vector<std::string> ys_lineage() const { return {}; } // this class, its user ancestors, then the built-in ones
-	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
+	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + message; } // in a list an error never uses __display__
 };
 [[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
 void warn_obj(const op<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
-inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
+inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.message.empty() ? std::string(cls) : std::string(cls) + ": " + e.message; } // an empty message prints the class alone (S15 n20)
 // LT3: where the `$` that is copying objects stands: a __clone__ that returns nothing raises its TypeError there
 inline YS_TLS int g_clone_line = 0, g_clone_col = 0;
 inline void clone_at(int line, int col) { g_clone_line = line; g_clone_col = col; }
 template <class T> inline op<T> err_init(op<T> o) { return o; }
-template <class T> inline op<T> err_init(op<T> o, std::string m) { o->f_message = std::move(m); return o; }
-template <class T> inline op<T> err_init(op<T> o, std::string m, int64_t c) { o->f_message = std::move(m); o->f_code = c; return o; }
+template <class T> inline op<T> err_init(op<T> o, std::string m) { o->message = std::move(m); return o; }
+template <class T> inline op<T> err_init(op<T> o, std::string m, int64_t c) { o->message = std::move(m); o->code = c; return o; }
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
 // a pair of objects being compared right now that is met again counts as equal (the VM's EqGuard, objects.cpp): objects that refer to themselves
 struct OeqGuard {

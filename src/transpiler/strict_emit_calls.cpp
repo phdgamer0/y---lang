@@ -303,7 +303,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						for (FuncStmt *g : oc->methods)
 							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue)) {
 								const bool superCall = recv.empty() && name.find("::") != std::string::npos;
-								bool simpleRecv = !recv.empty() && recv != "this" && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_()>.-") == std::string::npos;
+								bool simpleRecv = !recv.empty() && recv != "this" && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$()>.-") == std::string::npos;
 								if (!dfltDiff(fd, i) || (!simpleRecv && recv != "this" && !superCall)) unsup("a method whose override has another default value for a parameter", line, col);
 								std::string rc = superCall ? "this" : gd.on ? "ys::nn_call(" + recv + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recv;
 								size_t qq = name.rfind("::"); // a super().m() call is bound to its class: that class's default
@@ -454,7 +454,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || narrowedOpt(g) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
 						if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", line, col);
 						if (weakF(g->object->sty, g->name)) unsup("a reference to a weak field", g->line, g->col);
-						ar.refName = objRef(g->object) + "->f_" + g->name + fsfx(g->name, g->sty);
+						ar.refName = objRef(g->object) + "->" + FLD(g->name) + fsfx(g->name, g->sty);
 					}
 					ar.ref = true;
 					continue;
@@ -998,23 +998,23 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		K k = kindOf(p.sty);
 		if (k == K::X || k == K::N || k == K::TO || objKeyed(p.sty) || !p.sty || bigT(p.sty)) unsup("lambda parameter type", l->line, l->col);
 		VarInfo v;
-		v.cpp = "v_" + p.name;
+		v.cpp = VN(p.name);
 		v.k = k;
 		v.ty = p.sty;
 		bool scalar = k == K::I || k == K::F || k == K::B;
 		v.boxed = isCellKind(k) && boxedNames.count(p.name);
 		std::string t = cppT(p.sty);
 		if (p.mode == CopyMode::REF) {
-			ps += (i ? ", " : "") + t + " &v_" + p.name;
+			ps += (i ? ", " : "") + t + " &" + VN(p.name);
 			v.aliasOk = true;
 			v.viaRef = true;
 			v.locked = true;
-		} else if (scalar) ps += (i ? ", " : "") + t + " v_" + p.name;
+		} else if (scalar) ps += (i ? ", " : "") + t + " " + VN(p.name);
 		else {
-			ps += (i ? ", " : "") + std::string("const ") + t + " &pi_" + p.name;
-			if (v.boxed) prologue += "        auto v_" + p.name + " = ys::mkc<" + t + ">(pi_" + p.name + ");\n";
-			else if (mut.count(p.name)) prologue += "        " + t + " v_" + p.name + " = pi_" + p.name + ";\n";
-			else prologue += "        const " + t + " &v_" + p.name + " = pi_" + p.name + ";\n";
+			ps += (i ? ", " : "") + std::string("const ") + t + " &" + PN(p.name);
+			if (v.boxed) prologue += "        auto " + VN(p.name) + " = ys::mkc<" + t + ">(" + PN(p.name) + ");\n";
+			else if (mut.count(p.name)) prologue += "        " + t + " " + VN(p.name) + " = " + PN(p.name) + ";\n";
+			else prologue += "        const " + t + " &" + VN(p.name) + " = " + PN(p.name) + ";\n";
 		}
 		scopes.back()[p.name] = v;
 	}
@@ -1027,12 +1027,12 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		v.box.clear();
 		if (c.byRef) v.cpp = c.vi.cpp; // the same C++ variable
 		else if (c.byBox) { // the variable lives in a heap box that the closure holds
-			v.cpp = "v_" + c.name;
+			v.cpp = VN(c.name);
 			v.capBoxed = true;
 			v.box = c.cname;
 			prologue += "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n";
 		} else {
-			v.cpp = "v_" + c.name;
+			v.cpp = VN(c.name);
 			prologue += c.persist ? "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
 		}
 		scopes.back()[c.name] = v;
@@ -1668,7 +1668,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (!pure) unsup(n + " of objects whose class has no plain __less__", c->line, c->col);
 			std::string items;
 			for (size_t i = 0; i < c->args.size(); i++) items += (i ? ", " : "") + ex(c->args[i]).c;
-			return Em{std::string("ys::pick_") + n + "([](const " + cppT(ot) + " &a, const " + cppT(ot) + " &b) { return a->C_" + lt->cls->name + "::" + lt->cpp + "(b); }, std::initializer_list<" + cppT(ot) + ">{" + items + "})", K::O, false, ot};
+			return Em{std::string("ys::pick_") + n + "([](const " + cppT(ot) + " &a, const " + cppT(ot) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }, std::initializer_list<" + cppT(ot) + ">{" + items + "})", K::O, false, ot};
 		}
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		if ((n == "sum" || n == "max" || n == "min") && c->args.size() == 1 && c->args[0]->type != ExprType::COMPREHENSION && c->args[0]->sty && c->args[0]->sty->k == TK::List && c->args[0]->sty->args.size() == 1 && !getenv("YMM_NO_METHODS")) { // N8: one list of int / float / str: plain C++
@@ -1856,12 +1856,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (m->args.empty() || m->args.size() > 2) unsup("Error constructor with this many arguments", m->line, m->col);
 		Em msg = ex(m->args[0]);
 		if (msg.k != K::S) unsup("error message that is not a string", m->line, m->col);
-		std::string r = "\001 this->f_message = " + msg.c + ";";
+		std::string r = "\001 this->" + FLD("message") + " = " + msg.c + ";";
 		if (m->args.size() == 2) {
 			if (m->args[1]->type == ExprType::BINARY && static_cast<BinExpr *>(m->args[1])->op == TokenType::COLON) unsup("named argument to an error constructor", m->line, m->col);
 			Em code = ex(m->args[1]);
 			if (code.k != K::I || code.big) unsup("error code that is not a plain int", m->line, m->col);
-			r += " this->f_code = " + code.c + ";";
+			r += " this->" + FLD("code") + " = " + code.c + ";";
 		}
 		return Em{r + " })", K::N};
 	}
@@ -1894,7 +1894,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				for (size_t i = 0; i < targets.size(); i++) {
 					FnInfo &tf = fns[targets[i].first];
 					if (i && (tf.cpp != fns[targets[0].first].cpp || tf.ret != fns[targets[0].first].ret || tf.wide != fns[targets[0].first].wide)) unsup("super() reaching methods with different signatures in different subclasses", m->line, m->col);
-					Em c = bindCall(tf, m->args, m->line, m->col, isAncestor(tf.cls, X) ? std::string() : "dynamic_cast<C_" + tf.cls->name + " *>(this)", "C_" + tf.cls->name + "::" + tf.cpp, tf.ret); // a sibling class: reached through the object
+					Em c = bindCall(tf, m->args, m->line, m->col, isAncestor(tf.cls, X) ? std::string() : "dynamic_cast<" + CN(tf.cls->name) + " *>(this)", CN(tf.cls->name) + "::" + tf.cpp, tf.ret); // a sibling class: reached through the object
 					rk = c.k;
 					if (targets.size() == 1) return c;
 					std::string cond;
@@ -1903,7 +1903,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				}
 				return Em{"(" + code + ")", rk, false, nullptr};
 			}
-			return bindCall(fi, m->args, m->line, m->col, "", "C_" + fi.cls->name + "::" + fi.cpp, fi.ret);
+			return bindCall(fi, m->args, m->line, m->col, "", CN(fi.cls->name) + "::" + fi.cpp, fi.ret);
 		}
 		if (m->object->sty && m->object->sty->k == TK::Union && !m->object->sty->hasNone() && kindOf(m->object->sty) == K::U && isClassUnion(m->object->sty)) { // a method every class of the union has (checked, same signature): one call per alternative of the variant
 			const std::string u = tmp();
@@ -1967,7 +1967,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			bad = usesSelf;
 		}
 		if (bad) unsup("class-called method that uses self or obj methods", m->line, m->col);
-		return bindCall(fi, m->args, m->line, m->col, "ys::omk<C_" + ci.name + ">()", fi.cpp, fi.ret);
+		return bindCall(fi, m->args, m->line, m->col, "ys::omk<" + CN(ci.name) + ">()", fi.cpp, fi.ret);
 	}
 	if (m->res->kind == Resolved::FunctionValue) { // `obj.f(x)` where the field f holds a function: read the field, call the value
 		const SType *ct = classOfType(m->object->sty);
@@ -2071,7 +2071,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
 			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
 			if (!pure) unsup("list method sort on a list of objects whose __less__ is missing or has calls", m->line, m->col);
-			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->C_" + lt->cls->name + "::" + lt->cpp + "(b); }), 0)", K::N};
+			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }), 0)", K::N};
 		}
 		unsup("list method " + mn + " on a list of objects", m->line, m->col);
 	}
@@ -2309,7 +2309,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1 && lt->f->params[0].sty && classOfType(lt->f->params[0].sty) && classRelated(et->args[i]->name, classOfType(lt->f->params[0].sty)->name);
 				if (pure) pure = readsOnly(lt->f);
 				if (!pure) unsup("list method sort on a union of objects whose __less__ is missing or has calls", m->line, m->col);
-				chain += "if (a->index() == " + std::to_string(i) + ") return std::get<" + std::to_string(i) + ">(*a)->C_" + lt->cls->name + "::" + lt->cpp + "(std::visit([](const auto &y) -> " + cppT(lt->f->params[0].sty) + " { return y; }, *b)); ";
+				chain += "if (a->index() == " + std::to_string(i) + ") return std::get<" + std::to_string(i) + ">(*a)->" + CN(lt->cls->name) + "::" + lt->cpp + "(std::visit([](const auto &y) -> " + cppT(lt->f->params[0].sty) + " { return y; }, *b)); ";
 			}
 			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const ys::Cp<" + cppT(et) + "> &a, const ys::Cp<" + cppT(et) + "> &b) -> bool { " + chain + "return false; }), 0)", K::N};
 		}

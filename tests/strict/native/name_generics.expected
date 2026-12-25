@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 'Stack_int_' is never changed
+  --> name_generics.Y:30:8
+   |
+30 |    let Stack_int_: int = 3
+   |        ^^^^^^^^^^ only read
+   = help: a variable that is only read can be `let const Stack_int_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const Stack_int_`
+30 ~    let const Stack_int_: int = 3
+
+warning: name_generics.Y (1 warning)
+5 7 9 a! 3
+5 x 1001
+Program finished successfully in X seconds with code 0
+rc=0

@@ -3699,3 +3699,54 @@ The macOS and Windows jobs were green while single steps in them failed. All of 
 - Windows: an `errno` function reports `GetLastError()` (docs/ffi.md); the test library set only the C `errno`. The VM did not clear an old Windows error before the call (native did).
 - `ymm -t --static` on macOS built the program and then failed while it listed what the target machine needs (it looked for glibc versions). It uses `otool -L` there now.
 - Decided, owner to review: 16 MB held back; a block larger than that is not remembered as freed at all.
+
+## Readable native C++, steps 1 and 2 (D225)
+
+Branch `native/emitter`. The owner asked for readable output of the strict native emitter (`--emit-cpp`): `int64_t` instead of `long long`, the y-- names for everything, a formatted file. **Steps 1 (`int64_t`) and 2 (names) are done. Step 3 (noise removed from the shape) and step 4 (formatter) are NOT done**: `-t` and `--emit-cpp` still differ in the indentation that `prettyCpp` adds, floats are still written in hex, `(void)((expr, 0))` and the unreachable `ys::raise` are still there.
+
+### What changed
+- **Step 1.** `polishCpp` (strict_emit_polish.cpp, a C++ lexer over the finished text) writes `long long` / `ys::i64` as `int64_t` and drops the `LL` of a literal where the type that results is the one meant; elsewhere it is `INT64_C(n)`. Cost: 0.06 percent more instructions over the sample, at most 0.11 percent on a benchmark (GCC allocates registers differently when the type is spelled `int64_t`).
+- **Step 2.** A class, function, method, field, variable and parameter keeps its y-- name. While the text is built, each such name is a mark `$<category><key>$` (`CN`, `VN`, `FLD`, `FNC`, `MNC` in strict_emit_internal.hpp); `resolveNames` (new file strict_emit_names.cpp) sees the whole text and decides every spelling in ONE place:
+  - the y-- name stays unless it is a C++ keyword or alternative token, a macro of libc or the platform (`errno`, `NULL`, `EOF`, `stdin`, `assert`, `major`, `minor`, `linux`, `unix`, `min`, `max`, `INT_MAX`, ...), `std` / `ys` / `prog`, a word the emitter wrote plain (`a`, `_t1`, `ys_init_X`, `ctor_0`, `int64_t`, ...), the name of another entity of its kind, or (a variable) a function or class of the program; then it takes `_`, `_2`, ... (the first that is free). A word made of a mark and text (`so_<x>`, `<x>_in`, `h_<field>`) that equals another word moves the name inside it.
+  - several functions of one name are `add_0`, `add_1`, ...; several signatures of one method name `top_0`, ...; one alone is plain. A field or method may not take the name of a function or class (inside a method the member would hide the function).
+  - the program is in `namespace prog`, so a libc function of the same name (`read`, `time`, `y0`, `index`, `exit`, ...) is hidden and needs no suffix. A call that has a `std` or `ys` argument also finds their functions of the same name by argument-dependent lookup: a function named like one of the ~1000 names called in the runtime headers (`out`, `deep`, `mk`, ...) or like a `std` algorithm (`swap`, `move`, `size`, `get`, ...) gets a `_`. The list is generated (`scripts/gen_emit_reserved.py` -> strict_emit_reserved.inc); `tests/strict/run.sh` fails when it is stale.
+  - `ys::ErrObj` (include/ylang/strict_rt.hpp, src/strict_rt.cpp) now has `message`, `code`, `line`, `col` (it had `f_message`, ...): a field of that name in an error class is the same member and is never renamed.
+  - specializations of runtime templates (`ys::IsFam`, `ys::cvt`) leave the namespace and come back (sentinels `\002` / `\003`, replaced by `resolveNames`).
+  - generated member functions (`ys_ideq`, `ys_xbadw`, deepen, `ys_vhash`) wrote fields bare; they write `this->x` now (the parameter `x` of `ys_ideq` would hide a field `x`). No code changes.
+  - `polishCpp` takes the set of function and method names from `resolveNames` instead of the `f_` / `m_` prefixes.
+  - `prettyCpp` no longer renames `v_x` to `x_` (it only indents).
+
+Before (step 1 state) and after, `tests/strict/native/class_counter.ymm`:
+```
+static __attribute__((hot)) int64_t f_use_0(ys::op<C_Counter> c_);          |  static __attribute__((hot)) int64_t use(ys::op<Counter> c);
+__attribute__((hot)) int64_t C_Counter::m_bump_0(int64_t by_) { ...          |  __attribute__((hot)) int64_t Counter::bump(int64_t by) { ...
+    this->f_n = ... this->f_hist.push_back(this->f_n);                       |      this->n = ... this->hist.push_back(this->n);
+    ys::op<C_Counter> a_ = new_Counter_0(std::string("a", 1), 0);            |      ys::op<Counter> a = new_Counter_0(std::string("a", 1), 0);
+```
+(`new_Counter_0`, `ctor_0`, `ys_init_Counter` and the other helper names of the emitter are unchanged.)
+
+### Proof
+- **Machine code, step 2, sample of 220 programs** (`/tmp/.../emitter`: compile `-O3`, objdump, normalise symbol names, nop padding, jump and call target names; functions sorted by content): 220 of 220 identical, 1,146,777 instructions before and after. The baseline is the HEAD of step 1 rebuilt in /tmp (the earlier B1 no longer matched HEAD: 5 programs differ by one instruction between compiles of different text).
+  The comparison found two real bugs (below). Note: the normaliser ignores the target names of calls; the instruction stream and the order of the functions are compared.
+- **Benchmarks** (`perf stat -e instructions:u`, 52 programs, linked against each side's own runtime): same output for all; worst +0.208 percent (`lib_text`, 8.64M instructions; every program gains a flat ~18,000 instructions at start, the longer symbol table), all others at most 0.12 percent. `errors` was not compared on the old side (its old C++ does not link against the new header); the new one passes the suite.
+- **All of `tests/strict/native`** (1156 programs, `scripts/transpile_check.py --strict -j 3`): first run 1134 pass, 21 cpp_error (the `ys::cvt` specialization inside the namespace, fixed; those 21 pass now), 1 differs by design (`thread_os_ffi_overlap`: the VM runs `Thread.start` as a task). Not run again in full after the fix of the 21.
+- **Names**, 6 new programs in `tests/strict/native` (expected output from the VM): `name_cpp_keywords` (`new`, `template`, `namespace`, `operator`, `this`, `register`, `co_await`, ~40 more, as variable, parameter, field, method, function and class), `name_macros` (`errno`, `NULL`, `EOF`, `stdin`, `assert_`, `major`, `minor`, `linux`, `unix`, `min`, `max`, ...), `name_runtime` (`read`, `write`, `time`, `y0`, `index`, `exit`, `signal`, `std`, `ys`, `int64_t`, `size_t`, `deep`, `mk`, `out`, `swap`, `move`, ...), `name_temps` (`result`, `item1`, `stop`, `P_2`, `_t1`, `e_`, `ys_init_P_2`, `ctor_0`, `new_P_2_0`, fields `o m x w`), `name_scopes` (a local that hides a function or class, a parameter named like its function, a field named like its class, a method named like a function, overloads, two nested functions `inner`, `x` / `x_` / `x__` / `_x`), `name_generics` (a class `Stack_int` next to `Stack[int]`, overloaded methods, `ident_int` next to `ident[int]`). All pass natively. The `y--` language does not allow `delete`, `assert`, `xor`, `switch`, `default` as names, so those are not tried.
+- Suites after step 2: `tests/strict/run.sh` 417 passed, 0 failed (before the stale-list check was added to it); `tests/strictify/run.sh build/release/ymm` 18 of 18; `tests/ffi_gen/run.sh` 13 of 13; `tests/strict/libs/run.sh` 13; `tests/concurrency/native.sh` 78 same as the VM (parallel lane: 77 same, `deadlock_lock` order-dependent as before); `tests/native_rt/run.sh` all pass. `clang++ -std=c++17 -fsyntax-only` on 11 changed .cpp files: no output; on 20 emitted programs of the sample: no output.
+
+### Bugs found on the way
+- The analysis decided on TEXT: three tests `cppT(t).compare(0, 8, "ys::op<C")` (a handle that only walks a frozen graph is held as a raw pointer). With the new names the test failed silently and `object_tree` got 5 percent more instructions; found by the machine-code comparison. They test the mark now (`ys::op<$c`).
+- Four tests that a text is a plain operand (`find_first_not_of("a-zA-Z0-9_")`) did not know the mark: `matrix_nested` lost its typed comprehension (`ys::range_len(...)` became a loop).
+- My first resolver looped forever on a variable named `ys` (the candidate `ys_` is reserved too) and on a method named `ctor_0`; fixed, and the candidate search stops after 100,000 tries.
+- Specializations in `namespace ys` inside `namespace prog` (`IsFam`, `cvt`): C++ error for classes with those flags.
+
+### Decided, owner to review
+- A y-- function `main` is `prog::main` (the global `int main` stays); the namespace is called `prog`, so a program name `prog` becomes `prog_`.
+- Overloads: every function (method) of a name that exists more than once is numbered (`add_0`, `add_1`), also when the second one is in an unrelated class (methods: the signature number is global).
+- A variable named like a function or class of the program, and a member named like a function or class, gets a `_` (`norm_` for a method `norm` when a function `norm` exists).
+- Functions named like a runtime or `std` function that a call could find through its arguments get a `_`, methods and variables do not. The list is by call sites in the headers (over-includes: `len`, `mk`, `at`, `put`, ...; misses what the headers declare but never call).
+- Words the emitter writes plain block user names program-wide, wherever they are written (a variable `a` is `a_` when some lambda of the file has a parameter `a`); fewer of them would need the emitter's own temporaries renamed to `_`-led words (step 3 can do it with the role names).
+- `-t` and `--emit-cpp` still differ (indentation inside the namespace is added by `prettyCpp`, 4 spaces more); step 4 makes both the same.
+- Names with non-ASCII bytes pass through unchanged and are not checked against the reserved list.
+
+### Not checked
+- Steps 3 and 4 (not done). MSVC and Windows (nothing relies on `int64_t` being `long`, but `$`-free output was only compiled with GCC and, as syntax, with clang). `strict_sanitize.py`. The whole of `tests/strict/native` after the last fix (only the 21 programs, and the sample). The old (untyped) backend: its files are untouched, `tests/transpile` was not run.

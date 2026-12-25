@@ -1,0 +1,42 @@
+#mode=strict
+~ names that the emitter uses for its own temporaries and generated names
+define function result(const item1: int) -> int: { return item1 + 1 }
+define function stop(const step: int) -> int: { return step * 2 }
+define class P_2: {
+   #public:
+      let self.o: int = 1
+      let self.m: int = 2
+      let self.x: int = 3
+      let self.w: int = 4
+      define function __construct__() -> object: { }
+      define function ys_init_P_2() -> int: { return self.o + self.m + self.x + self.w }
+      define function ctor_0() -> int: { return 7 }
+   #protected:
+   #private:
+}
+define function new_P_2_0() -> int: { return 70 }
+define function main() -> None: {
+   let _t1: int = 1
+   let _t2: int = 2
+   let _s: int = 3
+   let _e: int = 4
+   let _frame: int = 5
+   let _dg: int = 6
+   let a: int = 7
+   let b: int = 8
+   let e_: int = 9
+   let o_: int = 10
+   let m_: int = 11
+   let v_: int = 12
+   let y_: int = 13
+   let item1: int = 14
+   let count: int = 15
+   let i: int = 16
+   let n: int = 17
+   println(_t1 + _t2 + _s + _e + _frame + _dg + a + b + e_ + o_ + m_ + v_ + y_ + item1 + count + i + n)
+   let p := P_2()
+   println(result(1), stop(2), p.ys_init_P_2(), p.ctor_0(), new_P_2_0(), p.o, p.m, p.x, p.w)
+   for k in [1, 2, 3] do: { println(k + result(k)) }
+   let xs: list[int] = [3, 1, 2]
+   println(sorted(xs), [q * 2 for q in xs])
+}

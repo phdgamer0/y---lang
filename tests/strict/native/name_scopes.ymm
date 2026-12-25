@@ -1,0 +1,79 @@
+#mode=strict
+~ a local that hides a function, a class or a parameter; a parameter named like its function; a field named like its class or a method; a method named like a field of the parent
+define class Node: {
+   #public:
+      let self.Node: int = 5
+      let self.size: int = 3
+      define function __construct__() -> object: { }
+      define function get() -> int: { return self.Node + self.size }
+   #protected:
+   #private:
+}
+define class Child: inherits Node: {
+   #public:
+      let self.extra: int = 1
+      define function __construct__() -> object: { super().__construct__() }
+      define function size2() -> int: { return self.extra }
+   #protected:
+   #private:
+}
+define class Counter: {
+   #public:
+      let self.count: int = 0
+      define function __construct__() -> object: { }
+      define function count2() -> int: { return self.count }
+      define function bump() -> int: { self.count += 1
+         return self.count }
+   #protected:
+   #private:
+}
+define function add(const a: int, const b: int) -> int: { return a + b }
+define function add(const a: str, const b: str) -> str: { return a + b }
+define function add(const a: int, const b: int, const c: int) -> int: { return a + b + c }
+define function twice(const twice: int) -> int: { return twice * 2 }
+define function helper_a() -> int: {
+   define function inner(const v: int) -> int: { return v + 1 }
+   return inner(1)
+}
+define function helper_b() -> int: {
+   define function inner(const v: int) -> int: { return v + 100 }
+   return inner(1)
+}
+define function norm(const v: int) -> int: { return v * v }
+define class Vec: {
+   #public:
+      let self.v: int = 3
+      define function __construct__() -> object: { }
+      define function norm() -> int: { return norm(self.v) + 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let x: int = 1
+   let x_: int = 2
+   let x__: int = 3
+   let _x: int = 4
+   println(x, x_, x__, _x)
+   let Node2: int = 8
+   let add2: int = 9
+   let n := Node()
+   println(n.get(), n.Node, n.size, Node2 + add2)
+   let c := Child()
+   println(c.get(), c.size2(), c.size)
+   let d := Counter()
+   d.bump()
+   println(d.count, d.count2(), d.bump())
+   println(add(1, 2), add("a", "b"), add(1, 2, 3))
+   println(twice(4), helper_a(), helper_b())
+   println(Vec().norm())
+   let norm: int = 10
+   let twice2: int = twice(norm)
+   println(norm, twice2)
+   if x === 1: {
+      let add: int = 50
+      let Counter: int = 60
+      println(add + Counter)
+   }
+   let add3: int = add(1, 2)
+   println(add3)
+}

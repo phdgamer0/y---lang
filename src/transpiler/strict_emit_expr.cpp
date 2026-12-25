@@ -68,13 +68,13 @@ std::string Emitter::reserveHint(CompExpr *c, const std::string &r) {
 		std::string n;
 		if (it->type == ExprType::VAR) {
 			Em e = ex(it);
-			if (isList(e.k) && e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == std::string::npos) n = e.c + ".size()";
+			if (isList(e.k) && e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$") == std::string::npos) n = e.c + ".size()";
 		} else if (it->type == ExprType::RANGE) {
 			auto *rg = static_cast<RangeExpr *>(it);
 			auto simple = [&](Expr *x, std::string &o) {
 				if (!x) return false;
 				if (x->type == ExprType::NUMBER) { Em e = ex(x); if (e.k != K::I || e.big) return false; o = e.c; return true; }
-				if (x->type == ExprType::VAR) { Em e = ex(x); if (e.k != K::I || e.big || e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string::npos) return false; o = e.c; return true; }
+				if (x->type == ExprType::VAR) { Em e = ex(x); if (e.k != K::I || e.big || e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$") != std::string::npos) return false; o = e.c; return true; }
 				return false;
 			};
 			std::string a, b;
@@ -398,7 +398,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::VAR: {
 		auto *v = static_cast<VarExpr *>(e);
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};
-		if (v->name == "self" && cur && cur->cls) return Em{"ys::op<C_" + cur->cls->name + ">(this)", K::O, false, e->sty};
+		if (v->name == "self" && cur && cur->cls) return Em{"ys::op<" + CN(cur->cls->name) + ">(this)", K::O, false, e->sty};
 		VarInfo *vi = find(v->name);
 		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
 		if (!vi && e->sty && e->sty->k == TK::Float && !classes.count(v->name) && (v->name == "PI" || v->name == "E" || v->name == "PHI" || v->name == "G" || v->name == "G_EARTH" || v->name == "EPSILON_0" || v->name == "PLANCK_H")) { // S25: a Math constant imported by name (`import * from Math`, `import PI from Math`)
@@ -799,7 +799,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			return ex(&v);
 		}
 		if ((g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) || (g->object->sty && g->object->sty->k == TK::Class && kindOf(g->object->sty) == K::ER && (g->object->type == ExprType::VAR || g->object->type == ExprType::GET))) {
-			std::string base = g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name) ? "v_" + static_cast<VarExpr *>(g->object)->name : "(" + ex(g->object).c + ")";
+			std::string base = g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name) ? VN(static_cast<VarExpr *>(g->object)->name) : "(" + ex(g->object).c + ")";
 			if (g->name == "message") return Em{base + ".message()", K::S};
 			if (g->name == "code") return Em{"ys::mk(" + base + ".code())", K::I, true};
 			if (g->name == "line") return Em{"(long long)" + base + ".line()", K::I};
@@ -928,7 +928,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 							int own = 0, nearAcc = 0;
 							accOfInst(&ci, n, own);
 							for (CInfo *x : ci.mro) if (accOfInst(x, n, nearAcc) || (stAcc.count(x) && stAcc[x].count(n) && (nearAcc = stAcc[x][n], true))) break;
-							items.push_back(It{n, "o_->f_" + n + fsfx(n, l->sty) + (l->isWeak ? ".lock()" : ""), l->sty, own, nearAcc, true});
+							items.push_back(It{n, "o_->" + FLD(n) + fsfx(n, l->sty) + (l->isWeak ? ".lock()" : ""), l->sty, own, nearAcc, true});
 						}
 					for (CInfo *x : ci.mro) {
 						int perSection[3] = {0, 0, 0}; // the VM walks a class's variables in hash order: one per section is safe
@@ -1052,9 +1052,9 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
 				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
-				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + g->name + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
-				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
-				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + fsfx(g->name, e->sty) + (weakF(g->object->sty, g->name) ? ".lock()" : ""), fk, false, e->sty};
+				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + FLD(g->name) + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
+				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
+				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + (weakF(g->object->sty, g->name) ? ".lock()" : ""), fk, false, e->sty};
 			}
 		if (libClassType(g->object->sty) && strictLibField(g->object->sty->name, g->name, nullptr)) { // a property of a library object: the field of the VM's instance
 			Em recv = ex(g->object);
@@ -1067,7 +1067,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			for (TypeP a : g->object->sty->args) if (a->k != TK::Class || !classOfType(a) || trackedF(a, g->name)) simple = false;
 			if (simple && !bigT(e->sty)) {
 				Em o = ex(g->object);
-				return Em{"std::visit([&](const auto &o_) -> " + cppT(e->sty) + " { return o_->f_" + g->name + "; }, " + o.c + ")", fk, false, e->sty};
+				return Em{"std::visit([&](const auto &o_) -> " + cppT(e->sty) + " { return o_->" + FLD(g->name) + "; }, " + o.c + ")", fk, false, e->sty};
 			}
 		}
 		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
@@ -1215,7 +1215,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		{
 			auto *g = static_cast<GetExpr *>(x); // N5 (D202): a field that is an FCell is shared by its cell
 			if (g->object->sty && classOfType(g->object->sty) && cellField(g->name, x->sty) && !trackedF(g->object->sty, g->name) && cppT(x->sty) == T && simpleObj(g->object))
-				return guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".cell()";
+				return guardObj(g->object, 'g', g->name, g->line, g->col) + "->" + FLD(g->name) + ".cell()";
 		}
 		// D221: a string field put in a list is a copy of the string when nothing changes a string in place (probed: the VM keeps the field and the element apart)
 		if (strFrozen && kindOf(et) == K::S && et->k == TK::Str && x->sty && x->sty->k == TK::Str) return "ys::mkc<" + T + ">(" + ex(x).c + ")";
@@ -1595,7 +1595,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};
 			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && r->sty && r->sty->k == TK::ClassObj)
-				return Em{std::string(neg ? "(!" : "(") + "ys::is_a<C_" + static_cast<VarExpr *>(r)->name + ">(" + L.c + "))", K::B};
+				return Em{std::string(neg ? "(!" : "(") + "ys::is_a<" + CN(static_cast<VarExpr *>(r)->name) + ">(" + L.c + "))", K::B};
 			unsup("`is` against this operand", b->line, b->col);
 		}
 	if (b->unary && b->op == TokenType::MINUS && b->sty && kindOf(b->sty) == K::FX && b->right->type == ExprType::NUMBER && !static_cast<NumberExpr *>(b->right)->fw) { // `-300` for an int16: the sign belongs to the literal

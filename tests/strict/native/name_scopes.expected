@@ -1,0 +1,94 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> name_scopes.Y:52:8
+   |
+52 |    let x: int = 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+52 ~    let const x: int = 1
+
+warning[W0044 never-changed]: 'x_' is never changed
+  --> name_scopes.Y:53:8
+   |
+53 |    let x_: int = 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const x_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x_`
+53 ~    let const x_: int = 2
+
+warning[W0044 never-changed]: 'x__' is never changed
+  --> name_scopes.Y:54:8
+   |
+54 |    let x__: int = 3
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const x__ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x__`
+54 ~    let const x__: int = 3
+
+warning[W0044 never-changed]: 'Node2' is never changed
+  --> name_scopes.Y:57:8
+   |
+57 |    let Node2: int = 8
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const Node2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const Node2`
+57 ~    let const Node2: int = 8
+
+warning[W0044 never-changed]: 'add2' is never changed
+  --> name_scopes.Y:58:8
+   |
+58 |    let add2: int = 9
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const add2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const add2`
+58 ~    let const add2: int = 9
+
+warning[W0044 never-changed]: 'twice2' is never changed
+  --> name_scopes.Y:70:8
+   |
+70 |    let twice2: int = twice(norm)
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const twice2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const twice2`
+70 ~    let const twice2: int = twice(norm)
+
+warning[W0044 never-changed]: 'add' is never changed
+  --> name_scopes.Y:73:11
+   |
+73 |       let add: int = 50
+   |           ^^^ only read
+   = help: a variable that is only read can be `let const add = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const add`
+73 ~       let const add: int = 50
+
+warning[W0044 never-changed]: 'Counter' is never changed
+  --> name_scopes.Y:74:11
+   |
+74 |       let Counter: int = 60
+   |           ^^^^^^^ only read
+   = help: a variable that is only read can be `let const Counter = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const Counter`
+74 ~       let const Counter: int = 60
+
+warning[W0044 never-changed]: 'add3' is never changed
+  --> name_scopes.Y:77:8
+   |
+77 |    let add3: int = add(1, 2)
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const add3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const add3`
+77 ~    let const add3: int = add(1, 2)
+
+warning: name_scopes.Y (9 warnings)
+1 2 3 4
+8 5 3 17
+8 1 3
+1 1 2
+3 ab 6
+8 2 101
+10
+10 20
+110
+3
+Program finished successfully in X seconds with code 0
+rc=0

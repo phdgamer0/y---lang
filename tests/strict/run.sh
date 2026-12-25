@@ -253,5 +253,8 @@ if [ "${STRICT_NATIVE:-1}" != 0 ] && command -v c++ >/dev/null; then
 	lib="$(bash "$here/libs/run.sh" "$ymm" 2>&1)" && pass=$((pass + 1)) || { bad "strict library tests (tests/strict/libs/run.sh)"; printf '%s\n' "$lib" | tail -20; }
 fi
 
+# the names a native program's functions may not take (src/transpiler/strict_emit_reserved.inc) come from the runtime headers: stale after a header change
+python3 "$here/../../scripts/gen_emit_reserved.py" --check && pass=$((pass + 1)) || bad "src/transpiler/strict_emit_reserved.inc is out of date: run scripts/gen_emit_reserved.py"
+
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

@@ -1,0 +1,378 @@
+warning[W0044 never-changed]: 'new' is never changed
+  --> name_cpp_keywords.Y:16:8
+   |
+16 |    let new: int = 1
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const new = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const new`
+16 ~    let const new: int = 1
+
+warning[W0044 never-changed]: 'delete_' is never changed
+  --> name_cpp_keywords.Y:17:8
+   |
+17 |    let delete_: int = 2
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const delete_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const delete_`
+17 ~    let const delete_: int = 2
+
+warning[W0044 never-changed]: 'this' is never changed
+  --> name_cpp_keywords.Y:18:8
+   |
+18 |    let this: int = 3
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const this = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const this`
+18 ~    let const this: int = 3
+
+warning[W0044 never-changed]: 'register_' is never changed
+  --> name_cpp_keywords.Y:19:8
+   |
+19 |    let register_: int = 4
+   |        ^^^^^^^^^ only read
+   = help: a variable that is only read can be `let const register_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const register_`
+19 ~    let const register_: int = 4
+
+warning[W0044 never-changed]: 'co_await' is never changed
+  --> name_cpp_keywords.Y:20:8
+   |
+20 |    let co_await: int = 5
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const co_await = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const co_await`
+20 ~    let const co_await: int = 5
+
+warning[W0044 never-changed]: 'co_yield' is never changed
+  --> name_cpp_keywords.Y:21:8
+   |
+21 |    let co_yield: int = 6
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const co_yield = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const co_yield`
+21 ~    let const co_yield: int = 6
+
+warning[W0044 never-changed]: 'static' is never changed
+  --> name_cpp_keywords.Y:22:8
+   |
+22 |    let static: int = 7
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const static = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const static`
+22 ~    let const static: int = 7
+
+warning[W0044 never-changed]: 'extern' is never changed
+  --> name_cpp_keywords.Y:23:8
+   |
+23 |    let extern: int = 8
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const extern = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const extern`
+23 ~    let const extern: int = 8
+
+warning[W0044 never-changed]: 'goto' is never changed
+  --> name_cpp_keywords.Y:24:8
+   |
+24 |    let goto: int = 9
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const goto = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const goto`
+24 ~    let const goto: int = 9
+
+warning[W0044 never-changed]: 'signed' is never changed
+  --> name_cpp_keywords.Y:25:8
+   |
+25 |    let signed: int = 10
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const signed = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const signed`
+25 ~    let const signed: int = 10
+
+warning[W0044 never-changed]: 'unsigned' is never changed
+  --> name_cpp_keywords.Y:26:8
+   |
+26 |    let unsigned: int = 11
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const unsigned = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const unsigned`
+26 ~    let const unsigned: int = 11
+
+warning[W0044 never-changed]: 'long' is never changed
+  --> name_cpp_keywords.Y:27:8
+   |
+27 |    let long: int = 12
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const long = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const long`
+27 ~    let const long: int = 12
+
+warning[W0044 never-changed]: 'short' is never changed
+  --> name_cpp_keywords.Y:28:8
+   |
+28 |    let short: int = 13
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const short = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const short`
+28 ~    let const short: int = 13
+
+warning[W0044 never-changed]: 'double' is never changed
+  --> name_cpp_keywords.Y:29:8
+   |
+29 |    let double: int = 14
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const double = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const double`
+29 ~    let const double: int = 14
+
+warning[W0044 never-changed]: 'char' is never changed
+  --> name_cpp_keywords.Y:30:8
+   |
+30 |    let char: int = 15
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const char = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const char`
+30 ~    let const char: int = 15
+
+warning[W0044 never-changed]: 'bool_' is never changed
+  --> name_cpp_keywords.Y:31:8
+   |
+31 |    let bool_: int = 16
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const bool_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const bool_`
+31 ~    let const bool_: int = 16
+
+warning[W0044 never-changed]: 'auto' is never changed
+  --> name_cpp_keywords.Y:32:8
+   |
+32 |    let auto: int = 17
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const auto = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const auto`
+32 ~    let const auto: int = 17
+
+warning[W0044 never-changed]: 'decltype' is never changed
+  --> name_cpp_keywords.Y:33:8
+   |
+33 |    let decltype: int = 18
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const decltype = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const decltype`
+33 ~    let const decltype: int = 18
+
+warning[W0044 never-changed]: 'friend' is never changed
+  --> name_cpp_keywords.Y:34:8
+   |
+34 |    let friend: int = 19
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const friend = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const friend`
+34 ~    let const friend: int = 19
+
+warning[W0044 never-changed]: 'mutable' is never changed
+  --> name_cpp_keywords.Y:35:8
+   |
+35 |    let mutable: int = 20
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const mutable = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const mutable`
+35 ~    let const mutable: int = 20
+
+warning[W0044 never-changed]: 'nullptr' is never changed
+  --> name_cpp_keywords.Y:36:8
+   |
+36 |    let nullptr: int = 21
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const nullptr = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const nullptr`
+36 ~    let const nullptr: int = 21
+
+warning[W0044 never-changed]: 'explicit' is never changed
+  --> name_cpp_keywords.Y:37:8
+   |
+37 |    let explicit: int = 22
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const explicit = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const explicit`
+37 ~    let const explicit: int = 22
+
+warning[W0044 never-changed]: 'inline' is never changed
+  --> name_cpp_keywords.Y:38:8
+   |
+38 |    let inline: int = 23
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const inline = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const inline`
+38 ~    let const inline: int = 23
+
+warning[W0044 never-changed]: 'private_' is never changed
+  --> name_cpp_keywords.Y:39:8
+   |
+39 |    let private_: int = 24
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const private_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const private_`
+39 ~    let const private_: int = 24
+
+warning[W0044 never-changed]: 'xor_eq' is never changed
+  --> name_cpp_keywords.Y:40:8
+   |
+40 |    let xor_eq: int = 25
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const xor_eq = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xor_eq`
+40 ~    let const xor_eq: int = 25
+
+warning[W0044 never-changed]: 'bitand' is never changed
+  --> name_cpp_keywords.Y:41:8
+   |
+41 |    let bitand: int = 26
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const bitand = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const bitand`
+41 ~    let const bitand: int = 26
+
+warning[W0044 never-changed]: 'compl' is never changed
+  --> name_cpp_keywords.Y:42:8
+   |
+42 |    let compl: int = 27
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const compl = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const compl`
+42 ~    let const compl: int = 27
+
+warning[W0044 never-changed]: 'not_eq' is never changed
+  --> name_cpp_keywords.Y:43:8
+   |
+43 |    let not_eq: int = 28
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const not_eq = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const not_eq`
+43 ~    let const not_eq: int = 28
+
+warning[W0044 never-changed]: 'final' is never changed
+  --> name_cpp_keywords.Y:44:8
+   |
+44 |    let final: int = 29
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const final = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const final`
+44 ~    let const final: int = 29
+
+warning[W0044 never-changed]: 'override' is never changed
+  --> name_cpp_keywords.Y:45:8
+   |
+45 |    let override: int = 30
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const override = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const override`
+45 ~    let const override: int = 30
+
+warning[W0044 never-changed]: 'asm' is never changed
+  --> name_cpp_keywords.Y:46:8
+   |
+46 |    let asm: int = 31
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const asm = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const asm`
+46 ~    let const asm: int = 31
+
+warning[W0044 never-changed]: 'concept' is never changed
+  --> name_cpp_keywords.Y:47:8
+   |
+47 |    let concept: int = 32
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const concept = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const concept`
+47 ~    let const concept: int = 32
+
+warning[W0044 never-changed]: 'requires' is never changed
+  --> name_cpp_keywords.Y:48:8
+   |
+48 |    let requires: int = 33
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const requires = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const requires`
+48 ~    let const requires: int = 33
+
+warning[W0044 never-changed]: 'constexpr' is never changed
+  --> name_cpp_keywords.Y:49:8
+   |
+49 |    let constexpr: int = 34
+   |        ^^^^^^^^^ only read
+   = help: a variable that is only read can be `let const constexpr = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const constexpr`
+49 ~    let const constexpr: int = 34
+
+warning[W0044 never-changed]: 'typeid' is never changed
+  --> name_cpp_keywords.Y:50:8
+   |
+50 |    let typeid: int = 35
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const typeid = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const typeid`
+50 ~    let const typeid: int = 35
+
+warning[W0044 never-changed]: 'catch_' is never changed
+  --> name_cpp_keywords.Y:51:8
+   |
+51 |    let catch_: int = 36
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const catch_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const catch_`
+51 ~    let const catch_: int = 36
+
+warning[W0044 never-changed]: 'wchar_t' is never changed
+  --> name_cpp_keywords.Y:52:8
+   |
+52 |    let wchar_t: int = 37
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const wchar_t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const wchar_t`
+52 ~    let const wchar_t: int = 37
+
+warning[W0044 never-changed]: 'char16_t' is never changed
+  --> name_cpp_keywords.Y:53:8
+   |
+53 |    let char16_t: int = 38
+   |        ^^^^^^^^ only read
+   = help: a variable that is only read can be `let const char16_t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const char16_t`
+53 ~    let const char16_t: int = 38
+
+warning[W0044 never-changed]: 'enum' is never changed
+  --> name_cpp_keywords.Y:54:8
+   |
+54 |    let enum: int = 39
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const enum = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const enum`
+54 ~    let const enum: int = 39
+
+warning[W0044 never-changed]: 'struct' is never changed
+  --> name_cpp_keywords.Y:55:8
+   |
+55 |    let struct: int = 40
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const struct = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const struct`
+55 ~    let const struct: int = 40
+
+warning[W0044 never-changed]: 'alignas' is never changed
+  --> name_cpp_keywords.Y:56:8
+   |
+56 |    let alignas: int = 41
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const alignas = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const alignas`
+56 ~    let const alignas: int = 41
+
+warning: name_cpp_keywords.Y (41 warnings)
+55
+155
+255
+396
+7 6 5 2
+5 42
+Program finished successfully in X seconds with code 0
+rc=0

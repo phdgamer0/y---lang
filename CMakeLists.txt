@@ -177,6 +177,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_types.cpp
     src/transpiler/strict_emit_analysis.cpp
     src/transpiler/strict_emit_program.cpp
+    src/transpiler/strict_emit_names.cpp
     src/transpiler/strict_emit_let.cpp
     src/transpiler/strict_emit_stmt.cpp
     src/transpiler/strict_emit_expr.cpp

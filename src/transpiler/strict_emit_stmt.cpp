@@ -240,7 +240,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				if (v.c.compare(0, 7, "ys::dr(") != 0 || v.c.back() != ')') unsup("an element returned as a cell (this form of index)", s->line, s->col);
 				cellE = v.c.substr(7, v.c.size() - 8);
 			} else if (rv->type == ExprType::VAR && twinShared(rv) && find(static_cast<VarExpr *>(rv)->name) && find(static_cast<VarExpr *>(rv)->name)->boxed) cellE = find(static_cast<VarExpr *>(rv)->name)->cpp;
-			else if (rv->type == ExprType::GET && static_cast<GetExpr *>(rv)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name == "self" && cellField(static_cast<GetExpr *>(rv)->name, rv->sty)) cellE = "this->f_" + static_cast<GetExpr *>(rv)->name + ".cell()"; // N1: the field's own cell
+			else if (rv->type == ExprType::GET && static_cast<GetExpr *>(rv)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name == "self" && cellField(static_cast<GetExpr *>(rv)->name, rv->sty)) cellE = "this->" + FLD(static_cast<GetExpr *>(rv)->name) + ".cell()"; // N1: the field's own cell
 			else cellE = "ys::mkc<" + cppK(cur->ret, cur->retTy) + ">(" + convE(rv, cur->ret, sk, cur->retTy) + ")";
 			emitJump('r', I, out, cellE, s->line, s->col);
 		}
@@ -447,10 +447,10 @@ void Emitter::tryStmt(TryStmt *t, std::string &out, int d) {
 				if (!c.binding.empty() && c.sty && c.sty->k == TK::Class && classes.count(c.sty->name) && isErrC(&classes[c.sty->name])) {
 					// the bound value is the thrown instance itself
 					VarInfo &v = declare(c.binding, K::O, false, c.line, c.col, c.sty);
-					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = " + (classes.count(c.sty->name) && classes[c.sty->name].fam ? "ys::dcast<C_" : "ys::scast<C_") + c.sty->name + ">(_e.obj);\n";
+					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = " + (classes.count(c.sty->name) && classes[c.sty->name].fam ? "ys::dcast<" : "ys::scast<") + CN(c.sty->name) + ">(_e.obj);\n";
 				} else if (!c.binding.empty()) {
 					VarInfo v;
-					v.cpp = "v_" + c.binding;
+					v.cpp = VN(c.binding);
 					v.k = K::X;
 					scopes.back()[c.binding] = v;
 					errVars.insert(c.binding);
@@ -550,7 +550,7 @@ void Emitter::throwStmt(ThrowStmt *t, std::string &out, int d) {
 		if (t->errorType.empty()) {
 			// `throw e` of a caught error
 			if (t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
-				out += I + "ys::throw_val(v_" + static_cast<VarExpr *>(t->message)->name + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+				out += I + "ys::throw_val(" + VN(static_cast<VarExpr *>(t->message)->name) + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
 			}
 			if (t->message && t->message->sty && classOfType(t->message->sty) && isErrC(&classes[classOfType(t->message->sty)->name])) {
@@ -723,7 +723,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object) || narrowedOpt(g) || fk != rv->k || bigT(g->sty) || cppK(fk, g->sty) != cppK(rv->k, rv->ty) || (g->sty && g->sty->k == TK::Union))
 					unsup("reference to a field of this object", a->line, a->col);
 				if (weakF(g->object->sty, g->name)) unsup("a reference to a weak field", g->line, g->col);
-				out += I + rv->cpp + ".bind_obj(&(" + ex(g->object).c + ")->f_" + g->name + fsfx(g->name, g->sty) + ", ys::op<ys::Obj>(" + ex(g->object).c + "));\n";
+				out += I + rv->cpp + ".bind_obj(&(" + ex(g->object).c + ")->" + FLD(g->name) + fsfx(g->name, g->sty) + ", ys::op<ys::Obj>(" + ex(g->object).c + "));\n";
 				return;
 			}
 		}
@@ -740,7 +740,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			bool globalOk = yv && yv->global && !yv->dyn && (yv->k == K::I || yv->k == K::F || yv->k == K::B || yv->k == K::S || yv->k == K::LI || yv->k == K::LF || yv->k == K::LB || yv->k == K::G);
 			if (!yv || !(yv->aliasOk || globalOk) || yv->boxed || yv->bound != INFINITY || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->k == K::P || isConstName(yn) || isConstName(tn) || (yv->ty && yv->ty->k == TK::Union)) unsup("reference variable that is assigned a reference again", a->line, a->col);
 			VarInfo copy = *yv;
-			copy.cpp = "v_" + tn + "_r" + std::to_string(++uniq);
+			copy.cpp = VN(tn) + "_r" + std::to_string(++uniq);
 			copy.home = yv->home.empty() ? yv->cpp : yv->home;
 			copy.isAlias = true; copy.aliasOk = true; copy.viaRef = rv->viaRef; copy.locked = rv->locked; copy.lockedDecl = false;
 			out += I + cppK(copy.k, copy.ty) + " &" + copy.cpp + " = " + yv->cpp + ";\n";
@@ -901,10 +901,10 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
 				unsup("a union field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
-			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name + (a->op == TokenType::ASSIGN ? std::string() : fsfx(g->name, tg->sty));
+			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->" + FLD(g->name) + (a->op == TokenType::ASSIGN ? std::string() : fsfx(g->name, tg->sty));
 			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
-				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + g->name + " = true, " + go + ")->f_" + g->name : go + "->ys_ck_" + g->name + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->f_" + g->name;
+				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + FLD(g->name) + " = true, " + go + ")->" + FLD(g->name) : go + "->ys_ck_" + FLD(g->name) + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->" + FLD(g->name);
 			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
@@ -1896,7 +1896,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		std::string objv = tmp();
 		out += I + "auto " + objv + " = " + c.c + ";\n";
 		if (trackedName(fld)) unsup("loop over a field that may be missing (constructor without super().__construct__)", f->line, f->col);
-		c = Em{objv + "->f_" + fld + fsfx(fld, rv->sty), fk, false, rv->sty};
+		c = Em{objv + "->" + FLD(fld) + fsfx(fld, rv->sty), fk, false, rv->sty};
 		livePlain = true;
 		}
 		travDone:;
@@ -1921,7 +1921,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		{ auto hk = hookAt.find(col); const bool hooked = hk != hookAt.end() && hk->second == 3; // __copy__: the loop variable binds with the hook
 		// a body that runs only handle-pure code leaves the list as it is, so the element stays alive and the loop variable can be a raw pointer
 		bool walk = false;
-		if (plainVar && !refLoop && !hooked && !compBodies.count(f) && cur && cur->f && cppT(f->varStys[0]).compare(0, 8, "ys::op<C") == 0) {
+		if (plainVar && !refLoop && !hooked && !compBodies.count(f) && cur && cur->f && cppT(f->varStys[0]).compare(0, 9, "ys::op<$c") == 0) {
 			computePure();
 			VarInfo *lv = find(static_cast<VarExpr *>(col)->name);
 			std::set<std::string> noRefs;

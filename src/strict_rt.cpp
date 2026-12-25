@@ -69,12 +69,12 @@ bool Error::is(const char *type) const {
 	}
 	return false;
 }
-std::string Error::message() const { return obj ? static_cast<ErrObj *>(obj.get())->f_message : le(*this).message; }
+std::string Error::message() const { return obj ? static_cast<ErrObj *>(obj.get())->message : le(*this).message; }
 std::string Error::type() const { return le(*this).type; }
 std::string Error::str() const { return obj ? obj->ys_str() : le(*this).message.empty() ? le(*this).type : le(*this).type + ": " + le(*this).message; } // an empty message prints the type alone (S15)
-int64_t Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->f_code : le(*this).code; }
-int Error::line() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_line : le(*this).line; }
-int Error::col() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_col : le(*this).col; }
+int64_t Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->code : le(*this).code; }
+int Error::line() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->line : le(*this).line; }
+int Error::col() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->col : le(*this).col; }
 int64_t err_code(const char *type) {
 	const ErrorTypeInfo *i = findErrorType(type);
 	return i ? i->code : -1000000;
@@ -85,10 +85,10 @@ static void sweep_if_uncaught(const Error &e);
 // the VM's throwErrorValue for an instance: a position already stored in the object (line, col > 0) is kept (a rethrow)
 [[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
-	if (o->f_line <= 0) o->f_line = line;
-	if (o->f_col <= 0) o->f_col = col;
+	if (o->line <= 0) o->line = line;
+	if (o->col <= 0) o->col = col;
 	std::vector<std::string> lin = o->ys_lineage();
-	LangError e(lin.empty() ? "Error" : lin[0], o->f_message, o->f_code, (int)o->f_line, (int)o->f_col);
+	LangError e(lin.empty() ? "Error" : lin[0], o->message, o->code, (int)o->line, (int)o->col);
 	e.lineage = lin;
 	if (gCurFile) e.file = gCurFile;
 	Error r;
@@ -98,10 +98,10 @@ static void sweep_if_uncaught(const Error &e);
 }
 void warn_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
-	if (o->f_line <= 0) o->f_line = line;
-	if (o->f_col <= 0) o->f_col = col;
+	if (o->line <= 0) o->line = line;
+	if (o->col <= 0) o->col = col;
 	std::vector<std::string> lin = o->ys_lineage();
-	LangError e(lin.empty() ? "Error" : lin[0], o->f_message, o->f_code, (int)o->f_line, (int)o->f_col);
+	LangError e(lin.empty() ? "Error" : lin[0], o->message, o->code, (int)o->line, (int)o->col);
 	e.lineage = lin;
 	if (gCurFile) e.file = gCurFile;
 	Error r;

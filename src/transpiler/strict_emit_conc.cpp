@@ -780,7 +780,7 @@ std::string Emitter::ffiBody(FuncStmt *f) {
 	std::string args;
 	for (size_t i = 0; i < sig.params.size() && i < f->params.size(); i++) {
 		const ffi::Type &t = sig.params[i].second;
-		std::string v = "v_" + f->params[i].name, a;
+		std::string v = VN(f->params[i].name), a;
 		if (t.ref) a = t.k == ffi::K::Ptr ? "(void **)&" + v + ".v" : "&" + v;
 		else if (t.k == ffi::K::Ptr) a = "(void *)" + v + ".v";
 		else if (t.k == ffi::K::Str) {

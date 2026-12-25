@@ -29,6 +29,19 @@ namespace ysemit {
 
 class Emitter;
 
+// Names of the program's own things (classes, functions, methods, fields, variables) are written as `$<category><key>$` while the text is built and spelled
+// at the end by resolveNames (strict_emit_names.cpp), which sees every name at once: a y-- name stays as it is unless C++ or the runtime has it.
+inline std::string nameMark(char cat, const std::string &key) { return "$" + std::string(1, cat) + key + "$"; }
+inline std::string CN(const std::string &n) { return nameMark('c', n); }  // a class
+inline std::string VN(const std::string &n) { return nameMark('v', n); }  // a variable or parameter
+inline std::string PN(const std::string &n) { return VN(n) + "_in"; }     // the incoming copy of a parameter that the function turns into a variable of its own
+inline std::string FLD(const std::string &n) { return nameMark('d', n); } // a field
+inline std::string TF(const std::string &n) { return "this->" + FLD(n); } // a field of this object, where a local of the generated code could hide the bare name
+inline std::string FNC(const std::string &n, int idx) { return nameMark('f', std::to_string(idx) + "_" + n); } // the idx-th function of that name
+inline std::string MNC(const std::string &n, int sig) { return nameMark('m', std::to_string(sig) + "_" + n); } // a method with signature number sig
+// resolveNames(text, callees): spells every marked name; callees gets the spelled names of functions, methods and constructors' factories (polishCpp needs them)
+std::string resolveNames(const std::string &text, std::set<std::string> &callees);
+
 
 struct Unsup {
 	std::string what;
@@ -747,7 +760,7 @@ public:
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr);
 
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
-	static std::string altCpp(TypeP a) { return tupleAlt(a) ? cppT(a) : flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class ? "ys::op<C_" + a->name + ">" : a->k == TK::BigInt ? "ys::Num" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	static std::string altCpp(TypeP a) { return tupleAlt(a) ? cppT(a) : flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class ? "ys::op<" + CN(a->name) + ">" : a->k == TK::BigInt ? "ys::Num" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
 	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	static bool jsonPure(Expr *x);
@@ -1030,7 +1043,7 @@ bool readOnlyBody(const std::vector<Stmt *> &body);
 size_t skipLit(const std::string &s, size_t i);
 std::string lowerStmtExprs(const std::string &s);
 std::string prettyCpp(const std::string &s);
-std::string polishCpp(const std::string &s); // strict_emit_polish.cpp: int64_t, literals without LL
+std::string polishCpp(const std::string &s, const std::set<std::string> &callees); // strict_emit_polish.cpp: int64_t, literals without LL
 std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val);
 std::string ffiCType(const ffi::Type &t);
 bool ffiNative(const ffi::Sig &s, std::string &why);

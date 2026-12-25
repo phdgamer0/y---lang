@@ -1,0 +1,108 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> name_temps.Y:25:8
+   |
+25 |    let a: int = 7
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+25 ~    let const a: int = 7
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> name_temps.Y:26:8
+   |
+26 |    let b: int = 8
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+26 ~    let const b: int = 8
+
+warning[W0044 never-changed]: 'e_' is never changed
+  --> name_temps.Y:27:8
+   |
+27 |    let e_: int = 9
+   |        ^^ only read
+   = help: a variable that is only read can be `let const e_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e_`
+27 ~    let const e_: int = 9
+
+warning[W0044 never-changed]: 'o_' is never changed
+  --> name_temps.Y:28:8
+   |
+28 |    let o_: int = 10
+   |        ^^ only read
+   = help: a variable that is only read can be `let const o_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o_`
+28 ~    let const o_: int = 10
+
+warning[W0044 never-changed]: 'm_' is never changed
+  --> name_temps.Y:29:8
+   |
+29 |    let m_: int = 11
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m_`
+29 ~    let const m_: int = 11
+
+warning[W0044 never-changed]: 'v_' is never changed
+  --> name_temps.Y:30:8
+   |
+30 |    let v_: int = 12
+   |        ^^ only read
+   = help: a variable that is only read can be `let const v_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v_`
+30 ~    let const v_: int = 12
+
+warning[W0044 never-changed]: 'y_' is never changed
+  --> name_temps.Y:31:8
+   |
+31 |    let y_: int = 13
+   |        ^^ only read
+   = help: a variable that is only read can be `let const y_ = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y_`
+31 ~    let const y_: int = 13
+
+warning[W0044 never-changed]: 'item1' is never changed
+  --> name_temps.Y:32:8
+   |
+32 |    let item1: int = 14
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const item1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const item1`
+32 ~    let const item1: int = 14
+
+warning[W0044 never-changed]: 'count' is never changed
+  --> name_temps.Y:33:8
+   |
+33 |    let count: int = 15
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const count = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const count`
+33 ~    let const count: int = 15
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> name_temps.Y:34:8
+   |
+34 |    let i: int = 16
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+34 ~    let const i: int = 16
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> name_temps.Y:35:8
+   |
+35 |    let n: int = 17
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+35 ~    let const n: int = 17
+
+warning: name_temps.Y (11 warnings)
+153
+2 4 10 7 70 1 2 3 4
+3
+5
+7
+[1, 2, 3] [6, 2, 4]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,64 @@
+#mode=strict
+~ names that are C++ keywords: variables, parameters, fields, methods, functions and a class
+define class template: {
+   #public:
+      let self.namespace: int = 1
+      let self.operator: int = 2
+      define function __construct__(const virtual: int) -> object: { self.namespace = virtual }
+      define function new() -> int: { return self.namespace + self.operator }
+      define function erase(const typename: int) -> int: { return typename * self.operator }
+   #protected:
+   #private:
+}
+define function register(const volatile: int, const union: int) -> int: { return volatile - union }
+define function sizeof(const typedef: int) -> int: { return typedef + 1 }
+define function main() -> None: {
+   let new: int = 1
+   let delete_: int = 2
+   let this: int = 3
+   let register_: int = 4
+   let co_await: int = 5
+   let co_yield: int = 6
+   let static: int = 7
+   let extern: int = 8
+   let goto: int = 9
+   let signed: int = 10
+   let unsigned: int = 11
+   let long: int = 12
+   let short: int = 13
+   let double: int = 14
+   let char: int = 15
+   let bool_: int = 16
+   let auto: int = 17
+   let decltype: int = 18
+   let friend: int = 19
+   let mutable: int = 20
+   let nullptr: int = 21
+   let explicit: int = 22
+   let inline: int = 23
+   let private_: int = 24
+   let xor_eq: int = 25
+   let bitand: int = 26
+   let compl: int = 27
+   let not_eq: int = 28
+   let final: int = 29
+   let override: int = 30
+   let asm: int = 31
+   let concept: int = 32
+   let requires: int = 33
+   let constexpr: int = 34
+   let typeid: int = 35
+   let catch_: int = 36
+   let wchar_t: int = 37
+   let char16_t: int = 38
+   let enum: int = 39
+   let struct: int = 40
+   let alignas: int = 41
+   println(new + delete_ + this + register_ + co_await + co_yield + static + extern + goto + signed)
+   println(unsigned + long + short + double + char + bool_ + auto + decltype + friend + mutable)
+   println(nullptr + explicit + inline + private_ + xor_eq + bitand + compl + not_eq + final + override)
+   println(asm + concept + requires + constexpr + typeid + catch_ + wchar_t + char16_t + enum + struct + alignas)
+   let t := template(5)
+   println(t.new(), t.erase(3), t.namespace, t.operator)
+   println(register(9, 4), sizeof(41))
+}

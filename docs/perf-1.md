@@ -57,7 +57,7 @@ Not done, with the reason:
 
 ## 3. Native emit style (item 5)
 
-* `--emit-cpp` only (the text `-t` compiles is unchanged, so the binary is the same): `v_count` is written `count_` (when no other name of the file is `count_`), `long long` is written `ys::i64`, and the lines are indented by brace depth. A sample before / after is in the report. `scripts/transpile_check.py` builds from `--emit-cpp`, so the whole native suite compiles the pretty text.
+* (Superseded by D225 in report.md: the names are the y-- names, in `namespace prog`, in `-t` and `--emit-cpp` alike.) `--emit-cpp` only (the text `-t` compiles is unchanged, so the binary is the same): `v_count` is written `count_` (when no other name of the file is `count_`), `long long` is written `ys::i64`, and the lines are indented by brace depth. A sample before / after is in the report. `scripts/transpile_check.py` builds from `--emit-cpp`, so the whole native suite compiles the pretty text.
 * `std::int64_t`: not used. On LP64 Linux it is `long`, a different type from the `long long` of `ys::i64`, `Value::iVal` and every overload of the runtime; making the two the same would touch the VM bridge. `ys::i64` is `long long` everywhere, which is what `std::int64_t` is on Windows and macOS.
 * A `namespace yrt = ys;` alias was not added: it would only rename the prefix and every test that greps `ys::` would change.
 * `clang-format` is not called (no new dependency, and its output depends on the version); the built-in indenter is deterministic.
