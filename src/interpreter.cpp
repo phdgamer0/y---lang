@@ -2737,13 +2737,39 @@ static const YlangAbiStamp *ownStamp(void *handle) {
 }
 #endif
 
+// Binds what an import asks for. The entry point of a library makes new classes each time it runs and its C++ code knows only the newest ones, so it runs once
+// in the process: every module that imports the library then sees the same classes.
+void Interpreter::bindLibrary(void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &), const std::shared_ptr<Env> &target, const std::vector<std::string> &names) {
+	static auto &loaded = *new std::map<void (*)(std::shared_ptr<Env>, const std::vector<std::string> &), std::shared_ptr<Env>>; // never freed: the libraries' own statics point into it
+	auto it = loaded.find(load);
+	if (it == loaded.end()) {
+		auto home = std::make_shared<Env>();
+		home->parent = env; // a library looks up built-in classes (Enum) here
+		load(home, {});
+		it = loaded.emplace(load, home).first;
+	}
+	std::vector<std::string> missing;
+	for (auto &kv : it->second->vars) { // the namespace, always bound
+		target->set(kv.first, kv.second.value, kv.second.isLocked, kv.second.isConst);
+		if (kv.second.value.type != ValueType::CLASS) continue;
+		auto &members = static_cast<ClassObject *>(kv.second.value.ref.get())->staticFields;
+		if (names.size() == 1 && names[0] == "*")
+			for (auto &m : members) target->set(m.first, m.second, true, true);
+		else
+			for (const std::string &n : names)
+				if (auto m = members.find(n); m != members.end()) target->set(n, m->second, true, true);
+				else missing.push_back(n);
+	}
+	if (!missing.empty()) load(target, missing); // a library that keeps a name out of its namespace
+}
+
 void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
 	if (!staticModules().empty()) {
 		std::string low = lib;
 		for (char &c : low) c = (char)std::tolower((unsigned char)c);
 		auto it = staticModules().find(low);
 		if (it != staticModules().end()) {
-			it->second(targetEnv, sym);
+			bindLibrary(it->second, targetEnv, sym);
 			return;
 		}
 	}
@@ -2817,7 +2843,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		throw ImportError("Invalid module library (missing YlangLoadModule entry point): " + lib, 0, 0);
 	}
 
-	loadFunc(targetEnv, sym);
+	bindLibrary(loadFunc, targetEnv, sym);
 }
 
 Value Interpreter::callFunction(const Value &fn, const Value *args, size_t n, int line, int col) {

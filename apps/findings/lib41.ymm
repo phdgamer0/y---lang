@@ -1,0 +1,5 @@
+#mode=strict
+#module lib41
+import Raylib
+#public:
+define function square(const c: Raylib.Color) -> Raylib.Image: { return Raylib.Image.gen_color(4, 4, c) }

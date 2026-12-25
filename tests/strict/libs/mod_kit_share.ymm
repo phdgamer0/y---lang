@@ -1,0 +1,7 @@
+#mode=strict
+#module mod_kit_share
+import KitTest
+#public:
+define function mixed(const b: KitTest.Buffer) -> float: { return KitTest.Ramp(4).mix(b) }
+define function made(const n: int) -> KitTest.Buffer: { return KitTest.Ramp(n) }
+define function shade() -> KitTest.Shade: { return KitTest.Shade.MID }

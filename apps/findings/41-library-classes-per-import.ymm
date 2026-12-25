@@ -1,0 +1,8 @@
+#mode=strict
+~ Two modules import the same C++ library. A Color made here is refused by the library when the module hands it over:
+~ TypeError "Color: expected a Color (or a vector or list of r, g, b, a)" on the VM; the native build is right.
+import Raylib
+import square from "lib41.ymm"
+define function main() -> None: {
+   println(square(Raylib.Color(1, 2, 3, 255)).width) ~ 4
+}
