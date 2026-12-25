@@ -1,0 +1,23 @@
+~ the address of a block given to Ffi.free may come back from a malloc in C: that pointer is valid (it was refused as "freed"); a use after Ffi.free is still an error
+import Ffi
+extern "ffitest": {
+   define function ft_new_block(size: int32) -> ptr
+   define function ft_free_block(p: ptr) -> None
+}
+define function main(): {
+   let good = 0
+   for i in 0..2000 do: {
+      let mem = Ffi.alloc(5000)
+      Ffi.free(mem)
+      let p = ft_new_block(int32(5000))
+      if int(Ffi.read_int32(p, 0)) === 77: { good += 1 }
+      ft_free_block(p)
+   }
+   println(good)
+   let last = Ffi.alloc(8)
+   Ffi.free(last)
+   try: { println(Ffi.read_int32(last, 0)) } catch ReferenceError as e do: { println(e.message) }
+   try: { Ffi.free(last) } catch Error as e do: { println(e.message) }
+   for i in 0..100 do: { Ffi.free(Ffi.alloc(1000000)) }
+   println("end")
+}

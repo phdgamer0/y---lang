@@ -12,6 +12,7 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <map>
 #include <memory>
 #include <set>
@@ -762,7 +763,12 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 	StructReg *retStruct = f.sig.ret.k == ffi::K::Struct ? findStruct(f.sig.ret.name) : nullptr;
 	std::vector<unsigned char> structRet(retStruct ? retStruct->info.size + 16 : 16);
 	void *retBuf = retStruct ? (void *)structRet.data() : (void *)&r;
-	if (f.sig.errnoMark) errno = 0;
+	if (f.sig.errnoMark) {
+#ifdef _WIN32
+		SetLastError(0);
+#endif
+		errno = 0;
+	}
 	ffi_call(cif, FFI_FN(f.fn), retBuf, av.data());
 	if (f.sig.errnoMark) {
 #ifdef _WIN32
@@ -841,7 +847,25 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 
 // ------------------------------------------------------------------ raw memory (the Ffi module)
 std::map<uintptr_t, size_t> g_allocs;
+// Blocks given to Ffi.free are held back, the newest 16 MB of them, before the C library gets them: while an address counts as freed no malloc of foreign
+// code can hand it out again (a valid pointer from C was refused as "freed"), and the record stays small. An older one is forgotten and used as given.
 std::set<uintptr_t> g_freed;
+std::deque<std::pair<uintptr_t, size_t>> g_held;
+size_t g_heldBytes = 0;
+constexpr size_t kHeldMax = 16u << 20;
+void holdFreed(uintptr_t p, size_t n) {
+	n += 64; // what the C library needs for the block, about: many tiny blocks count too
+	g_held.emplace_back(p, n);
+	g_heldBytes += n;
+	g_freed.insert(p);
+	while (g_heldBytes > kHeldMax) {
+		auto [q, m] = g_held.front();
+		g_held.pop_front();
+		g_heldBytes -= m;
+		g_freed.erase(q);
+		std::free((void *)q);
+	}
+}
 
 Value mkPtr(const void *p) { return Value::Fixed(FW_PTR, (long long)(uintptr_t)p); }
 uintptr_t needPtr(const Value &v0, const char *fn, int l, int c) {
@@ -987,7 +1011,6 @@ void registerFfiRuntime(Interpreter &in) {
 			void *p = std::calloc((size_t)(n ? n : 1), 1);
 			if (!p) throw MemoryError("Ffi.alloc(): out of memory", l, c);
 			g_allocs[(uintptr_t)p] = (size_t)n;
-			g_freed.erase((uintptr_t)p);
 			return mkPtr(p);
 		});
 		define("free", [](const std::vector<Value> &a, int l, int c) {
@@ -996,9 +1019,9 @@ void registerFfiRuntime(Interpreter &in) {
 			if (!p) return Value::None();
 			auto it = g_allocs.find(p);
 			if (it == g_allocs.end()) throw FFIError(g_freed.count(p) ? "Ffi.free(): the memory was already freed" : "Ffi.free(): the pointer did not come from Ffi.alloc", l, c);
-			std::free((void *)p);
+			size_t n = it->second;
 			g_allocs.erase(it);
-			g_freed.insert(p);
+			holdFreed(p, n);
 			return Value::None();
 		});
 		define("offset", [](const std::vector<Value> &a, int l, int c) {

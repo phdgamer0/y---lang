@@ -68,10 +68,17 @@ EXPORT Counter *ft_counter_none(void) { return NULL; }
 EXPORT int32_t ft_ptr_is_null(void *p) { return p == NULL; }
 EXPORT void *ft_ptr_echo(void *p) { return p; }
 EXPORT void ft_write_ints(int32_t *p, int32_t n) { for (int32_t i = 0; i < n; i++) p[i] = i * i; }
+EXPORT int32_t *ft_new_block(int32_t size) { int32_t *p = (int32_t *)malloc((size_t)size); *p = 77; return p; }
+EXPORT void ft_free_block(int32_t *p) { free(p); }
 EXPORT void ft_new_int(int32_t **out) { *out = (int32_t *)malloc(sizeof(int32_t)); **out = 77; }
 
 /* errno */
+#ifdef _WIN32 /* `errno` in an extern declaration is GetLastError() there (docs/ffi.md) */
+__declspec(dllimport) void __stdcall SetLastError(unsigned long);
+EXPORT int32_t ft_fail(int32_t code) { SetLastError((unsigned long)code); return -1; }
+#else
 EXPORT int32_t ft_fail(int32_t code) { errno = code; return -1; }
+#endif
 EXPORT int32_t ft_ok(void) { errno = 0; return 5; }
 
 /* structs */
