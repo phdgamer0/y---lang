@@ -1,0 +1,56 @@
+#mode=strict
+~ glimmer: a small ray tracer. Every row of the picture is a task.
+~   glimmer SCENE WIDTH HEIGHT SAMPLES [FILE.png]
+import System
+import Time
+import Hash
+import Raylib
+import Scene, read_scene from "scene.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+~ light to dark letters, one for every 2 x 4 pixels
+define function preview(const rows: list[list[int]]) -> str: {
+   let lines: list[str] = []
+   for const y in range(0, length(rows) - 3, 4) do: {
+      let line := ""
+      for const x in range(0, length(rows[0]) - 1, 2) do: {
+         let const c := rows[y][x]
+         line += " .:-=+*#%@"[((c >> 16) + 2 * (c >> 8 && 255) + (c && 255)) * 10 // 1024]
+      }
+      lines.append(line.rstripped())
+   }
+   return lines.join("\n")
+}
+define function write_image(const rows: list[list[int]], const path: str) -> bool: {
+   let image := Raylib.Image.gen_color(length(rows[0]), length(rows), Raylib.Color(0, 0, 0, 255))
+   for const y, const row in enumerate(rows) do: { for const x, const c in enumerate(row) do: { image.draw_pixel(x, y, Raylib.Color(c >> 16, c >> 8 && 255, c && 255, 255)) } }
+   return image.export(path)
+}
+~ (`spawn` takes a function, not a method)
+define function row_of(const scene: Scene, const y: int, const width: int, const height: int, const samples: int) -> list[int]: { return scene.row(y, width, height, samples) }
+define function draw(const argv: list[str]) -> None: {
+   let const scene := read_scene(argv[0])
+   let const width := int(argv[1])
+   let const height := int(argv[2])
+   let const samples := int(argv[3])
+   if width < 2 or height < 4 or samples < 1 or width * height * samples > 50000000: { throw Usage("the size is not allowed") }
+   let const t0 := Time.Now()
+   let const tasks := [spawn row_of(scene, y, width, height, samples) for y in 0..height]
+   let const rows := [t.join() for t in tasks]
+   eprintln(f"drawn: {Time.Now() - t0:.3f} s")
+   println(preview(rows))
+   println(f"{length(scene.shapes)} shapes in {scene.tree.count() if scene.tree is not None else 0} boxes, picture {Hash.sha256([string(r) for r in rows].join("\n"))[0:16]}")
+   if length(argv) > 4: { println("written:", write_image(rows, argv[4])) }
+}
+define function main() -> None: {
+   Raylib.set_trace_log_level(Raylib.LogLevel.WARNING)
+   let const argv := System.Argv()
+   let status := 0
+   try: {
+      if length(argv) < 4 or length(argv) > 5: { throw Usage("glimmer SCENE WIDTH HEIGHT SAMPLES [FILE.png]") }
+      draw(argv)
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("glimmer:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

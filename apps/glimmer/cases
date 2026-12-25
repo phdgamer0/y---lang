@@ -1,0 +1,13 @@
+data/balls.txt 80 48 1
+data/balls.txt 160 96 2 work/balls.png
+data/empty.txt 40 16 1
+data/bad1.txt 40 16 1
+data/bad2.txt 40 16 1
+data/bad3.txt 40 16 1
+data/bad4.txt 40 16 1
+data/bad5.txt 40 16 1
+data/bad6.txt 40 16 1
+data/balls.txt 0 16 1
+data/balls.txt x 16 1
+data/none.txt 40 16 1
+-

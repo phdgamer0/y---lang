@@ -1,0 +1,137 @@
+#mode=strict
+#module scene
+~ a scene from a text file, and the light in it
+import FileStream
+import Vec, Turn, Noise from "vec.ymm"
+import Ray, Material, Hit, Box, Shape, Sphere, Plane, Triangle, Tree from "shapes.ymm"
+#public:
+define class SceneError: inherits Error: {
+   #public:
+      define function __construct__(const what: str, const line: int) -> object: { super().__construct__(f"line {line}: {what}") }
+   #protected:
+   #private:
+}
+define class Light: {
+   #public:
+      define function __construct__(const at: Vec, const power: float) -> object: { let self.at: Vec = at let self.power: float = power }
+   #protected:
+   #private:
+}
+define class Scene: {
+   #public:
+      define function __construct__(const text: str) -> object: {
+         let self.eye: Vec = Vec(0.0, 1.0, -5.0)
+         let self.turn: Turn = Turn(0.0, 0.0, 0.0)
+         let self.zoom: float = 1.5
+         let self.sky: Vec = Vec(0.4, 0.6, 0.9)
+         let self.depth: int = 4
+         let self.lights: list[Light] = []
+         let self.materials: dict[str, Material] = {}
+         let self.open: list[Shape] = [] ~ planes
+         let self.shapes: list[Shape] = []
+         for const i, const line in enumerate(text.split("\n")) do: {
+            let const words := [w for w in line.split("~")[0].split(" ") if w !== ""]
+            if length(words) > 0: { self.read(words[0], words[1:length(words)], i + 1) }
+         }
+         let boxes: list[Box] = []
+         for const s in self.shapes do: {
+            let const b: Box | None = s.box()
+            if b is not None: { boxes.append(b) }
+         }
+         let self.tree: Tree | None = Tree(self.shapes, boxes) if length(boxes) > 0 else None
+      }
+      define function first_hit(const r: Ray, const most: float) -> Hit | None: {
+         let best: Hit | None = None
+         let near := most
+         for const s in self.open do: {
+            let const h: Hit | None = s.hit(r, near)
+            if h is not None: { best = h near = h.t }
+         }
+         if self.tree is not None as t: {
+            let const h: Hit | None = t.hit(r, near)
+            if h is not None: { best = h }
+         }
+         return best
+      }
+      define function color(const r: Ray, const left: int, noise: Noise) -> Vec: {
+         let const h: Hit | None = self.first_hit(r, 1000000.0)
+         if h is None: { return self.sky * (0.5 + 0.5 * max(0.0, r.way.y)) }
+         let const m := h.material
+         let const base := m.color_at(h.point)
+         let sum_of := base * (0.1 + m.glow)
+         for const l in self.lights do: {
+            let const to := l.at - h.point
+            let const far := to.size()
+            let const way := to * (1.0 / far)
+            let const slope := h.normal.dot(way)
+            if slope <= 0.0 or self.first_hit(Ray(h.point, way), far) is not None: { skip }
+            sum_of = sum_of + base * (slope * l.power * (1.0 - m.shine)) + Vec(1.0, 1.0, 1.0) * (max(0.0, r.way.mirrored(h.normal).dot(way)) ** 40.0 * m.shine)
+         }
+         if left > 0 and m.shine > 0.0: {
+            let const way := (r.way.mirrored(h.normal) + noise.point() * (0.1 * (1.0 - m.shine))).unit()
+            sum_of = sum_of * (1.0 - 0.8 * m.shine) + self.color(Ray(h.point, way), left - 1, noise).mix(base) * (0.8 * m.shine)
+         }
+         return sum_of
+      }
+      ~ one row of the picture as 24 bit colours
+      define function row(const y: int, const width: int, const height: int, const samples: int) -> list[int]: {
+         let out: list[int] = []
+         for const x in 0..width do: {
+            let noise := Noise(y * width + x)
+            let c := Vec(0.0, 0.0, 0.0)
+            for const _s in 0..samples do: {
+               let const dx := (x + (noise.next() if samples > 1 else 0.5) - width / 2.0) / height
+               let const dy := (height / 2.0 - y - (noise.next() if samples > 1 else 0.5)) / height
+               c = c + self.color(Ray(self.eye, self.turn.apply(Vec(dx, dy, self.zoom)).unit()), self.depth, noise)
+            }
+            c = c * (1.0 / samples)
+            out.append(level(c.x) * 65536 + level(c.y) * 256 + level(c.z))
+         }
+         return out
+      }
+   #protected:
+   #private:
+      define function read(const what: str, const a: list[str], const line: int) -> None: {
+         switch what: {
+            case "camera" then do: { self.eye = vec(a, 0, line) self.turn = Turn(num(a, 3, line), num(a, 4, line), num(a, 5, line)) self.zoom = num(a, 6, line) break }
+            case "sky" then do: { self.sky = vec(a, 0, line) break }
+            case "depth" then do: { self.depth = int(num(a, 0, line)) break }
+            case "light" then do: { self.lights.append(Light(vec(a, 0, line), num(a, 3, line))) break }
+            case "material" then do: {
+               if length(a) < 5: { throw SceneError("material NAME R G B SHINE [glow N] [checker]", line) }
+               self.materials[a[0]] = Material(a[0], vec(a, 1, line), num(a, 4, line), num(a, a.index("glow") + 1, line) if "glow" is in a else 0.0, "checker" is in a)
+               break
+            }
+            case "sphere" then do: { self.shapes.append(Sphere(vec(a, 0, line), num(a, 3, line), self.material(a, 4, line))) break }
+            case "plane" then do: { self.open.append(Plane(vec(a, 0, line), vec(a, 3, line), self.material(a, 6, line))) break }
+            case "triangle" then do: { self.shapes.append(Triangle(vec(a, 0, line), vec(a, 3, line), vec(a, 6, line), self.material(a, 9, line))) break }
+            ~ ring X Y Z RADIUS COUNT SIZE MATERIAL
+            case "ring" do: {
+               let const middle := vec(a, 0, line)
+               let const n := int(num(a, 4, line))
+               for const i in 0..n do: { self.shapes.append(Sphere(middle + Turn(0.0, 360.0 * i / n, 0.0).apply(Vec(num(a, 3, line), 0.0, 0.0)), num(a, 5, line), self.material(a, 6, line))) }
+               break
+            }
+            default do: { throw SceneError(f"unknown word '{what}'", line) }
+         }
+      }
+      define function material(const a: list[str], const i: int, const line: int) -> Material: {
+         let const m: Material | None = self.materials.get(a[i]) if i < length(a) else None
+         if m is None: { throw SceneError(f"unknown material '{a[i] if i < length(a) else ""}'", line) }
+         return m
+      }
+}
+define function read_scene(const path: str) -> Scene: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return Scene(text)
+}
+#private:
+define function num(const a: list[str], const i: int, const line: int) -> float: {
+   if i >= length(a): { throw SceneError("a number is missing", line) }
+   try: { return float(a[i]) }
+   catch ValueError as _e do: { throw SceneError(f"'{a[i]}' is not a number", line) }
+}
+define function vec(const a: list[str], const i: int, const line: int) -> Vec: { return Vec(num(a, i, line), num(a, i + 1, line), num(a, i + 2, line)) }
+define function level(const v: float) -> int: { return int(255.0 * max(0.0, min(1.0, v)) ** 0.45 + 0.5) }

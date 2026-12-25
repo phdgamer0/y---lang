@@ -1,0 +1,183 @@
+#mode=strict
+#module shapes
+~ what a ray can meet: spheres, planes, triangles, and a tree of boxes over many of them
+import Math
+import Vec from "vec.ymm"
+#public:
+let const NEAR: float = 0.0001
+define class Ray: {
+   #public:
+      define function __construct__(const start: Vec, const way: Vec) -> object: { let self.start: Vec = start let self.way: Vec = way }
+      define function at(const t: float) -> Vec: { return self.start + self.way * t }
+   #protected:
+   #private:
+}
+define class Material: {
+   #public:
+      define function __construct__(const name: str, const color: Vec, const shine: float, const glow: float, const checker: bool) -> object: {
+         let self.name: str = name
+         let self.color: Vec = color
+         let self.shine: float = shine ~ 0 dull .. 1 mirror
+         let self.glow: float = glow
+         let self.checker: bool = checker
+      }
+      define function color_at(const p: Vec) -> Vec: {
+         if not self.checker: { return self.color }
+         return self.color if (Math.Floor(p.x) + Math.Floor(p.z)) % 2 === 0 else self.color * 0.2
+      }
+   #protected:
+   #private:
+}
+define class Hit: {
+   #public:
+      define function __construct__(const t: float, const point: Vec, const normal: Vec, const material: Material) -> object: {
+         let self.t: float = t
+         let self.point: Vec = point
+         let self.normal: Vec = normal
+         let self.material: Material = material
+      }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(const low: Vec, const high: Vec) -> object: { let self.low: Vec = low let self.high: Vec = high }
+      define function __plus__(const o: Box) -> Box: {
+         return Box(Vec(min(self.low.x, o.low.x), min(self.low.y, o.low.y), min(self.low.z, o.low.z)), Vec(max(self.high.x, o.high.x), max(self.high.y, o.high.y), max(self.high.z, o.high.z)))
+      }
+      define function middle() -> Vec: { return (self.low + self.high) * 0.5 }
+      define function met(const r: Ray, const most: float) -> bool: {
+         let from_t := NEAR
+         let to_t := most
+         for const axis in 0..3 do: {
+            let const s := [r.start.x, r.start.y, r.start.z][axis]
+            let const w := [r.way.x, r.way.y, r.way.z][axis]
+            let const lo := [self.low.x, self.low.y, self.low.z][axis]
+            let const hi := [self.high.x, self.high.y, self.high.z][axis]
+            if Math.Abs(w) < 0.000000001: { if s < lo or s > hi: { return false } skip }
+            let const a := (lo - s) / w
+            let const b := (hi - s) / w
+            from_t = max(from_t, min(a, b))
+            to_t = min(to_t, max(a, b))
+            if from_t > to_t: { return false }
+         }
+         return true
+      }
+   #protected:
+   #private:
+}
+define class Shape: {
+   #public:
+      define function __construct__(const material: Material) -> object: { let self.material: Material = material }
+      define function hit(const _r: Ray, const _most: float) -> Hit | None: { throw NotImplementedError("hit") }
+      define function box() -> Box | None: { return None } ~ None: without an end
+   #protected:
+   #private:
+}
+define class Sphere: inherits Shape: {
+   #public:
+      define function __construct__(const center: Vec, const radius: float, const material: Material) -> object: {
+         super().__construct__(material)
+         let self.center: Vec = center
+         let self.radius: float = radius
+      }
+      define function hit(const r: Ray, const most: float) -> Hit | None: {
+         let const to := r.start - self.center
+         let const b := to.dot(r.way)
+         let const d := b * b - to.dot(to) + self.radius * self.radius
+         if d < 0.0: { return None }
+         let const root := Math.Sqrt(d)
+         let const t := -b - root if -b - root > NEAR else -b + root
+         if t <= NEAR or t >= most: { return None }
+         let const p := r.at(t)
+         return Hit(t, p, (p - self.center) * (1.0 / self.radius), self.material)
+      }
+      define function box() -> Box | None: {
+         let const r := Vec(self.radius, self.radius, self.radius)
+         return Box(self.center - r, self.center + r)
+      }
+   #protected:
+   #private:
+}
+define class Plane: inherits Shape: {
+   #public:
+      define function __construct__(const point: Vec, const normal: Vec, const material: Material) -> object: {
+         super().__construct__(material)
+         let self.point: Vec = point
+         let self.normal: Vec = normal.unit()
+      }
+      define function hit(const r: Ray, const most: float) -> Hit | None: {
+         let const down := self.normal.dot(r.way)
+         if Math.Abs(down) < 0.000001: { return None }
+         let const t := self.normal.dot(self.point - r.start) / down
+         if t <= NEAR or t >= most: { return None }
+         return Hit(t, r.at(t), self.normal if down < 0.0 else self.normal * -1.0, self.material)
+      }
+   #protected:
+   #private:
+}
+define class Triangle: inherits Shape: {
+   #public:
+      define function __construct__(const a: Vec, const b: Vec, const c: Vec, const material: Material) -> object: {
+         super().__construct__(material)
+         let self.a: Vec = a
+         let self.ab: Vec = b - a
+         let self.ac: Vec = c - a
+         let self.normal: Vec = self.ab.cross(self.ac).unit()
+      }
+      define function hit(const r: Ray, const most: float) -> Hit | None: {
+         let const p := r.way.cross(self.ac)
+         let const det := self.ab.dot(p)
+         if Math.Abs(det) < 0.000000001: { return None }
+         let const s := r.start - self.a
+         let const u := s.dot(p) / det
+         if u < 0.0 or u > 1.0: { return None }
+         let const q := s.cross(self.ab)
+         let const v := r.way.dot(q) / det
+         if v < 0.0 or u + v > 1.0: { return None }
+         let const t := self.ac.dot(q) / det
+         if t <= NEAR or t >= most: { return None }
+         return Hit(t, r.at(t), self.normal if self.normal.dot(r.way) < 0.0 else self.normal * -1.0, self.material)
+      }
+      define function box() -> Box | None: {
+         let const e := Vec(NEAR, NEAR, NEAR)
+         let const b := Box(self.a, self.a) + Box(self.a + self.ab, self.a + self.ab) + Box(self.a + self.ac, self.a + self.ac)
+         return Box(b.low - e, b.high + e)
+      }
+   #protected:
+   #private:
+}
+~ either two halves or a few shapes
+define class Tree: inherits Shape: {
+   #public:
+      define function __construct__(const shapes: list[Shape], const bounds: list[Box], const depth: int = 0) -> object: {
+         super().__construct__(shapes[0].material)
+         let self.bounds: Box = bounds[0]
+         for const b in bounds do: { self.bounds = self.bounds + b }
+         let self.leaves: list[Shape] = []
+         let self.halves: list[Tree] = []
+         if length(shapes) <= 3 or depth > 20: { self.leaves = [s for s in shapes] return }
+         let const axis := depth % 3
+         let const middles := [[b.middle().x, b.middle().y, b.middle().z][axis] for b in bounds]
+         let const order := [i for i in 0..length(shapes)].sorted_by(define lambda function<<middles>>(i: int) -> float: { return middles[i] })
+         let const half := length(order) // 2
+         for const part in [order[0:half], order[half:length(order)]] do: { self.halves.append(Tree([shapes[i] for i in part], [bounds[i] for i in part], depth + 1)) }
+      }
+      define function hit(const r: Ray, const most: float) -> Hit | None: {
+         if not self.bounds.met(r, most): { return None }
+         let best: Hit | None = None
+         let near := most
+         for const s in self.leaves do: {
+            let const h: Hit | None = s.hit(r, near)
+            if h is not None: { best = h near = h.t }
+         }
+         for const half in self.halves do: {
+            let const h: Hit | None = half.hit(r, near)
+            if h is not None: { best = h near = h.t }
+         }
+         return best
+      }
+      define function count() -> int: { return 1 + sum([h.count() for h in self.halves]) }
+   #protected:
+   #private:
+}

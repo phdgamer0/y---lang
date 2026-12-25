@@ -1,0 +1,73 @@
+#mode=strict
+#module vec
+~ vectors, colours and 3x3 rotations
+import Math
+#public:
+define class Vec: {
+   #public:
+      define function __construct__(const x: float, const y: float, const z: float) -> object: {
+         let self.x: float = x
+         let self.y: float = y
+         let self.z: float = z
+      }
+      define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y, self.z + o.z) }
+      define function __minus__(const o: Vec) -> Vec: { return Vec(self.x - o.x, self.y - o.y, self.z - o.z) }
+      define function __times__(const k: float) -> Vec: { return Vec(self.x * k, self.y * k, self.z * k) }
+      define function mix(const o: Vec) -> Vec: { return Vec(self.x * o.x, self.y * o.y, self.z * o.z) }
+      define function dot(const o: Vec) -> float: { return self.x * o.x + self.y * o.y + self.z * o.z }
+      define function cross(const o: Vec) -> Vec: { return Vec(self.y * o.z - self.z * o.y, self.z * o.x - self.x * o.z, self.x * o.y - self.y * o.x) }
+      define function size() -> float: { return Math.Sqrt(self.dot(self)) }
+      define function unit() -> Vec: {
+         let const s := self.size()
+         if s === 0.0: { throw ValueError("a direction of length 0") }
+         return self * (1.0 / s)
+      }
+      define function mirrored(const normal: Vec) -> Vec: { return self - normal * (2.0 * self.dot(normal)) }
+      define function __identical__(const o: Vec) -> bool: { return self.x === o.x and self.y === o.y and self.z === o.z }
+      define function __to_string__() -> str: { return f"({self.x:.3f}, {self.y:.3f}, {self.z:.3f})" }
+   #protected:
+   #private:
+}
+define class Turn: {
+   #public:
+      ~ degrees around the three axes, x first
+      define function __construct__(const ax: float, const ay: float, const az: float) -> object: {
+         let const cx := Math.Cos(ax * Math.PI / 180.0) let const sx := Math.Sin(ax * Math.PI / 180.0)
+         let const cy := Math.Cos(ay * Math.PI / 180.0) let const sy := Math.Sin(ay * Math.PI / 180.0)
+         let const cz := Math.Cos(az * Math.PI / 180.0) let const sz := Math.Sin(az * Math.PI / 180.0)
+         let self.m: stack_array[stack_array[float, 3], 3] = [
+            [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+            [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+            [-sy, cy * sx, cy * cx]
+         ]
+      }
+      define function apply(const v: Vec) -> Vec: {
+         let const from_vec: stack_array[float, 3] = [v.x, v.y, v.z]
+         let out: stack_array[float, 3] = [0.0] * 3
+         for const i in 0..3 do: { for const j in 0..3 do: { out[i] += self.m[i][j] * from_vec[j] } }
+         return Vec(out[0], out[1], out[2])
+      }
+   #protected:
+   #private:
+}
+~ a small random stream: its own state, so a pixel looks the same whoever draws it
+define class Noise: {
+   #public:
+      define function __construct__(const seed: int) -> object: { let self.state: uint64 = uint64(seed + 1).wrapping_mul(uint64(0x9E3779B97F4A7C15)) }
+      define function next() -> float: {
+         self.state = self.state ^^ (self.state >> 12)
+         self.state = self.state ^^ self.state.wrapping_shl(25)
+         self.state = self.state ^^ (self.state >> 27)
+         return int(self.state >> 32) / 4294967296.0
+      }
+      ~ a point in the ball of radius 1
+      define function point() -> Vec: {
+         while true do: {
+            let const v := Vec(2.0 * self.next() - 1.0, 2.0 * self.next() - 1.0, 2.0 * self.next() - 1.0)
+            if v.dot(v) < 1.0: { return v }
+         }
+         return Vec(0.0, 0.0, 0.0)
+      }
+   #protected:
+   #private:
+}
