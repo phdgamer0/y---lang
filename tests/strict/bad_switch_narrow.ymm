@@ -1,0 +1,24 @@
+#mode=strict
+~ a case that does not leave the switch runs it again: what it assigns has its declared type there
+define function main() -> None: {
+   let v: int | None = 3
+   let n := 0
+   if v is not None: {
+      switch 1: {
+         case 1 then do: {
+            n += 1
+            println(v + 1)
+            v = None
+            if n > 1: { break }
+         }
+         default do: { break }
+      }
+   }
+   let w: int | None = 3
+   if w is not None: {
+      switch 1: {
+         case 1 then do: { println(w + 1) w = None break }
+         default do: { break }
+      }
+   }
+}

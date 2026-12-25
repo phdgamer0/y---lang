@@ -2077,6 +2077,23 @@ void StrictTc::checkTry(TryStmt *t) {
 }
 
 void StrictTc::checkSwitch(SwitchStmt *s) {
+	{ // a body that does not end in `break`, `return` or `throw` runs the whole switch again: like a loop, what it assigns loses its narrowing
+		std::set<std::string> assigned;
+		auto again = [&](const std::vector<Stmt *> &b) {
+			bool repeats = b.empty() || (b.back()->type != StmtType::BREAK && !leavesFunction(b));
+			if (!repeats)
+				eachStmtPublic(b, [&](Stmt *x) { repeats |= x->type == StmtType::CONTINUE; });
+			if (repeats)
+				assignedIn(b, assigned);
+		};
+		for (auto &c : s->cases)
+			again(c.body);
+		again(s->defaultBody);
+		if (!assigned.empty())
+			killPaths();
+		for (auto &n : assigned)
+			killNarrow(n);
+	}
 	TypeP tt = expr(s->target);
 	ConstFlow cf;
 	cfBegin(cf);
