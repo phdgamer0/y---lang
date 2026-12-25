@@ -305,7 +305,7 @@ bool ints = lt == "long long" && rt == "long long";
 			if (pm && (inner || wideOp)) {
 				const char *nm = b->op == TokenType::PLUS ? "add" : b->op == TokenType::MINUS ? "sub" : "mul";
 				if (inner)
-					return std::string("__y_w_") + nm + "(" + L + ", " + R + ")";
+					return std::string("__y_w_") + nm + "(" + L + ", " + R + (g_ckName.empty() ? "" : ", " + cppStr(g_ckName)) + ")";
 				return std::string("__y_wf_") + nm + "(" + L + ", " + R + ", " + (g_ckName.empty() ? std::string("nullptr") : cppStr(g_ckName)) + ")";
 			}
 		bool mixed = (lt == "long long" && rt == "double") || (lt == "double" && rt == "long long"); // compared exactly beyond 2**53

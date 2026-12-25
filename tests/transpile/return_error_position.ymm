@@ -1,0 +1,20 @@
+define function a(x: int) -> int: { return x * x * x * x }
+define function b(x: int) -> float: { return "s" }
+define function c(x: int) -> str: { return x }
+define function d(x) -> int: { return x }
+define function e(x: int) -> bool: { return "no" }
+define function f(x: int) -> int: {
+   if x > 3: { return x - 10 * x * x * x }
+   return (x * x) }
+define function g(x: int) -> int: { let t: int = x * x * x * x
+   return t }
+define function main(): { let M = 9223372036854775807
+   for h in [a, b, c, d, e, f, g] do: { try: { println(h(M)) } catch Error as e1 do: { println(e1, e1.line, e1.col) } }
+   try: { println(a(M)) } catch Error as e1 do: { println(e1, e1.line, e1.col) }
+   try: { println(b(1)) } catch Error as e1 do: { println(e1, e1.line, e1.col) }
+   try: { println(c(1)) } catch Error as e1 do: { println(e1, e1.line, e1.col) }
+   try: { println(d("x")) } catch Error as e1 do: { println(e1, e1.line, e1.col) }
+   try: { println(d(M * 2)) } catch Error as e1 do: { println(e1, e1.line, e1.col) }
+   try: { println(f(M)) } catch Error as e1 do: { println(e1, e1.line, e1.col) }
+   try: { println(g(M)) } catch Error as e1 do: { println(e1, e1.line, e1.col) }
+   println(f(2), a(3)) }

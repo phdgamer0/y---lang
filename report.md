@@ -4048,3 +4048,7 @@ Owner ruling (2026-12-25): a string method changes a field also when the field g
 - **Strict native.** In-place string methods on an instance field are native now (they were refused because of the VM's inconsistency). Still refused: static and narrowed fields, a field whose string something else shares, one expression that changes the field twice.
 - Tests: `tests/transpile/{field_literal_in_place,returned_field_string,error_message_in_place}`, `tests/strict/native/{field_string_methods,field_string_copies,field_string_holders,field_string_family}`, `tests/field_literal_shared`.
 - Owner to review: the return rule, which changes programs that used `h.label().upper()` to edit a field.
+
+### Errors of a typed return in the old native backend (D234)
+- An overflow in `return x * x * x` of an `-> int` function gave the text of a locked variable when the middle result passed 128 bits, and every return mismatch was reported at the call. The marker of a return value now carries its position (`"^ret@2:39"`, read only when the error happens) and the 128-bit operators carry the marker.
+- `-> str` that returns a native int, float or bool did not compile (C++ error). Tests: `return_error_position`, `return_str_from_number`.

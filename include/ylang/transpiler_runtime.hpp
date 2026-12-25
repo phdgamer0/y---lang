@@ -473,9 +473,17 @@ inline std::string __y_lock_str(const Value &v0) {
 }
 
 // arguments for typed parameters: the VM's fit rules (coerceToType) and its error text
+// the marker of a return value: "^fname@line:col", the position of the `return`
+[[noreturn]] inline void __y_ret_mismatch(const char *n, const char *want, const std::string &got) {
+    std::string fn = n + 1;
+    int line = 0, col = 0;
+    if (size_t at = fn.rfind('@'); at != std::string::npos) line = std::atoi(fn.c_str() + at + 1), col = std::atoi(fn.c_str() + fn.find(':', at) + 1), fn.resize(at);
+    __y_retchk_mark();
+    throw TypeError("Return type mismatch in '" + fn + "': expected " + want + ", got " + got, line, col);
+}
 [[noreturn]] inline void __y_type_mismatch(const char *n, const char *want, const Value &got) {
     if (n[0] == '^') // "^fname": a return value, not a parameter
-        __y_retchk_mark(), throw TypeError(std::string("Return type mismatch in '") + (n + 1) + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
+        __y_ret_mismatch(n, want, typeSpecName(got.type));
     throw __YCkErr(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type));
 }
 inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out); // below, after y_transpile_globals
@@ -523,6 +531,9 @@ inline std::string __y_arg_str(const Value &v0, const char *n) {
     { Value c; if (n[0] == '^' && __y_ret_conv(v, "string", ValueType::STRING, c)) return c.asString(); }
     __y_type_mismatch(n, "string()", v);
 }
+inline std::string __y_arg_str(long long v, const char *n) { return __y_arg_str(Value::Int(v), n); } // `-> str` with a native number: the VM's conversion or error
+inline std::string __y_arg_str(double v, const char *n) { return __y_arg_str(Value::Float(v), n); }
+inline std::string __y_arg_str(bool v, const char *n) { return __y_arg_str(Value::Bool(v), n); }
 template <class T> [[noreturn]] inline T __y_omitted_arg(const char *name) {
     throw MissingArgumentError(std::string("Argument '") + name + "' cannot be omitted.", 0, 0);
 }
@@ -3374,7 +3385,7 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
 // --- Performance helpers (round 2, package perf) ---
 // `let x: int` store that overflows: the Env path's error text (a plain `:=` lock uses __y_int_overflow)
 [[noreturn]] inline void __y_int_overflow_n(const char *name) {
-    if (name[0] == '^') __y_retchk_mark(), throw TypeError(std::string("Return type mismatch in '") + (name + 1) + "': expected int(), got bigint()", 0, 0);
+    if (name[0] == '^') __y_ret_mismatch(name, "int()", "bigint()");
     throw __YCkErr(std::string("Type mismatch for '") + name + "': expected int(), got bigint()"); }
 inline long long __y_to_int_n(const Value &v0, const char *n) { // a checked store / return of an ordered int expression: a BigInt result is the store's error
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
@@ -3385,13 +3396,13 @@ inline long long __y_ckn_add(long long a, long long b, const char *n) { long lon
 inline long long __y_ckn_sub(long long a, long long b, const char *n) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_mul(long long a, long long b, const char *n) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 // operands of + - * inside a checked int store: exact in 128 bits (the VM's BigInt), narrowed and checked by the outermost operator
-inline y_i128 __y_w_add(y_i128 a, y_i128 b) { y_i128 r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow(); return r; }
-inline y_i128 __y_w_sub(y_i128 a, y_i128 b) { y_i128 r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow(); return r; }
-inline y_i128 __y_w_mul(y_i128 a, y_i128 b) { y_i128 r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow(); return r; }
+inline y_i128 __y_w_add(y_i128 a, y_i128 b, const char *n = nullptr) { y_i128 r; if (__builtin_add_overflow(a, b, &r)) { if (n) __y_int_overflow_n(n); __y_int_overflow(); } return r; }
+inline y_i128 __y_w_sub(y_i128 a, y_i128 b, const char *n = nullptr) { y_i128 r; if (__builtin_sub_overflow(a, b, &r)) { if (n) __y_int_overflow_n(n); __y_int_overflow(); } return r; }
+inline y_i128 __y_w_mul(y_i128 a, y_i128 b, const char *n = nullptr) { y_i128 r; if (__builtin_mul_overflow(a, b, &r)) { if (n) __y_int_overflow_n(n); __y_int_overflow(); } return r; }
 inline long long __y_wf_fit(y_i128 r, const char *n) { if (r > (y_i128)LLONG_MAX || r < (y_i128)LLONG_MIN) { if (n) __y_int_overflow_n(n); __y_int_overflow(); } return (long long)r; }
-inline long long __y_wf_add(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_add(a, b), n); }
-inline long long __y_wf_sub(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_sub(a, b), n); }
-inline long long __y_wf_mul(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_mul(a, b), n); }
+inline long long __y_wf_add(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_add(a, b, n), n); }
+inline long long __y_wf_sub(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_sub(a, b, n), n); }
+inline long long __y_wf_mul(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_mul(a, b, n), n); }
 // `for i in range(a, b, c)` on native ints: the builtin's argument checks, then step i of the loop (start + step * i, as the VM's range stream computes it)
 inline void __y_range_check(long long a, long long b, long long c) {
     checkRangeBounds(Value::Int(a), Value::Int(b), Value::Int(c), 0, 0);

@@ -1,0 +1,68 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> return_error_position.Y:1:19
+  |
+1 | define function a(x: int) -> int: { return x * x * x * x }
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+1 ~ define function a(const x: int) -> int: { return x * x * x * x }
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> return_error_position.Y:2:19
+  |
+2 | define function b(x: int) -> float: { return "s" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> return_error_position.Y:5:19
+  |
+5 | define function e(x: int) -> bool: { return "no" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> return_error_position.Y:6:19
+  |
+6 | define function f(x: int) -> int: {
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+6 ~ define function f(const x: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> return_error_position.Y:9:19
+  |
+9 | define function g(x: int) -> int: { let t: int = x * x * x * x
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+9 ~ define function g(const x: int) -> int: { let t: int = x * x * x * x
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> return_error_position.Y:12:8
+   |
+12 |    for h in [a, b, c, d, e, f, g] do: { try: { println(h(M)) } catch Error as e1 do: { println(e1, e1.line, e1.col) } }
+   |        ^ only read
+   = help: write `for const h in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const h in [a, b, c, d, e, f, g] do: { try: { println(h(M)) } catch Error as e1 do: { println(e1, e1.line, e1.col...
+
+warning: return_error_position.Y (6 warnings)
+TypeError: Return type mismatch in 'a': expected int(), got bigint() 1 37
+TypeError: Return type mismatch in 'b': expected float(), got string() 2 39
+9223372036854775807
+9223372036854775807
+true
+TypeError: Return type mismatch in 'f': expected int(), got bigint() 7 16
+TypeError: Type mismatch for 't': expected int(), got bigint() 9 37
+TypeError: Return type mismatch in 'a': expected int(), got bigint() 1 37
+TypeError: Return type mismatch in 'b': expected float(), got string() 2 39
+1
+TypeError: Return type mismatch in 'd': expected int(), got string() 4 32
+TypeError: Return type mismatch in 'd': expected int(), got bigint() 4 32
+TypeError: Return type mismatch in 'f': expected int(), got bigint() 7 16
+TypeError: Type mismatch for 't': expected int(), got bigint() 9 37
+4 81
+Program finished successfully in X seconds with code 0
+rc=0

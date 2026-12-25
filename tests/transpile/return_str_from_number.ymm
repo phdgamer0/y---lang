@@ -1,0 +1,6 @@
+define function c(x: int) -> str: { return x }
+define function c2(x: float) -> str: { return x * 2.0 }
+define function c3(x: bool) -> str: { return x }
+define function p(s: str): { return s }
+define function main(): { println(c(1), c2(1.5), c3(true))
+   try: { println(p(5)) } catch Error as e do: { println(e, e.line, e.col) } }

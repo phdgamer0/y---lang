@@ -906,21 +906,22 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			valStr = retExpr ? transpileExpr(retExpr) : "Value::None()";
 		}
 
+		const std::string retMark = "^" + g_curFuncName + "@" + std::to_string(ret->line) + ":" + std::to_string(ret->col); // a mismatch is reported at the `return`
 		lastRetKind = 'P'; // set after the value: a lambda inside it has returns of its own
 		if (retExpr && !(currentFuncReturnsRef && ret->value) && isNativeType(currentFuncNativeReturnType) &&
 			 exprType(retExpr, true) == currentFuncNativeReturnType) {
 			if (currentFuncNativeReturnType == "long long")
-				g_ckName = "^" + g_curFuncName; // an overflow is the return type mismatch
+				g_ckName = retMark; // an overflow is the return type mismatch
 			output += "    return " + emitNative(retExpr, true) + ";\n";
 			g_ckName.clear();
 		} else if (currentFuncNativeReturnType == "long long") {
-			output += "    return __y_arg_int(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
+			output += "    return __y_arg_int(" + valStr + ", " + cppStr(retMark) + ");\n";
 		} else if (currentFuncNativeReturnType == "double") {
-			output += "    return __y_arg_float(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
+			output += "    return __y_arg_float(" + valStr + ", " + cppStr(retMark) + ");\n";
 		} else if (currentFuncNativeReturnType == "bool") {
-			output += "    return __y_arg_bool(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
+			output += "    return __y_arg_bool(" + valStr + ", " + cppStr(retMark) + ");\n";
 		} else if (currentFuncNativeReturnType == "std::string") {
-			output += "    return __y_arg_str(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
+			output += "    return __y_arg_str(" + valStr + ", " + cppStr(retMark) + ");\n";
 		} else if (currentFuncNativeReturnType == "long long&" ||
 					  currentFuncNativeReturnType == "const long long&" ||
 					  currentFuncNativeReturnType == "double&" ||

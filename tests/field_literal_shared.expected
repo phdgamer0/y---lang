@@ -1,0 +1,16 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> field_literal_shared.Y:8:23
+  |
+8 |       define function set(s: str) -> None: { self.name = "again"
+  |                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning: field_literal_shared.Y (1 warning)
+LIT VAR1 var1
+AGAIN VAR1 var1
+DIRECT
+DIRECT VAR1
+DIRECT! DIRECT
+lit lit direct
+Program finished successfully in X seconds with code 0
+rc=0
