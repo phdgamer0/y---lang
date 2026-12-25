@@ -1264,10 +1264,18 @@ template <class T> inline double divf(T a, T b, int l, int c) { // `/` is a floa
 }
 template <class T> inline int64_t fdiv(T a, T b, int l, int c) { // `//` of two ints is an int64
 	if (b == 0) raise_zero_div(l, c);
-	y_i128 p = a, q = b, r = p / q;
-	if ((p % q != 0) && ((p < 0) != (q < 0))) r -= 1;
-	if (r < fwMin(FW_I64) || r > fwMax(FW_I64)) { YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c)); return (int64_t)(uint64_t)(y_u128)r; }
-	return (int64_t)r;
+	if constexpr (std::is_unsigned_v<T>) {
+		const uint64_t r = (uint64_t)a / b;
+		if (r > (uint64_t)INT64_MAX) YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c));
+		return (int64_t)r;
+	} else {
+		const int64_t p = a, q = b;
+		if (q == -1) {
+			if (p == INT64_MIN) { YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c)); return p; }
+			return -p;
+		}
+		return p / q - (p % q != 0 && (p < 0) != (q < 0));
+	}
 }
 template <class T> inline T mod(T a, T b, int l, int c) {
 	if constexpr (isf<T>) {
@@ -1276,9 +1284,12 @@ template <class T> inline T mod(T a, T b, int l, int c) {
 		return (T)((r != 0 && ((r < 0) != (q < 0))) ? r + q : r);
 	} else {
 		if (b == 0) raise_zero_mod(l, c);
-		y_i128 p = a, q = b, r = p % q;
-		if (r != 0 && ((r < 0) != (q < 0))) r += q;
-		return (T)r;
+		if constexpr (std::is_unsigned_v<T>) return (T)(a % b);
+		else {
+			if (b == -1) return 0; // the smallest value % -1 traps in C++
+			const T r = (T)(a % b);
+			return r != 0 && (r < 0) != (b < 0) ? (T)(r + b) : r;
+		}
 	}
 }
 template <class T> inline T pw(T a, T b, int l, int c) { // floats, unsigned ints (and signed ints whose exponent the emitter knows is not negative)
@@ -1306,18 +1317,15 @@ template <class T> inline T pw(T a, T b, int l, int c) { // floats, unsigned int
 	}
 }
 template <class T> inline T shl(T a, T b, int l, int c) {
-	y_i128 x = a, y = b, r;
-	if (y < 0) raise("ValueError", "Negative shift count", l, c);
-	if (x == 0) r = 0;
-	else if (y >= 120) r = (y_i128)1 << 126;
-	else if (y128_mul_overflow(x, (y_i128)1 << (int)y, &r)) r = (y_i128)1 << 126;
-	if (!fwFits(kd<T>::v, r)) { YS_FX_OVF(ovf("<<", a, b, l, c)); return wrap128<T>(r); }
-	return (T)r;
+	if (b < 0) raise("ValueError", "Negative shift count", l, c);
+	const bool in = (uint64_t)b < sizeof(T) * 8;
+	const T r = in ? (T)((uint64_t)a << b) : (T)0; // the low bits
+	if (in ? (T)(r >> b) != a : a != 0) YS_FX_OVF(ovf("<<", a, b, l, c));
+	return r;
 }
 template <class T> inline T shr(T a, T b, int l, int c) {
-	y_i128 x = a, y = b;
-	if (y < 0) raise("ValueError", "Negative shift count", l, c);
-	return (T)(y >= 127 ? (x < 0 ? -1 : 0) : (x >> (int)y));
+	if (b < 0) raise("ValueError", "Negative shift count", l, c);
+	return (T)((uint64_t)b < sizeof(T) * 8 ? a >> b : a < 0 ? -1 : 0);
 }
 template <class T> inline T band(T a, T b) { return (T)(a & b); }
 template <class T> inline T bor(T a, T b) { return (T)(a | b); }
