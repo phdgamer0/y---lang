@@ -656,29 +656,64 @@ std::vector<uint32_t> BigIntObject::karatsubaMul(const std::vector<uint32_t> &A,
 std::pair<BigIntObject, BigIntObject> BigIntObject::divMod(const BigIntObject &other) const {
 		if (other.chunks.size() == 1 && other.chunks[0] == 0)
 			throw std::runtime_error("Divide by zero");
-		BigIntObject dividend = *this;
-		dividend.isNegative = false;
-		BigIntObject divisor = other;
-		divisor.isNegative = false;
-		BigIntObject quotient(0);
-		BigIntObject remainder(0);
-		if (dividend < divisor)
+		if (absLess(other))
 			return {BigIntObject(0), *this};
-		for (int i = dividend.chunks.size() * 32 - 1; i >= 0; i--) {
-			remainder.lshift(1);
-			int chunkIdx = i / 32;
-			int bitIdx = i % 32;
-			if ((dividend.chunks[chunkIdx] >> bitIdx) & 1) {
-				remainder.chunks[0] |= 1;
+		const std::vector<uint32_t> &d = other.chunks;
+		const size_t n = d.size(), m = chunks.size() - n;
+		std::vector<uint32_t> q(m + 1), r(n);
+		if (n == 1) {
+			uint64_t rem = 0;
+			for (size_t i = chunks.size(); i-- > 0;) {
+				uint64_t cur = rem << 32 | chunks[i];
+				q[i] = (uint32_t)(cur / d[0]);
+				rem = cur % d[0];
 			}
-			if (!remainder.absLess(divisor)) {
-				remainder = remainder.absSub(divisor);
-				quotient.setBit(i);
+			r[0] = (uint32_t)rem;
+		} else { // Knuth's algorithm D: the divisor is shifted until its top bit is set, so a quotient digit estimated from two digits is at most 2 too large
+			const int sh = __builtin_clz(d.back());
+			auto shifted = [sh](const std::vector<uint32_t> &x, size_t i) { return (uint32_t)(((uint64_t)x[i] << 32 | (i ? x[i - 1] : 0)) >> (32 - sh)); };
+			std::vector<uint32_t> u(chunks.size() + 1), v(n);
+			for (size_t i = 0; i < n; i++)
+				v[i] = shifted(d, i);
+			u[chunks.size()] = (uint32_t)((uint64_t)chunks.back() >> (32 - sh));
+			for (size_t i = 0; i < chunks.size(); i++)
+				u[i] = shifted(chunks, i);
+			for (size_t j = m + 1; j-- > 0;) {
+				const uint64_t top = (uint64_t)u[j + n] << 32 | u[j + n - 1];
+				uint64_t qh = top / v[n - 1], rh = top % v[n - 1];
+				while (qh >> 32 || qh * v[n - 2] > (rh << 32 | u[j + n - 2])) {
+					qh--;
+					rh += v[n - 1];
+					if (rh >> 32)
+						break;
+				}
+				uint64_t carry = 0;
+				int64_t borrow = 0;
+				for (size_t i = 0; i < n; i++) {
+					carry += qh * v[i];
+					int64_t t = (int64_t)u[i + j] - (int64_t)(uint32_t)carry + borrow;
+					u[i + j] = (uint32_t)t;
+					borrow = t >> 32; // 0 or -1
+					carry >>= 32;
+				}
+				int64_t t = (int64_t)u[j + n] - (int64_t)carry + borrow;
+				u[j + n] = (uint32_t)t;
+				if (t < 0) { // one too large: add the divisor back
+					qh--;
+					uint64_t c = 0;
+					for (size_t i = 0; i < n; i++) {
+						c += (uint64_t)u[i + j] + v[i];
+						u[i + j] = (uint32_t)c;
+						c >>= 32;
+					}
+					u[j + n] += (uint32_t)c;
+				}
+				q[j] = (uint32_t)qh;
 			}
+			for (size_t i = 0; i < n; i++)
+				r[i] = (uint32_t)(((uint64_t)u[i + 1] << 32 | u[i]) >> sh);
 		}
-		quotient.isNegative = isNegative != other.isNegative;
-		remainder.isNegative = isNegative;
-		return {quotient, remainder};
+		return {BigIntObject(std::move(q), isNegative != other.isNegative), BigIntObject(std::move(r), isNegative)};
 	}
 
 void BigIntObject::lshift(int shift) {
@@ -903,22 +938,26 @@ Value Value::BigInt(const std::string &str) {
 
 	// Parse base 10
 	chunks.push_back(0);
+	uint32_t group = 0, scale = 1; // nine digits at a time
+	auto add = [&]() {
+		uint64_t carry = group;
+		for (auto &c : chunks) {
+			uint64_t p = (uint64_t)c * scale + carry;
+			c = (uint32_t)p;
+			carry = p >> 32;
+		}
+		if (carry)
+			chunks.push_back((uint32_t)carry);
+		group = 0, scale = 1;
+	};
 	for (size_t i = start; i < str.length(); i++) {
 		if (str[i] < '0' || str[i] > '9')
 			continue;
-		uint32_t digit = str[i] - '0';
-
-		// Multiply chunks by 10 and add digit
-		uint64_t carry = digit;
-		for (size_t j = 0; j < chunks.size(); j++) {
-			uint64_t p = (uint64_t)chunks[j] * 10 + carry;
-			chunks[j] = (uint32_t)(p & 0xFFFFFFFF);
-			carry = p >> 32;
-		}
-		if (carry > 0) {
-			chunks.push_back((uint32_t)carry);
-		}
+		group = group * 10 + (uint32_t)(str[i] - '0');
+		if ((scale *= 10) == 1000000000)
+			add();
 	}
+	add();
 	v.ref = std::make_shared<BigIntObject>(chunks, isNegative);
 	return v;
 }
@@ -1447,48 +1486,17 @@ void Env::assign(const string &n, Value v) {
 	}
 
 std::string bigIntToString(BigIntObject *big) {
-	if (big->chunks.empty())
+	std::vector<uint32_t> rest = big->chunks, parts; // nine digits each, the last ones first
+	while (rest.size() > 1 || (!rest.empty() && rest[0]))
+		parts.push_back(divMod1e9(rest));
+	if (parts.empty())
 		return "0";
-	if (big->chunks.size() == 1 && big->chunks[0] == 0)
-		return "0";
-	std::vector<uint32_t> temp = big->chunks;
-	std::string res = "";
-	while (temp.size() > 1 || temp[0] > 0) {
-		uint32_t rem = divMod1e9(temp);
-		std::string part = std::to_string(rem);
-		if (temp.size() > 1 || temp[0] > 0) {
-			// Pad with zeros up to 9 digits
-			res += std::string(9 - part.length(), '0') + part;
-		} else {
-			res += part;
-		}
+	std::string out = (big->isNegative ? "-" : "") + std::to_string(parts.back());
+	for (size_t i = parts.size() - 1; i-- > 0;) {
+		const std::string p = std::to_string(parts[i]);
+		out.append(9 - p.size(), '0') += p;
 	}
-	if (res.empty())
-		return "0";
-	std::string final_res = "";
-	if (big->isNegative)
-		final_res += "-";
-
-	// Reverse 9-digit chunks by reversing the whole string then reversing each chunk?
-	// Wait, we append chunks in reverse order (least significant first).
-	// So we should build a vector of strings or insert at front.
-	// Since string prepend is slow, let's collect chunks.
-	std::vector<std::string> parts;
-	temp = big->chunks;
-	while (temp.size() > 1 || temp[0] > 0) {
-		uint32_t rem = divMod1e9(temp);
-		std::string part = std::to_string(rem);
-		if (temp.size() > 1 || temp[0] > 0) {
-			part = std::string(9 - part.length(), '0') + part;
-		}
-		parts.push_back(part);
-	}
-	for (int i = parts.size() - 1; i >= 0; i--) {
-		final_res += parts[i];
-	}
-	if (final_res.empty())
-		return "0";
-	return final_res;
+	return out;
 }
 
 // element text inside a container: strings are quoted, exactly like print shows them
@@ -1499,6 +1507,10 @@ static std::string nestedToString(const Value &v, int line, int col) {
 }
 
 std::string valueToString(const Value &shown, int line, int col) {
+	if (shown.type == ValueType::INT) // the common text needs no guards
+		return std::to_string(shown.iVal);
+	if (shown.type == ValueType::STRING)
+		return shown.asString();
 	NestGuard nestGuard;
 	const Value v = shown; // a copy keeps the object alive while user __to_string__ code runs (it may empty the container that holds `shown`)
 	// a container that contains itself prints "<self>" (as println does) instead of recursing forever
