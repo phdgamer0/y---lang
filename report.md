@@ -4052,3 +4052,45 @@ Owner ruling (2026-12-25): a string method changes a field also when the field g
 ### Errors of a typed return in the old native backend (D234)
 - An overflow in `return x * x * x` of an `-> int` function gave the text of a locked variable when the middle result passed 128 bits, and every return mismatch was reported at the call. The marker of a return value now carries its position (`"^ret@2:39"`, read only when the error happens) and the 128-bit operators carry the marker.
 - `-> str` that returns a native int, float or bool did not compile (C++ error). Tests: `return_error_position`, `return_str_from_number`.
+
+## Bounds checks and int arithmetic of loops: intervals at run time (D235)
+
+Owner request (2026-12-25): list access and int arithmetic in loops should cost what they cost in C, C++ or Rust.
+
+**Why not at compile time only.** The compiler can prove an index in range when the list is built in the same function with a visible length. In `mul(a, b, n)` it cannot: nothing says that `a` has `n` rows. So the question is asked once, at run time, in front of the loops: `src/transpiler/strict_emit_nest.cpp` gives every int expression of a loop nest an interval (`ys::Rg`), and `ys::rg_fit(list, intervals..)` says whether every index fits. The innermost loop is written twice: without checks when all questions say yes, and as before when one says no. The questions raise nothing, so an error still appears at the same iteration, with the same text and position.
+
+**What it understands.** `for` and counting `while` loops; `let`s; `+ - * // %`, `min`, `max`, `abs`, `length`; fields of objects, globals; elements of lists the nest does not store into; `if` and `while` conditions, which narrow a variable; `if w[i] <= j`, which proves that `j - w[i]` is not negative; lists of any depth and of fixed-width numbers. A question that would cost more than the loops is not asked.
+
+**Around it.**
+- `max`, `min` and `abs` of ints, floats and strings are plain C++; they went through the VM's function table.
+- An index such as `xs[(r + d + n) % n]` is worked out in 64 bits, with the bigint way only after an overflow. The same for the operands of `max` and `min`.
+- `ps[i].v += x` (a field of an element at a computed index) is native. The whole program fell back to the old backend before.
+- `[int32(0)] * n` is native.
+
+Instructions compared with C++ (`g++ -O3`), before and after:
+
+| kernel | before | after |
+|---|---:|---:|
+| stencil on `list[list[float]]` | 8.4 | 0.89 |
+| matrix product, flat `a[i * n + k]` | 7.5 | 0.92 |
+| LU | 2.6 | 0.91 |
+| Floyd-Warshall | 3.3 | 1.08 |
+| 3-D sum | 6.7 | 1.05 |
+| matrix product, `while` loops | 3.5 | 1.26 |
+| matrix product, global lists | 4.7 | 1.14 |
+| longest common subsequence | 152 | 1.62 |
+| knapsack | 198 | 1.67 |
+| game of life with `%` wrap-around in a function | 12.3 | 5.3 |
+| particles, `ps[i].v += f` | 288 | 1.10 |
+
+What is left is the overflow check of a plain `int`, which stops GCC from vectorising. The existing flag `--int-overflow=wrap` is the promise that no `int` leaves 64 bits.
+
+**A name for two variables (older bug, found by the night's bug hunt).** `strict_range.hpp` keeps its facts by name. A `let` in an inner block with the name of a global gave its value or length to the global: `big + 1` lost its overflow check and `xs[i]` its bounds check. Nothing is assumed about such a name now (`range_shadowed_global`).
+
+**Order of errors, found by the fuzzer (older bugs).** `q[i][p[j]]` checks `q[i]` before it reads `p[j]`; `c[i][j] = v` and `c[i][j] += v` check the row first, also for a list in a field; `ps[0].x = f()` evaluates and holds the object before it calls `f`.
+
+Tests: `scripts/nest_fuzz.py` (two programs of three are of the new kind), `tests/strict/native/{max_min_native,index_order_rows,field_store_order}`.
+
+### Decided, owner to review
+- `[x] * n` makes lists of up to 50,000,000 elements in the VM and natively (the limit was 1,000,000). Text keeps its limit.
+- No new flag: `--int-overflow=wrap` already is the promise.

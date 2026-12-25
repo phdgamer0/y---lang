@@ -1,0 +1,31 @@
+#mode=strict
+define function f(const s: str) -> float: { println("f", s)
+   return float(s) }
+define function g(const n: int) -> int: { println("g", n)
+   return n }
+define function main() -> None: {
+   let const nan: float = f("nan")
+   println(max(1.0, nan), max(nan, 1.0), min(1.0, nan), min(nan, 1.0), max(1.0, nan, 2.0), max(nan, nan))
+   println(max(0.0, -0.0), max(-0.0, 0.0), min(0.0, -0.0), min(-0.0, 0.0))
+   println(max(g(3), g(4), g(2)), min(g(3), g(4), g(2)), max(g(1), g(1)))
+   let const m: int = g(9223372036854775807)
+   println(max(m, m + 1), min(m, m + 1), max(m + 1, m + 2), min(m * 2, m * 3, m * 4), max(0 - m - 5, m))
+   println(max("b", "abc"), min("b", "abc"), max("a", "é"), max("", "a"))
+   println(abs(-0.0), abs(nan), abs(-1.5), abs(f("-inf")), abs(f("1e308")))
+   let x: float = max(f("2.5"), f("-3"))
+   println(x, max(1, 2) + 1, max(x, 7.5) * 2.0)
+   try: {
+      let const q: int = max(m, m + 1)
+      println(q)
+   } catch Error as e do: { println(e.message) }
+   try: { println(max(g(1), g(1) // g(0))) } catch Error as e do: { println(e.message) }
+   try: { println(max(m + 1, g(1) // g(0))) } catch Error as e do: { println(e.message) }
+   let ys: list[int] = [1, 2]
+   try: {
+      ys[0] = max(ys[1], m + ys[0])
+   } catch Error as e do: { println(e.message) }
+   ys[1] = max(ys[0], ys[1], 5)
+   ys[1] += max(ys[0], 7)
+   println(ys)
+   println(max(1, 2.5), min(1, 1.0), max(3, 2.5))
+}

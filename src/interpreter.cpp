@@ -390,7 +390,7 @@ Value Interpreter::eval(Expr *e) {
 					long long count = r.asInt();
 					vector<Value> res;
 					if (count > 0 && !listObj->elements.empty()) {
-						if ((unsigned long long)count > 1000000ULL / listObj->elements.size())
+						if ((unsigned long long)count > 50000000ULL / listObj->elements.size())
 							throw MemoryError("List repetition too large",
 								e->line, e->col);
 						res.reserve(listObj->elements.size() * count);
@@ -1224,7 +1224,7 @@ Value Interpreter::exec(Stmt *s) {
 					listObj->elements.clear();
 				else if (count > 1 && !listObj->elements.empty()) {
 					vector<Value> orig = listObj->elements;
-					if ((unsigned long long)count > 1000000ULL / orig.size())
+					if ((unsigned long long)count > 50000000ULL / orig.size())
 						throw MemoryError("Resulting list too large", s->line,
 							s->col);
 					listObj->elements.reserve(orig.size() * count);

@@ -468,7 +468,7 @@ std::string fmt_lb(const std::vector<B8> &v) {
 // ------------------------------------------------------------------------------------------------ strings and lists
 void check_rep(size_t n, I k) {
 	if (k.b) raise("MemoryError", "List repetition too large");
-	if (k.v > 0 && n > 0 && (uint64_t)k.v > 1000000ULL / n) raise("MemoryError", "List repetition too large");
+	if (k.v > 0 && n > 0 && (uint64_t)k.v > 50000000ULL / n) raise("MemoryError", "List repetition too large");
 }
 std::string str_mul(const std::string &s, I n) {
 	if (n.b) raise("MemoryError", "String repetition too large");

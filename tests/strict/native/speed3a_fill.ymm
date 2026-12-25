@@ -26,7 +26,7 @@ define function main() -> None: {
    println(rows2)
    println("ab" * 3, "x" * 5, "" * 4, "abc" * 0, "q" * -2, "héllo" * 3)
    println(length("0123456789" * 1000), length("z" * 1000000))
-   let k: int = 1000001
+   let k: int = 50000001
    try: {
       let big: str = "x" * k
       println(length(big))

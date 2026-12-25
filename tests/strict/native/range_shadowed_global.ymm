@@ -1,0 +1,55 @@
+#mode=strict
+~ D235: a name declared in an inner block is not the global of that name: what the range analysis knows of one must not be used for the other
+let big: int = 9223372036854775807
+let xs: list[int] = [1, 2, 3, 4]
+let n: int = 9
+let i: int = 7
+define function shrink() -> None: { xs.pop() }
+define function sum1(const f: bool) -> int: {
+   if f: {
+      let const big: int = 1
+      println(big + 1)
+   }
+   return big + 1
+}
+define function sum2(const f: bool) -> int: {
+   if f: {
+      let const xs: list[int] = [9]
+      println(xs[0])
+   }
+   let k: int = 0
+   let s: int = 0
+   while k < length(xs) do: {
+      shrink()
+      shrink()
+      s += xs[k]
+      k += 1
+   }
+   return s
+}
+define function pick(const f: bool, const v: list[int]) -> int: {
+   if f: {
+      let n: int = 1
+      n += 1
+      println(v[n])
+   }
+   for i in 0..3 do: { print(v[i], "") }
+   println()
+   return v[n - 6] + v[i]
+}
+define function twice(const f: bool) -> int: {
+   let a: int = 5
+   if f: {
+      let big: int = 2
+      a += big
+      big = a
+   }
+   a = big
+   return a * 2
+}
+define function main() -> None: {
+   try: { println(sum1(true)) } catch Error as e do: { println(e, e.line) }
+   try: { println(sum2(true)) } catch Error as e do: { println(e, e.line) }
+   try: { println(pick(true, [1, 2, 3, 4])) } catch Error as e do: { println(e, e.line) }
+   try: { println(twice(true)) } catch Error as e do: { println(e, e.line) }
+}

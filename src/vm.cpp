@@ -3018,7 +3018,7 @@ void VM::run(Chunk &chunk) {
 								long long count = b.asInt();
 								vector<Value> res;
 								if (count > 0 && !listObj->elements.empty()) {
-									if ((unsigned long long)count > 1000000ULL / listObj->elements.size()) // not size * count: that wraps for a huge count
+									if ((unsigned long long)count > 50000000ULL / listObj->elements.size()) // not size * count: that wraps for a huge count
 										throw MemoryError("List repetition too large", line, col);
 									res.reserve(listObj->elements.size() * count);
 									ShareInstancesScope share_; // [obj] * n: every slot holds the same object
