@@ -1,0 +1,29 @@
+warning[W0044 never-changed]: 'e' is never changed
+  --> error_declared_defaults.Y:42:22
+   |
+42 | define function show(e): { println(e.code, e.message, e.line > 0) }
+   |                      ^ only read
+   = help: write `const e` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const e`
+42 ~ define function show(const e): { println(e.code, e.message, e.line > 0) }
+
+warning: error_declared_defaults.Y (1 warning)
+7 own false
+7 x false
+3 x false
+4 y false
+7 own false
+7 z false
+70 own false
+9 q false
+-3050000  false
+-3050000 six false
+-1000000  false
+7 m1 true
+7 own true
+70 m2 true
+9 m3 true
+-3050000 v true
+1 set false
+Program finished successfully in X seconds with code 0
+rc=0

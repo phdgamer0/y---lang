@@ -1,0 +1,86 @@
+#mode=strict
+~ a class that inherits Error and declares a default for message / code / line / col keeps it unless a constructor argument or the throw sets it; an Error-typed read sees the same value
+define class E1: inherits Error: {
+   #public:
+      let self.code: int = 7
+      let self.message: str = "own"
+      let self.line: int = 55
+      let self.col: int = 66
+   #private:
+   #protected:
+}
+define class E2: inherits Error: {
+   #public:
+      let self.code: int = 8
+      define function __construct__(m: str) -> object: { super().__construct__(m) }
+   #private:
+   #protected:
+}
+define class E3: inherits E1: {
+   #public:
+      let self.extra: int = 3
+   #private:
+   #protected:
+}
+define class E4: inherits E1: {
+   #public:
+      let self.code: int = 70
+   #private:
+   #protected:
+}
+define class E5: inherits Error: {
+   #public:
+      let self.code: int = 9
+      define function __construct__(m: str, c: int) -> object: { super().__construct__(m, c) }
+   #private:
+   #protected:
+}
+define class E6: inherits Error: {
+   #public:
+      let self.code: int = 6
+      define function __construct__() -> object: { self.code = 66 }
+   #private:
+   #protected:
+}
+define function boom(n: int) -> int: {
+   if n > 0: { throw E4, "in task" }
+   return n
+}
+define function main() -> None: {
+   let h := spawn boom(1)
+   try: { println(h.join()) } catch E4 as e do: { println(e.code, e.message) }
+   let h2 := spawn boom(2)
+   try: { println(h2.join()) } catch Error as e do: { println(e.code, e.message) }
+   let a: E1 = E1()
+   println(a.code, a.message, a.line, a.col)
+   let b: E1 = E1("x")
+   println(b.code, b.message)
+   let c: E1 = E1("x", 3)
+   println(c.code, c.message)
+   let d: E2 = E2("y")
+   println(d.code, d.message)
+   let e3: E3 = E3()
+   println(e3.code, e3.message, e3.extra)
+   let e4: E4 = E4()
+   println(e4.code, e4.message)
+   let e5: E5 = E5("q", 4)
+   println(e5.code, e5.message)
+   let e6: E6 = E6()
+   println(e6.code, e6.message)
+   try: { throw E1, "m1" } catch E1 as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E1("m2") } catch E1 as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E1() } catch E1 as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E2("m3") } catch E2 as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E3, "m4" } catch E3 as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E4, "m5" } catch E4 as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E6() } catch E6 as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E1, "g1" } catch Error as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E4, "g2" } catch Error as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw E3("g3") } catch Error as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw ValueError, "v" } catch Error as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw ValueError("v", 5) } catch Error as e do: { println(e.code, e.message, e.line, e.col) }
+   let hw: E1 = E1("w")
+   hw.code = 1
+   hw.message = "set"
+   println(hw.code, hw.message)
+}

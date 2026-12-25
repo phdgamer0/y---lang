@@ -66,17 +66,23 @@ void setupError(ClassObject *err) {
 		}
 		if (args.size() > 4)
 			throw TooManyArgumentsError("Error(message, code) takes at most 2 arguments, got " + std::to_string(args.size() - 2), l, c);
-		Value msg = args.size() > 2 ? args[2] : Value::String("");
-		if (msg.type != ValueType::STRING)
-			msg = Value::String(valueToString(msg));
-		self->fields["message"] = msg;
-		self->fields["line"] = Value::Int(0); // set when the error is thrown
-		self->fields["col"] = Value::Int(0);
+		// a field the class declared with a default (`let self.code: int = 7`) already holds it: only an argument replaces it
+		auto has = [&](const char *f) { return self->fields.count(f) != 0; };
+		if (args.size() > 2 || !has("message")) {
+			Value msg = args.size() > 2 ? args[2] : Value::String("");
+			if (msg.type != ValueType::STRING)
+				msg = Value::String(valueToString(msg));
+			self->fields["message"] = msg;
+		}
+		if (!has("line")) // set when the error is thrown
+			self->fields["line"] = Value::Int(0);
+		if (!has("col"))
+			self->fields["col"] = Value::Int(0);
 		if (args.size() > 3) {
 			if (args[3].type != ValueType::INT)
 				throw TypeError("an error code must be an int, got " + valueToString(args[3]), l, c);
 			self->fields["code"] = args[3];
-		} else
+		} else if (!has("code"))
 			self->fields["code"] = Value::Int(defaultCode(self->klass));
 		return args[0];
 	});
