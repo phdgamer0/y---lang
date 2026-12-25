@@ -940,9 +940,19 @@ public:
 	int compSinkLine = 0, compSinkCol = 0;
 	bool compSinkPrint = false;
 	bool compSinkSum = false, compSumDone = false; // 8L: `sum([int expression that can overflow for ...])`: the list of BigInts is summed on the spot
-	const Expr *tupSinkExpr = nullptr;
-	std::string tupSinkPre;
+	const Expr *tupSinkExpr = nullptr; // where the value of this tuple literal goes: what the VM says when an element outgrew 64 bits
+	std::string tupSinkPre, tupSinkInto; // tupSinkInto: the type of the collection it is stored in ("Cannot put ... into ...")
 	int tupSinkLine = 0, tupSinkCol = 0;
+	struct TupSink { // one sink for the emission of `x`; the outer one comes back afterwards
+		Emitter &e;
+		const Expr *x0;
+		std::string pre0, into0;
+		int l0, c0;
+		TupSink(Emitter &em, const Expr *x, const std::string &pre, const std::string &into, int line, int col) : e(em), x0(em.tupSinkExpr), pre0(em.tupSinkPre), into0(em.tupSinkInto), l0(em.tupSinkLine), c0(em.tupSinkCol) {
+			if (x && x->type == ExprType::TUPLE) { e.tupSinkExpr = x; e.tupSinkPre = pre; e.tupSinkInto = into; e.tupSinkLine = line; e.tupSinkCol = col; }
+		}
+		~TupSink() { e.tupSinkExpr = x0; e.tupSinkPre = pre0; e.tupSinkInto = into0; e.tupSinkLine = l0; e.tupSinkCol = c0; }
+	};
 	std::string vmTypeWord(TypeP t);
 	Em namedFnValue(const std::string &name, Expr *e);
 	Em namedFnValueRaw(const std::string &name, Expr *e);

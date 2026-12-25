@@ -2183,6 +2183,7 @@ inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
 inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
 
 template <class T> inline std::string dfmt(const std::vector<T> &v) { return V::str(vof(v)); } // a list inside a set
+template <class... T> inline std::string dfmt(const std::tuple<T...> &t); // (a tuple in a set, or a member of a union key)
 template <class K> using Set = OrdSet<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
 	if (s.empty()) return "{,}";
@@ -2202,7 +2203,6 @@ template <class T> inline std::string skey_str(const std::vector<T> &k) { return
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 inline std::string dfmt(std::monostate) { return "None"; }
-template <class... T> inline std::string dfmt(const std::tuple<T...> &t); // (a tuple member of a union key)
 template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }
 inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }

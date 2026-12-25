@@ -503,7 +503,10 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				ar.e = Em{"\001 " + dt + " _kw; " + items + "std::move(_kw); })", K::D, false, ar.wantTy};
 				continue;
 			}
-			ar.e = ex(x);
+			{
+				TupSink ts(*this, fi.isCtor || p.isVariadic || p.isKwargs ? nullptr : x, "Type mismatch for '" + p.name + "': ", "", line, col);
+				ar.e = ex(x);
+			}
 			if (p.mode == CopyMode::DEEP && (ar.want == K::O || ar.want == K::LO) && i != vIdx && i != kIdx) { // LT3: the callee gets its own copy (the `__clone__` hook runs once per object at the call)
 				for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q])) unsup("a `$` parameter next to an argument with effects (the order of the copy is not matched)", line, col);
 				if (ar.e.k != ar.want || !ar.e.ty || cppT(ar.e.ty) != cppT(p.sty)) unsup("a `$` parameter given a value of another type", line, col);
@@ -2179,6 +2182,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			std::string sep = "std::string()";
 			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::S) unsup("set join with a separator that is not a str", m->line, m->col); sep = a.c; }
 			return Em{"ys::set_join(" + recv.c + ", " + sep + ")", K::S};
+			TupSink ts(*this, mn == "add" ? m->args[0] : nullptr, "Cannot put ", m->args[0]->type == ExprType::TUPLE && ek == K::T ? "set()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
 		}
 		{ Em nr; if (setMethodNative(m, recv, nr)) return nr; } // N8
 		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
@@ -2359,7 +2363,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		K ek = kindOf(et);
 		{ Em nr; if (listMethodNative(m, recv, lvalue, disc, nr)) return nr; } // N8
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
-		if (lvalue && disc && mn == "append" && m->args.size() == 1) return Em{"(" + recv.c + ".push_back(" + handle(m->args[0], et) + "), 0)", K::N};
+		if (lvalue && disc && mn == "append" && m->args.size() == 1) {
+			TupSink ts(*this, m->args[0], "Cannot put ", m->args[0]->type == ExprType::TUPLE && ek == K::T ? "list()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
+			return Em{"(" + recv.c + ".push_back(" + handle(m->args[0], et) + "), 0)", K::N};
+		}
 		if (lvalue && disc && mn == "insert" && m->args.size() == 2) {
 			Em i = ex(m->args[0]);
 			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);

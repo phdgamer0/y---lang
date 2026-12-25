@@ -181,6 +181,7 @@ void frame_slow() { if (depth >= max_depth || (char *)__builtin_frame_address(0)
 		got += (i ? ", " : "") + (vals[i].b ? std::string("bigint()") : names[i]);
 		if (vals[i].b) big_free(vals[i].b);
 	}
+	if (pre == "Cannot put ") raise("TypeError", pre + got + "] into " + expected, line, col); // stored in a collection
 	raise("TypeError", pre + "expected " + expected + ", got " + got + "]", line, col);
 }
 [[noreturn]] void raise_set_missing(const std::string &key, int line, int col) { raise("KeyError", "Element not found in set: " + key, line, col); }

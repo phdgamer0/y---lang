@@ -1,0 +1,30 @@
+#mode=strict
+~ a tuple literal whose int may outgrow 64 bits: the error says where the tuple was going
+define function first(const t: tuple[int, int]) -> int: { return t[0] }
+define class C: {
+   #public:
+      define function first(const t: tuple[int, int]) -> int: { return t[0] }
+   #protected:
+   #private:
+}
+define function attempt(const which: int, const n: int) -> None: {
+   let xs: list[tuple[int, int]] = []
+   let s: set[tuple[int, int]] = set()
+   let const c := C()
+   try: {
+      if which === 0: { xs.append((n + 1, 1)) println(xs) }
+      if which === 1: { s.add((n + 1, 1)) println(s) }
+      if which === 2: { println(first((n + 1, 1))) }
+      if which === 3: { println(c.first((1, n * 2))) }
+   } catch Error as e do: { println(which, e.__class_name__, e.message) }
+}
+define function main() -> None: {
+   for const i in 0..4 do: { attempt(i, 5) attempt(i, 9223372036854775807) }
+   let const q: list[tuple[int, int]] = []
+   let big := 9223372036854775807
+   big += 0
+   let ys: list[tuple[int, int]] = []
+   ys.append((-big, length(q)))
+   println(ys)
+   ys.append((big + 1, 0))
+}

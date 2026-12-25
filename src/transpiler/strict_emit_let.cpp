@@ -874,7 +874,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		if (locked) sk.kind = "ys::S_LOCKED";
 		if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
 		if (!locked && (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST)) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
-		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
+		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkInto.clear(); tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		if (k == K::VC && l->spec) vecTarget = l->sty;
 		std::string v = ctagCont(l->value, convE(l->value, k, sk, l->sty));
 		vecTarget = nullptr;

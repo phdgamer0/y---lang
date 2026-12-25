@@ -1,0 +1,18 @@
+[(6, 1)]
+0 TypeError Cannot put tuple()[bigint(), int()] into list()[tuple()[int(), int()]]
+{(6, 1)}
+1 TypeError Cannot put tuple()[bigint(), int()] into set()[tuple()[int(), int()]]
+6
+2 TypeError Type mismatch for 't': expected tuple()[int(), int()], got tuple()[bigint(), int()]
+1
+3 TypeError Type mismatch for 't': expected tuple()[int(), int()], got tuple()[int(), bigint()]
+[(-9223372036854775807, 0)]
+error[E0017 TypeError]: Cannot put tuple()[bigint(), int()] into list()[tuple()[int(), int()]]
+  --> tuple_overflow_sinks.Y:29:6  in main()
+   |
+29 |    ys.append((big + 1, 0))
+   |      ^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

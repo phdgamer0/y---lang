@@ -759,7 +759,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				}
 				names += (i ? ", " : "") + quote(vmTypeWord(et));
 			}
-			s2 += "ys::raise_tuple_big(" + quote(tupSinkPre) + ", " + quote(vmTypeWord(e->sty)) + ", {" + names + "}, {" + flags + "}, " + std::to_string(tupSinkLine) + ", " + std::to_string(tupSinkCol) + "); ";
+			s2 += "ys::raise_tuple_big(" + quote(tupSinkPre) + ", " + quote(tupSinkInto.empty() ? vmTypeWord(e->sty) : tupSinkInto) + ", {" + names + "}, {" + flags + "}, " + std::to_string(tupSinkLine) + ", " + std::to_string(tupSinkCol) + "); ";
 			return Em{s2 + cppT(e->sty) + "{" + built + "}; })", K::T, false, e->sty};
 		}
 		std::string s = cppT(e->sty) + "{";
