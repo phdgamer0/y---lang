@@ -1697,10 +1697,12 @@ Em Emitter::callExpr(CallExpr *c) {
 			return Em{"(std::swap(" + sides[0] + ", " + sides[1] + "), 0)", K::N};
 		}
 		static const std::set<std::string> banned = {"swap", "isConst", "isLocked", "cppCompile"};
-		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
+		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list
 			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
 			Em av = ex(c->args[0]);
-			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL || (av.k == K::RG && jsonT(av.ty)))) unsup("built-in function repr of this type", c->line, c->col);
+			if (av.k == K::O) return Em{(nonStrHook() ? "(ys::disp_at(" + std::to_string(c->line) + ", " + std::to_string(c->col) + "), " : std::string("(")) + "ys::lstr_o(" + av.c + "))", K::S}; // the text a list shows for it
+			if (av.k == K::LO || av.k == K::G || av.k == K::D || av.k == K::SE || av.k == K::T || av.k == K::TO || av.k == K::LX || av.k == K::FX) return Em{fmtAny(av, c->line, c->col), K::S}; // only a string on its own differs from string(x)
+			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL || av.k == K::NL || av.k == K::P || av.k == K::NM || av.k == K::U || av.k == K::RG)) unsup("built-in function repr of this type", c->line, c->col);
 			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
 		}
 		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);

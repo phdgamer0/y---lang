@@ -168,6 +168,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				}
 			}
 		}
+		dropUnusedMethods(program);
 		collectClasses(program);
 		computeBoxed(program);
 		computeConstTags(program);
@@ -466,6 +467,38 @@ FuncStmt *Emitter::refHookOf(const std::string &cls) {
 			for (FuncStmt *f : x->methods) if (f->name == "__ref__") return f;
 		return nullptr;
 	}
+
+// An instance of a generic class has every method of the generic: one that no code names is left out, so a method whose types have no native form (`items() -> list[tuple[K, V]]` with a class V)
+// does not refuse a program that never calls it.
+void Emitter::dropUnusedMethods(const std::vector<Stmt *> &program) {
+	std::vector<std::pair<std::vector<Stmt *> *, FuncStmt *>> cand;
+	std::set<std::string> named;
+	bool reflects = false;
+	std::function<void(Stmt *)> sf;
+	std::function<void(Expr *)> ef = [&](Expr *x) {
+		if (x->type == ExprType::GET) named.insert(static_cast<GetExpr *>(x)->name);
+		else if (x->type == ExprType::METHOD_CALL) named.insert(static_cast<MethodCallExpr *>(x)->method);
+		else if (x->type == ExprType::STRING) named.insert(static_cast<StringExpr *>(x)->val);
+		else if (x->type == ExprType::LAMBDA) visitStmts(static_cast<LambdaExpr *>(x)->body, sf, ef);
+		if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->name.find("names__") != std::string::npos) reflects = true; // the tables of a class list its methods
+	};
+	sf = [&](Stmt *st) { if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, sf, ef); };
+	for (Stmt *st : program) {
+		if (st->type != StmtType::CLASS) { visitStmt(st, sf, ef); continue; }
+		auto *cs = static_cast<ClassStmt *>(st);
+		for (auto *body : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+			for (Stmt *m : *body) {
+				if (!cs->genericOrigin.empty() && m->type == StmtType::FUNC && static_cast<FuncStmt *>(m)->name.compare(0, 2, "__") != 0) cand.push_back({body, static_cast<FuncStmt *>(m)});
+				else visitStmt(m, sf, ef);
+			}
+	}
+	for (bool grew = true; grew && !reflects;) { // a method that is kept names others
+		grew = false;
+		for (auto &c : cand) if (c.second && named.count(c.second->name)) { visitStmt(c.second, sf, ef); c.second = nullptr; grew = true; }
+	}
+	if (reflects) return;
+	for (auto &c : cand) if (c.second) c.first->erase(std::remove(c.first->begin(), c.first->end(), static_cast<Stmt *>(c.second)), c.first->end());
+}
 
 void Emitter::checkRefHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
 		bool any = false;

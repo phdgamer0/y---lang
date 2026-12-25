@@ -1,0 +1,34 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> collections_of_objects_keyed.ymm:15:71
+   |
+15 |    println(d.get("zz", Point(8)).x, d.remove("a").x, "a" is in d) for k in d do: { println(k, d[k]) }
+   |                                                                       ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+15 ~    println(d.get("zz", Point(8)).x, d.remove("a").x, "a" is in d) for const k in d do: { println(k, d[k]) }
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> collections_of_objects_keyed.ymm:21:8
+   |
+21 |    for q in m do: { println(q, m[q]) } println(m.lower_bound(2))
+   |        ^ only read
+   = help: write `for const q in ...`
+   = suggestion: make it const: `for const`
+21 ~    for const q in m do: { println(q, m[q]) } println(m.lower_bound(2))
+
+warning: collections_of_objects_keyed.ymm (2 warnings)
+101 <100>
+DefaultDict({"a": <101>, "b": <100>, "c": <3>}) 3 ["a", "b", "c"] [<101>, <100>, <3>]
+8 101 false
+b <100>
+c <3>
+OrderedMap({1: <10>, 2: <20>, 3: <30>}) 3
+20 1 3 [1, 2, 3] [<10>, <20>, <30>]
+1 10
+0 <21>
+OrderedMap({3: <30>})
+3 <30>
+3
+KeyError: OrderedMap: key not found: 77
+Program finished successfully in X seconds with code 0
+rc=0

@@ -2022,7 +2022,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			if (!tf|| !fns.count(tf) || !tf->params.empty() || !freshListReturns(tf) || mayBeNull(col)) unsup("loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list", f->line, f->col);
 			FnInfo &tfi = fns[tf];
 			K rk = kindOf(tf->retSty);
-			if (!tf->retSty || !(isList(rk) || rk == K::G) || bigT(tf->retSty->args.empty() ? nullptr : tf->retSty->args[0]) || !col->sty) unsup("__traverse__ result of this type", f->line, f->col);
+			if (!tf->retSty || !(isList(rk) || rk == K::G || rk == K::LO || rk == K::LX) || bigT(tf->retSty->args.empty() ? nullptr : tf->retSty->args[0]) || !col->sty) unsup("__traverse__ result of this type", f->line, f->col);
 			Em call = bindCall(tfi, {}, f->line, f->col, objRef(col), tfi.cpp, tfi.ret);
 			std::string lv = tmp();
 			out += I + cppT(tf->retSty) + " " + lv + " = " + call.c + ";\n"; // evaluated once, before the loop

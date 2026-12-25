@@ -362,6 +362,7 @@ public:
 	// may only be READ through (`t[0].n`, `t[0] is x`); anything else (a call on it, a store, a binding, a reference) is refused
 	std::set<Expr *> toIdxOk;
 	void computeTO(const std::vector<Stmt *> &program);
+	void dropUnusedMethods(const std::vector<Stmt *> &program);
 
 	// 8J: a set of objects or a dict keyed by objects is emitted only in a few shapes (a `let` from a literal, `length`, `is in`, a loop, an index read, a store `d[k] = v`, `println`): every
 	// expression of such a type must be one of these uses, else the function is refused (the VM keeps a stale hash when an element changes; the other operations are not probed)

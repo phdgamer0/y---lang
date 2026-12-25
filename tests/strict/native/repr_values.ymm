@@ -1,0 +1,33 @@
+#mode=strict
+~ repr of every kind of value
+define class P0: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x let self.s: str = "q" }
+   #protected:
+   #private:
+}
+define class P1: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __display__() -> str: { return f"<{self.x}>" }
+   #protected:
+   #private:
+}
+define class P3: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __display__() -> str: { return f"<{self.x}>" }
+   #protected:
+   #private:
+}
+define class P4: inherits P1: { #public: define function __construct__() -> object: { super().__construct__(9) } #protected: #private: }
+define function main() -> None: {
+   println(repr(P0(1))) println([P0(1)]) println(P0(1))
+   println(repr(P1(1))) println([P1(1)]) println(P1(1))
+   println(repr(P3(1))) println([P3(1)]) println(P3(1))
+   let a: P1 = P4() println(repr(a), [a], a)
+   println(repr([P1(1), P1(2)])) println(repr([P0(1)])) println(repr(["a", "b"])) println(repr({"a": 1})) println(repr((1, "a")))
+   let n: P1|None = None println(repr(n)) let m: P1|None = P1(3) println(repr(m)) println(repr(None))
+   let u: int|str = "k" println(repr(u)) println(repr({1, 2}))
+   println(length(repr(P0(1))))
+}

@@ -1,0 +1,31 @@
+#mode=strict
+~ the generic collections of the library with a class of the program as the element
+import Deque, CappedList, FixedArray from Collections
+define class Point: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __display__() -> str: { return f"<{self.x}>" }
+      define function __equal__(const o: Point) -> bool: { return self.x === o.x }
+   #protected:
+   #private:
+}
+define function t_deque() -> None: {
+   let d := Deque[Point]()
+   d.push_back(Point(1)) d.push_back(Point(2)) d.push_front(Point(0))
+   println(d.pop_front().x, length(d), d, repr(Point(3)))
+   d[0].x = 9 println(d) d[1] = Point(5) println(d[1].x, d.to_list(), d.pop_back())
+   for p in d do: { p.x += 1 println(p) } println(d) d.clear() println(length(d))
+   try: { d.pop_front() } catch Error as e do: { println(e) }
+}
+define function t_capped() -> None: {
+   let c := CappedList[Point](3) c.append(Point(1)) c.append(Point(2)) c.insert(0, Point(0)) println(c, length(c), c.is_full())
+   try: { c.append(Point(4)) } catch Error as e do: { println(e) }
+   println(c.pop().x, c.pop_at(0).x, c) c[0] = Point(7) println(c[0].x, c.to_list()) for p in c do: { println(p.x) }
+   println(Point(7) is in c)
+}
+define function t_fa() -> None: {
+   let a := FixedArray[Point](3, Point(1)) println(a, length(a)) a[1] = Point(4) println(a[1].x, a) a[0].x = 8 println(a)
+   let b := a.copy() b[2] = Point(6) println(a, b) a.reverse() println(a) println(a.to_list()) for p in a do: { println(p) }
+   try: { println(a[5]) } catch Error as e do: { println(e) }
+}
+define function main() -> None: { t_deque() t_capped() t_fa() }
