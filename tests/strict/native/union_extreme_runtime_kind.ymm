@@ -1,0 +1,71 @@
+#mode=strict
+~ native backend test: max, min, abs and sum of int | float values return the element itself with its own kind (an int stays an int, an int sum stays exact); the static type is int | float unless every value is a float
+define function pr(x: int | float) -> None: { println(x, typeof(x)) }
+define function main() -> None: {
+   let a: int | float = 1
+   let b: int | float = 1.0
+   let big: int | float = 9007199254740993
+   let fb: int | float = 9007199254740992.0
+   let mx: int | float = 9223372036854775807
+   let nan: float = float("nan")
+   let un: int | float = nan
+   pr(max(a, b))
+   pr(max(b, a))
+   pr(min(a, b))
+   pr(min(b, a))
+   pr(max(a, b, 0.5))
+   pr(max(big, fb))
+   pr(max(fb, big))
+   pr(min(big, fb))
+   pr(min(fb, big))
+   let l1: list[int | float] = [1, 1.0]
+   let l2: list[int | float] = [1.0, 1]
+   pr(max(l1))
+   pr(max(l2))
+   pr(min(l1))
+   pr(min(l2))
+   let l3: list[int | float] = [big, fb]
+   let l4: list[int | float] = [fb, big]
+   pr(max(l3))
+   pr(max(l4))
+   pr(min(l3))
+   pr(min(l4))
+   let l5: list[int | float] = [mx, mx, 1]
+   pr(sum(l5))
+   let l6: list[int | float] = [mx, 1.0]
+   pr(sum(l6))
+   let e: list[int | float] = []
+   pr(sum(e))
+   let l7: list[int | float] = [1, 2]
+   pr(sum(l7))
+   pr(sum(l1))
+   pr(sum(l2))
+   let l8: list[int | float] = [un, 1]
+   pr(max(l8))
+   pr(min(l8))
+   pr(sum(l8))
+   pr(abs(un))
+   pr(abs(a))
+   pr(abs(b))
+   let neg: int | float = -9223372036854775807 - 1
+   pr(abs(neg))
+   pr(abs(-b))
+   pr(max(1, 2.5))
+   pr(min(2, 2.5))
+   pr(min(2.5, 2))
+   pr(max(2.5, 2))
+   pr(max(2, 2.0))
+   pr(max(1.5, 2.5))
+   pr(sum([1.5, 2.5]))
+   pr(abs(-2.5))
+   pr(abs(-2))
+   let fl: list[float] = [1, 2.5]
+   pr(sum(fl))
+   pr(max(fl))
+   let el: list[float] = []
+   pr(sum(el))
+   let r: float = max(a, 2.5)
+   println(r, typeof(r), max(a, 2.5) + 1, max(l1) * 2, -max(l1), max(l1) / 2)
+   try: { pr(max(e)) } catch Error as x do: { println(x, x.line, x.col) }
+   try: { pr(min(e)) } catch Error as x do: { println(x, x.line, x.col) }
+}

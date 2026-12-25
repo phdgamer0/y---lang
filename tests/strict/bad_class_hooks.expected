@@ -5,9 +5,12 @@ error[S0028 overload-resolution]: no signature of 'max' takes (Plain, Plain)
    |            ^^^
    = help: the signatures are:
   .max(a: int, b: int, c: int?) -> int
+  .max(a: int | float, b: int | float) -> int | float
+  .max(a: int | float, b: int | float, c: int | float) -> int | float
   .max(a: float, b: float, c: float?) -> float
   .max(a: str, b: str) -> str
   .max(items: iter[int]) -> int
+  .max(items: iter[int | float]) -> int | float
   .max(items: iter[float]) -> float
   .max(items: iter[str]) -> str
   .max(items: bytes) -> uint8
@@ -21,9 +24,12 @@ error[S0028 overload-resolution]: no signature of 'max' takes (Money, Plain)
    |            ^^^
    = help: the signatures are:
   .max(a: int, b: int, c: int?) -> int
+  .max(a: int | float, b: int | float) -> int | float
+  .max(a: int | float, b: int | float, c: int | float) -> int | float
   .max(a: float, b: float, c: float?) -> float
   .max(a: str, b: str) -> str
   .max(items: iter[int]) -> int
+  .max(items: iter[int | float]) -> int | float
   .max(items: iter[float]) -> float
   .max(items: iter[str]) -> str
   .max(items: bytes) -> uint8

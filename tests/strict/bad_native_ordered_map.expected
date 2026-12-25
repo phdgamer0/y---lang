@@ -278,6 +278,7 @@ error[S0028 overload-resolution]: no signature of 'sum' takes (ordered_map[str, 
   .sum(items: iter[int], *more: iter[int]) -> int
   .sum(items: iter[list[T]]) -> list[T]
   .sum(items: bytes) -> int
+  .sum(items: iter[int | float]) -> int | float
   .sum(items: iter[float]) -> float
   .sum(items: iter[float], *more: iter[float]) -> float
   .sum(items: iter[fx]) -> fx

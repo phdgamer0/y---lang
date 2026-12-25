@@ -1,0 +1,193 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> union_extreme_runtime_kind.Y:3:20
+  |
+3 | define function pr(x: int | float) -> None: { println(x, typeof(x)) }
+  |                    ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+3 ~ define function pr(const x: int | float) -> None: { println(x, typeof(x)) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> union_extreme_runtime_kind.Y:5:8
+  |
+5 |    let a: int | float = 1
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+5 ~    let const a: int | float = 1
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> union_extreme_runtime_kind.Y:6:8
+  |
+6 |    let b: int | float = 1.0
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+6 ~    let const b: int | float = 1.0
+
+warning[W0044 never-changed]: 'l1' is never changed
+  --> union_extreme_runtime_kind.Y:21:8
+   |
+21 |    let l1: list[int | float] = [1, 1.0]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l1`
+21 ~    let const l1: list[int | float] = [1, 1.0]
+
+warning[W0044 never-changed]: 'l2' is never changed
+  --> union_extreme_runtime_kind.Y:22:8
+   |
+22 |    let l2: list[int | float] = [1.0, 1]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l2`
+22 ~    let const l2: list[int | float] = [1.0, 1]
+
+warning[W0044 never-changed]: 'l3' is never changed
+  --> union_extreme_runtime_kind.Y:27:8
+   |
+27 |    let l3: list[int | float] = [big, fb]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l3`
+27 ~    let const l3: list[int | float] = [big, fb]
+
+warning[W0044 never-changed]: 'l4' is never changed
+  --> union_extreme_runtime_kind.Y:28:8
+   |
+28 |    let l4: list[int | float] = [fb, big]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l4`
+28 ~    let const l4: list[int | float] = [fb, big]
+
+warning[W0044 never-changed]: 'l5' is never changed
+  --> union_extreme_runtime_kind.Y:33:8
+   |
+33 |    let l5: list[int | float] = [mx, mx, 1]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l5`
+33 ~    let const l5: list[int | float] = [mx, mx, 1]
+
+warning[W0044 never-changed]: 'l6' is never changed
+  --> union_extreme_runtime_kind.Y:35:8
+   |
+35 |    let l6: list[int | float] = [mx, 1.0]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l6`
+35 ~    let const l6: list[int | float] = [mx, 1.0]
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> union_extreme_runtime_kind.Y:37:8
+   |
+37 |    let e: list[int | float] = []
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+37 ~    let const e: list[int | float] = []
+
+warning[W0044 never-changed]: 'l7' is never changed
+  --> union_extreme_runtime_kind.Y:39:8
+   |
+39 |    let l7: list[int | float] = [1, 2]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l7`
+39 ~    let const l7: list[int | float] = [1, 2]
+
+warning[W0044 never-changed]: 'l8' is never changed
+  --> union_extreme_runtime_kind.Y:43:8
+   |
+43 |    let l8: list[int | float] = [un, 1]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l8`
+43 ~    let const l8: list[int | float] = [un, 1]
+
+warning[W0044 never-changed]: 'neg' is never changed
+  --> union_extreme_runtime_kind.Y:50:8
+   |
+50 |    let neg: int | float = -9223372036854775807 - 1
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const neg = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const neg`
+50 ~    let const neg: int | float = -9223372036854775807 - 1
+
+warning[W0044 never-changed]: 'fl' is never changed
+  --> union_extreme_runtime_kind.Y:62:8
+   |
+62 |    let fl: list[float] = [1, 2.5]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const fl = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fl`
+62 ~    let const fl: list[float] = [1, 2.5]
+
+warning[W0044 never-changed]: 'el' is never changed
+  --> union_extreme_runtime_kind.Y:65:8
+   |
+65 |    let el: list[float] = []
+   |        ^^ only read
+   = help: a variable that is only read can be `let const el = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const el`
+65 ~    let const el: list[float] = []
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> union_extreme_runtime_kind.Y:67:8
+   |
+67 |    let r: float = max(a, 2.5)
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+67 ~    let const r: float = max(a, 2.5)
+
+warning: union_extreme_runtime_kind.Y (16 warnings)
+1 integer
+1.0 float
+1 integer
+1.0 float
+1 integer
+9007199254740993 integer
+9007199254740993 integer
+9007199254740992.0 float
+9007199254740992.0 float
+1 integer
+1.0 float
+1 integer
+1.0 float
+9007199254740993 integer
+9007199254740993 integer
+9007199254740992.0 float
+9007199254740992.0 float
+1.8446744073709552e+19 float
+9.223372036854776e+18 float
+0 integer
+3 integer
+2.0 float
+2.0 float
+nan float
+nan float
+nan float
+nan float
+1 integer
+1.0 float
+9.223372036854776e+18 float
+1.0 float
+2.5 float
+2 integer
+2 integer
+2.5 float
+2 integer
+2.5 float
+4.0 float
+2.5 float
+2 integer
+3.5 float
+2.5 float
+0.0 float
+2.5 float 3.5 2 -1 0.5
+ValueError: max() of an empty collection 69 14
+ValueError: min() of an empty collection 70 14
+Program finished successfully in X seconds with code 0
+rc=0

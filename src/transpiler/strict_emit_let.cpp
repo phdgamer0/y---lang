@@ -342,6 +342,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			if (e.k == K::F) return e.c;
 			if (e.k == K::I) return e.big ? "ys::tof(" + e.c + ")" : "(double)(" + e.c + ")";
 			if (e.k == K::B) return "(double)(" + e.c + ")";
+			if (e.k == K::NM) return "ys::num_tof(" + e.c + ")";
 			unsup("conversion to float", line, col);
 		}
 		if (want == K::LX) { // a list of fixed-width numbers goes into a place of exactly its own type
