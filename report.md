@@ -3895,3 +3895,8 @@ Checks of D229 (3 jobs, loaded machine):
 - `clang++ -std=c++17 -fsyntax-only` on `strict_emit_calls`, `_expr`, `_stmt`, `_program`: clean.
 
 Not run: `tests/strict/native/run.sh` as a whole (the old programs' C++ did not change), `tests/strict/run.sh`, `tests/concurrency/native.sh`, `strict_native_all.py`, sanitizers, MSVC. No runtime header was changed, so `gen_emit_reserved.py` was not needed.
+
+Review of D229 and the checks before the push:
+- Five attack programs, all the same as the VM, are now tests: `obj_calls_overrides`, `range_obj_rounds`, `put_compound_union`, `group_by_lists_shared`, `reflect_counts_families`.
+- The compiled-file mutation test found a crash that is older than D229: the loader did not check that the constant of `IS_IN_CONST` (`x is in [1, 2, 3]`) is a list, tuple or set, so a corrupt file made the VM read an int as a pointer. `verifyOne` in `src/assembler.cpp` checks it now; the fixed case is in `tests/run.sh`; `scripts/fuzz_compiled.py` with 6 new seeds, 9000 files: no crash.
+- `tests/run.sh` on the final commit, with the strict suite in it: 389 passed, 0 failed. `strict_native_all.py`: 2543 pass and the 4 known exceptions. Concurrency, FFI, library, strictify, native runtime (plain, tsan, asan) and fuzz runs are clean. Sanitizers: 852 clean; 3 programs did not link while the library was being rebuilt, and are clean when run again.
