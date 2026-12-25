@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> fstring_hex_brace.Y:3:8
+  |
+3 |    let n = 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+3 ~    let const n = 5
+
+warning: fstring_hex_brace.Y (1 warning)
+{n} = 5
+{5}
+Program finished successfully in X seconds with code 0
+rc=0

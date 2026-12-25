@@ -884,6 +884,18 @@ Expr *Parser::parseFString() {
 				return t.map[idx];
 			return {t.line, t.col};
 		};
+		// the text of a field is parsed by this parser on its own tokens, so it knows the generics, classes and type parameters of the file
+		auto onTokens = [&](vector<Token> &toks, size_t at, auto &&run) {
+			struct Swap {
+				Parser &p;
+				vector<Token> &other;
+				size_t old;
+				~Swap() { p.tokens.swap(other); p.pos = old; }
+			} back{*this, toks, pos};
+			tokens.swap(toks);
+			pos = at;
+			run();
+		};
 		vector<Expr *> parts;
 		string buffer;
 		size_t n = raw.size();
@@ -964,28 +976,27 @@ Expr *Parser::parseFString() {
 				if (firstLine)
 					tk.col += base.second - 1;
 			}
-			Parser subParser(subTokens);
 			Expr *e = nullptr;
-			try {
-				e = subParser.parseExpr();
-			} catch (SyntaxError &err) { // the sub-parser's end is the end of the field, not of the file
-				if (err.label == "found end of file")
-					err.label = "found the end of the {} field";
-				throw;
-			}
-			if (!subParser.isAtEnd()) {
-				Token &bad = subParser.peek();
-				throw SyntaxError("Unexpected '" + bad.value + "' in f-string expression",
-					bad.line, bad.col);
-			}
+			onTokens(subTokens, 0, [&] {
+				try {
+					e = parseExpr();
+				} catch (SyntaxError &err) { // the end of the tokens is the end of the field, not of the file
+					if (err.label == "found end of file")
+						err.label = "found the end of the {} field";
+					throw;
+				}
+				if (!isAtEnd()) {
+					Token &bad = peek();
+					throw SyntaxError("Unexpected '" + bad.value + "' in f-string expression",
+						bad.line, bad.col);
+				}
+			});
 			if (!spec.empty()) {
 				Expr *specExpr = setPos(new StringExpr(spec), t);
 				if (spec.find('{') != string::npos) { // nested fields: {x:{w}.{p}f} builds the spec at run time
 					Token ft{TokenType::FSTRING, spec, open.first, open.second};
 					vector<Token> ftoks{ft};
-					Parser sp(ftoks);
-					sp.pos = 1;
-					specExpr = sp.parseFString();
+					onTokens(ftoks, 1, [&] { specExpr = parseFString(); });
 				}
 				vector<Expr *> args{e, specExpr};
 				vector<CopyMode> modes(2, CopyMode::SHALLOW);

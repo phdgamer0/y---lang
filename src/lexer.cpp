@@ -350,6 +350,11 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			if (isF)
 				map.push_back({line, col});
 		};
+		auto putText = [&](char ch) { // a character written as an escape is text: `\x7b` in an f-string is a literal brace, not a field
+			if (isF && depth == 0 && (ch == '{' || ch == '}'))
+				put(ch);
+			put(ch);
+		};
 		auto unterminated = [&]() {
 			lexErrors.push_back(UnterminatedLiteralError(string(isF ? "f-string" : "string") + " is never closed", startLine, startCol)
 										  .help(string("add the closing ") + quote + " at the end of the text"));
@@ -438,14 +443,14 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 						fail("octal escape \\" + code.substr(i + 1, cnt) + " is larger than \\377", "octal escapes go from \\0 to \\377");
 						v = 0;
 					}
-					put((char)v);
+					putText((char)v);
 					col += (int)(j - i);
 					i = j;
 					continue;
 				}
 				if (nx == 'x') {
 					if (i + 3 < code.size() && isxdigit((unsigned char)code[i + 2]) && isxdigit((unsigned char)code[i + 3])) {
-						put((char)std::stoi(code.substr(i + 2, 2), nullptr, 16));
+						putText((char)std::stoi(code.substr(i + 2, 2), nullptr, 16));
 						i += 4;
 						col += 4;
 						continue;
