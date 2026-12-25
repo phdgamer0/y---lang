@@ -1418,7 +1418,7 @@ define class Repair: {
             if self.count(e2, d) < before and length(e2) < bestN and (i < sure or length(e2) < length(errs)): {
                bestN = length(e2)
                bestText = t
-               self.last = e2
+               self.last = [x for x in e2]
                self.pickedAt = i
             }
             i += 1

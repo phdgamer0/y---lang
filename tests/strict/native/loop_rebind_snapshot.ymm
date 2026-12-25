@@ -1,0 +1,50 @@
+#mode=strict
+~ `for x in l` whose body gives l a new value: the loop stays on the old list; reversed() of a list of objects
+define class P: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+   #private:
+   #protected:
+}
+define function ints(l: list[int]) -> str: {
+   let r: list[int] = []
+   for x in l do: { r.append(x)
+      if x === 1: { l = [50, 60] }
+      if x === 2: { l = l + [70] } }
+   return f"{r} {l}"
+}
+define function strs(l: list[str]) -> str: {
+   let r: list[str] = []
+   for x in l do: { l = [x + "!"]
+      r.append(x) }
+   return f"{r} {l}"
+}
+define function rows(l: list[list[int]]) -> str: {
+   let r: list[list[int]] = []
+   for x in l do: { l = [[9]]
+      r.append(x) }
+   return f"{r} {l}"
+}
+define function objs(l: list[P]) -> str: {
+   let r: list[int] = []
+   for p in l do: { l = [P(p.n * 10)]
+      r.append(p.n)
+      p.n += 1 }
+   return f"{r} {l[0].n}"
+}
+define function first(l: list[P]) -> int: {
+   for const p in l do: { if p.n > 1: { l = []
+         return p.n } }
+   return length(l)
+}
+define function main() -> None: {
+   println(ints([1, 2, 3]), strs(["a", "b"]), rows([[1], [2]]))
+   let a: list[P] = [P(1), P(2), P(3)]
+   println(objs(a), a[0].n, a[2].n, first(a))
+   let b: list[P] = a.reversed()
+   b[0].n = 100
+   println([p.n for p in b], [p.n for p in a], length(a.reversed().reversed()))
+   let e: list[P] = []
+   println(length(e.reversed()))
+}

@@ -2066,6 +2066,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"ys::list_" + mn + "_o(" + recv.c + ", " + x.c + ")", K::I};
 		}
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::LO, false, recv.ty};
+		if (mn == "reversed" && m->args.empty()) return Em{"[](" + cppT(recv.ty) + " l) { ys::list_reverse(l); return l; }(" + recv.c + ")", K::LO, false, recv.ty};
 		if (mn == "map" && m->args.size() == 1) { // the function runs on each object, in order; the objects are shared, not boxed
 			Em f = ex(m->args[0]);
 			K rk = kindOf(m->sty);

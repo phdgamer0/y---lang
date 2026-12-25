@@ -1968,10 +1968,20 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		livePlain = true;
 	}
 	if (!livePlain && !refLoop && (isList(c.k) || c.k == K::G || c.k == K::LO)) livePlain = liveList(col, f->body, I, out, c);
+	// `for x in l` whose body only ever gives l a new value (`l = ...; break`): the VM stays on the list l held, which nothing changes: a copy of it
+	const bool snap = [&] {
+		if (col->type != ExprType::VAR || refLoop || rebindLoop) return false;
+		const std::string &n = static_cast<VarExpr *>(col)->name;
+		VarInfo *lv = find(n);
+		if (!lv || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || lv->capBoxed || lv->viaRef || lv->refElem || refNames.count(n) || !reassigns(f->body, n) || !strPlainWrites(f->body, n)) return false;
+		bool plain = true;
+		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->op != TokenType::ASSIGN && a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == n) plain = false; } }, [](Expr *) {});
+		return plain;
+	}();
 	if (c.k == K::LO) {
 		if (vk != K::O) unsup("list loop variable type", f->line, f->col);
-		bool plainVar = col->type == ExprType::VAR || livePlain;
-		if (col->type == ExprType::VAR && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+		bool plainVar = (col->type == ExprType::VAR && !snap) || livePlain;
+		if (col->type == ExprType::VAR && !snap && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
 		if (!plainVar) out += I + "    " + cppT(c.ty) + " " + cc + " = " + c.c + ";\n";
@@ -2020,7 +2030,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	if (isList(c.k) || c.k == K::G) {
 		TypeP elTy = c.k == K::G ? c.ty->args[0] : nullptr;
 		if (vk != (c.k == K::G ? kindOf(elTy) : elemOf(c.k))) unsup("list loop variable type", f->line, f->col);
-		bool plainVar = col->type == ExprType::VAR || livePlain;
+		bool plainVar = (col->type == ExprType::VAR && !snap) || livePlain;
 		if (col->type == ExprType::VAR && plainVar && !rebindLoop && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;

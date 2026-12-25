@@ -3841,3 +3841,13 @@ The VM also ignores the mark as soon as a class with a hook method (`__plus__`, 
 Known limit: a loop over a field in a program with tasks reads the live list too.
 
 Decided, owner to review: wrong results were fixed by copying more, never by refusing a program; `for x in obj.field` reads the live list.
+
+### `strictify` native (D228)
+
+`tools/strictify/strictify.ymm` builds with the strict native backend (`strict-native: yes`). Three things were in the way:
+
+- `self.last = e2` with a `let const` list: the VM keeps the const list itself in the field. No compiler rule was added; the tool now stores a new list (`[x for x in e2]`), which is what it needs.
+- `for x in l` whose body gives `l` a new value (`l = ...; break`): refused before, now the loop runs over a copy of the old list when a new value is all the body ever does to it. The VM stays on the old list too.
+- `reversed()` of a list of objects.
+
+Checked: the native tool and the VM tool write the same files, messages and exit status for the 7 cases of `tests/strictify` and 130 programs of the test and book folders. Time for a small file 0.09 s against 0.17 s (most of it is the checker runs both start). New test `native/loop_rebind_snapshot`. `ymm strictify` still runs the tool in the VM.
