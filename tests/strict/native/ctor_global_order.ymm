@@ -1,0 +1,4 @@
+#mode=strict
+~ a global initialised by a call that builds one class, while another class's constructor and private method read that global
+import P, START from "mod_ctor_globals.ymm"
+define function main() -> None: { println(P().shown(), P("z").shown(), P(START).shown()) }

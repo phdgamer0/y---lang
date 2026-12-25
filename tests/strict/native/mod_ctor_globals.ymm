@@ -1,0 +1,26 @@
+#mode=strict
+#module mod_ctor_globals
+~ helper of ctor_global_order.ymm: a private global whose initialiser calls a function, read by a constructor and a `__helper` method
+#public:
+let const START: str = "abc"
+define class P: {
+   #public:
+      define function __construct__(const text: str = START) -> object: { let self.x: int = KEYS[0] let self.text: str = text }
+      define function shown() -> str: { return f"{self.text}{self.x}{self.__twice()}" }
+   #protected:
+   #private:
+      define function __twice() -> int: { return KEYS[1] * 2 }
+}
+#private:
+define class Rng: {
+   #public:
+      define function __construct__(const seed: int) -> object: { let self.state: int = seed }
+      define function next() -> int: { self.state = (self.state * 31 + 7) % 1000 return self.state }
+   #protected:
+   #private:
+}
+define function keys(const n: int, const seed: int) -> list[int]: {
+   let rng := Rng(seed)
+   return [rng.next() for _i in 0..n]
+}
+let const KEYS: list[int] = keys(3, 1)

@@ -1383,11 +1383,13 @@ void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 			std::set<const FuncStmt *> seen;
 			std::vector<std::pair<FuncStmt *, int>> todo;
 			auto addName = [&](const std::string &n) {
-				bool cls = classes.count(n) > 0;
-				for (auto &fl : all) if (fl.first->name == n || (cls && fl.first->name == "__construct__")) todo.push_back(fl);
+				auto ci = classes.find(n);
+				std::set<const FuncStmt *> ctors; // of this class and what it inherits, not every constructor of the program
+				if (ci != classes.end()) for (CInfo *m : ci->second.mro) ctors.insert(m->ctors.begin(), m->ctors.end());
+				for (auto &fl : all) if (fl.first->name == n || ctors.count(fl.first)) todo.push_back(fl);
 			};
 			addName(c->name);
-			for (auto &fl : all) { const std::string &n = fl.first->name; if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n != "__construct__" && n != "__destruct__") todo.push_back(fl); }
+			for (auto &fl : all) { const std::string &n = fl.first->name; if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && n != "__construct__" && n != "__destruct__") todo.push_back(fl); } // `__helper` is an ordinary method
 			while (!todo.empty()) {
 				auto fl = todo.back();
 				todo.pop_back();

@@ -353,7 +353,11 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (gk != K::I && gk != K::F && gk != K::B && gk != K::S) unsup("default value that is not a constant", line, col);
 						return x;
 					};
-					if (fi.cls) unsup("default value that is not a constant (a method)", line, col);
+					if (fi.cls) { // a method: globals only (a default that reads an earlier parameter is not probed)
+						bool par = false;
+						visit(p.defaultValue, [&](Expr *x) { if (x->type == ExprType::VAR) for (auto &q : fd->params) par = par || q.name == static_cast<VarExpr *>(x)->name; });
+						if (par) unsup("default value that is not a constant (a method)", line, col);
+					}
 					bound[i] = sub(p.defaultValue);
 				} else
 				bound[i] = p.defaultValue;
