@@ -1,0 +1,16 @@
+draw data/week.csv
+draw data/bars.json
+draw data/waves.json - 300x200
+draw data/one.json
+draw data/inf.json
+draw data/week.csv work/week.png 640x320
+draw data/week.csv none/week.png 640x320
+draw data/week.csv - 10x10
+draw data/week.csv - big
+draw none.csv
+draw
+serve 0 < /dev/null
+demo
+load 4 40
+load 1
+-

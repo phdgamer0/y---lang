@@ -1,0 +1,67 @@
+#mode=strict
+#module pixels
+~ a canvas on a Raylib.Image with a 3x5 font (raylib's own font needs a window)
+import Raylib
+#public:
+define class Canvas: {
+   #public:
+      define function __construct__(const width: int, const height: int, const paper: Raylib.Color) -> object: {
+         let self.image: Raylib.Image = Raylib.Image.gen_color(width, height, paper)
+         let self.width: int = width
+         let self.height: int = height
+      }
+      define function line(const x0: int, const y0: int, const x1: int, const y1: int, const c: Raylib.Color) -> None: { self.image.draw_line(x0, y0, x1, y1, c) }
+      define function box(const x: int, const y: int, const w: int, const h: int, const c: Raylib.Color) -> None: { self.image.draw_rectangle(x, y, w, h, c) }
+      define function dot(const x: int, const y: int, const r: int, const c: Raylib.Color) -> None: { self.image.draw_circle(x, y, r, c) }
+      ~ align: 0 left, 1 middle, 2 right
+      define function text(const s: str, const x: int, const y: int, const c: Raylib.Color, const scale: int = 2, const align: int = 0) -> None: {
+         let at := x - text_width(s, scale) * align // 2
+         for const letter in s.uppered() do: {
+            let const rows := FONT.get(letter, FONT["?"])
+            for const row in 0..5 do: {
+               let const bits := int(rows[row])
+               for const col in 0..3 do: { if (bits >> (2 - col)) && 1 === 1: { self.image.draw_rectangle(at + col * scale, y + row * scale, scale, scale, c) } }
+            }
+            at += 4 * scale
+         }
+      }
+      define function png() -> list[int]: { return self.image.export_to_memory(".png") }
+      define function digest() -> int: {
+         let sum := 0
+         for const c in self.image.colors() do: { sum = (sum * 31 + c.to_int() % 65521) % 1000000007 }
+         return sum
+      }
+      define function count(const c: Raylib.Color) -> int: {
+         let const want := c.to_int()
+         return length([1 for p in self.image.colors() if p.to_int() === want])
+      }
+      ~ a small picture for the terminal: one letter for each block of pixels
+      define function sketch(const paper: Raylib.Color, const cols: int = 72, const rows: int = 20) -> str: {
+         let const all := self.image.colors()
+         let const ground := paper.to_int()
+         let lines: list[str] = []
+         for const r in 0..rows do: {
+            let line := ""
+            for const k in 0..cols do: {
+               let lit := 0
+               for const y in r * self.height // rows..(r + 1) * self.height // rows do: {
+                  for const x in k * self.width // cols..(k + 1) * self.width // cols do: { if all[y * self.width + x].to_int() !== ground: { lit++ } }
+               }
+               line += " " if lit === 0 else "." if lit < 6 else "+" if lit < 20 else "#"
+            }
+            lines.append(line.rstrip())
+         }
+         return lines.join("\n")
+      }
+   #protected:
+   #private:
+}
+define function text_width(const s: str, const scale: int) -> int: { return max(0, length(s) * 4 - 1) * scale }
+#private:
+~ five rows of three bits
+let const FONT: dict[str, str] = {
+   " ": "00000", "?": "71202", ".": "00002", "-": "00700", ":": "02020", ",": "00024", "/": "11244", "%": "51245", "(": "12221", ")": "42224", "+": "02720", "=": "07070", "_": "00007",
+   "0": "75557", "1": "26227", "2": "71747", "3": "71717", "4": "55711", "5": "74717", "6": "74757", "7": "71111", "8": "75757", "9": "75717",
+   "A": "25755", "B": "65656", "C": "34443", "D": "65556", "E": "74647", "F": "74644", "G": "34553", "H": "55755", "I": "72227", "J": "11152", "K": "55655", "L": "44447", "M": "57755",
+   "N": "65555", "O": "25552", "P": "65644", "Q": "25563", "R": "65655", "S": "34216", "T": "72222", "U": "55557", "V": "55552", "W": "55775", "X": "55255", "Y": "55222", "Z": "71247"
+}

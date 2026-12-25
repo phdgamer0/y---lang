@@ -1,0 +1,45 @@
+#mode=strict
+#module brain
+~ the network: SIDE x SIDE inputs, one hidden layer, ten outputs
+import OpenNN
+import Random
+import picture, SIDE from "glyphs.ymm"
+#public:
+define class Brain: {
+   #public:
+      define function __construct__(const hidden: int, const seed: int) -> object: {
+         OpenNN.set_seed(seed)
+         let self.net: OpenNN.ClassificationNetwork = OpenNN.ClassificationNetwork([SIDE * SIDE], [hidden], [10])
+         self.net.set_display(false)
+      }
+      define function learn(const each: int, const noise: float, const epochs: int) -> None: {
+         let rows: list[list[float]] = []
+         for const n in 0..each * 10 do: { rows.append(picture(n % 10, noise) + [1.0 if k === n % 10 else 0.0 for k in 0..10]) }
+         Random.Shuffle(rows)
+         let data := OpenNN.Dataset(length(rows), [SIDE * SIDE], [10])
+         data.set_display(false)
+         data.set_data(rows)
+         data.split_samples_sequential(0.8, 0.2, 0.0)
+         let strategy := OpenNN.TrainingStrategy(self.net, data)
+         strategy.set_loss(OpenNN.LossMethod.MEAN_SQUARED_ERROR)
+         strategy.set_optimization_algorithm(OpenNN.OptimizationAlgorithm.ADAPTIVE_MOMENT_ESTIMATION)
+         let optimizer := strategy.get_optimization_algorithm()
+         optimizer.set_display(false)
+         if optimizer is OpenNN.AdaptiveMomentEstimation as adam: { adam.set_maximum_epochs(epochs) }
+         strategy.train()
+      }
+      ~ the digit and how sure the network is
+      define function read(const pictures: list[list[float]]) -> list[tuple[int, float]]: {
+         let out: list[tuple[int, float]] = []
+         for const row in self.net.calculate_outputs(pictures) do: {
+            if row is list as cells: {
+               let const p := [float(string(c)) for c in cells]
+               let const best := max(p)
+               out.append((p.index(best), best))
+            }
+         }
+         return out
+      }
+   #protected:
+   #private:
+}

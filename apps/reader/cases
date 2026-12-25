@@ -1,0 +1,9 @@
+show 3
+show 8 0.6
+show 12
+show x
+learn 30 100
+learn 60 200 0.5
+learn 2 2
+learn 9
+-

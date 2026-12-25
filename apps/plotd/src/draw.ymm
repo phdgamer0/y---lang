@@ -1,0 +1,65 @@
+#mode=strict
+#module draw
+~ from a Chart to a Canvas
+import Raylib
+import Canvas, text_width from "pixels.ymm"
+import Chart, Series, Bounds, BadChart from "series.ymm"
+import Axis from "axis.ymm"
+#public:
+let const PAPER: Raylib.Color = Raylib.Color(252, 252, 250, 255)
+let const COLORS: list[Raylib.Color] = [Raylib.Color(31, 119, 180, 255), Raylib.Color(214, 99, 39, 255), Raylib.Color(44, 140, 60, 255), Raylib.Color(148, 80, 180, 255)]
+define function render(const chart: Chart, const width: int, const height: int) -> Canvas: {
+   if width < 120 or height < 80 or width > 4000 or height > 3000: { throw BadChart(f"a picture of {width}x{height} is not allowed") }
+   let canvas := Canvas(width, height, PAPER)
+   let xb := Bounds()
+   let yb := Bounds()
+   for const s in chart.series do: { xb.take(s.xs) yb.take(s.ys) }
+   if chart.kind === "bar": { yb.take([0.0]) xb.take([xb.low - 0.5, xb.high + 0.5]) }
+   let const x := Axis(xb.low, xb.high, 60, width - 15, max(2, width // 90))
+   let const y := Axis(yb.low, yb.high, height - 30, 30, max(2, height // 60))
+   for const v in y.ticks() do: {
+      canvas.line(x.near, y.place(v), x.far, y.place(v), GRID)
+      canvas.text(y.label(v), x.near - 6, y.place(v) - 5, INK, 2, 2)
+   }
+   for const v in x.ticks() do: {
+      canvas.line(x.place(v), y.near, x.place(v), y.near + 4, INK)
+      canvas.text(x.label(v), x.place(v), y.near + 8, INK, 2, 1)
+   }
+   canvas.line(x.near, y.near, x.far, y.near, INK)
+   canvas.text(chart.title, width // 2, 8, INK, 3 if text_width(chart.title, 3) < width - 20 else 2, 1)
+   for const i, const s in enumerate(chart.series) do: {
+      let const color := COLORS[i % length(COLORS)]
+      switch chart.kind: {
+         case "line" then do: { polyline(canvas, s, x, y, color) break }
+         case "bar" then do: { bars(canvas, s, x, y, color, i, length(chart.series)) break }
+         case "dots" do: { for const px, const py in s.xs.zip(s.ys) do: { canvas.dot(x.place(px), y.place(py), 2, color) } break }
+         default do: { throw BadChart(chart.kind) }
+      }
+      if length(chart.series) > 1: {
+         canvas.box(x.near + 10, 34 + i * 14, 10, 10, color)
+         canvas.text(s.name, x.near + 26, 34 + i * 14, INK)
+      }
+   }
+   return canvas
+}
+#private:
+let const INK: Raylib.Color = Raylib.Color(40, 40, 45, 255)
+let const GRID: Raylib.Color = Raylib.Color(222, 222, 226, 255)
+define function polyline(canvas: Canvas, const s: Series, const x: Axis, const y: Axis, const color: Raylib.Color) -> None: {
+   let last := (0, 0)
+   for const i in 0..length(s) do: {
+      let const here := (x.place(s.xs[i]), y.place(s.ys[i]))
+      if i > 0: { canvas.line(last[0], last[1], here[0], here[1], color) }
+      last = here
+   }
+   if length(s) === 1: { canvas.dot(last[0], last[1], 2, color) }
+}
+define function bars(canvas: Canvas, const s: Series, const x: Axis, const y: Axis, const color: Raylib.Color, const slot: int, const slots: int) -> None: {
+   let const wide := max(1, (x.place(x.low + 0.8) - x.near) // slots)
+   let const zero := y.place(0.0)
+   for const i in 0..length(s) do: {
+      let const at := x.place(s.xs[i] - 0.4) + slot * wide
+      let const top := y.place(s.ys[i])
+      canvas.box(at, min(top, zero), wide, max(1, zero - top if zero > top else top - zero), color)
+   }
+}

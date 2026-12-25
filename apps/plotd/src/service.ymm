@@ -1,0 +1,88 @@
+#mode=strict
+#module service
+~ POST /charts (JSON or CSV) keeps a chart and answers with its id; GET /charts/:id.png draws it, once for each size
+import Http
+import Json
+import Crypto
+import Chart, BadChart, chart_from_json, chart_from_csv from "series.ymm"
+import render from "draw.ymm"
+#public:
+define class Shelf: {
+   #public:
+      define function __construct__(const room: int) -> object: {
+         let self.charts: dict[str, Chart] = {}
+         let self.pictures: dict[str, list[int]] = {}
+         let self.order: list[str] = []
+         let self.room: int = room
+         let self.drawn: int = 0
+         let self.reused: int = 0
+      }
+      define function picture(const id: str, const width: int, const height: int) -> list[int]: {
+         let const key := f"{id}/{width}x{height}"
+         if key is in self.pictures: {
+            self.reused++
+            self.order.remove(key)
+            self.order.append(key)
+            return self.pictures[key]
+         }
+         if id is not in self.charts: { throw KeyError(f"no chart {id}") }
+         let const png := render(self.charts[id], width, height).png()
+         self.drawn++
+         self.pictures[key] = png
+         self.order.append(key)
+         if length(self.order) > self.room: { self.pictures.pop(self.order.pop(0)) }
+         return png
+      }
+   #protected:
+   #private:
+}
+define class Service: {
+   #public:
+      define function __construct__(const room: int = 16) -> object: {
+         let self.shelf: Mutex[Shelf] = Mutex[Shelf](Shelf(room))
+         let self.server: Http.Server = Http.Server()
+         self.server.set_max_body(1000000)
+         self.server.post("/charts", define lambda function<<@self>>(req: Http.Request, res: Http.ServerResponse) -> None: { self.create(req, res) })
+         self.server.get("/charts", define lambda function<<@self>>(_req: Http.Request, res: Http.ServerResponse) -> None: {
+            let const shelf := self.shelf.lock()
+            res.set_json([{"id": id, "title": shelf.charts[id].title, "points": shelf.charts[id].points()} for id in shelf.charts.keys().sorted()])
+         })
+         self.server.get("/charts/:file", define lambda function<<@self>>(req: Http.Request, res: Http.ServerResponse) -> None: { self.show(req, res) })
+         self.server.get("/stats", define lambda function<<@self>>(_req: Http.Request, res: Http.ServerResponse) -> None: {
+            let const shelf := self.shelf.lock()
+            res.set_json({"charts": length(shelf.charts), "drawn": shelf.drawn, "reused": shelf.reused, "kept": length(shelf.pictures)})
+         })
+      }
+      define function start(const port: int) -> int: { return self.server.start("127.0.0.1", port) }
+      define function stop() -> None: { self.server.stop() }
+      define function create(const req: Http.Request, res: Http.ServerResponse) -> None: {
+         try: {
+            let const chart := chart_from_csv(req.body) if req.header("Content-Type").startswith("text/csv") else chart_from_json(req.body)
+            let const id := Crypto.sha256(req.body)[0:10]
+            let shelf := self.shelf.lock()
+            let const fresh := id is not in shelf.charts
+            shelf.charts[id] = chart
+            res.set_header("Location", f"/charts/{id}.png")
+            res.set_json({"id": id, "points": chart.points()}, 201 if fresh else 200)
+         } catch BadChart as e then do: { res.set_json({"error": e.message}, 422) }
+         catch Error as e do: { res.set_json({"error": e.message}, 400) }
+      }
+      define function show(const req: Http.Request, res: Http.ServerResponse) -> None: {
+         let const file := req.param("file")
+         if not file.endswith(".png"): { res.set_json({"error": "only .png"}, 404) return }
+         try: {
+            let const width := int(req.query_value("w", "480"))
+            let const height := int(req.query_value("h", "240"))
+            let shelf := self.shelf.lock()
+            let const png := shelf.picture(file[0:length(file) - 4], width, height)
+            let const tag := f"\"{Crypto.sha256(png)[0:16]}\""
+            res.set_header("ETag", tag)
+            if req.header("If-None-Match") === tag: { res.status = 304 return }
+            res.set_content(png, "image/png")
+         } catch KeyError as e then do: { res.set_json({"error": e.message}, 404) }
+         catch BadChart as e then do: { res.set_json({"error": e.message}, 422) }
+         catch ValueError as e do: { res.set_json({"error": e.message}, 400) }
+      }
+   #protected:
+   #private:
+}

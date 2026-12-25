@@ -1,0 +1,111 @@
+#mode=strict
+~ plotd: charts as pictures, on the command line or over HTTP.
+~   plotd draw FILE [PNG] [WIDTHxHEIGHT]   FILE is .json or .csv; without PNG a sketch is printed
+~   plotd serve PORT                       until Enter is pressed
+~   plotd demo                             starts the service on a free port and talks to it
+~   plotd load CLIENTS REQUESTS            the same with many clients at once
+import System
+import FileStream
+import Http
+import Json
+import Raylib
+import Time
+import Chart, chart_from_json, chart_from_csv from "series.ymm"
+import render, PAPER, COLORS from "draw.ymm"
+import Service from "service.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define function read(const path: str) -> Chart: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return chart_from_csv(text) if path.endswith(".csv") else chart_from_json(text)
+}
+define function size(const text: str) -> tuple[int, int]: {
+   let const parts := text.split("x")
+   if length(parts) !== 2: { throw Usage(f"'{text}' is no size, write 640x320") }
+   return (int(parts[0]), int(parts[1]))
+}
+define function tell(const what: str, const r: Http.Response) -> None: { println(f"{what}: {r.status} {r.body if r.header("Content-Type").startswith("application/json") else f"{r.header("Content-Type")} {length(r.bytes())} bytes"}") }
+
+define function demo() -> None: {
+   let service := Service(2)
+   let const client := Http.Client(f"http://127.0.0.1:{service.start(0)}")
+   let const line := client.post("/charts", "{\"title\": \"Load\", \"series\": {\"cpu\": [1, 4, 2, 8.5, 5], \"disk\": [[0, 3], [2, 3.5], [4, 1]]}}", "application/json")
+   tell("line", line)
+   let const at := line.location
+   tell("again", client.post("/charts", "{\"title\": \"Load\", \"series\": {\"cpu\": [1, 4, 2, 8.5, 5], \"disk\": [[0, 3], [2, 3.5], [4, 1]]}}", "application/json"))
+   tell("csv", client.post("/charts", "x,a,b\n1,2,3\n2,,5\n3,4,-1\n", "text/csv"))
+   for const bad in ["{\"series\": {}}", "[1]", "{\"series\": {\"a\": [[1]]}}", "{\"series\": {\"a\": [1, \"x\"]}}", "{\"kind\": \"pie\"}", "{\"series\"", ""] do: { tell(f"bad {bad}", client.post("/charts", bad, "application/json")) }
+   tell("bad csv", client.post("/charts", "x,a\n1,zwei\n", "text/csv"))
+   let const no_query: dict[str, str] = {}
+   let const picture := client.get(at)
+   println("picture:", picture.status, picture.header("Content-Type"), picture.bytes()[1:4])
+   let const same := client.get(at, no_query, {"If-None-Match": picture.header("ETag")})
+   println("unchanged:", same.status, length(same.bytes()))
+   for const q in ["?w=300&h=200", "?w=200&h=100", "?w=10&h=10", "?w=abc", "?w=300&h=200"] do: { println(q, client.get(at + q).status) }
+   tell("missing", client.get("/charts/0000.png"))
+   tell("gif", client.get("/charts/0000.gif"))
+   tell("list", client.get("/charts"))
+   tell("stats", client.get("/stats"))
+   service.stop()
+}
+define function visit(const port: int, const me: int, const requests: int) -> tuple[int, int]: {
+   let const client := Http.Client(f"http://127.0.0.1:{port}")
+   let good := 0
+   let total := 0
+   for const i in 0..requests do: {
+      let const chart: json = {"title": f"client {me}", "series": {"a": [(k * (i % 5 + 1) + me) % 17 for k in 0..50]}}
+      let const body := Json.stringify(chart)
+      let const made := client.post("/charts", body, "application/json")
+      let const png := client.get(made.location + "?w=200&h=120")
+      if made.ok and png.ok: { good++ total += length(png.bytes()) }
+   }
+   client.close()
+   return (good, total)
+}
+define function load(const clients: int, const requests: int) -> None: {
+   let service := Service(1000)
+   let const port := service.start(0)
+   let const t0 := Time.Now()
+   let const tasks := [spawn visit(port, c, requests) for c in 0..clients]
+   let const results := [t.join() for t in tasks]
+   println("good:", sum([r[0] for r in results]), "bytes:", sum([r[1] for r in results]))
+   tell("stats", Http.get(f"http://127.0.0.1:{port}/stats"))
+   service.stop()
+   eprintln(f"{clients * requests * 2 / (Time.Now() - t0):.0f} requests/s")
+}
+define function main() -> None: {
+   Raylib.set_trace_log_level(Raylib.LogLevel.WARNING)
+   let const argv := System.Argv()
+   let const command := argv[0] if length(argv) > 0 else ""
+   let status := 0
+   try: {
+      switch command: {
+         case "draw" then do: {
+            if length(argv) < 2: { throw Usage("draw FILE [PNG] [WIDTHxHEIGHT]") }
+            let const chart := read(argv[1])
+            let w, h = size(argv[3] if length(argv) > 3 else "480x240")
+            let const canvas := render(chart, w, h)
+            println(f"{chart.title}: {length(chart.series)} series, {chart.points()} points, picture {w}x{h} {canvas.digest()}")
+            println("in color:", [canvas.count(c) for c in COLORS])
+            if length(argv) > 2 and argv[2] !== "-": { if not canvas.image.export(argv[2]): { throw ValueError(f"cannot write {argv[2]}") } }
+            else: { println(canvas.sketch(PAPER)) }
+            break
+         }
+         case "serve" then do: {
+            let service := Service()
+            println(f"http://127.0.0.1:{service.start(int(argv[1]) if length(argv) > 1 else 0)}")
+            input()
+            service.stop()
+            break
+         }
+         case "demo" then do: { demo() break }
+         case "load" do: { if length(argv) !== 3: { throw Usage("load CLIENTS REQUESTS") } load(int(argv[1]), int(argv[2])) break }
+         default do: { throw Usage("plotd draw FILE | serve PORT | demo | load CLIENTS REQUESTS") }
+      }
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("plotd:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

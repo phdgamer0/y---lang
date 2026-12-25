@@ -1,0 +1,43 @@
+#mode=strict
+#module glyphs
+~ pictures of digits, each one a little different: size, place, turn, thickness and noise
+import Raylib
+import Random
+#public:
+let const SIDE: int = 10
+~ the strokes of a digit in a box of 4 x 6
+let const STROKES: list[list[list[int]]] = [
+   [[0, 1, 1, 0], [1, 0, 3, 0], [3, 0, 4, 1], [4, 1, 4, 5], [4, 5, 3, 6], [3, 6, 1, 6], [1, 6, 0, 5], [0, 5, 0, 1]],
+   [[1, 1, 2, 0], [2, 0, 2, 6], [1, 6, 3, 6]],
+   [[0, 1, 1, 0], [1, 0, 3, 0], [3, 0, 4, 1], [4, 1, 4, 2], [4, 2, 0, 6], [0, 6, 4, 6]],
+   [[0, 0, 4, 0], [4, 0, 2, 2], [2, 2, 4, 4], [4, 4, 4, 5], [4, 5, 3, 6], [3, 6, 0, 6]],
+   [[3, 6, 3, 0], [3, 0, 0, 4], [0, 4, 4, 4]],
+   [[4, 0, 0, 0], [0, 0, 0, 3], [0, 3, 3, 3], [3, 3, 4, 4], [4, 4, 4, 5], [4, 5, 3, 6], [3, 6, 0, 6]],
+   [[3, 0, 1, 1], [1, 1, 0, 3], [0, 3, 0, 5], [0, 5, 1, 6], [1, 6, 3, 6], [3, 6, 4, 5], [4, 5, 4, 4], [4, 4, 3, 3], [3, 3, 0, 3]],
+   [[0, 0, 4, 0], [4, 0, 1, 6]],
+   [[1, 0, 3, 0], [3, 0, 4, 1], [4, 1, 3, 3], [3, 3, 1, 3], [1, 3, 0, 1], [0, 1, 1, 0], [1, 3, 0, 5], [0, 5, 1, 6], [1, 6, 3, 6], [3, 6, 4, 5], [4, 5, 3, 3]],
+   [[4, 3, 1, 3], [1, 3, 0, 2], [0, 2, 0, 1], [0, 1, 1, 0], [1, 0, 3, 0], [3, 0, 4, 1], [4, 1, 4, 3], [4, 3, 3, 6]]
+]
+~ SIDE x SIDE numbers from 0 (paper) to 1 (ink)
+define function picture(const digit: int, const noise: float) -> list[float]: {
+   if digit < 0 or digit > 9: { throw ValueError(f"{digit} is no digit") }
+   let const big := 60
+   let image := Raylib.Image.gen_color(big, big, Raylib.Color(0, 0, 0, 255))
+   let const scale := 6.0 + Random.RandFloat() * 1.6
+   let const left := (big - 4.0 * scale) / 2.0 + (Random.RandFloat() - 0.5) * 8.0
+   let const top := (big - 6.0 * scale) / 2.0 + (Random.RandFloat() - 0.5) * 6.0
+   let const slant := (Random.RandFloat() - 0.5) * 0.5
+   let const thick := 5 if Random.RandFloat() < 0.5 else 7
+   for const s in STROKES[digit] do: {
+      let const x0 := left + (float(s[0]) + (3.0 - s[1]) * slant) * scale
+      let const x1 := left + (float(s[2]) + (3.0 - s[3]) * slant) * scale
+      image.draw_line_ex([x0, top + s[1] * scale], [x1, top + s[3] * scale], thick, Raylib.Color(255, 255, 255, 255))
+   }
+   image.resize(SIDE, SIDE)
+   return [min(1.0, max(0.0, c.r / 255.0 + (Random.RandFloat() - 0.5) * noise)) for c in image.colors()]
+}
+define function shown(const cells: list[float]) -> str: {
+   let lines: list[str] = []
+   for const y in 0..SIDE do: { lines.append([" .:-=+*#%@"[min(9, int(cells[y * SIDE + x] * 10.0))] * 2 for x in 0..SIDE].join("").rstrip()) }
+   return lines.join("\n")
+}

@@ -1,0 +1,59 @@
+#mode=strict
+~ reader: draws digits with raylib, teaches an OpenNN network to read them and shows what it mixes up.
+~   reader show DIGIT [NOISE]            one picture
+~   reader learn EACH EPOCHS [NOISE]     EACH pictures of every digit; then 20 new ones of each are read
+import System
+import Random
+import Raylib
+import Tui
+import picture, shown from "glyphs.ymm"
+import Brain from "brain.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define function confusion(const wanted: list[int], const got: list[int]) -> list[list[int]]: {
+   let m := [[0 for _k in 0..10] for _d in 0..10]
+   for const w, const g in wanted.zip(got) do: { m[w][g]++ }
+   return m
+}
+define function table(const m: list[list[int]]) -> str: {
+   let rows: list[list[str]] = [[""] + [string(k) for k in 0..10]]
+   for const d, const row in enumerate(m) do: { rows.append([string(d)] + [string(n) if n > 0 else "." for n in row]) }
+   let t := Tui.Table(rows)
+   t.select_all().border(Tui.BorderStyle.LIGHT)
+   t.select_row(0).separator(Tui.BorderStyle.LIGHT)
+   return t.to_element().to_text(40)
+}
+define function learn(const each: int, const epochs: int, const noise: float) -> None: {
+   if each < 5 or epochs < 1: { throw Usage("at least 5 pictures and 1 epoch") }
+   let brain := Brain(24, 5)
+   brain.learn(each, noise, epochs)
+   let const wanted := [n % 10 for n in 0..200]
+   let const pictures := [picture(d, noise) for d in wanted]
+   let const answers := brain.read(pictures)
+   let const m := confusion(wanted, [a[0] for a in answers])
+   println(table(m))
+   let const right := sum([m[d][d] for d in 0..10])
+   println(f"{right} of {length(wanted)} right, {verdict(right / length(wanted))}")
+   let shown_one := false
+   for const i, const a in enumerate(answers) do: {
+      if a[0] !== wanted[i] and not shown_one: { shown_one = true println(f"a {wanted[i]} read as {a[0]}:\n{shown(pictures[i])}") }
+   }
+}
+define function verdict(const share: float) -> str: { return "good" if share >= 0.9 else "poor" if share < 0.6 else "fair" }
+define function main() -> None: {
+   Raylib.set_trace_log_level(Raylib.LogLevel.WARNING)
+   Random.Seed(11)
+   let const argv := System.Argv()
+   let status := 0
+   try: {
+      let const noise := float(argv[-1]) if length(argv) === (3 if length(argv) > 0 and argv[0] === "show" else 4) else 0.2
+      switch argv[0] if length(argv) > 0 else "": {
+         case "show" then do: { if length(argv) < 2: { throw Usage("show DIGIT [NOISE]") } println(shown(picture(int(argv[1]), noise))) break }
+         case "learn" do: { if length(argv) < 3: { throw Usage("learn EACH EPOCHS [NOISE]") } learn(int(argv[1]), int(argv[2]), noise) break }
+         default do: { throw Usage("reader show DIGIT | learn EACH EPOCHS") }
+      }
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("reader:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

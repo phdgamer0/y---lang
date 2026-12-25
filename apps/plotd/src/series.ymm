@@ -1,0 +1,107 @@
+#mode=strict
+#module series
+~ named rows of points, read from JSON or CSV
+import Json
+import Math
+#public:
+define class BadChart: inherits Error: {
+   #public:
+      define function __construct__(const what: str) -> object: { super().__construct__(what) }
+   #protected:
+   #private:
+}
+define class Series: {
+   #public:
+      define function __construct__(const name: str) -> object: {
+         let self.name: str = name
+         let self.xs: list[float] = []
+         let self.ys: list[float] = []
+      }
+      define function add(const x: float, const y: float) -> Series: {
+         if not (x - x === 0.0 and y - y === 0.0): { throw BadChart(f"'{self.name}': ({x}, {y}) is no point") }
+         self.xs.append(x)
+         self.ys.append(y)
+         return self
+      }
+      define function __count__() -> int: { return length(self.xs) }
+   #protected:
+   #private:
+}
+define class Bounds: {
+   #public:
+      let self.low: float = Math.INF
+      let self.high: float = -Math.INF
+      define function __construct__() -> object: { }
+      define function take(const xs: list[float]) -> None: { for const x in xs do: { self.low = min(self.low, x) self.high = max(self.high, x) } }
+      define function span() -> float: { return self.high - self.low }
+   #protected:
+   #private:
+}
+~ {"title": ..., "kind": "line" | "bar" | "dots", "series": {"name": [[x, y], ...] or [y, ...]}}
+define class Chart: {
+   #public:
+      define function __construct__() -> object: {
+         let self.title: str = ""
+         let self.kind: str = "line"
+         let self.series: list[Series] = []
+      }
+      define function points() -> int: { return sum([length(s) for s in self.series]) }
+   #protected:
+   #private:
+}
+define function chart_from_json(const text: str) -> Chart: {
+   let c := Chart()
+   let const doc: json = Json.parse(text)
+   if doc is dict as d: {
+      let const title: json = d.get("title", "")
+      if title is str as t: { c.title = t }
+      let const kind: json = d.get("kind", "line")
+      if kind is str as k: { c.kind = k }
+      if c.kind is not in ["line", "bar", "dots"]: { throw BadChart(f"unknown kind '{c.kind}'") }
+      let const all: json = d.get("series", None)
+      if all is dict as named: {
+         for const name in named.keys().sorted() do: { c.series.append(series_from(name, named[name])) }
+         if c.points() === 0: { throw BadChart("no points") }
+         return c
+      }
+      throw BadChart("'series' is missing")
+   }
+   throw BadChart("a chart is an object")
+}
+~ the first line names the columns, the first column is x
+define function chart_from_csv(const text: str) -> Chart: {
+   let const rows := [line.trimmed().split(",") for line in text.split("\n") if line.trimmed() !== ""]
+   if length(rows) < 2: { throw BadChart("a table needs a head and a row") }
+   let c := Chart()
+   c.series = [Series(name.trimmed()) for name in rows[0][1:length(rows[0])]]
+   for const i in 1..length(rows) do: {
+      if length(rows[i]) !== length(rows[0]): { throw BadChart(f"row {i + 1} has {length(rows[i])} cells, the head has {length(rows[0])}") }
+      let const x := cell(rows[i][0], i + 1)
+      for const k, s in enumerate(c.series) do: { if rows[i][k + 1].trimmed() !== "": { s.add(x, cell(rows[i][k + 1], i + 1)) } }
+   }
+   if c.points() === 0: { throw BadChart("no points") }
+   return c
+}
+#private:
+define function cell(const text: str, const row: int) -> float: {
+   try: { return float(text.trimmed()) }
+   catch ValueError as _e do: { throw BadChart(f"row {row}: '{text}' is not a number") }
+}
+define function series_from(const name: str, const v: json) -> Series: {
+   let s := Series(name)
+   if v is list as points: {
+      for const i, const p in enumerate(points) do: {
+         if p is list as pair: {
+            if length(pair) !== 2: { throw BadChart(f"'{name}': point {i} has {length(pair)} numbers") }
+            s.add(number(pair[0], name), number(pair[1], name))
+         } else: { s.add(float(i), number(p, name)) }
+      }
+      return s
+   }
+   throw BadChart(f"'{name}' is not a list")
+}
+define function number(const v: json, const name: str) -> float: {
+   if v is int as i: { return float(i) }
+   if v is float as f: { return f }
+   throw BadChart(f"'{name}': {Json.stringify(v)} is not a number")
+}

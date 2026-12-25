@@ -1,0 +1,28 @@
+#mode=strict
+#module axis
+~ round steps for an axis, and the place of a value on the picture
+import Math
+#public:
+define class Axis: {
+   #public:
+      define function __construct__(const low: float, const high: float, const near: int, const far: int, const want: int = 5) -> object: {
+         let const wide := high - low if high > low else 1.0
+         let const rough := wide / want
+         let const ten := 10.0 ** Math.Floor(Math.Log10(rough))
+         let self.step: float = [ten * m for m in [1.0, 2.0, 2.5, 5.0, 10.0] if ten * m >= rough * 0.999999][0]
+         let self.low: float = Math.Floor(low / self.step) * self.step
+         let self.high: float = Math.Ceil((high if high > low else low + 1.0) / self.step) * self.step
+         let self.near: int = near
+         let self.far: int = far
+      }
+      define function place(const v: float) -> int: { return self.near + int(round((v - self.low) / (self.high - self.low) * (self.far - self.near))) }
+      define function ticks() -> list[float]: { return [self.low + i * self.step for i in 0..int(round((self.high - self.low) / self.step)) + 1] }
+      define function label(const v: float) -> str: {
+         let const digits := max(0, -int(Math.Floor(Math.Log10(self.step) + 0.0000001)))
+         if Math.Abs(v) >= 1000000.0: { return f"{v / 1000000.0:.1f}M" }
+         let const s := f"{v:.3f}" if digits > 2 else f"{v:.2f}" if digits === 2 else f"{v:.1f}" if digits === 1 or self.step === 2.5 else f"{v:.0f}"
+         return "0" if s === "-0" else s
+      }
+   #protected:
+   #private:
+}
