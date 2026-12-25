@@ -1,0 +1,28 @@
+#mode=strict
+~ comprehensions that build json lists
+import Json
+define class Note: {
+   #public:
+      define function __construct__(const text: str, const n: int) -> object: { let self.text: str = text let self.n: int = n }
+      define function to_json() -> json: { return {"text": self.text, "n": self.n, "tags": [t for t in self.text.split(" ")]} }
+   #protected:
+   #private:
+}
+define class Book: {
+   #public:
+      define function __construct__() -> object: { let self.notes: list[Note] = [Note("a b", 1), Note("c", 2), Note("d e", 3)] }
+      define function to_json() -> json: { return {"notes": [n.to_json() for n in self.notes if n.n !== 2], "count": length(self.notes)} }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const b := Book()
+   println(Json.stringify(b.to_json()))
+   println(Json.stringify([n.to_json() for n in b.notes]))
+   let const rows: list[json] = [i % 3 for i in 0..5]
+   println(rows, length(rows))
+   let const none: list[json] = [n.to_json() for n in b.notes if n.n > 9]
+   println(none, [length(row) for row in [[1, 2], [3]]])
+   for const r in rows do: { print(r, "") }
+   println()
+}

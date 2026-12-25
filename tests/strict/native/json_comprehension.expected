@@ -1,0 +1,7 @@
+{"notes":[{"text":"a b","n":1,"tags":["a","b"]},{"text":"d e","n":3,"tags":["d","e"]}],"count":3}
+[{"text":"a b","n":1,"tags":["a","b"]},{"text":"c","n":2,"tags":["c"]},{"text":"d e","n":3,"tags":["d","e"]}]
+[0, 1, 2, 0, 1] 5
+[] [2, 1]
+0 1 2 0 1 
+Program finished successfully in X seconds with code 0
+rc=0

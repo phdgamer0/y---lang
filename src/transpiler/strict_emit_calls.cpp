@@ -18,9 +18,10 @@ Em Emitter::compExpr(CompExpr *c) {
 	}
 	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
 	K rk = kindOf(c->sty);
+	const bool vmList = rk == K::RG && c->sty->k == TK::List && (jsonT(c->sty) || libList(c->sty)); // a list of json values or library objects: the VM's list, as for a literal
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
 		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && (bigT(c->sty->args[1]) || dictCell(c->sty->args[1]) || kindOf(c->sty->args[1]) == K::NM || kindOf(c->sty->args[1]) == K::U))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
-	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO || vmList)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	struct Cl { std::string var; Expr *it; Expr *cond; };
 	std::vector<Cl> cls;
 	auto names = [](const std::string &v) {
@@ -39,7 +40,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	for (auto &cl : cls) if (!cl.var.empty()) nv += names(cl.var).size();
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
-	std::string out = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+	std::string out = vmList ? "\001 ys::V " + r + " = ys::V::newlist();\n" : "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
 	bool ovf = false;
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
@@ -55,6 +56,10 @@ Em Emitter::compExpr(CompExpr *c) {
 				Em k = ex(c->expression);
 				if (k.big && !safeInt(c->expression)) unsup("set comprehension with an int expression that can overflow", c->line, c->col);
 				o += ind(d) + r + ".insert(" + conv(k, kindOf(c->sty->args[0]), dsk, c->line, c->col) + ");\n";
+			} else if (vmList) {
+				Em v = ex(c->expression);
+				if (v.big && !safeInt(c->expression)) unsup("list comprehension of json with an int expression that can overflow", c->line, c->col);
+				o += ind(d) + "ys::V::push(" + r + ", " + vOf(v, c->line, c->col) + ");\n";
 			} else if (rk == K::LO) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				o += ind(d) + r + ".push_back(" + convE(c->expression, K::O, sk) + ");\n";
