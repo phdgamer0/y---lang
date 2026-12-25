@@ -62,6 +62,7 @@ using pollfd = WSAPOLLFD;
 #include <mutex>
 #include <new>
 #include <thread>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -159,6 +160,8 @@ struct Task {
 	std::pair<int64_t, uint64_t> tkey{0, 0};
 	int io_fd = -1;
 	bool io_dup = false; // io_fd is a duplicate made for this wait
+	int io_src = -1;     // the descriptor the task asked for
+	uint64_t io_ticket = 0; // its key in Sched::io_wait
 	uint32_t io_events = 0;
 	AState state;
 	std::atomic<bool> cancelled{false}; // read without the scheduler lock by tick_slow / check_cancel
@@ -227,6 +230,8 @@ struct Sched {
 	size_t io_waiters = 0;
 #ifndef YS_IO_POLL
 	std::unordered_set<int> io_fds; // the descriptors this worker's epoll watches for a parked task
+	std::unordered_map<uint64_t, Task *> io_wait; // the parked tasks by the ticket their epoll entry carries (a pointer could outlive its task: the entry of a closed descriptor that has a duplicate cannot be removed)
+	uint64_t io_tickets = 2; // 0: the timerfd, 1: the nudge
 #endif
 #ifdef YS_IO_POLL
 	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
@@ -266,6 +271,7 @@ struct Shared {
 	std::atomic<size_t> live{0}; // tasks alive in all workers
 	int nworkers_cfg = 1, nworkers = 1;
 	std::vector<Sched *> workers; // [0] is the main worker, then the pool, then the live Thread.start workers (changed under the scheduler lock); the pool is kept between runs
+	int64_t io_looked = 0; // when wake_closed last looked
 	size_t rr = 0;
 	bool pin_children = false;    // tasks a Thread.start thread spawns stay on the thread (a program that calls C: its FFI handles must not move); otherwise pool workers steal them
 	bool threads_cfg = false;     // the program uses Thread.start: it gets OS threads (and the scheduler lock is on whatever the worker count)
@@ -599,6 +605,7 @@ bool claim(Task *t, State &was) {
 #ifndef YS_IO_POLL
 // The wait of `t` on its descriptor is over. `del`: no event ended it, the epoll entry is still armed (after an event a one-shot entry is off, the next wait switches it on again).
 void io_unwatch(Sched *h, Task *t, bool del) {
+	h->io_wait.erase(t->io_ticket);
 	if (t->io_dup) {
 		close(t->io_fd); // which also removes its epoll entry
 		t->io_dup = false;
@@ -660,7 +667,6 @@ Task *need_task(const char *what) {
 }
 
 // ---- timers and IO ----------------------------------------------------------------------------------------
-char g_wake_tag; // epoll data of the nudge eventfd
 #ifdef YS_IO_POLL
 #ifdef YS_CTX_FIBER
 void ensure_epoll() { // the nudge is a connected pair of loopback TCP sockets (WSAPoll waits on sockets only)
@@ -701,12 +707,12 @@ void ensure_epoll() {
 	W->wfd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
 	epoll_event we{};
 	we.events = EPOLLIN;
-	we.data.ptr = &g_wake_tag;
+	we.data.u64 = 1; // the nudge
 	epoll_ctl(W->epfd, EPOLL_CTL_ADD, W->wfd, &we);
 	W->tfd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
 	epoll_event ev{};
 	ev.events = EPOLLIN;
-	ev.data.ptr = nullptr; // null = the timerfd
+	ev.data.u64 = 0; // the timerfd
 	epoll_ctl(W->epfd, EPOLL_CTL_ADD, W->tfd, &ev);
 }
 #endif
@@ -782,19 +788,21 @@ void poll_io(int timeout_ms, bool drop = false) { // drop: see the poll(2) varia
 	do n = epoll_wait(W->epfd, evs, 32, timeout_ms); while (n < 0 && errno == EINTR);
 	if (drop) lock_mu();
 	for (int i = 0; i < n; i++) {
-		if (!evs[i].data.ptr) {
+		if (evs[i].data.u64 == 0) {
 			uint64_t x;
 			ssize_t r = read(W->tfd, &x, sizeof x);
 			(void)r;
 			continue;
 		}
-		if (evs[i].data.ptr == &g_wake_tag) {
+		if (evs[i].data.u64 == 1) {
 			uint64_t x;
 			ssize_t r = read(W->wfd, &x, sizeof x);
 			(void)r;
 			continue;
 		}
-		Task *t = static_cast<Task *>(evs[i].data.ptr); // (only this worker reaps its tasks, and it is here: the pointer is good)
+		auto it = W->io_wait.find(evs[i].data.u64);
+		if (it == W->io_wait.end()) continue; // that wait is over
+		Task *t = it->second;
 		State was;
 		if (!claim(t, was)) continue; // woken (cancelled) while the lock was off
 		t->io_events = evs[i].events;
@@ -812,11 +820,36 @@ void poll_now() {
 	if (W->io_waiters) poll_io(0);
 }
 
+#ifndef YS_IO_POLL
+// epoll forgets a descriptor that is closed without a word, and its waiter would sleep for ever; poll(2), which the VM uses, answers at once. So a worker with nothing left to run looks at
+// the descriptors of all parked tasks, at most ten times a second. Returns when the next look is due (0: none is; only a task that ran can have closed something).
+int64_t wake_closed() {
+	bool any = false;
+	for (Sched *h : G.workers) any = any || !h->io_wait.empty();
+	if (!any) return 0;
+	const int64_t now = real_now();
+	if (!G.det && G.io_looked && now - G.io_looked < 100000000) return G.io_looked + 100000000;
+	G.io_looked = now;
+	std::vector<Task *> gone;
+	for (Sched *h : G.workers) for (auto &kv : h->io_wait) if (fcntl(kv.second->io_src, F_GETFD) < 0 && errno == EBADF) gone.push_back(kv.second);
+	for (Task *t : gone) {
+		State was;
+		if (!claim(t, was)) continue;
+		t->io_events = EPOLLERR | EPOLLHUP;
+		finish_wake(t, was);
+	}
+	return 0;
+}
+#endif
+
 // Nothing is runnable: wait for the earliest timer or an IO event.
 void idle_wait() {
 	if (G.det) {
 		if (W->io_waiters) {
 			poll_io(0);
+#ifndef YS_IO_POLL
+			wake_closed();
+#endif
 			if (!runq_empty()) return;
 		}
 		if (!tm_empty()) {
@@ -838,9 +871,11 @@ void idle_wait() {
 	W->sleeping = false;
 	fire_timers();
 #else
+	const int64_t look = wake_closed();
+	if (!runq_empty()) return;
 	itimerspec its{};
-	if (!tm_empty()) {
-		int64_t w = std::max<int64_t>(tm_next(), 1);
+	if (!tm_empty() || look) {
+		int64_t w = std::max<int64_t>(tm_empty() ? look : look ? std::min(look, tm_next()) : tm_next(), 1);
 		its.it_value.tv_sec = w / 1000000000;
 		its.it_value.tv_nsec = w % 1000000000;
 	}
@@ -1411,7 +1446,8 @@ uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 	ensure_epoll();
 	epoll_event ev{};
 	ev.events = events | EPOLLONESHOT;
-	ev.data.ptr = t;
+	ev.data.u64 = W->io_tickets;
+	t->io_src = fd;
 	// epoll holds one entry per descriptor: a second task that waits for the same one (a reader and a writer of a socket, two tasks that accept) watches a duplicate
 	if (!W->io_fds.insert(fd).second) {
 		fd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
@@ -1426,6 +1462,9 @@ uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 	}
 #endif
 	t->io_fd = fd;
+#ifndef YS_IO_POLL
+	W->io_wait[t->io_ticket = W->io_tickets++] = t;
+#endif
 	if (timeout_ns >= 0) {
 		t->tkey = {now_ns() + timeout_ns, W->timer_seq++};
 		W->timers[t->tkey] = t;

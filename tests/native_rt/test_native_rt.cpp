@@ -432,9 +432,28 @@ static void t_fd_shared() { // two tasks wait for the same descriptor: epoll kee
 	CHECK(got == 2);
 	close(p[0]); close(p[1]);
 }
+static void t_fd_closed() { // a task closes the descriptor another one waits on: the waiter wakes (epoll itself says nothing); a second waiter of the same descriptor too
+	int p[2];
+	CHECK(pipe2(p, O_NONBLOCK) == 0);
+	int woke = 0;
+	ys::run([&] {
+		auto a = ys::spawn([&] { CHECK(ys::wait_fd(p[0], EPOLLIN) != 0); woke++; });
+		auto b = ys::spawn([&] { CHECK(ys::wait_fd_for(p[0], EPOLLIN, 5000000000LL) != 0); woke++; });
+		ys::sleep_ns(5000000);
+		CHECK(woke == 0);
+		const double t0 = secs();
+		close(p[0]);
+		a.join();
+		b.join();
+		CHECK(secs() - t0 < 2);
+	});
+	CHECK(woke == 2);
+	close(p[1]);
+}
 #else
 static void t_fd_timeout() {}
 static void t_fd_shared() {}
+static void t_fd_closed() {}
 #endif
 
 static int depth(int n) { volatile char pad[256]; pad[0] = char(n); return n == 0 ? pad[0] : depth(n - 1) + pad[0] + 1; }
@@ -740,7 +759,7 @@ int main(int argc, char **argv) {
 		{"basic", t_basic}, {"fifo_order", t_fifo_order}, {"throughput", t_throughput}, {"switch_cost", t_switch_cost},
 		{"memory", t_memory}, {"pingpong", t_pingpong}, {"channel_close", t_channel_close}, {"timers", t_timers},
 		{"virtual_clock", t_virtual_clock}, {"deterministic", t_deterministic}, {"exceptions", t_exceptions},
-		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd}, {"fd_timeout", t_fd_timeout}, {"fd_shared", t_fd_shared},
+		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd}, {"fd_timeout", t_fd_timeout}, {"fd_shared", t_fd_shared}, {"fd_closed", t_fd_closed},
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
 		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_thread", t_mt_thread}, {"mt_timers", t_mt_timers},
