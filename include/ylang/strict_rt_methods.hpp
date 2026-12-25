@@ -143,10 +143,21 @@ template <class L> inline void l_unique(L &v) { // the first of equal elements s
 	v = std::move(out);
 }
 void l_unique_i(std::vector<i64> &v);
-template <class L> inline void l_sort(L &v, bool rev) { // std::sort on a copy, replaced at the end (the VM)
+inline void sort_floats(std::vector<double> &v) { // what the VM's stable sort gives, with the speed of std::sort: only nan (not ordered) and -0.0 / 0.0 (equal, but different texts) need care
+	std::vector<double> zeros;
+	for (double x : v) {
+		if (x != x) return safeStableSort(v, [](double a, double b) { return a < b; });
+		if (x == 0) zeros.push_back(x);
+	}
+	std::sort(v.begin(), v.end());
+	std::copy(zeros.begin(), zeros.end(), std::lower_bound(v.begin(), v.end(), 0.0));
+}
+template <class L> inline void l_sort(L &v, bool rev) { // on a copy, replaced at the end (the VM)
 	L e(v);
 	if (e.size() > 1) {
-		std::sort(e.begin(), e.end(), [](const auto &a, const auto &b) { return elv(a) < elv(b); });
+		if constexpr (std::is_same_v<L, std::vector<double>>) sort_floats(e);
+		else if constexpr (std::is_arithmetic_v<typename L::value_type> || std::is_same_v<typename L::value_type, std::string>) std::sort(e.begin(), e.end());
+		else safeStableSort(e, [](const auto &a, const auto &b) { return elv(a) < elv(b); }); // equal strings in shared cells are different places
 		if (rev) std::reverse(e.begin(), e.end());
 	}
 	v = std::move(e);
