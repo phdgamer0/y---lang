@@ -41,6 +41,7 @@ struct Facts {
 // what the emitter tells the analysis about calls
 struct Hooks {
 	std::function<bool(const std::string &name, size_t pos)> refParam; // a function / method of this name has a `@x` parameter at pos
+	std::function<bool(const std::string &name)> isGlobal; // the program has a global variable of this name
 };
 
 typedef y_i128 W; // the intervals are exact 128-bit integers (cl.exe: the class in int128.hpp)
@@ -392,6 +393,8 @@ private:
 		};
 		stmts(body);
 		auto isParam = [&](const std::string &n) { for (const ParamSpec &p : params) if (p.name == n) return true; return false; };
+		// names stand for variables here. A `let` in an inner block and a global of the same name are two variables under one name: nothing is known about either
+		if (H.isGlobal) for (auto &kv : decls) if (H.isGlobal(kv.first)) { bad.insert(kv.first); listDecls.erase(kv.first); }
 		for (auto &kv : listDecls) if (kv.second == 1 && decls[kv.first] == 1 && !isParam(kv.first)) localLists.insert(kv.first);
 		for (const ParamSpec &p : params) if (p.sty && p.sty->k == TK::List && !decls.count(p.name) && !userCalls) localLists.insert(p.name);
 		for (auto &kv : mods) { // constants: declared once, never changed, initialised by a constant
