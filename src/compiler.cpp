@@ -111,29 +111,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					emitByte(OpCode::OP_CLASS_FIELD, let->line, let->col);
 					chunk->write((uint8_t)((uint8_t)(let->accessExplicit ? let->access : access) | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty() && !let->spec->strictTvar)) ? 8 : 0)), let->line, let->col);
 					chunk->write((uint8_t)(nameIdx & 0xff), let->line, let->col);
-				} else if (stmt->type == StmtType::MULTI_LET) {
-					auto mlet = static_cast<MultiLetStmt *>(stmt);
-					for (size_t i = 0; i < mlet->names.size(); i++) {
-						string propName = mlet->names[i];
-						bool isInstance = false;
-						if (propName.rfind("self.", 0) == 0) {
-							propName = propName.substr(5);
-							isInstance = true;
-						} else if (propName.rfind("obj.", 0) == 0)
-							propName = propName.substr(4);
-						if (isInstance)
-							emitByte(OpCode::OP_NOTYPE, mlet->line, 0);
-						else if (mlet->values[i])
-							compile(mlet->values[i]);
-						else
-							emitByte(OpCode::OP_NOTYPE, mlet->line, 0);
-						int nameIdx =
-							chunk->addConstant(Value::String(propName));
-						emitWidePrefix(nameIdx, mlet->line, 0);
-						emitByte(OpCode::OP_CLASS_FIELD, mlet->line, 0);
-						chunk->write((uint8_t)((uint8_t)(mlet->accesses[i] != AccessLevel::PUBLIC ? mlet->accesses[i] : access) | (mlet->isConsts[i] ? 4 : 0) | (mlet->isLocked ? 8 : 0)), mlet->line, 0);
-						chunk->write((uint8_t)(nameIdx & 0xff), mlet->line, 0);
-					}
 				}
 			}
 		};
@@ -1090,6 +1067,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					 (dynamic_cast<IndexExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr) || dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr))) {
 					auto o = static_cast<OwnershipExpr *>(valExpr);
 					auto idx = dynamic_cast<IndexExpr *>(o->expr);
+					emitByte(OpCode::OP_POP, m->line, m->col); // the value pushed above; the reference is made from the name itself
 					if (idx) { // DEFINE_REF pops the base and the index, so they go first
 						compile(idx->base);
 						compile(idx->index);

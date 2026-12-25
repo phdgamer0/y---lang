@@ -573,6 +573,27 @@ Expr *Parser::parseRange() {
 		return start;
 	}
 
+// `let self.a, self.b = 1, 2` is one `let` per field; a statement of any other kind stays as it is
+static void pushStmt(vector<Stmt *> &body, Stmt *st, bool classLevel) {
+	auto *ml = st && st->type == StmtType::MULTI_LET ? static_cast<MultiLetStmt *>(st) : nullptr;
+	if (!ml || (!classLevel && std::none_of(ml->names.begin(), ml->names.end(), [](const string &n) { return n.find('.') != string::npos; }))) {
+		body.push_back(st);
+		return;
+	}
+	if (ml->unpack)
+		throw SyntaxError("One value cannot be unpacked into fields", ml->line, ml->col).help("unpack into plain names first (`let a, b = pair`), then set the fields");
+	for (size_t i = 0; i < ml->names.size(); i++) {
+		auto *let = new LetStmt(ml->names[i], ml->values[i], ml->isConsts[i], ml->isLocked, ml->accesses[i]);
+		let->spec = ml->specs[i];
+		let->accessExplicit = ml->accesses[i] != AccessLevel::PUBLIC;
+		let->eqLine = ml->eqLine;
+		let->eqCol = ml->eqCol;
+		let->line = ml->line;
+		let->col = ml->col;
+		body.push_back(let);
+	}
+}
+
 vector<Stmt *> Parser::parseBlock() {
 		ParseNestGuard g(nestDepth, peek());
 		vector<Stmt *> body;
@@ -581,7 +602,7 @@ vector<Stmt *> Parser::parseBlock() {
 			Token open = tokens[pos - 1];
 			while (!isAtEnd() && peek().type != TokenType::RBRACE) {
 				if (Stmt *st = parseStmtRecovering(true))
-					body.push_back(st);
+					pushStmt(body, st, false);
 			}
 			if (peek().type != TokenType::RBRACE) {
 				SyntaxError e("Expected '}' to close block", peek().line, peek().col);
@@ -593,7 +614,7 @@ vector<Stmt *> Parser::parseBlock() {
 			scopeDepth--;
 			return body;
 		}
-		body.push_back(parseStmt());
+		pushStmt(body, parseStmt(), false);
 		scopeDepth--;
 		return body;
 	}
@@ -2410,7 +2431,13 @@ Stmt *Parser::parseStmt() {
 			}
 			if (hasAssign) {
 				do {
+					const size_t from = pos;
 					values.push_back(parseExpr());
+					for (size_t i = from; names.size() > 1 && i + 2 < pos; i++) // fields are set one after the other (splitLets)
+						for (size_t k = 0; k + 1 < values.size() && k < names.size(); k++)
+							if (tokens[i + 1].type == TokenType::DOT && names[k] == tokens[i].value + "." + tokens[i + 2].value)
+								throw SyntaxError("'" + names[k] + "' is read here after this `let` has set it", tokens[i].line, tokens[i].col)
+									.help("write one `let` per field, in the order you mean");
 				} while (match(TokenType::COMMA));
 			}
 			auto canUnpack = [&]() { // one value for several plain names: unpacked at run time
@@ -2598,11 +2625,11 @@ Stmt *Parser::parseStmt() {
 				if (!stmt)
 					continue;
 				if (currentMode == TokenType::PUBLIC)
-					publicBody.push_back(stmt);
+					pushStmt(publicBody, stmt, true);
 				else if (currentMode == TokenType::PRIVATE)
-					privateBody.push_back(stmt);
+					pushStmt(privateBody, stmt, true);
 				else if (currentMode == TokenType::PROTECTED)
-					protectedBody.push_back(stmt);
+					pushStmt(protectedBody, stmt, true);
 			}
 			consume(TokenType::RBRACE, "Expected '}' to close class body");
 			classDepth--;

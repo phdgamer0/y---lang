@@ -1,0 +1,16 @@
+~ `let self.a, self.b = 1, 2` makes two fields, in a class section and in a method
+define class P: {
+   #public:
+      let self.x, self.y = 1, 2
+      let low, high = 10, 20
+      define function __construct__(): { let self.a, self.b = 3, 4 }
+   #protected:
+   #private:
+}
+define function main(): {
+   let p = P()
+   println(p.x, p.y, p.a, p.b, P.low, P.high)
+   let q = P()
+   q.x = 9
+   println(p.x, q.x)
+}
