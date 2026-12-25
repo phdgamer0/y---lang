@@ -83,6 +83,8 @@ void Emitter::loadModules(const std::vector<Stmt *> &prog, int line, int col) {
 					continue;
 				}
 			if (!src || src->ambiguous) unsup("import of " + lib + " (module not available or named two files)", im->line, im->col);
+			if (auto first = modFile.find(src->full); first != modFile.end() && modId[first->second] >= 0) { modId[lib] = modId[first->second]; continue; }
+			modFile[src->full] = lib;
 			modId[lib] = -1; // being loaded: a cycle stops here
 			loadModules(src->program, im->line, im->col);
 			ModInfo mi;

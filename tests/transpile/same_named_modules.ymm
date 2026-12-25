@@ -1,0 +1,4 @@
+#mode=strict
+~ two modules import "names.ymm" and mean two files: each one gets the file next to it
+import right from "modules_same_name/right.ymm"
+define function main() -> None: { println(right()) }

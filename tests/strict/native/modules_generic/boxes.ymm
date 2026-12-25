@@ -1,0 +1,18 @@
+#mode=strict
+#module boxes
+~ generics for module_generic_instances.ymm
+#public:
+define class Box[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function push(const x: T) -> None: { self.items.append(x) }
+      define function count() -> int: { return length(self.items) }
+      define function last() -> T: { return self.items[-1] }
+   #protected:
+   #private:
+}
+define function top[T: int | float](const xs: list[T]) -> T: {
+   let best: T = xs[0]
+   for const x in xs do: { if x > best: { best = x } }
+   return best
+}

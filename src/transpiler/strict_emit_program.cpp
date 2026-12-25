@@ -143,7 +143,26 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		{
 			std::set<std::string> seen;
 			auto note = [&](const std::string &n, Stmt *st) { if (!seen.insert(n).second) unsup("name '" + n + "' declared by the file and a module (or two modules)", st->line, st->col); };
+			// `Stack[int]` in two files is one class made from one declaration: the second copy is left out
+			std::map<std::string, std::pair<std::string, ClassStmt *>> made; // the instance -> where it and its members are written, the copy that is kept
+			std::map<const FuncStmt *, FuncStmt *> kept; // a method of a copy that is left out -> the one that is kept
+			auto again = [&](Stmt *st) {
+				if (st->type != StmtType::CLASS || static_cast<ClassStmt *>(st)->genericOrigin.empty()) return false;
+				auto *c = static_cast<ClassStmt *>(st);
+				std::string at = c->genericOrigin + " " + std::to_string(c->line) + ":" + std::to_string(c->col);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *ms : *body) at += (ms->type == StmtType::FUNC ? " " + static_cast<FuncStmt *>(ms)->name : " .") + " " + std::to_string(ms->line) + ":" + std::to_string(ms->col);
+				auto f = made.emplace(c->name, std::make_pair(at, c));
+				if (f.second || f.first->second.first != at) return false;
+				ClassStmt *k = f.first->second.second;
+				const std::vector<Stmt *> *from[] = {&c->publicBody, &c->privateBody, &c->protectedBody}, *to[] = {&k->publicBody, &k->privateBody, &k->protectedBody};
+				for (int b = 0; b < 3; b++)
+					for (size_t i = 0; i < from[b]->size() && i < to[b]->size(); i++)
+						if ((*from[b])[i]->type == StmtType::FUNC && (*to[b])[i]->type == StmtType::FUNC) kept[static_cast<FuncStmt *>((*from[b])[i])] = static_cast<FuncStmt *>((*to[b])[i]);
+				return true;
+			};
 			for (Stmt *st : program0) {
+				again(st);
 				if (st->type == StmtType::CLASS) note(static_cast<ClassStmt *>(st)->name, st);
 				else if (st->type == StmtType::LET) note(static_cast<LetStmt *>(st)->name, st);
 				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) note(n, st);
@@ -153,6 +172,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				for (Stmt *st : m.program)
 					if (st->type == StmtType::LET && seen.count(static_cast<LetStmt *>(st)->name)) renameModuleVar(m, static_cast<LetStmt *>(st)->name, program0);
 				for (Stmt *st : m.program) {
+					if (again(st)) continue;
 					if (st->type == StmtType::CLASS) note(static_cast<ClassStmt *>(st)->name, st);
 					else if (st->type == StmtType::LET) note(static_cast<LetStmt *>(st)->name, st);
 					else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) note(n, st);
@@ -165,6 +185,22 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 						for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 							for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) funcFile[static_cast<FuncStmt *>(ms)] = base;
 					}
+				}
+			}
+			if (!kept.empty()) { // every call goes to the copy that is kept
+				auto point = [&](Expr *x) {
+					if (!x->res || !x->res->decl) return;
+					auto k = kept.find(x->res->decl);
+					if (k != kept.end()) const_cast<Resolved *>(x->res)->decl = k->second;
+				};
+				auto none = [](Stmt *) {};
+				for (Stmt *st : program) {
+					if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, none, point);
+					else if (st->type == StmtType::CLASS) {
+						auto *c = static_cast<ClassStmt *>(st);
+						for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+							for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(ms)->body, none, point); else visitStmts({ms}, none, point);
+					} else visitStmts({st}, none, point);
 				}
 			}
 		}

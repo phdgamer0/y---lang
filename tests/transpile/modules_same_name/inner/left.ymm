@@ -1,0 +1,7 @@
+#mode=strict
+#module left
+~ "names.ymm" is the file next to this one
+import who, inner from "names.ymm"
+import outer from "../names.ymm"
+#public:
+define function left() -> str: { return f"{who()} {inner()} {outer()}" }

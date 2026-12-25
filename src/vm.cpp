@@ -2142,7 +2142,8 @@ void VM::run(Chunk &chunk) {
 									try {
 										lexErrors.clear();
 										PragmaInfo pragma = scanPragma(info->source); // each file has its own mode
-										std::string savedLexPath = lexSourcePath; lexSourcePath = info->file; auto tokens = tokenize(pragma.cleaned); lexSourcePath = savedLexPath; // <<import>> in a module is relative to the module
+										LexPathScope lexPath(info->file); // <<import>> in a module is relative to the module
+										auto tokens = tokenize(pragma.cleaned);
 										Parser parser(tokens);
 										parser.checkFallOff = !pragma.strict;
 										parser.strictFile = pragma.strict;

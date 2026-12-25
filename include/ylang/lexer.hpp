@@ -129,6 +129,14 @@ struct Token {
 inline std::vector<LangError> lexErrors;
 // the file being lexed (<<import>> / <<engrave>> paths are relative to it) and the -D NAME[=value] flags (they act as <<replace>> macros)
 inline std::string lexSourcePath;
+// while a module is read, relative paths in it (<<import>>, and the generics of the files it imports: see Parser::Parser) count from the module's folder
+struct LexPathScope {
+	std::string saved = lexSourcePath;
+	explicit LexPathScope(const std::string &file) { lexSourcePath = file; }
+	~LexPathScope() { lexSourcePath = saved; }
+	LexPathScope(const LexPathScope &) = delete;
+	LexPathScope &operator=(const LexPathScope &) = delete;
+};
 inline std::vector<std::pair<std::string, std::string>> lexDefines;
 TokenType keywordType(const string &w);
 vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::string>& macros);

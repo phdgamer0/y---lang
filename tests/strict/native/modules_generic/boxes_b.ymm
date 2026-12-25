@@ -1,0 +1,13 @@
+#mode=strict
+#module boxes_b
+~ the same instance as in boxes_a.ymm, and another one
+import Box from "boxes.ymm"
+#public:
+define class Pile: {
+   #public:
+      define function __construct__() -> object: { let self.box: Box[int] = Box[int]() let self.words: Box[str] = Box[str]() }
+      define function add(const n: int) -> int: { self.box.push(n) self.words.push(string(n)) return self.box.count() * 100 + self.words.count() }
+      define function inner() -> Box[int]: { return self.box }
+   #protected:
+   #private:
+}

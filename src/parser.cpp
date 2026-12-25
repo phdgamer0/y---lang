@@ -9,6 +9,7 @@
 #include <regex>
 #include <sstream>
 #include "ylang/lexer.hpp"
+#include "installed_ymm.hpp"
 
 // the left side of an assignment must be something that can hold a value
 static void checkAssignTarget(Expr *e, int line, int col) {
@@ -373,6 +374,8 @@ static void probeImportedGenerics(const string &modulePath, const std::set<strin
 	std::filesystem::path fp(modulePath);
 	if (fp.is_relative() && !lexSourcePath.empty()) fp = std::filesystem::path(lexSourcePath).parent_path() / fp;
 	std::ifstream in(fp, std::ios::binary);
+	if (!in) { in.clear(); in.open(modulePath, std::ios::binary); } // then as it is written, then an installed library: the order of StrictTc::loadModule
+	if (!in) { std::string inst = installedYmmPath(modulePath); if (!inst.empty()) { in.clear(); in.open(inst, std::ios::binary); } }
 	if (!in) return;
 	std::stringstream ss;
 	ss << in.rdbuf();

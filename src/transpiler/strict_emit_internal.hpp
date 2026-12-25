@@ -278,6 +278,7 @@ public:
 	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; std::set<std::string> privateNames; std::vector<std::string> keyNames; bool keysOk = true; };
 	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
 	std::map<std::string, int> modId;
+	std::map<std::string, std::string> modFile; // the file -> the name it was first imported by: "m.ymm" and "sub/../m.ymm" are one module
 	std::map<const FuncStmt *, std::string> funcFile; // the functions and methods of imported modules -> the file name an error there shows
 	// finds the strict modules imported anywhere in `prog` (top level, function and method bodies), nested ones first
 	// the first top-level import of a module that is still being loaded: the VM raises CircularImportError there, while the program starts

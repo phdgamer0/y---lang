@@ -1,0 +1,16 @@
+#mode=strict
+~ Box[int] is made by two modules and by this file: one class. The classes of a module may have fields and results of such types.
+import Holder from "modules_generic/boxes_a.ymm"
+import Pile from "modules_generic/boxes_b.ymm"
+import Box, top from "modules_generic/boxes.ymm"
+define function size_of(const b: Box[int]) -> int: { return b.count() }
+define function main() -> None: {
+   let h := Holder()
+   let p := Pile()
+   let own := Box[int]()
+   own.push(1)
+   println(h.add(1), h.add(2), h.box.count(), p.add(5), p.words.last(), size_of(p.inner()), size_of(h.box), size_of(own), top([3, 7]), top([2.5]))
+   own = p.inner()
+   own.push(9)
+   println(p.inner().count(), p.box.last())
+}

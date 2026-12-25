@@ -1,0 +1,6 @@
+#mode=strict
+#module right
+import who, outer from "names.ymm"
+import left from "inner/left.ymm"
+#public:
+define function right() -> str: { return f"{who()} {outer()}, {left()}" }

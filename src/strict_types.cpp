@@ -10,6 +10,7 @@
 #include "ylang/parser.hpp"
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -764,8 +765,16 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	size_t dirEnd = file.find_last_of("/\\"); // Windows paths use a backslash
 	std::string dir = dirEnd == std::string::npos ? "" : file.substr(0, dirEnd + 1);
 	std::string full = path.size() && path[0] == '/' ? path : dir + path;
+	if (full.find("./") != std::string::npos) full = std::filesystem::path(full).lexically_normal().generic_string(); // `sub/../m.ymm` is the file `m.ymm`
 	if (auto g = gModulesByFile.find(full); g != gModulesByFile.end()) { // one module object per file: every importer sees the same declarations (the native backend emits it once)
 		modules[path] = g->second;
+		StrictModuleSource known; // the backend looks the file up under the name written in the import
+		for (auto &kv : gModuleSources) if (kv.second.full == full) { known = kv.second; break; }
+		if (!known.full.empty()) {
+			auto &e = gModuleSources[path];
+			if (e.full.empty()) { e = known; e.ambiguous = false; }
+			else if (e.full != full) e.ambiguous = true;
+		}
 		return g->second;
 	}
 	std::ifstream in(full, std::ios::binary);
@@ -803,6 +812,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	mod->strict = true;
 	auto saveLex = lexErrors;
 	lexErrors.clear();
+	LexPathScope lexPath(full);
 	auto tokens = tokenize(pragma.cleaned);
 	Parser parser(tokens);
 	parser.checkFallOff = false; // the strict checker reports it
@@ -836,11 +846,11 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	{
 		bool modGenerics = false;
 		for (Stmt *t : mod->program)
-			if (t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()))) modGenerics = true;
+			if (t && t->type == StmtType::IMPORT && static_cast<ImportStmt *>(t)->libName.find(".ymm") != std::string::npos) modGenerics = true; // the imported file may have generics (`Deque` of Collections is such a file) and this one makes instances of them
+			else if (t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()))) modGenerics = true;
 		if (!modGenerics) {
 			subLocal.file = full;
-			subLocal.isSub = true;
-			subLocal.modules = modules;
+			subLocal.isSub = true; // (it finds its modules itself: "util.ymm" in another folder is another file; gModulesByFile keeps one module per file)
 			subLocal.knownBuiltins = knownBuiltins;
 			subLocal.program(mod->program);
 		} else { // a module with generics of its own: its registry is separate from the importing file's while it is checked (its instances are for its own use)
@@ -851,7 +861,6 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 				auto one = std::make_unique<StrictTc>();
 				one->file = full;
 				one->isSub = true;
-				one->modules = modules;
 				one->knownBuiltins = knownBuiltins;
 				one->mono = mono;
 				one->program(gen::augment(mod->program, false));
@@ -909,10 +918,8 @@ void vmParseModuleOrThrow(const std::string &file, const std::string &source) {
 	lexErrors.clear();
 	try {
 		PragmaInfo pragma = scanPragma(source);
-		std::string savedLexPath = lexSourcePath;
-		lexSourcePath = file;
+		LexPathScope lexPath(file);
 		auto tokens = tokenize(pragma.cleaned);
-		lexSourcePath = savedLexPath;
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
 		parser.strictFile = pragma.strict;
@@ -966,7 +973,7 @@ bool StrictTc::privateModuleName(const StrictModule &mod, const std::string &nam
 // generics 5: the (non-generic) classes of an imported module are the helper classes of its generics' instances: found by name while an instance is checked, never by the importing file's own code
 void StrictTc::hideModuleClasses(const StrictModule &mod) {
 	for (auto &kv : mod.classes) {
-		if (gen::decl(kv.first) || kv.second->decl == nullptr || !kv.second->decl->typeParams.empty() || !kv.second->decl->genericOrigin.empty()) continue; // a generic or an instance made from one: not a helper
+		if (gen::decl(kv.first) || kv.second->decl == nullptr || !kv.second->decl->typeParams.empty()) continue; // a generic: not a helper. (An instance made from one is known: a field or a result of the module's classes may have its type.)
 		if (hiddenClasses.count(kv.first)) continue;
 		hiddenClasses[kv.first] = kv.second;
 		VarInfo hv;
@@ -2940,7 +2947,7 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		ck.knownBuiltins = opts.knownBuiltins;
 		ck.moduleNames = opts.moduleNames;
 		generic = gen::any(); // an import in the first pass can bring generics in
-		ck.mono = opts.mono && generic;
+		ck.mono = opts.mono; // (also for a file without generics: a module it imports may make instances of its own)
 		gInferredReturns = opts.inferredReturns;
 		ck.program(generic ? gen::augment(prog, false) : prog);
 		gInferredReturns = nullptr;

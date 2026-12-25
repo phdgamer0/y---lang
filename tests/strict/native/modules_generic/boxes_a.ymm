@@ -1,0 +1,12 @@
+#mode=strict
+#module boxes_a
+~ a module without generics of its own that makes instances of imported ones
+import Box, top from "boxes.ymm"
+#public:
+define class Holder: {
+   #public:
+      define function __construct__() -> object: { let self.box: Box[int] = Box[int]() }
+      define function add(const n: int) -> int: { self.box.push(top([n, 0])) return self.box.count() }
+   #protected:
+   #private:
+}

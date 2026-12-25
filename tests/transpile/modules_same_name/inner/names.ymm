@@ -1,0 +1,5 @@
+#mode=strict
+#module names
+#public:
+define function who() -> str: { return "the inner file" }
+define function inner() -> int: { return 2 }
