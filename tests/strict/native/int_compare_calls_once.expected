@@ -1,0 +1,14 @@
+f 7 1
+f 7 2
+false 2
+f 7 3
+f 7 4
+true 4
+f 7 5
+f 7 6
+false 6
+f 7 7
+f 7 8
+ge 8
+Program finished successfully in X seconds with code 0
+rc=0

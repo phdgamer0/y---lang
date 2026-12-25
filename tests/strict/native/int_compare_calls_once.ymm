@@ -1,0 +1,18 @@
+#mode=strict
+~ a comparison of two int expressions that may overflow: each call in an operand runs once, left to right
+let calls: int = 0
+define function f(const a: int) -> int: {
+   calls += 1
+   println("f", a, calls)
+   return a + calls
+}
+define function main() -> None: {
+   let n: int = 7
+   let const eq: bool = f(n) * n % 2 === f(n) % 2
+   println(eq, calls)
+   let const ne: bool = f(n) * n % 2 !== f(n) % 3
+   println(ne, calls)
+   let const lt: bool = f(n) * n < f(n) + n
+   println(lt, calls)
+   if f(n) * n >= f(n) * 2: { println("ge", calls) }
+}

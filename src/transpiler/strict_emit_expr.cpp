@@ -2274,14 +2274,14 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return op == TokenType::LT ? "ys::lseq(" + a + ", " + c + ")" : op == TokenType::GT ? "ys::lseq(" + c + ", " + a + ")" : op == TokenType::LTE ? "(!ys::lseq(" + c + ", " + a + "))" : "(!ys::lseq(" + a + ", " + c + "))";
 			}), K::B};
 		if (!lnum || !rnum) unsup("comparison of these types", line, col);
+		if (L.k != K::F && R.k != K::F && (L.big || R.big) && (ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R)) // native operands: compare in 64 bits unless an overflow happened (ftUse evaluates each operand once, in order; seq would run them as well)
+			return Em{ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + s + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(fn) + "(" + g[0] + ", " + g[1] + ")"; }), K::B};
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 			if (L.k == K::F && R.k == K::F) return "(" + a + s + c + ")";
 			if (L.k == K::F) { return "ys::cmp_fi(" + std::to_string(ci) + ", " + a + ", " + asIntLike(ra) + ")"; }
 			if (R.k == K::F) { return "ys::cmp_if(" + std::to_string(ci) + ", " + asIntLike(la) + ", " + c + ")"; }
 			if (!L.big && !R.big) return "((long long)(" + a + ")" + s + "(long long)(" + c + "))";
-			if ((ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R)) // native operands: compare in 64 bits unless an overflow happened
-				return ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + s + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(fn) + "(" + g[0] + ", " + g[1] + ")"; });
 			return std::string(fn) + "(" + asIntLike(la) + ", " + asIntLike(ra) + ")";
 		}), K::B};
 	}
@@ -2336,11 +2336,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			std::string res;
 			if (chCmp(L, R, res) || chCmp(R, L, res)) return Em{res, K::B};
 		}
+		if (L.k == K::I && R.k == K::I && (L.big || R.big) && (ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R)) // see `<`: ftUse evaluates each operand once
+			return Em{ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + (neq ? " != " : " == ") + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(neq ? "ys::ine(" : "ys::ieq(") + g[0] + ", " + g[1] + ")"; }), K::B};
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			if (L.k == K::I && (L.big || R.big)) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
-				if (R.k == K::I && (ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R))
-					return ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + (neq ? " != " : " == ") + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(neq ? "ys::ine(" : "ys::ieq(") + g[0] + ", " + g[1] + ")"; });
 				return std::string(neq ? "ys::ine(" : "ys::ieq(") + asI(la) + ", " + asI(ra) + ")";
 			}
 			if (L.k == K::FN && R.k == K::FN && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; // the identity of the function object
