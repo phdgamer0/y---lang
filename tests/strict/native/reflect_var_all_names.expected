@@ -1,0 +1,5 @@
+1 {"SHARED"} 21
+{"SHARED", "sigma", "omicron", "xi", "nu", "mu", "pi", "base_only", "eta", "kappa", "alpha", "__construct__", "delta", "zeta", "rho", "iota", "eps", "beta", "theta", "gamma", "lambda_"}
+6 {"a", "b", "c", "d", "OWN", "SHARED"} 27
+{"a", "b", "c", "d", "OWN", "SHARED", "kid_only", "alpha", "__construct__", "sigma", "omicron", "xi", "nu", "mu", "pi", "base_only", "eta", "kappa", "delta", "zeta", "rho", "iota", "eps", "beta", "theta", "gamma", "lambda_"}
+2 {"OWN", "SHARED"} {"OWN", "SHARED", "kid_only", "alpha", "__construct__", "sigma", "omicron", "xi", "nu", "mu", "pi", "base_only", "eta", "kappa", "delta", "zeta", "rho", "iota", "eps", "beta", "theta", "gamma", "lambda_"}

@@ -1,0 +1,17 @@
+#mode=strict
+define class E: {
+   #public:
+   #private:
+   #protected:
+}
+define class F: {
+   #public:
+      define function one() -> int: { return 1 }
+   #private:
+      define function two() -> int: { return 2 }
+   #protected:
+}
+define function main() -> None: {
+   println(E().__var_count__, E().__var_names__, E().__all_count__, E().__all_names__)
+   println(F.__var_count__, F.__var_names__, F.__all_count__, F.__all_names__, F().__function_count__)
+}

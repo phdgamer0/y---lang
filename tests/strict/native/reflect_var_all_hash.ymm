@@ -1,0 +1,50 @@
+#mode=strict
+define class Q: {
+   #public:
+      let K1 : int = 5
+      define function __construct__() -> object: { let self.a : int = 1
+  let self.b : int = 2 }
+      define function clear() -> int: { return 1 }
+      define function write() -> int: { return 1 }
+      define function run() -> int: { return 1 }
+      define function each() -> int: { return 1 }
+      define function neg() -> int: { return 1 }
+      define function read() -> int: { return 1 }
+      define function eq() -> int: { return 1 }
+      define function abs_() -> int: { return 1 }
+      define function first() -> int: { return 1 }
+      define function gt() -> int: { return 1 }
+      define function find() -> int: { return 1 }
+      define function max_() -> int: { return 1 }
+      define function sub() -> int: { return 1 }
+      define function dump() -> int: { return 1 }
+      define function fmt() -> int: { return 1 }
+      define function summe() -> int: { return 1 }
+      define function name() -> int: { return 1 }
+      define function zip_() -> int: { return 1 }
+      define function prev() -> int: { return 1 }
+   #private:
+      define function sort_() -> int: { return 1 }
+      define function hash_() -> int: { return 1 }
+      define function lt() -> int: { return 1 }
+      define function pow_() -> int: { return 1 }
+      define function add() -> int: { return 1 }
+      define function peek() -> int: { return 1 }
+      define function push() -> int: { return 1 }
+      define function inc() -> int: { return 1 }
+      define function open() -> int: { return 1 }
+   #protected:
+      define function kind() -> int: { return 1 }
+      define function stop() -> int: { return 1 }
+}
+define class R: inherits Q: {
+   #public:
+      define function extra() -> int: { return 1 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const r: R = R()
+   println(r.__var_count__, r.__var_names__, r.__all_count__, r.__all_names__, r.__function_count__)
+   println(R.__all_names__, R.__var_names__)
+}

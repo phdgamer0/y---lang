@@ -1,0 +1,2 @@
+3 {"a", "b", "K1"} 24 {"a", "b", "K1", "extra", "max_", "first", "sub", "abs_", "eq", "read", "neg", "run", "write", "__construct__", "gt", "find", "summe", "fmt", "each", "dump", "name", "clear", "zip_", "prev"} 21
+{"K1", "extra", "max_", "first", "sub", "abs_", "eq", "read", "neg", "run", "write", "__construct__", "gt", "find", "summe", "fmt", "each", "dump", "name", "clear", "zip_", "prev"} {"K1"}

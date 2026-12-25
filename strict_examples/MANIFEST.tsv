@@ -2710,7 +2710,7 @@ book/ch10/inc4.ymm	strict	yes
 book/ch10/inc5.ymm	strict	yes	
 book/ch10/inc6.ymm	strict	yes	
 book/ch10/inc7.ymm	strict	yes	
-book/ch10/info1.ymm	strict	no	attribute .__var_count__ at 17:13
+book/ch10/info1.ymm	strict	yes	
 book/ch10/inh1.ymm	strict	yes	
 book/ch10/insp1.ymm	strict	yes	
 book/ch10/insp2.ymm	strict	yes	

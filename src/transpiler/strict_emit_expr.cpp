@@ -875,7 +875,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::string t = "(&ys_cid_" + classes[cn].decl->parents[0] + ")";
 				return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::CL, false, e->sty};
 			}
-			if (g->name == "__function_count__" || g->name == "__var_count__" || g->name == "__all_count__" || g->name == "__var_names__" || g->name == "__all_names__" || g->name == "__ordered_var_names__") { // generics 4: the names the VM lists, counted
+			if (g->name == "__function_count__" || g->name == "__ordered_var_names__") { // generics 4: the names the VM lists, counted
 				if (g->name != "__function_count__" || !g->object->sty) unsup("attribute ." + g->name, e->line, e->col);
 				std::string cn, recvC;
 				bool onClass = g->object->type == ExprType::VAR && g->object->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(g->object)->name);
@@ -890,16 +890,16 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::set<std::string> names;
 				for (CInfo *x : classes[cn].mro) {
 					if (!x->decl || !x->errRoot.empty()) unsup(g->name + " of a class chain with a built-in error", e->line, e->col);
-					for (auto *bd : {&x->decl->publicBody, &x->decl->privateBody, &x->decl->protectedBody})
-						for (Stmt *st : *bd)
-							if (st->type == StmtType::FUNC) names.insert(static_cast<FuncStmt *>(st)->genericOrigin.empty() ? static_cast<FuncStmt *>(st)->name : static_cast<FuncStmt *>(st)->genericOrigin);
-					for (auto &em : x->decl->erasedMethods) names.insert(em.first);
+					for (Stmt *st : x->decl->publicBody) // D229: the VM counts the public methods only (the private and protected ones were counted before)
+						if (st->type == StmtType::FUNC) names.insert(static_cast<FuncStmt *>(st)->genericOrigin.empty() ? static_cast<FuncStmt *>(st)->name : static_cast<FuncStmt *>(st)->genericOrigin);
+					for (auto &em : x->decl->erasedMethods) if (em.second == 0) names.insert(em.first);
 				}
 				std::string n = "(long long)" + std::to_string(names.size());
 				return Em{recvC.empty() ? n : "((void)" + recvC + ", " + n + ")", K::I, false, e->sty};
 			}
+			const bool cntRefl = g->name == "__var_count__" || g->name == "__var_names__" || g->name == "__all_count__" || g->name == "__all_names__"; // D229: the public variable (and method) names the VM lists
 			const bool valRefl = g->name == "__var_values__" || g->name == "__var_pairs__" || g->name == "__var_reverse_pairs__" || g->name == "__variable_pairs__";
-			if ((g->name == "__function_names__" || g->name == "__variable_names__" || valRefl) && g->object->sty) { // 8L: the names by access level, sorted, merged over the MRO (probed); a class nothing derives from, or a fresh instance
+			if ((g->name == "__function_names__" || g->name == "__variable_names__" || valRefl || cntRefl) && g->object->sty) { // 8L: the names by access level, sorted, merged over the MRO (probed); a class nothing derives from, or a fresh instance
 				std::string cn, recvC;
 				bool fresh = g->object->type == ExprType::CALL && !static_cast<CallExpr *>(g->object)->callee && static_cast<CallExpr *>(g->object)->res && static_cast<CallExpr *>(g->object)->res->kind == Resolved::Constructor;
 				bool onClass = g->object->type == ExprType::VAR && g->object->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(g->object)->name);
@@ -910,7 +910,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					if (!fresh) for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup("." + g->name + " of an instance of a class that has derived classes", e->line, e->col);
 					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
 				}
-				if (!classes.count(cn) || !classes[cn].errRoot.empty() || kindOf(e->sty) != (valRefl ? K::RG : K::D)) unsup("attribute ." + g->name, e->line, e->col);
+				if (!classes.count(cn) || !classes[cn].errRoot.empty() || kindOf(e->sty) != (valRefl ? K::RG : cntRefl ? (g->name.find("_count__") != std::string::npos ? K::I : K::SE) : K::D)) unsup("attribute ." + g->name, e->line, e->col);
 				CInfo &ci = classes[cn];
 				std::set<std::string> fn[3], cv[3], iv[3]; // public, private, protected
 				std::map<CInfo *, std::map<std::string, int>> stAcc; // the section each class-body variable was written in
@@ -920,7 +920,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					for (int a = 0; a < 3; a++)
 						for (Stmt *st : *bodies[a]) {
 							if (st->type == StmtType::FUNC) fn[a].insert(static_cast<FuncStmt *>(st)->genericOrigin.empty() ? static_cast<FuncStmt *>(st)->name : static_cast<FuncStmt *>(st)->genericOrigin); // a generic method instance (`map_str`) is the method the program wrote (`map`)
-							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; if (valRefl && ln.compare(0, 5, "self.") == 0) unsup(g->name + " of a class that declares an instance field in its body", e->line, e->col); std::string sn = ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln; cv[a].insert(sn); stAcc[x][sn] = a; }
+							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; if ((valRefl || cntRefl) && ln.compare(0, 5, "self.") == 0) unsup(g->name + " of a class that declares an instance field in its body", e->line, e->col); std::string sn = ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln; cv[a].insert(sn); stAcc[x][sn] = a; }
 							else unsup(g->name + " of this class", e->line, e->col);
 						}
 					for (auto &em : x->decl->erasedMethods) fn[em.second].insert(em.first); // the generic methods of the class: the VM lists them whether or not an instance exists
@@ -933,7 +933,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					for (LetStmt *l : x->cfields) iv[(int)l->access].insert(l->name.substr(5));
 				}
 				const bool inst = !onClass;
-				if (valRefl) { // the VM's order (src/reflection.cpp orderedFields, vm.cpp): base classes first, each in the order its constructor declares; values read now
+				if (valRefl || cntRefl) { // the VM's order (src/reflection.cpp orderedFields, vm.cpp): base classes first, each in the order its constructor declares; values read now
 					if (!trackedOwners.empty()) unsup(g->name + " of a class whose fields may be missing", e->line, e->col);
 					struct It { std::string name, ce; TypeP t; int accVar, accNear; bool isInst; };
 					std::vector<It> items;
@@ -961,6 +961,34 @@ Em Emitter::ex0(Expr *e, bool discard) {
 							for (CInfo *y : ci.mro) if (accOfInst(y, n, nearAcc) || (stAcc.count(y) && stAcc[y].count(n) && (nearAcc = stAcc[y][n], true))) break;
 							items.push_back(It{n, "sget_" + x->name + "_" + n + "()", l->sty, own, nearAcc, false});
 						}
+					}
+					if (cntRefl) { // `__var_count__` / `__var_names__` (public variables) and `__all_*` (plus the public methods): distinct names in the VM's order, the methods in the iteration order of its `unordered_map`
+						std::vector<std::string> nm;
+						std::set<std::string> sn;
+						for (const It &it : items) if (it.accVar == 0 && sn.insert(it.name).second) nm.push_back(it.name);
+						if (g->name.compare(0, 6, "__all_") == 0)
+							for (CInfo *x : ci.mro) { // the methods of each class of the MRO, in the order the VM defines them (public, private, protected section), listed in its hash map's order
+								if (!x->decl->erasedMethods.empty()) unsup(g->name + " of a class with generic methods", e->line, e->col);
+								std::unordered_map<std::string, int> mm;
+								std::map<std::string, int> sec;
+								std::vector<Stmt *> *bodies[3] = {&x->decl->publicBody, &x->decl->privateBody, &x->decl->protectedBody};
+								for (int a = 0; a < 3; a++)
+									for (Stmt *st : *bodies[a])
+										if (st->type == StmtType::FUNC) {
+											auto *fd = static_cast<FuncStmt *>(st);
+											if (!fd->genericOrigin.empty() || (sec.count(fd->name) && sec[fd->name] != a)) unsup(g->name + " of a class with generic or re-sectioned methods", e->line, e->col);
+											sec[fd->name] = a;
+											mm[fd->name] = a;
+										}
+								for (auto &kv : mm) if (kv.second == 0 && sn.insert(kv.first).second) nm.push_back(kv.first);
+							}
+						if (g->name.find("_count__") != std::string::npos) {
+							std::string n = "(long long)" + std::to_string(nm.size());
+							return Em{recvC.empty() ? n : "((void)" + recvC + ", " + n + ")", K::I, false, e->sty};
+						}
+						std::string lst;
+						for (auto &n : nm) lst += (lst.empty() ? "" : ", ") + strLit(n);
+						return Em{"[&]() { " + (recvC.empty() ? std::string() : "(void)" + recvC + "; ") + cppT(e->sty) + " r_; for (const std::string &n_ : std::vector<std::string>{" + lst + "}) r_.insert(n_); return r_; }()", K::SE, false, e->sty};
 					}
 					auto vexp = [&](const It &it) {
 						if (it.t && it.t->k == TK::None) return std::string("ys::V::none()");
