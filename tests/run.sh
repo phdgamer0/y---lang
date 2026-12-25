@@ -212,6 +212,11 @@ repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# the REPL waits for a closing bracket, but one inside a string, an f-string or a comment is no bracket
+repl="$(printf 'println("(")\nprintln("a [") ~ (\nprintln(\n"b")\nexit\n' | $to "$ymm" 2>&1 | tr -d '\r' | tail -n +5)"
+if [ "$repl" != "$(printf '(\na [\nb\nExiting the interactive shell...')" ]; then
+	echo "FAIL repl brackets:"; echo "$repl" | head -8; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
 # compiled-file robustness: header checks, truncated files, -t failing cleanly on an error in the source
 if [ $update = 0 ]; then
 	fails=0

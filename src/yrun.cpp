@@ -1382,20 +1382,19 @@ void runREPL() {
 			rx.history_add(line);
 		}
 		codeBuffer += line + "\n";
-		for (char c : line) {
-			if (c == '{')
-				openBraces++;
-			if (c == '}')
-				openBraces--;
-			if (c == '(')
-				openParens++;
-			if (c == ')')
-				openParens--;
-			if (c == '[')
-				openBrackets++;
-			if (c == ']')
-				openBrackets--;
-		}
+		openBraces = openParens = openBrackets = 0;
+		try { // counted in the tokens: a bracket inside a string or a comment opens nothing
+			lexErrors.clear();
+			for (const Token &t : tokenize(codeBuffer)) {
+				if (t.type == TokenType::LBRACE) openBraces++;
+				if (t.type == TokenType::RBRACE) openBraces--;
+				if (t.type == TokenType::LPAREN) openParens++;
+				if (t.type == TokenType::RPAREN) openParens--;
+				if (t.type == TokenType::LBRACKET) openBrackets++;
+				if (t.type == TokenType::RBRACKET) openBrackets--;
+			}
+		} catch (const std::exception &) {
+		} // reported below
 		if (openBraces > 0 || openParens > 0 || openBrackets > 0) {
 			continue;
 		}
