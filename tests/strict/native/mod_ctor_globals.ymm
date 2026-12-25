@@ -1,7 +1,5 @@
 #mode=strict
-#module mod_ctor_globals
 ~ helper of ctor_global_order.ymm: a private global whose initialiser calls a function, read by a constructor and a `__helper` method
-#public:
 let const START: str = "abc"
 define class P: {
    #public:
@@ -11,7 +9,6 @@ define class P: {
    #private:
       define function __twice() -> int: { return KEYS[1] * 2 }
 }
-#private:
 define class Rng: {
    #public:
       define function __construct__(const seed: int) -> object: { let self.state: int = seed }
