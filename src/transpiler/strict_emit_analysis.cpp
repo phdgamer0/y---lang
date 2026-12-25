@@ -1430,8 +1430,6 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 
 void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 		strFrozen = true;
-		strCellInPlace = false;
-		strVarInPlace.clear();
 		// string variables stored into a field (`h.a = u`, `let self.a = a`): the VM stores the very cell (probed), so an in-place change of the variable shows in the field
 		std::set<std::string> fieldFed; // the whole program
 		std::map<const Stmt *, std::set<std::string>> unitFed; // per function or method (nested functions and lambdas included): a by-value parameter or local holds a cell of its own, so a name fed to a field in another function is another variable
@@ -1461,7 +1459,7 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 		// a `@` parameter of a string type: the call may leave out the `@` (`f(l[0])`), the callee changes the caller's cell in place (`up(r.body)` with `up(@s: str)`)
 		auto refStrParam = [&](const std::vector<ParamSpec> &ps) {
 			for (const ParamSpec &q : ps)
-				if (q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid)) strFrozen = false, strCellInPlace = true;
+				if (q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid)) strFrozen = false;
 		};
 		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
@@ -1478,23 +1476,21 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 				case StmtType::ASSIGN: {
 					auto *a = static_cast<AssignStmt *>(st);
 					Expr *t = a->target;
-					if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && static_cast<IndexExpr *>(t)->base->sty->k == TK::Str) strFrozen = false, strCellInPlace = true; // s[i] = c
-					if (a->op != TokenType::ASSIGN && t->type == ExprType::INDEX && (!t->sty || t->sty->k == TK::Str || t->sty->k == TK::Union)) strFrozen = false, strCellInPlace = true; // xs[i] += s (a field's `+=` is probed to leave the lists that held its string alone)
+					if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && static_cast<IndexExpr *>(t)->base->sty->k == TK::Str) strFrozen = false; // s[i] = c
+					if (a->op != TokenType::ASSIGN && t->type == ExprType::INDEX && (!t->sty || t->sty->k == TK::Str || t->sty->k == TK::Union)) strFrozen = false; // xs[i] += s (a field's `+=` is probed to leave the lists that held its string alone)
 					break;
 				}
-				case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) strFrozen = false, strCellInPlace = true; break;
+				case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) strFrozen = false; break;
 				default: break;
 				}
 			}, [&](Expr *x) {
 				if (x->type == ExprType::LAMBDA) { refStrParam(static_cast<LambdaExpr *>(x)->params); scan(static_cast<LambdaExpr *>(x)->body); }
-				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false, strCellInPlace = true;
+				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false;
 				else if (x->type == ExprType::METHOD_CALL) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
 					auto *m = static_cast<MethodCallExpr *>(x);
 					ExprType ot = m->object->type; // only a variable, an element or a field has a cell something else can share: `($s).trim()` and `f(x).upper()` change a temporary
 					bool shareable = ot == ExprType::INDEX || ot == ExprType::GET || (ot == ExprType::VAR && (boxedAll.count(static_cast<VarExpr *>(m->object)->name) || (curFed ? curFed->count(static_cast<VarExpr *>(m->object)->name) || (globals.count(static_cast<VarExpr *>(m->object)->name) && fieldFed.count(static_cast<VarExpr *>(m->object)->name)) : fieldFed.count(static_cast<VarExpr *>(m->object)->name)))); // a variable that no list element or field is put together with (the boxed analysis) has a cell of its own
 					if ((!m->object->sty || m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethod(m->method)) {
-						if (ot == ExprType::VAR) strVarInPlace.insert(static_cast<VarExpr *>(m->object)->name);
-						else if (ot == ExprType::INDEX || ot == ExprType::GET) strCellInPlace = true;
 						if (shareable) strFrozen = false;
 					}
 				}

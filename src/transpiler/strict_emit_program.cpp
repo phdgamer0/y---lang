@@ -179,6 +179,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		computeRisky(program);
 		computeConsts(program);
 		computeStrFrozen(program);
+		checkStrCells(program);
 		checkConstAlias(program);
 		computeBinds(program);
 		std::vector<FuncStmt *> funcs;

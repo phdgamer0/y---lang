@@ -1,0 +1,1 @@
+strict-native: no: a string of a tuple changed in place (the VM's elements of a tuple are const)

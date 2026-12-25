@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let t := ("a", 1)
+   t[0].append("1")
+   println(t)
+}

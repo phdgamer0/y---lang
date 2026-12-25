@@ -497,8 +497,6 @@ public:
 	// D221: no code of the program changes a string in place (`s[i] = c`, `+=` on an element, a reference to a string element, an in-place string method on an element): two lists that
 	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
 	bool strFrozen = false;
-	bool strCellInPlace = false; // some element, field or reference of a string is changed in place
-	std::set<std::string> strVarInPlace; // variables of a string type that are changed in place (`s.append(..)`)
 	void computeStrFrozen(const std::vector<Stmt *> &program);
 	static bool cellType(TypeP t);
 	bool constCell(Expr *x);
@@ -975,7 +973,8 @@ public:
 	void aliasMuts(Expr *c, std::vector<std::string> &out);
 	std::vector<Expr *> aliasKids(Expr *x);
 	bool aliasConflict(Expr *x);
-	bool aliasChangedAfter(const std::string &key, Expr *v);
+	bool aliasChangedAfter(const std::string &key, Expr *v, const std::vector<Stmt *> *body = nullptr);
+	void checkStrCells(const std::vector<Stmt *> &program);
 	void aliasStore(Expr *v);
 	Em aliasEmit(Expr *x, bool discard);
 	Em ex(Expr *e, bool discard = false);

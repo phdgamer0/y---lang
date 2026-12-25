@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let s := "a"
+   let xs: list[str] = ["p"]
+   xs[0] = s if length(xs) === 1 else "n"
+   s.append("1")
+   println(xs, s)
+}

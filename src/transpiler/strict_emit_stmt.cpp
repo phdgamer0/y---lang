@@ -936,11 +936,6 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				return;
 			}
 			K fk = kindOf(tg->sty);
-			if (fk == K::S && a->op == TokenType::ASSIGN && a->value) { // D222: the VM stores the very string cell of a variable, an element or a field: an in-place change of either shows in the other (probed)
-				ExprType vt = a->value->type;
-				bool shared = vt == ExprType::VAR ? (strCellInPlace || strVarInPlace.count(static_cast<VarExpr *>(a->value)->name)) : (vt == ExprType::INDEX || vt == ExprType::GET) ? strCellInPlace : false;
-				if (shared) unsup("a string field assigned a string that something else holds (the VM shares the string cell)", a->line, a->col);
-			}
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
 				bool fresh = freshContExpr(a->value);
