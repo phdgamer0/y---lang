@@ -2,6 +2,20 @@
 #include "internal.hpp"
 
 // the code of a finally block, in its own scope
+// a typed const written as a literal of just that type needs no check; `let const h: float = 3` holds 3.0 and `let const n: int = "a"` raises
+static bool constFits(const std::shared_ptr<TypeSpec> &spec, Expr *v) {
+	if (!spec) return true;
+	if (!spec->isPlain()) return false;
+	if (v->type == ExprType::NUMBER) {
+		auto *n = static_cast<NumberExpr *>(v);
+		return n->isFloat ? spec->base == ValueType::FLOAT : spec->base == ValueType::INT && n->raw.size() < 19;
+	}
+	return (v->type == ExprType::BOOL && spec->base == ValueType::BOOL) || (v->type == ExprType::STRING && spec->base == ValueType::STRING);
+}
+static std::string constChecked(const std::shared_ptr<TypeSpec> &spec, const std::string &val, const std::string &name, int line, int col) {
+	if (!spec) return "__y_const(__y_val(" + val + "))";
+	return "[&]() { Value _tv = __y_val(" + val + "); enforceType(_tv, " + specRef(spec->str()) + ", " + cppStr("'" + name + "'") + ", " + std::to_string(line) + ", " + std::to_string(col) + "); return __y_const(_tv); }()";
+}
 void CppTranspiler::emitFinallyBlock(const std::vector<Stmt *> &body) {
 	output += "    {\n";
 	output += beginScope("env_restorer");
@@ -181,7 +195,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		if (let->isConst && let->value) {
 			shadowWithEnv(let->name);
 			std::string cppVar = getUniqueVar("c_" + let->name);
-			if (let->value->type == ExprType::NUMBER) {
+			const bool fits = constFits(let->spec, let->value);
+			if (fits && let->value->type == ExprType::NUMBER) {
 				auto num = static_cast<NumberExpr *>(let->value);
 				if (num->isFloat) {
 					declConst("double", cppVar, emitNative(num, false));
@@ -205,20 +220,20 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						constScopes.back()[let->name] = {cppVar, ConstType::VALUE, false};
 					}
 				}
-			} else if (let->value->type == ExprType::BOOL) {
+			} else if (fits && let->value->type == ExprType::BOOL) {
 				auto b = static_cast<BoolExpr *>(let->value);
 				std::string bStr = b->value ? "true" : "false";
 				declConst("bool", cppVar, bStr);
 				output += "    current_env->set(\"" + let->name + "\", Value::Bool(" + cppVar + "), true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::BOOL, true};
-			} else if (let->value->type == ExprType::STRING) {
+			} else if (fits && let->value->type == ExprType::STRING) {
 				auto str = static_cast<StringExpr *>(let->value);
 				declConst("std::string", cppVar, cppStr(str->val));
 				output += "    current_env->set(\"" + let->name + "\", Value::String(" + cppVar + "), true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::STRING, false};
 			} else {
 				std::string valStr = letValue(let->value, transpileExpr(let->value));
-				declConst("Value", cppVar, "__y_const(__y_val(" + valStr + "))");
+				declConst("Value", cppVar, constChecked(let->spec, valStr, let->name, let->line, let->col));
 				output += "    current_env->set(\"" + let->name + "\", " + cppVar + ", true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::VALUE, false};
 			}
@@ -282,7 +297,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			bool isLocked = ml->isLocked;
 			if (isConst && val) {
 				std::string cppVar = getUniqueVar("c_" + name);
-				if (val->type == ExprType::NUMBER) {
+				const std::shared_ptr<TypeSpec> csp = i < ml->specs.size() && !ml->unpack ? ml->specs[i] : nullptr;
+				const bool fits = constFits(csp, val);
+				if (fits && val->type == ExprType::NUMBER) {
 					auto num = static_cast<NumberExpr *>(val);
 					if (num->isFloat) {
 						declConst("double", cppVar, emitNative(num, false));
@@ -306,20 +323,20 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 							constScopes.back()[name] = {cppVar, ConstType::VALUE, false};
 						}
 					}
-				} else if (val->type == ExprType::BOOL) {
+				} else if (fits && val->type == ExprType::BOOL) {
 					auto b = static_cast<BoolExpr *>(val);
 					std::string bStr = b->value ? "true" : "false";
 					declConst("bool", cppVar, bStr);
 					output += "    current_env->set(\"" + name + "\", Value::Bool(" + cppVar + "), true, true);\n";
 					constScopes.back()[name] = {cppVar, ConstType::BOOL, true};
-				} else if (val->type == ExprType::STRING) {
+				} else if (fits && val->type == ExprType::STRING) {
 					auto str = static_cast<StringExpr *>(val);
 					declConst("std::string", cppVar, cppStr(str->val));
 					output += "    current_env->set(\"" + name + "\", Value::String(" + cppVar + "), true, true);\n";
 					constScopes.back()[name] = {cppVar, ConstType::STRING, false};
 				} else {
 					std::string valStr = transpileExpr(val);
-					declConst("Value", cppVar, "__y_const(__y_val(" + valStr + "))");
+					declConst("Value", cppVar, constChecked(csp, valStr, name, ml->line, ml->col));
 					output += "    current_env->set(\"" + name + "\", " + cppVar + ", true, true);\n";
 					constScopes.back()[name] = {cppVar, ConstType::VALUE, false};
 				}

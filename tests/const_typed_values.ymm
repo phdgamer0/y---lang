@@ -1,0 +1,18 @@
+~ a typed const holds the value its type makes of the literal, also where the compiler folds an expression with it
+let const G: float = 3
+let const N: int|None = 4
+let twice = 1
+let const twice = 2
+define function f(): {
+   let const x: float = 3
+   let const y: float = -3
+   let z: float := 3
+   let const u: float|string = 4
+   println(x, y, G, N, twice, x + 1, y * 2, G + 1, G * G, u + 1, z + 1, N * 2)
+   try: { let const bad: int = "a" println(bad) } catch Error as e do: { println(e.message) }
+   try: { let const bad: int = 1.5 println(bad) } catch Error as e do: { println(e.message) }
+   try: { let const bad: list[int] = ["a"] println(bad) } catch Error as e do: { println(e.message) }
+   let const a: float, b: int = 1, 2
+   println(a, b, a + 1)
+}
+define function main(): { f() }
