@@ -1,0 +1,7 @@
+["os_glob_run_dir/x.txt"] ["./os_glob_run_dir/x.txt"] ["os_glob_run_dir//x.txt"]
+["os_glob_run_dir/a/b/y.txt", "os_glob_run_dir/x.txt"] ["os_glob_run_dir/a/b/y.txt"]
+["x.txt"] ["./x.txt"] ["./a/b/y.txt", "./x.txt"]
+("hi
+", "", 0) 3
+Program finished successfully in X seconds with code 0
+rc=0
