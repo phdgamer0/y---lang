@@ -1,0 +1,11 @@
+~ Time, Random and Math at the edges
+import Time
+import Random
+import Math
+define function main(): {
+   println(length(Time.Format(0, "%Y-%m-%d " * 40)), length(Time.Format(0, "%c" * 10)) > 200)
+   println(Random.RandChoice(3...3), Random.Sample(1...10, 10).sum(), Random.Sample(1..10, 9).sum())
+   println(Math.Sgn(-(10 ** 400)), Math.Sgn(10 ** 400), Math.Sqrt(10 ** 30))
+   println(round(1e300, 10), round(2.675, 2), (1e300).round(10), round(123456.789, 2), round(1e16 + 2, 3))
+   println(int(1e30), int(-1e25))
+}

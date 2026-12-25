@@ -69,9 +69,8 @@ void Interpreter::registerTimeModule() {
 		define("Local", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Local(timestamp)", l, c);
-			time_t rawTime = (time_t)args[0].asFloat();
-			struct tm *t = std::localtime(&rawTime);
-			if (!t)
+			std::tm tm, *t = &tm;
+			if (!ylt::LocalTime(args[0].asFloat(), tm))
 				throw ValueError("Local() timestamp is out of range", l, c);
 			ValueMap parts;
 			parts[Value::String("year")] = Value::Int(t->tm_year + 1900);
@@ -86,10 +85,9 @@ void Interpreter::registerTimeModule() {
 		// D188: seconds east of UTC that the machine's local time has at `timestamp` (DST included; the TZ variable is read at each call)
 		define("UtcOffset", [](const vector<Value> &args, int l, int c) {
 			time_t raw = (time_t)std::floor(args[0].asFloat());
-			struct tm *t = std::localtime(&raw);
-			if (!t)
+			std::tm lt;
+			if (!ylt::LocalTime(args[0].asFloat(), lt))
 				throw ValueError("UtcOffset() timestamp is out of range", l, c);
-			std::tm lt = *t;
 			lt.tm_isdst = 0;
 #ifdef _WIN32
 			time_t asUtc = _mkgmtime(&lt);

@@ -93,15 +93,25 @@ std::string ConvertToBase(const std::string &num, long long n, long long m, int 
 double TimeNow() { return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count(); }
 double TimeClock() { return std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now().time_since_epoch()).count(); }
 void TimeSleep(double ms, int l, int c) {
-	if (ms < 0) fail("ValueError", "Sleep() cannot wait a negative time", l, c);
+	if (!(ms >= 0)) fail("ValueError", "Sleep() cannot wait a negative time", l, c);
+	ms = std::min(ms, 3e12); // 95 years: a longer wait overflows the clock and would return at once
 	std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
 }
+// not std::localtime: its result is one buffer for all threads. The second a moment lies in is the floor, also before 1970.
+bool LocalTime(double ts, std::tm &out) {
+	if (!(std::fabs(ts) < 1e17)) return false;
+	const time_t t = (time_t)std::floor(ts);
+#ifdef _WIN32
+	return localtime_s(&out, &t) == 0;
+#else
+	return localtime_r(&t, &out) != nullptr;
+#endif
+}
 std::string TimeFormat(double ts, const std::string &fmt, int l, int c) {
-	time_t rawTime = (time_t)ts;
-	struct tm *timeInfo = std::localtime(&rawTime);
-	if (!timeInfo) fail("ValueError", "Format() timestamp is out of range", l, c);
-	std::string buffer(fmt.size() * 8 + 64, '\0');
-	size_t n = std::strftime(&buffer[0], buffer.size(), fmt.c_str(), timeInfo);
+	std::tm timeInfo;
+	if (!LocalTime(ts, timeInfo)) fail("ValueError", "Format() timestamp is out of range", l, c);
+	std::string buffer(fmt.size() * 32 + 64, '\0'); // %c is 24 characters long; strftime gives nothing at all when the text does not fit
+	size_t n = std::strftime(&buffer[0], buffer.size(), fmt.c_str(), &timeInfo);
 	buffer.resize(n);
 	return buffer;
 }
