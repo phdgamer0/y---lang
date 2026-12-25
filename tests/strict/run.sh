@@ -258,7 +258,8 @@ python3 "$here/../../scripts/gen_emit_reserved.py" --check && pass=$((pass + 1))
 
 # the C++ text for a reader: names, shape and layout (after a wanted change: ymm --emit-cpp tests/strict/emit/readable.ymm -o tests/strict/emit/readable.cpp)
 "$ymm" --emit-cpp "$here/emit/readable.ymm" -o "$work/readable.cpp" > /dev/null 2>&1
-diff "$here/emit/readable.cpp" "$work/readable.cpp" && pass=$((pass + 1)) || bad "emit/readable: the emitted C++ differs from readable.cpp"
+emitdiff="$(diff <(tr -d '\r' < "$here/emit/readable.cpp") <(tr -d '\r' < "$work/readable.cpp") | head -8)"
+[ -z "$emitdiff" ] && [ -s "$work/readable.cpp" ] && pass=$((pass + 1)) || bad "emit/readable: the emitted C++ differs from readable.cpp: $emitdiff"
 
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

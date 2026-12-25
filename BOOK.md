@@ -68033,7 +68033,7 @@ Exercise 15-19. Take a program that uses a comprehension with two `for` clauses.
 
 ### 15.4.6 Strict files and the typed backend
 
-A file that starts with `#mode=strict` (Chapter 4, section 4.5.13) has a type for every name, field and call, and `ymm -t` and `ymm --emit-cpp` use that to write different C++. The ordinary backend of the sections above builds on the VM's own value type and keeps the locals that it cannot prove to be numbers in an environment object. The strict backend writes plain C++ types: an `int` is a 64-bit integer (`ys::i64`), a `float` a `double`, a `str` a `std::string`, a `list[int]` a `std::vector<long long>`, and a class becomes a `struct`. The program keeps its meaning: it prints what the VM prints, with the same error messages, and the strict checks only reject programs.
+A file that starts with `#mode=strict` (Chapter 4, section 4.5.13) has a type for every name, field and call, and `ymm -t` and `ymm --emit-cpp` use that to write different C++. The ordinary backend of the sections above builds on the VM's own value type and keeps the locals that it cannot prove to be numbers in an environment object. The strict backend writes plain C++ types: an `int` is an `int64_t`, a `float` a `double`, a `str` a `std::string`, a `list[int]` a `std::vector<int64_t>`, and a class becomes a `struct`. The program keeps its meaning: it prints what the VM prints, with the same error messages, and the strict checks only reject programs.
 
 ```ymm
 #mode=strict
@@ -68051,24 +68051,53 @@ define function main() -> None: {
 ymm --emit-cpp strict_add.ymm -o strict_add.cpp
 ```
 
-The function `add` becomes a C++ function on two `ys::i64` values (`ys::i64` is the runtime's 64-bit integer type). The names are the ones in your program, with an underscore added when a name could clash with C++ (`a_`, `b_`), and the lines are indented by brace depth, so the file reads as C++. The file is shown without its first lines, which include the runtime header:
+The function `add` becomes a C++ function on two `int64_t` values. The names are the ones in your program, inside `namespace prog`. A name gets an underscore only when it would clash: `add_`, because the runtime has an `add` of its own. A function that exists several times gets numbers (`area_0`, `area_1`). The file has one statement per line, 4 spaces of indentation and lines of about 120 columns; `ymm` does that itself and needs no formatting tool. `ymm -t` compiles the same text. The file is shown without its first lines, which include the runtime header:
 
 ```text
-static __attribute__((hot)) ys::i64 f_add_0(ys::i64 a_, ys::i64 b_);
-static __attribute__((hot)) void f_main_0();
+namespace prog {
 
-static __attribute__((hot)) ys::i64 f_add_0(ys::i64 a_, ys::i64 b_) {
+static __attribute__((hot)) int64_t add_(int64_t a, int64_t b);
+static __attribute__((hot)) void main();
+
+static __attribute__((hot)) int64_t add_(int64_t a, int64_t b) {
     ys::leaf_check();
-    return [&]() __attribute__((always_inline)) { ys::i64 _t1 = a_; ys::i64 _t2 = b_; ys::i64 _t3 = _t1; ys::i64 _t4 = _t2; return [&]() __attribute__((always_inline)) { ys::i64 _t5; if (__builtin_expect(__builtin_add_overflow(_t3, _t4, &_t5), 0)) ys::ovf_bin2(ys::ADD, _t3, _t4, [&]() __attribute__((always_inline)) { static const ys::OvfSite _st{ys::S_RETURN, "add", 4, 4}; return &_st; }()); return _t5; }(); }();
-    ys::raise("TypeError", "Return type mismatch in 'add': expected int(), got None()", 0, 0);
+    return [&]() __attribute__((always_inline)) {
+        int64_t _t1 = a;
+        int64_t _t2 = b;
+        return [&]() __attribute__((always_inline)) {
+            int64_t _t5;
+            if (__builtin_expect(__builtin_add_overflow(_t1, _t2, &_t5), 0)) ys::ovf_bin2(ys::ADD, _t1, _t2,
+                [&]() __attribute__((always_inline)) {
+                    static const ys::OvfSite _st{ys::S_RETURN, "add", 4, 4};
+                    return &_st;
+                }());
+            return _t5;
+        }();
+    }();
 }
-static __attribute__((hot)) void f_main_0() {
+
+static __attribute__((hot)) void main() {
     ys::Frame _frame;
-    (void)([&]() __attribute__((always_inline)) { auto _t7 = f_add_0(2LL, 3LL); ys::LB _t6; _t6.i(_t7); return _t6.nl(); }());
+    [&]() __attribute__((always_inline)) {
+        auto _t7 = add_(2, 3);
+        ys::LB _t6;
+        _t6.i(_t7);
+        return _t6.nl();
+    }();
+}
+
+static void y_top() { main(); }
+
+} // namespace prog
+
+int main(int argc, char* argv[]) {
+    ys::g_argc = argc;
+    ys::g_argv = argv;
+    return ys::run_main("strict_add.ymm", prog::y_top);
 }
 ```
 
-The runtime header `ylang/strict_rt.hpp` provides the `ys::` helpers. The addition of two `int` values is the compiler's own overflow-checking add (`__builtin_add_overflow`); only when the result does not fit in 64 bits does the code call a `ys::` helper, which raises the error or makes a bigint as the declared type allows. Every function carries `__attribute__((hot))`, which tells the C++ compiler to optimise it for speed. Native code for a strict program is made the same way as for any other, with `ymm -t`. The text shown here was written by `ymm --emit-cpp`; the build itself was not run for this book.
+The runtime header `ylang/strict_rt.hpp` provides the `ys::` helpers. The addition of two `int` values is the compiler's own overflow-checking add (`__builtin_add_overflow`); only when the result does not fit in 64 bits does the code call a `ys::` helper, which raises the error or makes a bigint as the declared type allows. Every function carries `__attribute__((hot))`, which tells the C++ compiler to optimise it for speed. Native code for a strict program is made the same way as for any other, with `ymm -t`. Built with `ymm -t`, the program prints `5`.
 
 **Exercise 15-20.** Write a strict program with a class that has two typed fields and run `ymm --emit-cpp` on it. Find the `struct` and its fields in the output.
 
@@ -69483,7 +69512,7 @@ Now everything is inside one file of about 10 MB. `yenv build native --static` d
 | built-in modules, and the libraries `httplib`, `json`, `crypto`, `qrgen` | nothing but Linux on the same kind of processor |
 | `Events`, `extern` blocks, or a library that opens windows (`raylib`) | the system libraries that `ymm` names at the end of the build, and a glibc at least as new as the one of the build machine |
 
-So build a game on the oldest Linux it has to run on. HTTPS uses the certificates of the machine the program runs on. `--static` does not exist on Windows yet, and on macOS it has not been tried.
+So build a game on the oldest Linux it has to run on. HTTPS uses the certificates of the machine the program runs on. On macOS the result always uses the libraries that belong to the system, and no others for a program of the first row. `--static` does not exist on Windows yet.
 
 ### 15.5.5 The working directory
 
