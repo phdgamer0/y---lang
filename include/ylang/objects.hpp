@@ -522,12 +522,13 @@ struct FileObject : HeapObject {
 			stream.close();
 	}
 };
+Value sliceBound(const Value &v); // vm_ops.cpp: a bound as a plain int (a reference is read, a fixed-width int converted, a bigint clamped)
 struct SliceObject : HeapObject {
 	Value start;
 	Value end;
 	Value step;
 	SliceObject(Value s, Value e, Value p)
-		 : HeapObject(ValueType::SLICE), start(s), end(e), step(p) {}
+		 : HeapObject(ValueType::SLICE), start(sliceBound(s)), end(sliceBound(e)), step(sliceBound(p)) {}
 };
 struct VectorObject : HeapObject {
 	vector<Value> elements;

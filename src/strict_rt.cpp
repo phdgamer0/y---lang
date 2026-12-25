@@ -531,13 +531,17 @@ std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int l
 	for (int64_t i = lo; i < hi; i += step) r += s[(size_t)i];
 	return r;
 }
-std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
-	// the VM's getSliceIndices (vm_ops.cpp indexValue); a BigInt (boxed) bound or step is not an INT, so it counts as missing
-	bool sa = ha && !a.b, sb = hb && !b.b;
-	int64_t len = (int64_t)n, step = (hc && !c.b) ? c.v : 1;
-	if (a.b) big_free(a.b);
-	if (b.b) big_free(b.b);
-	if (c.b) big_free(c.b);
+SliceRun slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	// the VM's getSliceIndices (vm_ops.cpp indexValue); a BigInt (boxed) bound or step is clamped (sliceBound)
+	auto plain = [](I &x) {
+		if (!x.b) return x.v;
+		const int64_t r = static_cast<BigIntObject *>(bigv(x.b).ref.get())->isNegative ? INT64_MIN / 2 : INT64_MAX / 2;
+		big_free(x.b);
+		return r;
+	};
+	const bool sa = ha, sb = hb;
+	a.v = plain(a), b.v = plain(b), c.v = plain(c);
+	int64_t len = (int64_t)n, step = hc ? c.v : 1;
 	if (step == 0) raise("ValueError", "Slice step cannot be zero", line, col);
 	int64_t start, end;
 	if (step > 0) { start = sa ? a.v : 0; end = sb ? b.v : len; }
@@ -555,10 +559,9 @@ std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I 
 		if (start < -1) start = -1;
 		if (end < -1) end = -1;
 	}
-	std::vector<int64_t> r;
-	if (step > 0) { for (int64_t i = start; i < end; i += step) if (i >= 0 && i < len) r.push_back(i); }
-	else { for (int64_t i = start; i > end; i += step) if (i >= 0 && i < len) r.push_back(i); }
-	return r;
+	// start is inside the sequence whenever anything is selected, so the positions are start, start + step, ...
+	if (step > 0) return {start, step, end > start ? (size_t)((end - start - 1) / step + 1) : 0};
+	return {start, step, start > end ? (size_t)((uint64_t)(start - end - 1) / (0 - (uint64_t)step) + 1) : 0};
 }
 int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }

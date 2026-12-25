@@ -1479,13 +1479,11 @@ inline Value __y_get_index(const Value& base0, const Value& index, int line = 0,
 inline Value __y_get_index(const Value& base, long long idx, int line = 0, int col = 0) { return __y_get_index(base, Value::Int(idx), line, col); }
 inline Value __y_get_index(const Value& base, const std::string& key, int line = 0, int col = 0) { return __y_get_index(base, Value::String(key), line, col); } // a typed str variable or parameter
 inline Value __y_slice(const Value& start, const Value& end, const Value& step) {
-    for (const Value *part : {&start, &end, &step})
-        if (part->type == ValueType::FLOAT || part->type == ValueType::STRING)
+    auto slice = std::make_shared<SliceObject>(start, end, step);
+    for (const Value *part : {&slice->start, &slice->end, &slice->step})
+        if (part->type != ValueType::INT && part->type != ValueType::NONE && part->type != ValueType::NOTYPE)
             throw TypeError(std::string("Slice bounds and steps must be int, got ") + typeName(part->type) + "()", 0, 0); // OP_BUILD_SLICE
-    Value v;
-    v.type = ValueType::SLICE;
-    v.ref = std::make_shared<SliceObject>(start, end, step);
-    return v;
+    return Value::FromExisting(std::move(slice), ValueType::SLICE);
 }
 inline Value __y_range(const Value& start, const Value& end, const Value& step, bool si, bool ei) {
     checkRangeBounds(start, end, step, 0, 0);

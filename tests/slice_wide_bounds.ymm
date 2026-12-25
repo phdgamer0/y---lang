@@ -1,0 +1,9 @@
+~ slice bounds that are bigints or fixed-width ints work as the same number does; a bigint beyond 64 bits is the far end
+define function main(): {
+   let l = [5, 3, 9]
+   println(l[bigint(0):bigint(2)], l[uint8(1):], l[:int8(-1)])
+   println("hello"[10 ** 30:], "hello"[:10 ** 30], "hello"[-(10 ** 30):2])
+   println(l[::10 ** 30], l[::-(10 ** 30)], l[9223372036854775807:], l[::9223372036854775807])
+   try: { println(l["a":]) } catch TypeError as e do: { println(e) }
+   println(<100000000000000001, 7> // 1)
+}

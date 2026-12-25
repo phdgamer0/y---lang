@@ -602,16 +602,23 @@ template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a
 	for (int64_t i = lo; i < hi; i += step) r.push_back(v[(size_t)i]);
 	return r;
 }
-// `x[a:b:c]` (docs/strict-mode-log-s9.md): the VM's slice indices. Only an int that is not a BigInt counts as given; a missing (or BigInt) bound takes the default of the step's direction.
-std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
+// `x[a:b:c]` (docs/strict-mode-log-s9.md): the VM's slice indices, `count` positions from `at` on. A missing bound takes the default of the step's direction, a BigInt bound is clamped.
+struct SliceRun { int64_t at, step; size_t count; };
+SliceRun slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
 template <class T> inline std::vector<T> list_pslice(const std::vector<T> &v, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	const SliceRun s = slice_idx(v.size(), ha, a, hb, b, hc, c, line, col);
+	if (s.step == 1) return s.count ? std::vector<T>(v.begin() + s.at, v.begin() + s.at + (int64_t)s.count) : std::vector<T>();
 	std::vector<T> r;
-	for (int64_t i : slice_idx(v.size(), ha, a, hb, b, hc, c, line, col)) r.push_back(v[(size_t)i]);
+	r.reserve(s.count);
+	for (size_t k = 0; k < s.count; k++) r.push_back(v[(size_t)(s.at + (int64_t)k * s.step)]);
 	return r;
 }
 inline std::string str_pslice(const std::string &s, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	const SliceRun p = slice_idx(s.size(), ha, a, hb, b, hc, c, line, col);
+	if (p.step == 1) return p.count ? s.substr((size_t)p.at, p.count) : std::string();
 	std::string r;
-	for (int64_t i : slice_idx(s.size(), ha, a, hb, b, hc, c, line, col)) r += s[(size_t)i];
+	r.reserve(p.count);
+	for (size_t k = 0; k < p.count; k++) r += s[(size_t)(p.at + (int64_t)k * p.step)];
 	return r;
 }
 int str_cmp(const std::string &a, const std::string &b);

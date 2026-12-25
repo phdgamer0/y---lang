@@ -1799,14 +1799,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			auto *v = static_cast<VectorObject *>(a.ref.get());
 			std::vector<Value> res;
 			res.reserve(v->elements.size());
-			double db = b.asFloat();
-			for (const auto &elem : v->elements) {
-				if (elem.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-					res.push_back(BigIntObject::div(elem, b));
-				} else {
-					res.push_back(Value::Int((long long)std::floor(elem.asFloat() / db)));
-				}
-			}
+			for (const auto &elem : v->elements)
+				res.push_back(EvaluateConstBinary(op, elem, b)); // each component as `//` on two numbers: exact, floors
 			return Value::Vector(res);
 		} else if (b.type == ValueType::VECTOR) {
 			throw OperandTypeError("Cannot floor-divide by a vector");
@@ -2000,6 +1994,14 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 
 // `catch X` matches X and every error type below it (also used by transpiled code)
 
+Value sliceBound(const Value &v0) {
+	const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+	const Value x = v.type == ValueType::FIXED && !fwIsFloat(fwKind(v)) && fwKind(v) != FW_PTR ? fixedToPlain(v) : v;
+	if (x.type == ValueType::BIGINT) // out-of-range bounds are clamped; an int64 is past the end of any sequence
+		return Value::Int(static_cast<BigIntObject *>(x.ref.get())->isNegative ? LLONG_MIN / 2 : LLONG_MAX / 2);
+	return x;
+}
+
 // base[index] without dunders: the VM's OP_GET_INDEX, also called by transpiled code
 Value indexValue(Value base, const Value &index0, int line, int col) {
 	const Value index = index0.type == ValueType::FIXED && (index0.fw & 0x0F) < 9 ? fixedToPlain(index0) : index0;
@@ -2023,7 +2025,12 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			hi = Value::None(); // `a[1...-1]` includes the last element
 		return indexValue(base, Value::Slice(Value::Int(lo), hi, Value::Int((long long)r->step)), line, col);
 	}
-	auto getSliceIndices = [&](size_t rawLen) -> std::vector<long long> {
+	struct Run { // the selected positions: `count` of them from `at` on
+		long long at, step;
+		size_t count;
+		long long operator[](size_t k) const { return at + (long long)k * step; }
+	};
+	auto getSliceIndices = [&](size_t rawLen) -> Run {
 		auto *s = static_cast<SliceObject *>(index.ref.get());
 		long long len = (long long)rawLen;
 		long long step = 1;
@@ -2069,25 +2076,19 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			if (end < -1)
 				end = -1;
 		}
-		std::vector<long long> result;
-		if (step > 0) {
-			for (long long i = start; i < end; i += step)
-				if (i >= 0 && i < len)
-					result.push_back(i);
-		} else {
-			for (long long i = start; i > end; i += step)
-				if (i >= 0 && i < len)
-					result.push_back(i);
-		}
-		return result;
+		// start is inside the sequence whenever anything is selected
+		if (step > 0)
+			return {start, step, end > start ? (size_t)((end - start - 1) / step + 1) : 0};
+		return {start, step, start > end ? (size_t)((unsigned long long)(start - end - 1) / (0 - (unsigned long long)step) + 1) : 0};
 	};
 		switch (base.type) {
 		case ValueType::BYTES: {
 			const auto &d = bytesOf(base);
 			if (index.type == ValueType::SLICE) {
-				std::vector<uint8_t> out;
-				for (long long i : getSliceIndices(d.size()))
-					out.push_back(d[i]);
+				const Run r = getSliceIndices(d.size());
+				std::vector<uint8_t> out(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					out[k] = d[r[k]];
 				return Value::Bytes(std::move(out));
 			}
 			if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2102,13 +2103,12 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::LIST: {
 			auto *list = static_cast<ListObject *>(base.ref.get());
 			if (index.type == ValueType::SLICE) {
-				auto indices =
-					getSliceIndices(list->elements.size());
+				const Run r = getSliceIndices(list->elements.size());
 				auto newList = std::make_shared<ListObject>();
-				newList->elements.reserve(indices.size());
-				for (long long i : indices)
-					newList->elements.push_back(list->elements[i]);
-				return (Value::List(newList->elements));
+				newList->elements.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newList->elements.push_back(list->elements[r[k]]);
+				return Value::FromExisting(std::move(newList), ValueType::LIST);
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError("List index must be int or slice",
@@ -2130,11 +2130,11 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::VECTOR: {
 			auto *vec = static_cast<VectorObject *>(base.ref.get());
 			if (index.type == ValueType::SLICE) {
-				auto indices = getSliceIndices(vec->elements.size());
+				const Run r = getSliceIndices(vec->elements.size());
 				std::vector<Value> newElems;
-				newElems.reserve(indices.size());
-				for (long long i : indices)
-					newElems.push_back(vec->elements[i]);
+				newElems.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newElems.push_back(vec->elements[r[k]]);
 				return (Value::Vector(newElems));
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2155,12 +2155,11 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::TUPLE: {
 			auto *tuple = static_cast<TupleObject *>(base.ref.get());
 			if (index.type == ValueType::SLICE) {
-				auto indices =
-					getSliceIndices(tuple->elements.size());
+				const Run r = getSliceIndices(tuple->elements.size());
 				std::vector<Value> newElems;
-				newElems.reserve(indices.size());
-				for (long long i : indices)
-					newElems.push_back(tuple->elements[i]);
+				newElems.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newElems.push_back(tuple->elements[r[k]]);
 				return (Value::Tuple(newElems));
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2191,11 +2190,13 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::STRING: {
 			const string &s = base.asString(); // no copy: `s[i]` in a loop must not be quadratic (base is held by the caller for the whole call)
 			if (index.type == ValueType::SLICE) {
-				auto indices = getSliceIndices(s.length());
-				string newStr = "";
-				newStr.reserve(indices.size());
-				for (long long i : indices)
-					newStr += s[i];
+				const Run r = getSliceIndices(s.length());
+				if (r.step == 1)
+					return Value::String(r.count ? s.substr((size_t)r.at, r.count) : string());
+				string newStr;
+				newStr.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newStr += s[r[k]];
 				return (Value::String(newStr));
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2223,8 +2224,10 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			if (index.type == ValueType::SLICE) {
 				// slicing a range gives a list of the selected values
 				std::vector<Value> picked;
-				for (long long i : getSliceIndices(len))
-					picked.push_back(elem(i));
+				const Run r = getSliceIndices(len);
+				picked.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					picked.push_back(elem(r[k]));
 				return Value::List(picked);
 			}
 			if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
