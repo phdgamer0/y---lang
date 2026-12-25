@@ -38,7 +38,8 @@ void Interpreter::registerRegexModule() {
 				}
 		};
 
-		auto getSubject = [&](const Value &arg, int l, int c) -> string {
+		// a string is used where it is: a tokenizer calls span() once per token, and a copy of the whole text each time makes it quadratic
+		auto getSubject = [](const Value &arg, string &file, int l, int c) -> const string & {
 			if (arg.type == ValueType::STRING) {
 				return arg.asString();
 			} else if (arg.type == ValueType::FILE) {
@@ -51,7 +52,7 @@ void Interpreter::registerRegexModule() {
 				fileObj->stream.clear();
 				std::stringstream buffer;
 				buffer << fileObj->stream.rdbuf();
-				return buffer.str();
+				return file = buffer.str();
 			}
 			throw ArgumentError("Regex subject must be a String or a File", l, c);
 		};
@@ -59,16 +60,18 @@ void Interpreter::registerRegexModule() {
 		define("match", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("Regex.match(pattern, string/file)", l, c);
-			string pattern = args[0].asString();
-			string subject = getSubject(args[1], l, c);
+			const string &pattern = args[0].asString();
+			string file;
+			const string &subject = getSubject(args[1], file, l, c);
 			return Value::Bool(ylt::RegexMatch(pattern, subject, l, c));
 		}, "pattern:s, subject:a");
 
 		define("search", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("Regex.search(pattern, string/file)", l, c);
-			string pattern = args[0].asString();
-			string subject = getSubject(args[1], l, c);
+			const string &pattern = args[0].asString();
+			string file;
+			const string &subject = getSubject(args[1], file, l, c);
 			std::vector<Value> results;
 			for (auto &m : ylt::RegexSearch(pattern, subject, l, c)) results.push_back(Value::String(m));
 			return Value::List(results);
@@ -77,8 +80,9 @@ void Interpreter::registerRegexModule() {
 		define("find_all", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("Regex.find_all(pattern, string/file)", l, c);
-			string pattern = args[0].asString();
-			string subject = getSubject(args[1], l, c);
+			const string &pattern = args[0].asString();
+			string file;
+			const string &subject = getSubject(args[1], file, l, c);
 			std::vector<Value> results;
 			for (auto &m : ylt::RegexFindAll(pattern, subject, l, c)) results.push_back(Value::String(m));
 			return Value::List(results);
@@ -87,8 +91,9 @@ void Interpreter::registerRegexModule() {
 		define("replace", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 3)
 				throw ArgumentError("Regex.replace(pattern, string/file, replacement)", l, c);
-			string pattern = args[0].asString();
-			string subject = getSubject(args[1], l, c);
+			const string &pattern = args[0].asString();
+			string file;
+			const string &subject = getSubject(args[1], file, l, c);
 			string repl = args[2].asString();
 			return Value::String(ylt::RegexReplace(pattern, subject, repl, l, c));
 		}, "pattern:s, subject:a, replacement:s");
@@ -108,36 +113,44 @@ void Interpreter::registerRegexModule() {
 
 		// ---- Stdlib 2: spans, named groups, iteration, split, replace with a function, escape, count
 		define("span", [=](const vector<Value> &args, int l, int c) {
+			string file;
 			if (args.size() < 2 || args.size() > 3)
 				throw ArgumentError("Regex.span(pattern, string/file, start = 0)", l, c);
-			return intList(ylt::RegexSpan(args[0].asString(), getSubject(args[1], l, c), args.size() == 3 ? args[2].asInt() : 0, l, c));
+			return intList(ylt::RegexSpan(args[0].asString(), getSubject(args[1], file, l, c), args.size() == 3 ? args[2].asInt() : 0, l, c));
 		}, "pattern:s, subject:a, ?start:i");
 		define("spans", [=](const vector<Value> &args, int l, int c) {
+			string file;
 			std::vector<Value> r;
-			for (auto &sp : ylt::RegexSpans(args[0].asString(), getSubject(args[1], l, c), l, c)) r.push_back(intList(sp));
+			for (auto &sp : ylt::RegexSpans(args[0].asString(), getSubject(args[1], file, l, c), l, c)) r.push_back(intList(sp));
 			return Value::List(r);
 		}, "pattern:s, subject:a");
 		define("find_iter", [=](const vector<Value> &args, int l, int c) {
+			string file;
 			std::vector<Value> r;
-			for (auto &g : ylt::RegexFindIter(args[0].asString(), getSubject(args[1], l, c), l, c)) r.push_back(strList(g));
+			for (auto &g : ylt::RegexFindIter(args[0].asString(), getSubject(args[1], file, l, c), l, c)) r.push_back(strList(g));
 			return Value::List(r);
 		}, "pattern:s, subject:a");
 		define("named", [=](const vector<Value> &args, int l, int c) {
-			auto kv = ylt::RegexNamed(args[0].asString(), getSubject(args[1], l, c), l, c);
+			string file;
+			auto kv = ylt::RegexNamed(args[0].asString(), getSubject(args[1], file, l, c), l, c);
 			ValueMap m;
 			for (size_t i = 0; i + 1 < kv.size(); i += 2) m[Value::String(kv[i])] = Value::String(kv[i + 1]);
 			return Value::Dict(m);
 		}, "pattern:s, subject:a");
 		define("count", [=](const vector<Value> &args, int l, int c) {
-			return Value::Int(ylt::RegexCount(args[0].asString(), getSubject(args[1], l, c), l, c));
+			string file;
+			return Value::Int(ylt::RegexCount(args[0].asString(), getSubject(args[1], file, l, c), l, c));
 		}, "pattern:s, subject:a");
 		define("split", [=](const vector<Value> &args, int l, int c) {
-			return strList(ylt::RegexSplit(args[0].asString(), getSubject(args[1], l, c), args.size() == 3 ? args[2].asInt() : 0, l, c));
+			string file;
+			return strList(ylt::RegexSplit(args[0].asString(), getSubject(args[1], file, l, c), args.size() == 3 ? args[2].asInt() : 0, l, c));
 		}, "pattern:s, subject:a, ?max_splits:i");
 		define("escape", [=](const vector<Value> &args, int l, int c) { return Value::String(ylt::RegexEscape(args[0].asString())); }, "text:s");
 		define("replace_with", [=](const vector<Value> &args, int l, int c) {
 			Value fn = args[2];
-			string out = ylt::RegexReplaceWith(args[0].asString(), getSubject(args[1], l, c), [&](const std::vector<std::string> &gs) {
+			string file;
+			const string subject = getSubject(args[1], file, l, c); // a copy: the function may change the text
+			string out = ylt::RegexReplaceWith(args[0].asString(), subject, [&](const std::vector<std::string> &gs) {
 				std::vector<Value> g;
 				for (auto &x : gs) g.push_back(Value::String(x));
 				Value r = callFunctionFromNative(fn, {Value::List(g)}, l, c);

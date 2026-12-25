@@ -1,0 +1,7 @@
+~ a match that needs much backtracking is found or refused, never silently "no match"; max_splits counts real splits
+import Regex
+define function main(): {
+   println(Regex.search("(a|b)*c", "ab" * 200000 + "c") !== None)
+   println(Regex.split("x*", "abxc", 1), Regex.split(",", "a,b,c,d", 2))
+   try: { println(Regex.search("(a+)+$", "a" * 40 + "b")) } catch RuntimeError as e do: { println(e) }
+}
