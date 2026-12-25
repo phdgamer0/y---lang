@@ -14,3 +14,4 @@ ternary 17
 @ set 1 2
 @ list str 1 ["p", "q"]
 @ rows 1 [[1], [4]]
+rc=0

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1e7ff176.js";
+            window.path_to_searchindex_js = "searchindex-0214827a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -325,7 +325,7 @@ Successfully built native executable: build/demo
 </tbody>
 </table>
 </div>
-<p>So build a game on the oldest Linux it has to run on. HTTPS uses the certificates of the machine the program runs on. <code>--static</code> does not exist on Windows yet, and on macOS it has not been tried.</p>
+<p>So build a game on the oldest Linux it has to run on. HTTPS uses the certificates of the machine the program runs on. On macOS the result always uses the libraries that belong to the system, and no others for a program of the first row. <code>--static</code> does not exist on Windows yet.</p>
 <h3 id="1555-the-working-directory"><a class="header" href="#1555-the-working-directory">15.5.5 The working directory</a></h3>
 <p>Yenv’s second convenience is that it fixes the working directory. When one of the arguments you give it is a directory that contains <code>ymm.json</code>, as in <code>yenv run release /path/to/project</code>, Yenv changes into that directory first and then runs the program from there. A program that opens <code>data/input.txt</code> therefore finds it relative to the project root, no matter where you were when you typed the command. This is the only way Yenv finds a project: without such an argument it looks for <code>ymm.json</code> in the current directory and nowhere else, so from a subdirectory of the project it stops with <code>No ymm.json found in the current directory.</code> With a plain <code>ymm</code>, relative paths are relative to wherever you ran the command.</p>
 <pre><code class="language-bash">cd ..

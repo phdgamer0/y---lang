@@ -10,6 +10,7 @@
 // Indexes it understands: a loop variable of the region (its bounds a literal, a plain int local the region does not change, or `length(list)`), such a
 // local, a literal; lists: a plain local list or by-value parameter, one or two levels (`x[i]`, `x[i][k]`). Everything else keeps its check.
 #include "strict_emit_internal.hpp"
+#include <bitset>
 
 namespace ysemit {
 namespace {
@@ -391,7 +392,7 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 		for (auto &kv : accOf) {
 			if (!storesOk || !inFn) break;
 			for (Access &a2 : kv.second) {
-				if (!a2.intElem || a2.depth < 3 || (size_t)__builtin_popcount(a2.mask) >= a2.depth || roots.count(a2.listName)) continue;
+				if (!a2.intElem || a2.depth < 3 || std::bitset<32>(a2.mask).count() >= a2.depth || roots.count(a2.listName)) continue;
 				VarInfo *xv = find(a2.listName);
 				bool ok = xv != nullptr;
 				std::vector<std::string> aps;

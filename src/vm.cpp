@@ -17,8 +17,8 @@ static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLO
 #include <windows.h>
 #else
 #include <dlfcn.h>
-extern bool g_userHooks; // vm_ops.cpp
 #endif
+extern bool g_userHooks; // vm_ops.cpp
 
 // const seen through a reference too: `@const x`, a const variable, or a reference into a const value
 static bool isConstView(const Value &v) {

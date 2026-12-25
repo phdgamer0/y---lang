@@ -1,5 +1,44 @@
+warning[W0044 never-changed]: 'y' is never changed
+ --> readonly_param_alias.Y:7:20
+  |
+7 | define function a1(y: list[int]) -> int: { g1 = [7, 8, 9]
+  |                    ^ only read
+  = help: write `const y` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const y`
+7 ~ define function a1(const y: list[int]) -> int: { g1 = [7, 8, 9]
+
+warning[W0044 never-changed]: 'y' is never changed
+ --> readonly_param_alias.Y:9:20
+  |
+9 | define function a2(y: list[int]) -> int: { g2 += [5]
+  |                    ^ only read
+  = help: write `const y` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const y`
+9 ~ define function a2(const y: list[int]) -> int: { g2 += [5]
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> readonly_param_alias.Y:11:35
+   |
+11 | define function a3(@o: list[int], y: list[int]) -> int: { o = [7, 8, 9]
+   |                                   ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+11 ~ define function a3(@o: list[int], const y: list[int]) -> int: { o = [7, 8, 9]
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> readonly_param_alias.Y:16:20
+   |
+16 | define function a5(y: dict[str, int]) -> int: { delete g5["a"]
+   |                    ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+16 ~ define function a5(const y: dict[str, int]) -> int: { delete g5["a"]
+
+warning: readonly_param_alias.Y (4 warnings)
 rebind 3 want 3
 compound 2 want 2
 through @ 3 want 3
 for @ 1 want 1
 delete 1 want 1
+Program finished successfully in X seconds with code 0
+rc=0

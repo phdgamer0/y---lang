@@ -1727,7 +1727,12 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				for (const FuncStmt *g : m->second) d.calls.push_back(g); // an override of it may run
 				break;
 			}
-			default: if (r->decl && fns.count(const_cast<FuncStmt *>(r->decl))) d.calls.push_back(r->decl); else w.all = true;
+			default: { // `super().m()` / `obj.m()`: the class of the object decides at run time (another branch of a diamond, an override): every method of that name
+				auto g = r->decl ? fns.find(const_cast<FuncStmt *>(r->decl)) : fns.end();
+				if (g == fns.end()) w.all = true;
+				else if (g->second.cls) d.calls.insert(d.calls.end(), wMethods[r->decl->name].begin(), wMethods[r->decl->name].end());
+				else d.calls.push_back(r->decl);
+			}
 			}
 		};
 		visitStmts(body, [&](Stmt *s) {

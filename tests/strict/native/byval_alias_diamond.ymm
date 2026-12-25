@@ -1,0 +1,39 @@
+#mode=strict
+~ super().m() that reaches another branch of a diamond at run time: what it writes is seen by the by-value rule
+define class A: {
+   #public:
+      let self.v: list[int] = [1, 2, 3]
+      define function touch() -> None: { println("A") }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+      define function touch() -> None: { super().touch() }
+      define function read(y: list[int]) -> int: { self.touch()
+         return y[0] }
+      define function read2(y: list[int]) -> int: { super().touch()
+         return y[0] }
+   #private:
+   #protected:
+}
+define class C: inherits A: {
+   #public:
+      define function touch() -> None: { self.v[0] += 50
+         println("C") }
+   #private:
+   #protected:
+}
+define class D: inherits B, C: {
+   #public:
+      let self.k: int = 0
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let d := D()
+   println(d.read2(d.v), d.v)
+   println(d.read(d.v), d.v)
+   let b := B()
+   println(b.read2(b.v), b.v)
+}
