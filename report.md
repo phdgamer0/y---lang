@@ -3851,3 +3851,47 @@ Decided, owner to review: wrong results were fixed by copying more, never by ref
 - `reversed()` of a list of objects.
 
 Checked: the native tool and the VM tool write the same files, messages and exit status for the 7 cases of `tests/strictify` and 130 programs of the test and book folders. Time for a small file 0.09 s against 0.17 s (most of it is the checker runs both start). New test `native/loop_rebind_snapshot`. `ymm strictify` still runs the tool in the VM.
+
+
+### The eight refused programs, round two (D229)
+
+Goal: seven of eight refused strict programs now build with the strict native backend and print what the VM prints. Each was probed on the VM first (small variants: errors with line and column, order of evaluation, overriding, aliasing); a variant that was not probed stays refused. Emitter only, no change to the runtime header.
+
+| program | now | how |
+|---|---|---|
+| examples/list_functional_methods | native | a library result `dict[K, list[str]]` (`group_by`) is read back into new list cells when no string is changed in place anywhere (`strFrozen`: the VM's lists share the element strings, which only shows when one is changed in place; with an in-place string method on an element the program stays refused). `sorted_keys` on a dict of lists. |
+| book/ch09/ex94 | native | `obj.m(...)` in a method is the virtual call on `this`, `obj(...)` is the existing class-value call on `this->ys_clsid()`, and a class-called method (`Circle.describe()`) may reach `obj.m()` / `super().m()`. All of that only when every method of that name in the program is free of `self` (`selfFreeFn`, transitive through `obj.m()` and `super().m()`; the checker's S0039 looks at the static class only). |
+| book/ch10/conv3 | native | `for i in range(obj)` with `__to_range__`: the loop variable is `int | float` for the checker, so the loop reads the VM's range value (`range_info`) and builds an `ys::Num` (int unless the range is a float range) per round. |
+| book/ch10/at1 | native | `g[k] += v` through `__at__` / `__put__` when the value is `int | str`: index, `__at__`, the right side, the VM's own `+` (`ys::binop`), `__put__`. A sum that leaves 64 bits raises the VM's TypeError at the parameter of `__put__` (probed, reported at the operator). Only `+=`, a plain variable as object, int or str on the right. |
+| book/ch09/super_lexical | native | `obj.__super__`: the first parent of the run-time class, a chain over the classes derived from the class of the method. |
+| book/ch10/info1 | native | `__var_count__`, `__var_names__`, `__all_count__`, `__all_names__`: the public variable names in the VM's order (existing item list of `__var_values__`), the public methods in the iteration order of the VM's `unordered_map` (computed when emitting, with the same container and the same insertion order: public, private, protected section). |
+| book/ch10/mro1 | native | class variables in a multiple-inheritance family: the slots the class declares itself are emitted (no accessors, no inherited lookup); refused as before when any `x.name` of such a variable is read or written anywhere (`memberNamed`). |
+| book/ch10/sl2 | **refused** | parameter of type `int | slice | str` |
+
+Stays refused, sl2: a union with `slice` needs a `slice` member in the native union (`std::variant`) with its printing, `typeof`, comparison, narrowing and conversions in every union helper of the runtime header (`vof`, `read_back`, `ueq`, `to_un`, `fmt`, ...): a mechanism well over 150 lines for one program, and it touches `strict_rt.hpp` (everything rebuilds). Not started.
+
+Wrong behaviour found in the existing native backend and fixed on the way:
+- `x.__function_count__` counted the private and protected methods too; the VM counts the public ones (`P` with `norm`, `__construct__` public and `hidden` private: VM 2, native 3).
+- `let private X : int = 2` written in the `#public:` section was listed as public by `__variable_names__`, `__variable_pairs__`, `__var_values__`, `__var_pairs__` (the section was used, the keyword ignored).
+
+Tests (`tests/strict/native`, all native, expected files made by the checker's `--write-expected` from the VM): `dict_str_lists_lib`, `obj_dynamic_class`, `obj_ctor_dynamic`, `obj_family`, `for_range_to_range`, `obj_super`, `reflect_var_all_names`, `reflect_var_all_empty`, `reflect_var_all_hash`, `reflect_var_all_hash2`, `reflect_info_counts`, `reflect_fam_statics`, `reflect_explicit_access`, `reflect_mro_book`, `object_put_compound_union`, `object_put_compound_book`. The two `reflect_var_all_hash*` programs are generated classes with 12 to 30 methods in all three sections: they pin the hash-map order. The seven book / example programs flipped to `native yes` in `strict_examples/MANIFEST.tsv`.
+
+Checks (machine loaded, 3 jobs at most): see the end of this section.
+
+### Decided, owner to review
+- `strFrozen` as the condition for a library `dict[K, list[str]]` result: a program that changes any string in place through an element, a field or a reference keeps the refusal (it is the flag `list[str]` already uses).
+- `obj.m()` and `obj()` are native only when no method of that name anywhere in the program uses `self` (also through other `obj.m()` / `super().m()` calls); a single such override anywhere refuses every `obj.m()` of that name, although the VM would fail only when that class is the receiver.
+- `obj()` is the existing class-value call: constructors with arguments are as supported as for any class value.
+- The order of public method names in `__all_names__` comes from the emitter's own `std::unordered_map` (the same libstdc++ as the VM binary); on a platform whose VM was built with another standard library the native program shows the order of the machine that emitted it. Classes with generic methods, a method name in two sections or a class-body `let self.x` stay refused.
+- Class variables in a multiple-inheritance family: reflection only; every use `x.NAME` anywhere in the program (also an unrelated object with a member of that name) refuses.
+- `g[k] += v` through `__put__` handles only `int | str`, only `+=`; the bigint error text is the probed one for a parameter type `int | str` (printed `int()|string()` also when written `str | int`).
+
+Checks of D229 (3 jobs, loaded machine):
+- Emitted C++ of all 1207 programs of `tests/strict/native` that existed before: byte-identical to the emitter of 4947dce9 (saved outputs compared with `cmp`); only the 16 new programs differ (they are new).
+- The 16 new programs against the VM with `scripts/transpile_check.py --expected --strict`: 16 pass, 0 unsupported, 0 cpp_error, 0 runtime_diff.
+- The 7 flipped book / example programs: VM and native print the same text and exit status (`/tmp/np/try.sh`).
+- `scripts/strict_fuzz.py` (plain, classes, errors, dicts, tuples; seed 4242, 60 each) against the VM: 300 of 300 pass.
+- `scripts/strict_manifest_native.py -j 3`: 4041 rows, 0 changed after the hand edits of seven rows, 2623 strict, 2613 native yes (was 2606), 0 problems (every strict row still checks and prints what the original printed).
+- `clang++ -std=c++17 -fsyntax-only` on `strict_emit_calls`, `_expr`, `_stmt`, `_program`: clean.
+
+Not run: `tests/strict/native/run.sh` as a whole (the old programs' C++ did not change), `tests/strict/run.sh`, `tests/concurrency/native.sh`, `strict_native_all.py`, sanitizers, MSVC. No runtime header was changed, so `gen_emit_reserved.py` was not needed.
