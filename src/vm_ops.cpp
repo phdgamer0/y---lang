@@ -449,6 +449,15 @@ void VM::gc_collect() {
 			doomed.clear();
 			gcMarkRoots();
 		}
+		// a class made of native functions is a module or a library class: C++ code may hold it where no root shows (Http keeps the Json module), and it is no
+		// part of a circle the program made. It stays whole; the last C++ handle frees it.
+		for (HeapObject *c = g_hot.gcHead; c; c = c->gc_next)
+			if (!c->gc_marked && c->type == ValueType::CLASS) {
+				auto *k = static_cast<ClassObject *>(c);
+				auto native = [](const Value &v) { return v.type == ValueType::NATIVE_FUNCTION; };
+				if (std::any_of(k->staticFields.begin(), k->staticFields.end(), [&](auto &kv) { return native(kv.second); }) || std::any_of(k->methods.begin(), k->methods.end(), [&](auto &kv) { return native(kv.second.func); }))
+					markObject(c);
+			}
 		g_hot.gcCursor = g_hot.gcHead;
 		int live = 0;
 		while (g_hot.gcCursor) {

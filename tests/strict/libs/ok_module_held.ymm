@@ -1,0 +1,9 @@
+#mode=strict
+~ a module that only the C++ code of a library holds stays whole when the VM collects garbage (the Http library keeps the Json module this way)
+import KitTest
+define class Node: { #public: define function __construct__(const n: int) -> object: { let self.n: int = n let self.kids: list[Node] = [] } #protected: #private: }
+define function main() -> None: {
+   let const before := KitTest.JsonHeld()
+   for const i in 0..60000 do: { let a := Node(i) a.kids.append(a) }
+   println(before > 0, KitTest.JsonHeld() === before)
+}

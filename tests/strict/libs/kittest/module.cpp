@@ -66,6 +66,10 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	});
 	m.fn("JsonEcho", {{"v", "json"}}, "json", "v as it is (a parameter typed json is checked deeply).", [](Args &a) { return a.v(0); });
 	Caller call = m.caller();
+	m.fn("JsonHeld", {}, "int", "How many functions the Json module has; the library looks the module up once and keeps it.", [call](Args &) {
+		static Value ns = call.module("Json");
+		return Value::Int((long long)static_cast<ClassObject *>(ns.ref.get())->staticFields.size());
+	});
 	m.fn("Apply", {{"f", "function"}, {"x", "any"}, {"times?", "int"}}, "any", "f applied to x, times times (default 1).", [call](Args &a) {
 		Value v = a.v(1);
 		for (long long i = 0, n = a.has(2) ? a.i(2) : 1; i < n; i++)
