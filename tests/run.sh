@@ -244,6 +244,12 @@ if [ $update = 0 ]; then
 	"$ymm" nov.yb 2>&1 | grep -q "missing '.version'" || chk "versionless .yb accepted"
 	grep -q '^\.version 1' $f.yb || chk ".yb has no .version line"
 	"$ymm" -t $f.ymc 2>&1 | grep -q "^FATAL ERROR: -t transpiles" || chk "-t on .ymc message"
+	# a strict program that the strict native backend does not take: one line says why and where, --quiet does not
+	printf '#mode=strict\ndefine function main() -> None: {\n   let const t: tuple[int, list[int]] = (1, [2])\n   println(t)\n}\n' > fallb.ymm
+	if "$ymm" --emit-cpp --strict-report fallb.ymm -o /dev/null 2>&1 </dev/null | grep -q '^strict-native: no'; then # pick another program once the backend takes this one
+		"$ymm" -t fallb.ymm -o fallb.bin 2>&1 >/dev/null </dev/null | grep -q "^note: fallb.ymm:3:4: the strict native backend does not take this program (" || chk "-t does not say that it falls back to the older backend"
+		"$ymm" --quiet -t fallb.ymm -o fallb.bin 2>&1 >/dev/null </dev/null | grep -q "strict native backend" && chk "--quiet -t still prints the fallback note"
+	else chk "fallb.ymm is native now: the fallback note needs another program"; fi
 	# nothing the VM runs is refused any more (imports of user files work), so -t refusing means: an error in the source fails cleanly
 	printf 'define function main(): { let x = 1 + }\n' > tclass.ymm
 	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?

@@ -1159,6 +1159,16 @@ int main(int argc, char *argv[]) {
 				std::cerr << "error: could not transpile " << n << " (" << transpiler.unsupported.size() << (transpiler.unsupported.size() == 1 ? " unsupported construct)\n" : " unsupported constructs)\n");
 				return 1;
 			}
+			if (!nativeStrict && pragma.strict && !emitOnly && !strictReport && !g_quiet && !std::getenv("YMM_STRICT_OLD")) { // the fallback is slower: say so, and why
+				std::string why = nativeWhy, where = n;
+				const size_t at = why.rfind(" at ");
+				int ln = 0, cl = 0;
+				if (at != std::string::npos && std::sscanf(why.c_str() + at, " at %d:%d", &ln, &cl) == 2) {
+					why.erase(at);
+					where += ":" + std::to_string(ln) + ":" + std::to_string(cl);
+				}
+				std::cerr << "note: " << where << ": the strict native backend does not take this program (" << why << "); it is built with the older, slower backend\n";
+			}
 			std::string cppOut;
 			if (nativeStrict) cppOut = nativeCpp;
 			else onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });
