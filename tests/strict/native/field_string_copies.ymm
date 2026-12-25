@@ -1,0 +1,32 @@
+#mode=strict
+define class R: {
+   #public:
+      let self.v: str = "x"
+      let const self.k: str = "kk"
+      let S: str = "st"
+      let self.xs: list[str] = ["e"]
+      define function up() -> None: { self.v.upper() }
+      define function get() -> str: { return self.v }
+   #private:
+   #protected:
+}
+define function g(a: str, b: int) -> str: { return a + string(b) }
+define function h(a: str) -> str: { a.append("h")
+   return a }
+define function main() -> None: { let r: R = R()
+   let c: R = $r
+   let same: R = r
+   c.v.upper()
+   println(r.v, c.v, same.v)
+   println(h(r.v), r.v)
+   r.v += "e"
+   println(r.v)
+   let s: str = r.v.upper()
+   s.append("L")
+   println(s, r.v)
+   let t: str = r.get()
+   t.append("M")
+   println(t, r.v)
+   let u: tuple[str, int] = (r.get(), 1)
+   r.v.lower()
+   println(u, r.v) }

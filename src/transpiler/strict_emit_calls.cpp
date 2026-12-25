@@ -2291,7 +2291,6 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (!dv || dv->k != K::D || dv->global || dv->boxed || dv->isAlias || dv->eref || isConstName(static_cast<VarExpr *>(db)->name) || m->object->sty->k != TK::Str) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
 		dictStr = true;
 	}
-	if (m->object->type == ExprType::GET && recv.k == K::S && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
 	// generics 6: a string a user function or method returns by value is a copy on the VM too (a string field, a local, a parameter, a fresh value): an in-place method edits the copy and
 	// nothing else. Only a string element of a list (a cell twin, handled above) or a variable held in a list is the very object.
 	auto copiedStr = [&](Expr *call) {
@@ -2323,7 +2322,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return Em{"((void)(" + recv.c + "), ys::raise(\"ConstError\", \"Cannot call mutating method '" + m->method + "' on const object\", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N}; // the function returns `const list[...]`: the VM hands out a const view, a change raises
 	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')) && !copiedStr(m->object))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
-	bool lvalue = isPlace(m->object) || dictStr;
+	auto strField = [&](Expr *x) { // `r.name.upper()`: a declared string field of an object is changed in place, as on the VM; `kindOf` leaves unions and optionals out
+		StaticRef sr;
+		return x->type == ExprType::GET && x->sty && x->sty->k == TK::Str && classOfType(static_cast<GetExpr *>(x)->object->sty) && !staticRefOf(static_cast<GetExpr *>(x), sr);
+	};
+	if (m->object->type == ExprType::GET && recv.k == K::S && !strField(m->object) && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("in-place string method on a static or narrowed field", m->line, m->col);
+	bool lvalue = isPlace(m->object) || dictStr || (recv.k == K::S && strField(m->object));
 	bool disc = m == discardExpr;
 	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
 		auto *in = static_cast<MethodCallExpr *>(m->object);
@@ -2332,7 +2336,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			in = static_cast<MethodCallExpr *>(in->object);
 			chain = in->res && in->res->kind != Resolved::Method && in->sty && in->sty->k == TK::Str;
 		}
-		if (chain && in->object->type == ExprType::VAR && in->object->sty && in->object->sty->k == TK::Str && isPlace(in->object)) {
+		if (chain && ((in->object->type == ExprType::VAR && in->object->sty && in->object->sty->k == TK::Str && isPlace(in->object)) || strField(in->object))) {
 			Em base = ex(in->object);
 			if (base.k == K::S) { recv.c = "(" + recv.c + ", " + base.c + ")"; lvalue = true; }
 		}

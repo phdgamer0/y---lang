@@ -1,0 +1,27 @@
+#mode=strict
+define class R: {
+   #public:
+      let self.v: str = "x"
+      let const self.k: str = "kk"
+      let S: str = "st"
+      let self.xs: list[str] = ["e"]
+      define function up() -> None: { self.v.upper() }
+      define function get() -> str: { return self.v }
+   #private:
+   #protected:
+}
+define function main() -> None: { let r: R = R()
+   r.v.upper()
+   r.up()
+   r.v.append("q").append("w")
+   r.v.trim()
+   r.v.insert(0, "[")
+   println(r.v, R().v)
+   println(r.v.replace("q", "Q"), "|")
+   r.v.reverse()
+   println(r.v)
+   println(r.v.upper(false), r.v)
+   println(length(r.v.append("z")), 1)
+   println(r.v)
+   r.get().lower()
+   println(r.v, r.v.find("z"), r.v.split("Q")) }

@@ -942,6 +942,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (funcDepth == retSpecDepth && currentFuncRetSpec.empty() && !currentFuncReturnsRef && (currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE || currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT))
 				retVal = "__y_ret_vt(" + retVal + ", " + std::to_string((int)currentFuncRetVT) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			const bool plainRet = !currentFuncReturnsConst && retExpr && (retExpr->type == ExprType::VAR || retExpr->type == ExprType::INDEX || retExpr->type == ExprType::GET || retExpr->type == ExprType::TERNARY || retExpr->type == ExprType::CALL);
+			if (retExpr && !currentFuncReturnsRef && mayBeField(retExpr))
+				retVal = "__y_own_str(" + retVal + ")"; // OP_SET_FLAGS 8: a returned string field is a copy
 			if (plainRet)
 				retVal = "__y_plain_r(" + retVal + ")"; // the VM's OP_RETURN hands out a plain number: const / lock belong to the local
 			if (currentFuncReturnsConst) {

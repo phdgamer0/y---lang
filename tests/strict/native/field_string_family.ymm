@@ -1,0 +1,23 @@
+#mode=strict
+define class R: {
+   #public:
+      let self.v: str = "x"
+      let const self.k: str = "kk"
+      let S: str = "st"
+      let self.xs: list[str] = ["e"]
+      define function up() -> None: { self.v.upper() }
+      define function get() -> str: { return self.v }
+   #private:
+   #protected:
+}
+define class S: inherits R: {
+   #public:
+      define function up() -> None: { self.v.append("S")
+         super().up() }
+   #private:
+   #protected:
+}
+define function mk() -> R: { return S() }
+define function main() -> None: { let r: R = mk()
+   r.up()
+   println(r.v) }

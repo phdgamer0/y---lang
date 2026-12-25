@@ -106,6 +106,16 @@ struct TernaryExpr : Expr {
 			trueBranch(trueBranch),
 			falseBranch(falseBranch) {}
 };
+// `return e` can hand out a field's own string: a field read, also as a branch of a ternary or an operand of and / or
+inline bool mayBeField(const Expr *e) {
+	if (e->type == ExprType::TERNARY)
+		return mayBeField(static_cast<const TernaryExpr *>(e)->trueBranch) || mayBeField(static_cast<const TernaryExpr *>(e)->falseBranch);
+	if (e->type == ExprType::BINARY) {
+		auto *b = static_cast<const BinExpr *>(e);
+		return (b->op == TokenType::OR || b->op == TokenType::AND) && (mayBeField(b->left) || mayBeField(b->right));
+	}
+	return e->type == ExprType::GET;
+}
 struct FStringExpr : Expr {
 	vector<Expr *> parts;
 	FStringExpr(vector<Expr *> p) : Expr(ExprType::FSTRING), parts(p) {}

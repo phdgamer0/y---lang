@@ -188,6 +188,19 @@ YLANG_FORCE_INLINE static inline bool quickBin(uint8_t op, const Value &a, const
 }
 void quickenChunk(Chunk &c); // vm_ops.cpp
 
+// a field has a string of its own, never the program's literal, so `r.name.upper()` changes the field after `self.name = "ab"` too; a string that only the field holds takes the text without an allocation
+static inline void storeField(Value &slot, Value &&val) {
+	if (val.type == ValueType::STRING && static_cast<StringObject *>(val.ref.get())->literal) {
+		if (slot.type == ValueType::STRING && slot.ref.use_count() == 1 && !static_cast<StringObject *>(slot.ref.get())->literal) {
+			static_cast<StringObject *>(slot.ref.get())->value = static_cast<StringObject *>(val.ref.get())->value;
+			slot.isConst = val.isConst;
+			slot.isLocked = val.isLocked;
+			return;
+		}
+		val = ownString(std::move(val));
+	}
+	slot = std::move(val);
+}
 // the string last read from a class's static field through a subclass or an instance; only compared, never dereferenced
 static const void *borrowedStr = nullptr;
 
@@ -1618,7 +1631,7 @@ void VM::run(Chunk &chunk) {
 									checkFieldWrite(owner, name, &cur, val, owner->name + "." + name, line, col);
 									if (auto sp = fieldSpecOf(owner, name))
 										enforceType(val, sp, "field '" + owner->name + "." + name + "'", line, col);
-									owner->staticFields[name] = val;
+									storeField(owner->staticFields[name], std::move(val));
 									break;
 								}
 							}
@@ -1627,7 +1640,7 @@ void VM::run(Chunk &chunk) {
 								auto old = instance->fields.find(name);
 								if (old != instance->fields.end() && old->second.type == val.type) {
 									val.isLocked = old->second.isLocked;
-									old->second = val;
+									storeField(old->second, std::move(val));
 									break;
 								}
 							}
@@ -1677,7 +1690,7 @@ void VM::run(Chunk &chunk) {
 								checkRefLoop(val, &instance->fields[name], line, col);
 							if (val.type == ValueType::INSTANCE && (fieldFlagsOf(instance->klass, name) & 4))
 								val = weakValue(val.ref); // a weak field: the object is not kept alive by it
-							instance->fields[name] = val;
+							storeField(instance->fields[name], std::move(val));
 							} while (false);
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
@@ -1704,7 +1717,7 @@ void VM::run(Chunk &chunk) {
 								if (auto sp = fieldSpecOf(cls, name))
 									enforceType(val, sp, "field '" + cls->name + "." + name + "'", line, col);
 							}
-							cls->staticFields[name] = val;
+							storeField(cls->staticFields[name], std::move(val));
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
 							Value key = Value::String(name);
@@ -1795,7 +1808,7 @@ void VM::run(Chunk &chunk) {
 						AccessLevel access = (AccessLevel)(accessByte & 3);
 						size_t nameIdx = wideName(ip);
 						string name = currentChunk->constants[nameIdx].asString();
-						Value val = pop();
+						Value val = ownString(pop());
 						val.isConst = accessByte & 4;
 						val.isLocked = accessByte & 8;
 						Value classVal = stack.back();
@@ -2226,6 +2239,15 @@ void VM::run(Chunk &chunk) {
 						if (stack.empty())
 							throw UnderflowError("Stack underflow", line, col);
 						Value &top = stack.back();
+						if (flags & 0x08) { // `return self.name`: the caller gets a copy of a string field, never the field's own string
+							if (top.type == ValueType::STRING && top.ref.use_count() > 1) {
+								const bool c = top.isConst, l = top.isLocked;
+								top = Value::String(static_cast<StringObject *>(top.ref.get())->value);
+								top.isConst = c;
+								top.isLocked = l;
+							}
+							DISPATCH();
+						}
 						if (flags & 0x04) { // `let acc = constParam` of an object: the variable is not const, the object stays so
 							if (top.type == ValueType::INSTANCE && top.isConst && !(flags & 0x01)) {
 								top.isConst = false;

@@ -411,6 +411,12 @@ inline void __y_plain(Value &v) {
     if (__builtin_expect(both != 0, 0) &&(v.type == ValueType::BIGINT || (!v.ref && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL)))) v.isConst = v.isLocked = false;
 }
 inline Value __y_plain_r(Value v) { __y_plain(v); return v; }
+inline Value __y_own_str(Value v) { // `return self.name`: the caller gets a copy of a string field, never the field's own string
+    if (v.type != ValueType::STRING || v.ref.use_count() == 1) return v;
+    Value own = Value::String(static_cast<StringObject *>(v.ref.get())->value);
+    own.isConst = v.isConst, own.isLocked = v.isLocked;
+    return own;
+}
 inline Value __y_flagged_const(Value v) {
     switch (v.type) { case ValueType::STRING: case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: return v; default: v.isConst = true; return v; }
 }

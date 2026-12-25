@@ -1,0 +1,2 @@
+define function main(): { try: { throw ValueError("bad") } catch Error as e do: { e.message.upper()
+      println(e.message, "bad") } }

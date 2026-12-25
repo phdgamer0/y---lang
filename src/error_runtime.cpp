@@ -72,7 +72,7 @@ void setupError(ClassObject *err) {
 			Value msg = args.size() > 2 ? args[2] : Value::String("");
 			if (msg.type != ValueType::STRING)
 				msg = Value::String(valueToString(msg));
-			self->fields["message"] = msg;
+			self->fields["message"] = ownString(msg); // never the program's literal: `e.message.upper()` changes the field
 		}
 		if (!has("line")) // set when the error is thrown
 			self->fields["line"] = Value::Int(0);

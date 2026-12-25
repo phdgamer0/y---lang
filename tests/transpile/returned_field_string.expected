@@ -1,0 +1,36 @@
+warning[W0044 never-changed]: 'c' is never changed
+ --> returned_field_string.Y:5:25
+  |
+5 |       define function b(c): { return self.s if c else "no" }
+  |                         ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+5 ~       define function b(const c): { return self.s if c else "no" }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> returned_field_string.Y:14:8
+   |
+14 |    for i in 0..2 do: { if i === 1: { o.s = "v" + string(i) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+14 ~    for const i in 0..2 do: { if i === 1: { o.s = "v" + string(i) }
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> returned_field_string.Y:21:11
+   |
+21 |       let h = define lambda function<<@o>>(): { return o.s }
+   |           ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+21 ~       let const h = define lambda function<<@o>>(): { return o.s }
+
+warning: returned_field_string.Y (3 warnings)
+abc abc
+["abc0", "abc"] abc
+ABC abc
+v1 abc
+["v10", "v1"] v1
+V1 abc
+Program finished successfully in X seconds with code 0
+rc=0

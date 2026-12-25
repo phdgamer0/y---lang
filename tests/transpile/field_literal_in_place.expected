@@ -1,0 +1,19 @@
+warning[W0001 unused-variable]: 'n' is never read
+  --> field_literal_in_place.Y:22:8
+   |
+22 |    let n = "s"
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_n`
+22 ~    let _n = "s"
+
+warning: field_literal_in_place.Y (1 warning)
+Xbc abc
+XBC abc
+STAT stat
+STAT+
+ABC abc abc
+XBC xbc
+0NE one
+Program finished successfully in X seconds with code 0
+rc=0

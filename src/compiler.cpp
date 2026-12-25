@@ -1023,6 +1023,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				}
 			} else {
 				compile(r->value);
+				if (mayBeField(r->value)) {
+					emitByte(OpCode::OP_SET_FLAGS, r->line, r->col);
+					chunk->write((uint8_t)0x08, r->line, r->col);
+				}
 			}
 		} else {
 			emitByte(OpCode::OP_NOTYPE, r->line, r->col);

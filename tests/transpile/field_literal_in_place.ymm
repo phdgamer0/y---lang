@@ -1,0 +1,29 @@
+define class O: {
+   #public:
+      let self.s = "abc"
+      let S = "stat"
+      let self.o = None
+   #private:
+   #protected:
+}
+define function up(@t): { t.upper() }
+define function main(): { let o = O()
+   o.s[0] = "X"
+   println(o.s, O().s)
+   up(@o.s)
+   println(o.s, O().s)
+   O.S.upper()
+   println(O.S, "stat")
+   o.S.append("+")
+   println(O.S)
+   o.o = O()
+   o.o.s.upper()
+   println(o.o.s, O().s, "abc")
+   let n = "s"
+   let c = $o
+   c.s.lower()
+   println(o.s, c.s)
+   o.s = "one"
+   o.s.replace("o", "0")
+   o.s.upper()
+   println(o.s, "one") }

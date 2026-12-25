@@ -1,0 +1,26 @@
+#mode=strict
+define class R: {
+   #public:
+      let self.v: str = "x"
+      let const self.k: str = "kk"
+      let S: str = "st"
+      let self.xs: list[str] = ["e"]
+      define function up() -> None: { self.v.upper() }
+      define function get() -> str: { return self.v }
+   #private:
+   #protected:
+}
+define function main() -> None: { let r: R = R()
+   let l: list[R] = [r, R()]
+   l[0].v.upper()
+   for o in l do: { o.v.append("i") }
+   println(r.v, l[0].v, l[1].v)
+   let d: dict[str, R] = {"a": r}
+   d["a"].v.append("d")
+   println(r.v)
+   let x: str = r.v
+   r.v.append("k")
+   println(x, r.v)
+   let f: function[() -> str] = define lambda function<<@r>>() -> str: { r.v.append("f")
+      return r.v }
+   println(f(), r.v) }

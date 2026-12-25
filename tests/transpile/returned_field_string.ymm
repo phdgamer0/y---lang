@@ -1,0 +1,28 @@
+define class O: {
+   #public:
+      let self.s = "abc"
+      define function a(): { return self.s }
+      define function b(c): { return self.s if c else "no" }
+      define function d(): { return self.s or "x" }
+      define function e(): { return (self.s) }
+      define function f() -> str: { return self.s }
+   #private:
+   #protected:
+}
+define function g(o): { return o.s }
+define function main(): { let o = O()
+   for i in 0..2 do: { if i === 1: { o.s = "v" + string(i) }
+      o.a().upper()
+      o.b(true).upper()
+      o.d().upper()
+      o.e().upper()
+      o.f().upper()
+      g(o).upper()
+      let h = define lambda function<<@o>>(): { return o.s }
+      h().upper()
+      println(o.s, O().s)
+      let l = [o.a(), o.s]
+      l[0].append("0")
+      println(l, o.s)
+      o.s.upper()
+      println(o.s, O().s) } }

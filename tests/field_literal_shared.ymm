@@ -1,0 +1,31 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(s: str) -> object: { let self.name: str = "lit"
+         let self.v: str = s }
+      define function label() -> str: { return self.name }
+      define function lv() -> str: { return self.v }
+      define function set(s: str) -> None: { self.name = "again"
+         self.v = s }
+   #private:
+   #protected:
+}
+define function main() -> None: { let q: str = "var" + string(1)
+   let r: R = R(q)
+   r.name.upper()
+   r.v.upper()
+   println(r.name, r.v, q)
+   r.set(q)
+   r.name.upper()
+   r.v.upper()
+   println(r.name, r.v, q)
+   r.name = "direct"
+   r.name.upper()
+   println(r.name)
+   r.label().lower()
+   r.lv().lower()
+   println(r.name, r.v)
+   let k: str = r.name
+   k.append("!")
+   println(k, r.name)
+   println(R("x").name, "lit", "direct") }
