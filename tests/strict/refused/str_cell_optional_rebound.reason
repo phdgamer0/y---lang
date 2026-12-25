@@ -1,0 +1,1 @@
+strict-native: no: a string of a union variable changed in place while its arguments give the variable a new value

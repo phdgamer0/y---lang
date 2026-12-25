@@ -1896,6 +1896,7 @@ template <class V> inline V enum_value(const std::vector<std::pair<std::string, 
 
 // ---------------------------------------------------------------------------------------------------- `T | None` (docs/strict-mode-log-s6.md)
 template <class T> inline T unopt(const std::optional<T> &o) { if (__builtin_expect(!o, 0)) raise("TypeError", "internal: an optional that was narrowed holds None", 0, 0); return *o; }
+template <class T> inline T &unopt(std::optional<T> &o) { if (__builtin_expect(!o, 0)) raise("TypeError", "internal: an optional that was narrowed holds None", 0, 0); return *o; } // the value in its place: `u.append(..)`, `u[0] = ..` change the variable
 inline bool tv(i64 x) { return x != 0; }
 inline bool tv(double x) { return x != 0.0; }
 inline bool tv(bool x) { return x; }

@@ -1,0 +1,20 @@
+#mode=strict
+~ an in-place string method on a variable of type `str | None` changes the variable, not a copy
+define function add(p: str | None) -> str | None: { if p !== None: { p.append("!") println(p) } return p }
+define function main() -> None: {
+   let u: str | None = "ab"
+   if u !== None: {
+      let const k: str = u
+      u.append("cd")
+      println(k, u, length(u))
+      u[0] = "x"
+      u.trim().title()
+      println(u.upper())
+   }
+   println(u, add(u), u)
+   let s: str | None = "q"
+   for const i in 0..3 do: { if s !== None: { s.append(string(i)) } }
+   let w: str | int = "s"
+   if w is str: { w.append("1") }
+   println(s, w)
+}

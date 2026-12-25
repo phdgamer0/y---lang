@@ -2384,6 +2384,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->object->type == ExprType::GET && recv.k == K::S && !strField(m->object) && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("in-place string method on a static or narrowed field", m->line, m->col);
 	bool lvalue = isPlace(m->object) || dictStr || (recv.k == K::S && strField(m->object));
 	bool disc = m == discardExpr;
+	if (recv.k == K::S && m->object->type == ExprType::VAR && !m->args.empty() && aliasMutKind(m) && (recv.c.rfind("ys::unopt(", 0) == 0 || recv.c.rfind("std::get<", 0) == 0) && rebinds(effOf(m->args), m->object, true, true))
+		unsup("a string of a union variable changed in place while its arguments give the variable a new value", m->line, m->col);
 	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
 		auto *in = static_cast<MethodCallExpr *>(m->object);
 		bool chain = in->res && in->res->kind != Resolved::Method && m->object->sty && m->object->sty->k == TK::Str;

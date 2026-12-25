@@ -18,16 +18,17 @@ struct Call {
 	bool seq = false;
 	std::string tmpRecv; // an in-place method on a temporary: the receiver is a local copy of this expression (a reference to a temporary would dangle)
 	bool pin = false; // an argument may give the receiver's variable another string: the method works on the one it had (ys::Pin)
+	std::string cell; // pin of a boxed variable: a store gives the variable a new cell, so the cell is held
 	std::string build(bool recvRef = false) const {
 		std::string pre, body;
 		std::vector<std::string> names;
 		if (seq) {
-			pre = "\001 " + (!tmpRecv.empty() ? "std::string r_ = std::string(" + tmpRecv + "); " : pin ? "ys::Pin r_(" + recv + "); " : std::string(recvRef ? "std::string &r_ = " : "auto &&r_ = ") + recv + "; ");
+			pre = "\001 " + (!tmpRecv.empty() ? "std::string r_ = std::string(" + tmpRecv + "); " : !cell.empty() ? "auto c_ = " + cell + "; auto &r_ = *c_; " : pin ? "ys::Pin r_(" + recv + "); " : std::string(recvRef ? "std::string &r_ = " : "auto &&r_ = ") + recv + "; ");
 			for (size_t i = 0; i < args.size(); i++) pre += (isInt[i] ? "ys::i64 a" : "auto &&a") + std::to_string(i) + "_ = " + args[i] + "; ";
 		}
 		for (size_t i = 0; i < tmpl.size(); i++) {
 			if (tmpl[i] != '$') { body += tmpl[i]; continue; }
-			if (tmpl[i + 1] == 'R') { body += seq ? pin ? "r_.r()" : "r_" : recv; i++; continue; }
+			if (tmpl[i + 1] == 'R') { body += seq ? pin && cell.empty() ? "r_.r()" : "r_" : recv; i++; continue; }
 			size_t k = tmpl[i + 1] - '0';
 			body += seq ? "a" + std::to_string(k) + "_" : args[k];
 			i++;
@@ -182,7 +183,7 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 	} else return false;
 	if (!ok) return false;
 	if (inplace && !lvalue) c.tmpRecv = recv.c;
-	if (inplace && lvalue && c.seq && m->object->type == ExprType::VAR) { pinsOn(); c.pin = strPins && rebinds(effOf(m->args), m->object, false, true); }
+	if (inplace && lvalue && c.seq && m->object->type == ExprType::VAR) { pinsOn(); c.pin = strPins && rebinds(effOf(m->args), m->object, false, true); VarInfo *vi = c.pin ? find(static_cast<VarExpr *>(m->object)->name) : nullptr; if (vi && vi->boxed) c.cell = vi->cpp; }
 	else if (c.tmpRecv.empty() && c.seq) // an argument that stores a new string into the receiver's variable: the VM has the old object, a copy of the receiver is what the method works on
 		for (auto *x : m->args) if (laterWrites(m->object, x) == 1) { c.tmpRecv = recv.c; break; }
 	gUsesMeth = true;
