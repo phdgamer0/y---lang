@@ -577,7 +577,8 @@ void Emitter::prepAs(const std::vector<Stmt *> &body) {
 			else if (x->type == ExprType::METHOD_CALL) args = &static_cast<MethodCallExpr *>(x)->args;
 			if (args) for (size_t i = 0; i < args->size(); i++) if (isV((*args)[i]) && (!x->res || (x->res->decl && i < x->res->decl->params.size() && x->res->decl->params[i].mode == CopyMode::REF))) bad = true;
 		};
-		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { refTo(x, v); }); // one anywhere in the function can change v behind the block
+		auto caps = [&](const std::vector<CaptureSpec> &cs) { for (auto &c : cs) if (c.wildcard || c.name == v) bad = true; };
+		visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) caps(static_cast<FuncStmt *>(st)->captures); }, [&](Expr *x) { refTo(x, v); if (x->type == ExprType::LAMBDA) caps(static_cast<LambdaExpr *>(x)->captures); }); // one anywhere in the function can change v behind the block
 		if (bad) return;
 		std::vector<Stmt *> rest(body.begin() + 1, body.end());
 		auto root = [](Expr *t) { while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET)) t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object; return t && t->type == ExprType::VAR ? static_cast<VarExpr *>(t)->name : std::string(); };
@@ -588,7 +589,7 @@ void Emitter::prepAs(const std::vector<Stmt *> &body) {
 			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == v || n == l->name) bad = true; }
 			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == v || n == l->name) bad = true; }
 			else if (st->type == StmtType::DELETE) bad = true;
-		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC || x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA) bad = true; refTo(x, l->name); });
+		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC || x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA) bad = true; refTo(x, l->name); if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (aliasMutKind(m) && (root(m->object) == v || root(m->object) == l->name)) bad = true; } });
 		if (!bad) asElide.insert(l);
 	}
 

@@ -1,0 +1,11 @@
+#mode=strict
+~ `x is str as n`: n is a string of its own, also when n or the variable is changed in place or by a closure inside the block
+define function main() -> None: {
+   let u: str | int = "ab"
+   if u is str as n: { n.append("1") println(n, u) }
+   let w: str | None = "cd"
+   if w is str as m: { w.append("2") println(m, w) m.append("z") println(m, w) }
+   let g := define lambda function<<@u>>() -> None: { u = "a much longer string than before, on the heap" }
+   if u is str as n: { g() println(n, u) }
+   println(u, w)
+}
