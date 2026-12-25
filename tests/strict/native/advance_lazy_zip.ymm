@@ -1,0 +1,50 @@
+#mode=strict
+~ the VM advances an iterator object once per round of a for loop (not before the loop), and stops advancing at break / return; an error in the middle comes after the bodies before it
+define class CI: {
+   #public:
+      let self.n: int = 0
+      let self.name: str = ""
+      define function __construct__(name: str, n: int) -> object: { self.n = n
+         self.name = name }
+      define function __advance__(step: int) -> int: {
+         println("  adv", self.name, step)
+         if step >= self.n: { throw IteratorError, "done" }
+         return step + 1
+      }
+      define function __destruct__() -> None: { println("  dtor", self.name) }
+   #private:
+   #protected:
+}
+define class CD: {
+   #public:
+      let self.n: int = 0
+      let self.name: str = ""
+      define function __construct__(name: str, n: int) -> object: { self.n = n
+         self.name = name }
+      define function __traverse__() -> CI: { return CI(self.name, self.n) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println("zip")
+   for a, b in CD("A", 3), CD("B", 2) do: { println("body", a, b) }
+   println("zip2")
+   for a, b in CD("A", 1), CD("B", 3) do: { println("body", a, b) }
+   println("zipbreak")
+   for a, b in CD("A", 5), CD("B", 5) do: { println("body", a, b)
+      if a === 2: { break } }
+   println("mixed")
+   for a, b in CD("A", 2), [10, 20, 30] do: { println("body", a, b) }
+   println("mixed2")
+   for a, b in [10, 20, 30], CD("B", 2) do: { println("body", a, b) }
+   println("comp")
+   let l: list[int] = [x * 2 for x in CD("C", 2)]
+   println(l)
+   println("comp filter")
+   let l2: list[int] = [x for x in CD("C", 4) if x > 2]
+   println(l2)
+   println("skip")
+   for x in CD("S", 4) do: { if x === 2: { skip 1 }
+      println("body", x) }
+   println("end")
+}

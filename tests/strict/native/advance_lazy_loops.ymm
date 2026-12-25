@@ -1,0 +1,59 @@
+#mode=strict
+~ the VM advances an iterator object once per round of a for loop (not before the loop), and stops advancing at break / return; an error in the middle comes after the bodies before it
+let log: list[str] = []
+define class CI: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n
+         log.append("ci" + string(n)) }
+      define function __advance__(step: int) -> int: {
+         log.append("adv" + string(step))
+         if step >= self.n: { throw IteratorError, "done" }
+         if step === 2 and self.n === 9: { throw ValueError, "mid" }
+         return self.n - step
+      }
+      define function __destruct__() -> None: { log.append("dtor" + string(self.n)) }
+   #private:
+   #protected:
+}
+define class CD: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __traverse__() -> CI: { return CI(self.n) }
+   #private:
+   #protected:
+}
+define function show() -> None: { println(log)
+   log.clear() }
+define function find(c: CD, want: int) -> int: {
+   for x in c do: { if x === want: { return x * 100 } }
+   return -1
+}
+define function main() -> None: {
+   let c: CD = CD(4)
+   for x in c do: { if x === 3: { continue }
+      if x === 1: { break }
+      println(x) }
+   show()
+   println(find(c, 2), find(c, 7))
+   show()
+   try: { for x in CD(9) do: { println(x) } } catch Error as e do: { println(e, e.line) }
+   show()
+   try: { println([x for x in CD(9)]) } catch Error as e do: { println(e) }
+   show()
+   try: { println(list(CD(9))) } catch Error as e do: { println(e) }
+   show()
+   for x in c do: { for y in c do: { if y > x: { break }
+         print(x * 10 + y, "") } }
+   println()
+   show()
+   let zs: list[int] = [a * x for a in c for x in [1, 2]]
+   println(zs)
+   show()
+   println(length(list(c)), sum(list(c)), max(list(c)))
+   show()
+   for x in c do: { c.n = 2
+      println(x) }
+   show()
+}

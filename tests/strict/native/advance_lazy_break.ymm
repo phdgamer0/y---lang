@@ -1,0 +1,24 @@
+#mode=strict
+~ the VM advances an iterator object once per round of a for loop (not before the loop), and stops advancing at break / return; an error in the middle comes after the bodies before it
+define class CI: {
+   #public:
+      define function __advance__(step: int) -> int: {
+         println("adv", step)
+         if step >= 3: { throw IteratorError, "done" }
+         return step * 10
+      }
+   #private:
+   #protected:
+}
+define class CD: {
+   #public:
+      define function __traverse__() -> CI: { return CI() }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   for x in CD() do: { println("body", x)
+      if x === 10: { break } }
+   println("--")
+   for x in CD() do: { println("body", x) }
+}

@@ -697,8 +697,9 @@ std::string Emitter::fallOff(FuncStmt *f, const FnInfo &fi, const char *ind) {
 		return std::string(ind) + "ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
 	}
 
-	// `for x in obj` where __traverse__ returns an iterator object: the VM calls its __advance__(0), (1) ... until an IteratorError, into a list, then loops over that list
-bool Emitter::travIter(Expr *col, int line, int cl, const std::string &I, std::string &out, Em &c) {
+	// `list(obj)` where __traverse__ returns an iterator object: the VM calls its __advance__(0), (1) ... until an IteratorError, into a list.
+	// A `for` (lazyFill given) does not collect: it advances once per round (and stops advancing at break / return), so the list is filled as the loop goes by the function named in *lazyFill, which returns false at the IteratorError
+bool Emitter::travIter(Expr *col, int line, int cl, const std::string &I, std::string &out, Em &c, std::string *lazyFill) {
 		const SType *ct = classOfType(col->sty);
 		FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
 		if (!tf || !fns.count(tf) || !tf->params.empty() || !tf->retSty || !classOfType(tf->retSty) || descDefines(&classes[ct->name], "__traverse__") || mayBeNull(col)) return false;
@@ -713,6 +714,15 @@ bool Emitter::travIter(Expr *col, int line, int cl, const std::string &I, std::s
 		Em call = bindCall(tfi, {}, line, cl, objRef(col), tfi.cpp, tfi.ret);
 		std::string lv = tmp(), itv = tmp(), st = tmp();
 		out += I + cppT(lt) + " " + lv + ";\n";
+		if (lazyFill) {
+			*lazyFill = tmp();
+			out += I + "auto " + itv + " = " + call.c + ";\n";
+			out += I + "auto " + *lazyFill + " = [&](size_t " + st + ") -> bool {\n" + I + "    static const std::vector<const char *> _tcx = {\"IteratorError\"};\n" + I + "    ys::TryReg _trx(&_tcx);\n";
+			out += I + "    try { auto _v = " + itv + "->" + fns[adv].cpp + "((long long)" + st + "); if (" + lv + ".size() <= " + st + ") " + lv + ".resize(" + st + " + 1); " + lv + "[" + st + "] = _v; return true; }\n";
+			out += I + "    catch (const ys::Error &_ie) { if (!_ie.is(\"IteratorError\")) throw; return false; }\n" + I + "};\n";
+			c = Em{lv, lk, false, lt};
+			return true;
+		}
 		out += I + "{\n" + I + "    auto " + itv + " = " + call.c + ";\n" + I + "    static const std::vector<const char *> _tcx = {\"IteratorError\"};\n" + I + "    ys::TryReg _trx(&_tcx);\n";
 		out += I + "    for (long long " + st + " = 0;; ++" + st + ") {\n" + I + "        try { " + lv + ".push_back(" + itv + "->" + fns[adv].cpp + "(" + st + ")); }\n" + I + "        catch (const ys::Error &_ie) { if (!_ie.is(\"IteratorError\")) throw; break; }\n" + I + "    }\n" + I + "}\n";
 		c = Em{lv, lk, false, lt};

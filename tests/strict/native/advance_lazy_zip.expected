@@ -1,0 +1,106 @@
+warning[W0044 never-changed]: 'step' is never changed
+ --> advance_lazy_zip.Y:9:35
+  |
+9 |       define function __advance__(step: int) -> int: {
+  |                                   ^^^^ only read
+  = help: write `const step` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const step`
+9 ~       define function __advance__(const step: int) -> int: {
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> advance_lazy_zip.Y:41:8
+   |
+41 |    let l: list[int] = [x * 2 for x in CD("C", 2)]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+41 ~    let const l: list[int] = [x * 2 for x in CD("C", 2)]
+
+warning[W0044 never-changed]: 'l2' is never changed
+  --> advance_lazy_zip.Y:44:8
+   |
+44 |    let l2: list[int] = [x for x in CD("C", 4) if x > 2]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l2`
+44 ~    let const l2: list[int] = [x for x in CD("C", 4) if x > 2]
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_zip.Y:47:8
+   |
+47 |    for x in CD("S", 4) do: { if x === 2: { skip 1 }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+47 ~    for const x in CD("S", 4) do: { if x === 2: { skip 1 }
+
+warning: advance_lazy_zip.Y (4 warnings)
+zip
+  adv A 0
+  adv B 0
+body 1 1
+  adv A 1
+  adv B 1
+body 2 2
+  adv A 2
+  adv B 2
+  dtor B
+  dtor A
+zip2
+  adv A 0
+  adv B 0
+body 1 1
+  adv A 1
+  adv B 1
+  dtor B
+  dtor A
+zipbreak
+  adv A 0
+  adv B 0
+body 1 1
+  adv A 1
+  adv B 1
+body 2 2
+  dtor B
+  dtor A
+mixed
+  adv A 0
+body 1 10
+  adv A 1
+body 2 20
+  adv A 2
+  dtor A
+mixed2
+  adv B 0
+body 10 1
+  adv B 1
+body 20 2
+  adv B 2
+  dtor B
+comp
+  adv C 0
+  adv C 1
+  adv C 2
+  dtor C
+[2, 4]
+comp filter
+  adv C 0
+  adv C 1
+  adv C 2
+  adv C 3
+  adv C 4
+  dtor C
+[3, 4]
+skip
+  adv S 0
+body 1
+  adv S 1
+  adv S 2
+body 3
+  adv S 3
+body 4
+  adv S 4
+  dtor S
+end
+Program finished successfully in X seconds with code 0
+rc=0
