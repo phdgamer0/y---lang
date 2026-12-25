@@ -186,14 +186,18 @@ std::shared_ptr<FT> Emitter::ftOf(const Em &e) {
 		return nullptr;
 	}
 
+static bool isTemp(const std::string &w) { return w.size() > 2 && w[0] == '_' && w[1] == 't' && w.find_first_not_of("0123456789", 2) == std::string::npos; } // `_t17`
+
+static bool ftCalls(const FT &f) { return f.op ? ftCalls(*f.a) || ftCalls(*f.b) : f.leaf.find('(') != std::string::npos; }
+
 // every leaf into a temporary, left to right. divs: the divisions met so far; the native ones run after all leaves, so before a leaf that can raise their zero
 // divisors are asked for (`(a % b) + v[n]`: the zero divide comes before the bad index)
-std::shared_ptr<FT> Emitter::ftBind(const FT &f, std::string &pre, std::vector<std::shared_ptr<FT>> *divs) {
+std::shared_ptr<FT> Emitter::ftBind(const FT &f, std::string &pre, std::vector<std::shared_ptr<FT>> *divs, bool noCalls) {
 		std::vector<std::shared_ptr<FT>> own;
 		if (!divs) divs = &own;
 		auto r = std::make_shared<FT>(f);
 		if (!f.op) {
-			if (litVal(f.leaf)) return r; // a literal stays visible to ftFast (A5, A6)
+			if (litVal(f.leaf) || noCalls) return r; // a literal stays visible to ftFast (A5, A6); with no call among the leaves nothing runs between them, so a variable is read in place
 			if (f.leaf.find('(') != std::string::npos) {
 				for (auto &q : *divs) {
 					std::string z = tmp();
@@ -201,12 +205,37 @@ std::shared_ptr<FT> Emitter::ftBind(const FT &f, std::string &pre, std::vector<s
 				}
 				divs->clear();
 			}
-			std::string n = tmp(); pre += "long long " + n + " = " + f.leaf + "; "; r->leaf = n; return r;
+			std::string n = isTemp(f.leaf) ? tmp() : tmp("operand");
+			ftLastAt = pre.size();
+			pre += "long long " + n + " = " + f.leaf + "; ";
+			r->leaf = n;
+			return r;
 		}
-		r->a = ftBind(*f.a, pre, divs);
-		r->b = ftBind(*f.b, pre, divs);
+		r->a = ftBind(*f.a, pre, divs, noCalls);
+		r->b = ftBind(*f.b, pre, divs, noCalls);
 		if ((f.op == '%' || f.op == '/') && !f.where.empty() && (r->b->op || !litVal(r->b->leaf))) divs->push_back(r);
 		return r;
+	}
+
+// the expression is the last thing that reads the last leaf's temporary (`text` has it once): the leaf takes its place and the temporary goes. The other leaves are
+// values already, so the order of evaluation does not change; the caller does not use `pre` or `text` for a second path that would run the leaf again.
+void Emitter::ftInlineLast(std::string &pre, std::string &text) {
+		if (ftLastAt == std::string::npos || ftLastAt >= pre.size()) return;
+		const std::string decl = pre.substr(ftLastAt);
+		if (decl.compare(0, 10, "long long ") != 0) return;
+		size_t eq = decl.find(" = ");
+		if (eq == std::string::npos || decl.compare(decl.size() - 2, 2, "; ") != 0) return;
+		const std::string name = decl.substr(10, eq - 10), leaf = decl.substr(eq + 3, decl.size() - eq - 5);
+		size_t at = std::string::npos;
+		for (size_t i = text.find(name); i != std::string::npos; i = text.find(name, i + name.size())) {
+			bool word = (i == 0 || !(isalnum((unsigned char)text[i - 1]) || text[i - 1] == '_')) && (i + name.size() >= text.size() || !(isalnum((unsigned char)text[i + name.size()]) || text[i + name.size()] == '_'));
+			if (!word) continue;
+			if (at != std::string::npos) return; // used twice
+			at = i;
+		}
+		if (at == std::string::npos) return;
+		text.replace(at, name.size(), leaf);
+		pre.resize(ftLastAt);
 	}
 
 std::string Emitter::ftGen(const FT &f) {
@@ -236,10 +265,14 @@ std::string Emitter::ftFast(const FT &f) {
 
 std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen) {
 		std::string pre, calc;
+		ftLastAt = std::string::npos;
 		std::vector<std::string> fv, gv;
 		std::vector<std::shared_ptr<FT>> bound;
 		std::vector<std::shared_ptr<FT>> divs;
-		for (const Em *e : es) bound.push_back(ftBind(*ftOf(*e), pre, &divs));
+		std::vector<std::shared_ptr<FT>> fts;
+		bool calls = false;
+		for (const Em *e : es) { fts.push_back(ftOf(*e)); calls |= ftCalls(*fts.back()); }
+		for (auto &t : fts) bound.push_back(ftBind(*t, pre, &divs, !calls));
 		bool flag = false; // some operation can set _ovf (`%` and `//` by a positive literal cannot)
 		for (size_t i = 0; i < es.size(); i++) {
 			std::string n = "_fr" + std::to_string(i), fast = ftFast(*bound[i]);
@@ -248,7 +281,11 @@ std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::functio
 			fv.push_back(fast);
 			gv.push_back(ftGen(*bound[i]));
 		}
-		if (!flag) return pre.empty() ? finFast(fv) : "\001 " + pre + finFast(fv) + "; })";
+		if (!flag) {
+			std::string text = finFast(fv);
+			ftInlineLast(pre, text);
+			return pre.empty() ? text : "\001 " + pre + text + "; })";
+		}
 		for (size_t i = 0; i < es.size(); i++) fv[i] = "_fr" + std::to_string(i);
 		std::string gen;
 		if (es.size() > 1) { // the operands that can raise, left first
@@ -265,9 +302,10 @@ std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::functio
 std::string Emitter::ftSink(const Em &e, const Sink &sk) {
 		const std::string args = sk.args();
 		std::string pre;
-		std::shared_ptr<FT> f = ftBind(*e.ft, pre);
+		ftLastAt = std::string::npos;
+		std::shared_ptr<FT> f = ftBind(*e.ft, pre, nullptr, !ftCalls(*e.ft));
 		auto gen = [&]() { return "ys::to_int(" + ftGen(*f) + ", " + args + ")"; };
-		auto wrap = [&](const std::string &x) { return pre.empty() ? x : "\001 " + pre + x + "; })"; };
+		auto wrap = [&](std::string x) { ftInlineLast(pre, x); return pre.empty() ? x : "\001 " + pre + x + "; })"; };
 		if (f->op != '+' && f->op != '-' && f->op != '*') {
 			std::string fast = ftFast(*f);
 			if (fast.find("_ovf") == std::string::npos) return wrap(fast);
@@ -279,8 +317,9 @@ std::string Emitter::ftSink(const Em &e, const Sink &sk) {
 		// the sink, line and column are template arguments: a cold call with seven arguments would put one on the stack and cost every call of a small recursive function
 		auto tail = [&](const std::string &a, const std::string &b) { return std::string(ck) + sk.kind + ", " + std::to_string(sk.line) + ", " + std::to_string(sk.col) + ">(" + a + ", " + b + ", " + sk.nameText() + ")"; };
 		if (xa.find("_ovf") == std::string::npos && xb.find("_ovf") == std::string::npos) return wrap(tail(xa, xb));
-		std::string fa = tmp(), fb = tmp();
-		return "\001 " + pre + "bool _ovf = false; long long " + fa + " = " + xa + "; long long " + fb + " = " + xb + "; __builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail(fa, fb) + "); })";
+		const bool la = xa.find("_ovf") != std::string::npos, lb = xb.find("_ovf") != std::string::npos; // an operand that sets the flag runs before the check; a plain one can stay in the call
+		std::string fa = la ? tmp("lhs") : xa, fb = lb ? tmp("rhs") : xb;
+		return "\001 " + pre + "bool _ovf = false; " + (la ? "long long " + fa + " = " + xa + "; " : "") + (lb ? "long long " + fb + " = " + xb + "; " : "") + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail(fa, fb) + "); })";
 	}
 
 Em Emitter::withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {

@@ -984,7 +984,9 @@ public:
 		for (size_t i = 0; i + 2 < l.size(); i++) if (l[i] < '0' || l[i] > '9') return 0;
 		return std::stoll(l.substr(0, l.size() - 2));
 	}
-	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre, std::vector<std::shared_ptr<FT>> *divs = nullptr); // every leaf into a temporary, left to right
+	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre, std::vector<std::shared_ptr<FT>> *divs = nullptr, bool noCalls = false); // every leaf into a temporary, left to right (none when no leaf calls anything)
+	size_t ftLastAt = std::string::npos; // in ftBind's `pre`: where the declaration of the last leaf's temporary starts
+	void ftInlineLast(std::string &pre, std::string &text);
 	std::string ftGen(const FT &f);
 	std::string ftFast(const FT &f);
 	// the operands es (int expressions with a shape) evaluated left to right into native ints with one overflow flag; `fin(fast names, generic code of each)` builds the use of
