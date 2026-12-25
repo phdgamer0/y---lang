@@ -1,0 +1,11 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> vm_as_class.ymm:6:19
+  |
+6 |    if v is str as s: { return "text " + s }
+  |                   ^ only read
+  = help: bind it with `as const s`
+  = suggestion: make it const: `const s`
+6 ~    if v is str as const s: { return "text " + s }
+
+warning: vm_as_class.ymm (1 warning)
+buffer 3 text a nothing

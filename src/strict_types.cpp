@@ -1480,7 +1480,11 @@ void StrictTc::checkLet(LetStmt *l) {
 			checkAgainst(l->value, declared, "initialise '" + nm + "'");
 	} else if (vt && l->asNarrow) {
 		t = asTest ? narrowedBy(vt, *asTest, true) : vt; // `if v is int as n:` n has the narrowed type (a union stays a union)
-		if (asTest && !asTest->neg && !asTest->cls.empty() && vt->k == TK::Class && vt->name == "object" && !findClass("object"))
+		if (asTest && !asTest->neg && asTest->lib) { // `if o is OpenNN.Adam as a:` with o an OpenNN.Optimizer (or a union with it)
+			bool down = t->k == TK::Class && (t->name == "object" || strictAssignable(asTest->lib, t));
+			if (t->k == TK::Union) for (TypeP a : t->args) down |= a->k == TK::Class && strictAssignable(asTest->lib, a);
+			if (down) t = asTest->lib;
+		} else if (asTest && !asTest->neg && !asTest->cls.empty() && vt->k == TK::Class && vt->name == "object" && !findClass("object"))
 			t = tClass(asTest->cls); // `if o is Shape as s:` on an `object()`: the only way to its members
 		else if (asTest && !asTest->neg && !asTest->cls.empty() && ownClass(asTest->cls)) { // `if s is Circle as c:` with s a Shape (or Shape | None): c is a Circle
 			auto down = [&](TypeP a) { return a->k == TK::Class && a->name != asTest->cls && findClass(a->name) && descends(asTest->cls, a->name); };

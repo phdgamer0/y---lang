@@ -173,6 +173,25 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 			return true;
 		}
 	}
+	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->left && b->right) { // a class of a library: `x is KitTest.Buffer`, or `Buffer` after `import KitTest {Buffer}`
+		std::string q;
+		if (b->right->type == ExprType::GET && static_cast<GetExpr *>(b->right)->object->type == ExprType::VAR)
+			q = static_cast<VarExpr *>(static_cast<GetExpr *>(b->right)->object)->name + "." + static_cast<GetExpr *>(b->right)->name;
+		else if (b->right->type == ExprType::VAR) {
+			auto from = importedFrom.find(static_cast<VarExpr *>(b->right)->name);
+			if (from != importedFrom.end()) q = from->second + "." + from->first;
+		}
+		TypeP lt = q.empty() ? nullptr : strictLibType(q);
+		if (lt && lt->k == TK::Class) {
+			t.src = b->left;
+			t.neg = b->op == TokenType::IS_NOT;
+			t.pick = [lt](TypeP a) { return a->k == TK::Class && (strictAssignable(a, lt) || strictAssignable(lt, a)); };
+			t.keepNo = [lt](TypeP a) { return !(a->k == TK::Class && strictAssignable(a, lt)); };
+			t.cls = lt->name;
+			t.lib = lt;
+			return true;
+		}
+	}
 	return false;
 }
 

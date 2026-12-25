@@ -1,0 +1,9 @@
+#mode=strict
+~ `x is Module.Class as n`: a class of a library is written with its module, and the narrowed name has its type
+import KitTest
+define function kind(const v: KitTest.Buffer | str | None) -> str: {
+   if v is KitTest.Buffer as b: { return f"buffer {b.size()}" }
+   if v is str as s: { return "text " + s }
+   return "nothing"
+}
+define function main() -> None: { println(kind(KitTest.Buffer(3)), kind("a"), kind(None)) }

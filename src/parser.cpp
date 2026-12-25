@@ -221,7 +221,7 @@ Stmt *Parser::parseAsBinding(Expr *cond) {
 	Expr *src = nullptr;
 	if (auto *b = dynamic_cast<BinExpr *>(cond); b && b->left && b->right) {
 		auto isNone = [](Expr *e) { auto *v = dynamic_cast<VarExpr *>(e); return v && v->name == "None"; };
-		if (b->op == TokenType::IS && !isNone(b->right) && dynamic_cast<VarExpr *>(b->right))
+		if (b->op == TokenType::IS && !isNone(b->right) && (dynamic_cast<VarExpr *>(b->right) || (b->right->type == ExprType::GET && static_cast<GetExpr *>(b->right)->object->type == ExprType::VAR))) // `is Shape`, `is Raylib.Image`
 			src = b->left;
 		else if ((b->op == TokenType::IS_NOT || b->op == TokenType::STRICT_NEQ) && isNone(b->right))
 			src = b->left;

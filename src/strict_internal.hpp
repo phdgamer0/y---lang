@@ -85,6 +85,7 @@ struct TestInfo {
 	std::function<bool(TypeP)> pick; // does this union member pass the test
 	std::function<bool(TypeP)> keepNo; // members that can still be there when the test fails (default: those that do not pass)
 	std::string cls;						  // a class test (`x is Shape`): the class; `if o is Shape as s:` types s as Shape when o is an `object()`
+	TypeP lib = nullptr;					  // the tested class is one of a library (`x is Raylib.Image`)
 	TypeP tested = nullptr;				  // generics 6: `x is list[int]`: the whole tested type (the elements are checked at the test; an empty collection fails it)
 };
 struct NarrowRec { // a narrowing that was applied to a plain name: checked when the function is done
