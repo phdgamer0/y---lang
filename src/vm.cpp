@@ -773,7 +773,7 @@ void VM::run(Chunk &chunk) {
 		const uint8_t *p = ip - 6;
 		if (p >= currentChunk->code.data() && p[0] == (uint8_t)OpCode::OP_CHECK_TYPE && currentChunk->constants[p[2]].asString() == name) {
 			const auto &sp = currentChunk->typeSpecs[p[1]];
-			if (!sp->args.empty() || !sp->alts.empty() || (sp->base == ValueType::INSTANCE && !sp->className.empty() && isEnumTypeName(sp->className))) // an enum field: members are plain ints / strs, the class lock cannot see them
+			if (!sp->args.empty() || !sp->alts.empty() || sp->base == ValueType::BIGINT || (sp->base == ValueType::INSTANCE && !sp->className.empty() && isEnumTypeName(sp->className))) // an enum field: members are plain ints / strs, the class lock cannot see them
 				return sp;
 		}
 		return nullptr;
@@ -794,7 +794,11 @@ void VM::run(Chunk &chunk) {
 		if (((fl & 2) || (old && old->isLocked)) && old && old->type != ValueType::NOTYPE && old->type != val.type) {
 			if (old->type == ValueType::FLOAT && val.type == ValueType::INT) // a float field takes an int like a typed variable does
 				val = Value::Float((double)val.iVal);
-			else if (!(old->type == ValueType::BIGINT && val.type == ValueType::INT))
+			else if (old->type == ValueType::INT && val.type == ValueType::BIGINT) { // a field declared bigint may hold a small number as an int
+				auto sp = fieldSpecOf(cls, name);
+				if (!sp || sp->base != ValueType::BIGINT)
+					throw TypeError("Cannot change type of locked field '" + what + "': it holds int(), got bigint()", line, col);
+			} else if (!(old->type == ValueType::BIGINT && val.type == ValueType::INT))
 				throw TypeError("Cannot change type of locked field '" + what + "': it holds " + typeSpecName(old->type) + ", got " + typeSpecName(val.type), line, col);
 		}
 	};

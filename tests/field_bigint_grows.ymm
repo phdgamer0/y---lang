@@ -1,0 +1,21 @@
+~ a field declared bigint takes a big number also when it started with a small one
+define class C: {
+   #public:
+      let s : bigint = 3
+      define function __construct__() -> object: {
+         let self.w : bigint = 4
+         let self.o : bigint | None = 5
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let v : bigint = 5
+   let c = C()
+   v = 2 ** 70
+   try: { c.w += 9223372036854775807 println(c.w) } catch Error as e do: { println(e) }
+   try: { C.s += 9223372036854775807 println(C.s) } catch Error as e do: { println(e) }
+   try: { c.o = v println(c.o) } catch Error as e do: { println(e) }
+   try: { c.w = 1 println(c.w) } catch Error as e do: { println(e) }
+   try: { c.w = 1.5 println(c.w) } catch Error as e do: { println(e) }
+}
