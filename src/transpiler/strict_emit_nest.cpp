@@ -16,7 +16,8 @@
 
 namespace ysemit {
 namespace {
-bool scalarT(const SType *t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool); }
+bool scalarT(const SType *t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Fixed); }
+bool intT(TypeP t) { return t && ((t->k == TK::Int && !bigT(t)) || (t->k == TK::Fixed && !fwIsFloat(fxK(t)) && fxK(t) != FW_U64)); } // its values are 64-bit ints
 bool listT(const SType *t) { return t && t->k == TK::List; }
 
 struct Pure {
@@ -25,6 +26,8 @@ struct Pure {
 	std::set<std::string> fields; // the scalar fields it assigns
 	bool ok = true;
 	bool hasLoop = false;
+	bool ret = false; // a function body: `return x` is allowed, a store into a list is not
+	const std::function<bool(CallExpr *)> *helper = nullptr; // a call of a small function that only computes (D236)
 	const std::function<bool(GetExpr *)> *field = nullptr; // is this the plain member of an object (no hook, no effect)?
 };
 
@@ -49,7 +52,7 @@ bool pureExpr(Expr *e, Pure &p) { // an expression of a scalar type that touches
 	if (!e || !scalarT(e->sty)) return false;
 	switch (e->type) {
 	case ExprType::BOOL: return true;
-	case ExprType::NUMBER: return !static_cast<NumberExpr *>(e)->fw;
+	case ExprType::NUMBER: return true;
 	case ExprType::VAR: return !e->res;
 	case ExprType::GET: return p.field && (*p.field)(static_cast<GetExpr *>(e));
 	case ExprType::INDEX: { auto *ix = static_cast<IndexExpr *>(e); return pureExpr(ix->index, p) && ix->index->sty->k == TK::Int && listPlace(ix->base, p); }
@@ -61,6 +64,10 @@ bool pureExpr(Expr *e, Pure &p) { // an expression of a scalar type that touches
 	}
 	case ExprType::CALL: {
 		auto *c = static_cast<CallExpr *>(e);
+		if (p.helper && !builtinFn(e) && (*p.helper)(c)) {
+			for (Expr *a : c->args) if (listT(a->sty) ? a->type == ExprType::INDEX || !listPlace(a, p) : !pureExpr(a, p)) return false;
+			return true;
+		}
 		if (!builtinFn(e)) return false;
 		if ((c->name == "length" || c->name == "len") && c->args.size() == 1) return listPlace(c->args[0], p);
 		if (c->name != "abs" && c->name != "min" && c->name != "max") return false;
@@ -75,6 +82,7 @@ bool pureStmt(Stmt *s, Pure &p) {
 	switch (s->type) {
 	case StmtType::BREAK:
 	case StmtType::CONTINUE: return true;
+	case StmtType::RETURN: return p.ret && static_cast<ReturnStmt *>(s)->value && pureExpr(static_cast<ReturnStmt *>(s)->value, p);
 	case StmtType::LET: {
 		auto *l = static_cast<LetStmt *>(s);
 		p.assigned.insert(l->name);
@@ -86,7 +94,7 @@ bool pureStmt(Stmt *s, Pure &p) {
 		if (!a->value || !pureExpr(a->value, p) || !scalarT(a->target->sty)) return false;
 		if (a->target->type == ExprType::VAR) { p.assigned.insert(static_cast<VarExpr *>(a->target)->name); p.targets.insert(static_cast<VarExpr *>(a->target)->name); return !a->target->res; }
 		if (a->target->type == ExprType::GET) { p.fields.insert(static_cast<GetExpr *>(a->target)->name); return p.field && (*p.field)(static_cast<GetExpr *>(a->target)); }
-		if (a->target->type != ExprType::INDEX) return false;
+		if (a->target->type != ExprType::INDEX || p.ret) return false;
 		auto *ix = static_cast<IndexExpr *>(a->target); // a store of a scalar into an element: no list changes its size or its cells
 		return pureExpr(ix->index, p) && ix->index->sty->k == TK::Int && listPlace(ix->base, p);
 	}
@@ -154,20 +162,58 @@ struct Planner {
 	Emitter &e;
 	Pure p;
 	std::function<bool(GetExpr *)> field;
-	struct Ent { std::string name; RgV v; std::set<std::string> deps; }; // a name, or `l - r` of two compared expressions (then deps: the names in it)
-	struct Loop { Stmt *s; bool inner; std::string turns; }; // turns: the interval of its variable
+	std::function<bool(CallExpr *)> helper;
+	// the body of a helper, walked at each call with the caller's intervals (frame > 0): its names are its own, `bind`: its list parameters -> the caller's lists
+	int frame = 0, frames = 0;
+	std::map<std::string, Expr *> bind;
+	Stmt *owner = nullptr; // the loop of the call
+	std::set<int> badFrames; // something in the body is not known: the call stays as it is
+	std::map<CallExpr *, RgV> results; // what a call returns
+	RgV *ret = nullptr;
+	struct Ent { std::string name; RgV v; std::set<std::string> deps; bool pool = false; }; // a name, or `l - r` of two compared expressions (then deps: the names in it)
+	struct Loop { Stmt *s; bool inner; std::string turns; bool counted; }; // turns: the interval of its variable; counted: the loop makes at most as many turns as that interval has values
 	struct Acc { Stmt *loop; std::vector<IndexExpr *> chain; std::vector<RgV> idx; Expr *root; std::string list; size_t depth; bool intElem; std::string work; };
 	std::vector<Ent> scope;
 	std::vector<Loop> loops;
 	std::vector<Acc> accs;
 	std::map<Stmt *, std::vector<std::pair<const void *, RgV>>> steps; // `while` counters: the increment and the interval behind it
 	std::vector<std::string> defs;	 // text of the placeholder \x02<n>\x03
+	// The int storage the region writes ("pools": a scalar by its name, all lists it stores into as one). The values a pool holds during the region lie in
+	//     what it holds in front of the region, and what is stored that does not depend on it   +   turns x step   for every store of `itself + step`
+	// Pools that feed each other are one class; a class may read the classes before it as plain intervals.
+	struct Grow { std::string step; std::vector<std::string> turns, hits; }; // hits: how often the loops store into one element (`c[i][j] += x`: once in all turns of j)
+	struct Class { size_t def; std::string base; std::vector<Grow> grow; bool moves = false; size_t members = 0; size_t level = 99; bool ok = true; std::vector<std::string> flags; }; // grow: a step and the loops around it; level: every variable of the class is declared inside that many loops, so it starts anew in each of their turns; moves: a value goes from one variable or element to another
+	struct Calc { Stmt *loop; const void *node; std::string q; bool div; std::vector<std::string> flags; int frame; }; // an int operation of an innermost loop: it needs no check when q holds
+	std::map<std::string, int> classOf; // pool -> class = its placeholder
+	std::vector<Class> classes;
+	std::vector<Calc> calcs;
+	bool deep = false; // rg() also answers for pools and for the elements of lists that stay as they are
 	bool plainTargets = true, elemStores = false;
 	std::vector<Expr *> stores; // the roots (a variable or a field) of the lists the region stores into
 	explicit Planner(Emitter &em) : e(em) {
 		field = [this](GetExpr *g) { return plainField(g); };
 		p.field = &field;
+		helper = [this](CallExpr *c) { return isHelper(c); };
+		p.helper = &helper;
 	}
+	bool isHelper(CallExpr *c) {
+		if (c->callee || !c->res || c->res->kind != Resolved::UserFunction || !c->res->decl || !c->typeArgs.empty() || !scalarT(c->sty) || c->sty->k == TK::Fixed || bigT(c->sty)) return false;
+		auto it = e.fns.find(c->res->decl);
+		if (it == e.fns.end() || !it->second.f || it->second.cls || c->args.size() != it->second.f->params.size() || e.nameErrCalls.count(c) || e.rebound.count(c->res->decl->name)) return false;
+		for (CopyMode m : c->modes) if (m != CopyMode::SHALLOW) return false;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			Expr *a = c->args[i];
+			if (!a->sty || a->type == ExprType::SPREAD || (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) || a->sty->str() != it->second.f->params[i].sty->str()) return false;
+		}
+		return e.helperFn(it->second);
+	}
+	Expr *in(Expr *x) { // a place of the helper being walked as the caller has it (null: none)
+		if (!frame || !x) return x;
+		if (x->type != ExprType::VAR) return nullptr;
+		auto it = bind.find(static_cast<VarExpr *>(x)->name);
+		return it == bind.end() ? nullptr : it->second;
+	}
+	std::string own(const std::string &n) { return frame ? std::to_string(frame) + ":" + n : n; } // the name of a scalar's pool
 
 	// ---- names, places
 	bool plainField(GetExpr *g) {
@@ -186,7 +232,7 @@ struct Planner {
 	}
 	VarInfo *intVar(const std::string &n) { // an int variable whose value the region cannot change, or changes only under this name
 		VarInfo *v = e.find(n);
-		if (!v || v->k != K::I || v->dyn || v->typedBig || v->eref || v->vref || bigT(v->ty) || v->cpp.empty()) return nullptr;
+		if (!v || (v->k != K::I && !(v->k == K::FX && intT(v->ty))) || v->dyn || v->typedBig || v->eref || v->vref || bigT(v->ty) || v->cpp.empty()) return nullptr;
 		const bool shared = v->boxed || v->global || v->viaRef || v->isAlias || v->capBoxed || v->borrowed || v->refElem || !v->alive.empty() || e.refNames.count(n);
 		if (shared && !plainTargets) return nullptr; // a store through a reference could reach it
 		if ((v->viaRef || v->isAlias || v->borrowed || v->refElem || v->boxed || v->capBoxed) && (elemStores || !p.fields.empty())) return nullptr; // it can be the name of an element or a field
@@ -196,7 +242,7 @@ struct Planner {
 		VarInfo *v = e.find(n);
 		return v && !p.assigned.count(n) && !v->dyn && !v->eref && !v->vref && v->tlSyncs.empty() && !v->cpp.empty() && (v->k == K::G || v->k == K::LX || isList(v->k)) && !(v->ty && (isStackArray(v->ty) || isBitset(v->ty)));
 	}
-	bool rootPlace(Expr *x) { return listT(x->sty) && (x->type == ExprType::VAR ? listVar(static_cast<VarExpr *>(x)->name) : x->type == ExprType::GET && plainField(static_cast<GetExpr *>(x)) && !isStackArray(x->sty)); }
+	bool rootPlace(Expr *x) { return x && listT(x->sty) && (x->type == ExprType::VAR ? listVar(static_cast<VarExpr *>(x)->name) : x->type == ExprType::GET && plainField(static_cast<GetExpr *>(x)) && !isStackArray(x->sty)); }
 	std::string placeKey(Expr *x) { return x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : static_cast<VarExpr *>(static_cast<GetExpr *>(x)->object)->name + "." + static_cast<GetExpr *>(x)->name; }
 	bool own(Expr *x) { // a list held under its own name: a local or a by-value parameter shares its storage with no other name (D227)
 		if (x->type != ExprType::VAR) return false;
@@ -207,6 +253,7 @@ struct Planner {
 	static const SType *leaf(const SType *t) { while (listT(t) && t->args.size() == 1) t = t->args[0]; return t; }
 	// no store of the region changes an element of x; `flags` gets what has to be asked at run time
 	bool stable(Expr *x, std::vector<std::string> &flags) {
+		if (!plainTargets && leaf(x->sty)->k != TK::Float && !own(x)) return false; // (a store through a reference could be one of its elements)
 		for (Expr *t : stores) {
 			if (t->type == x->type && placeKey(t) == placeKey(x)) return false;
 			if (leaf(t->sty)->k != leaf(x->sty)->k) continue;
@@ -246,7 +293,7 @@ struct Planner {
 		bool neg = false;
 		if (x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS) { neg = true; x = static_cast<BinExpr *>(x)->right; }
 		auto *n = x && x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : nullptr;
-		if (!n || n->isFloat || n->fw || !(n->val >= 0 && n->val < 9007199254740992.0)) return false;
+		if (!n || n->isFloat || !(n->val >= 0 && n->val < 9007199254740992.0)) return false;
 		v = neg ? -(long long)n->val : (long long)n->val;
 		return true;
 	}
@@ -269,16 +316,20 @@ struct Planner {
 	}
 	Ent *entry(const std::string &n) { for (size_t i = scope.size(); i-- > 0;) if (scope[i].name == n) return &scope[i]; return nullptr; }
 	RgV var(const std::string &n) {
-		if (Ent *en = entry(n)) return en->v;
-		if (p.assigned.count(n)) return {};
+		if (Ent *en = entry(n)) return !en->v.ok() && deep && en->pool ? pool(own(n)) : en->v;
+		if (frame || p.assigned.count(n)) return {};
 		VarInfo *v = intVar(n);
 		return v ? of("ys::rg_at(" + e.ex(varNode(n)).c + ")") : RgV{};
+	}
+	RgV pool(const std::string &key) {
+		auto it = classOf.find(key);
+		return it == classOf.end() ? RgV{} : of("\x02" + std::to_string(classes[(size_t)it->second].def) + "\x03");
 	}
 	size_t ahead = 0; // 1: the condition of a `while` is looked at before its loop is entered
 	std::map<std::string, Expr *> nodes; // a VarExpr of each name met (for its type)
 	Expr *varNode(const std::string &n) { return nodes[n]; }
 	RgV rg(Expr *x) {
-		if (!x || !x->sty || x->sty->k != TK::Int || bigT(x->sty)) return {};
+		if (!intE(x)) return {};
 		long long lv;
 		if (intLit(x, lv)) return of("ys::rg_at(" + std::to_string(lv) + ")");
 		switch (x->type) {
@@ -305,14 +356,15 @@ struct Planner {
 		}
 		case ExprType::CALL: {
 			auto *c = static_cast<CallExpr *>(x);
+			if (auto it = results.find(c); it != results.end()) return deep || !pools(it->second.t) ? it->second : RgV{};
 			if (!builtinFn(x) || c->args.empty()) return {};
 			if (c->name == "length" || c->name == "len") {
 				Expr *a = c->args[0];
-				if (rootPlace(a)) return of("ys::rg_at((int64_t)" + e.ex(a).c + ".size())");
-				if (a->type == ExprType::INDEX && rootPlace(static_cast<IndexExpr *>(a)->base)) { // `length(a[i])`
+				if (rootPlace(in(a))) return of("ys::rg_at((int64_t)" + e.ex(in(a)).c + ".size())");
+				if (a->type == ExprType::INDEX && rootPlace(in(static_cast<IndexExpr *>(a)->base))) { // `length(a[i])`
 					RgV i = rg(static_cast<IndexExpr *>(a)->index), r;
 					if (!i.ok()) return {};
-					r.t = def("ys::rg_len(" + work() + ", " + e.ex(static_cast<IndexExpr *>(a)->base).c + ", " + i.t + ")");
+					r.t = def("ys::rg_len(" + work() + ", " + e.ex(in(static_cast<IndexExpr *>(a)->base)).c + ", " + i.t + ")");
 					r.take(i);
 					return r;
 				}
@@ -325,16 +377,244 @@ struct Planner {
 		}
 		case ExprType::INDEX: { // an element of a flat int list the region does not store into: read once, when that is less work than the loops
 			auto *ix = static_cast<IndexExpr *>(x);
-			if (!rootPlace(ix->base) || kindOf(ix->base->sty) != K::LI) return {};
+			if (deep) return element(ix);
+			Expr *lb = in(ix->base);
+			if (!rootPlace(lb) || kindOf(lb->sty) != K::LI) return {};
 			RgV i = rg(ix->index), r;
 			if (!i.ok() || std::bitset<32>(i.mask).count() >= loops.size() + ahead) return {};
-			if (!stable(ix->base, r.flags)) return {};
+			if (!stable(lb, r.flags)) return {};
 			r.take(i);
-			r.t = def("ys::rg_el(" + work() + ", " + e.ex(ix->base).c + ", " + i.t + ")");
+			r.t = def("ys::rg_el(" + work() + ", " + e.ex(lb).c + ", " + i.t + ")");
 			return r;
 		}
 		default: return {};
 		}
+	}
+
+	// ---- the values of an element, the pools (D236)
+	Expr *rootOf(IndexExpr *ix) { Expr *r = ix; while (r->type == ExprType::INDEX) r = static_cast<IndexExpr *>(r)->base; return in(r); }
+	bool pools(const std::string &t) { // is a pool in it?
+		for (size_t i = 0; (i = t.find('\x02', i)) != std::string::npos; i++) {
+			const size_t n = std::stoul(t.substr(i + 1));
+			for (const Class &c : classes) if (c.def == n) return true;
+			if (pools(defs[n])) return true;
+		}
+		return false;
+	}
+	bool pooled(Expr *root) { std::vector<std::string> f; return !stable(root, f); } // a store of the region can reach its elements
+	RgV element(IndexExpr *ix) {
+		Expr *root = rootOf(ix);
+		if (!rootPlace(root) || !listK(root->sty)) return {};
+		if (pooled(root)) return pool("[]");
+		RgV r;
+		std::string q;
+		size_t dims = 0;
+		for (Expr *x = ix; x->type == ExprType::INDEX; x = static_cast<IndexExpr *>(x)->base) {
+			RgV i = rg(static_cast<IndexExpr *>(x)->index);
+			if (!i.ok()) return {};
+			r.take(i);
+			q = ", " + i.t + q;
+			dims++;
+		}
+		if (dims >= loops.size() + ahead && std::bitset<32>(r.mask).count() >= loops.size() + ahead) return {}; // looking at them would take as long as the loops
+		stable(root, r.flags);
+		r.safe.clear(); r.div.clear();
+		r.t = def("ys::rg_els(" + work() + ", " + e.ex(root).c + q + ")");
+		return r;
+	}
+	bool listK(const SType *t) { return intT(leaf(t)); }
+	struct AV { bool ok = false; std::string grow, base; }; // a value of { itself + grow } or { base }, itself: a value of the class being stored into
+	std::string span(Expr *x, std::vector<std::string> &flags) { // the interval of x with every pool as an interval ("": not known)
+		deep = true;
+		RgV r = rg(x);
+		deep = false;
+		flags.insert(flags.end(), r.flags.begin(), r.flags.end());
+		return r.t;
+	}
+	std::string keyOf(Expr *x) { // the pool an expression names ("": none)
+		if (!intE(x)) return "";
+		if (x->type == ExprType::VAR) { Ent *en = entry(static_cast<VarExpr *>(x)->name); return !x->res && en && en->pool && !en->v.ok() ? own(static_cast<VarExpr *>(x)->name) : ""; }
+		if (x->type == ExprType::INDEX) { Expr *r = rootOf(static_cast<IndexExpr *>(x)); return rootPlace(r) && listK(r->sty) && pooled(r) ? "[]" : ""; }
+		return "";
+	}
+	bool reads(Expr *x, int cls) {
+		bool r = false;
+		Emitter::visit(x, [&](Expr *y) { const std::string k = listT(y->sty) && rootPlace(in(y)) && listK(y->sty) && pooled(in(y)) ? "[]" : keyOf(y); if (!k.empty() && classOf.count(k) && classOf[k] == cls) r = true; });
+		return r;
+	}
+	static std::string call2(const char *fn, const std::string &a, const std::string &b) { return a.empty() || b.empty() ? "" : std::string("ys::") + fn + "(" + a + ", " + b + ")"; }
+	static std::string either(const std::string &a, const std::string &b) { return a.empty() ? b : b.empty() || a == b ? a : call2("rg_or", a, b); }
+	AV value(Expr *x, int cls, std::vector<std::string> &flags) {
+		AV r;
+		if (!intE(x)) return r;
+		if (!reads(x, cls)) { r.base = span(x, flags); r.ok = !r.base.empty(); return r; }
+		if (!keyOf(x).empty() && classOf[keyOf(x)] == cls) { r.grow = "ys::rg_at(0)"; r.ok = true; return r; } // (an index only says which element)
+		auto join = [&](const AV &a, const AV &b) { AV j; j.ok = a.ok && b.ok; j.grow = either(a.grow, b.grow); j.base = either(a.base, b.base); return j; };
+		if (x->type == ExprType::TERNARY) { auto *t = static_cast<TernaryExpr *>(x); return join(value(t->trueBranch, cls, flags), value(t->falseBranch, cls, flags)); }
+		if (x->type == ExprType::CALL && (static_cast<CallExpr *>(x)->name == "min" || static_cast<CallExpr *>(x)->name == "max") && builtinFn(x)) {
+			auto *c = static_cast<CallExpr *>(x);
+			r = value(c->args[0], cls, flags);
+			for (size_t i = 1; i < c->args.size(); i++) r = join(r, value(c->args[i], cls, flags));
+			return r;
+		}
+		if (x->type != ExprType::BINARY) return r;
+		auto *b = static_cast<BinExpr *>(x);
+		if (b->unary || b->bar || b->res || !b->left || !b->right) return r;
+		return arith(b->op, value(b->left, cls, flags), value(b->right, cls, flags), b->op == TokenType::MOD ? span(b->right, flags) : "");
+	}
+	AV arith(TokenType op, const AV &a, const AV &b, const std::string &divisor) {
+		AV r;
+		if (op == TokenType::MOD) { r.base = divisor.empty() ? "" : "ys::rg_modb(" + divisor + ")"; r.ok = !divisor.empty(); return r; }
+		if (!a.ok || !b.ok || (op != TokenType::PLUS && op != TokenType::MINUS)) return r;
+		if (!b.grow.empty() && (op == TokenType::MINUS || !a.grow.empty())) return r; // two values of the class: no bound by turns
+		const char *fn = op == TokenType::PLUS ? "rg_add" : "rg_sub";
+		if (!b.grow.empty()) { r.grow = call2("rg_add", b.grow, a.base); r.base = call2(fn, a.base, b.base); }
+		else { r.grow = a.grow.empty() ? "" : call2(fn, a.grow, b.base); r.base = call2(fn, a.base, b.base); }
+		r.ok = true;
+		return r;
+	}
+	void stored(const std::string &key, const AV &v, const std::vector<std::string> &flags, bool fresh = false, Expr *self = nullptr) {
+		auto it = classOf.find(key);
+		if (it == classOf.end()) return;
+		Class &c = classes[(size_t)it->second];
+		if (fresh) c.level = std::min(c.level, loops.size());
+		c.flags.insert(c.flags.end(), flags.begin(), flags.end());
+		if (!v.ok) { c.ok = false; return; }
+		c.base = either(c.base, v.base);
+		if (!v.grow.empty() && !self) c.moves = true;
+		if (v.grow.empty() || v.grow == "ys::rg_at(0)") return;
+		std::vector<std::string> n;
+		for (const Loop &l : loops) n.push_back(l.counted ? l.turns : "");
+		c.grow.push_back({v.grow, n, self && self->type == ExprType::INDEX ? hits(static_cast<IndexExpr *>(self)->index, n) : n});
+	}
+	// `target op= value`, or `target = value`
+	void store(const std::string &key, Expr *target, TokenType op, Expr *val, const void *node) {
+		std::vector<std::string> flags;
+		const TokenType o = op == TokenType::PLUS_EQ ? TokenType::PLUS : op == TokenType::MINUS_EQ ? TokenType::MINUS : op == TokenType::STAR_EQ ? TokenType::STAR : op == TokenType::MOD_EQ ? TokenType::MOD : op == TokenType::FLOOR_DIV_EQ ? TokenType::FLOOR_DIV : op;
+		if (o != op && target && intE(target)) calc(node, o, target, val, target->sty);
+		if (key.empty() || !classOf.count(key)) return;
+		const int cls = classOf[key];
+		AV v = value(val, cls, flags);
+		if (op != TokenType::ASSIGN) v = o == op ? AV{} : arith(o, value(target, cls, flags), v, o == TokenType::MOD ? span(val, flags) : "");
+		stored(key, v, flags, !target, o != op ? target : nullptr);
+	}
+	// the turns of the loops around `x[.. , ix] += v` that can meet one element: a loop whose variable alone decides which element it is meets it once
+	std::vector<std::string> hits(Expr *ix, std::vector<std::string> n) {
+		auto loopOf = [&](Expr *x) -> size_t { // the loop x is the variable of
+			if (x->type != ExprType::VAR || x->res) return 99;
+			const std::string &v = static_cast<VarExpr *>(x)->name;
+			if (p.lets.count(v) || p.targets.count(v)) return 99;
+			for (size_t i = loops.size(); i-- > 0;) if (loops[i].s->type == StmtType::FOR_EACH && static_cast<ForEachStmt *>(loops[i].s)->loopVars[0] == v) return i;
+			return 99;
+		};
+		if (frame) return n;
+		const size_t l = loopOf(ix);
+		if (l != 99) { n[l] = "ys::rg_at(0)"; return n; }
+		if (ix->type != ExprType::BINARY || static_cast<BinExpr *>(ix)->unary || (static_cast<BinExpr *>(ix)->op != TokenType::PLUS && static_cast<BinExpr *>(ix)->op != TokenType::MINUS)) return n;
+		auto *b = static_cast<BinExpr *>(ix);
+		for (int side = 0; side < 2; side++) {
+			Expr *v = side ? b->right : b->left, *o = side ? b->left : b->right;
+			const size_t k = loopOf(v);
+			if (k == 99 || n[k].empty()) continue;
+			std::vector<std::string> none;
+			if (o->type == ExprType::BINARY && static_cast<BinExpr *>(o)->op == TokenType::STAR && b->op == TokenType::PLUS) { // u * N + v, v in 0 .. N - 1
+				auto *m = static_cast<BinExpr *>(o);
+				for (int q = 0; q < 2; q++) {
+					const size_t u = loopOf(q ? m->right : m->left);
+					const std::string w = span(q ? m->left : m->right, none), sv = span(v, none);
+					if (u == 99 || u == k || n[u].empty() || w.empty() || sv.empty() || !none.empty()) continue;
+					n[u] = "ys::rg_once(" + sv + ", " + w + ", " + n[u] + ")";
+					n[k] = "ys::rg_once(" + sv + ", " + w + ", " + n[k] + ")";
+					return n;
+				}
+			}
+			const std::string c = span(o, none); // v + c, c the same all the time
+			if (!c.empty() && none.empty()) { n[k] = "ys::rg_once(" + c + ", " + n[k] + ")"; return n; }
+		}
+		return n;
+	}
+	void calc(const void *node, TokenType op, Expr *l, Expr *r, TypeP ty) { // an int operation: noted with the question that makes its check needless
+		if ((!frame && (loops.empty() || !loops.back().inner)) || !intE(l) || !intE(r)) return;
+		const char *fn = op == TokenType::PLUS ? "rg_add" : op == TokenType::MINUS ? "rg_sub" : op == TokenType::STAR ? "rg_mul" : op == TokenType::MOD || op == TokenType::FLOOR_DIV ? "" : nullptr;
+		if (!fn) return;
+		Calc c{frame ? owner : loops.back().s, node, "", !*fn, {}, frame};
+		const std::string a = span(l, c.flags), b = span(r, c.flags);
+		if (a.empty() || b.empty()) { badFrames.insert(frame); return; }
+		c.q = c.div ? "ys::rg_pos(" + a + ", " + b + ")" : (ty && ty->k == TK::Fixed ? "ys::rg_ty<" + cppT(ty) + ">(" : "ys::rg_ok(") + call2(fn, a, b) + ")";
+		if (c.q.size() < 3000) calcs.push_back(c); else badFrames.insert(frame);
+	}
+	// the pools of the region and which of them feed each other
+	void findPools(const std::vector<Stmt *> &region) {
+		std::map<std::string, std::set<std::string>> dep;
+		auto key = [&](Expr *x) -> std::string {
+			if (listT(x->sty) && x->type != ExprType::INDEX) return rootPlace(in(x)) && listK(x->sty) && pooled(in(x)) ? "[]" : ""; // (an argument)
+			if (!intE(x)) return "";
+			if (x->type == ExprType::VAR) { auto &n = static_cast<VarExpr *>(x)->name; return p.lets.count(n) || p.targets.count(n) ? own(n) : ""; }
+			if (x->type == ExprType::CALL) return "";
+			if (x->type == ExprType::INDEX) { Expr *r = rootOf(static_cast<IndexExpr *>(x)); return rootPlace(r) && listK(r->sty) && pooled(r) ? "[]" : ""; }
+			return "";
+		};
+		auto feed = [&](const std::string &to, Expr *v) { if (to.empty()) return; dep[to]; if (v) Emitter::visit(v, [&](Expr *x) { const std::string k = key(x); if (!k.empty()) { dep[to].insert(k); dep[k]; } }); };
+		if (frame) for (const std::string &n : p.targets) feed(own(n), nullptr);
+		Emitter::visitStmts(region, [&](Stmt *s) {
+			if (s->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(s); if (intE(l->value) && (!l->sty || intT(l->sty))) feed(own(l->name), l->value); }
+			else if (s->type == StmtType::ASSIGN) feed(key(static_cast<AssignStmt *>(s)->target), static_cast<AssignStmt *>(s)->value);
+		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC) feed(key(static_cast<IncDecExpr *>(x)->expr), nullptr); });
+		std::map<std::string, std::set<std::string>> reach;
+		for (auto &kv : dep) {
+			std::vector<std::string> todo{kv.first};
+			while (!todo.empty()) { const std::string n = todo.back(); todo.pop_back(); for (const std::string &m : dep[n]) if (reach[kv.first].insert(m).second) todo.push_back(m); }
+		}
+		for (auto &kv : dep) {
+			if (classOf.count(kv.first)) continue;
+			const int c = (int)classes.size();
+			classes.emplace_back();
+			classes.back().def = defs.size();
+			defs.push_back(""); // its interval: known after the walk
+			classOf[kv.first] = c;
+			for (const std::string &o : reach[kv.first]) if (reach[o].count(kv.first)) classOf[o] = c;
+			for (auto &m : classOf) if (m.second == c) classes[(size_t)c].members++;
+		}
+	}
+	void solvePools() {
+		std::map<size_t, Class *> at;
+		for (Class &k : classes) {
+			at[k.def] = &k;
+			std::string t = k.base;
+			for (auto &g : k.grow) {
+				std::string n;
+				const std::vector<std::string> &tn = k.moves || k.members > 1 ? g.turns : g.hits;
+				for (size_t i = std::min(k.level, tn.size()); i < tn.size(); i++) { if (tn[i].empty()) k.ok = false; n += ", " + tn[i]; }
+				t = call2("rg_add", t, "ys::rg_steps(" + g.step + n + ")");
+			}
+			defs[k.def] = k.ok && !t.empty() ? t : "ys::rg_bad";
+		}
+		// what a class needs, everything that names it needs
+		std::function<void(const std::string &, std::vector<std::string> &, std::set<size_t> &)> need = [&](const std::string &t, std::vector<std::string> &f, std::set<size_t> &seen) {
+			for (size_t i = 0; (i = t.find('\x02', i)) != std::string::npos; i++) {
+				const size_t n = std::stoul(t.substr(i + 1));
+				if (!seen.insert(n).second) continue;
+				if (at.count(n)) f.insert(f.end(), at[n]->flags.begin(), at[n]->flags.end());
+				need(defs[n], f, seen);
+			}
+		};
+		std::function<bool(const std::string &, std::set<size_t> &)> known = [&](const std::string &t, std::set<size_t> &seen) { // no class without a bound in it
+			for (size_t i = 0; (i = t.find('\x02', i)) != std::string::npos; i++) {
+				const size_t n = std::stoul(t.substr(i + 1));
+				if (!seen.insert(n).second) continue;
+				if (defs[n] == "ys::rg_bad" || !known(defs[n], seen)) return false;
+			}
+			return true;
+		};
+		std::vector<Calc> keep;
+		for (Calc &c : calcs) { std::set<size_t> a; if (c.frame && !known(c.q, a)) badFrames.insert(c.frame); }
+		for (Calc &c : calcs) {
+			std::set<size_t> a, b;
+			if ((c.frame && badFrames.count(c.frame)) || !known(c.q, a)) continue;
+			need(c.q, c.flags, b);
+			keep.push_back(c);
+		}
+		calcs = keep;
 	}
 
 	// ---- conditions
@@ -361,7 +641,7 @@ struct Planner {
 		if (ok) scope.push_back(en);
 	}
 	void touch(const std::string &n) { for (Ent &en : scope) if (en.deps.count(n)) en.v = RgV{}; } // n gets another value (or another variable gets the name)
-	static bool intE(Expr *x) { return x && x->sty && x->sty->k == TK::Int && !bigT(x->sty); }
+	static bool intE(Expr *x) { return x && intT(x->sty); }
 	void refine(Expr *c, bool yes) { // pushes narrower entries for the variables `c` (or its negation) compares
 		if (!c || c->type != ExprType::BINARY) return;
 		auto *b = static_cast<BinExpr *>(c);
@@ -396,6 +676,8 @@ struct Planner {
 			else if (s->type == StmtType::FOR_EACH) out.insert(static_cast<ForEachStmt *>(s)->loopVars[0]);
 		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC && static_cast<IncDecExpr *>(x)->expr->type == ExprType::VAR) out.insert(static_cast<VarExpr *>(static_cast<IncDecExpr *>(x)->expr)->name); });
 	}
+	static size_t size(const std::vector<Stmt *> &b) { size_t n = 0; Emitter::visitStmts(b, [&](Stmt *) { n++; }, [&](Expr *) { n++; }); return n; }
+	static bool exactCopy(Stmt *l) { return size(l->type == StmtType::FOR_EACH ? static_cast<ForEachStmt *>(l)->body : static_cast<WhileStmt *>(l)->body) <= 400; } // (the loop is written once more)
 	static bool hasLoop(const std::vector<Stmt *> &b) {
 		bool r = false;
 		Emitter::visitStmts(b, [&](Stmt *s) { if (s->type == StmtType::FOR_EACH || s->type == StmtType::WHILE) r = true; }, [](Expr *) {});
@@ -422,12 +704,75 @@ struct Planner {
 		}
 		if (x->type == ExprType::INDEX) { access(static_cast<IndexExpr *>(x)); return; }
 		Emitter::kids(x, [&](Expr *k) { expr(k); });
+		if (x->type == ExprType::CALL && !frame && isHelper(static_cast<CallExpr *>(x))) enterHelper(static_cast<CallExpr *>(x));
+		if (x->type == ExprType::BINARY && intE(x)) { auto *b = static_cast<BinExpr *>(x); if (!b->unary && !b->bar && !b->res && b->left && b->right) calc(b, b->op, b->left, b->right, b->sty); }
 	}
+	// a call of a helper: its body with the intervals of the arguments. When all of it is known, the exact copy of the loop calls the exact copy of the helper
+	void enterHelper(CallExpr *c) {
+		if (loops.empty() || !loops.back().inner) return;
+		FuncStmt *f = e.fns.find(c->res->decl)->second.f;
+		std::vector<Ent> ents;
+		std::map<std::string, Expr *> lists;
+		std::vector<std::pair<std::string, RgV>> ints;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			const std::string &n = f->params[i].name;
+			if (listT(c->args[i]->sty)) { if (!rootPlace(c->args[i])) return; lists[n] = c->args[i]; continue; }
+			if (!intE(c->args[i])) continue;
+			deep = true;
+			RgV v = rg(c->args[i]);
+			deep = false;
+			if (v.ok()) v.t = def(v.t);
+			v.safe.clear(); v.div.clear();
+			ents.push_back({n, v, {}, true});
+			ints.push_back({n, v});
+		}
+		Pure q;
+		q.ret = true;
+		pureBlock(f->body, q);
+		std::swap(p, q);
+		std::swap(scope, ents);
+		std::swap(bind, lists);
+		RgV got, *const outer = ret;
+		bool first = true;
+		ret = &got;
+		retFirst = &first;
+		frame = ++frames;
+		owner = loops.back().s;
+		findPools(f->body);
+		for (auto &a : ints) if (classOf.count(own(a.first))) { AV v; v.ok = a.second.ok(); v.base = a.second.t; stored(own(a.first), v, a.second.flags, true); }
+		calcs.push_back({owner, c, "ys::leaf_ok()", false, {}, frame});
+		block(f->body);
+		frame = 0;
+		ret = outer;
+		std::swap(p, q);
+		std::swap(scope, ents);
+		std::swap(bind, lists);
+		got.mask &= (1u << loops.size()) - 1;
+		got.safe.clear(); got.div.clear();
+		if (got.ok()) { got.t = def(got.t); results[c] = got; }
+	}
+	bool *retFirst = nullptr;
 	void access(IndexExpr *ix) {
 		std::vector<IndexExpr *> chain;
 		Expr *r = ix;
 		while (r->type == ExprType::INDEX) { chain.insert(chain.begin(), static_cast<IndexExpr *>(r)); r = static_cast<IndexExpr *>(r)->base; }
 		for (IndexExpr *c : chain) expr(c->index);
+		r = in(r);
+		if (frame) {
+			Calc c{owner, nullptr, "", false, {}, frame};
+			bool ok = rootPlace(r);
+			for (IndexExpr *i : chain) {
+				long long lv;
+				if (!ok || (intLit(i->index, lv) && lv < 0)) { ok = false; break; }
+				const std::string t = span(i->index, c.flags);
+				if (t.empty()) ok = false;
+				c.q += ", " + t;
+			}
+			if (!ok) { badFrames.insert(frame); return; }
+			c.q = "ys::rg_fit(" + work() + ", " + e.ex(r).c + c.q + ")";
+			calcs.push_back(c);
+			return;
+		}
 		if (loops.empty() || !loops.back().inner || !rootPlace(r)) return;
 		Acc a;
 		a.loop = loops.back().s; a.root = r; a.depth = loops.size();
@@ -458,16 +803,21 @@ struct Planner {
 			auto *l = static_cast<LetStmt *>(s);
 			expr(l->value);
 			RgV v = rg(l->value);
-			if (l->sty && (l->sty->k != TK::Int || bigT(l->sty))) v = RgV{};
+			if (l->sty && !intT(l->sty)) v = RgV{};
 			if (v.ok()) v.t = def(v.t);
+			store(own(l->name), nullptr, TokenType::ASSIGN, l->value, l);
 			touch(l->name);
-			scope.push_back({l->name, v, {}});
+			scope.push_back({l->name, v, {}, intE(l->value) && (!l->sty || intT(l->sty))});
 			return;
 		}
 		case StmtType::ASSIGN: {
 			auto *a = static_cast<AssignStmt *>(s);
 			if (a->op != TokenType::ASSIGN || a->target->type != ExprType::VAR) expr(a->target);
 			expr(a->value);
+			if (intE(a->target)) {
+				if (a->target->type == ExprType::VAR) store(own(static_cast<VarExpr *>(a->target)->name), a->target, a->op, a->value, a);
+				else store(a->target->type == ExprType::INDEX ? "[]" : "", a->target, a->op, a->value, a);
+			}
 			if (a->target->type != ExprType::VAR) return;
 			const std::string &n = static_cast<VarExpr *>(a->target)->name;
 			nodes[n] = a->target;
@@ -481,6 +831,7 @@ struct Planner {
 			auto *i = static_cast<IncDecExpr *>(static_cast<ExprStmt *>(s)->expr);
 			const std::string &n = static_cast<VarExpr *>(i->expr)->name;
 			nodes[n] = i->expr;
+			store(own(n), i->expr, i->isIncrement ? TokenType::PLUS_EQ : TokenType::MINUS_EQ, one(), i);
 			set(n, two(i->isIncrement ? "rg_add" : "rg_sub", var(n), of("ys::rg_at(1)")));
 			return;
 		}
@@ -501,6 +852,18 @@ struct Planner {
 			branch(i->elseBody);
 			scope.resize(n);
 			forgetKnown(ch);
+			if (i->elifs.empty() && i->elseBody.empty() && leaves(i->body)) refine(i->condition, false); // `if r < 0 or r >= n: { return 0 }`: what follows has r inside
+			return;
+		}
+		case StmtType::RETURN: {
+			Expr *v = static_cast<ReturnStmt *>(s)->value;
+			expr(v);
+			if (!intE(v) || !ret) return;
+			deep = true;
+			RgV r = rg(v);
+			deep = false;
+			if (*retFirst) *ret = r; else *ret = two("rg_or", *ret, r);
+			*retFirst = false;
 			return;
 		}
 		case StmtType::FOR_EACH: forLoop(static_cast<ForEachStmt *>(s)); return;
@@ -508,15 +871,39 @@ struct Planner {
 		default: return;
 		}
 	}
+	Expr *one() {
+		static NumberExpr *n = nullptr;
+		if (!n) { n = new NumberExpr(1, false, "1"); }
+		n->sty = nodes.empty() ? nullptr : intTy;
+		return n;
+	}
+	TypeP intTy = nullptr;
+	std::pair<size_t, std::string> deepest{0, ""}; // the deepest nest of the region: its loops, their turns
+	size_t depth = 0;
+	static bool leaves(const std::vector<Stmt *> &b) { return !b.empty() && (b.back()->type == StmtType::RETURN || b.back()->type == StmtType::BREAK || b.back()->type == StmtType::CONTINUE); }
 	void forgetKnown(const std::set<std::string> &names) {
 		for (Ent &en : scope) if (names.count(en.name)) en.v = RgV{};
 		for (const std::string &n : names) touch(n);
+	}
+	static bool skips(const std::vector<Stmt *> &b) { // a `continue` of this loop
+		for (Stmt *s : b) {
+			if (s->type == StmtType::CONTINUE) return true;
+			if (s->type != StmtType::IF) continue;
+			auto *i = static_cast<IfStmt *>(s);
+			if (skips(i->body) || skips(i->elseBody)) return true;
+			for (auto &el : i->elifs) if (skips(el.second)) return true;
+		}
+		return false;
 	}
 	void body(Stmt *s, const std::vector<Stmt *> &b, const std::string &turns, const std::function<void()> &enter) {
 		std::set<std::string> ch;
 		assignedIn(b, ch);
 		const std::vector<Ent> keep = scope;
-		loops.push_back({s, !hasLoop(b), turns});
+		loops.push_back({s, !hasLoop(b), turns, s->type == StmtType::FOR_EACH || !skips(b)}); // (a `while` whose `continue` jumps over the step can run on)
+		if (loops.size() > deepest.first) {
+			deepest = {loops.size(), ""};
+			for (const Loop &l : loops) deepest.second += (deepest.second.empty() ? "" : ", ") + (l.turns.empty() ? "ys::rg_bad" : l.turns);
+		}
 		enter(); // the entries of the loop's own variables
 		block(b);
 		loops.pop_back();
@@ -676,6 +1063,7 @@ struct Planner {
 	}
 	bool run(Stmt *root) {
 		if (!pureStmt(root, p) || !p.hasLoop) return false;
+		Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) { if (!intTy && intE(x) && x->sty->k == TK::Int) intTy = x->sty; });
 		if (const long long t = literalTurns(root)) if (t <= 40) return false;
 		Emitter::visitStmts({root}, [&](Stmt *s) {
 			if (s->type != StmtType::ASSIGN || static_cast<AssignStmt *>(s)->target->type != ExprType::INDEX) return;
@@ -691,31 +1079,94 @@ struct Planner {
 		}
 		for (Expr *t : stores) if (!rootPlace(t)) return false; // (a store the walk does not understand: `stable` could not judge it)
 		Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR) nodes.emplace(static_cast<VarExpr *>(x)->name, x); });
+		findPools({root});
 		for (const std::string &n : p.targets) { // the value an outer variable has in front of the region
 			if (p.lets.count(n) || !nodes.count(n)) continue;
 			VarInfo *v = intVar(n);
-			scope.push_back({n, v ? of(def("ys::rg_at(" + e.ex(nodes[n]).c + ")")) : RgV{}, {}});
+			const RgV at = v ? of(def("ys::rg_at(" + e.ex(nodes[n]).c + ")")) : RgV{};
+			scope.push_back({n, at, {}, true});
+			if (classOf.count(n)) { AV av; av.ok = at.ok(); av.base = at.t; stored(n, av, at.flags, true); }
+		}
+		if (classOf.count("[]")) { // what the lists hold in front of the region
+			std::set<std::string> seen;
+			std::vector<Expr *> roots;
+			Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::INDEX && intE(x)) roots.push_back(rootOf(static_cast<IndexExpr *>(x))); });
+			for (Expr *t : stores) roots.push_back(t);
+			for (Expr *r : roots) if (rootPlace(r) && listK(r->sty) && pooled(r) && seen.insert(placeKey(r)).second) { AV av; av.ok = true; av.base = def("ys::rg_all(" + std::string("\x05") + ", " + e.ex(r).c + ")"); stored("[]", av, {}, true); depth = std::max(depth, (size_t)levels(r->sty)); }
 		}
 		stmt(root);
-		return !accs.empty();
+		// a scan of the lists in front of the nest pays when the nest is deeper than the lists; it may look at as many elements as the nest makes turns
+		if (classOf.count("[]")) {
+			Class &c = classes[(size_t)classOf["[]"]];
+			if (depth >= deepest.first) c.ok = false;
+			const std::string w = def("ys::rg_work(" + deepest.second + ")", true);
+			for (std::string &t : defs) for (size_t i = 0; (i = t.find('\x05', i)) != std::string::npos;) t.replace(i, 1, w);
+		}
+		solvePools();
+		return !accs.empty() || !calcs.empty();
 	}
 };
 
 } // namespace
 
 // pureIndex, and also the declared fields of an object variable or of self
-bool Emitter::quiet(Expr *e) { Planner pn(*this); return pureExpr(e, pn.p); }
+bool Emitter::quiet(Expr *e) { Planner pn(*this); pn.p.helper = nullptr; return pureExpr(e, pn.p); }
 // the same for a list: `x`, `obj.f`, `x[i]`, `obj.f[i][j]` with quiet indexes
 bool Emitter::quietRow(Expr *e) {
 	Planner pn(*this);
+	pn.p.helper = nullptr;
 	for (; e->type == ExprType::INDEX; e = static_cast<IndexExpr *>(e)->base) if (!pureExpr(static_cast<IndexExpr *>(e)->index, pn.p)) return false;
 	return e->type == ExprType::VAR || (e->type == ExprType::GET && pn.plainField(static_cast<GetExpr *>(e)));
+}
+
+// a small function that only computes: scalars and lists by value in, one scalar out, no name from outside, no store into a list
+bool Emitter::helperFn(FnInfo &fi) {
+	auto it = helperFns.find(fi.f);
+	if (it != helperFns.end()) return it->second;
+	FuncStmt *f = fi.f;
+	bool ok = fi.leaf && !f->isCached && f->ffiKey.empty() && !funcFile.count(f) && !fi.wide && !fi.retRef && fi.retElem < 0 && !fi.cellTwin && !fi.refTwin && !fi.retGlob && (fi.ret == K::I || fi.ret == K::F || fi.ret == K::B) && !bigT(fi.retTy) && Planner::size(f->body) <= 200;
+	std::set<std::string> names;
+	for (const ParamSpec &p : f->params) {
+		if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty || bigT(p.sty) || !(scalarT(p.sty) || listT(p.sty)) || isStackArray(p.sty)) ok = false;
+		names.insert(p.name);
+	}
+	Pure q;
+	q.ret = true;
+	ok = ok && pureBlock(f->body, q);
+	if (ok) visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && !names.count(static_cast<VarExpr *>(x)->name) && !q.assigned.count(static_cast<VarExpr *>(x)->name)) ok = false;
+		if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "abs") ok = false;
+		if (x->type != ExprType::BINARY) return;
+		// only operations that raise nothing once the indexes and the int results are known
+		auto *b = static_cast<BinExpr *>(x);
+		const TokenType op = b->op;
+		const bool plus = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR, div = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
+		const bool cmp = op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ || op == TokenType::AND || op == TokenType::OR || op == TokenType::NOT;
+		auto is = [](Expr *y, TK k) { return y && y->sty && y->sty->k == k && !bigT(y->sty); };
+		if (!(cmp || ((plus || div) && !b->unary && is(b->left, TK::Int) && is(b->right, TK::Int)) || (plus && (b->unary || is(b->left, TK::Float)) && is(b->right, TK::Float)))) ok = false;
+	});
+	if (ok) visitStmts(f->body, [&](Stmt *s) { // a compound store of another kind of number
+		if (s->type != StmtType::ASSIGN || static_cast<AssignStmt *>(s)->op == TokenType::ASSIGN) return;
+		auto *a = static_cast<AssignStmt *>(s);
+		const bool plus = a->op == TokenType::PLUS_EQ || a->op == TokenType::MINUS_EQ || a->op == TokenType::STAR_EQ, div = a->op == TokenType::MOD_EQ || a->op == TokenType::FLOOR_DIV_EQ;
+		const TK t = a->target->sty->k, v = a->value->sty->k;
+		if (!((plus || div) && t == TK::Int && v == TK::Int) && !(plus && t == TK::Float && v == TK::Float)) ok = false;
+	}, [](Expr *) {});
+	return helperFns[f] = ok;
+}
+// its second copy, for loops that have proved every index and int operation of it
+void Emitter::emitExact(FuncStmt *f) {
+	exactMode = true;
+	visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::ASSIGN) verCalc.insert(s); }, [&](Expr *x) { if (x->type == ExprType::INDEX) verFast.insert(x); else if (x->type == ExprType::BINARY || x->type == ExprType::INC_DEC) verCalc.insert(x); });
+	emitFunc0(fns[f]);
+	verFast.clear();
+	verCalc.clear();
+	exactMode = false;
 }
 
 struct NestGuard { // the state of one region, reset also when emission throws
 	Emitter *e;
 	explicit NestGuard(Emitter *em) : e(em) {}
-	~NestGuard() { e->nestInner.clear(); e->verFast.clear(); e->verSafe.clear(); e->verDiv.clear(); e->inNest = false; }
+	~NestGuard() { e->nestInner.clear(); e->verFast.clear(); e->verSafe.clear(); e->verDiv.clear(); e->verCalc.clear(); e->inNest = false; }
 };
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
@@ -724,7 +1175,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 
 // a loop: the plan of its region in front of it when it is the outermost loop of one, then the loop (an innermost one twice: the unchecked copy behind the flags, and as written)
 void Emitter::versioned(Stmt *f, std::string &out, int d, const std::function<void(std::string &, int)> &emit) {
-	if (!proofsOn || gSpawnTicks) { emit(out, d); return; }
+	if (!proofsOn || gSpawnTicks || exactMode) { emit(out, d); return; }
 	if (inNest) { versionedInner(f, out, d, emit); return; }
 	NestGuard g(this);
 	std::string pre;
@@ -741,30 +1192,36 @@ void Emitter::versionedInner(Stmt *f, std::string &out, int d, const std::functi
 	NestInner pl = std::move(it->second);
 	nestInner.erase(it);
 	const std::string I = ind(d);
-	out += I + "if (" + pl.guard + ") {\n";
-	for (const void *n : pl.nodes) verFast.insert(n);
-	for (const void *n : pl.safe) verSafe.insert(n);
-	for (const void *n : pl.div) verDiv.insert(n);
-	std::map<std::string, std::string> ptr; // the rows that stay the same through the loop, fetched once: place -> pointer (null: no such row, then no access names it)
-	for (auto &r : pl.rows) {
-		auto have = ptr.find(r.key);
-		if (have == ptr.end()) {
-			Em idx = ex(r.node->index);
-			if (idx.k != K::I || idx.big) continue;
-			auto b = verRow.find(r.node->base);
-			const std::string name = tmp("row"), base = b != verRow.end() ? b->second.substr(2, b->second.size() - 3) : ex(r.node->base).c;
-			out += I + "    auto *const " + name + " = ys::rowq(" + base + ", " + idx.c + ");\n";
-			have = ptr.emplace(r.key, name).first;
+	const auto fast = [&](const std::string &guard, bool calc) { // the unchecked copy; calc: its int operations run unchecked too
+		out += I + (calc || pl.calc.empty() ? "if (" : "} else if (") + guard + ") {\n";
+		for (const void *n : pl.nodes) verFast.insert(n);
+		for (const void *n : pl.safe) verSafe.insert(n);
+		for (const void *n : pl.div) verDiv.insert(n);
+		if (calc) verCalc.insert(pl.calc.begin(), pl.calc.end());
+		std::map<std::string, std::string> ptr; // the rows that stay the same through the loop, fetched once: place -> pointer (null: no such row, then no access names it)
+		for (auto &r : pl.rows) {
+			auto have = ptr.find(r.key);
+			if (have == ptr.end()) {
+				Em idx = ex(r.node->index);
+				if (idx.k != K::I || idx.big) continue;
+				auto b = verRow.find(r.node->base);
+				const std::string name = tmp("row"), base = b != verRow.end() ? b->second.substr(2, b->second.size() - 3) : ex(r.node->base).c;
+				out += I + "    auto *const " + name + " = ys::rowq(" + base + ", " + idx.c + ");\n";
+				have = ptr.emplace(r.key, name).first;
+			}
+			for (const void *n : r.nodes) verRow[n] = "(*" + have->second + ")";
 		}
-		for (const void *n : r.nodes) verRow[n] = "(*" + have->second + ")";
-	}
-	verVal = pl.valued;
-	emit(out, d + 1);
-	verVal = false;
-	verRow.clear();
-	for (const void *n : pl.nodes) verFast.erase(n);
-	for (const void *n : pl.safe) verSafe.erase(n);
-	for (const void *n : pl.div) verDiv.erase(n);
+		verVal = pl.valued && !calc;
+		emit(out, d + 1);
+		verVal = false;
+		verRow.clear();
+		for (const void *n : pl.nodes) verFast.erase(n);
+		for (const void *n : pl.safe) verSafe.erase(n);
+		for (const void *n : pl.div) verDiv.erase(n);
+		verCalc.clear();
+	};
+	if (!pl.calc.empty()) fast(pl.guard.empty() ? pl.calcGuard : pl.guard + " && " + pl.calcGuard, true);
+	if (!pl.guard.empty() && (pl.gain || pl.calc.empty())) fast(pl.guard, false);
 	out += I + "} else {\n";
 	emit(out, d + 1);
 	out += I + "}\n";
@@ -836,6 +1293,8 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 	// copy reads are scanned once (O(rows x columns), against O(n**3) turns); when all lie in [0, 2**31 - 1] the copy is analysed again with that as the value of
 	// those reads, so a product of two cannot overflow and a `%` has a non-negative operand. Sound only if (1) every scalar the region assigns is declared inside it or is a counter with literal steps
 	// (what the assumption gives a variable cannot flow into a copy that was not taken), (2) no store of the region can reach a scanned list (Planner::stable).
+	std::set<Stmt *> exact; // (the loops whose int operations the questions of D236 cover)
+	for (auto &c : pn.calcs) if (Planner::exactCopy(c.loop) && (c.frame || !(c.div ? rf.nonneg.count(c.node) : rf.safe.count(c.node)))) exact.insert(c.loop);
 	if (cur && cur->f) {
 		bool ok = pn.p.fields.empty(), inFn = false;
 		for (const std::string &t : pn.p.targets) // (an outer `while` counter only ever takes literal steps: nothing flows into it)
@@ -846,7 +1305,7 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 		if (ok && inFn) for (auto &a : pn.accs) {
 			unsigned mask = 0;
 			for (auto &v : a.idx) mask |= v.mask;
-			if (!a.intElem || a.depth < 3 || a.chain.size() > 2 || std::bitset<32>(mask).count() >= a.depth) continue;
+			if (exact.count(a.loop) || !a.intElem || a.depth < 3 || a.chain.size() > 2 || std::bitset<32>(mask).count() >= a.depth) continue;
 			std::vector<std::string> aps;
 			if (!pn.stable(a.root, aps)) continue;
 			std::string q = "ys::ix_vals(0, 2147483647, " + a.work + ", " + a.list;
@@ -865,17 +1324,33 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 			for (auto &kv : more) { for (auto &o : more) for (auto &fl : o.second) want(kv.first, fl); plans[kv.first].valued = true; gain[kv.first] = true; }
 		}
 	}
+	// The int operations (D236): when every question about a loop's operations is answered yes, a copy of the loop runs them all as plain C++
+	std::map<Stmt *, std::vector<std::string>> needCalc;
+	for (auto &c : pn.calcs) {
+		NestInner &pl = plans[c.loop];
+		if (!c.frame && (c.div ? rf.nonneg.count(c.node) : rf.safe.count(c.node))) continue; // proven already
+		if (!exact.count(c.loop)) continue;
+		auto ask = [&](const std::string &fl) { auto &v = needCalc[c.loop]; if (std::find(v.begin(), v.end(), fl) == v.end()) v.push_back(fl); };
+		ask(flag(c.q, "exact"));
+		for (const std::string &fl : c.flags) ask(flag(fl, "apart"));
+		if (c.node && !c.frame) pl.calc.push_back(c.node);
+		if (c.node && c.q == "ys::leaf_ok()") pl.calc.push_back(c.node);
+	}
 	std::set<std::string> used;
 	for (auto it = plans.begin(); it != plans.end();) {
-		if (!gain[it->first]) { it = plans.erase(it); continue; }
-		for (auto &fl : need[it->first]) { it->second.guard += (it->second.guard.empty() ? "" : " && ") + fl; used.insert(fl); }
+		NestInner &pl = it->second;
+		pl.gain = gain[it->first];
+		if (!pl.gain && pl.calc.empty()) { it = plans.erase(it); continue; }
+		for (auto &fl : need[it->first]) { pl.guard += (pl.guard.empty() ? "" : " && ") + fl; used.insert(fl); }
+		for (auto &fl : needCalc[it->first]) { pl.calcGuard += (pl.calcGuard.empty() ? "" : " && ") + fl; used.insert(fl); }
 		++it;
 	}
 	if (plans.empty()) return;
 	// the intervals the questions name, then the questions
-	std::set<size_t> live;
+	std::set<size_t> seen;
+	std::vector<size_t> live; // each after those it names
 	std::function<void(const std::string &)> mark = [&](const std::string &t) {
-		for (size_t i = 0; (i = t.find('\x02', i)) != std::string::npos; i++) { const size_t n = std::stoul(t.substr(i + 1)); if (live.insert(n).second) mark(pn.defs[n]); }
+		for (size_t i = 0; (i = t.find('\x02', i)) != std::string::npos; i++) { const size_t n = std::stoul(t.substr(i + 1)); if (seen.insert(n).second) { mark(pn.defs[n]); live.push_back(n); } }
 	};
 	for (auto &o : order) if (used.count(o.first)) mark(o.second);
 	std::map<size_t, std::string> nm;

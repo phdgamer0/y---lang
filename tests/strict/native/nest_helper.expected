@@ -1,0 +1,9 @@
+[[9, 8, 7, 9, 8, 7], [8, 7, 9, 8, 7, 9], [7, 9, 8, 7, 9, 8], [9, 8, 7, 9, 8, 7], [8, 7, 9, 8, 7, 9], [7, 9, 8, 7, 9, 8]]
+[[12, 8, 7, 9, 8], [8, 7, 9, 8, 7], [7, 9, 8, 7, 9], [9, 8, 7, 9, 8], [8, 7, 9, 8, 4]]
+List index out of range 7 43
+Type mismatch for 's': expected int(), got bigint() 7 39
+694 108
+List index out of range 14 12
+Type mismatch for 't': expected int(), got bigint() 27 44
+Program finished successfully in X seconds with code 0
+rc=0

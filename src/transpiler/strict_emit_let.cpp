@@ -188,7 +188,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		else if (fi.cls && refMode) sig = std::string(hotAttr) + cppK(fi.ret, fi.retTy) + " & " + CN(fi.cls->name) + "::" + fi.cpp + "__ref(" + fi.params + ")"; // generics v5.1: the reference twin of a method
 		else if (fi.cls) sig = std::string(hotAttr) + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + CN(fi.cls->name) + "::" + fi.cpp + "(" + fi.params + ")";
 		else {
-			sig = slotMode ? std::string("static ") + hotAttr + "size_t " + fi.cpp + "__slot(" + fi.params + ")" : cellMode ? std::string("static ") + hotAttr + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + fi.params + ")" : std::string("static ") + hotAttr + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
+			sig = slotMode ? std::string("static ") + hotAttr + "size_t " + fi.cpp + "__slot(" + fi.params + ")" : cellMode ? std::string("static ") + hotAttr + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + fi.params + ")" : std::string("static ") + hotAttr + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + (exactMode ? "__x(" : "(") + fi.params + ")";
 			protos += sig + ";\n";
 		}
 		cur = &fi;
@@ -199,7 +199,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		else block(f->body, body, 1);
 		pop();
 		std::string inner;
-		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string());
+		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (exactMode ? std::string() : fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string());
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
 		else if (fi.cls && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
 		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";

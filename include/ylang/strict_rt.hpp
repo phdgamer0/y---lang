@@ -258,6 +258,7 @@ inline bool rec_ok(int64_t p0, int64_t lo) {
 	int64_t room = soft_depth - depth;
 	return d < room - 4;
 }
+inline bool leaf_ok() { return depth < max_depth; }
 inline void leaf_check() { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
@@ -1026,6 +1027,21 @@ inline Rg rg_lt(Rg a, Rg b, bool incl) { if (a.st || b.st == 2) return a; if (b.
 inline Rg rg_gt(Rg a, Rg b, bool incl) { if (a.st || b.st == 2) return a; if (b.st == 1) return rg_none; if (!incl) { if (b.lo == INT64_MAX) return rg_none; b.lo++; } return rg_mk(std::max(a.lo, b.lo), a.hi); }
 inline Rg rg_eq(Rg a, Rg b) { return rg_gt(rg_lt(a, b, true), b, true); }
 inline bool rg_ok(Rg a) { return a.st != 2; }
+template <class T> inline bool rg_ty(Rg a) { return a.st == 1 || (a.st == 0 && a.lo >= (i64)std::numeric_limits<T>::min() && a.hi <= (i64)std::numeric_limits<T>::max()); } // a fixed-width result fits
+inline Rg rg_once(Rg v, Rg n, Rg turns) { return v.st == 0 && n.st == 0 && n.lo == n.hi && v.lo >= 0 && v.hi < n.lo ? Rg{0, 0, 0} : turns; } // `u * n + v`: another element for every (u, v) when v is in 0 .. n - 1
+inline Rg rg_once(Rg c, Rg turns) { return c.st == 0 && c.lo == c.hi ? Rg{0, 0, 0} : turns; }
+inline bool rg_pos(Rg a, Rg b) { return a.st == 1 || b.st == 1 || (a.st == 0 && b.st == 0 && a.lo >= 0 && b.lo > 0); } // `a % b`, `a // b` as C++ has them
+inline Rg rg_modb(Rg b) { return b.st ? b : b.lo <= 0 ? rg_bad : Rg{0, b.hi - 1, 0}; } // what `x % b` can be, whatever x is
+// what `v += g` adds up to at most, when it runs in every turn of loops over these intervals
+template <class... S> inline Rg rg_steps(Rg g, S... loops) {
+	if (g.st == 1 || ((loops.st == 1) || ...)) return {0, 0, 0};
+	if (g.st || ((loops.st != 0) || ...)) return rg_bad;
+	i64 n = 1, lo, hi;
+	bool big = false;
+	((big = big || __builtin_sub_overflow(loops.hi, loops.lo, &lo) || __builtin_add_overflow(lo, 1, &lo) || __builtin_mul_overflow(n, lo, &n)), ...);
+	if (big || __builtin_mul_overflow(std::min<i64>(g.lo, 0), n, &lo) || __builtin_mul_overflow(std::max<i64>(g.hi, 0), n, &hi)) return rg_bad;
+	return {lo, hi, 0};
+}
 inline bool rg_in(Rg a, size_t n) { return a.st == 0 && a.lo >= 0 && (uint64_t)a.hi < n; }
 // the turns of the loops around an access, at most: a question that has to look at more rows or elements than that is not worth asking and gets the answer no
 inline i64 rg_turns(Rg a) { return a.st == 1 ? 0 : a.st == 2 ? 64 : (uint64_t)a.hi - (uint64_t)a.lo >= (1ull << 40) ? 1ll << 40 : a.hi - a.lo + 1; }
@@ -1042,12 +1058,31 @@ template <class R, class... S> inline bool rg_fit(i64 work, const std::vector<Cp
 template <class R> inline R *rowq(const std::vector<Cp<R>> &v, i64 i) { return (uint64_t)i < v.size() ? &*v[(size_t)i] : nullptr; }
 template <class R> inline R *rowq(const std::vector<Cp<R>> *v, i64 i) { return v ? rowq(*v, i) : nullptr; }
 // the interval of the elements v[a] (read once: only lists that no store of the nest can reach)
-inline Rg rg_el(i64 work, const std::vector<i64> &v, Rg a) {
+template <class T> inline Rg rg_el(i64 work, const std::vector<T> &v, Rg a) {
 	if (a.st == 1) return rg_none;
 	if (!rg_in(a, v.size()) || (a.hi != a.lo && a.hi - a.lo >= work)) return rg_bad;
-	i64 lo = v[(size_t)a.lo], hi = lo;
-	for (i64 k = a.lo + 1; k <= a.hi; ++k) { const i64 x = v[(size_t)k]; lo = std::min(lo, x); hi = std::max(hi, x); }
+	i64 lo = (i64)v[(size_t)a.lo], hi = lo;
+	for (i64 k = a.lo + 1; k <= a.hi; ++k) { const i64 x = (i64)v[(size_t)k]; lo = std::min(lo, x); hi = std::max(hi, x); }
 	return {lo, hi, 0};
+}
+// the interval of the elements v[a][b].. / of all elements; `work`: how many elements may be looked at
+template <class T> inline Rg rg_els(i64 work, const std::vector<T> &v, Rg a) { return rg_el(work, v, a); }
+template <class R, class... S> inline Rg rg_els(i64 work, const std::vector<Cp<R>> &v, Rg a, Rg b, S... rest) {
+	if (a.st == 1) return rg_none;
+	if (!rg_in(a, v.size()) || (a.hi != a.lo && a.hi - a.lo >= work)) return rg_bad;
+	work /= a.hi - a.lo + 1;
+	Rg r = rg_none;
+	for (i64 k = a.lo; k <= a.hi && r.st != 2; ++k) r = rg_or(r, rg_els(work, *v[(size_t)k], b, rest...));
+	return r;
+}
+template <class T> inline Rg rg_all(i64 work, const std::vector<T> &v) { return v.empty() ? rg_none : rg_el(work, v, {0, (i64)v.size() - 1, 0}); }
+template <class R> inline Rg rg_all(i64 work, const std::vector<Cp<R>> &v) {
+	if (v.empty()) return rg_none;
+	if ((i64)v.size() > work) return rg_bad;
+	work /= (i64)v.size();
+	Rg r = rg_none;
+	for (const auto &x : v) if ((r = rg_or(r, rg_all(work, *x))).st == 2) break;
+	return r;
 }
 template <class R> inline Rg rg_len(i64 work, const std::vector<Cp<R>> &v, Rg a) { // the interval of `length(v[a])`
 	if (a.st == 1) return rg_none;

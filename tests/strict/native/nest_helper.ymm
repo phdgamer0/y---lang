@@ -1,0 +1,44 @@
+#mode=strict
+~ D236: loops that call small functions which only compute; each case also runs where the proof fails
+define function around(const g: list[list[int]], const r: int, const c: int, const n: int) -> int: {
+   let s: int = 0
+   for const dr in (0 - 1)..2 do: {
+      for const dc in (0 - 1)..2 do: {
+         if dr !== 0 or dc !== 0: { s += g[(r + dr + n) % n][(c + dc + n) % n] }
+      }
+   }
+   return s
+}
+define function at(const m: list[int], const r: int, const c: int, const w: int) -> int: {
+   if r < 0 or r >= w or c < 0 or c >= w: { return 0 }
+   return m[r * w + c]
+}
+define function step(const g: list[list[int]], const n: int) -> list[list[int]]: {
+   let h: list[list[int]] = [[0 for j in 0..n] for i in 0..n]
+   for const r in 0..n do: {
+      for const c in 0..n do: { h[r][c] = around(g, r, c, n) }
+   }
+   return h
+}
+define function blur(const m: list[int], const w: int) -> int: {
+   let t: int = 0
+   for const r in 0..w do: {
+      for const c in 0..w do: {
+         for const d in (0 - 2)..3 do: { t += at(m, r, c + d, w) }
+      }
+   }
+   return t
+}
+define function main() -> None: {
+   let g: list[list[int]] = [[(i * 7 + j) % 3 for j in 0..6] for i in 0..6]
+   println(step(g, 6))
+   println(step(g, 5))
+   try: { println(step(g, 7)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   g[2][2] = 9223372036854775806
+   try: { println(step(g, 6)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let m: list[int] = [i % 11 for i in 0..36]
+   println(blur(m, 6), blur(m, 3))
+   try: { println(blur(m, 7)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   m[8] = 4611686018427387904
+   try: { println(blur(m, 6)) } catch Error as e do: { println(e.message, e.line, e.col) }
+}

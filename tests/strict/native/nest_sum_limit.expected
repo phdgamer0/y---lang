@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_sum_limit.Y:4:8
+  |
+4 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> nest_sum_limit.Y:6:14
+  |
+6 |          for k in 0..n do: { s += a[i][k] }
+  |              ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+6 ~          for const k in 0..n do: { s += a[i][k] }
+
+warning: nest_sum_limit.Y (2 warnings)
+8100000000000000000
+Type mismatch for 's': expected int(), got bigint() 6 32
+Program finished successfully in X seconds with code 0
+rc=0

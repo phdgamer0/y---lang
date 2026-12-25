@@ -1812,9 +1812,10 @@ Em Emitter::binExpr(BinExpr *b) {
 		visit(b, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
 		if ((verSafe.count(key) || verDiv.count(key)) && quiet(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
 			return Em{divs && !factNonneg(key) ? std::string(bop == TokenType::MOD ? "ys::modp(" : "ys::fdivp(") + L.c + ", " + R.c + ")" : "(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
-		if (!calls && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
+		if ((!calls || (verCalc.count(key) && !otherCalls(b, true))) && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 	}
+	if (verCalc.count(b) && L.k == K::FX && R.k == K::FX && !otherCalls(b, true) && !(raises(b->left) && raises(b->right))) return fxExact(bop, L, R);
 	std::string lSnap, lSnapT; // the left operand is read first, before a call on the right changes it (or after a call on the left, before the right reads): bound to a temporary
 	if (b->left && !b->unary && (laterWrites(b->left, b->right) == 1 || laterWrites(b->right, b->left) != 0) && snapKind(L, b->left->sty, lSnapT)) {
 		lSnap = L.c;
@@ -1835,6 +1836,11 @@ Em Emitter::binExpr(BinExpr *b) {
 
 // ------------------------------------------------------------------------------------------------ fixed-width numbers
 // Operators on int8 .. uint64, float32, float64. The checker has made both operands one kind (a literal that fits took the other operand's kind), except ordering, which is exact across kinds.
+// D236: the operation of a proven loop: the result fits the type, the operands of `% //` are not negative
+Em Emitter::fxExact(TokenType op, const Em &L, const Em &R) {
+	TypeP t = op == TokenType::FLOOR_DIV ? tFixed("int64") : L.ty;
+	return Em{"(" + cppT(t) + ")(" + L.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + R.c + ")", K::FX, false, t};
+}
 Em Emitter::fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.big || R.big) unsup("fixed-width number next to a bigint", line, col);

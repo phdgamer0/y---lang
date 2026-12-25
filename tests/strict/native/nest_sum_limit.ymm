@@ -1,0 +1,16 @@
+#mode=strict
+define function f(const a: list[list[int]], const n: int) -> int: {
+   let s: int = 0
+   for i in 0..n do: {
+      for j in 0..n do: {
+         for k in 0..n do: { s += a[i][k] }
+      }
+   }
+   return s
+}
+define function main() -> None: {
+   let const a: list[list[int]] = [[1152921504606846976 for j in 0..3] for i in 0..3]
+   let const b: list[list[int]] = [[300000000000000000 for j in 0..3] for i in 0..3]
+   println(f(b, 3))
+   try: { println(f(a, 3)) } catch Error as e do: { println(e.message, e.line, e.col) }
+}
