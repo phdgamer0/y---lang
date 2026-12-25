@@ -2059,6 +2059,7 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		return Em{"\001 auto " + a + " = " + L.c + "; auto " + b2 + " = " + R.c + "; " + (op == TokenType::STRICT_EQ ? "" : "!") + "(" + a + " == " + b2 + "); })", K::B};
 	}
 	if (L.k == K::D && R.k == K::D && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) { // `===` of two dicts of scalars: the VM's own comparison of the two tables
+		if (lexpr && rexpr && lexpr->type == ExprType::VAR && rexpr->type == ExprType::VAR && L.c == R.c) return Em{op == TokenType::STRICT_EQ ? "true" : "false", K::B}; // one object: equal to itself whatever it holds (a nan)
 		std::string a = tmp(), b2 = tmp();
 		return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
 	}
