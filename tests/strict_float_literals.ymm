@@ -1,4 +1,5 @@
 #mode=strict
+~ without the pragma line the ints stay ints: only the checker knows that the literal stands in a float place
 define function main() -> None: {
    let const a: set[float] = {1.0, 2.0}
    println(a.union({1, 2, 3}), a.symmetric_difference({1, 5}))
