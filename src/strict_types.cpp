@@ -761,11 +761,13 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	std::string full = path.size() && path[0] == '/' ? path : dir + path;
 	if (auto g = gModulesByFile.find(full); g != gModulesByFile.end()) { // one module object per file: every importer sees the same declarations (the native backend emits it once)
 		modules[path] = g->second;
+		if (auto src = gModuleSources.find(path); src != gModuleSources.end() && src->second.full != full) src->second.ambiguous = true; // "b.ymm" means another file for another importer
 		return g->second;
 	}
 	std::ifstream in(full, std::ios::binary);
 	if (!in) {
 		in.open(path, std::ios::binary);
+		if (in) full = path; // found in the working directory: its own imports start there
 		if (!in) { std::string inst = installedYmmPath(path); if (!inst.empty()) { full = inst; in.open(full, std::ios::binary); } }
 		if (!in) {
 			err("unknown-name", "cannot find the module \"" + path + "\"", at->line, at->col, "", "no such file");
@@ -830,7 +832,6 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		if (!modGenerics) {
 			subLocal.file = full;
 			subLocal.isSub = true;
-			subLocal.modules = modules;
 			subLocal.knownBuiltins = knownBuiltins;
 			subLocal.program(mod->program);
 		} else { // a module with generics of its own: its registry is separate from the importing file's while it is checked (its instances are for its own use)
@@ -841,7 +842,6 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 				auto one = std::make_unique<StrictTc>();
 				one->file = full;
 				one->isSub = true;
-				one->modules = modules;
 				one->knownBuiltins = knownBuiltins;
 				one->mono = mono;
 				one->program(gen::augment(mod->program, false));
