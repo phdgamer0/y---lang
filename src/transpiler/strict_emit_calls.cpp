@@ -401,7 +401,9 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					continue;
 				}
 				if (x->type == ExprType::INDEX || x->type == ExprType::GET) { // S23: `@l[i]` of a local list of ints / floats, `@o.f` of an object field: a C++ reference that lives for the call
-					if (!scalarP || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
+					auto *fg = x->type == ExprType::GET ? static_cast<GetExpr *>(x) : nullptr;
+					const bool slotF = fg && (ar.want == K::O || ar.want == K::LI || ar.want == K::LF || ar.want == K::LB || ar.want == K::LO || ar.want == K::G || ar.want == K::D || ar.want == K::SE) && simpleObj(fg->object); // `step(@self.player)`, `fill(@self.items)`: a C++ reference to the member (a handle, a vector): the callee may put another value into it
+					if ((!scalarP && !slotF) || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
 					if (x->type == ExprType::INDEX) {
 						auto *ix = static_cast<IndexExpr *>(x);
 						if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(ar.want == K::I || ar.want == K::F || ar.want == K::S)) unsup("reference argument that is not a variable", line, col);
@@ -455,10 +457,16 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					} else {
 						auto *g = static_cast<GetExpr *>(x);
 						StaticRef sr;
+						if (slotF && cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("a field of a derived class or another element type passed to a reference parameter", line, col);
 						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || narrowedOpt(g) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
 						if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", line, col);
 						if (weakF(g->object->sty, g->name)) unsup("a reference to a weak field", g->line, g->col);
-						ar.refName = objRef(g->object) + "->" + FLD(g->name) + fsfx(g->name, g->sty);
+						if (slotF) { // the object is held for the call: the callee may drop the last other handle
+							std::string t = tmp();
+							ar.refDecl = "auto " + t + " = " + ex(g->object).c + "; ";
+							ar.refName = t + "->" + FLD(g->name) + fsfx(g->name, g->sty);
+						} else
+							ar.refName = objRef(g->object) + "->" + FLD(g->name) + fsfx(g->name, g->sty);
 					}
 					ar.ref = true;
 					continue;

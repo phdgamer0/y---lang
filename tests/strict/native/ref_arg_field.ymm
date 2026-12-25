@@ -1,0 +1,69 @@
+#mode=strict
+~ `f(@self.player)` and `f(@g.items)`: a field that holds an object or a collection as the argument of a `@` parameter is the slot itself:
+~ the callee may change the value, put another one in, and sees a value that somebody else puts in meanwhile
+define class Player: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name let self.hp: int = 10 let self.bag: list[int] = [] }
+      define function hurt(@by: Player) -> int: { self.hp -= 1 by.hp += 1 return self.hp }
+   #protected:
+   #private:
+}
+define function heal(@p: Player, const n: int = 5) -> None: { p.hp += n p.bag.append(n) }
+define function fill(@xs: list[int], const n: int) -> int: { for const i in 0..n do: { xs.append(i) } xs[0] = 99 return length(xs) }
+define function reset(@xs: list[float]) -> None: { xs = [0.5] }
+define function drop(@p: Player, @g: Game) -> str: { g.player = Player("new") p.hp = 1 return p.name + " " + g.player.name }
+define function swap_in(@p: Player) -> None: { p = Player("swapped") }
+define function deeper(@p: Player, const n: int) -> int: { if n === 0: { return p.hp } p.hp += 1 return deeper(@p, n - 1) }
+define function note(@names: list[str], @count: dict[str, int], @seen: set[str], const s: str) -> None: {
+   names.append(s)
+   count[s] = count.get(s, 0) + 1
+   seen.add(s)
+}
+define function recruit(@squad: list[Player], const name: str) -> int: { squad.append(Player(name)) squad[0].hp = 77 return length(squad) }
+define class Game: {
+   #public:
+      define function __construct__() -> object: {
+         let self.player: Player = Player("ann")
+         let self.boss: Player = Player("boss")
+         let self.squad: list[Player] = [Player("x"), Player("y")]
+         let self.log: list[int] = []
+         let self.times: list[float] = [1.0, 2.0]
+         let self.names: list[str] = []
+         let self.count: dict[str, int] = {}
+         let self.seen: set[str] = set()
+      }
+      define function step() -> None: {
+         heal(@self.player)
+         heal(@self.boss, 7)
+         println(self.player.hurt(@self.boss), self.boss.hurt(@self.player), fill(@self.log, 3))
+         reset(@self.times)
+         note(@self.names, @self.count, @self.seen, "a")
+         note(@self.names, @self.count, @self.seen, "b")
+         println(recruit(@self.squad, "z"), self.squad[0].hp, [p.name for p in self.squad])
+      }
+   #protected:
+   #private:
+}
+define class World: {
+   #public:
+      define function __construct__() -> object: { let self.game: Game = Game() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let g := Game()
+   g.step()
+   g.step()
+   heal(@g.player)
+   println(g.player.hp, g.player.bag, g.boss.hp, g.boss.bag, g.log, g.times, g.names, g.count, g.seen)
+   let const old := g.player
+   println(drop(@g.player, @g), old.hp, g.player.hp, g.player.name)
+   swap_in(@g.player)
+   println(g.player.name)
+   println(deeper(@g.player, 4))
+   println(g.player.hp)
+   let w := World()
+   heal(@w.game.player, 2)
+   println(fill(@w.game.log, 2), w.game.log, w.game.player.hp, w.game.player.bag)
+   println(fill(@w.game.player.bag, 1), w.game.player.bag)
+}

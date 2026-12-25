@@ -1,0 +1,13 @@
+14 17 3
+3 77 ["x", "y", "z"]
+19 24 6
+4 77 ["x", "y", "z", "z"]
+25 [5, 5, 5] 24 [7, 7] [99, 1, 2, 0, 1, 2] [0.5] ["a", "b", "a", "b"] {"a" : 2, "b" : 2} {"a", "b"}
+new new 25 1 new
+swapped
+14
+14
+2 [99, 1] 12 [2]
+2 [99, 0]
+Program finished successfully in X seconds with code 0
+rc=0
