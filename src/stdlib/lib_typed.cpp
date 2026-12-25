@@ -103,8 +103,10 @@ bool LocalTime(double ts, std::tm &out) {
 	if (!(std::fabs(ts) < 1e17)) return false;
 	const time_t t = (time_t)std::floor(ts);
 #ifdef _WIN32
+	_tzset();
 	return localtime_s(&out, &t) == 0;
 #else
+	tzset(); // localtime_r need not look at a changed TZ variable, localtime did
 	return localtime_r(&t, &out) != nullptr;
 #endif
 }
