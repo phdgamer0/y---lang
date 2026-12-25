@@ -722,7 +722,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				for (size_t i = 0; i < params.size(); i++) {
 					Value &a = stack[base + i];
 					const ParamSpec &p = params[i];
-					if (p.mode == CopyMode::SHALLOW && a.ref && !function->keepArgFlags && !(p.isConst && isModuleValue(a))) { // a module goes to a const parameter as it is (a write through it raises)
+					if (p.mode == CopyMode::SHALLOW && a.ref && !function->keepArgFlags && !(p.isConst && isModuleValue(a)) && !readInPlace(p, a)) { // a module goes to a const parameter as it is (a write through it raises)
 						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 						if (a.type == ValueType::INSTANCE && !(i == 0 && (function->owner || p.name == "self")))
 							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
@@ -785,7 +785,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		};
 		// apply the copy mode to a bound argument; `$` always copies (even if the caller passed `@arg`)
 		auto applyMode = [&](Value v, const ParamSpec &p) {
-			if (p.readOnly && !g_userHooks && (v.type == ValueType::LIST || v.type == ValueType::SET || v.type == ValueType::DICT) && !(v.type == ValueType::DICT && static_cast<DictObject *>(v.ref.get())->isModule))
+			if (readInPlace(p, v))
 				return v; // D159: the body only reads it, no copy
 			if (p.mode == CopyMode::DEEP) {
 				if (v.type == ValueType::REFERENCE) {
@@ -946,7 +946,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			bool specConst = false;
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = nullptr;
-				if (p.readOnly && !g_userHooks && (argVal.type == ValueType::LIST || argVal.type == ValueType::SET || argVal.type == ValueType::DICT))
+				if (readInPlace(p, argVal) || (p.readOnly && isModuleValue(argVal)))
 					checkFitOnly(argVal, p.spec, "'" + p.name + "'", line, col); // the caller's own object: validate, attach nothing
 				else
 					alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);

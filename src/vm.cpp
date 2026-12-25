@@ -18,7 +18,6 @@ static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLO
 #else
 #include <dlfcn.h>
 #endif
-extern bool g_userHooks; // vm_ops.cpp
 
 // const seen through a reference too: `@const x`, a const variable, or a reference into a const value
 static bool isConstView(const Value &v) {
@@ -573,7 +572,7 @@ void VM::run(Chunk &chunk) {
 		for (int i = 0; i < argCount; i++) {
 			Value &a = stack[base + i];
 			const ParamSpec &p = fn->params[i];
-			if (p.mode == CopyMode::SHALLOW && a.ref && !fn->keepArgFlags && !(p.isConst && isModuleValue(a))) {
+			if (p.mode == CopyMode::SHALLOW && a.ref && !fn->keepArgFlags && !(p.isConst && isModuleValue(a)) && !readInPlace(p, a)) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 				if (a.type == ValueType::INSTANCE && !(i == 0 && (fn->owner || p.name == "self")))
 					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3); the receiver is not copied

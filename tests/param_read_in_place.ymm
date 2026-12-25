@@ -1,0 +1,30 @@
+~ a list that the function only reads is not copied (D159): nothing the body or a store elsewhere does may show it
+let g = [1, 2, 3]
+let gd = {"a": 1}
+define function f1(xs: list[int]): { g += [9] return length(xs) }
+define function f2(xs): { g = [7] return (length(xs), xs[0]) }
+define function f3(xs): { g[0] = 100 return xs[0] }
+define function f4(const d): { delete gd["a"] return length(d) }
+define function f5(const xs): { let s = 0 for x in xs do: { s += x x = 5 } return s }
+define function f6(const xs): { let r = xs[0] r[0] = 50 return xs[0][0] }
+define function f7(const xs): { let t = [xs[0], xs[1]] t[0] = 9 return (t, xs[0]) }
+define function f8(xs): { let y = xs y[0] = 77 return y }
+define function f9(xs, ys): { return xs + ys }
+define function f10(xs): { return [x * 2 for x in xs] }
+define function f11(xs): { return xs is g }
+define function f12(xs): { let a, b = xs return a + b }
+define class C: {
+   #public:
+      define function __construct__(): { let self.v = [1, 2, 3] let self.n = 0 }
+      define function s(xs): { self.v[0] = 40 return xs[0] }
+      define function r(xs): { self.v = [5] self.n = length(xs) return xs[0] + self.n }
+      define function a(const xs): { self.v += [1] return length(xs) }
+   #protected:
+   #private:
+}
+define function main(): {
+   println(f1(g), g) println(f2(g), g) println(f3(g), g) println(f4(gd), gd)
+   let const m = [[1], [2]]
+   println(f5(g), g, f6(m), f6([[3]]), m, f7([1, 2]), f8(g), g, f9(g, g), f10(g), f11(g), f12((1, 2)))
+   let c = C() println(c.s(c.v), c.v, c.r(c.v), c.v, c.a(c.v), c.v)
+}

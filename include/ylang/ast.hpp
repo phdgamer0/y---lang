@@ -226,7 +226,7 @@ struct ParamSpec {
 	bool written = false;  // `: T` was written (spec/type alone cannot tell `x` from `x: NoType`)
 	const SType *sty = nullptr; // strict files: the parameter's static type
 	bool viaTvar = false; // generics 3: an instance parameter written `T` (see TypeSpec::fromTvar)
-	bool readOnly = false; // the compiler proved a typed flat collection parameter is only read (src/readonly_param.hpp): the call skips the copy
+	bool readOnly = false; // the compiler proved that the body only reads a collection given to this parameter (src/readonly_param.hpp): the call skips the copy
 };
 // `function<<@a, $b, c, *>>(...)`: what a lambda or nested function takes from the scope that creates it, when it is created
 struct CaptureSpec {

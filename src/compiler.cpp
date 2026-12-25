@@ -3661,7 +3661,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		}
 		for (const auto &param : f->params)
 			actualParams.push_back(param);
-		if (!isMethod && !f->hasCaptures && f->typeParams.empty() && !f->isCached && !f->returnsRef && !getenv("YMM_NO_READONLY_ARGS"))
+		if (!f->hasCaptures && f->typeParams.empty() && !f->isCached && !f->returnsRef && !getenv("YMM_NO_READONLY_ARGS"))
 			rop::markReadOnlyParams(actualParams, f->body);
 		for (size_t pi = 0; pi < actualParams.size(); pi++) {
 			auto &param = actualParams[pi];

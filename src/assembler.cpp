@@ -322,7 +322,7 @@ void saveAssembly(Chunk *mainChunk, std::ostream &os, const CompiledSource *src)
 		os << "  .name \"" << escapeString(f->name) << "\"\n";
 		os << "  .params " << f->params.size() << "\n";
 		for (auto &p : f->params) {
-			os << "    \"" << escapeString(p.name) << "\" " << (int)p.mode << " " << (int)p.type << " " << p.isConst << " " << p.isVariadic << " " << p.isKwargs << "\n";
+			os << "    \"" << escapeString(p.name) << "\" " << (int)p.mode << " " << (int)p.type << " " << (int)p.isConst + 2 * (int)p.readOnly << " " << p.isVariadic << " " << p.isKwargs << "\n";
 			if (p.spec)
 				os << "    .type " << p.spec->str() << "\n";
 			os << "    .default\n";
@@ -757,14 +757,16 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 							n.pop_back();
 						p.name = unescapeString(n);
 						int m, t;
-						bool ic, iv, ik;
+						int ic; // bit 0: const, bit 1: readOnly
+						bool iv, ik;
 						argss >> m >> t >> ic >> iv >> ik;
 						std::string rest;
-						if (argss.fail() || (argss >> rest) || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::BYTES)
+						if (argss.fail() || (argss >> rest) || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::BYTES || ic < 0 || ic > 3)
 							throw std::runtime_error("bad parameter line in .yb file: " + line);
 						p.mode = static_cast<CopyMode>(m);
 						p.type = static_cast<ValueType>(t);
-						p.isConst = ic;
+						p.isConst = ic & 1;
+						p.readOnly = ic & 2;
 						p.isVariadic = iv;
 						p.isKwargs = ik;
 						p.defaultValue = nullptr;

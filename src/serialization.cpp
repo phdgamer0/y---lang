@@ -211,7 +211,8 @@ void saveFunction(FunctionObject *func, std::ostream &os) {
 		saveString(p.name, os);
 		os.write(reinterpret_cast<const char *>(&p.mode), sizeof(p.mode));
 		os.write(reinterpret_cast<const char *>(&p.type), sizeof(p.type));
-		os.write(reinterpret_cast<const char *>(&p.isConst), sizeof(p.isConst));
+		const uint8_t cr = (p.isConst ? 1 : 0) | (p.readOnly ? 2 : 0); // an older file has 0 or 1 here
+		os.write(reinterpret_cast<const char *>(&cr), 1);
 		os.write(reinterpret_cast<const char *>(&p.isVariadic), sizeof(p.isVariadic));
 		os.write(reinterpret_cast<const char *>(&p.isKwargs), sizeof(p.isKwargs));
 		saveSpec(p.spec, os);
@@ -254,7 +255,9 @@ FunctionObject *loadFunction(std::istream &is) {
 		p.name = loadString(is);
 		rd(is, &p.mode, sizeof(p.mode));
 		rd(is, &p.type, sizeof(p.type));
-		p.isConst = rdv<bool>(is);
+		const uint8_t cr = rdv<uint8_t>(is);
+		p.isConst = cr & 1;
+		p.readOnly = cr & 2;
 		p.isVariadic = rdv<bool>(is);
 		p.isKwargs = rdv<bool>(is);
 		if ((int)p.mode < 0 || (int)p.mode > (int)CopyMode::REF || (int)p.type < 0 || (int)p.type > (int)ValueType::BYTES)
