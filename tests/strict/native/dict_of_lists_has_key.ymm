@@ -1,0 +1,20 @@
+#mode=strict
+~ has_key and is_empty of a dict whose values are lists; the lists are not touched
+define class Index: {
+   #public:
+      define function __construct__() -> object: { let self.by: dict[str, list[int]] = {} }
+      define function add(const word: str, const at: int) -> None: {
+         if not self.by.has_key(word): { self.by[word] = [] }
+         self.by[word].append(at)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let x := Index()
+   println(x.by.is_empty(), x.by.has_key("a"))
+   for const i, const w in enumerate("a b a c b a".split(" ")) do: { x.add(w, i) }
+   println(x.by, x.by.is_empty(), x.by.has_key("a"), x.by.has_key("d"))
+   let const wants := {1: ["x", "y"], 2: ["z"]}
+   println([wants.has_key(n) for n in [0, 1, 2]], wants)
+}

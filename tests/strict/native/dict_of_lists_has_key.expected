@@ -1,0 +1,5 @@
+true false
+{"a" : [0, 2, 5], "b" : [1, 4], "c" : [3]} false true false
+[false, true, true] {1 : ["x", "y"], 2 : ["z"]}
+Program finished successfully in X seconds with code 0
+rc=0

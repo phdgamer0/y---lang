@@ -356,7 +356,8 @@ bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	auto plain = [&](TypeP t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Str) && !bigT(t); };
 	const K kk = kindOf(kt), vk = kindOf(vt);
 	const bool objs = vk == K::O && vt->k == TK::Class; // dict[str, Record]: has_key, is_empty and pop(key)
-	if (!plain(kt) || kt->k == TK::Float || !(plain(vt) || (objs && (mn == "has_key" || mn == "is_empty" || (mn == "pop" && n == 1))))) return false;
+	const bool cellRead = dictCell(vt) && (mn == "has_key" || mn == "is_empty"); // dict[str, list[int]]: the lists are not touched
+	if (!plain(kt) || kt->k == TK::Float || !(plain(vt) || cellRead || (objs && (mn == "has_key" || mn == "is_empty" || (mn == "pop" && n == 1))))) return false;
 	const std::string wh = loc(m);
 	Call c;
 	{

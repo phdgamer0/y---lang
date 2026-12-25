@@ -2321,7 +2321,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
 		K kk = kindOf(kt), vk = kindOf(vt);
 		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
-		if (dictCell(vt) && mn != "keys" && mn != "sorted_keys") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
+		if (dictCell(vt) && mn != "keys" && mn != "sorted_keys" && mn != "has_key" && mn != "is_empty") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
 		const bool unionVals = (vk == K::NM || vk == K::U) && !isClassUnion(vt); // 8L: the VM's own method on a dict of scalar unions (merge, invert, has_value ...)
 		if ((vk == K::NM || vk == K::U) && mn != "keys" && mn != "sorted_keys" && !(unionVals && mn != "get" && mn != "values" && mn != "items" && mn != "sorted_by_value" && mn != "clear")) unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
 		Sink sk{"ys::S_PARAM", "", m->line, m->col};
