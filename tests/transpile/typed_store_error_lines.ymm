@@ -1,0 +1,26 @@
+define function big() -> int: {
+	let q := 9223372036854775807
+	return q
+}
+define function main() -> None: {
+	let a: int = 1
+	let b: int = 2
+	try: {
+		a = big() + 1
+	} catch Error as e do: { println(e.message, e.line) }
+	try: {
+		a, b = big() + 1, 2
+	} catch Error as e do: { println(e.message, e.line) }
+	try: {
+		a += big()
+	} catch Error as e do: { println(e.message, e.line) }
+	let xs: list[int] = [1]
+	try: {
+		xs[0] = big() + 1
+	} catch Error as e do: { println(e.message, e.line) }
+	try: {
+		xs.append(big() + 1)
+	} catch Error as e do: { println(e.message, e.line) }
+	let c, d := 1, 2
+	println(a, b, c, d)
+}

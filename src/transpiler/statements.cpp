@@ -600,6 +600,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			nativeScopes.back()[name] = {"Value", false, false, temps[i]};
 			VarExpr tmpVar(name);
 			AssignStmt as(ma->targets[i], TokenType::ASSIGN, &tmpVar);
+			tmpVar.line = as.line = ma->line; // the place of a type error
+			tmpVar.col = as.col = ma->col;
 			transpileStmt(&as);
 		}
 		endScope(false);
