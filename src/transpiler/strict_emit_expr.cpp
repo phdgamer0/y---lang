@@ -655,10 +655,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (!isList(k)) unsup("list literal of type " + e->sty->str(), e->line, e->col);
 			K ek = elemOf(k);
 		Sink sk{"ys::S_ELEM", "", e->line, e->col};
-		if (ek == K::I && !bigT(e->sty->args[0])) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; a typed `let` / `return` of it is a type mismatch
+		if (ek == K::I && !bigT(e->sty->args[0]) && e == compSinkExpr && !compSinkPrint) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; a typed `let` / `return` of it is a type mismatch
 			bool anyBig = false;
 			for (Expr *x : l->elements) if (ex(x).big && !safeInt(x)) anyBig = true;
-			if (anyBig && e == compSinkExpr && !compSinkPrint) {
+			if (anyBig) {
 				std::string s = "ys::comp_li(std::vector<ys::I>{";
 				for (size_t i = 0; i < l->elements.size(); i++) {
 					Em v = ex(l->elements[i]);
@@ -670,9 +670,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		std::string s = std::string(cppOf(k)) + "{";
 		for (size_t i = 0; i < l->elements.size(); i++) {
 			if (i) s += ", ";
-			if (ek == K::I && ex(l->elements[i]).big && !safeInt(l->elements[i]))
-				unsup("list literal with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", l->elements[i]->line, l->elements[i]->col);
-			std::string v = convE(l->elements[i], ek, sk);
+			Expr *x = l->elements[i];
+			Em el = ex(x); // once: literals nest, and a second look at each level doubles the work of the level below
+			if (ek == K::I && el.big && !safeInt(x))
+				unsup("list literal with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", x->line, x->col);
+			std::string v = conv(el, ek, sk, x->line, x->col);
 			s += ek == K::B ? "(ys::B8)(" + v + ")" : v;
 		}
 		return Em{gcT(s + "}"), k};
