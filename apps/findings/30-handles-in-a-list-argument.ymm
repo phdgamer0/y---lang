@@ -1,0 +1,8 @@
+#mode=strict
+define function worker(const n: int) -> None: { sleep(0.01) println("w", n) }
+define function wait_all(crew: list[Task[None]]) -> None: { for t in crew do: { t.join() } println("joined") }
+define function main() -> None: {
+   let const crew := [spawn worker(i) for i in 0..2]
+   let const closer := spawn wait_all(crew)
+   closer.join()
+}

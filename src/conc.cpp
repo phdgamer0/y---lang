@@ -1099,8 +1099,10 @@ void taskBody(TaskRec *t) {
 			ch.write(OpCode::OP_CONSTANT, t->line, 0);
 			ch.write((uint8_t)i, t->line, 0);
 		};
+		vm.stack.insert(vm.stack.end(), t->args.begin(), t->args.end()); // not as constants: loading a constant list copies what it holds (a channel in it would become an empty shell)
 		for (auto &a : t->args) {
-			pushConst(a);
+			if (ch.addConstant(a) >= 250) // only held
+				throw RangeError("a task takes at most 250 arguments", t->line, 0);
 			if (isKwPack(a)) // the task's record holds a named argument like a positional one: binding it to the parameter runs __copy__
 				for (auto &kv : static_cast<PairedObject *>(a.ref.get())->pairs)
 					if (kv.second.type == ValueType::INSTANCE) ch.addConstant(kv.second);

@@ -1,0 +1,17 @@
+#mode=strict
+~ a list, dict or tuple with tasks, channels or locks in it, given to a task: the task gets the same channel and can join the same tasks
+define function work(const n: int) -> int: { sleep(0.005) return n }
+define function join_all(const crew: list[Task[int]]) -> int: { return [t.join() for t in crew].sum() }
+define function send_all(const outs: dict[str, Channel[int]]) -> None: { for const _, ch in outs do: { ch.send(5) ch.close() } }
+define function take(const entry: tuple[Channel[int], int]) -> int: { return entry[0].recv() + entry[1] }
+define function main() -> None: {
+   let const crew := [spawn work(i) for i in 0..4]
+   println((spawn join_all(crew)).join())
+   let const outs := {"a": Channel[int](1)}
+   let const sender := spawn send_all(outs)
+   println(outs["a"].recv())
+   sender.join()
+   let const ch := Channel[int](1)
+   ch.send(7)
+   println((spawn take((ch, 1))).join())
+}
