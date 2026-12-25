@@ -993,7 +993,16 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 	if (!quiet && !dynamicFile && (recv || clamps)) // `f.get(9, 1)`, `clamp(x, 0, 1)` on floats: an int argument the call may give back is widened, as `let x: float = 1` is
 		for (size_t i = 0; i < args.size(); i++) {
 			TypeP pat = chosen->params[std::min(i, chosen->params.size() - 1)];
-			if (types[i]->k != TK::Int || args[i]->type == ExprType::OWNERSHIP || !(clamps || (pat->k == TK::Any && mentionsVar(chosen->ret, pat->name))))
+			const ExprType et = args[i]->type;
+			if (recv && (et == ExprType::LIST || et == ExprType::SET || et == ExprType::DICT)) { // `s.union({1, 2})`, `b.items.extend([1])`: the elements of the literal too
+				TypeP to = pat;
+				if (pat->k == TK::Any && !pat->args.empty() && et != ExprType::DICT)
+					to = et == ExprType::LIST ? tList(pat->args[0]) : tSet(pat->args[0]);
+				if (pat->k != TK::Any || chosen->mutating || mentionsVar(chosen->ret, "T") || mentionsVar(chosen->ret, "V") || mentionsVar(chosen->ret, "self"))
+					widenErased(args[i], strictSubst(to, chosenB, recv));
+				continue;
+			}
+			if (types[i]->k != TK::Int || args[i]->type == ExprType::OWNERSHIP || !(clamps || (pat->k == TK::Any && (chosen->mutating || mentionsVar(chosen->ret, pat->name)))))
 				continue;
 			if (strictSubst(pat, chosenB, recv ? recv : tInvalid())->k != TK::Float)
 				continue;

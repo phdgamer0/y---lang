@@ -1,0 +1,26 @@
+#mode=strict
+~ an int given to a list[T] or dict[str, T] of an instance where T is float becomes a float, in the VM as in the native program
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: {
+         let self.items: list[T] = [x]
+         let self.d: dict[str, T] = {"k": x}
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Box[float](1)
+   b.items.append(4)
+   b.items.insert(0, 6)
+   let const n := 3
+   b.items.append(n)
+   b.items.extend([1, 2])
+   b.items[1] = 7
+   println(b.items, sum(b.items))
+   b.d["x"] = 1
+   b.d.update({"y": 2})
+   println(b.d)
+   let const i := Box[int](1)
+   println(i.items)
+}
