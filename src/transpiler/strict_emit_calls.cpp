@@ -97,7 +97,13 @@ Em Emitter::compExpr(CompExpr *c) {
 		f->varStys.assign(c->varStys.begin() + vi, c->varStys.begin() + vi + vn.size());
 		size_t nvn = vn.size();
 		compBodies[f] = [&, i, vi, nvn](std::string &o2, int d2) { gen(i + 1, vi + nvn, o2, d2); };
+		{ // what runs inside this loop
+			std::vector<Expr *> &in = compParts[f];
+			in = {c->expression, c->valueExpr};
+			for (size_t j = i + 1; j < cls.size(); j++) { in.push_back(cls[j].it); in.push_back(cls[j].cond); }
+		}
 		forEach(f, o, d);
+		compParts.erase(f);
 		compBodies.erase(f);
 		delete f;
 	};
@@ -1451,6 +1457,16 @@ Em Emitter::callExpr(CallExpr *c) {
 				printArg = c->args[i];
 				printSiblings = &c->args;
 				Em v = ex(c->args[i]);
+				if (i + 1 < c->args.size() && c->args[i]->sty && rebinds(effOf(std::vector<Expr *>(c->args.begin() + i + 1, c->args.end())), c->args[i], false)) {
+					std::string bind, place;
+					if (holdPlace(c->args[i], bind, place)) { // read when the line is printed: what a later argument changes in place shows, a new value does not
+						oneLine = false;
+						s += bind;
+						post += (i ? sep : "") + fl + outFn + fmtAny(Em{place, v.k, false, v.ty ? v.ty : c->args[i]->sty}, c->line, c->col) + "); ";
+						printArg = nullptr; printSiblings = nullptr; compSinkExpr = nullptr;
+						continue;
+					}
+				}
 				printArg = nullptr;
 				printSiblings = nullptr;
 				compSinkExpr = nullptr;
@@ -1483,7 +1499,7 @@ Em Emitter::callExpr(CallExpr *c) {
 					post += (i ? sep : "") + lb + ".s(std::string(\"None\")); ";
 					continue;
 				}
-				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
+				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared) || (late && (v.k == K::O || v.k == K::T || v.k == K::U || v.k == K::P || v.k == K::NM || v.k == K::FX))) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
 				bool plain = v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S; // formatting these cannot run user code
 				std::string item = fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col);
 				if (v.k == K::I && !v.big) post += (i ? sep : "") + lb + ".i(" + t + "); ";
@@ -1838,6 +1854,17 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 
 Em Emitter::methodCall(MethodCallExpr *m) {
 	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
+	if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->args.empty()) {
+		Em held;
+		std::string bind;
+		const WCtx wsv = wctx;
+		if (constTags && !m->res->sig.empty() && m->res->sig[0] == '!') wctx = WCtx{true, m->method, m->line, m->col, false};
+		std::vector<Expr **> first;
+		for (Expr *&x : m->args) first.push_back(&x);
+		const bool done = withHeld(m->object, m->args, first, bind, [&] { wctx = wsv; held = methodCall(m); });
+		wctx = wsv;
+		if (done) { held.c = "\001 " + bind + held.c + "; })"; return held; }
+	}
 	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
 	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
 		std::vector<CopyMode> md;

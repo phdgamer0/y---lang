@@ -1,0 +1,38 @@
+#mode=strict
+let xs: list[int] = [1, 2, 3]
+let o: list[int] = [1, 2, 3]
+define function q(const v: int) -> int: { xs = [7, 8] return v }
+define function e(v: int) -> int: { xs = [7, 8] return $v }
+define function f(const p: list[int], const k: int) -> int: { return length(p) + k }
+define function g(p: list[int], const k: int) -> int: { p.append(2) return length(p) + k }
+define function h(const p: list[int], const k: int) -> str: { return string(p) + string(k) }
+define function main() -> None: {
+   xs = $o try: { println(xs[q(1)], xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs[0..q(1)], xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs[q(0)..2], xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs.contains(e(2)), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs.count(e(2)), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs.index(2) + q(1), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(f(xs, q(1)), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(g(xs, q(1)), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(h(xs, e(2)), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs, q(1), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs + (o[0..q(1)]), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs === o[0..q(3)], xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { xs.append(e(2)) println(xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { xs[0] = e(2) println(xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { xs[q(0)] = 2 println(xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { xs.insert(q(0), 2) println(xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs * q(2), xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(f"{xs} {q(1)} {xs}") } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(length(xs) + q(1) + length(xs)) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { for const x in xs do: { println(x, q(1)) } } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs.pop() , xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { xs.extend(o[0..q(2)]) println(xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { let const a1 := xs[q(2)] println(a1) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println([xs, o[0..q(1)]], xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println([y for y in xs if q(1) === 1], xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(h(xs, xs[q(2)])) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs[q(1)..q(2)], xs) } catch Error as er do: { println(er, er.line, er.col, xs) }
+   xs = $o try: { println(xs[0], q(0), xs[0]) } catch Error as er do: { println(er, er.line, er.col, xs) }
+}

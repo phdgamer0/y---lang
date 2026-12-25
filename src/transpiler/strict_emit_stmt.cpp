@@ -680,7 +680,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 			if (a->op == TokenType::ASSIGN && e.k != K::F) unsup("int stored into a locked float variable", a->line, a->col);
 		}
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
-		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : vi->cpp + " = " + val; }; // a boxed name is rebound: the list keeps the old object
+		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : rebindTo(vi->cpp, k, val); }; // a boxed name is rebound: the list keeps the old object
 		if (a->op == TokenType::ASSIGN) return store(k == K::O ? ctagIf(a->value, convE(a->value, k, sk, vi->ty)) : convE(a->value, k, sk, vi->ty)); // (a variable that takes a const object can be passed as `@x`)
 		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
@@ -714,6 +714,15 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			pop();
 			out += I + "{\n" + I + "    " + bind + "\n" + inner + I + "}\n";
 			return;
+		}
+		if (tg->type == ExprType::INDEX) {
+			auto *ix = static_cast<IndexExpr *>(tg);
+			std::string bind, inner;
+			const WCtx wsv = wctx;
+			if (constTags) wctx = WCtx{true, "", a->line, a->col, true};
+			const bool done = withHeld(ix->base, {ix->index, a->value}, {}, bind, [&] { wctx = wsv; assign(a, inner, d + 1); });
+			wctx = wsv;
+			if (done) { out += I + "{\n" + I + "    " + bind + "\n" + inner + I + "}\n"; return; }
 		}
 		if (tg->type == ExprType::VAR) {
 			VarInfo *vv = find(static_cast<VarExpr *>(tg)->name);
@@ -952,7 +961,10 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
-			else if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty))) + ";\n";
+			else if (a->op == TokenType::ASSIGN) {
+				const std::string val = fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
+				out += I + (cellField(g->name, tg->sty) ? place + " = " + val : rebindTo(place, fk, val)) + ";\n"; // (a store into a cell field leaves a held cell alone)
+			}
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1) {
 				std::string v = fmtAny(ex(a->value), a->line, a->col);
 				if (!stored.empty()) { out += I + "{ std::string _v = " + v + "; " + strAppend(stored, "_v") + "; }\n"; return; }
@@ -961,7 +973,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			else {
 				Em cur2{place, fk, false, tg->sty};
 				Em res = compound(a, cur2);
-				out += I + (stored.empty() ? place : stored) + " = " + conv(res, fk, sk, a->line, a->col) + ";\n";
+				out += I + rebindTo(stored.empty() ? place : stored, fk, conv(res, fk, sk, a->line, a->col)) + ";\n";
 			}
 			return;
 		}
@@ -1332,7 +1344,7 @@ void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 			if (tg->type == ExprType::VAR) {
 				VarInfo *vi = find(static_cast<VarExpr *>(tg)->name);
 				if (!vi) unsup("assignment to an unknown name", m->line, m->col);
-				out += I + "    " + (vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(vi->k, vi->ty) + ">(std::move(" + ts[i] + "));\n" : vi->cpp + " = std::move(" + ts[i] + ");\n");
+				out += I + "    " + (vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(vi->k, vi->ty) + ">(std::move(" + ts[i] + "));\n" : rebindTo(vi->cpp, vi->k, "std::move(" + ts[i] + ")") + ";\n");
 			} else if (tg->type == ExprType::INDEX) {
 				auto *ix = static_cast<IndexExpr *>(tg);
 				Em base = ex(ix->base);
@@ -2073,6 +2085,14 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "auto " + cellKeep + " = " + c.c.substr(2, c.c.size() - 3) + ";\n";
 		c.c = "(*" + cellKeep + ")";
 		livePlain = true;
+	}
+	if (!livePlain && !rebindLoop && (isList(c.k) || c.k == K::G || c.k == K::LO || c.k == K::LX) && (col->type == ExprType::VAR || col->type == ExprType::GET || col->type == ExprType::INDEX)) { // a call in the body gives the list's place a new value: the VM stays on the old one
+		Eff e;
+		auto cp = compParts.find(f);
+		if (cp != compParts.end()) e = effOf(cp->second);
+		else visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { effNode(e, x); });
+		std::string bind, place;
+		if (rebinds(e, col, false) && holdPlace(col, bind, place)) { out += I + bind + "\n"; c.c = place; livePlain = true; }
 	}
 	if (!livePlain && !refLoop && (isList(c.k) || c.k == K::G || c.k == K::LO)) livePlain = liveList(col, f->body, I, out, c);
 	// `for x in l` whose body only ever gives l a new value (`l = ...; break`): the VM stays on the list l held, which nothing changes: a copy of it

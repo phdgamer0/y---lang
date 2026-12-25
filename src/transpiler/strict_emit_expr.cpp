@@ -1314,6 +1314,8 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		auto *ix = static_cast<IndexExpr *>(x);
 		if (ix->base->sty && kindOf(ix->base->sty) == K::D && dictCell(ix->base->sty->args[1])) unsup("a list held by a dict put in a list (the VM shares it)", x->line, x->col);
 		if (ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE && ix->base->sty && kindOf(ix->base->sty) == K::G) {
+			std::string bind, r;
+			if (withHeld(ix->base, {ix->index}, {&ix->index}, bind, [&] { r = handleRaw(x, et); })) return "\001 " + bind + r + "; })";
 			Em base = ex(ix->base), idx = ex(ix->index);
 			if (idx.k != K::I) unsup("index of this type", x->line, x->col);
 			return "ys::at(" + base.c + ", " + idx.c + ", " + loc(ix) + ")";
@@ -1371,6 +1373,11 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 
 Em Emitter::indexExpr(IndexExpr *ix) {
 	if ((twinCallOf(ix->base, false) || cellShape(ix->base)) && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) return withTwinRecv(ix->base, [&] { return indexExpr(ix); });
+	{
+		Em held;
+		std::string bind;
+		if (withHeld(ix->base, {ix->index}, {&ix->index}, bind, [&] { held = indexExpr(ix); })) { held.c = "\001 " + bind + held.c + "; })"; return held; }
+	}
 	std::string where = loc(ix);
 	if (ix->base->sty && ix->base->sty->k == TK::Module && ix->base->sty->name.compare(0, 5, "file:") == 0 && ix->index->type == ExprType::STRING) { // LT8I: `ns["name"]` reads the module's variable / function like `ns.name`
 		GetExpr g(ix->base, static_cast<StringExpr *>(ix->index)->val);
@@ -2002,6 +2009,7 @@ bool Emitter::snapKind(const Em &L, TypeP lt, std::string &ty) {
 	case K::B: ty = "bool"; return true;
 	case K::S: ty = "std::string"; return true;
 	case K::LI: case K::LF: case K::LB: ty = cppK(L.k, L.ty); return true;
+	case K::LX: case K::LO: if (!L.ty && !lt) return false; ty = cppT(L.ty ? L.ty : lt); return true;
 	case K::T: case K::G: if (!L.ty && !lt) return false; ty = cppK(L.k, L.ty ? L.ty : lt); return true;
 	default: return false;
 	}

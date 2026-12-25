@@ -937,6 +937,40 @@ template <class V> struct FCell {
 	V &r() const { return *c_; }
 	const Cp<V> &cell() const { return c_; }
 };
+// A list, dict or set that an expression or a loop reads while calls inside it may give its variable or field a new value (`xs[f()]` where f runs `xs = []`): the VM stays on the
+// old object. The reader pins the place; a whole store looks whether it is pinned and, if so, hands the old value to the pins. (A list for all threads: a task can move to another one.)
+struct PinBase {
+	const void *at;
+	PinBase *prev = nullptr, *next = nullptr;
+	static inline std::atomic<PinBase *> head{nullptr};
+	static inline std::atomic_flag busy = ATOMIC_FLAG_INIT;
+	struct Lock { Lock() { while (busy.test_and_set(std::memory_order_acquire)) {} } ~Lock() { busy.clear(std::memory_order_release); } };
+	explicit PinBase(const void *p) : at(p) { Lock l; next = head.load(std::memory_order_relaxed); if (next) next->prev = this; head.store(this, std::memory_order_relaxed); }
+	~PinBase() { Lock l; if (prev) prev->next = next; else head.store(next, std::memory_order_relaxed); if (next) next->prev = prev; }
+	PinBase(const PinBase &) = delete;
+	PinBase &operator=(const PinBase &) = delete;
+};
+template <class T> struct Pin : PinBase {
+	T &x;
+	std::shared_ptr<T> old;
+	explicit Pin(T &v) : PinBase(&v), x(v) {}
+	T &r() { return old ? *old : x; }
+};
+template <class T, class U> inline void rebind(T &x, U &&v) {
+	if (__builtin_expect(!PinBase::head.load(std::memory_order_relaxed), 1)) { x = std::forward<U>(v); return; }
+	T nv(std::forward<U>(v)); // (`v` may be x itself)
+	std::shared_ptr<T> old;
+	{
+		PinBase::Lock l;
+		for (PinBase *p = PinBase::head.load(std::memory_order_relaxed); p; p = p->next)
+			if (p->at == &x) {
+				if (!old) old = std::make_shared<T>(std::move(x));
+				static_cast<Pin<T> *>(p)->old = old;
+				p->at = nullptr;
+			}
+	}
+	x = std::move(nv);
+}
 // ---------------------------------------------------------------------------------------------------- shared cells (docs/strict-mode-log-s4.md)
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).

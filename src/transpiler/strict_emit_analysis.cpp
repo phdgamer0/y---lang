@@ -1753,7 +1753,12 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			if (!t) return;
 			if (compound && (!t->sty || classOfType(t->sty))) w.all = true; // an operator method of the object
 			switch (t->type) {
-			case ExprType::VAR: if (!isOwn(t)) type(t->sty, refs.count(static_cast<VarExpr *>(t)->name) > 0); break;
+			case ExprType::VAR:
+				if (isOwn(t)) break;
+				w.names.insert(static_cast<VarExpr *>(t)->name);
+				if (refs.count(static_cast<VarExpr *>(t)->name)) { try { w.refT.insert(cppT(t->sty)); } catch (...) { w.all = true; } }
+				type(t->sty, refs.count(static_cast<VarExpr *>(t)->name) > 0);
+				break;
 			case ExprType::INDEX: {
 				Expr *b = static_cast<IndexExpr *>(t)->base;
 				if (!b->sty || classOfType(b->sty)) { w.all = true; break; }
@@ -1778,8 +1783,11 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 		                                             "enumerate", "zip", "chr", "ord", "any", "all", "list", "set", "dict", "tuple", "hash", "input", "isinstance"};
 		static const std::set<std::string> pureMeth = {"length", "get", "keys", "values", "items", "contains", "has", "index", "find", "index_of", "count", "join", "split", "upper", "lower", "strip", "startswith", "endswith", "starts_with", "ends_with",
 		                                              "copy", "slice", "first", "last", "is_empty", "sum", "min", "max", "to_list", "union", "intersection", "difference"};
-		auto expr = [&](Expr *x) {
+		std::function<void(Expr *)> expr = [&](Expr *x) {
 			if (x->type == ExprType::LAMBDA) { w.all = true; return; } // its body is not walked
+			if (x->type == ExprType::TUPLE) { for (Expr *y : static_cast<TupleExpr *>(x)->elements) visit(y, expr); return; } // (`visit` does not enter these literals)
+			if (x->type == ExprType::SET) { for (Expr *y : static_cast<SetExpr *>(x)->elements) visit(y, expr); return; }
+			if (x->type == ExprType::DICT) { for (auto &kv : static_cast<DictExpr *>(x)->items) { visit(kv.first, expr); visit(kv.second, expr); } return; }
 			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) store(static_cast<OwnershipExpr *>(x)->expr, false);
 			if (x->type == ExprType::INC_DEC) store(static_cast<IncDecExpr *>(x)->expr, true);
 			const Resolved *r = x->res;
@@ -1810,7 +1818,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				if (ci == classes.end()) { if (r->decl) w.all = true; else args(as, false); break; }
 				if (r->decl) d.calls.push_back(r->decl);
 				for (CInfo *c : ci->second.mro) {
-					for (LetStmt *l : allFields(*c)) visit(l->value, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL || y->type == ExprType::LAMBDA || y->type == ExprType::INC_DEC) w.all = true; });
+					for (LetStmt *l : allFields(*c)) visit(l->value, expr);
 					if (!r->decl) for (const FuncStmt *g : c->ctors) d.calls.push_back(g);
 				}
 				break;
@@ -1868,6 +1876,8 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 			w.sub.insert(d.w.sub.begin(), d.w.sub.end());
 			w.fields.insert(d.w.fields.begin(), d.w.fields.end());
 			w.ip.insert(d.w.ip.begin(), d.w.ip.end());
+			w.names.insert(d.w.names.begin(), d.w.names.end());
+			w.refT.insert(d.w.refT.begin(), d.w.refT.end());
 			todo.insert(todo.end(), d.calls.begin(), d.calls.end());
 		}
 		return totalW.emplace(f, std::move(w)).first->second;
@@ -1996,6 +2006,201 @@ bool Emitter::liveList(Expr *col, const std::vector<Stmt *> &body, const std::st
 		}
 		return false;
 	}
+
+// `visit` does not enter tuple, set and dict literals
+static void visitAll(Emitter *E, Expr *e, const std::function<void(Expr *)> &f) {
+	E->visit(e, [&](Expr *x) {
+		f(x);
+		if (x->type == ExprType::TUPLE) for (Expr *y : static_cast<TupleExpr *>(x)->elements) visitAll(E, y, f);
+		else if (x->type == ExprType::SET) for (Expr *y : static_cast<SetExpr *>(x)->elements) visitAll(E, y, f);
+		else if (x->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(x)->items) { visitAll(E, kv.first, f); visitAll(E, kv.second, f); }
+	});
+}
+
+static bool heldKind(K k) { return isList(k) || k == K::G || k == K::LO || k == K::LX || k == K::D || k == K::SE; }
+
+void Emitter::effNode(Eff &e, Expr *x) {
+	const bool call = x->type == ExprType::CALL, meth = x->type == ExprType::METHOD_CALL;
+	const Resolved *r = x->res;
+	if (call && static_cast<CallExpr *>(x)->callee) { e.all = true; return; }
+	if (!r) { if (call || meth) e.all = true; return; }
+	switch (r->kind) {
+	case Resolved::Builtin: case Resolved::BuiltinMethod: case Resolved::ModuleFunction: // these run user code only through a function they are given
+		if (call || meth) for (Expr *a : call ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args) if (!a->sty || a->sty->k == TK::Func) e.all = true;
+		return;
+	case Resolved::EnumMember: case Resolved::BoundMethod: case Resolved::UnboundMethod: return;
+	case Resolved::FunctionValue: if (call || meth) e.all = true; return;
+	default: break;
+	}
+	if (!r->decl) { if (r->kind == Resolved::Constructor && classes.count(r->owner)) return; if (call || meth) e.all = true; return; }
+	if (!fns.count(r->decl)) { e.all = true; return; }
+	const Writes &w = writesOf(r->decl, r->kind != Resolved::UserFunction);
+	e.all = e.all || w.all;
+	e.names.insert(w.names.begin(), w.names.end());
+	e.fields.insert(w.fields.begin(), w.fields.end());
+	e.refT.insert(w.refT.begin(), w.refT.end());
+	e.t.insert(w.t.begin(), w.t.end());
+}
+
+Emitter::Eff Emitter::effOf(const std::vector<Expr *> &xs) {
+	Eff e;
+	for (Expr *x : xs) if (x) visitAll(this, x, [&](Expr *y) { effNode(e, y); });
+	return e;
+}
+
+// dry: before the program is emitted (no scopes): by name alone
+bool Emitter::rebinds(const Eff &e, Expr *base, bool dry) {
+	if (!base || !base->sty || (!e.all && e.names.empty() && e.fields.empty() && e.t.empty())) return false;
+	std::string t;
+	try { if (!heldKind(kindOf(base->sty))) return false; t = cppT(base->sty); } catch (...) { return false; }
+	if (e.all && !everReady) { // a function value, a closure, another task: any store of the program may run
+		everReady = true;
+		std::function<void(const std::vector<Stmt *> &, bool)> walk;
+		auto place = [&](Expr *t, bool ctor) {
+			if (!t) return;
+			if (t->type == ExprType::VAR) everEff.names.insert(static_cast<VarExpr *>(t)->name);
+			if (t->type == ExprType::GET && !(ctor && static_cast<GetExpr *>(t)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(t)->object)->name == "self")) everEff.fields.insert(static_cast<GetExpr *>(t)->name);
+		};
+		walk = [&](const std::vector<Stmt *> &b, bool ctor) {
+			visitStmts(b, [&](Stmt *s) {
+				if (s->type == StmtType::ASSIGN) place(static_cast<AssignStmt *>(s)->target, ctor);
+				else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) place(t, ctor);
+				else if (s->type == StmtType::FUNC) { for (auto &c : static_cast<FuncStmt *>(s)->captures) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<FuncStmt *>(s)->body, static_cast<FuncStmt *>(s)->name == "__construct__"); }
+				else if (s->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(s); for (auto *cb : {&c->publicBody, &c->privateBody, &c->protectedBody}) walk(*cb, false); }
+			}, [&](Expr *x) {
+				visitAll(this, x, [&](Expr *y) {
+					if (y != x && y->type != ExprType::LAMBDA && y->type != ExprType::OWNERSHIP) return;
+					if (y->type == ExprType::LAMBDA) { for (auto &c : static_cast<LambdaExpr *>(y)->captures) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<LambdaExpr *>(y)->body, false); }
+					else if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) place(static_cast<OwnershipExpr *>(y)->expr, false);
+				});
+			});
+		};
+		walk(*progPtr, false);
+	}
+	switch (base->type) {
+	case ExprType::VAR: {
+		const std::string &n = static_cast<VarExpr *>(base)->name;
+		if (!dry) {
+			VarInfo *vi = find(n);
+			if (!vi) return false;
+			if (!(vi->global || vi->viaRef || vi->isAlias || vi->capBoxed)) return e.all && (everCaptured.count(n) || everCaptured.count("*")) && everEff.names.count(n); // a local: only a closure that captured it
+			if ((vi->viaRef || vi->isAlias) && (e.all || e.t.count(t))) return true; // the place has another name too
+		}
+		return e.refT.count(t) || e.names.count(n) || (e.all && everEff.names.count(n));
+	}
+	case ExprType::GET: { const std::string &n = static_cast<GetExpr *>(base)->name; return e.refT.count(t) || e.fields.count(n) || (e.all && everEff.fields.count(n)); }
+	case ExprType::INDEX: { // a row: the list (or dict) it is in may drop it
+		if (e.all) return true;
+		for (const std::string &x : e.t) if (x.find(t) != std::string::npos) return true;
+		return false;
+	}
+	default: return false;
+	}
+}
+
+bool Emitter::holdPlace(Expr *base, std::string &bind, std::string &place) {
+	const std::string c = ex(base).c;
+	auto whole = [&](size_t open) { // the parenthesis opened at `open` closes at the end of the text
+		int depth = 0;
+		for (size_t i = open; i < c.size(); i++) {
+			if (c[i] == '"' || c[i] == '\'') return false;
+			if (c[i] == '(') depth++;
+			if (c[i] == ')' && --depth == 0) return i + 1 == c.size();
+		}
+		return false;
+	};
+	const std::string k = tmp("held");
+	if (c.compare(0, 7, "ys::dr(") == 0 && whole(6)) { bind = "auto " + k + " = " + c.substr(7, c.size() - 8) + "; "; place = "ys::dr(" + k + ")"; return true; }
+	if (c.compare(0, 2, "(*") == 0 && whole(0)) { bind = "auto " + k + " = " + c.substr(2, c.size() - 3) + "; "; place = "(*" + k + ")"; return true; }
+	if (base->type != ExprType::VAR && base->type != ExprType::GET) return false;
+	if (c.size() > 4 && c.compare(c.size() - 4, 4, ".r()") == 0) { bind = "auto " + k + " = " + c.substr(0, c.size() - 4) + ".cell(); "; place = "(*" + k + ")"; return true; }
+	if (!pinsOn()) return false;
+	if (base->type == ExprType::GET) {
+		auto *g = static_cast<GetExpr *>(base);
+		StaticRef sr;
+		if (!staticRefOf(g, sr) && isPlainCls(g->object->sty) && simpleObj(g->object) && !(g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self")) bind = "const auto " + tmp("owner") + " = " + ex(g->object).c + "; "; // the object stays as long as its field is held
+	}
+	bind += "ys::Pin " + k + "(" + c + "); ";
+	place = k + ".r()";
+	return true;
+}
+
+std::string Emitter::hoist(Expr *&slot) {
+	bool calls = false;
+	if (!slot || !slot->sty || slot->type == ExprType::LAMBDA || slot->type == ExprType::RANGE || slot->type == ExprType::SLICE || slot->type == ExprType::SPREAD) return "";
+	visitAll(this, slot, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) calls = true; });
+	if (!calls) return "";
+	const K k = kindOf(slot->sty);
+	const std::string nm = "__arg" + std::to_string(++uniq);
+	std::string text;
+	bool cell = isCellKind(k);
+	if (cell) text = "auto ";
+	else if (k == K::I || k == K::F || k == K::B || k == K::FX || k == K::O) text = cppT(slot->sty) + " ";
+	else unsup("a call as the argument while it stores a new list, dict or set where this one is", slot->line, slot->col);
+	std::string val = cell ? handle(slot, slot->sty) : "";
+	if (!cell) {
+		Em e = ex(slot);
+		if (e.k != k || (e.big && !safeInt(slot))) unsup("a call as the argument while it stores a new list, dict or set where this one is", slot->line, slot->col);
+		Sink sk{"ys::S_TYPED", "", slot->line, slot->col};
+		val = conv(e, k, sk, slot->line, slot->col, slot->sty);
+	}
+	VarInfo &vi = declare(nm, k, false, slot->line, slot->col, slot->sty);
+	vi.cpp = tmp("arg");
+	vi.boxed = cell;
+	auto *v = new VarExpr(nm);
+	v->sty = slot->sty; v->line = slot->line; v->col = slot->col;
+	slot = v;
+	return text + vi.cpp + " = " + val + "; ";
+}
+
+std::string Emitter::rebindTo(const std::string &place, K k, const std::string &val) {
+	return heldKind(k) && pinsOn() ? "ys::rebind(" + place + ", " + val + ")" : place + " = " + val;
+}
+
+bool Emitter::pinsOn() {
+	if (pinState >= 0) return pinState;
+	pinState = 0;
+	bool on = false;
+	auto check = [&](Expr *base, const std::vector<Expr *> &w) { if (!on && base && (base->type == ExprType::VAR || base->type == ExprType::GET) && base->sty && rebinds(effOf(w), base, true)) on = true; };
+	std::function<void(const std::vector<Stmt *> &)> walk;
+	std::function<void(Expr *)> node = [&](Expr *x) {
+		if (on) return;
+		switch (x->type) {
+		case ExprType::INDEX: check(static_cast<IndexExpr *>(x)->base, {static_cast<IndexExpr *>(x)->index}); break;
+		case ExprType::METHOD_CALL: check(static_cast<MethodCallExpr *>(x)->object, static_cast<MethodCallExpr *>(x)->args); break;
+		case ExprType::CALL: { auto &as = static_cast<CallExpr *>(x)->args; for (size_t i = 0; i + 1 < as.size(); i++) check(as[i], std::vector<Expr *>(as.begin() + i + 1, as.end())); break; }
+		case ExprType::COMPREHENSION: {
+			auto *c = static_cast<CompExpr *>(x);
+			std::vector<Expr *> w = {c->expression, c->valueExpr, c->filter};
+			for (auto &cl : c->rest) { w.push_back(cl.iterable); w.push_back(cl.cond); }
+			check(c->iterable, w);
+			for (auto &cl : c->rest) check(cl.iterable, w);
+			break;
+		}
+		case ExprType::LAMBDA: walk(static_cast<LambdaExpr *>(x)->body); break;
+		case ExprType::TUPLE: for (Expr *y : static_cast<TupleExpr *>(x)->elements) visit(y, node); break;
+		case ExprType::SET: for (Expr *y : static_cast<SetExpr *>(x)->elements) visit(y, node); break;
+		case ExprType::DICT: for (auto &kv : static_cast<DictExpr *>(x)->items) { visit(kv.first, node); visit(kv.second, node); } break;
+		default: break;
+		}
+	};
+	walk = [&](const std::vector<Stmt *> &b) {
+		visitStmts(b, [&](Stmt *s) {
+			if (on) return;
+			if (s->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(s); if (a->target->type == ExprType::INDEX) check(static_cast<IndexExpr *>(a->target)->base, {a->value, static_cast<IndexExpr *>(a->target)->index}); }
+			else if (s->type == StmtType::FOR_EACH) {
+				auto *f = static_cast<ForEachStmt *>(s);
+				Eff e;
+				visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { effNode(e, x); });
+				for (Expr *c : f->collections) if (c && (c->type == ExprType::VAR || c->type == ExprType::GET) && rebinds(e, c, true)) on = true;
+			}
+			else if (s->type == StmtType::FUNC) walk(static_cast<FuncStmt *>(s)->body);
+			else if (s->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(s); for (auto *cb : {&c->publicBody, &c->privateBody, &c->protectedBody}) walk(*cb); }
+		}, node);
+	};
+	walk(*progPtr);
+	return pinState = on;
+}
 
 bool Emitter::localArg(Expr *x, K want) {
 		if (x->type != ExprType::VAR) return false;

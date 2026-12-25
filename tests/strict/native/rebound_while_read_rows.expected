@@ -1,0 +1,40 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> rebound_while_read_rows.ymm:5:19
+  |
+5 | define function e(v: list[int]) -> list[int]: { xs = [[7], [8]] return $v }
+  |                   ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+5 ~ define function e(const v: list[int]) -> list[int]: { xs = [[7], [8]] return $v }
+
+warning: rebound_while_read_rows.ymm (1 warning)
+[2] [[7], [8]]
+[[1]] [[7], [8]]
+[[1], [2]] [[7], [8]]
+1 [[7], [8]]
+2 [[7], [8]]
+4 [[7], [8]]
+5 [[7], [8]]
+[[1], [2], [3]][2] [[7], [8]]
+[[1], [2], [3]] 1 [[7], [8]]
+[[1], [2], [3], [1]] [[7], [8]]
+true [[7], [8]]
+[[7], [8]]
+[[7], [8]]
+[[7], [8]]
+[[7], [8]]
+[[1], [2], [3], [1], [2], [3]] [[7], [8]]
+[[1], [2], [3]] 1 [[7], [8]]
+6
+[1] 1
+[2] 1
+[3] 1
+[3] [[1], [2]]
+[[7], [8]]
+[3]
+[[[1], [2], [3]], [[1]]] [[7], [8]]
+[[1], [2], [3]] [[7], [8]]
+[[1], [2], [3]][3]
+[[2]] [[7], [8]]
+[1] 0 [7]
+rc=0
