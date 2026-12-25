@@ -93,7 +93,21 @@ Same on the VM and natively. A developer looks for `OverflowError`.
 * no type alias: `int | float | str | bool | None | Obj` is written 60 times in tarn
 * `if xs[i + j] is T as n` is a syntax error: `as` wants a plain name, field or element
 * `skip` and `from` are keywords, so they are not usable as names; the message says only "Expected variable name"
-* S0027 "no strict signatures yet" is also shown when the library is not installed
+* S0027 "no strict signatures yet" is also shown when the library is not installed or `YENV_HOME` is not set
+* `let const x := f()` with a union result is S0023 although a const never takes another value: the type could stay the union. In `sheet`, `ydb` and `tarn` every call of an evaluator needs `let const v: float | str | bool | Fault | None = ...`
+* `let const a, b = f()` and `let a, b := f()` are syntax errors ("Typed, const or locked names cannot be unpacked from one value"), so an unpacked pair is never const and the lint cannot ask for it. `if f() is not None as r` is refused
+* a refusal of the native backend gives line and column, not the file: "at 62:42" in a program of seven modules
+* a misspelt member of a library or module has no suggestion (`Random.Float`, `Tui.bold`); operator methods that do not exist (`__add__`, `__getitem__`, `__length__`) are accepted without a word
+* a callback of a library is not checked: a WebSocket handler with `data: str` compiles and fails at the closing event with "expected string(), got None()"; the library's documentation has to say `str | bytes | None`
+* `Http`'s `any` cannot be written in a strict file ("Unknown type 'any'") although signatures and error texts use the word
+* a range has no `to_list()`; no `sort` with a comparison function; no unwrap for `T | None`; no abstract methods (`throw NotImplementedError` by hand)
+* `Json.stringify` of a nested literal with mixed kinds needs a variable declared `json` first
+* W0003 "hides the built-in" for a method or parameter named like a global function (`swap`, `input`, `all`): a method cannot hide it
+* the VM names the wrong file for an error in a module's constructor (`c1.ymm:7:77` was in `mod_c1.ymm`)
+* `FileStream.Direction` is an "unknown type" as a parameter type
+* a native program keeps library temporaries alive until the end of the statement, the VM drops them at once: visible only through a destructor
+* `SDL.Hint.set` fails when the environment variable is set; `SDL.Event()` is S0027 in strict files; the ncurses library has no signature file, so a strict program cannot use it
+* `yenv init` writes a program without `#mode=strict`, and a `ymm.json` without a newline at the end
 
 ### 26 C: a dict literal with values of different kinds for a library's `dict` parameter (open)
 `Audio.WavWriter(path, {"channels": 2, "metadata": [...]})` is S0023; `Http.Response.json({...})` accepts the same shape because its parameter is `json`. Same cause as 09: the expected type is not passed down to the literal. Workaround: a variable with a written-out type (`apps/belt/src/sound.ymm`).
@@ -131,11 +145,49 @@ Each name needs its own word: `for const k, const v in d`. The cheat sheet's exa
 ### 37 A: `x !== None` crashes for a class that defines `__identical__` (open, needs a ruling)
 `37-none-test-calls-the-hook.ymm`. The hook is called with `None`: `TypeError: Type mismatch for 'o': expected Date, got None()`. The checker accepts the test, and the cheat sheet recommends it (S0024). `Time.Date`, `DateTime` and `TimeDelta` are affected. Recommendation: a comparison with `None` never calls a hook whose parameter cannot hold `None`. Workaround: `is not None`.
 
-### 38 B: arguments after a `*spread` are refused (open)
-`38-arguments-after-a-spread.ymm`: `Table(first, *middle, last)` for a variadic parameter is S0019 "takes 0 arguments, got more"; the VM runs it. Cause: src/strict_calls.cpp, `bindArgs`, sets `pos = np` after a spread.
+### 38 B: arguments after a `*spread` were refused (fixed, 77a90812)
+`38-arguments-after-a-spread.ymm`: `Table(first, *middle, last)` for a variadic parameter was S0019 "takes 0 arguments, got more"; the VM ran it. Cause: src/strict_calls.cpp, `bindArgs`, skipped all parameters after a spread. What follows a spread must now fit every parameter it can land in; a second spread is checked too (it was not checked at all before). Test: tests/strict/{ok,bad}_spread_then_args. A spread into a variadic function is still refused natively, with a reason.
 
 ### 39 B: `yenv export` says "Self-contained: runs on any Linux x86_64 machine" when it is not (open, yenv / `ymm -t --static`)
 `apps/paddle`: `SDL` is imported in a dynamic module (`stage.ymm`). The exported file stops with `Unknown module 'SDL'`, also on the machine that built it, and it looks for `court.ymm` at the path it was built from. `apps/qrtext` (strict, QRgen imported in a module) exports correctly.
 
 ### 40 B: `bigint` in a method signature is refused natively (open)
 `src/transpiler/strict_emit_analysis.cpp:1387`. An exact `Decimal` class (`apps/ledger`) cannot be built on the strict backend.
+
+### 41 A: a library's objects were refused when two modules import the library (VM, fixed, 924b7962)
+`41-library-classes-per-import.ymm` + `lib41.ymm`. Each `import Raylib` ran the library's entry point again: new classes, and the C++ side knows only the newest ones. A `Raylib.Color` made in one module stopped with `TypeError: color: expected a Color`, a sentence that cannot be understood from the program; the native build bound the library once and was right. Every application of more than one module that shares library objects meets this (found with `apps/plotd`). Now src/interpreter.cpp sets a library up once in the process and binds the same namespace everywhere. Test: tests/strict/libs/ok_shared_classes.
+
+### 42 B: an optional argument of a library method cannot be skipped (half fixed, 676f95dd)
+`42-skipping-an-optional-argument.ymm`: `client.get(path, {}, headers)` was S0023 "the key and value types of `{}` cannot be inferred"; the parameter is a bare `dict`, so `{}` is now accepted (and `[]` for a bare `list`). Still open: `%headers = {...}` is S0019 "has no parameter names", and on the VM it is an extra positional argument ("takes 1 to 3 argument(s), got 4"). The library kit knows the parameter names. Recommendation: put them in the signatures and bind them in the kit's `Args`.
+
+### 43 A: an object taken out of a `const` container stays const wherever it is stored (open, needs a ruling)
+`43-const-container-freezes-objects.ymm`, met in `apps/sheet`: `define function put(const cells: dict[int, Cell])` with `self.cells[k] = cells[k]`. A write to `self.cells[k].value` much later is `ConstError`, at a line that has nothing to do with the parameter, and the checker says nothing. Same family as 01, 27 and 32: `const` marks the objects, not the view. Recommendation: the checker refuses to store an element of a const container in a place that is not const (S0026, "copy it with `$`"), or a const parameter is a read-only view that does not mark its objects.
+
+### 44 C: `===` between a float and an int is always false, silently
+`44-float-never-identical-to-int.ymm`. `n === Math.Floor(n)` is the usual test for a whole number; `Floor` returns an `int`, so it is never true. The cheat sheet says so, the checker knows both types and says nothing. The first version of `apps/sheet` had the bug in three places. Recommendation: a warning "always false: float and int" with the conversion as the suggestion.
+
+### 45 C: a function that changes only its copy of a list was not warned about (W0048)
+`45-dropped-list-change.ymm`. The lint judged only parameters that are never read, and `xs[i] = xs[i] * 2` reads. An in-place `fft(re, im)`, `sort_rows(xs)` or `scale(xs)` ported from any other language does nothing. Met in `apps/studio`.
+
+### 46 B: `if x is None: { skip }` did not narrow
+`46-skip-does-not-narrow.ymm`. `return`, `break`, `continue` and `throw` in the block narrow `x` behind it, `skip` did not, although it ends the round. The usual guard at the head of a loop was S0024 "may be None".
+
+### 47 B: what keeps programs with libraries off the native backend
+Most of the programs that combine libraries do not build natively (table above). Each has one or two constructs that are refused, and the rest of the program is lost with it: a program with a library has no old backend to fall back to. Removed this night: a const container given to a library, Json or Csv; a top-level variable initialised by a module function; `pop`, `has_key` and `is_empty` of a dict that holds objects; a library object in a field; an int constant of the file in an index or size; comprehensions of json values and library objects; append to a local list of library objects.
+Still refused, with the program that needs it:
+
+| construct | program |
+|---|---|
+| `Mutex[UserClass]`, `Channel[tuple[...]]` as a field | arena, plotd, logmill |
+| `x is Library.Class`, `===` between library objects | reader |
+| `for i, c in enumerate(<list of library objects or json>)` | belt, kvd |
+| `list[LibraryClass \| OtherClass \| str]` | trainer |
+| a const list of flat strings, or a slice of one, for a parameter that may change it | vault, sheet |
+| `sorted_by` on a list of objects | topview |
+| `list[tuple[Object, Object]]` | ydb |
+| `is` against a class related to a union member | tarn |
+| a lambda that captures `self` and outlives the method | tickets |
+| `bigint` in a method signature | ledger |
+| a spread into a variadic function | finding 38 |
+
+Recommendation: in this order, `Mutex`/`Channel` of user objects, `enumerate` over VM-held lists, `is` for library classes.

@@ -1,0 +1,70 @@
+~ a year in four quarters
+A1 = Item
+B1 = Q1
+C1 = Q2
+D1 = Q3
+E1 = Q4
+F1 = Year
+A2 = Rent
+B2 = 3000
+A3 = Food
+B3 = 1240.50
+A4 = Travel
+B4 = 310
+A5 = Books
+B5 = 99.95
+C2 = =B2*1.02
+copy C2:C2 D2
+copy C2:D2 C3
+copy C2:D2 C4
+copy C2:D2 C5
+copy D2:D5 E2
+F2 = =SUM(B2:E2)
+copy F2:F2 F3
+copy F2:F2 F4
+copy F2:F2 F5
+A6 = Total
+B6 = =SUM(B2:B5)
+copy B6:B6 C6
+copy B6:B6 D6
+copy B6:B6 E6
+copy B6:B6 F6
+A7 = Share of rent
+B7 = =ROUND(B2/B$6*100,1)&"%"
+copy B7:B7 C7
+copy B7:B7 F7
+show
+formulas A6:F7
+trace B6
+trace B2
+B4 = 1000
+print F6
+undo
+print F6
+redo
+print F6
+undo
+undo
+print F7
+redo
+sort A2:B5 B
+sort A2:B4 A down
+save work/budget.csv
+save work/budget.sheet
+save work/budget.locked
+password secret
+save work/budget.locked
+B2 = 0
+clear C1:F7
+show
+load work/budget.locked
+print F6
+password wrong
+load work/budget.locked
+password secret
+load work/budget.sheet
+show A1:C7
+load work/budget.csv H1
+print M6
+chart B2:E2 work/rent.png
+chart A2:A5 work/x.png

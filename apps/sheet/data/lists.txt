@@ -1,0 +1,38 @@
+A1 = pear
+A2 = apple
+A3 = fig
+A4 = apple
+A5 = kiwi
+B1 = 4
+B2 = 7
+B3 = 1.5
+B4 = 2
+B5 = '12
+D1 = =SUMIF(A1:A5,"apple",B1:B5)
+D2 = =COUNTIF(B1:B5,">=2")
+D3 = =COUNTIF(A1:A5,"<>apple")
+D4 = =LOOKUP("FIG",A1:A5,B1:B5)
+D5 = =LOOKUP("plum",A1:A5,B1:B5)
+D6 = =MEDIAN(B1:B5)
+D7 = =STDEV(B1:B5)
+D8 = =COUNT(B1:B9)
+D9 = =COUNTA(B1:B9)
+D10 = =AVERAGE(C1:C5)
+D11 = =MAX(B1:B5)-MIN(B1:B5)
+D12 = =AND(B1>3,B2>3)
+D13 = =OR(B1>30,B2>30)
+D14 = =NOT(D13)
+D15 = =PMT(0.05/12,360,-200000)
+D16 = =MID("spreadsheet",7,5)&LEFT("xyz",2)&LEN(A1)
+D17 = =FIND("e",A1)
+D18 = =VALUE("1e3")+B5
+D19 = =MOD(-7,3)
+D20 = =UPPER(TRIM("  ab "))
+D21 = =1e20
+D22 = =0.1+0.2
+D23 = =IF(A9,1,"empty")
+D24 = =PI()
+show
+fill F1:G3 =B1*$B$1
+show F1:G3
+formulas F1:G3

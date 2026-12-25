@@ -1,0 +1,5 @@
+#mode=strict
+~ `===` between a float and an int is always false. The checker knows both types and says nothing.
+import Math
+define function whole(const n: float) -> bool: { return n === Math.Floor(n) }
+define function main() -> None: { println(whole(100.0), 5.0 === 5, "5" === 5) }

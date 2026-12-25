@@ -1,0 +1,114 @@
+#mode=strict
+#module cells
+~ addresses (B7, $B$7), areas (A1:C9) and what a cell can hold: number, text, truth, an error value, nothing
+import Math
+import Regex
+#public:
+let const MAX_COL: int = 702 ~ A..ZZ
+let const MAX_ROW: int = 9999
+
+define class SheetError: inherits Error: {
+   #public:
+      define function __construct__(const what: str) -> object: { super().__construct__(what) }
+   #protected:
+   #private:
+}
+~ an error that is a value: it travels through the formulas that use it
+define class Fault: {
+   #public:
+      define function __construct__(const code: str) -> object: { let self.code: str = code }
+      define function __to_string__() -> str: { return "#" + self.code }
+      define function __identical__(const o: Fault) -> bool: { return self.code === o.code }
+   #protected:
+   #private:
+}
+define class Ref: {
+   #public:
+      define function __construct__(const col: int, const row: int, const fixed_col: bool = false, const fixed_row: bool = false) -> object: {
+         let self.col: int = col
+         let self.row: int = row
+         let self.fixed_col: bool = fixed_col
+         let self.fixed_row: bool = fixed_row
+      }
+      define function valid() -> bool: { return self.col >= 1 and self.row >= 1 and self.col <= MAX_COL and self.row <= MAX_ROW }
+      define function key() -> int: { return self.row * 1000 + self.col }
+      ~ where the reference points after its formula was copied by (cols, rows)
+      define function moved(const cols: int, const rows: int) -> Ref: {
+         return Ref(self.col if self.fixed_col else self.col + cols, self.row if self.fixed_row else self.row + rows, self.fixed_col, self.fixed_row)
+      }
+      define function __to_string__() -> str: { return ("$" if self.fixed_col else "") + column_name(self.col) + ("$" if self.fixed_row else "") + string(self.row) }
+      define function __identical__(const o: Ref) -> bool: { return self.col === o.col and self.row === o.row }
+   #protected:
+   #private:
+}
+define class Area: {
+   #public:
+      define function __construct__(const a: Ref, const b: Ref) -> object: {
+         let self.first: Ref = Ref(min(a.col, b.col), min(a.row, b.row))
+         let self.last: Ref = Ref(max(a.col, b.col), max(a.row, b.row))
+      }
+      define function width() -> int: { return self.last.col - self.first.col + 1 }
+      define function height() -> int: { return self.last.row - self.first.row + 1 }
+      define function __count__() -> int: { return self.width() * self.height() }
+      define function keys() -> list[int]: { return [row * 1000 + col for row in self.first.row..self.last.row + 1 for col in self.first.col..self.last.col + 1] }
+      define function refs() -> list[Ref]: { return [Ref(col, row) for row in self.first.row..self.last.row + 1 for col in self.first.col..self.last.col + 1] }
+      define function __to_string__() -> str: { return f"{self.first}:{self.last}" }
+   #protected:
+   #private:
+}
+define function column_name(const col: int) -> str: {
+   let name := ""
+   let n := col
+   while n > 0 do: {
+      n -= 1
+      name = chr(65 + n % 26) + name
+      n = n // 26
+   }
+   return name
+}
+define function column_number(const name: str) -> int: {
+   let n := 0
+   for const c in name do: { n = n * 26 + ord(c) - 64 }
+   return n
+}
+define function from_key(const key: int) -> Ref: { return Ref(key % 1000, key // 1000) }
+define function parse_ref(const text: str) -> Ref | None: {
+   let const m := Regex.search("^(\\$?)([A-Z]{1,2})(\\$?)([1-9][0-9]{0,3})$", text)
+   if length(m) === 0: { return None }
+   let const r := Ref(column_number(m[2]), int(m[4]), m[1] !== "", m[3] !== "")
+   return r if r.valid() else None
+}
+define function need_ref(const text: str) -> Ref: {
+   let const r: Ref | None = parse_ref(text.uppered())
+   if r is None: { throw SheetError(f"'{text}' is no cell") }
+   return r
+}
+define function parse_area(const text: str) -> Area: {
+   let const parts := text.split(":")
+   if length(parts) > 2: { throw SheetError(f"'{text}' is no area") }
+   return Area(need_ref(parts[0]), need_ref(parts[-1]))
+}
+~ how a value is written in a cell
+define function show(const v: float | str | bool | Fault | None) -> str: {
+   if v is None: { return "" }
+   if v is bool as b: { return "TRUE" if b else "FALSE" }
+   if v is str as s: { return s }
+   if v is Fault as f: { return string(f) }
+   if v is float as n: {
+      if n === float(Math.Floor(n)) and Math.Abs(n) < 1000000000000000.0: { return string(int(n)) }
+      let text := f"{n:.6f}"
+      while text.endswith("0") do: { text = text[0:length(text) - 1] }
+      return text[0:length(text) - 1] if text.endswith(".") else text
+   }
+   return "?"
+}
+~ typed text: a number, a truth or a text
+define function read_plain(const text: str) -> float | str | bool | Fault | None: {
+   let const t := text.trimmed()
+   if t === "": { return None }
+   if t.uppered() === "TRUE": { return true }
+   if t.uppered() === "FALSE": { return false }
+   if Regex.match("[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?", t): { return float(t) }
+   if Regex.match("[+-]?[0-9]+(\\.[0-9]+)?%", t): { return float(t[0:length(t) - 1]) / 100.0 }
+   return text[1:length(text)] if text.startswith("'") else text
+}

@@ -1,0 +1,113 @@
+#mode=strict
+#module storage
+~ files: .csv (values), .sheet (JSON with the formulas), .locked (the same, encrypted with a password), .png (a chart)
+import FileStream
+import Json
+import Csv
+import Os
+import Crypto
+import Raylib
+import Ref, Area, Fault, SheetError, from_key, need_ref, show from "cells.ymm"
+import Sheet from "grid.ymm"
+#public:
+define function load(sheet: Sheet, const path: str, const password: str, const at: Ref) -> int: {
+   if not Os.IsFile(path): { throw SheetError(f"there is no file {path}") }
+   let const text := read_text(path)
+   if path.endswith(".csv"): {
+      let changes: dict[int, str] = {}
+      for const y, const row in enumerate(Csv.parse(text)) do: { for const x, const v in enumerate(row) do: { if v !== "": { changes[(at.row + y) * 1000 + at.col + x] = v } } }
+      sheet.edit(changes)
+      return length(changes)
+   }
+   return from_json(sheet, unlock(text, password) if path.endswith(".locked") else text)
+}
+define function save(sheet: Sheet, const path: str, const password: str) -> None: {
+   if path.endswith(".csv"): {
+      let const area: Area | None = sheet.used()
+      let rows: list[list[str]] = []
+      if area is not None: { for const row in 1..area.last.row + 1 do: { rows.append([show(sheet.value_at(row * 1000 + col)) for col in 1..area.last.col + 1]) } }
+      write_text(path, Csv.stringify(rows))
+   } elif path.endswith(".locked"): { write_text(path, lock(to_json(sheet), password)) }
+   else: { write_text(path, to_json(sheet)) }
+}
+define function to_json(const sheet: Sheet) -> str: {
+   let const doc: json = {"format": "sheet", "version": 1, "cells": {string(from_key(k)): sheet.input_at(k) for k in sheet.cells.keys().sorted()}}
+   return Json.stringify(doc, 1)
+}
+define function chart(const sheet: Sheet, const area: Area, const path: str) -> str: {
+   let const values := [number_in(sheet, k) for k in area.keys()]
+   if length(values) === 0: { throw SheetError("nothing to draw") }
+   let const high := max(values + [0.0])
+   let const low := min(values + [0.0])
+   let const span := high - low if high > low else 1.0
+   let image := Raylib.Image.gen_color(20 * length(values) + 10, 120, Raylib.Color(250, 250, 245, 255))
+   let const zero := 110 - int(100.0 * (0.0 - low) / span)
+   for const i, const v in enumerate(values) do: {
+      let const y := 110 - int(100.0 * (v - low) / span)
+      image.draw_rectangle(10 + 20 * i, min(y, zero), 14, max(1, abs(y - zero)), Raylib.Color(200, 60, 40, 255) if v < 0.0 else Raylib.Color(40, 110, 180, 255))
+   }
+   image.draw_line(0, zero, image.width, zero, Raylib.Color(0, 0, 0, 255))
+   if not image.export(path): { throw SheetError(f"cannot write {path}") }
+   return f"{image.width}x{image.height}"
+}
+#private:
+define function number_in(const sheet: Sheet, const key: int) -> float: {
+   let const v: float | str | bool | Fault | None = sheet.value_at(key)
+   if v is float as n: { return n }
+   if v is None: { return 0.0 }
+   throw SheetError(f"{from_key(key)} holds no number")
+}
+define function from_json(sheet: Sheet, const text: str) -> int: {
+   let const doc: json = parsed(text)
+   if doc is dict as d: {
+      let const cells: json = d.get("cells", None)
+      if cells is dict as named: {
+         let changes := {k: "" for k in sheet.cells.keys()}
+         for const name, const v in named do: {
+            if v is str as s: { changes[need_ref(name).key()] = s }
+            else: { throw SheetError(f"{name}: a text is expected") }
+         }
+         sheet.edit(changes)
+         return length(named)
+      }
+   }
+   throw SheetError("this is no sheet")
+}
+define function parsed(const text: str) -> json: {
+   try: { return Json.parse(text) }
+   catch Error as _e do: { throw SheetError("the file is damaged") }
+}
+define function key_of(const password: str, const salt: list[int]) -> list[int]: {
+   if password === "": { throw SheetError("a password is needed (password TEXT)") }
+   return Crypto.scrypt(password, salt, 1024, 8, 1, 32)
+}
+define function lock(const text: str, const password: str) -> str: {
+   let const salt := Crypto.random_bytes(16)
+   let const nonce := Crypto.random_bytes(12)
+   let const box := Crypto.encrypt(Crypto.CipherAlgorithm.AES, Crypto.CipherMode.GCM, key_of(password, salt), nonce, text)
+   return Json.stringify({"salt": Crypto.to_base64(salt), "nonce": Crypto.to_base64(nonce), "box": Crypto.to_base64(box)})
+}
+define function unlock(const text: str, const password: str) -> str: {
+   let const doc: json = parsed(text)
+   try: {
+      if doc is dict as d: { return Crypto.text_of(Crypto.decrypt(Crypto.CipherAlgorithm.AES, Crypto.CipherMode.GCM, key_of(password, bytes_at(d, "salt")), bytes_at(d, "nonce"), bytes_at(d, "box"))) }
+   } catch SheetError as e then do: { throw e }
+   catch Error as _e do: { throw SheetError("wrong password") }
+   throw SheetError("the file is damaged")
+}
+define function bytes_at(const d: dict[str, json], const key: str) -> list[int]: {
+   let const v: json = d.get(key, None)
+   if v is str as s: { return Crypto.from_base64(s) }
+   throw SheetError("the file is damaged")
+}
+define function read_text(const path: str) -> str: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return text
+}
+define function write_text(const path: str, const text: str) -> None: {
+   let const f := FileStream.open(path, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   f.write(text)
+   f.close()
+}

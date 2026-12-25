@@ -1,0 +1,62 @@
+A1 = =1/0
+A2 = =A1+1
+A3 = =IFERROR(A2,"none")
+A4 = =SQRT(-1)
+A5 = ="a"*2
+A6 = =NOPE(1)
+A7 = =FOO
+A8 = =ROUND()
+A9 = =2^0.5
+A10 = =(-8)^0.5
+B1 = =B2+1
+B2 = =B3+1
+B3 = =B1+1
+B4 = =B3*2
+show
+B3 = 5
+show A1:B4
+C1 = =1+
+C1 = =(1
+C1 = =SUM(1
+C1 = ="abc
+C1 = =1 2
+C1 = =1.2.3
+C1 = =A1:
+C1 = =A1:A3
+print C1
+C2 = =-2^2
+C3 = =2^3^2
+C4 = =10-3-2
+C5 = =10-(3-2)
+C6 = =50%*200
+C7 = ="x"&1+2&TRUE
+C8 = =1<2
+C9 = ="b">"A"
+C10 = ="say ""hi"""
+formulas C1:C10
+show C1:C10
+copy A1:A1 ZZ9999
+copy A1:B2 ZZ9999
+copy C4:C5 D4
+D6 = =$A$1+A$2+$A3+A4
+copy D6:D6 E8
+formulas D6:E8
+D10 = =Z1
+copy D10:D10 A1
+D11 = =A1
+copy D11:D11 C10
+print C10
+formulas C10
+ZZZ1 = 4
+A0 = 1
+frob
+show A1:B2:C3
+show XYZ
+load nowhere.sheet
+load data/errors.txt
+sort A1:A3 A
+undo
+undo
+functions
+quit
+never

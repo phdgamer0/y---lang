@@ -1,0 +1,169 @@
+#mode=strict
+#module grid
+~ a sheet: cells, who depends on whom, recalculation in the right order, and undo
+import Ref, Area, Fault, SheetError, from_key, read_plain, show from "cells.ymm"
+import Source, Node, parse_formula from "formula.ymm"
+import Library from "functions.ymm"
+#public:
+define class Cell: {
+   #public:
+      define function __construct__(const text: str) -> object: {
+         let self.input: str = text
+         let self.formula: Node | None = None
+         let self.needs: set[int] = {,}
+         let self.value: float | str | bool | Fault | None = None
+         if text.startswith("="): {
+            let const node := parse_formula(text[1:length(text)])
+            node.add_refs(@self.needs)
+            self.formula = node
+         } else: { self.value = read_plain(text) }
+      }
+   #protected:
+   #private:
+}
+define class Sheet: inherits Source: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__()
+         let self.cells: dict[int, Cell] = {}
+         let self.users: dict[int, set[int]] = {} ~ cell -> the formulas that need it
+         let self.library: Library = Library()
+         let self.computed: int = 0
+         let self.undo_steps: list[function[() -> None]] = []
+         let self.redo_steps: list[function[() -> None]] = []
+      }
+      define function value_at(const key: int) -> float | str | bool | Fault | None: {
+         let const c: Cell | None = self.cells.get(key)
+         return None if c is None else c.value
+      }
+      define function call(const name: str, const args: list[Node]) -> float | str | bool | Fault | None: { return self.library.call(self, name, args) }
+      define function __at__(const r: Ref) -> float | str | bool | Fault | None: { return self.value_at(r.key()) }
+      define function input_at(const key: int) -> str: { return self.cells[key].input if key is in self.cells else "" }
+      ~ one change by the user: any number of cells, one step of undo
+      define function edit(const changes: dict[int, str]) -> None: {
+         let cells := {k: Cell(v) for k, v in changes if v !== ""} ~ (a wrong formula throws here, before anything changed; not const, finding 43)
+         let const before := {k: self.input_at(k) for k in changes.keys()}
+         self.put(changes.keys(), cells)
+         self.redo_steps = []
+         self.remember(before, changes)
+      }
+      define function undo() -> bool: {
+         if length(self.undo_steps) === 0: { return false }
+         self.undo_steps.pop()()
+         return true
+      }
+      define function redo() -> bool: {
+         if length(self.redo_steps) === 0: { return false }
+         self.redo_steps.pop()()
+         return true
+      }
+      ~ copies an area; relative references move with it
+      define function copy(const from_area: Area, const to: Ref) -> None: {
+         let const cols := to.col - from_area.first.col
+         let const rows := to.row - from_area.first.row
+         let changes: dict[int, str] = {}
+         for const r in from_area.refs() do: {
+            let const target := Ref(r.col + cols, r.row + rows)
+            if not target.valid(): { throw SheetError(f"{r} would leave the sheet") }
+            let const c: Cell | None = self.cells.get(r.key())
+            if c is None: { changes[target.key()] = "" continue }
+            let const f: Node | None = c.formula
+            changes[target.key()] = c.input if f is None else "=" + f.text(cols, rows)
+         }
+         self.edit(changes)
+      }
+      ~ sorts the rows of an area by one of its columns; only plain values may move
+      define function sort(const area: Area, const by: int, const down: bool) -> None: {
+         if by < area.first.col or by > area.last.col: { throw SheetError("the column is not in the area") }
+         for const k in area.keys() do: { if k is in self.cells and self.cells[k].formula is not None: { throw SheetError(f"{from_key(k)} holds a formula") } }
+         let const rows := [r for r in area.first.row..area.last.row + 1]
+         let const values := {r: self.value_at(r * 1000 + by) for r in rows}
+         let const sorted_rows := rows.sorted_by(define lambda function<<values, down>>(r: int) -> tuple[int, float, str]: {
+            let const v: float | str | bool | Fault | None = values[r]
+            let const sign := -1.0 if down else 1.0
+            if v is float as const n: { return (0, sign * n, "") }
+            if v is None: { return (2, 0.0, "") }
+            return (1, 0.0, show(v).lowered())
+         })
+         let changes: dict[int, str] = {}
+         for const i, const r in enumerate(sorted_rows) do: { for const col in area.first.col..area.last.col + 1 do: { changes[(area.first.row + i) * 1000 + col] = self.input_at(r * 1000 + col) } }
+         self.edit(changes)
+      }
+      define function used() -> Area | None: {
+         if length(self.cells) === 0: { return None }
+         let const keys := self.cells.keys()
+         return Area(Ref(min([k % 1000 for k in keys]), min(keys) // 1000), Ref(max([k % 1000 for k in keys]), max(keys) // 1000))
+      }
+      ~ the cells a formula reads and the formulas that read it, by name
+      define function trace(const key: int) -> tuple[list[str], list[str]]: {
+         let needs: list[int] = self.cells[key].needs.to_list().sorted() if key is in self.cells else []
+         let users: list[int] = self.users[key].to_list().sorted() if key is in self.users else []
+         return ([string(from_key(k)) for k in needs], [string(from_key(k)) for k in users])
+      }
+      ~ (these two are private in spirit: the undo closures call them, and a lambda cannot reach private members, finding 13)
+      define function remember(const before: dict[int, str], const after: dict[int, str]) -> None: {
+         self.undo_steps.append(define lambda function<<@self, before, after>>() -> None: {
+            self.put(before.keys(), {k: Cell(v) for k, v in before if v !== ""})
+            self.redo_steps.append(define lambda function<<@self, before, after>>() -> None: {
+               self.put(after.keys(), {k: Cell(v) for k, v in after if v !== ""})
+               self.remember(before, after)
+            })
+         })
+      }
+      define function put(const keys: list[int], cells: dict[int, Cell]) -> None: {
+         for const k in keys do: {
+            if k is in self.cells: {
+               for const n in self.cells[k].needs do: { self.users[n].discard(k) }
+               self.cells.pop(k)
+            }
+            if k is in cells: {
+               self.cells[k] = cells[k]
+               for const n in cells[k].needs do: {
+                  if n is not in self.users: { self.users[n] = {,} }
+                  self.users[n].add(k)
+               }
+            }
+         }
+         self.recalculate(keys)
+      }
+   #protected:
+   #private:
+      ~ Everything that depends on the changed cells, each once and after what it needs (Kahn). What is left over is a circle.
+      define function recalculate(const changed: list[int]) -> None: {
+         let dirty: set[int] = {,}
+         let todo := changed.copy()
+         while length(todo) > 0 do: {
+            let const k := todo.pop()
+            if k is in dirty: { skip }
+            dirty.add(k)
+            if k is in self.users: { for const u in self.users[k] do: { if u is not in dirty: { todo.append(u) } } }
+         }
+         let waiting: dict[int, int] = {}
+         let ready: list[int] = []
+         for const k in dirty do: {
+            let n := 0
+            if k is in self.cells: { for const need in self.cells[k].needs do: { if need is in dirty: { n++ } } }
+            waiting[k] = n
+            if n === 0: { ready.append(k) }
+         }
+         let done := 0
+         while done < length(ready) do: {
+            let const k := ready[done]
+            done++
+            if k is in self.cells: { self.compute(self.cells[k]) }
+            if k is not in self.users: { skip }
+            for const u in self.users[k] do: {
+               waiting[u] -= 1
+               if waiting[u] === 0: { ready.append(u) }
+            }
+         }
+         if done < length(waiting): { for const k, const n in waiting do: { if n > 0 and k is in self.cells: { self.cells[k].value = Fault("CIRCLE") } } }
+      }
+      define function compute(c: Cell) -> None: {
+         let const f: Node | None = c.formula
+         if f is None: { return }
+         self.computed++
+         let const v: float | str | bool | Fault | None = f.eval(self)
+         c.value = 0.0 if v is None else v
+      }
+}

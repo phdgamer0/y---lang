@@ -1,0 +1,142 @@
+#mode=strict
+~ sheet: a spreadsheet for the terminal.
+~   sheet run [SCRIPT]    commands, one per line; without a file they come from the standard input
+~   sheet bench ROWS      a sheet of ROWS x 6 formulas: fill, change one cell, undo
+~ commands:
+~   B2 = TEXT             sets a cell (`=A1*2` is a formula, `'12` is a text, nothing empties it)
+~   show [AREA]           draws it                      formulas [AREA]   the formulas instead of the values
+~   print CELL            one value                     trace CELL        what it needs and who needs it
+~   fill AREA TEXT        the first cell, copied into the area
+~   copy AREA CELL        relative references move      clear AREA
+~   sort AREA COLUMN [down]                             undo | redo
+~   password TEXT         for .locked files             save FILE | load FILE [CELL]
+~   chart AREA FILE.png   functions                     quit
+import System
+import Time
+import FileStream
+import Tui
+import Ref, Area, Fault, SheetError, column_name, column_number, need_ref, parse_area, show from "cells.ymm"
+import Sheet from "grid.ymm"
+import load, save, chart from "storage.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define class Shell: {
+   #public:
+      define function __construct__() -> object: {
+         let self.sheet: Sheet = Sheet()
+         let self.password: str = ""
+         let self.errors: int = 0
+         let self.commands: dict[str, function[(list[str]) -> None]] = {
+            "show": define lambda function<<@const self>>(a: list[str]) -> None: { self.draw(self.area_of(a, 0), false) },
+            "formulas": define lambda function<<@const self>>(a: list[str]) -> None: { self.draw(self.area_of(a, 0), true) },
+            "print": define lambda function<<@const self>>(a: list[str]) -> None: { println(show(self.sheet[need_ref(word(a, 0))])) },
+            "trace": define lambda function<<@const self>>(a: list[str]) -> None: {
+               let needs, users = self.sheet.trace(need_ref(word(a, 0)).key())
+               println("needs:", needs.join(" "), "| needed by:", users.join(" "))
+            },
+            "fill": define lambda function<<@self>>(a: list[str]) -> None: { self.fill(parse_area(word(a, 0)), a[1:length(a)].join(" ")) },
+            "copy": define lambda function<<@self>>(a: list[str]) -> None: { self.sheet.copy(parse_area(word(a, 0)), need_ref(word(a, 1))) },
+            "clear": define lambda function<<@self>>(a: list[str]) -> None: { self.sheet.edit({k: "" for k in parse_area(word(a, 0)).keys()}) },
+            "sort": define lambda function<<@self>>(a: list[str]) -> None: { self.sheet.sort(parse_area(word(a, 0)), column_number(word(a, 1).uppered()), length(a) > 2 and a[2] === "down") },
+            "undo": define lambda function<<@self>>(_a: list[str]) -> None: { if not self.sheet.undo(): { println("nothing to undo") } },
+            "redo": define lambda function<<@self>>(_a: list[str]) -> None: { if not self.sheet.redo(): { println("nothing to redo") } },
+            "password": define lambda function<<@self>>(a: list[str]) -> None: { self.password = a.join(" ") },
+            "save": define lambda function<<@const self>>(a: list[str]) -> None: { save(self.sheet, word(a, 0), self.password) },
+            "load": define lambda function<<@self>>(a: list[str]) -> None: { println(load(self.sheet, word(a, 0), self.password, need_ref(a[1]) if length(a) > 1 else Ref(1, 1)), "cells") },
+            "chart": define lambda function<<@const self>>(a: list[str]) -> None: { println("chart", chart(self.sheet, parse_area(word(a, 0)), word(a, 1))) },
+            "functions": define lambda function<<@const self>>(_a: list[str]) -> None: { println(self.sheet.library.names().join(" ")) }
+         }
+      }
+      define function run(const line: str) -> None: {
+         let const text := line.trimmed()
+         if text === "" or text.startswith("~"): { return }
+         try: {
+            let const words := text.split(" ")
+            if length(words) > 1 and words[1] === "=": {
+               let const at := text.find("=") + 1
+               self.sheet.edit({need_ref(words[0]).key(): text[at:length(text)].trimmed()})
+               return
+            }
+            if words[0] is not in self.commands: { throw SheetError(f"unknown command '{words[0]}'") }
+            self.commands[words[0]](words[1:length(words)])
+         } catch SheetError as e do: {
+            println("error:", e.message)
+            self.errors++
+         }
+      }
+      define function fill(const area: Area, const text: str) -> None: {
+         self.sheet.edit({area.first.key(): text})
+         self.sheet.copy(Area(area.first, area.first), area.first)
+         for const r in area.refs() do: { if r !== area.first: { self.sheet.copy(Area(area.first, area.first), r) } }
+      }
+      define function area_of(const a: list[str], const i: int) -> Area: {
+         if i < length(a): { return parse_area(a[i]) }
+         let const used: Area | None = self.sheet.used()
+         return Area(Ref(1, 1), Ref(1, 1)) if used is None else used
+      }
+      define function draw(const area: Area, const formulas: bool) -> None: {
+         let rows: list[list[str]] = [[""] + [column_name(c) for c in area.first.col..area.last.col + 1]]
+         for const row in area.first.row..area.last.row + 1 do: {
+            let cells := [string(row)]
+            for const col in area.first.col..area.last.col + 1 do: {
+               let const v: float | str | bool | Fault | None = self.sheet[Ref(col, row)]
+               let const t := self.sheet.input_at(row * 1000 + col) if formulas else show(v)
+               cells.append(t if v is str or formulas else f"{t:>8}")
+            }
+            rows.append(cells)
+         }
+         let table := Tui.Table(rows)
+         table.select_all().border(Tui.BorderStyle.LIGHT)
+         table.select_row(0).border_bottom(Tui.BorderStyle.LIGHT)
+         table.select_column(0).separator_vertical(Tui.BorderStyle.LIGHT)
+         println([l.rstripped() for l in table.to_element().to_text(100).split("\n") if l.trimmed() !== ""].join("\n"))
+      }
+   #protected:
+   #private:
+}
+define function word(const a: list[str], const i: int) -> str: {
+   if i >= length(a): { throw SheetError("something is missing") }
+   return a[i]
+}
+define function bench(const rows: int) -> None: {
+   let sheet := Sheet()
+   let clock := Time.Clock()
+   let changes: dict[int, str] = {}
+   for const r in 1..rows + 1 do: {
+      changes[r * 1000 + 1] = string(r * 7 % 101)
+      changes[r * 1000 + 2] = f"=A{r}*2+1"
+      changes[r * 1000 + 3] = f"=IF(B{r}>100,\"big\",\"small\")"
+      changes[r * 1000 + 4] = f"=B{r}/(A{r}+1)" if r === 1 else f"=D{r - 1}+B{r}/(A{r}+1)"
+      changes[r * 1000 + 5] = f"=SUM(A{max(1, r - 9)}:B{r})"
+      changes[r * 1000 + 6] = f"=ROUND(E{r}*D{r},2)&\" \"&C{r}"
+   }
+   changes[8] = "=SUM(D1:D" + string(rows) + ")"
+   sheet.edit({k: v for k, v in changes if k > 1000})
+   eprintln(f"fill: {(Time.Clock() - clock) / 1000.0:.3f} s")
+   println("computed", sheet.computed, show(sheet[Ref(6, rows)]))
+   clock = Time.Clock()
+   for const i in 0..5 do: { sheet.edit({1001: string(i)}) }
+   eprintln(f"change: {(Time.Clock() - clock) / 1000.0:.3f} s")
+   println("computed", sheet.computed, show(sheet[Ref(6, rows)]))
+   for const _i in 0..5 do: { sheet.undo() }
+   println("computed", sheet.computed, show(sheet[Ref(6, rows)]))
+}
+define function main() -> None: {
+   let const argv := System.Argv()
+   let status := 0
+   try: {
+      if length(argv) === 2 and argv[0] === "bench": { bench(int(argv[1])) return }
+      if length(argv) === 0 or argv[0] !== "run" or length(argv) > 2: { throw Usage("sheet run [SCRIPT] | sheet bench ROWS") }
+      let const f: file | None = FileStream.open(argv[1], FileStream.Direction.READ) if length(argv) > 1 else None
+      let const lines := System.stdin.lines() if f is None else f.read_lines()
+      let shell := Shell()
+      for const line in lines do: {
+         if line.trimmed() === "quit": { break }
+         shell.run(line)
+      }
+      if shell.errors > 0: { status = 1 }
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("sheet:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

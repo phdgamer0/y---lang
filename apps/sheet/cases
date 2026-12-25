@@ -1,0 +1,9 @@
+run data/budget.txt
+run data/errors.txt
+run data/lists.txt
+run < data/lists.txt
+run none.txt
+bench 300
+bench 2000
+-
+walk

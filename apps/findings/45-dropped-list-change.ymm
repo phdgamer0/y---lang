@@ -1,0 +1,5 @@
+#mode=strict
+~ A function that changes only its own copy of a list has no effect. W0048 says so for `xs[0] = 5`, but not when the function also reads the list.
+define function clear_first(xs: list[int]) -> None: { xs[0] = 5 }
+define function double(xs: list[int]) -> None: { for const i in 0..length(xs) do: { xs[i] = xs[i] * 2 } }
+define function main() -> None: { let xs := [1, 2] clear_first(xs) double(xs) println(xs) }

@@ -1,0 +1,232 @@
+#mode=strict
+#module functions
+~ the functions a formula can call: a table of name -> closure. Lazy ones (IF, IFERROR) get the tree, the others the values.
+import Math
+import Fault from "cells.ymm"
+import Source, Node, to_number, as_text, order from "formula.ymm"
+#public:
+define class Function: {
+   #public:
+      define function __construct__(const least: int, const most: int, const run: function[(Source, list[Node]) -> float | str | bool | Fault | None]) -> object: {
+         let self.least: int = least
+         let self.most: int = most
+         let self.run: function[(Source, list[Node]) -> float | str | bool | Fault | None] = run
+      }
+   #protected:
+   #private:
+}
+define class Library: {
+   #public:
+      define function __construct__() -> object: {
+         let self.table: dict[str, Function] = {}
+         self.folds()
+         self.numbers()
+         self.texts()
+         self.logic()
+         self.lookups()
+      }
+      define function call(src: Source, const name: str, const args: list[Node]) -> float | str | bool | Fault | None: {
+         let const f: Function | None = self.table.get(name)
+         if f is None: { return Fault("NAME") }
+         if length(args) < f.least or length(args) > f.most: { return Fault("ARGS") }
+         return f.run(src, args)
+      }
+      define function names() -> list[str]: { return self.table.keys().sorted() }
+   #protected:
+   #private:
+      define function add(const name: str, const least: int, const most: int, const run: function[(Source, list[Node]) -> float | str | bool | Fault | None]) -> None: {
+         self.table[name] = Function(least, most, run)
+      }
+      ~ a function of all the numbers in its arguments
+      define function fold(const name: str, const run: function[(list[float]) -> float | Fault]) -> None: {
+         self.add(name, 1, 99, define lambda function<<run>>(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let numbers: list[float] = []
+            for const a in args do: {
+               let const vs := a.values(src)
+               for const v in vs do: {
+                  if v is Fault as f: { return f }
+                  if v is float as n: { numbers.append(n) }
+                  elif length(vs) === 1 and v is not None: {
+                     let const n: float | Fault = to_number(v)
+                     if n is Fault as f: { return f }
+                     if n is float as x: { numbers.append(x) }
+                  }
+               }
+            }
+            return run(numbers)
+         })
+      }
+      ~ a function of exactly so many numbers
+      define function on_numbers(const name: str, const least: int, const most: int, const run: function[(list[float]) -> float | Fault]) -> None: {
+         self.add(name, least, most, define lambda function<<run>>(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let numbers: list[float] = []
+            for const a in args do: {
+               let const n: float | Fault = to_number(a.eval(src))
+               if n is Fault as f: { return f }
+               if n is float as x: { numbers.append(x) }
+            }
+            return run(numbers)
+         })
+      }
+      define function on_texts(const name: str, const least: int, const most: int, const run: function[(list[str]) -> float | str | bool | Fault | None]) -> None: {
+         self.add(name, least, most, define lambda function<<run>>(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let texts: list[str] = []
+            for const a in args do: {
+               for const v in a.values(src) do: {
+                  if v is Fault as f: { return f }
+                  texts.append(as_text(v))
+               }
+            }
+            return run(texts)
+         })
+      }
+      define function folds() -> None: {
+         self.fold("SUM", define lambda function(xs: list[float]) -> float | Fault: { return sum(xs) })
+         self.fold("COUNT", define lambda function(xs: list[float]) -> float | Fault: { return float(length(xs)) })
+         self.fold("MIN", define lambda function(xs: list[float]) -> float | Fault: { return min(xs) if length(xs) > 0 else 0.0 })
+         self.fold("MAX", define lambda function(xs: list[float]) -> float | Fault: { return max(xs) if length(xs) > 0 else 0.0 })
+         self.fold("PRODUCT", define lambda function(xs: list[float]) -> float | Fault: { return Math.Product(xs) if length(xs) > 0 else 0.0 })
+         self.fold("AVERAGE", define lambda function(xs: list[float]) -> float | Fault: { return sum(xs) / length(xs) if length(xs) > 0 else Fault("DIV/0") })
+         self.fold("STDEV", define lambda function(xs: list[float]) -> float | Fault: {
+            if length(xs) < 2: { return Fault("DIV/0") }
+            let const mean := sum(xs) / length(xs)
+            return Math.Sqrt(sum([(x - mean) ** 2 for x in xs]) / (length(xs) - 1))
+         })
+         self.fold("MEDIAN", define lambda function(xs: list[float]) -> float | Fault: {
+            if length(xs) === 0: { return Fault("NUM") }
+            let const s := xs.sorted()
+            let const half := length(s) // 2
+            return s[half] if length(s) % 2 === 1 else (s[half - 1] + s[half]) / 2.0
+         })
+      }
+      define function numbers() -> None: {
+         self.on_numbers("ABS", 1, 1, define lambda function(x: list[float]) -> float | Fault: { return Math.Abs(x[0]) })
+         self.on_numbers("INT", 1, 1, define lambda function(x: list[float]) -> float | Fault: { return float(Math.Floor(x[0])) })
+         self.on_numbers("SQRT", 1, 1, define lambda function(x: list[float]) -> float | Fault: { return Math.Sqrt(x[0]) if x[0] >= 0.0 else Fault("NUM") })
+         self.on_numbers("MOD", 2, 2, define lambda function(x: list[float]) -> float | Fault: { return x[0] - x[1] * Math.Floor(x[0] / x[1]) if x[1] !== 0.0 else Fault("DIV/0") })
+         self.on_numbers("PI", 0, 0, define lambda function(_x: list[float]) -> float | Fault: { return Math.PI })
+         self.on_numbers("ROUND", 1, 2, define lambda function(x: list[float]) -> float | Fault: {
+            let const scale := 10.0 ** (int(x[1]) if length(x) > 1 else 0)
+            let const v := Math.Abs(x[0]) * scale
+            return Math.Sgn(x[0]) * Math.Floor(v + 0.5) / scale
+         })
+         ~ rate per period, periods, loan
+         self.on_numbers("PMT", 3, 3, define lambda function(x: list[float]) -> float | Fault: {
+            if x[1] <= 0.0: { return Fault("NUM") }
+            return -x[2] / x[1] if x[0] === 0.0 else -x[2] * x[0] / (1.0 - (1.0 + x[0]) ** -x[1])
+         })
+      }
+      define function texts() -> None: {
+         self.on_texts("CONCAT", 1, 99, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return t.join("") })
+         self.on_texts("UPPER", 1, 1, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return t[0].uppered() })
+         self.on_texts("LOWER", 1, 1, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return t[0].lowered() })
+         self.on_texts("TRIM", 1, 1, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return t[0].trimmed() })
+         self.on_texts("LEN", 1, 1, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return float(length(t[0])) })
+         self.on_texts("FIND", 2, 2, define lambda function(t: list[str]) -> float | str | bool | Fault | None: {
+            let const i := t[1].find(t[0])
+            return float(i + 1) if i >= 0 else Fault("VALUE")
+         })
+         self.on_texts("LEFT", 2, 2, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return part(t[0], "1", t[1]) })
+         self.on_texts("MID", 3, 3, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return part(t[0], t[1], t[2]) })
+         self.on_texts("VALUE", 1, 1, define lambda function(t: list[str]) -> float | str | bool | Fault | None: { return to_number(t[0]) })
+      }
+      define function logic() -> None: {
+         self.add("IF", 2, 3, define lambda function(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let const c: float | Fault = to_number(args[0].eval(src))
+            if c is Fault as f: { return f }
+            if c !== 0.0: { return args[1].eval(src) }
+            return args[2].eval(src) if length(args) > 2 else false
+         })
+         self.add("IFERROR", 2, 2, define lambda function(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let const v: float | str | bool | Fault | None = args[0].eval(src)
+            return args[1].eval(src) if v is Fault else v
+         })
+         self.add("NOT", 1, 1, define lambda function(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let const c: float | Fault = to_number(args[0].eval(src))
+            if c is Fault as f: { return f }
+            return c === 0.0
+         })
+         self.fold("AND", define lambda function(xs: list[float]) -> float | Fault: { return 0.0 if 0.0 is in xs else 1.0 })
+         self.fold("OR", define lambda function(xs: list[float]) -> float | Fault: { return 1.0 if length([x for x in xs if x !== 0.0]) > 0 else 0.0 })
+         self.add("COUNTA", 1, 99, define lambda function(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let n := 0.0
+            for const a in args do: { n += float(length([v for v in a.values(src) if v is not None])) }
+            return n
+         })
+      }
+      define function lookups() -> None: {
+         ~ SUMIF(area, condition, [area to add]); COUNTIF(area, condition)
+         self.add("SUMIF", 2, 3, define lambda function(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let const keys := args[0].values(src)
+            let const amounts := args[2].values(src) if length(args) > 2 else keys
+            if length(amounts) !== length(keys): { return Fault("VALUE") }
+            let const wanted := Condition(args[1].eval(src))
+            let total := 0.0
+            for const i in 0..length(keys) do: {
+               if wanted.fits(keys[i]): {
+                  let const v: float | str | bool | Fault | None = amounts[i]
+                  if v is float as n: { total += n }
+                  if v is Fault as f: { return f }
+               }
+            }
+            return total
+         })
+         self.add("COUNTIF", 2, 2, define lambda function(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let const wanted := Condition(args[1].eval(src))
+            return float(length([v for v in args[0].values(src) if wanted.fits(v)]))
+         })
+         ~ LOOKUP(key, keys, results): the first equal key
+         self.add("LOOKUP", 3, 3, define lambda function(src: Source, args: list[Node]) -> float | str | bool | Fault | None: {
+            let const key: float | str | bool | Fault | None = args[0].eval(src)
+            if key is Fault: { return key }
+            let const keys := args[1].values(src)
+            let const results := args[2].values(src)
+            for const i in 0..min(length(keys), length(results)) do: { if order(keys[i], key) === 0: { return results[i] } }
+            return Fault("N/A")
+         })
+      }
+}
+#private:
+define function part(const text: str, const start: str, const count: str) -> float | str | bool | Fault | None: {
+   try: {
+      let const s := int(float(start)) - 1
+      let const n := int(float(count))
+      if s < 0 or n < 0: { return Fault("VALUE") }
+      return text[min(s, length(text)):min(s + n, length(text))]
+   } catch ValueError as _e do: { return Fault("VALUE") }
+}
+~ ">5", "<>x", or a value that must be equal
+define class Condition: {
+   #public:
+      define function __construct__(const v: float | str | bool | Fault | None) -> object: {
+         let self.op: str = "="
+         let self.value: float | str | bool | Fault | None = v
+         if v is str as s: {
+            for const op in ["<=", ">=", "<>", "<", ">", "="] do: {
+               if s.startswith(op): {
+                  self.op = op
+                  let const rest := s[length(op):length(s)]
+                  let const n: float | Fault = to_number(rest)
+                  self.value = rest
+                  if n is float as x: { if rest !== "": { self.value = x } }
+                  break
+               }
+            }
+         }
+      }
+      define function fits(const v: float | str | bool | Fault | None) -> bool: {
+         if v is None or v is Fault: { return false }
+         let const o := order(v, self.value)
+         if (v is str) !== (self.value is str): { return self.op === "<>" }
+         switch self.op: {
+            case "=" then do: { return o === 0 }
+            case "<>" then do: { return o !== 0 }
+            case "<" then do: { return o < 0 }
+            case ">" then do: { return o > 0 }
+            case "<=" do: { return o <= 0 }
+            default do: { return o >= 0 }
+         }
+      }
+   #protected:
+   #private:
+}

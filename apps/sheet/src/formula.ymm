@@ -1,0 +1,332 @@
+#mode=strict
+#module formula
+~ formulas: text -> tokens -> tree; a tree can compute itself, name what it depends on and write itself again (moved when copied)
+import Math
+import Ref, Area, Fault, SheetError, parse_ref, column_name from "cells.ymm"
+#public:
+~ what a formula needs from its sheet
+define class Source: {
+   #public:
+      define function __construct__() -> object: {}
+      define function value_at(const key: int) -> float | str | bool | Fault | None: { throw NotImplementedError("this class") }
+      define function call(const name: str, const args: list[Node]) -> float | str | bool | Fault | None: { throw NotImplementedError("this class") }
+   #protected:
+   #private:
+}
+define class Node: {
+   #public:
+      define function __construct__() -> object: {}
+      define function eval(src: Source) -> float | str | bool | Fault | None: { throw NotImplementedError("this class") }
+      define function text(const cols: int, const rows: int) -> str: { throw NotImplementedError("this class") }
+      define function rank() -> int: { return 9 }
+      define function add_refs(@_into: set[int]) -> None: {}
+      ~ all values, for the functions that take areas
+      define function values(src: Source) -> list[float | str | bool | Fault | None]: { return [self.eval(src)] }
+   #protected:
+   #private:
+}
+define class Literal: inherits Node: {
+   #public:
+      define function __construct__(const value: float | str | bool | Fault | None) -> object: {
+         super().__construct__()
+         let self.value: float | str | bool | Fault | None = value
+      }
+      define function eval(_src: Source) -> float | str | bool | Fault | None: { return self.value }
+      define function text(const _cols: int, const _rows: int) -> str: {
+         if self.value is str as s: { return "\"" + s.replaced("\"", "\"\"") + "\"" }
+         if self.value is bool as b: { return "TRUE" if b else "FALSE" }
+         if self.value is float as n: { return string(int(n)) if n === float(Math.Floor(n)) and Math.Abs(n) < 1000000000000000.0 else string(n) }
+         return string(self.value)
+      }
+   #protected:
+   #private:
+}
+define class CellNode: inherits Node: {
+   #public:
+      define function __construct__(const ref: Ref) -> object: { super().__construct__() let self.ref: Ref = ref }
+      define function eval(src: Source) -> float | str | bool | Fault | None: { return src.value_at(self.ref.key()) }
+      define function text(const cols: int, const rows: int) -> str: {
+         let const r := self.ref.moved(cols, rows)
+         return string(r) if r.valid() else "#REF"
+      }
+      define function add_refs(@into: set[int]) -> None: { into.add(self.ref.key()) }
+   #protected:
+   #private:
+}
+define class AreaNode: inherits Node: {
+   #public:
+      define function __construct__(const a: Ref, const b: Ref) -> object: {
+         super().__construct__()
+         let self.a: Ref = a
+         let self.b: Ref = b
+         let self.area: Area = Area(a, b)
+      }
+      define function eval(_src: Source) -> float | str | bool | Fault | None: { return Fault("VALUE") }
+      define function text(const cols: int, const rows: int) -> str: {
+         let const a := self.a.moved(cols, rows)
+         let const b := self.b.moved(cols, rows)
+         return f"{a}:{b}" if a.valid() and b.valid() else "#REF"
+      }
+      define function add_refs(@into: set[int]) -> None: { for const k in self.area.keys() do: { into.add(k) } }
+      define function values(src: Source) -> list[float | str | bool | Fault | None]: { return [src.value_at(k) for k in self.area.keys()] }
+   #protected:
+   #private:
+}
+define class Unary: inherits Node: {
+   #public:
+      define function __construct__(const op: str, const arg: Node) -> object: {
+         super().__construct__()
+         let self.op: str = op
+         let self.arg: Node = arg
+      }
+      define function rank() -> int: { return 8 if self.op === "%" else 6 }
+      define function eval(src: Source) -> float | str | bool | Fault | None: {
+         let const v: float | Fault = to_number(self.arg.eval(src))
+         if v is float as n: { return n / 100.0 if self.op === "%" else -n }
+         return v
+      }
+      define function text(const cols: int, const rows: int) -> str: {
+         let const inner := inside(self.arg, self.rank(), cols, rows)
+         return inner + "%" if self.op === "%" else "-" + inner
+      }
+      define function add_refs(@into: set[int]) -> None: { self.arg.add_refs(@into) }
+   #protected:
+   #private:
+}
+define class Binary: inherits Node: {
+   #public:
+      define function __construct__(const op: str, const left: Node, const right: Node) -> object: {
+         super().__construct__()
+         let self.op: str = op
+         let self.left: Node = left
+         let self.right: Node = right
+      }
+      define function rank() -> int: { return RANKS[self.op] }
+      define function eval(src: Source) -> float | str | bool | Fault | None: {
+         let const a: float | str | bool | Fault | None = self.left.eval(src)
+         if a is Fault: { return a }
+         let const b: float | str | bool | Fault | None = self.right.eval(src)
+         if b is Fault: { return b }
+         if self.op === "&": { return as_text(a) + as_text(b) }
+         if self.rank() === 1: { return compare(self.op, a, b) }
+         let const x: float | Fault = to_number(a)
+         let const y: float | Fault = to_number(b)
+         if x is float as p: {
+            if y is float as q: { return self.arithmetic(p, q) }
+            return y
+         }
+         return x
+      }
+      define function text(const cols: int, const rows: int) -> str: {
+         return inside(self.left, self.rank(), cols, rows) + self.op + inside(self.right, self.rank() + 1, cols, rows)
+      }
+      define function add_refs(@into: set[int]) -> None: { self.left.add_refs(@into) self.right.add_refs(@into) }
+   #protected:
+   #private:
+      define function arithmetic(const a: float, const b: float) -> float | str | bool | Fault | None: {
+         switch self.op: {
+            case "+" then do: { return a + b }
+            case "-" then do: { return a - b }
+            case "*" then do: { return a * b }
+            case "/" then do: {
+               if b === 0.0: { return Fault("DIV/0") }
+               return a / b
+            }
+            case "^" do: {
+               if a < 0.0 and b !== float(Math.Floor(b)): { return Fault("NUM") }
+               if a === 0.0 and b < 0.0: { return Fault("DIV/0") }
+               let const r := a ** b
+               return Fault("NUM") if r - r !== 0.0 else r
+            }
+            default do: { return Fault("NAME") }
+         }
+      }
+}
+define class CallNode: inherits Node: {
+   #public:
+      define function __construct__(const name: str, const args: list[Node]) -> object: {
+         super().__construct__()
+         let self.name: str = name
+         let self.args: list[Node] = args
+      }
+      define function eval(src: Source) -> float | str | bool | Fault | None: { return src.call(self.name, self.args) }
+      define function text(const cols: int, const rows: int) -> str: { return self.name + "(" + [a.text(cols, rows) for a in self.args].join(",") + ")" }
+      define function add_refs(@into: set[int]) -> None: { for const a in self.args do: { a.add_refs(@into) } }
+   #protected:
+   #private:
+}
+~ the parser: precedence climbing over the text itself
+define class Parser: {
+   #public:
+      define function __construct__(const text: str) -> object: {
+         let self.text: str = text
+         let self.at: int = 0
+      }
+      define function parse() -> Node: {
+         let const node := self.binary(1)
+         self.blanks()
+         if self.at < length(self.text): { self.fail(f"unexpected '{self.text[self.at]}'") }
+         return node
+      }
+   #protected:
+   #private:
+      define function fail(const what: str) -> None: { throw SheetError(f"{what} at {self.at + 1} in ={self.text}") }
+      define function blanks() -> None: { while self.at < length(self.text) and self.text[self.at] === " " do: { self.at++ } }
+      define function peek() -> str: {
+         self.blanks()
+         return self.text[self.at] if self.at < length(self.text) else ""
+      }
+      define function take(const c: str) -> bool: {
+         if self.peek() !== c: { return false }
+         self.at++
+         return true
+      }
+      define function operator() -> str: {
+         let const c := self.peek()
+         if c === "": { return "" }
+         let const two := self.text[self.at:min(self.at + 2, length(self.text))]
+         if two is in RANKS: { return two }
+         return c if c is in RANKS else ""
+      }
+      define function binary(const least: int) -> Node: {
+         let left := self.unary()
+         while true do: {
+            let const op := self.operator()
+            if op === "" or RANKS[op] < least: { return left }
+            self.at += length(op)
+            left = Binary(op, left, self.binary(RANKS[op] + 1))
+         }
+         return left
+      }
+      define function unary() -> Node: {
+         if self.take("-"): { return Unary("-", self.unary()) }
+         if self.take("+"): { return self.unary() }
+         let node := self.primary()
+         while self.take("%") do: { node = Unary("%", node) }
+         return node
+      }
+      define function primary() -> Node: {
+         let const c := self.peek()
+         if c === "(": {
+            self.at++
+            let const inner := self.binary(1)
+            if not self.take(")"): { self.fail("a ) is missing") }
+            return inner
+         }
+         if c === "\"": { return self.quoted() }
+         if c === "#": {
+            self.at++
+            return Literal(Fault(self.run("ABCDEFGHIJKLMNOPQRSTUVWXYZ/0")))
+         }
+         if c !== "" and "0123456789.".find(c) >= 0: { return self.number() }
+         if c !== "" and (c.is_alpha() or c === "$"): { return self.word() }
+         self.fail("a value is missing")
+         return Literal(None)
+      }
+      define function run(const allowed: str) -> str: {
+         let const from_here := self.at
+         while self.at < length(self.text) and allowed.find(self.text[self.at]) >= 0 do: { self.at++ }
+         return self.text[from_here:self.at]
+      }
+      define function quoted() -> Node: {
+         let out := ""
+         self.at++
+         while true do: {
+            if self.at >= length(self.text): { self.fail("the text does not end") }
+            let const c := self.text[self.at]
+            self.at++
+            if c !== "\"": { out += c skip }
+            if self.at < length(self.text) and self.text[self.at] === "\"": { out += c self.at++ skip }
+            return Literal(out)
+         }
+         return Literal(out)
+      }
+      define function number() -> Node: {
+         let digits := self.run("0123456789.")
+         if self.at < length(self.text) and (self.text[self.at] === "e" or self.text[self.at] === "E"): {
+            self.at++
+            digits += "e" + self.run("+-") + self.run("0123456789")
+         }
+         try: { return Literal(float(digits)) }
+         catch ValueError as _e do: { self.fail(f"'{digits}' is no number") }
+         return Literal(None)
+      }
+      define function word() -> Node: {
+         let const name := self.run("$ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_").uppered()
+         if self.peek() === "(": {
+            self.at++
+            let args: list[Node] = []
+            if self.take(")"): { return CallNode(name, args) }
+            do: { args.append(self.binary(1)) } while self.take(",")
+            if not self.take(")"): { self.fail(f"the ) of {name} is missing") }
+            return CallNode(name, args)
+         }
+         if name === "TRUE": { return Literal(true) }
+         if name === "FALSE": { return Literal(false) }
+         let const first: Ref | None = parse_ref(name)
+         if first is None: { return Literal(Fault("NAME")) }
+         if not self.take(":"): { return CellNode(first) }
+         self.blanks()
+         let const second: Ref | None = parse_ref(self.run("$ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789").uppered())
+         if second is None: { self.fail("the second corner of the area is missing") return Literal(None) }
+         return AreaNode(first, second)
+      }
+}
+define function parse_formula(const text: str) -> Node: { return Parser(text).parse() }
+define function to_number(const v: float | str | bool | Fault | None) -> float | Fault: {
+   if v is float as n: { return n }
+   if v is bool as b: { return 1.0 if b else 0.0 }
+   if v is Fault as f: { return f }
+   if v is None: { return 0.0 }
+   if v is str as s: {
+      try: { return float(s) }
+      catch ValueError as _e do: { return Fault("VALUE") }
+   }
+   return Fault("VALUE")
+}
+define function as_text(const v: float | str | bool | Fault | None) -> str: { return Shown(v).text }
+~ -1, 0, 1: numbers before texts before truths, texts without case
+define function order(const a: float | str | bool | Fault | None, const b: float | str | bool | Fault | None) -> int: {
+   let const x := Shown(a)
+   let const y := Shown(b)
+   if a is None and b is str: { return 0 if y.text === "" else -1 }
+   if b is None and a is str: { return 0 if x.text === "" else 1 }
+   if x.kind !== y.kind: { return -1 if x.kind < y.kind else 1 }
+   if x.kind === 1: {
+      let const p := x.text.lowered()
+      let const q := y.text.lowered()
+      return -1 if p < q else 1 if p > q else 0
+   }
+   return -1 if x.number < y.number else 1 if x.number > y.number else 0
+}
+#private:
+let const RANKS: dict[str, int] = {"=": 1, "<>": 1, "<": 1, ">": 1, "<=": 1, ">=": 1, "&": 2, "+": 3, "-": 3, "*": 4, "/": 4, "^": 7}
+define function inside(const node: Node, const least: int, const cols: int, const rows: int) -> str: {
+   let const t := node.text(cols, rows)
+   return "(" + t + ")" if node.rank() < least else t
+}
+define function compare(const op: str, const a: float | str | bool | Fault | None, const b: float | str | bool | Fault | None) -> bool: {
+   let const o := order(a, b)
+   switch op: {
+      case "=" then do: { return o === 0 }
+      case "<>" then do: { return o !== 0 }
+      case "<" then do: { return o < 0 }
+      case ">" then do: { return o > 0 }
+      case "<=" do: { return o <= 0 }
+      default do: { return o >= 0 }
+   }
+}
+define class Shown: {
+   #public:
+      define function __construct__(const v: float | str | bool | Fault | None) -> object: {
+         let self.kind: int = 0
+         let self.number: float = 0.0
+         let self.text: str = ""
+         if v is float as n: { self.number = n self.text = Literal(n).text(0, 0) }
+         elif v is bool as b: { self.kind = 2 self.number = 1.0 if b else 0.0 self.text = "TRUE" if b else "FALSE" }
+         elif v is str as s: { self.kind = 1 self.text = s }
+         elif v is Fault as f: { self.kind = 3 self.text = string(f) }
+      }
+   #protected:
+   #private:
+}

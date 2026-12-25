@@ -1,0 +1,17 @@
+#mode=strict
+~ An object taken out of a `const` container and stored elsewhere stays const: the write stops the program, the checker says nothing.
+define class Cell: { #public: define function __construct__() -> object: { let self.value: int = 0 } #protected: #private: }
+define class Sheet: {
+   #public:
+      define function __construct__() -> object: { let self.cells: dict[int, Cell] = {} }
+      define function put(const cells: dict[int, Cell]) -> None: { for const k in cells.keys() do: { self.cells[k] = cells[k] } }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := Sheet()
+   s.put({1: Cell()})
+   let c := s.cells[1]
+   c.value = 5
+   println(s.cells[1].value)
+}
