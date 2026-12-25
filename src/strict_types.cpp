@@ -1984,7 +1984,8 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 				if (vars.size() == 2) {
 					vars[0] = ct->args[0];
 					vars[1] = ct->args[1];
-				}
+				} else
+					err("bad-subscript", "a dict gives two loop variables, the key and the value, not " + std::to_string(vars.size()), col->line, col->col, "", ct->str());
 			} else if (ct->k != TK::Invalid) {
 				TypeP e = strictIterElem(ct);
 				if (e && e->k == TK::Tuple && !e->flex && e->args.size() == vars.size())

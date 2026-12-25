@@ -1,0 +1,22 @@
+#mode=strict
+~ `for a, b, c in rows` takes tuples of any size apart, as `for a, b in pairs` does
+define function rows() -> list[tuple[int, str, float]]: { println("made once") return [(1, "a", 1.5), (2, "b", 2.5), (3, "c", 3.5)] }
+define function main() -> None: {
+   let const toc: list[tuple[int, str, str]] = [(1, "intro", "Introduction"), (2, "usage", "Usage")]
+   for const level, slug, text in toc do: { println(level, slug, text) }
+   for n, s, f in rows() do: {
+      if n === 2: { continue }
+      n += 10
+      s += "!"
+      println(n, s, f)
+   }
+   println(toc)
+   let total := 0
+   for const a, b, c, d in [(1, 2, 3, 4), (5, 6, 7, 8)] do: { 
+      total += a * b + c * d
+      if a > 4: { break }
+   }
+   println(total)
+   let const none: list[tuple[int, int, int]] = []
+   for const a, b, c in none do: { println("never", a, b, c) }
+}

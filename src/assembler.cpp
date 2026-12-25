@@ -12,7 +12,7 @@ OpCode mnemonicToOp(const std::string &mn) {
 		std::unordered_map<std::string, OpCode> t;
 		for (int i = 0; i <= (int)OpCode::OP_BUILD_LIST_CONST; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
-		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_WIDE; i++)
+		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_UNPACK_STREAMS; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -45,6 +45,7 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_INC_LOCAL:
 	case OpCode::OP_INCDEC:
 	case OpCode::OP_UNPACK_N:
+	case OpCode::OP_UNPACK_STREAMS:
 	case OpCode::OP_SPREAD_ARG:
 	case OpCode::OP_SPREAD_EXPAND:
 	case OpCode::OP_LIST_APPEND:
@@ -967,6 +968,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			need = 2;
 			break;
 		case OpCode::OP_UNPACK_N:
+		case OpCode::OP_UNPACK_STREAMS:
 			pops = 1;
 			pushes = code[i + 1];
 			break;
@@ -1104,7 +1106,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_WIDE)
+		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_UNPACK_STREAMS)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);
@@ -1121,7 +1123,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 		auto nameIdx = [&](size_t k) { constAt(wideHi + code[k], ValueType::STRING, false); };
 		size_t at0 = i; // where the instruction being checked starts (past an OP_WIDE prefix)
 		if (op == OpCode::OP_WIDE) {
-			if (i + 2 >= code.size() || code[i + 2] > (uint8_t)OpCode::OP_WIDE || (code[i + 2] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i + 2] < (uint8_t)OpCode::OP_JUMP_SET_OR) || (OpCode)code[i + 2] == OpCode::OP_WIDE)
+			if (i + 2 >= code.size() || code[i + 2] > (uint8_t)OpCode::OP_UNPACK_STREAMS || (code[i + 2] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i + 2] < (uint8_t)OpCode::OP_JUMP_SET_OR) || (OpCode)code[i + 2] == OpCode::OP_WIDE)
 				bad(i, "OP_WIDE is not followed by an instruction");
 			switch ((OpCode)code[i + 2]) {
 			case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:

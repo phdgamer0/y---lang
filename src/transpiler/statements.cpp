@@ -793,6 +793,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				constMask |= 1u << i;
 		if (isDictUnpack) {
 			output += "        __YLoop " + lp + "(" + transpileExpr(fe->collections[0]) + ", " + std::to_string(refMask) + "u, true, " + std::to_string(constMask) + "u);\n";
+		} else if (fe->collections.size() == 1 && fe->loopVars.size() > 2) {
+			output += "        __YLoop " + lp + "(" + transpileExpr(fe->collections[0]) + ", (size_t)" + std::to_string(fe->loopVars.size()) + ", " + std::to_string(constMask) + "u, nullptr);\n";
 		} else {
 			std::string cols;
 			for (auto col : fe->collections)

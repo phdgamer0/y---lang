@@ -869,6 +869,23 @@ struct __YLoop {
         streams.push_back(Value::List(ks));
         streams.push_back(Value::List(vs));
     }
+    // `for a, b, c in rows`: a list of n-element tuples (OP_UNPACK_STREAMS)
+    __YLoop(const Value &x0, size_t n, unsigned consts, std::nullptr_t) : constMask(consts) {
+        Value x = x0;
+        while (x.type == ValueType::REFERENCE && x.get_ptr_safe()) x = *x.get_ptr_safe();
+        if (x.type != ValueType::LIST && x.type != ValueType::TUPLE)
+            throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into " + std::to_string(n) + " loop variables (needs a list of tuples)", 0, 0);
+        std::vector<std::vector<Value>> parts(n);
+        for (const Value &e : x.type == ValueType::LIST ? static_cast<ListObject *>(x.ref.get())->elements : static_cast<TupleObject *>(x.ref.get())->elements) {
+            if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
+                throw TypeError("Cannot unpack " + std::string(typeName(e.type)) + "() into " + std::to_string(n) + " loop variables (expected a tuple)", 0, 0);
+            const auto &row = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
+            if (row.size() != n)
+                throw TypeError("Cannot unpack a " + std::to_string(row.size()) + "-element " + typeName(e.type) + " into " + std::to_string(n) + " loop variables", 0, 0);
+            for (size_t k = 0; k < n; k++) parts[k].push_back(row[k]);
+        }
+        for (auto &p : parts) streams.push_back(Value::List(p));
+    }
     Value toStream(const Value &c) {
         if (c.type == ValueType::INSTANCE) {
             auto d = tryCastDunder(c, "__traverse__", 0, 0, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver);

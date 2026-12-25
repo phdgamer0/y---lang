@@ -2022,7 +2022,8 @@ enum class OpCode : uint8_t {
 	OP_SET_OR, // [a, b] -> union when both are sets, else `a or b` (a when truthy, else b)
 	OP_SET_AND, // [a, b] -> intersection when both are sets, else `a and b` (b when a is truthy, else a)
 	OP_SET_XOR, // [a, b] -> symmetric difference when a is a set (b must be one: TypeError), else `a xor b`
-	OP_WIDE // hi, then an instruction: its name operand (a constant index) is hi*256 + the operand byte (more than 256 names in one function; format version 5 / 6)
+	OP_WIDE, // hi, then an instruction: its name operand (a constant index) is hi*256 + the operand byte (more than 256 names in one function; format version 5 / 6)
+	OP_UNPACK_STREAMS // n: pops a list or tuple of n-element tuples / lists and pushes n lists, one per position (`for a, b, c in triples`)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {

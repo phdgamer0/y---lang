@@ -1,0 +1,11 @@
+1 2 3
+4 5 6
+1 [2] x
+3 [4] y
+TypeError: Cannot unpack a 2-element tuple into 3 loop variables
+TypeError: Cannot unpack int() into 3 loop variables (expected a tuple)
+TypeError: Cannot unpack a dict() into 3 loop variables (needs a list of tuples)
+TypeError: Cannot unpack a int() into 3 loop variables (needs a list of tuples)
+8 2 3 4 5 6 7
+Program finished successfully in X seconds with code 0
+rc=0

@@ -78,5 +78,11 @@ error[S0017 type-mismatch]: cannot use this key on a dict[str, int]: found int, 
   |              ^ int
   = help: the only implicit conversion is int to float (and int to bigint)
 
-error: could not compile bad_subscript.Y (7 errors, 4 warnings)
+error[S0032 bad-subscript]: a dict gives two loop variables, the key and the value, not 3
+  --> bad_subscript.Y:10:19
+   |
+10 |    for k, v, w in d do: { println(k) }
+   |                   ^ dict[str, int]
+
+error: could not compile bad_subscript.Y (8 errors, 4 warnings)
 rc=1

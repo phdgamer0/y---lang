@@ -662,7 +662,7 @@ void VM::run(Chunk &chunk) {
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
-		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE};
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS};
 #endif
 	// the name operand just read: its low byte, plus the high byte an OP_WIDE prefix left (once)
 	auto wideName = [&](auto &p) -> size_t {
@@ -4006,6 +4006,32 @@ void VM::run(Chunk &chunk) {
 						}
 						stack.push_back(Value::List(keys->elements));
 						stack.push_back(Value::List(vals->elements));
+					}
+					DISPATCH();
+				}
+				OP(OP_UNPACK_STREAMS) : { // `for a, b, c in triples`: like UNPACK_DICT on a sequence of pairs, for any number of variables
+					{
+						const size_t n = *ip++;
+						Value v = pop();
+						if (v.type != ValueType::LIST && v.type != ValueType::TUPLE)
+							throw TypeError("Cannot unpack a " + string(typeName(v.type)) + "() into " + std::to_string(n) + " loop variables (needs a list of tuples)", line, col);
+						const auto &els = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements : static_cast<TupleObject *>(v.ref.get())->elements;
+						std::vector<std::shared_ptr<ListObject>> parts;
+						for (size_t k = 0; k < n; k++) {
+							parts.push_back(std::make_shared<ListObject>());
+							parts.back()->elements.reserve(els.size());
+						}
+						for (const Value &e : els) {
+							if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
+								throw TypeError("Cannot unpack " + string(typeName(e.type)) + "() into " + std::to_string(n) + " loop variables (expected a tuple)", line, col);
+							const auto &row = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
+							if (row.size() != n)
+								throw TypeError("Cannot unpack a " + std::to_string(row.size()) + "-element " + typeName(e.type) + " into " + std::to_string(n) + " loop variables", line, col);
+							for (size_t k = 0; k < n; k++)
+								parts[k]->elements.push_back(row[k]);
+						}
+						for (auto &p : parts)
+							stack.push_back(Value::FromExisting(std::move(p), ValueType::LIST));
 					}
 					DISPATCH();
 				}

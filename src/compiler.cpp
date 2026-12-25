@@ -1270,13 +1270,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		size_t colCount = fe->collections.size();
 		size_t varCount = fe->loopVars.size();
 		bool isDictUnpack = (colCount == 1 && varCount == 2);
-		bool isOneToOne = (colCount == varCount);
-		if (!isDictUnpack && !isOneToOne) {
-			throw ValueError(
-				"Mismatch between loop variables and collections.", fe->line,
-				fe->col);
-		}
-		int streamCount = isDictUnpack ? 2 : (int)colCount;
+		bool isTupleUnpack = (colCount == 1 && varCount > 2); // `for a, b, c in triples`
+		if (!isDictUnpack && !isTupleUnpack && colCount != varCount)
+			throw ValueError("Mismatch between loop variables and collections.", fe->line, fe->col)
+				.help("write one collection per variable (`for a, b in xs, ys`), or one list of tuples for all of them (`for a, b, c in rows`)");
+		if (isTupleUnpack && std::find(fe->isRef.begin(), fe->isRef.end(), true) != fe->isRef.end())
+			throw OwnershipError("Cannot loop by reference over the parts of tuples", fe->line, fe->col)
+				.help("the parts of a tuple cannot be changed in place; loop over the rows (`for row in rows`)");
+		int streamCount = isDictUnpack ? 2 : (int)varCount;
 		bool dictRefValues = isDictUnpack && fe->isRef.size() > 1 && fe->isRef[1]; // `for k, @v in d`: v refers to the entry
 		if (isDictUnpack && fe->isRef.size() > 0 && fe->isRef[0])
 			throw OwnershipError("Cannot loop over the keys of a dictionary by reference", fe->line, fe->col)
@@ -1284,6 +1285,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (isDictUnpack) {
 			compile(fe->collections[0]);
 			emitByte(dictRefValues ? OpCode::OP_UNPACK_DICT_REF : OpCode::OP_UNPACK_DICT, fe->line, fe->col);
+		} else if (isTupleUnpack) {
+			compile(fe->collections[0]);
+			emitByte(OpCode::OP_UNPACK_STREAMS, fe->line, fe->col);
+			chunk->write((uint8_t)varCount, fe->line, fe->col);
 		} else {
 			for (size_t ci = 0; ci < fe->collections.size(); ci++) {
 				auto col = fe->collections[ci];
