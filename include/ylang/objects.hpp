@@ -1658,6 +1658,7 @@ struct FunctionObject : HeapObject {
 		auto a_ = std::move(closure);
 		auto b_ = std::move(cache);
 		auto c_ = std::move(singleArgCache);
+		auto d_ = std::move(captured); // `f = lambda<<@f>>`: a circle of the closure and its cell
 	}
 };
 static void setAdd(ValueSet &elems, const Value &v) {

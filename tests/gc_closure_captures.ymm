@@ -1,0 +1,54 @@
+~ the garbage collector and a closure that outlives the variables it captured with @: what the variable held stays alive
+define class Node: {
+   #public:
+      define function __construct__(n): { let self.n = n let self.me = None }
+   #protected:
+   #private:
+}
+define class Owner: {
+   #public:
+      define function __construct__(): {
+         let self.node = Node(0)
+         let self.f = []
+         let node = @self.node
+         self.f.append(define lambda function<<@node>>(k): { node.n += k })
+      }
+   #protected:
+   #private:
+}
+define function counter(): {
+   let seen = []
+   let names = {"a": 1}
+   let node = Node(1)
+   node.me = node
+   return define lambda function<<@seen, @names, @node>>(x): {
+      seen.append(x)
+      names[x] = length(seen)
+      return (length(seen), length(names), node.n, node.me is node)
+   }
+}
+define function by_value(): {
+   let const xs = [1, [2, 3]]
+   return define lambda function<<@const xs>>(): { return xs }
+}
+define function factorial(): { ~ a closure that captures itself
+   let f = None
+   f = define lambda function<<@f>>(n): { return 1 if n < 2 else n * f(n - 1) }
+   return f
+}
+define function garbage(): { ~ enough objects in circles for two collections
+   for i in 0..150000 do: { let a = Node(i) a.me = [a] }
+}
+define function main(): {
+   let const c = counter()
+   println(c(1), c(2))
+   let const o = Owner()
+   o.f[0](1)
+   let const v = by_value()
+   let const f = factorial()
+   garbage()
+   println(v(), f(5))
+   println(c(3), c("b"))
+   o.f[0](1)
+   println(o.node.n)
+}

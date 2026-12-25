@@ -87,6 +87,10 @@ void VM::markObject(HeapObject *obj) {
 				markChunk(c);
 			if (f->closure)
 				markEnv(f->closure.get());
+			for (auto &v : f->captured) // `<<xs, @ys>>`: a closure that outlives the variables is the only holder of what they held
+				markValue(v);
+			if (f->origin)
+				markObject(f->origin.get());
 			for (auto &kv : f->cache) {
 				for (auto &v : kv.first)
 					markValue(const_cast<Value &>(v));
@@ -150,6 +154,9 @@ void VM::markObject(HeapObject *obj) {
 			} else if (auto *vr = dynamic_cast<VarRefObject *>(obj)) {
 				if (vr->env)
 					markEnv(vr->env.get());
+			} else if (auto *sr = dynamic_cast<StackRefObject *>(obj)) { // a closure's `<<@a>>` whose variable is gone: the cell is the only holder of the value
+				if (sr->closed)
+					markValue(*sr->closed);
 			} else if (auto *dr = dynamic_cast<DictRefObject *>(obj)) { // `@d["k"]` keeps the dict (and the entry's value) alive
 				if (auto d = dr->dict.lock())
 					markObject(d.get());

@@ -1,0 +1,16 @@
+warning[W0046 unmutated-ref-capture]: 'f' is captured by reference but the closure never changes it
+  --> gc_closure_captures.Y:36:33
+   |
+36 |    f = define lambda function<<@f>>(n): { return 1 if n < 2 else n * f(n - 1) }
+   |                                 ^ only read in the body
+   = help: capture it with `@const f`: it still sees later changes of the outer variable, and the compiler refuses a write
+   = suggestion: capture it read-only: `@const f`
+36 ~    f = define lambda function<<@const f>>(n): { return 1 if n < 2 else n * f(n - 1) }
+
+warning: gc_closure_captures.Y (1 warning)
+(1, 2, 1, true) (2, 3, 1, true)
+[1, [2, 3]] 120
+(3, 4, 1, true) (4, 5, 1, true)
+2
+Program finished successfully in X seconds with code 0
+rc=0
