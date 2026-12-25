@@ -2246,6 +2246,71 @@ static void droppedMutationLint(const std::vector<Stmt *> &program, std::vector<
 		}
 	};
 	collect(program);
+	auto flatList = [](const ParamSpec &p) { // the elements are values: a store into the copy cannot reach the caller's list
+		if (!p.spec || p.spec->base != ValueType::LIST || p.spec->args.size() != 1 || !p.spec->args[0] || !p.spec->alts.empty())
+			return false;
+		const ValueType e = p.spec->args[0]->base;
+		return e == ValueType::INT || e == ValueType::FLOAT || e == ValueType::BOOL || e == ValueType::FIXED;
+	};
+	// a function that returns nothing, calls nothing that could do something and changes only its own copies and locals has no effect at all: it reads the
+	// parameter (`xs[i] = xs[j]`), but only to change it again
+	auto changesOnlyCopies = [&](const FuncStmt *f, int firstChange) {
+		static const std::unordered_set<string> pureCalls = {"length", "len", "abs", "min", "max", "sum", "round", "int", "float", "bool", "string", "str", "ord", "chr", "enumerate", "zip", "range"};
+		std::unordered_set<string> own, fresh; // the names of this function; those that hold a list nobody else has
+		for (const auto &p : f->params)
+			if (p.mode != CopyMode::REF) {
+				own.insert(p.name);
+				if (flatList(p))
+					fresh.insert(p.name);
+			}
+		bool ok = true;
+		auto store = [&](Expr *t) {
+			const bool element = t && t->type == ExprType::INDEX;
+			if (element)
+				t = static_cast<IndexExpr *>(t)->base;
+			if (!t || t->type != ExprType::VAR || !(element ? fresh : own).count(static_cast<VarExpr *>(t)->name))
+				ok = false;
+		};
+		sw::visitStmts(f->body, [&](Stmt *s) {
+			switch (s->type) {
+			case StmtType::IF: case StmtType::WHILE: case StmtType::EXPR: case StmtType::BREAK: case StmtType::SKIP: case StmtType::SWITCH: break;
+			case StmtType::LET: {
+				auto *l = static_cast<LetStmt *>(s);
+				if (l->name.find('.') != string::npos)
+					ok = false;
+				own.insert(l->name);
+				if (l->value && (l->value->type == ExprType::LIST || l->value->type == ExprType::COMPREHENSION))
+					fresh.insert(l->name);
+				break;
+			}
+			case StmtType::FOR_EACH: {
+				auto *fe = static_cast<ForEachStmt *>(s);
+				for (bool ref : fe->isRef)
+					ok = ok && !ref;
+				own.insert(fe->loopVars.begin(), fe->loopVars.end());
+				break;
+			}
+			case StmtType::ASSIGN: store(static_cast<AssignStmt *>(s)->target); break;
+			case StmtType::RETURN: ok = ok && !static_cast<ReturnStmt *>(s)->value; break;
+			case StmtType::THROW: ok = ok && s->line < firstChange; break; // an argument that is checked first
+			default: ok = false;
+			}
+		}, [&](Expr *e) {
+			if (e->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(e);
+				const bool error = c->name.size() > 5 && c->name.compare(c->name.size() - 5, 5, "Error") == 0 && c->line < firstChange; // `throw ValueError("empty")`, see THROW
+				ok = ok && !c->callee && (error || pureCalls.count(c->name));
+			} else if (e->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(e);
+				const bool onName = m->object && m->object->type == ExprType::VAR;
+				ok = ok && onName && (static_cast<VarExpr *>(m->object)->name == "Math" || (fresh.count(static_cast<VarExpr *>(m->object)->name) && mutators.count(m->method)));
+			} else if (e->type == ExprType::INC_DEC)
+				store(static_cast<IncDecExpr *>(e)->expr);
+			else if (e->type == ExprType::OWNERSHIP || e->type == ExprType::LAMBDA)
+				ok = false;
+		});
+		return ok;
+	};
 	for (const FuncStmt *f : funcs) {
 		if (!f->ffiKey.empty() || f->name == "__construct__")
 			continue;
@@ -2291,7 +2356,7 @@ static void droppedMutationLint(const std::vector<Stmt *> &program, std::vector<
 				else if (e->type == ExprType::LAMBDA)
 					total += 1000; // a lambda may capture it: not judged
 			});
-			if (mut == 0 || total != mut)
+			if (mut == 0 || (total != mut && (total >= 1000 || !flatList(p) || !changesOnlyCopies(f, firstLine))))
 				continue;
 			Diagnostic d;
 			d.severity = Severity::Warning;

@@ -1,0 +1,28 @@
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with an element store is lost when 'double' returns
+ --> lint_dropped_reads.Y:4:93
+  |
+4 | define function double(xs: list[int]) -> None: { for const i in 0..length(xs) do: { xs[i] = xs[i] * 2 } }
+  |                                                                                             ^^ the caller's collection is not changed
+  = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with an element store is lost when 'roots' returns
+ --> lint_dropped_reads.Y:7:73
+  |
+7 |    for const i in 0..length(xs) do: { let const v := Math.Sqrt(xs[i]) xs[i] = v }
+  |                                                                         ^ the caller's collection is not changed
+  = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with an element store is lost when 'swap_ends' returns
+ --> lint_dropped_reads.Y:9:82
+  |
+9 | define function swap_ends(xs: list[int]) -> None: { let const t := xs[0] xs[0] = xs[-1] xs[-1] = t }
+  |                                                                                  ^^ the caller's collection is not changed
+  = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning: lint_dropped_reads.Y (3 warnings)
+1
+1
+5
+[5, 4] [[2, 2]]
+Program finished successfully in X seconds with code 0
+rc=0

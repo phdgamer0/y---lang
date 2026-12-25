@@ -1,0 +1,27 @@
+#mode=strict
+~ W0048 when the function also reads its copy, but only to change it again; no warning when anything else comes out of the function
+import Math
+define function double(xs: list[int]) -> None: { for const i in 0..length(xs) do: { xs[i] = xs[i] * 2 } }
+define function roots(xs: list[float]) -> None: {
+   if length(xs) === 0: { throw ValueError("empty") }
+   for const i in 0..length(xs) do: { let const v := Math.Sqrt(xs[i]) xs[i] = v }
+}
+define function swap_ends(xs: list[int]) -> None: { let const t := xs[0] xs[0] = xs[-1] xs[-1] = t }
+~ from here on: no W0048
+define function show(xs: list[int]) -> None: { xs[0] = 1 println(xs[0]) }
+define function total(xs: list[int]) -> int: { xs[0] = 1 return sum(xs) }
+define function check(xs: list[int]) -> None: {
+   xs.sort()
+   if xs[0] < 0: { throw ValueError("negative") }
+}
+define function in_place(@xs: list[int]) -> None: { xs[0] = xs[1] }
+define function rows(xs: list[list[int]]) -> None: { xs[0][0] = xs[0][1] }
+define function other(xs: list[int], @out: list[int]) -> None: { xs[0] = 5 out[0] = xs[0] }
+define function calls(xs: list[int]) -> None: { xs[0] = xs[1] show(xs) }
+define function main() -> None: {
+   let a := [3, 4]
+   double(a) swap_ends(a) roots([4.0]) show(a) calls(a) println(total(a)) check(a) in_place(@a)
+   let r := [[1, 2]]
+   rows(r) other([7], @a)
+   println(a, r)
+}
