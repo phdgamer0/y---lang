@@ -1,27 +1,24 @@
+warning[W0044 never-changed]: 'u' is never changed
+  --> nullable_object_into_union.Y:12:8
+   |
+12 |    let u: C | str | None = w
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+12 ~    let const u: C | str | None = w
+
 warning[W0044 never-changed]: 'v' is never changed
   --> nullable_object_into_union.Y:13:8
    |
-13 |    let v := pick(w) println(u is None, v is None)
+13 |    let v: C | int | None = pick(w) println(u is None, v is None)
    |        ^ only read
    = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const v`
-13 ~    let const v := pick(w) println(u is None, v is None)
+13 ~    let const v: C | int | None = pick(w) println(u is None, v is None)
 
-error[S0023 cannot-infer-type]: the type of 'v' cannot be inferred: the value is C | int | None
-  --> nullable_object_into_union.Y:13:8
-   |
-13 |    let v := pick(w) println(u is None, v is None)
-   |        ^ C | int | None
-   = help: write the type: `let v: C | int | None = ...` (`:=` would lock the variable to the type of the first value)
-
-warning[W0044 never-changed]: 'l' is never changed
-  --> nullable_object_into_union.Y:17:8
-   |
-17 |    let l: list[C | int | None] = [w, 1, None]
-   |        ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const l`
-17 ~    let const l: list[C | int | None] = [w, 1, None]
-
-error: could not compile nullable_object_into_union.Y (1 error, 2 warnings)
-rc=1
+warning: nullable_object_into_union.Y (2 warnings)
+5
+true true
+7
+Program finished successfully in X seconds with code 0
+rc=0
