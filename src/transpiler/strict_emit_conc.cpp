@@ -607,7 +607,7 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 	TypeP el = ot->args[0];
 	if ((mn == "load") && pos.empty()) return res(r.c + ".load()", rk);
 	if ((mn == "store" || mn == "exchange" || mn == "wrapping_add" || mn == "wrapping_sub") && pos.size() == 1) return res(r.c + "." + mn + "(" + valueOf(pos[0], el) + ")", mn == "store" ? K::N : rk);
-	if ((mn == "add" || mn == "sub" || mn == "fetch_add" || mn == "fetch_sub") && pos.size() == 1) return res(r.c + "." + mn + "(" + valueOf(pos[0], el) + ", " + L + ")", rk);
+	if ((mn == "add" || mn == "sub" || mn == "fetch_add" || mn == "fetch_sub") && pos.size() == 1) return res(r.c + "." + mn + "(" + valueOf(pos[0], el) + ", " + L + ", " + quote(el->str()) + ")", rk);
 	if (mn == "compare_exchange" && pos.size() == 2) return res(r.c + ".compare_exchange(" + valueOf(pos[0], el) + ", " + valueOf(pos[1], el) + ")", K::B);
 	unsup("Atomic." + mn, m->line, m->col);
 	return false;

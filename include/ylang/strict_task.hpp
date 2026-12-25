@@ -555,31 +555,32 @@ public:
 	void store(T v) { sync(); s_->v.store(v); }
 	T exchange(T v) { sync(); return s_->v.exchange(v); }
 	bool compare_exchange(T old, T nv) { sync(); return s_->v.compare_exchange_strong(old, nv); }
-	T add(T d, int line, int col) { return (T)(fetch_add(d, line, col, "add") + d); }
-	T sub(T d, int line, int col) { return (T)(fetch_sub(d, line, col, "sub") - d); }
+	// `ty`: the element type as the program names it (int and int64 are one C++ type)
+	T add(T d, int line, int col, const char *ty = nullptr) { return (T)(fetch_add(d, line, col, ty, "add") + d); }
+	T sub(T d, int line, int col, const char *ty = nullptr) { return (T)(fetch_sub(d, line, col, ty, "sub") - d); }
 	T wrapping_add(T d) { sync(); return (T)(s_->v.fetch_add(d) + d); }
 	T wrapping_sub(T d) { sync(); return (T)(s_->v.fetch_sub(d) - d); }
-	T fetch_add(T d, int line, int col, const char *op = "fetch_add") {
+	T fetch_add(T d, int line, int col, const char *ty = nullptr, const char *op = "fetch_add") {
 		sync();
 		T o = s_->v.load();
 		for (;;) {
 			T r;
-			if (__builtin_add_overflow(o, d, &r)) ovf(op, "add", line, col);
+			if (__builtin_add_overflow(o, d, &r)) ovf(op, "add", ty, line, col);
 			if (s_->v.compare_exchange_weak(o, r)) return o;
 		}
 	}
-	T fetch_sub(T d, int line, int col, const char *op = "fetch_sub") {
+	T fetch_sub(T d, int line, int col, const char *ty = nullptr, const char *op = "fetch_sub") {
 		sync();
 		T o = s_->v.load();
 		for (;;) {
 			T r;
-			if (__builtin_sub_overflow(o, d, &r)) ovf(op, "sub", line, col);
+			if (__builtin_sub_overflow(o, d, &r)) ovf(op, "sub", ty, line, col);
 			if (s_->v.compare_exchange_weak(o, r)) return o;
 		}
 	}
 private:
-	[[noreturn]] static void ovf(const char *op, const char *wrap, int line, int col) {
-		const std::string t = std::is_same<T, long long>::value ? "int" : (std::is_signed<T>::value ? "int" : "uint") + std::to_string(sizeof(T) * 8);
+	[[noreturn]] static void ovf(const char *op, const char *wrap, const char *ty, int line, int col) {
+		const std::string t = ty ? ty : std::is_same<T, long long>::value ? "int" : (std::is_signed<T>::value ? "int" : "uint") + std::to_string(sizeof(T) * 8);
 		ys::raise("OverflowError", std::string("Atomic ") + op + ": the result does not fit " + t + " (use wrapping_" + wrap + " to wrap)", line, col);
 	}
 };
