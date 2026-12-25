@@ -85,8 +85,6 @@ jobs:
         run: bash tests/run.sh build/release/ymm
 
       - name: FFI tests (libffi found at configure time; skipped by the script otherwise)
-        # Linux x86-64 is the verified platform; the others report their failures without turning the job red until they have been seen to pass once
-        continue-on-error: ${{ matrix.name != 'ubuntu' }}
         run: bash tests/ffi/run.sh build/release/ymm
 
       - name: Concurrency conformance (pending tests are reported, not failures)
@@ -94,7 +92,6 @@ jobs:
 
       - name: Static programs (ymm -t --static)
         if: matrix.name == 'ubuntu' || matrix.name == 'macos'
-        continue-on-error: ${{ matrix.name == 'macos' }}  # until it has been seen to pass once
         run: bash tests/static_app/run.sh build/release/ymm
 
       - name: Regression - main() without params
@@ -107,7 +104,6 @@ jobs:
   yenv:
     name: yenv on ${{ matrix.os }}
     # installs y---lang from main, so it only reflects this repo's changes once they are merged
-    continue-on-error: true
     timeout-minutes: 30
     strategy:
       fail-fast: false

@@ -3688,3 +3688,14 @@ Branch `native/last-35`. Of the 35 strict rows the native emitter still refused,
 - `tests/strict/refused/lt3_vector_param` moved to `tests/strict/native` (vector parameters are native now); `.reason` of `n5_dict_field_list_dict`, `n5_nested_copy_shares_inner`, `r2_vector_alias` changed to the new reason (they still refuse).
 - `u += w` on vectors is `u = u + w` (probed); `-v` is `v * -1`.
 - A `float` into a `list[int]` raises at the call column of the argument, the VM at the method call column (header line compares equal; the column differs).
+
+## What CI steps marked "continue on error" had been hiding
+
+The macOS and Windows jobs were green while single steps in them failed. All of them count now.
+
+- `Ffi.free` remembered an address as freed for ever. When a `malloc` in C got the same address, `Ffi.read_*` refused valid memory with a ReferenceError (seen on macOS, `dyn_scalars`; on Linux with
+  blocks over 1 KB, new test `dyn_freed_address`). Freed blocks are held back now (the newest 16 MB) before the C library gets them, so a remembered address belongs to nobody else, and the record no
+  longer grows without limit. A use after free is still found while the block is held; after that the pointer is used as given.
+- Windows: an `errno` function reports `GetLastError()` (docs/ffi.md); the test library set only the C `errno`. The VM did not clear an old Windows error before the call (native did).
+- `ymm -t --static` on macOS built the program and then failed while it listed what the target machine needs (it looked for glibc versions). It uses `otool -L` there now.
+- Decided, owner to review: 16 MB held back; a block larger than that is not remembered as freed at all.
