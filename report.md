@@ -3900,3 +3900,51 @@ Review of D229 and the checks before the push:
 - Five attack programs, all the same as the VM, are now tests: `obj_calls_overrides`, `range_obj_rounds`, `put_compound_union`, `group_by_lists_shared`, `reflect_counts_families`.
 - The compiled-file mutation test found a crash that is older than D229: the loader did not check that the constant of `IS_IN_CONST` (`x is in [1, 2, 3]`) is a list, tuple or set, so a corrupt file made the VM read an int as a pointer. `verifyOne` in `src/assembler.cpp` checks it now; the fixed case is in `tests/run.sh`; `scripts/fuzz_compiled.py` with 6 new seeds, 9000 files: no crash.
 - `tests/run.sh` on the final commit, with the strict suite in it: 389 passed, 0 failed. `strict_native_all.py`: 2543 pass and the 4 known exceptions. Concurrency, FFI, library, strictify, native runtime (plain, tsan, asan) and fuzz runs are clean. Sanitizers: 852 clean; 3 programs did not link while the library was being rebuilt, and are clean when run again.
+
+## Readable native C++: println, overflow checks, temporaries (D230)
+
+Branch `native/emit-readable-2`. Leftovers of D225: `println` as a lambda, long overflow checks, temporaries named `_t1`, `_t2`.
+
+### What changed
+- **println / print (`ys::Line`).** When every argument is an int (also a bigint), float, bool or string, `println(a, b)` is `ys::Line{a, b}.println();` (`print`, `eprint`, `eprintln` the same). The braces fix the evaluation order; the arguments are held, nothing is written when one raises, so output and errors are those of the VM. A number is held by value (a reference kept the printed variable in memory: `nested_loops` got 35 percent more instructions at first). A variable that a later argument could change through user code (a call, an operator method of an object) is copied in the text (`int64_t(g)`, `std::string(w)`). A string followed by a call on a string, a reference that can die, a class value, a `None` call and every collection or object argument keep the old form.
+- **Overflow checks.** An int stored into a typed int is `ys::addk<ys::S_TYPED, 10, 27>(a, f(i, 2), "t")` (`subk`, `mulk`; `addk_c`, `subk_c` with a literal right operand) instead of a lambda with `__builtin_add_overflow`, a static `OvfSite` and a second lambda. The sink, line and column are template arguments: a cold call with seven arguments put one on the stack and cost the small recursive `fib` 5.7 percent. For `+` and `-` the cold call gets the left operand back from the wrapped result (`r - b`), so the check keeps no copy of it. Where only `%` and `//` by a positive literal are used, no `_ovf` flag and no cold lambda are written (`n % 2 === 0` is `ys::modc<2>(n) == 0`).
+- **Temporaries.** A variable is read in place when no operand of the expression calls anything; the last operand is not copied (`ys::addk<..>(operand, f(i, 2), ..)`); the remaining ones are `operand`, `lhs`, `rhs` (spelled by `resolveNames`, a program name wins). Over the 53 benchmark programs: 4960 to 3967 lines, `_tN` words 1406 to 351, lambdas 287 to 98. Left as they were: the `_tN` of calls, statements and loops (about 110 sites in the emitter) and the `ys::LB` form.
+- **Bug found by the check (older than this work, in the base too).** `f(n) * n % 2 === f(n) % 2` (and `<`, `!==`) called `f` twice per operand in native code: `seq` built the operands once and `ftUse` again. Fixed (`ftUse` is called before `seq`); test `int_compare_calls_once` fails on the old emitter.
+
+Before and after, one loop and one `println` (`/tmp`-style example, `f(i, 2)` a call, `t % 7` may be a bigint):
+```
+old:  t = [&]() __attribute__((always_inline)) {                               new:  t = [&]() __attribute__((always_inline)) {
+          int64_t _t9 = t;                                                                 int64_t operand = t;
+          int64_t _t10 = f(i, 2);                                                          return ys::addk<ys::S_TYPED, 7, 27>(operand, f(i, 2), "t");
+          return [&]() ... { int64_t _t13; if (__builtin_expect(__builtin_add_overflow(...   }();
+              ... static const ys::OvfSite _st{ys::S_TYPED, "t", 7, 27}; ... return _t13; }();
+      }();
+old:  [&]() ... { auto _t15 = x; auto _t16 = s; ys::IT _t17 = ys::mod(ys::mk(t), ys::mk(7), 8, 20); ys::LB _t14;
+          _t14.i(_t15); _t14.sp(); _t14.s(_t16); _t14.sp(); _t14.s(ys::fmt_i(_t17)); return _t14.nl(); }();
+new:  ys::Line{x, s, ys::IT{ys::mod(ys::mk(t), ys::mk(7), 8, 20)}}.println();
+```
+The C++ of that program: 68 lines to 38.
+
+### Numbers
+Instructions (`perf stat -e instructions:u`, user mode, each side linked against its own runtime; baseline = HEAD before the three commits, built separately), all 53 programs of `tests/transpile/bench/strict` and `long/`; same output text (checked by the program list: 51 differ in C++, 2 are identical):
+- worst: `errors` +0.85 percent (5.2449G to 5.2897G; not chased), everything else within -0.3 .. +0.0 or faster;
+- faster: `long/linked_list` -17.5, `optional_scan` -11.5, `lib_int` -9.3, `long/method_calls` -9.1, `method_calls` -8.1, `list_build_sum` -7.9, `while_loop` -7.7, `const_arg` -6.9, `linked_list` -5.0, `narrow_as_copy` -5.0, `fib` -2.2.
+- Path to that result (one run each): the first version (reference held for numbers, 7-argument cold call) had `nested_loops` +35, `optional_scan` +17, `matrix_nested` +6.4, `fib` +5.7; every one was a register-allocation effect of how the check or the held reference is spelled, found with the same comparison. Two variants are in the header on purpose: with a literal right operand the operands go to the cold call unchanged (`narrow_ref` +3.8 percent with the recovered operand, 0 without), otherwise the left operand is recovered (`method_calls` +5.4 percent without it, -8 with it). Both are measured choices, not proofs; another GCC may choose otherwise.
+
+### Checks
+- `scripts/transpile_check.py --expected --strict tests/strict/native` (-j 3, 1216 programs, final commit): 1212 pass, 4 by nature (as in D225), 0 unsupported, 0 cpp_error, 0 runtime_diff, 0 crash, 0 timeout.
+- `scripts/strict_fuzz.py` seed 977100, 40 programs in each of plain, `--classes`, `--errors`, `--dicts`, `--tuples`, `--s8`, `--s9`, `--s10`, `--s13`, `--s15` (393 kept by the checker) against the VM: 393 of 393 pass.
+- `clang++ -std=c++17 -fsyntax-only -w` on `strict_emit_calls`, `_expr`, `_let`, `_names` (and `_expr`, `_let`, `_calls` of each of the first three commits) and on the C++ of three emitted programs: clean. `scripts/gen_emit_reserved.py --check` clean.
+- New tests: `println_one_line` (order, copy of a variable a later call changes, bigint, output before a raise longer than the 1024-byte buffer), `int_compare_calls_once`, `typed_int_overflow_operands` (every + - * of the int edge values into a return and a field).
+
+### Not done / not run
+- Other tests of the repo (`tests/strict/run.sh`, `tests/native_rt`, concurrency, strictify, ffi_gen, libs, book examples), sanitizers, MSVC, macOS, Windows. The emitter text is free of GCC builtins; the runtime header uses them as before (through `msvc_compat.hpp`).
+- `println` of a collection, object, union, optional, class value or a reference that can die still uses the buffer form (formatting those can run user code, so it has to happen after all arguments and with a flush first).
+- The `[=]() noinline cold` lambda of the generic recompute and the `bool _ovf` flag form (`(n * 3 + 1)` and the like) are unchanged.
+- `errors` +0.85 percent was not looked at.
+
+### Decided, owner to review
+- `ys::Line`, `addk` / `subk` / `mulk` / `addk_c` / `subk_c` and `ys::ovf_at` are new runtime names (the reserved list is regenerated).
+- The two spellings `addk` and `addk_c` exist only because of the measurements above.
+- Temporaries: names `operand`, `lhs`, `rhs` for the leaves of an int expression.
+- The `late` rule for copying a variable in `ys::Line`: a later argument that contains anything but a variable, literal, ternary, field read, scalar operator, scalar-container index, or `length`/`abs`/`min`/`max`/`string`/`int`/`float` makes the earlier variable arguments copy.
