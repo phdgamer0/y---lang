@@ -453,6 +453,33 @@ inline bool lt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)
 inline bool le(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v <= b.v : slow_cmp(1, a, b); }
 inline bool gt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v > b.v : slow_cmp(2, a, b); }
 inline bool ge(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v >= b.v : slow_cmp(3, a, b); }
+// max(a, b, ..) / min(a, b, ..) of ints, floats or strings: the VM's rule: the first of equals stays, a value replaces the best only when it is greater (less) than it, so a
+// `nan` wins only in first place. Braces at the call (`ys::Ext<true, double, 2>{{a, b}}.get()`) evaluate the arguments left to right
+template <bool Max, class T, size_t N> struct Ext {
+	T v[N];
+	T get() const { size_t b = 0; for (size_t i = 1; i < N; ++i) if (Max ? v[b] < v[i] : v[i] < v[b]) b = i; return v[b]; }
+};
+template <bool Max, size_t N> struct Ext<Max, i64, N> { // by value, so that GCC makes a conditional move or a vector maximum of it
+	i64 v[N];
+	i64 get() const { i64 b = v[0]; for (size_t i = 1; i < N; ++i) b = Max ? (b < v[i] ? v[i] : b) : (v[i] < b ? v[i] : b); return b; }
+};
+template <bool Max, size_t N> struct Ext<Max, double, N> {
+	double v[N];
+	double get() const { double b = v[0]; for (size_t i = 1; i < N; ++i) b = Max ? (b < v[i] ? v[i] : b) : (v[i] < b ? v[i] : b); return b; }
+};
+template <bool Max, size_t N> struct Ext<Max, I, N> { // ints that can be a BigInt
+	IT v[N];
+	I get() {
+		I b = v[0];
+		for (size_t i = 1; i < N; ++i) {
+			I x = v[i];
+			const bool take = __builtin_expect(((uintptr_t)b.b | (uintptr_t)x.b) == 0, 1) ? (Max ? b.v < x.v : x.v < b.v) : (Max ? slow_cmp(0, clone(b), clone(x)) : slow_cmp(0, clone(x), clone(b)));
+			if (take) std::swap(b, x);
+			if (__builtin_expect(x.b != nullptr, 0)) big_free(x.b);
+		}
+		return b;
+	}
+};
 inline bool ieq(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v == b.v : slow_cmp(4, a, b); }
 inline bool ine(I a, I b) { return !ieq(a, b); }
 inline bool itruthy(I a) { return a.b ? slow_truthy(a) : a.v != 0; }
