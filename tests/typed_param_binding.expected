@@ -1,0 +1,32 @@
+copy
+copy
+copy
+1 2
+copy
+copy
+2 instance
+3 Type mismatch for 'a': expected A, got int()
+4 Cannot change type of locked variable: it holds float(), got int()
+5 Cannot change type of locked variable: it holds float(), got int()
+6 s
+7 s
+8 Type mismatch for 'x': expected int()|string()|None(), got float()
+9 1.0
+copy
+copy
+gone
+10 9
+11 Type mismatch for 'a': expected A, got None()
+copy
+copy
+12 instance
+gone
+13 instance
+14 Type mismatch for 'y': expected float(), got bigint()
+gone
+gone
+15 9
+gone
+gone
+Program finished successfully in X seconds with code 0
+rc=0

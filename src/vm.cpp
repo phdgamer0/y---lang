@@ -552,8 +552,10 @@ void VM::run(Chunk &chunk) {
 		if (fn->plainCall < 0) {
 			fn->plainCall = 1;
 			for (const ParamSpec &p : fn->params)
-				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP)
+				if (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP || (p.spec && !p.spec->args.empty()))
 					fn->plainCall = 0;
+				else if (p.spec && fn->plainCall)
+					fn->plainCall = 2;
 			if (!fn->captured.empty())
 				fn->plainCall = 0; // a closure's call pushes its captured values: general path
 		}
@@ -563,7 +565,9 @@ void VM::run(Chunk &chunk) {
 		for (int i = 0; i < argCount; i++) {
 			const Value &a = stack[base + i];
 			const ValueType pt = fn->params[i].type;
-			if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt))
+			if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt && !(pt == ValueType::FLOAT && a.type == ValueType::INT)))
+				return false;
+			if (fn->plainCall == 2 && fn->params[i].spec && !fitsUnchanged(a, *fn->params[i].spec))
 				return false;
 		}
 		for (int i = 0; i < argCount; i++) {
@@ -578,8 +582,13 @@ void VM::run(Chunk &chunk) {
 				a.isConst = true;
 			else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
 				a.isConst = false; // (a const receiver stays const) a const argument is not const in the callee unless the parameter says `const` (ruling 3)
-			if (p.type != ValueType::NOTYPE)
+			if (p.type != ValueType::NOTYPE) {
+				if (p.type == ValueType::FLOAT && a.type == ValueType::INT) {
+					a = Value::Float((double)a.iVal);
+					a.isConst = p.isConst;
+				}
 				a.isLocked = true;
+			}
 		}
 		if (frame)
 			frame->ip = retIp;

@@ -1,0 +1,35 @@
+~ a class, union or float parameter is bound on the short call path: conversions, const, hooks and errors as on the long one
+define class A: {
+   #public:
+      let self.n: int = 1
+      define function m(const o: A, const k: int | None): { return self.n + o.n + (0 if k is None else k) }
+      define function __copy__(): { println("copy") return self }
+      define function __destruct__(): { println("gone") }
+   #protected:
+   #private:
+}
+define class B: inherits A: { #public: #protected: #private: }
+define function f(const a: A): { return typeof(a) }
+define function fl(const x: float, y: float): { y = 3 return (x, y, typeof(x), typeof(y)) }
+define function un(x: int | str | None): { x = "s" return x }
+define function un2(x: float | None): { return x }
+define function g(a: A): { a = A() a.n = 9 return a.n }
+define function t(const n, const f): { try: { println(n, f()) } catch Error as e do: { println(n, e.message) } }
+define function main(): {
+   let const a = A() let b = B()
+   t(1, define lambda function<<a, b>>(): { return a.m(b, None) })
+   t(2, define lambda function<<b>>(): { return f(b) })
+   t(3, define lambda function(): { return f(3) })
+   t(4, define lambda function(): { return fl(1, 2) })
+   t(5, define lambda function(): { return fl(1, true) })
+   t(6, define lambda function(): { return un(1) })
+   t(7, define lambda function(): { return un(None) })
+   t(8, define lambda function(): { return un(1.5) })
+   t(9, define lambda function(): { return un2(1) })
+   t(10, define lambda function<<b>>(): { return g(b) })
+   t(11, define lambda function(): { return f(None) })
+   t(12, define lambda function<<b>>(): { let r = @b return f(r) })
+   t(13, define lambda function(): { return f(A()) })
+   t(14, define lambda function(): { return fl(9007199254740993, 2 ** 70) })
+   t(15, define lambda function(): { return g(A()) })
+}

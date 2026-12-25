@@ -1632,7 +1632,7 @@ struct FunctionObject : HeapObject {
 	std::shared_ptr<Env> closure;
 	bool isCached;
 	int8_t isCtor = -1; // -1 unknown; set by OP_RETURN: the function is a __construct__
-	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/typed-collection/`$` parameter (OP_CALL binds positionally)
+	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/typed-collection/`$` parameter (OP_CALL binds positionally), 2: the same with a class or union parameter (fitsUnchanged)
 	ClassObject *owner = nullptr;
 	bool usesSelf = false; // a method whose body names `self`: calling it on the class (no instance) is an error
 	bool keepArgFlags = false; // the binder leaves every argument as it is, flags kept and containers not copied (the native backend's operator stubs hand their operands through)

@@ -714,7 +714,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			for (size_t i = 0; fast && i < params.size(); i++) {
 				const ParamSpec &p = params[i];
 				const Value &a = stack[base + i];
-				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP || isKwPack(a) ||
+				if (p.isVariadic || p.isKwargs || (p.spec && !fitsUnchanged(a, *p.spec)) || p.mode == CopyMode::DEEP || isKwPack(a) ||
 					 a.type == ValueType::OMIT_MARKER || (p.type != ValueType::NOTYPE && a.type != p.type))
 					fast = false;
 			}
@@ -2612,6 +2612,30 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 void checkFitOnly(const Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
 	if (!fitSpec(v, *spec, false))
 		throwTypeMismatch(what, spec, v, line, col);
+}
+
+static bool fitsAltUnchanged(const Value &v, const TypeSpec &a) {
+	if (v.type != a.base || !a.args.empty() || a.isRef || a.isConst)
+		return false;
+	if (v.type == ValueType::INSTANCE) {
+		if (a.className.empty())
+			return true;
+		for (auto *m : static_cast<InstanceObject *>(v.ref.get())->klass->mro) // `Module.Class` is left to fitSpec
+			if (m->name == a.className)
+				return true;
+		return false;
+	}
+	return a.className.empty() && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL || v.type == ValueType::STRING || v.type == ValueType::NONE);
+}
+bool fitsUnchanged(const Value &v, const TypeSpec &s) {
+	if (s.alts.empty())
+		return fitsAltUnchanged(v, s);
+	if (s.isConst || s.isRef)
+		return false;
+	for (const auto &a : s.alts)
+		if (fitsAltUnchanged(v, *a))
+			return true;
+	return false;
 }
 
 bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spec, false) != nullptr; }

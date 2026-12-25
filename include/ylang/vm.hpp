@@ -179,6 +179,7 @@ ClassObject *builtinClass(const string &name);
 void registerBuiltinClasses(Env &env);
 void markBuiltinClasses(VM &vm);
 bool classIsA(ClassObject *cls, const string &ancestor);
+bool fitsUnchanged(const Value &v, const TypeSpec &s); // the argument v fits the parameter type s, and binding it converts and attaches nothing
 bool isEnumTypeName(const string &name); // a class name written as a type that names an enum in the running program
 bool enumFitsValue(ClassObject *cls, const Value &v); // `x: Color`: v is one of the enum's member values
 Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`
