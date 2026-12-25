@@ -3632,6 +3632,8 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 				subCompilerDef.isCompileOnly = this->isCompileOnly;
 				subCompilerDef.interp = this->interp;
 				subCompilerDef.knownGlobals = this->knownGlobals;
+				subCompilerDef.noFold = this->noFold;
+				subCompilerDef.nestedAlias = nestedAlias; // `f(g = helper)`: a nested function is visible in a default too
 				for (size_t j = 0; j < pi; j++) // earlier parameters are visible to a default value
 					subCompilerDef.addLocal(actualParams[j].name);
 				subCompilerDef.compile(param.defaultValue);
@@ -3667,6 +3669,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 			ByteCodeCompiler subCompiler(retChunk);
 			subCompiler.isCompileOnly = this->isCompileOnly;
 			subCompiler.interp = this->interp;
+			subCompiler.nestedAlias = nestedAlias;
 			subCompiler.compile(retArg);
 			subCompiler.emitByte(OpCode::OP_RETURN, f->line, f->col);
 			funcObj->defaultRetChunks.push_back(retChunk);

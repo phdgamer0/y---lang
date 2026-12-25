@@ -1,0 +1,8 @@
+~ a default value may hold a function of its own or call one that is defined later
+define function twice(k, g = define lambda function(a): { return a * 2 }): { return g(k) }
+define function late(n = helper(1)): { return n }
+define function helper(x): { return x + 1 }
+define function main(): {
+   println(twice(4), twice(4, define lambda function(a): { return a + 1 }))
+   println(late(), late(5))
+}
