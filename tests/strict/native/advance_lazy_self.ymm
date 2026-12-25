@@ -1,0 +1,49 @@
+#mode=strict
+~ the VM advances an iterator object once per round of a for loop (not before the loop), and stops advancing at break / return; an error in the middle comes after the bodies before it
+define class Self: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __traverse__() -> Self: { println("  traverse")
+         return self }
+      define function __advance__(step: int) -> int: {
+         println("  adv", step)
+         if step >= self.n: { throw IteratorError, "done" }
+         if self.n === 99 and step === 2: { throw ValueError, "seven" }
+         return step * step
+      }
+   #private:
+   #protected:
+}
+define function f(x: int) -> int: { println("f", x)
+   return x + 1 }
+define function work(n: int) -> int: {
+   let t: int = 0
+   for x in Self(n) do: { t += x
+      if t > 20: { return t } }
+   return t
+}
+define function main() -> None: {
+   println("self")
+   for x in Self(3) do: { println("body", x) }
+   println("comp")
+   let l: list[int] = [f(x) for x in Self(2)]
+   println(l)
+   println("comp if")
+   let l2: list[int] = [f(x) for x in Self(4) if x > 1]
+   println(l2)
+   println("skip3")
+   for x in Self(9) do: { println("body", x)
+      if x === 1: { skip 3 } }
+   println("task")
+   let h := spawn work(9)
+   let h2 := spawn work(3)
+   println(h.join(), h2.join())
+   println("err")
+   try: { for x in Self(99) do: { println("body", x) } } catch ValueError as e do: { println("caught", e) }
+   println("err comp")
+   try: { println([f(x) for x in Self(99)]) } catch ValueError as e do: { println("caught", e) }
+   println("nested")
+   for x in Self(2) do: { for y in Self(1) do: { println(x, y) } }
+   println("end")
+}

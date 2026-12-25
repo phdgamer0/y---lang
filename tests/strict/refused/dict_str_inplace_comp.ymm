@@ -1,0 +1,8 @@
+#mode=strict
+~ a dict comprehension keeps the value strings of its source
+define function main() -> None: {
+   let dd: dict[str, str] = {"a": "xy"}
+   let ee: dict[str, str] = {k: v for k, v in dd}
+   dd["a"].upper()
+   println(dd, ee)
+}

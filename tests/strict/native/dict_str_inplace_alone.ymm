@@ -1,0 +1,15 @@
+#mode=strict
+~ an in-place string method on a dict value is native while no other dict of the type holds the value strings (no copy, no by-value parameter, no comprehension)
+define function main() -> None: {
+   let dd: dict[str, str] = {"a": "xy", "b": "pq"}
+   dd["a"].upper()
+   dd["b"].append("!")
+   let n: dict[int, str] = {1: "q"}
+   n[1].title()
+   let c: dict[str, str] = $dd
+   dd["a"].lower()
+   let w: str = dd["b"]
+   w.upper()
+   for k, v in dd do: { println(k, v) }
+   println(dd, n, c, w)
+}

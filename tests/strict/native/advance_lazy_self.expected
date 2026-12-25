@@ -1,0 +1,180 @@
+warning[W0044 never-changed]: 'step' is never changed
+ --> advance_lazy_self.Y:9:35
+  |
+9 |       define function __advance__(step: int) -> int: {
+  |                                   ^^^^ only read
+  = help: write `const step` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const step`
+9 ~       define function __advance__(const step: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_self.Y:18:19
+   |
+18 | define function f(x: int) -> int: { println("f", x)
+   |                   ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+18 ~ define function f(const x: int) -> int: { println("f", x)
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_self.Y:22:8
+   |
+22 |    for x in Self(n) do: { t += x
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const x in Self(n) do: { t += x
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_self.Y:28:8
+   |
+28 |    for x in Self(3) do: { println("body", x) }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+28 ~    for const x in Self(3) do: { println("body", x) }
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> advance_lazy_self.Y:30:8
+   |
+30 |    let l: list[int] = [f(x) for x in Self(2)]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+30 ~    let const l: list[int] = [f(x) for x in Self(2)]
+
+warning[W0044 never-changed]: 'l2' is never changed
+  --> advance_lazy_self.Y:33:8
+   |
+33 |    let l2: list[int] = [f(x) for x in Self(4) if x > 1]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l2`
+33 ~    let const l2: list[int] = [f(x) for x in Self(4) if x > 1]
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_self.Y:36:8
+   |
+36 |    for x in Self(9) do: { println("body", x)
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+36 ~    for const x in Self(9) do: { println("body", x)
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_self.Y:43:15
+   |
+43 |    try: { for x in Self(99) do: { println("body", x) } } catch ValueError as e do: { println("caught", e) }
+   |               ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+43 ~    try: { for const x in Self(99) do: { println("body", x) } } catch ValueError as e do: { println("caught", e) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_self.Y:47:8
+   |
+47 |    for x in Self(2) do: { for y in Self(1) do: { println(x, y) } }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+47 ~    for const x in Self(2) do: { for y in Self(1) do: { println(x, y) } }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> advance_lazy_self.Y:47:31
+   |
+47 |    for x in Self(2) do: { for y in Self(1) do: { println(x, y) } }
+   |                               ^ only read
+   = help: write `for const y in ...`
+   = suggestion: make it const: `for const`
+47 ~    for x in Self(2) do: { for const y in Self(1) do: { println(x, y) } }
+
+warning: advance_lazy_self.Y (10 warnings)
+self
+  traverse
+  adv 0
+body 0
+  adv 1
+body 1
+  adv 2
+body 4
+  adv 3
+comp
+  traverse
+  adv 0
+f 0
+  adv 1
+f 1
+  adv 2
+[1, 2]
+comp if
+  traverse
+  adv 0
+  adv 1
+  adv 2
+f 4
+  adv 3
+f 9
+  adv 4
+[5, 10]
+skip3
+  traverse
+  adv 0
+body 0
+  adv 1
+body 1
+  adv 4
+body 16
+  adv 5
+body 25
+  adv 6
+body 36
+  adv 7
+body 49
+  adv 8
+body 64
+  adv 9
+task
+  traverse
+  adv 0
+  adv 1
+  adv 2
+  adv 3
+  adv 4
+  traverse
+  adv 0
+  adv 1
+  adv 2
+  adv 3
+30 5
+err
+  traverse
+  adv 0
+body 0
+  adv 1
+body 1
+  adv 2
+caught ValueError: seven
+err comp
+  traverse
+  adv 0
+f 0
+  adv 1
+f 1
+  adv 2
+caught ValueError: seven
+nested
+  traverse
+  adv 0
+  traverse
+  adv 0
+0 0
+  adv 1
+  adv 1
+  traverse
+  adv 0
+1 0
+  adv 1
+  adv 2
+end
+Program finished successfully in X seconds with code 0
+rc=0

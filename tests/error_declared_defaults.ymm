@@ -1,0 +1,64 @@
+~ a class that inherits Error and declares `let self.code: int = 7` (or message, line, col): the declared default wins over the built-in one
+~ until a constructor argument or the throw sets the field
+define class E1: inherits Error: {
+   #public:
+      let self.code: int = 7
+      let self.message: str = "own"
+   #private:
+   #protected:
+}
+define class E2: inherits Error: {
+   #public:
+      let self.code: int = 8
+      define function __construct__(m, c): { super().__construct__(m, c) }
+   #private:
+   #protected:
+}
+define class E3: inherits E1: {
+   #public:
+      let self.extra: int = 3
+   #private:
+   #protected:
+}
+define class E4: inherits E1: {
+   #public:
+      let self.code: int = 70
+   #private:
+   #protected:
+}
+define class E5: inherits Error: {
+   #public:
+      let self.code: int = 9
+      define function __construct__(m): { super().__construct__(m) }
+   #private:
+   #protected:
+}
+define class E6: inherits ValueError: {
+   #public:
+      let self.n: int = 1
+   #private:
+   #protected:
+}
+define function show(e): { println(e.code, e.message, e.line > 0) }
+define function main() -> None: {
+   show(E1())
+   show(E1("x"))
+   show(E1("x", 3))
+   show(E2("y", 4))
+   show(E3())
+   show(E3("z"))
+   show(E4())
+   show(E5("q"))
+   show(E6())
+   show(E6("six"))
+   show(Error())
+   try: { throw E1, "m1" } catch Error as e do: { show(e) }
+   try: { throw E1() } catch Error as e do: { show(e) }
+   try: { throw E4("m2") } catch Error as e do: { show(e) }
+   try: { throw E5, "m3" } catch E5 as e do: { show(e) }
+   try: { throw ValueError, "v" } catch Error as e do: { show(e) }
+   let h = E1("w")
+   h.code = 1
+   h.message = "set"
+   show(h)
+}

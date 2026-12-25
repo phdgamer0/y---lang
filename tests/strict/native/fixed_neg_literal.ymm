@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let x: int16 = 5
+   try: { println(x + -2) } catch Error as e do: { println("E", e, e.line, e.col) }
+   try: { println(x * -1) } catch Error as e do: { println("E", e, e.line, e.col) }
+   try: { println(x - -1) } catch Error as e do: { println("E", e, e.line, e.col) }
+   try: { println(x % -3) } catch Error as e do: { println("E", e, e.line, e.col) }
+   try: { println(x < -3, x === -3) } catch Error as e do: { println("E", e, e.line, e.col) }
+   let u: uint8 = 5
+   let f: float32 = 1.5
+   try: { println(f * -2.0, f + -1) } catch Error as e do: { println("E", e, e.line, e.col) }
+   try: { x += -2
+      println(x) } catch Error as e do: { println("E", e, e.line, e.col) }
+}

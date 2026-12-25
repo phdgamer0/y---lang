@@ -1,0 +1,1 @@
+strict-native: no: a string of a dict changed in place while a copy of a dict of this type exists (the VM shares the value strings between the copies; the native dict does not)

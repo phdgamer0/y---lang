@@ -1,0 +1,8 @@
+#mode=strict
+~ a by-value dict parameter holds the caller's strings: the in-place method in the function shows in the caller's dict
+define function f(d: dict[str, str]) -> None: { d["a"].upper() }
+define function main() -> None: {
+   let dd: dict[str, str] = {"a": "xy"}
+   f(dd)
+   println(dd)
+}

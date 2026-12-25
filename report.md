@@ -3948,3 +3948,43 @@ Instructions (`perf stat -e instructions:u`, user mode, each side linked against
 - The two spellings `addk` and `addk_c` exist only because of the measurements above.
 - Temporaries: names `operand`, `lhs`, `rhs` for the leaves of an int expression.
 - The `late` rule for copying a variable in `ys::Line`: a later argument that contains anything but a variable, literal, ternary, field read, scalar operator, scalar-container index, or `length`/`abs`/`min`/`max`/`string`/`int`/`float` makes the earlier variable arguments copy.
+
+## Four differences between the VM and the native backend (D233)
+
+Four programs found by the hunt printed different things in the VM and natively. One commit each, tests with each.
+
+### A. Strings of a dict, shared by its copies
+- Wrong: in the VM a copy of a `dict[K, str]` (`let ee = dd`, a by-value parameter, a dict comprehension, `dict(dd)`, `dd.copy()`) holds the very value strings, so `dd["a"].upper()` shows in the copy. The native dict holds its own `std::string` per value. Lists, lists of lists, dicts of lists and dicts in lists already matched (shared cells; `strFrozen`); `let s = d[k]`, loop variables over a dict / `.values()` / a set, and a `str | None` variable bound from a field or an element copy the string in the VM too (probed), so they match. A `str | None` element cannot be changed in place through the dict without narrowing, which the checker does not do for elements, so that shape does not occur.
+- Changed: `computeStrFrozen` (`strict_emit_analysis.cpp`) refuses a program that does both things: an in-place string method on `d[k]` of a dict with `str` (or `str | None`) values, and a non-fresh dict of such a type handed on (a `let` / assignment / `return` of a variable, field or call, an argument of a call other than a built-in, an element of a list / tuple / set literal, a dict comprehension, `dict(d)`, `.copy()`). A program that edits `d[k]` in place and never copies such a dict still builds natively. Reason text: "a string of a dict changed in place while a copy of a dict of this type exists ...". Matching the VM would need cells for the values of every `dict[K, str]`, which is a large runtime change.
+- Tests: `tests/strict/refused/dict_str_inplace_{let,param,comp}`, `tests/strict/native/dict_str_inplace_alone`.
+
+### B. `for x in obj` where `__traverse__` returns an iterator object
+- Wrong: native ran `__advance__` until `IteratorError` before the first body; the VM advances once per round (advance, body, advance, ...), stops advancing at `break` / `return`, and an error in the middle comes after the bodies before it. The comment at `travIter` that said the VM collects first was wrong for `for`; it is right for `list(obj)` (that stays collected).
+- Changed: `travIter` with a `lazyFill` argument declares the iterator and a function that fills the list element of the round (`lv[step] = __advance__(step)`, false at `IteratorError`), and the loop condition is that function instead of `i < list.size()`; the iterator lives in the loop's block, so its destructor runs when the loop ends (break, return, error). It calls `__advance__` every round with the loop counter, as the VM does (a `skip 3` jumps the step; tested). Parallel loops (`for a, b in X, Y`) test the collections in order each round: a list or range that has run out ends the round at once, an iterator object that has run out does not stop the ones after it (the VM keeps advancing them; probed).
+- Checked equal to the VM: nested loops, `skip`, comprehensions (also with a call in the element), `return` inside the loop, a loop in a task, an object that is its own iterator, an error in the middle, parallel loops with a list and an iterator.
+- Tests: `tests/strict/native/advance_lazy_{loops,break,zip,self}`.
+
+### C. Fixed-width number with a negative literal (VM change)
+- Old: with `x: int16`, `x + 2` was accepted, `x + -2` raised `mixed number types in '+': int16 and int variable` (also `x * -1`, `x - -1`, `x % -3`, `f * -2.0` with float32). The checker accepted the program and native computed it.
+- New: a number written in the source with minus signs in front (`-2`, `-(2)`, `-(-2)`) is a literal (FW_LITERAL) like the positive one, for every operator, compound assignment included, and for float32 / float64. The parser makes `-2` a unary `0 - 2` that the compiler folds; the fold dropped the flag. `markLiteralOperand` now looks through the unary minus, and the folded constant gets the flag (`src/compiler.cpp`). `+2` is not a syntax of the language (SyntaxError, unchanged). A negative literal that does not fit the type behaves as the positive one does (`u8 + -2`: the mixed-type warning once, the result computed as int64). No instruction changed; `.ymc` / `.yb` of the new test pass in `tests/run.sh`.
+- Not changed: the strict checker still says `'+' does not work on int and int16` for `-2 + x` (and `2 + x`); that is the checker's rule for a literal on the left, not part of this item.
+- Reliance on the old behaviour: searched `tests/`, `strict_examples/`, `docs/` and the book: nothing prints or documents it (the `mixed number types` lines in other expected files are for variables, not for `-` literals).
+- Tests: `tests/fixed_neg_literal` (VM, no strict mode), `tests/strict/native/fixed_neg_literal`.
+
+### D. `inherits Error` with a declared default (VM change)
+- Old: `let self.code: int = 7` in a subclass was overwritten by `Error.__construct__` (the inherited constructor runs after the field initialisers): `code` was -1000000, the declared `message`, `line`, `col` were also reset. Native kept the declared value in the subclass's own member, but that member hid the runtime's `ErrObj::code` / `message`, so a read through `Error` (`catch Error as e`, a function taking `Error`) saw 0 and an empty message.
+- New: `Error.__construct__` writes `message` only when it gets an argument (or the field does not exist), `code` only with an argument, `line` / `col` only when missing (`src/error_runtime.cpp`). A constructor argument, `throw Cls, "msg"` / `throw Cls("msg")` and the throw position still set the field. Native: an error class does not declare `message` / `code` / `line` / `col` again (`strict_emit_program.cpp`), the initialiser assigns the runtime's member.
+- Consequences to review: (1) `super().__construct__()` called again after `self.message = ...` no longer resets it; (2) a declared `line` / `col` greater than 0 counts as "already thrown" (existing rule of `buildThrownError`), so the throw position does not replace it (native did the same); (3) a grandchild without its own default inherits the declared one; a grandchild that declares one wins.
+- Reliance on the old behaviour: no test, example, doc or book chapter declares one of these four fields in an Error subclass (the book's `let self.code = code` of `ex102` is a plain class).
+- Tests: `tests/error_declared_defaults` (VM, non-strict), `tests/strict/native/error_declared_defaults` (also a task and an `Error`-typed read).
+
+### Owner to review (VM changes)
+- C: `x + -2`, `x * -1`, ... with a fixed-width `x` no longer raise `RuntimeWarning: mixed number types ... int variable` (old) and compute as with the positive literal (new).
+- D: the declared default of `message`, `code`, `line`, `col` of an Error subclass is kept; old: -1000000 / "" / 0.
+
+### Checks (3 jobs at most, one commit each)
+- `scripts/transpile_check.py --expected --strict tests/strict/native` on the final commit, in 7 chunks of 200 programs (the scratch RAM disk is too small for one run): 1228 pass, 4 by_nature (the known cycle-destructor programs), 0 unsupported, 0 cpp_error, 0 runtime_diff, 0 crash, 0 timeout. The 8 `mod_*` helper modules show as `runtime_diff: no .expected file` in the chunk that has no importer; they are modules, and every importer passes.
+- `scripts/strict_manifest_native.py`: 4041 rows, 0 changed, 2623 strict, 2613 native yes (unchanged: no example program is refused by the new dict rule), 0 problems.
+- `tests/run.sh` (1 job): 421 passed, 1 failed; the failure was `native/error_declared_defaults` of my own (a name declared twice, so the old backend took it): fixed in its commit, and the program passes in the run above and says `strict-native: yes`. The other new tests pass in it, with `.ymc` and `.yb` runs.
+- `clang++ -std=c++17 -fsyntax-only` on `compiler.cpp`, `error_runtime.cpp`, `strict_emit_analysis.cpp`, `_stmt.cpp`, `_program.cpp`: clean.
+- Not run: `scripts/fuzz_compiled.py` (no instruction or file format changed), `tests/strict/run.sh` alone (its refused/ rows ran inside `tests/run.sh`: pass), `tests/concurrency/native.sh`, sanitizers, MSVC, macOS. No runtime header changed, so `gen_emit_reserved.py` was not needed.

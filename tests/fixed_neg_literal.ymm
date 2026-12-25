@@ -1,0 +1,21 @@
+~ a negated number written in the source is a literal: it adopts the fixed-width partner silently, like the positive one
+~ (non-strict program: the mix of a plain variable and a fixed-width value only warns, once per distinct mix)
+define function main() -> None: {
+   let x: int16 = 5
+   let u: uint8 = 5
+   let f: float32 = 1.5
+   let g: float64 = 1.5
+   let k: int8 = 100
+   let v: int = 2
+   try: { println(x + -2, x - -2, x + -(2), x + -(-2), -2 + x, -2 * x, -2 < x) } catch Error as e do: { println("E", e) }
+   try: { println(x * -1, x % -3, x // -2, x ** -1) } catch Error as e do: { println("E", e) }
+   try: { println(-2.5 * f, g * -2, f + -0.5, f - -1) } catch Error as e do: { println("E", e) }
+   try: { println(x && -1, x || -1, x ^^ -1) } catch Error as e do: { println("E", e) }
+   try: { println(x << -1) } catch Error as e do: { println("E", e) }
+   try: { println(u + -2) } catch Error as e do: { println("E", e) }
+   try: { println(k + -200) } catch Error as e do: { println("E", e) }
+   try: { println(x + -v) } catch Error as e do: { println("E", e) }
+   x += -2
+   x *= -1
+   println(x)
+}

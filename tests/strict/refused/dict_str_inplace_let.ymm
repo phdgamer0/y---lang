@@ -1,0 +1,15 @@
+#mode=strict
+~ the VM shares the value strings of a dict with its copy (`let ee = dd`): an in-place string method on dd["a"] shows in ee; native refuses it
+define function main() -> None: {
+   let dd: dict[str, str] = {"a": "xy"}
+   let ee: dict[str, str] = dd
+   dd["a"].upper()
+   println(dd, ee)
+   let d2: dict[int, str] = {1: "q"}
+   let d3: dict[int, str] = d2
+   d2[1].upper()
+   println(d2, d3)
+   let ff: dict[str, str] = $dd
+   dd["a"].lower()
+   println(dd, ee, ff)
+}

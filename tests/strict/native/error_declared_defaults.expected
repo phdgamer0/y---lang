@@ -1,0 +1,105 @@
+warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Error'
+  --> error_declared_defaults.Y:41:23
+   |
+41 |       define function __construct__() -> object: { self.code = 66 }
+   |                       ^^^^^^^^^^^^^
+   = help: the fields 'Error' sets up are missing from the new object; call `super().__construct__(...)` first
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> error_declared_defaults.Y:54:8
+   |
+54 |    let a: E1 = E1()
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+54 ~    let const a: E1 = E1()
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> error_declared_defaults.Y:56:8
+   |
+56 |    let b: E1 = E1("x")
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+56 ~    let const b: E1 = E1("x")
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> error_declared_defaults.Y:58:8
+   |
+58 |    let c: E1 = E1("x", 3)
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+58 ~    let const c: E1 = E1("x", 3)
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> error_declared_defaults.Y:60:8
+   |
+60 |    let d: E2 = E2("y")
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+60 ~    let const d: E2 = E2("y")
+
+warning[W0044 never-changed]: 'e3' is never changed
+  --> error_declared_defaults.Y:62:8
+   |
+62 |    let e3: E3 = E3()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const e3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e3`
+62 ~    let const e3: E3 = E3()
+
+warning[W0044 never-changed]: 'e4' is never changed
+  --> error_declared_defaults.Y:64:8
+   |
+64 |    let e4: E4 = E4()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const e4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e4`
+64 ~    let const e4: E4 = E4()
+
+warning[W0044 never-changed]: 'e5' is never changed
+  --> error_declared_defaults.Y:66:8
+   |
+66 |    let e5: E5 = E5("q", 4)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const e5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e5`
+66 ~    let const e5: E5 = E5("q", 4)
+
+warning[W0044 never-changed]: 'e6' is never changed
+  --> error_declared_defaults.Y:68:8
+   |
+68 |    let e6: E6 = E6()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const e6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e6`
+68 ~    let const e6: E6 = E6()
+
+warning: error_declared_defaults.Y (9 warnings)
+70 in task
+70 in task
+7 own 55 66
+7 x
+3 x
+8 y
+7 own 3
+70 own
+4 q
+66 
+7 m1 55 66
+7 m2 55 66
+7 own 55 66
+8 m3 73 11
+7 m4 55 66
+70 m5 55 66
+66  76 11
+7 g1 55 66
+70 g2 55 66
+7 g3 55 66
+-3050000 v 80 11
+5 v 81 11
+1 set
+Program finished successfully in X seconds with code 0
+rc=0

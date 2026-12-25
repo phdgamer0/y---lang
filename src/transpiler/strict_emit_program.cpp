@@ -875,6 +875,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (dupField.count(l)) continue;
+			{ const std::string fn = l->name.substr(5); if (!ci.errRoot.empty() && (fn == "message" || fn == "code" || fn == "line" || fn == "col")) continue; } // the runtime's ErrObj has these: a second member would hide them from an `Error`-typed read
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
 			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t " + FLD(l->name.substr(5)) + "{};\n"; continue; } // a field of type None (8G): only None fits
 			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || k == K::D || k == K::SE || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple || libValT(l->sty) || fileUnionT(l->sty) || libList(l->sty)))))

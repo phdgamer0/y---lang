@@ -1684,6 +1684,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		std::vector<std::string> refs, elems;
 		std::vector<K> ks;
 		std::string cond;
+		std::vector<std::string> condv, lazyFill; // condv: one test per collection; lazyFill[i]: the function that advances the iterator object of collection i (the VM advances every round, not before the loop)
+		bool anyLazy = false;
 		std::vector<TypeP> ets;
 		std::vector<std::string> rngStart(f->collections.size()), rngStep(f->collections.size()); // LT1: a range among the collections: counted, never built
 		for (size_t i = 0; i < f->collections.size(); i++) {
@@ -1716,17 +1718,21 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 					refs.push_back(cn);
 					ks.push_back(K::I);
 					ets.push_back(nullptr);
-					cond += (i ? " && " : "") + std::string("(long long)") + ii + " < " + cn;
+					condv.push_back(std::string("(long long)") + ii + " < " + cn);
+					lazyFill.push_back("");
 					continue;
 				}
 			}
 
 			Em c = ex(col);
+			lazyFill.push_back("");
 
 			bool plainVar = col->type == ExprType::VAR;
 			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+			bool lazyIt = false;
 			if (c.k == K::O) {
-				if (!travIter(col, f->line, f->col, I + "    ", out, c)) { // 8J: a __traverse__ that builds a fresh list: the loop runs over the list the call returns (evaluated once, here)
+				if (travIter(col, f->line, f->col, I + "    ", out, c, &lazyFill.back())) lazyIt = anyLazy = true;
+				else { // 8J: a __traverse__ that builds a fresh list: the loop runs over the list the call returns (evaluated once, here)
 					const SType *ct = classOfType(col->sty);
 					FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
 					if (!tf || !fns.count(tf) || !tf->params.empty() || descDefines(&classes[ct->name], "__traverse__") || !freshListReturns(tf) || mayBeNull(col) || !tf->retSty) unsup("for over several collections of this type", f->line, f->col);
@@ -1738,7 +1744,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 					out += I + "    " + cppT(tf->retSty) + " " + lv + " = " + call.c + ";\n";
 					c = Em{lv, rk, false, tf->retSty};
 				}
-				plainVar = false;
+				plainVar = lazyIt; // the list an iterator object fills as the loop goes is read in place
 			}
 			if (c.k == K::S) {
 				if (plainVar && mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name) && !strPlainWrites(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a string the body changes", f->line, f->col);
@@ -1752,7 +1758,13 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			refs.push_back(ref);
 			ks.push_back(c.k);
 			ets.push_back(c.k == K::G ? c.ty->args[0] : nullptr);
-			cond += (i ? " && " : "") + ii + " < " + ref + ".size()";
+			condv.push_back(lazyIt ? lazyFill.back() + "(" + ii + ")" : ii + " < " + ref + ".size()");
+		}
+		if (!anyLazy) for (size_t i = 0; i < condv.size(); i++) cond += (i ? " && " : "") + condv[i];
+		else { // the VM asks the collections in order each round: a list or range that has run out ends the round at once, an iterator object that has run out does not stop the ones after it
+			cond = "[&]() { bool _v = true; ";
+			for (size_t i = 0; i < condv.size(); i++) cond += lazyFill[i].empty() ? "if (!(" + condv[i] + ")) return false; " : "if (!" + condv[i] + ") _v = false; ";
+			cond += "return _v; }()";
 		}
 		out += I + "    for (size_t " + ii + " = 0; " + cond + "; ++" + ii + ") {\n";
 		push();
@@ -1957,6 +1969,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	if (c.k == K::RG && c.ty && c.ty->k == TK::Tuple && c.ty->flex && !refLoop) c = fromV("ys::call_func(\"list\", {" + c.c + "}, " + loc(col) + ")", tList(c.ty->args[0]), f->line, f->col); // a tuple never changes: the loop runs over its list
 	std::string ii = tmp(), cc = tmp();
 	std::string cellKeep;
+	std::string lazyDecl, lazyFill; // an iterator object (__traverse__ gives an object with __advance__): the loop advances it each round; lazyDecl goes in front of the loop
+	bool lazyIt = false;
 	bool livePlain = false; // the list is a field the loop reads in place (the VM iterates the list __traverse__ returned, which is that field's list)
 	if (c.k == K::O) {
 		// `for x in obj`: __traverse__ runs once; native only when its whole body is `return self.<field>` (a list field), with no effects and nobody overriding it
@@ -1964,7 +1978,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
 		bool simpleTrav = tf && tf->params.empty() && tf->body.size() == 1 && tf->body[0]->type == StmtType::RETURN && !descDefines(&classes[ct->name], "__traverse__");
 		if (simpleTrav) { Expr *r0 = static_cast<ReturnStmt *>(tf->body[0])->value; simpleTrav = r0 && r0->type == ExprType::GET && static_cast<GetExpr *>(r0)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(r0)->object)->name == "self"; }
-		if (!simpleTrav && travIter(col, f->line, f->col, I, out, c)) goto travDone;
+		if (!simpleTrav && travIter(col, f->line, f->col, I + "    ", lazyDecl, c, &lazyFill)) { lazyIt = livePlain = true; goto travDone; }
 		if (!simpleTrav) { // a body that builds a fresh list: the loop runs over the list the call returns (a copy nobody else holds), as the VM runs over its fresh list
 			if (!tf|| !fns.count(tf) || !tf->params.empty() || !freshListReturns(tf) || mayBeNull(col)) unsup("loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list", f->line, f->col);
 			FnInfo &tfi = fns[tf];
@@ -2065,8 +2079,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		TypeP elTy = c.k == K::G ? c.ty->args[0] : nullptr;
 		if (vk != (c.k == K::G ? kindOf(elTy) : elemOf(c.k))) unsup("list loop variable type", f->line, f->col);
 		bool plainVar = (col->type == ExprType::VAR && !snap) || livePlain;
-		if (col->type == ExprType::VAR && plainVar && !rebindLoop && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
-		out += I + "{\n";
+		if (col->type == ExprType::VAR && plainVar && !rebindLoop && !lazyIt && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+		out += I + "{\n" + lazyDecl;
 		std::string ref = plainVar ? c.c : cc;
 		if (rebindLoop) { // 8D: the loop runs over `*cur`; the first `l = ...` moves the old core into `holds` and cur follows it
 			holdN = tmp(); curN = tmp();
@@ -2076,7 +2090,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			ref = "(*" + curN + ")";
 		}
 		if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
-		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
+		out += I + "    for (size_t " + ii + " = 0; " + (lazyIt ? lazyFill + "(" + ii + ")" : ii + " < " + ref + ".size()") + "; ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, c.k == K::G ? elTy : nullptr);
 		if (refLoop && c.k != K::G) vi.refElem = true;

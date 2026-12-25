@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'c' is never changed
+ --> dict_str_inplace_alone.Y:9:8
+  |
+9 |    let c: dict[str, str] = $dd
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+9 ~    let const c: dict[str, str] = $dd
+
+warning: dict_str_inplace_alone.Y (1 warning)
+a xy
+b pq!
+{"a" : "xy", "b" : "pq!"} {1 : "Q"} {"a" : "XY", "b" : "pq!"} PQ!
+Program finished successfully in X seconds with code 0
+rc=0

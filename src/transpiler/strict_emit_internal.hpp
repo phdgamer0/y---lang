@@ -419,7 +419,7 @@ public:
 		return nullptr;
 	}
 	std::string fallOff(FuncStmt *f, const FnInfo &fi, const char *ind);
-	bool travIter(Expr *col, int line, int cl, const std::string &I, std::string &out, Em &c);
+	bool travIter(Expr *col, int line, int cl, const std::string &I, std::string &out, Em &c, std::string *lazyFill = nullptr);
 	bool freshListReturns(FuncStmt *f);
 	static bool hasListAlt(const SType *t);
 	bool ownedReturns(FuncStmt *f);

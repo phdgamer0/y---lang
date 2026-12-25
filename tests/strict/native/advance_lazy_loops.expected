@@ -1,0 +1,108 @@
+warning[W0044 never-changed]: 'step' is never changed
+ --> advance_lazy_loops.Y:9:35
+  |
+9 |       define function __advance__(step: int) -> int: {
+  |                                   ^^^^ only read
+  = help: write `const step` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const step`
+9 ~       define function __advance__(const step: int) -> int: {
+
+warning[W0044 never-changed]: 'want' is never changed
+  --> advance_lazy_loops.Y:29:29
+   |
+29 | define function find(c: CD, want: int) -> int: {
+   |                             ^^^^ only read
+   = help: write `const want` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const want`
+29 ~ define function find(c: CD, const want: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_loops.Y:30:8
+   |
+30 |    for x in c do: { if x === want: { return x * 100 } }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+30 ~    for const x in c do: { if x === want: { return x * 100 } }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_loops.Y:35:8
+   |
+35 |    for x in c do: { if x === 3: { continue }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+35 ~    for const x in c do: { if x === 3: { continue }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_loops.Y:41:15
+   |
+41 |    try: { for x in CD(9) do: { println(x) } } catch Error as e do: { println(e, e.line) }
+   |               ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+41 ~    try: { for const x in CD(9) do: { println(x) } } catch Error as e do: { println(e, e.line) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_loops.Y:47:8
+   |
+47 |    for x in c do: { for y in c do: { if y > x: { break }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+47 ~    for const x in c do: { for y in c do: { if y > x: { break }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> advance_lazy_loops.Y:47:25
+   |
+47 |    for x in c do: { for y in c do: { if y > x: { break }
+   |                         ^ only read
+   = help: write `for const y in ...`
+   = suggestion: make it const: `for const`
+47 ~    for x in c do: { for const y in c do: { if y > x: { break }
+
+warning[W0044 never-changed]: 'zs' is never changed
+  --> advance_lazy_loops.Y:51:8
+   |
+51 |    let zs: list[int] = [a * x for a in c for x in [1, 2]]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const zs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const zs`
+51 ~    let const zs: list[int] = [a * x for a in c for x in [1, 2]]
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> advance_lazy_loops.Y:56:8
+   |
+56 |    for x in c do: { c.n = 2
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+56 ~    for const x in c do: { c.n = 2
+
+warning: advance_lazy_loops.Y (9 warnings)
+4
+2
+["ci4", "adv0", "adv1", "adv2", "adv3", "dtor4"]
+200 -1
+["ci4", "adv0", "adv1", "adv2", "dtor4", "ci4", "adv0", "adv1", "adv2", "adv3", "adv4", "dtor4"]
+9
+8
+ValueError: mid 12
+["ci9", "adv0", "adv1", "adv2", "dtor9"]
+ValueError: mid
+["ci9", "adv0", "adv1", "adv2", "dtor9"]
+ValueError: mid
+["ci9", "adv0", "adv1", "adv2", "dtor9"]
+44 43 42 41 
+["ci4", "adv0", "ci4", "adv0", "adv1", "adv2", "adv3", "adv4", "dtor4", "adv1", "ci4", "adv0", "dtor4", "adv2", "ci4", "adv0", "dtor4", "adv3", "ci4", "adv0", "dtor4", "adv4", "dtor4"]
+[4, 8, 3, 6, 2, 4, 1, 2]
+["ci4", "adv0", "adv1", "adv2", "adv3", "adv4", "dtor4"]
+4 10 4
+["ci4", "adv0", "adv1", "adv2", "adv3", "adv4", "dtor4", "ci4", "adv0", "adv1", "adv2", "adv3", "adv4", "dtor4", "ci4", "adv0", "adv1", "adv2", "adv3", "adv4", "dtor4"]
+4
+3
+2
+1
+["ci4", "adv0", "adv1", "adv2", "adv3", "adv4", "dtor4"]
+Program finished successfully in X seconds with code 0
+rc=0
