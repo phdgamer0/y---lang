@@ -1,28 +1,25 @@
 #mode=strict
-define class S: {
+define function say(s: str, v: int) -> int: { println("eval", s) return v }
+define class K: {
    #public:
-      define function __construct__(n: int) -> object: { let self.n: int = n }
-      define function kind(const x: int) -> str: { return "S" + string(x) }
-      define function viakind() -> str: { return obj.kind(3) }
-      define function mk() -> S: { return obj(5) }
+      let self.a: int = 0
+      let self.b: int = 0
+      let self.c: float = 0.5
+      define function __construct__(a: int, b: int = 7, c: float = 2.0) -> object: { self.a = a self.b = b self.c = c }
+      define function __display__() -> str: { return f"K({self.a},{self.b},{self.c})" }
    #protected:
    #private:
 }
-define class T: inherits S: {
+define class Bare: {
    #public:
-      define function kind(const x: int) -> str: { return "T" + string(x) }
-   #protected:
-   #private:
-}
-define class U: inherits S: {
-   #public:
-      define function __construct__(const n: int) -> object: { super().__construct__(n * 2) }
+      let self.v: int = say("Bare.v", 3)
+      let self.w: int = say("Bare.w", 4)
    #protected:
    #private:
 }
 define function main() -> None: {
-   let s: S = S(1)
-   let t: T = T(2)
-   println(s.viakind(), t.viakind(), T.viakind(), S.viakind())
-   println(t.mk().n, t.mk().__class_name__, T.mk().__class_name__, U.mk().n, U(1).mk().n)
+   println(K(1), K(1, 2), K(1, 2, 3.5), K(1, c: 9.0), K(b: say("b", 5), a: say("a", 6)))
+   let x := Bare()
+   println(x.v, x.w)
+   println(K(say("p1", 1), say("p2", 2), 1.5))
 }

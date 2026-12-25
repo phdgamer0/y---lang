@@ -1,0 +1,28 @@
+#mode=strict
+define class S: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function kind(const x: int) -> str: { return "S" + string(x) }
+      define function viakind() -> str: { return obj.kind(3) }
+      define function mk() -> S: { return obj(5) }
+   #protected:
+   #private:
+}
+define class T: inherits S: {
+   #public:
+      define function kind(const x: int) -> str: { return "T" + string(x) }
+   #protected:
+   #private:
+}
+define class U: inherits S: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n * 2) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s: S = S(1)
+   let t: T = T(2)
+   println(s.viakind(), t.viakind(), T.viakind(), S.viakind())
+   println(t.mk().n, t.mk().__class_name__, T.mk().__class_name__, U.mk().n, U(1).mk().n)
+}
