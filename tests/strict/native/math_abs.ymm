@@ -1,0 +1,12 @@
+#mode=strict
+~ Math.Abs of a float and of an int is plain C++, with the VM's results at the edges
+import Math
+define function main() -> None: {
+   let const xs := [-2.5, 0.0, -0.0, 3.25, Math.INF, -Math.INF]
+   println([Math.Abs(x) for x in xs], Math.Abs(-Math.NAN))
+   let total := 0
+   for const i in -3..3 do: { total += Math.Abs(i) }
+   println(total, Math.Abs(-7), Math.Abs(-9223372036854775807), Math.Abs(-9223372036854775807 - 1))
+   let n := -4
+   println(Math.Abs(n * 2 + 1), Math.Abs(1.5 - 3))
+}

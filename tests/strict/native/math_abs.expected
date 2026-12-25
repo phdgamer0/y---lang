@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> math_abs.Y:10:8
+   |
+10 |    let n := -4
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+10 ~    let const n := -4
+
+warning: math_abs.Y (1 warning)
+[2.5, 0.0, 0.0, 3.25, inf, inf] nan
+9 7 9223372036854775807 9223372036854775808
+7 1.5
+Program finished successfully in X seconds with code 0
+rc=0

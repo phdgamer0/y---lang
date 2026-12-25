@@ -1216,6 +1216,10 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		if (ems[0].k == K::I) return ems[0]; // an int is its own floor
 		if (ems[0].k == K::F) return Em{"ys::bi_floor(" + ems[0].c + ", " + std::string(name == "Floor" ? "0" : name == "Ceil" ? "1" : "2") + ", " + quote(name) + ", " + where + ")", K::I, true};
 	}
+	if (owner == "Math" && name == "Abs" && ems.size() == 1 && !boxedOnly && refDecls.empty()) { // the same as abs(x)
+		if (ems[0].k == K::F) return Em{"std::fabs(" + ems[0].c + ")", K::F};
+		if (ems[0].k == K::I) return Em{"ys::iabs(" + asIntLike(ems[0]) + ")", K::I, true};
+	}
 	for (const TypedLib &t : typedLibs) {
 		if (boxedOnly || !refDecls.empty()) break;
 		if (key != t.key || strlen(t.args) != ems.size()) continue;
