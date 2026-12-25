@@ -211,6 +211,7 @@ struct Fmt {
 				const Block &b = blocks[(size_t)n.block];
 				if (n.space && !cur.empty()) cur += ' ';
 				put(cur + "{", curInd);
+				if (!b.lambda) curInd = ind; // the body of a function whose head is wrapped
 				if (b.nspace) out += '\n';
 				body(b, b.nspace ? curInd : curInd + 1, b.record);
 				if (b.nspace) out += '\n';

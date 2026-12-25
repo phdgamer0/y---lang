@@ -13,6 +13,9 @@ define class Counter: {
    #protected:
 }
 define function area(const w: float, const h: float) -> float: { return w * h * 0.1 }
+define function a_function_with_a_long_head(const first_list: list[list[int]], const second_list: list[list[int]], const n: int) -> int: {
+   return length(first_list) + length(second_list) + n
+}
 define function main() -> None: {
    let c := Counter(3)
    let total: int = 0
@@ -20,6 +23,7 @@ define function main() -> None: {
       if i % 2 === 0: { total += c.bump(i) } else: { total -= 1 }
    }
    while total > 100 do: { total -= 7 }
+   println(a_function_with_a_long_head([[1]], [[2], [3]], 4))
    println(c.label, c.n, total)
    println(area(2.5, 1e-7), "line\n{next;}", 'x')
 }
