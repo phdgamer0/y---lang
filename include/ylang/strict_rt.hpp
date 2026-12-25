@@ -1718,7 +1718,7 @@ template <class Dst> inline Dst to_un_int(I x) {
 	return Dst(std::in_place_type<Num>, Num(x));
 }
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
-template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
+template <class Dst, class P, class H> inline Dst to_un_obj(const H &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }
 template <class... T> inline V tl_of(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return tl_new(e, true); } // a function's tuple of lists as the VM's own
 template <class S> inline V vof(const std::vector<ys::Cp<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }

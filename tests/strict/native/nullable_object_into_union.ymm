@@ -1,0 +1,19 @@
+#mode=strict
+define class C: {
+   #public:
+      let self.n: int = 4
+   #protected:
+   #private:
+}
+define function pick(c: C | None) -> C | int | None: { return c }
+define function main() -> None: {
+   let w: C | None = None
+   println(w or 5)
+   let u: C | str | None = w
+   let v := pick(w) println(u is None, v is None)
+   w = C()
+   u = w
+   if u is C as c: { c.n = 7 println(c.n) }
+   let l: list[C | int | None] = [w, 1, None]
+   println(length(l), l[0] is C)
+}
