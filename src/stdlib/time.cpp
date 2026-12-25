@@ -69,7 +69,7 @@ void Interpreter::registerTimeModule() {
 		define("Local", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Local(timestamp)", l, c);
-			time_t rawTime = (time_t)args[0].asFloat();
+			time_t rawTime = (time_t)std::floor(args[0].asFloat());
 			struct tm *t = std::localtime(&rawTime);
 			if (!t)
 				throw ValueError("Local() timestamp is out of range", l, c);

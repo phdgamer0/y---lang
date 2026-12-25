@@ -1,0 +1,6 @@
+["x.txt"] ["./x.txt"] ["a/y.txt"] ["a/y.txt"] ["./a/b/z.txt", "./a/y.txt"] ["a/b/z.txt", "a/y.txt", "x.txt"] ["./x.txt"]
+true true false
+5 ("hi
+", "", 0)
+Program finished successfully in X seconds with code 0
+rc=0

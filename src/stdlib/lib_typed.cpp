@@ -5,6 +5,7 @@
 #include "ylang/objects.hpp"
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -97,7 +98,7 @@ void TimeSleep(double ms, int l, int c) {
 	std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
 }
 std::string TimeFormat(double ts, const std::string &fmt, int l, int c) {
-	time_t rawTime = (time_t)ts;
+	time_t rawTime = (time_t)std::floor(ts);
 	struct tm *timeInfo = std::localtime(&rawTime);
 	if (!timeInfo) fail("ValueError", "Format() timestamp is out of range", l, c);
 	std::string buffer(fmt.size() * 8 + 64, '\0');
@@ -117,8 +118,7 @@ bool OsExists(const std::string &loc, const std::string &name) {
 	std::string fullPath = loc;
 	if (!fullPath.empty() && fullPath.back() != '/' && fullPath.back() != '\\') fullPath += "/";
 	fullPath += name;
-	std::ifstream f(fullPath);
-	return f.good();
+	return OsExistsPath(fullPath); // (opening it instead waits forever on a fifo, and misses a file that may not be read)
 }
 bool OsExistsPath(const std::string &path) {
 	std::error_code ec;
