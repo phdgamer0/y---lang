@@ -599,7 +599,7 @@ public:
 	struct Eff { bool all = false; std::set<std::string> names, fields, refT, t; }; // what the calls of some expressions store as a whole
 	void effNode(Eff &e, Expr *x); // adds the call x itself makes (not those of its operands)
 	Eff effOf(const std::vector<Expr *> &xs);
-	bool rebinds(const Eff &e, Expr *base, bool dry);
+	bool rebinds(const Eff &e, Expr *base, bool dry, bool str = false); // str: a string variable counts too (the receiver of a change in place)
 	bool holdPlace(Expr *base, std::string &bind, std::string &place);
 	bool pinsOn(); // some place of the program is held: whole-list stores go through ys::rebind
 	std::string rebindTo(const std::string &place, K k, const std::string &val); // `place = val`
@@ -608,6 +608,7 @@ public:
 	std::set<std::string> everCaptured; // the names its closures capture
 	bool everReady = false;
 	int pinState = -1;
+	bool strPins = false; // set with pinState: some string variable is held, stores into string variables go through ys::rebind too
 	std::string hoist(Expr *&slot); // the value of `slot` in a temporary (C++ gives the operands of a call no order, or reads the object first)
 	// `body` runs with the held place in `slot` and the values of `first`, worked out after the place was taken, in temporaries; false: nothing to hold
 	template <class F> bool withHeld(Expr *&slot, const std::vector<Expr *> &writers, const std::vector<Expr **> &first, std::string &bind, F body) {

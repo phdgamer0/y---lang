@@ -1,0 +1,30 @@
+#mode=strict
+let gs := "abc"
+define class G: {
+   #public:
+      let self.d: dict[str, int] = {"a": 1}
+   #protected:
+   #private:
+}
+let g := G()
+let gw: list[str] = ["x", "yy"]
+define function touch(const v: str) -> str: { g.d = {"z": 9} return v }
+define function maybe(const b: bool) -> str: { if b: { gs = "new" } return "a" }
+define function add(const v: str) -> str: { gs += v return "a" }
+define function t1() -> None: { gs = "abc" gw[0] = gs.replace(touch(gs[0]), "zz") println("1", gs, gw) }
+define function t2(const b: bool) -> None: { gs = "abc" gw[0] = gs.replace(maybe(b), "zz") println("2", gs, gw) }
+define function t3(const b: bool) -> None: { gs = "abc" gs.replace(maybe(b), "zz") println("3", gs) }
+define function t4() -> None: { gs = "abc" let const k := gs.replace(add("aa"), "zz") println("4", gs, k) }
+define function t5(@s: str, const b: bool) -> None: { s.replace(maybe(b), "Q") println("5", s) }
+define function t6(const b: bool) -> None: {
+   let s := "cab"
+   let f := define lambda function<<@s>>(const w: bool) -> str: { if w: { s = "other a" } return "a" }
+   let const r := s.replace(f(b), "W")
+   println("6", s, r)
+}
+define function main() -> None: {
+   t1() t2(true) t2(false) t3(true) t3(false) t4()
+   gs = "bca" t5(@gs, true) println(gs)
+   gs = "bca" t5(@gs, false) println(gs)
+   t6(true) t6(false)
+}

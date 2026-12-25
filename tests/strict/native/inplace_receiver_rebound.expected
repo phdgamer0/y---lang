@@ -1,0 +1,24 @@
+warning[W0044 never-changed]: 'f' is never changed
+  --> inplace_receiver_rebound.Y:21:8
+   |
+21 |    let f := define lambda function<<@s>>(const w: bool) -> str: { if w: { s = "other a" } return "a" }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+21 ~    let const f := define lambda function<<@s>>(const w: bool) -> str: { if w: { s = "other a" } return "a" }
+
+warning: inplace_receiver_rebound.Y (1 warning)
+1 zzbc ["zzbc", "yy"]
+2 new ["zzbc", "yy"]
+2 zzbc ["zzbc", "yy"]
+3 new
+3 zzbc
+4 abcaa zzbc
+5 new
+new
+5 bcQ
+bcQ
+6 other a cWb
+6 cWb cWb
+Program finished successfully in X seconds with code 0
+rc=0

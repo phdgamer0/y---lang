@@ -682,7 +682,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
 		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : rebindTo(vi->cpp, k, val); }; // a boxed name is rebound: the list keeps the old object
 		if (a->op == TokenType::ASSIGN) return store(k == K::O ? ctagIf(a->value, convE(a->value, k, sk, vi->ty)) : convE(a->value, k, sk, vi->ty)); // (a variable that takes a const object can be passed as `@x`)
-		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1) {
+		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(pinsOn(), strPins) && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
 			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
 		}

@@ -2049,10 +2049,10 @@ Emitter::Eff Emitter::effOf(const std::vector<Expr *> &xs) {
 }
 
 // dry: before the program is emitted (no scopes): by name alone
-bool Emitter::rebinds(const Eff &e, Expr *base, bool dry) {
+bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
 	if (!base || !base->sty || (!e.all && e.names.empty() && e.fields.empty() && e.t.empty())) return false;
 	std::string t;
-	try { if (!heldKind(kindOf(base->sty))) return false; t = cppT(base->sty); } catch (...) { return false; }
+	try { const K k = kindOf(base->sty); if (!heldKind(k) && !(str && k == K::S)) return false; t = cppT(base->sty); } catch (...) { return false; }
 	if (e.all && !everReady) { // a function value, a closure, another task: any store of the program may run
 		everReady = true;
 		std::function<void(const std::vector<Stmt *> &, bool)> walk;
@@ -2154,7 +2154,7 @@ std::string Emitter::hoist(Expr *&slot) {
 }
 
 std::string Emitter::rebindTo(const std::string &place, K k, const std::string &val) {
-	return heldKind(k) && pinsOn() ? "ys::rebind(" + place + ", " + val + ")" : place + " = " + val;
+	return (heldKind(k) && pinsOn()) || (k == K::S && (pinsOn(), strPins)) ? "ys::rebind(" + place + ", " + val + ")" : place + " = " + val;
 }
 
 bool Emitter::pinsOn() {
@@ -2164,10 +2164,15 @@ bool Emitter::pinsOn() {
 	auto check = [&](Expr *base, const std::vector<Expr *> &w) { if (!on && base && (base->type == ExprType::VAR || base->type == ExprType::GET) && base->sty && rebinds(effOf(w), base, true)) on = true; };
 	std::function<void(const std::vector<Stmt *> &)> walk;
 	std::function<void(Expr *)> node = [&](Expr *x) {
-		if (on) return;
+		if (on && strPins) return;
 		switch (x->type) {
 		case ExprType::INDEX: check(static_cast<IndexExpr *>(x)->base, {static_cast<IndexExpr *>(x)->index}); break;
-		case ExprType::METHOD_CALL: check(static_cast<MethodCallExpr *>(x)->object, static_cast<MethodCallExpr *>(x)->args); break;
+		case ExprType::METHOD_CALL: {
+			auto *m = static_cast<MethodCallExpr *>(x);
+			check(m->object, m->args);
+			if (!strPins && m->object->type == ExprType::VAR && !m->args.empty() && m->object->sty && m->object->sty->k == TK::Str && aliasMutKind(m) && rebinds(effOf(m->args), m->object, true, true)) strPins = true;
+			break;
+		}
 		case ExprType::CALL: { auto &as = static_cast<CallExpr *>(x)->args; for (size_t i = 0; i + 1 < as.size(); i++) check(as[i], std::vector<Expr *>(as.begin() + i + 1, as.end())); break; }
 		case ExprType::COMPREHENSION: {
 			auto *c = static_cast<CompExpr *>(x);
@@ -2186,7 +2191,7 @@ bool Emitter::pinsOn() {
 	};
 	walk = [&](const std::vector<Stmt *> &b) {
 		visitStmts(b, [&](Stmt *s) {
-			if (on) return;
+			if (on && strPins) return;
 			if (s->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(s); if (a->target->type == ExprType::INDEX) check(static_cast<IndexExpr *>(a->target)->base, {a->value, static_cast<IndexExpr *>(a->target)->index}); }
 			else if (s->type == StmtType::FOR_EACH) {
 				auto *f = static_cast<ForEachStmt *>(s);
