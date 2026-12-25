@@ -1073,8 +1073,7 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 	auto *ms = findMethods(cls, name, &where);
 	if (!ms || ms->empty())
 		return false;
-	std::string key = where + "." + name;
-	if (!visiting.insert(key).second)
+	if (!visiting.insert(cls + "." + name).second) // each method once per question: methods that call each other (a recursive descent parser) have exponentially many paths
 		return false;
 	static const std::set<std::string> mutatingBuiltin = {"append", "extend", "insert", "pop", "remove", "clear", "sort", "reverse", "add", "discard", "update", "setdefault", "popitem", "push", "fill", "swap", "shuffle", "resize"};
 	bool any = false;
@@ -1082,6 +1081,7 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 		if (!mi->decl || any)
 			continue;
 		sw::visitStmts(mi->decl->body, [&](Stmt *s) {
+			if (any) return;
 			if (s->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(s);
 				if (a->target && a->target->type != ExprType::VAR && rootedAtSelf(a->target))
@@ -1096,6 +1096,7 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 					any = true;
 			}
 		}, [&](Expr *x) {
+			if (any) return;
 			if (x->type == ExprType::INC_DEC) {
 				Expr *t = static_cast<IncDecExpr *>(x)->expr;
 				if (t && t->type != ExprType::VAR && rootedAtSelf(t))
@@ -1120,7 +1121,6 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 			}
 		});
 	}
-	visiting.erase(key);
 	return any;
 }
 

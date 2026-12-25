@@ -1,0 +1,35 @@
+#mode=strict
+~ the checker asks for every method call whether the method writes to `self`: methods that call each other twice have 2^26 paths, each method must be looked at once
+define class Levels: {
+   #public:
+      define function l0(const n: int) -> int: { return self.l1(n) + self.l1(-n) if n < 0 else self.l1(n) }
+      define function l1(const n: int) -> int: { return self.l2(n) + self.l2(-n) if n < 0 else self.l2(n) }
+      define function l2(const n: int) -> int: { return self.l3(n) + self.l3(-n) if n < 0 else self.l3(n) }
+      define function l3(const n: int) -> int: { return self.l4(n) + self.l4(-n) if n < 0 else self.l4(n) }
+      define function l4(const n: int) -> int: { return self.l5(n) + self.l5(-n) if n < 0 else self.l5(n) }
+      define function l5(const n: int) -> int: { return self.l6(n) + self.l6(-n) if n < 0 else self.l6(n) }
+      define function l6(const n: int) -> int: { return self.l7(n) + self.l7(-n) if n < 0 else self.l7(n) }
+      define function l7(const n: int) -> int: { return self.l8(n) + self.l8(-n) if n < 0 else self.l8(n) }
+      define function l8(const n: int) -> int: { return self.l9(n) + self.l9(-n) if n < 0 else self.l9(n) }
+      define function l9(const n: int) -> int: { return self.l10(n) + self.l10(-n) if n < 0 else self.l10(n) }
+      define function l10(const n: int) -> int: { return self.l11(n) + self.l11(-n) if n < 0 else self.l11(n) }
+      define function l11(const n: int) -> int: { return self.l12(n) + self.l12(-n) if n < 0 else self.l12(n) }
+      define function l12(const n: int) -> int: { return self.l13(n) + self.l13(-n) if n < 0 else self.l13(n) }
+      define function l13(const n: int) -> int: { return self.l14(n) + self.l14(-n) if n < 0 else self.l14(n) }
+      define function l14(const n: int) -> int: { return self.l15(n) + self.l15(-n) if n < 0 else self.l15(n) }
+      define function l15(const n: int) -> int: { return self.l16(n) + self.l16(-n) if n < 0 else self.l16(n) }
+      define function l16(const n: int) -> int: { return self.l17(n) + self.l17(-n) if n < 0 else self.l17(n) }
+      define function l17(const n: int) -> int: { return self.l18(n) + self.l18(-n) if n < 0 else self.l18(n) }
+      define function l18(const n: int) -> int: { return self.l19(n) + self.l19(-n) if n < 0 else self.l19(n) }
+      define function l19(const n: int) -> int: { return self.l20(n) + self.l20(-n) if n < 0 else self.l20(n) }
+      define function l20(const n: int) -> int: { return self.l21(n) + self.l21(-n) if n < 0 else self.l21(n) }
+      define function l21(const n: int) -> int: { return self.l22(n) + self.l22(-n) if n < 0 else self.l22(n) }
+      define function l22(const n: int) -> int: { return self.l23(n) + self.l23(-n) if n < 0 else self.l23(n) }
+      define function l23(const n: int) -> int: { return self.l24(n) + self.l24(-n) if n < 0 else self.l24(n) }
+      define function l24(const n: int) -> int: { return self.l25(n) + self.l25(-n) if n < 0 else self.l25(n) }
+      define function l25(const n: int) -> int: { return self.l26(n) + self.l26(-n) if n < 0 else self.l26(n) }
+      define function l26(const n: int) -> int: { return n }
+   #protected:
+   #private:
+}
+define function main() -> None: { let const l := Levels() println(l.l0(3), l.l24(-3)) }
