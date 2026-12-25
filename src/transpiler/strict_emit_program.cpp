@@ -1354,6 +1354,7 @@ bool Emitter::globalElemRet(const FuncStmt *f, Expr *v) {
 
 void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 		visit(e, [&](Expr *x) {
+			if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::ModuleFunction && mainTop && at) return; // `Math.Sqrt(2.0)`, `Raylib.Color(1, 2, 3, 255)`: runs no code of the program
 			if (x->type == ExprType::METHOD_CALL && !(x->res && x->res->kind == Resolved::BuiltinMethod && (x->res->owner == "bitset" || x->res->owner == "ordered_map" || (mainTop && at)))) unsup("call in a top-level initialiser", x->line, x->col);
 			if (x->type != ExprType::CALL) return;
 			auto *c = static_cast<CallExpr *>(x);

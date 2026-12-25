@@ -1,0 +1,11 @@
+#mode=strict
+~ a constant of the file may be the result of a module function
+import Math
+import Time
+import Json
+let const ROOT: float = Math.Sqrt(2.0)
+let const FIRST: Time.Date = Time.Date(2026, 1, 30)
+let const NEXT: Time.Date = FIRST + Time.TimeDelta(3)
+let const TEXT: str = Json.stringify({"b": 1, "a": [1, 2]})
+let const TABLE: list[float] = [Math.Floor(Math.Log2(float(n))) for n in 1..9]
+define function main() -> None: { println(f"{ROOT:.4f}", FIRST, NEXT, TEXT, TABLE) }
