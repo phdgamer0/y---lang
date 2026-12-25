@@ -1,0 +1,5 @@
+extern struct A: packed(99999999999999999999999): { x: int32 }
+extern struct B: { x: int32[99999999999999999999999] }
+extern struct C: packed(1.5): { x: int32 }
+extern struct D: { x: int32[0] }
+define function main(): { println(1) }

@@ -1,0 +1,9 @@
+inside 7
+over the end IndexError: Ffi.read_int64(): offset 0 with 8 bytes is outside the 8 bytes allocated (the pointer is 4 bytes into the block)
+back 0
+before IndexError: Ffi.read_int32(): offset -5 with 4 bytes is outside the 8 bytes allocated (the pointer is 4 bytes into the block)
+one past IndexError: Ffi.read_int32(): offset 0 with 4 bytes is outside the 8 bytes allocated (the pointer is 8 bytes into the block)
+bytes IndexError: Ffi.read_bytes(): offset 0 with 8 bytes is outside the 8 bytes allocated (the pointer is 4 bytes into the block)
+freed ReferenceError: Ffi.read_int32(): the memory was freed with Ffi.free
+freed inside ReferenceError: Ffi.read_int32(): the memory was freed with Ffi.free
+Program finished successfully in X seconds with code 0
