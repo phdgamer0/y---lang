@@ -1288,8 +1288,12 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	}
 	if (R->k == TK::Class && L->k != TK::Class && d) {
 		TypeP r = pick(R->name, "__r_" + base, L, Resolved::MagicReverse);
-		if (*handled)
+		if (*handled) {
+			if (r->k == TK::Invalid && L->k != TK::Invalid && node)
+				err("operator-type", "no __r_" + base + " of class '" + R->name + "' takes a " + L->str(), node->line, node->col, "", L->str())
+					.helps.push_back("the left operand's type must match a parameter of the dunder");
 			return r;
+		}
 	}
 	return nullptr;
 }

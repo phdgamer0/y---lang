@@ -1,0 +1,9 @@
+error[S0022 operator-type]: no __r_plus__ of class 'P' takes a int
+  --> bad_reverse_operator.Y:12:14
+   |
+12 |    println(1 + p)
+   |              ^ int
+   = help: the left operand's type must match a parameter of the dunder
+
+error: could not compile bad_reverse_operator.Y (1 error)
+rc=1
