@@ -309,7 +309,11 @@ private:
 		auto addMod = [&](Expr *target, bool reset, Expr *val, bool bump) {
 			if (target && target->type == ExprType::VAR) mods[static_cast<VarExpr *>(target)->name].push_back(Mod{reset, val, bump});
 		};
+		// a `let` in an inner block that hides a variable of a block around it: two variables under one name, and a `break` or an assignment in front of the `let` would mix them up
+		std::vector<std::set<std::string>> open(1);
+		for (const ParamSpec &p : params) open[0].insert(p.name);
 		std::function<void(const std::vector<Stmt *> &)> stmts = [&](const std::vector<Stmt *> &ss) {
+			struct Scope { std::vector<std::set<std::string>> &o; Scope(std::vector<std::set<std::string>> &x) : o(x) { o.emplace_back(); } ~Scope() { o.pop_back(); } } scope(open);
 			for (Stmt *s : ss) {
 				if (!s) continue;
 				switch (s->type) {
@@ -317,6 +321,8 @@ private:
 					auto *l = static_cast<LetStmt *>(s);
 					if (l->value && l->value->type == ExprType::OWNERSHIP) killName(l->name);
 					decls[l->name]++;
+					for (size_t i = 0; i + 1 < open.size(); i++) if (open[i].count(l->name)) bad.insert(l->name);
+					open.back().insert(l->name);
 					if (l->sty && l->sty->k == TK::List) listDecls[l->name]++;
 					if (isIntT(l->sty)) mods[l->name].push_back(Mod{true, l->value, false});
 					else otherMod.insert(l->name);

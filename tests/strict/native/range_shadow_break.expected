@@ -1,0 +1,66 @@
+warning[W0026 shadowed-variable]: 'x' hides the variable of the same name
+ --> range_shadow_break.ymm:7:19
+  |
+7 |       if b: { let x: int = 0 println("in", x) break }
+  |                   ^
+  = help: the outer 'x' (line 4) is untouched and comes back when this block ends; assign with `x = ...` to change it, or pick another name
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> range_shadow_break.ymm:7:19
+  |
+7 |       if b: { let x: int = 0 println("in", x) break }
+  |                   ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+7 ~       if b: { let const x: int = 0 println("in", x) break }
+
+warning[W0026 shadowed-variable]: 'x' hides the variable of the same name
+  --> range_shadow_break.ymm:15:27
+   |
+15 |    if c: { x = 100000 let x: int = 1 println("in", x) }
+   |                           ^
+   = help: the outer 'x' (line 14) is untouched and comes back when this block ends; assign with `x = ...` to change it, or pick another name
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> range_shadow_break.ymm:15:27
+   |
+15 |    if c: { x = 100000 let x: int = 1 println("in", x) }
+   |                           ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+15 ~    if c: { x = 100000 let const x: int = 1 println("in", x) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_shadow_break.ymm:21:8
+   |
+21 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+21 ~    for const i in 0..n do: {
+
+warning[W0026 shadowed-variable]: 'x' hides the variable of the same name
+  --> range_shadow_break.ymm:23:25
+   |
+23 |       if i === 1: { let x: int = 0 println("in", x) continue }
+   |                         ^
+   = help: the outer 'x' (line 20) is untouched and comes back when this block ends; assign with `x = ...` to change it, or pick another name
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> range_shadow_break.ymm:23:25
+   |
+23 |       if i === 1: { let x: int = 0 println("in", x) continue }
+   |                         ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+23 ~       if i === 1: { let const x: int = 0 println("in", x) continue }
+
+warning: range_shadow_break.ymm (7 warnings)
+in 0
+List index out of range 10 13
+in 1
+List index out of range 16 13
+in 0
+List index out of range 26 13
+Program finished successfully in X seconds with code 0
+rc=0

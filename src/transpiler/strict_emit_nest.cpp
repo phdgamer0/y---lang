@@ -378,6 +378,9 @@ struct Planner {
 			if (x->type != ExprType::VAR || x->res || !a.ok() || !o.ok()) return;
 			const char *fn = k < 2 ? "rg_lt" : k < 4 ? "rg_gt" : "rg_eq";
 			Ent en{static_cast<VarExpr *>(x)->name, two(fn, a, o, k == 4 ? "" : k & 1 ? ", true" : ", false"), {}};
+			// `if i < m * k` narrows i by nothing when `m * k` leaves 64 bits (rg_lt gives i back): what holds for i says nothing about the operations of the other side
+			en.v.safe = a.safe;
+			en.v.div = a.div;
 			en.v.mask = a.mask;
 			scope.push_back(en);
 		};
@@ -858,7 +861,8 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 			if (std::getenv("YS_DEBUG_PROOFS")) fprintf(stderr, "nest %s: assumed %zu nodes, %zu safe %zu nonneg\n", cur->f->name.c_str(), assume.size(), got.safe.size(), got.nonneg.size());
 			for (auto *q : got.safe) rfv.safe.insert(q);
 			for (auto *q : got.nonneg) rfv.nonneg.insert(q);
-			for (auto &kv : more) { for (auto &fl : kv.second) want(kv.first, fl); plans[kv.first].valued = true; gain[kv.first] = true; }
+			// the facts come from one analysis that assumes all of them: a value read in one loop flows into another, so every such copy asks every question
+			for (auto &kv : more) { for (auto &o : more) for (auto &fl : o.second) want(kv.first, fl); plans[kv.first].valued = true; gain[kv.first] = true; }
 		}
 	}
 	std::set<std::string> used;
