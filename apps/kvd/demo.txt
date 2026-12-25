@@ -1,0 +1,49 @@
+# every reply is printed; the clock only moves with TICK
+PING
+SET name "Ada Lovelace"
+GET name
+get nothing
+SET note "a \"quoted\" word\nand a second line"
+GET note
+SET broken "no end
+SET a"b
+APPEND name "!"
+INCR hits
+INCRBY hits 41
+INCR name
+INCRBY hits many
+INCRBY hits 9223372036854775807
+LPUSH jobs b a
+RPUSH jobs c d
+LRANGE jobs 0 -1
+LRANGE jobs -2 9
+LRANGE jobs 3 1
+RPOP jobs
+LPOP jobs
+LPOP nothing
+GET jobs
+HSET user:1 name Ann
+HSET user:1 age 31
+HSET user:1 age 32
+HGETALL user:1
+HGET user:1 mail
+SET temp x PX 100
+PTTL temp
+TICK 60
+PTTL temp
+KEYS *
+TICK 60
+GET temp
+PTTL temp
+PTTL name
+KEYS *s
+KEYS ?ame
+EXISTS temp
+DEL name temp jobs
+TYPE user:1
+INFO
+RECONNECT
+DBSIZE
+FROB 1 2
+SET one
+HGETALL user:1

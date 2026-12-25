@@ -1,0 +1,8 @@
+#mode=strict
+~ S0023 "the values of this dict have different types (str and json)": a dict literal given to a `json` parameter, when one value is a json variable
+import Json
+define function main() -> None: {
+   let const rows: json = [1, 2]
+   println(Json.stringify({"table": "t", "n": 1}))
+   println(Json.stringify({"table": "t", "rows": rows}))
+}

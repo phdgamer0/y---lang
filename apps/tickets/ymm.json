@@ -1,0 +1,8 @@
+{
+    "dependencies": {},
+    "project": {
+        "entry_point": "src/main.ymm",
+        "name": "tickets",
+        "version": "0.1.0"
+    }
+}

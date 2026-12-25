@@ -1,0 +1,175 @@
+#mode=strict
+~ Minesweeper for the terminal.
+~   sweeper [width height mines seed]      commands on stdin: r X Y (reveal), f X Y (flag), c X Y (chord), q
+import System
+import Random
+
+define class CellState: inherits Enum: {
+   #public:
+      let HIDDEN
+      let FLAGGED
+      let OPEN
+   #protected:
+   #private:
+}
+
+define class Cell: {
+   #public:
+      define function __construct__() -> object: {
+         let self.mine: bool = false
+         let self.around: int = 0
+         let self.state: int = CellState.HIDDEN
+      }
+      define function glyph(const reveal_all: bool) -> str: {
+         if self.state === CellState.FLAGGED: {
+            if reveal_all and not self.mine: { return "x" }
+            return "F"
+         }
+         if self.state === CellState.HIDDEN: {
+            if reveal_all and self.mine: { return "*" }
+            return "#"
+         }
+         if self.mine: { return "@" }
+         return "." if self.around === 0 else string(self.around)
+      }
+   #protected:
+   #private:
+}
+
+define class BadMove: inherits ValueError: { #public: #protected: #private: }
+
+define class Board: {
+   #public:
+      define function __construct__(const w: int, const h: int, const mines: int, const seed: int) -> object: {
+         if w < 2 or h < 2 or w > 60 or h > 40: { throw ValueError(f"board size {w}x{h} is out of range") }
+         if mines < 1 or mines > w * h - 9: { throw ValueError(f"cannot place {mines} mines on {w}x{h}") }
+         let self.w: int = w
+         let self.h: int = h
+         let self.mines: int = mines
+         let self.rng: Random.Generator = Random.Generator(seed)
+         let self.cells: list[list[Cell]] = [[Cell() for _x in 0..w] for _y in 0..h]
+         let self.placed: bool = false
+         let self.exploded: bool = false
+         let self.open_count: int = 0
+         let self.flags: int = 0
+      }
+      define function won() -> bool: { return self.open_count === self.w * self.h - self.mines }
+      define function over() -> bool: { return self.exploded or self.won() }
+      define function neighbours(const x: int, const y: int) -> list[tuple[int, int]]: {
+         let out: list[tuple[int, int]] = []
+         for const dy in -1..2 do: {
+            for const dx in -1..2 do: {
+               if dx === 0 and dy === 0: { continue }
+               let const nx := x + dx
+               let const ny := y + dy
+               if nx >= 0 and ny >= 0 and nx < self.w and ny < self.h: { out.append((nx, ny)) }
+            }
+         }
+         return out
+      }
+      define function at(const x: int, const y: int) -> Cell: {
+         if x < 0 or y < 0 or x >= self.w or y >= self.h: { throw BadMove(f"({x}, {y}) is outside the board") }
+         return self.cells[y][x]
+      }
+      define function reveal(const x: int, const y: int) -> int: {
+         let const c := self.at(x, y)
+         if not self.placed: { self.__place(x, y) }
+         if c.state === CellState.FLAGGED: { throw BadMove("that cell is flagged") }
+         if c.state === CellState.OPEN: { return 0 }
+         return self.__flood(x, y)
+      }
+      define function flag(const x: int, const y: int) -> None: {
+         let c := self.at(x, y)
+         switch c.state: {
+            case CellState.HIDDEN then do: { c.state = CellState.FLAGGED self.flags += 1 break }
+            case CellState.FLAGGED do: { c.state = CellState.HIDDEN self.flags -= 1 break }
+            default do: { throw BadMove("that cell is open") }
+         }
+      }
+      define function chord(const x: int, const y: int) -> int: {
+         let const c := self.at(x, y)
+         if c.state !== CellState.OPEN or c.around === 0: { throw BadMove("chord needs an open number") }
+         let const near := self.neighbours(x, y)
+         let const flagged := length([1 for p in near if self.cells[p[1]][p[0]].state === CellState.FLAGGED])
+         if flagged !== c.around: { throw BadMove(f"{flagged} flags around a {c.around}") }
+         let opened := 0
+         for const nx, ny in near do: {
+            if self.cells[ny][nx].state === CellState.HIDDEN: { opened += self.__flood(nx, ny) }
+         }
+         return opened
+      }
+      define function __display__() -> str: {
+         let const reveal_all := self.over()
+         let lines: list[str] = ["    " + [string(x % 10) for x in 0..self.w].join(" ")]
+         for const y, row in enumerate(self.cells) do: {
+            lines.append(f"{y:>3} " + [c.glyph(reveal_all) for c in row].join(" "))
+         }
+         return lines.join("\n")
+      }
+   #protected:
+   #private:
+      define function __place(const sx: int, const sy: int) -> None: {
+         let left := self.mines
+         while left > 0 do: {
+            let const x := self.rng.below(self.w)
+            let const y := self.rng.below(self.h)
+            if abs(x - sx) <= 1 and abs(y - sy) <= 1: { continue }
+            let c := self.cells[y][x]
+            if c.mine: { continue }
+            c.mine = true
+            left--
+            for const nx, ny in self.neighbours(x, y) do: { self.cells[ny][nx].around++ }
+         }
+         self.placed = true
+      }
+      define function __flood(const x: int, const y: int) -> int: {
+         let stack: list[tuple[int, int]] = [(x, y)]
+         let opened := 0
+         while length(stack) > 0 do: {
+            let cx, cy = stack.pop()
+            let c := self.cells[cy][cx]
+            if c.state !== CellState.HIDDEN: { continue }
+            c.state = CellState.OPEN
+            if c.mine: { self.exploded = true return opened }
+            opened++
+            self.open_count++
+            if c.around === 0: { stack.extend(self.neighbours(cx, cy)) }
+         }
+         return opened
+      }
+}
+
+define function play(board: Board) -> None: {
+   println(board)
+   let turn := 0
+   while not board.over() do: {
+      let line := ""
+      try: { line = input("> ") } catch EOFError do: { println() println("bye") return }
+      let const words := line.lowered().split()
+      if length(words) === 0: { continue }
+      if words[0] === "q": { println("bye") return }
+      turn++
+      try: {
+         if length(words) !== 3: { throw BadMove("expected: r|f|c X Y") }
+         let const x := int(words[1])
+         let const y := int(words[2])
+         switch words[0]: {
+            case "r" then do: { println("opened", board.reveal(x, y)) break }
+            case "f" then do: { board.flag(x, y) println("flags", board.flags, "/", board.mines) break }
+            case "c" do: { println("opened", board.chord(x, y)) break }
+            default do: { throw BadMove(f"unknown command '{words[0]}'") }
+         }
+      } catch BadMove as e then do: { println("?", e.message) continue } catch ValueError as e do: { println("not a number:", e.message) continue }
+      println(board)
+   }
+   println(f"you won in {turn} turns" if board.won() else f"boom after {turn} turns, {board.open_count} cells open")
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   let numbers: list[int] = [10, 8, 10, 1]
+   try: {
+      for const i, word in enumerate(argv) do: { numbers[i] = int(word) }
+      play(Board(numbers[0], numbers[1], numbers[2], numbers[3]))
+   } catch ValueError as e then do: { eprintln("sweeper:", e.message) System.Exit(2) } catch IndexError do: { eprintln("sweeper: too many arguments") System.Exit(2) }
+}

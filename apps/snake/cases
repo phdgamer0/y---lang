@@ -1,0 +1,11 @@
+a.txt
+--wrap a.txt
+--wrap --quiet --seed 12 --size 30x20 long.txt
+--wrap --size 9x4 long.txt
+--size 3x3 a.txt
+--size 3 a.txt
+--size axb a.txt
+--seed
+--nope
+missing.txt
+-

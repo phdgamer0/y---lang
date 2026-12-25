@@ -1,0 +1,9 @@
+words.txt play 17 < game.txt
+words.txt play 99999 < game.txt
+words.txt play 0 < game.txt
+words.txt solve money
+words.txt solve qqqqq
+words.txt bench 60
+bad.txt bench
+nofile.txt bench
+words.txt

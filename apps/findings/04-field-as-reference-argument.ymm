@@ -1,0 +1,22 @@
+#mode=strict
+~ `@self.owner` / `@game.player` as an argument for a `@p: Class` parameter is refused by the native backend.
+define class Player: {
+   #public:
+      define function __construct__() -> object: { let self.hp: int = 1 }
+   #protected:
+   #private:
+}
+define function heal(@p: Player) -> None: { p.hp += 5 }
+define class Game: {
+   #public:
+      define function __construct__() -> object: { let self.player: Player = Player() }
+      define function step() -> None: { heal(@self.player) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let g := Game()
+   g.step()
+   heal(@g.player)
+   println(g.player.hp)
+}

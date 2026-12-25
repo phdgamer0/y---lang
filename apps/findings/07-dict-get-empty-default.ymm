@@ -1,0 +1,9 @@
+#mode=strict
+~ S0023 "the element type of `[]` cannot be inferred" for the default of dict.get, although V is known (list[str])
+define function main() -> None: {
+   let groups: dict[str, list[str]] = {}
+   let row := groups.get("a", [])
+   row.append("x")
+   groups["a"] = row
+   println(groups)
+}

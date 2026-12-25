@@ -1,0 +1,179 @@
+#mode=strict
+~ Snake on a frame grid. The moves come from a script (one letter per tick: u d l r, `.` = keep going), so a game can be replayed.
+~   snake [--size WxH] [--seed N] [--wrap] [--quiet] script-file
+import System
+import FileStream
+import Random
+import Deque from Collections
+
+define class Heading: inherits Enum: {
+   #public:
+      let UP
+      let RIGHT
+      let DOWN
+      let LEFT
+   #protected:
+   #private:
+}
+
+let const STEP_X: list[int] = [0, 1, 0, -1]
+let const STEP_Y: list[int] = [-1, 0, 1, 0]
+
+define class Point: {
+   #public:
+      define function __construct__(const x: int, const y: int) -> object: { let self.x: int = x let self.y: int = y }
+      define function __identical__(const o: Point) -> bool: { return self.x === o.x and self.y === o.y }
+      define function __plus__(const o: Point) -> Point: { return Point(self.x + o.x, self.y + o.y) }
+      define function __display__() -> str: { return f"<{self.x},{self.y}>" }
+      define function key() -> tuple[int, int]: { return (self.x, self.y) }
+   #protected:
+   #private:
+}
+
+define class GameOver: inherits Error: {
+   #public:
+      define function __construct__(const reason: str, const where: Point) -> object: {
+         super().__construct__(f"{reason} at {where}")
+         let self.reason: str = reason
+      }
+   #protected:
+   #private:
+}
+
+define class Options: {
+   #public:
+      define function __construct__() -> object: {
+         let self.w: int = 16
+         let self.h: int = 8
+         let self.seed: int = 7
+         let self.wrap: bool = false
+         let self.quiet: bool = false
+         let self.script: str | None = None
+      }
+   #protected:
+   #private:
+}
+
+define class Snake: {
+   #public:
+      define function __construct__(const opt: Options) -> object: {
+         let self.opt: Options = opt
+         let self.rng: Random.Generator = Random.Generator(opt.seed)
+         let self.body: Deque[Point] = Deque[Point]()
+         let self.occupied: set[tuple[int, int]] = set()
+         let self.heading: int = Heading.RIGHT
+         let self.score: int = 0
+         let self.ticks: int = 0
+         for const i in 0..3 do: { self.__grow(Point(2 + i, opt.h // 2)) }
+         let self.food: Point = self.__drop_food()
+      }
+      define function turn(const letter: str) -> None: {
+         let const wanted: int | None = {"u": Heading.UP, "r": Heading.RIGHT, "d": Heading.DOWN, "l": Heading.LEFT}.get(letter)
+         if wanted === None: { return }
+         if (wanted + 2) % 4 === self.heading: { return }        ~ no U-turn
+         self.heading = wanted
+      }
+      define function tick() -> None: {
+         self.ticks++
+         let const head := self.body.peek_back()
+         let next := head + Point(STEP_X[self.heading], STEP_Y[self.heading])
+         if self.opt.wrap: { next = Point((next.x + self.opt.w) % self.opt.w, (next.y + self.opt.h) % self.opt.h) }
+         elif next.x < 0 or next.y < 0 or next.x >= self.opt.w or next.y >= self.opt.h: { throw GameOver("hit the wall", next) }
+         if next === self.food: {
+            self.score += 10
+            self.__grow(next)
+            self.food = self.__drop_food()
+            return
+         }
+         let const tail := self.body.pop_front()
+         self.occupied.remove(tail.key())
+         if next.key() is in self.occupied: { throw GameOver("bit itself", next) }
+         self.__grow(next)
+      }
+      define function __display__() -> str: {
+         let rows: list[str] = ["+" + "-" * self.opt.w + "+"]
+         let const head := self.body.peek_back()
+         for const y in 0..self.opt.h do: {
+            let row := "|"
+            for const x in 0..self.opt.w do: {
+               if head.x === x and head.y === y: { row += "@" }
+               elif (x, y) is in self.occupied: { row += "o" }
+               elif self.food.key() === (x, y): { row += "*" }
+               else: { row += " " }
+            }
+            rows.append(row + "|")
+         }
+         rows.append(rows[0])
+         return rows.join("\n") + f"\nscore {self.score:04d}  length {length(self.body)}  tick {self.ticks}"
+      }
+   #protected:
+   #private:
+      define function __grow(const p: Point) -> None: {
+         self.body.push_back(p)
+         self.occupied.add(p.key())
+      }
+      define function __drop_food() -> Point: {
+         let free: list[Point] = []
+         for const y in 0..self.opt.h do: {
+            for const x in 0..self.opt.w do: { if (x, y) is not in self.occupied: { free.append(Point(x, y)) } }
+         }
+         if length(free) === 0: { throw GameOver("no room left", self.body.peek_back()) }
+         return free[self.rng.below(length(free))]
+      }
+}
+
+define function parse_args(const argv: list[str]) -> Options: {
+   let opt := Options()
+   let i := 0
+   while i < length(argv) do: {
+      let const word := argv[i]
+      switch word: {
+         case "--wrap" then do: { opt.wrap = true break }
+         case "--quiet" then do: { opt.quiet = true break }
+         case "--seed" then do: { i++ opt.seed = int(argv[i]) break }
+         case "--size" do: {
+            i++
+            let w, h = argv[i].split("x")
+            opt.w = int(w)
+            opt.h = int(h)
+            if opt.w < 6 or opt.h < 3: { throw ValueError("the board must be at least 6x3") }
+            break
+         }
+         default do: {
+            if word.startswith("-"): { throw ValueError(f"unknown option {word}") }
+            opt.script = word
+            break
+         }
+      }
+      i++
+   }
+   return opt
+}
+
+define function read_script(const path: str) -> str: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return [c for c in text if c is in "udlr."].join("")
+}
+
+define function main() -> None: {
+   let opt := Options()
+   try: { opt = parse_args(System.Argv()) } catch ValueError as e then do: { eprintln("usage error:", e.message) System.Exit(2) } catch IndexError do: { eprintln("usage error: option needs a value") System.Exit(2) }
+   if opt.script === None: { eprintln("usage: snake [--size WxH] [--seed N] [--wrap] [--quiet] script") System.Exit(2) }
+   else: {
+      let moves := ""
+      try: { moves = read_script(opt.script) } catch FileNotFoundError as e do: { eprintln(e.message) System.Exit(1) }
+      let game := Snake(opt)
+      println(game)
+      try: {
+         for const m in moves do: {
+            game.turn(m)
+            game.tick()
+            if not opt.quiet: { println(game) }
+         }
+         println("script finished, still alive")
+      } catch GameOver as e do: { println("GAME OVER:", e.message, "-", e.reason) }
+      finally do: { println(game) }
+   }
+}

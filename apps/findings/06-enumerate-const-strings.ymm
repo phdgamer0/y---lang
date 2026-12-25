@@ -1,0 +1,8 @@
+#mode=strict
+~ `for const i, w in enumerate(words)` over a `let const` list of strings: "a const list / dict of lists, strings or objects copied".
+~ `ymm -t` then builds with the old backend without a word: the program runs at VM speed (chess: 14.8 s instead of about 0.1 s).
+define function main() -> None: {
+   let const words := "a b c".split()
+   for const i, w in enumerate(words) do: { print(i, w) }
+   println()
+}

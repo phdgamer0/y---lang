@@ -1,0 +1,40 @@
+#mode=strict
+#module fields
+~ Reading a JSON document in a strict program: a `json` cannot be indexed, so each step is a call that says what it expects.
+#public:
+define function get(const doc: json, const key: str) -> json: {
+   if doc is dict as d: {
+      if key is in d: { return d[key] }
+      throw KeyError(f"the field '{key}' is missing")
+   }
+   throw TypeError(f"expected an object with the field '{key}'")
+}
+define function has(const doc: json, const key: str) -> bool: {
+   if doc is dict as d: { return key is in d }
+   return false
+}
+define function text(const doc: json, const key: str) -> str: {
+   let const v: json = get(doc, key)
+   if v is str as s: { return s }
+   throw TypeError(f"the field '{key}' must be a text")
+}
+define function number(const doc: json, const key: str) -> int: {
+   let const v: json = get(doc, key)
+   if v is int as n: { return int(n) }
+   throw TypeError(f"the field '{key}' must be a whole number")
+}
+define function flag(const doc: json, const key: str) -> bool: {
+   let const v: json = get(doc, key)
+   if v is bool as b: { return b }
+   throw TypeError(f"the field '{key}' must be true or false")
+}
+define function items(const doc: json, const key: str = "") -> list[json]: {
+   let const v: json = doc if key === "" else get(doc, key)
+   if v is list as l: { return l }
+   throw TypeError("expected a list" if key === "" else f"the field '{key}' must be a list")
+}
+define function texts(const doc: json, const key: str) -> list[str]: {
+   let out: list[str] = []
+   for const v in items(doc, key) do: { if v is str as s: { out.append(s) } else: { throw TypeError(f"the field '{key}' must be a list of texts") } }
+   return out
+}

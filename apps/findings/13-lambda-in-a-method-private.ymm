@@ -1,0 +1,17 @@
+#mode=strict
+~ a lambda written inside a method cannot use the private members of its own object: S0021
+define class Tree: {
+   #public:
+      define function __construct__() -> object: { let self.kids: dict[int, list[int]] = {1: [2, 3], 2: [4]} }
+      define function reaches(const a: int, const b: int) -> bool: { return self.walk(a, b) }
+      define function secret_sum(const xs: list[int]) -> int: { return xs.map(define lambda function<<@self>>(x: int) -> int: { return x + self.bonus }).sum() }
+   #protected:
+   #private:
+      let bonus: int = 1
+      define function walk(const a: int, const b: int) -> bool: {
+         if a === b: { return true }
+         if a is not in self.kids: { return false }
+         return self.kids[a].any(define lambda function<<@self, b>>(k: int) -> bool: { return self.walk(k, b) })
+      }
+}
+define function main() -> None: { let const t := Tree() println(t.reaches(1, 4), t.reaches(3, 4), t.secret_sum([1, 2])) }

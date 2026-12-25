@@ -1,0 +1,47 @@
+#mode=strict
+~ tarn: a small dynamic language with closures, lists, maps and exceptions: lexer, parser, compiler to stack code, machine.
+~   tarn FILE [SEED]         run
+~   tarn --code FILE         show the stack code
+~   tarn --stats FILE        run and show the number of steps
+import System
+import FileStream
+import TarnError from "token.ymm"
+import parse from "parser.ymm"
+import Globals, compile, disassemble from "compiler.ymm"
+import Machine from "machine.ymm"
+
+~ the part of the library that is written in tarn itself
+let const PRELUDE: str = "fn map(xs, f) { let out = []; for x in xs { push(out, f(x)); } return out; }\nfn filter(xs, f) { let out = []; for x in xs { if f(x) { push(out, x); } } return out; }\nfn fold(xs, start, f) { let acc = start; for x in xs { acc = f(acc, x); } return acc; }\nfn sum(xs) { return fold(xs, 0, fn(a, b) => a + b); }\n"
+
+define function run(const file: str, const source: str, const seed: int, const mode: str) -> int: {
+   let globals := Globals()
+   let machine := Machine(globals, seed, 200000000)
+   try: {
+      machine.run(compile(parse(PRELUDE), globals))
+      let code := compile(parse(source), globals)
+      if mode === "--code": { println(disassemble(code)) return 0 }
+      machine.steps = 0
+      machine.run(code)
+      if mode === "--stats": { println(f"{machine.steps} steps") }
+      return 0
+   } catch TarnError as e do: {
+      eprintln(e.show(file))
+      for const l in machine.trace() do: { eprintln(l) }
+      return 1
+   }
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   if argv.is_empty() or (argv[0].startswith("--") and length(argv) < 2): { eprintln("usage: tarn [--code | --stats] FILE [SEED]") System.Exit(2) }
+   let const mode := argv[0] if argv[0].startswith("--") else ""
+   let const rest := argv if mode === "" else argv[1:]
+   try: {
+      let const f := FileStream.open(rest[0], FileStream.Direction.READ)
+      let const source := f.read()
+      f.close()
+      let const status := run(rest[0], source, int(rest[1]) if length(rest) > 1 else 1, mode)
+      if status !== 0: { System.Exit(status) }
+   } catch IOError as e then do: { eprintln("tarn:", e.message) System.Exit(2) }
+   catch ValueError as e do: { eprintln("tarn:", e.message) System.Exit(2) }
+}

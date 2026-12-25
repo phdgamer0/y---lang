@@ -1,0 +1,31 @@
+take all
+bag
+use lamp
+go up
+take key
+go north
+hit rat
+hit rat
+take sword
+take shield
+use sword
+use shield
+use key
+bag
+go south
+go west
+go east
+hit goblin
+hit goblin
+hit goblin
+use bread
+go east
+go east
+hit dragon
+hit dragon
+hit dragon
+hit dragon
+hit dragon
+take crown
+take crown
+look

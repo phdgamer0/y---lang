@@ -1,0 +1,52 @@
+#mode=strict
+#module client
+~ The client side: a session over HTTP and the board as a terminal screen.
+import Http
+import Json
+import Tui
+import QRgen
+import get, text, number, items, texts from "fields.ymm"
+import AppError from "model.ymm"
+#public:
+define class Remote: {
+   #public:
+      define function __construct__(const base: str) -> object: { let self.http: Http.Client = Http.Client(base) let self.base: str = base }
+      define function login(const name: str, const password: str) -> None: {
+         let const answer := self.send("POST", "/login", {"name": name, "password": password})
+         self.http.set_bearer_token(text(answer, "token"))
+      }
+      define function send(const method: str, const path: str, const body: json = None) -> json: {
+         let const r := self.http.request(method, path, "" if body === None else Json.stringify(body), "application/json")
+         let const answer: json = Json.parse(r.body)
+         if not r.ok: { throw AppError(text(answer, "error"), r.status) }
+         return answer
+      }
+      define function close() -> None: { self.http.close() }
+   #protected:
+   #private:
+}
+
+define function card(const t: json) -> Tui.Element: {
+   let const tags: list[str] = texts(t, "tags")
+   let rows: list[Tui.Element | Tui.Component | str] = [Tui.Text(f"#{number(t, "id")} {text(t, "title")}").bold(), f"{text(t, "owner")}, {number(t, "points")} pt"]
+   if length(tags) > 0: { rows.append(Tui.Text(tags.join(" ")).dim()) }
+   if length(items(t, "blocked_by")) > 0: { rows.append(Tui.Text(f"waits for {get(t, "blocked_by")}").color(Tui.Palette.RED)) }
+   return Tui.VBox(rows).border(Tui.BorderStyle.ROUNDED)
+}
+
+define function column(const title: str, const tickets: json, const state: str) -> Tui.Element: {
+   let cards: list[Tui.Element | Tui.Component | str] = []
+   let points := 0
+   for const t in items(tickets) do: { if text(t, "state") === state: { cards.append(card(t)) points += number(t, "points") } }
+   if length(cards) === 0: { cards.append(Tui.Text("nothing").dim()) }
+   return Tui.Window(f"{title} ({points})", Tui.VBox(cards)).flex()
+}
+
+define function screen(const tickets: json, const stats: json, const width: int) -> str: {
+   let const columns: list[Tui.Element | Tui.Component | str] = [column("open", tickets, "open"), column("doing", tickets, "doing"), column("done", tickets, "done")]
+   let const total := number(stats, "tickets")
+   let const done := number(get(stats, "states"), "done")
+   let const foot := Tui.HBox([f"{done}/{total} done ", Tui.Gauge(done / total if total > 0 else 0.0).flex()])
+   return Tui.VBox([Tui.HBox(columns), foot]).to_text(width)
+}
+define function qr_text(const text: str) -> str: { return QRgen.QrCode.encode_text(text, QRgen.Ecc.LOW).to_text(1) }

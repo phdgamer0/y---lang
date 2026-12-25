@@ -1,0 +1,82 @@
+#mode=strict
+#module lexer
+import SqlError from "values.ymm"
+#public:
+
+define class T: inherits Enum: {
+   #public:
+      let WORD
+      let NAME
+      let NUMBER
+      let TEXT
+      let OP
+      let END
+   #protected:
+   #private:
+}
+
+define class Token: {
+   #public:
+      define function __construct__(const kind: T, const text: str, const at: int) -> object: {
+         let self.kind: T = kind
+         let self.text: str = text
+         let self.upper: str = text.uppered() if kind === T.WORD else ""
+         let self.at: int = at
+      }
+      define function describe() -> str: { return "the end" if self.kind === T.END else f"'{self.text}'" }
+   #protected:
+   #private:
+}
+
+define function tokenize(const sql: str) -> list[Token]: {
+   let out: list[Token] = []
+   let i := 0
+   let const n := length(sql)
+   while i < n do: {
+      let const c := sql[i]
+      if c.is_space(): { i++ continue }
+      if c === "-" and i + 1 < n and sql[i + 1] === "-": {
+         while i < n and sql[i] !== "\n" do: { i++ }
+         continue
+      }
+      let const start := i
+      if c.is_alpha() or c === "_": {
+         while i < n and (sql[i].is_alnum() or sql[i] === "_") do: { i++ }
+         out.append(Token(T.WORD, sql[start:i], start))
+      } elif c.is_digit() or (c === "." and i + 1 < n and sql[i + 1].is_digit()): {
+         while i < n and (sql[i].is_digit() or sql[i] === ".") do: { i++ }
+         if i < n and sql[i] is in "eE": {
+            i++
+            if i < n and sql[i] is in "+-": { i++ }
+            while i < n and sql[i].is_digit() do: { i++ }
+         }
+         out.append(Token(T.NUMBER, sql[start:i], start))
+      } elif c === "'": {
+         let text := ""
+         i++
+         while true do: {
+            if i >= n: { throw SqlError(f"unterminated text at {start + 1}") }
+            if sql[i] === "'": {
+               if i + 1 < n and sql[i + 1] === "'": { text += "'" i += 2 continue }
+               break
+            }
+            text += sql[i]
+            i++
+         }
+         i++
+         out.append(Token(T.TEXT, text, start))
+      } elif c === "\"": {
+         let const end := sql.find("\"", i + 1)
+         if end < 0: { throw SqlError(f"unterminated name at {start + 1}") }
+         out.append(Token(T.NAME, sql[i + 1:end], start))
+         i = end + 1
+      } else: {
+         let const two := sql[i:i + 2]
+         if two is in ["<=", ">=", "<>", "!=", "||"]: { i += 2 out.append(Token(T.OP, two, start)) }
+         elif c is in "+-*/%(),.;=<>": { i++ out.append(Token(T.OP, c, start)) }
+         else: { throw SqlError(f"unexpected character '{c}' at {start + 1}") }
+      }
+   }
+   out.append(Token(T.END, "", n))
+   return out
+}

@@ -1,0 +1,19 @@
+t/arity.tn
+t/assign.tn
+t/basics.tn
+t/bench.tn
+t/break.tn
+t/deep.tn
+t/overflow.tn
+t/queens.tn
+t/sort.tn
+t/string.tn
+t/syntax.tn
+t/throw.tn
+t/type.tn
+t/undefined.tn
+--code t/type.tn
+--stats t/queens.tn
+t/none.tn
+t/basics.tn x
+-

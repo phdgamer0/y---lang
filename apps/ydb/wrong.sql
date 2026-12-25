@@ -1,0 +1,45 @@
+CREATE TABLE t (id INT PRIMARY KEY, v TEXT NOT NULL, r REAL);
+CREATE TABLE t (id INT);
+CREATE TABLE IF NOT EXISTS t (id INT);
+CREATE TABLE u (id INT, id TEXT);
+CREATE TABLE u (id BLOB);
+INSERT INTO t VALUES (1, 'a', 2), (2, 'b', 3.5), (1, 'dup', 0);
+SELECT * FROM t;
+INSERT INTO t VALUES (1, 'a', 2), (2, 'b', 3.5);
+INSERT INTO t VALUES (3, NULL, 1);
+INSERT INTO t VALUES (3, 5, 1);
+INSERT INTO t (id, v) VALUES (3);
+INSERT INTO t (id, nope) VALUES (3, 'x');
+UPDATE t SET id = 1;
+UPDATE t SET id = id + 10;
+SELECT * FROM t WHERE nope = 1;
+SELECT x.id FROM t;
+SELECT id FROM t a, t b;
+SELECT a.id, b.id FROM t a, t b WHERE a.id < b.id;
+SELECT v + 1 FROM t;
+SELECT 1 / 0;
+SELECT id % 0 FROM t;
+SELECT 1.5 % 2;
+SELECT COUNT(*) FROM t WHERE COUNT(*) > 1;
+SELECT FOO(1);
+SELECT LENGTH(1, 2);
+SELECT 'open;
+';
+SELECT 1 +;
+SELECT (1;
+SELEC 1;
+SELECT 1 LIMIT x;
+SELECT * FROM t ORDER BY 9;
+SELECT CASE END;
+SELECT CAST('x' AS INT);
+SELECT 1..2;
+SELECT "v" FROM "t" WHERE "id" = 11;
+COMMIT;
+BEGIN; BEGIN;
+ROLLBACK;
+DROP TABLE gone;
+SELECT # FROM t;
+.open nofile.db
+.open bad.db
+.nope
+SELECT 1

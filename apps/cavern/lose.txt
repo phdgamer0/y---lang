@@ -1,0 +1,16 @@
+dance
+
+go east
+go up
+go east
+hit goblin
+hit goblin
+go east
+go east
+go east
+drop lamp
+hit goblin
+hit goblin
+hit goblin
+hit goblin
+quit

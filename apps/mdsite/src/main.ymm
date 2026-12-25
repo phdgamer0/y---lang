@@ -1,0 +1,33 @@
+#mode=strict
+~ mdsite: a static site generator.
+~   mdsite render FILE.md            HTML of one file on stdout
+~   mdsite build ROOT OUT [--drafts]
+import System
+import Site, SiteError, read_file from "site.ymm"
+import Document, RenderContext from "markdown.ymm"
+
+define function usage() -> None: {
+   eprintln("usage: mdsite render FILE | mdsite build ROOT OUT [--drafts]")
+   System.Exit(2)
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   if length(argv) < 2: { usage() }
+   try: {
+      if argv[0] === "render": {
+         let doc := Document(read_file(argv[1]))
+         let ctx := RenderContext()
+         println(doc.render(@ctx))
+         println(f"<!-- {doc.words()} words, {length(ctx.links)} links, meta {doc.meta} -->")
+      } elif argv[0] === "build" and length(argv) >= 3: {
+         let site := Site(argv[1], argv[2])
+         site.load("--drafts" is in argv)
+         site.build()
+         println(f"{length(site.pages)} pages, {site.written} files written, {site.skipped} unchanged")
+         for const b in site.check_links() do: { println("broken link:", b) }
+      } else: { usage() }
+   } catch SiteError as e then do: { eprintln("mdsite:", e.message) System.Exit(1) }
+   catch IOError as e then do: { eprintln("mdsite:", e.message) System.Exit(1) }
+   catch ValueError as e do: { eprintln("mdsite: bad input:", e.message) System.Exit(1) }
+}

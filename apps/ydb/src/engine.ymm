@@ -1,0 +1,360 @@
+#mode=strict
+#module engine
+~ Runs statements against a Database: a small planner (index lookups, hash joins), grouping, sorting, and DML with an undo log.
+import SqlError, show, key_of, compare, truth, type_name from "values.ymm"
+import * from "expr.ymm"
+import * from "parser.ymm"
+import Database, Table, Row, Index from "storage.ymm"
+#public:
+
+define class Result: {
+   #public:
+      define function __construct__(const names: list[str], const rows: list[list[int | float | str | bool | None]], const note: str) -> object: {
+         let self.names: list[str] = names
+         let self.rows: list[list[int | float | str | bool | None]] = rows
+         let self.note: str = note
+      }
+   #protected:
+   #private:
+}
+
+define class Engine: {
+   #public:
+      define function __construct__(const db: Database) -> object: {
+         let self.db: Database = db
+         let self.plan: list[str] = []
+      }
+      define function run(const sql: str) -> list[Result]: { return [self.execute(s) for s in parse_script(sql)] }
+      ~ one statement; when it fails, what it changed so far is taken back
+      define function execute(s: Statement) -> Result: {
+         let const mark := length(self.db.undo)
+         try: {
+            let const out := self.dispatch(s)
+            if not self.db.open: { self.db.undo = [] self.db.sweep() }
+            return out
+         } catch SqlError as e do: {
+            self.db.back_to(mark)
+            throw e
+         }
+      }
+   #protected:
+   #private:
+      define function dispatch(s: Statement) -> Result: {
+         if s is Select as q: { return self.select(q) }
+         if s is Insert as i: { return self.insert(i) }
+         if s is Update as u: { return self.update(u) }
+         if s is Delete as d: { return self.delete_(d) }
+         if s is CreateTable as c: { return self.create_table(c) }
+         if s is CreateIndex as x: { return self.create_index(x) }
+         if s is Drop as d: {
+            let const gone := self.db.table(d.name)
+            delete self.db.tables[d.name]
+            self.db.on_undo(define lambda function<<self, gone, d>>() -> None: { self.db.tables[d.name] = gone })
+            return done(f"table {d.name} dropped")
+         }
+         if s is Transaction as t: {
+            if t.verb === "BEGIN": { self.db.begin() return done("transaction open") }
+            if t.verb === "COMMIT": { self.db.commit() return done("committed") }
+            return done(f"{self.db.rollback()} changes undone")
+         }
+         if s is Explain as e: {
+            self.select(e.query)
+            let const rows: list[list[int | float | str | bool | None]] = [[p] for p in self.plan]
+            return Result(["plan"], rows, f"{length(rows)} steps")
+         }
+         throw SqlError("statement not supported")
+      }
+
+      define function create_table(c: CreateTable) -> Result: {
+         if c.name is in self.db.tables: {
+            if c.if_missing: { return done(f"table {c.name} exists") }
+            throw SqlError(f"table {c.name} already exists")
+         }
+         for const col in c.columns do: { if col.fallback is Expr as f: { f.bind(Scope()) } }
+         self.db.tables[c.name] = Table(c.name, c.columns)
+         self.db.on_undo(define lambda function<<self, c>>() -> None: { delete self.db.tables[c.name] })
+         return done(f"table {c.name} created")
+      }
+      define function create_index(x: CreateIndex) -> Result: {
+         let table := self.db.table(x.table)
+         for const old in table.indexes do: { if old.name === x.name: { throw SqlError(f"index {x.name} already exists") } }
+         let index := Index(x.name, table.column_index(x.column), x.unique)
+         for row in table.rows do: {
+            if row.dead: { continue }
+            if x.unique and index.holds(row.values[index.column], None): { throw SqlError(f"{x.table}.{x.column} is not unique: {show(row.values[index.column])}") }
+            index.add(row)
+         }
+         table.indexes.append(index)
+         self.db.on_undo(define lambda function<<table>>() -> None: { table.indexes.pop() })
+         return done(f"index {x.name} created")
+      }
+
+      define function insert(s: Insert) -> Result: {
+         let table := self.db.table(s.table)
+         let const at := [table.column_index(n) for n in s.columns] if length(s.columns) > 0 else [i for i in 0..length(table.columns)]
+         let incoming: list[list[int | float | str | bool | None]] = []
+         if s.query is Select as q: { incoming = self.select(q).rows }
+         else: {
+            let const empty: list[int | float | str | bool | None] = []
+            for const row in s.rows do: {
+               for e in row do: { e.bind(Scope()) }
+               incoming.append([e.eval(empty) for e in row])
+            }
+         }
+         for const values in incoming do: {
+            if length(values) !== length(at): { throw SqlError(f"{length(at)} columns but {length(values)} values") }
+            let full: list[int | float | str | bool | None] = []
+            for const c in table.columns do: { full.append(c.fallback.eval([]) if c.fallback !== None else None) }
+            for const i, v in enumerate(values) do: { full[at[i]] = v }
+            let row := table.insert(full)
+            self.db.on_undo(define lambda function<<table, row>>() -> None: { table.remove(row) })
+         }
+         return done(f"{length(incoming)} rows inserted")
+      }
+
+      ~ the live rows of one table that a WHERE accepts
+      define function matching(const table: Table, where: Expr | None) -> list[Row]: {
+         let const scope := scope_of(table, table.name)
+         if where is Expr as w: {
+            w.bind(scope)
+            return [r for r in self.candidates(table, table.name, w) if not r.dead and truth(w.eval(r.values))]
+         }
+         return [r for r in table.rows if not r.dead]
+      }
+      define function update(s: Update) -> Result: {
+         let table := self.db.table(s.table)
+         let const at := [table.column_index(n) for n in s.names]
+         let const rows := self.matching(table, s.where)
+         let const scope := scope_of(table, table.name)
+         for e in s.values do: { e.bind(scope) }
+         for row in rows do: {
+            let const before := row.values
+            let after := $row.values
+            for const i, e in enumerate(s.values) do: { after[at[i]] = e.eval(before) }
+            table.set_values(row, table.check(after, row))
+            self.db.on_undo(define lambda function<<table, row, before>>() -> None: { table.set_values(row, before) })
+         }
+         return done(f"{length(rows)} rows updated")
+      }
+      define function delete_(s: Delete) -> Result: {
+         let table := self.db.table(s.table)
+         let const rows := self.matching(table, s.where)
+         for row in rows do: {
+            table.remove(row)
+            self.db.on_undo(define lambda function<<table, row>>() -> None: { table.revive(row) })
+         }
+         return done(f"{length(rows)} rows deleted")
+      }
+
+      ~ `col = constant` in an AND chain and an index on col: only the rows of that key
+      define function candidates(const table: Table, const alias: str, where: Expr | None) -> list[Row]: {
+         if where is Expr as w: {
+            for const c in conjuncts(w) do: {
+               if c is Binary as b: {
+                  if b.op !== "=": { continue }
+                  let col: Expr = b.left
+                  let val: Expr = b.right
+                  if col is Literal: { col = b.right val = b.left }
+                  if col is Column as k: {
+                     if val is Literal as l: {
+                        if k.table !== "" and k.table !== alias: { continue }
+                        let known := false
+                        for const def in table.columns do: { if def.name === k.name: { known = true } }
+                        if not known: { continue }
+                        let const ix: Index | None = table.index_on(table.column_index(k.name))
+                        if ix is Index as found: {
+                           self.plan.append(f"index {found.name} on {alias} ({c.sql()})")
+                           return found.lookup(l.value)
+                        }
+                     }
+                  }
+               }
+            }
+         }
+         self.plan.append(f"scan {alias} ({table.size()} rows)")
+         return table.rows
+      }
+
+      define function select(q: Select) -> Result: {
+         self.plan = []
+         let scope := Scope()
+         let rows: list[list[int | float | str | bool | None]] = [[]]
+         for const i, ref in enumerate(q.sources) do: {
+            let const table := self.db.table(ref.table)
+            let const width := length(scope.names)
+            let const own := scope_of(table, ref.alias)
+            for const name in own.names do: { scope.add(name[0], name[1]) }
+            if i === 0: {
+               let only: Expr | None = q.where if length(q.sources) === 1 else None
+               rows = [r.values for r in self.candidates(table, ref.alias, only) if not r.dead]
+            } else: { rows = self.join(rows, width, table, ref, scope) }
+         }
+         if q.where is Expr as w: {
+            w.bind(scope)
+            if length(w_aggregates(w)) > 0: { throw SqlError("aggregates are not allowed in WHERE") }
+            rows = [r for r in rows if truth(w.eval(r))]
+         }
+         let columns: list[OutColumn] = []
+         for c in q.columns do: {
+            if c.expr is Star as s: {
+               let n := 0
+               for const name in scope.names do: { if s.table === "" or s.table === name[0]: { columns.append(OutColumn(Column(name[0], name[1]), name[1])) n++ } }
+               if n === 0: { throw SqlError(f"no table {s.table} in FROM") }
+            } else: { columns.append(c) }
+         }
+         let aggregates: list[Aggregate] = []
+         for c in columns do: { c.expr.bind(scope) c.expr.aggregates(@aggregates) }
+         let keys: list[Expr] = []
+         for k in q.order do: {
+            let key := self.order_target(k.expr, columns)
+            key.bind(scope)
+            key.aggregates(@aggregates)
+            keys.append(key)
+         }
+         if q.having is Expr as h: { h.bind(scope) h.aggregates(@aggregates) }
+         let out: list[list[int | float | str | bool | None]] = []
+         let sort_keys: list[list[int | float | str | bool | None]] = []
+         if length(q.groups) > 0 or length(aggregates) > 0: {
+            for g in q.groups do: { g.bind(scope) }
+            let groups: dict[str, list[list[int | float | str | bool | None]]] = {}
+            for const r in rows do: {
+               let const k := [key_of(g.eval(r)) for g in q.groups].join("|")
+               if k is not in groups: { groups[k] = [] }
+               groups[k].append(r)
+            }
+            if length(q.groups) === 0 and length(groups) === 0: { groups[""] = [] }
+            self.plan.append(f"group into {length(groups)}")
+            for const _k, members in groups do: {
+               for a in aggregates do: {
+                  a.reset()
+                  for const r in members do: { a.feed(r) }
+               }
+               let const sample: list[int | float | str | bool | None] = members[0] if length(members) > 0 else [None for _n in scope.names]
+               if q.having is Expr as h: { if not truth(h.eval(sample)): { continue } }
+               out.append([c.expr.eval(sample) for c in columns])
+               sort_keys.append([k.eval(sample) for k in keys])
+            }
+         } else: {
+            for const r in rows do: {
+               out.append([c.expr.eval(r) for c in columns])
+               if length(keys) > 0: { sort_keys.append([k.eval(r) for k in keys]) }
+            }
+         }
+         if length(keys) > 0: {
+            self.plan.append(f"sort by {[k.expr.sql() + (" DESC" if k.descending else "") for k in q.order].join(", ")}")
+            let const flags := [k.descending for k in q.order]
+            let const order := merge_sort([i for i in 0..length(out)], sort_keys, flags)
+            out = [out[i] for i in order]
+         }
+         if q.distinct: {
+            let seen: set[str] = set()
+            let unique: list[list[int | float | str | bool | None]] = []
+            for const r in out do: {
+               let const k := [key_of(v) for v in r].join("|")
+               if k is not in seen: { seen.add(k) unique.append(r) }
+            }
+            out = unique
+         }
+         if q.offset > 0: { out = out[q.offset:] }
+         if q.limit >= 0: { out = out[:q.limit] }
+         return Result([c.name for c in columns], out, f"{length(out)} rows")
+      }
+
+      ~ ORDER BY 2, ORDER BY label, or any expression
+      define function order_target(e: Expr, columns: list[OutColumn]) -> Expr: {
+         if e is Literal as l: {
+            if l.value is int as n: {
+               if n < 1 or n > length(columns): { throw SqlError(f"ORDER BY {n} is not in the select list") }
+               return columns[n - 1].expr
+            }
+         }
+         if e is Column as c: { for o in columns do: { if c.table === "" and o.name === c.name: { return o.expr } } }
+         return e
+      }
+
+      define function join(const left: list[list[int | float | str | bool | None]], const width: int, const table: Table, const ref: TableRef, const scope: Scope) -> list[list[int | float | str | bool | None]]: {
+         let out: list[list[int | float | str | bool | None]] = []
+         let const live := [r for r in table.rows if not r.dead]
+         let const blank: list[int | float | str | bool | None] = [None for _c in table.columns]
+         let on: Expr = Literal(true)
+         if ref.on is Expr as given: { on = given on.bind(scope) }
+         let probe := -1
+         let build := -1
+         for const c in conjuncts(on) do: {
+            if c is Binary as b: {
+               if b.op === "=" and b.left is Column and b.right is Column: {
+                  let const x := slot_of(b.left)
+                  let const y := slot_of(b.right)
+                  if x < width and y >= width: { probe = x build = y - width }
+                  elif y < width and x >= width: { probe = y build = x - width }
+               }
+            }
+         }
+         let buckets: dict[str, list[Row]] = {}
+         if probe >= 0: {
+            for const r in live do: {
+               let const k := key_of(r.values[build])
+               if k is not in buckets: { buckets[k] = [] }
+               buckets[k].append(r)
+            }
+         }
+         self.plan.append(f"{"left " if ref.outer else ""}{"hash" if probe >= 0 else "loop"} join {ref.alias} ({length(live)} rows)")
+         for const l in left do: {
+            let hit := false
+            let partners := live
+            if probe >= 0: {
+               let const k := key_of(l[probe])
+               partners = buckets[k] if k is in buckets and l[probe] !== None else []
+            }
+            for const r in partners do: {
+               let const both := l + r.values
+               if truth(on.eval(both)): { out.append(both) hit = true }
+            }
+            if ref.outer and not hit: { out.append(l + blank) }
+         }
+         return out
+      }
+}
+
+define function done(const note: str) -> Result: { return Result([], [], note) }
+
+#private:
+define function scope_of(const table: Table, const alias: str) -> Scope: {
+   let out := Scope()
+   for const c in table.columns do: { out.add(alias, c.name) }
+   return out
+}
+define function w_aggregates(e: Expr) -> list[Aggregate]: {
+   let out: list[Aggregate] = []
+   e.aggregates(@out)
+   return out
+}
+define function conjuncts(e: Expr) -> list[Expr]: {
+   if e is Binary as b: { if b.op === "AND": { return conjuncts(b.left) + conjuncts(b.right) } }
+   return [e]
+}
+define function slot_of(const e: Expr) -> int: {
+   if e is Column as c: { return c.slot }
+   return -1
+}
+define function goes_first(const a: list[int | float | str | bool | None], const b: list[int | float | str | bool | None], const flags: list[bool]) -> bool: {
+   for const i, down in enumerate(flags) do: {
+      let const c := compare(a[i], b[i])
+      if c !== 0: { return c > 0 if down else c < 0 }
+   }
+   return true
+}
+~ stable: rows with equal keys keep their order
+define function merge_sort(const xs: list[int], const keys: list[list[int | float | str | bool | None]], const flags: list[bool]) -> list[int]: {
+   let const n := length(xs)
+   if n < 2: { return xs }
+   let const a := merge_sort(xs[:n // 2], keys, flags)
+   let const b := merge_sort(xs[n // 2:], keys, flags)
+   let out: list[int] = []
+   let i := 0
+   let j := 0
+   while i < length(a) and j < length(b) do: {
+      if goes_first(keys[a[i]], keys[b[j]], flags): { out.append(a[i]) i++ } else: { out.append(b[j]) j++ }
+   }
+   return out + a[i:] + b[j:]
+}

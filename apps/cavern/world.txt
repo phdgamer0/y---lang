@@ -1,0 +1,28 @@
+room cellar The Cellar
+  A damp cellar. A ladder leads up.
+  exit up hall
+  item lamp A brass oil lamp. | light
+  item bread Half a loaf, still soft. | food 6
+room hall The Great Hall
+  Dust and broken chairs. Doors open north and east; a hatch leads down.
+  exit down cellar
+  exit north armoury
+  exit east bridge
+  item key A small iron key. | key vault
+room armoury The Armoury
+  Racks of rust.
+  exit south hall
+  item sword Still sharp. | weapon 7
+  item shield Heavy oak. | armour 2
+  foe rat 6 2 4
+room bridge The Rope Bridge
+  It is dark here, and the bridge sways.
+  dark
+  exit west hall
+  exit east vault locked vault
+  foe goblin 14 3 9
+room vault The Vault
+  Gold in the torchlight.
+  exit west bridge
+  item crown The crown of the old king. | treasure 100
+  foe dragon 40 6 30

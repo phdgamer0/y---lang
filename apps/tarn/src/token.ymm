@@ -1,0 +1,109 @@
+#mode=strict
+#module token
+#public:
+define class T: inherits Enum: {
+   #public:
+      let END
+      let NUMBER
+      let STRING
+      let NAME
+      let KEYWORD
+      let OP
+   #protected:
+   #private:
+}
+define class Token: {
+   #public:
+      define function __construct__(const kind: T, const text: str, const line: int, const col: int) -> object: {
+         let self.kind: T = kind
+         let self.text: str = text
+         let self.line: int = line
+         let self.col: int = col
+      }
+      define function describe() -> str: { return "end of file" if self.kind === T.END else f"'{self.text}'" }
+   #protected:
+   #private:
+}
+~ an error in the source program; run-time errors use it too
+define class TarnError: inherits Error: {
+   #public:
+      define function __construct__(const message: str, const at_line: int, const at_col: int = 0) -> object: {
+         super().__construct__(message, 1)
+         let self.at_line: int = at_line
+         let self.at_col: int = at_col
+      }
+      define function show(const file: str) -> str: { return f"{file}:{self.at_line}{"" if self.at_col === 0 else f":{self.at_col}"}: {self.message}" }
+   #protected:
+   #private:
+}
+define function lex(const source: str) -> list[Token]: {
+   let out: list[Token] = []
+   let const cs := source.chars()
+   let const n := length(cs)
+   let i := 0
+   let line := 1
+   let start := 0
+   while i < n do: {
+      let const c := cs[i]
+      let const col := i - start + 1
+      if c === "\n": { line++ i++ start = i continue }
+      if c === " " or c === "\t" or c === "\r": { i++ continue }
+      if c === "#": { while i < n and cs[i] !== "\n" do: { i++ } continue }
+      if c is in DIGITS: {
+         let j := i
+         while j < n and cs[j] is in DIGITS do: { j++ }
+         if j + 1 < n and cs[j] === "." and cs[j + 1] is in DIGITS: { j++ while j < n and cs[j] is in DIGITS do: { j++ } }
+         out.append(Token(T.NUMBER, cs[i:j].join(""), line, col))
+         i = j
+         continue
+      }
+      if c is in LETTERS: {
+         let j := i
+         while j < n and (cs[j] is in LETTERS or cs[j] is in DIGITS) do: { j++ }
+         let const word := cs[i:j].join("")
+         out.append(Token(T.KEYWORD if word is in KEYWORDS else T.NAME, word, line, col))
+         i = j
+         continue
+      }
+      if c === "\"": {
+         let text := ""
+         let j := i + 1
+         while true do: {
+            if j >= n or cs[j] === "\n": { throw TarnError("unterminated string", line, col) }
+            if cs[j] === "\"": { break }
+            if cs[j] === "\\" and j + 1 < n: {
+               j++
+               if cs[j] is not in ESCAPES: { throw TarnError(f"unknown escape \\{cs[j]}", line, j - start) }
+               text += ESCAPES[cs[j]]
+            } else: { text += cs[j] }
+            j++
+         }
+         out.append(Token(T.STRING, text, line, col))
+         i = j + 1
+         continue
+      }
+      let op := ""
+      for const o in OPS do: { if source_at(cs, i, o): { op = o break } }
+      if op === "": { throw TarnError(f"unexpected character '{c}'", line, col) }
+      out.append(Token(T.OP, op, line, col))
+      i += length(op)
+   }
+   out.append(Token(T.END, "", line, n - start + 1))
+   return out
+}
+#private:
+define function letters() -> set[str]: {
+   let out: set[str] = {"_"}
+   for const c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ" do: { out.add(c) }
+   return out
+}
+let const DIGITS: set[str] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
+let const LETTERS: set[str] = letters()
+let const KEYWORDS: set[str] = {"let", "fn", "if", "else", "while", "for", "in", "return", "break", "continue", "true", "false", "nil", "and", "or", "not", "try", "catch", "throw"}
+let const ESCAPES: dict[str, str] = {"n": "\n", "t": "\t", "\"": "\"", "\\": "\\"}
+let const OPS: list[str] = ["==", "!=", "<=", ">=", "+=", "-=", "=>", "..", "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ".", ";"]
+define function source_at(const cs: list[str], const i: int, const text: str) -> bool: {
+   if i + length(text) > length(cs): { return false }
+   for const k in 0..length(text) do: { if cs[i + k] !== text[k]: { return false } }
+   return true
+}

@@ -1,0 +1,42 @@
+#mode=strict
+#module client
+import Socket
+import Reply, ReplyKind, ProtocolError, quote, int_reply, text_reply, error_reply from "protocol.ymm"
+#public:
+define class Client: {
+   #public:
+      define function __construct__(const host: str, const port: int) -> object: { let self.conn: Socket.Socket = Socket.Socket.connect_tcp(host, port, 5.0) }
+      define function call(const words: list[str]) -> Reply: { return self.line([quote(w) for w in words].join(" ")) }
+      define function line(const text: str) -> Reply: {
+         self.conn.write(text + "\n")
+         return self.read()
+      }
+      ~ many requests in one write, then all the replies
+      define function batch(const lines: list[str]) -> list[Reply]: {
+         self.conn.write(lines.join("\n") + "\n")
+         return [self.read() for _l in lines]
+      }
+      define function close() -> None: { self.conn.close() }
+   #protected:
+   #private:
+      define function read() -> Reply: {
+         let const head: str | None = self.conn.read_line(10.0)
+         if head === None or head === "": { throw IOError("the server closed the connection") }
+         let const rest := head[1:]
+         switch head[0]: {
+            case "+" then do: { return Reply(ReplyKind.STATUS, rest) }
+            case "-" then do: { return error_reply(rest) }
+            case ":" then do: { return int_reply(int(rest)) }
+            case "$" then do: {
+               let const n := int(rest)
+               if n < 0: { return text_reply(None) }
+               let const body := self.conn.read_exact(n, 10.0).decode()
+               self.conn.read_line(10.0)
+               return text_reply(body)
+            }
+            case "*" do: { return Reply(ReplyKind.MANY, "", 0, [self.read() for _i in 0..int(rest)]) }
+            default do: { break }
+         }
+         throw ProtocolError(f"unknown reply {head}")
+      }
+}

@@ -1,0 +1,150 @@
+#mode=strict
+~ Sudoku solver, checker and generator on bit masks.
+~   sudoku solve FILE        one puzzle per line, 81 characters, 0 or . = empty
+~   sudoku make SEED CLUES
+import System
+import FileStream
+import Random
+
+define class PuzzleError: inherits ValueError: { #public: #protected: #private: }
+
+let const ALL: int = 511
+
+define cached function box_of(const r: int, const c: int) -> int: { return r // 3 * 3 + c // 3 }
+
+define function bit_count(const m: int) -> int: {
+   let n := 0
+   let x := m
+   while x !== 0 do: { x = x && (x - 1) n++ }
+   return n
+}
+
+define class Sudoku: {
+   #public:
+      define function __construct__(const text: str) -> object: {
+         let self.cells: stack_array[int, 81] = [0] * 81
+         let self.rows: stack_array[int, 9] = [0] * 9
+         let self.cols: stack_array[int, 9] = [0] * 9
+         let self.boxes: stack_array[int, 9] = [0] * 9
+         let self.nodes: int = 0
+         let self.solutions: int = 0
+         if length(text) !== 81: { throw PuzzleError(f"a puzzle has 81 cells, not {length(text)}") }
+         for const i, ch in enumerate(text) do: {
+            if ch === "." or ch === "0": { continue }
+            if not ch.is_digit(): { throw PuzzleError(f"bad character '{ch}' at cell {i}") }
+            if not self.put(i // 9, i % 9, int(ch)): { throw PuzzleError(f"{ch} at row {i // 9 + 1}, column {i % 9 + 1} breaks the rules") }
+         }
+      }
+      define function put(const r: int, const c: int, const v: int) -> bool: {
+         let const bit := 1 << (v - 1)
+         if ((self.rows[r] || self.cols[c] || self.boxes[box_of(r, c)]) && bit) !== 0: { return false }
+         self.cells[r * 9 + c] = v
+         self.rows[r] ||= bit
+         self.cols[c] ||= bit
+         self.boxes[box_of(r, c)] ||= bit
+         return true
+      }
+      define function clear_cell(const r: int, const c: int) -> int: {
+         let const v := self.cells[r * 9 + c]
+         if v === 0: { return 0 }
+         let const keep := ALL ^^ (1 << (v - 1))
+         self.cells[r * 9 + c] = 0
+         self.rows[r] &&= keep
+         self.cols[c] &&= keep
+         self.boxes[box_of(r, c)] &&= keep
+         return v
+      }
+      define function candidates(const r: int, const c: int) -> int: {
+         return ALL && !!(self.rows[r] || self.cols[c] || self.boxes[box_of(r, c)])
+      }
+      ~ counts solutions up to `limit`; the board holds the first one when limit is 1
+      define function search(const limit: int) -> bool: {
+         self.nodes++
+         let best := -1
+         let best_mask := 0
+         let fewest := 10
+         for const i in 0..81 do: {
+            if self.cells[i] !== 0: { continue }
+            let const mask := self.candidates(i // 9, i % 9)
+            let const n := bit_count(mask)
+            if n < fewest: {
+               best = i
+               best_mask = mask
+               fewest = n
+               if n <= 1: { break }
+            }
+         }
+         if best < 0: { self.solutions++ return self.solutions >= limit }
+         for const v in 1..10 do: {
+            if (best_mask && (1 << (v - 1))) === 0: { continue }
+            self.put(best // 9, best % 9, v)
+            if self.search(limit): { return true }
+            self.clear_cell(best // 9, best % 9)
+         }
+         return false
+      }
+      define function line() -> str: { return [string(v) for v in self.cells].join("") }
+      define function __display__() -> str: {
+         let out: list[str] = []
+         for const r in 0..9 do: {
+            if r % 3 === 0 and r > 0: { out.append("------+-------+------") }
+            let const row := [("." if self.cells[r * 9 + c] === 0 else string(self.cells[r * 9 + c])) for c in 0..9]
+            out.append(row[0:3].join(" ") + " | " + row[3:6].join(" ") + " | " + row[6:9].join(" "))
+         }
+         return out.join("\n")
+      }
+   #protected:
+   #private:
+}
+
+define function solve_file(const path: str) -> int: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let bad := 0
+   let total_nodes := 0
+   let number := 0
+   for const raw in f.read_lines() do: {
+      let const text := raw.trimmed()
+      if text === "" or text.startswith("#"): { continue }
+      number++
+      try: {
+         let s := Sudoku(text)
+         if s.search(1): {
+            println(f"#{number} solved in {s.nodes} nodes: {s.line()}")
+            if number === 1: { println(s) }
+            total_nodes += s.nodes
+         } else: { println(f"#{number} has no solution ({s.nodes} nodes)") bad++ }
+      } catch PuzzleError as e do: { println(f"#{number} rejected: {e.message}") bad++ }
+   }
+   f.close()
+   println("nodes", total_nodes, "bad", bad)
+   return bad
+}
+
+define function make(const seed: int, const clues: int) -> None: {
+   if clues < 22 or clues > 81: { throw PuzzleError("clues must be 22 .. 81") }
+   let rng := Random.Generator(seed)
+   let s := Sudoku("." * 81)
+   ~ a random first row and a few random cells, then any solution
+   for const c, v in enumerate(rng.permutation(9)) do: { s.put(0, c, v + 1) }
+   s.search(1)
+   let left := 81
+   for const i in rng.permutation(81) do: {
+      if left <= clues: { break }
+      let const v := s.clear_cell(i // 9, i % 9)
+      let probe := Sudoku(s.line())
+      probe.search(2)
+      if probe.solutions !== 1: { s.put(i // 9, i % 9, v) } else: { left-- }
+   }
+   println(s)
+   println(s.line())
+   println("clues", left)
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   if length(argv) === 0: { eprintln("usage: sudoku solve FILE | make SEED CLUES") System.Exit(2) }
+   try: {
+      if argv[0] === "solve": { System.Exit(1 if solve_file(argv[1]) > 0 else 0) }
+      make(int(argv[1]), int(argv[2]))
+   } catch PuzzleError as e do: { eprintln("error:", e.message) System.Exit(1) }
+}

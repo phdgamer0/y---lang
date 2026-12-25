@@ -1,0 +1,17 @@
+#mode=strict
+~ The filter of a comprehension does not narrow the element for the result expression or for the right side of `and`;
+~ the same test in a loop with `if` does.
+define class Shape: { #public: #protected: #private: }
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: int) -> object: { let self.r: int = r }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const xs: list[Shape] = [Circle(2), Shape(), Circle(5)]
+   let total := 0
+   for const s in xs do: { if s is Circle and s.r > 2: { total += s.r } }
+   println(total)
+   println([s.r for s in xs if s is Circle and s.r > 2])
+}

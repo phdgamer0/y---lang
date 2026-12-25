@@ -1,0 +1,2 @@
+{"title": "Notes & Queries", "base_url": "https://notes.example.org/", "author": "A. Writer", "per_page": 2,
+ "menu": [{"name": "Home", "url": "index.html"}, {"name": "Tags", "url": "tags.html"}]}

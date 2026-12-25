@@ -1,0 +1,5 @@
+shop.sql
+wrong.sql
+nofile.sql
+--bench 200
+- < shop.sql

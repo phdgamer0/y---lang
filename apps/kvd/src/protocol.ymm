@@ -1,0 +1,103 @@
+#mode=strict
+#module protocol
+~ The wire format of kvd: a request is one line of words ("..." for a word with spaces, \n \" \\ inside), a reply is one of
+~   +text   -error   :number   $n (n bytes follow on the next line)   $-1 (nothing)   *n (n replies follow)
+#public:
+define class ProtocolError: inherits Error: {
+   #public:
+      define function __construct__(const message: str) -> object: { super().__construct__(message, 400) }
+   #protected:
+   #private:
+}
+
+define function split_words(const line: str) -> list[str]: {
+   let words: list[str] = []
+   let i := 0
+   let const n := length(line)
+   while i < n do: {
+      if line[i] === " ": { i++ continue }
+      let word := ""
+      if line[i] === "\"": {
+         i++
+         let closed := false
+         while i < n do: {
+            let const c := line[i]
+            i++
+            if c === "\"": { closed = true break }
+            if c !== "\\": { word += c continue }
+            if i === n: { break }
+            word += "\n" if line[i] === "n" else line[i]
+            i++
+         }
+         if not closed: { throw ProtocolError("unbalanced quotes") }
+         if i < n and line[i] !== " ": { throw ProtocolError(f"a space is missing after the quote at column {i + 1}") }
+      } else: {
+         while i < n and line[i] !== " " do: { word += line[i] i++ }
+      }
+      words.append(word)
+   }
+   return words
+}
+
+define function quote(const word: str) -> str: {
+   if word !== "" and not ([" ", "\"", "\n", "\\"].any(define lambda function<<word>>(c: str) -> bool: { return c is in word })): { return word }
+   return "\"" + word.replaced("\\", "\\\\").replaced("\"", "\\\"").replaced("\n", "\\n") + "\""
+}
+
+define class ReplyKind: inherits Enum: {
+   #public:
+      let STATUS
+      let ERROR
+      let NUMBER
+      let TEXT
+      let NOTHING
+      let MANY
+   #protected:
+   #private:
+}
+
+define class Reply: {
+   #public:
+      define function __construct__(const kind: ReplyKind, const text: str = "", const number: int = 0, const items: list[Reply] = []) -> object: {
+         let self.kind: ReplyKind = kind
+         let self.text: str = text
+         let self.number: int = number
+         let self.items: list[Reply] = items
+      }
+      define function is_error() -> bool: { return self.kind === ReplyKind.ERROR }
+      define function encode() -> str: {
+         switch self.kind: {
+            case ReplyKind.STATUS then do: { return f"+{self.text}\n" }
+            case ReplyKind.ERROR then do: { return f"-{self.text}\n" }
+            case ReplyKind.NUMBER then do: { return f":{self.number}\n" }
+            case ReplyKind.TEXT then do: { return f"${length(bytes(self.text))}\n{self.text}\n" }
+            case ReplyKind.NOTHING do: { return "$-1\n" }
+            default do: { break }
+         }
+         return f"*{length(self.items)}\n" + [r.encode() for r in self.items].join("")
+      }
+      ~ as the command line shows it
+      define function show(const indent: str = "") -> str: {
+         switch self.kind: {
+            case ReplyKind.STATUS then do: { return self.text }
+            case ReplyKind.ERROR then do: { return f"(error) {self.text}" }
+            case ReplyKind.NUMBER then do: { return f"(integer) {self.number}" }
+            case ReplyKind.TEXT then do: { return "\"" + self.text.replaced("\n", "\\n") + "\"" }
+            case ReplyKind.NOTHING do: { return "(nil)" }
+            default do: { break }
+         }
+         if self.items.is_empty(): { return "(empty)" }
+         return [f"{indent if i > 0 else ""}{i + 1}) {r.show(indent + "   ")}" for i, r in enumerate(self.items)].join("\n")
+      }
+   #protected:
+   #private:
+}
+
+define function ok_reply() -> Reply: { return Reply(ReplyKind.STATUS, "OK") }
+define function error_reply(const text: str) -> Reply: { return Reply(ReplyKind.ERROR, text) }
+define function int_reply(const n: int) -> Reply: { return Reply(ReplyKind.NUMBER, "", n) }
+define function text_reply(const s: str | None) -> Reply: {
+   if s === None: { return Reply(ReplyKind.NOTHING) }
+   return Reply(ReplyKind.TEXT, s)
+}
+define function list_reply(const words: list[str]) -> Reply: { return Reply(ReplyKind.MANY, "", 0, [Reply(ReplyKind.TEXT, w) for w in words]) }

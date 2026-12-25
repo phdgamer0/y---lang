@@ -1,0 +1,322 @@
+#mode=strict
+#module expr
+~ Expression nodes. bind() turns column names into positions of a flat row, eval() computes a value (three-valued logic: None is NULL).
+import SqlError, type_name, show, number, compare, truth, cast_to, like, key_of from "values.ymm"
+#public:
+
+~ the columns an expression may name: (table alias, column)
+define class Scope: {
+   #public:
+      define function __construct__() -> object: { let self.names: list[tuple[str, str]] = [] }
+      define function add(const table: str, const column: str) -> None: { self.names.append((table, column)) }
+      define function find(const table: str, const column: str) -> int: {
+         let hit := -1
+         for const i, name in enumerate(self.names) do: {
+            if name[1] === column and (table === "" or name[0] === table): {
+               if hit >= 0: { throw SqlError(f"column {column} is ambiguous") }
+               hit = i
+            }
+         }
+         if hit < 0: { throw SqlError(f"no column {column}" if table === "" else f"no column {table}.{column}") }
+         return hit
+      }
+   #protected:
+   #private:
+}
+
+define class Expr: {
+   #public:
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: { throw NotImplementedError("eval") }
+      define function bind(const scope: Scope) -> None: { for kid in self.kids() do: { kid.bind(scope) } }
+      define function kids() -> list[Expr]: { return [] }
+      define function sql() -> str: { return "?" }
+      define function aggregates(@into: list[Aggregate]) -> None: { for const kid in self.kids() do: { kid.aggregates(@into) } }
+   #protected:
+   #private:
+}
+
+define class Literal: inherits Expr: {
+   #public:
+      define function __construct__(const value: int | float | str | bool | None) -> object: { let self.value: int | float | str | bool | None = value }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: { return self.value }
+      define function sql() -> str: { return f"'{show(self.value)}'" if self.value is str else show(self.value) }
+   #protected:
+   #private:
+}
+
+define class Column: inherits Expr: {
+   #public:
+      define function __construct__(const table: str, const name: str) -> object: {
+         let self.table: str = table
+         let self.name: str = name
+         let self.slot: int = -1
+      }
+      define function bind(const scope: Scope) -> None: { self.slot = scope.find(self.table, self.name) }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: { return row[self.slot] }
+      define function sql() -> str: { return self.name if self.table === "" else f"{self.table}.{self.name}" }
+   #protected:
+   #private:
+}
+
+define class Unary: inherits Expr: {
+   #public:
+      define function __construct__(const op: str, const arg: Expr) -> object: {
+         let self.op: str = op
+         let self.arg: Expr = arg
+      }
+      define function kids() -> list[Expr]: { return [self.arg] }
+      define function sql() -> str: { return f"({self.op} {self.arg.sql()})" }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: {
+         let const v: int | float | str | bool | None = self.arg.eval(row)
+         if self.op === "IS NULL": { return v is None }
+         if self.op === "IS NOT NULL": { return not (v is None) }
+         if v is None: { return None }
+         if self.op === "NOT": { return not truth(v) }
+         if v is int as i: { return -i }
+         return -number(v, "-")
+      }
+   #protected:
+   #private:
+}
+
+define class Binary: inherits Expr: {
+   #public:
+      define function __construct__(const op: str, const left: Expr, const right: Expr) -> object: {
+         let self.op: str = op
+         let self.left: Expr = left
+         let self.right: Expr = right
+      }
+      define function kids() -> list[Expr]: { return [self.left, self.right] }
+      define function sql() -> str: { return f"({self.left.sql()} {self.op} {self.right.sql()})" }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: {
+         let const a: int | float | str | bool | None = self.left.eval(row)
+         if self.op === "AND": {
+            if a !== None and not truth(a): { return false }
+            let const b: int | float | str | bool | None = self.right.eval(row)
+            if b !== None and not truth(b): { return false }
+            return None if a === None or b === None else true
+         }
+         if self.op === "OR": {
+            if a !== None and truth(a): { return true }
+            let const b: int | float | str | bool | None = self.right.eval(row)
+            if b !== None and truth(b): { return true }
+            return None if a === None or b === None else false
+         }
+         let const b: int | float | str | bool | None = self.right.eval(row)
+         if a === None or b === None: { return None }
+         switch self.op: {
+            case "=" then do: { return compare(a, b) === 0 }
+            case "<>" then do: { return compare(a, b) !== 0 }
+            case "<" then do: { return compare(a, b) < 0 }
+            case "<=" then do: { return compare(a, b) <= 0 }
+            case ">" then do: { return compare(a, b) > 0 }
+            case ">=" then do: { return compare(a, b) >= 0 }
+            case "||" then do: { return show(a) + show(b) }
+            case "LIKE" do: { return like(show(a).lowered(), show(b).lowered()) }
+            default do: { return arithmetic(self.op, a, b) }
+         }
+         return None
+      }
+   #protected:
+   #private:
+}
+
+define class InList: inherits Expr: {
+   #public:
+      define function __construct__(const arg: Expr, const items: list[Expr], const negated: bool) -> object: {
+         let self.arg: Expr = arg
+         let self.items: list[Expr] = items
+         let self.negated: bool = negated
+      }
+      define function kids() -> list[Expr]: { return [self.arg] + self.items }
+      define function sql() -> str: { return f"({self.arg.sql()} {"NOT IN" if self.negated else "IN"} ({[e.sql() for e in self.items].join(", ")}))" }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: {
+         let const v: int | float | str | bool | None = self.arg.eval(row)
+         if v === None: { return None }
+         let unknown := false
+         for const item in self.items do: {
+            let const w: int | float | str | bool | None = item.eval(row)
+            if w === None: { unknown = true continue }
+            if compare(v, w) === 0: { return not self.negated }
+         }
+         return None if unknown else self.negated
+      }
+   #protected:
+   #private:
+}
+
+define class Case: inherits Expr: {
+   #public:
+      define function __construct__(const arms: list[tuple[Expr, Expr]], const other: Expr) -> object: {
+         let self.whens: list[Expr] = [a[0] for a in arms]
+         let self.thens: list[Expr] = [a[1] for a in arms]
+         let self.other: Expr = other
+      }
+      define function kids() -> list[Expr]: { return self.whens + self.thens + [self.other] }
+      define function sql() -> str: { return "CASE" }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: {
+         for const i, w in enumerate(self.whens) do: { if truth(w.eval(row)): { return self.thens[i].eval(row) } }
+         return self.other.eval(row)
+      }
+   #protected:
+   #private:
+}
+
+define class Cast: inherits Expr: {
+   #public:
+      define function __construct__(const arg: Expr, const kind: str) -> object: {
+         let self.arg: Expr = arg
+         let self.kind: str = kind
+      }
+      define function kids() -> list[Expr]: { return [self.arg] }
+      define function sql() -> str: { return f"CAST({self.arg.sql()} AS {self.kind})" }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: { return cast_to(self.arg.eval(row), self.kind) }
+   #protected:
+   #private:
+}
+
+define class Call: inherits Expr: {
+   #public:
+      define function __construct__(const name: str, const args: list[Expr]) -> object: {
+         let self.name: str = name
+         let self.args: list[Expr] = args
+         if name is not in ARITY: { throw SqlError(f"no function {name}") }
+         let const range_ := ARITY[name]
+         if length(args) < range_[0] or length(args) > range_[1]: { throw SqlError(f"{name} takes {range_[0]} to {range_[1]} arguments, got {length(args)}") }
+      }
+      define function kids() -> list[Expr]: { return self.args }
+      define function sql() -> str: { return f"{self.name}({[a.sql() for a in self.args].join(", ")})" }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: {
+         let const vals := [a.eval(row) for a in self.args]
+         if self.name === "COALESCE": {
+            for const v in vals do: { if v !== None: { return v } }
+            return None
+         }
+         for const v in vals do: { if v === None: { return None } }
+         switch self.name: {
+            case "LENGTH" then do: { return length(show(vals[0])) }
+            case "UPPER" then do: { return show(vals[0]).uppered() }
+            case "LOWER" then do: { return show(vals[0]).lowered() }
+            case "TRIM" then do: { return show(vals[0]).trimmed() }
+            case "ABS" then do: {
+               let const v: int | float | str | bool | None = vals[0]
+               if v is int as i: { return abs(i) }
+               return abs(number(v, "ABS"))
+            }
+            case "ROUND" then do: { return round(number(vals[0], "ROUND"), int(number(vals[1], "ROUND")) if length(vals) > 1 else 0) }
+            case "SUBSTR" then do: {
+               let const s := show(vals[0])
+               let const from_ := max(0, int(number(vals[1], "SUBSTR")) - 1)
+               return s[from_:] if length(vals) < 3 else s[from_:from_ + int(number(vals[2], "SUBSTR"))]
+            }
+            case "REPLACE" then do: { return show(vals[0]).replaced(show(vals[1]), show(vals[2])) }
+            case "NULLIF" do: { return None if compare(vals[0], vals[1]) === 0 else vals[0] }
+            default do: { return type_name(vals[0]) }
+         }
+         return None
+      }
+   #protected:
+   #private:
+}
+
+let const ARITY: dict[str, tuple[int, int]] = {
+   "LENGTH": (1, 1), "UPPER": (1, 1), "LOWER": (1, 1), "TRIM": (1, 1), "ABS": (1, 1), "ROUND": (1, 2), "SUBSTR": (2, 3),
+   "REPLACE": (3, 3), "NULLIF": (2, 2), "COALESCE": (1, 20), "TYPEOF": (1, 1)
+}
+
+~ COUNT, SUM, AVG, MIN, MAX: feed() the rows of a group, then eval() gives the result
+define class Aggregate: inherits Expr: {
+   #public:
+      define function __construct__(const name: str, const arg: Expr | None, const distinct: bool) -> object: {
+         let self.name: str = name
+         let self.arg: Expr | None = arg
+         let self.distinct: bool = distinct
+         let self.seen: set[str] = set()
+         let self.count: int = 0
+         let self.ints: int = 0
+         let self.reals: float = 0.0
+         let self.is_real: bool = false
+         let self.best: int | float | str | bool | None = None
+      }
+      define function reset() -> None: {
+         self.seen.clear()
+         self.count = 0
+         self.ints = 0
+         self.reals = 0.0
+         self.is_real = false
+         self.best = None
+      }
+      define function kids() -> list[Expr]: {
+         if self.arg is Expr as a: { return [a] }
+         return []
+      }
+      define function aggregates(@into: list[Aggregate]) -> None: { into.append(self) }
+      define function sql() -> str: {
+         let const inner := [k.sql() for k in self.kids()].join("")
+         return f"{self.name}({"DISTINCT " if self.distinct else ""}{"*" if inner === "" else inner})"
+      }
+      define function feed(const row: list[int | float | str | bool | None]) -> None: {
+         if self.arg is Expr as a: {
+            let const v: int | float | str | bool | None = a.eval(row)
+            if v === None: { return }
+            if self.distinct: {
+               let const k := key_of(v)
+               if k is in self.seen: { return }
+               self.seen.add(k)
+            }
+            self.count++
+            if self.name === "SUM" or self.name === "AVG": {
+               if v is int as i: { self.ints += i } else: { self.reals += number(v, self.name) self.is_real = true }
+            } elif self.name === "MIN": { if self.best === None or compare(v, self.best) < 0: { self.best = v } }
+            elif self.name === "MAX": { if self.best === None or compare(v, self.best) > 0: { self.best = v } }
+         } else: { self.count++ }
+      }
+      define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: {
+         switch self.name: {
+            case "COUNT" then do: { return self.count }
+            case "SUM" then do: {
+               if self.count === 0: { return None }
+               return self.reals + float(self.ints) if self.is_real else self.ints
+            }
+            case "AVG" do: { return None if self.count === 0 else (self.reals + float(self.ints)) / float(self.count) }
+            default do: { return self.best }
+         }
+         return None
+      }
+   #protected:
+   #private:
+}
+
+#private:
+define function arithmetic(const op: str, const a: int | float | str | bool | None, const b: int | float | str | bool | None) -> int | float: {
+   if a is int as i: {
+      if b is int as j: {
+         switch op: {
+            case "+" then do: { return i + j }
+            case "-" then do: { return i - j }
+            case "*" then do: { return i * j }
+            case "/" do: {
+               if j === 0: { throw SqlError("division by zero") }
+               return i // j
+            }
+            default do: {
+               if j === 0: { throw SqlError("division by zero") }
+               return i % j
+            }
+         }
+      }
+   }
+   let const x := number(a, op)
+   let const y := number(b, op)
+   switch op: {
+      case "+" then do: { return x + y }
+      case "-" then do: { return x - y }
+      case "*" then do: { return x * y }
+      case "/" do: {
+         if y === 0.0: { throw SqlError("division by zero") }
+         return x / y
+      }
+      default do: { throw SqlError(f"{op} needs INT operands") }
+   }
+   return 0
+}

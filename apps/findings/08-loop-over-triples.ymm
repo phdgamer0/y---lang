@@ -1,0 +1,6 @@
+#mode=strict
+~ a loop unpacks pairs, but not tuples of three: "Mismatch between loop variables and collections" (a ValueError at compile time)
+define function main() -> None: {
+   let const toc: list[tuple[int, str, str]] = [(1, "intro", "Introduction"), (2, "usage", "Usage")]
+   for const level, slug, text in toc do: { println(level, slug, text) }
+}

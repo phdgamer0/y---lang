@@ -1,0 +1,124 @@
+#mode=strict
+~ tickets: an issue tracker over HTTP with signed sessions, a JSON file as storage and a board for the terminal.
+~   tickets serve PORT FILE            the secret comes from TICKETS_SECRET
+~   tickets board URL NAME PASSWORD
+~   tickets script FILE [DATA]         starts a service, runs the lines of FILE as several users, prints every answer
+~   tickets load USERS REQUESTS
+import System
+import Os
+import Time
+import Http
+import Json
+import FileStream
+import number from "fields.ymm"
+import AppError from "model.ymm"
+import Service from "api.ymm"
+import Remote, screen, qr_text from "client.ymm"
+
+define class Script: {
+   #public:
+      define function __construct__(const base: str) -> object: { let self.base: str = base let self.remotes: dict[str, Remote] = {} let self.errors: int = 0 }
+      ~ `name: command arguments`
+      define function line(const text: str) -> None: {
+         let const cut := text.find(":")
+         if cut < 0: { throw ValueError(f"expected 'name: command', got '{text}'") }
+         let const name := text[:cut]
+         if name is not in self.remotes: { self.remotes[name] = Remote(self.base) }
+         let const r := self.remotes[name]
+         let const words := text[cut + 1:].split()
+         println(f"> {text}")
+         try: { println(self.run(r, name, words)) } catch AppError as e do: { self.errors++ println(f"  {e.code}: {e.message}") }
+      }
+      define function close() -> None: { for const _n, r in self.remotes do: { r.close() } }
+   #protected:
+   #private:
+      define function run(r: Remote, const name: str, const words: list[str]) -> str: {
+         switch words[0]: {
+            case "login" then do: { r.login(name, words[1]) return "  welcome" }
+            case "new" then do: { return shown(r.send("POST", "/tickets", {"title": words.drop(2).join(" "), "points": int(words[1]), "tags": [w[1:] for w in words if w.startswith("+")]})) }
+            case "raw" then do: { return shown(r.send(words[1], words[2], Json.parse(words.drop(3).join(" ")) if length(words) > 3 else None)) }
+            case "move" then do: { return shown(r.send("PATCH", f"/tickets/{words[1]}", {"state": words[2]})) }
+            case "note" then do: { return shown(r.send("PATCH", f"/tickets/{words[1]}", {"note": words.drop(2).join(" ")})) }
+            case "wait" then do: { return shown(r.send("PATCH", f"/tickets/{words[1]}", {"blocked_by": int(words[2])})) }
+            case "list" then do: { return shown(r.send("GET", "/tickets?" + Http.encode_query({"q": words.drop(1).join(" ")}))) }
+            case "board" do: { return screen(r.send("GET", "/tickets"), r.send("GET", "/stats"), 78) }
+            default do: { return f"  unknown command {words[0]}" }
+         }
+      }
+}
+define function shown(const j: json) -> str: { return "  " + Json.stringify(j) }
+
+define function script(const path: str, const data: str) -> int: {
+   let service := Service(data, "test secret")
+   for const name in ["ann", "bob", "root"] do: { try: { service.add_user(name, name * 3, name === "root", "salt") } catch AppError as e do: { println(f"  {e.code}: {e.message}") } }
+   let const port := service.start()
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const lines := f.read_lines()
+   f.close()
+   let s := Script(f"http://127.0.0.1:{port}")
+   for const l in lines do: { if l.trimmed() !== "" and not l.startswith("#"): { s.line(l) } }
+   s.close()
+   service.stop()
+   println(f"{service.hits.load()} requests, {s.errors} refused")
+   return 0
+}
+
+define function load(const users: int, const requests: int) -> int: {
+   let service := Service("", "x")
+   service.add_user("root", "secret99", true)
+   let const base := f"http://127.0.0.1:{service.start()}"
+   let const t0 := Time.Now()
+   let const tasks := [spawn<<base, id, requests>>: {
+      let const r := Remote(base)
+      r.login("root", "secret99")
+      let sum := 0
+      for const i in 0..requests do: {
+         let const t := r.send("POST", "/tickets", {"title": f"ticket {id} {i}", "points": i % 5})
+         r.send("PATCH", f"/tickets/{number(t, "id")}", {"state": "doing"})
+         sum += number(t, "points")
+      }
+      r.close()
+      return sum
+   } for id in 0..users]
+   let const points := [t.join() for t in tasks].sum()
+   let const took := Time.Now() - t0
+   let const r := Remote(base)
+   r.login("root", "secret99")
+   println(shown(r.send("GET", "/stats")), points)
+   r.close()
+   service.stop()
+   eprintln(f"{int(users * requests * 2 / took)} requests/s")
+   return 0
+}
+
+define function secret() -> str: {
+   let const s: str | None = Os.Env("TICKETS_SECRET")
+   if s === None or s === "": { throw ValueError("set TICKETS_SECRET first") }
+   return s
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   let const n := length(argv)
+   let status := 2
+   try: {
+      if n === 3 and argv[0] === "serve": {
+         let service := Service(argv[2], secret())
+         let const port := service.start(int(argv[1]))
+         println(qr_text(f"http://127.0.0.1:{port}/"))
+         println(f"http://127.0.0.1:{port}  (enter to stop)")
+         input()
+         service.stop()
+         status = 0
+      } elif n === 4 and argv[0] === "board": {
+         let r := Remote(argv[1])
+         r.login(argv[2], argv[3])
+         println(screen(r.send("GET", "/tickets"), r.send("GET", "/stats"), 100))
+         status = 0
+      } elif n >= 2 and argv[0] === "script": { status = script(argv[1], argv[2] if n > 2 else "") }
+      elif n === 3 and argv[0] === "load": { status = load(int(argv[1]), int(argv[2])) }
+      else: { eprintln("usage: tickets serve PORT FILE | board URL NAME PASSWORD | script FILE [DATA] | load USERS REQUESTS") }
+   } catch IOError as e then do: { eprintln("tickets:", e.message) status = 1 }
+   catch ValueError as e do: { eprintln("tickets:", e.message) }
+   if status !== 0: { System.Exit(status) }
+}

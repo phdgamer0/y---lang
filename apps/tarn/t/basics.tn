@@ -1,0 +1,35 @@
+# every part of the language once
+let xs = [3, 1, 2];
+print("sorted", sort(xs), "sum", sum(xs), len(xs));
+fn fact(n) { if n < 2 { return 1; } return n * fact(n - 1); }
+print(fact(10), fact(20));
+let m = {name: "Ada", "born in": 1815};
+m.likes = ["maths", {x: 1.5}];
+m["n"] = nil;
+print(m, m.name, "born in" in m, keys(m));
+fn counter() { let n = 0; return {up: fn() { n += 1; return n; }, get: fn() => n}; }
+let c = counter();
+c.up(); c.up();
+let d = counter();
+d.up();
+print(c.get(), d.get());
+let fs = [];
+for i in 0..4 { let k = i * i; push(fs, fn() => k); }
+print(map(fs, fn(f) => f()));
+let i = 0;
+while true { i += 1; if i == 3 { continue; } if i > 6 { break; } print("i", i); }
+print(1 + 2 * 3 - 4 / 2, 7 % 3, -7 % 3, 1 / 3, 2 * 1.5, "a" + 1, 1 + "a", "ab" * 3);
+print(1 == 1.0, [1, [2]] == [1, [2]], {a: 1} != {a: 2}, "a" < "b", nil == false, not nil);
+print(true and "yes" or "no", nil or "default", false and boom());
+fn risky(n) { if n > 2 { throw {code: n}; } return n; }
+for n in 1..5 { try { print("ok", risky(n)); } catch e { print("caught", e.code, e); } }
+try { print([1][5]); } catch e { print("caught", e); }
+fn early() { for x in [1, 2, 3] { try { if x == 2 { return x; } } catch e { print("never"); } } return nil; }
+print(early());
+try { throw "after"; } catch e { print(e); }
+print(filter(0..20, fn(x) => x % 3 == 0), fold(["a", "b"], "", fn(a, b) => a + b));
+print(join(sort(chars("hello world")), ""), "\"q\"\t\\", ["\"q\"\n"]);
+print(type(1), type(1.0), type("s"), type([]), type({}), type(nil), type(print), type(fact), fact, print);
+if false { } else if nil { print("no"); } else { print("else"); }
+{ let xs = "inner"; print(xs); }
+print(xs);

@@ -1,0 +1,35 @@
+#mode=strict
+#module auth
+~ Passwords (scrypt with a salt per user) and signed session tokens: base64(name|expires).hmac
+import Crypto
+import AppError, User from "model.ymm"
+#public:
+define function make_user(const name: str, const password: str, const admin: bool, const salt: str = "") -> User: {
+   if length(name) < 2 or not name.is_alnum(): { throw AppError("a user name needs 2 letters or digits at least", 422) }
+   if length(password) < 6: { throw AppError("a password needs 6 characters at least", 422) }
+   let const s := salt if salt !== "" else Crypto.random_hex(8)
+   return User(name, s, hash_of(password, s), admin)
+}
+define function check_password(const u: User, const password: str) -> bool: { return Crypto.constant_time_equal(u.hash, hash_of(password, u.salt)) }
+
+define class Sessions: {
+   #public:
+      define function __construct__(const secret: str) -> object: { let self.secret: str = secret }
+      define function issue(const name: str, const now: int, const seconds: int = 3600) -> str: {
+         let const body := Crypto.to_base64(f"{name}|{now + seconds}", true)
+         return body + "." + self.sign(body)
+      }
+      ~ the user's name
+      define function verify(const token: str, const now: int) -> str: {
+         let const parts := token.split(".")
+         if length(parts) !== 2 or not Crypto.constant_time_equal(self.sign(parts[0]), parts[1]): { throw AppError("the session is not valid", 401) }
+         let const fields := Crypto.text_of(Crypto.from_base64(parts[0], true)).split("|")
+         if int(fields[1]) <= now: { throw AppError("the session has ended", 401) }
+         return fields[0]
+      }
+   #protected:
+   #private:
+      define function sign(const body: str) -> str: { return Crypto.hex_hmac(Crypto.HashAlgorithm.SHA256, self.secret, body) }
+}
+#private:
+define function hash_of(const password: str, const salt: str) -> str: { return Crypto.to_hex(Crypto.scrypt(password, salt, 1024, 8, 1, 32)) }

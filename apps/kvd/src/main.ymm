@@ -1,0 +1,98 @@
+#mode=strict
+~ kvd: a key-value server in the manner of Redis, with a checksummed log.
+~   kvd serve PORT [LOG]          until SHUTDOWN
+~   kvd script FILE [LOG]         starts a server on a free port with a clock that only TICK moves, sends the lines of FILE, shows the replies
+~   kvd load CLIENTS REQUESTS     many clients at once; prints totals that do not depend on their order
+~   kvd compact LOG
+import System
+import FileStream
+import Random
+import Time
+import Server, Options, replay, compact from "server.ymm"
+import Store from "store.ymm"
+import Client from "client.ymm"
+
+define function script(const path: str, const log: str) -> int: {
+   let server := Server(Options(0, log, true))
+   let const port := server.port()
+   let const running := spawn<<server>>: { return server.run() }
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const lines := f.read_lines()
+   f.close()
+   let client := Client("127.0.0.1", port)
+   for const line in lines do: {
+      if line.trimmed() === "" or line.startswith("#"): { continue }
+      println(f"> {line}")
+      if line === "RECONNECT": { client.close() client = Client("127.0.0.1", port) continue }
+      println(client.line(line).show())
+   }
+   client.line("SHUTDOWN")
+   client.close()
+   println(f"{running.join()} requests")
+   return 0
+}
+
+define function worker(const port: int, const id: int, const requests: int) -> int: {
+   let client := Client("127.0.0.1", port)
+   let rng := Random.Generator(id)
+   let wrong := 0
+   let batch: list[str] = []
+   for const i in 0..requests do: {
+      switch rng.below(5): {
+         case 0 then do: { batch.append(f"SET own:{id}:{i % 50} \"value {i}\"") break }
+         case 1 then do: { batch.append("INCR counter") break }
+         case 2 then do: { batch.append(f"HSET table:{id % 4} f{id}:{i % 20} {i}") break }
+         case 3 then do: { batch.append(f"RPUSH queue:{id} {i}") break }
+         case 4 do: { batch.append(f"GET own:{id}:{i % 50}") break }
+         default do: { break }
+      }
+      if length(batch) === 16 or i === requests - 1: {
+         wrong += length([r for r in client.batch(batch) if r.is_error()])
+         batch.clear()
+      }
+   }
+   client.close()
+   return wrong
+}
+
+define function load(const clients: int, const requests: int) -> int: {
+   let server := Server(Options())
+   let const port := server.port()
+   let const running := spawn<<server>>: { return server.run() }
+   let const t0 := Time.Now()
+   let const tasks := [spawn worker(port, id, requests) for id in 0..clients]
+   let const wrong := [t.join() for t in tasks].sum()
+   let const took := Time.Now() - t0
+   let client := Client("127.0.0.1", port)
+   println("errors", wrong)
+   println("counter", client.line("GET counter").show(), "keys", client.line("DBSIZE").show())
+   for const i in 0..min(4, clients) do: { println(f"table:{i}", length(client.line(f"HGETALL table:{i}").items) // 2, f"queue:{i}", length(client.line(f"LRANGE queue:{i} 0 -1").items)) }
+   client.line("SHUTDOWN")
+   client.close()
+   println(f"{running.join()} requests")
+   eprintln(f"{int(clients * requests / took)} requests/s")
+   return 0 if wrong === 0 else 1
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   let const n := length(argv)
+   let status := 2
+   try: {
+      if n >= 2 and argv[0] === "serve": {
+         let server := Server(Options(int(argv[1]), argv[2] if n > 2 else ""))
+         println(f"kvd listens on 127.0.0.1:{server.port()}")
+         println(f"{server.run()} requests")
+         status = 0
+      } elif n >= 2 and argv[0] === "script": { status = script(argv[1], argv[2] if n > 2 else "") }
+      elif n === 3 and argv[0] === "load": { status = load(int(argv[1]), int(argv[2])) }
+      elif n === 2 and argv[0] === "compact": {
+         let store := Store()
+         let const old := replay(argv[1], store)
+         println(f"{old.applied} commands read, {old.damaged} damaged, {compact(argv[1], store)} written")
+         status = 0
+      } else: { eprintln("usage: kvd serve PORT [LOG] | script FILE [LOG] | load CLIENTS REQUESTS | compact LOG") }
+   } catch IOError as e then do: { eprintln("kvd:", e.message) status = 1 }
+   catch ValueError as e do: { eprintln("kvd:", e.message) }
+   if status !== 0: { System.Exit(status) }
+}

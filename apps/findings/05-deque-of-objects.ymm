@@ -1,0 +1,17 @@
+#mode=strict
+~ Collections.Deque of a user class: the instance of its __display__ calls repr() on an object, which the native backend refuses.
+~ The position of the refusal (117:59) is in the library's own source, but the message does not say so.
+import Deque from Collections
+define class Point: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __display__() -> str: { return f"<{self.x}>" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let d := Deque[Point]()
+   d.push_back(Point(1))
+   d.push_back(Point(2))
+   println(d.pop_front().x, length(d), d, repr(Point(3)))
+}

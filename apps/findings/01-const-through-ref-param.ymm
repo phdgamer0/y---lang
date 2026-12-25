@@ -1,0 +1,17 @@
+#mode=strict
+~ `g` is assigned from a const object, so its object stays const (S0026 for `g.n = 1`). Passing it to a writable `@` parameter is
+~ not refused by the checker; the VM raises ConstError inside the called function.
+define class Box: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function bump(@b: Box) -> None: { b.n += 1 }
+define function main() -> None: {
+   let g := Box(1)
+   let const next := Box(5)
+   g = next
+   bump(@g)
+   println(g.n)
+}

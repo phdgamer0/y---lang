@@ -1,0 +1,98 @@
+#mode=strict
+#module value
+~ Run-time values: int, float, str, bool, None and the three kinds of objects below.
+import TarnError from "token.ymm"
+#public:
+define class Code: {
+   #public:
+      define function __construct__(const name: str, const arity: int) -> object: {
+         let self.name: str = name
+         let self.arity: int = arity
+         let self.ops: list[int] = []
+         let self.lines: list[int] = []
+         let self.constants: list[int | float | str | bool | None] = []
+         let self.inner: list[Code] = []
+         let self.captures: list[tuple[bool, int]] = []     ~ (a local of the function around it, its slot) or (false, a capture of that function)
+         let self.slots: int = arity
+         let self.names: list[str] = []
+      }
+   #protected:
+   #private:
+}
+define class Obj: { #public: #protected: #private: }
+~ a variable that a closure shares
+define class Cell: inherits Obj: {
+   #public:
+      define function __construct__(value: int | float | str | bool | None | Obj) -> object: { let self.value: int | float | str | bool | None | Obj = value }
+   #protected:
+   #private:
+}
+define class Closure: inherits Obj: {
+   #public:
+      define function __construct__(code: Code, cells: list[Cell]) -> object: { let self.code: Code = code let self.cells: list[Cell] = cells }
+   #protected:
+   #private:
+}
+define class Builtin: inherits Obj: {
+   #public:
+      define function __construct__(const name: str, const id: int, const arity: int) -> object: { let self.name: str = name let self.id: int = id let self.arity: int = arity }
+   #protected:
+   #private:
+}
+define class Arr: inherits Obj: {
+   #public:
+      define function __construct__(items: list[int | float | str | bool | None | Obj]) -> object: { let self.items: list[int | float | str | bool | None | Obj] = items }
+   #protected:
+   #private:
+}
+define class Table: inherits Obj: {
+   #public:
+      define function __construct__() -> object: { let self.map: dict[str, int | float | str | bool | None | Obj] = {} }
+   #protected:
+   #private:
+}
+define function kind_of(const v: int | float | str | bool | None | Obj) -> str: {
+   if v === None: { return "nil" }
+   if v is bool: { return "bool" }
+   if v is int: { return "int" }
+   if v is float: { return "float" }
+   if v is str: { return "string" }
+   if v is Arr: { return "list" }
+   if v is Table: { return "map" }
+   return "function"
+}
+define function truthy(const v: int | float | str | bool | None | Obj) -> bool: {
+   if v is bool as b: { return b }
+   return v !== None
+}
+define function show(const v: int | float | str | bool | None | Obj, const nested: bool = false, const depth: int = 0) -> str: {
+   if v === None: { return "nil" }
+   if v is str as s: { return "\"" + s.replaced("\\", "\\\\").replaced("\"", "\\\"").replaced("\n", "\\n") + "\"" if nested else s }
+   if depth > 20: { return "..." }
+   if v is Arr as a: { return "[" + [show(x, true, depth + 1) for x in a.items].join(", ") + "]" }
+   if v is Table as t: { return "{" + [f"{k}: {show(t.map[k], true, depth + 1)}" for k in t.map.sorted_keys()].join(", ") + "}" }
+   if v is Closure as c: { return f"<fn {c.code.name}/{c.code.arity}>" }
+   if v is Builtin as b: { return f"<builtin {b.name}>" }
+   return string(v)
+}
+define function same(const a: int | float | str | bool | None | Obj, const b: int | float | str | bool | None | Obj) -> bool: {
+   if a is Arr as x: {
+      if b is Arr as y: {
+         if length(x.items) !== length(y.items): { return false }
+         for const i in 0..length(x.items) do: { if not same(x.items[i], y.items[i]): { return false } }
+         return true
+      }
+      return false
+   }
+   if a is Table as x: {
+      if b is Table as y: {
+         if length(x.map) !== length(y.map): { return false }
+         for const k in x.map.keys() do: { if k is not in y.map or not same(x.map[k], y.map[k]): { return false } }
+         return true
+      }
+      return false
+   }
+   if a is int as i: { if b is float as f: { return i * 1.0 === f } }
+   if a is float as f: { if b is int as i: { return i * 1.0 === f } }
+   return a === b
+}

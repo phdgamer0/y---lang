@@ -1,0 +1,247 @@
+#mode=strict
+#module store
+~ The data: a key holds a text, a list or a hash; keys may have an end of life. Time comes in from outside (milliseconds), so a run can be repeated.
+import Reply, ReplyKind, ProtocolError, ok_reply, error_reply, int_reply, text_reply, list_reply from "protocol.ymm"
+#public:
+define class WrongKind: inherits Error: { #public: #protected: #private: }
+
+define class Value: {
+   #public:
+      define function kind() -> str: { throw NotImplementedError("kind") }
+      define function weight() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Text: inherits Value: {
+   #public:
+      define function __construct__(const text: str) -> object: { let self.text: str = text }
+      define function kind() -> str: { return "string" }
+      define function weight() -> int: { return length(self.text) }
+   #protected:
+   #private:
+}
+define class Items: inherits Value: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[str] = [] }
+      define function kind() -> str: { return "list" }
+      define function weight() -> int: { return length(self.items) }
+   #protected:
+   #private:
+}
+define class Hash: inherits Value: {
+   #public:
+      define function __construct__() -> object: { let self.fields: dict[str, str] = {} }
+      define function kind() -> str: { return "hash" }
+      define function weight() -> int: { return length(self.fields) }
+   #protected:
+   #private:
+}
+
+define class Store: {
+   #public:
+      define function __construct__() -> object: {
+         let self.data: dict[str, Value] = {}
+         let self.ends: dict[str, int] = {}
+         let self.now: int = 0
+         let self.commands: int = 0
+         let self.expired: int = 0
+      }
+
+      ~ runs one command; errors of the user come back as replies
+      define function run(const words: list[str]) -> Reply: {
+         self.commands++
+         if words.is_empty(): { return error_reply("ERR empty command") }
+         try: { return self.dispatch(words[0].uppered(), words.drop(1)) }
+         catch ProtocolError as e then do: { return error_reply(f"ERR {e.message}") }
+         catch WrongKind as e do: { return error_reply(f"WRONGTYPE {e.message}") }
+      }
+
+      define function size() -> int: { return length(self.data) }
+      ~ the commands that build the present contents again, sorted by key
+      define function dump() -> list[list[str]]: {
+         let out: list[list[str]] = []
+         for const key in self.data.sorted_keys() do: {
+            if self.is_over(key): { continue }
+            let const v := self.data[key]
+            if v is Text as t: { out.append(["SET", key, t.text]) }
+            elif v is Items as l: { out.append(["RPUSH", key] + l.items) }
+            elif v is Hash as h: { for const f in h.fields.sorted_keys() do: { out.append(["HSET", key, f, h.fields[f]]) } }
+            if key is in self.ends: { out.append(["PEXPIREAT", key, string(self.ends[key])]) }
+         }
+         return out
+      }
+   #protected:
+   #private:
+      define function is_over(const key: str) -> bool: { return key is in self.ends and self.ends[key] <= self.now }
+      define function find(const key: str) -> Value | None: {
+         if key is not in self.data: { return None }
+         if self.is_over(key): { self.forget(key) self.expired++ return None }
+         return self.data[key]
+      }
+      define function forget(const key: str) -> bool: {
+         if key is not in self.data: { return false }
+         delete self.data[key]
+         if key is in self.ends: { delete self.ends[key] }
+         return true
+      }
+      define function text_at(const key: str) -> str | None: {
+         let const v: Value | None = self.find(key)
+         if v === None: { return None }
+         if v is Text as t: { return t.text }
+         throw WrongKind(f"{key} holds a {v.kind()}")
+      }
+      define function list_at(const key: str, const create: bool) -> Items: {
+         let v: Value | None = self.find(key)
+         if v === None: {
+            let fresh := Items()
+            if create: { self.data[key] = fresh }
+            return fresh
+         }
+         if v is Items as l: { return l }
+         throw WrongKind(f"{key} holds a {v.kind()}")
+      }
+      define function hash_at(const key: str, const create: bool) -> Hash: {
+         let v: Value | None = self.find(key)
+         if v === None: {
+            let fresh := Hash()
+            if create: { self.data[key] = fresh }
+            return fresh
+         }
+         if v is Hash as h: { return h }
+         throw WrongKind(f"{key} holds a {v.kind()}")
+      }
+      define function add(const key: str, const by: int) -> Reply: {
+         let const old: str | None = self.text_at(key)
+         let n := number(old, "the value") if old !== None else 0
+         try: { n += by } catch TypeError as e do: { throw ProtocolError("increment or decrement would overflow") }
+         self.data[key] = Text(string(n))
+         return int_reply(n)
+      }
+      define function push(const name: str, const a: list[str]) -> Reply: {
+         atleast(a, 2, name)
+         let l := self.list_at(a[0], true)
+         for const w in a.drop(1) do: { if name === "RPUSH": { l.items.append(w) } else: { l.items.insert(0, w) } }
+         return int_reply(length(l.items))
+      }
+      define function pop(const name: str, const a: list[str]) -> Reply: {
+         need(a, 1, name)
+         let l := self.list_at(a[0], false)
+         if l.items.is_empty(): { return text_reply(None) }
+         let const w := l.items.pop() if name === "RPOP" else l.items.pop(0)
+         if l.items.is_empty(): { self.forget(a[0]) }
+         return text_reply(w)
+      }
+      define function dispatch(const name: str, const a: list[str]) -> Reply: {
+         switch name: {
+            case "PING" then do: { return ok_reply() if a.is_empty() else text_reply(a[0]) }
+            case "SET" then do: {
+               if length(a) === 2 or (length(a) === 4 and a[2].uppered() === "PX"): {
+                  self.forget(a[0])
+                  self.data[a[0]] = Text(a[1])
+                  if length(a) === 4: { self.ends[a[0]] = self.now + number(a[3], "PX") }
+                  return ok_reply()
+               }
+               throw ProtocolError("usage: SET key value [PX milliseconds]")
+            }
+            case "GET" then do: { need(a, 1, name) return text_reply(self.text_at(a[0])) }
+            case "DEL" then do: { atleast(a, 1, name) return int_reply(length([k for k in a if self.find(k) !== None and self.forget(k)])) }
+            case "EXISTS" then do: { need(a, 1, name) return int_reply(1 if self.find(a[0]) !== None else 0) }
+            case "TYPE" then do: {
+               need(a, 1, name)
+               let const v: Value | None = self.find(a[0])
+               return text_reply("none" if v === None else v.kind())
+            }
+            case "INCR" then do: { need(a, 1, name) return self.add(a[0], 1) }
+            case "INCRBY" then do: { need(a, 2, name) return self.add(a[0], number(a[1], "the increment")) }
+            case "APPEND" then do: {
+               need(a, 2, name)
+               let const old: str | None = self.text_at(a[0])
+               let const t := (old if old !== None else "") + a[1]
+               self.data[a[0]] = Text(t)
+               return int_reply(length(t))
+            }
+            case "RPUSH" then do: { return self.push(name, a) }
+            case "LPUSH" then do: { return self.push(name, a) }
+            case "RPOP" then do: { return self.pop(name, a) }
+            case "LPOP" then do: { return self.pop(name, a) }
+            case "LRANGE" then do: {
+               need(a, 3, name)
+               let const l := self.list_at(a[0], false)
+               let const n := length(l.items)
+               let start := number(a[1], "start")
+               let to := number(a[2], "stop")
+               if start < 0: { start = max(0, n + start) }
+               if to < 0: { to = n + to }
+               return list_reply(l.items[start:min(n, to + 1)] if start <= to else [])
+            }
+            case "HSET" then do: {
+               need(a, 3, name)
+               let h := self.hash_at(a[0], true)
+               let const fresh := a[1] is not in h.fields
+               h.fields[a[1]] = a[2]
+               return int_reply(1 if fresh else 0)
+            }
+            case "HGET" then do: {
+               need(a, 2, name)
+               let const h := self.hash_at(a[0], false)
+               return text_reply(h.fields.get(a[1]))
+            }
+            case "HGETALL" then do: {
+               need(a, 1, name)
+               let const h := self.hash_at(a[0], false)
+               let words: list[str] = []
+               for const f in h.fields.sorted_keys() do: { words.extend([f, h.fields[f]]) }
+               return list_reply(words)
+            }
+            case "KEYS" then do: {
+               need(a, 1, name)
+               return list_reply([k for k in self.data.sorted_keys() if not self.is_over(k) and like(k, a[0])])
+            }
+            case "PEXPIRE" then do: {
+               need(a, 2, name)
+               if self.find(a[0]) === None: { return int_reply(0) }
+               self.ends[a[0]] = self.now + number(a[1], "milliseconds")
+               return int_reply(1)
+            }
+            case "PEXPIREAT" then do: { need(a, 2, name) self.ends[a[0]] = number(a[1], "milliseconds") return int_reply(1) }
+            case "PTTL" then do: {
+               need(a, 1, name)
+               if self.find(a[0]) === None: { return int_reply(-2) }
+               return int_reply(self.ends[a[0]] - self.now if a[0] is in self.ends else -1)
+            }
+            case "DBSIZE" then do: { return int_reply(self.size()) }
+            case "FLUSH" do: { self.data.clear() self.ends.clear() return ok_reply() }
+            default do: { break }
+         }
+         throw ProtocolError(f"unknown command '{name}'")
+      }
+}
+
+~ * any text, ? one character
+define function like(const text: str, const pattern: str) -> bool: {
+   let t := 0
+   let p := 0
+   let star := -1
+   let mark := 0
+   while t < length(text) do: {
+      if p < length(pattern) and pattern[p] === "*": { star = p mark = t p++ }
+      elif p < length(pattern) and (pattern[p] === "?" or pattern[p] === text[t]): { t++ p++ }
+      elif star >= 0: { p = star + 1 mark++ t = mark }
+      else: { return false }
+   }
+   while p < length(pattern) and pattern[p] === "*" do: { p++ }
+   return p === length(pattern)
+}
+~ the commands that change something: the ones the log keeps
+let const WRITES: list[str] = ["SET", "DEL", "INCR", "INCRBY", "APPEND", "RPUSH", "LPUSH", "RPOP", "LPOP", "HSET", "PEXPIRE", "PEXPIREAT", "FLUSH"]
+
+#private:
+define function number(const s: str, const what: str) -> int: {
+   try: { return int(s) } catch ValueError as e do: { throw ProtocolError(f"{what} is not an integer: '{s}'") }
+}
+define function need(const a: list[str], const n: int, const name: str) -> None: {
+   if length(a) !== n: { throw ProtocolError(f"{name} takes {n} argument{"" if n === 1 else "s"}, got {length(a)}") }
+}
+define function atleast(const a: list[str], const n: int, const name: str) -> None: {
+   if length(a) < n: { throw ProtocolError(f"{name} takes at least {n} argument{"" if n === 1 else "s"}, got {length(a)}") }
+}

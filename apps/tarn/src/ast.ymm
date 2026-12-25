@@ -1,0 +1,158 @@
+#mode=strict
+#module ast
+~ The tree. Every node knows its line; the compiler asks each node for its class with `is`.
+#public:
+define class Node: {
+   #public:
+      define function __construct__(const line: int) -> object: { let self.line: int = line }
+   #protected:
+   #private:
+}
+define class Lit: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const kind: str, const text: str) -> object: { super().__construct__(line) let self.kind: str = kind let self.text: str = text }
+   #protected:
+   #private:
+}
+define class Name: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const name: str) -> object: { super().__construct__(line) let self.name: str = name }
+   #protected:
+   #private:
+}
+define class Unary: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const op: str, arg: Node) -> object: { super().__construct__(line) let self.op: str = op let self.arg: Node = arg }
+   #protected:
+   #private:
+}
+~ also `and`, `or`
+define class Binary: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const op: str, left: Node, right: Node) -> object: {
+         super().__construct__(line)
+         let self.op: str = op
+         let self.left: Node = left
+         let self.right: Node = right
+      }
+   #protected:
+   #private:
+}
+define class CallNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, fn: Node, args: list[Node]) -> object: { super().__construct__(line) let self.fn: Node = fn let self.args: list[Node] = args }
+   #protected:
+   #private:
+}
+define class Index: inherits Node: {
+   #public:
+      define function __construct__(const line: int, base: Node, key: Node) -> object: { super().__construct__(line) let self.base: Node = base let self.key: Node = key }
+   #protected:
+   #private:
+}
+define class ListNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, items: list[Node]) -> object: { super().__construct__(line) let self.items: list[Node] = items }
+   #protected:
+   #private:
+}
+define class MapNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, keys: list[Node], values: list[Node]) -> object: { super().__construct__(line) let self.keys: list[Node] = keys let self.values: list[Node] = values }
+   #protected:
+   #private:
+}
+define class FnNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const name: str, const params: list[str], body: Block) -> object: {
+         super().__construct__(line)
+         let self.name: str = name
+         let self.params: list[str] = params
+         let self.body: Block = body
+      }
+   #protected:
+   #private:
+}
+~ statements
+define class Block: inherits Node: {
+   #public:
+      define function __construct__(const line: int, stmts: list[Node]) -> object: { super().__construct__(line) let self.stmts: list[Node] = stmts }
+   #protected:
+   #private:
+}
+define class LetNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const name: str, value: Node) -> object: { super().__construct__(line) let self.name: str = name let self.value: Node = value }
+   #protected:
+   #private:
+}
+define class Assign: inherits Node: {
+   #public:
+      define function __construct__(const line: int, target: Node, value: Node) -> object: { super().__construct__(line) let self.target: Node = target let self.value: Node = value }
+   #protected:
+   #private:
+}
+define class ExprStmt: inherits Node: {
+   #public:
+      define function __construct__(const line: int, value: Node) -> object: { super().__construct__(line) let self.value: Node = value }
+   #protected:
+   #private:
+}
+define class IfNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, test: Node, yes: Node, no: Node | None) -> object: {
+         super().__construct__(line)
+         let self.test: Node = test
+         let self.yes: Node = yes
+         let self.no: Node | None = no
+      }
+   #protected:
+   #private:
+}
+define class WhileNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, test: Node, body: Node) -> object: { super().__construct__(line) let self.test: Node = test let self.body: Node = body }
+   #protected:
+   #private:
+}
+define class ForNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const name: str, source: Node, body: Node) -> object: {
+         super().__construct__(line)
+         let self.name: str = name
+         let self.source: Node = source
+         let self.body: Node = body
+      }
+   #protected:
+   #private:
+}
+define class ReturnNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, value: Node | None) -> object: { super().__construct__(line) let self.value: Node | None = value }
+   #protected:
+   #private:
+}
+~ break, continue
+define class Jump: inherits Node: {
+   #public:
+      define function __construct__(const line: int, const word: str) -> object: { super().__construct__(line) let self.word: str = word }
+   #protected:
+   #private:
+}
+define class ThrowNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, value: Node) -> object: { super().__construct__(line) let self.value: Node = value }
+   #protected:
+   #private:
+}
+define class TryNode: inherits Node: {
+   #public:
+      define function __construct__(const line: int, body: Node, const name: str, handler: Node) -> object: {
+         super().__construct__(line)
+         let self.body: Node = body
+         let self.name: str = name
+         let self.handler: Node = handler
+      }
+   #protected:
+   #private:
+}

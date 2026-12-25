@@ -1,0 +1,131 @@
+#mode=strict
+~ ydb: a small SQL database.
+~   ydb                 statements from standard input, ended by `;`; dot commands on a line of their own (.help)
+~   ydb FILE.sql        the same from a file
+~   ydb --bench N       a workload of N orders
+import System
+import FileStream
+import Random
+import Engine, Result from "engine.ymm"
+import Database from "storage.ymm"
+import SqlError, show, type_name from "values.ymm"
+
+define function print_table(const r: Result) -> None: {
+   if length(r.names) > 0: {
+      let const cells := [[show(v) for v in row] for row in r.rows]
+      let widths := [length(n) for n in r.names]
+      for const row in cells do: { for const i, c in enumerate(row) do: { widths[i] = max(widths[i], length(c)) } }
+      println([n.padded_right(widths[i]) for i, n in enumerate(r.names)].join(" | ").trimmed_right())
+      println(["-" * w for w in widths].join("-+-"))
+      for const k, row in enumerate(cells) do: {
+         let parts: list[str] = []
+         for const i, c in enumerate(row) do: {
+            let const kind := type_name(r.rows[k][i])
+            parts.append(c.padded_left(widths[i]) if kind === "INT" or kind === "REAL" else c.padded_right(widths[i]))
+         }
+         println(parts.join(" | ").trimmed_right())
+      }
+   }
+   println(f"({r.note})")
+}
+
+define class Shell: {
+   #public:
+      define function __construct__() -> object: {
+         let self.db: Database = Database()
+         let self.engine: Engine = Engine(self.db)
+         let self.buffer: str = ""
+         let self.errors: int = 0
+         let self.echo: bool = false
+      }
+      ~ false: stop
+      define function line(const text: str) -> bool: {
+         if self.buffer.trimmed() === "" and text.startswith("."): { return self.command(text.split()) }
+         self.buffer += text + "\n"
+         if self.complete(): {
+            let const sql := self.buffer.trimmed()
+            self.buffer = ""
+            if self.echo: { println(f"> {sql}") }
+            self.sql(sql)
+         }
+         return true
+      }
+      define function finish() -> None: { if self.buffer.trimmed() !== "": { self.sql(self.buffer) } }
+   #protected:
+   #private:
+      ~ a `;` at the end of the line that is not inside a text
+      define function complete() -> bool: {
+         let quotes := self.buffer.count("'")
+         return quotes % 2 === 0 and self.buffer.trimmed().endswith(";")
+      }
+      define function sql(const text: str) -> None: {
+         try: { for const r in self.engine.run(text) do: { print_table(r) } }
+         catch SqlError as e do: { self.errors++ println("error:", e.message) }
+      }
+      define function command(const words: list[str]) -> bool: {
+         switch words[0]: {
+            case ".quit" then do: { return false }
+            case ".echo" then do: { self.echo = not self.echo break }
+            case ".tables" then do: {
+               for const name in self.db.tables.sorted_keys() do: { println(name, self.db.tables[name].size()) }
+               break
+            }
+            case ".schema" then do: {
+               for const name in self.db.tables.sorted_keys() do: {
+                  let const t := self.db.tables[name]
+                  println(f"{name}({[c.name + " " + c.kind for c in t.columns].join(", ")}) {[x.name for x in t.indexes]}")
+               }
+               break
+            }
+            case ".save" then do: {
+               println(f"{self.db.save(words[1])} rows saved")
+               break
+            }
+            case ".open" do: {
+               try: { println(f"{self.db.load(words[1])} rows loaded") }
+               catch IOError as e then do: { self.errors++ println("error:", e.message) }
+               catch SqlError as e do: { self.errors++ println("error:", e.message) }
+               break
+            }
+            default do: { println(".echo .tables .schema .save FILE .open FILE .quit") break }
+         }
+         return true
+      }
+}
+
+define function bench(const n: int) -> None: {
+   let db := Database()
+   let e := Engine(db)
+   let rng := Random.Generator(7)
+   e.run("CREATE TABLE customers (id INT PRIMARY KEY, name TEXT NOT NULL, city TEXT); CREATE TABLE orders (id INT PRIMARY KEY, customer INT, total REAL, state TEXT)")
+   let const cities := ["Oslo", "Lima", "Pune", "Cork", "Kobe"]
+   e.run("BEGIN")
+   for const i in 0..max(1, n // 10) do: { e.run(f"INSERT INTO customers VALUES ({i}, 'customer {i}', '{cities[rng.below(5)]}')") }
+   for const i in 0..n do: { e.run(f"INSERT INTO orders VALUES ({i}, {rng.below(max(1, n // 10))}, {rng.below(100000) / 100}, '{["new", "paid", "sent"][rng.below(3)]}')") }
+   e.run("COMMIT; CREATE INDEX by_customer ON orders (customer)")
+   for const i in 0..n // 4 do: { e.run(f"SELECT id, total FROM orders WHERE customer = {rng.below(max(1, n // 10))} AND state = 'paid' ORDER BY total DESC LIMIT 3") }
+   for const i in 0..n // 20 do: { e.run(f"UPDATE orders SET state = 'sent', total = total + 1 WHERE id = {rng.below(n)}") }
+   for const q in [
+      "SELECT c.city, COUNT(*) AS n, ROUND(SUM(o.total), 2) AS total FROM orders o JOIN customers c ON o.customer = c.id GROUP BY c.city ORDER BY total DESC",
+      "SELECT state, AVG(total), MIN(id), MAX(id) FROM orders GROUP BY state ORDER BY state",
+      "SELECT c.name, o.total FROM customers c LEFT JOIN orders o ON o.customer = c.id AND o.total > 990 WHERE c.name LIKE '%7' ORDER BY o.total DESC, c.name LIMIT 5",
+      "DELETE FROM orders WHERE total < 100"
+   ] do: { for const r in e.run(q) do: { print_table(r) } }
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   if length(argv) === 2 and argv[0] === "--bench": { bench(int(argv[1])) return }
+   let shell := Shell()
+   let lines: list[str] = []
+   if length(argv) === 1: {
+      try: {
+         let const f := FileStream.open(argv[0], FileStream.Direction.READ)
+         lines = f.read_lines()
+         f.close()
+      } catch IOError as e do: { eprintln("ydb:", e.message) System.Exit(2) }
+   } else: { lines = System.stdin.lines() }
+   for const l in lines do: { if not shell.line(l.trimmed_right()): { break } }
+   shell.finish()
+   if shell.errors > 0: { System.Exit(1) }
+}

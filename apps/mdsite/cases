@@ -1,0 +1,10 @@
+render site/posts/first.md
+render site/posts/second.md
+build site work
+build site work --drafts
+build bad1 work
+build bad2 work
+build bad3 work
+build nowhere work
+render missing.md
+render

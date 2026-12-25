@@ -1,0 +1,120 @@
+#mode=strict
+#module values
+~ SQL values are `int | float | str | bool | None`: ordering, text, casts, LIKE.
+#public:
+
+define class SqlError: inherits Error: { #public: #protected: #private: }
+
+define function type_name(const v: int | float | str | bool | None) -> str: {
+   if v is int: { return "INT" }
+   if v is float: { return "REAL" }
+   if v is str: { return "TEXT" }
+   if v is bool: { return "BOOL" }
+   return "NULL"
+}
+
+define function show(const v: int | float | str | bool | None) -> str: {
+   if v is str as s: { return s }
+   if v is bool as b: { return "true" if b else "false" }
+   if v is None: { return "NULL" }
+   return string(v)
+}
+
+~ a text that is equal for equal values: the key of indexes, groups and DISTINCT (1 and 1.0 are the same number)
+define function key_of(const v: int | float | str | bool | None) -> str: {
+   if v is int as i: { return f"n{i}" }
+   if v is float as f: { return f"n{int(f)}" if f === float(int(f)) else f"n{f}" }
+   if v is str as s: { return f"s{length(s)}:{s}" }
+   if v is bool as b: { return "b1" if b else "b0" }
+   return "0"
+}
+
+define function number(const v: int | float | str | bool | None, const what: str) -> float: {
+   if v is int as i: { return float(i) }
+   if v is float as f: { return f }
+   throw SqlError(f"{what} needs a number, got {type_name(v)}")
+}
+
+~ NULL < false < true < numbers < text
+define function rank(const v: int | float | str | bool | None) -> int: {
+   if v is None: { return 0 }
+   if v is bool: { return 1 }
+   if v is str: { return 3 }
+   return 2
+}
+
+define function compare(const a: int | float | str | bool | None, const b: int | float | str | bool | None) -> int: {
+   let const ra := rank(a)
+   let const rb := rank(b)
+   if ra !== rb: { return -1 if ra < rb else 1 }
+   if a is int as i: { if b is int as j: { return -1 if i < j else (1 if i > j else 0) } }
+   if a is str as s: { if b is str as t: { return -1 if s < t else (1 if s > t else 0) } }
+   if a is bool as p: { if b is bool as q: { return int(p) - int(q) } }
+   if a is None: { return 0 }
+   let const x := number(a, "comparison")
+   let const y := number(b, "comparison")
+   return -1 if x < y else (1 if x > y else 0)
+}
+
+define function truth(const v: int | float | str | bool | None) -> bool: {
+   if v is bool as b: { return b }
+   if v is None: { return false }
+   if v is int as i: { return i !== 0 }
+   throw SqlError(f"a condition must be BOOL, got {type_name(v)}")
+}
+
+define function cast_to(const v: int | float | str | bool | None, const kind: str) -> int | float | str | bool | None: {
+   if v is None: { return None }
+   if kind === "TEXT": { return show(v) }
+   if kind === "INT": {
+      if v is int: { return v }
+      if v is float as f: { return int(f) }
+      if v is bool as b: { return int(b) }
+      if v is str as s: {
+         try: { return int(s.trimmed()) } catch ValueError as e do: { throw SqlError(f"cannot turn '{s}' into INT") }
+      }
+   }
+   if kind === "REAL": {
+      if v is str as s: {
+         try: { return float(s.trimmed()) } catch ValueError as e do: { throw SqlError(f"cannot turn '{s}' into REAL") }
+      }
+      if v is bool as b: { return 1.0 if b else 0.0 }
+      return number(v, "CAST")
+   }
+   if kind === "BOOL": {
+      if v is bool: { return v }
+      if v is str as s: {
+         if s.lowered() is in ["true", "t", "yes", "1"]: { return true }
+         if s.lowered() is in ["false", "f", "no", "0"]: { return false }
+         throw SqlError(f"cannot turn '{s}' into BOOL")
+      }
+      return number(v, "CAST") !== 0.0
+   }
+   throw SqlError(f"unknown type {kind}")
+}
+
+~ a value stored in a column: an INT fits a REAL column, everything else must match
+define function store_as(const v: int | float | str | bool | None, const kind: str, const column: str) -> int | float | str | bool | None: {
+   if v is None: { return None }
+   if kind === "REAL": { if v is int as i: { return float(i) } }
+   if type_name(v) !== kind: { throw SqlError(f"column {column} is {kind}, got {type_name(v)} {show(v)}") }
+   return v
+}
+
+~ LIKE with % and _ (the classic two-pointer matcher)
+define function like(const text: str, const pattern: str) -> bool: {
+   let i := 0
+   let j := 0
+   let star := -1
+   let mark := 0
+   let const n := length(text)
+   let const m := length(pattern)
+   while i < n do: {
+      if j < m and pattern[j] === "%": { star = j mark = i j++ }
+      elif j < m and (pattern[j] === "_" or pattern[j] === text[i]): { i++ j++ }
+      elif star >= 0: { j = star + 1 mark++ i = mark }
+      else: { return false }
+   }
+   while j < m and pattern[j] === "%" do: { j++ }
+   return j === m
+}

@@ -1,0 +1,156 @@
+#mode=strict
+~ Wordle: play from stdin, or let the entropy solver play every word of the list.
+~   wordle WORDS play INDEX
+~   wordle WORDS solve WORD
+~   wordle WORDS bench [N]
+import System
+import FileStream
+import Math
+
+define class Mark: inherits Enum: {
+   #public:
+      let GREY
+      let YELLOW
+      let GREEN
+   #protected:
+   #private:
+}
+
+let const WORD: int = 5
+
+define class WordError: inherits ValueError: { #public: #protected: #private: }
+
+~ the marks as one base-3 number
+define function score(const guess: str, const answer: str) -> int: {
+   let marks: list[Mark] = [Mark.GREY] * WORD
+   let left: dict[str, int] = {}
+   for const i in 0..WORD do: {
+      if guess[i] === answer[i]: { marks[i] = Mark.GREEN }
+      else: { left[answer[i]] = left.get(answer[i], 0) + 1 }
+   }
+   for const i in 0..WORD do: {
+      if marks[i] === Mark.GREEN: { continue }
+      let const n: int = left.get(guess[i], 0)
+      if n > 0: { marks[i] = Mark.YELLOW left[guess[i]] = n - 1 }
+   }
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+
+define function paint(const guess: str, const code: int) -> str: {
+   let rest := code
+   let cells: list[str] = []
+   for const i in 0..WORD do: {
+      let const ch := guess[WORD - 1 - i].uppered()
+      switch rest % 3: {
+         case Mark.GREEN then do: { cells.append(f"[{ch}]") break }
+         case Mark.YELLOW do: { cells.append(f"({ch})") break }
+         default do: { cells.append(f" {ch} ") break }
+      }
+      rest //= 3
+   }
+   return cells.reversed().join("")
+}
+
+define class Solver: {
+   #public:
+      define function __construct__(const words: list[str]) -> object: {
+         let self.words: list[str] = words
+         let self.open: list[str] = $words
+         let self.asked: int = 0
+      }
+      define function reset() -> None: { self.open = $self.words self.asked = 0 }
+      define function learn(const guess: str, const code: int) -> None: {
+         self.asked += 1
+         self.open = self.open.filter(define lambda function<<guess, code>>(const w: str) -> bool: { return score(guess, w) === code })
+         if length(self.open) === 0: { throw WordError(f"no word fits after {self.asked} guesses") }
+      }
+      define function entropy(const guess: str) -> float: {
+         let buckets: dict[int, int] = {}
+         for const w in self.open do: {
+            let const code := score(guess, w)
+            buckets[code] = buckets.get(code, 0) + 1
+         }
+         let const n := float(length(self.open))
+         let bits := 0.0
+         for const _code, k in buckets do: { bits -= k / n * Math.Log2(k / n) }
+         return bits
+      }
+      define function next() -> str: {
+         if length(self.open) <= 2: { return self.open[0] }
+         let best := self.open[0]
+         let best_bits := -1.0
+         for const w in self.open do: {
+            let const bits := self.entropy(w)
+            if bits > best_bits: { best = w best_bits = bits }
+         }
+         return best
+      }
+   #protected:
+   #private:
+}
+
+define function load(const path: str) -> list[str]: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let words: list[str] = []
+   for const line in f.read_lines() do: {
+      let const w := line.trimmed().lowered()
+      if w === "" or w.startswith("#"): { continue }
+      if length(w) !== WORD or not w.is_alpha(): { throw WordError(f"{path}: bad word {repr(w)}") }
+      words.append(w)
+   }
+   f.close()
+   return words
+}
+
+define function solve(@solver: Solver, const answer: str, const first: str, const show: bool) -> int: {
+   solver.reset()
+   for const turn in 1..20 do: {
+      let const guess := first if turn === 1 else solver.next()
+      let const code := score(guess, answer)
+      if show: { println(paint(guess, code), length(solver.open)) }
+      if guess === answer: { return turn }
+      solver.learn(guess, code)
+   }
+   return -1
+}
+
+define function play(const words: list[str], const answer: str) -> None: {
+   let tries := 6
+   while tries > 0 do: {
+      let guess := ""
+      try: { guess = input(f"{tries} left: ").trimmed().lowered() } catch EOFError do: { println("\ngave up, it was", answer) return }
+      try: {
+         if length(guess) !== WORD: { throw WordError(f"{length(guess)} letters, need {WORD}") }
+         if guess is not in words: { throw WordError(f"'{guess}' is not in the list") }
+         println(paint(guess, score(guess, answer)))
+      } catch WordError as e do: { println("  " + e.message) continue }
+      if guess === answer: { println("solved with", tries - 1, "tries left") return }
+      tries--
+   }
+   println("no luck, it was", answer)
+}
+
+define function main(const args: list[str]) -> None: {
+   if length(args) < 2: { eprintln("usage: wordle WORDS play|solve|bench ...") System.Exit(2) }
+   let words: list[str] = []
+   try: { words = load(args[0]) } catch IOError as e then do: { eprintln("cannot read the list:", e.message) System.Exit(1) } catch WordError as e do: { eprintln(e.message) System.Exit(1) }
+   if args[1] === "play": { play(words, words[int(args[2])]) return }
+   let solver := Solver(words)
+   let const first := solver.next()
+   if args[1] === "solve": { println("turns", solve(@solver, args[2], first, true)) return }
+   let const n := int(args[2]) if length(args) > 2 else length(words)
+   let histogram: dict[int, int] = {}
+   for const w in words[:n] do: {
+      let const t := solve(@solver, w, first, false)
+      histogram[t] = histogram.get(t, 0) + 1
+   }
+   println("first guess", first)
+   let sum_turns := 0
+   for const t in histogram.sorted_keys() do: {
+      println(f"{t:>3} {histogram[t]:>5} {"#" * (histogram[t] * 40 // n)}")
+      sum_turns += t * histogram[t]
+   }
+   println(f"average {sum_turns / n:.4f}")
+}

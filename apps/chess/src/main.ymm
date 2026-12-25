@@ -1,0 +1,91 @@
+#mode=strict
+~ A small chess engine with a UCI-like command line.
+~   position startpos|fen FEN [moves M...]   d   fen   moves   perft N   divide N   go depth N   play N   eval   quit
+import System
+import * from "board.ymm"
+import Searcher, evaluate from "search.ymm"
+
+define class Engine: {
+   #public:
+      define function __construct__() -> object: {
+         let self.pos: Position = Position()
+         let self.searcher: Searcher = Searcher()
+      }
+      define function run(const line: str) -> bool: {
+         let const w := line.split()
+         switch w[0]: {
+            case "position" then do: { self.position(w[1:]) break }
+            case "d" then do: { println(self.pos) break }
+            case "fen" then do: { println(self.pos.fen()) break }
+            case "eval" then do: { println("eval", evaluate(self.pos)) break }
+            case "moves" then do: {
+               let const names := [move_text(m) for m in self.pos.legal_moves()].sorted()
+               println(length(names), names.join(" "))
+               break
+            }
+            case "perft" then do: { println("perft", w[1], perft(@self.pos, int(w[1]))) break }
+            case "divide" then do: {
+               let total := 0
+               let rows: list[str] = []
+               for const m in self.pos.legal_moves() do: {
+                  self.pos.make(m)
+                  let const n := perft(@self.pos, int(w[1]) - 1)
+                  self.pos.unmake()
+                  rows.append(f"{move_text(m)} {n}")
+                  total += n
+               }
+               println(rows.sorted().join("\n"))
+               println("total", total)
+               break
+            }
+            case "go" then do: {
+               let m, score = self.searcher.think(@self.pos, int(w[2]), true)
+               println("bestmove", "(none)" if m === 0 else move_text(m), score)
+               break
+            }
+            case "play" then do: { self.play(int(w[1]), int(w[2])) break }
+            case "quit" do: { return false }
+            default do: { throw ValueError(f"unknown command '{w[0]}'") }
+         }
+         return true
+      }
+   #protected:
+   #private:
+      define function position(const w: list[str]) -> None: {
+         let at := 1
+         if w[0] === "startpos": { self.pos.load(START_FEN) }
+         elif w[0] === "fen": {
+            at = w.index("moves") if "moves" is in w else length(w)
+            self.pos.load(w[1:at].join(" "))
+         } else: { throw ValueError(f"position startpos|fen, not '{w[0]}'") }
+         if at < length(w) and w[at] === "moves": {
+            for const text in w[at + 1:] do: { self.pos.make(self.pos.find_move(text)) }
+         }
+      }
+      define function play(const plies: int, const depth: int) -> None: {
+         let game: list[str] = []
+         let result := "unfinished"
+         for const _i in 0..plies do: {
+            let m, _score = self.searcher.think(@self.pos, depth, false)
+            if length(self.pos.legal_moves()) === 0: { result = "mate" if self.pos.in_check() else "stalemate" break }
+            if self.pos.half >= 100 or self.pos.repetitions() >= 2: { result = "draw" break }
+            game.append(move_text(m))
+            self.pos.make(m)
+         }
+         println(game.join(" "))
+         println(result, self.pos.fen(), self.pos.key === self.pos.compute_key())
+      }
+}
+
+define function main() -> None: {
+   let engine := Engine()
+   let bad := 0
+   for const line in System.stdin.lines() do: {
+      if line.trimmed() === "" or line.startswith("#"): { continue }
+      try: { if not engine.run(line): { break } }
+      catch FenError as e then do: { bad++ println("fen error:", e.message) }
+      catch ValueError as e then do: { bad++ println("error:", e.message) }
+      catch IndexError do: { bad++ println("error: missing argument") }
+   }
+   System.Exit(1 if bad > 0 else 0)
+}

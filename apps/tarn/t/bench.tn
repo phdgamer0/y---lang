@@ -1,0 +1,10 @@
+fn fib(n) { if n < 2 { return n; } return fib(n - 1) + fib(n - 2); }
+print(fib(24));
+let sieve = []; for i in 0..20000 { push(sieve, true); }
+let primes = 0;
+let i = 2;
+while i < 20000 { if sieve[i] { primes += 1; let j = i * i; while j < 20000 { sieve[j] = false; j += i; } } i += 1; }
+print(primes);
+let words = {};
+for k in 0..20000 { let w = "w" + random(500); if w in words { words[w] += 1; } else { words[w] = 1; } }
+print(len(words), fold(keys(words), 0, fn(a, k) => a + words[k]));

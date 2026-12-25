@@ -1,0 +1,172 @@
+#mode=strict
+~ 2048 with a player on stdin (w a s d, u = undo) and an automatic player (expectimax).
+~   twenty48                    play from stdin
+~   twenty48 auto DEPTH SEED [MOVES]
+import System
+import Random
+
+define function empty_grid() -> list[list[int]]: { return [[0 for _c in 0..4] for _r in 0..4] }
+
+define class Grid: {
+   #public:
+      define function __construct__(const cells: list[list[int]] = empty_grid(), const score: int = 0) -> object: {
+         let self.cells: list[list[int]] = $cells
+         let self.score: int = score
+      }
+      define function free_cells() -> list[tuple[int, int]]: {
+         return [(r, c) for r in 0..4 for c in 0..4 if self.cells[r][c] === 0]
+      }
+      ~ the new grid, or None when nothing moves
+      define function moved(const dir: str) -> Grid | None: {
+         let g := self.cells
+         if dir === "w" or dir === "s": { g = transpose(g) }
+         let out: list[list[int]] = []
+         let gained := 0
+         for const row in g do: {
+            let line, points = slide(row.reversed() if dir === "d" or dir === "s" else row)
+            gained += points
+            out.append(line.reversed() if dir === "d" or dir === "s" else line)
+         }
+         if dir === "w" or dir === "s": { out = transpose(out) }
+         if out === self.cells: { return None }
+         return Grid(out, self.score + gained)
+      }
+      define function stuck() -> bool: {
+         for const d in ["w", "a", "s", "d"] do: { if self.moved(d) !== None: { return false } }
+         return true
+      }
+      define function best_tile() -> int: { return max([max(row) for row in self.cells]) }
+      define function heuristic() -> float: {
+         let empties := 0
+         let smooth := 0.0
+         let mono := 0.0
+         for const r in 0..4 do: {
+            for const c in 0..4 do: {
+               let const v := self.cells[r][c]
+               if v === 0: { empties++ continue }
+               if c < 3 and self.cells[r][c + 1] > 0: { smooth -= abs(log2i(v) - log2i(self.cells[r][c + 1])) }
+               if r < 3 and self.cells[r + 1][c] > 0: { smooth -= abs(log2i(v) - log2i(self.cells[r + 1][c])) }
+               mono += log2i(v) * (r + c)
+            }
+         }
+         return self.score * 0.05 + empties * 12.5 + smooth * 1.5 + mono * 0.8
+      }
+      define function __display__() -> str: {
+         let rows: list[str] = []
+         for const row in self.cells do: { rows.append([("." if v === 0 else string(v)).rjust(6) for v in row].join("")) }
+         return rows.join("\n") + f"\nscore {self.score:,}"
+      }
+   #protected:
+   #private:
+}
+
+define cached function log2i(const v: int) -> int: {
+   let n := 0
+   let x := v
+   while x > 1 do: { x = x >> 1 n++ }
+   return n
+}
+
+define function transpose(const g: list[list[int]]) -> list[list[int]]: { return [[g[r][c] for r in 0..4] for c in 0..4] }
+
+define function slide(const row: list[int]) -> tuple[list[int], int]: {
+   let out: list[int] = []
+   let gained := 0
+   let can_merge := false
+   for const v in row do: {
+      if v === 0: { continue }
+      if can_merge and out[-1] === v: { out[-1] *= 2 gained += v * 2 can_merge = false }
+      else: { out.append(v) can_merge = true }
+   }
+   while length(out) < 4 do: { out.append(0) }
+   return (out, gained)
+}
+
+define function spawn_tile(@g: Grid, @rng: Random.Generator) -> None: {
+   let const free := g.free_cells()
+   if length(free) === 0: { return }
+   let r, c = free[rng.below(length(free))]
+   g.cells[r][c] = 4 if rng.below(10) === 0 else 2
+}
+
+define function expect(const g: Grid, const depth: int, const chance: bool) -> float: {
+   if depth === 0: { return g.heuristic() }
+   if chance: {
+      let const free := g.free_cells()
+      if length(free) === 0: { return g.heuristic() }
+      let total := 0.0
+      for const r, c in free do: {
+         for const tile, weight in [(2, 0.9), (4, 0.1)] do: {
+            let child := Grid(g.cells, g.score)
+            child.cells[r][c] = tile
+            total += weight * expect(child, depth - 1, false)
+         }
+      }
+      return total / length(free)
+   }
+   let best := -1000.0
+   for const d in ["a", "w", "d", "s"] do: {
+      let const next: Grid | None = g.moved(d)
+      if next is Grid as n: { best = max(best, expect(n, depth - 1, true)) }
+   }
+   return best
+}
+
+define function autoplay(const depth: int, const seed: int, const limit: int) -> None: {
+   let rng := Random.Generator(seed)
+   let g := Grid()
+   spawn_tile(@g, @rng)
+   spawn_tile(@g, @rng)
+   let counts: dict[str, int] = {"a": 0, "w": 0, "d": 0, "s": 0}
+   let moves := 0
+   while moves < limit do: {
+      let best: tuple[float, str] | None = None
+      for const d in counts.keys() do: {
+         let const next: Grid | None = g.moved(d)
+         if next is Grid as n: {
+            let const value := expect(n, depth, true)
+            if best === None or value > best[0]: { best = (value, d) }
+         }
+      }
+      if best === None: { break }
+      counts[best[1]] += 1
+      let chosen: Grid | None = g.moved(best[1])
+      if chosen !== None: { g = chosen }
+      spawn_tile(@g, @rng)
+      moves++
+   }
+   println(g)
+   println(f"moves {moves}, best tile {g.best_tile()}, used {counts}, last value {g.heuristic():.3f}, stuck {g.stuck()}")
+}
+
+define function interactive() -> None: {
+   let rng := Random.Generator(2048)
+   let g := Grid()
+   spawn_tile(@g, @rng)
+   spawn_tile(@g, @rng)
+   let history: list[Grid] = []
+   println(g)
+   while not g.stuck() do: {
+      let key := ""
+      try: { key = input().trimmed().lowered() } catch EOFError do: { break }
+      if key === "u": {
+         if length(history) === 0: { println("nothing to undo") continue }
+         g = history.pop()
+      } elif key is in ["w", "a", "s", "d"]: {
+         let next: Grid | None = g.moved(key)
+         if next === None: { println("no change") continue }
+         history.append(g)
+         g = next
+         spawn_tile(@g, @rng)
+      } else: { println(f"unknown key {repr(key)}") continue }
+      println(g)
+   }
+   println("final score", g.score, "history", length(history))
+}
+
+define function main(const args: list[str]) -> None: {
+   if length(args) > 0 and args[0] === "auto": {
+      autoplay(int(args[1]), int(args[2]), int(args[3]) if length(args) > 3 else 1000000)
+   } elif length(args) > 0: { eprintln(f"unknown mode {args[0]}") System.Exit(64) }
+   else: { interactive() }
+}

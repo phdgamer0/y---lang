@@ -1,0 +1,205 @@
+#mode=strict
+#module site
+~ The site: configuration (Json), pages, tags, templates, an incremental build manifest (Crypto hashes) and a QR code per page.
+import Os
+import Json
+import Crypto
+import QRgen
+import FileStream
+import Time
+import Document, RenderContext, html_escape, slugify from "markdown.ymm"
+#public:
+
+define class SiteError: inherits Error: { #public: #protected: #private: }
+
+define function read_file(const path: str) -> str: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return text
+}
+define function write_file(const path: str, const text: str) -> None: {
+   let const f := FileStream.open(path, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   f.write(text)
+   f.close()
+}
+
+define class Config: {
+   #public:
+      define function __construct__(const path: str) -> object: {
+         let self.title: str = "Untitled"
+         let self.base_url: str = "http://localhost"
+         let self.author: str = ""
+         let self.per_page: int = 5
+         let self.menu: list[tuple[str, str]] = []
+         let const doc: json = Json.parse(read_file(path))
+         if doc is dict as d: {
+            for const key in d.keys() do: { self.set(key, d[key]) }
+         } else: { throw SiteError(f"{path}: the configuration must be an object") }
+      }
+   #protected:
+   #private:
+      define function set(const key: str, const value: json) -> None: {
+         switch key: {
+            case "title" then do: { self.title = text_of(key, value) break }
+            case "base_url" then do: { self.base_url = text_of(key, value).rstripped("/") break }
+            case "author" then do: { self.author = text_of(key, value) break }
+            case "per_page" then do: {
+               if value is int as n: { self.per_page = int(n) } else: { throw SiteError("per_page must be a number") }
+               if self.per_page < 1: { throw SiteError("per_page must be positive") }
+               break
+            }
+            case "menu" do: {
+               if value is list as rows: {
+                  for const row in rows do: {
+                     if row is dict as r: { self.menu.append((text_of("menu.name", r["name"]), text_of("menu.url", r["url"]))) }
+                     else: { throw SiteError("menu: every entry is an object") }
+                  }
+               } else: { throw SiteError("menu must be a list") }
+               break
+            }
+            default do: { throw SiteError(f"unknown key '{key}'") }
+         }
+      }
+}
+
+define function text_of(const key: str, const value: json) -> str: {
+   if value is str as s: { return s }
+   throw SiteError(f"{key} must be a text, not {typeof(value)}")
+}
+
+define class Page: {
+   #public:
+      define function __construct__(const path: str, const source: str) -> object: {
+         let self.path: str = path
+         let self.hash: str = Crypto.sha256(source)
+         let self.doc: Document = Document(source)
+         let const name := path.split("/")[-1].replaced(".md", "")
+         let self.title: str = self.doc.meta.get("title", name)
+         let self.slug: str = slugify(self.doc.meta.get("slug", name))
+         let self.date: float = 0.0
+         let self.tags: list[str] = [t.trimmed() for t in self.doc.meta.get("tags", "").split(",") if t.trimmed() !== ""]
+         let self.draft: bool = self.doc.meta.get("draft", "no").lowered() is in ["yes", "true", "1"]
+         let const date := self.doc.meta.get("date", "")
+         if date !== "": {
+            try: { self.date = Time.Parse(date, "%Y-%m-%d") }
+            catch ValueError as e do: { throw SiteError(f"{path}: bad date '{date}'") }
+         }
+      }
+      define function url() -> str: { return self.slug + ".html" }
+      define function date_text(const fmt: str) -> str: { return "" if self.date === 0.0 else Time.Format(self.date, fmt) }
+      define function __less__(const o: Page) -> bool: {
+         if self.date !== o.date: { return self.date > o.date }
+         return self.title < o.title
+      }
+   #protected:
+   #private:
+}
+
+define class Site: {
+   #public:
+      define function __construct__(const root: str, const out: str) -> object: {
+         let self.root: str = root
+         let self.out: str = out
+         let self.config: Config = Config(root + "/site.json")
+         let self.pages: list[Page] = []
+         let self.old: dict[str, str] = {}
+         let self.manifest: dict[str, str] = {}
+         let self.written: int = 0
+         let self.skipped: int = 0
+         let self.broken: list[str] = []
+      }
+      define function load(const drafts: bool) -> None: {
+         let slugs: dict[str, str] = {}
+         for const file in Os.Walk(self.root) do: {
+            if not file.endswith(".md"): { continue }
+            let const page := Page(file, read_file(file))
+            if page.draft and not drafts: { continue }
+            if page.slug is in slugs: { throw SiteError(f"{file} and {slugs[page.slug]} both make {page.url()}") }
+            slugs[page.slug] = file
+            self.pages.append(page)
+         }
+         self.pages.sort()
+         let const saved := self.out + "/manifest.json"
+         if Os.Exists(saved): {
+            let const doc: json = Json.parse(read_file(saved))
+            if doc is dict as d: { for const k in d.keys() do: { if d[k] is str as s: { self.old[k] = s } } }
+         }
+      }
+      define function build() -> None: {
+         if not Os.Exists(self.out): { Os.MkDir(self.out) }
+         for const i, page in enumerate(self.pages) do: { self.build_page(i, page) }
+         self.build_index()
+         self.build_tags()
+         self.build_feed()
+         self.emit("manifest.json", Json.stringify(self.manifest, 2) + "\n")
+      }
+      define function check_links() -> list[str]: { return self.broken }
+   #protected:
+   #private:
+      define function emit(const name: str, const text: str) -> None: {
+         let const hash := Crypto.sha256(text)
+         if name !== "manifest.json": { self.manifest[name] = hash }
+         if self.old.get(name, "") === hash and Os.Exists(self.out + "/" + name): { self.skipped++ return }
+         write_file(self.out + "/" + name, text)
+         self.written++
+      }
+      define function layout(const title: str, const body: str) -> str: {
+         let menu := ""
+         for const name, url in self.config.menu do: { menu += f"<a href=\"{url}\">{html_escape(name)}</a> " }
+         return f"<!doctype html>\n<html>\n<head><meta charset=\"utf-8\"><title>{html_escape(title)} | {html_escape(self.config.title)}</title></head>\n<body>\n<nav>{menu.trimmed()}</nav>\n{body}\n<footer>{html_escape(self.config.author)}</footer>\n</body>\n</html>\n"
+      }
+      define function build_page(const i: int, page: Page) -> None: {
+         let ctx := RenderContext()
+         let body := page.doc.render(@ctx)
+         for const link in ctx.links do: {
+            if link.startswith("http") or link.startswith("#") or link.startswith("mailto:"): { continue }
+            let const target := link.split("#")[0]
+            if length([p for p in self.pages if p.url() === target]) === 0: { self.broken.append(f"{page.path}: {link}") }
+         }
+         if length(ctx.toc) > 2: {
+            let toc := "<ul class=\"toc\">"
+            for entry in ctx.toc do: {
+               let level, slug, text = entry
+               toc += f"<li class=\"l{level}\"><a href=\"#{slug}\">{html_escape(text)}</a></li>"
+            }
+            body = toc + "</ul>\n" + body
+         }
+         let const words := page.doc.words()
+         let head := f"<h1>{html_escape(page.title)}</h1>\n<p class=\"meta\">{page.date_text("%d %B %Y")} {words} words, {max(1, (words + 100) // 200)} min</p>\n"
+         if i + 1 < length(self.pages): { head += f"<a rel=\"prev\" href=\"{self.pages[i + 1].url()}\">{html_escape(self.pages[i + 1].title)}</a>\n" }
+         if i > 0: { head += f"<a rel=\"next\" href=\"{self.pages[i - 1].url()}\">{html_escape(self.pages[i - 1].title)}</a>\n" }
+         let const qr := QRgen.QrCode.encode_text(f"{self.config.base_url}/{page.url()}", QRgen.Ecc.MEDIUM)
+         self.emit(page.slug + ".svg", qr.to_svg_string(2))
+         self.emit(page.url(), self.layout(page.title, head + body + f"\n<img class=\"qr\" src=\"{page.slug}.svg\" alt=\"\">"))
+      }
+      define function build_index() -> None: {
+         let const per := self.config.per_page
+         let const count := max(1, (length(self.pages) + per - 1) // per)
+         for const n in 0..count do: {
+            let rows: list[str] = []
+            for const p in self.pages[n * per:(n + 1) * per] do: { rows.append(f"<li><a href=\"{p.url()}\">{html_escape(p.title)}</a> {p.date_text("%Y-%m-%d")}</li>") }
+            let const name := "index.html" if n === 0 else f"page{n + 1}.html"
+            self.emit(name, self.layout("Index" if n === 0 else f"Page {n + 1}", "<ul>\n" + rows.join("\n") + "\n</ul>"))
+         }
+      }
+      define function build_tags() -> None: {
+         let groups: dict[str, list[str]] = {}
+         for const p in self.pages do: {
+            for const t in p.tags do: {
+               if t is not in groups: { groups[t] = [] }
+               groups[t].append(f"<li><a href=\"{p.url()}\">{html_escape(p.title)}</a></li>")
+            }
+         }
+         let body := ""
+         for const t in groups.sorted_keys() do: { body += f"<h2 id=\"{slugify(t)}\">{html_escape(t)} ({length(groups[t])})</h2>\n<ul>{groups[t].join("")}</ul>\n" }
+         self.emit("tags.html", self.layout("Tags", body))
+      }
+      define function build_feed() -> None: {
+         let items := ""
+         for const p in self.pages[:10] do: {
+            items += f"<item><title>{html_escape(p.title)}</title><link>{self.config.base_url}/{p.url()}</link><pubDate>{p.date_text("%a, %d %b %Y %H:%M:%S +0000")}</pubDate></item>\n"
+         }
+         self.emit("feed.xml", f"<?xml version=\"1.0\"?>\n<rss version=\"2.0\"><channel><title>{html_escape(self.config.title)}</title>\n{items}</channel></rss>\n")
+      }
+}

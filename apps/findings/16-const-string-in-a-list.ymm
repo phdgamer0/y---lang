@@ -1,0 +1,8 @@
+#mode=strict
+~ A const string stored in a list shares its cell with the element. VM: ConstError at `upper`; the native program changed the const variable and printed `ABC ABC`.
+define function main() -> None: {
+   let const s := "abc"
+   let xs: list[str] = []
+   xs.append(s)
+   println(xs[0].upper(), s)
+}

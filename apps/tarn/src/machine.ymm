@@ -1,0 +1,384 @@
+#mode=strict
+#module machine
+~ The stack machine and the built-in functions.
+import Random
+import TarnError from "token.ymm"
+import Op, Globals from "compiler.ymm"
+import * from "value.ymm"
+#public:
+~ a value on its way to a `catch` of the program
+define class Thrown: inherits Error: {
+   #public:
+      define function __construct__(value: int | float | str | bool | None | Obj, const line: int) -> object: {
+         super().__construct__(show(value), 2)
+         let self.value: int | float | str | bool | None | Obj = value
+         let self.at_line: int = line
+      }
+   #protected:
+   #private:
+}
+define class Frame: {
+   #public:
+      define function __construct__(closure: Closure, const base: int) -> object: {
+         let self.closure: Closure = closure
+         let self.code: Code = closure.code
+         let self.base: int = base
+         let self.at: int = 0
+      }
+   #protected:
+   #private:
+}
+define class Handler: {
+   #public:
+      define function __construct__(const frames: int, const height: int, const target: int) -> object: { let self.frames: int = frames let self.height: int = height let self.target: int = target }
+   #protected:
+   #private:
+}
+let const BUILTINS: list[tuple[str, int]] = [("print", -1), ("len", 1), ("push", 2), ("pop", 1), ("keys", 1), ("str", 1), ("int", 1), ("type", 1), ("map", 2), ("sort", 1), ("join", 2), ("chars", 1), ("random", 1), ("floor", 1), ("assert", 2)]
+
+define class Machine: {
+   #public:
+      define function __construct__(globals: Globals, const seed: int, const budget: int) -> object: {
+         let self.names: Globals = globals
+         let self.globals: list[int | float | str | bool | None | Obj] = []
+         let self.known: list[bool] = []
+         let self.stack: list[int | float | str | bool | None | Obj] = []
+         let self.frames: list[Frame] = []
+         let self.handlers: list[Handler] = []
+         let self.random: Random.Generator = Random.Generator(seed)
+         let self.budget: int = budget
+         let self.steps: int = 0
+         for const i, b in enumerate(BUILTINS) do: { self.define_global(self.names.number(b[0]), Builtin(b[0], i, b[1])) }
+      }
+      define function run(code: Code) -> None: {
+         self.grow()
+         self.enter(Closure(code, []), 0, 0)
+         while true do: {
+            try: { self.loop(length(self.frames)) return }
+            catch Thrown as e then do: {
+               if self.handlers.is_empty(): { throw TarnError(f"uncaught: {show(e.value, true)}", e.at_line) }
+               self.recover(e.value)
+            }
+            catch TarnError as e do: {
+               if self.handlers.is_empty(): { throw e }
+               self.recover(e.message)
+            }
+         }
+      }
+      define function trace() -> list[str]: { return [f"  in {f.code.name} at line {f.code.lines[max(0, f.at - 1)]}" for f in self.frames.reversed()] }
+   #protected:
+   #private:
+      define function recover(v: int | float | str | bool | None | Obj) -> None: {
+         let const h := self.handlers.pop()
+         while length(self.frames) > h.frames do: { self.frames.pop() }
+         self.shrink(h.height)
+         self.frames.last().at = h.target
+         self.stack.append(v)
+      }
+      ~ `if self.stack[f.base + arg] is Cell as c` is not allowed: `as` wants a plain name, field or element
+      define function cell(const at: int) -> Cell: {
+         let v: int | float | str | bool | None | Obj = self.stack[at]
+         if v is Cell as c: { return c }
+         throw TarnError("not a cell", 0)
+      }
+      define function shrink(const height: int) -> None: { while length(self.stack) > height do: { self.stack.pop() } }
+      define function grow() -> None: { while length(self.globals) < length(self.names.names) do: { self.globals.append(None) self.known.append(false) } }
+      define function define_global(const i: int, v: int | float | str | bool | None | Obj) -> None: {
+         self.grow()
+         self.globals[i] = v
+         self.known[i] = true
+      }
+      define function enter(c: Closure, const args: int, const line: int) -> None: {
+         if args !== c.code.arity: { throw TarnError(f"{c.code.name} takes {c.code.arity} arguments, got {args}", line) }
+         if length(self.frames) > 2000: { throw TarnError("too many nested calls", line) }
+         self.frames.append(Frame(c, length(self.stack) - args))
+         for const _i in args..c.code.slots do: { self.stack.append(None) }
+      }
+      define function loop(const depth: int) -> None: {
+         let f := self.frames.last()
+         while true do: {
+            self.steps++
+            if self.steps > self.budget: { throw TarnError(f"stopped after {self.budget} steps", f.code.lines[f.at]) }
+            let const op := f.code.ops[f.at * 2]
+            let const arg := f.code.ops[f.at * 2 + 1]
+            let const line := f.code.lines[f.at]
+            f.at++
+            if op === Op.LOAD: { self.stack.append(self.stack[f.base + arg]) }
+            elif op === Op.CONST: { self.stack.append(f.code.constants[arg]) }
+            elif op === Op.STORE: { self.stack[f.base + arg] = self.stack.pop() }
+            elif op === Op.LOAD_GLOBAL: {
+               if arg >= length(self.known) or not self.known[arg]: { throw TarnError(f"{self.names.names[arg]} is not defined", line) }
+               self.stack.append(self.globals[arg])
+            }
+            elif op >= Op.ADD and op <= Op.IN: {
+               let b: int | float | str | bool | None | Obj = self.stack.pop()
+               let a: int | float | str | bool | None | Obj = self.stack.pop()
+               self.stack.append(self.binary(op, a, b, line))
+            }
+            elif op === Op.JUMP: { f.at = arg }
+            elif op === Op.JUMP_IF_NOT: { if not truthy(self.stack.pop()): { f.at = arg } }
+            elif op === Op.CALL: { self.call(arg, line) f = self.frames.last() }
+            elif op === Op.RETURN: {
+               let v: int | float | str | bool | None | Obj = self.stack.pop()
+               self.shrink(f.base)
+               while not self.handlers.is_empty() and self.handlers.last().frames === length(self.frames) do: { self.handlers.pop() }
+               self.frames.pop()
+               if self.frames.is_empty(): { return }
+               self.stack.pop()          ~ the function itself
+               self.stack.append(v)
+               f = self.frames.last()
+            }
+            elif op === Op.POP: { self.stack.pop() }
+            elif op === Op.INDEX: {
+               let key: int | float | str | bool | None | Obj = self.stack.pop()
+               let base: int | float | str | bool | None | Obj = self.stack.pop()
+               self.stack.append(index(base, key, line))
+            }
+            elif op === Op.SET_INDEX: {
+               let v: int | float | str | bool | None | Obj = self.stack.pop()
+               let key: int | float | str | bool | None | Obj = self.stack.pop()
+               let base: int | float | str | bool | None | Obj = self.stack.pop()
+               set_index(base, key, v, line)
+            }
+            elif op === Op.NEXT: {
+               let source: int | float | str | bool | None | Obj = self.stack[f.base + arg]
+               let at: int | float | str | bool | None | Obj = self.stack[f.base + arg + 1]
+               if source is Arr as a: {
+                  if at is int as i: {
+                     if i < length(a.items): {
+                        self.stack.append(a.items[int(i)])
+                        self.stack[f.base + arg + 1] = i + 1
+                        f.at++
+                     }
+                  }
+               }
+            }
+            else: { self.rare(op, arg, line, f) }
+         }
+      }
+      define function rare(const op: int, const arg: int, const line: int, f: Frame) -> None: {
+         switch op: {
+            case Op.NIL then do: { self.stack.append(None) break }
+            case Op.TRUE then do: { self.stack.append(true) break }
+            case Op.FALSE then do: { self.stack.append(false) break }
+            case Op.NEW_CELL then do: { self.stack[f.base + arg] = Cell(self.stack[f.base + arg]) break }
+            case Op.LOAD_CELL then do: { self.stack.append(self.cell(f.base + arg).value) break }
+            case Op.STORE_CELL then do: { let v: int | float | str | bool | None | Obj = self.stack.pop() self.cell(f.base + arg).value = v break }
+            case Op.LOAD_CAPTURE then do: { self.stack.append(f.closure.cells[arg].value) break }
+            case Op.STORE_CAPTURE then do: { f.closure.cells[arg].value = self.stack.pop() break }
+            case Op.STORE_GLOBAL then do: { self.define_global(arg, self.stack.pop()) break }
+            case Op.CLOSURE then do: {
+               let code := f.code.inner[arg]
+               let cells: list[Cell] = []
+               for const c in code.captures do: {
+                  if c[0]: { cells.append(self.cell(f.base + c[1])) } else: { cells.append(f.closure.cells[c[1]]) }
+               }
+               self.stack.append(Closure(code, cells))
+               break
+            }
+            case Op.NEG then do: {
+               let v: int | float | str | bool | None | Obj = self.stack.pop()
+               if v is int as i: { self.stack.append(-i) }
+               elif v is float as x: { self.stack.append(-x) }
+               else: { throw TarnError(f"cannot negate a {kind_of(v)}", line) }
+               break
+            }
+            case Op.NOT then do: { self.stack.append(not truthy(self.stack.pop())) break }
+            case Op.JUMP_KEEP_IF_NOT then do: { if truthy(self.stack.last()): { self.stack.pop() } else: { f.at = arg } break }
+            case Op.JUMP_KEEP_IF then do: { if truthy(self.stack.last()): { f.at = arg } else: { self.stack.pop() } break }
+            case Op.LIST then do: { let const start := length(self.stack) - arg let items := self.stack[start:] self.shrink(start) self.stack.append(Arr(items)) break }
+            case Op.MAP then do: {
+               let t := Table()
+               let const start := length(self.stack) - arg * 2
+               for const i in 0..arg do: {
+                  let k: int | float | str | bool | None | Obj = self.stack[start + i * 2]
+                  if k is str as name: { t.map[name] = self.stack[start + i * 2 + 1] }
+               }
+               self.shrink(start)
+               self.stack.append(t)
+               break
+            }
+            case Op.ITER then do: {
+               let v: int | float | str | bool | None | Obj = self.stack.pop()
+               if v is Arr as a: { self.stack.append(a) }
+               elif v is Table as t: { self.stack.append(texts(t.map.sorted_keys())) }
+               elif v is str as s: { self.stack.append(texts(s.chars())) }
+               else: { throw TarnError(f"cannot loop over a {kind_of(v)}", line) }
+               break
+            }
+            case Op.TRY then do: { self.handlers.append(Handler(length(self.frames), length(self.stack), arg)) break }
+            case Op.END_TRY then do: { self.handlers.pop() break }
+            case Op.THROW do: { throw Thrown(self.stack.pop(), line) }
+            default do: { throw TarnError(f"bad instruction {op}", line) }
+         }
+      }
+      define function call(const args: int, const line: int) -> None: {
+         let const at := length(self.stack) - args - 1
+         let fn: int | float | str | bool | None | Obj = self.stack[at]
+         if fn is Closure as c: { self.enter(c, args, line) return }
+         if fn is Builtin as b: {
+            if b.arity >= 0 and args !== b.arity: { throw TarnError(f"{b.name} takes {b.arity} arguments, got {args}", line) }
+            let given := self.stack[at + 1:]
+            let v: int | float | str | bool | None | Obj = self.builtin(b.name, given, line)
+            self.shrink(at)
+            self.stack.append(v)
+            return
+         }
+         throw TarnError(f"cannot call a {kind_of(fn)}", line)
+      }
+      define function binary(const op: int, a: int | float | str | bool | None | Obj, b: int | float | str | bool | None | Obj, const line: int) -> int | float | str | bool | None | Obj: {
+         if a is int as x: {
+            if b is int as y: {
+               switch op: {
+                  case Op.ADD then do: { return whole(x + y, line) }
+                  case Op.SUB then do: { return whole(x - y, line) }
+                  case Op.MUL then do: { return whole(x * y, line) }
+                  case Op.LT then do: { return x < y }
+                  case Op.LE then do: { return x <= y }
+                  case Op.GT then do: { return x > y }
+                  case Op.GE then do: { return x >= y }
+                  case Op.DIV then do: { if y === 0: { throw TarnError("division by zero", line) } return x / y }
+                  case Op.MOD then do: { if y === 0: { throw TarnError("division by zero", line) } return whole(x % y, line) }
+                  case Op.RANGE do: { let out: list[int | float | str | bool | None | Obj] = [] for const i in int(x)..int(y) do: { out.append(i) } return Arr(out) }
+                  default do: { break }
+               }
+            }
+         }
+         if op === Op.EQ: { return same(a, b) }
+         if op === Op.NE: { return not same(a, b) }
+         if op === Op.IN: {
+            if b is Arr as l: { return l.items.any(define lambda function<<a>>(x: int | float | str | bool | None | Obj) -> bool: { return same(a, x) }) }
+            if b is Table as t: { if a is str as k: { return k is in t.map } return false }
+            if b is str as s: { if a is str as part: { return part is in s } }
+            throw TarnError(f"cannot look inside a {kind_of(b)}", line)
+         }
+         if a is str as s: {
+            if op === Op.ADD: { return s + show(b) }
+            if op === Op.MUL: { if b is int as n: { return s * int(n) } }
+            if b is str as t: {
+               if op === Op.LT: { return s < t }
+               if op === Op.LE: { return s <= t }
+               if op === Op.GT: { return s > t }
+               if op === Op.GE: { return s >= t }
+            }
+         }
+         if op === Op.ADD: {
+            if b is str as t: { return show(a) + t }
+            if a is Arr as l: { if b is Arr as r: { return Arr(l.items + r.items) } }
+         }
+         if kind_of(a) is in ["int", "float"] and kind_of(b) is in ["int", "float"]: {
+            let const x := real(a)
+            let const y := real(b)
+            switch op: {
+               case Op.ADD then do: { return x + y }
+               case Op.SUB then do: { return x - y }
+               case Op.MUL then do: { return x * y }
+               case Op.DIV then do: { if y === 0.0: { throw TarnError("division by zero", line) } return x / y }
+               case Op.LT then do: { return x < y }
+               case Op.LE then do: { return x <= y }
+               case Op.GT then do: { return x > y }
+               case Op.GE do: { return x >= y }
+               default do: { break }
+            }
+         }
+         throw TarnError(f"cannot use {Op.name(op)} on {kind_of(a)} and {kind_of(b)}", line)
+      }
+      define function builtin(const name: str, args: list[int | float | str | bool | None | Obj], const line: int) -> int | float | str | bool | None | Obj: {
+         switch name: {
+            case "print" then do: { println([show(a) for a in args].join(" ")) return None }
+            case "len" then do: {
+               if args[0] is str as s: { return length(s) }
+               if args[0] is Arr as a: { return length(a.items) }
+               if args[0] is Table as t: { return length(t.map) }
+               break
+            }
+            case "push" then do: { if args[0] is Arr as a: { a.items.append(args[1]) return a } break }
+            case "pop" then do: { if args[0] is Arr as a: { if a.items.is_empty(): { throw TarnError("pop from an empty list", line) } return a.items.pop() } break }
+            case "keys" then do: { if args[0] is Table as t: { return texts(t.map.sorted_keys()) } break }
+            case "str" then do: { return show(args[0]) }
+            case "type" then do: { return kind_of(args[0]) }
+            case "int" then do: {
+               if args[0] is int as i: { return i }
+               if args[0] is float as x: { return int(x) }
+               if args[0] is str as s: { try: { return int(s) } catch ValueError as e do: { throw TarnError(f"not a number: {show(s, true)}", line) } }
+               break
+            }
+            case "map" then do: { throw TarnError("map is written in tarn", line) }
+            case "sort" then do: {
+               if args[0] is Arr as a: {
+                  let m := self
+                  return Arr(sorted_values(a.items, line))
+               }
+               break
+            }
+            case "join" then do: { if args[0] is Arr as a: { if args[1] is str as sep: { return [show(x) for x in a.items].join(sep) } } break }
+            case "chars" then do: { if args[0] is str as s: { return texts(s.chars()) } break }
+            case "random" then do: { if args[0] is int as n: { return self.random.below(int(n)) } break }
+            case "floor" then do: { if args[0] is float as x: { return int(x.floor()) } if args[0] is int as i: { return i } break }
+            case "assert" do: { if not truthy(args[0]): { throw TarnError(f"assertion failed: {show(args[1])}", line) } return None }
+            default do: { break }
+         }
+         throw TarnError(f"{name} cannot take a {[kind_of(a) for a in args].join(" and a ")}", line)
+      }
+}
+#private:
+define function real(v: int | float | str | bool | None | Obj) -> float: {
+   if v is int as i: { return i * 1.0 }
+   if v is float as x: { return x }
+   return 0.0
+}
+define function whole(const v: int | bigint, const line: int) -> int: {
+   try: { return int(v) } catch OverflowError as e do: { throw TarnError("the result is too large for an int", line) }
+}
+define function texts(const xs: list[str]) -> Arr: {
+   let out: list[int | float | str | bool | None | Obj] = []
+   for const x in xs do: { out.append(x) }
+   return Arr(out)
+}
+define function sorted_values(items: list[int | float | str | bool | None | Obj], const line: int) -> list[int | float | str | bool | None | Obj]: {
+   ~ merge sort: the order of mixed kinds is an error of the program
+   if length(items) < 2: { return $items }
+   let const half := length(items) // 2
+   let const a := sorted_values(items[:half], line)
+   let const b := sorted_values(items[half:], line)
+   let out: list[int | float | str | bool | None | Obj] = []
+   let i := 0
+   let j := 0
+   while i < length(a) or j < length(b) do: {
+      if j === length(b) or (i < length(a) and not less(b[j], a[i], line)): { out.append(a[i]) i++ } else: { out.append(b[j]) j++ }
+   }
+   return out
+}
+define function less(a: int | float | str | bool | None | Obj, b: int | float | str | bool | None | Obj, const line: int) -> bool: {
+   if a is str as s: { if b is str as t: { return s < t } }
+   if kind_of(a) is in ["int", "float"] and kind_of(b) is in ["int", "float"]: { return real(a) < real(b) }
+   throw TarnError(f"cannot sort a {kind_of(a)} with a {kind_of(b)}", line)
+}
+define function index(base: int | float | str | bool | None | Obj, key: int | float | str | bool | None | Obj, const line: int) -> int | float | str | bool | None | Obj: {
+   if base is Table as t: {
+      if key is str as k: { if k is in t.map: { return t.map[k] } throw TarnError(f"no key {show(k, true)}", line) }
+      throw TarnError(f"a map key is a string, not a {kind_of(key)}", line)
+   }
+   if key is int as i: {
+      if base is Arr as a: {
+         if i < 0 or i >= length(a.items): { throw TarnError(f"index {i} is outside a list of {length(a.items)}", line) }
+         return a.items[int(i)]
+      }
+      if base is str as s: {
+         if i < 0 or i >= length(s): { throw TarnError(f"index {i} is outside a string of {length(s)}", line) }
+         return s[int(i)]
+      }
+   }
+   throw TarnError(f"cannot index a {kind_of(base)} with a {kind_of(key)}", line)
+}
+define function set_index(base: int | float | str | bool | None | Obj, key: int | float | str | bool | None | Obj, v: int | float | str | bool | None | Obj, const line: int) -> None: {
+   if base is Table as t: { if key is str as k: { t.map[k] = v return } }
+   if base is Arr as a: {
+      if key is int as i: {
+         if i < 0 or i >= length(a.items): { throw TarnError(f"index {i} is outside a list of {length(a.items)}", line) }
+         a.items[int(i)] = v
+         return
+      }
+   }
+   throw TarnError(f"cannot set a {kind_of(key)} in a {kind_of(base)}", line)
+}

@@ -1,0 +1,333 @@
+#mode=strict
+~ A text adventure. The world is a file, the player types on stdin.
+import System
+import FileStream
+import Random
+
+define class WorldError: inherits Error: { #public: #protected: #private: }
+
+define class Thing: {
+   #public:
+      define function __construct__(const name: str, const text: str) -> object: {
+         let self.name: str = name
+         let self.text: str = text
+      }
+      define function describe() -> str: { return self.text }
+      define function use(@who: Player) -> str: { return f"You cannot use the {self.name}." }
+      define function value() -> int: { return 1 }
+      define function __display__() -> str: { return self.name }
+   #protected:
+   #private:
+}
+define class Food: inherits Thing: {
+   #public:
+      define function __construct__(const name: str, const text: str, const energy: int) -> object: {
+         super().__construct__(name, text)
+         let self.energy: int = energy
+      }
+      define function use(@who: Player) -> str: {
+         let const healed := min(self.energy, who.max_hp - who.hp)
+         who.hp += healed
+         who.drop(self.name)
+         return f"You eat the {self.name} and gain {healed} health."
+      }
+   #protected:
+   #private:
+}
+define class Gear: inherits Thing: {
+   #public:
+      define function __construct__(const name: str, const text: str, const attack: int, const defence: int) -> object: {
+         super().__construct__(name, text)
+         let self.attack: int = attack
+         let self.defence: int = defence
+         let self.worn: bool = false
+      }
+      define function use(@who: Player) -> str: {
+         self.worn = not self.worn
+         return f"You {"ready" if self.worn else "put away"} the {self.name}."
+      }
+      define function describe() -> str: { return super().describe() + f" (attack {self.attack}, defence {self.defence}{", in use" if self.worn else ""})" }
+      define function value() -> int: { return 5 + self.attack + self.defence }
+   #protected:
+   #private:
+}
+define class Lamp: inherits Thing: {
+   #public:
+      define function __construct__(const name: str, const text: str) -> object: {
+         super().__construct__(name, text)
+         let self.lit: bool = false
+         let self.oil: int = 12
+      }
+      define function use(@who: Player) -> str: {
+         if self.oil <= 0: { return "The lamp is empty." }
+         self.lit = not self.lit
+         return "The lamp burns." if self.lit else "The lamp is out."
+      }
+      define function burn() -> bool: {
+         if not self.lit: { return false }
+         self.oil--
+         if self.oil === 0: { self.lit = false }
+         return self.oil === 0
+      }
+   #protected:
+   #private:
+}
+define class Key: inherits Thing: {
+   #public:
+      define function __construct__(const name: str, const text: str, const opens: str) -> object: { super().__construct__(name, text) let self.opens: str = opens }
+   #protected:
+   #private:
+}
+define class Treasure: inherits Thing: {
+   #public:
+      define function __construct__(const name: str, const text: str, const worth: int) -> object: { super().__construct__(name, text) let self.worth: int = worth }
+      define function value() -> int: { return self.worth }
+   #protected:
+   #private:
+}
+
+define class Foe: {
+   #public:
+      define function __construct__(const name: str, const hp: int, const power: int, const reward: int) -> object: {
+         let self.name: str = name
+         let self.hp: int = hp
+         let self.power: int = power
+         let self.reward: int = reward
+      }
+   #protected:
+   #private:
+}
+
+define class Exit: {
+   #public:
+      define function __construct__(const to: str, const lock: str | None) -> object: { let self.to: str = to let self.lock: str | None = lock }
+   #protected:
+   #private:
+}
+
+define class Room: {
+   #public:
+      define function __construct__(const id: str, const title: str) -> object: {
+         let self.id: str = id
+         let self.title: str = title
+         let self.text: str = ""
+         let self.dark: bool = false
+         let self.exits: dict[str, Exit] = {}
+         let self.things: list[Thing] = []
+         let self.foes: list[Foe] = []
+      }
+   #protected:
+   #private:
+}
+
+define class Player: {
+   #public:
+      define function __construct__() -> object: {
+         let self.hp: int = 20
+         let self.max_hp: int = 20
+         let self.bag: list[Thing] = []
+         let self.score: int = 0
+      }
+      define function find(const name: str) -> Thing | None: {
+         for t in self.bag do: { if t.name === name: { return t } }
+         return None
+      }
+      define function drop(const name: str) -> Thing | None: {
+         for const i, t in enumerate(self.bag) do: { if t.name === name: { return self.bag.pop(i) } }
+         return None
+      }
+      define function attack() -> int: {
+         let n := 2
+         for const t in self.bag do: { if t is Gear as g: { if g.worn: { n += g.attack } } }
+         return n
+      }
+      define function defence() -> int: {
+         let n := 0
+         for const t in self.bag do: { if t is Gear as g: { if g.worn: { n += g.defence } } }
+         return n
+      }
+      define function has_light() -> bool: {
+         for const t in self.bag do: { if t is Lamp as l: { if l.lit: { return true } } }
+         return false
+      }
+   #protected:
+   #private:
+}
+
+define function make_thing(const line: str) -> Thing: {
+   let const parts := line.split(" | ")
+   if length(parts) !== 2: { throw WorldError(f"item needs a kind: {line}") }
+   let const words := parts[0].split(" ")
+   let const name := words[0]
+   let const text := words[1:].join(" ")
+   let const kind := parts[1].split()
+   switch kind[0]: {
+      case "food" then do: { return Food(name, text, int(kind[1])) }
+      case "weapon" then do: { return Gear(name, text, int(kind[1]), 0) }
+      case "armour" then do: { return Gear(name, text, 0, int(kind[1])) }
+      case "light" then do: { return Lamp(name, text) }
+      case "key" then do: { return Key(name, text, kind[1]) }
+      case "treasure" do: { return Treasure(name, text, int(kind[1])) }
+      default do: { throw WorldError(f"unknown kind {kind[0]}") }
+   }
+}
+
+define function load_world(const path: str) -> dict[str, Room]: {
+   let rooms: dict[str, Room] = {}
+   let current: Room | None = None
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   for const n, line in enumerate(f.read_lines(), 1) do: {
+      if line.trimmed() === "": { continue }
+      let word, _sep, rest = line.trimmed().partition(" ")
+      if not line.startswith(" "): {
+         if word !== "room": { throw WorldError(f"line {n}: expected a room") }
+         let id, _s2, title = rest.partition(" ")
+         let room := Room(id, title)
+         rooms[id] = room
+         current = room
+         continue
+      }
+      if current === None: { throw WorldError(f"line {n}: no room yet") }
+      switch word: {
+         case "exit" then do: {
+            let const w := rest.split()
+            current.exits[w[0]] = Exit(w[1], w[3] if length(w) === 4 else None)
+            break
+         }
+         case "item" then do: { current.things.append(make_thing(rest)) break }
+         case "foe" then do: {
+            let const w := rest.split()
+            current.foes.append(Foe(w[0], int(w[1]), int(w[2]), int(w[3])))
+            break
+         }
+         case "dark" do: { current.dark = true break }
+         default do: { current.text += ("" if current.text === "" else " ") + line.trimmed() break }
+      }
+   }
+   f.close()
+   for const id, room in rooms do: {
+      for const dir, e in room.exits do: { if e.to is not in rooms: { throw WorldError(f"{id}: exit {dir} leads to unknown room {e.to}") } }
+   }
+   return rooms
+}
+
+define class Game: {
+   #public:
+      define function __construct__(const rooms: dict[str, Room], const start: str) -> object: {
+         let self.rooms: dict[str, Room] = rooms
+         let self.here: Room = rooms[start]
+         let self.player: Player = Player()
+         let self.rng: Random.Generator = Random.Generator(99)
+         let self.done: bool = false
+         let self.turns: int = 0
+      }
+      define function look() -> None: {
+         println("\n== " + self.here.title)
+         if self.here.dark and not self.player.has_light(): { println("It is too dark to see.") return }
+         println(self.here.text)
+         if length(self.here.things) > 0: { println("You see:", [t.name for t in self.here.things].join(", ")) }
+         for const foe in self.here.foes do: { println(f"A {foe.name} is here ({foe.hp} health).") }
+         println("Exits:", self.here.exits.keys().join(", "))
+      }
+      define function command(const line: str) -> None: {
+         let const words := line.lowered().split()
+         let const verb := words[0]
+         let const noun := words[1] if length(words) > 1 else ""
+         self.turns++
+         switch verb: {
+            case "look" then do: { self.look() break }
+            case "go" then do: { self.go(noun) break }
+            case "take" then do: { self.take(noun) break }
+            case "drop" then do: {
+               let const t: Thing | None = self.player.drop(noun)
+               if t === None: { println("You do not have that.") } else: { self.here.things.append(t) println("Dropped.") }
+               break
+            }
+            case "use" then do: {
+               let t: Thing | None = self.player.find(noun)
+               if t === None: { println("You do not have that.") } else: { println(t.use(@self.player)) }
+               break
+            }
+            case "bag" then do: {
+               for const t in self.player.bag do: { println(f"  {t.name:<8} {t.describe()}") }
+               println(f"  health {self.player.hp}/{self.player.max_hp}, attack {self.player.attack()}, defence {self.player.defence()}, score {self.player.score}")
+               break
+            }
+            case "hit" then do: { self.fight(noun) break }
+            case "quit" do: { self.done = true break }
+            default do: { println(f"I do not know how to {verb}.") break }
+         }
+         self.after_turn()
+      }
+   #protected:
+   #private:
+      define function go(const dir: str) -> None: {
+         if dir is not in self.here.exits: { println("You cannot go that way.") return }
+         let const e := self.here.exits[dir]
+         if e.lock !== None: {
+            let opened := false
+            for const t in self.player.bag do: { if t is Key as k: { if k.opens === e.lock: { opened = true } } }
+            if not opened: { println("It is locked.") return }
+            println("The key turns.")
+         }
+         if length(self.here.foes) > 0 and self.rng.below(3) === 0: { println(f"The {self.here.foes[0].name} blocks the way!") return }
+         self.here = self.rooms[e.to]
+         self.look()
+      }
+      define function take(const noun: str) -> None: {
+         for const i, t in enumerate(self.here.things) do: {
+            if t.name === noun or noun === "all": {
+               self.player.bag.append(t)
+               self.player.score += t.value()
+               self.here.things.pop(i)
+               println(f"Taken: {t}.")
+               if noun === "all": { self.take("all") }
+               return
+            }
+         }
+         if noun !== "all": { println("There is no such thing here.") }
+      }
+      define function fight(const noun: str) -> None: {
+         for foe in self.here.foes do: {
+            if foe.name !== noun: { continue }
+            let const blow := self.player.attack() + self.rng.randint(0, 3)
+            foe.hp -= blow
+            print(f"You hit the {foe.name} for {blow}. ")
+            if foe.hp <= 0: {
+               println("It falls.")
+               self.player.score += foe.reward
+               self.here.foes = self.here.foes.filter(define lambda function<<>>(const f: Foe) -> bool: { return f.hp > 0 })
+            } else: { println(f"It has {foe.hp} left.") }
+            return
+         }
+         println("Nobody of that name.")
+      }
+      define function after_turn() -> None: {
+         for t in self.player.bag do: { if t is Lamp as l: { if l.burn(): { println("The lamp sputters and dies.") } } }
+         for const foe in self.here.foes do: {
+            let const pain := max(0, foe.power + self.rng.randint(-1, 2) - self.player.defence())
+            if self.rng.below(2) === 0: { continue }
+            self.player.hp -= pain
+            println(f"The {foe.name} strikes for {pain}. Health {self.player.hp}.")
+         }
+         if self.player.hp <= 0: { println("You die.") self.done = true }
+         if self.player.find("crown") !== None and length(self.here.foes) === 0: { println("You hold the crown. You win!") self.done = true }
+      }
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   let const path := argv[0] if length(argv) > 0 else "world.txt"
+   try: {
+      let game := Game(load_world(path), "cellar")
+      game.look()
+      while not game.done do: {
+         let const line := input("> ").trimmed()
+         println(line)
+         if line !== "": { game.command(line) }
+      }
+      println(f"{game.turns} turns, score {game.player.score}, health {game.player.hp}")
+   } catch EOFError then do: { println("\nThe end of the script.") }
+   catch WorldError as e then do: { eprintln("bad world:", e.message) System.Exit(1) }
+   catch IOError as e do: { eprintln(e.message) System.Exit(1) }
+}

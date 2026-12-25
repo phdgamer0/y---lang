@@ -1,0 +1,165 @@
+#mode=strict
+#module search
+~ Alpha-beta with iterative deepening, a transposition table, killer moves and a quiescence search.
+import * from "board.ymm"
+#public:
+
+let const MATE: int = 100000
+
+define class Bound: inherits Enum: {
+   #public:
+      let EXACT
+      let LOWER
+      let UPPER
+   #protected:
+   #private:
+}
+
+define class Entry: {
+   #public:
+      define function __construct__(const depth: int, const score: int, const bound: Bound, const move: int) -> object: {
+         let self.depth: int = depth
+         let self.score: int = score
+         let self.bound: Bound = bound
+         let self.move: int = move
+      }
+   #protected:
+   #private:
+}
+
+define function evaluate(const pos: Position) -> int: {
+   let score := 0
+   let bishops: list[int] = [0, 0]
+   for const sq in 0..120 do: {
+      if (sq && 136) !== 0: { continue }
+      let const p := pos.cells[sq]
+      if p === 0: { continue }
+      let const kind := p && 7
+      let const white := (p && 8) === 0
+      let const row := (sq >> 4) if white else 7 - (sq >> 4)
+      let const file := sq && 7
+      let value := VALUES[kind]
+      let const centre := min(file, 7 - file) + min(row, 7 - row)
+      switch kind: {
+         case Piece.PAWN then do: { value += row * row + (8 if file === 3 or file === 4 else 0) break }
+         case Piece.KING then do: { value += 20 - centre * 8 - row * 6 break }
+         case Piece.ROOK then do: { value += 15 if row === 6 else 0 break }
+         case Piece.BISHOP do: { bishops[p >> 3]++ value += centre * 4 break }
+         default do: { value += centre * 5 break }
+      }
+      score += value if white else -value
+   }
+   if bishops[0] >= 2: { score += 30 }
+   if bishops[1] >= 2: { score -= 30 }
+   return score if pos.side === WHITE else -score
+}
+
+define class Searcher: {
+   #public:
+      define function __construct__() -> object: {
+         let self.table: dict[int, Entry] = {}
+         let self.killers: list[int] = [0] * 64
+         let self.nodes: int = 0
+         let self.hits: int = 0
+      }
+      ~ the best move and its score; prints one line per depth when `talk`
+      define function think(@pos: Position, const depth: int, const talk: bool) -> tuple[int, int]: {
+         let best := (0, 0)
+         self.nodes = 0
+         self.hits = 0
+         for const d in 1..depth + 1 do: {
+            let const score := self.negamax(@pos, d, -MATE * 2, MATE * 2, 0)
+            let const e: Entry | None = self.table.get(pos.key)
+            if e === None: { break }
+            best = (e.move, score)
+            if talk: { println(f"info depth {d} score {self.score_text(score)} nodes {self.nodes} pv {self.line(@pos, d)}") }
+            if abs(score) > MATE - 100: { break }
+         }
+         return best
+      }
+      define function score_text(const score: int) -> str: {
+         if abs(score) > MATE - 100: { return f"mate {(MATE - abs(score) + 1) // 2 * (1 if score > 0 else -1)}" }
+         return f"cp {score}"
+      }
+   #protected:
+   #private:
+      define function line(@pos: Position, const depth: int) -> str: {
+         let moves: list[str] = []
+         while length(moves) < depth do: {
+            let const e: Entry | None = self.table.get(pos.key)
+            if e === None: { break }
+            if e.move === 0 or not pos.make(e.move): { break }
+            moves.append(move_text(e.move))
+         }
+         for const _m in moves do: { pos.unmake() }
+         return moves.join(" ")
+      }
+      define function order(const pos: Position, const moves: list[int], const first: int, const ply: int) -> list[int]: {
+         let const killer := self.killers[ply]
+         let keyed: list[tuple[int, int]] = []
+         for const m in moves do: {
+            let rank := 0
+            if m === first: { rank = 1000000 }
+            elif (move_flags(m) && FLAG_CAPTURE) !== 0: { rank = 10000 + VALUES[pos.cells[move_to(m)] && 7] * 10 - VALUES[pos.cells[move_from(m)] && 7] }
+            elif move_promo(m) !== 0: { rank = 9000 }
+            elif m === killer: { rank = 8000 }
+            keyed.append((-rank, m))
+         }
+         keyed.sort()
+         return [k[1] for k in keyed]
+      }
+      define function negamax(@pos: Position, const depth: int, const alpha_in: int, const beta: int, const ply: int) -> int: {
+         self.nodes++
+         if ply > 0 and (pos.half >= 100 or pos.repetitions() > 0): { return 0 }
+         let alpha := alpha_in
+         let hash_move := 0
+         let const known: Entry | None = self.table.get(pos.key)
+         if known !== None: {
+            hash_move = known.move
+            if known.depth >= depth and ply > 0: {
+               self.hits++
+               if known.bound === Bound.EXACT: { return known.score }
+               if known.bound === Bound.LOWER and known.score >= beta: { return known.score }
+               if known.bound === Bound.UPPER and known.score <= alpha: { return known.score }
+            }
+         }
+         let const check := pos.in_check()
+         if depth <= 0 and not check: { return self.quiesce(@pos, alpha, beta) }
+         let best := -MATE * 2
+         let best_move := 0
+         for const m in self.order(pos, pos.pseudo_moves(), hash_move, min(ply, 63)) do: {
+            if not pos.make(m): { continue }
+            let const score := -self.negamax(@pos, max(depth - 1, 0), -beta, -alpha, ply + 1)
+            pos.unmake()
+            if score > best: { best = score best_move = m }
+            alpha = max(alpha, score)
+            if alpha >= beta: {
+               if (move_flags(m) && FLAG_CAPTURE) === 0: { self.killers[min(ply, 63)] = m }
+               break
+            }
+         }
+         if best_move === 0: { return -MATE + ply if check else 0 }
+         let const bound := Bound.LOWER if best >= beta else (Bound.UPPER if best <= alpha_in else Bound.EXACT)
+         self.table[pos.key] = Entry(depth, best, bound, best_move)
+         return best
+      }
+      define function quiesce(@pos: Position, const alpha_in: int, const beta: int) -> int: {
+         self.nodes++
+         let const stand := evaluate(pos)
+         if stand >= beta: { return stand }
+         let alpha := max(alpha_in, stand)
+         let best := stand
+         for const m in self.order(pos, pos.pseudo_moves(true), 0, 0) do: {
+            if not pos.make(m): { continue }
+            let const score := -self.quiesce(@pos, -beta, -alpha)
+            pos.unmake()
+            best = max(best, score)
+            alpha = max(alpha, score)
+            if alpha >= beta: { break }
+         }
+         return best
+      }
+}
+
+#private:
+let const VALUES: list[int] = [0, 100, 320, 330, 500, 900, 0, 0]

@@ -1,0 +1,223 @@
+#mode=strict
+~ A desk calculator: variables, functions, exact integers of any size, `ans`, history.
+~   calc            reads expressions from stdin
+~   calc -e EXPR    prints one result
+import System
+import Math
+
+define class CalcError: inherits Error: {
+   #public:
+      define function __construct__(const message: str, const pos: int) -> object: {
+         super().__construct__(message)
+         let self.pos: int = pos
+      }
+   #protected:
+   #private:
+}
+
+define class Token: {
+   #public:
+      define function __construct__(const kind: str, const text: str, const pos: int) -> object: {
+         let self.kind: str = kind
+         let self.text: str = text
+         let self.pos: int = pos
+      }
+      define function __inspect__() -> str: { return f"{self.kind}:{self.text}@{self.pos}" }
+   #protected:
+   #private:
+}
+
+define function tokenize(const s: str) -> list[Token]: {
+   let out: list[Token] = []
+   let i := 0
+   let const n := length(s)
+   while i < n do: {
+      let const c := s[i]
+      if c.is_space(): { i++ continue }
+      let const start := i
+      if c.is_digit() or (c === "." and i + 1 < n and s[i + 1].is_digit()): {
+         while i < n and (s[i].is_digit() or s[i] === "." or s[i] === "_") do: { i++ }
+         if i < n and s[i].lowered() === "e": {
+            i++
+            if i < n and s[i] is in "+-": { i++ }
+            while i < n and s[i].is_digit() do: { i++ }
+         }
+         out.append(Token("num", s[start:i].replaced("_", ""), start))
+      } elif c.is_alpha() or c === "_": {
+         while i < n and (s[i].is_alnum() or s[i] === "_") do: { i++ }
+         out.append(Token("name", s[start:i], start))
+      } elif s[i:i + 2] === "**" or s[i:i + 2] === "//": {
+         i += 2
+         out.append(Token("op", s[start:i], start))
+      } elif c is in "+-*/%^(),=!": {
+         i++
+         out.append(Token("op", c, start))
+      } else: { throw CalcError(f"unexpected character '{c}'", i) }
+   }
+   out.append(Token("end", "", n))
+   return out
+}
+
+define function to_float(const v: int | bigint | float) -> float: { return float(v) }
+
+define function show(const v: int | bigint | float) -> str: {
+   if v is float: {
+      if abs(v) < 1e15 and v === float(Math.Floor(v)): { return f"{v:.1f}" }
+      return f"{v:.10g}"
+   }
+   return string(v)
+}
+
+define class Calculator: {
+   #public:
+      let UNARY: dict[str, function[(float) -> float]] = {
+         "sqrt": define lambda function(const x: float) -> float: { return Math.Sqrt(x) },
+         "sin": define lambda function(const x: float) -> float: { return Math.Sin(x) },
+         "cos": define lambda function(const x: float) -> float: { return Math.Cos(x) },
+         "ln": define lambda function(const x: float) -> float: { return Math.Log(x) },
+         "exp": define lambda function(const x: float) -> float: { return Math.Exp(x) }
+      }
+      define function __construct__() -> object: {
+         let self.vars: dict[str, int | bigint | float] = {"pi": Math.PI, "e": Math.E}
+         let self.tokens: list[Token] = []
+         let self.i: int = 0
+      }
+      define function eval(const line: str) -> int | bigint | float: {
+         self.tokens = tokenize(line)
+         self.i = 0
+         if length(self.tokens) > 2 and self.tokens[0].kind === "name" and self.tokens[1].text === "=": {
+            let const name := self.tokens[0].text
+            if name is in ["pi", "e"]: { throw CalcError(f"{name} is a constant", 0) }
+            self.i = 2
+            let const v: int | bigint | float = self.__expr()
+            self.__expect_end()
+            self.vars[name] = v
+            return v
+         }
+         let const v: int | bigint | float = self.__expr()
+         self.__expect_end()
+         self.vars["ans"] = v
+         return v
+      }
+   #protected:
+   #private:
+      define function __peek() -> Token: { return self.tokens[self.i] }
+      define function __accept(const text: str) -> bool: {
+         if self.tokens[self.i].kind === "op" and self.tokens[self.i].text === text: { self.i++ return true }
+         return false
+      }
+      define function __expect_end() -> None: {
+         let const t := self.__peek()
+         if t.kind !== "end": { throw CalcError(f"unexpected '{t.text}'", t.pos) }
+      }
+      define function __expr() -> int | bigint | float: {
+         let v: int | bigint | float = self.__term()
+         while true do: {
+            if self.__accept("+"): { v = v + self.__term() }
+            elif self.__accept("-"): { v = v - self.__term() }
+            else: { return v }
+         }
+      }
+      define function __term() -> int | bigint | float: {
+         let v: int | bigint | float = self.__factor()
+         while true do: {
+            let const pos := self.__peek().pos
+            if self.__accept("*"): { v = v * self.__factor() }
+            elif self.__accept("//"): {
+               let const d: int | bigint | float = self.__factor()
+               if to_float(d) === 0.0: { throw CalcError("division by zero", pos) }
+               v = v // d
+            }
+            elif self.__accept("/"): {
+               let const d: int | bigint | float = self.__factor()
+               if to_float(d) === 0.0: { throw CalcError("division by zero", pos) }
+               if v is not float and d is not float and v % d === 0: { v = v // d } else: { v = v / d }
+            }
+            elif self.__accept("%"): {
+               let const d: int | bigint | float = self.__factor()
+               if to_float(d) === 0.0: { throw CalcError("modulo by zero", pos) }
+               v = v % d
+            }
+            else: { return v }
+         }
+      }
+      define function __factor() -> int | bigint | float: {
+         if self.__accept("-"): { return -self.__factor() }
+         if self.__accept("+"): { return self.__factor() }
+         let const base: int | bigint | float = self.__postfix()
+         if self.__accept("**") or self.__accept("^"): { return base ** self.__factor() }
+         return base
+      }
+      define function __postfix() -> int | bigint | float: {
+         let v: int | bigint | float = self.__atom()
+         while self.__peek().text === "!" do: {
+            let const pos := self.__peek().pos
+            self.i++
+            if v is int: {
+               if v < 0 or v > 2000: { throw CalcError("factorial needs 0 .. 2000", pos) }
+               let f: bigint = 1
+               for const k in 2..int(v) + 1 do: { f = f * k }
+               v = f
+            } else: { throw CalcError("factorial needs an integer", pos) }
+         }
+         return v
+      }
+      define function __args() -> list[float]: {
+         let out: list[float] = []
+         if not self.__accept(")"): {
+            do: { out.append(to_float(self.__expr())) } while self.__accept(",")
+            if not self.__accept(")"): { throw CalcError("expected ')'", self.__peek().pos) }
+         }
+         return out
+      }
+      define function __atom() -> int | bigint | float: {
+         let const t := self.__peek()
+         self.i++
+         if t.kind === "num": {
+            try: {
+               if t.text.contains(".") or t.text.contains("e") or t.text.contains("E"): { return float(t.text) }
+               return bigint(t.text) if length(t.text) > 18 else int(t.text)
+            } catch ValueError do: { throw CalcError(f"bad number '{t.text}'", t.pos) }
+         }
+         if t.kind === "name": {
+            if self.__accept("("): {
+               let const args := self.__args()
+               if t.text === "max" and length(args) > 0: { return max(args) }
+               if t.text === "hypot" and length(args) === 2: { return Math.Hypot(args[0], args[1]) }
+               if t.text is not in Calculator.UNARY: { throw CalcError(f"unknown function '{t.text}'", t.pos) }
+               if length(args) !== 1: { throw CalcError(f"{t.text} takes 1 argument, got {length(args)}", t.pos) }
+               return Calculator.UNARY[t.text](args[0])
+            }
+            if t.text is not in self.vars: { throw CalcError(f"unknown name '{t.text}'", t.pos) }
+            return self.vars[t.text]
+         }
+         if t.kind === "op" and t.text === "(": {
+            let const v: int | bigint | float = self.__expr()
+            if not self.__accept(")"): { throw CalcError("expected ')'", self.__peek().pos) }
+            return v
+         }
+         throw CalcError("unexpected end" if t.kind === "end" else f"unexpected '{t.text}'", t.pos)
+      }
+}
+
+define function main() -> None: {
+   let calc := Calculator()
+   let const argv := System.Argv()
+   if length(argv) === 2 and argv[0] === "-e": {
+      try: { println(show(calc.eval(argv[1]))) } catch CalcError as e do: { eprintln(f"error at {e.pos}: {e.message}") System.Exit(1) }
+      return
+   }
+   let errors := 0
+   for const line in System.stdin.lines() do: {
+      let const text := line.trimmed()
+      if text === "" or text.startswith("#"): { continue }
+      try: { println(f"{text} = {show(calc.eval(text))}") }
+      catch CalcError as e then do: {
+         errors++
+         println(text)
+         println(" " * e.pos + "^ " + e.message)
+      } catch Error as e do: { errors++ println(f"{text}: {e.__class_name__}: {e.message}") }
+   }
+   println(f"{errors} error(s), {length(calc.vars)} variables: {calc.vars.keys().sorted().join(" ")}")
+   System.Exit(1 if errors > 0 else 0)
+}

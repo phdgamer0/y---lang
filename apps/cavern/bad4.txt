@@ -1,0 +1,2 @@
+room a A
+  foe x y 1 2

@@ -1,0 +1,394 @@
+#mode=strict
+#module board
+~ Chess position: 0x88 board, legal move generation, make and unmake, FEN, Zobrist keys.
+import Random
+#public:
+
+define class Piece: inherits Enum: {
+   #public:
+      let EMPTY
+      let PAWN
+      let KNIGHT
+      let BISHOP
+      let ROOK
+      let QUEEN
+      let KING
+   #protected:
+   #private:
+}
+
+let const WHITE: int = 0
+let const BLACK: int = 8
+let const START_FEN: str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+~ castling right bits
+let const WK: int = 1
+let const WQ: int = 2
+let const BK: int = 4
+let const BQ: int = 8
+
+define class FenError: inherits ValueError: { #public: #protected: #private: }
+
+~ a move in one int: from | to << 7 | promotion << 14 | flags << 17
+let const FLAG_CAPTURE: int = 1
+let const FLAG_EP: int = 2
+let const FLAG_DOUBLE: int = 4
+let const FLAG_CASTLE: int = 8
+
+define function make_move_int(const src: int, const dst: int, const promo: int, const flags: int) -> int: {
+   return src || dst << 7 || promo << 14 || flags << 17
+}
+define function move_from(const m: int) -> int: { return m && 127 }
+define function move_to(const m: int) -> int: { return (m >> 7) && 127 }
+define function move_promo(const m: int) -> int: { return (m >> 14) && 7 }
+define function move_flags(const m: int) -> int: { return m >> 17 }
+
+define function square_name(const s: int) -> str: { return chr(97 + (s && 7)) + string((s >> 4) + 1) }
+define function parse_square(const text: str) -> int: {
+   if length(text) !== 2 or text[0] is not in "abcdefgh" or text[1] is not in "12345678": { throw FenError(f"bad square '{text}'") }
+   return (ord(text[0]) - 97) + (int(text[1]) - 1) * 16
+}
+define function move_text(const m: int) -> str: {
+   let const promo := move_promo(m)
+   return square_name(move_from(m)) + square_name(move_to(m)) + ("" if promo === 0 else " pnbrqk"[promo])
+}
+
+define class Undo: {
+   #public:
+      define function __construct__(const move: int, const captured: int, const castling: int, const ep: int, const half: int, const key: int) -> object: {
+         let self.move: int = move
+         let self.captured: int = captured
+         let self.castling: int = castling
+         let self.ep: int = ep
+         let self.half: int = half
+         let self.key: int = key
+      }
+   #protected:
+   #private:
+}
+
+define class Position: {
+   #public:
+      define function __construct__(const fen: str = START_FEN) -> object: {
+         let self.cells: list[int] = [0] * 128
+         let self.side: int = WHITE
+         let self.castling: int = 0
+         let self.ep: int = -1
+         let self.half: int = 0
+         let self.full: int = 1
+         let self.kings: list[int] = [-1, -1]
+         let self.history: list[Undo] = []
+         let self.key: int = 0
+         self.load(fen)
+      }
+      define function load(const fen: str) -> None: {
+         let const parts := fen.trimmed().split()
+         if length(parts) < 4: { throw FenError(f"a FEN has at least 4 fields: '{fen}'") }
+         self.cells = [0] * 128
+         self.kings = [-1, -1]
+         self.history = []
+         let const ranks := parts[0].split("/")
+         if length(ranks) !== 8: { throw FenError(f"{length(ranks)} ranks in '{parts[0]}'") }
+         for const i, rank in enumerate(ranks) do: {
+            let file := 0
+            for const ch in rank do: {
+               if ch.is_digit(): { file += int(ch) continue }
+               let const kind := " pnbrqk".find(ch.lowered())
+               if kind <= 0 or file > 7: { throw FenError(f"bad rank '{rank}'") }
+               let const color := WHITE if ch.is_upper() else BLACK
+               let const sq := (7 - i) * 16 + file
+               self.cells[sq] = kind || color
+               if kind === Piece.KING: { self.kings[color >> 3] = sq }
+               file++
+            }
+            if file !== 8: { throw FenError(f"bad rank '{rank}'") }
+         }
+         if self.kings[0] < 0 or self.kings[1] < 0: { throw FenError("both sides need a king") }
+         switch parts[1]: {
+            case "w" then do: { self.side = WHITE break }
+            case "b" do: { self.side = BLACK break }
+            default do: { throw FenError(f"bad side '{parts[1]}'") }
+         }
+         self.castling = 0
+         for const i, ch in enumerate("KQkq") do: { if ch is in parts[2]: { self.castling ||= 1 << i } }
+         self.ep = -1 if parts[3] === "-" else parse_square(parts[3])
+         self.half = int(parts[4]) if length(parts) > 4 else 0
+         self.full = int(parts[5]) if length(parts) > 5 else 1
+         self.key = self.compute_key()
+      }
+      define function fen() -> str: {
+         let ranks: list[str] = []
+         for let r = 7 if r >= 0 then r-- do: {
+            let row := ""
+            let gap := 0
+            for const f in 0..8 do: {
+               let const p := self.cells[r * 16 + f]
+               if p === 0: { gap++ continue }
+               if gap > 0: { row += string(gap) gap = 0 }
+               let const ch := " pnbrqk"[p && 7]
+               row += ch if (p && 8) !== 0 else ch.uppered()
+            }
+            if gap > 0: { row += string(gap) }
+            ranks.append(row)
+         }
+         let rights := ""
+         for const i, ch in enumerate("KQkq") do: { if (self.castling && (1 << i)) !== 0: { rights += ch } }
+         return f"{ranks.join("/")} {"w" if self.side === WHITE else "b"} {"-" if rights === "" else rights} {"-" if self.ep < 0 else square_name(self.ep)} {self.half} {self.full}"
+      }
+      define function compute_key() -> int: {
+         let k := 0
+         for const sq in 0..128 do: { if (sq && 136) === 0 and self.cells[sq] !== 0: { k ^^= PIECE_KEYS[self.cells[sq] * 128 + sq] } }
+         k ^^= CASTLE_KEYS[self.castling]
+         if self.ep >= 0: { k ^^= EP_KEYS[self.ep && 7] }
+         if self.side === BLACK: { k ^^= SIDE_KEY }
+         return k
+      }
+      define function attacked(const sq: int, const by: int) -> bool: {
+         ~ pawns
+         let const back := -16 if by === WHITE else 16
+         for const d in [back - 1, back + 1] do: {
+            let const s := sq + d
+            if (s && 136) === 0 and self.cells[s] === (Piece.PAWN || by): { return true }
+         }
+         for const d in KNIGHT_STEPS do: {
+            let const s := sq + d
+            if (s && 136) === 0 and self.cells[s] === (Piece.KNIGHT || by): { return true }
+         }
+         for const i in 0..8 do: {
+            let const d := KING_STEPS[i]
+            let s := sq + d
+            if (s && 136) === 0 and self.cells[s] === (Piece.KING || by): { return true }
+            let const slider := Piece.ROOK if i < 4 else Piece.BISHOP
+            while (s && 136) === 0 do: {
+               let const p := self.cells[s]
+               if p !== 0: {
+                  if (p && 8) === by and ((p && 7) === slider or (p && 7) === Piece.QUEEN): { return true }
+                  break
+               }
+               s += d
+            }
+         }
+         return false
+      }
+      define function in_check() -> bool: { return self.attacked(self.kings[self.side >> 3], self.side ^^ 8) }
+      define function pseudo_moves(const captures_only: bool = false) -> list[int]: {
+         let out: list[int] = []
+         let const us := self.side
+         let const them := us ^^ 8
+         for const src in 0..120 do: {
+            if (src && 136) !== 0: { continue }
+            let const p := self.cells[src]
+            if p === 0 or (p && 8) !== us: { continue }
+            switch p && 7: {
+               case Piece.PAWN then do: { self.pawn_moves(src, captures_only, @out) break }
+               case Piece.KNIGHT then do: { self.step_moves(src, KNIGHT_STEPS, captures_only, @out) break }
+               case Piece.KING then do: {
+                  self.step_moves(src, KING_STEPS, captures_only, @out)
+                  if not captures_only: { self.castle_moves(src, @out) }
+                  break
+               }
+               case Piece.ROOK then do: { self.slide_moves(src, 0, 4, captures_only, @out) break }
+               case Piece.BISHOP then do: { self.slide_moves(src, 4, 8, captures_only, @out) break }
+               case Piece.QUEEN do: { self.slide_moves(src, 0, 8, captures_only, @out) break }
+               default do: { throw Error(f"piece {p} on {square_name(src)}, {them}") }
+            }
+         }
+         return out
+      }
+      define function legal_moves() -> list[int]: {
+         let out: list[int] = []
+         for const m in self.pseudo_moves() do: {
+            if self.make(m): { out.append(m) self.unmake() }
+         }
+         return out
+      }
+      ~ false (and nothing changed) when the move leaves the own king in check
+      define function make(const m: int) -> bool: {
+         let const src := move_from(m)
+         let const dst := move_to(m)
+         let const flags := move_flags(m)
+         let const promo := move_promo(m)
+         let const us := self.side
+         let const piece := self.cells[src]
+         let captured := self.cells[dst]
+         let key := self.key
+         if (flags && FLAG_EP) !== 0: {
+            let const pawn_sq := dst - 16 if us === WHITE else dst + 16
+            captured = self.cells[pawn_sq]
+            self.cells[pawn_sq] = 0
+            key ^^= PIECE_KEYS[captured * 128 + pawn_sq]
+         } elif captured !== 0: { key ^^= PIECE_KEYS[captured * 128 + dst] }
+         self.history.append(Undo(m, captured, self.castling, self.ep, self.half, self.key))
+         self.cells[src] = 0
+         let const placed := piece if promo === 0 else promo || us
+         self.cells[dst] = placed
+         key ^^= PIECE_KEYS[piece * 128 + src] ^^ PIECE_KEYS[placed * 128 + dst]
+         if (piece && 7) === Piece.KING: {
+            self.kings[us >> 3] = dst
+            if (flags && FLAG_CASTLE) !== 0: {
+               let const rook_from := dst + 1 if dst > src else dst - 2
+               let const rook_to := dst - 1 if dst > src else dst + 1
+               let const rook := self.cells[rook_from]
+               self.cells[rook_from] = 0
+               self.cells[rook_to] = rook
+               key ^^= PIECE_KEYS[rook * 128 + rook_from] ^^ PIECE_KEYS[rook * 128 + rook_to]
+            }
+         }
+         key ^^= CASTLE_KEYS[self.castling]
+         self.castling &&= CASTLE_MASK[src] && CASTLE_MASK[dst]
+         key ^^= CASTLE_KEYS[self.castling]
+         if self.ep >= 0: { key ^^= EP_KEYS[self.ep && 7] }
+         self.ep = (src + dst) // 2 if (flags && FLAG_DOUBLE) !== 0 else -1
+         if self.ep >= 0: { key ^^= EP_KEYS[self.ep && 7] }
+         self.half = 0 if captured !== 0 or (piece && 7) === Piece.PAWN else self.half + 1
+         if us === BLACK: { self.full++ }
+         self.side = us ^^ 8
+         self.key = key ^^ SIDE_KEY
+         if self.attacked(self.kings[us >> 3], us ^^ 8): { self.unmake() return false }
+         return true
+      }
+      define function unmake() -> None: {
+         let const u := self.history.pop()
+         let const src := move_from(u.move)
+         let const dst := move_to(u.move)
+         let const flags := move_flags(u.move)
+         self.side ^^= 8
+         let const us := self.side
+         if us === BLACK: { self.full-- }
+         let const piece := self.cells[dst] if move_promo(u.move) === 0 else Piece.PAWN || us
+         self.cells[src] = piece
+         self.cells[dst] = 0
+         if (flags && FLAG_EP) !== 0: { self.cells[dst - 16 if us === WHITE else dst + 16] = u.captured }
+         else: { self.cells[dst] = u.captured }
+         if (piece && 7) === Piece.KING: {
+            self.kings[us >> 3] = src
+            if (flags && FLAG_CASTLE) !== 0: {
+               let const rook_from := dst + 1 if dst > src else dst - 2
+               let const rook_to := dst - 1 if dst > src else dst + 1
+               self.cells[rook_from] = self.cells[rook_to]
+               self.cells[rook_to] = 0
+            }
+         }
+         self.castling = u.castling
+         self.ep = u.ep
+         self.half = u.half
+         self.key = u.key
+      }
+      define function find_move(const text: str) -> int: {
+         for const m in self.legal_moves() do: { if move_text(m) === text: { return m } }
+         throw ValueError(f"illegal move '{text}'")
+      }
+      define function repetitions() -> int: {
+         let n := 0
+         for const u in self.history do: { if u.key === self.key: { n++ } }
+         return n
+      }
+      define function __display__() -> str: {
+         let rows: list[str] = []
+         for let r = 7 if r >= 0 then r-- do: {
+            let row := string(r + 1) + " "
+            for const f in 0..8 do: {
+               let const p := self.cells[r * 16 + f]
+               let const ch := ".pnbrqk"[p && 7]
+               row += " " + (ch if (p && 8) !== 0 else ch.uppered())
+            }
+            rows.append(row)
+         }
+         rows.append("   a b c d e f g h")
+         return rows.join("\n")
+      }
+   #protected:
+   #private:
+      define function pawn_moves(const src: int, const captures_only: bool, @out: list[int]) -> None: {
+         let const us := self.side
+         let const up := 16 if us === WHITE else -16
+         let const home := 1 if us === WHITE else 6
+         let const last := 7 if us === WHITE else 0
+         let const one := src + up
+         if self.cells[one] === 0 and (not captures_only or (one >> 4) === last): {
+            self.add_pawn(src, one, 0, last, @out)
+            if (src >> 4) === home and self.cells[one + up] === 0 and not captures_only: { out.append(make_move_int(src, one + up, 0, FLAG_DOUBLE)) }
+         }
+         for const side in [-1, 1] do: {
+            let const dst := one + side
+            if (dst && 136) !== 0: { continue }
+            let const target := self.cells[dst]
+            if target !== 0 and (target && 8) !== us: { self.add_pawn(src, dst, FLAG_CAPTURE, last, @out) }
+            elif dst === self.ep: { out.append(make_move_int(src, dst, 0, FLAG_CAPTURE || FLAG_EP)) }
+         }
+      }
+      define function add_pawn(const src: int, const dst: int, const flags: int, const last: int, @out: list[int]) -> None: {
+         if (dst >> 4) !== last: { out.append(make_move_int(src, dst, 0, flags)) return }
+         for const promo in [Piece.QUEEN, Piece.ROOK, Piece.BISHOP, Piece.KNIGHT] do: { out.append(make_move_int(src, dst, promo, flags)) }
+      }
+      define function step_moves(const src: int, const steps: list[int], const captures_only: bool, @out: list[int]) -> None: {
+         for const d in steps do: {
+            let const dst := src + d
+            if (dst && 136) !== 0: { continue }
+            let const target := self.cells[dst]
+            if target === 0: { if not captures_only: { out.append(make_move_int(src, dst, 0, 0)) } }
+            elif (target && 8) !== self.side: { out.append(make_move_int(src, dst, 0, FLAG_CAPTURE)) }
+         }
+      }
+      define function slide_moves(const src: int, const first: int, const last: int, const captures_only: bool, @out: list[int]) -> None: {
+         for const i in first..last do: {
+            let const d := KING_STEPS[i]
+            let dst := src + d
+            while (dst && 136) === 0 do: {
+               let const target := self.cells[dst]
+               if target !== 0: {
+                  if (target && 8) !== self.side: { out.append(make_move_int(src, dst, 0, FLAG_CAPTURE)) }
+                  break
+               }
+               if not captures_only: { out.append(make_move_int(src, dst, 0, 0)) }
+               dst += d
+            }
+         }
+      }
+      define function castle_moves(const src: int, @out: list[int]) -> None: {
+         let const them := self.side ^^ 8
+         let const short := WK if self.side === WHITE else BK
+         let const long := WQ if self.side === WHITE else BQ
+         if (self.castling && (short || long)) === 0 or self.attacked(src, them): { return }
+         if (self.castling && short) !== 0 and self.cells[src + 1] === 0 and self.cells[src + 2] === 0 and not self.attacked(src + 1, them): {
+            out.append(make_move_int(src, src + 2, 0, FLAG_CASTLE))
+         }
+         if (self.castling && long) !== 0 and self.cells[src - 1] === 0 and self.cells[src - 2] === 0 and self.cells[src - 3] === 0 and not self.attacked(src - 1, them): {
+            out.append(make_move_int(src, src - 2, 0, FLAG_CASTLE))
+         }
+      }
+}
+
+define function perft(@pos: Position, const depth: int) -> int: {
+   let n := 0
+   for const m in pos.pseudo_moves() do: {
+      if not pos.make(m): { continue }
+      n += 1 if depth <= 1 else perft(@pos, depth - 1)
+      pos.unmake()
+   }
+   return n
+}
+
+#private:
+let const KNIGHT_STEPS: list[int] = [33, 31, 18, 14, -33, -31, -18, -14]
+let const KING_STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+
+define function random_keys(const n: int, const seed: int) -> list[int]: {
+   let rng := Random.Generator(seed)
+   return [(rng.next_u32() << 31) ^^ rng.next_u32() for _i in 0..n]
+}
+let const PIECE_KEYS: list[int] = random_keys(16 * 128, 1)
+let const CASTLE_KEYS: list[int] = random_keys(16, 2)
+let const EP_KEYS: list[int] = random_keys(8, 3)
+let const SIDE_KEY: int = 1181783497276652981
+
+define function castle_masks() -> list[int]: {
+   let mask: list[int] = [15] * 128
+   mask[0] = 15 ^^ WQ
+   mask[7] = 15 ^^ WK
+   mask[4] = 15 ^^ (WK || WQ)
+   mask[112] = 15 ^^ BQ
+   mask[119] = 15 ^^ BK
+   mask[116] = 15 ^^ (BK || BQ)
+   return mask
+}
+let const CASTLE_MASK: list[int] = castle_masks()

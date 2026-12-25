@@ -1,0 +1,491 @@
+#mode=strict
+#module parser
+~ Recursive-descent SQL parser. Every statement is a class derived from Statement.
+import SqlError from "values.ymm"
+import Token, T, tokenize from "lexer.ymm"
+import * from "expr.ymm"
+#public:
+
+define class Statement: { #public: #protected: #private: }
+
+define class ColumnDef: {
+   #public:
+      define function __construct__(const name: str, const kind: str) -> object: {
+         let self.name: str = name
+         let self.kind: str = kind
+         let self.not_null: bool = false
+         let self.unique: bool = false
+         let self.primary: bool = false
+         let self.fallback: Expr | None = None
+      }
+   #protected:
+   #private:
+}
+
+define class CreateTable: inherits Statement: {
+   #public:
+      define function __construct__(const name: str, const if_missing: bool) -> object: {
+         let self.name: str = name
+         let self.if_missing: bool = if_missing
+         let self.columns: list[ColumnDef] = []
+      }
+   #protected:
+   #private:
+}
+
+define class CreateIndex: inherits Statement: {
+   #public:
+      define function __construct__(const name: str, const table: str, const column: str, const unique: bool) -> object: {
+         let self.name: str = name
+         let self.table: str = table
+         let self.column: str = column
+         let self.unique: bool = unique
+      }
+   #protected:
+   #private:
+}
+
+define class Drop: inherits Statement: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name }
+   #protected:
+   #private:
+}
+
+define class TableRef: {
+   #public:
+      define function __construct__(const table: str, const alias: str, const outer: bool, const on: Expr | None) -> object: {
+         let self.table: str = table
+         let self.alias: str = alias
+         let self.outer: bool = outer
+         let self.on: Expr | None = on
+      }
+   #protected:
+   #private:
+}
+
+define class OutColumn: {
+   #public:
+      define function __construct__(const expr: Expr, const name: str) -> object: {
+         let self.expr: Expr = expr
+         let self.name: str = name
+      }
+   #protected:
+   #private:
+}
+
+~ `*` or `t.*` in a select list
+define class Star: inherits Expr: {
+   #public:
+      define function __construct__(const table: str) -> object: { let self.table: str = table }
+   #protected:
+   #private:
+}
+
+define class OrderKey: {
+   #public:
+      define function __construct__(const expr: Expr, const descending: bool) -> object: {
+         let self.expr: Expr = expr
+         let self.descending: bool = descending
+      }
+   #protected:
+   #private:
+}
+
+define class Select: inherits Statement: {
+   #public:
+      define function __construct__() -> object: {
+         let self.distinct: bool = false
+         let self.columns: list[OutColumn] = []
+         let self.sources: list[TableRef] = []
+         let self.where: Expr | None = None
+         let self.groups: list[Expr] = []
+         let self.having: Expr | None = None
+         let self.order: list[OrderKey] = []
+         let self.limit: int = -1
+         let self.offset: int = 0
+      }
+   #protected:
+   #private:
+}
+
+define class Insert: inherits Statement: {
+   #public:
+      define function __construct__(const table: str) -> object: {
+         let self.table: str = table
+         let self.columns: list[str] = []
+         let self.rows: list[list[Expr]] = []
+         let self.query: Select | None = None
+      }
+   #protected:
+   #private:
+}
+
+define class Update: inherits Statement: {
+   #public:
+      define function __construct__(const table: str) -> object: {
+         let self.table: str = table
+         let self.names: list[str] = []
+         let self.values: list[Expr] = []
+         let self.where: Expr | None = None
+      }
+   #protected:
+   #private:
+}
+
+define class Delete: inherits Statement: {
+   #public:
+      define function __construct__(const table: str, const where: Expr | None) -> object: {
+         let self.table: str = table
+         let self.where: Expr | None = where
+      }
+   #protected:
+   #private:
+}
+
+define class Transaction: inherits Statement: {
+   #public:
+      define function __construct__(const verb: str) -> object: { let self.verb: str = verb }
+   #protected:
+   #private:
+}
+
+define class Explain: inherits Statement: {
+   #public:
+      define function __construct__(const query: Select) -> object: { let self.query: Select = query }
+   #protected:
+   #private:
+}
+
+define function parse_script(const sql: str) -> list[Statement]: { return Parser(sql).script() }
+
+#private:
+let const RESERVED: set[str] = {"SELECT", "FROM", "WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET", "JOIN", "LEFT", "INNER", "ON", "AS", "AND", "OR", "NOT", "SET", "VALUES", "UNION", "WHEN", "THEN", "ELSE", "END", "BY", "ASC", "DESC", "IS", "IN", "LIKE", "BETWEEN"}
+let const TYPES: dict[str, str] = {"INT": "INT", "INTEGER": "INT", "BIGINT": "INT", "REAL": "REAL", "FLOAT": "REAL", "DOUBLE": "REAL", "TEXT": "TEXT", "VARCHAR": "TEXT", "STRING": "TEXT", "BOOL": "BOOL", "BOOLEAN": "BOOL"}
+let const AGGREGATES: list[str] = ["COUNT", "SUM", "AVG", "MIN", "MAX"]
+
+define class Parser: {
+   #public:
+      define function __construct__(const sql: str) -> object: {
+         let self.tokens: list[Token] = tokenize(sql)
+         let self.at: int = 0
+      }
+      define function script() -> list[Statement]: {
+         let out: list[Statement] = []
+         while true do: {
+            while self.accept(";") do: {}
+            if self.peek().kind === T.END: { return out }
+            out.append(self.statement())
+            if self.peek().kind !== T.END: { self.expect(";") }
+         }
+         return out
+      }
+   #protected:
+   #private:
+      define function peek() -> Token: { return self.tokens[self.at] }
+      define function next() -> Token: {
+         let const t := self.tokens[self.at]
+         if t.kind !== T.END: { self.at++ }
+         return t
+      }
+      ~ keywords by their upper-case text, operators by their own
+      define function looks(const text: str) -> bool: {
+         let const t := self.peek()
+         return (t.kind === T.WORD and t.upper === text) or (t.kind === T.OP and t.text === text)
+      }
+      define function accept(const text: str) -> bool: {
+         if self.looks(text): { self.at++ return true }
+         return false
+      }
+      define function expect(const text: str) -> None: { if not self.accept(text): { self.fail(f"expected {text}") } }
+      define function fail(const what: str) -> None: { throw SqlError(f"{what} before {self.peek().describe()} at {self.peek().at + 1}") }
+      define function name(const what: str) -> str: {
+         let const t := self.peek()
+         if t.kind === T.NAME: { self.at++ return t.text }
+         if t.kind !== T.WORD or t.upper is in RESERVED: { self.fail(f"expected {what}") }
+         self.at++
+         return t.text.lowered()
+      }
+      define function whole(const what: str) -> int: {
+         let const t := self.next()
+         if t.kind !== T.NUMBER or not t.text.is_digit(): { throw SqlError(f"expected {what}, got {t.describe()}") }
+         return int(t.text)
+      }
+
+      define function statement() -> Statement: {
+         let const t := self.next()
+         switch t.upper: {
+            case "SELECT" then do: { return self.select() }
+            case "INSERT" then do: { return self.insert() }
+            case "UPDATE" then do: { return self.update() }
+            case "DELETE" then do: {
+               self.expect("FROM")
+               let const table := self.name("a table name")
+               return Delete(table, self.where())
+            }
+            case "CREATE" then do: { return self.create() }
+            case "DROP" then do: { self.expect("TABLE") return Drop(self.name("a table name")) }
+            case "BEGIN" then do: { self.accept("TRANSACTION") return Transaction("BEGIN") }
+            case "COMMIT" then do: { return Transaction("COMMIT") }
+            case "ROLLBACK" then do: { return Transaction("ROLLBACK") }
+            case "EXPLAIN" do: { self.expect("SELECT") return Explain(self.select()) }
+            default do: { throw SqlError(f"unknown statement {t.describe()}") }
+         }
+         return Statement()
+      }
+      define function where() -> Expr | None: { return self.expr() if self.accept("WHERE") else None }
+
+      define function create() -> Statement: {
+         let const unique := self.accept("UNIQUE")
+         if unique or self.looks("INDEX"): {
+            self.expect("INDEX")
+            let const index := self.name("an index name")
+            self.expect("ON")
+            let const table := self.name("a table name")
+            self.expect("(")
+            let const column := self.name("a column name")
+            self.expect(")")
+            return CreateIndex(index, table, column, unique)
+         }
+         self.expect("TABLE")
+         let missing := false
+         if self.accept("IF"): { self.expect("NOT") self.expect("EXISTS") missing = true }
+         let out := CreateTable(self.name("a table name"), missing)
+         self.expect("(")
+         do: {
+            let const column := self.name("a column name")
+            let const kind := self.next()
+            if kind.upper is not in TYPES: { throw SqlError(f"unknown type {kind.describe()} of column {column}") }
+            let def := ColumnDef(column, TYPES[kind.upper])
+            while true do: {
+               if self.accept("PRIMARY"): { self.expect("KEY") def.primary = true def.unique = true def.not_null = true }
+               elif self.accept("NOT"): { self.expect("NULL") def.not_null = true }
+               elif self.accept("UNIQUE"): { def.unique = true }
+               elif self.accept("DEFAULT"): { def.fallback = self.primary() }
+               else: { break }
+            }
+            out.columns.append(def)
+         } while self.accept(",")
+         self.expect(")")
+         return out
+      }
+
+      define function insert() -> Statement: {
+         self.expect("INTO")
+         let out := Insert(self.name("a table name"))
+         if self.accept("("): {
+            do: { out.columns.append(self.name("a column name")) } while self.accept(",")
+            self.expect(")")
+         }
+         if self.accept("SELECT"): { out.query = self.select() return out }
+         self.expect("VALUES")
+         do: {
+            self.expect("(")
+            let row: list[Expr] = []
+            do: { row.append(self.expr()) } while self.accept(",")
+            self.expect(")")
+            out.rows.append(row)
+         } while self.accept(",")
+         return out
+      }
+
+      define function update() -> Statement: {
+         let out := Update(self.name("a table name"))
+         self.expect("SET")
+         do: {
+            out.names.append(self.name("a column name"))
+            self.expect("=")
+            out.values.append(self.expr())
+         } while self.accept(",")
+         out.where = self.where()
+         return out
+      }
+
+      define function select() -> Select: {
+         let out := Select()
+         out.distinct = self.accept("DISTINCT")
+         do: { out.columns.append(self.out_column()) } while self.accept(",")
+         if self.accept("FROM"): {
+            out.sources.append(self.source(false, false))
+            while true do: {
+               if self.accept(","): { out.sources.append(self.source(false, false)) continue }
+               let const outer := self.accept("LEFT")
+               if outer: { self.accept("OUTER") } else: { self.accept("INNER") }
+               if not self.accept("JOIN"): { break }
+               out.sources.append(self.source(outer, true))
+            }
+         }
+         out.where = self.where()
+         if self.accept("GROUP"): {
+            self.expect("BY")
+            do: { out.groups.append(self.expr()) } while self.accept(",")
+            if self.accept("HAVING"): { out.having = self.expr() }
+         }
+         if self.accept("ORDER"): {
+            self.expect("BY")
+            do: {
+               let key := self.expr()
+               let const descending := self.accept("DESC")
+               if not descending: { self.accept("ASC") }
+               out.order.append(OrderKey(key, descending))
+            } while self.accept(",")
+         }
+         if self.accept("LIMIT"): { out.limit = self.whole("a limit") }
+         if self.accept("OFFSET"): { out.offset = self.whole("an offset") }
+         return out
+      }
+      define function out_column() -> OutColumn: {
+         if self.accept("*"): { return OutColumn(Star(""), "*") }
+         if self.peek().kind === T.WORD and self.at + 2 < length(self.tokens) and self.tokens[self.at + 1].text === "." and self.tokens[self.at + 2].text === "*": {
+            let const table := self.name("a table name")
+            self.at += 2
+            return OutColumn(Star(table), "*")
+         }
+         let e := self.expr()
+         let label := e.sql()
+         if self.accept("AS"): { label = self.name("a column label") }
+         elif self.peek().kind === T.NAME or (self.peek().kind === T.WORD and self.peek().upper is not in RESERVED): { label = self.name("a column label") }
+         return OutColumn(e, label)
+      }
+      define function source(const outer: bool, const joined: bool) -> TableRef: {
+         let const table := self.name("a table name")
+         let alias := table
+         self.accept("AS")
+         if self.peek().kind === T.NAME or (self.peek().kind === T.WORD and self.peek().upper is not in RESERVED): { alias = self.name("an alias") }
+         let on: Expr | None = None
+         if joined: { self.expect("ON") on = self.expr() }
+         return TableRef(table, alias, outer, on)
+      }
+
+      ~ expressions, lowest precedence first
+      define function expr() -> Expr: {
+         let left := self.conjunction()
+         while self.accept("OR") do: { left = Binary("OR", left, self.conjunction()) }
+         return left
+      }
+      define function conjunction() -> Expr: {
+         let left := self.negation()
+         while self.accept("AND") do: { left = Binary("AND", left, self.negation()) }
+         return left
+      }
+      define function negation() -> Expr: {
+         if self.accept("NOT"): { return Unary("NOT", self.negation()) }
+         return self.comparison()
+      }
+      define function comparison() -> Expr: {
+         let left := self.additive()
+         for const op in ["=", "<>", "!=", "<=", ">=", "<", ">"] do: { if self.accept(op): { return Binary("<>" if op === "!=" else op, left, self.additive()) } }
+         if self.accept("IS"): {
+            let const negated := self.accept("NOT")
+            self.expect("NULL")
+            return Unary("IS NOT NULL" if negated else "IS NULL", left)
+         }
+         let const negated := self.accept("NOT")
+         let out: Expr | None = None
+         if self.accept("LIKE"): { out = Binary("LIKE", left, self.additive()) }
+         elif self.accept("BETWEEN"): {
+            let low := self.additive()
+            self.expect("AND")
+            out = Binary("AND", Binary(">=", left, low), Binary("<=", left, self.additive()))
+         } elif self.accept("IN"): {
+            self.expect("(")
+            let items: list[Expr] = []
+            do: { items.append(self.expr()) } while self.accept(",")
+            self.expect(")")
+            return InList(left, items, negated)
+         }
+         if out is Expr as test: { return Unary("NOT", test) if negated else test }
+         if negated: { self.fail("expected LIKE, BETWEEN or IN") }
+         return left
+      }
+      define function additive() -> Expr: {
+         let left := self.term()
+         while true do: {
+            let const op := self.peek().text
+            if self.peek().kind !== T.OP or op is not in ["+", "-", "||"]: { return left }
+            self.at++
+            left = Binary(op, left, self.term())
+         }
+         return left
+      }
+      define function term() -> Expr: {
+         let left := self.factor()
+         while true do: {
+            let const op := self.peek().text
+            if self.peek().kind !== T.OP or op is not in ["*", "/", "%"]: { return left }
+            self.at++
+            left = Binary(op, left, self.factor())
+         }
+         return left
+      }
+      define function factor() -> Expr: {
+         if self.accept("-"): { return Unary("-", self.factor()) }
+         self.accept("+")
+         return self.primary()
+      }
+      define function primary() -> Expr: {
+         let const t := self.next()
+         if t.kind === T.NUMBER: { return Literal(int(t.text)) if t.text.is_digit() else Literal(real(t)) }
+         if t.kind === T.TEXT: { return Literal(t.text) }
+         if t.kind === T.OP and t.text === "(": {
+            let inner := self.expr()
+            self.expect(")")
+            return inner
+         }
+         switch t.upper: {
+            case "NULL" then do: { return Literal(None) }
+            case "TRUE" then do: { return Literal(true) }
+            case "FALSE" then do: { return Literal(false) }
+            case "CASE" then do: { return self.case_() }
+            case "CAST" do: {
+               self.expect("(")
+               let arg := self.expr()
+               self.expect("AS")
+               let const kind := self.next()
+               if kind.upper is not in TYPES: { throw SqlError(f"unknown type {kind.describe()}") }
+               self.expect(")")
+               return Cast(arg, TYPES[kind.upper])
+            }
+            default do: { break }
+         }
+         if t.kind === T.WORD and self.accept("("): { return self.call(t.upper) }
+         if t.kind === T.NAME or (t.kind === T.WORD and t.upper is not in RESERVED): {
+            let const first := t.text if t.kind === T.NAME else t.text.lowered()
+            if self.accept("."): { return Column(first, self.name("a column name")) }
+            return Column("", first)
+         }
+         throw SqlError(f"unexpected {t.describe()} at {t.at + 1}")
+      }
+      define function call(const name: str) -> Expr: {
+         if name is in AGGREGATES: {
+            if name === "COUNT" and self.accept("*"): { self.expect(")") return Aggregate(name, None, false) }
+            let const distinct := self.accept("DISTINCT")
+            let arg := self.expr()
+            self.expect(")")
+            return Aggregate(name, arg, distinct)
+         }
+         let args: list[Expr] = []
+         if not self.accept(")"): {
+            do: { args.append(self.expr()) } while self.accept(",")
+            self.expect(")")
+         }
+         return Call(name, args)
+      }
+      define function case_() -> Expr: {
+         let arms: list[tuple[Expr, Expr]] = []
+         while self.accept("WHEN") do: {
+            let test := self.expr()
+            self.expect("THEN")
+            arms.append((test, self.expr()))
+         }
+         if length(arms) === 0: { self.fail("expected WHEN") }
+         let other: Expr = Literal(None)
+         if self.accept("ELSE"): { other = self.expr() }
+         self.expect("END")
+         return Case(arms, other)
+      }
+}
+
+define function real(const t: Token) -> float: {
+   try: { return float(t.text) } catch ValueError as e do: { throw SqlError(f"bad number '{t.text}' at {t.at + 1}") }
+}

@@ -1,0 +1,161 @@
+#mode=strict
+#module server
+~ One task per connection, one lock around the store, one task that writes the log.
+import Socket
+import FileStream
+import Os
+import Time
+import Crypto
+import Store, WRITES from "store.ymm"
+import Reply, ProtocolError, split_words, quote, ok_reply, error_reply, int_reply, list_reply from "protocol.ymm"
+#public:
+define class Options: {
+   #public:
+      define function __construct__(const port: int = 0, const log: str = "", const virtual: bool = false) -> object: {
+         let self.port: int = port
+         let self.log: str = log            ~ "": nothing is kept
+         let self.virtual: bool = virtual   ~ the clock moves only with TICK
+      }
+   #protected:
+   #private:
+}
+
+define class Replayed: {
+   #public:
+      define function __construct__() -> object: { let self.applied: int = 0 let self.damaged: int = 0 }
+   #protected:
+   #private:
+}
+
+~ a log line is `crc32 command...`; a damaged tail (a crash in the middle of a write) ends the replay
+define function replay(const path: str, store: Store) -> Replayed: {
+   let r := Replayed()
+   if path === "" or not Os.Exists(path): { return r }
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   for const line in f.read_lines() do: {
+      if line === "": { continue }
+      let const cut := line.find(" ")
+      if cut < 0 or Crypto.crc32(line[cut + 1:]) !== line[:cut]: { r.damaged++ break }
+      store.run(split_words(line[cut + 1:]))
+      r.applied++
+   }
+   f.close()
+   return r
+}
+
+define function log_line(const words: list[str]) -> str: {
+   let const body := [quote(w) for w in words].join(" ")
+   return Crypto.crc32(body) + " " + body
+}
+
+define function write_log(const path: str, lines: Channel[str]) -> int: {
+   let n := 0
+   if path === "": {
+      for const _line in lines do: { n++ }
+      return n
+   }
+   let f := FileStream.open(path, FileStream.Direction.APPEND)
+   for const line in lines do: { f.write(line + "\n") n++ }
+   f.close()
+   return n
+}
+
+define function millis() -> int: { return int(Time.Now() * 1000) }
+
+define class Shared: {
+   #public:
+      define function __construct__(const virtual: bool) -> object: {
+         let self.store: Mutex[Store] = Mutex[Store](Store())
+         let self.log: Channel[str] = Channel[str](256)
+         let self.clients: Atomic[int] = Atomic[int](0)
+         let self.served: Atomic[int] = Atomic[int](0)
+         let self.stop: Channel[bool] = Channel[bool](1)
+         let self.virtual: bool = virtual
+      }
+   #protected:
+   #private:
+}
+
+define function answer(const line: str, s: Shared) -> Reply: {
+   let words: list[str] = []
+   try: { words = split_words(line) } catch ProtocolError as e do: { return error_reply(f"ERR {e.message}") }
+   if words.is_empty(): { return error_reply("ERR empty command") }
+   let const name := words[0].uppered()
+   if name === "SHUTDOWN": { s.stop.try_send(true) return ok_reply() }
+   if name === "TICK" and s.virtual and length(words) === 2: {
+      let store := s.store.lock()
+      store.now += int(words[1])
+      return int_reply(store.now)
+   }
+   if name === "INFO": {
+      let const store := s.store.lock()
+      return list_reply([f"clients {s.clients.load()}", f"commands {store.commands}", f"expired {store.expired}", f"keys {store.size()}"])
+   }
+   let store := s.store.lock()
+   if not s.virtual: { store.now = millis() }
+   let const r := store.run(words)
+   if name is in WRITES and not r.is_error(): { s.log.send(log_line(words)) }
+   return r
+}
+
+define function serve(conn: Socket.Socket, s: Shared) -> None: {
+   s.clients.add(1)
+   try: {
+      while true do: {
+         let const line: str | None = conn.read_line()
+         if line === None: { break }
+         conn.write(answer(line, s).encode())
+         s.served.add(1)
+      }
+   } catch SocketError as e do: { }
+   finally do: { s.clients.sub(1) conn.close() }
+}
+
+define class Server: {
+   #public:
+      define function __construct__(const options: Options) -> object: {
+         let self.options: Options = options
+         let self.shared: Shared = Shared(options.virtual)
+         let self.listener: Socket.Socket = Socket.Socket.listen_tcp("127.0.0.1", options.port)
+      }
+      define function port() -> int: { return self.listener.local_address().port }
+      ~ until SHUTDOWN; gives back the number of requests
+      define function run() -> int: {
+         let store := Store()
+         let const old := replay(self.options.log, store)
+         if old.damaged > 0: { eprintln(f"kvd: the log is damaged after {old.applied} commands, the rest is dropped") compact(self.options.log, store) }
+         self.shared.store = Mutex[Store](store)
+         let const s := self.shared
+         let const path := self.options.log
+         let const writer := spawn write_log(path, s.log)
+         let const accepting := spawn accept_all(self.listener, s)
+         s.stop.recv()
+         accepting.cancel()
+         accepting.join()
+         s.log.close()
+         writer.join()
+         self.listener.close()
+         return s.served.load()
+      }
+   #protected:
+   #private:
+}
+
+define function compact(const path: str, const store: Store) -> int: {
+   let const f := FileStream.open(path + ".new", FileStream.Direction.WRITE)
+   let const commands := store.dump()
+   for const words in commands do: { f.write(log_line(words) + "\n") }
+   f.close()
+   Os.Rename(path + ".new", path)
+   return length(commands)
+}
+
+#private:
+define function accept_all(listener: Socket.Socket, s: Shared) -> None: {
+   let handlers: list[Task] = []
+   while true do: {
+      let const conn := listener.accept()
+      handlers.append(spawn serve(conn, s))
+      handlers = [t for t in handlers if not t.done()]
+   }
+}

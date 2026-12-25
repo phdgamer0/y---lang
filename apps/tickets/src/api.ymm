@@ -1,0 +1,111 @@
+#mode=strict
+#module api
+~ The HTTP service. Every request runs in a task of its own, so the board sits behind a lock.
+import Http
+import Json
+import Os
+import Time
+import FileStream
+import QRgen
+import Board, Ticket, Note, AppError, board_from from "model.ymm"
+import text, number, has, texts from "fields.ymm"
+import Sessions, make_user, check_password from "auth.ymm"
+#public:
+define class Service: {
+   #public:
+      define function __construct__(const path: str, const secret: str) -> object: {
+         let self.path: str = path
+         let self.sessions: Sessions = Sessions(secret)
+         let self.board: Mutex[Board] = Mutex[Board](load_board(path))
+         let self.server: Http.Server = Http.Server()
+         let self.hits: Atomic[int] = Atomic[int](0)
+         self.routes()
+      }
+      define function start(const port: int = 0) -> int: { return self.server.start("127.0.0.1", port) }
+      define function stop() -> None: { self.server.stop() self.save() }
+      define function add_user(const name: str, const password: str, const admin: bool, const salt: str = "") -> None: {
+         let b := self.board.lock()
+         if name is in b.users: { throw AppError(f"the user {name} exists", 409) }
+         b.users[name] = make_user(name, password, admin, salt)
+      }
+      define function save() -> None: {
+         if self.path === "": { return }
+         let const b := self.board.lock()
+         Json.write_file(self.path + ".new", b.to_json(), 1)
+         Os.Rename(self.path + ".new", self.path)
+      }
+      ~ public: a lambda in a method cannot call a private method (findings/13)
+      define function who(const req: Http.Request) -> str: {
+         let const head := req.header("Authorization")
+         if not head.startswith("Bearer "): { throw AppError("log in first", 401) }
+         return self.sessions.verify(head[7:], int(Time.Now()))
+      }
+   #protected:
+   #private:
+      ~ a handler gives back the body; errors become {"error": ...} with their status
+      define function on(const method: str, const path: str, const handler: function[(Http.Request) -> json], const status: int = 200) -> None: {
+         let hits := self.hits
+         self.server.route(method, path, define lambda function<<handler, status, @hits>>(req: Http.Request, res: Http.ServerResponse) -> None: {
+            hits.add(1)
+            try: { res.set_json(handler(req), status) }
+            catch AppError as e then do: { res.set_json({"error": e.message}, e.code) }
+            catch TypeError as e then do: { res.set_json({"error": e.message}, 400) }
+            catch KeyError as e then do: { res.set_json({"error": e.message}, 400) }
+            catch ValueError as e do: { res.set_json({"error": e.message}, 400) }
+         })
+      }
+      define function routes() -> None: {
+         self.on("POST", "/login", define lambda function<<@self>>(req: Http.Request) -> json: {
+            let const body: json = Json.parse(req.body)
+            let const name := text(body, "name")
+            let const b := self.board.lock()
+            if name is not in b.users or not check_password(b.users[name], text(body, "password")): { throw AppError("wrong name or password", 401) }
+            return {"token": self.sessions.issue(name, int(Time.Now())), "admin": b.users[name].admin}
+         })
+         self.on("GET", "/tickets", define lambda function<<@self>>(req: Http.Request) -> json: {
+            self.who(req)
+            let const b := self.board.lock()
+            return [t.to_json() for t in b.search(req.query_value("q"), req.query_value("state"), req.query_value("tag"))]
+         })
+         self.on("POST", "/tickets", define lambda function<<@self>>(req: Http.Request) -> json: {
+            let const name := self.who(req)
+            let const body: json = Json.parse(req.body)
+            let tags: list[str] = []
+            if has(body, "tags"): { tags = texts(body, "tags") }
+            let b := self.board.lock()
+            return b.create(text(body, "title"), name, number(body, "points"), tags).to_json()
+         }, 201)
+         self.on("GET", "/tickets/:id", define lambda function<<@self>>(req: Http.Request) -> json: {
+            self.who(req)
+            let const b := self.board.lock()
+            return b.ticket(int(req.param("id"))).to_json()
+         })
+         self.on("PATCH", "/tickets/:id", define lambda function<<@self>>(req: Http.Request) -> json: {
+            let const name := self.who(req)
+            let const body: json = Json.parse(req.body)
+            let const id := int(req.param("id"))
+            let b := self.board.lock()
+            let t := b.ticket(id)
+            if t.owner !== name and not b.users[name].admin: { throw AppError(f"ticket {id} belongs to {t.owner}", 403) }
+            if has(body, "blocked_by"): { b.block(id, number(body, "blocked_by")) }
+            if has(body, "note"): { t.notes.append(Note(name, text(body, "note"))) }
+            if has(body, "state"): { b.move(id, text(body, "state")) }
+            return t.to_json()
+         })
+         self.on("GET", "/stats", define lambda function<<@self>>(req: Http.Request) -> json: {
+            self.who(req)
+            let const b := self.board.lock()
+            let states: dict[str, int] = {"open": 0, "doing": 0, "done": 0}
+            for const t in b.tickets do: { states[t.state]++ }
+            return {"tickets": length(b.tickets), "states": states, "points": b.points_by_owner()}
+         })
+         self.server.get("/tickets/:id/qr", define lambda function<<>>(req: Http.Request, res: Http.ServerResponse) -> None: {
+            res.set_content(QRgen.QrCode.encode_text("ticket:" + req.param("id"), QRgen.Ecc.MEDIUM).to_svg_string(), "image/svg+xml")
+         })
+      }
+}
+#private:
+define function load_board(const path: str) -> Board: {
+   if path === "" or not Os.Exists(path): { return Board() }
+   return board_from(Json.read_file(path))
+}

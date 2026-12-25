@@ -1,0 +1,137 @@
+#mode=strict
+#module model
+~ What the tracker keeps: users, tickets and their history; every change is checked here.
+import text, number, flag, items, texts from "fields.ymm"
+#public:
+define class State: inherits Enum: {
+   #public:
+      let OPEN = "open"
+      let DOING = "doing"
+      let DONE = "done"
+   #protected:
+   #private:
+}
+
+~ e.code is the HTTP status
+define class AppError: inherits Error: { #public: #protected: #private: }
+
+define class User: {
+   #public:
+      define function __construct__(const name: str, const salt: str, const hash: str, const admin: bool) -> object: {
+         let self.name: str = name
+         let self.salt: str = salt
+         let self.hash: str = hash
+         let self.admin: bool = admin
+      }
+      define function to_json() -> json: { return {"name": self.name, "salt": self.salt, "hash": self.hash, "admin": self.admin} }
+   #protected:
+   #private:
+}
+
+define class Note: {
+   #public:
+      define function __construct__(const author: str, const text: str) -> object: { let self.author: str = author let self.text: str = text }
+      define function to_json() -> json: { return {"author": self.author, "text": self.text} }
+   #protected:
+   #private:
+}
+
+define class Ticket: {
+   #public:
+      define function __construct__(const id: int, const title: str, const owner: str, const points: int) -> object: {
+         let self.id: int = id
+         let self.title: str = title
+         let self.owner: str = owner
+         let self.points: int = points
+         let self.state: str = "open"
+         let self.tags: set[str] = set()
+         let self.notes: list[Note] = []
+         let self.blocked_by: list[int] = []
+      }
+      define function to_json() -> json: {
+         return {
+            "id": self.id, "title": self.title, "owner": self.owner, "points": self.points, "state": self.state,
+            "tags": self.tags.to_list().sorted(), "notes": [n.to_json() for n in self.notes], "blocked_by": self.blocked_by
+         }
+      }
+      define function __display__() -> str: { return f"#{self.id} {self.title} [{self.state}]" }
+   #protected:
+   #private:
+}
+
+define class Board: {
+   #public:
+      define function __construct__() -> object: {
+         let self.users: dict[str, User] = {}
+         let self.tickets: list[Ticket] = []
+         let self.next_id: int = 1
+      }
+      define function ticket(const id: int) -> Ticket: {
+         for t in self.tickets do: { if t.id === id: { return t } }
+         throw AppError(f"no ticket {id}", 404)
+      }
+      define function create(const title: str, const owner: str, const points: int, const tags: list[str]) -> Ticket: {
+         let const clean := title.trimmed()
+         if clean === "": { throw AppError("a ticket needs a title", 422) }
+         if length(clean) > 80: { throw AppError(f"the title is too long ({length(clean)} of 80)", 422) }
+         if points < 0 or points > 100: { throw AppError(f"points must be 0 to 100, not {points}", 422) }
+         let t := Ticket(self.next_id, clean, owner, points)
+         for const tag in tags do: { t.tags.add(tag.lowered()) }
+         self.next_id++
+         self.tickets.append(t)
+         return t
+      }
+      ~ open -> doing -> done, back at any time; a ticket is done only after the ones it waits for
+      define function move(const id: int, const state: str) -> Ticket: {
+         let t := self.ticket(id)
+         if state is not in ["open", "doing", "done"]: { throw AppError(f"unknown state '{state}'", 422) }
+         if t.state === state: { throw AppError(f"ticket {id} is already {state}", 409) }
+         if state === "done": {
+            let const waits := [b for b in t.blocked_by if self.ticket(b).state !== "done"]
+            if length(waits) > 0: { throw AppError(f"ticket {id} waits for {waits}", 409) }
+         }
+         t.state = state
+         return t
+      }
+      define function block(const id: int, const by: int) -> Ticket: {
+         let t := self.ticket(id)
+         self.ticket(by)
+         if id === by or self.reaches(by, id): { throw AppError(f"{id} and {by} would wait for each other", 409) }
+         if by is not in t.blocked_by: { t.blocked_by.append(by) }
+         return t
+      }
+      define function search(const text: str, const state: str, const tag: str) -> list[Ticket]: {
+         let const needle := text.lowered()
+         return [t for t in self.tickets if (needle === "" or needle is in t.title.lowered()) and (state === "" or t.state === state) and (tag === "" or tag is in t.tags)]
+      }
+      define function points_by_owner() -> dict[str, int]: {
+         let out: dict[str, int] = {}
+         for const t in self.tickets do: { out[t.owner] = out.get(t.owner, 0) + t.points }
+         return out
+      }
+      define function to_json() -> json: {
+         return {"next_id": self.next_id, "users": [self.users[n].to_json() for n in self.users.sorted_keys()], "tickets": [t.to_json() for t in self.tickets]}
+      }
+      ~ public: a lambda in a method cannot call a private method (findings/13)
+      define function reaches(const start: int, const to: int) -> bool: {
+         if start === to: { return true }
+         return self.ticket(start).blocked_by.any(define lambda function<<@self, to>>(b: int) -> bool: { return self.reaches(b, to) })
+      }
+   #protected:
+   #private:
+}
+
+define function board_from(const doc: json) -> Board: {
+   let b := Board()
+   b.next_id = number(doc, "next_id")
+   for const u in items(doc, "users") do: { b.users[text(u, "name")] = User(text(u, "name"), text(u, "salt"), text(u, "hash"), flag(u, "admin")) }
+   for const j in items(doc, "tickets") do: {
+      let t := Ticket(number(j, "id"), text(j, "title"), text(j, "owner"), number(j, "points"))
+      t.state = text(j, "state")
+      for const tag in texts(j, "tags") do: { t.tags.add(tag) }
+      for const n in items(j, "notes") do: { t.notes.append(Note(text(n, "author"), text(n, "text"))) }
+      for const by in items(j, "blocked_by") do: { if by is int as n: { t.blocked_by.append(int(n)) } }
+      b.tickets.append(t)
+   }
+   return b
+}

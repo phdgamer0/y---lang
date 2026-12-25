@@ -1,0 +1,248 @@
+#mode=strict
+#module storage
+~ Tables with hash indexes, an undo log for transactions, and a save file of one JSON document per line.
+import Json
+import FileStream
+import Os
+import SqlError, key_of, show, store_as from "values.ymm"
+import ColumnDef from "parser.ymm"
+#public:
+
+define class Row: {
+   #public:
+      define function __construct__(const values: list[int | float | str | bool | None]) -> object: {
+         let self.values: list[int | float | str | bool | None] = values
+         let self.dead: bool = false
+      }
+   #protected:
+   #private:
+}
+
+define class Index: {
+   #public:
+      define function __construct__(const name: str, const column: int, const unique: bool) -> object: {
+         let self.name: str = name
+         let self.column: int = column
+         let self.unique: bool = unique
+         let self.map: dict[str, list[Row]] = {}
+      }
+      define function add(row: Row) -> None: {
+         let const v: int | float | str | bool | None = row.values[self.column]
+         if v === None: { return }
+         let const k := key_of(v)
+         if k is not in self.map: { self.map[k] = [] }
+         self.map[k].append(row)
+      }
+      define function drop(const row: Row) -> None: {
+         let const k := key_of(row.values[self.column])
+         if k is not in self.map: { return }
+         self.map[k] = [r for r in self.map[k] if not (r is row)]
+         if length(self.map[k]) === 0: { delete self.map[k] }
+      }
+      define function holds(const v: int | float | str | bool | None, const except: Row | None) -> bool: {
+         if v === None: { return false }
+         for const r in self.lookup(v) do: { if except === None or not (r is except): { return true } }
+         return false
+      }
+      define function lookup(const v: int | float | str | bool | None) -> list[Row]: {
+         let const k := key_of(v)
+         if k is in self.map: { return self.map[k] }
+         return []
+      }
+   #protected:
+   #private:
+}
+
+define class Table: {
+   #public:
+      define function __construct__(const name: str, const columns: list[ColumnDef]) -> object: {
+         let self.name: str = name
+         let self.columns: list[ColumnDef] = columns
+         let self.rows: list[Row] = []
+         let self.dead: int = 0
+         let self.indexes: list[Index] = []
+         let seen: set[str] = set()
+         for const i, c in enumerate(columns) do: {
+            if c.name is in seen: { throw SqlError(f"column {c.name} appears twice") }
+            seen.add(c.name)
+            if c.unique: { self.indexes.append(Index(f"{name}_{c.name}", i, true)) }
+         }
+      }
+      define function column_index(const name: str) -> int: {
+         for const i, c in enumerate(self.columns) do: { if c.name === name: { return i } }
+         throw SqlError(f"table {self.name} has no column {name}")
+      }
+      define function index_on(const column: int) -> Index | None: {
+         for ix in self.indexes do: { if ix.column === column: { return ix } }
+         return None
+      }
+      define function check(const values: list[int | float | str | bool | None], const except: Row | None) -> list[int | float | str | bool | None]: {
+         let out: list[int | float | str | bool | None] = []
+         for const i, c in enumerate(self.columns) do: {
+            let const v: int | float | str | bool | None = store_as(values[i], c.kind, f"{self.name}.{c.name}")
+            if v === None and c.not_null: { throw SqlError(f"{self.name}.{c.name} must not be NULL") }
+            out.append(v)
+         }
+         for const ix in self.indexes do: {
+            if ix.unique and ix.holds(out[ix.column], except): { throw SqlError(f"{self.name}.{self.columns[ix.column].name} = {show(out[ix.column])} already exists") }
+         }
+         return out
+      }
+      define function attach(row: Row) -> None: {
+         self.rows.append(row)
+         for ix in self.indexes do: { ix.add(row) }
+      }
+      define function insert(const values: list[int | float | str | bool | None]) -> Row: {
+         let row := Row(self.check(values, None))
+         self.attach(row)
+         return row
+      }
+      define function remove(row: Row) -> None: {
+         row.dead = true
+         self.dead++
+         for ix in self.indexes do: { ix.drop(row) }
+      }
+      define function revive(row: Row) -> None: {
+         row.dead = false
+         self.dead--
+         for ix in self.indexes do: { ix.add(row) }
+      }
+      define function set_values(row: Row, const values: list[int | float | str | bool | None]) -> None: {
+         for ix in self.indexes do: { ix.drop(row) }
+         row.values = values
+         for ix in self.indexes do: { ix.add(row) }
+      }
+      ~ outside a transaction nothing can revive a dead row
+      define function compact() -> None: {
+         if self.dead * 2 > length(self.rows): {
+            self.rows = [r for r in self.rows if not r.dead]
+            self.dead = 0
+         }
+      }
+      define function size() -> int: { return length(self.rows) - self.dead }
+   #protected:
+   #private:
+}
+
+define class Database: {
+   #public:
+      define function __construct__() -> object: {
+         let self.tables: dict[str, Table] = {}
+         let self.undo: list[function[() -> None]] = []
+         let self.open: bool = false
+      }
+      define function table(const name: str) -> Table: {
+         if name is not in self.tables: { throw SqlError(f"no table {name}") }
+         return self.tables[name]
+      }
+      define function begin() -> None: {
+         if self.open: { throw SqlError("a transaction is already open") }
+         self.open = true
+         self.undo = []
+      }
+      define function commit() -> None: {
+         if not self.open: { throw SqlError("no transaction is open") }
+         self.open = false
+         self.undo = []
+         self.sweep()
+      }
+      define function rollback() -> int: {
+         if not self.open: { throw SqlError("no transaction is open") }
+         let const n := length(self.undo)
+         self.back_to(0)
+         self.open = false
+         return n
+      }
+      ~ undo everything after the first `mark` actions: a statement that fails halfway leaves nothing behind
+      define function back_to(const mark: int) -> None: {
+         while length(self.undo) > mark do: {
+            let const action := self.undo.pop()
+            action()
+         }
+      }
+      define function on_undo(const action: function[() -> None]) -> None: { self.undo.append(action) }
+      define function sweep() -> None: { for const _name, t in self.tables do: { t.compact() } }
+
+      define function save(const path: str) -> int: {
+         let const f := FileStream.open(path + ".new", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+         let rows := 0
+         for const name in self.tables.sorted_keys() do: {
+            let const t := self.tables[name]
+            let const cols: json = [{"name": c.name, "kind": c.kind, "not_null": c.not_null, "unique": c.unique, "primary": c.primary} for c in t.columns]
+            let const extra: json = [{"name": ix.name, "column": ix.column, "unique": ix.unique} for ix in t.indexes if not t.columns[ix.column].unique]
+            let const head: json = {"table": name, "columns": cols, "indexes": extra}
+            f.write(Json.stringify(head) + "\n")
+            for const r in t.rows do: {
+               if r.dead: { continue }
+               let const line: json = r.values
+               f.write(Json.stringify(line) + "\n")
+               rows++
+            }
+         }
+         f.close()
+         Os.Rename(path + ".new", path)
+         return rows
+      }
+      define function load(const path: str) -> int: {
+         let const f := FileStream.open(path, FileStream.Direction.READ)
+         let const lines := f.read_lines()
+         f.close()
+         let fresh: dict[str, Table] = {}
+         let current: Table | None = None
+         let rows := 0
+         for const n, line in enumerate(lines) do: {
+            if line.trimmed() === "": { continue }
+            let const doc: json = Json.parse(line)
+            if doc is dict as head: {
+               let t := read_table(head)
+               fresh[t.name] = t
+               current = t
+            } elif doc is list as cells: {
+               if current is Table as t: {
+                  t.insert([scalar(c, n + 1) for c in cells])
+                  rows++
+               } else: { throw SqlError(f"line {n + 1}: a row before the first table") }
+            } else: { throw SqlError(f"line {n + 1}: neither a table nor a row") }
+         }
+         self.tables = fresh
+         self.open = false
+         self.undo = []
+         return rows
+      }
+   #protected:
+   #private:
+}
+
+#private:
+define function scalar(const v: json, const line: int) -> int | float | str | bool | None: {
+   if v is None: { return None }
+   if v is bool as b: { return b }
+   if v is int as i: { return int(i) }
+   if v is float as f: { return f }
+   if v is str as s: { return s }
+   throw SqlError(f"line {line}: a value cannot be a {typeof(v)}")
+}
+define function text(const v: json) -> str: {
+   if v is str as s: { return s }
+   throw SqlError("damaged table header")
+}
+define function flag(const v: json) -> bool: { return v === true }
+define function read_table(const head: dict[str, json]) -> Table: {
+   let columns: list[ColumnDef] = []
+   if head["columns"] is list as cols: {
+      for const c in cols do: {
+         if c is dict as d: {
+            let def := ColumnDef(text(d["name"]), text(d["kind"]))
+            def.not_null = flag(d["not_null"])
+            def.unique = flag(d["unique"])
+            def.primary = flag(d["primary"])
+            columns.append(def)
+         }
+      }
+   }
+   let t := Table(text(head["table"]), columns)
+   if head["indexes"] is list as extra: {
+      for const e in extra do: { if e is dict as d: { if d["column"] is int as at: { t.indexes.append(Index(text(d["name"]), int(at), flag(d["unique"]))) } } }
+   }
+   return t
+}

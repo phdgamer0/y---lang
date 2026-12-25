@@ -1,0 +1,2 @@
+room a A
+  item x y

@@ -1,0 +1,6 @@
+fn f(x) { return x + 1; }
+fn g() {
+  let a = f(1);
+  return a.name;
+}
+g();

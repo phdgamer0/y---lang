@@ -1,0 +1,380 @@
+#mode=strict
+#module markdown
+~ Markdown to a tree of blocks and from there to HTML: headings, paragraphs, lists (nested), quotes, fenced code, tables,
+~ rules; emphasis, code, links, images, footnotes, autolinks.
+import Regex
+#public:
+
+define function html_escape(const text: str) -> str: {
+   let out: str = $text
+   out.replace("&", "&amp;")
+   out.replace("<", "&lt;")
+   out.replace(">", "&gt;")
+   out.replace("\"", "&quot;")
+   return out
+}
+
+define function slugify(const text: str) -> str: {
+   let const plain := Regex.replace("[^a-z0-9 -]", text.lowered(), "")
+   return Regex.replace("[ -]+", plain.trimmed(), "-")
+}
+
+define class RenderContext: {
+   #public:
+      define function __construct__() -> object: {
+         let self.slugs: dict[str, int] = {}
+         let self.toc: list[tuple[int, str, str]] = []
+         let self.links: list[str] = []
+         let self.notes: dict[str, str] = {}
+         let self.note_order: list[str] = []
+      }
+      define function unique_slug(const text: str) -> str: {
+         let base := slugify(text)
+         if base === "": { base = "section" }
+         let const n := self.slugs.get(base, 0)
+         self.slugs[base] = n + 1
+         return base if n === 0 else f"{base}-{n}"
+      }
+      define function note_number(const key: str) -> int: {
+         if key is not in self.note_order: { self.note_order.append(key) }
+         return self.note_order.index(key) + 1
+      }
+   #protected:
+   #private:
+}
+
+define class Block: {
+   #public:
+      define function html(@ctx: RenderContext) -> str: { throw NotImplementedError(f"{self.__class_name__}.html") }
+      define function text_length() -> int: { return 0 }
+   #protected:
+   #private:
+}
+
+define class Heading: inherits Block: {
+   #public:
+      define function __construct__(const level: int, const text: str) -> object: {
+         let self.level: int = level
+         let self.text: str = text
+      }
+      define function html(@ctx: RenderContext) -> str: {
+         let const slug := ctx.unique_slug(self.text)
+         let const body := inline(self.text, @ctx)
+         ctx.toc.append((self.level, slug, self.text))
+         return f"<h{self.level} id=\"{slug}\">{body}</h{self.level}>"
+      }
+      define function text_length() -> int: { return length(self.text.split()) }
+   #protected:
+   #private:
+}
+
+define class Paragraph: inherits Block: {
+   #public:
+      define function __construct__(const text: str) -> object: { let self.text: str = text }
+      define function html(@ctx: RenderContext) -> str: { return "<p>" + inline(self.text, @ctx) + "</p>" }
+      define function text_length() -> int: { return length(self.text.split()) }
+   #protected:
+   #private:
+}
+
+define class CodeBlock: inherits Block: {
+   #public:
+      define function __construct__(const lang: str, const lines: list[str]) -> object: {
+         let self.lang: str = lang
+         let self.lines: list[str] = lines
+      }
+      define function html(@ctx: RenderContext) -> str: {
+         let const cls := "" if self.lang === "" else f" class=\"language-{html_escape(self.lang)}\""
+         return f"<pre><code{cls}>" + html_escape(self.lines.join("\n")) + "\n</code></pre>"
+      }
+   #protected:
+   #private:
+}
+
+define class Rule: inherits Block: {
+   #public:
+      define function html(@ctx: RenderContext) -> str: { return "<hr>" }
+   #protected:
+   #private:
+}
+
+define class Quote: inherits Block: {
+   #public:
+      define function __construct__(const blocks: list[Block]) -> object: { let self.blocks: list[Block] = blocks }
+      define function html(@ctx: RenderContext) -> str: { return "<blockquote>\n" + render_blocks(self.blocks, @ctx) + "\n</blockquote>" }
+      define function text_length() -> int: { return sum([b.text_length() for b in self.blocks]) }
+   #protected:
+   #private:
+}
+
+define class ListItem: {
+   #public:
+      define function __construct__(const text: str, const done: bool | None) -> object: {
+         let self.text: str = text
+         let self.done: bool | None = done
+         let self.children: list[Block] = []
+      }
+   #protected:
+   #private:
+}
+
+define class ListBlock: inherits Block: {
+   #public:
+      define function __construct__(const ordered: bool, const start: int) -> object: {
+         let self.ordered: bool = ordered
+         let self.start: int = start
+         let self.items: list[ListItem] = []
+      }
+      define function html(@ctx: RenderContext) -> str: {
+         let const tag := "ol" if self.ordered else "ul"
+         let const attr := f" start=\"{self.start}\"" if self.ordered and self.start !== 1 else ""
+         let rows: list[str] = [f"<{tag}{attr}>"]
+         for item in self.items do: {
+            let body := inline(item.text, @ctx)
+            if item.done !== None: { body = f"<input type=\"checkbox\" disabled{" checked" if item.done === true else ""}> " + body }
+            if length(item.children) > 0: { body += "\n" + render_blocks(item.children, @ctx) + "\n" }
+            rows.append(f"<li>{body}</li>")
+         }
+         rows.append(f"</{tag}>")
+         return rows.join("\n")
+      }
+      define function text_length() -> int: {
+         let n := 0
+         for const item in self.items do: {
+            n += length(item.text.split())
+            for const b in item.children do: { n += b.text_length() }
+         }
+         return n
+      }
+   #protected:
+   #private:
+}
+
+define class Table: inherits Block: {
+   #public:
+      define function __construct__(const head: list[str], const aligns: list[str]) -> object: {
+         let self.head: list[str] = head
+         let self.aligns: list[str] = aligns
+         let self.rows: list[list[str]] = []
+      }
+      define function html(@ctx: RenderContext) -> str: {
+         let out: list[str] = ["<table>", "<tr>" + self.cells(self.head, "th", @ctx) + "</tr>"]
+         for const row in self.rows do: { out.append("<tr>" + self.cells(row, "td", @ctx) + "</tr>") }
+         out.append("</table>")
+         return out.join("\n")
+      }
+   #protected:
+   #private:
+      define function cells(const row: list[str], const tag: str, @ctx: RenderContext) -> str: {
+         let out := ""
+         for const i, align in enumerate(self.aligns) do: {
+            let const style := "" if align === "" else f" style=\"text-align:{align}\""
+            out += f"<{tag}{style}>" + (inline(row[i], @ctx) if i < length(row) else "") + f"</{tag}>"
+         }
+         return out
+      }
+}
+
+define function render_blocks(blocks: list[Block], @ctx: RenderContext) -> str: { return [b.html(@ctx) for b in blocks].join("\n") }
+
+define class Document: {
+   #public:
+      define function __construct__(const source: str) -> object: {
+         let self.meta: dict[str, str] = {}
+         let self.notes: dict[str, str] = {}
+         let lines := source.split("\n")
+         let at := 0
+         if length(lines) > 0 and lines[0].trimmed() === "---": {
+            at = 1
+            while at < length(lines) and lines[at].trimmed() !== "---" do: {
+               let key, _sep, value = lines[at].partition(":")
+               if key.trimmed() !== "": { self.meta[key.trimmed().lowered()] = value.trimmed() }
+               at++
+            }
+            at++
+         }
+         let body: list[str] = []
+         for const line in lines[at:] do: {
+            let const m := Regex.search("^\\[\\^([^\\]]+)\\]:\\s*(.*)$", line)
+            if length(m) === 3: { self.notes[m[1]] = m[2] } else: { body.append(line) }
+         }
+         let self.blocks: list[Block] = parse_blocks(body)
+      }
+      define function words() -> int: { return sum([b.text_length() for b in self.blocks]) }
+      define function render(@ctx: RenderContext) -> str: {
+         ctx.notes = self.notes
+         let out := render_blocks(self.blocks, @ctx)
+         if length(ctx.note_order) > 0: {
+            out += "\n<ol class=\"notes\">"
+            for const key in ctx.note_order do: { out += f"\n<li id=\"fn-{html_escape(key)}\">{html_escape(self.notes.get(key, "missing note"))}</li>" }
+            out += "\n</ol>"
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+
+define function parse_blocks(const lines: list[str]) -> list[Block]: {
+   let out: list[Block] = []
+   let i := 0
+   let const n := length(lines)
+   while i < n do: {
+      let const line := lines[i]
+      let const bare := line.trimmed()
+      if bare === "": { i++ continue }
+      if bare.startswith("```"): {
+         let code: list[str] = []
+         i++
+         while i < n and not lines[i].trimmed().startswith("```") do: { code.append(lines[i]) i++ }
+         i++
+         out.append(CodeBlock(bare[3:].trimmed(), code))
+         continue
+      }
+      let const h := Regex.search("^(#{1,6})\\s+(.*?)\\s*#*$", line)
+      if length(h) > 0: { out.append(Heading(length(h[1]), h[2])) i++ continue }
+      if Regex.match("(\\*\\s*){3,}|(-\\s*){3,}|(_\\s*){3,}", bare): { out.append(Rule()) i++ continue }
+      if bare.startswith(">"): {
+         let inner: list[str] = []
+         while i < n and lines[i].trimmed().startswith(">") do: {
+            inner.append(Regex.replace("^\\s*> ?", lines[i], ""))
+            i++
+         }
+         out.append(Quote(parse_blocks(inner)))
+         continue
+      }
+      if length(list_marker(line)) > 0: {
+         let block, used = parse_list(lines, i)
+         out.append(block)
+         i = used
+         continue
+      }
+      if "|" is in line and i + 1 < n and Regex.match("\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*", lines[i + 1]): {
+         let table := Table(split_row(line), [alignment(c) for c in split_row(lines[i + 1])])
+         i += 2
+         while i < n and "|" is in lines[i] do: { table.rows.append(split_row(lines[i])) i++ }
+         out.append(table)
+         continue
+      }
+      let para: list[str] = []
+      while i < n and lines[i].trimmed() !== "" and not lines[i].trimmed().startswith("```") and not Regex.match("#{1,6}\\s.*|\\s*>.*", lines[i]) do: {
+         if length(para) > 0 and length(list_marker(lines[i])) > 0: { break }
+         para.append(lines[i].trimmed())
+         i++
+      }
+      out.append(Paragraph(para.join("\n")))
+   }
+   return out
+}
+
+~ inline markup of one text
+define function inline(const text: str, @ctx: RenderContext) -> str: {
+   let out: list[str] = []
+   let i := 0
+   let const n := length(text)
+   let plain := ""
+   while i < n do: {
+      let const c := text[i]
+      if c === "\\" and i + 1 < n and text[i + 1] is in "\\`*_[]()#+-.!|": { plain += text[i + 1] i += 2 continue }
+      if c is not in "`*_[!<h": { plain += c i++ continue }
+      let html := ""
+      let used := 0
+      let const rest := text[i:]
+      if c === "`": {
+         let const end := rest.find("`", 1)
+         if end > 0: { html = "<code>" + html_escape(rest[1:end]) + "</code>" used = end + 1 }
+      } elif rest.startswith("**"): {
+         let const end := rest.find("**", 2)
+         if end > 2: { html = "<strong>" + inline(rest[2:end], @ctx) + "</strong>" used = end + 2 }
+      } elif c === "*" or c === "_": {
+         let const end := rest.find(c, 1)
+         if end > 1 and (c === "*" or i === 0 or not text[i - 1].is_alnum()): { html = "<em>" + inline(rest[1:end], @ctx) + "</em>" used = end + 1 }
+      } elif c === "[" or rest.startswith("!["): {
+         let const note := Regex.search("^\\[\\^([^\\]]+)\\]", rest)
+         if length(note) > 0: {
+            let const k := ctx.note_number(note[1])
+            html = f"<sup><a href=\"#fn-{html_escape(note[1])}\">{k}</a></sup>"
+            used = length(note[0])
+         } else: {
+            let const m := Regex.search("^(!?)\\[([^\\]]*)\\]\\(([^)\\s]*)(?:\\s+\"([^\"]*)\")?\\)", rest)
+            if length(m) > 0: {
+               used = length(m[0])
+               let const title := "" if length(m) < 5 or m[4] === "" else f" title=\"{html_escape(m[4])}\""
+               if m[1] === "!": { html = f"<img src=\"{html_escape(m[3])}\" alt=\"{html_escape(m[2])}\"{title}>" }
+               else: {
+                  ctx.links.append(m[3])
+                  html = f"<a href=\"{html_escape(m[3])}\"{title}>" + inline(m[2], @ctx) + "</a>"
+               }
+            }
+         }
+      } elif c === "<" or (c === "h" and rest.startswith("http")): {
+         let const m := Regex.search("^<?(https?://[^\\s<>]*[^\\s<>.,;:!?)])>?", rest)
+         if length(m) > 0: {
+            used = length(m[0])
+            ctx.links.append(m[1])
+            html = f"<a href=\"{html_escape(m[1])}\">{html_escape(m[1])}</a>"
+         }
+      }
+      if used === 0: { plain += c i++ continue }
+      if plain !== "": { out.append(html_escape(plain)) plain = "" }
+      out.append(html)
+      i += used
+   }
+   if plain !== "": { out.append(html_escape(plain)) }
+   return out.join("")
+}
+
+#private:
+~ [indent, marker, text] or []
+define function list_marker(const line: str) -> list[str]: {
+   let const m := Regex.search("^(\\s*)([-*+]|\\d{1,9}[.)])\\s+(.*)$", line)
+   if length(m) === 0: { return [] }
+   return [m[1], m[2], m[3]]
+}
+
+define function parse_list(const lines: list[str], const from_line: int) -> tuple[ListBlock, int]: {
+   let i := from_line
+   let const first := list_marker(lines[i])
+   let const indent := length(first[0])
+   let const ordered := first[1][0].is_digit()
+   let block := ListBlock(ordered, int(first[1][:-1]) if ordered else 1)
+   while i < length(lines) do: {
+      let const m := list_marker(lines[i])
+      if length(m) === 0 or length(m[0]) < indent or m[1][0].is_digit() !== ordered: { break }
+      let done: bool | None = None
+      let text: str = m[2]
+      let const box := Regex.search("^\\[([ xX])\\]\\s+(.*)$", text)
+      if length(box) > 0: { done = box[1] !== " " text = box[2] }
+      let item := ListItem(text, done)
+      i++
+      let nested: list[str] = []
+      while i < length(lines) do: {
+         let const l := lines[i]
+         let const lead := length(l) - length(l.trimmed_left())
+         if l.trimmed() === "": {
+            if i + 1 < length(lines) and length(lines[i + 1]) - length(lines[i + 1].trimmed_left()) > indent and lines[i + 1].trimmed() !== "": { nested.append("") i++ continue }
+            break
+         }
+         if lead <= indent: { break }
+         nested.append(l[min(lead, indent + 2):])
+         i++
+      }
+      if length(nested) > 0: { item.children = parse_blocks(nested) }
+      block.items.append(item)
+      if i < length(lines) and lines[i].trimmed() === "" and i + 1 < length(lines) and length(list_marker(lines[i + 1])) > 0: { i++ }
+   }
+   return (block, i)
+}
+
+define function split_row(const line: str) -> list[str]: {
+   let text: str = line.trimmed()
+   if text.startswith("|"): { text = text[1:] }
+   if text.endswith("|"): { text = text[:-1] }
+   return [c.trimmed() for c in text.split("|")]
+}
+
+define function alignment(const cell: str) -> str: {
+   if cell.startswith(":") and cell.endswith(":"): { return "center" }
+   if cell.endswith(":"): { return "right" }
+   return "left" if cell.startswith(":") else ""
+}

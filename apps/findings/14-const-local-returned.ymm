@@ -1,0 +1,26 @@
+#mode=strict
+~ `let const left := Expr() ... return left`: the VM forgets the const when the call is an argument (`Column(comparison())` prints 4) and keeps it
+~ when it goes through a variable (`let e := comparison()  Column(e)`: ConstError); the native program raises ConstError in both. The checker is silent.
+define class Expr: {
+   #public:
+      define function __construct__() -> object: { let self.slot: int = -1 }
+      define function bind(const n: int) -> None: { self.slot = n }
+   #protected:
+   #private:
+}
+define class Column: {
+   #public:
+      define function __construct__(const expr: Expr) -> object: { let self.expr: Expr = expr }
+   #protected:
+   #private:
+}
+define function comparison() -> Expr: {
+   let const left := Expr()
+   println("parsed", left.slot)
+   return left
+}
+define function main() -> None: {
+   let c := Column(comparison())
+   c.expr.bind(4)
+   println(c.expr.slot)
+}

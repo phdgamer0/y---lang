@@ -1,0 +1,7 @@
+#mode=strict
+~ fixed: "class 'Token' has no method 'show'" when the class is only reached through a field of an imported class (10b-module.ymm)
+import Box from "10b-module.ymm"
+define function main() -> None: {
+   let const box := Box()
+   println(box.token.show(), box.token.text, box.all["a"].show())
+}

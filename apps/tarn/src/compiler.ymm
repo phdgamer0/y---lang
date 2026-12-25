@@ -1,0 +1,388 @@
+#mode=strict
+#module compiler
+~ Tree to stack code. Locals live in slots; a variable that an inner function uses lives in a Cell in its slot.
+import * from "ast.ymm"
+import TarnError from "token.ymm"
+import Code from "value.ymm"
+#public:
+define class Op: inherits Enum: {
+   #public:
+      let CONST
+      let NIL
+      let TRUE
+      let FALSE
+      let LOAD
+      let STORE
+      let LOAD_CELL
+      let STORE_CELL
+      let NEW_CELL
+      let LOAD_CAPTURE
+      let STORE_CAPTURE
+      let LOAD_GLOBAL
+      let STORE_GLOBAL
+      let CLOSURE
+      let POP
+      let ADD
+      let SUB
+      let MUL
+      let DIV
+      let MOD
+      let RANGE
+      let EQ
+      let NE
+      let LT
+      let LE
+      let GT
+      let GE
+      let IN
+      let NEG
+      let NOT
+      let JUMP
+      let JUMP_IF_NOT
+      let JUMP_KEEP_IF_NOT
+      let JUMP_KEEP_IF
+      let CALL
+      let RETURN
+      let LIST
+      let MAP
+      let INDEX
+      let SET_INDEX
+      let ITER
+      let NEXT
+      let TRY
+      let END_TRY
+      let THROW
+   #protected:
+   #private:
+}
+let const BINARY: dict[str, Op] = {"+": Op.ADD, "-": Op.SUB, "*": Op.MUL, "/": Op.DIV, "%": Op.MOD, "..": Op.RANGE, "==": Op.EQ, "!=": Op.NE, "<": Op.LT, "<=": Op.LE, ">": Op.GT, ">=": Op.GE, "in": Op.IN}
+
+~ the global names of a program: name to number
+define class Globals: {
+   #public:
+      define function __construct__() -> object: { let self.numbers: dict[str, int] = {} let self.names: list[str] = [] }
+      define function number(const name: str) -> int: {
+         if name is not in self.numbers: { self.numbers[name] = length(self.names) self.names.append(name) }
+         return self.numbers[name]
+      }
+   #protected:
+   #private:
+}
+define function compile(tree: Block, globals: Globals) -> Code: {
+   let f := FnCompiler("main", [], None, globals, shared_names(tree))
+   f.top(tree)
+   return f.code
+}
+~ `12 LOAD 3`, one line per instruction, inner functions after their owner
+define function disassemble(const code: Code) -> str: {
+   let out: list[str] = [f"fn {code.name}/{code.arity} slots={code.slots} captures={length(code.captures)}"]
+   for const i in 0..length(code.ops) // 2 do: {
+      let const op := code.ops[i * 2]
+      out.append(f"{i:4} {string(code.lines[i]).padded_left(4)} {Op.name(op).padded_right(16)} {code.ops[i * 2 + 1]}".trimmed_right())
+   }
+   for const c in code.inner do: { out.append(disassemble(c)) }
+   return out.join("\n")
+}
+#private:
+define class Local: {
+   #public:
+      define function __construct__(const name: str, const slot: int, const depth: int, const cell: bool) -> object: {
+         let self.name: str = name
+         let self.slot: int = slot
+         let self.depth: int = depth
+         let self.cell: bool = cell
+      }
+   #protected:
+   #private:
+}
+define class Loop: {
+   #public:
+      define function __construct__(const start: int, const tries: int) -> object: { let self.start: int = start let self.tries: int = tries let self.breaks: list[int] = [] }
+   #protected:
+   #private:
+}
+define class FnCompiler: {
+   #public:
+      define function __construct__(const name: str, const params: list[str], outer: FnCompiler | None, globals: Globals, shared: set[str]) -> object: {
+         let self.code: Code = Code(name, length(params))
+         let self.outer: FnCompiler | None = outer
+         let self.globals: Globals = globals
+         let self.shared: set[str] = shared
+         let self.locals: list[Local] = []
+         let self.captured: list[str] = []
+         let self.depth: int = 0
+         let self.loops: list[Loop] = []
+         let self.tries: int = 0
+         for const p in params do: {
+            let const slot := self.declare(p)
+            if p is in shared: { self.emit(Op.NEW_CELL, slot, 0) }
+         }
+      }
+      define function top(tree: Block) -> None: {
+         for s in tree.stmts do: { self.statement(s) }
+         self.emit(Op.NIL, 0, 0)
+         self.emit(Op.RETURN, 0, 0)
+      }
+      define function body(b: Block) -> None: {
+         self.depth = 1
+         for s in b.stmts do: { self.statement(s) }
+         self.emit(Op.NIL, 0, b.line)
+         self.emit(Op.RETURN, 0, b.line)
+      }
+      ~ the number of the capture, -1 when no function around this one has the name
+      define function capture(const name: str) -> int: {
+         let const known := self.captured.find_index(define lambda function<<name>>(c: str) -> bool: { return c === name })
+         if known >= 0: { return known }
+         if self.outer is FnCompiler as o: {
+            for const l in o.locals.reversed() do: {
+               if l.name === name: { self.code.captures.append((true, l.slot)) self.captured.append(name) return length(self.captured) - 1 }
+            }
+            let const up := o.capture(name)
+            if up >= 0: { self.code.captures.append((false, up)) self.captured.append(name) return length(self.captured) - 1 }
+         }
+         return -1
+      }
+   #protected:
+   #private:
+      define function emit(const op: Op, const arg: int, const line: int) -> int: {
+         self.code.ops.append(op)
+         self.code.ops.append(arg)
+         self.code.lines.append(line)
+         return length(self.code.lines) - 1
+      }
+      define function here() -> int: { return length(self.code.lines) }
+      define function patch(const at: int) -> None: { self.code.ops[at * 2 + 1] = self.here() }
+      define function constant(const v: int | float | str | bool | None) -> int: {
+         self.code.constants.append(v)
+         return length(self.code.constants) - 1
+      }
+      define function name_constant(const s: str) -> int: { self.code.names.append(s) return length(self.code.names) - 1 }
+      define function declare(const name: str) -> int: {
+         let const slot := length(self.locals)
+         self.locals.append(Local(name, slot, self.depth, name is in self.shared))
+         self.code.slots = max(self.code.slots, slot + 1)
+         return slot
+      }
+      define function local(const name: str) -> Local | None: {
+         for const l in self.locals.reversed() do: { if l.name === name: { return l } }
+         return None
+      }
+      define function close_scope(const keep: int) -> None: { while length(self.locals) > keep do: { self.locals.pop() } self.depth-- }
+
+      define function block(b: Block) -> None: {
+         let const keep := length(self.locals)
+         self.depth++
+         for s in b.stmts do: { self.statement(s) }
+         self.close_scope(keep)
+      }
+      define function store(const name: str, const line: int, const fresh: bool) -> None: {
+         let const l: Local | None = self.local(name)
+         if l is Local as v: {
+            if fresh and v.cell: { self.emit(Op.STORE, v.slot, line) self.emit(Op.NEW_CELL, v.slot, line) }
+            else: { self.emit(Op.STORE_CELL if v.cell else Op.STORE, v.slot, line) }
+            return
+         }
+         let const c := self.capture(name)
+         if c >= 0: { self.emit(Op.STORE_CAPTURE, c, line) return }
+         if not fresh and name is not in self.globals.numbers: { throw TarnError(f"{name} is not defined", line) }
+         self.emit(Op.STORE_GLOBAL, self.globals.number(name), line)
+      }
+      define function bind(const name: str, const line: int) -> None: {
+         if self.depth > 0: { self.declare(name) }
+         self.store(name, line, true)
+      }
+      define function statement(n: Node) -> None: {
+         if n is ExprStmt as e: { self.expression(e.value) self.emit(Op.POP, 0, n.line) return }
+         if n is LetNode as l: {
+            if l.value is FnNode as f: {     ~ a function may call itself: the name exists before the body
+               if self.depth > 0: {
+                  let const slot := self.declare(l.name)
+                  if l.name is in self.shared: { self.emit(Op.NIL, 0, n.line) self.emit(Op.STORE, slot, n.line) self.emit(Op.NEW_CELL, slot, n.line) }
+               } else: { self.globals.number(l.name) }
+               self.expression(f)
+               self.store(l.name, n.line, false)
+               return
+            }
+            self.expression(l.value)
+            self.bind(l.name, n.line)
+            return
+         }
+         if n is Assign as a: {
+            if a.target is Name as v: { self.expression(a.value) self.store(v.name, n.line, false) return }
+            if a.target is Index as x: {
+               self.expression(x.base)
+               self.expression(x.key)
+               self.expression(a.value)
+               self.emit(Op.SET_INDEX, 0, n.line)
+            }
+            return
+         }
+         if n is Block as b: { self.block(b) return }
+         if n is IfNode as c: {
+            self.expression(c.test)
+            let const jump := self.emit(Op.JUMP_IF_NOT, 0, n.line)
+            self.statement(c.yes)
+            if c.no is Node as other: {
+               let const done := self.emit(Op.JUMP, 0, n.line)
+               self.patch(jump)
+               self.statement(other)
+               self.patch(done)
+            } else: { self.patch(jump) }
+            return
+         }
+         if n is WhileNode as w: {
+            let const start := self.here()
+            self.expression(w.test)
+            let const out := self.emit(Op.JUMP_IF_NOT, 0, n.line)
+            self.loops.append(Loop(start, self.tries))
+            self.statement(w.body)
+            self.emit(Op.JUMP, start, n.line)
+            self.patch(out)
+            self.end_loop()
+            return
+         }
+         if n is ForNode as f: {
+            let const keep := length(self.locals)
+            self.depth++
+            self.expression(f.source)
+            self.emit(Op.ITER, 0, n.line)
+            let const source := self.declare(" source")
+            self.emit(Op.STORE, source, n.line)
+            let const at := self.declare(" at")
+            self.emit(Op.CONST, self.constant(0), n.line)
+            self.emit(Op.STORE, at, n.line)
+            let const start := self.here()
+            let const out := self.emit(Op.NEXT, source, n.line)       ~ pushes the next item, or jumps: the target is the argument of the JUMP after it
+            self.emit(Op.JUMP, 0, n.line)
+            self.bind(f.name, n.line)
+            self.loops.append(Loop(start, self.tries))
+            self.statement(f.body)
+            self.emit(Op.JUMP, start, n.line)
+            self.patch(out + 1)
+            self.end_loop()
+            self.close_scope(keep)
+            return
+         }
+         if n is Jump as j: {
+            if self.loops.is_empty(): { throw TarnError(f"{j.word} outside a loop", n.line) }
+            let loop := self.loops.last()
+            for const _i in loop.tries..self.tries do: { self.emit(Op.END_TRY, 0, n.line) }
+            if j.word === "continue": { self.emit(Op.JUMP, loop.start, n.line) } else: { loop.breaks.append(self.emit(Op.JUMP, 0, n.line)) }
+            return
+         }
+         if n is ReturnNode as r: {
+            if r.value is Node as v: { self.expression(v) } else: { self.emit(Op.NIL, 0, n.line) }
+            self.emit(Op.RETURN, 0, n.line)
+            return
+         }
+         if n is ThrowNode as t: { self.expression(t.value) self.emit(Op.THROW, 0, n.line) return }
+         if n is TryNode as t: {
+            let const handler := self.emit(Op.TRY, 0, n.line)
+            self.tries++
+            self.statement(t.body)
+            self.tries--
+            self.emit(Op.END_TRY, 0, n.line)
+            let const done := self.emit(Op.JUMP, 0, n.line)
+            self.patch(handler)
+            let const keep := length(self.locals)
+            self.depth++
+            self.bind(t.name, n.line)
+            self.statement(t.handler)
+            self.close_scope(keep)
+            self.patch(done)
+            return
+         }
+         throw TarnError(f"cannot compile {n.__class_name__}", n.line)
+      }
+      define function end_loop() -> None: { let const loop := self.loops.pop() for const b in loop.breaks do: { self.patch(b) } }
+
+      define function expression(n: Node) -> None: {
+         if n is Lit as l: {
+            switch l.kind: {
+               case "nil" then do: { self.emit(Op.NIL, 0, n.line) break }
+               case "true" then do: { self.emit(Op.TRUE, 0, n.line) break }
+               case "false" then do: { self.emit(Op.FALSE, 0, n.line) break }
+               case "int" then do: {
+                  try: { self.emit(Op.CONST, self.constant(int(l.text)), n.line) } catch ValueError as e do: { throw TarnError(f"the number {l.text} is too large", n.line) }
+                  break
+               }
+               case "float" do: { self.emit(Op.CONST, self.constant(float(l.text)), n.line) break }
+               default do: { self.emit(Op.CONST, self.constant(l.text), n.line) break }
+            }
+            return
+         }
+         if n is Name as v: {
+            let const l: Local | None = self.local(v.name)
+            if l is Local as here: { self.emit(Op.LOAD_CELL if here.cell else Op.LOAD, here.slot, n.line) return }
+            let const c := self.capture(v.name)
+            if c >= 0: { self.emit(Op.LOAD_CAPTURE, c, n.line) return }
+            self.emit(Op.LOAD_GLOBAL, self.globals.number(v.name), n.line)
+            return
+         }
+         if n is Unary as u: { self.expression(u.arg) self.emit(Op.NEG if u.op === "-" else Op.NOT, 0, n.line) return }
+         if n is Binary as b: {
+            self.expression(b.left)
+            if b.op === "and" or b.op === "or": {
+               let const jump := self.emit(Op.JUMP_KEEP_IF_NOT if b.op === "and" else Op.JUMP_KEEP_IF, 0, n.line)
+               self.expression(b.right)
+               self.patch(jump)
+               return
+            }
+            self.expression(b.right)
+            self.emit(BINARY[b.op], 0, n.line)
+            return
+         }
+         if n is CallNode as c: {
+            self.expression(c.fn)
+            for a in c.args do: { self.expression(a) }
+            self.emit(Op.CALL, length(c.args), n.line)
+            return
+         }
+         if n is Index as x: { self.expression(x.base) self.expression(x.key) self.emit(Op.INDEX, 0, n.line) return }
+         if n is ListNode as l: {
+            for i in l.items do: { self.expression(i) }
+            self.emit(Op.LIST, length(l.items), n.line)
+            return
+         }
+         if n is MapNode as m: {
+            for const i, k in enumerate(m.keys) do: { self.expression(k) self.expression(m.values[i]) }
+            self.emit(Op.MAP, length(m.keys), n.line)
+            return
+         }
+         if n is FnNode as f: {
+            let inner := FnCompiler(f.name, f.params, self, self.globals, shared_names(f.body))
+            inner.body(f.body)
+            self.code.inner.append(inner.code)
+            self.emit(Op.CLOSURE, length(self.code.inner) - 1, n.line)
+            return
+         }
+         throw TarnError(f"cannot compile {n.__class_name__}", n.line)
+      }
+}
+~ every name that a function inside the tree mentions: a local with such a name gets a cell (a few too many, never one too few)
+define function shared_names(n: Node) -> set[str]: {
+   let out: set[str] = set()
+   walk(n, false, @out)
+   return out
+}
+define function walk(n: Node, const inside: bool, @out: set[str]) -> None: {
+   if n is Name as v: { if inside: { out.add(v.name) } return }
+   if n is FnNode as f: { walk(f.body, true, @out) return }
+   if n is Block as b: { for s in b.stmts do: { walk(s, inside, @out) } return }
+   if n is ExprStmt as e: { walk(e.value, inside, @out) return }
+   if n is LetNode as l: { walk(l.value, inside, @out) return }
+   if n is Assign as a: { walk(a.target, inside, @out) walk(a.value, inside, @out) return }
+   if n is Unary as u: { walk(u.arg, inside, @out) return }
+   if n is Binary as b: { walk(b.left, inside, @out) walk(b.right, inside, @out) return }
+   if n is CallNode as c: { walk(c.fn, inside, @out) for a in c.args do: { walk(a, inside, @out) } return }
+   if n is Index as x: { walk(x.base, inside, @out) walk(x.key, inside, @out) return }
+   if n is ListNode as l: { for i in l.items do: { walk(i, inside, @out) } return }
+   if n is MapNode as m: { for i in m.values do: { walk(i, inside, @out) } return }
+   if n is IfNode as c: { walk(c.test, inside, @out) walk(c.yes, inside, @out)
+      if c.no is Node as o: { walk(o, inside, @out) } return }
+   if n is WhileNode as w: { walk(w.test, inside, @out) walk(w.body, inside, @out) return }
+   if n is ForNode as f: { walk(f.source, inside, @out) walk(f.body, inside, @out) return }
+   if n is ReturnNode as r: { if r.value is Node as v: { walk(v, inside, @out) } return }
+   if n is ThrowNode as t: { walk(t.value, inside, @out) return }
+   if n is TryNode as t: { walk(t.body, inside, @out) walk(t.handler, inside, @out) }
+}

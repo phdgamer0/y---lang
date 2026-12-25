@@ -1,0 +1,6 @@
+#mode=strict
+~ the built-in Json raises ValueError, the installed json library ParseError (not a ValueError): this program catches one or crashes with the other
+import Json
+define function main() -> None: {
+   try: { println(Json.parse("[1")) } catch ValueError as e do: { println("bad json") }
+}

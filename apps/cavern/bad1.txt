@@ -1,0 +1,2 @@
+room a A
+  exit up b

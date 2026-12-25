@@ -1,0 +1,9 @@
+#mode=strict
+~ A function that returns a tuple with a list in it is refused by the native backend ("vector or list-tuple result").
+define function split_at(const xs: list[int], const n: int) -> tuple[list[int], int]: {
+   return (xs[:n], length(xs) - n)
+}
+define function main() -> None: {
+   let head, rest = split_at([1, 2, 3, 4], 3)
+   println(head, rest)
+}

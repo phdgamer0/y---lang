@@ -1,0 +1,12 @@
+#mode=strict
+~ An error leaves a scope whose task has failed too. docs/concurrency.md: AggregateError of both. Native raises it; the VM prints only `late` and loses `task`
+~ (with a `catch AggregateError` around the call the VM does build it, with line 0).
+define function read() -> int: { throw TimeoutError("late") }
+define function bad() -> int: { sleep(0.01) throw ValueError("task") }
+define function script() -> int: {
+   let const t := spawn bad()
+   sleep(0.05)
+   println(read())
+   return t.join()
+}
+define function main() -> None: { println(script()) }
