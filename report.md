@@ -3773,3 +3773,51 @@ Checks on the final code: `tests/strict/native` 1156 pass, `thread_os_ffi_overla
 clang++ (syntax) clean on the changed sources and on 30 emitted programs. Not run yet: the book examples, fuzzer, sanitizers, macOS and Windows.
 
 Still to do: overflow checks and `println` are lambdas in the text (`total += c.bump(i)` takes 12 lines), most temporaries are `_t1`, `_t2`; the passes need about 75 ms for the largest program (154 KB of C++).
+
+### D226: nested lists close to the hand version
+
+Goal: `tests/transpile/bench/strict/long/matrix_nested.ymm` (three loops over `list[list[int]]`) was 2.4x the instructions and about 2.1 to 2.7x the cycles of the hand C++ version. The owner wanted 1.0 to 1.2.
+
+Measured first, by editing the emitted C++ by hand (min of round-robin runs, `perf stat`, instructions:u and cycles:u; the machine was loaded, so instructions are the firm number; hand = 2010M instructions, about 860M cycles):
+
+| idea | alone | result |
+|---|---|---|
+| (a) fetch the row `a[i]` once in front of the `k` loop | small gain | kept |
+| (b) test all indexes once in front of the nest, original loop as the fallback | with (a): 3297M to 1893M cycles | kept |
+| (c) flat rows (`vector<vector<int64_t>>`) | small alone, about 20% more on top of the others | rejected |
+| (d) element ranges: no overflow check, plain `%` | the largest single item | kept |
+| (a)+(b)+(d) | 1.03x hand in the hand edit | |
+| `flag ? atu : at` in one loop (the old B8 form) | GCC does not unswitch it: 6279M against 4196M cycles | rejected; two loops are emitted |
+
+What was done (`src/transpiler/strict_emit_nest.cpp`, helpers in `include/ylang/strict_rt.hpp`):
+
+1. Version the innermost loops of a pure counted nest. Region = scalar `let`, scalar or element assignment, `if`, counted `for` (range expression or `range()` with 1 to 3 args, no step, not inclusive), break/continue, `i++`; expressions are scalar arithmetic and element reads of plain locals or by-value list parameters, plus `length`, `len`, `abs`, `min`, `max`. Anything else (calls, methods, closures, `@` parameters, globals, fields, strings, objects, tasks, generators, comprehension bodies, spawn ticks) leaves the loop as it was. Without a call or an object the region cannot resize, replace or free a list, run `__destruct__` or an operator method, or reach another worker.
+2. Before the root loop, one flag per list: `ys::ix_fit(X, spans...)` says every index the nest can reach (loop variables over literal, invariant int or `length(list)` bounds; invariant ints; non-negative literals) is in range for `X` and each row it reaches. The flag never raises. The innermost loop is emitted twice, `if (flags && lo < hi) { unchecked } else { original }`. The `lo < hi` term keeps the hoisted row fetch from running for a loop with zero turns. The original copy raises the same error at the same iteration after the same side effects.
+3. Row fetch: in the unchecked copy `a[i]` is `auto &row = ys::dr(ys::atu(a, i))` once in front of the loop.
+4. Range loops: bounds are clipped to +-2**53 for the analysis (`range_check` raises beyond that), so `s += x % 1000` is proven not to overflow.
+5. Element ranges (value versioning): when an int element read has no range, a scan flag `ys::ix_vals(X, spans, 0, 2**31-1)` states that every element the nest reads is in [0, 2**31). The analysis runs again with those reads assumed in that range, and the products and `%` in the unchecked copy become plain. Conditions: every scalar the region assigns is a region `let`; a stored list `T` is never a scanned list `X`; for lists of the same row type `ys::ix_apart(T, X)` checks that they share no row cell (so a store cannot change a scanned element); the read has depth 3 or more with fewer loops than depth. If a scan fails (negative, 2**31 or more, shared rows), the nest runs the checked loop, which gives the bigint and TypeError results as before.
+6. A found bug, fixed: `c[i][j] = v` evaluated `v` before the row `c[i]`; the VM fetches the row first, so an index error in the row comes first. Now the row is fetched first when the row index is a pure scalar expression. This is older than this work (the base emitter shows the same difference) and is fixed for pure indexes only.
+
+Numbers (instructions:u, after against the emitter at 31b440d8; both outputs equal):
+
+| program | before | after | hand |
+|---|---|---|---|
+| long/matrix_nested | 4830M (2.40x) | 1961M (0.98x) | 2010M |
+| long/matrix_nested cycles (min of round-robin) | 1812M to 3300M (2.1 to 2.7x) | 987M (1.15x) | 858M |
+| matrix_nested (short) | 72.5M | 33.1M (-54%) | |
+| list_build_sum | 32.1M | 27.9M (-13%) | |
+| narrow_ref | 112.1M | 104.1M (-7%) | |
+
+All other programs in `tests/transpile/bench/strict` and `long/` are within +-0.01% (the largest change is +0.00%, float_kernel +449 instructions). Code size: matrix_nested 31168 to 35680 bytes (+14%), float_kernel 17760 to 21856, list_build_sum and narrow_ref a little smaller; the others are the same.
+
+Rejected or not done, with the reason:
+- Flat rows (c): needs a whole-program proof that one holder owns each row, because `[t]` shares and `[$t]` copies must stay visible; the gain after (a), (b), (d) is about 20% of a ratio already at 1.15. Not worth the mechanism.
+- The ternary form `flag ? atu : at` (old B8): GCC keeps the branch inside the loop. The old `cand` path is kept for loops this does not cover.
+- Three-level accesses, stepped or inclusive ranges, string and object elements, and any region with a call stay checked.
+- Overflow checks stay in the checked copy; no range is assumed without the scan flag.
+
+Found, not fixed (the base emitter shows the same, so not caused by this work): 
+- `(a[m][j] % b[j][k + 1]) + v[n]` with a zero divisor and a bad `v[n]`: the VM raises `DivisionByZeroError`, native raises the `IndexError` of `v[n]` (fuzz seed 300081).
+- `let r: list[int] = @a[0]` with a bad index: the VM reports the column of `@`, native the column of `[` (seed 400192).
+
+Decided, owner to review: the two-loop form and its code growth; the 2**31 element bound (it keeps `a * b` below 2**62 and floor-mod equal to `%`); fetching the row first in an element store.
