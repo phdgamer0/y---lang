@@ -6,3 +6,4 @@ DivisionByZeroError: Division by zero 11 76
 DivisionByZeroError: Modulo by zero 12 71
 IndexError: List index out of range 13 68
 IndexError: List index out of range 15 23
+rc=0
