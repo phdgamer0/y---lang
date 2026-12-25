@@ -1249,6 +1249,7 @@ struct VectorEqual {
 	}
 };
 static void setAdd(ValueSet &elems, const Value &v);
+ValueSet::const_iterator setFind(const ValueSet &s, const Value &v); // the element of s that is === v, or s.end()
 // how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()

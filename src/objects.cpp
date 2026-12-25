@@ -1072,6 +1072,12 @@ struct EqGuard {
 };
 } // namespace
 
+ValueSet::const_iterator setFind(const ValueSet &s, const Value &v) {
+	auto it = s.find(v);
+	if (it == s.end() && v.ref && v.type != ValueType::STRING && v.type != ValueType::BIGINT) // an object changed since it was added sits under its old hash; vectors are equal within a tolerance
+		for (it = s.begin(); it != s.end() && !it->strictEquals(v); ++it) {}
+	return it;
+}
 bool Value::strictEquals(const Value &other) const {
 	// two different containers that contain themselves would recurse until the native stack is gone
 	int &eqDepth = g_hot.eqDepth;
@@ -1148,16 +1154,9 @@ bool Value::strictEquals(const Value &other) const {
 		auto *s2 = static_cast<SetObject *>(other.ref.get());
 		if (s1->elements.size() != s2->elements.size())
 			return false;
-		for (const auto &v1 : s1->elements) {
-			bool found = false;
-			for (const auto &v2 : s2->elements)
-				if (v1.strictEquals(v2)) {
-					found = true;
-					break;
-				}
-			if (!found)
+		for (const auto &v1 : s1->elements)
+			if (setFind(s2->elements, v1) == s2->elements.end())
 				return false;
-		}
 		return true;
 	}
 	case ValueType::RANGE: {

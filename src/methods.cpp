@@ -26,6 +26,33 @@ static bool isCallable(const Value &v) {
 	return v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION;
 }
 
+static bool setErase(ValueSet &elems, const Value &val) {
+	auto it = setFind(elems, val);
+	if (it == elems.cend())
+		return false;
+	elems.erase(it);
+	return true;
+}
+// min() / max() of a list or tuple: numbers by value, strings by text; elements that do not compare keep the first one
+static Value extremeOf(const std::vector<Value> &elems, bool wantMax) {
+	Value best = elems[0];
+	for (size_t i = 1; i < elems.size(); i++) {
+		const Value &a = wantMax ? best : elems[i], &b = wantMax ? elems[i] : best; // is a < b?
+		bool better = false;
+		if (a.type == ValueType::INT && b.type == ValueType::INT)
+			better = a.iVal < b.iVal;
+		else if (a.type == ValueType::FIXED || b.type == ValueType::FIXED || (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)))
+			better = EvaluateConstBinary(TokenType::LT, a, b).bVal;
+		else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)
+			better = a.asFloat() < b.asFloat();
+		else if (a.type == ValueType::STRING && b.type == ValueType::STRING)
+			better = a.asString() < b.asString();
+		if (better)
+			best = elems[i];
+	}
+	return best;
+}
+
 string removedFileName(const string &name); // stdlib/filestream.cpp
 static const std::vector<string> &methodNames(const string &kind) {
 	static const std::map<string, std::vector<string>> names = {
@@ -1574,13 +1601,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				error("remove() takes exactly one argument", "ArgumentError");
 			Value val = eval(m->args[0]);
-			auto &elems = setObj->elements;
-			for (auto it = elems.begin(); it != elems.end(); ++it) {
-				if (it->strictEquals(val)) {
-					elems.erase(it);
-					return target;
-				}
-			}
+			if (setErase(setObj->elements, val))
+				return target;
 			error("Element not found in set: " + valueToString(val), "KeyError");
 		}
 		if (m->method == "discard") {
@@ -1588,13 +1610,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				error("discard() takes exactly one argument", "ArgumentError");
 			Value val = eval(m->args[0]);
-			auto &elems = setObj->elements;
-			for (auto it = elems.begin(); it != elems.end(); ++it) {
-				if (it->strictEquals(val)) {
-					elems.erase(it);
-					return target;
-				}
-			}
+			if (setErase(setObj->elements, val))
+				return target;
 			return target;
 		}
 		if (m->method == "pop") {
