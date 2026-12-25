@@ -1,0 +1,18 @@
+~ a slice bound or step is an integer of any kind or left out; anything else is a TypeError (it used to count as left out)
+define function t(f): { try: { println(f()) } catch Error as e do: { println(e.message) } }
+define function main(): {
+   let xs := [1, 2, 3, 4, 5]
+   t(define lambda function<<xs>>(): { return xs[uint8(2):] })
+   t(define lambda function<<xs>>(): { return xs[:int8(-1)] })
+   t(define lambda function(): { return "abcdef"[uint8(2):uint8(4)] })
+   t(define lambda function<<xs>>(): { return xs[::uint8(2)] })
+   t(define lambda function<<xs>>(): { return xs[10 ** 20:] })
+   t(define lambda function<<xs>>(): { return xs[true:] })
+   t(define lambda function<<xs>>(): { return xs[:[1]] })
+   t(define lambda function<<xs>>(): { return xs[::1.5] })
+   t(define lambda function<<xs>>(): { return xs[None:2] })
+   t(define lambda function<<xs>>(): { return xs[2::9223372036854775807] })
+   t(define lambda function<<xs>>(): { return xs[2::-9223372036854775807 - 1] })
+   t(define lambda function<<xs>>(): { let ys := $xs ys[uint8(1):uint8(3)] = [9] return ys })
+   t(define lambda function<<xs>>(): { let ys := $xs ys[10 ** 20:] = [9] return ys })
+}

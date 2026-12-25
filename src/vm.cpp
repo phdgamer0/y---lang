@@ -4344,14 +4344,7 @@ void VM::run(Chunk &chunk) {
 						Value step = pop();
 						Value end = pop();
 						Value start = pop();
-						for (const Value *part : {&start, &end, &step})
-							if (part->type == ValueType::FLOAT || part->type == ValueType::STRING)
-								throw TypeError(string("Slice bounds and steps must be int, got ") + typeName(part->type) + "()", line, col);
-						auto slice =std::make_shared<SliceObject>(start, end, step);
-						Value v;
-						v.type = ValueType::SLICE;
-						v.ref = slice;
-						stack.push_back(v);
+						stack.push_back(buildSlice(std::move(start), std::move(end), std::move(step), line, col));
 					}
 					DISPATCH();
 				}

@@ -151,6 +151,7 @@ bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globa
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);
+Value buildSlice(Value start, Value end, Value step, int line, int col); // `a:b:c`; TypeError unless each part is an integer or left out
 // declared types: throw TypeError unless v fits; returns the alternative it matched
 std::string typeSpecName(ValueType t);
 int typeFitScore(ValueType want, ValueType got);

@@ -2000,6 +2000,15 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 // `catch X` matches X and every error type below it (also used by transpiled code)
 
 // base[index] without dunders: the VM's OP_GET_INDEX, also called by transpiled code
+Value buildSlice(Value start, Value end, Value step, int line, int col) {
+	for (Value *part : {&start, &end, &step}) {
+		if (part->type == ValueType::FIXED && (part->fw & 0x0F) < 9) // `xs[uint8(2):]`: any integer kind, as for an index
+			*part = fixedToPlain(*part);
+		if (part->type != ValueType::INT && part->type != ValueType::NONE && part->type != ValueType::NOTYPE)
+			throw TypeError("Slice bounds and steps must be int, got " + typeSpecName(part->type), line, col);
+	}
+	return Value::Slice(start, end, step);
+}
 Value indexValue(Value base, const Value &index0, int line, int col) {
 	const Value index = index0.type == ValueType::FIXED && (index0.fw & 0x0F) < 9 ? fixedToPlain(index0) : index0;
 	while (base.type == ValueType::REFERENCE) {
@@ -2027,7 +2036,7 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		long long len = (long long)rawLen;
 		long long step = 1;
 		if (s->step.type == ValueType::INT)
-			step = s->step.asInt();
+			step = std::clamp(s->step.asInt(), -len - 1, len + 1); // a longer step selects the same single element, and `i += step` cannot wrap
 		if (step == 0)
 			throw ValueError("Slice step cannot be zero", line,
 				col);
