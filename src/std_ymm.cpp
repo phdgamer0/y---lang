@@ -89,7 +89,58 @@ std::string stdYmmFile(const std::string &file) {
 	return holds(target, text) ? target.string() : "";
 }
 
+// The path of `file` with some of its names replaced (outside strings), next to the original in the cache folder.
+static std::string stdYmmRenamed(const std::string &file, const std::map<std::string, std::string> &names) {
+	namespace fs = std::filesystem;
+	const std::string base = stdYmmFile(file);
+	std::string text, out, tag;
+	for (const StdSrc *s = kStdYmm; s->file; s++)
+		if (file == s->file) text = s->text;
+	if (base.empty() || names.empty()) return base;
+	auto word = [](char c) { return isalnum((unsigned char)c) || c == '_'; };
+	for (size_t i = 0; i < text.size();) {
+		size_t j = i + 1;
+		if (text[i] == '"') {
+			while (j < text.size() && text[j] != '"') j += text[j] == '\\' ? 2 : 1;
+			j = std::min(j + 1, text.size());
+		} else if (text[i] == '~') // a comment
+			while (j < text.size() && text[j] != '\n') j++;
+		else if (word(text[i]))
+			while (j < text.size() && word(text[j])) j++;
+		const std::string w = text.substr(i, j - i);
+		auto it = i > 0 && text[i - 1] == '.' ? names.end() : names.find(w);
+		out += it == names.end() ? w : it->second;
+		i = j;
+	}
+	for (auto &kv : names) tag += kv.second + ".";
+	const fs::path target = fs::path(base).parent_path() / (tag + file);
+	auto holds = [&] {
+		std::ifstream in(target, std::ios::binary);
+		return in && std::string(std::istreambuf_iterator<char>(in), {}) == out;
+	};
+	if (!holds()) {
+		std::error_code ec;
+		const fs::path part = target.string() + ".part" + std::to_string((unsigned long long)(size_t)&out);
+		{ std::ofstream(part, std::ios::binary) << out; }
+		fs::rename(part, target, ec);
+		if (ec) fs::remove(part, ec);
+	}
+	return holds() ? target.string() : "";
+}
+
 void rewriteStdImports(std::vector<Token> &t) {
+	// A name of ours that the program also uses bare, without importing it from the module, is the program's own (`Process.start` next to a function
+	// `start`): our class or function gets the name Module_name in this file.
+	std::set<std::string> bare, asked;
+	for (size_t i = 0; i < t.size(); i++) {
+		if (t[i].type == TokenType::IDENTIFIER && (i == 0 || t[i - 1].type != TokenType::DOT)) bare.insert(t[i].value);
+		if (t[i].type != TokenType::FROM || i + 1 >= t.size() || t[i + 1].type != TokenType::IDENTIFIER || !isStdModule(t[i + 1].value)) continue;
+		for (size_t k = i; k-- > 0 && t[k].type != TokenType::IMPORT;) asked.insert(t[i + 1].value + "." + t[k].value);
+	}
+	auto shown = [&](const std::string &mod, const std::string &name) {
+		const bool own = bare.count(name) && !asked.count(mod + "." + name) && !asked.count(mod + ".*") && name.compare(0, 6, "Native") != 0;
+		return own ? mod + "_" + name : name;
+	};
 	std::set<std::string> need; // "Module.Name" of the classes to import from their embedded file
 	std::vector<Token> out;
 	out.reserve(t.size());
@@ -146,6 +197,7 @@ void rewriteStdImports(std::vector<Token> &t) {
 			if (findExport(t[i].value, t[i + 2].value)) { // Module.Name -> Name
 				need.insert(t[i].value + "." + t[i + 2].value);
 				out.push_back(t[i + 2]);
+				out.back().value = shown(t[i].value, t[i + 2].value);
 				i += 3;
 				continue;
 			}
@@ -176,13 +228,16 @@ void rewriteStdImports(std::vector<Token> &t) {
 		if (files.count(e.file)) need.insert(std::string(e.module) + "." + e.name);
 	std::vector<Token> head;
 	std::map<std::string, std::vector<std::string>> perFile; // one import statement per file: a generic class imported twice would be defined twice
+	std::map<std::string, std::map<std::string, std::string>> renamed;
 	for (auto &mn : need) {
 		size_t dot = mn.find('.');
 		const Export *e = findExport(mn.substr(0, dot), mn.substr(dot + 1));
-		perFile[e->file].push_back(e->name);
+		const std::string as = shown(e->module, e->name);
+		perFile[e->file].push_back(as);
+		if (as != e->name) renamed[e->file][e->name] = as;
 	}
 	for (auto &pf : perFile) {
-		std::string path = stdYmmFile(pf.first);
+		std::string path = stdYmmRenamed(pf.first, renamed[pf.first]);
 		if (path.empty()) continue;
 		auto mk = [&](TokenType ty, const std::string &v) { head.push_back(Token{ty, v, 1, 1, {}}); };
 		mk(TokenType::IMPORT, "import");
