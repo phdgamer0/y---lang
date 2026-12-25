@@ -1145,6 +1145,14 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 		case OpCode::OP_BUILD_LIST_CONST:
 			constAt((code[at0 + 1] << 8) | code[at0 + 2], ValueType::LIST, false);
 			break;
+		case OpCode::OP_IS_IN_CONST: {
+			const size_t idx = (code[at0 + 1] << 8) | code[at0 + 2];
+			constAt(idx, ValueType::NOTYPE, true);
+			const ValueType ct = c->constants[idx].type;
+			if (ct != ValueType::LIST && ct != ValueType::TUPLE && ct != ValueType::SET)
+				bad(i, "constant " + std::to_string(idx) + " in " + opToMnemonic(op) + " has the wrong type");
+			break;
+		}
 		case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:
 		case OpCode::OP_SET_PROPERTY: case OpCode::OP_INVOKE: case OpCode::OP_DEBUG_NAME: case OpCode::OP_REF_VAR:
 		case OpCode::OP_REF_PROPERTY: case OpCode::OP_INC_PROPERTY:
