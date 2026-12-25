@@ -2050,7 +2050,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return callValue(&ce);
 	}
 	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
-	for (Expr *x : m->args) if (replacesPlace(m->object, x)) unsup("a method whose argument puts another value in the place of its receiver", m->line, m->col); // the VM read the receiver first
+	for (Expr *x : m->args) if (!(m->object->sty && m->object->sty->k == TK::Str) && replacesPlace(m->object, x)) unsup("a method whose argument puts another value in the place of its receiver", m->line, m->col); // the VM read the receiver first (a string receiver is taken by value: eval_order_in_place)
 	if (m->object->type == ExprType::VAR && m->res && !m->res->sig.empty()) { // S23: a method that changes a const reference raises ConstError
 		VarInfo *cr = find(static_cast<VarExpr *>(m->object)->name);
 		if (cr && cr->constRef) {

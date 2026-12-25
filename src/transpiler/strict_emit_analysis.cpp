@@ -198,6 +198,11 @@ void Emitter::kids(Expr *e, const std::function<void(Expr *)> &f) {
 		case ExprType::TERNARY: { auto *t = static_cast<TernaryExpr *>(e); f(t->condition); f(t->trueBranch); f(t->falseBranch); break; }
 		case ExprType::FSTRING: for (auto *p : static_cast<FStringExpr *>(e)->parts) f(p); break;
 		case ExprType::LIST: for (auto *p : static_cast<ListExpr *>(e)->elements) f(p); break;
+		case ExprType::TUPLE: for (auto *p : static_cast<TupleExpr *>(e)->elements) f(p); break;
+		case ExprType::SET: for (auto *p : static_cast<SetExpr *>(e)->elements) f(p); break;
+		case ExprType::VECTOR: for (auto *p : static_cast<VectorExpr *>(e)->elements) f(p); break;
+		case ExprType::DICT: for (auto &kv : static_cast<DictExpr *>(e)->items) { f(kv.first); f(kv.second); } break;
+		case ExprType::SPREAD: f(static_cast<SpreadExpr *>(e)->expr); break;
 		case ExprType::OWNERSHIP: f(static_cast<OwnershipExpr *>(e)->expr); break;
 		case ExprType::COMPREHENSION: {
 			auto *c = static_cast<CompExpr *>(e);
@@ -1897,17 +1902,9 @@ bool Emitter::runsCode(Expr *e) {
 
 int Emitter::laterWrites(Expr *reader, Expr *writer) {
 		if (!reader || !writer) return 0;
-		std::function<void(Expr *, const std::function<void(Expr *)> &)> deep = [&](Expr *e, const std::function<void(Expr *)> &f) { // `visit` does not enter tuple, set and dict literals
-			visit(e, [&](Expr *x) {
-				f(x);
-				if (x->type == ExprType::TUPLE) for (Expr *y : static_cast<TupleExpr *>(x)->elements) deep(y, f);
-				else if (x->type == ExprType::SET) for (Expr *y : static_cast<SetExpr *>(x)->elements) deep(y, f);
-				else if (x->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(x)->items) { deep(kv.first, f); deep(kv.second, f); }
-			});
-		};
 		bool unknown = false;
 		std::set<std::string> refNames;
-		deep(writer, [&](Expr *x) {
+		visit(writer, [&](Expr *x) {
 			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) { refNames.insert(static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name); }
 			if (x->type == ExprType::CALL && (static_cast<CallExpr *>(x)->callee || (x->res && x->res->kind == Resolved::FunctionValue))) unknown = true; // a closure may write any variable it captured
 		});
@@ -1926,7 +1923,7 @@ int Emitter::laterWrites(Expr *reader, Expr *writer) {
 		};
 		aliasOf(reader);
 		std::vector<Expr *> cands;
-		deep(reader, [&](Expr *x) {
+		visit(reader, [&](Expr *x) {
 			if (x->type == ExprType::GET || x->type == ExprType::INDEX) cands.push_back(x);
 			else if (x->type == ExprType::VAR) {
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
@@ -1937,7 +1934,7 @@ int Emitter::laterWrites(Expr *reader, Expr *writer) {
 		const std::set<std::string> &readM = readOnlyMethods();
 		static const std::set<std::string> pureFn = {"length", "len", "print", "println", "eprint", "eprintln", "string", "int", "float", "bool", "abs", "min", "max", "sum", "range", "typeof", "round", "sorted", "reversed", "enumerate", "zip", "chr", "ord", "any", "all", "list", "set", "dict", "tuple", "hash", "isinstance"};
 		bool rebinds = false, inPlace = false;
-		deep(writer, [&](Expr *x) {
+		visit(writer, [&](Expr *x) {
 			if (x->type == ExprType::INC_DEC) { rebinds = true; return; }
 			const bool call = x->type == ExprType::CALL, meth = x->type == ExprType::METHOD_CALL;
 			if (!call && !meth) return;
@@ -2223,14 +2220,7 @@ bool Emitter::escMentions(Expr *e, const std::string &n) { // total: an unknown 
 			if (x->type == ExprType::LAMBDA) { hit = true; return; }
 			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) { hit = true; return; }
 			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == n) { hit = true; return; }
-			switch (x->type) {
-			case ExprType::SET: for (auto *p : static_cast<SetExpr *>(x)->elements) go(p); return;
-			case ExprType::TUPLE: for (auto *p : static_cast<TupleExpr *>(x)->elements) go(p); return;
-			case ExprType::VECTOR: for (auto *p : static_cast<VectorExpr *>(x)->elements) go(p); return;
-			case ExprType::DICT: for (auto &kv : static_cast<DictExpr *>(x)->items) { go(kv.first); go(kv.second); } return;
-			case ExprType::SPREAD: go(static_cast<SpreadExpr *>(x)->expr); return;
-			default: kids(x, go); return;
-			}
+			kids(x, go);
 		};
 		go(e);
 		return hit;
