@@ -3,95 +3,18 @@
 //  - `long long` / `unsigned long long` / `ys::i64` become `int64_t` / `uint64_t` (the runtime's i64 is std::int64_t)
 //  - an integer literal loses its `LL` where the type that results is the one that was meant (a cast, a call argument, an initializer),
 //    and becomes `INT64_C(n)` where only the suffix kept the type (`1LL << 40`, `x < 5LL` with an unknown x)
-#include "strict_emit_internal.hpp"
+#include "strict_emit_lex.hpp"
 
 namespace ysemit {
 
-namespace {
-
-enum class TK { Id, Num, Str, Chr, Comment, Pre, Punct, Space };
-
-struct Tok {
-	TK k;
-	size_t a, b; // [a, b) in the text
-};
-
-bool idStart(char c) { return isalpha((unsigned char)c) || c == '_'; }
-bool idChar(char c) { return isalnum((unsigned char)c) || c == '_'; }
-
-// splits the text into tokens; strings, raw strings, character literals, comments and preprocessor lines are one token each
-std::vector<Tok> lexCpp(const std::string &s) {
-	std::vector<Tok> v;
-	size_t i = 0, n = s.size();
-	bool lineStart = true;
-	while (i < n) {
-		char c = s[i];
-		size_t a = i;
-		if (c == '\n') { v.push_back({TK::Space, a, ++i}); lineStart = true; continue; }
-		if (c == ' ' || c == '\t' || c == '\r') { while (i < n && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r')) i++; v.push_back({TK::Space, a, i}); continue; }
-		if (c == '#' && lineStart) { // a preprocessor line (with its continuation lines)
-			while (i < n && s[i] != '\n') { if (s[i] == '\\' && i + 1 < n && s[i + 1] == '\n') i++; i++; }
-			v.push_back({TK::Pre, a, i});
-			continue;
-		}
-		lineStart = false;
-		if (c == '/' && i + 1 < n && s[i + 1] == '/') { while (i < n && s[i] != '\n') i++; v.push_back({TK::Comment, a, i}); continue; }
-		if (c == '/' && i + 1 < n && s[i + 1] == '*') { size_t e = s.find("*/", i + 2); i = e == std::string::npos ? n : e + 2; v.push_back({TK::Comment, a, i}); continue; }
-		if (idStart(c)) {
-			while (i < n && idChar(s[i])) i++;
-			std::string w = s.substr(a, i - a);
-			if (i < n && s[i] == '"' && (w == "R" || w == "LR" || w == "uR" || w == "UR" || w == "u8R")) { // R"delim( ... )delim"
-				size_t p = s.find('(', i);
-				std::string d = ")" + s.substr(i + 1, p - i - 1) + "\"";
-				size_t e = p == std::string::npos ? std::string::npos : s.find(d, p);
-				i = e == std::string::npos ? n : e + d.size();
-				v.push_back({TK::Str, a, i});
-			} else if (i < n && (s[i] == '"' || s[i] == '\'') && (w == "L" || w == "u" || w == "U" || w == "u8")) { // an encoding prefix: one token with its literal
-				char q = s[i++];
-				while (i < n && s[i] != q) i += s[i] == '\\' ? 2 : 1;
-				i = std::min(n, i + 1);
-				v.push_back({q == '"' ? TK::Str : TK::Chr, a, i});
-			} else v.push_back({TK::Id, a, i});
-			continue;
-		}
-		if (isdigit((unsigned char)c) || (c == '.' && i + 1 < n && isdigit((unsigned char)s[i + 1]))) { // a number: `0x1p+0`, `1e-3`, `1'000`, `5LL`
-			i++;
-			while (i < n) {
-				if (idChar(s[i]) || s[i] == '.' || s[i] == '\'') i++;
-				else if ((s[i] == '+' || s[i] == '-') && (s[i - 1] == 'e' || s[i - 1] == 'E' || s[i - 1] == 'p' || s[i - 1] == 'P')) i++;
-				else break;
-			}
-			v.push_back({TK::Num, a, i});
-			continue;
-		}
-		if (c == '"' || c == '\'') {
-			i++;
-			while (i < n && s[i] != c) i += s[i] == '\\' ? 2 : 1;
-			i = std::min(n, i + 1);
-			v.push_back({c == '"' ? TK::Str : TK::Chr, a, i});
-			continue;
-		}
-		static const char *const ops3[] = {"<<=", ">>=", "<=>", "->*", "..."};
-		static const char *const ops2[] = {"::", "->", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", ".*"};
-		size_t len = 1;
-		for (const char *o : ops3) if (s.compare(i, 3, o) == 0) len = 3;
-		if (len == 1) for (const char *o : ops2) if (s.compare(i, 2, o) == 0) len = 2;
-		i += len;
-		v.push_back({TK::Punct, a, i});
-	}
-	return v;
-}
-
-} // namespace
-
 std::string polishCpp(const std::string &s, const std::set<std::string> &callees) {
-	std::vector<Tok> t = lexCpp(s);
+	std::vector<CTok> t = lexCpp(s);
 	// the significant tokens (no space, no comment): sig[k] indexes t
 	std::vector<size_t> sig;
-	for (size_t i = 0; i < t.size(); i++) if (t[i].k != TK::Space && t[i].k != TK::Comment && t[i].k != TK::Pre) sig.push_back(i);
+	for (size_t i = 0; i < t.size(); i++) if (t[i].k != CTK::Space && t[i].k != CTK::Comment && t[i].k != CTK::Pre) sig.push_back(i);
 	auto txt = [&](size_t k) { return s.substr(t[sig[k]].a, t[sig[k]].b - t[sig[k]].a); };
 	auto is = [&](size_t k, const char *w) { return k < sig.size() && t[sig[k]].b - t[sig[k]].a == strlen(w) && s.compare(t[sig[k]].a, strlen(w), w) == 0; };
-	auto isId = [&](size_t k) { return k < sig.size() && t[sig[k]].k == TK::Id; };
+	auto isId = [&](size_t k) { return k < sig.size() && t[sig[k]].k == CTK::Id; };
 	// the matching bracket of the opener at sig[k] (forward) / of the closer (backward); npos when unbalanced
 	auto matchFwd = [&](size_t k) {
 		int d = 0;
@@ -171,11 +94,11 @@ std::string polishCpp(const std::string &s, const std::set<std::string> &callees
 	std::map<size_t, std::string> rep; // token index -> replacement
 	auto kill = [&](size_t i) { // the second word of `long long` goes with the space before it
 		rep[i] = "";
-		if (i >= 1 && t[i - 1].k == TK::Space) rep[i - 1] = "";
+		if (i >= 1 && t[i - 1].k == CTK::Space) rep[i - 1] = "";
 	};
 	for (size_t k = 0; k < sig.size(); k++) {
-		const Tok &tk = t[sig[k]];
-		if (tk.k == TK::Id) {
+		const CTok &tk = t[sig[k]];
+		if (tk.k == CTK::Id) {
 			std::string w = txt(k);
 			if (w == "unsigned" && is(k + 1, "long") && is(k + 2, "long")) { rep[sig[k]] = "uint64_t"; kill(sig[k + 1]); kill(sig[k + 2]); k += 2; }
 			else if (w == "long" && is(k + 1, "long")) { rep[sig[k]] = "int64_t"; kill(sig[k + 1]); k++; }
@@ -184,7 +107,7 @@ std::string polishCpp(const std::string &s, const std::set<std::string> &callees
 			else if (w == "LLONG_MIN") rep[sig[k]] = "INT64_MIN";
 			continue;
 		}
-		if (tk.k != TK::Num) continue;
+		if (tk.k != CTK::Num) continue;
 		std::string w = txt(k);
 		size_t e = w.size();
 		bool uns = false;
@@ -296,7 +219,7 @@ std::string polishCpp(const std::string &s, const std::set<std::string> &callees
 	out.reserve(s.size());
 	size_t last = 0;
 	for (auto &kv : rep) {
-		const Tok &tk = t[kv.first];
+		const CTok &tk = t[kv.first];
 		out.append(s, last, tk.a - last);
 		out += kv.second;
 		last = tk.b;

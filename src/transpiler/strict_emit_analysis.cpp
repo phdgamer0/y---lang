@@ -151,7 +151,11 @@ std::string Emitter::floatLit(double d) {
 		if (std::isnan(d)) return "__builtin_nan(\"\")";
 		if (std::isinf(d)) return d < 0 ? "(-__builtin_inf())" : "__builtin_inf()";
 		char buf[64];
-		snprintf(buf, sizeof buf, "%a", d);
+		for (int prec = 1; prec <= 17; prec++) { // the shortest decimal that reads back to the same bits (17 digits always do)
+			snprintf(buf, sizeof buf, "%.*g", prec, d);
+			if (strtod(buf, nullptr) == d) break;
+		}
+		if (!strpbrk(buf, ".eE")) strcat(buf, ".0"); // a double literal always has `.` or an exponent
 		return (d < 0 || std::signbit(d)) ? std::string("(") + buf + ")" : std::string(buf);
 	}
 

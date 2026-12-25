@@ -1882,6 +1882,7 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 		std::set<std::string> callees;
 		cpp = resolveNames(cpp, callees);
 		cpp = polishCpp(cpp, callees);
+		cpp = shapeCpp(cpp);
 		if (gPrettyCpp) cpp = prettyCpp(cpp);
 		return true;
 	} catch (const Unsup &u) {

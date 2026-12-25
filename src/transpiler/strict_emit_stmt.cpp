@@ -1631,7 +1631,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			refCols.insert(rn);
 		}
 		if (compBodies.count(f)) unsup("comprehension over several collections", f->line, f->col);
-		std::string ii = tmp();
+		std::string ii = tmp("pos");
 		out += I + "{\n";
 		std::vector<std::string> refs, elems;
 		std::vector<K> ks;
@@ -1660,7 +1660,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 					if (kindOf(f->varStys[i]) != K::I || bigT(f->varStys[i]) || (i < f->isRef.size() && f->isRef[i])) unsup("range loop variable type", f->line, f->col);
 					Sink sk{"ys::S_RANGE", "", f->line, f->col};
 					std::string A = ra ? convE(ra, K::I, sk) : "0LL", B = convE(rb, K::I, sk), S = rs ? convE(rs, K::I, sk) : "1LL";
-					std::string ia = tmp(), ib = tmp(), is = tmp(), cn = tmp();
+					std::string ia = tmp("start"), ib = tmp("stop"), is = tmp("step"), cn = tmp("count");
 					out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
 					out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 					out += I + "    const long long " + cn + " = ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (incl ? "true" : "false") + ");\n";
@@ -1757,7 +1757,61 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (vk != K::I) unsup("range loop variable type", f->line, f->col);
 		Sink sk{"ys::S_RANGE", "", f->line, f->col};
 		std::string A = a ? convE(a, K::I, sk) : "0LL", B = convE(b, K::I, sk), S = st ? convE(st, K::I, sk) : "1LL";
-		std::string ia = tmp(), ib = tmp(), is = tmp(), ii = tmp();
+		bool shadowed = false; // `skip` moves the variable by hand; an inner binding of the same name is another variable
+		visitStmts(f->body, [&](Stmt *b) {
+			if (b->type == StmtType::SKIP) shadowed = true;
+			if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == name) shadowed = true;
+			if (b->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(b)->names) if (n == name) shadowed = true;
+			if (b->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(b)->loopVars) if (n == name) shadowed = true;
+			if (b->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(b)->catches) if (c.binding == name) shadowed = true;
+			if (b->type == StmtType::FUNC) shadowed = true;
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) shadowed = true; });
+		// Readable form: `for (int64_t i = 0; i < n; ++i)` when nothing can change the bounds, the step is a literal and the body leaves the variable alone
+		if (!shadowed && !reassigns(f->body, name) && !mutatedNames(f->body).count(name) && !boxedNames.count(name)) {
+			auto litv = [&](Expr *x, double &v) {
+				bool neg = x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS; // `-2`
+				if (neg) x = static_cast<BinExpr *>(x)->right;
+				auto *nx = x && x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : nullptr;
+				if (!nx || nx->isFloat || nx->fw || !(std::fabs(nx->val) <= 9007199254740992.0)) return false;
+				v = neg ? -nx->val : nx->val;
+				return true;
+			};
+			double av = 0, bv = 0, sv = 1;
+			bool aLit = !a || litv(a, av), bLit = litv(b, bv), sLit = !st || litv(st, sv);
+			bool bVar = false;
+			std::string bTxt;
+			if (!bLit && b->type == ExprType::VAR && static_cast<VarExpr *>(b)->name != name && aLit) { // an int local nothing in the loop can change
+				const std::string &bn = static_cast<VarExpr *>(b)->name;
+				VarInfo *bi = find(bn);
+				if (bi && bi->k == K::I && !bi->boxed && !bi->global && !bi->dyn && !bi->typedBig && !bi->viaRef && !bi->isAlias && !bi->eref && !bi->vref && !bi->capBoxed && !bi->borrowed && !bi->refElem && bi->alive.empty() && bi->gcnt.empty() && !bigT(bi->ty) && !bi->cpp.empty() && !reassigns(f->body, bn) && !mutatedNames(f->body).count(bn)) { bVar = true; bTxt = bi->cpp; }
+			}
+			if (aLit && sLit && sv != 0 && (bLit || bVar)) {
+				auto lit = [](double v) { return std::to_string((long long)v) + (v >= 2147483648.0 || v < -2147483648.0 ? "LL" : ""); };
+				std::string Ai = lit(av), Bi = bLit ? lit(bv) : bTxt, Si = lit(std::fabs(sv));
+				bool up = sv > 0;
+				std::string cmp = up ? (inclusive ? " <= " : " < ") : (inclusive ? " >= " : " > ");
+				std::string step = std::fabs(sv) == 1 ? (up ? "++" + std::string("$L$") : "--" + std::string("$L$")) : "$L$" + std::string(up ? " += " : " -= ") + Si;
+				if (!(aLit && bLit && std::fabs(av) <= 9007199254740992.0 && std::fabs(bv) <= 9007199254740992.0)) { // a variable bound: the check can fail at run time
+					out += I + "ys::range_check(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+				}
+				for (const std::string &lst : appendsOf(f->body)) out += I + "ys::reserve_for(" + lst + ", ys::range_count(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + (inclusive ? "true" : "false") + "));\n";
+				if (proofsOn) out += I + "#pragma GCC unroll 4\n";
+				push();
+				VarInfo &vi = declare(name, K::I, true, f->line, f->col);
+				vi.bound = 9007199254740992.0;
+				if (aLit && bLit) vi.bound = std::max(std::fabs(av), std::fabs(bv));
+				std::string v = vi.cpp;
+				auto put = [&](std::string t) { for (size_t at; (at = t.find("$L$")) != std::string::npos;) t.replace(at, 3, v); return t; };
+				out += I + "for (long long " + v + " = " + Ai + "; " + v + cmp + Bi + "; " + put(step) + ") {\n";
+				loops.push_back({"", false, "", ""});
+				bodyOf(f, out, d + 1);
+				loops.pop_back();
+				pop();
+				out += I + "}\n";
+				return;
+			}
+		}
+		std::string ia = tmp("start"), ib = tmp("stop"), is = tmp("step"), ii = tmp("pos");
 		out += I + "{\n";
 		out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
 		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
@@ -1768,15 +1822,6 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (!st || (sn && !sn->isFloat && sn->val > 0)) cond = ii + cmpPos + ib;
 		else cond = "(" + is + " > 0 ? " + ii + cmpPos + ib + " : " + ii + cmpNeg + ib + ")";
 		std::vector<const void *> versioned; // B8: lists indexed by the loop variable itself, proved against the bounds once
-		bool shadowed = false; // `skip` moves the variable by hand; an inner binding of the same name is another variable
-		visitStmts(f->body, [&](Stmt *b) {
-			if (b->type == StmtType::SKIP) shadowed = true;
-			if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == name) shadowed = true;
-			if (b->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(b)->names) if (n == name) shadowed = true;
-			if (b->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(b)->loopVars) if (n == name) shadowed = true;
-			if (b->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(b)->catches) if (c.binding == name) shadowed = true;
-			if (b->type == StmtType::FUNC) shadowed = true;
-		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) shadowed = true; });
 		if (proofsOn && !st && !inclusive && !shadowed && !reassigns(f->body, name)) {
 			std::map<std::string, std::string> flagOf;
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
@@ -1786,7 +1831,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 				if (!flagOf.count(ln)) {
 					VarInfo *lv = find(ln);
 					if (!lv || lv->boxed || lv->dyn || lv->viaRef || lv->refElem || lv->borrowed || lv->eref || lv->isAlias || lv->cpp.empty() || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB)) { flagOf[ln] = ""; return; }
-					std::string fl = tmp();
+					std::string fl = tmp("fits");
 					out += I + "    const bool " + fl + " = " + ia + " >= 0 && " + ib + " <= (long long)" + lv->cpp + ".size();\n";
 					flagOf[ln] = fl;
 				}

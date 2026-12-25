@@ -302,6 +302,7 @@ public:
 	std::string fxLit(NumberExpr *n, TypeP t);
 	std::string floatLit(double d);
 	std::string tmp() { return "_t" + std::to_string(++uniq); }
+	std::string tmp(const char *role) { return nameMark('t', std::to_string(++uniq) + "_" + role); } // a temporary named for its job (`stop`, `step`, `line`): resolveNames spells it, a program name wins
 
 	// ---------------------------------------------------------------------------------------------- scopes
 	void push() { scopes.emplace_back(); }
@@ -1044,6 +1045,7 @@ size_t skipLit(const std::string &s, size_t i);
 std::string lowerStmtExprs(const std::string &s);
 std::string prettyCpp(const std::string &s);
 std::string polishCpp(const std::string &s, const std::set<std::string> &callees); // strict_emit_polish.cpp: int64_t, literals without LL
+std::string shapeCpp(const std::string &s); // strict_emit_shape.cpp: redundant parentheses, `(void)((x, 0))`, unreachable raise
 std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val);
 std::string ffiCType(const ffi::Type &t);
 bool ffiNative(const ffi::Sig &s, std::string &why);

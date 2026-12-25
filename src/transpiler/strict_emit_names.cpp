@@ -2,7 +2,7 @@
 // is written as a mark `$<category><key>$` (strict_emit_internal.hpp: CN, VN, FLD, FNC, MNC). Here, with the finished text in hand, ONE function decides what each mark becomes:
 // the y-- name itself, unless C++ or the runtime has that name (a keyword, a macro, a name of `std` / `ys`, an emitter name), or another name of the program would take it.
 // The program is put into `namespace prog`, so a libc function of the same name is hidden and needs no change.
-#include "strict_emit_internal.hpp"
+#include "strict_emit_lex.hpp"
 
 namespace ysemit {
 
@@ -121,7 +121,7 @@ const std::set<std::string> &adlNames() {
 	return k;
 }
 
-enum Cat { C_CLASS, C_FUNC, C_FIELD, C_METHOD, C_VAR, NCAT };
+enum Cat { C_CLASS, C_FUNC, C_FIELD, C_METHOD, C_VAR, C_TEMP, NCAT };
 
 int catOf(char c) {
 	switch (c) {
@@ -129,6 +129,7 @@ int catOf(char c) {
 	case 'f': return C_FUNC;
 	case 'd': return C_FIELD;
 	case 'm': return C_METHOD;
+	case 't': return C_TEMP;
 	default: return C_VAR;
 	}
 }
@@ -145,13 +146,45 @@ struct Ent {
 
 std::string resolveNames(const std::string &text, std::set<std::string> &callees) {
 	std::vector<Tok> toks = idTokens(text);
+	// the bodies of the helper members the emitter generates (`ys_clone`, `ys_ideq`, `new_X`, ...): their locals (`o`, `m`, `x`) share no scope with a variable of the program
+	std::vector<std::pair<size_t, size_t>> helperBodies;
+	{
+		std::vector<CTok> lt = lexCpp(text);
+		std::vector<size_t> sg;
+		for (size_t i = 0; i < lt.size(); i++) if (lt[i].k == CTK::Id || lt[i].k == CTK::Punct) sg.push_back(i);
+		auto isP = [&](size_t k, char c) { return lt[sg[k]].k == CTK::Punct && lt[sg[k]].b - lt[sg[k]].a == 1 && text[lt[sg[k]].a] == c; };
+		for (size_t k = 0; k < sg.size(); k++) {
+			if (!isP(k, '{')) continue;
+			size_t j = k;
+			while (j >= 1 && lt[sg[j - 1]].k == CTK::Id && (text.compare(lt[sg[j - 1]].a, lt[sg[j - 1]].b - lt[sg[j - 1]].a, "const") == 0 || text.compare(lt[sg[j - 1]].a, lt[sg[j - 1]].b - lt[sg[j - 1]].a, "override") == 0)) j--;
+			if (j < 2 || !isP(j - 1, ')')) continue;
+			int d = 0;
+			size_t o = j - 1;
+			for (;; o--) { if (isP(o, ')')) d++; else if (isP(o, '(')) { if (--d == 0) break; } if (o == 0) break; }
+			if (!isP(o, '(') || o == 0 || lt[sg[o - 1]].k != CTK::Id) continue;
+			std::string fn = text.substr(lt[sg[o - 1]].a, lt[sg[o - 1]].b - lt[sg[o - 1]].a);
+			static const char *const helpers[] = {"ys_str", "ys_ideq", "ys_clone", "ys_deepen_", "ys_xfer", "ys_xdeepen_", "ys_xkids", "ys_vhash"};
+			bool helper = fn.compare(0, 4, "new_") == 0;
+			for (const char *h : helpers) if (fn.compare(0, strlen(h), h) == 0) helper = true;
+			if (!helper) continue;
+			int dd = 0;
+			size_t e = k;
+			for (; e < sg.size(); e++) { if (isP(e, '{')) dd++; else if (isP(e, '}')) { if (--dd == 0) break; } }
+			if (e < sg.size()) helperBodies.push_back({lt[sg[k]].a, lt[sg[e]].b});
+		}
+	}
+	auto inHelper = [&](size_t pos) {
+		auto it = std::upper_bound(helperBodies.begin(), helperBodies.end(), std::make_pair(pos, (size_t)-1));
+		return it != helperBodies.begin() && pos < std::prev(it)->second;
+	};
 	std::set<std::string> raw; // every plain word the emitter or the runtime wrote: no program name may take one
+	std::set<std::string> rawUser; // ... outside the helper members: the words a variable of the program could meet in its own scope
 	std::map<std::string, Ent> ents;
 	std::vector<size_t> markTok; // the tokens that hold a mark (alone, or inside a longer word: `so_<x>`, `<x>_in`, `h_<field>`)
 	std::vector<bool> composite;
 	for (size_t t = 0; t < toks.size(); t++) {
 		std::string w = text.substr(toks[t].a, toks[t].b - toks[t].a);
-		if (w.find('$') == std::string::npos) { if (!toks[t].member) raw.insert(w); continue; }
+		if (w.find('$') == std::string::npos) { if (!toks[t].member) { raw.insert(w); if (!inHelper(toks[t].a)) rawUser.insert(w); } continue; }
 		bool comp = markEnd(w, 0) != w.size();
 		for (size_t at = 0; (at = w.find('$', at)) != std::string::npos;) {
 			size_t e = markEnd(w, at);
@@ -161,7 +194,7 @@ std::string resolveNames(const std::string &text, std::set<std::string> &callees
 				Ent en;
 				en.cat = m[1];
 				std::string k = m.substr(2, m.size() - 3);
-				if (en.cat == 'f' || en.cat == 'm') { size_t u = k.find('_'); en.idx = atoi(k.substr(0, u).c_str()); en.name = k.substr(u + 1); }
+				if (en.cat == 'f' || en.cat == 'm' || en.cat == 't') { size_t u = k.find('_'); en.idx = atoi(k.substr(0, u).c_str()); en.name = k.substr(u + 1); }
 				else en.name = k;
 				ents[m] = en;
 			}
@@ -169,6 +202,37 @@ std::string resolveNames(const std::string &text, std::set<std::string> &callees
 		}
 		markTok.push_back(t);
 		composite.push_back(comp);
+	}
+	rawUser.erase("main");
+	std::map<std::string, size_t> tempFirst;
+	std::map<std::string, std::pair<size_t, size_t>> tempRange; // the text from the first use to the end of the block that holds it
+	{
+		std::vector<CTok> lt = lexCpp(text);
+		std::vector<size_t> bmatch(text.size() + 1, 0); // '{' offset -> offset of its '}'
+		std::vector<size_t> stk;
+		for (auto &k : lt) if (k.k == CTK::Punct && k.b - k.a == 1) { if (text[k.a] == '{') stk.push_back(k.a); else if (text[k.a] == '}' && !stk.empty()) { bmatch[stk.back()] = k.a; stk.pop_back(); } }
+		std::vector<std::pair<size_t, std::string>> firsts;
+		for (size_t t = 0; t < toks.size(); t++) {
+			std::string w = text.substr(toks[t].a, toks[t].b - toks[t].a);
+			for (size_t at = 0; (at = w.find("$t", at)) != std::string::npos;) {
+				size_t e = markEnd(w, at);
+				if (!e) { at++; continue; }
+				std::string m = w.substr(at, e - at);
+				if (!tempFirst.count(m)) { tempFirst[m] = toks[t].a; firsts.push_back({toks[t].a, m}); }
+				at = e;
+			}
+		}
+		stk.clear();
+		size_t fi = 0;
+		for (auto &k : lt) {
+			while (fi < firsts.size() && firsts[fi].first < k.a) {
+				size_t end = stk.empty() ? text.size() : bmatch[stk.back()];
+				tempRange[firsts[fi].second] = {firsts[fi].first, end ? end : text.size()};
+				fi++;
+			}
+			if (k.k == CTK::Punct && k.b - k.a == 1) { if (text[k.a] == '{') stk.push_back(k.a); else if (text[k.a] == '}' && !stk.empty()) stk.pop_back(); }
+		}
+		for (; fi < firsts.size(); fi++) tempRange[firsts[fi].second] = {firsts[fi].first, text.size()};
 	}
 	raw.erase("main"); // the global `int main`: a y-- function `main` lives in the namespace
 	// functions and methods: every one of a name gets its number when there are several, the name alone when there is one
@@ -208,7 +272,8 @@ std::string resolveNames(const std::string &text, std::set<std::string> &callees
 							if (mine.count(n) || composites.count(n)) return true;
 							if (c == C_FUNC && adlNames().count(n)) return true;
 							if (c == C_CLASS && n.compare(0, 3, "ys_") == 0 && raw.count(n)) return true;
-							if (c == C_CLASS || c == C_FUNC || c == C_VAR) { if (raw.count(n)) return true; }
+							if (c == C_CLASS || c == C_FUNC) { if (raw.count(n)) return true; }
+							if (c == C_VAR) { if (rawUser.count(n)) return true; }
 							if (c == C_VAR && funcsClasses.count(n)) return true;
 							if (c == C_FIELD || c == C_METHOD) { // the helper members of the emitted classes: `ys_...`, `ctor_N`
 								if (funcsClasses.count(n)) return true;
@@ -225,6 +290,32 @@ std::string resolveNames(const std::string &text, std::set<std::string> &callees
 						mine.insert(cand);
 					}
 				}
+			}
+		}
+		// temporaries named for their job: the role itself, unless a name of the program, a plain word, a keyword or a temporary whose scope overlaps has it
+		{
+			std::set<std::string> taken;
+			for (auto &kv : ents) if (kv.second.cat != 't') taken.insert(kv.second.final);
+			std::vector<std::pair<size_t, std::string>> order; // by first use
+			for (auto &kv : ents) if (kv.second.cat == 't') order.push_back({tempFirst[kv.first], kv.first});
+			std::sort(order.begin(), order.end());
+			std::vector<std::pair<std::string, std::string>> done; // (spelling, mark) of the temporaries decided so far
+			for (auto &[pos, mark] : order) {
+				Ent &e = ents[mark];
+				std::string cand = e.name;
+				for (int k = 2; k < 100000; k++) {
+					bool bad = cppKeywords().count(cand) || fixedWords.count(cand) || taken.count(cand) || raw.count(cand) || composites.count(cand);
+					for (auto &d : done) {
+						if (bad) break;
+						if (d.first != cand) continue;
+						const auto &a = tempRange[mark], &b = tempRange[d.second];
+						if (a.first <= b.second && b.first <= a.second) bad = true;
+					}
+					if (!bad) break;
+					cand = e.name + "_" + std::to_string(k);
+				}
+				e.final = cand;
+				done.push_back({cand, mark});
 			}
 		}
 		// a word of marks and text must be neither a plain word nor a name: bump the first name inside it and decide again
