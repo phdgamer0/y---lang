@@ -321,6 +321,22 @@ string ProcessWhich(const string &name) {
 	}
 	return "";
 }
+#ifndef _WIN32
+// a pipe no other child inherits: a program started at the same moment by another thread would keep the end of this one's stream open
+static int pipeCloexec(int p[2]) {
+#ifdef __linux__
+	return pipe2(p, O_CLOEXEC);
+#else
+	if (pipe(p)) return -1;
+	fcntl(p[0], F_SETFD, FD_CLOEXEC);
+	fcntl(p[1], F_SETFD, FD_CLOEXEC);
+	return 0;
+#endif
+}
+// a write to a closed pipe is an error, not the end of this process. A handler, not SIG_IGN: exec passes an ignored signal on, and then `yes | head -1`
+// in a child reports a broken pipe instead of ending
+static void noSigpipe() { signal(SIGPIPE, [](int) {}); }
+#endif
 ProcessResult ProcessRun(const vector<string> &argv, const string &input, const string &cwd, double timeout, const vector<string> &env, int l, int c) {
 	if (argv.empty()) fail("ValueError", "Process.run: the argument list is empty", l, c);
 	string exe = ProcessWhich(argv[0]);
@@ -394,8 +410,7 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 	return res;
 #else
 	int pin[2], pout[2], perr[2], pexec[2];
-	if (pipe(pin) || pipe(pout) || pipe(perr) || pipe(pexec)) fail("IOError", string("Process.run: pipe failed: ") + std::strerror(errno), l, c);
-	fcntl(pexec[1], F_SETFD, FD_CLOEXEC); // exec closes it: an empty read means the program started
+	if (pipeCloexec(pin) || pipeCloexec(pout) || pipeCloexec(perr) || pipeCloexec(pexec)) fail("IOError", string("Process.run: pipe failed: ") + std::strerror(errno), l, c); // exec closes pexec: an empty read means the program started
 	vector<char *> av;
 	for (size_t i = 0; i < argv.size(); i++) av.push_back(const_cast<char *>(i == 0 ? exe.c_str() : argv[i].c_str()));
 	av.push_back(nullptr);
@@ -436,7 +451,7 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 		close(pin[1]); close(pout[0]); close(perr[0]);
 		fail(childErr == ENOENT ? "FileNotFoundError" : "IOError", "Process.run: cannot start '" + argv[0] + "': " + std::strerror(childErr), l, c);
 	}
-	signal(SIGPIPE, SIG_IGN); // a program that ends without reading its input
+	noSigpipe(); // a program that ends without reading its input
 	fcntl(pin[1], F_SETFL, O_NONBLOCK);
 	size_t wrote = 0;
 	if (input.empty()) { close(pin[1]); pin[1] = -1; }
@@ -478,13 +493,19 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 	if (pin[1] >= 0) close(pin[1]);
 	if (openOut >= 0) close(openOut);
 	if (openErr >= 0) close(openErr);
+	int st = 0;
+	while (!timedOut && timeout > 0) { // a program can close its output and run on
+		pid_t r = waitpid(pid, &st, WNOHANG);
+		if (r == pid || (r < 0 && errno != EINTR)) break;
+		if (elapsed() >= timeout) timedOut = true;
+		else usleep(1000);
+	}
 	if (timedOut) {
 		kill(pid, SIGKILL);
 		waitpid(pid, nullptr, 0);
 		fail("TimeoutError", "Process.run: '" + argv[0] + "' did not finish in " + std::to_string(timeout) + " s", l, c);
 	}
-	int st = 0;
-	while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+	if (timeout <= 0) while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
 	res.code = WIFEXITED(st) ? WEXITSTATUS(st) : WIFSIGNALED(st) ? -WTERMSIG(st) : -1;
 	return res;
 #endif
@@ -735,9 +756,7 @@ void Interpreter::registerStdlib2Modules() {
 			return Value::Int(id);
 #else
 			int pin[2], pout[2], perr[2], pexec[2];
-			if (pipe(pin) || pipe(pout) || pipe(perr) || pipe(pexec)) fail("IOError", string("Process.spawn: pipe failed: ") + std::strerror(errno), l, c);
-			fcntl(pexec[1], F_SETFD, FD_CLOEXEC);
-			for (int fd : {pin[1], pout[0], perr[0], pexec[0]}) fcntl(fd, F_SETFD, FD_CLOEXEC); // not inherited by later children
+			if (ylt::pipeCloexec(pin) || ylt::pipeCloexec(pout) || ylt::pipeCloexec(perr) || ylt::pipeCloexec(pexec)) fail("IOError", string("Process.spawn: pipe failed: ") + std::strerror(errno), l, c);
 			vector<char *> av;
 			for (size_t i = 0; i < argv.size(); i++) av.push_back(const_cast<char *>(i == 0 ? exe.c_str() : argv[i].c_str()));
 			av.push_back(nullptr);
@@ -778,7 +797,8 @@ void Interpreter::registerStdlib2Modules() {
 				close(pin[1]); close(pout[0]); close(perr[0]);
 				fail(childErr == ENOENT ? "FileNotFoundError" : "IOError", "Process.spawn: cannot start '" + argv[0] + "': " + std::strerror(childErr), l, c);
 			}
-			signal(SIGPIPE, SIG_IGN);
+			ylt::noSigpipe();
+			fcntl(pin[1], F_SETFL, O_NONBLOCK); // Process.write must not block in write(2) while the child waits for its output to be read
 			Child ch;
 			ch.pid = pid; ch.fin = pin[1]; ch.fout = pout[0]; ch.ferr = perr[0];
 			std::lock_guard<std::mutex> g(childLock);
@@ -845,9 +865,14 @@ void Interpreter::registerStdlib2Modules() {
 			while (at < text.size()) {
 				ssize_t w = write(ch.fin, text.data() + at, text.size() - at);
 				if (w < 0 && errno == EINTR) continue;
+				if (w < 0 && errno == EAGAIN) { // its input is full: wait until it reads, and keep its output flowing so that it can
+					struct pollfd in{ch.fin, POLLOUT, 0};
+					poll(&in, 1, 2);
+					pumpChild(ch, 0);
+					continue;
+				}
 				if (w < 0) fail("IOError", string("Process.write: ") + std::strerror(errno), l, c);
 				at += (size_t)w;
-				if (at < text.size()) pumpChild(ch, 0); // keep the child's output flowing so it can read more
 			}
 #endif
 			return Value::None();

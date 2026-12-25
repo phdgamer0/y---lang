@@ -1,0 +1,18 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> process_pipes.Y:12:100
+   |
+12 | ...ocess.run(["sh", "-c", "exec >&- 2>&-; sleep 5"], "", "", 0.3) } catch TimeoutError as e do: { println("TimeoutError") }
+   |                                                                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+12 ~ ...cess.run(["sh", "-c", "exec >&- 2>&-; sleep 5"], "", "", 0.3) } catch TimeoutError as _e do: { println("TimeoutError") }
+
+warning: process_pipes.Y (1 warning)
+("y
+", "", 0)
+("y
+", "", 0)
+800000 true 0
+TimeoutError
+Program finished successfully in X seconds with code 0
+rc=0
