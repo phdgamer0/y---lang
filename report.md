@@ -3764,9 +3764,12 @@ __attribute__((hot)) int64_t C_Counter::m_bump_0(int64_t by_) { ...          |  
   of its result differ from the input, the input is used. The layout depends on the tokens alone, so formatting twice changes nothing (all 1177 programs of `tests/strict/native`).
 - `tests/strict/emit/readable.ymm` with `readable.cpp` pins names, shape and layout.
 
-Speed: all 53 benchmarks give the same output with between 0.89 percent fewer and 0.29 percent more instructions than step 2 (measured before the constructor names and the layout).
+Speed: all 53 benchmarks give the same output with between 0.89 percent fewer and 0.29 percent more instructions than step 2 (final code; total 0.003 percent fewer).
 Single programs differ in their machine code (0.02 percent more instructions in the sample of 220): with the simpler loops GCC makes other choices when it unrolls.
 
 Bug found on the way: a loop up to the literal 9007199254740993 ran for ever instead of raising "range bound is too large", because the literal reads as exactly 2**53 in a `double` (`range_forms`).
+
+Checks on the final code: `tests/strict/native` 1156 pass, `thread_os_ffi_overlap` differs by design, 4 by nature; `tests/native_rt` plain, `tests/concurrency/native.sh`, strictify, ffi_gen and strict/libs clean;
+clang++ (syntax) clean on the changed sources and on 30 emitted programs. Not run yet: the book examples, fuzzer, sanitizers, macOS and Windows.
 
 Still to do: overflow checks and `println` are lambdas in the text (`total += c.bump(i)` takes 12 lines), most temporaries are `_t1`, `_t2`; the passes need about 75 ms for the largest program (154 KB of C++).
