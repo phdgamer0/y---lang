@@ -594,11 +594,15 @@ public:
 	bool liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c); // D227: a loop over a field or a row reads the very list, as the VM does
 	// A list, dict or set the VM holds while calls in the rest of the expression (or the loop body) give its variable, field or row a new value: `xs[f()]`, `xs.append(f())`,
 	// `println(xs, f())`, `for x in xs: f()`. The C++ name would show the new value (or a row that is gone), so the place is held for as long as it is read (ys::Pin, a copy of the cell).
-	struct Eff { bool all = false; std::set<std::string> names, fields, refT, t; }; // what the calls of some expressions store as a whole
+	struct Eff { bool all = false; std::set<std::string> names, fields, refT, t, given; }; // what the calls of some expressions store as a whole; given: variables passed as `@name` to a call that may store into them
 	void effNode(Eff &e, Expr *x); // adds the call x itself makes (not those of its operands)
 	Eff effOf(const std::vector<Expr *> &xs);
+	bool objMoves(Expr *obj, const Eff &e, bool dry = false);
+	Eff bodyEff(ForEachStmt *f);
+	bool loopList(ForEachStmt *f, Expr *col, const std::string &I, std::string &out, Em &c);
 	bool rebinds(const Eff &e, Expr *base, bool dry, bool str = false); // str: a string variable counts too (the receiver of a change in place)
 	bool holdPlace(Expr *base, std::string &bind, std::string &place);
+	std::set<std::string> pinned; // the places holdPlace made
 	bool pinsOn(); // some place of the program is held: whole-list stores go through ys::rebind
 	std::string rebindTo(const std::string &place, K k, const std::string &val); // `place = val`
 	std::map<const ForEachStmt *, std::vector<Expr *>> compParts; // the loops of a comprehension: the expressions that run inside them

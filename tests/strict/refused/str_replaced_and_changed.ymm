@@ -1,0 +1,10 @@
+#mode=strict
+define function up(@s: str) -> str: { s = "new" return "Q" }
+define function ap(@s: str) -> str: { s.append("!") return "Q" }
+define function bo(@s: str) -> str: { s.append("!") s = "bo" return "Q" }
+let gs: str = "global string"
+define function g() -> str: { gs = "other" return "R" }
+define function main() -> None: {
+   let s := "abc a longer string for the heap"
+   println(s, bo(@s)) println(s + bo(@s), s)
+}

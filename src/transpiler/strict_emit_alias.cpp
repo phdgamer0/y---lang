@@ -151,7 +151,12 @@ void Emitter::aliasMuts(Expr *c, std::vector<std::string> &out) {
 		} else if (y->type == ExprType::CALL) {
 			auto *cl = static_cast<CallExpr *>(y);
 			for (size_t i = 0; i < cl->args.size() && i < cl->modes.size(); i++)
-				if (cl->modes[i] == CopyMode::REF) { std::string k = aliasKey(cl->args[i]); if (!k.empty()) out.push_back(k); }
+				if (cl->modes[i] == CopyMode::REF) {
+					const FuncStmt *d = cl->res ? cl->res->decl : nullptr;
+					if (cl->args[i]->sty && cl->args[i]->sty->k == TK::Str && d && fns.count(d)) { const Writes &w = writesOf(d, false); if (!w.all && !w.ip.count("std::string")) continue; } // it can only give the variable a new string: the old one is copied where it is read
+					std::string k = aliasKey(cl->args[i]);
+					if (!k.empty()) out.push_back(k);
+				}
 		}
 	});
 }
@@ -239,10 +244,19 @@ Em Emitter::aliasEmit(Expr *x, bool discard) {
 	std::vector<Expr *> kids = aliasKids(x);
 	std::string pre = "\001 ";
 	std::vector<Expr *> set;
-	for (Expr *c : kids) {
+	for (size_t ci = 0; ci < kids.size(); ci++) {
+		Expr *c = kids[ci];
 		if (c->type == ExprType::NUMBER || c->type == ExprType::STRING || c->type == ExprType::BOOL) continue;
 		AliasIn a = aliasOf(c);
 		std::string t = tmp();
+		if (a.kind == 1 && c->type != ExprType::METHOD_CALL && c->sty && rebinds(effOf(std::vector<Expr *>(kids.begin() + ci + 1, kids.end())), c, false, true)) { // a later operand can also give the place a new value
+			std::string bind, place;
+			if ((c->sty->k == TK::Str && !strPins) || !holdPlace(c, bind, place)) unsup("an operand that a later operand of the same expression both changes in place and replaces", c->line, c->col);
+			pre += bind;
+			rawEm[c] = Em{place, kindOf(c->sty), false, c->sty};
+			set.push_back(c);
+			continue;
+		}
 		if (a.kind == 1) {
 			Em v;
 			if (c->type == ExprType::METHOD_CALL) { // run the change as a statement, then the receiver itself is the value

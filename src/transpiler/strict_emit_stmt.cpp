@@ -849,6 +849,21 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			out += I + dropOf(call) + ";\n";
 			return;
 		}
+		// the store runs through a name that holds the object g reads from
+		auto throughHeld = [&](GetExpr *g, bool calm) {
+			Expr *const obj = g->object;
+			const std::string t = tmp("target");
+			VarInfo v;
+			v.cpp = t; v.k = K::O; v.ty = obj->sty;
+			VarExpr held("\x01" + t);
+			held.sty = obj->sty; held.line = obj->line; held.col = obj->col;
+			out += I + "{\n" + I + "    " + (calm ? "auto &&" : "const auto ") + t + " = " + objRef(obj) + ";\n";
+			scopes.back()[held.name] = v;
+			struct Back { GetExpr *g; Expr *obj; std::map<std::string, VarInfo> &sc; const std::string &n; ~Back() { g->object = obj; sc.erase(n); } } back{g, obj, scopes.back(), held.name};
+			g->object = &held;
+			assign(a, out, d + 1);
+			out += I + "}\n";
+		};
 		if (tg->type == ExprType::GET) {
 			auto *g = static_cast<GetExpr *>(tg);
 			StaticRef sr;
@@ -920,21 +935,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			visit(g->object, [&](Expr *x) { if (x->type == ExprType::INDEX) elem = true; });
 			const bool canHold = kindOf(g->object->sty) == K::O && g->object->sty->k == TK::Class;
 			if (!canHold && !simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
-			if (canHold && (elem || !simpleObj(g->object) || (!calm && g->object->type == ExprType::GET))) {
-				Expr *const obj = g->object;
-				const std::string t = tmp("target");
-				VarInfo v;
-				v.cpp = t; v.k = K::O; v.ty = obj->sty;
-				VarExpr held("\x01" + t);
-				held.sty = obj->sty; held.line = obj->line; held.col = obj->col;
-				out += I + "{\n" + I + "    " + (calm ? "auto &&" : "const auto ") + t + " = " + objRef(obj) + ";\n";
-				scopes.back()[held.name] = v;
-				struct Back { GetExpr *g; Expr *obj; std::map<std::string, VarInfo> &sc; const std::string &n; ~Back() { g->object = obj; sc.erase(n); } } back{g, obj, scopes.back(), held.name};
-				g->object = &held;
-				assign(a, out, d + 1);
-				out += I + "}\n";
-				return;
-			}
+			if (canHold && (elem || !simpleObj(g->object) || (!calm && g->object->type == ExprType::GET) || objMoves(g->object, effOf({a->value})))) { throughHeld(g, calm); return; }
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
@@ -974,6 +975,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		}
 		if (tg->type == ExprType::INDEX) {
 			auto *ix = static_cast<IndexExpr *>(tg);
+			if (ix->base->type == ExprType::GET && objMoves(static_cast<GetExpr *>(ix->base)->object, effOf({ix->index, a->value}))) { throughHeld(static_cast<GetExpr *>(ix->base), false); return; }
 			Em base;
 			{ WCtx wsv = wctx; if (constTags) wctx = WCtx{true, "", a->line, a->col, true}; base = ex(ix->base); wctx = wsv; } // D190
 			if (ix->index->type == ExprType::RANGE && a->op == TokenType::ASSIGN && (base.k == K::LI || base.k == K::LF || base.k == K::LB) && ix->base->type == ExprType::VAR && loops.empty()) {
@@ -1133,6 +1135,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			// S25: `s[i] = "c"` of a string variable (the VM replaces one byte, after the index and the value; the value must be one byte long)
 			if (base.k == K::S && a->op == TokenType::ASSIGN && ix->base->type == ExprType::VAR && !isConstName(static_cast<VarExpr *>(ix->base)->name)) {
+				if (rebinds(effOf({ix->index, a->value}), ix->base, false, true)) unsup("a character stored in a string that a call in the same statement replaces (the VM stores it in the old string)", a->line, a->col);
 				Em idx = ex(ix->index);
 				if (idx.k != K::I || (idx.big && !safeInt(ix->index))) unsup("index of this type", a->line, a->col);
 				Sink sk{"ys::S_INDEX", "", a->line, a->col};
@@ -1483,6 +1486,29 @@ void Emitter::vecLoop(ForEachStmt *f, std::string &out, int d) {
 	out += I + "    }\n" + I + "}\n";
 }
 
+// The list a loop walks, as the VM walks it: the very object its place held when the loop began. True: c names it in place (the caller must not copy it)
+bool Emitter::loopList(ForEachStmt *f, Expr *col, const std::string &I, std::string &out, Em &c) {
+	if (col->type != ExprType::VAR && col->type != ExprType::GET && col->type != ExprType::INDEX) return false;
+	if (col->type == ExprType::INDEX && static_cast<IndexExpr *>(col)->base->sty && kindOf(static_cast<IndexExpr *>(col)->base->sty) == K::D && dictCell(static_cast<IndexExpr *>(col)->base->sty->args[1]) && c.c.size() > 3 && c.c.compare(0, 2, "(*") == 0) {
+		const std::string k = tmp(); // the list the dict holds: keep the cell and read it live
+		out += I + "auto " + k + " = " + c.c.substr(2, c.c.size() - 3) + ";\n";
+		c.c = "(*" + k + ")";
+		return true;
+	}
+	if (!(isList(c.k) || c.k == K::G || c.k == K::LO || c.k == K::LX)) return false;
+	std::string bind, place;
+	if (rebinds(bodyEff(f), col, false) && holdPlace(col, bind, place)) { out += I + bind + "\n"; c.c = place; return true; } // a call in the body gives the list's place a new value
+	return c.k != K::LX && liveList(col, f->body, I, out, c);
+}
+
+Emitter::Eff Emitter::bodyEff(ForEachStmt *f) {
+	Eff e;
+	auto cp = compParts.find(f);
+	if (cp != compParts.end()) return effOf(cp->second);
+	visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { effNode(e, x); });
+	return e;
+}
+
 void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	{ // a loop body that only reads and prints cannot change the element strings a temporary list shares with its source
 		bool calls = false;
@@ -1673,8 +1699,12 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		Em c = ex(col);
 		TypeP et = c.ty->args[0];
 		if (et->args.size() != f->loopVars.size() || f->varStys.size() != f->loopVars.size()) unsup("unpacking loop shape", f->line, f->col);
-		bool plainVar = col->type == ExprType::VAR;
-		if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+		bool plainVar = col->type == ExprType::VAR && readOnlyBody(f->body); // the VM takes the pairs apart before the first round: nothing the body does to the list shows
+		if (VarInfo *lv = !plainVar && col->type == ExprType::VAR ? find(static_cast<VarExpr *>(col)->name) : nullptr) {
+			const std::string &n = static_cast<VarExpr *>(col)->name, t = cppT(c.ty);
+			const Eff e = bodyEff(f);
+			plainVar = !(lv->global || lv->boxed || lv->isAlias || lv->viaRef || lv->capBoxed || lv->dyn || lv->eref || refNames.count(n) || mutatedNames(f->body).count(n) || reassigns(f->body, n) || e.all || e.refT.count(t) || e.t.count(t));
+		}
 		std::string ii = tmp(), cc = tmp(), tt = tmp();
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
@@ -1816,6 +1846,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				if (plainVar && mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name) && !strPlainWrites(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a string the body changes", f->line, f->col);
 				plainVar = false;
 			} else if (!(c.k == K::LI || c.k == K::LF || c.k == K::LB || c.k == K::LO || (c.k == K::G && !bigT(c.ty->args[0])))) unsup("for over several collections of this type", f->line, f->col);
+			if (c.k != K::S && !lazyIt && !(i < f->isRef.size() && f->isRef[i]) && col->sty && kindOf(col->sty) != K::O && loopList(f, col, I + "    ", out, c)) plainVar = true;
 			std::string ref = c.c;
 			if (!plainVar) {
 				ref = tmp();
@@ -2034,7 +2065,6 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	}
 	if (c.k == K::RG && c.ty && c.ty->k == TK::Tuple && c.ty->flex && !refLoop) c = fromV("ys::call_func(\"list\", {" + c.c + "}, " + loc(col) + ")", tList(c.ty->args[0]), f->line, f->col); // a tuple never changes: the loop runs over its list
 	std::string ii = tmp(), cc = tmp();
-	std::string cellKeep;
 	std::string lazyDecl, lazyFill; // an iterator object (__traverse__ gives an object with __advance__): the loop advances it each round; lazyDecl goes in front of the loop
 	bool lazyIt = false;
 	bool livePlain = false; // the list is a field the loop reads in place (the VM iterates the list __traverse__ returned, which is that field's list)
@@ -2070,26 +2100,16 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "auto " + objv + " = " + c.c + ";\n";
 		if (trackedName(fld)) unsup("loop over a field that may be missing (constructor without super().__construct__)", f->line, f->col);
 		c = Em{objv + "->" + FLD(fld) + fsfx(fld, rv->sty), fk, false, rv->sty};
+		if (rebinds(bodyEff(f), rv, false) && pinsOn()) { // a call in the body gives the field a new list
+			const std::string held = tmp("held");
+			out += I + "ys::Pin " + held + "(" + c.c + ");\n";
+			c.c = held + ".r()";
+		}
 		livePlain = true;
 		}
 		travDone:;
 	}
-	if (col->type == ExprType::INDEX && static_cast<IndexExpr *>(col)->base->sty && kindOf(static_cast<IndexExpr *>(col)->base->sty) == K::D && dictCell(static_cast<IndexExpr *>(col)->base->sty->args[1]) && c.c.size() > 3 && c.c.compare(0, 2, "(*") == 0) {
-		// the VM walks the very list the dict holds: keep the cell and read it live
-		cellKeep = tmp();
-		out += I + "auto " + cellKeep + " = " + c.c.substr(2, c.c.size() - 3) + ";\n";
-		c.c = "(*" + cellKeep + ")";
-		livePlain = true;
-	}
-	if (!livePlain && !rebindLoop && (isList(c.k) || c.k == K::G || c.k == K::LO || c.k == K::LX) && (col->type == ExprType::VAR || col->type == ExprType::GET || col->type == ExprType::INDEX)) { // a call in the body gives the list's place a new value: the VM stays on the old one
-		Eff e;
-		auto cp = compParts.find(f);
-		if (cp != compParts.end()) e = effOf(cp->second);
-		else visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { effNode(e, x); });
-		std::string bind, place;
-		if (rebinds(e, col, false) && holdPlace(col, bind, place)) { out += I + bind + "\n"; c.c = place; livePlain = true; }
-	}
-	if (!livePlain && !refLoop && (isList(c.k) || c.k == K::G || c.k == K::LO)) livePlain = liveList(col, f->body, I, out, c);
+	if (!livePlain && !rebindLoop) livePlain = loopList(f, col, I, out, c);
 	// `for x in l` whose body only ever gives l a new value (`l = ...; break`): the VM stays on the list l held, which nothing changes: a copy of it
 	const bool snap = [&] {
 		if (col->type != ExprType::VAR || refLoop || rebindLoop) return false;

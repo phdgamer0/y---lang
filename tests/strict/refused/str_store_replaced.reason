@@ -1,0 +1,1 @@
+strict-native: no: a character stored in a string that a call in the same statement replaces (the VM stores it in the old string)

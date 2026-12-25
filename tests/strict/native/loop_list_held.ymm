@@ -1,0 +1,46 @@
+#mode=strict
+~ A loop walks the list its place held when the loop began: a call in the body that gives the place a new list does not show.
+~ `for a, b in pairs` takes the pairs apart before the first round: nothing that happens to the list shows.
+let nums: list[int] = [1, 2, 3]
+let words: list[str] = ["a", "b", "c"]
+let pairs: list[tuple[int, str]] = [(1, "x"), (2, "y"), (3, "z")]
+define function newNums() -> None: { nums = [9, 9, 9, 9, 9] }
+define function newWords() -> None: { words = ["n"] }
+define function newPairs() -> None: { pairs = [(7, "q")] }
+define function growPairs() -> None: { if length(pairs) < 6: { pairs.append((5, "w")) } }
+define class T: {
+   #public:
+      let self.items: list[int] = [1, 2, 3]
+      let self.p: list[tuple[int, str]] = [(1, "a"), (2, "b")]
+      define function __traverse__() -> list[int]: { return self.items }
+      define function reset() -> None: { self.items = [7, 7] self.p = [] }
+      define function grow() -> None: { if length(self.items) < 4: { self.items.append(9) } }
+   #protected:
+   #private:
+}
+define function wipe(t: T) -> None: { t.items = [] }
+define function main() -> None: {
+   for n, w in nums, words do: { newNums() println(n, w) }
+   println(nums)
+   for n, w in nums, words do: { newWords() println(n, w) }
+   println(words)
+   for i, s in pairs do: { newPairs() println(i, s) }
+   println(pairs)
+   for i, s in pairs do: { growPairs() println(i, s) }
+   println(length(pairs))
+   let local: list[tuple[int, str]] = [(1, "a"), (2, "b"), (3, "c")]
+   for i, s in local do: { local.pop() println(i, s) }
+   local = [(1, "a"), (2, "b")]
+   for i, s in local do: { local[1] = (7, "n") println(i, s) }
+   println(local)
+   let o := T()
+   for x in o do: { o.reset() println(x) }
+   println(o.items)
+   let p := T()
+   for x in p do: { wipe(p) println(x) }
+   println(p.items)
+   let q := T()
+   for x, i in q.items, 0..9 do: { q.grow() println(x, i) }
+   for x, i in q.items, 0..9 do: { q.reset() println(x, i) }
+   for i, s in q.p do: { println(i, s) }
+}

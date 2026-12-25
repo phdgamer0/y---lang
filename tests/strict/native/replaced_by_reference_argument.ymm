@@ -1,0 +1,47 @@
+#mode=strict
+~ `println(o.l, rep(@o), o.l)`: a call that gives the variable passed as `@o` a new value leaves what was read before it alone
+define class C: {
+   #public:
+      let self.i: int = 1
+      let self.l: list[int] = [1, 2]
+      let self.d: dict[str, int] = {"a": 1}
+      define function add(n: int) -> int: { self.i += n return self.i }
+      define function many(n: int, l: list[int]) -> None: { println(n, l, self.i) }
+   #protected:
+   #private:
+}
+define function rep(@o: C) -> int: { o = C() return 1 }
+define function up(@s: list[int]) -> int: { s = [7, 7] return 1 }
+define function name(@s: str) -> str: { s = "new" return "Q" }
+define function main() -> None: {
+   let xs := [1, 2, 3]
+   xs[0] = up(@xs)
+   println(xs)
+   xs = [1, 2, 3]
+   xs[0] += up(@xs)
+   println(xs)
+   xs = [1, 2, 3]
+   println(xs, up(@xs), xs)
+   let o := C()
+   let f := o
+   o.i = rep(@o)
+   println(o.i, f.i)
+   f = o
+   o.i += rep(@o)
+   println(o.i, f.i)
+   f = o
+   o.l[0] = rep(@o)
+   println(o.l, f.l)
+   println(o.l, rep(@o), o.l)
+   println(o.l[rep(@o)])
+   o.l.append(rep(@o))
+   println(o.l)
+   println(o.add(rep(@o)), o.i)
+   o.many(rep(@o), o.l)
+   println(o.d["a"] + rep(@o), length(o.l) + rep(@o))
+   let s := "abc a longer string for the heap"
+   println(s, name(@s))
+   println(s + name(@s), s)
+   s = "xyz"
+   println(f"{s} {name(@s)} {s}")
+}

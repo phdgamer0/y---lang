@@ -1,0 +1,7 @@
+#mode=strict
+define function up(@s: str) -> str: { s = "new" return "Q" }
+define function main() -> None: {
+   let s := "abc"
+   s[0] = up(@s)
+   println(s)
+}

@@ -1974,6 +1974,21 @@ static bool heldKind(K k) { return isList(k) || k == K::G || k == K::LO || k == 
 void Emitter::effNode(Eff &e, Expr *x) {
 	const bool call = x->type == ExprType::CALL, meth = x->type == ExprType::METHOD_CALL;
 	const Resolved *r = x->res;
+	if (call || meth) {
+		const auto &as = call ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+		const FuncStmt *d = r && fns.count(r->decl) ? r->decl : nullptr;
+		for (size_t i = 0; i < as.size(); i++) {
+			Expr *v = as[i];
+			const bool at = v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF;
+			if (!at && !(d && i < d->params.size() && d->params[i].mode == CopyMode::REF)) continue;
+			if (at) v = static_cast<OwnershipExpr *>(v)->expr;
+			if (v->type != ExprType::VAR) continue;
+			const Writes *w = d ? &writesOf(d, r->kind != Resolved::UserFunction) : nullptr;
+			std::string t;
+			try { if (v->sty) t = cppT(v->sty); } catch (...) {}
+			if (!w || w->all || t.empty() || w->refT.count(t)) e.given.insert(static_cast<VarExpr *>(v)->name);
+		}
+	}
 	if (call && static_cast<CallExpr *>(x)->callee) { e.all = true; return; }
 	if (!r) { if (call || meth) e.all = true; return; }
 	switch (r->kind) {
@@ -2002,7 +2017,7 @@ Emitter::Eff Emitter::effOf(const std::vector<Expr *> &xs) {
 
 // dry: before the program is emitted (no scopes): by name alone
 bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
-	if (!base || !base->sty || (!e.all && e.names.empty() && e.fields.empty() && e.t.empty())) return false;
+	if (!base || !base->sty || (!e.all && e.names.empty() && e.fields.empty() && e.t.empty() && e.given.empty())) return false;
 	std::string t;
 	try { const K k = kindOf(base->sty); if (!heldKind(k) && !(str && k == K::S)) return false; t = cppT(base->sty); } catch (...) { return false; }
 	if (e.all && !everReady) { // a function value, a closure, another task: any store of the program may run
@@ -2032,6 +2047,7 @@ bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
 	switch (base->type) {
 	case ExprType::VAR: {
 		const std::string &n = static_cast<VarExpr *>(base)->name;
+		if (e.given.count(n)) return true;
 		if (!dry) {
 			VarInfo *vi = find(n);
 			if (!vi) return false;
@@ -2040,7 +2056,7 @@ bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
 		}
 		return e.refT.count(t) || e.names.count(n) || (e.all && everEff.names.count(n));
 	}
-	case ExprType::GET: { const std::string &n = static_cast<GetExpr *>(base)->name; return e.refT.count(t) || e.fields.count(n) || (e.all && everEff.fields.count(n)); }
+	case ExprType::GET: { const std::string &n = static_cast<GetExpr *>(base)->name; if (objMoves(static_cast<GetExpr *>(base)->object, e, dry)) return true; return e.refT.count(t) || e.fields.count(n) || (e.all && everEff.fields.count(n)); }
 	case ExprType::INDEX: { // a row: the list (or dict) it is in may drop it
 		if (e.all) return true;
 		for (const std::string &x : e.t) if (x.find(t) != std::string::npos) return true;
@@ -2048,6 +2064,20 @@ bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
 	}
 	default: return false;
 	}
+}
+
+// the calls of `e` can give the variable or field `obj` another object (dry: as in rebinds)
+bool Emitter::objMoves(Expr *obj, const Eff &e, bool dry) {
+	if (!obj || !obj->sty || obj->sty->k != TK::Class || kindOf(obj->sty) != K::O) return false;
+	const std::string t = cppT(obj->sty);
+	if (obj->type == ExprType::GET) return e.all || e.refT.count(t) || e.fields.count(static_cast<GetExpr *>(obj)->name) || objMoves(static_cast<GetExpr *>(obj)->object, e, dry);
+	if (obj->type != ExprType::VAR) return false;
+	const std::string &n = static_cast<VarExpr *>(obj)->name;
+	if (n == "self") return false;
+	if (e.given.count(n)) return true;
+	VarInfo *vi = dry ? nullptr : find(n);
+	if (!dry && (!vi || !(vi->global || vi->viaRef || vi->isAlias || vi->capBoxed || vi->boxed))) return false;
+	return e.all || e.names.count(n) || e.refT.count(t);
 }
 
 bool Emitter::holdPlace(Expr *base, std::string &bind, std::string &place) {
@@ -2061,6 +2091,7 @@ bool Emitter::holdPlace(Expr *base, std::string &bind, std::string &place) {
 		}
 		return false;
 	};
+	if (pinned.count(c)) { place = c; return true; }
 	const std::string k = tmp("held");
 	if (c.compare(0, 7, "ys::dr(") == 0 && whole(6)) { bind = "auto " + k + " = " + c.substr(7, c.size() - 8) + "; "; place = "ys::dr(" + k + ")"; return true; }
 	if (c.compare(0, 2, "(*") == 0 && whole(0)) { bind = "auto " + k + " = " + c.substr(2, c.size() - 3) + "; "; place = "(*" + k + ")"; return true; }
@@ -2073,7 +2104,7 @@ bool Emitter::holdPlace(Expr *base, std::string &bind, std::string &place) {
 		if (!staticRefOf(g, sr) && isPlainCls(g->object->sty) && simpleObj(g->object) && !(g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self")) bind = "const auto " + tmp("owner") + " = " + ex(g->object).c + "; "; // the object stays as long as its field is held
 	}
 	bind += "ys::Pin " + k + "(" + c + "); ";
-	place = k + ".r()";
+	pinned.insert(place = k + ".r()");
 	return true;
 }
 
@@ -2146,7 +2177,12 @@ bool Emitter::pinsOn() {
 				auto *f = static_cast<ForEachStmt *>(s);
 				Eff e;
 				visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { effNode(e, x); });
-				for (Expr *c : f->collections) if (c && (c->type == ExprType::VAR || c->type == ExprType::GET) && rebinds(e, c, true)) on = true;
+				for (Expr *c : f->collections) {
+					if (c && (c->type == ExprType::VAR || c->type == ExprType::GET) && rebinds(e, c, true)) on = true;
+					const SType *ct = c && c->sty ? classOfType(c->sty) : nullptr; // `return self.field` as __traverse__
+					FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
+					if (tf && tf->body.size() == 1 && tf->body[0]->type == StmtType::RETURN) { Expr *r = static_cast<ReturnStmt *>(tf->body[0])->value; if (r && r->type == ExprType::GET && rebinds(e, r, true)) on = true; }
+				}
 			}
 			else if (s->type == StmtType::FUNC) walk(static_cast<FuncStmt *>(s)->body);
 			else if (s->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(s); for (auto *cb : {&c->publicBody, &c->privateBody, &c->protectedBody}) walk(*cb); }

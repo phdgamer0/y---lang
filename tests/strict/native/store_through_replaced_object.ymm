@@ -1,0 +1,34 @@
+#mode=strict
+~ `o.i = f()`: the VM takes the object first, so a call that gives `o` a new object leaves the store on the old one
+define class C: {
+   #public:
+      let self.d: dict[str, int] = {"y": 1}
+      let self.l: list[int] = [1, 2]
+      let self.i: int = 1
+   #protected:
+   #private:
+}
+let o := C()
+let old := o
+define function f() -> int: { o = C() return 5 }
+define function main() -> None: {
+   o.d["x"] = f()
+   println(o.d, old.d)
+   old = o
+   o.l[1] = f()
+   println(o.l, old.l)
+   old = o
+   o.l[1] += f()
+   println(o.l, old.l)
+   old = o
+   o.i += f()
+   println(o.i, old.i)
+   old = o
+   o.i = f()
+   println(o.i, old.i)
+   let c := C()
+   let first := c
+   let g := define lambda function<<@c>>() -> int: { c = C() return 8 }
+   c.i = g()
+   println(c.i, first.i)
+}
