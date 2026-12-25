@@ -1,0 +1,35 @@
+#mode=strict
+define class A: {
+   #public:
+      define function hi() -> str: { return "A.hi" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function up() -> class[A]: { return obj.__super__ }
+      define function lex() -> class[A]: { return self.__super__ }
+   #protected:
+   #private:
+}
+define class C: inherits B: {
+   #public:
+   #protected:
+   #private:
+}
+define class M: {
+   #public:
+   #protected:
+   #private:
+}
+define class D: inherits C, M: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(B().up(), B.up(), C().up(), C.up(), D().up(), D.up())
+   println(B().lex(), C().lex(), D().lex(), C().up().__class_name__)
+   let b: B = C()
+   println(b.up(), b.lex())
+}

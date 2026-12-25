@@ -852,6 +852,15 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->name == "__class_name__" && g->object->sty && g->object->sty->k == TK::ClassObj && kindOf(g->object->sty) == K::CL && !(g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "obj")) // LT8A: the name of a class held in a value
 				return Em{"std::string(" + ex(g->object).c + "->name)", K::S};
 			if (g->name == "__super__") { // LT8A: the first parent class, as a class value
+				if (g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "obj" && !find("obj") && cur && cur->cls && g->object->sty && g->object->sty->k == TK::ClassObj) { // D229: `obj.__super__`: the parent of the run-time class of the receiver (not lexical)
+					std::string body = "[&]() -> const ys::ClassId * { const ys::ClassId *k_ = this->ys_clsid(); ";
+					for (CInfo *ci : classOrder) {
+						if (!isAncestor(cur->cls, ci)) continue;
+						if (!ci->decl || ci->decl->parents.empty() || !classes.count(ci->decl->parents[0])) unsup(".__super__ of this class", e->line, e->col);
+						body += "if (k_ == &ys_cid_" + ci->name + ") return &ys_cid_" + ci->decl->parents[0] + "; ";
+					}
+					return Em{body + "return nullptr; }()", K::CL, false, e->sty};
+				}
 				std::string cn, recvC;
 				if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(g->object)->name)) cn = static_cast<VarExpr *>(g->object)->name;
 				else if (g->object->sty && classOfType(g->object->sty)) {

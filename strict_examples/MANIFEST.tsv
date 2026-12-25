@@ -2628,7 +2628,7 @@ book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed 
 book/ch09/ex97.ymm	dynamic-by-purpose	no	deliberate MissingArgument error: `h = T.get; h()` calls an unbound method without its instance (the checker refuses the call)
 book/ch09/ex98.ymm	dynamic-by-purpose	no	`f.show(None)` deliberate TypeError (no overload)
 book/ch09/ex99.ymm	strict	yes	
-book/ch09/super_lexical.ymm	strict	no	.__super__ of this class at 11:59
+book/ch09/super_lexical.ymm	strict	yes	
 book/ch09/t5.ymm	dynamic-by-purpose	no	the program touches a private member: 'cash' is private in class 'W' (the original catches an error and prints it)
 book/ch10/assign1.ymm	dynamic-by-purpose	no	`g.b = 6` adds an undeclared field at run time (the `__assign__` hook is not called for fields); strict refuses undeclared fields on purpose
 book/ch10/at1.ymm	strict	no	store into an element of an object (no __put__, a compound store, or an object that may be None) at 24:14
