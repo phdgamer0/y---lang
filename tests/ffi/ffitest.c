@@ -73,7 +73,12 @@ EXPORT void ft_free_block(int32_t *p) { free(p); }
 EXPORT void ft_new_int(int32_t **out) { *out = (int32_t *)malloc(sizeof(int32_t)); **out = 77; }
 
 /* errno */
+#ifdef _WIN32 /* `errno` in an extern declaration is GetLastError() there (docs/ffi.md) */
+__declspec(dllimport) void __stdcall SetLastError(unsigned long);
+EXPORT int32_t ft_fail(int32_t code) { SetLastError((unsigned long)code); return -1; }
+#else
 EXPORT int32_t ft_fail(int32_t code) { errno = code; return -1; }
+#endif
 EXPORT int32_t ft_ok(void) { errno = 0; return 5; }
 
 /* structs */

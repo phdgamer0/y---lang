@@ -3656,3 +3656,14 @@ a socket server and client and an HTTPS client, built on Arch, run in bare Ubunt
 stand-in frame sits on the VM's frame list, and `VM::run` left only when that list was empty, so the RETURN of the import went on in the stand-in frame. `run()` now ends with the frame it
 pushed itself (the only one without a function). VM instructions: fib 4,106 M to 4,071 M. Older than this month's work: found because the sockets library is now installed on the test machine
 (`examples/ch14/socket_try.ymm` had always taken the "not installed" path). Test: `tests/transpile/import_in_try.ymm`.
+
+## What CI steps marked "continue on error" had been hiding
+
+The macOS and Windows jobs were green while single steps in them failed. All of them count now.
+
+- `Ffi.free` remembered an address as freed for ever. When a `malloc` in C got the same address, `Ffi.read_*` refused valid memory with a ReferenceError (seen on macOS, `dyn_scalars`; on Linux with
+  blocks over 1 KB, new test `dyn_freed_address`). Freed blocks are held back now (the newest 16 MB) before the C library gets them, so a remembered address belongs to nobody else, and the record no
+  longer grows without limit. A use after free is still found while the block is held; after that the pointer is used as given.
+- Windows: an `errno` function reports `GetLastError()` (docs/ffi.md); the test library set only the C `errno`. The VM did not clear an old Windows error before the call (native did).
+- `ymm -t --static` on macOS built the program and then failed while it listed what the target machine needs (it looked for glibc versions). It uses `otool -L` there now.
+- Decided, owner to review: 16 MB held back; a block larger than that is not remembered as freed at all.

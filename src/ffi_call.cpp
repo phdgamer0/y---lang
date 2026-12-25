@@ -763,7 +763,12 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 	StructReg *retStruct = f.sig.ret.k == ffi::K::Struct ? findStruct(f.sig.ret.name) : nullptr;
 	std::vector<unsigned char> structRet(retStruct ? retStruct->info.size + 16 : 16);
 	void *retBuf = retStruct ? (void *)structRet.data() : (void *)&r;
-	if (f.sig.errnoMark) errno = 0;
+	if (f.sig.errnoMark) {
+#ifdef _WIN32
+		SetLastError(0);
+#endif
+		errno = 0;
+	}
 	ffi_call(cif, FFI_FN(f.fn), retBuf, av.data());
 	if (f.sig.errnoMark) {
 #ifdef _WIN32
