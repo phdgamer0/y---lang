@@ -1030,6 +1030,7 @@ bool readOnlyBody(const std::vector<Stmt *> &body);
 size_t skipLit(const std::string &s, size_t i);
 std::string lowerStmtExprs(const std::string &s);
 std::string prettyCpp(const std::string &s);
+std::string polishCpp(const std::string &s); // strict_emit_polish.cpp: int64_t, literals without LL
 std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val);
 std::string ffiCType(const ffi::Type &t);
 bool ffiNative(const ffi::Sig &s, std::string &why);

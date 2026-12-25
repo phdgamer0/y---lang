@@ -275,7 +275,7 @@ template <class T> class Channel {
 public:
 	typedef T value_type;
 	Channel() = default;
-	explicit Channel(long long capacity, int line = 0, int col = 0) : s_(new ChanSt<T>()) {
+	explicit Channel(int64_t capacity, int line = 0, int col = 0) : s_(new ChanSt<T>()) {
 		if (capacity < 0) ys::raise("ValueError", "channel capacity must be 0 or more", line, col);
 		s_->cap = (size_t)capacity;
 	}
@@ -419,8 +419,8 @@ public:
 		c.notify();
 	}
 	bool is_closed() const { ys::ObjGuard g_(s_->mu); return s_->closed; }
-	long long len() const { ys::ObjGuard g_(s_->mu); return (long long)s_->q.size(); }
-	long long capacity() const { return (long long)s_->cap; }
+	int64_t len() const { ys::ObjGuard g_(s_->mu); return (int64_t)s_->q.size(); }
+	int64_t capacity() const { return (int64_t)s_->cap; }
 };
 
 // ---- select ---------------------------------------------------------------------------------------------------------------

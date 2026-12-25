@@ -68,7 +68,7 @@ template <class T> using ESFT = std::enable_shared_from_this<T>;
 extern "C" const int YS_RC_MARKER;
 namespace ys {
 namespace detail { __attribute__((used)) static const int *const rc_marker_ref = &YS_RC_MARKER; }
-typedef long long i64;
+using i64 = std::int64_t;
 typedef unsigned char B8; // list[bool] element
 
 // ---------------------------------------------------------------------------------------------------- errors
@@ -129,7 +129,7 @@ struct Error {
 	std::string message() const;
 	std::string str() const; // how println shows the caught error: the instance's own text, else `Type: message`
 	std::string type() const;
-	long long code() const;
+	int64_t code() const;
 	int line() const;
 	int col() const;
 };
@@ -165,7 +165,7 @@ template <class T> inline const op<T> &wcv(const op<T> &p, int line, int col) { 
 // LT1: a built-in error made as a value (`ValueError("m")`, `ValueError("m", 42)`)
 [[noreturn]] void throw_val(const Error &e, int line, int col); // `throw e`: an error never thrown (line 0) takes the position of the throw, a caught one keeps its own
 Error clone_error(const Error &e);
-Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col);
+Error make_error(const char *type, const std::string &msg, bool has_code, int64_t code, int line, int col);
 // S16: `throw Warning, "m"`: a handler of an active try that takes it gets it, else it is shown on stderr and execution goes on (the VM looks at the try blocks of every frame)
 extern thread_local std::vector<const std::vector<const char *> *> try_regs;
 struct TryReg {
@@ -180,8 +180,8 @@ void warn_plain(const char *type, const std::string &msg, int line, int col);
 template <class V> void list_resize(V &v, i64 n, const char *spec, int line, int col) {
 	if (n < 0) raise("ValueError", "resize() size cannot be negative", line, col);
 	if (n > 50000000) raise("MemoryError", "List resize too large", line, col);
-	if ((unsigned long long)n > v.size()) raise("TypeError", std::string("resize() cannot grow a typed list: the new slots would hold NoType, which ") + spec + " does not allow", line, col);
-	bool shrinks = (unsigned long long)n < v.size();
+	if ((uint64_t)n > v.size()) raise("TypeError", std::string("resize() cannot grow a typed list: the new slots would hold NoType, which ") + spec + " does not allow", line, col);
+	bool shrinks = (uint64_t)n < v.size();
 	v.resize((size_t)n);
 	if (shrinks) warn_plain("DeprecationWarning", "Using a value smaller than the length of the container might cause loss of data...", line, col);
 }
@@ -201,7 +201,7 @@ struct PendGuard { // declared first in a function: it dies after the locals, so
 	PendGuard(const PendGuard &) = delete;
 	~PendGuard() noexcept(false) { if (__builtin_expect(g_pend, 0) && std::uncaught_exceptions() == u) pend_raise(); }
 };
-long long err_code(const char *type); // the default code of a built-in error type
+int64_t err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] __attribute__((cold)) void raise_recursion();
 [[noreturn]] __attribute__((cold)) void raise_index(int line, int col);			// "List index out of range"
 [[noreturn]] __attribute__((cold)) void raise_zero_div(int line, int col);			// "Division by zero"
@@ -219,7 +219,7 @@ inline std::vector<std::string> main_words(size_t from = 1) {
 }
 inline bool has_words() { return g_argc > 1; }
 // a tuple prints as the list does with parentheses and a comma after a single element
-inline std::string tuple_fix(std::string s, long long n) {
+inline std::string tuple_fix(std::string s, int64_t n) {
 	if (s.size() >= 2) { s.front() = '('; s.back() = ')'; if (n == 1) s.insert(s.size() - 1, ","); }
 	return s;
 }
@@ -251,10 +251,10 @@ struct FileScope {
 };
 // B4: a recursion that passes `p - k` (k >= 1) and calls only while p >= lo has at most p0 - lo + 1 frames below an entry with p = p0: true when they all fit under the
 // limit the checked frames use (with spare), so the frame-free clone can run it
-inline bool rec_ok(long long p0, long long lo) {
-	long long d;
+inline bool rec_ok(int64_t p0, int64_t lo) {
+	int64_t d;
 	if (__builtin_expect(__builtin_sub_overflow(p0, lo, &d), 0)) return false;
-	long long room = soft_depth - depth;
+	int64_t room = soft_depth - depth;
 	return d < room - 4;
 }
 inline void leaf_check() { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(); }
@@ -300,7 +300,7 @@ enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FI
 [[noreturn]] __attribute__((cold)) void raise_big(Big *box, int sink, const char *name, int line, int col);
 [[noreturn]] __attribute__((cold)) void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col); // `a op b` overflowed 64 bits into a typed int: the VM's TypeError
 struct CompOvf {}; // thrown by an overflow at sink S_COMP: an int comprehension's typed pass gives up and the BigInt pass runs (Perf 1)
-inline size_t range_len(i64 a, i64 b) { return b > a ? (size_t)std::min<unsigned long long>((unsigned long long)b - (unsigned long long)a, 1ULL << 24) : 0; } // size hint for reserve(), capped
+inline size_t range_len(i64 a, i64 b) { return b > a ? (size_t)std::min<uint64_t>((uint64_t)b - (uint64_t)a, 1ULL << 24) : 0; } // size hint for reserve(), capped
 struct OvfSite { int sink; const char *name; int line, col; }; // where an overflow into a typed place is reported: one static record per site, so the cold call takes three arguments
 [[noreturn]] __attribute__((cold)) void ovf_bin2(int op, i64 a, i64 b, const OvfSite *s);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
@@ -354,7 +354,7 @@ template <i64 C> inline i64 fdivc(i64 a) {
 // A6: `C * x` cannot overflow exactly when x is in [-K, K], K = INT64_MAX / C: one unsigned range compare; outside it the flag sends the expression to the generic path
 template <i64 C> inline i64 mulc(i64 x, bool &o) {
 	constexpr i64 K = INT64_MAX / C;
-	if (__builtin_expect((unsigned long long)x + (unsigned long long)K > 2ull * (unsigned long long)K, 0)) { o = true; return 0; }
+	if (__builtin_expect((uint64_t)x + (uint64_t)K > 2ull * (uint64_t)K, 0)) { o = true; return 0; }
 	return x * C;
 }
 inline i64 addo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) o = true; return r; }
@@ -423,7 +423,7 @@ inline i64 wmod(i64 a, i64 b, int l, int c) {
 	return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
 }
 // B7: room for the `append`s of a counted loop (capped: a huge bound must not turn into an early MemoryError)
-template <class V> inline void reserve_for(V &v, long long n) { if (n > 0) v.reserve(v.size() + (size_t)(n < (1LL << 24) ? n : (1LL << 24))); }
+template <class V> inline void reserve_for(V &v, int64_t n) { if (n > 0) v.reserve(v.size() + (size_t)(n < (1LL << 24) ? n : (1LL << 24))); }
 inline I shl(I a, I b, int line, int col) {
 	i64 r;
 	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v >= 0 && b.v < 63 && !__builtin_mul_overflow(a.v, (i64)1 << b.v, &r), 1)) return I{r, nullptr};
@@ -532,7 +532,7 @@ template <bool Err> struct LBT {
 		if (sizeof b - n < 24) flush();
 		char t[24];
 		int k = 0;
-		unsigned long long u = v < 0 ? 0ull - (unsigned long long)v : (unsigned long long)v;
+		uint64_t u = v < 0 ? 0ull - (uint64_t)v : (uint64_t)v;
 		do { t[k++] = (char)('0' + u % 10); u /= 10; } while (u);
 		if (v < 0) b[n++] = '-';
 		while (k) b[n++] = t[--k];
@@ -553,7 +553,7 @@ inline char str_ch(const std::string &s, I i, int line, int col) {
 	if (__builtin_expect(i.b == nullptr, 1)) {
 		i64 k = i.v;
 		if (k < 0) k += (i64)s.size();
-		if (__builtin_expect((unsigned long long)k < s.size(), 1)) return s[(size_t)k];
+		if (__builtin_expect((uint64_t)k < s.size(), 1)) return s[(size_t)k];
 	}
 	return str_at(s, i, line, col)[0]; // raises
 }
@@ -561,24 +561,24 @@ inline char str_ch(const std::string &s, I i, int line, int col) {
 inline std::string cat(const std::string &a, const char *p, size_t n) { std::string r; r.reserve(a.size() + n); r.append(a); r.append(p, n); return r; }
 inline std::string cat(const char *p, size_t n, const std::string &b) { std::string r; r.reserve(n + b.size()); r.append(p, n); r.append(b); return r; }
 std::string str_slice(const std::string &s, I start, I end, bool inclusive, I step, int line, int col); // s[start..end..step] as the VM's range index
-bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col);
+bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, int64_t &lo, int64_t &hi, int64_t &step, int line, int col);
 template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a, I b, bool inclusive, I c, int line, int col) { // elements are copied (shared cells stay shared)
-	long long lo, hi, step;
+	int64_t lo, hi, step;
 	std::vector<T> r;
 	if (!slice_bounds(a, b, inclusive, c, v.size(), lo, hi, step, line, col)) return r;
-	for (long long i = lo; i < hi; i += step) r.push_back(v[(size_t)i]);
+	for (int64_t i = lo; i < hi; i += step) r.push_back(v[(size_t)i]);
 	return r;
 }
 // `x[a:b:c]` (docs/strict-mode-log-s9.md): the VM's slice indices. Only an int that is not a BigInt counts as given; a missing (or BigInt) bound takes the default of the step's direction.
-std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
+std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
 template <class T> inline std::vector<T> list_pslice(const std::vector<T> &v, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
 	std::vector<T> r;
-	for (long long i : slice_idx(v.size(), ha, a, hb, b, hc, c, line, col)) r.push_back(v[(size_t)i]);
+	for (int64_t i : slice_idx(v.size(), ha, a, hb, b, hc, c, line, col)) r.push_back(v[(size_t)i]);
 	return r;
 }
 inline std::string str_pslice(const std::string &s, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
 	std::string r;
-	for (long long i : slice_idx(s.size(), ha, a, hb, b, hc, c, line, col)) r += s[(size_t)i];
+	for (int64_t i : slice_idx(s.size(), ha, a, hb, b, hc, c, line, col)) r += s[(size_t)i];
 	return r;
 }
 int str_cmp(const std::string &a, const std::string &b);
@@ -752,8 +752,8 @@ inline i64 range_count(i64 a, i64 b, i64 s, bool inclusive) { // the number of v
 [[noreturn]] __attribute__((cold)) void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call);
 // call: from range(...), not from a..b. Inline (A15): with literal bounds the test is folded away; otherwise it is a few compares
 inline void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false) {
-	const unsigned long long lim = 1ull << 53, w = 2 * lim;
-	if (__builtin_expect((unsigned long long)a + lim > w || (unsigned long long)b + lim > w || (unsigned long long)s + lim > w || s == 0, 0)) range_fail(a, b, s, line, col, call);
+	const uint64_t lim = 1ull << 53, w = 2 * lim;
+	if (__builtin_expect((uint64_t)a + lim > w || (uint64_t)b + lim > w || (uint64_t)s + lim > w || s == 0, 0)) range_fail(a, b, s, line, col, call);
 }
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
@@ -792,7 +792,7 @@ inline void release(void *p, size_t n) {
 // A shared cell (a string or a list that is an element of a list, a dict value, a boxed variable): an intrusive 64-bit count in front of the value, taken from the slab
 // pool like objects (a string cell is 40 bytes, a std::shared_ptr one was 48 plus the malloc header). Single-threaded like `op`; `==` compares identity.
 template <class T> struct CellBox {
-	unsigned long long rc = 0;
+	uint64_t rc = 0;
 	T v;
 	template <class... A> explicit CellBox(A &&...a) : v(std::forward<A>(a)...) {}
 #if YS_SLAB
@@ -1046,6 +1046,7 @@ public:
 	static V none();
 	static V slice(const V &lo, const V &hi, const V &step); // the VM's slice object (a missing part is None)
 	static V of(i64 x) { return i(x); }
+	static V of(int x) { return i(x); } // a literal without a suffix
 	static V of(I x) { return I_(x); }
 	static V of(double x) { return f(x); }
 	static V of(bool x) { return b(x); }
@@ -1115,7 +1116,7 @@ RngInfo range_info(const V &range); // the fields of the VM's RangeObject (a loo
 V get_mod(const char *mod, const char *name);
 V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endInclusive, int line, int col); // `a..b` as a value: the VM's OP_BUILD_RANGE
 // ---------------------------------------------------------------------------------------------------- fixed-width numbers (docs/strict-mode-log-fixed.md)
-// int8_t .. uint64_t (`long long` / `unsigned long long` for the 64-bit kinds), float, double. Every operation is the VM's (src/fixed.cpp): a result that does not fit raises OverflowError
+// int8_t .. uint64_t (`int64_t` / `uint64_t` for the 64-bit kinds), float, double. Every operation is the VM's (src/fixed.cpp): a result that does not fit raises OverflowError
 // with the VM's text. Overflow is detected with the compiler builtins (never by letting a signed value wrap). `YS_FX_RELEASE` (a `--release` build): the same operations wrap, as the VM's do.
 namespace fx {
 // `ptr` (docs/ffi.md): an address held as a number nobody may do arithmetic on; only === / !== and printing
@@ -1136,11 +1137,11 @@ template <> struct kd<Ptr> { static constexpr uint8_t v = FW_PTR; };
 template <> struct kd<int8_t> { static constexpr uint8_t v = FW_I8; };
 template <> struct kd<int16_t> { static constexpr uint8_t v = FW_I16; };
 template <> struct kd<int32_t> { static constexpr uint8_t v = FW_I32; };
-template <> struct kd<long long> { static constexpr uint8_t v = FW_I64; };
+template <> struct kd<int64_t> { static constexpr uint8_t v = FW_I64; };
 template <> struct kd<uint8_t> { static constexpr uint8_t v = FW_U8; };
 template <> struct kd<uint16_t> { static constexpr uint8_t v = FW_U16; };
 template <> struct kd<uint32_t> { static constexpr uint8_t v = FW_U32; };
-template <> struct kd<unsigned long long> { static constexpr uint8_t v = FW_U64; };
+template <> struct kd<uint64_t> { static constexpr uint8_t v = FW_U64; };
 template <> struct kd<float> { static constexpr uint8_t v = FW_F32; };
 template <> struct kd<double> { static constexpr uint8_t v = FW_F64; };
 template <class T> constexpr bool isf = std::is_floating_point<T>::value;
@@ -1176,12 +1177,12 @@ template <class T> inline double divf(T a, T b, int l, int c) { // `/` is a floa
 	if ((double)b == 0.0) raise_zero_div(l, c);
 	return (double)a / (double)b;
 }
-template <class T> inline long long fdiv(T a, T b, int l, int c) { // `//` of two ints is an int64
+template <class T> inline int64_t fdiv(T a, T b, int l, int c) { // `//` of two ints is an int64
 	if (b == 0) raise_zero_div(l, c);
 	y_i128 p = a, q = b, r = p / q;
 	if ((p % q != 0) && ((p < 0) != (q < 0))) r -= 1;
-	if (r < fwMin(FW_I64) || r > fwMax(FW_I64)) { YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c)); return (long long)(unsigned long long)(y_u128)r; }
-	return (long long)r;
+	if (r < fwMin(FW_I64) || r > fwMax(FW_I64)) { YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c)); return (int64_t)(uint64_t)(y_u128)r; }
+	return (int64_t)r;
 }
 template <class T> inline T mod(T a, T b, int l, int c) {
 	if constexpr (isf<T>) {
@@ -1259,7 +1260,7 @@ template <class T, class S> inline T ctor(S v, int l, int c) {
 		return (T)i;
 	}
 }
-inline I u64_to_I(unsigned long long v) { return v <= (unsigned long long)LLONG_MAX ? mk((i64)v) : big_lit(std::to_string(v).c_str()); }
+inline I u64_to_I(uint64_t v) { return v <= (uint64_t)INT64_MAX ? mk((i64)v) : big_lit(std::to_string(v).c_str()); }
 // the Rust-style methods: a op b in exact arithmetic, then wrapped / clamped / flagged
 template <class T> struct Arith { T wrap, sat; bool over; };
 template <class T> inline Arith<T> arith(char op, T a, T b) {
@@ -1290,35 +1291,35 @@ template <class T, class C> inline Arith<T> arith_shl(T a, C n, int l, int c) { 
 	return o;
 }
 // a fixed-width number as the VM's Value (a library call), and back
-V vfx(uint8_t kind, long long bits);
+V vfx(uint8_t kind, int64_t bits);
 V vfxf(uint8_t kind, double d);
-long long as_fx_bits(const V &v);
+int64_t as_fx_bits(const V &v);
 double as_fx_d(const V &v);
-template <class T> inline V to_v(T x) { if constexpr (std::is_same_v<T, Ptr>) return vfx(FW_PTR, (long long)x.v); else if constexpr (isf<T>) return vfxf(kd<T>::v, (double)x); else return vfx(kd<T>::v, (long long)(unsigned long long)(y_u128)(y_i128)x); }
+template <class T> inline V to_v(T x) { if constexpr (std::is_same_v<T, Ptr>) return vfx(FW_PTR, (int64_t)x.v); else if constexpr (isf<T>) return vfxf(kd<T>::v, (double)x); else return vfx(kd<T>::v, (int64_t)(uint64_t)(y_u128)(y_i128)x); }
 template <class T> inline T from_v(const V &v) { if constexpr (std::is_same_v<T, Ptr>) return Ptr((uintptr_t)as_fx_bits(v)); else if constexpr (isf<T>) return (T)as_fx_d(v); else return (T)as_fx_bits(v); }
 } // namespace fx
 #define YS_FX_PRINT(T) inline std::string fmt_x(T v) { return fx::fmt<T>(v); } inline std::string dfmt(T v) { return fx::fmt<T>(v); } inline bool tv(T v) { return v != 0; }
 inline std::string fmt_x(fx::Ptr v) { return fx::fmt_ptr(v); }
 inline std::string dfmt(fx::Ptr v) { return fx::fmt_ptr(v); }
 inline bool tv(fx::Ptr v) { return v.v != 0; }
-YS_FX_PRINT(int8_t) YS_FX_PRINT(int16_t) YS_FX_PRINT(int32_t) YS_FX_PRINT(uint8_t) YS_FX_PRINT(uint16_t) YS_FX_PRINT(uint32_t) YS_FX_PRINT(unsigned long long) YS_FX_PRINT(float)
+YS_FX_PRINT(int8_t) YS_FX_PRINT(int16_t) YS_FX_PRINT(int32_t) YS_FX_PRINT(uint8_t) YS_FX_PRINT(uint16_t) YS_FX_PRINT(uint32_t) YS_FX_PRINT(uint64_t) YS_FX_PRINT(float)
 #undef YS_FX_PRINT
 // a list of fixed-width numbers: std::vector of the C++ type (uint8_t lists hold U8: a vector<unsigned char> is the list[bool] type); int64 / float64 lists are not native
 namespace fx {
 struct U8 { uint8_t v; U8() = default; constexpr U8(uint8_t x) : v(x) {} constexpr operator uint8_t() const { return v; } };
-struct I64 { long long v; I64() = default; constexpr I64(long long x) : v(x) {} constexpr operator long long() const { return v; } }; // list[int64]: its own element type, so it is not the plain int list
+struct I64 { int64_t v; I64() = default; constexpr I64(int64_t x) : v(x) {} constexpr operator int64_t() const { return v; } }; // list[int64]: its own element type, so it is not the plain int list
 struct F64 { double v; F64() = default; constexpr F64(double x) : v(x) {} constexpr operator double() const { return v; } }; // list[float64]: not the plain float list
 template <class T> struct elem { using type = T; };
 template <> struct elem<uint8_t> { using type = U8; };
-template <> struct elem<long long> { using type = I64; };
+template <> struct elem<int64_t> { using type = I64; };
 template <> struct elem<double> { using type = F64; };
 template <class T> using Elem = typename elem<T>::type;
 template <class T> struct base_of { using type = T; };
 template <> struct base_of<U8> { using type = uint8_t; };
-template <> struct base_of<I64> { using type = long long; };
+template <> struct base_of<I64> { using type = int64_t; };
 template <> struct base_of<F64> { using type = double; };
 template <class T> using base_t = typename base_of<T>::type;
-template <class T> constexpr bool is_lx = std::is_same_v<T, int8_t> || std::is_same_v<T, int16_t> || std::is_same_v<T, int32_t> || std::is_same_v<T, U8> || std::is_same_v<T, I64> || std::is_same_v<T, F64> || std::is_same_v<T, uint16_t> || std::is_same_v<T, uint32_t> || std::is_same_v<T, unsigned long long> || std::is_same_v<T, float>;
+template <class T> constexpr bool is_lx = std::is_same_v<T, int8_t> || std::is_same_v<T, int16_t> || std::is_same_v<T, int32_t> || std::is_same_v<T, U8> || std::is_same_v<T, I64> || std::is_same_v<T, F64> || std::is_same_v<T, uint16_t> || std::is_same_v<T, uint32_t> || std::is_same_v<T, uint64_t> || std::is_same_v<T, float>;
 template <class T> inline std::string fmt_list(const std::vector<T> &v) {
 	using B = base_t<T>;
 	std::string r = "[";
@@ -1357,8 +1358,8 @@ struct Bytes {
 void bytes_store(V &b, const V &idx, const V &val, int line, int col);					  // `b[i] = v` (the VM's checks and errors)
 void bytes_slice_store(V &b, const V &lo, const V &hi, const V &step, const V &val, int line, int col); // `b[a:b] = x`
 bool bytes_has(const V &x, const V &b);																			  // `x is in b`
-long long bytes_len(const V &b);
-V bytes_at(const V &b, long long i); // element i (in range) as a uint8 V
+int64_t bytes_len(const V &b);
+V bytes_at(const V &b, int64_t i); // element i (in range) as a uint8 V
 bool bytes_truthy(const V &b);
 // LT3: a vector value (the VM's own VectorObject, held as a ys::V). A bind copies the object, as the VM's `let` / parameter / assignment do: the C++ copy of a Vec is a new VectorObject
 V vec_dup(const V &v);
@@ -1377,22 +1378,22 @@ inline V deep(const V &x, DMemo &m) { return m.xf ? xfer_v(x) : x; }
 inline Bytes deep(const Bytes &x, DMemo &m) { return m.xf ? Bytes(xfer_v(x.v)) : x; }
 inline Vec deep(const Vec &x, DMemo &m) { return m.xf ? Vec(xfer_v(x.v)) : x; }
 
-long long vec_len(const Vec &v);
-V vec_at(const Vec &v, long long i, int line, int col);	// `v[i]`: the VM's checks and errors
-void vec_set(Vec &v, long long i, const V &x, int line, int col); // `v[i] = x`
+int64_t vec_len(const Vec &v);
+V vec_at(const Vec &v, int64_t i, int line, int col);	// `v[i]`: the VM's checks and errors
+void vec_set(Vec &v, int64_t i, const V &x, int line, int col); // `v[i] = x`
 bool vec_has(const V &x, const Vec &v); // `x is in v`
 // LT3: a tuple that holds lists (the VM's TupleObject in a ys::V; the elements are the VM's lists, const unless the tuple came from `$`)
 V tl_new(const std::vector<V> &elems, bool isConst);
 V tl_deep(const V &t); // `$t`
-void tl_sync(const V &t, long long i, const V &list); // 8H: the list at index i of t takes the contents of `list` (the variable that the VM shares with the tuple)
+void tl_sync(const V &t, int64_t i, const V &list); // 8H: the list at index i of t takes the contents of `list` (the variable that the VM shares with the tuple)
 V tl_copy(const V &t); // `let u := t`
-V tl_at(const V &t, long long i, int line, int col); // `t[i]`: an element of a const tuple is const
-V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col); // an in-place method of a list element
+V tl_at(const V &t, int64_t i, int line, int col); // `t[i]`: an element of a const tuple is const
+V tl_call(const V &t, int64_t i, const char *name, std::initializer_list<V> args, int line, int col); // an in-place method of a list element
 bool tl_has(const V &x, const V &t); // `x is in t`
 bool vec_ord(int mode /*0 < 1 <= 2 > 3 >=*/, const V &a, const V &b, int line, int col); // OP_LT / OP_LTE / OP_GT / OP_GTE on two vectors (the VM orders them by length of the vector)
-long long vec_geti(const Vec &v, long long i, int line, int col); // `v[i]` of an int vector (an element that is not a small int: internal error)
-double vec_getf(const Vec &v, long long i, int line, int col);
-long long vec_small(I x, int line, int col); // an int that is stored into a vector must fit 64 bits (vector elements are held as the VM holds them, but read as long long)
+int64_t vec_geti(const Vec &v, int64_t i, int line, int col); // `v[i]` of an int vector (an element that is not a small int: internal error)
+double vec_getf(const Vec &v, int64_t i, int line, int col);
+int64_t vec_small(I x, int line, int col); // an int that is stored into a vector must fit 64 bits (vector elements are held as the VM holds them, but read as int64_t)
 V vec_vcall(int tok, const V &a, const V &b, int line, int col); // an operator on a vector and a vector / number
 void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);
@@ -1407,7 +1408,7 @@ struct Num {
 	I i{0, nullptr};
 	double f = 0;
 	Num() {}
-	Num(long long v) : i{v, nullptr} {}
+	Num(int64_t v) : i{v, nullptr} {}
 	Num(double d) : isF(true), f(d) {}
 	Num(I x) : i(x) {} // takes the box
 	Num(const Num &o) : isF(o.isF), i(clone(o.i)), f(o.f) {}
@@ -1434,7 +1435,7 @@ inline Num num_store(const Num &a) { if (a.isF || !a.i.b) return a; return Num(s
 inline Num num_store(I a) { if (!a.b) return Num(a); return Num(slow_tof(a)); }
 inline double num_f(const Num &a) { if (__builtin_expect(!a.isF, 0)) raise("TypeError", "internal: an int where a float was expected", 0, 0); return a.f; }
 inline I num_I(const Num &a) { if (__builtin_expect(a.isF, 0)) raise("TypeError", "internal: a float where an int was expected", 0, 0); return clone(a.i); }
-inline long long num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0)) raise("TypeError", "internal: not a small int", 0, 0); return a.i.v; }
+inline int64_t num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0)) raise("TypeError", "internal: not a small int", 0, 0); return a.i.v; }
 template <class T> inline V vof(const T &x) { return V::of(x); }
 template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return V::tup(e); }
 inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
@@ -1513,12 +1514,12 @@ template <class P, class... T> inline P un_opt_obj(const std::variant<T...> &u) 
 // a number stored into a union that has a float member: a BigInt turned into a float already (num_store), a small int stays an int (or becomes the float member when there is no int member)
 template <class Dst> inline Dst to_un_num(const Num &n) {
 	if (n.isF) return Dst(std::in_place_type<double>, n.f);
-	if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, n.i.v);
+	if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<int64_t>, int64_t>) return Dst(std::in_place_type<int64_t>, n.i.v);
 	else return Dst(std::in_place_type<double>, (double)n.i.v);
 }
 // an int expression that may hold a BigInt stored into a union with a bigint member: a boxed value is the bigint member; a small one the int member, else the bigint member
 template <class Dst> inline Dst to_un_int(I x) {
-	if (!x.b && std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) { if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, x.v); }
+	if (!x.b && std::is_constructible_v<Dst, std::in_place_type_t<int64_t>, int64_t>) { if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<int64_t>, int64_t>) return Dst(std::in_place_type<int64_t>, x.v); }
 	return Dst(std::in_place_type<Num>, Num(x));
 }
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
@@ -1627,13 +1628,13 @@ template <class T> inline void splice(std::vector<T> &v, size_t s, size_t e, std
 	v.insert(v.begin() + s, r.begin(), r.end());
 }
 // `xs[a:b] = r` (N6): the VM's own rule (vm.cpp OP_SET_INDEX on a list): a missing start is 0, a missing end the length, a negative bound counts from the back, both are clamped, the end is at least the start
-template <class T, class R> inline void slice_assign(std::vector<T> &v, bool ha, long long a, bool hb, long long b, const R &r) {
-	long long len = (long long)v.size();
+template <class T, class R> inline void slice_assign(std::vector<T> &v, bool ha, int64_t a, bool hb, int64_t b, const R &r) {
+	int64_t len = (int64_t)v.size();
 	if (!ha) a = 0;
 	if (!hb) b = len;
 	if (a < 0) a += len;
 	if (b < 0) b += len;
-	a = std::max(0LL, std::min(a, len));
+	a = std::max(int64_t(0), std::min(a, len));
 	b = std::max(a, std::min(b, len));
 	std::vector<T> rep;
 	if constexpr (std::is_same_v<R, std::vector<T>>) rep = r;
@@ -1685,7 +1686,7 @@ template <class T> inline V mcall(const T &recv, const char *name, std::initiali
 }
 
 // ---------------------------------------------------------------------------------------------------- enum helpers (docs/strict-mode-log-s6.md)
-inline std::string enum_str(long long v) { return std::to_string(v); }
+inline std::string enum_str(int64_t v) { return std::to_string(v); }
 inline std::string enum_str(const std::string &s) { return s; }
 template <class V> inline std::string enum_name(const std::vector<std::pair<V, const char *>> &t, const V &v, const char *en, int line, int col) {
 	for (auto &p : t) if (p.first == v) return p.second;
@@ -1736,7 +1737,7 @@ struct Memo {
 // The anchor holds a small control block, made at the first weak store to the object: its count is the number of weak handles plus one for the anchor while the object lives. The object
 // clears `alive` when its last strong handle goes (op_dec, before the destructor runs), so a weak read never yields a dying object. Counts are plain: an object, its weak handles and the
 // anchor are touched by one worker at a time (a task transfer copies, and never copies a weak handle: wxf).
-struct WCB { unsigned long long wc = 1; bool alive = true; };
+struct WCB { uint64_t wc = 1; bool alive = true; };
 inline void wcb_release(WCB *b) { if (b && --b->wc == 0) delete b; }
 struct WeakAnchor {
 	WCB *wk = nullptr;
@@ -1793,7 +1794,7 @@ struct Obj {
 	static void *operator new(size_t n) { return slab::alloc(n); }
 	static void operator delete(void *p, size_t n) { slab::release(p, n); }
 #endif
-	unsigned long long rc = 0; // the number of handles (op) that hold the object; it is deleted when the last one goes
+	uint64_t rc = 0; // the number of handles (op) that hold the object; it is deleted when the last one goes
 	Obj() {}
 	Obj(const Obj &) {} // a copy (`$x`, ys_clone) is a new object: nobody holds it yet
 	Obj &operator=(const Obj &) { return *this; }
@@ -1836,7 +1837,7 @@ template <class T> inline unsigned long op<T>::use_count() const { return p_ ? s
 // destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the
 // user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.
 struct DReg {
-	unsigned long long dseq = 0;
+	uint64_t dseq = 0;
 	void *own = nullptr; // the RegSet of the worker that made the object (strict_rt.cpp)
 	bool ddead = false;
 	DReg();
@@ -1852,9 +1853,9 @@ void sweep_ended_workers(); // after the workers have been joined: the objects t
 // D208: there is no cycle collector in native programs (owner 2026-12-23: "never GC in native"). A circle of objects is freed when the program ends; at the end the objects with a
 // `__destruct__` that are still alive get their destructors (newest first, the registry above), as the VM's exit does. `weak` fields (WeakAnchor / wp) are how a program avoids circles.
 // the fields of an object that hold objects with a destructor go newest first (the VM's InstanceObject destructor); the rest after them
-struct KidRel { unsigned long long seq; std::function<void()> f; };
+struct KidRel { uint64_t seq; std::function<void()> f; };
 void release_kids(std::vector<KidRel> k);
-inline unsigned long long dseq_of(const Obj *o) { auto *d = o ? dynamic_cast<const DReg *>(o) : nullptr; return d ? d->dseq : 0; }
+inline uint64_t dseq_of(const Obj *o) { auto *d = o ? dynamic_cast<const DReg *>(o) : nullptr; return d ? d->dseq : 0; }
 template <class T> KidRel kid_of(op<T> &f) { return KidRel{dseq_of(f.get()), [&f] { f.reset(); }}; }
 // ruling 3 (2026-12-14): the `__copy__` hook at a plain binding. hk_held: the source is held by a variable, a field or an element (always a new copy); hk_fresh: the result of a
 // call, copied only when something else holds it (the VM's use_count test). Inside the hook of an object, binding that same object is not a new copy.
@@ -1871,7 +1872,7 @@ template <class T> op<T> hk_fresh(op<T> s) { if (s && s.use_count() > 1) return 
 // the root of a user class that inherits a built-in error: the fields the VM's Error instances have
 struct ErrObj : Obj {
 	std::string f_message;
-	long long f_code = 0, f_line = 0, f_col = 0;
+	int64_t f_code = 0, f_line = 0, f_col = 0;
 	virtual std::vector<std::string> ys_lineage() const { return {}; } // this class, its user ancestors, then the built-in ones
 	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
 };
@@ -1883,7 +1884,7 @@ inline YS_TLS int g_clone_line = 0, g_clone_col = 0;
 inline void clone_at(int line, int col) { g_clone_line = line; g_clone_col = col; }
 template <class T> inline op<T> err_init(op<T> o) { return o; }
 template <class T> inline op<T> err_init(op<T> o, std::string m) { o->f_message = std::move(m); return o; }
-template <class T> inline op<T> err_init(op<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
+template <class T> inline op<T> err_init(op<T> o, std::string m, int64_t c) { o->f_message = std::move(m); o->f_code = c; return o; }
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
 // a pair of objects being compared right now that is met again counts as equal (the VM's EqGuard, objects.cpp): objects that refer to themselves
 struct OeqGuard {
@@ -2158,30 +2159,30 @@ template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a 
 }
 // `skip n` in a loop over an indexed value: ii is the element just run, the VM counter is ii + 1; below 0 it restarts at the first element, above it saturates
 // the same for a range loop: ii is the value just run, the VM counter is the number of elements consumed
-inline long long skip_nz(long long n, int line, int col) { // `skip 0` is an error (owner ruling 2026-12-14)
+inline int64_t skip_nz(int64_t n, int line, int col) { // `skip 0` is an error (owner ruling 2026-12-14)
 	if (n == 0) raise("ValueError", "skip amount must not be 0", line, col);
 	return n;
 }
-inline void skip_rng(long long &ii, long long ia, long long is, long long n) {
-	if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
-	long long c = (ii - ia) / is + 1;
-	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
-	else if (c == LLONG_MAX) c = LLONG_MAX - 1;
+inline void skip_rng(int64_t &ii, int64_t ia, int64_t is, int64_t n) {
+	if (__builtin_sub_overflow(n, 1LL, &n)) n = INT64_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
+	int64_t c = (ii - ia) / is + 1;
+	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? INT64_MAX - 1 : INT64_MIN;
+	else if (c == INT64_MAX) c = INT64_MAX - 1;
 	if (c < 0) c = 0;
-	long long d;
+	int64_t d;
 	if (c == 0) ii = ia - is; // the loop's own step brings it back to the first element
-	else if (__builtin_mul_overflow(is, c - 1, &d) || __builtin_add_overflow(ia, d, &ii)) ii = is > 0 ? LLONG_MAX / 2 : LLONG_MIN / 2; // far beyond any bound
+	else if (__builtin_mul_overflow(is, c - 1, &d) || __builtin_add_overflow(ia, d, &ii)) ii = is > 0 ? INT64_MAX / 2 : INT64_MIN / 2; // far beyond any bound
 }
-inline void skip_idx(size_t &ii, long long n) {
-	if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
-	long long c = (long long)ii + 1;
-	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
-	else if (c == LLONG_MAX) c = LLONG_MAX - 1;
+inline void skip_idx(size_t &ii, int64_t n) {
+	if (__builtin_sub_overflow(n, 1LL, &n)) n = INT64_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
+	int64_t c = (int64_t)ii + 1;
+	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? INT64_MAX - 1 : INT64_MIN;
+	else if (c == INT64_MAX) c = INT64_MAX - 1;
 	if (c < 0) c = 0;
 	ii = (size_t)(c - 1);
 }
 template <class T0, class... T> inline std::array<T0, 1 + sizeof...(T)> tarr(const std::tuple<T0, T...> &t) { return std::apply([](const auto &...e) { return std::array<T0, 1 + sizeof...(T)>{e...}; }, t); }
-template <class... T> inline long long tlen(const std::tuple<T...> &) { return (long long)sizeof...(T); }
+template <class... T> inline int64_t tlen(const std::tuple<T...> &) { return (int64_t)sizeof...(T); }
 template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tget(T &&t) { return std::get<I>(std::forward<T>(t)); } // by value: the tuple may be a temporary
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
 inline std::string dkey_str(const std::string &k) { return k; }
@@ -2326,10 +2327,10 @@ void errno_post();
 // ThreadAffinityError (docs/ffi.md): an `extern` block inside a function records the thread that ran it; a call from another thread of a function that only threads bound is refused (the VM's rule, src/ffi_call.cpp)
 extern std::atomic<bool> g_nested; // some block ran inside a function: until then check_thread costs one relaxed load
 extern int (*thread_ident)(std::string &name); // set by the native task glue: the Thread.start thread of the running task (0 and "main" outside one)
-void opened(unsigned long long decl);     // the block of this declaration ran here (in a function)
-void opened_top(unsigned long long decl); // ... at program start (a top-level block: free to use in every thread)
-void check_thread_slow(unsigned long long decl, const char *fn, int l, int c);
-inline void check_thread(unsigned long long decl, const char *fn, int l, int c) { if (__builtin_expect(g_nested.load(std::memory_order_relaxed), 0)) check_thread_slow(decl, fn, l, c); }
+void opened(uint64_t decl);     // the block of this declaration ran here (in a function)
+void opened_top(uint64_t decl); // ... at program start (a top-level block: free to use in every thread)
+void check_thread_slow(uint64_t decl, const char *fn, int l, int c);
+inline void check_thread(uint64_t decl, const char *fn, int l, int c) { if (__builtin_expect(g_nested.load(std::memory_order_relaxed), 0)) check_thread_slow(decl, fn, l, c); }
 } // namespace ffi_rt
 } // namespace ys
 #endif

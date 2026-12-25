@@ -79,7 +79,7 @@ template <class T> inline T &at_w(const Span<T> &v, I i, int line, int col) { if
 template <size_t N> struct BS {
 	std::bitset<N> b;
 	BS() = default;
-	explicit BS(unsigned long long v) : b(v) {}
+	explicit BS(uint64_t v) : b(v) {}
 	size_t size() const { return N; }
 	bool operator[](size_t i) const { return b[i]; }
 	bool operator==(const BS &o) const { return b == o.b; }
@@ -123,8 +123,8 @@ template <size_t N> inline BS<N> bs_shl(const BS<N> &a, i64 k, int line, int col
 template <size_t N> inline BS<N> bs_shr(const BS<N> &a, i64 k, int line, int col) { if (k < 0) raise_bitset_shift(line, col); BS<N> r; if ((uint64_t)k < N) r.b = a.b >> (size_t)k; return r; }
 template <size_t N, class Ix> inline void bs_set(BS<N> &a, Ix i, bool v, int line, int col) { a.b.set(bs_idx<N>(i, line, col), v); }
 template <size_t N, class Ix> inline void bs_flip(BS<N> &a, Ix i, int line, int col) { a.b.flip(bs_idx<N>(i, line, col)); }
-[[noreturn]] __attribute__((cold)) void raise_bitset_fit(unsigned long long v, size_t n, int line, int col); // OverflowError "BitSet: v does not fit n bits"
-template <size_t N> inline BS<N> bs_from(unsigned long long v, int line, int col) { if (N < 64 && (v >> N) != 0) raise_bitset_fit(v, N, line, col); return BS<N>(v); }
+[[noreturn]] __attribute__((cold)) void raise_bitset_fit(uint64_t v, size_t n, int line, int col); // OverflowError "BitSet: v does not fit n bits"
+template <size_t N> inline BS<N> bs_from(uint64_t v, int line, int col) { if (N < 64 && (v >> N) != 0) raise_bitset_fit(v, N, line, col); return BS<N>(v); }
 template <size_t N> inline std::string fmt_bs(const BS<N> &v) { return "0b" + v.b.to_string(); }
 template <size_t N> inline std::string fmt_lb(const BS<N> &v) { return fmt_bs(v); } // the printing hook: println, string(), f-strings of a bitset
 // ordered_map[K, V]: a std::map (sorted by key). The VM runs it as Collections.NativeOrderedMap: the same keys order (`<`), the same messages, a nan key is a ValueError.
@@ -213,7 +213,7 @@ template <class T, size_t N> inline std::string fmt_mat(const SA<T, N> &m) { // 
 		for (size_t i = 0; i < N; i++) r += (i ? ", " : "") + fmt_mat(m[i]);
 		return r + "]";
 	} else if constexpr (std::is_same_v<T, double>) return fmt_lf(std::vector<double>(m.begin(), m.end()));
-	else if constexpr (std::is_same_v<T, long long>) return fmt_li(std::vector<long long>(m.begin(), m.end()));
+	else if constexpr (std::is_same_v<T, int64_t>) return fmt_li(std::vector<int64_t>(m.begin(), m.end()));
 	else if constexpr (std::is_same_v<T, B8>) return fmt_lb(std::vector<B8>(m.begin(), m.end()));
 	else return fx::fmt_list(m);
 }

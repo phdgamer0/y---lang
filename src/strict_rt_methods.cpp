@@ -216,7 +216,7 @@ std::string &s_zfill(std::string &s, i64 n, const char *name, int line, int col)
 	return s;
 }
 std::string &s_repeat(std::string &s, i64 n, int line, int col) {
-	if (n < 0 || (n > 0 && !s.empty() && (unsigned long long)n > 500000000ULL / s.size())) return vm_inplace(s, "repeat", {V::of(n)}, line, col);
+	if (n < 0 || (n > 0 && !s.empty() && (uint64_t)n > 500000000ULL / s.size())) return vm_inplace(s, "repeat", {V::of(n)}, line, col);
 	std::string o = s, r;
 	if (!o.empty()) { r.reserve(o.size() * (size_t)n); for (i64 i = 0; i < n; i++) r += o; }
 	s = std::move(r);

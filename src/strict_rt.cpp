@@ -72,10 +72,10 @@ bool Error::is(const char *type) const {
 std::string Error::message() const { return obj ? static_cast<ErrObj *>(obj.get())->f_message : le(*this).message; }
 std::string Error::type() const { return le(*this).type; }
 std::string Error::str() const { return obj ? obj->ys_str() : le(*this).message.empty() ? le(*this).type : le(*this).type + ": " + le(*this).message; } // an empty message prints the type alone (S15)
-long long Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->f_code : le(*this).code; }
+int64_t Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->f_code : le(*this).code; }
 int Error::line() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_line : le(*this).line; }
 int Error::col() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_col : le(*this).col; }
-long long err_code(const char *type) {
+int64_t err_code(const char *type) {
 	const ErrorTypeInfo *i = findErrorType(type);
 	return i ? i->code : -1000000;
 }
@@ -137,7 +137,7 @@ void warn_obj(const op<ErrObj> &o, int line, int col) {
 	if (m.line == 0) { m.line = line; m.col = col; }
 	ythrow(e);
 }
-Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col) {
+Error make_error(const char *type, const std::string &msg, bool has_code, int64_t code, int line, int col) {
 	LangError e = makeError(type, msg, line, col);
 	if (has_code) e.code = code;
 	if (gCurFile) e.file = gCurFile;
@@ -278,7 +278,7 @@ static I fromValue(const Value &v0) {
 	if (v.type == ValueType::BIGINT) return I{0, mkbig(v)}; // a BigInt value stays boxed, even one that fits 64 bits (S9: a small BigInt differs from an int under `===` and as an index)
 	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
 		if (!(v.fVal >= -9223372036854775808.0 && v.fVal < 9223372036854775808.0)) raise("TypeError", "internal: a float outside the int64 range came back where an int was expected"); // a C++ cast of it is undefined
-		return I{(long long)v.fVal, nullptr};
+		return I{(int64_t)v.fVal, nullptr};
 	}
 	raise("TypeError", "internal: expected an integer from the library, got " + typeSpecName(v.type));
 }
@@ -343,11 +343,13 @@ std::string slow_str(I a) {
 }
 I big_lit(const char *dec) { return fromValue(Value::BigInt(std::string(dec))); }
 bool big_small(I x, i64 &out) {
-	bool fits = static_cast<BigIntObject *>(bigv(x.b).ref.get())->fitsInt64(out);
+	long long o = 0; // the VM's int64 is `long long`: the border
+	bool fits = static_cast<BigIntObject *>(bigv(x.b).ref.get())->fitsInt64(o);
+	out = o;
 	big_free(x.b);
 	return fits;
 }
-I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((long long)x.v))}; }
+I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((int64_t)x.v))}; }
 I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
 bool slow_truthy(I a) {
 	bool t = toValue(a).isTruthy();
@@ -466,7 +468,7 @@ std::string fmt_lb(const std::vector<B8> &v) {
 // ------------------------------------------------------------------------------------------------ strings and lists
 void check_rep(size_t n, I k) {
 	if (k.b) raise("MemoryError", "List repetition too large");
-	if (k.v > 0 && n > 0 && (unsigned long long)k.v > 1000000ULL / n) raise("MemoryError", "List repetition too large");
+	if (k.v > 0 && n > 0 && (uint64_t)k.v > 1000000ULL / n) raise("MemoryError", "List repetition too large");
 }
 std::string str_mul(const std::string &s, I n) {
 	if (n.b) raise("MemoryError", "String repetition too large");
@@ -483,9 +485,9 @@ std::string str_mul(const std::string &s, I n) {
 }
 std::string str_at(const std::string &s, I i, int line, int col) {
 	if (i.b) raise_str_index("String index out of range", line, col);
-	long long k = i.v;
-	if (k < 0) k += (long long)s.size();
-	if (k < 0 || k >= (long long)s.size()) raise_str_index("String index out of range", line, col);
+	int64_t k = i.v;
+	if (k < 0) k += (int64_t)s.size();
+	if (k < 0 || k >= (int64_t)s.size()) raise_str_index("String index out of range", line, col);
 	return std::string(1, s[(size_t)k]);
 }
 size_t at_idx_big(I i, size_t n, int line, int col) {
@@ -499,12 +501,12 @@ size_t at_idx_big(I i, size_t n, int line, int col) {
 [[noreturn]] void raise_om_nan(int line, int col) { raise("ValueError", "OrderedMap: a nan key has no place in the order", line, col); }
 [[noreturn]] void raise_sa_len(const char *type, size_t have, size_t want, int line, int col) { raise("ValueError", std::string(type) + ": the list has " + std::to_string(have) + " element" + (have == 1 ? "" : "s") + ", not " + std::to_string(want), line, col); }
 [[noreturn]] void raise_bitset_shift(int line, int col) { raise("ValueError", "BitSet: negative shift", line, col); }
-[[noreturn]] void raise_bitset_fit(unsigned long long v, size_t n, int line, int col) { raise("OverflowError", "BitSet: " + std::to_string(v) + " does not fit " + std::to_string(n) + " bits", line, col); }
-bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col) {
+[[noreturn]] void raise_bitset_fit(uint64_t v, size_t n, int line, int col) { raise("OverflowError", "BitSet: " + std::to_string(v) + " does not fit " + std::to_string(n) + " bits", line, col); }
+bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, int64_t &lo, int64_t &hi, int64_t &step, int line, int col) {
 	// the VM builds a range a..b..step first, then slices with lo = a, hi = b (+1 when inclusive)
-	const long long lim = 9007199254740992LL;
+	const int64_t lim = 9007199254740992LL;
 	if (a.b || b.b || c.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || c.v > lim || c.v < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
-	long long start = a.v, end = b.v, len = (long long)n;
+	int64_t start = a.v, end = b.v, len = (int64_t)n;
 	step = c.v;
 	if (step == 0) raise("ValueError", "range step must not be zero", line, col);
 	bool valid = step > 0 ? (inclusive ? start <= end : start < end) : (inclusive ? start >= end : start > end);
@@ -523,21 +525,21 @@ bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long l
 	return true;
 }
 std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int line, int col) {
-	long long lo, hi, step;
+	int64_t lo, hi, step;
 	if (!slice_bounds(a, b, inclusive, c, s.size(), lo, hi, step, line, col)) return std::string();
 	std::string r;
-	for (long long i = lo; i < hi; i += step) r += s[(size_t)i];
+	for (int64_t i = lo; i < hi; i += step) r += s[(size_t)i];
 	return r;
 }
-std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
 	// the VM's getSliceIndices (vm_ops.cpp indexValue); a BigInt (boxed) bound or step is not an INT, so it counts as missing
 	bool sa = ha && !a.b, sb = hb && !b.b;
-	long long len = (long long)n, step = (hc && !c.b) ? c.v : 1;
+	int64_t len = (int64_t)n, step = (hc && !c.b) ? c.v : 1;
 	if (a.b) big_free(a.b);
 	if (b.b) big_free(b.b);
 	if (c.b) big_free(c.b);
 	if (step == 0) raise("ValueError", "Slice step cannot be zero", line, col);
-	long long start, end;
+	int64_t start, end;
 	if (step > 0) { start = sa ? a.v : 0; end = sb ? b.v : len; }
 	else { start = sa ? a.v : len - 1; end = sb ? b.v : -1; }
 	if (sa && start < 0) start += len;
@@ -553,9 +555,9 @@ std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, 
 		if (start < -1) start = -1;
 		if (end < -1) end = -1;
 	}
-	std::vector<long long> r;
-	if (step > 0) { for (long long i = start; i < end; i += step) if (i >= 0 && i < len) r.push_back(i); }
-	else { for (long long i = start; i > end; i += step) if (i >= 0 && i < len) r.push_back(i); }
+	std::vector<int64_t> r;
+	if (step > 0) { for (int64_t i = start; i < end; i += step) if (i >= 0 && i < len) r.push_back(i); }
+	else { for (int64_t i = start; i > end; i += step) if (i >= 0 && i < len) r.push_back(i); }
 	return r;
 }
 int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
@@ -684,9 +686,9 @@ V V::f(double x) { return mk(Value::Float(x)); }
 static const Value &deref(const V &v);
 namespace fx {
 std::string fmt_f32(float x) { return formatNumber((double)x, true); }
-V vfx(uint8_t kind, long long bits) { return mk(Value::Fixed(kind, bits)); }
+V vfx(uint8_t kind, int64_t bits) { return mk(Value::Fixed(kind, bits)); }
 V vfxf(uint8_t kind, double d) { return mk(Value::FixedFloat(kind, d)); }
-long long as_fx_bits(const V &v) { return deref(v).iVal; }
+int64_t as_fx_bits(const V &v) { return deref(v).iVal; }
 double as_fx_d(const V &v) { return deref(v).fVal; }
 } // namespace fx
 V V::b(bool x) { return mk(Value::Bool(x)); }
@@ -1050,7 +1052,7 @@ bool in_range(const V &item, const V &range) { // the VM's OP_IS_IN on a RangeOb
 	double val = lhs.asFloat();
 	bool inBounds = (rng->step > 0) ? (val >= rng->start && (rng->endInclusive ? val <= rng->end : val < rng->end))
 												 : (val <= rng->start && (rng->endInclusive ? val >= rng->end : val > rng->end));
-	if (inBounds && !rng->isFloat && lhs.type == ValueType::INT) return ((long long)(val - rng->start) % (long long)rng->step == 0);
+	if (inBounds && !rng->isFloat && lhs.type == ValueType::INT) return ((int64_t)(val - rng->start) % (int64_t)rng->step == 0);
 	return inBounds;
 }
 RngInfo range_info(const V &range) {
@@ -1116,7 +1118,7 @@ V wide_store(const V &v, std::initializer_list<int> alts) { // a store into `T |
 			if (x.type == ValueType::INT) fits = fwFits((uint8_t)a, x.iVal), w = x.iVal;
 			else fits = bigToI128(x, w) && fwFits((uint8_t)a, w);
 			if (fits) {
-				Value r = Value::Fixed((uint8_t)a, (long long)(unsigned long long)w);
+				Value r = Value::Fixed((uint8_t)a, (int64_t)(uint64_t)w);
 				r.fw |= FW_PROMOTE;
 				return mk(r);
 			}
@@ -1126,8 +1128,8 @@ V wide_store(const V &v, std::initializer_list<int> alts) { // a store into `T |
 }
 // ------------------------------------------------------------------------------------------------ typed bytes
 V bytes_dup(const V &v) { return mk(Value::Bytes(bytesOf(*vp(v)))); }
-long long bytes_len(const V &b) { return (long long)bytesOf(*vp(b)).size(); }
-V bytes_at(const V &b, long long i) { return mk(Value::Fixed(FW_U8, bytesOf(*vp(b))[i])); }
+int64_t bytes_len(const V &b) { return (int64_t)bytesOf(*vp(b)).size(); }
+V bytes_at(const V &b, int64_t i) { return mk(Value::Fixed(FW_U8, bytesOf(*vp(b))[i])); }
 bool bytes_truthy(const V &b) { return !bytesOf(*vp(b)).empty(); }
 bool bytes_has(const V &x, const V &b) { return bytesHas(*vp(b), *vp(x)); }
 void bytes_store(V &bv, const V &idxv, const V &valv, int line, int col) { // vm.cpp: OP_SET_INDEX on a bytes
@@ -1136,9 +1138,9 @@ void bytes_store(V &bv, const V &idxv, const V &valv, int line, int col) { // vm
 		auto &d = bytesOf(*vp(bv));
 		const Value &index = *vp(idxv), &val = *vp(valv);
 		if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL) throw TypeError("Bytes index must be a number", line, col);
-		long long idx = index.asInt();
+		int64_t idx = index.asInt();
 		if (idx < 0) idx += d.size();
-		if (idx < 0 || idx >= (long long)d.size()) throw IndexError("Bytes assignment index out of range", line, col);
+		if (idx < 0 || idx >= (int64_t)d.size()) throw IndexError("Bytes assignment index out of range", line, col);
 		try { d[idx] = bytesElemOf(val); } catch (LangError &e) { if (e.line == 0) e.line = line, e.col = col; throw; }
 	});
 }
@@ -1153,12 +1155,12 @@ void bytes_slice_store(V &bv, const V &lo, const V &hi, const V &step, const V &
 		if (val.type != ValueType::BYTES && val.type != ValueType::LIST && val.type != ValueType::TUPLE) throw TypeError("Slice assignment needs a bytes, list or tuple", line, col);
 		std::vector<uint8_t> repl;
 		try { repl = bytesFromIterable(val); } catch (LangError &e) { if (e.line == 0) e.line = line, e.col = col; throw; }
-		long long len = (long long)d.size();
-		long long a = so->start.type == ValueType::INT ? so->start.asInt() : 0;
-		long long b = so->end.type == ValueType::INT ? so->end.asInt() : len;
+		int64_t len = (int64_t)d.size();
+		int64_t a = so->start.type == ValueType::INT ? so->start.asInt() : 0;
+		int64_t b = so->end.type == ValueType::INT ? so->end.asInt() : len;
 		if (a < 0) a += len;
 		if (b < 0) b += len;
-		a = std::max(0LL, std::min(a, len));
+		a = std::max(int64_t(0), std::min(a, len));
 		b = std::max(a, std::min(b, len));
 		d.erase(d.begin() + a, d.begin() + b);
 		d.insert(d.begin() + a, repl.begin(), repl.end());
@@ -1180,34 +1182,34 @@ Vec vec_new(const std::vector<V> &elems) {
 	return Vec(mk(Value::Vector(e)));
 }
 static VectorObject *vo(const V &v) { return static_cast<VectorObject *>(vp(v)->ref.get()); }
-long long vec_len(const Vec &v) { return (long long)vo(v.v)->elements.size(); }
-V vec_at(const Vec &v, long long idx, int line, int col) { // vm_ops.cpp: the index of a vector
+int64_t vec_len(const Vec &v) { return (int64_t)vo(v.v)->elements.size(); }
+V vec_at(const Vec &v, int64_t idx, int line, int col) { // vm_ops.cpp: the index of a vector
 	YS_BRIDGE;
 	auto &el = vo(v.v)->elements;
-	if (idx < 0) idx += (long long)el.size();
-	if (idx < 0 || idx >= (long long)el.size()) GUARD(line, col, { throw IndexError("Vector index out of range", line, col); });
+	if (idx < 0) idx += (int64_t)el.size();
+	if (idx < 0 || idx >= (int64_t)el.size()) GUARD(line, col, { throw IndexError("Vector index out of range", line, col); });
 	return mk(el[idx]);
 }
-void vec_set(Vec &v, long long idx, const V &x, int line, int col) { // vm.cpp: an item assignment (the static element type of the program fits x already)
+void vec_set(Vec &v, int64_t idx, const V &x, int line, int col) { // vm.cpp: an item assignment (the static element type of the program fits x already)
 	YS_BRIDGE;
 	auto &el = vo(v.v)->elements;
-	if (idx < 0) idx += (long long)el.size();
-	if (idx < 0 || idx >= (long long)el.size()) GUARD(line, col, { throw IndexError("Vector assignment index out of range", line, col); });
+	if (idx < 0) idx += (int64_t)el.size();
+	if (idx < 0 || idx >= (int64_t)el.size()) GUARD(line, col, { throw IndexError("Vector assignment index out of range", line, col); });
 	el[idx] = *vp(x);
 }
-long long vec_geti(const Vec &v, long long i, int line, int col) {
+int64_t vec_geti(const Vec &v, int64_t i, int line, int col) {
 	V x = vec_at(v, i, line, col);
 	const Value &e = *vp(x);
 	if (e.type != ValueType::INT) raise("TypeError", "internal: a vector element that is not a 64-bit int was read as one", line, col);
 	return e.iVal;
 }
-double vec_getf(const Vec &v, long long i, int line, int col) {
+double vec_getf(const Vec &v, int64_t i, int line, int col) {
 	V x = vec_at(v, i, line, col);
 	const Value &e = *vp(x);
 	if (e.type != ValueType::FLOAT) raise("TypeError", "internal: a vector element that is not a float was read as one", line, col);
 	return e.fVal;
 }
-long long vec_small(I x, int line, int col) {
+int64_t vec_small(I x, int line, int col) {
 	if (x.b) { big_free(x.b); raise("TypeError", "internal: an int that left 64 bits was stored into a vector", line, col); }
 	return x.v;
 }
@@ -1246,21 +1248,21 @@ V tl_deep(const V &t) {
 	r.isLocked = false;
 	return mk(r);
 }
-void tl_sync(const V &t, long long i, const V &list) {
+void tl_sync(const V &t, int64_t i, const V &list) {
 	YS_BRIDGE;
 	auto &el = static_cast<TupleObject *>(vp(t)->ref.get())->elements;
 	static_cast<ListObject *>(el[(size_t)i].ref.get())->elements = static_cast<ListObject *>(vp(list)->ref.get())->elements;
 }
-V tl_at(const V &t, long long i, int line, int col) {
+V tl_at(const V &t, int64_t i, int line, int col) {
 	YS_BRIDGE;
 	const Value &tv = *vp(t);
 	auto &el = static_cast<TupleObject *>(tv.ref.get())->elements;
-	if (i < 0 || i >= (long long)el.size()) raise("IndexError", "Tuple index out of range", line, col);
+	if (i < 0 || i >= (int64_t)el.size()) raise("IndexError", "Tuple index out of range", line, col);
 	Value e = el[i];
 	if (tv.isConst) e.isConst = true; // an element of a const value is const
 	return mk(e);
 }
-V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col) {
+V tl_call(const V &t, int64_t i, const char *name, std::initializer_list<V> args, int line, int col) {
 	YS_BRIDGE;
 	V e = tl_at(t, i, line, col);
 	return call_method(e, name, args, line, col);
@@ -1300,9 +1302,9 @@ bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(bi
 // it is marked `dead` when the thread ends and `run_exit_destructors` of the root visits the dead ones.
 struct RegSet {
 	std::mutex mu;
-	std::map<unsigned long long, DReg *> d;
+	std::map<uint64_t, DReg *> d;
 	std::atomic<bool> dead{false};
-	unsigned long long seq = 0; // creation counter of this worker; a sequence number is (counter << 8 | the worker's index): in one worker exactly creation order, across workers an interleaving by age
+	uint64_t seq = 0; // creation counter of this worker; a sequence number is (counter << 8 | the worker's index): in one worker exactly creation order, across workers an interleaving by age
 	unsigned idx = 0;
 };
 static std::mutex g_setsMu;
@@ -1340,9 +1342,9 @@ static void sweep_if_uncaught(const Error &e) {
 }
 static void native_exit_destructors() {
 	for (int round = 0; round < 100; round++) { // a destructor may create more objects with a destructor: they get their turn too
-		std::vector<std::pair<unsigned long long, op<Obj>>> live;
+		std::vector<std::pair<uint64_t, op<Obj>>> live;
 		for (RegSet *rs : sweepable()) {
-			std::vector<std::pair<unsigned long long, DReg *>> snap;
+			std::vector<std::pair<uint64_t, DReg *>> snap;
 			{ std::lock_guard<std::mutex> lk(rs->mu); snap.assign(rs->d.begin(), rs->d.end()); }
 			for (auto &kv : snap)
 				if (!kv.second->ddead)
@@ -1362,7 +1364,7 @@ static void native_exit_destructors() {
 			d->ys_run_dtor();
 			std::vector<op<Obj>> kids;
 			d->ys_dkids(kids);
-			std::vector<std::pair<unsigned long long, op<Obj>>> ks;
+			std::vector<std::pair<uint64_t, op<Obj>>> ks;
 			for (auto &k : kids) if (auto *kd = dynamic_cast<DReg *>(k.get())) if (!kd->ddead) ks.emplace_back(kd->dseq, k);
 			std::sort(ks.begin(), ks.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
 			for (auto &k : ks) destroy(k.second);
@@ -1506,9 +1508,9 @@ Value roundHalfAway(double v, long long digits, bool given, int l, int c);
 Value floorToInt(double q);
 namespace ys {
 I bi_int_str(const std::string &s, int line, int col) {
-	long long v;
+	long long v; // the VM's int64 is `long long`: the border
 	int r = ycv::parse_int(s, v);
-	if (r == 1) return I{v, nullptr};
+	if (r == 1) return I{(i64)v, nullptr};
 	if (r == 0) raise("ValueError", "Invalid literal for int(): '" + s + "'", line, col);
 	return as_I(call_func("int", {V::of(s)}, line, col)); // beyond 64 bits: the VM builds the BigInt
 }
@@ -1574,7 +1576,7 @@ void nul(const char *fn, const char *param, int l, int c) { raise("ValueError", 
 static std::string checked(const char *p, const char *fn, int l, int c) {
 	size_t n = std::strlen(p);
 	std::vector<uint8_t> d((const uint8_t *)p, (const uint8_t *)p + n);
-	long long bad = bytesBadUtf8(d);
+	int64_t bad = bytesBadUtf8(d);
 	if (bad >= 0) raise("ValueError", ::ffi::msgBadUtf8(fn, bad), l, c);
 	return std::string(p, n);
 }
@@ -1604,24 +1606,24 @@ std::optional<std::string> owned_opt(char *p, void *freeFn, const char *fn, int 
 std::atomic<bool> g_nested{false};
 int (*thread_ident)(std::string &name) = nullptr;
 static std::mutex g_openMu;
-static std::map<unsigned long long, std::map<int, std::string>> g_opened; // declaration -> the threads whose block bound it (0: outside any thread)
+static std::map<uint64_t, std::map<int, std::string>> g_opened; // declaration -> the threads whose block bound it (0: outside any thread)
 static int identity(std::string &name) {
 	if (thread_ident) return thread_ident(name);
 	name = "main";
 	return 0;
 }
-void opened(unsigned long long decl) {
+void opened(uint64_t decl) {
 	std::string nm;
 	int id = identity(nm);
 	std::lock_guard<std::mutex> lk(g_openMu);
 	g_opened[decl][id] = nm;
 	g_nested.store(true, std::memory_order_relaxed);
 }
-void opened_top(unsigned long long decl) {
+void opened_top(uint64_t decl) {
 	std::lock_guard<std::mutex> lk(g_openMu);
 	g_opened[decl][0] = "main";
 }
-void check_thread_slow(unsigned long long decl, const char *fn, int l, int c) {
+void check_thread_slow(uint64_t decl, const char *fn, int l, int c) {
 	std::string nm;
 	int id = identity(nm);
 	std::string who;

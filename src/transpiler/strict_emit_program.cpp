@@ -5,7 +5,7 @@
 int gIntOverflow = 0;
 bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_RELEASE in the generated file)
 
-bool gPrettyCpp = false; // --emit-cpp: readable output (Perf 1): readable variable names, `ys::i64`, indentation by brace depth
+bool gPrettyCpp = false; // --emit-cpp: readable output (Perf 1): readable variable names, indentation by brace depth
 
 namespace ysemit {
 static bool vecReturnsOwned(FuncStmt *f);
@@ -1796,8 +1796,7 @@ std::string lowerStmtExprs(const std::string &s) {
 
 // Perf 1, item 5. The emitted text is rewritten for a reader only when --emit-cpp is asked for; `-t` compiles the unchanged text.
 //  1. `v_count` becomes `count_` when no other name of the file is `count_` (a user variable never clashes with the emitter's `_t12`, `f_main_0`, `ys`, `std`)
-//  2. `long long` becomes `ys::i64` (the same type: std::int64_t is `long` on LP64 Linux, a different type from the `long long` the runtime's overloads use)
-//  3. every line is indented by its brace depth (the lowered lambdas arrive with the indentation of the statement that held them)
+//  2. every line is indented by its brace depth (the lowered lambdas arrive with the indentation of the statement that held them)
 std::string prettyCpp(const std::string &s) {
 	auto idStart = [](char c) { return isalpha((unsigned char)c) || c == '_'; };
 	auto idChar = [](char c) { return isalnum((unsigned char)c) || c == '_'; };
@@ -1825,7 +1824,6 @@ std::string prettyCpp(const std::string &s) {
 		auto it = ren.find(t);
 		size_t end = b;
 		if (it != ren.end()) rep = it->second;
-		else if (t == "long" && s.compare(b, 5, " long") == 0 && !(b + 5 < s.size() && idChar(s[b + 5])) && !(a >= 9 && s.compare(a - 9, 9, "unsigned ") == 0)) { rep = "ys::i64"; end = b + 5; }
 		if (rep.empty()) return;
 		out.append(s, last, a - last);
 		out += rep;
@@ -1885,6 +1883,7 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 			for (char c : cpp) { if (c == '\001') g += "({"; else g += c; }
 			cpp = g;
 		} else cpp = lowerStmtExprs(cpp);
+		cpp = polishCpp(cpp);
 		if (gPrettyCpp) cpp = prettyCpp(cpp);
 		return true;
 	} catch (const Unsup &u) {

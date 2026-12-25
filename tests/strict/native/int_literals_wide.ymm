@@ -1,0 +1,27 @@
+#mode=strict
+`
+  Integer literals of every size in every position (D225: the emitted C++ writes them
+  without an LL suffix where the type stays int64): shifts of a literal, products of two
+  literals that need 64 bits, the 64-bit limits, list / tuple / dict / call positions.
+`
+
+define function twice(const x: int) -> int: { return x * 2 }
+define function sub2(const a: int, const b: int) -> int: { return a - b }
+
+define function main() -> None: {
+   let const s : int = 40
+   println(1 << s, 1 << 62, 3 << s, 5 >> 1, (1 << 31) + 1)
+   println(100000 * 100000, 3000000000 * 3, 2147483647 + 1, 2147483648 - 1)
+   println(9223372036854775807, -9223372036854775807 - 1, -2147483648, 4294967296)
+   let const a : int = 7
+   println(a - 1, 1 - a, a * 3000000000, a < 5, 5 < a, a >= 7, a === 7, a !== 8)
+   println(twice(2147483647), twice(3000000000), sub2(-5, 4294967296))
+   let const xs : list[int] = [1, 2147483648, -3, 9007199254740993]
+   let const t : tuple[int, float] = (4000000000, 0.5)
+   let const d : dict[int, int] = {1: 2, 4000000000: 5000000000}
+   println(xs, t, d, xs[1] + 1, d[4000000000])
+   let m : int = 1
+   for i in 0..40 do: { m = m * 2 }
+   println(m, m * m // 3)
+   println(12345678901 % 1000, 12345678901 // 1000, -12345678901 // 1000)
+}

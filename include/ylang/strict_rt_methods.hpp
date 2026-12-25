@@ -87,7 +87,7 @@ std::string &s_remove_suffix(std::string &s, const std::string &p);
 
 
 // ---------------------------------------------------------------------------------------------------- lists
-// L: std::vector<long long> / std::vector<double> / std::vector<ys::Cp<std::string>> (a list[int] / list[float] / list[str]). The VM's methods
+// L: std::vector<int64_t> / std::vector<double> / std::vector<ys::Cp<std::string>> (a list[int] / list[float] / list[str]). The VM's methods
 // (src/methods.cpp, src/methods_ext.cpp) are mirrored; an error is raised by the VM's own method on the same list (lraise).
 template <class T> inline const T &elv(const T &x) { return x; }
 template <class T> inline const T &elv(const ys::Cp<T> &x) { return *x; }
