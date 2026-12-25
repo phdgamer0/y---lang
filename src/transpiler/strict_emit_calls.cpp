@@ -1548,7 +1548,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (v.k == K::S) return Em{"ys::as_f(ys::call_func(\"float\", {ys::V::of(" + v.c + ")}, " + where + "))", K::F};
 				unsup("float() of this type", c->line, c->col);
 			}
-			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ")", K::I, true} : v;
+			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ").v", K::I} : v; // what comes back fits 64 bits
 			if (v.k == K::B) return Em{"(long long)(" + v.c + ")", K::I};
 			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
 			if (v.k == K::S && !getenv("YMM_NO_BI")) return Em{"ys::bi_int_str(" + v.c + ", " + where + ")", K::I, true}; // N9

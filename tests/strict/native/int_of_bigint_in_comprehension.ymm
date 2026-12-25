@@ -1,0 +1,10 @@
+#mode=strict
+define function g(const n: int, const s: int) -> list[int]: { return [int(i * s) for i in 0..n] }
+define function g2(const n: int, const s: int) -> list[list[int]]: { return [[int(i * s + j) for j in 0..n] for i in 0..n] }
+define function d(const n: int, const s: int) -> dict[int, int]: { return {i: int(i * s) for i in 0..n} }
+define function main() -> None: {
+   println(g(3, 5), g2(2, 7), d(2, 4))
+   try: { println(g(3, 9000000000000000000)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(g2(3, 9000000000000000000)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(d(3, 9000000000000000000)) } catch Error as e do: { println(e, e.line, e.col) }
+}
