@@ -17,6 +17,8 @@
 // ------------------------------------------------------------------ reporting
 Diagnostic &StrictTc::err(const char *kind, const std::string &title, int line, int col, const std::string &focus, const std::string &label) {
 	static Diagnostic sink;
+	if (!line)
+		line = assignLine, col = assignCol;
 	if (quiet) {
 		quietErrs++;
 		sink = Diagnostic();
@@ -1868,7 +1870,9 @@ void StrictTc::checkAssign(AssignStmt *a) {
 			err("const-write", "'+=' changes its receiver, which is const (ConstError at run time)" + std::string(lastConstHeld ? " (the variable holds a const object)" : ""), a->line, a->col, "", "const")
 				.helps.push_back("'" + cw + "' is const: use `" + cw + " = " + cw + " + ...` (a new object) or work on a copy `$x`");
 	}
+	assignLine = a->line, assignCol = a->col; // no operator node to take the place of a message from
 	TypeP res = binaryTypes(binop, target, vt, nullptr, true);
+	assignLine = assignCol = 0;
 	if (res->k == TK::Invalid)
 		return;
 	if (!strictAssignable(res, target)) {

@@ -242,6 +242,8 @@ struct StrictTc {
 	TypeP exprInner(Expr *e, TypeP expected);
 	TypeP binary(BinExpr *b, TypeP expected);
 	TypeP binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool inplace = false);
+	int assignLine = 0, assignCol = 0; // while the operator of `x += v` is checked
+	FuncInfo *overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col);
 	TypeP magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace);
 	TypeP list(ListExpr *e, TypeP expected);
 	TypeP unionMemberFor(Expr *lit, TypeP expected, TK kind); // D198: the member of a union that a collection literal fits

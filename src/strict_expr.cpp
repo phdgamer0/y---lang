@@ -862,11 +862,10 @@ TypeP StrictTc::index(IndexExpr *e) {
 			err("bad-subscript", "class '" + base->name + "' cannot be indexed: it has no __at__", e->line, e->col, "", base->str());
 			return tInvalid();
 		}
-		for (auto &m : *ms)
-			if (m->params.size() >= 1 && strictAssignable(idx, m->params[0].type)) {
-				e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
-				return m->ret;
-			}
+		if (FuncInfo *m = overloadFor(*ms, "__at__", idx, e->line, e->col)) {
+			e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
+			return m->ret;
+		}
 		err("bad-subscript", "no __at__ of class '" + base->name + "' takes an index of type " + idx->str(), e->index->line, e->index->col, "", idx->str());
 		return tInvalid();
 	}
@@ -1256,6 +1255,24 @@ static const char *inplaceFor(TokenType op) {
 	}
 }
 
+// the operator method that takes this operand: the one whose parameter has exactly its type, else the only one it fits (the VM raises TypeError for several)
+FuncInfo *StrictTc::overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col) {
+	FuncInfo *fit = nullptr;
+	bool several = false;
+	for (auto &m : ms) {
+		if (m->params.empty() || !strictAssignable(arg, m->params[0].type))
+			continue;
+		if (m->params[0].type == arg)
+			return m.get();
+		several = several || fit;
+		if (!fit)
+			fit = m.get();
+	}
+	if (several && arg->k != TK::Invalid)
+		err("overload-resolution", "the operand fits several overloads of " + name + " equally well", line, col, "", "ambiguous").helps.push_back("cast the operand to the type of the wanted one");
+	return fit;
+}
+
 // operator on a class operand: __plus__ on the left, or __r_plus__ on the right when the left is not a class
 TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace) {
 	*handled = false;
@@ -1272,14 +1289,12 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		auto *ms = findMethods(cls, name);
 		if (!ms)
 			return nullptr;
-		for (auto &m : *ms)
-			if (m->params.size() >= 1 && strictAssignable(arg, m->params[0].type)) {
-				*handled = true;
-				if (node)
-					node->res = newRes(kind, name, m->owner, m->decl, m->index);
-				return m->ret ? m->ret : tInvalid();
-			}
 		*handled = true;
+		if (FuncInfo *m = overloadFor(*ms, name, arg, node ? node->line : 0, node ? node->col : 0)) {
+			if (node)
+				node->res = newRes(kind, name, m->owner, m->decl, m->index);
+			return m->ret ? m->ret : tInvalid();
+		}
 		return tInvalid(); // the dunder exists, no overload takes this argument
 	};
 	if (L->k == TK::Class) {
@@ -1290,6 +1305,9 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 						err("operator-type", std::string("no ") + ip + " of class '" + L->name + "' takes a " + R->str(), node ? node->line : 0, node ? node->col : 0, "", R->str());
 						return tInvalid();
 					}
+					if (r->k == TK::Str || r->isNum() || r->k == TK::Bool || r->k == TK::List || r->k == TK::Dict || r->k == TK::Set || r->k == TK::Tuple) // the VM stores what it returns (nothing: the object stays)
+						err("operator-type", std::string(ip) + " of class '" + L->name + "' returns " + r->str() + ", which replaces the object in the variable", node ? node->line : 0, node ? node->col : 0, "", r->str())
+							.helps.push_back("return `self`, or nothing");
 					return L; // changes the object in place; the variable keeps its class
 				}
 		if (d) {
@@ -1444,29 +1462,23 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (L->k == TK::Class || R->k == TK::Class) {
 			const char *n = op == TokenType::LT ? "__less__" : op == TokenType::GT ? "__greater__" : op == TokenType::LTE ? "__less_eq__" : "__greater_eq__";
 			const char *alt = op == TokenType::LT ? "__greater__" : op == TokenType::GT ? "__less__" : op == TokenType::LTE ? "__greater_eq__" : "__less_eq__";
-			if (L->k == TK::Class) {
-				if (auto *ms = findMethods(L->name, n)) {
-					if (node)
-						node->res = newRes(Resolved::Magic, n, (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
-					return tBool();
-				}
-				if (auto *ms = findMethods(L->name, "__less__")) { // the VM derives the others from __less__
-					if (node)
-						node->res = newRes(Resolved::Magic, "__less__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
-					return tBool();
-				}
-				if (auto *ms = findMethods(L->name, alt)) { // `a < b` is `b > a` (only that one is derived: `<=` / `>=` need __less__)
-					if (node && op == TokenType::LT)
-						node->res = newRes(Resolved::Magic, alt, (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
-					return tBool();
-				}
-			}
-			if (L->k != TK::Class && R->k == TK::Class && findMethods(R->name, alt)) // `1 < t` runs t.__greater__(1): the VM mirrors the operator for a class on the right
+			// as the VM: the left object's own method, else the mirrored one of the right object, else `__less__`: a > b is b < a, a <= b is !(b < a), a >= b is !(a < b)
+			auto viaMethod = [&](TypeP obj, const char *name, TypeP arg) -> TypeP {
+				auto *ms = obj->k == TK::Class ? findMethods(obj->name, name) : nullptr;
+				if (!ms)
+					return nullptr;
+				FuncInfo *m = overloadFor(*ms, name, arg, line, col);
+				if (m && node)
+					node->res = newRes(Resolved::Magic, name, m->owner, m->decl, m->index);
+				if (!m && arg->k != TK::Invalid)
+					err("operator-type", std::string("no ") + name + " of class '" + obj->name + "' takes a " + arg->str(), line, col, "", arg->str());
 				return tBool();
-			std::string why;
-			if (!orderable(L, R, &why))
-				return bad(why.empty() ? "" : why);
-			return tBool();
+			};
+			if (TypeP r = viaMethod(L, n, R)) return r;
+			if (TypeP r = viaMethod(R, alt, L)) return r;
+			if (op != TokenType::LT)
+				if (TypeP r = op == TokenType::GTE ? viaMethod(L, "__less__", R) : viaMethod(R, "__less__", L)) return r;
+			return bad("the class of the operand defines no " + std::string(n) + (L->k == TK::Class ? "" : " or " + std::string(alt)) + " for it");
 		}
 		std::string why;
 		if (!orderable(L, R, &why))

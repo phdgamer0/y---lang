@@ -514,6 +514,15 @@ bool coerceToType(Value &v, ValueType want) {
 		return false;
 	return true;
 }
+// a class parameter (`o: Shape`) and an object of that very class, not of a subclass
+static bool exactClass(const ParamSpec &p, const Value &v) {
+	const Value &x = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
+	if (!p.spec || p.spec->className.empty() || x.type != ValueType::INSTANCE)
+		return true;
+	const string &want = p.spec->className;
+	const size_t dot = want.rfind('.');
+	return static_cast<InstanceObject *>(x.ref.get())->klass->name == (dot == string::npos ? want : want.substr(dot + 1));
+}
 void VM::callValue(Value callee, int argCount, int line, int col) {
 	if ((long)frames.size() >= g_maxCallDepth) // same limit as OP_CALL: methods and constructors go through here too
 		throw RecursionError(recursionText(), line, col);
@@ -616,6 +625,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							if (p.spec && !valueFitsType(argVal, *p.spec))
 								return false;
 							int fit = enumSlot(p, argVal) ? 6 : typeFitScore(p.type, checkType); // 6: fits by value, below an exact class match
+							if (fit == 10 && checkType == ValueType::INSTANCE && !exactClass(p, argVal))
+								fit = 9; // `f(o: Shape)` for a Circle: a match, below `f(o: Circle)`
 							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
 								valueDependent = true;
 								Value probe = argVal; // a whole float converts for `int`, as in a direct call

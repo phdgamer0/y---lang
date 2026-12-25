@@ -1,0 +1,17 @@
+~ overloads on a class and on its subclass: the object's own class is the exact match, a base class fits below it (book 8.8.3, rule 1)
+define class A: { #public: define function __construct__(): { let self.v = 1 } #protected: #private: }
+define class B: inherits A: { #public: #protected: #private: }
+define class C: inherits B: { #public: #protected: #private: }
+define function f(const _o: A): { return "A" }
+define function f(const _o: C): { return "C" }
+define function g(const _o: A): { return "A" }
+define function g(const _o: B): { return "B" }
+define function h(const _o: A, const _n: int): { return "A int" }
+define function h(const _o: C, const _n: float): { return "C float" }
+define function main(): {
+   println(f(A()), f(B()), f(C()))
+   let c = C()
+   println(f(c), f(@c), g(A()), g(B()))
+   println(h(c, 1), h(c, 1.5))
+   println(g(c))
+}

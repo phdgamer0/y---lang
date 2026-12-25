@@ -1,0 +1,48 @@
+#mode=strict
+~ an operator method with several overloads: the operand's own type first, then the one it fits; derived comparisons use the method of the object the VM asks
+define class S: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(const n: int) -> object: { self.n = n }
+      define function __less__(const o: S) -> bool: { println(f"S.less {self.n} {o.n}") return self.n < o.n }
+   #protected:
+   #private:
+}
+define class C: inherits S: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n) }
+      define function __less__(const o: S) -> bool: { println(f"C.less {self.n} {o.n}") return self.n < o.n }
+   #protected:
+   #private:
+}
+define class P: {
+   #public:
+      let self.v: int = 1
+      define function __construct__(const v: int) -> object: { self.v = v }
+      define function __plus__(const o: S) -> str: { return f"S{o.n}" }
+      define function __plus__(const o: C) -> str: { return f"C{o.n}" }
+      define function __times__(const o: float) -> str: { return f"float {o}" }
+      define function __times__(const o: int) -> int: { return o * self.v }
+      define function __at__(const o: str) -> str: { return o + "!" }
+      define function __at__(const o: int) -> int: { return o + self.v }
+      define function __less__(const o: str) -> bool: { return length(o) > self.v }
+      define function __less__(const o: int) -> bool: { return self.v < o }
+   #protected:
+   #private:
+}
+define function name(const o: S) -> str: { return f"S{o.n}" }
+define function name(const o: C) -> str: { return f"C{o.n}" }
+define function main() -> None: {
+   let const p := P(2)
+   println(p + S(1), p + C(2), p * 3, p * 1.5, p[4], p["k"])
+   println(p < 3, p < "ab", 3 > p, p >= 3)
+   println(name(S(1)), name(C(2)))
+   let const s := S(5)
+   let const c := C(6)
+   println(s < c)
+   println(s > c)
+   println(s <= c)
+   println(s >= c)
+   println(c < s)
+   println(c > s)
+}
