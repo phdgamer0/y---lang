@@ -7,7 +7,7 @@ Each program has a few functions with one to three nested range loops over `list
 variables, bounds, literals (also negative), `k - 1`; sums, stores, side effects in front of an access, break / continue, and now and then a
 statement that can change a list (append, pop, replace a row, reassign, a call that takes `@a`), which must keep the loop as written. main builds
 ragged lists (rows shared on purpose), calls every function for several bounds inside try / catch and prints results, errors with line and
-column, and the lists after the call. Two programs of three come from `program2` (report D235). Compare the VM with the native program: scripts/transpile_check.py --ymm build/release/ymm --strict DIR"""
+column, and the lists after the call. Two programs of four come from `program2` (report D235), one from `program3` (report D236). Compare the VM with the native program: scripts/transpile_check.py --ymm build/release/ymm --strict DIR"""
 import argparse, os, random
 
 
@@ -349,16 +349,147 @@ def program2(seed):
     return "\n".join(out) + "\n"
 
 
+class Values:
+    """Loops that add up, chain and fold int values close to the 64-bit limits (report D236: the bound of what a nest can store, worked out in front of it)."""
+
+    def __init__(self, r):
+        self.r = r
+        self.k = 0
+
+    def pick(self, xs):
+        return self.r.choice(xs)
+
+    def name(self, p):
+        self.k += 1
+        return f"{p}{self.k}"
+
+    def elem(self, vs):
+        i, j = self.pick(vs), self.pick(vs)
+        return self.pick([f"a[{i}][{j}]", f"b[{i}][{j}]", f"v[{i}]", f"u[{i}]", f"u[{j}]", f"v[{i} % n]", f"a[({i} + {j} + n) % n][{j}]", f"o[{i}]"])
+
+    def term(self, vs, xs):
+        c = self.r.random()
+        if c < 0.5:
+            return self.elem(vs)
+        if c < 0.75 and xs:
+            return self.pick(xs)
+        if c < 0.85:
+            return self.pick(vs)
+        return self.pick(["1", "2", "3", "31", "big", "1000003", "n"])
+
+    def expr(self, vs, xs, d=0):
+        c = self.r.random()
+        if d > 1 or c < 0.25:
+            return self.term(vs, xs)
+        a, b = self.expr(vs, xs, d + 1), self.expr(vs, xs, d + 1)
+        if c < 0.70:
+            return f"({a} {self.pick(['+', '+', '-', '*'])} {b})"
+        if c < 0.80:
+            return f"({a} {self.pick(['%', '//'])} {self.pick(['7', '1000', 'n', '1000000007', 'big'])})"
+        if c < 0.92:
+            return f"{self.pick(['min', 'max'])}({a}, {b})"
+        return f"({a} if {self.cond(vs, xs)} else {b})"
+
+    def cond(self, vs, xs):
+        return f"{self.term(vs, xs)} {self.pick(['<', '<=', '>', '>=', '===', '!=='])} {self.term(vs, xs)}"
+
+    def stmt(self, vs, xs, pad, d):
+        c = self.r.random()
+        acc = self.pick(["s", "t", "h"] + [x for x in xs if x.startswith("x")])
+        if c < 0.20:
+            return [f"{pad}{acc} {self.pick(['+=', '+=', '+=', '-='])} {self.elem(vs)}"]
+        if c < 0.30:
+            return [f"{pad}{acc} {self.pick(['+=', '+=', '-='])} {self.expr(vs, [], 1)}"]
+        if c < 0.42:
+            return [f"{pad}{acc} = {self.pick([f'({acc} * 31 + {self.elem(vs)}) % 1000003', f'max({acc}, {self.elem(vs)})', f'min({acc}, {self.elem(vs)} + 1)', f'{acc} + {self.elem(vs)} * {self.elem(vs)}', f'{acc} // 2', self.expr(vs, xs)])}"]
+        if c < 0.58:
+            i = self.pick(vs)
+            return [f"{pad}{self.pick([f'v[{i}]', f'v[{i} % n]', f'o[{i}]', f'c[{i}][{self.pick(vs)}]'])} {self.pick(['=', '+=', '+=', '-='])} {self.expr(vs, xs, 1)}"]
+        if c < 0.72:
+            x = self.pick(["s", "t"]) if self.r.random() < 0.08 else self.name("x")
+            out = [f"{pad}let {x}: int = {self.expr(vs, xs)}"]
+            xs.append(x)
+            return out
+        if c < 0.78:
+            return [f"{pad}{self.pick(['s', 't', 'h'])}{self.pick(['++', '--'])}"]
+        if c < 0.82:
+            return [f"{pad}let y: int = s", f"{pad}s = t", f"{pad}t = {self.pick(['y', 'y + s', 'y + 1'])}"]
+        out = [f"{pad}if {self.cond(vs, xs)}: {{"] + self.stmt(vs, list(xs), pad + "   ", d)
+        if self.r.random() < 0.4:
+            out += [f"{pad}}} else: {{"] + self.stmt(vs, list(xs), pad + "   ", d)
+        return out + [f"{pad}}}"]
+
+    def loop(self, vs, xs, pad, d):
+        v, xs, inner = self.name("k"), list(xs), pad + "   "
+        hi = self.pick(["n", "n", "n", "m", "length(v)", "length(a)"])
+        body = []
+        if self.r.random() < 0.7:
+            out, tail = [f"{pad}for {v} in {self.pick(['0', '0', '0', '1'])}{self.pick(['..', '..', '..', '...'])}{hi} do: {{"], []
+        else:
+            out, tail = [f"{pad}let {v}: int = 0", f"{pad}while {v} < {hi} do: {{"], [f"{inner}{v} += 1"]
+            if self.r.random() < 0.3:
+                body = [f"{inner}fuse += 1", f"{inner}if fuse > 300: {{ break }}"]
+                if self.r.random() < 0.5:
+                    body += [f"{inner}if {self.cond(vs + [v], xs)}: {{ s += 1 continue }}"]
+        vs = vs + [v]
+        if self.r.random() < 0.3:
+            body += [f"{inner}let {self.pick(['s', 'z'])}: int = 0"]
+        for _ in range(self.r.randint(1, 3)):
+            body += self.stmt(vs, xs, inner, d)
+        if d < 3 and self.r.random() < (0.95 if d == 1 else 0.5):
+            body += self.loop(vs, xs, inner, d + 1)
+            if self.r.random() < 0.5:
+                body += self.stmt(vs, xs, inner, d)
+        return out + body + tail + [f"{pad}}}"]
+
+    def func(self, k):
+        lines = [f"define function f{k}(a: list[list[int]], b: list[list[int]], @c: list[list[int]], @v: list[int], u: list[int], @o: list[int], n: int, m: int, big: int) -> int: {{",
+                 f"   let s: int = {self.pick(['0', '0', '1', 'big'])}", "   let t: int = 0", f"   let h: int = {self.pick(['0', '7', 'n'])}", "   let fuse: int = 0"]
+        for _ in range(self.r.randint(1, 2)):
+            lines += self.loop([], [], "   ", 1)
+        return lines + ["   println(s, t, h)", "   return fuse", "}"]
+
+
+def program3(seed):
+    r = random.Random(seed)
+    g = Values(r)
+    out = ["#mode=strict", f"~ nest_fuzz seed {seed} (values)"]
+    nf = r.randint(2, 3)
+    for k in range(nf):
+        out += g.func(k)
+    limits = [9, 1000, 2147483647, 3037000499, 1152921504606846976, 2305843009213693951, 4611686018427387904, 9223372036854775807]
+    calls = []
+    for case in range(r.randint(3, 5)):
+        n = r.randint(1, 5)
+        top = r.choice(limits) if r.random() < 0.5 else 9223372036854775807 // (r.choice([n, n * n, n * n * n, n * n + 1, n - 1 or 1]) * r.choice([1, 1, 2, 3]))
+        share = r.choice([0.1, 0.4, 0.9])
+        num = lambda: str(r.choice([r.randint(0, min(top, 9)), r.randint(0, 9), top if r.random() < share else 1, top if r.random() < share else 1, -top if r.random() < 0.3 else 2]))
+        row = lambda w: "[" + ", ".join(num() for _ in range(w)) + "]"
+        grid = lambda: "[" + ", ".join(row(n + 3 - (r.randint(1, 3) if r.random() < 0.04 else 0)) for _ in range(n + 3)) + "]"
+        for k in range(nf):
+            cn = f"case{case}_{k}"
+            calls.append(cn)
+            out += [f"define function {cn}() -> None: {{", f"   let a: list[list[int]] = {grid()}", f"   let b: list[list[int]] = {'a' if r.random() < 0.2 else grid()}", f"   let c: list[list[int]] = {'a' if r.random() < 0.2 else grid()}",
+                    f"   let v: list[int] = {row(n + 3)}", f"   let u: list[int] = {'v' if r.random() < 0.2 else row(n + 3)}", f"   let o: list[int] = {row(n + 3)}",
+                    f"   try: {{ println(f{k}(a, b, @c, @v, u, {'@v' if r.random() < 0.15 else '@o'}, {n}, {r.randint(0, n + 1)}, {r.choice([1, 5, top, -top])})) }} catch Error as e do: {{ println(e, e.line, e.col) }}",
+                    "   println(a, b, c, v, u, o)", "}"]
+    out.append("define function main() -> None: {")
+    out += [f"   {c}()" for c in calls]
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--count", type=int, default=100)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--values", action="store_true", help="only programs of program3 (sums and chains close to the 64-bit limits)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     for i in range(a.count):
         s = a.seed * 100000 + i
-        open(os.path.join(a.out, f"nfz_{s}.ymm"), "w").write(program(s) if i % 3 == 0 else program2(s))
+        open(os.path.join(a.out, f"nfz_{s}.ymm"), "w").write(program3(s) if a.values or i % 4 == 3 else program(s) if i % 4 == 0 else program2(s))
 
 
 if __name__ == "__main__":

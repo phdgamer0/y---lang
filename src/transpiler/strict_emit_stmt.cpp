@@ -627,6 +627,7 @@ AssignStmt *Emitter::incToAssign(IncDecExpr *inc) {
 		a->col = inc->col;
 		if (rf.safe.count(inc)) rf.safe.insert(a);
 		if (verSafe.count(inc)) verSafe.insert(a);
+		if (verCalc.count(inc)) verCalc.insert(a);
 		return a;
 	}
 
@@ -1269,12 +1270,12 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 			rhsPlain = Em{ftUse({&rhs}, [](const std::vector<std::string> &f) { return f[0]; }, [&](const std::vector<std::string> &g) { return "ys::to_int(" + g[0] + ", ys::S_TYPED, \"\", " + w + ")"; }), K::I};
 		}
 		if (rhsPlain.c != rhs.c) rhs = rhsPlain;
-		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && a->target->type == ExprType::VAR) { // 3b: proven not to overflow / non-negative operands
+		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && (a->target->type == ExprType::VAR || verCalc.count(a))) { // 3b: proven not to overflow / non-negative operands
 			bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR;
 			bool divs = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
 			bool calls = false;
 			visit(a->value, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
-			if (!calls && ((arith && factSafe(a)) || (divs && factNonneg(a))))
+			if ((!calls || (verCalc.count(a) && quiet(a->value))) && ((arith && factSafe(a)) || (divs && factNonneg(a))))
 				return Em{"(" + cur2.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + rhs.c + ")", K::I};
 		}
 		std::string snapT; // `target op= call()`: the VM read the target before the call stored a new value into it
