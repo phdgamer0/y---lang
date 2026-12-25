@@ -1,0 +1,30 @@
+#mode=strict
+~ nested lists in counted loop nests: a matrix product, with the loop versioned on the bounds of both matrices (results and errors as written)
+define function mul(a: list[list[int]], b: list[list[int]], n: int) -> list[list[int]]: {
+   let c: list[list[int]] = [[0 for j in 0..n] for i in 0..n]
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+         c[i][j] = s
+      }
+   }
+   return c
+}
+define function make(n: int, m: int) -> list[list[int]]: {
+   return [[(i * 7 + j * 3) % 10 for j in 0..m] for i in 0..n]
+}
+define function main() -> None: {
+   println(mul(make(4, 4), make(4, 4), 4))
+   println(mul(make(1, 1), make(1, 1), 1))
+   println(mul(make(0, 0), make(0, 0), 0))
+   println(mul(make(5, 5), make(5, 5), 3))
+   try: { println(mul(make(4, 3), make(4, 4), 4)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(mul(make(4, 4), make(3, 4), 4)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(mul(make(4, 4), make(4, 3), 4)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(mul(make(3, 4), make(4, 4), 4)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(mul(make(4, 4), make(4, 4), 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   let ragged: list[list[int]] = [[1, 2, 3], [4, 5], [6, 7, 8]]
+   try: { println(mul(ragged, ragged, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(mul(ragged, ragged, 2)) } catch Error as e do: { println(e, e.line, e.col) }
+}

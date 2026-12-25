@@ -1,0 +1,17 @@
+#mode=strict
+~ tasks next to nested loops: a task gets its own copy of the lists it is given, the loops give the same results
+define function work(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..n do: { t += a[i][k] }
+   }
+   return t
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+   let h1 := spawn work(a, 3)
+   a[0][0] = 100
+   let h2 := spawn work(a, 3)
+   println(h1.join(), h2.join(), work(a, 3))
+   try: { println(work(a, 4)) } catch Error as e do: { println(e, e.line, e.col) }
+}

@@ -1188,6 +1188,14 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 		if ((op == TokenType::AND || op == TokenType::OR) && cur2.k == K::SE && rhs.k == K::SE && cur2.ty && rhs.ty && cppT(cur2.ty) == cppT(rhs.ty)) // N1 (D196): `s |= t` / `s &= t` on sets
 			return Em{std::string(op == TokenType::OR ? "ys::set_union(" : "ys::set_inter(") + cur2.c + ", " + rhs.c + ")", K::SE, false, cur2.ty};
 		if (op == TokenType::AND || op == TokenType::OR) unsup("`and=` / `or=` on this type", a->line, a->col);
+		// D226: `s += x % 3`: the value lies in [0, 2] whatever x is, even when x (a product that left 64 bits) is a bigint on the way, so it is read as a plain int64
+		// (the generic path of the operand stays for that case); the sum is then the range analysis's business like any other
+		Em rhsPlain = rhs;
+		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && rhs.big && rhs.ft && rhs.ftc == rhs.c && rhs.ft->op == '%' && !rhs.ft->b->op && litVal(rhs.ft->b->leaf) >= 1 && a->target->type == ExprType::VAR && rf.safe.count(a)) {
+			const std::string w = std::to_string(a->line) + ", " + std::to_string(a->col);
+			rhsPlain = Em{ftUse({&rhs}, [](const std::vector<std::string> &f) { return f[0]; }, [&](const std::vector<std::string> &g) { return "ys::to_int(" + g[0] + ", ys::S_TYPED, \"\", " + w + ")"; }), K::I};
+		}
+		if (rhsPlain.c != rhs.c) rhs = rhsPlain;
 		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && a->target->type == ExprType::VAR) { // 3b: proven not to overflow / non-negative operands
 			bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR;
 			bool divs = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
@@ -1369,7 +1377,7 @@ void Emitter::vecLoop(ForEachStmt *f, std::string &out, int d) {
 	out += I + "    }\n" + I + "}\n";
 }
 
-void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
+void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	{ // a loop body that only reads and prints cannot change the element strings a temporary list shares with its source
 		bool calls = false;
 		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN || st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN) calls = true; }, [&](Expr *x) {

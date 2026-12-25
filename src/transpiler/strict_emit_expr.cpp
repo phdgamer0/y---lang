@@ -1381,6 +1381,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		TypeP et = base.ty->args[0];
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
 		if (kindOf(et) == K::T || kindOf(et) == K::NM || kindOf(et) == K::U) return Em{"ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et}; // an immutable element is read as a value: the cell may go before the value is used
+		{ auto vr = verRow.find(ix); if (vr != verRow.end()) return Em{vr->second, kindOf(et), false, et}; } // D226: the row was fetched in front of the loop
 		return Em{"ys::dr(" + wcell(atR(base.c, iv, where, ix, idx.big)) + ")", kindOf(et), false, et};
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};

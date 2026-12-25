@@ -1715,14 +1715,14 @@ void Emitter::computeFacts(FuncStmt *f) {
 
 	// a list access the range analysis proved inside the list: no bounds check (ys::atu), else the checked one
 std::string Emitter::atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx) {
-		if (proofsOn && !bigIdx && rf.inb.count(ix)) return "ys::atu(" + base + ", " + iv + ")";
+		if (proofsOn && !bigIdx && (rf.inb.count(ix) || verFast.count(ix))) return "ys::atu(" + base + ", " + iv + ")";
 		auto vf = verFlags.find(ix);
 		if (proofsOn && !bigIdx && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at(" + base + ", " + iv + ", " + where + "))";
 		return "ys::at(" + base + ", " + iv + ", " + where + ")";
 	}
 
 std::string Emitter::atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix) {
-		if (proofsOn && rf.inb.count(ix)) return "ys::atu(" + base + ", " + iv + ")";
+		if (proofsOn && (rf.inb.count(ix) || verFast.count(ix))) return "ys::atu(" + base + ", " + iv + ")";
 		auto vf = verFlags.find(ix);
 		if (proofsOn && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at_w(" + base + ", " + iv + ", " + where + "))";
 		return "ys::at_w(" + base + ", " + iv + ", " + where + ")";

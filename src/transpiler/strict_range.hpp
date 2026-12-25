@@ -878,6 +878,8 @@ private:
 		e = out;
 	}
 	std::vector<Env> lastBreaks;
+	// a range loop checks start, end and step to lie within +-2**53 before its first turn (ys::range_check, the VM's "range bound is too large"): what runs after it knows that
+	static Iv r53(Iv v) { return meet(v, mk(-((W)1 << 53), (W)1 << 53)); }
 
 	void forEach(ForEachStmt *f, Env &e) {
 		Expr *a = nullptr, *b = nullptr, *step = nullptr;
@@ -889,7 +891,7 @@ private:
 		Iv lv;
 		std::string belowList;
 		if (isRange) {
-			Iv ia = a ? ev(a, e) : mk(0, 0), ib = ev(b, e), is = step ? ev(step, e) : mk(1, 1);
+			Iv ia = r53(a ? ev(a, e) : mk(0, 0)), ib = r53(ev(b, e)), is = step ? r53(ev(step, e)) : mk(1, 1);
 			if (is.lo == is.hi && is.lo > 0) lv = mk(ia.lo, incl ? ib.hi : ib.hi - 1);
 			else if (is.lo == is.hi && is.lo < 0) lv = mk(incl ? ib.lo : ib.lo + 1, ia.hi);
 			if (lv.empty()) lv = Iv();
@@ -901,7 +903,7 @@ private:
 		} else for (Expr *c : f->collections) ev(c, e);
 		W T = INF; // the most turns of this loop
 		if (isRange) {
-			Iv ia = a ? ev(a, e) : mk(0, 0), ib = ev(b, e), is = step ? ev(step, e) : mk(1, 1);
+			Iv ia = r53(a ? ev(a, e) : mk(0, 0)), ib = r53(ev(b, e)), is = step ? r53(ev(step, e)) : mk(1, 1);
 			if (is.lo == is.hi && is.lo != 0) {
 				W span = is.lo > 0 ? ib.hi - ia.lo : ia.hi - ib.lo, st = is.lo > 0 ? is.lo : -is.lo;
 				if (span < 0) T = 0;

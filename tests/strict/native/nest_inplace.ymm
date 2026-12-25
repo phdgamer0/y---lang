@@ -1,0 +1,27 @@
+#mode=strict
+~ stores into the lists that the same nest reads; the index k - 1 is not an index the versioning knows, it keeps its check
+define function prefix(a: list[list[int]], n: int, m: int) -> None: {
+   for i in 0..n do: {
+      for k in 1..m do: { a[i][k] += a[i][k - 1] }
+   }
+}
+define function transpose_in_place(a: list[list[int]], n: int) -> None: {
+   for i in 0..n do: {
+      for j in 0..i do: {
+         let t: int = a[i][j]
+         a[i][j] = a[j][i]
+         a[j][i] = t
+      }
+   }
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]
+   prefix(a, 4, 4)
+   println(a)
+   transpose_in_place(a, 4)
+   println(a)
+   try: { prefix(a, 4, 5) } catch Error as e do: { println(e, e.line, e.col) }
+   println(a)
+   try: { transpose_in_place(a, 5) } catch Error as e do: { println(e, e.line, e.col) }
+   println(a)
+}

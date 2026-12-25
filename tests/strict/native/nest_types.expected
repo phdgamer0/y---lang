@@ -1,0 +1,239 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_types.Y:10:22
+   |
+10 | define function fsum(a: list[list[float]], n: int, m: int) -> float: {
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+10 ~ define function fsum(const a: list[list[float]], n: int, m: int) -> float: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_types.Y:10:44
+   |
+10 | define function fsum(a: list[list[float]], n: int, m: int) -> float: {
+   |                                            ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+10 ~ define function fsum(a: list[list[float]], const n: int, m: int) -> float: {
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> nest_types.Y:10:52
+   |
+10 | define function fsum(a: list[list[float]], n: int, m: int) -> float: {
+   |                                                    ^ only read
+   = help: write `const m` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const m`
+10 ~ define function fsum(a: list[list[float]], n: int, const m: int) -> float: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_types.Y:12:8
+   |
+12 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_types.Y:13:11
+   |
+13 |       for k in 0..m do: { t += a[i][k] * 0.5 }
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+13 ~       for const k in 0..m do: { t += a[i][k] * 0.5 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_types.Y:17:28
+   |
+17 | define function count_true(a: list[list[bool]], n: int, m: int) -> int: {
+   |                            ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+17 ~ define function count_true(const a: list[list[bool]], n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_types.Y:17:49
+   |
+17 | define function count_true(a: list[list[bool]], n: int, m: int) -> int: {
+   |                                                 ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+17 ~ define function count_true(a: list[list[bool]], const n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> nest_types.Y:17:57
+   |
+17 | define function count_true(a: list[list[bool]], n: int, m: int) -> int: {
+   |                                                         ^ only read
+   = help: write `const m` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const m`
+17 ~ define function count_true(a: list[list[bool]], n: int, const m: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_types.Y:19:8
+   |
+19 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_types.Y:20:11
+   |
+20 |       for k in 0..m do: { if a[i][k]: { t += 1 } }
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+20 ~       for const k in 0..m do: { if a[i][k]: { t += 1 } }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_types.Y:24:22
+   |
+24 | define function lens(a: list[list[str]], n: int, m: int) -> int: {
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+24 ~ define function lens(const a: list[list[str]], n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_types.Y:24:42
+   |
+24 | define function lens(a: list[list[str]], n: int, m: int) -> int: {
+   |                                          ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+24 ~ define function lens(a: list[list[str]], const n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> nest_types.Y:24:50
+   |
+24 | define function lens(a: list[list[str]], n: int, m: int) -> int: {
+   |                                                  ^ only read
+   = help: write `const m` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const m`
+24 ~ define function lens(a: list[list[str]], n: int, const m: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_types.Y:26:8
+   |
+26 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+26 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_types.Y:27:11
+   |
+27 |       for k in 0..m do: { t += length(a[i][k]) }
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+27 ~       for const k in 0..m do: { t += length(a[i][k]) }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_types.Y:31:23
+   |
+31 | define function cells(a: list[list[Cell]], n: int, m: int) -> int: {
+   |                       ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+31 ~ define function cells(const a: list[list[Cell]], n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_types.Y:31:44
+   |
+31 | define function cells(a: list[list[Cell]], n: int, m: int) -> int: {
+   |                                            ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+31 ~ define function cells(a: list[list[Cell]], const n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> nest_types.Y:31:52
+   |
+31 | define function cells(a: list[list[Cell]], n: int, m: int) -> int: {
+   |                                                    ^ only read
+   = help: write `const m` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const m`
+31 ~ define function cells(a: list[list[Cell]], n: int, const m: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_types.Y:33:8
+   |
+33 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+33 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_types.Y:34:11
+   |
+34 |       for k in 0..m do: { t += a[i][k].v }
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+34 ~       for const k in 0..m do: { t += a[i][k].v }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_types.Y:38:22
+   |
+38 | define function deep(a: list[list[list[int]]], n: int) -> int: {
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+38 ~ define function deep(const a: list[list[list[int]]], n: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_types.Y:38:48
+   |
+38 | define function deep(a: list[list[list[int]]], n: int) -> int: {
+   |                                                ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+38 ~ define function deep(a: list[list[list[int]]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_types.Y:40:8
+   |
+40 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+40 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> nest_types.Y:41:11
+   |
+41 |       for j in 0..n do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+41 ~       for const j in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_types.Y:42:14
+   |
+42 |          for k in 0..n do: { t += a[i][j][k] }
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+42 ~          for const k in 0..n do: { t += a[i][j][k] }
+
+warning: nest_types.Y (25 warnings)
+6.0
+IndexError: List index out of range 13 36
+3
+IndexError: List index out of range 20 31
+10
+IndexError: List index out of range 27 43
+10
+IndexError: List index out of range 34 36
+36
+IndexError: List index out of range 42 42
+IndexError: List index out of range 42 42
+Program finished successfully in X seconds with code 0
+rc=0

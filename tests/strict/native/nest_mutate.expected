@@ -1,0 +1,227 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:12:44
+   |
+12 | define function direct(a: list[list[int]], n: int) -> int: {
+   |                                            ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+12 ~ define function direct(a: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:14:8
+   |
+14 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+14 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:22:48
+   |
+22 | define function remove_row(a: list[list[int]], n: int) -> int: {
+   |                                                ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+22 ~ define function remove_row(a: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:24:8
+   |
+24 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+24 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_mutate.Y:25:11
+   |
+25 |       for k in 0..2 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+25 ~       for const k in 0..2 do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:32:49
+   |
+32 | define function replace_row(a: list[list[int]], n: int) -> int: {
+   |                                                 ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+32 ~ define function replace_row(a: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:34:8
+   |
+34 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+34 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_mutate.Y:35:11
+   |
+35 |       for k in 0..3 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+35 ~       for const k in 0..3 do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:42:47
+   |
+42 | define function via_alias(a: list[list[int]], n: int) -> int: {
+   |                                               ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+42 ~ define function via_alias(a: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:45:8
+   |
+45 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+45 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_mutate.Y:46:11
+   |
+46 |       for k in 0..3 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+46 ~       for const k in 0..3 do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:53:49
+   |
+53 | define function via_closure(a: list[list[int]], n: int) -> int: {
+   |                                                 ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+53 ~ define function via_closure(a: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'cut' is never changed
+  --> nest_mutate.Y:54:8
+   |
+54 |    let cut: function[() -> None] = define lambda function<<@*>>() -> None: { a[0].pop() }
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const cut = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const cut`
+54 ~    let const cut: function[() -> None] = define lambda function<<@*>>() -> None: { a[0].pop() }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:56:8
+   |
+56 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+56 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_mutate.Y:57:11
+   |
+57 |       for k in 0..3 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+57 ~       for const k in 0..3 do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:64:45
+   |
+64 | define function via_ref(a: list[list[int]], n: int) -> int: {
+   |                                             ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+64 ~ define function via_ref(a: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:66:8
+   |
+66 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+66 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_mutate.Y:67:11
+   |
+67 |       for k in 0..3 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+67 ~       for const k in 0..3 do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:74:39
+   |
+74 | define function via_method(h: Holder, n: int) -> int: {
+   |                                       ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+74 ~ define function via_method(h: Holder, const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:76:8
+   |
+76 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+76 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_mutate.Y:77:11
+   |
+77 |       for k in 0..3 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+77 ~       for const k in 0..3 do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> nest_mutate.Y:84:46
+   |
+84 | define function reassign(a: list[list[int]], n: int) -> int: {
+   |                                              ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+84 ~ define function reassign(a: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_mutate.Y:86:8
+   |
+86 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+86 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_mutate.Y:87:11
+   |
+87 |       for k in 0..3 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+87 ~       for const k in 0..3 do: {
+
+warning: nest_mutate.Y (24 warnings)
+45
+IndexError: List index out of range 26 16
+IndexError: List index out of range 36 19
+IndexError: List index out of range 47 19
+IndexError: List index out of range 58 19
+IndexError: List index out of range 68 19
+IndexError: List index out of range 78 24
+IndexError: List index out of range 88 16
+Program finished successfully in X seconds with code 0
+rc=0

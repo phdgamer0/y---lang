@@ -1,0 +1,65 @@
+#mode=strict
+~ nested lists of float, bool, str and objects, and three levels
+define class Cell: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(v: int) -> object: { self.v = v }
+   #protected:
+   #private:
+}
+define function fsum(a: list[list[float]], n: int, m: int) -> float: {
+   let t: float = 0.0
+   for i in 0..n do: {
+      for k in 0..m do: { t += a[i][k] * 0.5 }
+   }
+   return t
+}
+define function count_true(a: list[list[bool]], n: int, m: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..m do: { if a[i][k]: { t += 1 } }
+   }
+   return t
+}
+define function lens(a: list[list[str]], n: int, m: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..m do: { t += length(a[i][k]) }
+   }
+   return t
+}
+define function cells(a: list[list[Cell]], n: int, m: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..m do: { t += a[i][k].v }
+   }
+   return t
+}
+define function deep(a: list[list[list[int]]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for j in 0..n do: {
+         for k in 0..n do: { t += a[i][j][k] }
+      }
+   }
+   return t
+}
+define function main() -> None: {
+   let f: list[list[float]] = [[1.5, 2.5], [3.5, 4.5]]
+   println(fsum(f, 2, 2))
+   try: { println(fsum(f, 2, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   let b: list[list[bool]] = [[true, false], [true, true]]
+   println(count_true(b, 2, 2))
+   try: { println(count_true(b, 3, 2)) } catch Error as e do: { println(e, e.line, e.col) }
+   let s: list[list[str]] = [["a", "bb"], ["ccc", "dddd"]]
+   println(lens(s, 2, 2))
+   try: { println(lens(s, 2, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   let c: list[list[Cell]] = [[Cell(1), Cell(2)], [Cell(3), Cell(4)]]
+   println(cells(c, 2, 2))
+   try: { println(cells(c, 2, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   let d: list[list[list[int]]] = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]
+   println(deep(d, 2))
+   try: { println(deep(d, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   d[1][1] = [7]
+   try: { println(deep(d, 2)) } catch Error as e do: { println(e, e.line, e.col) }
+}

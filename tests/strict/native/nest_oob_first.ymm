@@ -1,0 +1,14 @@
+#mode=strict
+~ the very first access of a versioned nest is out of range: the error comes from the first turn, in the row index
+define function total(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..n do: { t += a[i][k] }
+   }
+   return t
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2], [3, 4]]
+   println(total(a, 2))
+   println(total(a, 3))
+}

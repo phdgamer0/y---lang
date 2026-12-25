@@ -1,0 +1,23 @@
+#mode=strict
+~ negative indexes count from the end: a loop that starts below 0 or indexes by a negative number is not versioned and gives what the VM gives
+define function f(a: list[list[int]]) -> int: {
+   let t: int = 0
+   for i in -2..2 do: {
+      for k in -3..3 do: { t += a[i][k] }
+   }
+   return t
+}
+define function g(a: list[list[int]], r: int, c: int) -> int: {
+   let t: int = 0
+   for k in 0..2 do: { t += a[r][c] + a[-1][k] + a[k][-1] }
+   return t
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2, 3], [4, 5, 6]]
+   try: { println(f(a)) } catch Error as e do: { println(e, e.line, e.col) }
+   let b: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+   println(f(b))
+   println(g(a, -1, -2))
+   try: { println(g(a, -3, 0)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(g(a, 0, -4)) } catch Error as e do: { println(e, e.line, e.col) }
+}

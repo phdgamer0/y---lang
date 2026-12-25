@@ -1,0 +1,71 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> nest_negative.Y:3:19
+  |
+3 | define function f(a: list[list[int]]) -> int: {
+  |                   ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function f(const a: list[list[int]]) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_negative.Y:5:8
+  |
+5 |    for i in -2..2 do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const i in -2..2 do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> nest_negative.Y:6:11
+  |
+6 |       for k in -3..3 do: { t += a[i][k] }
+  |           ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+6 ~       for const k in -3..3 do: { t += a[i][k] }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> nest_negative.Y:10:19
+   |
+10 | define function g(a: list[list[int]], r: int, c: int) -> int: {
+   |                   ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+10 ~ define function g(const a: list[list[int]], r: int, c: int) -> int: {
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> nest_negative.Y:10:39
+   |
+10 | define function g(a: list[list[int]], r: int, c: int) -> int: {
+   |                                       ^ only read
+   = help: write `const r` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const r`
+10 ~ define function g(a: list[list[int]], const r: int, c: int) -> int: {
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> nest_negative.Y:10:47
+   |
+10 | define function g(a: list[list[int]], r: int, c: int) -> int: {
+   |                                               ^ only read
+   = help: write `const c` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const c`
+10 ~ define function g(a: list[list[int]], r: int, const c: int) -> int: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_negative.Y:12:8
+   |
+12 |    for k in 0..2 do: { t += a[r][c] + a[-1][k] + a[k][-1] }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const k in 0..2 do: { t += a[r][c] + a[-1][k] + a[k][-1] }
+
+warning: nest_negative.Y (7 warnings)
+84
+120
+28
+IndexError: List index out of range 12 30
+IndexError: List index out of range 12 33
+Program finished successfully in X seconds with code 0
+rc=0

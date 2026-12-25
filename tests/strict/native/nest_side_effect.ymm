@@ -1,0 +1,28 @@
+#mode=strict
+~ a side effect in front of the failing access: the scalars it changed keep the value they had when the error came
+define function run(a: list[list[int]], n: int, m: int) -> int: {
+   let t: int = 0
+   let steps: int = 0
+   for i in 0..n do: {
+      for k in 0..m do: {
+         steps += 1
+         t += a[i][k]
+      }
+   }
+   return steps * 1000 + t
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2, 3], [4, 5], [7, 8, 9]]
+   println(run(a, 1, 3))
+   try: { println(run(a, 3, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   let log: list[int] = [0, 0]
+   try: {
+      for i in 0..3 do: {
+         for k in 0..3 do: {
+            log[0] = log[0] + 1
+            log[1] = a[i][k]
+         }
+      }
+   } catch Error as e do: { println(e, e.line, e.col) }
+   println(log)
+}

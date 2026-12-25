@@ -841,6 +841,16 @@ public:
 	void forStmt(ForStmt *f, std::string &out, int d);
 
 	void forEach(ForEachStmt *f, std::string &out, int d);
+	void forEachBody(ForEachStmt *f, std::string &out, int d);
+	void forEachBodyV(ForEachStmt *f, std::string &out, int d);
+	// B8 for nests (strict_emit_nest.cpp, report D226): the innermost loops of a counted loop nest that cannot resize a list run unchecked behind one question asked before the nest
+	struct NestRow { IndexExpr *node; std::string name; };
+	struct NestInner { std::string guard; std::vector<const void *> nodes; std::vector<NestRow> rows; std::map<const void *, std::string> rowOf; };
+	std::map<const void *, std::string> verRow; // `x[i]` of the unchecked copy being emitted -> the reference to that row, fetched in front of the loop
+	std::map<const ForEachStmt *, NestInner> nestInner; // innermost loop -> the flags it needs and the accesses it may run unchecked
+	std::set<const void *> verFast; // the accesses of the copy being emitted that run unchecked
+	bool inNest = false;
+	void nestPlan(ForEachStmt *f, std::string &out, int d);
 	// ---- LT3 vectors
 	std::set<Expr *> mixedVec;
 	TypeP vecTarget = nullptr;

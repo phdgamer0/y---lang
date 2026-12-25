@@ -1,0 +1,97 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_alias.Y:3:42
+  |
+3 | define function bump(a: list[list[int]], n: int, m: int) -> None: {
+  |                                          ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function bump(a: list[list[int]], const n: int, m: int) -> None: {
+
+warning[W0044 never-changed]: 'm' is never changed
+ --> nest_alias.Y:3:50
+  |
+3 | define function bump(a: list[list[int]], n: int, m: int) -> None: {
+  |                                                  ^ only read
+  = help: write `const m` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const m`
+3 ~ define function bump(a: list[list[int]], n: int, const m: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_alias.Y:4:8
+  |
+4 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> nest_alias.Y:5:11
+  |
+5 |       for k in 0..m do: { a[i][k] += i + 1 }
+  |           ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+5 ~       for const k in 0..m do: { a[i][k] += i + 1 }
+
+warning[W0048 dropped-mutation]: 'a' is a copy: the change made with an element store is lost when 'bump' returns
+ --> nest_alias.Y:5:31
+  |
+5 |       for k in 0..m do: { a[i][k] += i + 1 }
+  |                               ^ the caller's collection is not changed
+  = help: return it (`return a`) and use the result, take it by reference (`@a`), or keep it in a field
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> nest_alias.Y:8:22
+  |
+8 | define function sums(a: list[list[int]], n: int, m: int) -> int: {
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function sums(const a: list[list[int]], n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_alias.Y:8:42
+  |
+8 | define function sums(a: list[list[int]], n: int, m: int) -> int: {
+  |                                          ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+8 ~ define function sums(a: list[list[int]], const n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'm' is never changed
+ --> nest_alias.Y:8:50
+  |
+8 | define function sums(a: list[list[int]], n: int, m: int) -> int: {
+  |                                                  ^ only read
+  = help: write `const m` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const m`
+8 ~ define function sums(a: list[list[int]], n: int, const m: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_alias.Y:10:8
+   |
+10 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+10 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_alias.Y:11:11
+   |
+11 |       for k in 0..m do: { t += a[i][k] }
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+11 ~       for const k in 0..m do: { t += a[i][k] }
+
+warning: nest_alias.Y (10 warnings)
+[[1, 1, 1], [2, 2, 2], [3, 3, 3]] [0, 0, 0] 18
+[[1, 1, 1], [2, 2, 2], [3, 3, 3]] [0, 0, 0] 18
+[[4, 4, 4], [7, 7, 7], [4, 4, 4]] [4, 4, 4]
+[[1, 50, 3], [1, 50, 3]] [1, 50, 3] 108
+IndexError: List index out of range 5 35
+[[2, 2, 2], [2, 2, 2], [3, 3, 3]] [4, 4, 4]
+Program finished successfully in X seconds with code 0
+rc=0

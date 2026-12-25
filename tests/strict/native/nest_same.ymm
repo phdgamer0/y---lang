@@ -1,0 +1,32 @@
+#mode=strict
+~ the same list on both sides of the product, a symmetric access, and a list that is its own row source
+define function gram(a: list[list[int]], n: int) -> list[list[int]]: {
+   let c: list[list[int]] = [[0 for j in 0..n] for i in 0..n]
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s += a[i][k] * a[j][k] % 100 }
+         c[i][j] = s
+      }
+   }
+   return c
+}
+define function sq(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..n do: { t += a[i][k] * a[k][i] % 7 }
+   }
+   return t
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+   println(gram(a, 3))
+   println(sq(a, 3))
+   try: { println(gram(a, 4)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(sq(a, 4)) } catch Error as e do: { println(e, e.line, e.col) }
+   let r: list[int] = [1, 2, 3]
+   let b: list[list[int]] = [r, r, r]
+   println(gram(b, 3), sq(b, 3))
+   let short: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8]]
+   try: { println(sq(short, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+}

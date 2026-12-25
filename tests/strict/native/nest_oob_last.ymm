@@ -1,0 +1,19 @@
+#mode=strict
+~ the last access of a versioned nest is out of range (column index, row index)
+define function colsum(b: list[list[int]], n: int, m: int) -> int: {
+   let t: int = 0
+   for j in 0..m do: {
+      for k in 0..n do: { t += b[k][j] }
+   }
+   return t
+}
+define function main() -> None: {
+   let b: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+   println(colsum(b, 3, 3))
+   println(colsum(b, 2, 3))
+   try: { println(colsum(b, 4, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(colsum(b, 3, 4)) } catch Error as e do: { println(e, e.line, e.col) }
+   b[2] = [7, 8]
+   try: { println(colsum(b, 3, 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   println(colsum(b, 3, 2))
+}

@@ -1,0 +1,26 @@
+#mode=strict
+~ a loop that runs zero times asks nothing and raises nothing, whatever the outer index is
+define function f(a: list[list[int]], i: int, n: int) -> int: {
+   let t: int = 0
+   for k in 0..n do: { t += a[i][k] }
+   return t
+}
+define function g(a: list[list[int]], n: int, m: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..m do: { t += a[i][k] }
+   }
+   return t
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2], [3, 4]]
+   println(f(a, 7, 0))
+   println(f(a, -9, 0))
+   println(f(a, 1, 2))
+   println(g(a, 0, 5))
+   println(g(a, 5, 0))
+   println(g([], 0, 0))
+   try: { println(f(a, 7, 1)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(g(a, 3, 1)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(g([], 1, 1)) } catch Error as e do: { println(e, e.line, e.col) }
+}

@@ -1,0 +1,70 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> nest_side_effect.Y:3:21
+  |
+3 | define function run(a: list[list[int]], n: int, m: int) -> int: {
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function run(const a: list[list[int]], n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_side_effect.Y:3:41
+  |
+3 | define function run(a: list[list[int]], n: int, m: int) -> int: {
+  |                                         ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function run(a: list[list[int]], const n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'm' is never changed
+ --> nest_side_effect.Y:3:49
+  |
+3 | define function run(a: list[list[int]], n: int, m: int) -> int: {
+  |                                                 ^ only read
+  = help: write `const m` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const m`
+3 ~ define function run(a: list[list[int]], n: int, const m: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_side_effect.Y:6:8
+  |
+6 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+6 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> nest_side_effect.Y:7:11
+  |
+7 |       for k in 0..m do: {
+  |           ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+7 ~       for const k in 0..m do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_side_effect.Y:20:11
+   |
+20 |       for i in 0..3 do: {
+   |           ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+20 ~       for const i in 0..3 do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_side_effect.Y:21:14
+   |
+21 |          for k in 0..3 do: {
+   |              ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+21 ~          for const k in 0..3 do: {
+
+warning: nest_side_effect.Y (7 warnings)
+3006
+IndexError: List index out of range 9 19
+IndexError: List index out of range 23 26
+[6, 5]
+Program finished successfully in X seconds with code 0
+rc=0

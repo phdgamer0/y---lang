@@ -1,0 +1,72 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_inplace.Y:3:44
+  |
+3 | define function prefix(a: list[list[int]], n: int, m: int) -> None: {
+  |                                            ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function prefix(a: list[list[int]], const n: int, m: int) -> None: {
+
+warning[W0044 never-changed]: 'm' is never changed
+ --> nest_inplace.Y:3:52
+  |
+3 | define function prefix(a: list[list[int]], n: int, m: int) -> None: {
+  |                                                    ^ only read
+  = help: write `const m` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const m`
+3 ~ define function prefix(a: list[list[int]], n: int, const m: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_inplace.Y:4:8
+  |
+4 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> nest_inplace.Y:5:11
+  |
+5 |       for k in 1..m do: { a[i][k] += a[i][k - 1] }
+  |           ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+5 ~       for const k in 1..m do: { a[i][k] += a[i][k - 1] }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_inplace.Y:8:56
+  |
+8 | define function transpose_in_place(a: list[list[int]], n: int) -> None: {
+  |                                                        ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+8 ~ define function transpose_in_place(a: list[list[int]], const n: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_inplace.Y:9:8
+  |
+9 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+9 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> nest_inplace.Y:10:11
+   |
+10 |       for j in 0..i do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+10 ~       for const j in 0..i do: {
+
+warning: nest_inplace.Y (7 warnings)
+[[1, 3, 6, 10], [5, 11, 18, 26], [9, 19, 30, 42], [13, 27, 42, 58]]
+[[1, 5, 9, 13], [3, 11, 19, 27], [6, 18, 30, 42], [10, 26, 42, 58]]
+IndexError: List index out of range 5 35
+[[1, 6, 15, 28], [3, 11, 19, 27], [6, 18, 30, 42], [10, 26, 42, 58]]
+IndexError: List index out of range 11 24
+[[1, 3, 6, 10], [6, 11, 18, 26], [15, 19, 30, 42], [28, 27, 42, 58]]
+Program finished successfully in X seconds with code 0
+rc=0

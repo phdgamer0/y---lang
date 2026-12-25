@@ -1,0 +1,71 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> nest_oob_mid.Y:3:22
+  |
+3 | define function fill(a: list[list[int]], out: list[int], n: int) -> None: {
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function fill(const a: list[list[int]], out: list[int], n: int) -> None: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_oob_mid.Y:3:58
+  |
+3 | define function fill(a: list[list[int]], out: list[int], n: int) -> None: {
+  |                                                          ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function fill(a: list[list[int]], out: list[int], const n: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_oob_mid.Y:4:8
+  |
+4 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> nest_oob_mid.Y:5:11
+  |
+5 |       for k in 0..n do: {
+  |           ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+5 ~       for const k in 0..n do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_oob_mid.Y:17:8
+   |
+17 |    for i in 0..3 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+17 ~    for const i in 0..3 do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_oob_mid.Y:18:11
+   |
+18 |       for k in 0..3 do: {
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+18 ~       for const k in 0..3 do: {
+
+warning: nest_oob_mid.Y (6 warnings)
+0 0 1
+0 1 3
+0 2 6
+1 0 4
+1 1 9
+IndexError: List index out of range 6 32
+[0, 0, 0]
+error[E0031 IndexError]: List index out of range
+  --> nest_oob_mid.Y:20:19  in main()
+   |
+20 |          t += a[i][k]
+   |                   ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

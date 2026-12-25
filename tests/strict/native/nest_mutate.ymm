@@ -1,0 +1,104 @@
+#mode=strict
+~ a nest that can change a list (append, remove, replace, reassign; directly, through an alias, a closure, a method, a reference parameter) is not versioned: errors and values as written
+define class Holder: {
+   #public:
+      let self.rows: list[list[int]] = []
+      define function __construct__(r: list[list[int]]) -> object: { self.rows = r }
+      define function chop() -> None: { self.rows[0].pop() }
+   #protected:
+   #private:
+}
+define function shrink(@m: list[list[int]]) -> None: { m[0].pop() }
+define function direct(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..n do: {
+         t += a[i][k]
+         if k === 1: { a[i].append(k) }
+      }
+   }
+   return t
+}
+define function remove_row(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..2 do: {
+         t += a[i][k]
+         if i === 0 and k === 1: { a.pop() }
+      }
+   }
+   return t
+}
+define function replace_row(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..3 do: {
+         t += a[i][k]
+         if i === 0 and k === 0: { a[1] = [100] }
+      }
+   }
+   return t
+}
+define function via_alias(a: list[list[int]], n: int) -> int: {
+   let r: list[int] = @a[0]
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..3 do: {
+         t += a[i][k]
+         if k === 1: { r.pop() }
+      }
+   }
+   return t
+}
+define function via_closure(a: list[list[int]], n: int) -> int: {
+   let cut: function[() -> None] = define lambda function<<@*>>() -> None: { a[0].pop() }
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..3 do: {
+         t += a[i][k]
+         if k === 1: { cut() }
+      }
+   }
+   return t
+}
+define function via_ref(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..3 do: {
+         t += a[i][k]
+         if k === 1: { shrink(@a) }
+      }
+   }
+   return t
+}
+define function via_method(h: Holder, n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..3 do: {
+         t += h.rows[i][k]
+         if k === 1: { h.chop() }
+      }
+   }
+   return t
+}
+define function reassign(a: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..3 do: {
+         t += a[i][k]
+         if k === 1 and i === 0: { a = [[1, 1, 1]] }
+      }
+   }
+   return t
+}
+define function fresh() -> list[list[int]]: { return [[1, 2, 3], [4, 5, 6], [7, 8, 9]] }
+define function main() -> None: {
+   try: { println(direct(fresh(), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(remove_row(fresh(), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(replace_row(fresh(), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(via_alias(fresh(), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(via_closure(fresh(), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(via_ref(fresh(), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(via_method(Holder(fresh()), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(reassign(fresh(), 3)) } catch Error as e do: { println(e, e.line, e.col) }
+}

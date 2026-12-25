@@ -1,0 +1,32 @@
+#mode=strict
+~ [row] * n shares one row: a store through one index shows through the others; a [$row] copy does not. Versioned loops store into elements only.
+define function bump(a: list[list[int]], n: int, m: int) -> None: {
+   for i in 0..n do: {
+      for k in 0..m do: { a[i][k] += i + 1 }
+   }
+}
+define function sums(a: list[list[int]], n: int, m: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..m do: { t += a[i][k] }
+   }
+   return t
+}
+define function main() -> None: {
+   let row: list[int] = [0, 0, 0]
+   let shared: list[list[int]] = [row] * 3
+   bump(shared, 3, 3)
+   println(shared, row, sums(shared, 3, 3))
+   let copied: list[list[int]] = [$row] * 3
+   bump(copied, 3, 3)
+   println(copied, row, sums(copied, 3, 3))
+   let mixed: list[list[int]] = [row, [5, 5, 5], row]
+   bump(mixed, 3, 3)
+   println(mixed, row)
+   let r2: list[int] = [1, 2, 3]
+   let two: list[list[int]] = [r2, r2]
+   two[0][1] = 50
+   println(two, r2, sums(two, 2, 3))
+   try: { bump(shared, 3, 4) } catch Error as e do: { println(e, e.line, e.col) }
+   println(shared, row)
+}

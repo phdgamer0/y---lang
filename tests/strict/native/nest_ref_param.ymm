@@ -1,0 +1,21 @@
+#mode=strict
+~ a reference parameter: the callee changes what the caller sees; a read-only nest next to it is versioned
+define function scale(@m: list[list[int]], n: int, f: int) -> None: {
+   for i in 0..n do: {
+      for k in 0..n do: { m[i][k] = m[i][k] * f }
+   }
+}
+define function total(m: list[list[int]], n: int) -> int: {
+   let t: int = 0
+   for i in 0..n do: {
+      for k in 0..n do: { t += m[i][k] }
+   }
+   return t
+}
+define function main() -> None: {
+   let m: list[list[int]] = [[1, 2], [3, 4]]
+   scale(@m, 2, 3)
+   println(m, total(m, 2))
+   try: { scale(@m, 3, 2) } catch Error as e do: { println(e, e.line, e.col) }
+   println(m)
+}

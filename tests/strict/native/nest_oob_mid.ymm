@@ -1,0 +1,24 @@
+#mode=strict
+~ an access in the middle of a versioned nest is out of range: the effects of the turns before it are done
+define function fill(a: list[list[int]], out: list[int], n: int) -> None: {
+   for i in 0..n do: {
+      for k in 0..n do: {
+         out[i] = out[i] + a[i][k]
+         println(i, k, out[i])
+      }
+   }
+}
+define function main() -> None: {
+   let a: list[list[int]] = [[1, 2, 3], [4, 5], [7, 8, 9]]
+   let out: list[int] = [0, 0, 0]
+   try: { fill(a, out, 3) } catch Error as e do: { println(e, e.line, e.col) }
+   println(out)
+   let t: int = 0
+   for i in 0..3 do: {
+      for k in 0..3 do: {
+         t += 1
+         t += a[i][k]
+      }
+   }
+   println(t)
+}

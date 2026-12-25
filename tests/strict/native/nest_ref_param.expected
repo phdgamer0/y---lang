@@ -1,0 +1,78 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_ref_param.Y:3:44
+  |
+3 | define function scale(@m: list[list[int]], n: int, f: int) -> None: {
+  |                                            ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function scale(@m: list[list[int]], const n: int, f: int) -> None: {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> nest_ref_param.Y:3:52
+  |
+3 | define function scale(@m: list[list[int]], n: int, f: int) -> None: {
+  |                                                    ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+3 ~ define function scale(@m: list[list[int]], n: int, const f: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> nest_ref_param.Y:4:8
+  |
+4 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> nest_ref_param.Y:5:11
+  |
+5 |       for k in 0..n do: { m[i][k] = m[i][k] * f }
+  |           ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+5 ~       for const k in 0..n do: { m[i][k] = m[i][k] * f }
+
+warning[W0044 never-changed]: 'm' is never changed
+ --> nest_ref_param.Y:8:23
+  |
+8 | define function total(m: list[list[int]], n: int) -> int: {
+  |                       ^ only read
+  = help: write `const m` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const m`
+8 ~ define function total(const m: list[list[int]], n: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> nest_ref_param.Y:8:43
+  |
+8 | define function total(m: list[list[int]], n: int) -> int: {
+  |                                           ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+8 ~ define function total(m: list[list[int]], const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nest_ref_param.Y:10:8
+   |
+10 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+10 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> nest_ref_param.Y:11:11
+   |
+11 |       for k in 0..n do: { t += m[i][k] }
+   |           ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+11 ~       for const k in 0..n do: { t += m[i][k] }
+
+warning: nest_ref_param.Y (8 warnings)
+[[3, 6], [9, 12]] 30
+IndexError: List index out of range 5 41
+[[6, 12], [9, 12]]
+Program finished successfully in X seconds with code 0
+rc=0

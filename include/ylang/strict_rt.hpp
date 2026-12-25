@@ -924,6 +924,20 @@ namespace ys {
 template <class T> inline T &dr(const ys::Cp<T> &p) { return *p; }
 template <class T> inline T dr(ys::Cp<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
 template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
+// Nest versioning (docs/native-optimisation-hunt.md B8, report D226): before a loop nest the emitter asks once whether every index the nest uses is inside its list; if so the
+// innermost loops run with `atu`, else they run as written. These only answer yes or no: they never raise, and they read nothing a loop could have changed.
+struct IxSpan { i64 lo, hi; bool pt; }; // the indexes [lo, hi) a loop variable takes, or the one index lo (pt)
+inline IxSpan ix_span(i64 lo, i64 hi) { return {lo, hi, false}; }
+inline IxSpan ix_at(i64 i) { return {i, i, true}; }
+inline bool ix_empty(IxSpan s) { return !s.pt && s.lo >= s.hi; } // the access is never run
+inline bool ix_in(IxSpan s, size_t n) { return s.pt ? (uint64_t)s.lo < n : (s.lo >= s.hi || (s.lo >= 0 && (uint64_t)s.hi <= n)); }
+template <class T> inline bool ix_fit(const std::vector<T> &v, IxSpan a) { return ix_in(a, v.size()); }
+template <class R> inline bool ix_fit(const std::vector<Cp<R>> &v, IxSpan a, IxSpan b) { // v[a][b] for every a and b of the spans
+	if (ix_empty(a) || ix_empty(b)) return true;
+	if (!ix_in(a, v.size())) return false;
+	for (i64 r = a.lo, e = a.pt ? a.lo + 1 : a.hi; r < e; ++r) if (!ix_in(b, v[(size_t)r]->size())) return false;
+	return true;
+}
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 // the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth
