@@ -649,7 +649,7 @@ seq[T].One_Of(fn: function[(T) -> bool]) -> bool
 seq[T].binary_search(value: T) -> int
 seq[T].find(fn: function[(T) -> bool]) -> T | None
 seq[T].find_index(fn: function[(T) -> bool]) -> int
-seq[T].find_last(fn: function[(T) -> bool]) -> int
+seq[T].find_last(fn: function[(T) -> bool]) -> T | None
 seq[T].index_of_all(value: T) -> list[int]
 seq[T].max_by(fn: function[(T) -> U]) -> T
 seq[T].min_by(fn: function[(T) -> U]) -> T

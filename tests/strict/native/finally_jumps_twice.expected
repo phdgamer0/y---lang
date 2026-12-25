@@ -1,0 +1,61 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> finally_jumps_twice.ymm:6:11
+  |
+6 |       for i in 0..3 do: {
+  |           ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+6 ~       for const i in 0..3 do: {
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> finally_jumps_twice.ymm:19:28
+   |
+19 |       try: { if (n > 1): { return 5 } println("in") } finally do: { println("inner") }
+   |                            ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> finally_jumps_twice.ymm:24:8
+   |
+24 |    for i in 0..3 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+24 ~    for const i in 0..3 do: {
+
+warning: finally_jumps_twice.ymm (3 warnings)
+fin 23
+23
+g 1
+in
+inner
+g 2
+inner
+7 5
+x
+h 0
+deep
+end 0
+deep
+h 2
+deep
+end 2
+h 0
+deep
+end 0
+x
+deep
+h 2
+deep
+end 2
+h 0
+deep
+end 0
+deep
+x
+h 2
+deep
+end 2
+0 1 2
+Program finished successfully in X seconds with code 0
+rc=0

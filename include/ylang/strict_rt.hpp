@@ -31,6 +31,7 @@
 #include <unordered_set>
 #include <vector>
 #include "ylang/ordtable.hpp"
+#include "ylang/stable_sort.hpp"
 // Per-worker state (docs/concurrency-workers.md): the globals a running program owns (call depth, stack floor, try registrations, ...) are thread_local: with several
 // workers every worker thread has its own copy, and the task switch hooks (strict_task_rt.cpp) swap them between the tasks of one worker. A task never changes worker
 // once it runs. `initial-exec`: one `%fs:` load, no __tls_get_addr call, although libylang_core is a shared library.
@@ -1140,16 +1141,16 @@ template <class F, class T> inline T pick_max(F lt, std::initializer_list<T> xs)
 template <class F, class T> inline T pick_min(F lt, std::initializer_list<T> xs) { T best = *xs.begin(); for (const T &x : xs) if (lt(x, best)) best = x; return best; }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
 template <class V> inline bool lseq(const V &a, const V &b);
-// `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with std::sort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished
+// `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with safeStableSort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished
 template <class S, class F> inline void list_sort_cells_cmp(std::vector<S> &v, const F &fn, bool rev, bool mod) {
 	std::vector<S> e = v;
 	if (e.size() > 1) {
-		std::sort(e.begin(), e.end(), [&](const S &a, const S &b) { return fn(*a, *b); });
+		safeStableSort(e, [&](const S &a, const S &b) { return fn(*a, *b); });
 		if (rev) std::reverse(e.begin(), e.end());
 	}
 	if (mod) v = std::move(e);
 }
-template <class S> inline void list_sort_cells(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return lseq(*a, *b); }); }
+template <class S> inline void list_sort_cells(std::vector<S> &v) { safeStableSort(v, [](const S &a, const S &b) { return lseq(*a, *b); }); }
 template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }
 
 // ---------------------------------------------------------------------------------------------------- the bridge lock (N2, D197)

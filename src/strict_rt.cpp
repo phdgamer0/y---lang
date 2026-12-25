@@ -532,12 +532,13 @@ std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int l
 	return r;
 }
 std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
-	// the VM's getSliceIndices (vm_ops.cpp indexValue); a BigInt (boxed) bound or step is not an INT, so it counts as missing
-	bool sa = ha && !a.b, sb = hb && !b.b;
-	int64_t len = (int64_t)n, step = (hc && !c.b) ? c.v : 1;
+	// the VM's buildSlice and getSliceIndices (vm_ops.cpp): a bound or step that outgrew the int range is an error
+	const bool big = a.b || b.b || c.b, sa = ha, sb = hb;
+	int64_t len = (int64_t)n, step = hc ? std::max(-len - 1, std::min(c.v, len + 1)) : 1;
 	if (a.b) big_free(a.b);
 	if (b.b) big_free(b.b);
 	if (c.b) big_free(c.b);
+	if (big) raise("TypeError", "Slice bounds and steps must be int, got bigint()", line, col);
 	if (step == 0) raise("ValueError", "Slice step cannot be zero", line, col);
 	int64_t start, end;
 	if (step > 0) { start = sa ? a.v : 0; end = sb ? b.v : len; }
@@ -1084,7 +1085,7 @@ V vm_index(const V &base, const V &idx, int line, int col) {
 }
 V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col) {
 	YS_BRIDGE;
-	GUARD(line, col, return mk(indexValue(*vp(base), Value::Slice(*vp(lo), *vp(hi), *vp(step)), line, col)););
+	GUARD(line, col, return mk(indexValue(*vp(base), buildSlice(*vp(lo), *vp(hi), *vp(step), line, col), line, col)););
 	return V();
 }
 bool vm_ord(int mode, const V &a, const V &b) {
@@ -1149,7 +1150,7 @@ void bytes_slice_store(V &bv, const V &lo, const V &hi, const V &step, const V &
 	GUARD(line, col, {
 		auto &d = bytesOf(*vp(bv));
 		const Value &val = *vp(valv);
-		Value sl = Value::Slice(*vp(lo), *vp(hi), *vp(step));
+		Value sl = buildSlice(*vp(lo), *vp(hi), *vp(step), line, col);
 		auto *so = static_cast<SliceObject *>(sl.ref.get());
 		if (so->step.type == ValueType::INT && so->step.asInt() != 1) throw ValueError("Slice assignment does not support a step", line, col);
 		if (val.type != ValueType::BYTES && val.type != ValueType::LIST && val.type != ValueType::TUPLE) throw TypeError("Slice assignment needs a bytes, list or tuple", line, col);

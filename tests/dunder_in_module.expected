@@ -1,0 +1,62 @@
+warning[W0044 never-changed]: 'factor' is never changed
+ --> dunder_in_module.Y:3:5
+  |
+3 | let factor = 10
+  |     ^^^^^^ only read
+  = help: a variable that is only read can be `let const factor = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const factor`
+3 ~ let const factor = 10
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> dunder_in_module.Y:4:24
+  |
+4 | define function helper(x): { return x * factor }
+  |                        ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+4 ~ define function helper(const x): { return x * factor }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> dunder_in_module.Y:16:36
+   |
+16 |       define function __contains__(x): { return helper(1) === x }
+   |                                    ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+16 ~       define function __contains__(const x): { return helper(1) === x }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> dunder_in_module.Y:21:32
+   |
+21 |       define function __less__(o): { return helper(self.v) < o.v }
+   |                                ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+21 ~       define function __less__(const o): { return helper(self.v) < o.v }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> dunder_in_module.Y:27:19
+   |
+27 | define function t(f): { try: { println(f()) } catch Error as e do: { println("ERR", e.message) } }
+   |                   ^ only read
+   = help: write `const f` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const f`
+27 ~ define function t(const f): { try: { println(f()) } catch Error as e do: { println("ERR", e.message) } }
+
+warning: dunder_in_module.Y (5 warnings)
+30
+true
+20
+[10, 20]
+[0, 10, 20]
+10
+yes
+30
+false
+[4.0, 3.0]
+4.0
+3.0
+[16, 9]
+[1, 3]
+Program finished successfully in X seconds with code 0
+rc=0

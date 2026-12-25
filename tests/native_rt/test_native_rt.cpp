@@ -408,8 +408,33 @@ static void t_fd_timeout() { // wait_fd_for (1.5): a descriptor wait with a dead
 	CHECK(cancelled);
 	close(p[0]); close(p[1]); close(q[0]); close(q[1]);
 }
+static void t_fd_shared() { // two tasks wait for the same descriptor: epoll keeps one entry per descriptor, both must wake; then a plain wait on it still works
+	int p[2];
+	CHECK(pipe2(p, O_NONBLOCK) == 0);
+	int got = 0;
+	ys::run([&] {
+		auto rd = [&] { char c; for (;;) { ys::wait_fd_for(p[0], EPOLLIN, 2000000000LL); if (read(p[0], &c, 1) == 1) break; } got++; };
+		auto a = ys::spawn(rd);
+		auto b = ys::spawn(rd);
+		auto c = ys::spawn([&] { ys::wait_fd(p[0], EPOLLIN); });
+		ys::sleep_ns(5000000);
+		c.cancel();
+		try { c.join(); CHECK(false); } catch (const ys::Cancelled &) {}
+		CHECK(write(p[1], "x", 1) == 1);
+		ys::sleep_ns(5000000);
+		CHECK(got == 1);
+		CHECK(write(p[1], "y", 1) == 1);
+		a.join();
+		b.join();
+		CHECK(write(p[1], "z", 1) == 1);
+		CHECK(ys::wait_fd_for(p[0], EPOLLIN, 1000000000LL) != 0);
+	});
+	CHECK(got == 2);
+	close(p[0]); close(p[1]);
+}
 #else
 static void t_fd_timeout() {}
+static void t_fd_shared() {}
 #endif
 
 static int depth(int n) { volatile char pad[256]; pad[0] = char(n); return n == 0 ? pad[0] : depth(n - 1) + pad[0] + 1; }
@@ -715,7 +740,7 @@ int main(int argc, char **argv) {
 		{"basic", t_basic}, {"fifo_order", t_fifo_order}, {"throughput", t_throughput}, {"switch_cost", t_switch_cost},
 		{"memory", t_memory}, {"pingpong", t_pingpong}, {"channel_close", t_channel_close}, {"timers", t_timers},
 		{"virtual_clock", t_virtual_clock}, {"deterministic", t_deterministic}, {"exceptions", t_exceptions},
-		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd}, {"fd_timeout", t_fd_timeout},
+		{"deadlock", t_deadlock}, {"cancel", t_cancel}, {"tick", t_tick}, {"tls", t_tls}, {"fd", t_fd}, {"fd_timeout", t_fd_timeout}, {"fd_shared", t_fd_shared},
 		{"recursion_ok", t_recursion_ok}, {"stack_size", t_stack_size}, {"misuse", t_unjoined_and_misuse},
 		{"many_live", t_many_live},
 		{"mt_spawn", t_mt_spawn}, {"mt_channel", t_mt_channel}, {"mt_pingpong", t_mt_pingpong}, {"mt_thread", t_mt_thread}, {"mt_timers", t_mt_timers},

@@ -37,6 +37,7 @@ using pollfd = WSAPOLLFD;
 #include <poll.h>
 #endif
 #else
+#include <fcntl.h>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/timerfd.h>
@@ -61,6 +62,7 @@ using pollfd = WSAPOLLFD;
 #include <mutex>
 #include <new>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 #if defined(__SANITIZE_ADDRESS__)
@@ -143,6 +145,7 @@ struct Task {
 	Sched *home = nullptr;  // the worker that runs this task for its whole life (decided before it first runs; a task that has not started may be stolen)
 	bool started = false;
 	bool yielded = false;   // it gave up the worker by yield() (a preemption turn), not by waiting: while the pool is off, pick() takes such a task before an unstarted one
+	bool asked = false;     // that yield() was the program's own: every task that was ready before it runs first, also one that has not started
 	int64_t t_start = 0;    // several workers: when it first ran (the service time sample at its end)
 	bool pinned = false;    // never stolen: a Thread.start thread's task and every task it spawns stay on the thread's own worker
 	int64_t born = 0;       // several workers: when it was spawned (real clock): a task is only stolen after it waited kStealAge unstarted
@@ -155,11 +158,13 @@ struct Task {
 	std::vector<void *> tls;
 	std::pair<int64_t, uint64_t> tkey{0, 0};
 	int io_fd = -1;
+	bool io_dup = false; // io_fd is a duplicate made for this wait
 	uint32_t io_events = 0;
 	AState state;
 	std::atomic<bool> cancelled{false}; // read without the scheduler lock by tick_slow / check_cancel
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
-	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
+	std::atomic<bool> shield{false}; // waits are not cancelled while set (a CancelledError handler)
+	bool by_cancel = false; // cancel_task() ended the wait: only then park() throws. A task that was woken with what it waited for (a value, a lock) must use it, the cancel takes effect at its next wait
 	bool timed_out = false; // block_on_until: the timer fired before a wake
 	bool io_timed = false;  // wait_fd_for: the IOWAIT also has a timer entry (tkey) that whoever claims the task must remove
 	bool deadline_hit = false, has_dl = false; // cancel_after: the deadline fired (the cancellation is a DeadlineError) / a deadline timer is pending
@@ -220,6 +225,9 @@ struct Sched {
 	uint64_t timer_seq = 1;
 	int epfd = -1, tfd = -1, wfd = -1, wfd2 = -1; // wfd: where other workers nudge this one (eventfd; the read end of a pipe with YS_IO_POLL), wfd2 the write end of that pipe
 	size_t io_waiters = 0;
+#ifndef YS_IO_POLL
+	std::unordered_set<int> io_fds; // the descriptors this worker's epoll watches for a parked task
+#endif
 #ifdef YS_IO_POLL
 	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
 #endif
@@ -588,6 +596,18 @@ bool claim(Task *t, State &was) {
 		if (t->state.cas(s, READY)) { was = s; return true; }
 	return false;
 }
+#ifndef YS_IO_POLL
+// The wait of `t` on its descriptor is over. `del`: no event ended it, the epoll entry is still armed (after an event a one-shot entry is off, the next wait switches it on again).
+void io_unwatch(Sched *h, Task *t, bool del) {
+	if (t->io_dup) {
+		close(t->io_fd); // which also removes its epoll entry
+		t->io_dup = false;
+		return;
+	}
+	h->io_fds.erase(t->io_fd);
+	if (del) epoll_ctl(h->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+}
+#endif
 // The winner of claim() takes the task out of the timers / the poller and queues it (the scheduler lock is held, or: was == BLOCKED and the task is of this worker).
 void finish_wake(Task *t, State was) {
 	Sched *h = t->home;
@@ -596,7 +616,7 @@ void finish_wake(Task *t, State was) {
 #ifdef YS_IO_POLL
 		h->iow.erase(std::remove(h->iow.begin(), h->iow.end(), t), h->iow.end());
 #else
-		epoll_ctl(h->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+		io_unwatch(h, t, true);
 #endif
 		h->io_waiters--;
 		if (t->io_timed) h->timers.erase(t->tkey);
@@ -605,9 +625,10 @@ void finish_wake(Task *t, State was) {
 }
 
 // Pull a parked task out of whatever it waits on and make it runnable (the scheduler lock is held).
-void wake(Task *t) {
+void wake(Task *t, bool by_cancel = false) {
 	State was;
 	if (!claim(t, was)) return;
+	t->by_cancel = by_cancel;
 	if (t->wq) wl_unlink(t); // a task on an ObjLock list stays there: it takes itself off when it resumes
 	finish_wake(t, was);
 }
@@ -627,7 +648,10 @@ void park(const ObjLocks *ls = nullptr) {
 		if (WaitList *o = t->owq.load(std::memory_order_relaxed)) wl_unlink_o(t, *o); // woken by something that did not take it off its list (cancel, timer, deadlock)
 	}
 	if (had || (!mt0 && g_mt && vd > 0)) lock_mu(); // the pool started while this task was parked inside scopes that took no lock: it holds the lock now, the last of them lets it go
-	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
+	if (t->by_cancel) {
+		t->by_cancel = false;
+		if (!t->shield) throw Cancelled();
+	}
 }
 
 Task *need_task(const char *what) {
@@ -707,7 +731,7 @@ void fire_timers() {
 #ifdef YS_IO_POLL
 			W->iow.erase(std::remove(W->iow.begin(), W->iow.end(), t), W->iow.end());
 #else
-			epoll_ctl(W->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+			io_unwatch(W, t, true);
 #endif
 			W->io_waiters--;
 			t->io_events = 0;
@@ -774,6 +798,7 @@ void poll_io(int timeout_ms, bool drop = false) { // drop: see the poll(2) varia
 		State was;
 		if (!claim(t, was)) continue; // woken (cancelled) while the lock was off
 		t->io_events = evs[i].events;
+		io_unwatch(W, t, false);
 		W->io_waiters--;
 		if (t->io_timed) W->timers.erase(t->tkey);
 		make_ready(t);
@@ -930,7 +955,7 @@ void reap(Task *t) {
 
 void cancel_task(Task *t) {
 	t->cancelled.store(true, std::memory_order_seq_cst); // pairs with the seq_cst state store + cancelled load of a task that is about to park (block_on_ols)
-	wake(t);
+	if (!t->shield) wake(t, true); // a task that is cleaning up keeps its wait
 }
 
 void cancel_all() {
@@ -975,7 +1000,7 @@ Task *pick() {
 	}
 	size_t n = q->size();
 	if (G.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
-	if ((g_mt || G.lazy) && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && (!G.lazy || (q->back()->yielded && !tasks_known_tiny() && coarse_now() - q->front()->born < steal_age_ns())) && coarse_now() - q->front()->born < local_age_ns()) {
+	if ((g_mt || G.lazy) && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && !q->back()->asked && (!G.lazy || (q->back()->yielded && !tasks_known_tiny() && coarse_now() - q->front()->born < steal_age_ns())) && coarse_now() - q->front()->born < local_age_ns()) {
 		// several workers: a task that has not started yet waits a few milliseconds for an idle worker to take it (steal()); this worker goes on with a started one meanwhile.
 		// Without that, the worker that spawned a batch starts all of it itself, one task per preemption turn, and the tasks stay pinned to it.
 		Task *b = q->back(); // the task that just yielded or was woken sits at the back
@@ -1136,7 +1161,7 @@ void loop() {
 		if (G.lazy && G.flip_now) { G.flip_now = false; start_pool_threads(); } // two long tasks: the second one is still unstarted here (picking first would run it on this worker)
 		if (!t) t = pick();
 		t->state = RUNNING;
-		t->yielded = false;
+		t->yielded = t->asked = false;
 		if (G.lazy) { // the first sixteen tasks and then one in eight are timed: the pool starts only when tasks that ended were long (flip_wanted)
 			if (!t->started && t != G.root) {
 				if (++w->sample <= 16 || (w->sample & 7) == 0) t->t_start = real_now();
@@ -1261,21 +1286,23 @@ void sync_point() {
 	if (G.det && W->cur && (next_rand() & 3) == 0) yield(); // design 12.1: default switch chance 1/4
 }
 
-void yield() {
+static void yield_turn(bool asked) { // asked: the program's own yield(), which lets every ready task go first; else a preemption turn
 	Task *t = need_task("yield");
 	check_cancel();
 	Lk lk;
 	if (runq_empty()) poll_now();
 	if (runq_empty()) return;
 	t->yielded = true;
+	t->asked = asked;
 	make_ready(t);
 	park();
 }
+void yield() { yield_turn(true); }
 
 void block_on(WaitList &wl) {
 	Task *t = need_task("block_on");
-	check_cancel();
 	Lk lk;
+	check_cancel(); // under the lock: a cancel that comes later finds the task parked and wakes it
 	wl_push(wl, t);
 	t->state = BLOCKED;
 	park();
@@ -1312,9 +1339,9 @@ void wake_all(WaitList &wl) {
 void sleep_ns(int64_t ns) {
 	Task *t = need_task("sleep_ns");
 	sync_point();
-	check_cancel();
 	if (ns <= 0) return yield();
 	Lk lk;
+	check_cancel();
 	t->tkey = {now_ns() + ns, W->timer_seq++};
 	W->timers[t->tkey] = t;
 	t->state = SLEEPING;
@@ -1323,9 +1350,9 @@ void sleep_ns(int64_t ns) {
 
 bool block_on_until(WaitList &wl, int64_t deadline_ns) {
 	Task *t = need_task("block_on_until");
+	Lk lk;
 	check_cancel();
 	t->timed_out = false;
-	Lk lk;
 	wl_push(wl, t);
 	t->tkey = {deadline_ns, W->timer_seq++};
 	W->timers[t->tkey] = t;
@@ -1374,9 +1401,9 @@ uint32_t wait_fd(int fd, uint32_t events) { return wait_fd_for(fd, events, -1); 
 // timeout_ns < 0: no limit. Returns the ready events, 0 when the time ran out.
 uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 	Task *t = need_task("wait_fd");
+	Lk lk;
 	check_cancel();
 	t->timed_out = false;
-	Lk lk;
 #ifdef YS_IO_POLL
 	t->io_events = events;
 	W->iow.push_back(t);
@@ -1385,8 +1412,18 @@ uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 	epoll_event ev{};
 	ev.events = events | EPOLLONESHOT;
 	ev.data.ptr = t;
-	if (epoll_ctl(W->epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(W->epfd, EPOLL_CTL_MOD, fd, &ev) != 0))
-		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(errno));
+	// epoll holds one entry per descriptor: a second task that waits for the same one (a reader and a writer of a socket, two tasks that accept) watches a duplicate
+	if (!W->io_fds.insert(fd).second) {
+		fd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+		t->io_dup = true;
+	}
+	if (fd < 0 || (epoll_ctl(W->epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(W->epfd, EPOLL_CTL_MOD, fd, &ev) != 0))) {
+		const int e = errno;
+		if (!t->io_dup) W->io_fds.erase(fd);
+		else if (fd >= 0) close(fd);
+		t->io_dup = false;
+		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(e));
+	}
 #endif
 	t->io_fd = fd;
 	if (timeout_ns >= 0) {
@@ -1412,7 +1449,7 @@ void tick_slow() {
 		else if (G.lazy && !G.flip_now && lazy_wants_pool()) G.flip_now = G.flip_wanted = true; // the loop starts the pool at the yield below
 		if (runq_empty() && tm_empty() && W->io_waiters == 0) return; // alone on this worker: nothing else could run here
 	}
-	yield();
+	yield_turn(false);
 }
 
 void chunk_poll() {

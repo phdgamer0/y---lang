@@ -188,51 +188,7 @@ StructReg *findStruct(const std::string &n) {
 }
 Interpreter *g_in = nullptr;
 
-// runs `fn(args)` on a VM of its own (the callee may be user code that raises: the caller decides what to do with the error)
-Value callVM(const Value &fn, const std::vector<Value> &args, int l, int c) {
-	static std::unique_ptr<VM> cached;
-	static bool busy = false;
-	auto setup = [&](VM &vm) {
-		vm.globals = g_in->env;
-		vm.methodResolver = [](MethodCallExpr *e) { return g_in->Resolve_methods(e); };
-		vm.importResolver = [](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> te) { g_in->resolveImport(lib, sym, te); };
-	};
-	std::unique_ptr<VM> temp;
-	VM *vm;
-	bool owner = false;
-	if (!cached) {
-		cached = std::make_unique<VM>();
-		setup(*cached);
-	}
-	if (busy) { // a callback that calls C that calls back: the outer run owns the cached VM
-		temp = std::make_unique<VM>();
-		setup(*temp);
-		vm = temp.get();
-	} else {
-		vm = cached.get();
-		busy = owner = true;
-	}
-	struct Release {
-		bool *flag, own;
-		~Release() { if (own) *flag = false; }
-	} rel{&busy, owner};
-	Chunk ch;
-	ch.write(OpCode::OP_CALL, l, c);
-	ch.write((uint8_t)args.size(), l, c);
-	ch.write(OpCode::OP_RETURN, l, c);
-	vm->stack.clear();
-	for (auto &a : args) vm->stack.push_back(a);
-	vm->stack.push_back(fn);
-	try {
-		vm->run(ch);
-	} catch (...) {
-		if (vm == cached.get()) cached.reset(); // a VM that unwound an error is not reusable: frames and the stack are mid-call
-		throw;
-	}
-	Value r = vm->stack.empty() ? Value::None() : vm->stack.back();
-	vm->stack.clear();
-	return r;
-}
+Value callVM(const Value &fn, const std::vector<Value> &args, int l, int c) { return g_in->callFunction(fn, args.data(), args.size(), l, c); }
 
 #ifdef YLANG_HAVE_FFI
 ffi_type *fixedFfi(uint8_t fw) {

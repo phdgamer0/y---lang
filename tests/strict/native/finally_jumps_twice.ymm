@@ -1,0 +1,36 @@
+#mode=strict
+~ a finally block is written twice in the C++: its labels must not clash
+define function f(const n: int) -> int: {
+   let t: int = 0
+   try: { t = t + n } finally do: {
+      for i in 0..3 do: {
+         switch i: {
+            case 1 do: { continue }
+            default do: { t = t + 10 break }
+         }
+         t = t + 1
+      }
+      println("fin", t)
+   }
+   return t
+}
+define function g(const n: int) -> int: {
+   try: { println("g", n) } finally do: {
+      try: { if (n > 1): { return 5 } println("in") } finally do: { println("inner") }
+   }
+   return 7
+}
+define function h(const n: int) -> int: {
+   for i in 0..3 do: {
+      try: { if (i === n): { throw ValueError("x") } } catch ValueError as e do: { println(e.message) } finally do: {
+         try: { if (i === 1): { continue } println("h", i) } finally do: { println("deep") }
+      }
+      println("end", i)
+   }
+   return n
+}
+define function main() -> None: {
+   println(f(1))
+   println(g(1), g(2))
+   println(h(0), h(1), h(2))
+}

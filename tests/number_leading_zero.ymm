@@ -1,0 +1,5 @@
+#mode=strict
+~ a leading zero does not make a number octal, in the VM or in native code
+let g: int = 010
+define function f(const n: int = 017) -> int: { return n }
+define function main() -> None: { println(g, f(), 00, 08, 007 + 1, 0o17, 010u8, 01.5) }

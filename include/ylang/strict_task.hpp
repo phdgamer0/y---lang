@@ -24,12 +24,13 @@ namespace ys {
 namespace tk {
 
 struct Unit {}; // the value of a task that returns None
-template <class T> inline T try_recv_or_raise(std::optional<T> o, int line, int col) { if (!o) ys::raise("EmptyContainerError", "channel is empty", line, col); return std::move(*o); }
 
 // ---- non-template core (src/strict_task_rt.cpp) -------------------------------------------------------------------
 [[noreturn]] void raise_cancelled();
 [[noreturn]] void raise_closed(bool empty, int line, int col);
 [[noreturn]] void raise_timeout(const char *what, double seconds, int line, int col);
+int64_t deadline_ns(double seconds); // now + seconds; a time that does not fit (1e10 seconds, infinity) is "never"
+inline void check_timeout(double seconds, int line, int col) { if (!(seconds >= 0)) ys::raise("ValueError", "timeout must not be negative", line, col); }
 long current_id();
 void sleep_s(double seconds, int line, int col);
 void yield_(int line, int col);
@@ -151,7 +152,12 @@ public:
 	TaskBase *base() const { return s_; }
 	Unit join(int line, int col);
 	bool done() const { return s_->h.done(); }
-	void cancel() { ys::SchedLock lk_; s_->cancel_requested = true; s_->h.cancel(); }
+	void cancel() {
+		ys::SchedLock lk_;
+		if (s_->h.done()) return; // it ended before: it was not cancelled
+		s_->cancel_requested = true;
+		s_->h.cancel();
+	}
 	void cancel_after(double seconds, int line, int col); // 0 clears; a negative or NaN value is a ValueError
 	bool timed_out() const { return s_->h.deadline_hit(); } // the deadline fired
 	bool cancelled() const { ys::SchedLock lk_; return s_->was_cancelled || s_->cancel_requested; }
@@ -201,6 +207,7 @@ template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, boo
 	std::string name = std::string(thread ? "thread " : "task ") + std::to_string(id);
 	auto body = [id, name, f = std::move(f)]() mutable {
 		set_id(id, name);
+		if (ys::cancel_pending()) return; // main ended before it started
 		try {
 			f();
 		} catch (const ys::Error &e) {
@@ -218,6 +225,7 @@ template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, boo
 inline Unit TaskH::join(int line, int col) {
 	TaskBase *b = s_;
 	b->settle(line, col);
+	if (b->was_cancelled && ys::cancel_pending()) raise_cancelled(); // the joiner is cancelled too: there is no result to go on with
 	if (b->err) {
 		b->failure_seen = true;
 		error_from(b->err, line, col);
@@ -227,11 +235,12 @@ inline Unit TaskH::join(int line, int col) {
 inline void TaskH::cancel_after(double seconds, int line, int col) {
 	if (!(seconds >= 0)) ys::raise("ValueError", "cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)", line, col);
 	if (!s_->h.done()) set_deadline_secs(s_->id, seconds); // a finished task never reads it (N10)
-	s_->h.cancel_after((int64_t)(seconds * 1e9));
+	s_->h.cancel_after((int64_t)(std::min(seconds, 4e9) * 1e9));
 }
 template <class R> R Task<R>::join(int line, int col) {
 	TaskBase *b = s_;
 	b->settle(line, col);
+	if (b->was_cancelled && ys::cancel_pending()) raise_cancelled(); // the joiner is cancelled too: there is no result to go on with
 	if (b->err) {
 		b->failure_seen = true;
 		error_from(b->err, line, col);
@@ -242,15 +251,27 @@ template <class R> R Task<R>::join(int line, int col) {
 }
 
 // ---- Channel[T] ---------------------------------------------------------------------------------------------------------
+struct SelWait { // one parked select
+	ys::WaitList wl;                // a scheduler-lock list: a channel wakes it from under that channel's lock only
+	std::atomic<int> chosen{-2};    // -1: parked, any sender may choose a case of it; >= 0: a sender chose that receive case and filled its slot; -2: it runs and looks for itself
+};
+struct SelReg { // a case of a select that waits on a channel
+	SelWait *w;
+	int idx;
+	bool is_send;
+	void *slot; // recv: the std::optional<T> that takes the value
+};
 struct ChanBase : RcBase {
 	// `mu` guards everything below (several workers; docs/concurrency-workers.md, "Per-object locks"); the select lists of `selw` are scheduler-lock lists of the selecting tasks
 	ys::ObjLock mu;
 	size_t cap = 0;
 	bool closed = false;
 	ys::WaitList sendq, recvq, ackq;
-	std::vector<ys::WaitList *> selw; // selects waiting on this channel
+	std::vector<SelReg> selw; // selects waiting on this channel
 	ChanBase() { sendq.olk = recvq.olk = ackq.olk = &mu; }
-	void notify() { for (auto *w : selw) ys::wake_all(*w); }
+	void notify() { for (auto &r : selw) ys::wake_all(r.w->wl); }
+	void notify_senders(SelWait *but = nullptr) { if (!cap) for (auto &r : selw) if (r.is_send && r.w != but) ys::wake_all(r.w->wl); } // a receiver is about to park on a channel of capacity 0
+	bool select_recv_parked() const { for (auto &r : selw) if (!r.is_send && r.w->chosen.load(std::memory_order_acquire) == -1) return true; return false; }
 
 	virtual size_t size() const = 0;
 	virtual bool recv_ready() const = 0;
@@ -266,9 +287,12 @@ struct Ls1 { // the one lock of a plain channel operation, for the block calls (
 template <class T> struct ChanSt : ChanBase {
 	std::deque<T> q;
 	uint64_t pushed = 0, popped = 0;
+	uint64_t ack = 0, voided = 0; // capacity 0: the ticket of the value whose sender waits until it is taken; the ticket that close() took back
 	size_t size() const override { return q.size(); }
+	// capacity 0: the value nobody took leaves the channel with its sender
+	void take_back() { q.pop_back(); popped++; ys::wake_one(sendq); }
 	bool recv_ready() const override { return !q.empty() || closed; }
-	bool send_ready() const override { return closed || (cap ? q.size() < cap : (!recvq.empty() && q.empty())); }
+	bool send_ready() const override { return closed || (cap ? q.size() < cap : (q.empty() && (!recvq.empty() || select_recv_parked()))); }
 };
 template <class T> class Channel {
 	Ref<ChanSt<T>> s_;
@@ -276,7 +300,7 @@ public:
 	typedef T value_type;
 	Channel() = default;
 	explicit Channel(int64_t capacity, int line = 0, int col = 0) : s_(new ChanSt<T>()) {
-		if (capacity < 0) ys::raise("ValueError", "channel capacity must be 0 or more", line, col);
+		if (capacity < 0) ys::raise("ValueError", "a Channel capacity is a whole number, 0 or more", line, col);
 		s_->cap = (size_t)capacity;
 	}
 	ChanSt<T> *st() const { return s_.get(); }
@@ -294,10 +318,11 @@ public:
 		push_(std::move(v), l_, line, col, false, 0);
 	}
 	void send_t(T v, double seconds, int line, int col) {
+		check_timeout(seconds, line, col);
 		if (!send_timeout(std::move(v), seconds, line, col)) raise_timeout("send", seconds, line, col);
 	}
 	T recv_t(double seconds, int line, int col) {
-		std::optional<T> o;
+		check_timeout(seconds, line, col);
 		T tmp{};
 		if (!recv_timeout(tmp, seconds, line, col)) raise_timeout("recv", seconds, line, col);
 		return tmp;
@@ -307,7 +332,7 @@ public:
 		ys::ObjGuard g_(c.mu);
 		sync();
 		Ls1 l_(c);
-		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
+		int64_t dl = deadline_ns(seconds);
 		for (;;) {
 			if (c.closed) raise_closed(false, line, col);
 			if (c.q.size() < (c.cap ? c.cap : 1)) break;
@@ -318,18 +343,24 @@ public:
 	// the channel is locked and has room: queue the value, wake a receiver; a rendezvous send then waits until it was taken (`timed`: until the deadline `dl`)
 	bool push_(T v, Ls1 &l_, int line, int col, bool timed, int64_t dl) {
 		ChanSt<T> &c = *s_;
+		const uint64_t ticket = ++c.pushed;
+		const bool taken = ys::wake_one(c.recvq); // a receiver already waits: the value is handed over, the sender runs on
 		c.q.push_back(std::move(v));
-		uint64_t ticket = ++c.pushed;
-		const bool taken_at_once = !c.cap && !c.recvq.empty(); // a receiver already waits: the value is handed over, the sender runs on
-		ys::wake_one(c.recvq);
 		c.notify();
-		if (!c.cap && (timed || !taken_at_once)) {
+		if (c.cap || taken) return true;
+		c.ack = ticket;
+		try {
 			while (c.popped < ticket) {
-				if (c.closed) raise_closed(false, line, col);
-				if (timed) { if (block_until(c.ackq, l_.ls, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col)) return true; }
+				if (timed) { if (block_until(c.ackq, l_.ls, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col) && c.popped < ticket) { c.take_back(); if (c.ack == ticket) c.ack = 0; return false; } }
 				else block(c.ackq, l_.ls, "Channel.send", line, col);
 			}
+		} catch (...) { // cancelled (or a deadlock): nobody received the value, unless it was taken in the same turn
+			if (c.popped < ticket) c.take_back();
+			if (c.ack == ticket) c.ack = 0;
+			throw;
 		}
+		if (c.ack == ticket) c.ack = 0;
+		if (c.voided == ticket) raise_closed(false, line, col);
 		return true;
 	}
 	T take_() { // the channel is locked and the queue is not empty
@@ -348,13 +379,29 @@ public:
 		if (!c.q.empty()) return take_();
 		raise_closed(true, line, col);
 	}
-	void send_locked(T v, int line = 0, int col = 0) {
+	bool send_locked(T &v, int line = 0, int col = 0) { // false: no room and nobody waits for the value (v is untouched)
 		ChanSt<T> &c = *s_;
 		if (c.closed) raise_closed(false, line, col);
+		if (c.cap) {
+			if (c.q.size() >= c.cap) return false;
+			ys::wake_one(c.recvq);
+		} else {
+			if (!c.q.empty()) return false;
+			if (!ys::wake_one(c.recvq)) { // no receiver waits: a select that waits to receive here takes the value at once
+				for (auto &r : c.selw) {
+					int e = -1;
+					if (r.is_send || !r.w->chosen.compare_exchange_strong(e, r.idx)) continue;
+					static_cast<std::optional<T> *>(r.slot)->emplace(std::move(v)); // the select reads it after it has taken this channel's lock again
+					ys::wake_all(r.w->wl);
+					return true;
+				}
+				return false;
+			}
+		}
 		c.q.push_back(std::move(v));
 		++c.pushed;
-		ys::wake_one(c.recvq);
 		c.notify();
+		return true;
 	}
 	std::optional<T> recv_or_end(int line = 0, int col = 0) { // `for v in ch`: nullopt when the channel is closed and empty
 		ChanSt<T> &c = *s_;
@@ -364,6 +411,7 @@ public:
 		for (;;) {
 			if (!c.q.empty()) return take_();
 			if (c.closed) return std::nullopt;
+			c.notify_senders();
 			block(c.recvq, l_.ls, "Channel.recv", line, col);
 		}
 	}
@@ -375,6 +423,7 @@ public:
 		for (;;) {
 			if (!c.q.empty()) return take_();
 			if (c.closed) raise_closed(true, line, col);
+			c.notify_senders();
 			block(c.recvq, l_.ls, "Channel.recv", line, col);
 		}
 	}
@@ -383,10 +432,11 @@ public:
 		ys::ObjGuard g_(c.mu);
 		sync();
 		Ls1 l_(c);
-		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
+		int64_t dl = deadline_ns(seconds);
 		for (;;) {
 			if (!c.q.empty()) { out = take_(); return true; }
 			if (c.closed) raise_closed(true, line, col);
+			c.notify_senders();
 			if (block_until(c.recvq, l_.ls, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.recv", line, col)) return false;
 		}
 	}
@@ -394,32 +444,31 @@ public:
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		sync();
-		if (c.closed) return false;
-		if (c.cap ? c.q.size() >= c.cap : (c.recvq.empty() || !c.q.empty())) return false;
-		c.q.push_back(std::move(v));
-		c.pushed++;
-		ys::wake_one(c.recvq);
-		c.notify();
-		return true;
+		return send_locked(v, line, col);
 	}
-	std::optional<T> try_recv() {
+	T try_recv(int line = 0, int col = 0) {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		sync();
-		if (c.q.empty()) return std::nullopt;
-		return take_();
+		if (!c.q.empty()) return take_();
+		if (c.closed) raise_closed(true, line, col);
+		ys::raise("EmptyContainerError", "channel is empty", line, col);
 	}
 	void close() {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		c.closed = true;
+		if (c.ack && c.popped < c.ack) { // the value of a sender that still waits for a receiver goes back: that send fails
+			c.voided = c.popped = c.ack;
+			c.q.clear();
+		}
 		ys::wake_all(c.sendq);
 		ys::wake_all(c.recvq);
 		ys::wake_all(c.ackq);
 		c.notify();
 	}
 	bool is_closed() const { ys::ObjGuard g_(s_->mu); return s_->closed; }
-	int64_t len() const { ys::ObjGuard g_(s_->mu); return (int64_t)s_->q.size(); }
+	int64_t len() const { ys::ObjGuard g_(s_->mu); return s_->cap ? (int64_t)s_->q.size() : 0; }
 	int64_t capacity() const { return (int64_t)s_->cap; }
 };
 
@@ -428,7 +477,7 @@ public:
 struct SelCase {
 	ChanBase *ch;
 	bool is_send;
-	std::function<void()> fire; // runs when the case is chosen (the channel is ready)
+	std::function<bool(int, int)> fire; // (line, column) runs when the case is chosen (the channel is ready); false: a send that found no receiver after all
 	std::shared_ptr<void> slot; // recv: the received value (std::optional<T>), send: the value to send (T)
 	std::function<void()> prep; // send of a kind that is copied on the way (N10): makes the copy, run with NO channel lock held (its `__copy__` hook may use any channel); empty: nothing to copy
 	bool prepped = false;
@@ -444,15 +493,15 @@ public:
 	template <class T> void recv(const Channel<T> &c) {
 		auto slot = std::make_shared<std::optional<T>>();
 		Channel<T> ch = c;
-		cases_.push_back({c.st(), false, [ch, slot]() mutable { *slot = ch.recv_locked(); }, slot});
+		cases_.push_back({c.st(), false, [ch, slot](int l, int k) mutable { *slot = ch.recv_locked(l, k); return true; }, slot});
 	}
 	template <class T> void send(const Channel<T> &c, T v) { // evaluated once; copied into the channel only when the case is chosen
 		auto slot = std::make_shared<T>(std::move(v));
 		Channel<T> ch = c;
 		if constexpr (ys::XNeed<T>::value) { // N7 / N10: the copy is made when the case is chosen, after the locks were given back (Select::wait), and the send moves it in
 			auto cp = std::make_shared<std::optional<T>>();
-			cases_.push_back({c.st(), true, [ch, cp]() mutable { ch.send_locked(std::move(**cp)); cp->reset(); }, slot, [slot, cp]() { *cp = ys::xfer(*slot); }});
-		} else cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send_locked(std::move(*slot)); }, slot});
+			cases_.push_back({c.st(), true, [ch, cp](int l, int k) mutable { return ch.send_locked(**cp, l, k); }, slot, [slot, cp]() { *cp = ys::xfer(*slot); }});
+		} else cases_.push_back({c.st(), true, [ch, slot](int l, int k) mutable { return ch.send_locked(*slot, l, k); }, slot});
 	}
 	template <class T> T value(size_t i) { return **static_cast<std::optional<T> *>(cases_[i].slot.get()); }
 	int wait(int line, int col); // the index of the case to run, or cases.size() for else / after
@@ -506,30 +555,33 @@ public:
 	void store(T v) { sync(); s_->v.store(v); }
 	T exchange(T v) { sync(); return s_->v.exchange(v); }
 	bool compare_exchange(T old, T nv) { sync(); return s_->v.compare_exchange_strong(old, nv); }
-	T add(T d, int line, int col) { return fetch_add(d, line, col) + d; }
-	T sub(T d, int line, int col) { return (T)(fetch_sub(d, line, col) - d); }
+	T add(T d, int line, int col) { return (T)(fetch_add(d, line, col, "add") + d); }
+	T sub(T d, int line, int col) { return (T)(fetch_sub(d, line, col, "sub") - d); }
 	T wrapping_add(T d) { sync(); return (T)(s_->v.fetch_add(d) + d); }
 	T wrapping_sub(T d) { sync(); return (T)(s_->v.fetch_sub(d) - d); }
-	T fetch_add(T d, int line, int col) {
+	T fetch_add(T d, int line, int col, const char *op = "fetch_add") {
 		sync();
 		T o = s_->v.load();
 		for (;;) {
 			T r;
-			if (__builtin_add_overflow(o, d, &r)) ovf(line, col);
+			if (__builtin_add_overflow(o, d, &r)) ovf(op, "add", line, col);
 			if (s_->v.compare_exchange_weak(o, r)) return o;
 		}
 	}
-	T fetch_sub(T d, int line, int col) {
+	T fetch_sub(T d, int line, int col, const char *op = "fetch_sub") {
 		sync();
 		T o = s_->v.load();
 		for (;;) {
 			T r;
-			if (__builtin_sub_overflow(o, d, &r)) ovf(line, col);
+			if (__builtin_sub_overflow(o, d, &r)) ovf(op, "sub", line, col);
 			if (s_->v.compare_exchange_weak(o, r)) return o;
 		}
 	}
 private:
-	[[noreturn]] static void ovf(int line, int col) { ys::raise("OverflowError", "Atomic operation overflows its type", line, col); }
+	[[noreturn]] static void ovf(const char *op, const char *wrap, int line, int col) {
+		const std::string t = std::is_same<T, long long>::value ? "int" : (std::is_signed<T>::value ? "int" : "uint") + std::to_string(sizeof(T) * 8);
+		ys::raise("OverflowError", std::string("Atomic ") + op + ": the result does not fit " + t + " (use wrapping_" + wrap + " to wrap)", line, col);
+	}
 };
 
 // ---- RwLock[T]: many readers or one writer; a reader that arrives while a writer waits queues behind it; no upgrade -----------------------------

@@ -2820,6 +2820,11 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 	loadFunc(targetEnv, sym);
 }
 
+Value Interpreter::callFunction(const Value &fn, const Value *args, size_t n, int line, int col) {
+	return callNested(env, [this](MethodCallExpr *m) { return Resolve_methods(m); },
+		[this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) { resolveImport(lib, sym, targetEnv); }, fn, args, n, line, col);
+}
+
 bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c) {
 	if (v.type != ValueType::INSTANCE)
 		return false;
@@ -2833,35 +2838,11 @@ bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, s
 	}
 	if (!methodOwner)
 		return false;
-	VM tempVM;
-	tempVM.globals = this->env;
-	tempVM.methodResolver = [this](MethodCallExpr *m) {
-		return this->Resolve_methods(m);
-	};
-	tempVM.importResolver = [this](std::string lib,
-										std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
-		this->resolveImport(lib, sym, targetEnv);
-	};
-	Chunk tempChunk;
-	int selfIdx = tempChunk.addConstant(v);
-	tempChunk.write(OpCode::OP_CONSTANT, l, c);
-	tempChunk.write((uint8_t)selfIdx, l, c);
 	Value objVal;
 	objVal.type = ValueType::CLASS;
 	objVal.ref = std::shared_ptr<HeapObject>(instance->klass, [](HeapObject *) {});
-	int objIdx = tempChunk.addConstant(objVal);
-	tempChunk.write(OpCode::OP_CONSTANT, l, c);
-	tempChunk.write((uint8_t)objIdx, l, c);
-	int methIdx = tempChunk.addConstant(methodOwner->methods[method].func);
-	tempChunk.write(OpCode::OP_CONSTANT, l, c);
-	tempChunk.write((uint8_t)methIdx, l, c);
-	tempChunk.write(OpCode::OP_CALL, l, c);
-	tempChunk.write((uint8_t)2, l, c);
-	tempChunk.write(OpCode::OP_RETURN, l, c);
-	tempVM.run(tempChunk); // an error in the method reaches the caller
-	if (tempVM.stack.empty())
-		return false;
-	Value res = tempVM.stack.back();
+	const Value args[] = {v, objVal};
+	Value res = callFunction(methodOwner->methods[method].func, args, 2, l, c); // an error in the method reaches the caller
 	if (res.type != ValueType::STRING && (method == "__display__" || method == "__to_string__" || method == "__inspect__"))
 		throw TypeError(method + "() must return a string, got " + valueToString(Value::String(typeName(res.type))), l, c);
 	out = res.type == ValueType::STRING ? res.asString() : valueToString(res);

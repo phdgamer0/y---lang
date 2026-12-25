@@ -68,13 +68,16 @@ std::string stdYmmFile(const std::string &file) {
 	std::error_code ec;
 	fs::path dir = fs::temp_directory_path(ec) / ("ymm-std-" + std::to_string(h));
 	fs::path target = dir / file;
-	std::string body = text;
-	if (fs::file_size(target, ec) == body.size() && !ec) return target.string();
+	auto holds = [](const fs::path &p, const char *want) { // the folder is in a shared temp directory: only a file with exactly this text is used
+		std::ifstream in(p, std::ios::binary);
+		return in && std::string(std::istreambuf_iterator<char>(in), {}) == want;
+	};
+	if (holds(target, text)) return target.string();
 	fs::create_directories(dir, ec);
 	for (const StdSrc *s = kStdYmm; s->file; s++) { // every module is written: nativebitset.ymm imports bitset.ymm by its file name
-		std::string b = s->text;
+		const std::string b = s->text;
 		fs::path tgt = dir / s->file;
-		if (fs::file_size(tgt, ec) == b.size() && !ec) continue;
+		if (holds(tgt, s->text)) continue;
 		fs::path part = dir / (std::string(s->file) + ".part" + std::to_string((unsigned long long)(size_t)&b));
 		{
 			std::ofstream out(part, std::ios::binary);
@@ -83,7 +86,7 @@ std::string stdYmmFile(const std::string &file) {
 		fs::rename(part, tgt, ec); // atomic: parallel runs see the whole file or none
 		if (ec) fs::remove(part, ec);
 	}
-	return fs::exists(target, ec) ? target.string() : "";
+	return holds(target, text) ? target.string() : "";
 }
 
 void rewriteStdImports(std::vector<Token> &t) {

@@ -416,7 +416,12 @@ Em Emitter::fromV(const std::string &v, TypeP t, int line, int col) {
 		case K::LB: r.c = "ys::as_lb(" + v + ")"; break;
 		case K::G: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
-		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+		case K::U:
+			for (TypeP a : t->args) { // ys::read_back knows the scalar members
+				const K ak = kindOf(a);
+				if (ak != K::I && ak != K::F && ak != K::B && ak != K::S && ak != K::N) unsup("a union with a member of type " + a->str() + " from a library call", line, col);
+			}
+		 r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::SE: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::D: if ((dictCell(t->args[1]) && !(t->args[1]->k == TK::List && (kindOf(t->args[1]) == K::LI || kindOf(t->args[1]) == K::LF || kindOf(t->args[1]) == K::LB || (strFrozen && t->args[1]->args.size() == 1 && t->args[1]->args[0]->k == TK::Str)))) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;

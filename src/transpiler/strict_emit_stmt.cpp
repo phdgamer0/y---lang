@@ -1,6 +1,7 @@
 // Emitter statements: `stmt0`, try / throw, assignment, for / switch, loops over collections.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include <regex>
 
 namespace ysemit {
 
@@ -68,7 +69,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 				const std::string nm = static_cast<VarExpr *>(mc->object)->name;
 				VarInfo *vi = find(nm);
 				K ik = vi && vi->ty && vi->ty->k == TK::List && vi->ty->args.size() == 1 ? kindOf(vi->ty->args[0]) : K::X;
-				if (vi && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !isConstName(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
+				if (vi && scopes.back().count(nm) && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !isConstName(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
 					std::set<const Expr *> okUse;
 					bool bad = false;
 					visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) bad = true; }, [&](Expr *y) {
@@ -385,6 +386,18 @@ void Emitter::emitJump(char kind, const std::string &I, std::string &out, const 
 		}
 	}
 
+// the second copy of a finally block: a C++ label is visible in the whole function, so the labels defined in the copy get names of their own
+std::string Emitter::relabel(const std::string &code) {
+		static const std::regex def("\\n *((?:cont_|_fin)[0-9_]+): ;");
+		std::string r = code;
+		for (std::sregex_iterator it(code.begin(), code.end(), def), end; it != end; ++it) {
+			const std::string from = (*it)[1].str(), to = from + "_" + std::to_string(++uniq);
+			for (const std::string &tail : {std::string(": ;"), std::string(";")})
+				for (size_t p = 0; (p = r.find(from + tail, p)) != std::string::npos; p += to.size()) r.replace(p, from.size(), to);
+		}
+		return r;
+	}
+
 void Emitter::tryStmt(TryStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
 		bool fin = !t->finallyBlock.empty();
@@ -484,7 +497,7 @@ void Emitter::tryStmt(TryStmt *t, std::string &out, int d) {
 				o += I + "    _fin" + id + ": ;\n";
 			}
 			o += I + "    } catch (...) {\n" + finBody + I + "        throw;\n" + I + "    }\n";
-			o += I + "    {\n" + finBody + I + "    }\n";
+			o += I + "    {\n" + relabel(finBody) + I + "    }\n";
 			if (fc.ret) { post += I + "    if (_j" + id + " == 1) {\n"; emitJump('r', I + "        ", post, cur->ret == K::N ? "" : "std::move(_rv" + id + ")", t->line, t->col); post += I + "    }\n"; }
 			if (fc.brk) { post += I + "    if (_j" + id + " == 2) {\n"; emitJump('b', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
 			if (fc.cnt) { post += I + "    if (_j" + id + " == 3) {\n"; emitJump('c', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
