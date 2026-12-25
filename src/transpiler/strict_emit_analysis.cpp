@@ -1442,6 +1442,10 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 		for (FuncStmt *f : all) scan(f->body);
 	}
 
+static const std::set<std::string> &strInPlaceMethods() { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
+	static const std::set<std::string> inPlace = {"append", "camel_case", "capitalize", "casefold", "center", "dedent", "escape", "indent", "insert", "kebab_case", "ljust", "lower", "lstrip", "pad_left", "pad_right", "remove", "remove_prefix", "remove_suffix", "repeat", "replace", "replace_first", "replace_last", "reserve", "resize", "reverse", "rjust", "rstrip", "slug", "snake_case", "sort", "squeeze", "strip", "swapcase", "title", "trim", "trim_left", "trim_right", "truncate", "unescape", "upper", "wrap", "zfill"};
+	return inPlace;
+}
 void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 		strFrozen = true;
 		strCellInPlace = false;
@@ -1476,7 +1480,7 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 				if (x->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(x)->body);
 				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false, strCellInPlace = true;
 				else if (x->type == ExprType::METHOD_CALL) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
-					static const std::set<std::string> inPlace = {"append", "camel_case", "capitalize", "casefold", "center", "dedent", "escape", "indent", "insert", "kebab_case", "ljust", "lower", "lstrip", "pad_left", "pad_right", "remove", "remove_prefix", "remove_suffix", "repeat", "replace", "replace_first", "replace_last", "reserve", "resize", "reverse", "rjust", "rstrip", "slug", "snake_case", "sort", "squeeze", "strip", "swapcase", "title", "trim", "trim_left", "trim_right", "truncate", "unescape", "upper", "wrap", "zfill"};
+					const std::set<std::string> &inPlace = strInPlaceMethods();
 					auto *m = static_cast<MethodCallExpr *>(x);
 					ExprType ot = m->object->type; // only a variable, an element or a field has a cell something else can share: `($s).trim()` and `f(x).upper()` change a temporary
 					bool shareable = ot == ExprType::INDEX || ot == ExprType::GET || (ot == ExprType::VAR && (boxedAll.count(static_cast<VarExpr *>(m->object)->name) || fieldFed.count(static_cast<VarExpr *>(m->object)->name))); // a variable that no list element or field is put together with (the boxed analysis) has a cell of its own
@@ -1489,6 +1493,47 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 			});
 		};
 		scan(program);
+		// a dict[K, str] copy holds the VM's very value strings (probed: `let ee = dd`, a by-value parameter, a comprehension), so an in-place string method on `dd[k]` shows in the copy.
+		// The native dict holds its own std::string per value; the sharing is not modelled: refuse a program that does both (an edit of a dict value in place, and a non-fresh dict of this type handed on)
+		auto dictStrT = [](TypeP t) {
+			if (!t || t->k != TK::Dict || t->args.size() != 2) return false;
+			TypeP v = t->args[1];
+			if (v->k == TK::Str) return true;
+			if (v->k == TK::Union) for (TypeP a : v->args) if (a->k == TK::Str) return true;
+			return false;
+		};
+		MethodCallExpr *dictEdit = nullptr;
+		bool dictShared = false;
+		auto shares = [&](Expr *x) { return x && dictStrT(x->sty) && x->type != ExprType::DICT && !(x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP); };
+		std::function<void(const std::vector<Stmt *> &)> scanD = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				switch (st->type) {
+				case StmtType::FUNC: scanD(static_cast<FuncStmt *>(st)->body); break;
+				case StmtType::CLASS: { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) scanD(*bd); break; }
+				case StmtType::LET: if (shares(static_cast<LetStmt *>(st)->value)) dictShared = true; break;
+				case StmtType::ASSIGN: if (shares(static_cast<AssignStmt *>(st)->value)) dictShared = true; break;
+				case StmtType::RETURN: if (shares(static_cast<ReturnStmt *>(st)->value)) dictShared = true; break;
+				default: break;
+				}
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) scanD(static_cast<LambdaExpr *>(x)->body);
+				else if (x->type == ExprType::COMPREHENSION) { if (dictStrT(x->sty)) dictShared = true; }
+				else if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) {
+					if (!x->res || (x->res->kind == Resolved::Builtin && !(x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "dict" && dictStrT(x->sty)))) return; // `dict(dd)` is a copy too
+					for (Expr *a : x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args) if (shares(a)) dictShared = true;
+					if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "copy" && dictStrT(x->sty)) dictShared = true;
+				}
+				else if (x->type == ExprType::LIST || x->type == ExprType::TUPLE || x->type == ExprType::SET) {
+					for (Expr *a : x->type == ExprType::LIST ? static_cast<ListExpr *>(x)->elements : x->type == ExprType::TUPLE ? static_cast<TupleExpr *>(x)->elements : static_cast<SetExpr *>(x)->elements) if (shares(a)) dictShared = true;
+				}
+				if (x->type == ExprType::METHOD_CALL && !dictEdit) {
+					auto *m = static_cast<MethodCallExpr *>(x);
+					if (m->object->type == ExprType::INDEX && dictStrT(static_cast<IndexExpr *>(m->object)->base->sty) && m->object->sty && (m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethods().count(m->method)) dictEdit = m;
+				}
+			});
+		};
+		scanD(program);
+		if (dictEdit && dictShared) unsup("a string of a dict changed in place while a copy of a dict of this type exists (the VM shares the value strings between the copies; the native dict does not)", dictEdit->line, dictEdit->col);
 	}
 
 void Emitter::enterFnConsts(const FuncStmt *f) { // D221
