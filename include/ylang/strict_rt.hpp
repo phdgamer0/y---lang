@@ -622,7 +622,7 @@ inline std::string str_pslice(const std::string &s, bool ha, I a, bool hb, I b, 
 	for (size_t k = 0; k < p.count; k++) r += s[(size_t)(p.at + (int64_t)k * p.step)];
 	return r;
 }
-int str_cmp(const std::string &a, const std::string &b);
+inline int str_cmp(const std::string &a, const std::string &b) { return a.compare(b); }
 bool str_has(const std::string &needle, const std::string &s);
 inline bool truthy(const std::string &s) { return !s.empty(); }
 inline bool truthy(i64 v) { return v != 0; }

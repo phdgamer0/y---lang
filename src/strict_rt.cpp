@@ -551,7 +551,6 @@ SliceRun slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line,
 	if (step > 0) return {start, step, end > start ? (size_t)((end - start - 1) / step + 1) : 0};
 	return {start, step, start > end ? (size_t)((uint64_t)(start - end - 1) / (0 - (uint64_t)step) + 1) : 0};
 }
-int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
 void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
