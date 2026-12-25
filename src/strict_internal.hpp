@@ -111,6 +111,7 @@ struct FnCtx {
 	std::vector<TypeP> *retCollect = nullptr; // a spawn body without `-> T`: the types of its `return` values
 };
 
+bool isEmptyLiteral(Expr *e); // `[]`, `{}`, `{,}`
 bool hasOpKnown(const std::string &name); // generics 4: an operator method a `has` constraint may name
 inline bool isHasMethod(const TypeSpec &c, const std::string &n) { // generics 6: `n` is a method with a signature in this constraint
 	for (auto &m : c.hasMethods)

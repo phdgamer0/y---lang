@@ -821,6 +821,7 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 	}
 	// the argument types (empty literals and lambdas take their type from the first row of matching arity)
 	std::vector<TypeP> types(args.size(), tInvalid());
+	std::vector<size_t> empties;
 	for (size_t i = 0; i < args.size(); i++) {
 		Expr *a = args[i];
 		if (a->type == ExprType::SPREAD) {
@@ -872,7 +873,31 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					fnHint = tFunc(ps, rr->k == TK::Invalid ? tAny() : rr);
 					break;
 				}
+		if ((!hint || hasVars(hint)) && isEmptyLiteral(a)) { // `groups.get(k, [])`: typed below, from the receiver and the other arguments
+			empties.push_back(i);
+			continue;
+		}
 		types[i] = expr(a, fnHint ? fnHint : hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
+	}
+	for (size_t i : empties) {
+		TypeP hint = nullptr;
+		for (const SigRow *r : rows) {
+			Bindings b;
+			if ((!r->variadic && args.size() > r->params.size()) || (recv && !strictUnify(r->recv, recv, b)))
+				continue;
+			bool ok = true;
+			for (size_t j = 0; j < args.size() && ok; j++)
+				ok = strictUnify(r->params[std::min(j, r->params.size() - 1)], types[j], b);
+			if (!ok)
+				continue;
+			TypeP want = r->params[std::min(i, r->params.size() - 1)];
+			TypeP h = hasVars(want) ? strictSubst(want, b, recv ? recv : tInvalid()) : tInvalid();
+			if (h->k != TK::Invalid && h->k != TK::Any && !hasVars(h)) {
+				hint = h;
+				break;
+			}
+		}
+		types[i] = expr(args[i], hint);
 	}
 	bool anyInvalid = false;
 	for (TypeP t : types)

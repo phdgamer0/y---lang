@@ -330,14 +330,19 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		checkCondition(t->condition);
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(t->condition, pos, neg);
-		push();
-		applyNarrow(pos);
-		TypeP a = expr(t->trueBranch, expected);
-		pop();
-		push();
-		applyNarrow(neg);
-		TypeP b = expr(t->falseBranch, expected);
-		pop();
+		auto branch = [&](Expr *x, std::map<std::string, TypeP> &narrowed, TypeP want) {
+			push();
+			applyNarrow(narrowed);
+			TypeP r = expr(x, want);
+			pop();
+			return r;
+		};
+		// `xs if c else []`: the empty literal takes the type of the other branch
+		const bool emptyFirst = !expected && isEmptyLiteral(t->trueBranch);
+		TypeP b = emptyFirst ? branch(t->falseBranch, neg, nullptr) : nullptr;
+		TypeP a = branch(t->trueBranch, pos, emptyFirst && b->k != TK::Invalid ? b : expected);
+		if (!b)
+			b = branch(t->falseBranch, neg, !expected && isEmptyLiteral(t->falseBranch) && a->k != TK::Invalid ? a : expected);
 		if (a->k == TK::Invalid || b->k == TK::Invalid)
 			return tInvalid();
 		if (expected && strictAssignable(a, expected) && strictAssignable(b, expected))
@@ -420,7 +425,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 }
 
 // ------------------------------------------------------------------ literals
-static bool isEmptyLiteral(Expr *e) {
+bool isEmptyLiteral(Expr *e) {
 	switch (e->type) {
 	case ExprType::LIST: return static_cast<ListExpr *>(e)->elements.empty();
 	case ExprType::SET: return static_cast<SetExpr *>(e)->elements.empty();

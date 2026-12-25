@@ -1,0 +1,25 @@
+#mode=strict
+~ an empty literal takes the type the call or the other branch of a ternary gives it
+define function pick(const c: bool, const xs: list[str]) -> list[str]: { return xs if c else [] }
+define function main() -> None: {
+   let groups: dict[str, list[str]] = {}
+   for const w in ["ant", "bee", "asp"] do: {
+      let row := groups.get(w[0], [])
+      row.append(w)
+      groups[w[0]] = row
+   }
+   println(groups)
+   let rows: list[list[int]] = []
+   rows.append([])
+   rows[0].append(4)
+   println(rows, rows.get(5, []))
+   let seen: dict[int, dict[str, int]] = {}
+   println(seen.get(1, {}), seen.get_or_insert(2, {}), seen)
+   println([1, 2, 3].fold([], define lambda function(acc: list[int], x: int) -> list[int]: { acc.append(x * 2) return acc }))
+   let const base := ["x"]
+   for const c in [true, false] do: {
+      let const a := base if c else []
+      let const b := [] if c else base
+      println(a, b, pick(c, base))
+   }
+}
