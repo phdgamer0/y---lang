@@ -1,0 +1,68 @@
+#mode=strict
+#module seal
+~ sealed files: scrypt makes the key from the password, AES-256-GCM keeps the text secret and unchanged. The file is JSON:
+~ {"v": 1, "n": cost, "salt": base64, "nonce": base64, "box": base64}
+import Crypto
+import Json
+import FileStream
+import Os
+#public:
+define class SealError: inherits Error: {
+   #public:
+      define function __construct__(const what: str) -> object: { super().__construct__(what) }
+   #protected:
+   #private:
+}
+~ where random bytes come from: the machine, or a fixed row for tests
+define class Source: {
+   #public:
+      define function bytes(const n: int) -> list[int]: { return Crypto.random_bytes(n) }
+   #protected:
+   #private:
+}
+define class FixedSource: inherits Source: {
+   #public:
+      define function __construct__(const seed: str) -> object: { let self.seed: str = seed let self.turn: int = 0 }
+      define function bytes(const n: int) -> list[int]: {
+         self.turn++
+         return Crypto.hkdf(self.seed, "fixed", string(self.turn), n)
+      }
+   #protected:
+   #private:
+}
+define function seal(const text: str, const password: str, source: Source, const cost: int = 1024) -> str: {
+   let const salt := source.bytes(16)
+   let const nonce := source.bytes(12)
+   let const box := Crypto.encrypt(Crypto.CipherAlgorithm.AES, Crypto.CipherMode.GCM, key_of(password, salt, cost), nonce, text, f"v1:{cost}")
+   return Json.stringify({"v": "1", "n": string(cost), "salt": Crypto.to_base64(salt), "nonce": Crypto.to_base64(nonce), "box": Crypto.to_base64(box)})
+}
+define function unseal(const sealed: str, const password: str) -> str: {
+   let head: dict[str, str] = {}
+   try: {
+      let const doc: json = Json.parse(sealed)
+      if doc is dict as d: { for const k, const v in d do: { if v is str as s: { head[k] = s } } }
+   } catch Error as e do: { throw SealError(f"not a vault: {e.message}") }
+   for const need in ["v", "n", "salt", "nonce", "box"] do: { if need is not in head: { throw SealError(f"not a vault: '{need}' is missing") } }
+   if head["v"] !== "1": { throw SealError(f"a vault of version {head["v"]} is too new") }
+   let const cost := int(head["n"])
+   if cost < 2 or cost > 1048576 or (cost && (cost - 1)) !== 0: { throw SealError(f"a cost of {cost} is not allowed") }
+   try: {
+      let const key := key_of(password, Crypto.from_base64(head["salt"]), cost)
+      return Crypto.text_of(Crypto.decrypt(Crypto.CipherAlgorithm.AES, Crypto.CipherMode.GCM, key, Crypto.from_base64(head["nonce"]), Crypto.from_base64(head["box"]), f"v1:{cost}"))
+   } catch Error as e do: { throw SealError("wrong password, or the file was changed") }
+}
+define function load(const path: str, const password: str) -> str: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return unseal(text, password)
+}
+~ first a new file, then the rename: a crash never leaves half a vault
+define function save(const path: str, const text: str, const password: str, source: Source) -> None: {
+   let const f := FileStream.open(path + ".new", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   f.write(seal(text, password, source))
+   f.close()
+   Os.Rename(path + ".new", path)
+}
+#private:
+define function key_of(const password: str, const salt: list[int], const cost: int) -> list[int]: { return Crypto.scrypt(password, salt, cost, 8, 1, 32) }

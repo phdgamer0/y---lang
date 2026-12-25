@@ -1,0 +1,147 @@
+#mode=strict
+~ vault: passwords and one-time codes in one sealed file.
+~   vault FILE COMMAND ...         the password comes from VAULT_PASSWORD
+~   commands: init, add NAME USER [URL], password NAME [NEW], otp NAME SECRET, tag NAME TAG, show NAME [open], find TEXT, list,
+~             qr NAME, remove NAME, audit, export, passwd (new one from VAULT_NEW)
+~   vault script FILE LINES        runs the commands in the file LINES, with fixed random numbers and a fixed clock
+import System
+import Os
+import Time
+import FileStream
+import Source, FixedSource, load, save, unseal, SealError from "seal.ymm"
+import Store, Record, parse_store from "store.ymm"
+import from_base32, totp from "totp.ymm"
+import made, strength, verdict from "words.ymm"
+import card, listing, otp_link, qr from "view.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define class Vault: {
+   #public:
+      define function __construct__(const path: str, const password: str, source: Source, const now: int) -> object: {
+         let self.path: str = path
+         let self.password: str = password
+         let self.source: Source = source
+         let self.now: int = now
+      }
+      define function run(const words: list[str]) -> None: {
+         let const command := words[0] if length(words) > 0 else ""
+         if command === "init": {
+            if Os.Exists(self.path): { throw ValueError(f"{self.path} exists already") }
+            self.write(Store())
+            println("a new vault")
+            return
+         }
+         let store := parse_store(load(self.path, self.password))
+         let const args := words[1:length(words)]
+         switch command: {
+            case "add" then do: {
+               need(args, 2, 3, "add NAME USER [URL]")
+               let r := Record(args[0])
+               r.user = args[1]
+               if length(args) === 3: { r.url = args[2] }
+               r.set_password(made(16, self.source), self.now)
+               store.add(r)
+               println(f"added {r.name}")
+               break
+            }
+            case "password" then do: {
+               need(args, 1, 2, "password NAME [NEW]")
+               let r := store.get(args[0])
+               r.set_password(args[1] if length(args) === 2 else made(16, self.source), self.now)
+               let const bits := strength(r.password)
+               println(f"changed, {verdict(bits)} ({bits:.0f} bits), {length(r.old)} old")
+               break
+            }
+            case "otp" then do: {
+               need(args, 2, 2, "otp NAME SECRET")
+               from_base32(args[1])
+               let r := store.get(args[0])
+               r.otp = args[1]
+               println(totp(r.otp, self.now))
+               break
+            }
+            case "tag" then do: {
+               need(args, 2, 2, "tag NAME TAG")
+               let r := store.get(args[0])
+               if args[1] is not in r.tags: { r.tags.append(args[1]) }
+               println(r.tags.join(" "))
+               break
+            }
+            case "remove" then do: { need(args, 1, 1, "remove NAME") store.remove(args[0]) println("removed") break }
+            case "passwd" then do: {
+               let const fresh: str | None = Os.Env("VAULT_NEW")
+               if fresh === None or fresh === "": { throw Usage("set VAULT_NEW") }
+               self.password = fresh
+               println("the vault has a new password")
+               break
+            }
+            default do: { self.look(command, args, store) return }
+         }
+         self.write(store)
+      }
+   #protected:
+   #private:
+      define function write(const store: Store) -> None: { save(self.path, store.to_text(), self.password, self.source) }
+      define function look(const command: str, const args: list[str], const store: Store) -> None: {
+         switch command: {
+            case "show" then do: { need(args, 1, 2, "show NAME [open]") println(card(store.get(args[0]), self.now, length(args) === 2, 50)) break }
+            case "find" then do: { need(args, 1, 1, "find TEXT") println(listing(store.find(args[0]))) break }
+            case "list" then do: { println(listing(store.sorted())) break }
+            case "qr" then do: {
+               need(args, 1, 1, "qr NAME")
+               let const r := store.get(args[0])
+               if r.otp === "": { throw ValueError(f"'{r.name}' has no code") }
+               println(qr(otp_link(r)))
+               break
+            }
+            case "audit" then do: { self.audit(store) break }
+            case "export" do: { println(store.to_text()) break }
+            default do: { throw Usage(f"unknown command '{command}'") }
+         }
+      }
+      define function audit(const store: Store) -> None: {
+         let owners: dict[str, list[str]] = {}
+         for const r in store.sorted() do: {
+            if strength(r.password) < 40.0: { println(f"{r.name}: a weak password") }
+            if (self.now - r.changed) // 86400 > 365: { println(f"{r.name}: not changed for {(self.now - r.changed) // 86400} days") }
+            if r.password is not in owners: { owners[r.password] = [] }
+            owners[r.password].append(r.name)
+         }
+         for const _p, const names in owners do: { if length(names) > 1: { println(f"{names.join(", ")}: the same password") } }
+         println(f"{length(store.records)} records")
+      }
+}
+define function need(const args: list[str], const least: int, const most: int, const usage: str) -> None: { if length(args) < least or length(args) > most: { throw Usage(usage) } }
+
+define function script(const path: str, const lines: str) -> int: {
+   let v := Vault(path, "correct horse", FixedSource("script"), 1700000000)
+   let const f := FileStream.open(lines, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   let failed := 0
+   for const line in text.split("\n") do: {
+      if line.trimmed() === "": { skip }
+      println("> " + line)
+      v.now += 86400 * 100
+      try: { v.run(line.trimmed().split(" ")) }
+      catch Usage as e then do: { println("usage:", e.message) failed++ }
+      catch Error as e do: { println("error:", e.message) failed++ }
+   }
+   return failed
+}
+
+define function main() -> None: {
+   let const argv := System.Argv()
+   let status := 0
+   try: {
+      if length(argv) === 3 and argv[0] === "script": { println(f"{script(argv[1], argv[2])} failed") }
+      elif length(argv) >= 2: {
+         let const password: str | None = Os.Env("VAULT_PASSWORD")
+         if password === None or password === "": { throw Usage("set VAULT_PASSWORD") }
+         Vault(argv[0], password, Source(), int(Time.Now())).run(argv[1:length(argv)])
+      } else: { throw Usage("vault FILE COMMAND ...") }
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("vault:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

@@ -1,0 +1,31 @@
+#mode=strict
+#module view
+~ cards and lists for the terminal
+import Tui
+import QRgen
+import Record, Store from "store.ymm"
+import totp from "totp.ymm"
+import strength, verdict from "words.ymm"
+#public:
+define function card(const r: Record, const now: int, const open: bool, const width: int) -> str: {
+   let lines: list[Tui.Element] = [field("user", r.user), field("password", r.password if open else "*" * length(r.password)), field("url", r.url)]
+   if length(r.tags) > 0: { lines.append(field("tags", r.tags.join(" "))) }
+   if r.otp !== "": {
+      let const left := 30 - now % 30
+      lines.append(Tui.HBox([Tui.Text("code      ").dim(), Tui.Text(totp(r.otp, now)).bold(), Tui.Text(f"  {left} s "), Tui.Gauge(left / 30.0).flex()]))
+   }
+   let const bits := strength(r.password)
+   lines.append(Tui.Separator())
+   lines.append(Tui.HBox([Tui.Text(f"{verdict(bits)}, {bits:.0f} bits "), Tui.Gauge(min(bits / 128.0, 1.0)).flex()]))
+   return Tui.Window(r.name, Tui.VBox(lines)).to_text(width)
+}
+define function listing(const records: list[Record]) -> str: {
+   let const wide := max([length(r.name) for r in records] + [4])
+   let out: list[str] = []
+   for const r in records do: { out.append(f"{r.name.padded_right(wide)}  {verdict(strength(r.password)).padded_right(6)}  {r.user}{" +code" if r.otp !== "" else ""}") }
+   return out.join("\n")
+}
+define function otp_link(const r: Record) -> str: { return f"otpauth://totp/{r.name}:{r.user}?secret={r.otp}&issuer={r.name}" }
+define function qr(const text: str) -> str: { return QRgen.QrCode.encode_text(text, QRgen.Ecc.LOW).to_text(1) }
+#private:
+define function field(const name: str, const value: str) -> Tui.Element: { return Tui.HBox([Tui.Text(name.padded_right(10)).dim(), Tui.Text(value)]) }

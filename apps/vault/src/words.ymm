@@ -1,0 +1,43 @@
+#mode=strict
+#module words
+~ made-up passwords and how good they are
+import Math
+import Source from "seal.ymm"
+#public:
+let const LOWER: str = "abcdefghijkmnpqrstuvwxyz"
+let const UPPER: str = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+let const DIGITS: str = "23456789"
+let const SIGNS: str = "!#%+:=?@"
+~ every kind of letter at least once; without bias: a byte that would favour the first letters is thrown away
+define function made(const n: int, source: Source) -> str: {
+   if n < 8 or n > 128: { throw ValueError(f"a password of {n} letters: 8 to 128 are allowed") }
+   let const all := LOWER + UPPER + DIGITS + SIGNS
+   while true do: {
+      let out := ""
+      while length(out) < n do: { out += all[below(length(all), source)] }
+      if [LOWER, UPPER, DIGITS, SIGNS].all(define lambda function<<out>>(kind: str) -> bool: { return [c for c in out if c is in kind].any() }): { return out }
+   }
+   return ""
+}
+define function below(const n: int, source: Source) -> int: {
+   let const limit := 256 - 256 % n
+   while true do: {
+      let const b := source.bytes(1)[0]
+      if b < limit: { return b % n }
+   }
+   return 0
+}
+~ bits, from the kinds of letters and what repeats
+define function strength(const p: str) -> float: {
+   if p === "": { return 0.0 }
+   let pool := 0
+   if [c for c in p if c >= "a" and c <= "z"].any(): { pool += 26 }
+   if [c for c in p if c >= "A" and c <= "Z"].any(): { pool += 26 }
+   if [c for c in p if c.isdigit()].any(): { pool += 10 }
+   if [c for c in p if not c.isalnum()].any(): { pool += 32 }
+   let steps := 0
+   for const i in 1..length(p) do: { if Math.Abs(ord(p[i]) - ord(p[i - 1])) <= 1: { steps++ } }
+   let const kinds := length({c for c in p})
+   return (length(p) - steps) * Math.Log2(float(pool)) * (0.5 + 0.5 * kinds / length(p))
+}
+define function verdict(const bits: float) -> str: { return "weak" if bits < 40.0 else "fair" if bits < 70.0 else "strong" }

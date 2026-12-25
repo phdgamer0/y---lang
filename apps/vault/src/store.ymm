@@ -1,0 +1,115 @@
+#mode=strict
+#module store
+~ the records of a vault and their JSON form
+import Json
+#public:
+define class Record: {
+   #public:
+      define function __construct__(const name: str) -> object: {
+         let self.name: str = name
+         let self.user: str = ""
+         let self.password: str = ""
+         let self.url: str = ""
+         let self.otp: str = ""
+         let self.tags: list[str] = []
+         let self.old: list[str] = [] ~ earlier passwords, the newest first
+         let self.changed: int = 0
+      }
+      define function set_password(const p: str, const now: int) -> None: {
+         if p === self.password: { return }
+         if self.password !== "": {
+            self.old.insert(0, self.password)
+            if length(self.old) > 5: { self.old.pop() }
+         }
+         self.password = p
+         self.changed = now
+      }
+      define function to_json() -> json: {
+         let const j: json = {"name": self.name, "user": self.user, "password": self.password, "url": self.url, "otp": self.otp, "tags": self.tags, "old": self.old, "changed": self.changed}
+         return j
+      }
+      define function matches(const text: str) -> bool: {
+         let const t := text.lowered()
+         return [self.name, self.user, self.url].any(define lambda function<<t>>(s: str) -> bool: { return s.lowered().find(t) >= 0 }) or t is in self.tags
+      }
+   #protected:
+   #private:
+}
+define class Store: {
+   #public:
+      define function __construct__() -> object: { let self.records: dict[str, Record] = {} }
+      define function get(const name: str) -> Record: {
+         if name is not in self.records: {
+            let const near := self.near(name)
+            throw KeyError(f"no record '{name}'" + (f", did you mean '{near}'?" if near !== "" else ""))
+         }
+         return self.records[name]
+      }
+      define function add(r: Record) -> None: {
+         if r.name is in self.records: { throw ValueError(f"'{r.name}' is there already") }
+         self.records[r.name] = r
+      }
+      define function remove(const name: str) -> None: { self.get(name) self.records.pop(name) }
+      define function find(const text: str) -> list[Record]: { return [r for r in self.sorted() if r.matches(text)] }
+      define function sorted() -> list[Record]: { return [self.records[k] for k in self.records.keys().sorted()] }
+      define function to_text() -> str: { return Json.stringify([r.to_json() for r in self.sorted()]) }
+   #protected:
+   #private:
+      define function near(const name: str) -> str: {
+         let best := ""
+         let least := 3
+         for const k in self.records.keys().sorted() do: {
+            let const d := distance(name, k)
+            if d < least: { least = d best = k }
+         }
+         return best
+      }
+}
+define function parse_store(const text: str) -> Store: {
+   let s := Store()
+   let const doc: json = Json.parse(text)
+   if doc is list as rows: {
+      for const row in rows do: {
+         if row is dict as d: {
+            let r := Record(text_at(d, "name"))
+            r.user = text_at(d, "user")
+            r.password = text_at(d, "password")
+            r.url = text_at(d, "url")
+            r.otp = text_at(d, "otp")
+            r.tags = texts_at(d, "tags")
+            r.old = texts_at(d, "old")
+            let const changed: json = d.get("changed", 0)
+            if changed is int as n: { r.changed = int(n) }
+            s.add(r)
+         }
+      }
+      return s
+   }
+   throw ValueError("the vault does not hold a list")
+}
+~ how many letters must change (Levenshtein)
+define function distance(const a: str, const b: str) -> int: {
+   let row := [j for j in 0..length(b) + 1]
+   for const i in 0..length(a) do: {
+      let diagonal := row[0]
+      row[0] = i + 1
+      for const j in 0..length(b) do: {
+         let const up := row[j + 1]
+         row[j + 1] = min(up + 1, row[j] + 1, diagonal + (0 if a[i] === b[j] else 1))
+         diagonal = up
+      }
+   }
+   return row[-1]
+}
+#private:
+define function text_at(const d: dict[str, json], const key: str) -> str: {
+   let const v: json = d.get(key, "")
+   if v is str as s: { return s }
+   return ""
+}
+define function texts_at(const d: dict[str, json], const key: str) -> list[str]: {
+   let out: list[str] = []
+   let const v: json = d.get(key, None)
+   if v is list as xs: { for const x in xs do: { if x is str as s: { out.append(s) } } }
+   return out
+}

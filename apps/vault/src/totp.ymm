@@ -1,0 +1,49 @@
+#mode=strict
+#module totp
+~ one-time codes (RFC 4226 and 6238) and the secrets in base32
+import Crypto
+#public:
+define function hotp(const secret: list[int], const counter: int, const digits: int = 6) -> str: {
+   let const message := [(counter >> (8 * (7 - i))) && 255 for i in 0..8]
+   let const h := Crypto.hmac(Crypto.HashAlgorithm.SHA1, secret, message)
+   let const at := h[-1] && 15
+   let const n := ((h[at] && 127) << 24) || (h[at + 1] << 16) || (h[at + 2] << 8) || h[at + 3]
+   return string(n % 10 ** digits).padded_left(digits, "0")
+}
+define function totp(const secret: str, const now: int, const step: int = 30, const digits: int = 6) -> str: { return hotp(from_base32(secret), now // step, digits) }
+define function from_base32(const text: str) -> list[int]: {
+   let out: list[int] = []
+   let bits := 0
+   let have := 0
+   for const c in text.uppered().replaced(" ", "") do: {
+      if c === "=": { break }
+      let const v := ALPHABET.find(c)
+      if v < 0: { throw ValueError(f"'{c}' is no letter of base32") }
+      bits = (bits << 5) || v
+      have += 5
+      if have >= 8: {
+         have -= 8
+         out.append((bits >> have) && 255)
+         bits = bits && ((1 << have) - 1)
+      }
+   }
+   return out
+}
+define function to_base32(const bytes: list[int]) -> str: {
+   let out := ""
+   let bits := 0
+   let have := 0
+   for const b in bytes do: {
+      bits = (bits << 8) || b
+      have += 8
+      while have >= 5 do: {
+         have -= 5
+         out += ALPHABET[(bits >> have) && 31]
+         bits = bits && ((1 << have) - 1)
+      }
+   }
+   if have > 0: { out += ALPHABET[(bits << (5 - have)) && 31] }
+   return out
+}
+#private:
+let const ALPHABET: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"

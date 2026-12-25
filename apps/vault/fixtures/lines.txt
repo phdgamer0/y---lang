@@ -1,0 +1,32 @@
+list
+init
+init
+add mail kim@example.org https://mail.example.org
+add bank kim
+add bank other
+add shop kim shop.example
+password shop 12345678
+password shop
+password mail Tr0ub4dor&3
+password bank 12345678
+password shop 12345678
+otp mail GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ
+otp mail 189
+otp mial GEZDGNBV
+tag mail work
+tag mail work
+tag bank money
+show mail
+show mail open
+show nothing
+find work
+find KIM
+list
+qr mail
+qr bank
+audit
+remove shop
+remove shop
+add
+dance
+export
