@@ -620,6 +620,14 @@ void VM::run(Chunk &chunk) {
 		wideHi = 0;
 		return n;
 	};
+	// the target of `let r = @x`: a wide variable name has its own OP_WIDE prefix
+	auto refTargetOp = [&](auto &p) -> OpCode {
+		if (static_cast<OpCode>(*p) == OpCode::OP_WIDE) {
+			wideHi = (unsigned)p[1] << 8;
+			p += 2;
+		}
+		return static_cast<OpCode>(*p++);
+	};
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
 			auto *instanceA = static_cast<InstanceObject *>(a.ref.get());
@@ -4045,13 +4053,13 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_DEFINE_REF) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						string newVarName =
 							currentChunk->constants[nameIdx].asString();
-						OpCode subOp = static_cast<OpCode>(*ip++);
+						OpCode subOp = refTargetOp(ip);
 						if (subOp == OpCode::OP_REF_VAR) {
 							string targetName =
-								currentChunk->constants[*ip++].asString();
+								currentChunk->constants[wideName(ip)].asString();
 							if (!globals->exists(targetName))
 								throw undefinedName(targetName, globals.get(), line, col);
 							Var &targetVar = globals->lookup(targetName);
@@ -4105,13 +4113,13 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_SET_REF) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						string varName = currentChunk->constants[nameIdx].asString();
 						if (!globals->exists(varName))
 							throw undefinedName(varName, globals.get(), line, col);
-						OpCode subOp = static_cast<OpCode>(*ip++);
+						OpCode subOp = refTargetOp(ip);
 						if (subOp == OpCode::OP_REF_VAR) {
-							string target = currentChunk->constants[*ip++].asString();
+							string target = currentChunk->constants[wideName(ip)].asString();
 							if (!globals->exists(target))
 								throw undefinedName(target, globals.get(), line, col);
 							Var &targetVar = globals->lookup(target);
@@ -5235,10 +5243,12 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CATCH) : {
 					{
 						uint8_t count = *ip++;
+						const size_t hi = wideHi; // one prefix for all the names of the clause
+						wideHi = 0;
 						const Value &errorVal = stack.back();
 						bool match = false;
 						for (int i = 0; i < count; i++) {
-							uint8_t typeIdx = *ip++;
+							const size_t typeIdx = hi | *ip++;
 							match = match || errorValueMatches(errorVal, currentChunk->constants[typeIdx].asString());
 						}
 						stack.push_back(Value::Bool(match));

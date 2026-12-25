@@ -1347,10 +1347,15 @@ bool warningCaught(const LangError &w) {
 				if (!h.chunk || h.catchAddress < 0)
 					continue;
 				const uint8_t *p = h.chunk->code.data() + h.catchAddress;
-				while (*p == (uint8_t)OpCode::OP_CATCH) {
+				while (*p == (uint8_t)OpCode::OP_CATCH || (*p == (uint8_t)OpCode::OP_WIDE && p[2] == (uint8_t)OpCode::OP_CATCH)) {
+					size_t hi = 0;
+					if (*p == (uint8_t)OpCode::OP_WIDE) {
+						hi = (size_t)p[1] << 8;
+						p += 2;
+					}
 					int n = p[1];
 					for (int i = 0; i < n; i++)
-						if (errorValueMatches(err, h.chunk->constants[p[2 + i]].asString()))
+						if (errorValueMatches(err, h.chunk->constants[hi | p[2 + i]].asString()))
 							return true;
 					p += 2 + n; // now at OP_JUMP_IF_FALSE
 					p += 3 + ((p[1] << 8) | p[2]) + 1; // its target is the OP_POP before the next catch

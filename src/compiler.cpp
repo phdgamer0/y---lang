@@ -1560,12 +1560,20 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 		done.push_back(emitJump(OpCode::OP_JUMP, ln, 0));
 		handlerHere(innerAt);
 		for (auto &catchBlock : t->catches) {
+			vector<int> typeIdx;
+			for (const auto &typeName : catchBlock.types)
+				typeIdx.push_back(chunk->addConstant(Value::String(typeName)));
+			auto oneHighByte = [&] { return std::all_of(typeIdx.begin(), typeIdx.end(), [&](int x) { return x >> 8 == typeIdx[0] >> 8; }); };
+			while (!oneHighByte()) // past 255 constants one OP_WIDE prefix serves all the names of the clause: add them again side by side
+				for (size_t i = 0; i < typeIdx.size(); i++) {
+					typeIdx[i] = (int)chunk->constants.size();
+					chunk->constants.push_back(Value::String(catchBlock.types[i]));
+				}
+			emitWidePrefix(typeIdx[0], ln, 0);
 			emitByte(OpCode::OP_CATCH, ln, 0);
-			chunk->write((uint8_t)catchBlock.types.size(), ln, 0);
-			for (const auto &typeName : catchBlock.types) {
-				int idx = chunk->addConstant(Value::String(typeName));
-				chunk->write((uint8_t)idx, ln, 0);
-			}
+			chunk->write((uint8_t)typeIdx.size(), ln, 0);
+			for (int x : typeIdx)
+				chunk->write((uint8_t)(x & 0xff), ln, 0);
 			int nextCatchJump = emitJump(OpCode::OP_JUMP_IF_FALSE, ln, 0);
 			emitByte(OpCode::OP_POP, ln, 0);
 			beginScope();

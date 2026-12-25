@@ -92,7 +92,7 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 		return 2 + 2 * at(i + 2);
 	case OpCode::OP_DEFINE_REF: // name, sub-op, and a target name only for variable refs
 	case OpCode::OP_SET_REF:
-		return 2 + ((OpCode)at(i + 2) == OpCode::OP_REF_VAR ? 1 : 0);
+		return 2 + ((OpCode)at(i + 2) == OpCode::OP_REF_VAR ? 1 : (OpCode)at(i + 2) == OpCode::OP_WIDE ? 3 : 0); // a wide target: WIDE hi REF_VAR lo
 	default:
 		return 0;
 	}
@@ -1018,7 +1018,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pushes = 1;
 			break;
 		case OpCode::OP_DEFINE_REF:
-			pops = (OpCode)code[i + 2] == OpCode::OP_REF_INDEX ? 2 : 0;
+			pops = (OpCode)code[i + ((OpCode)code[i] == OpCode::OP_WIDE ? 4 : 2)] == OpCode::OP_REF_INDEX ? 2 : 0;
 			break;
 		case OpCode::OP_CTLE_TICK: case OpCode::OP_SET_REF: case OpCode::OP_TRY_EXIT: case OpCode::OP_END_FINALLY:
 			break;
@@ -1127,6 +1127,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 			case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:
 			case OpCode::OP_SET_PROPERTY: case OpCode::OP_INVOKE: case OpCode::OP_DEBUG_NAME: case OpCode::OP_REF_VAR:
 			case OpCode::OP_REF_PROPERTY: case OpCode::OP_INC_PROPERTY: case OpCode::OP_CLASS_FIELD: case OpCode::OP_CHECK_TYPE:
+			case OpCode::OP_DEFINE_REF: case OpCode::OP_SET_REF: case OpCode::OP_CATCH:
 				break;
 			default:
 				bad(i, "OP_WIDE before an instruction without a name operand");
@@ -1163,8 +1164,15 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 			break;
 		case OpCode::OP_DEFINE_REF: case OpCode::OP_SET_REF:
 			nameIdx(at0 + 1);
+			wideHi = 0; // the prefix belongs to the first name; the target has its own
 			if ((OpCode)code[at0 + 2] == OpCode::OP_REF_VAR)
 				nameIdx(at0 + 3);
+			else if ((OpCode)code[at0 + 2] == OpCode::OP_WIDE) {
+				if ((OpCode)code[at0 + 4] != OpCode::OP_REF_VAR)
+					bad(i, "a wide reference target is not a variable");
+				wideHi = (size_t)code[at0 + 3] << 8;
+				nameIdx(at0 + 5);
+			}
 			break;
 		case OpCode::OP_CHECK_TYPE:
 			if (code[at0 + 1] >= c->typeSpecs.size() || !c->typeSpecs[code[at0 + 1]])
