@@ -1560,7 +1560,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (a.k != K::I || b.k != K::I) unsup("range bound", c->line, c->col);
 			Em st{"ys::mk(1)", K::I, true};
 			if (r->step) { Em s2 = ex(r->step); if (s2.k != K::I) unsup("range step", c->line, c->col); st = Em{asI(s2), K::I, true}; }
-			return Em{"ys::range_list(" + asI(a) + ", " + asI(b) + ", " + st.c + ", " + (r->endInclusive ? "true" : "false") + ", " + where + ")", K::LI};
+			return Em{"ys::range_list(" + asI(a) + ", " + asI(b) + ", " + st.c + ", " + (r->endInclusive ? "true" : "false") + ", " + std::to_string(r->line) + ", " + std::to_string(r->col) + ")", K::LI}; // the VM names the range, not list()
 		}
 		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::CALL && kindOf(c->sty) == K::LI) { // list(range(a, b, s)) (S16)
 			auto *rc = static_cast<CallExpr *>(c->args[0]);
@@ -1569,7 +1569,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				std::vector<Em> as;
 				for (auto *x : rc->args) { as.push_back(ex(x)); if (as.back().k != K::I) unsup("range bound", c->line, c->col); }
 				std::string A = as.size() == 1 ? "ys::mk(0)" : asI(as[0]), B = as.size() == 1 ? asI(as[0]) : asI(as[1]), S = as.size() == 3 ? asI(as[2]) : "ys::mk(1)";
-				return Em{"ys::range_list(" + A + ", " + B + ", " + S + ", false, " + where + ", true)", K::LI};
+				return Em{"ys::range_list(" + A + ", " + B + ", " + S + ", false, " + std::to_string(rc->line) + ", " + std::to_string(rc->col) + ", true)", K::LI};
 			}
 		}
 		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::G && kindOf(c->sty) == K::G && cppT(c->args[0]->sty) == cppT(c->sty)) { // list(x) of a list of lists: a new list that shares the elements, as in the VM (the bridge below copies them)

@@ -1,0 +1,219 @@
+warning[W0044 never-changed]: 'big' is never changed
+ --> range_error_position.Y:7:8
+  |
+7 |    let big: int = 4611686018427387904
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const big`
+7 ~    let const big: int = 4611686018427387904
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> range_error_position.Y:8:15
+  |
+8 |    try: { for i in 9223372036854775800..9223372036854775807 do: { println(i) } } catch Error as e do: { println(e, e.lin...
+  |               ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+8 ~    try: { for const i in 9223372036854775800..9223372036854775807 do: { println(i) } } catch Error as e do: { println(e,...
+
+warning[W0042 negative-step-range]: this range is empty
+ --> range_error_position.Y:8:20
+  |
+8 |    try: { for i in 9223372036854775800..9223372036854775807 do: { println(i) } } catch Error as e do: { println(e, e.lin...
+  |                    ^^^^^^^^^^^^^^^^^^^
+  = help: an exclusive range with equal bounds is always empty; use 9223372036854775800...9223372036854775807 to include the value
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> range_error_position.Y:9:15
+  |
+9 |    try: { for i in range(0, hi) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+  |               ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+9 ~    try: { for const i in range(0, hi) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:10:15
+   |
+10 |    try: { for i in range(hi, hi + 0) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+10 ~    try: { for const i in range(hi, hi + 0) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:11:15
+   |
+11 |    try: { for i in range(0, 5, z) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+11 ~    try: { for const i in range(0, 5, z) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:12:15
+   |
+12 |    try: { for i in 0..5..z do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+12 ~    try: { for const i in 0..5..z do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:13:15
+   |
+13 |    try: { for i in 0...n..z do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+13 ~    try: { for const i in 0...n..z do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:14:15
+   |
+14 |    try: { for i in range(n, 0, -z) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+14 ~    try: { for const i in range(n, 0, -z) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:15:15
+   |
+15 |    try: { for i in range(hi, 0, -1) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+15 ~    try: { for const i in range(hi, 0, -1) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:16:15
+   |
+16 |    try: { let l: list[int] = [i for i in range(0, hi)]
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+16 ~    try: { let const l: list[int] = [i for i in range(0, hi)]
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:18:15
+   |
+18 |    try: { let l: list[int] = [i * 2 for i in range(hi, 0, -1) if i > 3]
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+18 ~    try: { let const l: list[int] = [i * 2 for i in range(hi, 0, -1) if i > 3]
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:20:15
+   |
+20 |    try: { let l: list[int] = [i for i in range(0, 5, z)]
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+20 ~    try: { let const l: list[int] = [i for i in range(0, 5, z)]
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:22:15
+   |
+22 |    try: { let l: list[int] = [i for i in 0..5..z]
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+22 ~    try: { let const l: list[int] = [i for i in 0..5..z]
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:24:15
+   |
+24 |    try: { let l: list[int] = list(range(0, 5, z))
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+24 ~    try: { let const l: list[int] = list(range(0, 5, z))
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:26:15
+   |
+26 |    try: { let l: list[int] = list(0..5..z)
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+26 ~    try: { let const l: list[int] = list(0..5..z)
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:28:15
+   |
+28 |    try: { let l: list[int] = list(range(0, hi))
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+28 ~    try: { let const l: list[int] = list(range(0, hi))
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:30:15
+   |
+30 |    try: { let l: list[int] = list(0..hi)
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+30 ~    try: { let const l: list[int] = list(0..hi)
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:32:15
+   |
+32 |    try: { for i in big * 4..big * 4 + 2 do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+32 ~    try: { for const i in big * 4..big * 4 + 2 do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> range_error_position.Y:33:15
+   |
+33 |    try: { for i in range(big * 4, big * 4 + 2) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+33 ~    try: { for const i in range(big * 4, big * 4 + 2) do: { println(i) } } catch Error as e do: { println(e, e.line, e.co...
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:34:15
+   |
+34 |    try: { let l: list[int] = [i for i in big * 4..big * 4 + 2]
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+34 ~    try: { let const l: list[int] = [i for i in big * 4..big * 4 + 2]
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> range_error_position.Y:36:15
+   |
+36 |    try: { let l: list[int] = [i for i in range(0, big * 4)]
+   |               ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+36 ~    try: { let const l: list[int] = [i for i in range(0, big * 4)]
+
+warning: range_error_position.Y (22 warnings)
+OverflowError: range bound is too large (limit 2**53) 8 20
+OverflowError: range bound is too large (limit 2**53) 9 20
+OverflowError: range bound is too large (limit 2**53) 10 20
+ValueError: range() step must not be zero 11 20
+ValueError: range step must not be zero 12 20
+ValueError: range step must not be zero 13 20
+ValueError: range() step must not be zero 14 20
+OverflowError: range bound is too large (limit 2**53) 15 20
+OverflowError: range bound is too large (limit 2**53) 16 42
+OverflowError: range bound is too large (limit 2**53) 18 46
+ValueError: range() step must not be zero 20 42
+ValueError: range step must not be zero 22 42
+ValueError: range() step must not be zero 24 35
+ValueError: range step must not be zero 26 35
+OverflowError: range bound is too large (limit 2**53) 28 35
+OverflowError: range bound is too large (limit 2**53) 30 35
+OverflowError: range bound is too large (limit 2**53) 32 20
+OverflowError: range bound is too large (limit 2**53) 33 20
+OverflowError: range bound is too large (limit 2**53) 34 42
+OverflowError: range bound is too large (limit 2**53) 36 42
+Program finished successfully in X seconds with code 0
+rc=0
