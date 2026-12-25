@@ -1,0 +1,16 @@
+error[S0017 type-mismatch]: cannot call 'f': argument 3 is str but 'rest' is int
+ --> bad_spread_then_args.Y:5:12
+  |
+5 |    println(f("a", *xs, "b"))   ~ rest holds ints
+  |            ^
+  = help: the definition is f(head: str, *rest: int) -> int
+
+error[S0017 type-mismatch]: cannot call 'f': the elements of the `*` argument are str but 'rest' is int
+ --> bad_spread_then_args.Y:6:12
+  |
+6 |    println(f("a", *xs, *["b"])) ~ the same
+  |            ^
+  = help: the definition is f(head: str, *rest: int) -> int
+
+error: could not compile bad_spread_then_args.Y (2 errors)
+rc=1

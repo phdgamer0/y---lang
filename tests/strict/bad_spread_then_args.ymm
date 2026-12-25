@@ -1,0 +1,8 @@
+#mode=strict
+define function f(const head: str, const *rest: int) -> int: { return length(rest) + length(head) }
+define function main() -> None: {
+   let const xs := [1, 2]
+   println(f("a", *xs, "b"))   ~ rest holds ints
+   println(f("a", *xs, *["b"])) ~ the same
+   println(f("a", *xs, 3))
+}

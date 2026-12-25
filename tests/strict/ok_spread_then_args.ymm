@@ -1,0 +1,23 @@
+#mode=strict
+~ arguments and other spreads may follow a `*xs`
+define function show(const head: str, const *rest: str) -> str: {
+   let out := head
+   for const r in rest do: { out += "+" + r }
+   return f"{out} ({length(rest)})"
+}
+define function total(const *xs: int) -> int: { let s := 0 for const x in xs do: { s = s * 10 + x } return s }
+define class Row: {
+   #public:
+      define function __construct__(const *cells: str) -> object: { let self.cells: list[str] = [c for c in cells] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const xs := ["a", "b"]
+   let const none: list[int] = []
+   println(show("h", *xs, "z"), show(*xs, "y", "z"), show(*xs, *xs))
+   println(total(*[1, 2], 3), total(1, *[2, 3], 4, *[5]), total(*none, 7, *none), total(*none))
+   println(Row("first", *xs, "last").cells)
+   let const t := (1, 2)
+   println(total(*t, 3, *t))
+}

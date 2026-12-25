@@ -35,6 +35,7 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 	std::vector<int> bound(np, 0);
 	size_t pos = 0;
 	bool spreadSeen = false, kwSpread = false;
+	size_t spreadFrom = 0; // the parameter the first `*xs` starts at
 	if (map)
 		map->assign(args.size(), -1);
 	// first the positional ones
@@ -47,6 +48,15 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 		if (fi.params[i].variadic) variadicIdx = (int)i;
 		if (fi.params[i].kwargs) kwargsIdx = (int)i;
 	}
+	// what follows a `*xs` may land in any parameter from the one `*xs` starts at up to the `*rest` parameter
+	auto fitsAfterSpread = [&](const TypeP &t, const std::string &what) {
+		for (size_t k = spreadFrom; k <= (size_t)variadicIdx; k++)
+			if (t->k != TK::Invalid && fi.params[k].type && !strictAssignable(t, fi.params[k].type)) {
+				problem = what + t->str() + " but '" + fi.params[k].name + "' is " + fi.params[k].type->str();
+				return false;
+			}
+		return true;
+	};
 	for (size_t i = 0; i < args.size(); i++) {
 		Expr *a = args[i];
 		TypeP at = argTypes[i];
@@ -66,7 +76,13 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 				problem = "`*` needs a list, tuple or set, found " + at->str();
 				return false;
 			}
+			if (spreadSeen && variadicIdx >= 0) { // another `*ys`: how many parameters the first one filled is a run-time fact
+				if (!fitsAfterSpread(el, "the elements of the `*` argument are "))
+					return false;
+				continue;
+			}
 			spreadSeen = true;
+			spreadFrom = pos;
 			for (size_t k = pos; k < np; k++) {
 				if (fi.params[k].kwargs)
 					break;
@@ -119,6 +135,13 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 			continue;
 		}
 		// a positional argument
+		if (spreadSeen && variadicIdx >= 0 && a->type != ExprType::OMIT_MARKER_EXPR) {
+			if (!fitsAfterSpread(at, "argument " + std::to_string(i + 1) + " is "))
+				return false;
+			if (map)
+				(*map)[i] = variadicIdx;
+			continue;
+		}
 		if (pos >= np || (kwargsIdx >= 0 && (int)pos == kwargsIdx && variadicIdx < 0)) {
 			problem = "'" + fi.name + "' takes " + std::to_string(positionalParams) + " argument" + (positionalParams == 1 ? "" : "s") + ", got more";
 			return false;
