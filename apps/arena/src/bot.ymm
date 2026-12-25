@@ -1,0 +1,76 @@
+#mode=strict
+#module bot
+~ a player that walks the shortest way to the nearest gem
+import Http
+import Json
+import Move from "world.ymm"
+import text_at, int_at, join_text, play_text from "protocol.ymm"
+#public:
+define function play(const port: int, const name: str, const secret: str, const turns: int) -> int: {
+   let client := Http.WebSocketClient(f"ws://127.0.0.1:{port}/play")
+   client.set_timeout(10.0)
+   client.connect()
+   client.send(join_text(name, secret))
+   let gems := 0
+   let turn := 0
+   while turn < turns do: {
+      let const message: Http.WebSocketMessage | None = client.read()
+      if message is None: { throw IOError(f"{name}: the server is gone") }
+      let const doc: json = Json.parse(string(message.data))
+      if doc is dict as d: {
+         if text_at(d, "type") === "error": { throw ValueError(f"{name}: {text_at(d, "text")}") }
+         turn = int_at(d, "turn")
+         let const view := View(d, name)
+         gems = view.gems
+         if turn < turns: { client.send(play_text(turn, view.best())) }
+      }
+   }
+   client.disconnect()
+   return gems
+}
+#private:
+define class View: {
+   #public:
+      define function __construct__(const d: dict[str, json], const name: str) -> object: {
+         let self.width: int = int_at(d, "width")
+         let self.walls: str = ""
+         let self.goals: set[int] = {,}
+         let self.here: int = 0
+         let self.gems: int = 0
+         let const walls: json = d["walls"]
+         if walls is list as rows: { for const r in rows do: { if r is str as s: { self.walls += s } } }
+         let const goals: json = d["gems"]
+         if goals is list as cells: { for const c in cells do: { if c is int as n: { self.goals.add(int(n)) } } }
+         let const robots: json = d["robots"]
+         if robots is list as all: {
+            for const r in all do: {
+               if r is dict as one: {
+                  if text_at(one, "name") === name: {
+                     self.here = int_at(one, "y") * self.width + int_at(one, "x")
+                     self.gems = int_at(one, "gems")
+                  }
+               }
+            }
+         }
+      }
+      define function best() -> Move: {
+         let const ways := [(Move.UP, -self.width), (Move.LEFT, -1), (Move.RIGHT, 1), (Move.DOWN, self.width)]
+         let first: dict[int, Move] = {self.here: Move.STAY}
+         let queue := [self.here]
+         let at := 0
+         while at < length(queue) do: {
+            let const cell := queue[at]
+            at++
+            if cell is in self.goals: { return first[cell] }
+            for const move, const by in ways do: {
+               let const next := cell + by
+               if self.walls[next] === "#" or next is in first: { skip }
+               first[next] = move if cell === self.here else first[cell]
+               queue.append(next)
+            }
+         }
+         return Move.STAY
+      }
+   #protected:
+   #private:
+}

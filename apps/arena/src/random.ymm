@@ -1,0 +1,16 @@
+#mode=strict
+#module random
+#public:
+~ the same numbers everywhere: a 32 bit xorshift
+define class Random: {
+   #public:
+      define function __construct__(const seed: int) -> object: { let self.state: uint32 = uint32(seed * 2 + 1) }
+      define function below(const n: int) -> int: {
+         self.state = self.state ^^ self.state.wrapping_shl(13)
+         self.state = self.state ^^ (self.state >> 17)
+         self.state = self.state ^^ self.state.wrapping_shl(5)
+         return int(self.state) % n
+      }
+   #protected:
+   #private:
+}

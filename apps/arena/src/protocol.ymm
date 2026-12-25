@@ -1,0 +1,71 @@
+#mode=strict
+#module protocol
+~ messages are JSON objects with a "type"; what a server gets from outside is checked here
+import Json
+import Crypto
+import World, Move from "world.ymm"
+#public:
+define class BadMessage: inherits Error: {
+   #public:
+      define function __construct__(const what: str) -> object: { super().__construct__(what) }
+   #protected:
+   #private:
+}
+define class Join: {
+   #public:
+      define function __construct__(const name: str, const token: str) -> object: { let self.name: str = name let self.token: str = token }
+   #protected:
+   #private:
+}
+define class Play: {
+   #public:
+      define function __construct__(const turn: int, const move: Move) -> object: { let self.turn: int = turn let self.move: Move = move }
+   #protected:
+   #private:
+}
+define function parse(const text: str) -> Join | Play: {
+   let const doc: json = checked(text)
+   if doc is dict as d: {
+      let const kind := text_at(d, "type")
+      if kind === "join": { return Join(text_at(d, "name"), text_at(d, "token")) }
+      if kind === "play": { return Play(int_at(d, "turn"), move_of(text_at(d, "move"))) }
+      throw BadMessage(f"unknown type '{kind}'")
+   }
+   throw BadMessage("a message is an object")
+}
+define function state(const w: World) -> str: {
+   let const doc: json = {
+      "type": "state", "turn": w.turn, "width": w.width,
+      "walls": [["#" if c else "." for c in row].join("") for row in w.wall],
+      "gems": w.gems.to_list().sorted(),
+      "robots": [{"name": n, "x": w.robots[n].x, "y": w.robots[n].y, "gems": w.robots[n].gems} for n in w.robots.keys().sorted()]
+   }
+   return Json.stringify(doc)
+}
+define function join_text(const name: str, const secret: str) -> str: { return Json.stringify({"type": "join", "name": name, "token": token(name, secret)}) }
+define function play_text(const turn: int, const move: Move) -> str: {
+   let const doc: json = {"type": "play", "turn": turn, "move": MOVES[int(move)]}
+   return Json.stringify(doc)
+}
+define function token(const name: str, const secret: str) -> str: { return Crypto.hex_hmac(Crypto.HashAlgorithm.SHA256, secret, name)[0:16] }
+define function text_at(const d: dict[str, json], const key: str) -> str: {
+   let const v: json = d.get(key, None)
+   if v is str as s: { return s }
+   throw BadMessage(f"'{key}' must be a text")
+}
+define function int_at(const d: dict[str, json], const key: str) -> int: {
+   let const v: json = d.get(key, None)
+   if v is int as n: { return int(n) }
+   throw BadMessage(f"'{key}' must be a whole number")
+}
+#private:
+let const MOVES: list[str] = ["stay", "up", "down", "left", "right"]
+define function move_of(const name: str) -> Move: {
+   if name is not in MOVES: { throw BadMessage(f"unknown move '{name}'") }
+   return [Move.STAY, Move.UP, Move.DOWN, Move.LEFT, Move.RIGHT][MOVES.index(name)]
+}
+define function checked(const text: str) -> json: {
+   if length(text) > 2000: { throw BadMessage("too long") }
+   try: { return Json.parse(text) }
+   catch Error as _e do: { throw BadMessage("not JSON") }
+}

@@ -1,0 +1,107 @@
+#mode=strict
+#module world
+~ the rules: robots collect gems on a grid with walls. Everybody moves at once; two robots that want one cell both stay.
+import Random from "random.ymm"
+#public:
+define class Move: inherits Enum: { #public: let STAY = 0 let UP = 1 let DOWN = 2 let LEFT = 3 let RIGHT = 4 #protected: #private: }
+define class Robot: {
+   #public:
+      define function __construct__(const name: str, const x: int, const y: int) -> object: {
+         let self.name: str = name
+         let self.x: int = x
+         let self.y: int = y
+         let self.gems: int = 0
+         let self.bumps: int = 0
+      }
+   #protected:
+   #private:
+}
+define class World: {
+   #public:
+      define function __construct__(const width: int, const height: int, const seed: int) -> object: {
+         if width < 5 or height < 5 or width > 80 or height > 40: { throw ValueError(f"a field of {width}x{height} is not allowed") }
+         let self.width: int = width
+         let self.height: int = height
+         let self.random: Random = Random(seed)
+         let self.wall: list[list[bool]] = [[x === 0 or y === 0 or x === width - 1 or y === height - 1 or self.random.below(6) === 0 for x in 0..width] for y in 0..height]
+         let self.robots: dict[str, Robot] = {}
+         let self.gems: set[int] = {,}
+         let self.turn: int = 0
+         for const _i in 0..max(3, width * height // 40) do: { self.gems.add(self.free_cell()) }
+      }
+      define function join(const name: str) -> Robot: {
+         if name is in self.robots: { throw ValueError(f"the name '{name}' is taken") }
+         let const cell := self.free_cell()
+         let r := Robot(name, cell % self.width, cell // self.width)
+         self.robots[name] = r
+         return r
+      }
+      define function leave(const name: str) -> None: { if name is in self.robots: { self.robots.pop(name) } }
+      ~ one turn: every robot named in `moves` moves, the others stay
+      define function step(const moves: dict[str, Move]) -> None: {
+         self.turn++
+         let wanted: dict[int, int] = {} ~ cell -> how many want it
+         let goals: dict[str, int] = {}
+         for const name in self.robots.keys().sorted() do: {
+            let const r := self.robots[name]
+            let const goal := self.target(r, moves.get(name, Move.STAY))
+            goals[name] = goal
+            wanted[goal] = wanted.get(goal, 0) + 1
+         }
+         for const name in self.robots.keys().sorted() do: {
+            let r := self.robots[name]
+            let const goal := goals[name]
+            if goal === self.at(r): { skip }
+            if wanted[goal] > 1 or self.taken(goal): { r.bumps++ skip }
+            r.x = goal % self.width
+            r.y = goal // self.width
+            if goal is in self.gems: {
+               r.gems++
+               self.gems.remove(goal)
+               self.gems.add(self.free_cell())
+            }
+         }
+      }
+      define function at(const r: Robot) -> int: { return r.y * self.width + r.x }
+      define function blocked(const cell: int) -> bool: { return self.wall[cell // self.width][cell % self.width] }
+      define function picture() -> str: {
+         let names := self.robots.keys().sorted()
+         let lines: list[str] = []
+         for const y in 0..self.height do: {
+            let line := ""
+            for const x in 0..self.width do: {
+               let const cell := y * self.width + x
+               let letter := "#" if self.wall[y][x] else "*" if cell is in self.gems else "."
+               for const i, const n in enumerate(names) do: { if self.at(self.robots[n]) === cell: { letter = string(i + 1) } }
+               line += letter
+            }
+            lines.append(line)
+         }
+         return lines.join("\n")
+      }
+   #protected:
+   #private:
+      define function free_cell() -> int: {
+         while true do: {
+            let const cell := self.random.below(self.width * self.height)
+            if not self.blocked(cell) and cell is not in self.gems and not self.taken(cell): { return cell }
+         }
+         return 0
+      }
+      define function taken(const cell: int) -> bool: {
+         for const _n, const r in self.robots do: { if self.at(r) === cell: { return true } }
+         return false
+      }
+      define function target(const r: Robot, const move: Move) -> int: {
+         let const here := self.at(r)
+         let goal := here
+         switch move: {
+            case Move.UP then do: { goal -= self.width break }
+            case Move.DOWN then do: { goal += self.width break }
+            case Move.LEFT then do: { goal -= 1 break }
+            case Move.RIGHT do: { goal += 1 break }
+            default do: { break }
+         }
+         return here if self.blocked(goal) else goal
+      }
+}

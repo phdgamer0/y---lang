@@ -1,0 +1,63 @@
+#mode=strict
+~ arena: robots collect gems; the players talk to a server over WebSocket.
+~   arena local PLAYERS TURNS SEED [WIDTHxHEIGHT]    server and players in this program
+~   arena rude                                       what the server says to wrong messages
+import System
+import Time
+import Http
+import Json
+import Crypto
+import Match, GameServer from "server.ymm"
+import play from "bot.ymm"
+import join_text from "protocol.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define function local(const players: int, const turns: int, const seed: int, const width: int, const height: int) -> None: {
+   if players < 1 or players > 20 or turns < 1: { throw Usage("1 to 20 players, at least 1 turn") }
+   let const secret := Crypto.sha256(string(seed))
+   let server := GameServer(Match(players, turns, width, height, seed), secret)
+   let const port := server.start()
+   let const t0 := Time.Now()
+   let const tasks := [spawn play(port, f"bot{i + 1:02d}", secret, turns) for i in 0..players]
+   let const gems := [t.join() for t in tasks]
+   let const score := server.score()
+   server.wait_end()
+   println(server.game.lock().world.picture())
+   println(gems)
+   println(Json.stringify(score, 1))
+   println("log:", Crypto.sha256(server.game.lock().log.join("\n"))[0:16])
+   eprintln(f"{players * turns / (Time.Now() - t0):.0f} requests/s")
+}
+define function rude() -> None: {
+   let server := GameServer(Match(1, 2, 10, 8, 1), "secret")
+   let const port := server.start()
+   let client := Http.WebSocketClient(f"ws://127.0.0.1:{port}/play")
+   client.set_timeout(5.0)
+   client.connect()
+   let const lines := ["hello", "[1]", "{}", "{\"type\": \"dance\"}", "{\"type\": \"join\", \"name\": 5}", "{\"type\": \"join\", \"name\": \"x\", \"token\": \"y\"}", "{\"type\": \"play\", \"turn\": 0, \"move\": \"up\"}", join_text("x", "secret"), join_text("y", "secret"),
+      "{\"type\": \"play\", \"turn\": 7, \"move\": \"up\"}", "{\"type\": \"play\", \"turn\": 1.5, \"move\": \"up\"}", "{\"type\": \"play\", \"turn\": 0, \"move\": \"fly\"}", "x" * 3000]
+   for const line in lines do: {
+      client.send(line)
+      let const m: Http.WebSocketMessage | None = client.read()
+      if m is not None: { println(f"{line[0:60]} -> {string(m.data)[0:90]}") }
+   }
+   println(Json.stringify(server.score()))
+   client.disconnect()
+   server.server.stop()
+}
+define function main() -> None: {
+   let const argv := System.Argv()
+   let status := 0
+   try: {
+      let const command := argv[0] if length(argv) > 0 else ""
+      if command === "local" and length(argv) >= 4: {
+         let const size := (argv[4] if length(argv) > 4 else "24x10").split("x")
+         if length(size) !== 2: { throw Usage("a size is WIDTHxHEIGHT") }
+         local(int(argv[1]), int(argv[2]), int(argv[3]), int(size[0]), int(size[1]))
+      } elif command === "rude": { rude() }
+      else: { throw Usage("arena local PLAYERS TURNS SEED [WIDTHxHEIGHT] | arena rude") }
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("arena:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

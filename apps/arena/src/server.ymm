@@ -1,0 +1,80 @@
+#mode=strict
+#module server
+~ One round of the game for a fixed number of players over WebSocket. The server owns the world; a turn happens when everybody has sent a move.
+import Http
+import Json
+import World, Move from "world.ymm"
+import Join, Play, BadMessage, parse, state, token from "protocol.ymm"
+#public:
+define class Match: {
+   #public:
+      define function __construct__(const players: int, const turns: int, const width: int, const height: int, const seed: int) -> object: {
+         let self.players: int = players
+         let self.turns: int = turns
+         let self.world: World = World(width, height, seed)
+         let self.moves: dict[str, Move] = {}
+         let self.lines: dict[str, Http.WebSocketConnection] = {}
+         let self.log: list[str] = []
+         let self.refused: int = 0
+      }
+      define function started() -> bool: { return length(self.lines) === self.players }
+      define function over() -> bool: { return self.world.turn >= self.turns }
+      define function tell_all(const text: str) -> None: { for const _n, line in self.lines do: { line.send(text) } }
+   #protected:
+   #private:
+}
+define class GameServer: {
+   #public:
+      define function __construct__(const the_match: Match, const secret: str) -> object: {
+         let self.game: Mutex[Match] = Mutex[Match](the_match)
+         let self.secret: str = secret
+         let self.done: Channel[bool] = Channel[bool](1)
+         let self.server: Http.Server = Http.Server()
+         self.server.websocket("/play", define lambda function<<@self>>(line: Http.WebSocketConnection, event: Http.WebSocketEvent, data: str | bytes | None) -> None: { self.heard(line, event, string(data)) })
+         self.server.get("/score", define lambda function<<@self>>(_req: Http.Request, res: Http.ServerResponse) -> None: { res.set_json(self.score()) })
+      }
+      define function start(const port: int = 0) -> int: { return self.server.start("127.0.0.1", port) }
+      define function wait_end() -> None: { self.done.recv() self.server.stop() }
+      define function score() -> json: {
+         let const g := self.game.lock()
+         return {"turn": g.world.turn, "refused": g.refused, "robots": [{"name": n, "gems": g.world.robots[n].gems, "bumps": g.world.robots[n].bumps} for n in g.world.robots.keys().sorted()]}
+      }
+      define function heard(line: Http.WebSocketConnection, const event: Http.WebSocketEvent, const text: str) -> None: {
+         if event !== Http.WebSocketEvent.TEXT: { return }
+         let g := self.game.lock()
+         try: {
+            let const m: Join | Play = parse(text)
+            if m is Join as j: { self.join(g, line, j) }
+            elif m is Play as p: { self.play(g, line, p) }
+         } catch BadMessage as e do: {
+            g.refused++
+            line.send(Json.stringify({"type": "error", "text": e.message}))
+         }
+      }
+   #protected:
+   #private:
+      define function join(@g: Match, line: Http.WebSocketConnection, const j: Join) -> None: {
+         if j.token !== token(j.name, self.secret): { throw BadMessage("wrong token") }
+         if g.started(): { throw BadMessage("the game has begun") }
+         if j.name is in g.lines: { throw BadMessage(f"the name '{j.name}' is taken") }
+         g.lines[j.name] = line
+         ~ the places must not depend on who comes first
+         if g.started(): {
+            for const n in g.lines.keys().sorted() do: { g.world.join(n) }
+            g.tell_all(state(g.world))
+         }
+      }
+      define function play(@g: Match, line: Http.WebSocketConnection, const p: Play) -> None: {
+         if not g.started(): { throw BadMessage("wait for the others") }
+         let const names := [n for n, l in g.lines if l === line]
+         if length(names) === 0: { throw BadMessage("join first") }
+         if p.turn !== g.world.turn: { throw BadMessage(f"this is turn {g.world.turn}, not {p.turn}") }
+         g.moves[names[0]] = p.move
+         if length(g.moves) < g.players: { return }
+         g.world.step(g.moves)
+         g.moves = {}
+         g.log.append(g.world.robots.keys().sorted().map(define lambda function<<@const g>>(n: str) -> str: { return f"{n}:{g.world.robots[n].gems}" }).join(" "))
+         g.tell_all(state(g.world))
+         if g.over(): { self.done.send(true) }
+      }
+}
