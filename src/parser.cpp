@@ -482,8 +482,13 @@ struct ParseNestGuard {
 	~ParseNestGuard() { d--; }
 };
 
-Expr *Parser::parseExpr() {
+Expr *Parser::parseExpr(bool inVector) {
 		ParseNestGuard g(nestDepth, peek());
+		struct Restore {
+			bool &flag, old;
+			~Restore() { flag = old; }
+		} gt{allowGT, allowGT};
+		allowGT = !inVector; // brackets inside the element (`<xs[a > b], f(c > d)>`) parse an expression of their own
 		Expr *e = parseTernary();
 		int chain = 0; // a long a+b+c... chain is a deep left spine that later passes recurse through
 		for (Expr *c = e; c && c->type == ExprType::BINARY; c = static_cast<BinExpr *>(c)->left)
@@ -1428,49 +1433,41 @@ Expr *Parser::parsePrimary() {
 			expr = setPos(new VarExpr(tokens[pos - 1].value), tokens[pos - 1]);
 		} else if (match(TokenType::LPAREN)) {
 			Token paren = tokens[pos - 1];
-			bool oldGT = allowGT;
-			allowGT = true;
-			try {
-				if (match(TokenType::COMMA)) {
-					consume(TokenType::RPAREN, "Expected ')' to close empty tuple");
+			if (match(TokenType::COMMA)) {
+				consume(TokenType::RPAREN, "Expected ')' to close empty tuple");
+				expr = setPos(new TupleExpr({}), paren);
+				} else if (match(TokenType::RPAREN)) {
 					expr = setPos(new TupleExpr({}), paren);
-					} else if (match(TokenType::RPAREN)) {
-						expr = setPos(new TupleExpr({}), paren);
-					} else {
-					Expr *e = parseExpr();
-					if (match(TokenType::FOR)) {
-						string varName;
-						Expr *iterable = nullptr, *filter = nullptr;
-						vector<CompClause> rest;
-						parseCompClauses(varName, iterable, filter, rest);
-						consume(TokenType::RPAREN,
-							"Expected ')' to close comprehension");
-						auto *comp = new CompExpr(e, nullptr, varName, iterable, filter,
-											  TokenType::LPAREN);
-						comp->rest = rest;
-						expr = setPos(comp, paren);
-					} else if (match(TokenType::COMMA)) {
-						vector<Expr *> tupleElems;
-						tupleElems.push_back(e);
-						if (peek().type != TokenType::RPAREN) {
-							do {
-								if (peek().type == TokenType::RPAREN)
-									break;
-								tupleElems.push_back(parseExpr());
-							} while (match(TokenType::COMMA));
-						}
-						consume(TokenType::RPAREN, "Expected ')' to close tuple");
-						expr = setPos(new TupleExpr(tupleElems), paren);
-					} else {
-						consume(TokenType::RPAREN, "Expected ')' to close grouping");
-						expr = e;
+				} else {
+				Expr *e = parseExpr();
+				if (match(TokenType::FOR)) {
+					string varName;
+					Expr *iterable = nullptr, *filter = nullptr;
+					vector<CompClause> rest;
+					parseCompClauses(varName, iterable, filter, rest);
+					consume(TokenType::RPAREN,
+						"Expected ')' to close comprehension");
+					auto *comp = new CompExpr(e, nullptr, varName, iterable, filter,
+										  TokenType::LPAREN);
+					comp->rest = rest;
+					expr = setPos(comp, paren);
+				} else if (match(TokenType::COMMA)) {
+					vector<Expr *> tupleElems;
+					tupleElems.push_back(e);
+					if (peek().type != TokenType::RPAREN) {
+						do {
+							if (peek().type == TokenType::RPAREN)
+								break;
+							tupleElems.push_back(parseExpr());
+						} while (match(TokenType::COMMA));
 					}
+					consume(TokenType::RPAREN, "Expected ')' to close tuple");
+					expr = setPos(new TupleExpr(tupleElems), paren);
+				} else {
+					consume(TokenType::RPAREN, "Expected ')' to close grouping");
+					expr = e;
 				}
-			} catch (...) {
-				allowGT = oldGT;
-				throw;
 			}
-			allowGT = oldGT;
 		} else if (match(TokenType::LBRACE)) {
 			Token brace = tokens[pos - 1];
 			if (match(TokenType::COMMA)) {
@@ -1559,17 +1556,9 @@ Expr *Parser::parsePrimary() {
 			Token startTok = tokens[pos - 1];
 			vector<Expr *> elements;
 			if (peek().type != TokenType::GT) {
-				bool oldGT = allowGT;
-				allowGT = false;
-				try {
-					do {
-						elements.push_back(parseExpr());
-					} while (match(TokenType::COMMA));
-				} catch (...) {
-					allowGT = oldGT;
-					throw;
-				}
-				allowGT = oldGT;
+				do {
+					elements.push_back(parseExpr(true));
+				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::GT, "Expected '>' to close vector literal");
 			expr = setPos(new VectorExpr(elements), startTok);

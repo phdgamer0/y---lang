@@ -11,7 +11,7 @@ class Parser {
 	void checkModuleAlias(Expr *val, bool constAlias);
 	vector<Token> &tokens;
 	size_t pos = 0;
-	bool allowGT = true;
+	bool allowGT = true; // false directly inside a vector literal `<a, b>`: its `>` closes the literal
 	int classDepth = 0;
 	int scopeDepth = 0;
 	int nestDepth = 0; // parseExpr/parseBlock nesting, capped so deep source gives a SyntaxError instead of a stack overflow
@@ -68,7 +68,7 @@ class Parser {
 	Token &peek();
 	Token &advance();
 	bool match(TokenType t);
-	Expr *parseExpr();
+	Expr *parseExpr(bool inVector = false);
 	Expr *parsePercentArg(); // `%name = value` in a call: the named argument (BinExpr COLON, argForm '%')
 	Expr *parseTernary();
 	Expr *parseRange();
