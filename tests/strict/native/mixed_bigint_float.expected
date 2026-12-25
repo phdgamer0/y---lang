@@ -1,4 +1,41 @@
-4.940656458412465e-309 4.008336720017946e-277 4.008336720017946e-277 8.112963841460669e+46 8.112963841460669e+46
-4.008336720017946e-277 8.112963841460669e+46
+warning[W0044 never-changed]: 'm11' is never changed
+ --> mixed_bigint_float.Y:4:8
+  |
+4 |    let m11: float = 5e-324
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const m11 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const m11`
+4 ~    let const m11: float = 5e-324
+
+warning[W0044 never-changed]: 'm12' is never changed
+ --> mixed_bigint_float.Y:5:8
+  |
+5 |    let m12: int = 9007199254740993
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const m12 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const m12`
+5 ~    let const m12: int = 9007199254740993
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> mixed_bigint_float.Y:6:8
+  |
+6 |    let f: float = 1e15 * m11
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+6 ~    let const f: float = 1e15 * m11
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> mixed_bigint_float.Y:8:8
+  |
+8 |    let g: float = f * (m12 * m12)
+  |        ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+8 ~    let const g: float = f * (m12 * m12)
+
+warning: mixed_bigint_float.Y (4 warnings)
+4.940656458412465e-309 4.0083367200179466e-277 4.0083367200179466e-277 8.11296384146067e+46 8.11296384146067e+46
+4.0083367200179466e-277 8.11296384146067e+46
 Program finished successfully in X seconds with code 0
 rc=0

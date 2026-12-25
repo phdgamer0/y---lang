@@ -1,0 +1,16 @@
+#mode=strict
+~ bigint * float, int(float) and int(bigint) in tasks that run at the same time on several workers (they went through one shared VM without its lock: a crash)
+define function work(const k: int) -> string: {
+   let const big: bigint = 2 ** 80 + k
+   let bad: int = 0
+   for const i in 0..3000 do: {
+      if big * 0.5 !== float(big) * 0.5: { bad += 1 }
+      if int(1e25 + i) < 0: { bad += 1 }
+      try: { println(int(big)) } catch OverflowError do: { bad += 0 }
+   }
+   return string(k) + " " + string(bad)
+}
+define function main() -> None: {
+   let const ts: list[Task[str]] = [spawn work(k) for k in 0..8]
+   for const t in ts do: { println(t.join()) }
+}
