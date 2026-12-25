@@ -37,6 +37,7 @@ using pollfd = WSAPOLLFD;
 #include <poll.h>
 #endif
 #else
+#include <fcntl.h>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/timerfd.h>
@@ -61,6 +62,7 @@ using pollfd = WSAPOLLFD;
 #include <mutex>
 #include <new>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 #if defined(__SANITIZE_ADDRESS__)
@@ -156,6 +158,7 @@ struct Task {
 	std::pair<int64_t, uint64_t> tkey{0, 0};
 	int io_fd = -1;
 	uint32_t io_events = 0;
+	bool io_dup = false; // io_fd is a duplicate made for this wait
 	AState state;
 	std::atomic<bool> cancelled{false}; // read without the scheduler lock by tick_slow / check_cancel
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
@@ -222,6 +225,9 @@ struct Sched {
 	size_t io_waiters = 0;
 #ifdef YS_IO_POLL
 	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
+#ifndef YS_IO_POLL
+	std::unordered_set<int> io_fds; // the descriptors this worker's epoll watches for a parked task
+#endif
 #endif
 	std::atomic<uint32_t> hint{0}; // bumped when another worker queues a task here: a worker that spins before it sleeps looks at it
 	int64_t young_wait = 0; // set by steal(): ns until the youngest-but-closest unstarted task of another worker may be stolen (0: none seen)
@@ -590,13 +596,25 @@ bool claim(Task *t, State &was) {
 }
 // The winner of claim() takes the task out of the timers / the poller and queues it (the scheduler lock is held, or: was == BLOCKED and the task is of this worker).
 void finish_wake(Task *t, State was) {
+#ifndef YS_IO_POLL
+// The wait of `t` on its descriptor is over. `del`: no event ended it, the epoll entry is still armed (after an event a one-shot entry is off, the next wait switches it on again).
+void io_unwatch(Sched *h, Task *t, bool del) {
+	if (t->io_dup) {
+		close(t->io_fd); // which also removes its epoll entry
+		t->io_dup = false;
+		return;
+	}
+	h->io_fds.erase(t->io_fd);
+	if (del) epoll_ctl(h->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+}
+#endif
 	Sched *h = t->home;
 	if (was == SLEEPING) h->timers.erase(t->tkey);
 	if (was == IOWAIT) {
 #ifdef YS_IO_POLL
 		h->iow.erase(std::remove(h->iow.begin(), h->iow.end(), t), h->iow.end());
 #else
-		epoll_ctl(h->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+		io_unwatch(h, t, true);
 #endif
 		h->io_waiters--;
 		if (t->io_timed) h->timers.erase(t->tkey);
@@ -707,7 +725,7 @@ void fire_timers() {
 #ifdef YS_IO_POLL
 			W->iow.erase(std::remove(W->iow.begin(), W->iow.end(), t), W->iow.end());
 #else
-			epoll_ctl(W->epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+			io_unwatch(W, t, true);
 #endif
 			W->io_waiters--;
 			t->io_events = 0;
@@ -780,6 +798,7 @@ void poll_io(int timeout_ms, bool drop = false) { // drop: see the poll(2) varia
 	}
 }
 #endif
+		io_unwatch(W, t, false);
 
 // Non-blocking look at timers and IO.
 void poll_now() {
@@ -1385,8 +1404,18 @@ uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns) {
 	epoll_event ev{};
 	ev.events = events | EPOLLONESHOT;
 	ev.data.ptr = t;
-	if (epoll_ctl(W->epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(W->epfd, EPOLL_CTL_MOD, fd, &ev) != 0))
-		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(errno));
+	// epoll holds one entry per descriptor: a second task that waits for the same one (a reader and a writer of a socket, two tasks that accept) watches a duplicate
+	if (!W->io_fds.insert(fd).second) {
+		fd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+		t->io_dup = true;
+	}
+	if (fd < 0 || (epoll_ctl(W->epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(W->epfd, EPOLL_CTL_MOD, fd, &ev) != 0))) {
+		const int e = errno;
+		if (!t->io_dup) W->io_fds.erase(fd);
+		else if (fd >= 0) close(fd);
+		t->io_dup = false;
+		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(e));
+	}
 #endif
 	t->io_fd = fd;
 	if (timeout_ns >= 0) {
