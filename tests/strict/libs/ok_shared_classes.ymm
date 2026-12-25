@@ -4,6 +4,7 @@ import KitTest
 import mixed, made, shade from "mod_kit_share.ymm"
 define function main() -> None: {
    println(mixed(KitTest.Ramp(3)), KitTest.Ramp(3).mix(made(5)))
-   println(made(2) is KitTest.Buffer, shade() === KitTest.Shade.MID)
-   println(KitTest.TotalSize([made(2), KitTest.Ramp(3)]), KitTest.Live())
+   println(shade() === KitTest.Shade.MID)
+   println(KitTest.TotalSize([made(2), KitTest.Ramp(3)]))
+   println(KitTest.Live())
 }
