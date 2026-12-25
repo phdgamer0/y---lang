@@ -1626,6 +1626,11 @@ void VM::run(Chunk &chunk) {
 								throw NameError("'" + name + "' is a reserved name (it reads the reflection property) and cannot be a field of '" + instance->klass->name + "'", line, col);
 							auto &slot = attrCacheOf(nameIdx).set;
 							ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+							auto &dslot = attrCacheOf(nameIdx).decl;
+							if (isDecl && dslot.site == ip && dslot.cls == instance->klass && dslot.epoch == g_classEpoch && dslot.caller == callerCls && val.type != ValueType::REFERENCE && !(dslot.flags & 4)) {
+								storeField(instance->fields[name], std::move(val)); // the class knows this declaration: nothing about it has changed
+								break;
+							}
 							const bool cached = slot.cls == instance->klass && slot.epoch == g_classEpoch && slot.caller == callerCls;
 							if (!cached)
 								checkFieldAccess(instance->klass, name, line, col);
@@ -1682,10 +1687,18 @@ void VM::run(Chunk &chunk) {
 									}
 								}
 								if (auto sp = declSpec(name)) {
-									declCls->fieldSpecs[name] = sp;
-									g_classEpoch++;
+									auto &known = declCls->fieldSpecs[name];
+									if (known != sp) {
+										known = sp;
+										g_classEpoch++;
+									}
 								} else if (declCls->fieldSpecs.erase(name))
 									g_classEpoch++;
+								dslot.site = ip;
+								dslot.cls = instance->klass;
+								dslot.caller = callerCls;
+								dslot.epoch = g_classEpoch;
+								dslot.flags = fieldFlagsOf(instance->klass, name);
 							} else {
 								auto old = instance->fields.find(name);
 								if (old == instance->fields.end() && instance->klass->mro.size() > 1 && !(frame->function && frame->function->owner) && classIsA(instance->klass, "Enum"))

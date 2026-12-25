@@ -2052,9 +2052,10 @@ struct Chunk {
 		ClassObject::MethodInfo *method = nullptr;
 		uint8_t flags = 0; // set: fieldFlagsOf
 		bool hasSpec = false; // set: a declared collection/union type applies
+		const uint8_t *site = nullptr; // decl: the instruction that has run
 	};
 	struct AttrCache {
-		AttrSlot get, set, invoke;
+		AttrSlot get, set, invoke, decl;
 	};
 	vector<AttrCache> attrCache;
 	vector<std::string> captureNames; // a closure template: the names of its captures, in order (TransferError texts)
