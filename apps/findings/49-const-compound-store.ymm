@@ -1,0 +1,8 @@
+#mode=strict
+~ VM: ConstError "Cannot change property 'v' of a const object". The native program printed 0: only `=` was checked, not `-=` or `++`.
+define class C: { #public: define function __construct__() -> object: { let self.v: int = 1 } #protected: #private: }
+define class H: { #public: define function f(o: C) -> None: { o.v -= 1 println(o.v) } #protected: #private: }
+define function main() -> None: {
+   let const c := C()
+   H().f(c)
+}

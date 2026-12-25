@@ -1,0 +1,4 @@
+#mode=strict
+#module util
+#public:
+define function who() -> str: { return "sub/util" }

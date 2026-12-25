@@ -1,0 +1,73 @@
+#mode=strict
+#module accounts
+~ who owns what; and candles, the price over time
+import Trade, MarketError, money from "book.ymm"
+import DateTime, TimeDelta from Time
+#public:
+define class Account: {
+   #public:
+      define function __construct__(const name: str) -> object: {
+         let self.name: str = name
+         let self.cash: int = 0
+         let self.shares: dict[str, int] = {}
+         let self.traded: int = 0
+      }
+      define function worth(const prices: dict[str, int]) -> int: { return self.cash + sum([n * prices.get(k, 0) for k, n in self.shares]) }
+   #protected:
+   #private:
+}
+define class Bank: {
+   #public:
+      define function __construct__() -> object: { let self.accounts: dict[str, Account] = {} }
+      define function of(const name: str) -> Account: { return self.accounts.get_or_insert(name, Account(name)) }
+      define function settle(const symbol: str, const t: Trade) -> None: {
+         for const who, const sign in [(t.buyer, 1), (t.seller, -1)] do: {
+            let a := self.of(who)
+            a.cash -= sign * t.price * t.amount
+            a.shares[symbol] = a.shares.get(symbol, 0) + sign * t.amount
+            a.traded += t.amount
+         }
+      }
+      define function total_cash() -> int: { return sum([a.cash for _n, a in self.accounts]) }
+   #protected:
+   #private:
+}
+define class Candle: {
+   #public:
+      define function __construct__(const start: DateTime, const price: int) -> object: {
+         let self.start: DateTime = start
+         let self.first: int = price
+         let self.high: int = price
+         let self.low: int = price
+         let self.last: int = price
+         let self.amount: int = 0
+      }
+      define function add(const price: int, const amount: int) -> None: {
+         self.high = max(self.high, price)
+         self.low = min(self.low, price)
+         self.last = price
+         self.amount += amount
+      }
+      define function __to_string__() -> str: { return f"{self.start.format("%H:%M")} {money(self.first):>8} {money(self.high):>8} {money(self.low):>8} {money(self.last):>8} {self.amount:>7}" }
+   #protected:
+   #private:
+}
+define class Chart: {
+   #public:
+      define function __construct__(const opened: DateTime, const minutes: int) -> object: {
+         let self.opened: DateTime = opened
+         let self.minutes: int = minutes
+         let self.candles: list[Candle] = []
+         let self.slot: int = -1
+      }
+      define function add(const t: Trade) -> None: {
+         let const slot := t.at // (self.minutes * 60)
+         if slot !== self.slot: {
+            self.slot = slot
+            self.candles.append(Candle(self.opened + TimeDelta(0, 0, slot * self.minutes), t.price))
+         }
+         self.candles[-1].add(t.price, t.amount)
+      }
+   #protected:
+   #private:
+}

@@ -1,0 +1,5 @@
+#mode=strict
+#module x
+import who from "util.ymm"
+#public:
+define function ask() -> str: { return who() }

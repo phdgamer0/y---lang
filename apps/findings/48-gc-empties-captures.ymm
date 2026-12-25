@@ -1,0 +1,23 @@
+#mode=strict
+~ VM: "the reference is dead" after the first garbage collection; native prints 5 and 10.
+define class Bank: { #public: define function __construct__() -> object: { let self.n: int = 0 } #protected: #private: }
+define class Exchange: {
+   #public:
+      define function __construct__() -> object: {
+         let self.bank: Bank = Bank()
+         let self.f: list[function[(int) -> None]] = []
+         let bank := @self.bank
+         self.f.append(define lambda function<<@bank>>(k: int) -> None: { bank.n += k })
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let x := Exchange()
+   for const i in 0..5 do: { x.f[0](1) }
+   println(x.bank.n)
+   for const i in 0..200000 do: { let a := Bank() let b := [a]
+   b.append(a) }
+   for const i in 0..5 do: { x.f[0](1) }
+   println(x.bank.n)
+}

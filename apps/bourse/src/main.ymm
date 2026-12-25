@@ -1,0 +1,123 @@
+#mode=strict
+~ bourse: an exchange. Orders from a file or from simulated traders.
+~   bourse run FILE              commands: buy|sell OWNER AMOUNT PRICE|market [now|all], cancel ID, book, accounts, tick SECONDS
+~   bourse simulate ORDERS SEED  random traders; checks the book on the way
+import System
+import Time
+import FileStream
+import Random
+import DateTime from Time
+import Book, Order, Trade, Side, Kind, MarketError, money, cents from "book.ymm"
+import Account, Bank, Chart from "accounts.ymm"
+
+define class Usage: inherits Error: { #public: #protected: #private: }
+
+define class Exchange: {
+   #public:
+      define function __construct__(const symbol: str) -> object: {
+         let self.book: Book = Book(symbol)
+         let self.bank: Bank = Bank()
+         let self.chart: Chart = Chart(DateTime(2026, 12, 28, 9, 0, 0), 5)
+         let self.now: int = 0
+         let self.next_id: int = 1
+         let bank := @self.bank
+         let chart := @self.chart
+         self.book.on_trade(define lambda function<<@bank, symbol>>(t: Trade) -> None: { bank.settle(symbol, t) })
+         self.book.on_trade(define lambda function<<@chart>>(t: Trade) -> None: { chart.add(t) })
+      }
+      define function order(const owner: str, const side: Side, const kind: Kind, const price: int, const amount: int) -> Order: {
+         let o := Order(self.next_id, owner, side, kind, price, amount)
+         self.next_id++
+         self.book.place(o, self.now)
+         return o
+      }
+      define function show_book() -> None: {
+         println(f"{self.book.name}: last {money(self.book.last)}, {length(self.book.open)} open, {length(self.book.trades)} trades")
+         for const level in self.book.depth(Side.SELL, 5).reversed() do: { let price, amount, n = level println(f"  {"":>16} {money(price):>8} {amount:>6} ({n})") }
+         for const level in self.book.depth(Side.BUY, 5) do: { let price, amount, n = level println(f"  {amount:>8} {f"({n})":>7} {money(price):>8}") }
+      }
+      define function show_accounts() -> None: {
+         let const prices := {self.book.name: self.book.last}
+         let const all_of := [a for _n, a in self.bank.accounts].sorted_by(define lambda function<<prices>>(a: Account) -> int: { return -a.worth(prices) })
+         for const a in all_of do: { println(f"  {a.name:<8} {money(a.cash):>12} {a.shares.get(self.book.name, 0):>6} {money(a.worth(prices)):>12}") }
+         assert self.bank.total_cash() === 0, "money appeared"
+      }
+   #protected:
+   #private:
+}
+define function run_file(const path: str) -> None: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const lines := f.read_lines()
+   f.close()
+   let x := Exchange("YMM")
+   for const i, const line in enumerate(lines) do: {
+      let const w := [p for p in line.trimmed().split(" ") if p !== ""]
+      if length(w) === 0: { continue }
+      try: { command(x, w) }
+      catch MarketError as e then do: { println(f"line {i + 1}: {e.message}") }
+      catch ValueError as e do: { println(f"line {i + 1}: {e.message}") }
+   }
+}
+define function number_after(const w: list[str]) -> int: {
+   if length(w) !== 2: { throw MarketError(f"'{w[0]}' wants one number") }
+   return int(w[1])
+}
+define function command(x: Exchange, const w: list[str]) -> None: {
+   switch w[0]: {
+      case "book" then do: { x.show_book() return }
+      case "accounts" then do: { x.show_accounts() return }
+      case "tick" then do: { x.now += number_after(w) return }
+      case "cancel" then do: { println("cancelled", x.book.cancel(number_after(w))) return }
+      case "candles" do: { for const c in x.chart.candles do: { println(" ", c) } return }
+      default do: {
+         if w[0] is not in ["buy", "sell"] or length(w) < 4: { throw MarketError(f"'{w.join(" ")}' is not understood") }
+         let const market := w[3] === "market"
+         let const kind := Kind.MARKET if market else Kind.NOW_OR_NEVER if "now" is in w else Kind.ALL_OR_NONE if "all" is in w else Kind.LIMIT
+         let const before := length(x.book.trades)
+         let const o := x.order(w[1], Side.BUY if w[0] === "buy" else Side.SELL, kind, 0 if market else cents(w[3]), int(w[2]))
+         println(o)
+         for const t in x.book.trades[before:length(x.book.trades)] do: { println("  ", t) }
+         return
+      }
+   }
+}
+define function simulate(const orders: int, const seed: int) -> None: {
+   if orders < 1: { throw Usage("at least 1 order") }
+   let x := Exchange("SIM")
+   let random := Random.Generator(seed)
+   let const names := ["ann", "bob", "cid", "dee", "eve", "fay"]
+   let mid := 10000
+   let const t0 := Time.Now()
+   for const i in 0..orders do: {
+      x.now += random.randint(0, 3)
+      mid = max(500, mid + random.randint(-3, 3))
+      let const side := Side.BUY if random.below(2) === 0 else Side.SELL
+      let const away := random.randint(-10, 60)
+      let const dice := random.below(20)
+      if dice === 0 and length(x.book.open) > 0: {
+         let const ids := x.book.open.keys()
+         x.book.cancel(ids[random.below(length(ids))])
+         continue
+      }
+      let const kind := Kind.MARKET if dice === 1 else Kind.NOW_OR_NEVER if dice === 2 else Kind.ALL_OR_NONE if dice === 3 else Kind.LIMIT
+      x.order(names[random.below(length(names))], side, kind, mid - away if side === Side.BUY else mid + away, random.randint(1, 100))
+      if i % 500 === 0: { x.book.check() }
+   }
+   x.book.check()
+   eprintln(f"{orders / (Time.Now() - t0):.0f} orders/s")
+   x.show_book()
+   x.show_accounts()
+   for const c in x.chart.candles[0:min(8, length(x.chart.candles))] do: { println(" ", c) }
+}
+define function main() -> None: {
+   let const argv := System.Argv()
+   let status := 0
+   try: {
+      let const command_name := argv[0] if length(argv) > 0 else ""
+      if command_name === "run" and length(argv) === 2: { run_file(argv[1]) }
+      elif command_name === "simulate" and length(argv) === 3: { simulate(int(argv[1]), int(argv[2])) }
+      else: { throw Usage("bourse run FILE | bourse simulate ORDERS SEED") }
+   } catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("bourse:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

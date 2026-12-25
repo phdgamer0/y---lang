@@ -1,0 +1,7 @@
+run data/day.txt
+simulate 1000 1
+simulate 30000 7
+simulate 0 1
+simulate x 1
+run none
+-

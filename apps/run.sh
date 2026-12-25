@@ -14,7 +14,7 @@ ulimit -c 0
 fail=0
 # (the old backend names a module's file with its whole path)
 # an uncaught error: the VM also quotes the source line and lists the calls; both must agree on the rest. The VM's lint warnings (`warning...` up to an empty line) are not the program's
-tidy() { awk -v here="$here/$app" '/^warning: .*\([0-9]+ warnings?\)$/ {next} /^[0-9]+ requests\/s$/ {next} /^[a-z]+: [0-9.]+ s$/ {next} /^warning[:[]/ {skip = 1} !skip && !/^ *([0-9]+ )?\|/ && !/^ +[^ ].* at [^ ]+\.ymm:[0-9]+:[0-9]+/ && !/^ *= called from:/ {sub(/  in [^ ]+\(\)$/, ""); sub(/^ +-->/, "-->"); sub(/^ +=/, "="); sub(here "/", ""); print} /^$/ {skip = 0}' "$1"; }
+tidy() { awk -v here="$here/$app" '/^warning: .*\([0-9]+ warnings?\)$/ {next} /^[0-9]+ (requests|orders)\/s$/ {next} /^[a-z]+: [0-9.]+ s$/ {next} /^warning[:[]/ {skip = 1} !skip && !/^ *([0-9]+ )?\|/ && !/^ +[^ ].* at [^ ]+\.ymm:[0-9]+:[0-9]+/ && !/^ *= called from:/ {sub(/  in [^ ]+\(\)$/, ""); sub(/^ +-->/, "-->"); sub(/^ +=/, "="); sub(here "/", ""); print} /^$/ {skip = 0}' "$1"; }
 fresh() { rm -rf work; mkdir work; [ ! -d fixtures ] || cp -r fixtures/. work/; }
 [ $# -gt 0 ] || set -- $(cd "$here" && for d in */cases; do echo "${d%/cases}"; done)
 for app in "$@"; do

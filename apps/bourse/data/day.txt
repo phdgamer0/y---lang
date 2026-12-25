@@ -1,0 +1,32 @@
+sell ann 100 10.50
+sell bob 50 10.40
+sell cid 30 10.40
+buy dee 20 10
+buy eve 40 9.95
+book
+buy fay 60 10.45
+tick 200
+buy fay 100 10.45
+book
+sell ann 70 market
+tick 400
+buy bob 500 11 all
+buy bob 90 10.50 now
+cancel 4
+cancel 9
+cancel 5
+buy cid 10 market
+sell cid 10 market
+candles
+accounts
+book
+buy
+buy dee x 10
+buy dee 5 10.555
+buy dee 5 1.2.3
+buy dee 5 abc
+buy dee 0 10
+buy dee 5 -3
+dance now please yes
+tick
+cancel x

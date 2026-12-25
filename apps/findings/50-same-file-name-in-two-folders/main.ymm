@@ -1,0 +1,5 @@
+#mode=strict
+~ VM: "util sub/util". The native program printed "util util".
+import who from "util.ymm"
+import ask from "sub/x.ymm"
+define function main() -> None: { println(who(), ask()) }

@@ -100,6 +100,8 @@ Same on the VM and natively. A developer looks for `OverflowError`.
 * a misspelt member of a library or module has no suggestion (`Random.Float`, `Tui.bold`); operator methods that do not exist (`__add__`, `__getitem__`, `__length__`) are accepted without a word
 * a callback of a library is not checked: a WebSocket handler with `data: str` compiles and fails at the closing event with "expected string(), got None()"; the library's documentation has to say `str | bytes | None`
 * `Http`'s `any` cannot be written in a strict file ("Unknown type 'any'") although signatures and error texts use the word
+* a statement followed by `if` on the same line is read as a conditional expression: `xs.sort() if xs[0] < 0: { ... }` is E0008 "needs 'else'". One-line bodies are the style of the cheat sheet, so this is met often; the message could say "start `if` on a new line"
+* `spawn obj.method(x)` is refused: a function that calls the method is needed each time
 * a range has no `to_list()`; no `sort` with a comparison function; no unwrap for `T | None`; no abstract methods (`throw NotImplementedError` by hand)
 * `Json.stringify` of a nested literal with mixed kinds needs a variable declared `json` first
 * W0003 "hides the built-in" for a method or parameter named like a global function (`swap`, `input`, `all`): a method cannot hide it
@@ -161,19 +163,19 @@ Each name needs its own word: `for const k, const v in d`. The cheat sheet's exa
 `42-skipping-an-optional-argument.ymm`: `client.get(path, {}, headers)` was S0023 "the key and value types of `{}` cannot be inferred"; the parameter is a bare `dict`, so `{}` is now accepted (and `[]` for a bare `list`). Still open: `%headers = {...}` is S0019 "has no parameter names", and on the VM it is an extra positional argument ("takes 1 to 3 argument(s), got 4"). The library kit knows the parameter names. Recommendation: put them in the signatures and bind them in the kit's `Args`.
 
 ### 43 A: an object taken out of a `const` container stays const wherever it is stored (open, needs a ruling)
-`43-const-container-freezes-objects.ymm`, met in `apps/sheet`: `define function put(const cells: dict[int, Cell])` with `self.cells[k] = cells[k]`. A write to `self.cells[k].value` much later is `ConstError`, at a line that has nothing to do with the parameter, and the checker says nothing. Same family as 01, 27 and 32: `const` marks the objects, not the view. Recommendation: the checker refuses to store an element of a const container in a place that is not const (S0026, "copy it with `$`"), or a const parameter is a read-only view that does not mark its objects.
+`43-const-container-freezes-objects.ymm`, met in `apps/sheet`: `define function put(const cells: dict[int, Cell])` with `self.cells[k] = cells[k]`. A write to `self.cells[k].value` much later is `ConstError`, at a line that has nothing to do with the parameter, and the checker says nothing. The same for a `const` object parameter that is stored (`define function add(const o: Order): { self.orders.push_back(o) }`) and for `let const x := queue.pop_front(); other.push_back(x)`: four times in the 400 lines of `apps/bourse`. Same family as 01, 27 and 32: `const` marks the objects, not the view. Recommendation: the checker refuses to store an element of a const container in a place that is not const (S0026, "copy it with `$`"), or a const parameter is a read-only view that does not mark its objects.
 
 ### 44 C: `===` between a float and an int is always false, silently
 `44-float-never-identical-to-int.ymm`. `n === Math.Floor(n)` is the usual test for a whole number; `Floor` returns an `int`, so it is never true. The cheat sheet says so, the checker knows both types and says nothing. The first version of `apps/sheet` had the bug in three places. Recommendation: a warning "always false: float and int" with the conversion as the suggestion.
 
-### 45 C: a function that changes only its copy of a list was not warned about (W0048)
-`45-dropped-list-change.ymm`. The lint judged only parameters that are never read, and `xs[i] = xs[i] * 2` reads. An in-place `fft(re, im)`, `sort_rows(xs)` or `scale(xs)` ported from any other language does nothing. Met in `apps/studio`.
+### 45 C: a function that changes only its copy of a list was not warned about (W0048) (fixed, 8be31634)
+`45-dropped-list-change.ymm`. The lint judged only parameters that are never read, and `xs[i] = xs[i] * 2` reads. An in-place `fft(re, im)`, `sort_rows(xs)` or `scale(xs)` ported from any other language does nothing. Met in `apps/studio`. The lint now also judges functions that read a list of numbers only to change it again and have no other effect. Test `tests/lint_dropped_reads.ymm`.
 
-### 46 B: `if x is None: { skip }` did not narrow
+### 46 B: `if x is None: { skip }` did not narrow (fixed, 167c96a7)
 `46-skip-does-not-narrow.ymm`. `return`, `break`, `continue` and `throw` in the block narrow `x` behind it, `skip` did not, although it ends the round. The usual guard at the head of a loop was S0024 "may be None".
 
 ### 47 B: what keeps programs with libraries off the native backend
-Most of the programs that combine libraries do not build natively (table above). Each has one or two constructs that are refused, and the rest of the program is lost with it: a program with a library has no old backend to fall back to. Removed this night: a const container given to a library, Json or Csv; a top-level variable initialised by a module function; `pop`, `has_key` and `is_empty` of a dict that holds objects; a library object in a field; an int constant of the file in an index or size; comprehensions of json values and library objects; append to a local list of library objects.
+Most of the programs that combine libraries do not build on the strict backend (table above). Each has one or two constructs that are refused, and the rest of the program is lost with it: `ymm -t` then uses the old backend, which is no faster than the VM, or refuses. Removed this night: a const container given to a library, Json or Csv; a top-level variable initialised by a module function; `pop`, `has_key` and `is_empty` of a dict that holds objects; a library object in a field; an int constant of the file in an index or size; comprehensions of json values and library objects; append to a local list of library objects.
 Still refused, with the program that needs it:
 
 | construct | program |
@@ -191,3 +193,18 @@ Still refused, with the program that needs it:
 | a spread into a variadic function | finding 38 |
 
 Recommendation: in this order, `Mutex`/`Channel` of user objects, `enumerate` over VM-held lists, `is` for library classes.
+
+### 48 A: the VM's garbage collector emptied what a closure had captured (fixed)
+`48-gc-empties-captures.ymm`, met in `apps/bourse`: after some 3000 orders a listener stopped with `ReferenceError: the reference is dead`. The collector never looked at the captured values of a closure (`FunctionObject::captured`, src/vm_ops.cpp `markObject`). A closure that outlives its scope is the only holder of what it captured, by value or by reference, so the first collection emptied lists and dicts, removed the fields of objects and killed references: wrong results without an error when the captured value is a list. Every program with callbacks, undo closures or handlers that runs long enough (50,000 allocations) meets it. Native code was right. Test `tests/gc_closure_captures.ymm`.
+
+### 49 A: writes to const objects that the native program let through (fixed, 45043c17)
+`49-const-compound-store.ymm`. `o.v -= 1`, `o.v++`, `o.s += "x"` on a const object raise `ConstError` on the VM; the native program checked only `=`. The const mark was also lost natively when an element of a const container was stored in a dict, written in a dict literal, or chosen by `a if c else b` and `a or b`. Test `tests/strict/native/const_mark_stores.ymm`; 37 ways to store an object were compared.
+
+### 50 A: "util.ymm" of two folders (fixed as a refusal, 6e400c37)
+`50-same-file-name-in-two-folders/`: `main.ymm` and `sub/x.ymm` both import "util.ymm" and mean the file next to them. The VM does that; the checker gave the second one the first file's names, and the native program called the wrong function without a word. The checker is right now, the strict backend leaves such programs to the old one, which handles them. Test `tests/transpile/same_named_modules.ymm`.
+
+### 51 B: a module that uses an imported generic could not be imported (fixed, 6e400c37)
+A module without generics of its own, with a field `orders: Deque[Order]` (Collections) or `Stack[int]` (another module), compiled alone and failed when imported: "class 'Deque[Order]' has no method 'push_back'", or "'Box' takes 1 type argument(s): write Box[T]" when the module is in another folder. Two modules that both use `Stack[int]` were refused natively. Both work now, and the importer can use `holder.stack.count()`. Test `tests/strict/native/module_generic_instances.ymm`.
+
+### 52 B: `Math.Abs` was a call of the VM's library (fixed, 334c2553)
+Each call looked the function up by name under a lock. `apps/glimmer` was 5 times slower for it, and slower with 4 workers than with 1.

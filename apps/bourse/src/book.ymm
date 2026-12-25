@@ -1,0 +1,171 @@
+#mode=strict
+#module book
+~ an order book: price levels, first come first served; prices are whole cents
+import Deque, OrderedMap from Collections
+#public:
+define class Side: inherits Enum: { #public: let BUY = 1 let SELL = 2 #protected: #private: }
+define class Kind: inherits Enum: { #public: let LIMIT = 1 let MARKET = 2 let NOW_OR_NEVER = 3 let ALL_OR_NONE = 4 #protected: #private: }
+
+define class MarketError: inherits Error: {
+   #public:
+      define function __construct__(const what: str) -> object: { super().__construct__(what) }
+   #protected:
+   #private:
+}
+define class Order: {
+   #public:
+      define function __construct__(const id: int, const owner: str, const side: Side, const kind: Kind, const price: int, const amount: int) -> object: {
+         let self.id: int = id
+         let self.owner: str = owner
+         let self.side: Side = side
+         let self.kind: Kind = kind
+         let self.price: int = price
+         let self.amount: int = amount
+         let self.left: int = amount
+      }
+      define function done() -> bool: { return self.left === 0 }
+      define function __to_string__() -> str: { return f"#{self.id} {self.owner} {"buy" if self.side === Side.BUY else "sell"} {self.left}/{self.amount} @ {money(self.price)}" }
+   #protected:
+   #private:
+}
+define class Trade: {
+   #public:
+      define function __construct__(const buyer: str, const seller: str, const price: int, const amount: int, const at: int) -> object: {
+         let self.buyer: str = buyer
+         let self.seller: str = seller
+         let self.price: int = price
+         let self.amount: int = amount
+         let self.at: int = at
+      }
+      define function __to_string__() -> str: { return f"{self.buyer} bought {self.amount} from {self.seller} at {money(self.price)}" }
+   #protected:
+   #private:
+}
+~ all orders at one price
+define class Level: {
+   #public:
+      define function __construct__(const price: int) -> object: {
+         let self.price: int = price
+         let self.orders: Deque[Order] = Deque[Order]()
+         let self.total: int = 0
+      }
+      define function add(o: Order) -> None: { self.orders.push_back(o) self.total += o.left }
+   #protected:
+   #private:
+}
+define class Book: {
+   #public:
+      define function __construct__(const name: str) -> object: {
+         let self.name: str = name
+         let self.buys: OrderedMap[int, Level] = OrderedMap[int, Level]()
+         let self.sells: OrderedMap[int, Level] = OrderedMap[int, Level]()
+         let self.open: dict[int, Order] = {}
+         let self.trades: list[Trade] = []
+         let self.listeners: list[function[(Trade) -> None]] = []
+         let self.last: int = 0
+      }
+      define function on_trade(const f: function[(Trade) -> None]) -> None: { self.listeners.append(f) }
+      define function best(const side: Side) -> int | None: {
+         if side === Side.BUY: { return self.buys.last_key() if length(self.buys) > 0 else None }
+         return self.sells.first_key() if length(self.sells) > 0 else None
+      }
+      define function spread() -> int | None: {
+         let const b: int | None = self.best(Side.BUY)
+         let const s: int | None = self.best(Side.SELL)
+         return s - b if b is not None and s is not None else None
+      }
+      ~ returns what was traded; the rest of a limit order waits in the book
+      define function place(o: Order, const now: int) -> list[Trade]: {
+         if o.amount <= 0 or (o.price <= 0 and o.kind !== Kind.MARKET): { throw MarketError(f"order {o.id}: price and amount must be positive") }
+         if o.id is in self.open: { throw MarketError(f"order {o.id} exists already") }
+         if o.kind === Kind.ALL_OR_NONE and self.available(o) < o.amount: { return [] }
+         let made: list[Trade] = []
+         while not o.done() do: {
+            let const best: int | None = self.best(Side.SELL if o.side === Side.BUY else Side.BUY)
+            if best is None or not self.crosses(o, best): { break }
+            let across := self.sells if o.side === Side.BUY else self.buys
+            let level := across[best]
+            while not o.done() and length(level.orders) > 0 do: {
+               let resting := level.orders.peek_front()
+               let const n := min(o.left, resting.left)
+               o.left -= n
+               resting.left -= n
+               level.total -= n
+               let const t := Trade(o.owner, resting.owner, best, n, now) if o.side === Side.BUY else Trade(resting.owner, o.owner, best, n, now)
+               made.append(t)
+               if resting.done(): {
+                  level.orders.pop_front()
+                  self.open.pop(resting.id)
+               }
+            }
+            if length(level.orders) === 0: { across.remove(best) }
+         }
+         if not o.done() and o.kind === Kind.LIMIT: {
+            let mine := self.buys if o.side === Side.BUY else self.sells
+            if o.price is not in mine: { mine[o.price] = Level(o.price) }
+            mine[o.price].add(o)
+            self.open[o.id] = o
+         }
+         for const t in made do: {
+            self.trades.append(t)
+            self.last = t.price
+            for const f in self.listeners do: { f(t) }
+         }
+         return made
+      }
+      define function cancel(const id: int) -> Order: {
+         let o: Order | None = self.open.get(id)
+         if o is None: { throw MarketError(f"no open order {id}") }
+         let mine := self.buys if o.side === Side.BUY else self.sells
+         let level := mine[o.price]
+         let kept := Deque[Order]()
+         while length(level.orders) > 0 do: {
+            let x := level.orders.pop_front() ~ not `let const`: the order would stay const in its new place
+            if x.id !== id: { kept.push_back(x) }
+         }
+         level.orders = kept
+         level.total -= o.left
+         if length(kept) === 0: { mine.remove(o.price) }
+         self.open.pop(id)
+         return o
+      }
+      define function depth(const side: Side, const n: int) -> list[tuple[int, int, int]]: {
+         let const mine := self.buys if side === Side.BUY else self.sells
+         let const prices := mine.keys().reversed() if side === Side.BUY else mine.keys()
+         return [(p, mine[p].total, length(mine[p].orders)) for p in prices[0:min(n, length(prices))]]
+      }
+      ~ what must hold after every order
+      define function check() -> None: {
+         let n := 0
+         for const side in [Side.BUY, Side.SELL] do: {
+            let const mine := self.buys if side === Side.BUY else self.sells
+            for const p in mine.keys() do: {
+               let const orders := mine[p].orders.to_list()
+               assert length(orders) > 0, f"empty level {p}"
+               assert sum([o.left for o in orders]) === mine[p].total, f"total of level {p}"
+               for const o in orders do: { assert o.price === p and o.side === side and o.id is in self.open, f"order {o.id} is in the wrong place" }
+               n += length(orders)
+            }
+         }
+         assert n === length(self.open), "open orders"
+         let const s: int | None = self.spread()
+         assert s is None or s > 0, "the book is crossed"
+      }
+   #protected:
+   #private:
+      define function crosses(const o: Order, const price: int) -> bool: {
+         if o.kind === Kind.MARKET: { return true }
+         return price <= o.price if o.side === Side.BUY else price >= o.price
+      }
+      define function available(const o: Order) -> int: {
+         let const across := self.sells if o.side === Side.BUY else self.buys
+         return sum([across[p].total for p in across.keys() if self.crosses(o, p)])
+      }
+}
+define function money(const cents: int) -> str: { return ("-" if cents < 0 else "") + string(abs(cents) // 100) + "." + f"{abs(cents) % 100:02d}" }
+define function cents(const text: str) -> int: {
+   let const parts := text.split(".")
+   if length(parts) > 2 or (length(parts) === 2 and length(parts[1]) > 2): { throw MarketError(f"'{text}' is no price") }
+   try: { return int(parts[0]) * 100 + (int((parts[1] + "00")[0:2]) if length(parts) === 2 else 0) }
+   catch ValueError as _e do: { throw MarketError(f"'{text}' is no price") }
+}
