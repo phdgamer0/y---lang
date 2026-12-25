@@ -960,6 +960,12 @@ bool transferHookImpl(const Value &v, Value &out) {
 		return true;
 	}
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	if (inst->klass->hasDestructor()) // an object of a C++ library that owns a resource (a socket, a window): shared, as its copies would name the same resource and the first one to die would close it
+		for (auto *c : inst->klass->mro)
+			if (auto d = c->methods.find("__destruct__"); d != c->methods.end()) {
+				if (d->second.func.type == ValueType::NATIVE_FUNCTION) { out = v; return true; }
+				break;
+			}
 	if (v.ref.get() != g_noHookFor && inst->klass->hasCopyHook() && !taskCtx().activeVMs.empty()) { // __copy__ runs once, in the sender (design 10.3: a hooked type is never moved)
 		VM *vm = taskCtx().activeVMs.front();
 		auto r = tryCastDunder(v, "__copy__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);

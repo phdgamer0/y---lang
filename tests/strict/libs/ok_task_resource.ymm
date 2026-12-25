@@ -1,0 +1,25 @@
+#mode=strict
+~ a library object handed to a task (the accept loop of a server): the parent's variable dies first and must not release the resource under the task
+import KitTest
+
+define function work(b: KitTest.Buffer, const n: int) -> int: {
+   sleep(0.01)
+   b.set(0, n * 1.5)
+   println("task", n, b.closed(), b.get(0), b.size())
+   return b.size()
+}
+
+define function start() -> int: {
+   let tasks: list[Task[int]] = []
+   for const i in 1..3 do: {
+      let const b := KitTest.Buffer(i)
+      tasks.append(spawn work(b, i))
+   }
+   println("live", KitTest.Live())
+   return [t.join() for t in tasks].sum()
+}
+
+define function main() -> None: {
+   println(start())
+   println("live", KitTest.Live())
+}
