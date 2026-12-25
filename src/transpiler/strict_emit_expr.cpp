@@ -1236,6 +1236,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 		if (cppT(fns[tc->res->decl].retTy) != T) unsup("a generic call whose result the VM shares, put in a list of another type", x->line, x->col);
 		return twinCell(tc);
 	}
+	if ((kindOf(et) == K::D || kindOf(et) == K::SE) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::GET || x->type == ExprType::INDEX) && !freshContExpr(x)) unsup("a dict or set that may be held elsewhere, put in a list (the VM shares it)", x->line, x->col); // D224: a list of dicts / sets
 	if (x->type == ExprType::METHOD_CALL && (isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && !freshListExpr(x)) unsup("a list handed out by a method (virtual, inherited or of a family: the VM shares the field) put in a list", x->line, x->col); // N1 (D196)
 	if ((isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !freshListExpr(x)) // LT8I: a call can return a list that is held elsewhere (`return self.items`); the VM puts that very list into this one
 		unsup("a call that may return a list held elsewhere, put in a list (the VM shares it)", x->line, x->col);
