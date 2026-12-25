@@ -1,7 +1,7 @@
 // D159: a typed flat collection parameter (`xs: list[int]`) the body provably only reads. The VM then skips the per-call shallow copy.
 // The proof is deliberately small: every use of the name must be one of the listed read-only forms, and the body may call nothing
 // except a few built-ins (so nothing can change the caller's list while the function runs). Anything else keeps the copy.
-// Limit: an operator overload or __str__ that runs implicitly could still change the caller's list through a global.
+// An operator method or __str__ runs without a call in the text: the VM ignores the mark once a class has such a method (g_userHooks).
 #ifndef YLANG_READONLY_PARAM_HPP
 #define YLANG_READONLY_PARAM_HPP
 #include "strict_walk.hpp"
@@ -31,8 +31,17 @@ inline bool onlyReads(const std::vector<Stmt *> &body, const std::string &name, 
 	static const std::set<std::string> builtins = {"length", "print", "println", "eprint", "eprintln", "sum", "min", "max", "str"};
 	bool ok = true;
 	std::set<Expr *> safe, unsafe; // VarExpr nodes of the parameter in a read-only form / index nodes that are write targets
-	auto markTarget = [&](Expr *t) { sw::visit(t, [&](Expr *x) { if (x->type == ExprType::INDEX) unsafe.insert(x); }); };
-	sw::visitStmts(body, [&](Stmt *s) {
+	std::set<std::string> own; // plain `let`s of the body's top level seen so far: a store into one of them cannot reach the caller's list
+	// a store into an element of anything else (a global, a field, an `@` parameter, a row) may be a store into the very list the parameter would share
+	auto markTarget = [&](Expr *t) {
+		sw::visit(t, [&](Expr *x) { if (x->type == ExprType::INDEX) unsafe.insert(x); });
+		if (t && t->type == ExprType::INDEX) {
+			Expr *b = static_cast<IndexExpr *>(t)->base;
+			if (b->type != ExprType::VAR || !own.count(static_cast<VarExpr *>(b)->name)) ok = false;
+		}
+	};
+	for (Stmt *top : body) {
+	sw::visitStmt(top, [&](Stmt *s) {
 		switch (s->type) {
 		case StmtType::FUNC: case StmtType::CLASS: case StmtType::IMPORT: ok = false; break;
 		case StmtType::ASSIGN: markTarget(static_cast<AssignStmt *>(s)->target); break;
@@ -43,6 +52,7 @@ inline bool onlyReads(const std::vector<Stmt *> &body, const std::string &name, 
 			bool byRef = false;
 			for (size_t v = 0; v < f->isRef.size(); v++)
 				byRef = byRef || f->isRef[v];
+			if (byRef) ok = false; // `for @x in g`: an assignment to x writes an element of g
 			for (auto *c : f->collections)
 				if (!byRef && isVar(c, name)) safe.insert(c);
 			break;
@@ -85,6 +95,8 @@ inline bool onlyReads(const std::vector<Stmt *> &body, const std::string &name, 
 		default: break;
 		}
 	});
+	if (top && top->type == StmtType::LET) own.insert(static_cast<LetStmt *>(top)->name);
+	}
 	if (!ok) return false;
 	bool all = true;
 	sw::visitStmts(body, [&](Stmt *) {}, [&](Expr *x) { if (isVar(x, name) && !safe.count(x)) all = false; });

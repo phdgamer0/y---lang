@@ -3816,8 +3816,28 @@ Rejected or not done, with the reason:
 - Three-level accesses, stepped or inclusive ranges, string and object elements, and any region with a call stay checked.
 - Overflow checks stay in the checked copy; no range is assumed without the scan flag.
 
-Found, not fixed (the base emitter shows the same, so not caused by this work): 
+Found in the base emitter, fixed during the review (test `error_order_div_index`): 
 - `(a[m][j] % b[j][k + 1]) + v[n]` with a zero divisor and a bad `v[n]`: the VM raises `DivisionByZeroError`, native raises the `IndexError` of `v[n]` (fuzz seed 300081).
 - `let r: list[int] = @a[0]` with a bad index: the VM reports the column of `@`, native the column of `[` (seed 400192).
 
 Decided, owner to review: the two-loop form and its code growth; the 2**31 element bound (it keeps `a * b` below 2**62 and floor-mod equal to `%`); fetching the row first in an element store.
+
+Review of this work (before the merge) found one hole: item 5 took a flat stored list and a flat scanned list for different lists by name. A store through a global, a field, an `@` parameter or `let r := @u` could reach the scanned list and the copy without overflow checks then printed wrong numbers. Now lists that are not held under their own name are compared at run time as well (`ys::ix_apart` for two flat lists, and for a flat list against the rows of a list of rows), and an index variable that has a reference to it is not used. Tests `nest_alias_*`. For by-value parameters the proof rests on D227.
+
+### D227: a by-value parameter is a copy, also when the argument is a field
+
+Found while reviewing D226, much older and already released: `b.f(b.v)` passed the field `v` to a parameter the callee only reads as `const std::vector<..> &`, with no copy. When the callee, or anything it calls, stored into the field, the parameter changed with it. The same for rows (`f(self.m[0])`), dict, set, string, union and nested list fields, for `f(@w, w)`, and through function values. When the callee replaced the field or dropped the object, the reference pointed at freed memory. The program printed wrong results without an error.
+
+The VM had a smaller form of the same bug (D159, the copy it skips for a typed parameter that is only read): the proof looked at uses of the parameter's name and not at stores through other names (`g[0] = 1`, `self.v[0] = 1`, `delete g["a"]`, `for @x in g`). `src/readonly_param.hpp` now keeps the copy unless every element store goes into a `let` of the function's own top level.
+
+Native (`directWrites`, `writesOf`, `mayOverwrite` in `strict_emit_analysis.cpp`): for every function the set of C++ types it can write, closed over everything it can call (all methods of a name, all hooks such as `__destruct__` and `__copy__`). A field, row, reference or global argument is passed without a copy only when that set holds no type that contains the parameter's type and no object that keeps the argument alive can be freed. A lambda, a function value, a spawned task or an unknown call count as "writes anything". Locals nothing else can name are passed as before.
+
+Second bug of the same family: `for x in self.v` (and over a row, `for x in m[0]`) copied the list before the loop, while the VM reads the live list: a store or an `append` in the body was not seen. The loop now reads the list in place, which also saves the copy. A body that assigns the field as a whole keeps the copy, because the VM then stays on the old list.
+
+Tests: `nest_alias_*`, `byval_alias_*`, `loop_live_*` in `tests/strict/native`, `tests/readonly_param_alias.ymm`, and a generator `scripts/alias_fuzz.py`: 9 of its first 10 programs differed on the released version, 70 of 70 agree now. Benchmarks: 62 of 70 programs have the same C++ text as before, no program runs more instructions (largest change +0.01%).
+
+The VM also ignores the mark as soon as a class with a hook method (`__plus__`, `__string__` ...) exists, because such a method can write a global without a call in the text.
+
+Known limit: a loop over a field in a program with tasks reads the live list too.
+
+Decided, owner to review: wrong results were fixed by copying more, never by refusing a program; `for x in obj.field` reads the live list.

@@ -1399,7 +1399,7 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
 		if (numElem) {
 			std::string keep = tmp();
-			out += ind(1) + "auto " + keep + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n"; // the cell stays alive as long as the reference
+			out += ind(1) + "auto " + keep + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(l->value) + ");\n"; // the cell stays alive as long as the reference
 			VarInfo &nv = declare(l->name, K::I, true, l->line, l->col, l->sty);
 			nv.dyn = true; nv.typedBig = true; nv.isAlias = true; nv.aliasOk = false;
 			out += ind(1) + "ys::IOwn &" + nv.cpp + " = ys::num_iown(*" + keep + ");\n";
@@ -1410,17 +1410,17 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		vi.elemKey = elemKeyOf(o);
 		if (oElem) { // the variable is the list's slot: an assignment replaces the element (the old object is destroyed there)
 			vi.isAlias = true; vi.aliasOk = false;
-			out += ind(1) + cppK(K::O, l->sty) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+			out += ind(1) + cppK(K::O, l->sty) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(l->value) + ");\n";
 			return;
 		}
 		vi.isAlias = true;
 		vi.aliasOk = !gElem && ek != K::B; // LT7: the list never changes size here (checked above), so `let r2 = @r` is a second C++ reference to the element
 		if (gElem) { // the reference follows the slot of the list: `r = [0]` replaces the element, a later `l[0] = ...` shows through r
 			vi.boxed = true;
-			out += ind(1) + "ys::Cp<" + cppT(lv->ty->args[0]) + "> &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+			out += ind(1) + "ys::Cp<" + cppT(lv->ty->args[0]) + "> &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(l->value) + ");\n";
 			return;
 		}
-		out += ind(1) + (ek == K::B ? "ys::B8" : cppOf(ek)) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+		out += ind(1) + (ek == K::B ? "ys::B8" : cppOf(ek)) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(l->value) + ");\n";
 	}
 
 	// S23: the uses of a const reference that stay native: a scalar is read anywhere (a write raises ConstError, a reference to it is refused when passed on);
@@ -1494,7 +1494,7 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 			vi.isAlias = true; vi.aliasOk = false; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef; vi.boxed = false;
 			globals += std::string("static ") + cppOf(gk) + " *" + ptr + ";\n";
 			vi.cpp = "(*" + ptr + ")";
-			out += "    " + ptr + " = &ys::at(" + gv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+			out += "    " + ptr + " = &ys::at(" + gv->cpp + ", " + idx.c + ", " + loc(l->value) + ");\n";
 			return;
 		}
 		if (global || !cur || !cur->f) unsup("reference expression at the top level", l->line, l->col);

@@ -1,0 +1,26 @@
+#mode=strict
+define function f(a: list[list[int]], b: list[list[int]], v: list[int], n: int) -> int: {
+   let t: int = 0
+   for m in 0..2 do: { for j in 0..2 do: { for k in 0..2 do: {
+      t += (a[m][j] % b[j][k + 1]) + v[n]
+   } } }
+   return t }
+define function g(a: list[int], v: list[int], n: int) -> int: { return (a[0] % a[1]) + v[n] }
+define function h(a: list[int], v: list[int], n: int) -> int: { return (a[0] // a[1]) * v[n] }
+define function h2(a: int, v: list[int], n: int) -> int: { return (a // (a - a)) - v[n] }
+define function h3(a: float, v: list[float], n: int) -> float: { return (a / (a - a)) - v[n] }
+define function h4(a: int, v: list[int], n: int) -> bool: { return (a % (a - a)) < v[n] }
+define function h5(a: int, v: list[int], n: int) -> int: { return v[n] + (a % (a - a)) }
+define function r1(a: list[list[int]]) -> int: {
+   let r: list[int] = @a[7]
+   return r[0] }
+define function main() -> None: {
+   try: { println(f([[1, 2], [3, 4]], [[1, 0, 0], [1, 0, 0]], [1], 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(g([1, 0], [1], 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(h([1, 0], [1], 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(h2(1, [1], 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(h3(1.0, [1.0], 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(h4(1, [1], 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(h5(1, [1], 5)) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(r1([[1]])) } catch Error as e do: { println(e, e.line, e.col) }
+}

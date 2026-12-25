@@ -1,0 +1,5 @@
+rebind 3 want 3
+compound 2 want 2
+through @ 3 want 3
+for @ 1 want 1
+delete 1 want 1

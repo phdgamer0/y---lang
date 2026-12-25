@@ -1,0 +1,83 @@
+#mode=strict
+~ the value of a by-value parameter while the callee changes the original in other ways
+define class Leaf: {
+   #public:
+      let self.v: list[int] = [1, 2, 3]
+      let self.name: str = "a name that does not fit into a small string buffer"
+   #private:
+   #protected:
+}
+define class Base: {
+   #public:
+      let self.v: list[int] = [1, 2, 3]
+      let self.leaf: Leaf = Leaf()
+      let self.s: str = "start of a string that is long enough to be on the heap"
+      let self.copy: list[int] = []
+      let self.rows: list[list[str]] = [["a"], ["b"]]
+      define function work(y: list[int]) -> int: { return y[0] }
+      define function call(y: list[int]) -> int: { return self.work(y) + y[0] }
+      define function drop(y: list[int]) -> int: { self.leaf = Leaf()
+         return y[0] + y[1] + y[2] }
+      define function dropname(y: str) -> str: { self.leaf = Leaf()
+         self.leaf.name = "other"
+         return y }
+      define function addrow(y: list[str]) -> str: {
+         for i in 0..50 do: { self.rows.append(["x"]) }
+         return y[0] }
+      define function clear(y: list[str]) -> str: { self.rows = [["z"]]
+         return y[0] }
+      define function inc(y: str) -> str: { self.s += " and more"
+         return y }
+      define function loop(y: list[int]) -> int: {
+         let n: int = 0
+         for e in y do: { self.v[0] = 100
+            self.v.append(e)
+            n += e }
+         return n }
+      define function __plus__(o: list[int]) -> int: { self.v[0] = 40
+         return o[0] }
+   #private:
+   #protected:
+}
+define class Child: inherits Base: {
+   #public:
+      define function work(y: list[int]) -> int: { self.v[0] = 77
+         return y[0] }
+   #private:
+   #protected:
+}
+define class Keep: {
+   #public:
+      let self.sum: int = 0
+      define function __construct__(b: Base, y: list[int]) -> object: { b.v[0] = 13
+         self.sum = y[0] }
+   #private:
+   #protected:
+}
+define function gone(y: list[int]) -> int: { gleaf = Leaf()
+   gleaf.v = [9, 9, 9]
+   return y[0] + y[2] }
+define function viaValue(y: list[int]) -> int: { gb.v[0] = 31
+   return y[0] }
+define function each(e: int) -> int: { gb.v[2] = 500
+   return e }
+define function apply(f: function[(list[int]) -> int], y: list[int]) -> int: { return f(y) }
+let gleaf: Leaf = Leaf()
+let gb: Base = Base()
+define function main() -> None: {
+   let c: Base = Child()
+   println("override", c.call(c.v), c.v)
+   let b := Base()
+   println("object freed", b.drop(b.leaf.v), b.dropname(b.leaf.name))
+   println("global object freed", gone(gleaf.v))
+   println("rows grow", b.addrow(b.rows[0]), length(b.rows))
+   println("rows replaced", b.clear(b.rows[1]))
+   println("string", b.inc(b.s), b.s)
+   println("loop", b.loop(b.v), b.v)
+   println("operator", b + b.v, b.v)
+   println("constructor", Keep(b, b.v).sum)
+   println("function value", apply(viaValue, gb.v), gb.v)
+   let f: function[(list[int]) -> int] = viaValue
+   gb.v[0] = 1
+   println("function value 2", f(gb.v), gb.v)
+}

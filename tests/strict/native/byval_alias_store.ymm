@@ -1,0 +1,28 @@
+#mode=strict
+~ which argument lists are copies: a field, a global, a local, with const and without
+let gl: list[int] = [1, 2, 3]
+define class Box: {
+   #public:
+      let self.v: list[int] = [1, 2, 3]
+      define function c(const y: list[int]) -> int: { self.v[0] = 50
+         return y[0] }
+      define function p(y: list[int]) -> int: { self.v[0] = 60
+         return y[0] }
+   #private:
+   #protected:
+}
+define function gc(const y: list[int]) -> int: { gl[0] = 70
+   return y[0] }
+define function gp(y: list[int]) -> int: { gl[0] = 80
+   return y[0] }
+define function rc(@t: list[int], const y: list[int]) -> int: { t[0] = 90
+   return y[0] }
+define function rp(@t: list[int], y: list[int]) -> int: { t[0] = 95
+   return y[0] }
+define function main() -> None: {
+   let b := Box()
+   println("field", b.c(b.v), b.p(b.v), b.v)
+   println("global", gc(gl), gp(gl), gl)
+   let w: list[int] = [1, 2, 3]
+   println("ref", rc(@w, w), rp(@w, w), w)
+}

@@ -1,0 +1,16 @@
+~ VM: an operator method changes a global while a typed read-only parameter is read
+let g: list[int] = [1, 2]
+define class P: {
+   #public:
+      let self.n: int = 0
+      define function __plus__(o: int) -> int: { g[0] = 99
+         return o }
+      define function __string__() -> str: { g[1] = 98
+         return "p" }
+   #private:
+   #protected:
+}
+define function f(y: list[int], p): {
+   let a = p + 1
+   return y[0] }
+define function main(): { println(f(g, P())) }

@@ -1,0 +1,19 @@
+#mode=strict
+~ an index that a reference changes inside the loops
+define function run(const x: list[int], m: int) -> int: {
+   let n: int = 1
+   let r: int := @n
+   let s: int = 0
+   for i in 0..m do: {
+      for j in 0..m do: {
+         r = 1 + i * 400000
+         s = (s + x[n] + x[j]) % 1000003
+      }
+   }
+   return s
+}
+define function main() -> None: {
+   try: {
+      println(run([1, 2, 3], 3))
+   } catch IndexError as e do: { println("IndexError") }
+}

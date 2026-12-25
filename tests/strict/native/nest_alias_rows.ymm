@@ -1,0 +1,19 @@
+#mode=strict
+~ the same with lists of rows: the parameter and the global share the rows
+let g: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+define function f(const x: list[list[int]], const n: int) -> list[int]: {
+   let out: list[int] = [0, 0, 0]
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s += x[i][k] * x[k][j] % 1000 }
+         g[i][j] = 4611686018427387904 + s
+         out[j] = s
+      }
+   }
+   return out
+}
+define function main() -> None: {
+   println(f(g, 3))
+   println(g)
+}

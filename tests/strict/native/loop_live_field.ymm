@@ -1,0 +1,53 @@
+#mode=strict
+~ loops over a row, a dict's list and a local list while the body changes them
+define class N: {
+   #public:
+      let self.v: list[int] = [1, 2, 3]
+      let self.kids: list[N] = []
+      let self.rows: list[list[int]] = [[1, 2, 3], [4, 5]]
+      define function repl() -> list[int]: { let r: list[int] = []
+         for x in self.v do: { self.v = [7, 8, 9]
+            r.append(x) }
+         return r }
+      define function grow() -> int: { let n: int = 0
+         for x in self.v do: { if length(self.v) < 9: { self.v.append(x + 1) }
+            n += x }
+         return n }
+      define function viaCall() -> list[int]: { let r: list[int] = []
+         for x in self.v do: { self.bump()
+            r.append(x) }
+         return r }
+      define function bump() -> None: { self.v[length(self.v) - 1] += 100 }
+      define function row() -> list[int]: { let r: list[int] = []
+         for x in self.rows[0] do: { self.rows[0][2] = 70
+            r.append(x) }
+         return r }
+      define function kidsLoop() -> int: { let n: int = 0
+         for k in self.kids do: { if length(self.kids) < 5: { self.kids.append(N()) }
+            n += k.v[0] }
+         return n }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(N().repl(), N().grow(), N().viaCall(), N().row())
+   let a := N()
+   a.kids.append(N())
+   println(a.kidsLoop())
+   let r: list[list[int]] = [[1, 2, 3]]
+   let q: list[int] = []
+   for x in r[0] do: { r[0][2] = 70
+      q.append(x) }
+   println(q)
+   let b := N()
+   let t: list[int] = []
+   for x in b.v do: { b.v[1] = 55
+      t.append(x) }
+   println(t)
+   let c := N()
+   let u: list[int] = []
+   for x in c.v do: { c = N()
+      c.v[1] = 66
+      u.append(x) }
+   println(u, c.v)
+}

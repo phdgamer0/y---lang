@@ -1,0 +1,25 @@
+#mode=strict
+let gx: list[int] = [1]
+define class C: {
+   #public:
+      let self.n: int = 0
+   #private:
+   #protected:
+}
+define function a1(a: list[int]) -> int: { let r: int = @a[7]
+   return r }
+define function a2(a: list[str]) -> str: { let r: str = @a[7]
+   return r }
+define function a3(a: list[C]) -> int: { let r: C = @a[7]
+   return r.n }
+define function a4(a: list[list[int]]) -> int: { let r := @a[7]
+   return r[0] }
+define function a5(a: list[int]) -> int: { let r: int := @a[7]
+   return r }
+define function main() -> None: {
+   try: { println(a1([1])) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(a2(["x"])) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(a3([C()])) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(a4([[1]])) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(a5([1])) } catch Error as e do: { println(e, e.line, e.col) }
+}

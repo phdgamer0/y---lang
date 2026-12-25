@@ -1,0 +1,16 @@
+lit
+str one
+dict 1
+set 1
+list str x2
+list int 1
+rows 2
+union [1, 2]
+one row 1 [[77], [2]]
+replaced 3
+ternary 17
+@ str a long string that does not fit into the small buffer three
+@ dict 1 {"a" : 3}
+@ set 1 2
+@ list str 1 ["p", "q"]
+@ rows 1 [[1], [4]]

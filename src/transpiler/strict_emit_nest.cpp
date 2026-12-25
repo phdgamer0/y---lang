@@ -209,7 +209,7 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 		if (bad) return;
 	}
 	auto plainInt = [&](const std::string &n) -> VarInfo * {
-		if (p.assigned.count(n)) return nullptr;
+		if (p.assigned.count(n) || refNames.count(n)) return nullptr; // a name with a reference to it can change under that other name
 		VarInfo *bi = find(n);
 		if (!bi || bi->k != K::I || bi->boxed || bi->global || bi->dyn || bi->typedBig || bi->viaRef || bi->isAlias || bi->eref || bi->vref || bi->capBoxed || bi->borrowed || bi->refElem || !bi->alive.empty() || !bi->gcnt.empty() || bigT(bi->ty) || bi->cpp.empty()) return nullptr;
 		return bi;
@@ -369,7 +369,7 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 	// copy reads are scanned once (O(rows x columns), against O(n**3) turns); when all lie in [0, 2**31 - 1] the copy is analysed again with that as the value of
 	// those reads, so a product of two cannot overflow and a `%` has a non-negative operand. Sound only if (1) every scalar the region assigns is declared inside it
 	// (what the assumption gives a variable cannot flow into a copy that was not taken), (2) no store of the region can reach a scanned list: not the same name, and
-	// for lists of rows the row cells are compared at run time (ix_apart), a flat list never shares storage with another.
+	// where the two could still share storage (rows, references) it is compared at run time (ix_apart).
 	if (cur && cur->f && !compBodies.count(f)) {
 		bool locals = true;
 		for (const std::string &t : p.targets) if (!p.lets.count(t)) locals = false;
@@ -398,7 +398,11 @@ void Emitter::nestPlan(ForEachStmt *f, std::string &out, int d) {
 				for (const std::string &t : roots) {
 					VarInfo *tv = find(t);
 					if (!tv || t == a2.listName) { ok = false; break; }
-					if (tv->k == K::G && xv->k == K::G && cppT(tv->ty) == cppT(xv->ty)) {
+					// lists of rows can share cells; a list held under its own name (a local, a by-value parameter: the call copies what the callee can write, D227)
+					// shares its storage with none, a reference, a global or a borrowed one can be the scanned list or one of its rows
+					const bool own = !tv->boxed && !tv->global && !tv->dyn && !tv->viaRef && !tv->refElem && !tv->borrowed && !tv->eref && !tv->isAlias && !tv->capBoxed;
+					const std::string tt = cppT(tv->ty), xt = cppT(xv->ty);
+					if (tt == xt ? (tv->k == K::G || !own) : (!own && xt.find(tt) != std::string::npos)) {
 						auto fo = apartFlag.find(t + "|" + a2.listName);
 						if (fo == apartFlag.end()) {
 							const std::string fl = tmp("apart");

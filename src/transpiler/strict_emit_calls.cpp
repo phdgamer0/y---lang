@@ -502,8 +502,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				// the callee takes a list or string by `const &` and only reads it: a local variable is bound as it is (no copy per call). A copy is kept when the callee can write
 				// the variable through another name: a global, a boxed / aliased / referenced variable, an `@x` among the arguments, or an argument with effects that mentions it
 				const std::string &vn = static_cast<VarExpr *>(x)->name;
-				VarInfo *vi = find(vn);
-				bool safe = vi && !vi->global && !vi->boxed && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !vi->constRef && vi->k == ar.want;
+				bool safe = localArg(x, ar.want);
 				for (size_t q = 0; q < np && safe; q++) {
 					if (!bound[q]) continue;
 					bool atMe = false, mentions = false;
@@ -511,7 +510,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) atMe = true;
 						if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == vn) mentions = true;
 					});
-					if (atMe && mentions) safe = false;
+					if ((atMe || fd->params[q].mode == CopyMode::REF) && mentions) safe = false;
 					if (q != i && mentions && effectful(bound[q])) safe = false;
 				}
 				if (safe) ar.keep = true; else ar.cp = true;
@@ -519,6 +518,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				// D149: a literal list of constants for a parameter the callee only reads (`const &`): built once per call site, not per call
 				ar.e.c = hoistStatic(ar.e.c);
 				ar.keep = true;
+			}
+			if (i < fi.bref.size() && fi.bref[i] && !ar.keep && !ar.cp && ar.e.k == ar.want && !ar.e.big && i != vIdx && ar.wantTy && (x->type == ExprType::VAR || x->type == ExprType::GET || x->type == ExprType::INDEX || x->type == ExprType::TERNARY)) {
+				// D227: a field, a row, or a variable of another type: bound as it is unless the call can write a value of this type
+				bool safe = localArg(x, ar.want);
+				if (safe) for (size_t q = 0; q < np; q++) if (bound[q] && fd->params[q].mode == CopyMode::REF) visit(bound[q], [&](Expr *y) { if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == static_cast<VarExpr *>(x)->name) safe = false; });
+				if (!safe && mayOverwrite(fd, fi.cls != nullptr, x, ar.wantTy)) ar.cp = true;
 			}
 			if (constTags && markWant.count(x)) { // D217: the callee can change, store or return an element: it gets a copy whose elements carry the const mark
 				if (ar.e.k != ar.want || ar.e.big || ar.e.c.empty() || ar.e.c[0] == '\001' || i == vIdx || i == kIdx) unsup("a const list / dict / object given to a parameter of another form (marked elements are not carried through the conversion)", line, col);
@@ -732,6 +737,8 @@ Em Emitter::callValue(CallExpr *c) {
 		Sink sk{"ys::S_PARAM", "", c->line, c->col};
 		cv[i] = conv(as[i], kindOf(want), sk, c->line, c->col, want);
 		if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
+		else if (Expr *x = c->args[i]; kindOf(want) != K::I && kindOf(want) != K::F && kindOf(want) != K::B && (x->type == ExprType::VAR || x->type == ExprType::GET || x->type == ExprType::INDEX || x->type == ExprType::TERNARY) && !localArg(x, kindOf(want)))
+			cv[i] = cppT(want) + "(" + cv[i] + ")"; // D227: the function is not known here, it may change the variable, field or element
 	}
 	for (size_t i = 0; i < cv.size(); i++) call += (i ? ", " : "") + cv[i];
 	call += ")";

@@ -1,0 +1,41 @@
+#mode=strict
+~ bindings and loops over a field while the field changes
+define class B: {
+   #public:
+      let self.v: list[int] = [1, 2, 3]
+      let self.s: list[str] = ["a", "b"]
+      let self.d: dict[str, int] = {"a": 1}
+      define function touch() -> None: { self.v[0] = 9
+         self.s[0] = "changed"
+         self.d["a"] = 9 }
+      define function binds() -> None: {
+         let const y: list[int] = self.v
+         let const t: list[str] = self.s
+         let const e: dict[str, int] = self.d
+         let w: str = self.s[1]
+         self.touch()
+         self.s[1] = "new"
+         println(y[0], t[0], e["a"], w)
+      }
+      define function loops() -> None: {
+         let r: list[int] = []
+         for x in self.v do: { self.v[2] = 70
+            r.append(x) }
+         println(r)
+         let q: list[str] = []
+         for x in self.s do: { self.s[1] = "late"
+            q.append(x) }
+         println(q)
+      }
+      define function give() -> list[int]: { return self.v }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b := B()
+   b.binds()
+   b.loops()
+   let g: list[int] = b.give()
+   b.v[1] = 1000
+   println(g, b.give())
+}

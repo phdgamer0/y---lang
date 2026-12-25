@@ -1,0 +1,11 @@
+override 2 [77, 2, 3]
+object freed 6 a name that does not fit into a small string buffer
+global object freed 4
+rows grow a 52
+rows replaced b
+string start of a string that is long enough to be on the heap start of a string that is long enough to be on the heap and more
+loop 6 [100, 2, 3, 1, 2, 3]
+operator 100 [40, 2, 3, 1, 2, 3]
+constructor 40
+function value 1 [31, 2, 3]
+function value 2 1 [31, 2, 3]

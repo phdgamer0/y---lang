@@ -1635,6 +1635,7 @@ FnInfo *Emitter::refVariant(FnInfo &base, unsigned mask, int line, int col) {
 		fi.params.clear();
 		fi.argNames.clear();
 		fi.cref.clear();
+		fi.bref.clear();
 		prepFn(fi);
 		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;
@@ -1668,6 +1669,7 @@ FnInfo *Emitter::constVariant(FnInfo &base, unsigned mask, int line, int col) {
 		fi.params.clear();
 		fi.argNames.clear();
 		fi.cref.clear();
+		fi.bref.clear();
 		prepFn(fi);
 		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;

@@ -235,6 +235,7 @@ struct FnInfo {
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
 	std::vector<std::string> argNames; // the parameters' C++ names, in order (forwarding)
+	std::vector<bool> bref; // per parameter: declared `const T &` whatever the type (the call must not hand it a value the callee can change under another name)
 	std::vector<bool> cref; // per parameter: a list or string the callee only reads, taken as `const &` (the caller binds its variable as it is)
 };
 struct CInfo {
@@ -555,6 +556,21 @@ public:
 	std::set<std::string> pureMethodNames;
 	bool pureDone = false;
 	std::set<std::string> pGlobals;
+	// D227: what a call can write: the C++ types of the variables, fields and containers it (and all it calls) can store into. `sub`: types written through a
+	// reference to a single value (an element or field of any holder of that type). `all`: not known (a closure, a function value, another task ...).
+	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields; }; // fields: names of the fields that are assigned as a whole
+	struct DirectWrites { Writes w; std::vector<const FuncStmt *> calls; };
+	std::map<const FuncStmt *, DirectWrites> directW;
+	std::map<const FuncStmt *, Writes> totalW;
+	std::set<std::string> wGlobals;
+	std::map<std::string, std::vector<const FuncStmt *>> wMethods; // methods by name
+	bool wReady = false;
+	const DirectWrites &directWrites(const FuncStmt *f);
+	const Writes &writesOf(const FuncStmt *f, bool method);
+	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t); // the call can change or free the value `arg` (of type t) names while it runs
+	bool replacesField(const std::vector<Stmt *> &body, const std::string &field); // the statements, or what they call, assign a field of that name
+	bool liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c); // D227: a loop over a field or a row reads the very list, as the VM does
+	bool localArg(Expr *x, K want); // a variable nothing but the caller's own statements can reach
 	std::map<std::string, std::vector<const FuncStmt *>> pByName;
 	std::function<bool(Expr *, const FuncStmt *)> pExprOk;
 	std::function<bool(const std::vector<Stmt *> &, const FuncStmt *, const std::set<std::string> &)> pBlockOk;
@@ -963,7 +979,7 @@ public:
 		for (size_t i = 0; i + 2 < l.size(); i++) if (l[i] < '0' || l[i] > '9') return 0;
 		return std::stoll(l.substr(0, l.size() - 2));
 	}
-	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre); // every leaf into a temporary, left to right
+	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre, std::vector<std::shared_ptr<FT>> *divs = nullptr); // every leaf into a temporary, left to right
 	std::string ftGen(const FT &f);
 	std::string ftFast(const FT &f);
 	// the operands es (int expressions with a shape) evaluated left to right into native ints with one overflow flag; `fin(fast names, generic code of each)` builds the use of

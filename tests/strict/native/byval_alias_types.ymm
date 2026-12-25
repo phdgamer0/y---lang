@@ -1,0 +1,84 @@
+#mode=strict
+~ by-value parameters while the caller's value is changed under another name: fields, rows, `@` of the same variable
+define class P: {
+   #public:
+      let self.s: str = "one"
+      let self.d: dict[str, int] = {"a": 1}
+      let self.e: set[int] = {1}
+      let self.l: list[str] = ["x", "y"]
+      let self.n: list[int] = [1, 2]
+      let self.m: list[list[int]] = [[1], [2]]
+      let self.u: int | list[int] = [1, 2]
+      define function change() -> None: {
+         self.s = "two"
+         self.d["a"] = 2
+         self.e.add(5)
+         self.l[0] = "changed"
+         self.l.append("z")
+         self.n[0] = 50
+         self.m.append([3])
+         self.u = 9
+      }
+      define function s1(t: str) -> str: { self.change()
+         return t }
+      define function d1(t: dict[str, int]) -> int: { self.change()
+         return t["a"] }
+      define function e1(t: set[int]) -> int: { self.change()
+         return length(t) }
+      define function l1(t: list[str]) -> str: { self.change()
+         return t[0] + string(length(t)) }
+      define function n1(t: list[int]) -> int: { self.change()
+         return t[0] }
+      define function m1(t: list[list[int]]) -> int: { self.change()
+         return length(t) }
+      define function u1(t: int | list[int]) -> str: { self.change()
+         return string(t) }
+      define function row(t: list[int]) -> int: { self.m[0][0] = 77
+         return t[0] }
+      define function gone(t: list[int]) -> int: { self.n = [9, 9, 9, 9, 9, 9, 9, 9]
+         return t[0] + length(t) }
+   #private:
+   #protected:
+}
+define function s3(@o: str, t: str) -> str: { o = "three"
+   return t }
+define function d3(@o: dict[str, int], t: dict[str, int]) -> int: { o["a"] = 3
+   return t["a"] }
+define function e3(@o: set[int], t: set[int]) -> int: { o.add(3)
+   return length(t) }
+define function l3(@o: list[str], t: list[str]) -> int: { o.append("q")
+   return length(t) }
+define function m3(@o: list[list[int]], t: list[list[int]]) -> int: { o.append([4])
+   return length(t) }
+define function main() -> None: {
+   println(P().s1("lit"))
+   let a := P()
+   println("str", a.s1(a.s))
+   let b := P()
+   println("dict", b.d1(b.d))
+   let c := P()
+   println("set", c.e1(c.e))
+   let e := P()
+   println("list str", e.l1(e.l))
+   let f := P()
+   println("list int", f.n1(f.n))
+   let g := P()
+   println("rows", g.m1(g.m))
+   let h := P()
+   println("union", h.u1(h.u))
+   let i := P()
+   println("one row", i.row(i.m[0]), i.m)
+   let j := P()
+   println("replaced", j.gone(j.n))
+   println("ternary", j.gone(j.n if length(j.n) > 3 else [1]))
+   let w: str = "a long string that does not fit into the small buffer"
+   println("@ str", s3(@w, w), w)
+   let x: dict[str, int] = {"a": 1}
+   println("@ dict", d3(@x, x), x)
+   let y: set[int] = {1}
+   println("@ set", e3(@y, y), length(y))
+   let z: list[str] = ["p"]
+   println("@ list str", l3(@z, z), z)
+   let v: list[list[int]] = [[1]]
+   println("@ rows", m3(@v, v), v)
+}

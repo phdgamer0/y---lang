@@ -1,0 +1,8 @@
+DivisionByZeroError: Modulo by zero 5 21
+DivisionByZeroError: Modulo by zero 8 78
+DivisionByZeroError: Division by zero 9 78
+DivisionByZeroError: Division by zero 10 70
+DivisionByZeroError: Division by zero 11 76
+DivisionByZeroError: Modulo by zero 12 71
+IndexError: List index out of range 13 68
+IndexError: List index out of range 15 23

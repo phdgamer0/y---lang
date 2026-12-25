@@ -1,0 +1,70 @@
+#mode=strict
+~ rows, references to rows, and a flat list that is a row of the scanned list
+define function rowref(n: int) -> int: {
+   let a: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+   let b: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+   let r: list[int] := @b[1]
+   let s: int = 0
+   for i in 0..n do: {
+      for j in 0..n do: {
+         for k in 0..n do: {
+            r[k] = 4611686018427387904 - i - k
+            s = a[i][k] * (b[k][j] % 7) + s % 1000
+         }
+      }
+   }
+   println(b)
+   return s
+}
+define function twice(@t: list[int], @u: list[int], n: int) -> int: {
+   let s: int = 0
+   for i in 0..n do: {
+      for j in 0..n do: {
+         for k in 0..n do: {
+            t[k] = 4611686018427387904 + k
+            let q: int = (u[k] - 5) % 1000
+            t[j] = q
+         }
+      }
+   }
+   return s + u[0]
+}
+define function same(@t: list[int], const u: list[int], n: int) -> list[int]: {
+   let out: list[int] = [0, 0, 0]
+   for i in 0..n do: {
+      for j in 0..n do: {
+         for k in 0..n do: {
+            t[k] = 4611686018427387904 + k + i
+            out[j] = (u[k] - 5) % 1000 + out[j] % 1000
+         }
+      }
+   }
+   return out
+}
+define class M: {
+   #public:
+      let self.m: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+      define function run(const y: list[int], n: int) -> list[int]: {
+         let out: list[int] = [0, 0, 0]
+         for i in 0..n do: {
+            for j in 0..n do: {
+               for k in 0..n do: {
+                  self.m[0][k] = 4611686018427387904 + k + i
+                  out[j] = (y[k] - 5) % 1000 + out[j] % 1000
+               }
+            }
+         }
+         return out
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(rowref(3))
+   let a: list[int] = [1, 2, 3]
+   println(twice(@a, @a, 3), a)
+   let b: list[int] = [1, 2, 3]
+   println(same(@b, b, 3), b)
+   let c := M()
+   println(c.run(c.m[0], 3), c.m)
+}

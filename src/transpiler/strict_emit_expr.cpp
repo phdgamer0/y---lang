@@ -186,14 +186,26 @@ std::shared_ptr<FT> Emitter::ftOf(const Em &e) {
 		return nullptr;
 	}
 
-std::shared_ptr<FT> Emitter::ftBind(const FT &f, std::string &pre) { // every leaf into a temporary, left to right
+// every leaf into a temporary, left to right. divs: the divisions met so far; the native ones run after all leaves, so before a leaf that can raise their zero
+// divisors are asked for (`(a % b) + v[n]`: the zero divide comes before the bad index)
+std::shared_ptr<FT> Emitter::ftBind(const FT &f, std::string &pre, std::vector<std::shared_ptr<FT>> *divs) {
+		std::vector<std::shared_ptr<FT>> own;
+		if (!divs) divs = &own;
 		auto r = std::make_shared<FT>(f);
 		if (!f.op) {
 			if (litVal(f.leaf)) return r; // a literal stays visible to ftFast (A5, A6)
+			if (f.leaf.find('(') != std::string::npos) {
+				for (auto &q : *divs) {
+					std::string z = tmp();
+					pre += "{ bool _ovf = false; long long " + z + " = " + ftFast(*q->b) + "; if (__builtin_expect(" + z + " == 0 && !_ovf, 0)) ys::raise_zero_" + (q->op == '%' ? "mod(" : "div(") + q->where + "); } ";
+				}
+				divs->clear();
+			}
 			std::string n = tmp(); pre += "long long " + n + " = " + f.leaf + "; "; r->leaf = n; return r;
 		}
-		r->a = ftBind(*f.a, pre);
-		r->b = ftBind(*f.b, pre);
+		r->a = ftBind(*f.a, pre, divs);
+		r->b = ftBind(*f.b, pre, divs);
+		if ((f.op == '%' || f.op == '/') && !f.where.empty() && (r->b->op || !litVal(r->b->leaf))) divs->push_back(r);
 		return r;
 	}
 
@@ -226,7 +238,8 @@ std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::functio
 		std::string pre, calc;
 		std::vector<std::string> fv, gv;
 		std::vector<std::shared_ptr<FT>> bound;
-		for (const Em *e : es) bound.push_back(ftBind(*ftOf(*e), pre));
+		std::vector<std::shared_ptr<FT>> divs;
+		for (const Em *e : es) bound.push_back(ftBind(*ftOf(*e), pre, &divs));
 		for (size_t i = 0; i < es.size(); i++) {
 			std::string n = "_fr" + std::to_string(i);
 			calc += "long long " + n + " = " + ftFast(*bound[i]) + "; ";

@@ -1967,10 +1967,11 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		c.c = "(*" + cellKeep + ")";
 		livePlain = true;
 	}
+	if (!livePlain && !refLoop && (isList(c.k) || c.k == K::G || c.k == K::LO)) livePlain = liveList(col, f->body, I, out, c);
 	if (c.k == K::LO) {
 		if (vk != K::O) unsup("list loop variable type", f->line, f->col);
-		bool plainVar = col->type == ExprType::VAR;
-		if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+		bool plainVar = col->type == ExprType::VAR || livePlain;
+		if (col->type == ExprType::VAR && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
 		if (!plainVar) out += I + "    " + cppT(c.ty) + " " + cc + " = " + c.c + ";\n";

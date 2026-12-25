@@ -1,0 +1,24 @@
+~ a typed list or dict parameter the body only reads is not copied by the VM (D159): never when the body writes an element of something else
+let g1: list[int] = [1, 2]
+let g2: list[int] = [1, 2]
+let g3: list[int] = [1, 2]
+let g4: list[int] = [1, 2]
+let g5: dict[str, int] = {"a": 1}
+define function a1(y: list[int]) -> int: { g1 = [7, 8, 9]
+   return y[0] + length(y) }
+define function a2(y: list[int]) -> int: { g2 += [5]
+   return length(y) }
+define function a3(@o: list[int], y: list[int]) -> int: { o = [7, 8, 9]
+   return y[0] + length(y) }
+define function a4(y: list[int]) -> int: {
+   for @x in g4 do: { x = 50 }
+   return y[0] }
+define function a5(y: dict[str, int]) -> int: { delete g5["a"]
+   return length(y) }
+define function main(): {
+   println("rebind", a1(g1), "want 3")
+   println("compound", a2(g2), "want 2")
+   println("through @", a3(@g3, g3), "want 3")
+   println("for @", a4(g4), "want 1")
+   println("delete", a5(g5), "want 1")
+}

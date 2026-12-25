@@ -961,6 +961,12 @@ template <class R> inline bool ix_apart(const std::vector<Cp<R>> &t, const std::
 	for (const Cp<R> &c : x) if (std::binary_search(ids.begin(), ids.end(), c.id())) return false;
 	return true;
 }
+// flat lists: not the same list, not a row of it
+template <class T> inline bool ix_apart(const std::vector<T> &t, const std::vector<T> &x) { return &t != &x; }
+template <class T> inline bool ix_apart(const std::vector<T> &t, const std::vector<Cp<std::vector<T>>> &x) {
+	for (const Cp<std::vector<T>> &c : x) if (&*c == &t) return false;
+	return true;
+}
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 // the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth

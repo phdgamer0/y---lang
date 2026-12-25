@@ -1,0 +1,50 @@
+#mode=strict
+~ through references and an object's field
+define class Box: {
+   #public:
+      let self.v: list[int] = [1, 2, 3]
+      define function run(const y: list[int], const n: int) -> int: {
+         let last: int = 0
+         for i in 0..n do: {
+            for j in 0..n do: {
+               let s: int = 0
+               for k in 0..n do: { s += y[k] * y[j] % 1000 }
+               self.v[j] = 4611686018427387904 + s
+               last = s
+            }
+         }
+         return last
+      }
+   #private:
+   #protected:
+}
+define function byref(@t: list[int], const y: list[int], const n: int) -> list[int]: {
+   let out: list[int] = [0, 0, 0]
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s += y[k] * y[j] % 1000 }
+         t[j] = 4611686018427387904 + s
+         out[j] = s
+      }
+   }
+   return out
+}
+define function main() -> None: {
+   let b := Box()
+   println(b.run(b.v, 3), b.v)
+   let w: list[int] = [1, 2, 3]
+   println(byref(@w, w, 3), w)
+   let u: list[int] = [4, 5, 6]
+   let r := @u
+   let out: list[int] = [0, 0, 0]
+   for i in 0..3 do: {
+      for j in 0..3 do: {
+         let s: int = 0
+         for k in 0..3 do: { s += u[k] * u[j] % 1000 }
+         r[j] = 4611686018427387904 + s
+         out[j] = s
+      }
+   }
+   println(out, u)
+}

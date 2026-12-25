@@ -17,6 +17,7 @@ static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLO
 #include <windows.h>
 #else
 #include <dlfcn.h>
+extern bool g_userHooks; // vm_ops.cpp
 #endif
 
 // const seen through a reference too: `@const x`, a const variable, or a reference into a const value
@@ -1139,6 +1140,8 @@ void VM::run(Chunk &chunk) {
 						auto *func = static_cast<FunctionObject *>(funcVal.ref.get());
 						func->owner = cls;
 						g_classEpoch++; // inline attribute caches of every site are stale now
+						if (func->name.compare(0, 2, "__") == 0 && func->name != "__construct__" && func->name != "__fields__")
+							g_userHooks = true;
 						if (isReflectionName(func->name) || func->name == "__super__")
 							throw NameError("'" + func->name + "' is a reserved name (it reads the class's reflection property) and cannot be a method of '" + cls->name + "'", line, col);
 						if (cls->methods.count(func->name) && cls->methods[func->name].func.type != ValueType::NATIVE_FUNCTION) { // same parameter list twice: say so now, not at the first call
