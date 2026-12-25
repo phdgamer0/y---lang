@@ -50,6 +50,10 @@ BY_NATURE = {
 if sys.platform != "linux":
     BY_NATURE["strict/native/s21_lib_typed.ymm"] = "prints the operating system name (the .expected file says linux)"
 
+# `__all_names__` lists the methods in the order of the VM's std::unordered_map, which each C++ library orders its own way; the .expected files hold
+# the Linux order, so on another system these programs are compared with the VM of that system
+HASH_ORDER = {"reflect_var_all_hash.ymm", "reflect_var_all_hash2.ymm", "reflect_var_all_names.ymm"} if sys.platform != "linux" else set()
+
 def sha1(*parts):
     h = hashlib.sha1()
     for p in parts:
@@ -477,7 +481,7 @@ def compile_single(env, cpp_path, text):
 
 
 def check(env, path, is_module):
-    rec = check_expected(env, path, is_module) if env.expected else check_one(env, path, is_module)
+    rec = check_expected(env, path, is_module) if env.expected and not (env.expected == "check" and os.path.basename(path) in HASH_ORDER) else check_one(env, path, is_module)
     if not is_module and os.path.abspath(path) in BACKEND:
         try:
             strict = re.match(r"\s*#mode\s*=\s*strict", open(path, encoding="utf-8", errors="replace").read()) is not None
