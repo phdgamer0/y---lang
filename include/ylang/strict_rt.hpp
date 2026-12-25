@@ -1080,6 +1080,7 @@ template <class T> inline bool ix_apart(const std::vector<T> &t, const std::vect
 	return true;
 }
 template <class T> inline bool ix_apart(const std::vector<Cp<std::vector<T>>> &t, const std::vector<T> &x) { return ix_apart(x, t); }
+template <class A, class B> inline bool ix_apart(const std::vector<A> &, const std::vector<B> &) { return true; } // lists of different element types
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 // the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth

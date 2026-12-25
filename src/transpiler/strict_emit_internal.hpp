@@ -354,6 +354,8 @@ public:
 	bool memberNamed(const std::string &n); // D229: some `x.n` (read, store, call target) appears anywhere in the program
 	bool effectful(Expr *e);
 	bool raises(Expr *e);
+	bool quiet(Expr *e);
+	bool quietRow(Expr *e);
 	bool globalReads = true;
 
 	// 8J: an element of a tuple of objects is const for the VM (a write through it raises ConstError) unless the tuple came from `$`; the native tuple has no such flag, so an object element

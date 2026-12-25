@@ -194,7 +194,7 @@ struct Planner {
 	}
 	bool listVar(const std::string &n) {
 		VarInfo *v = e.find(n);
-		return v && !p.assigned.count(n) && !v->dyn && !v->eref && !v->vref && v->tlSyncs.empty() && !v->cpp.empty() && (v->k == K::G || isList(v->k)) && !(v->ty && (isStackArray(v->ty) || isBitset(v->ty)));
+		return v && !p.assigned.count(n) && !v->dyn && !v->eref && !v->vref && v->tlSyncs.empty() && !v->cpp.empty() && (v->k == K::G || v->k == K::LX || isList(v->k)) && !(v->ty && (isStackArray(v->ty) || isBitset(v->ty)));
 	}
 	bool rootPlace(Expr *x) { return listT(x->sty) && (x->type == ExprType::VAR ? listVar(static_cast<VarExpr *>(x)->name) : x->type == ExprType::GET && plainField(static_cast<GetExpr *>(x)) && !isStackArray(x->sty)); }
 	std::string placeKey(Expr *x) { return x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : static_cast<VarExpr *>(static_cast<GetExpr *>(x)->object)->name + "." + static_cast<GetExpr *>(x)->name; }
@@ -672,6 +672,15 @@ struct Planner {
 };
 
 } // namespace
+
+// pureIndex, and also the declared fields of an object variable or of self
+bool Emitter::quiet(Expr *e) { Planner pn(*this); return pureExpr(e, pn.p); }
+// the same for a list: `x`, `obj.f`, `x[i]`, `obj.f[i][j]` with quiet indexes
+bool Emitter::quietRow(Expr *e) {
+	Planner pn(*this);
+	for (; e->type == ExprType::INDEX; e = static_cast<IndexExpr *>(e)->base) if (!pureExpr(static_cast<IndexExpr *>(e)->index, pn.p)) return false;
+	return e->type == ExprType::VAR || (e->type == ExprType::GET && pn.plainField(static_cast<GetExpr *>(e)));
+}
 
 struct NestGuard { // the state of one region, reset also when emission throws
 	Emitter *e;

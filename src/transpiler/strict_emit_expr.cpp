@@ -1485,7 +1485,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (base.k != K::S) idx = ixNative(idx);
 	std::string iv = idx.c;
 	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so the index is handed over unevaluated
-	if (ix->base->type == ExprType::INDEX && !verFast.count(ix) && effectful(ix->base) && effectful(ix->index) && pureIndex(ix->index)) iv = "ys::later([&] { return " + iv + "; })";
+	if (ix->base->type == ExprType::INDEX && !verFast.count(ix) && effectful(ix->base) && effectful(ix->index) && quiet(ix->index)) iv = "ys::later([&] { return " + iv + "; })";
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
@@ -1494,7 +1494,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		return Em{"ys::dr(" + wcell(atR(base.c, iv, where, ix, idx.big)) + ")", kindOf(et), false, et};
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
-	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::FX, false, base.ty->args[0]}; }
+	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + atR(base.c, iv, where, ix, idx.big) + "))", K::FX, false, base.ty->args[0]}; }
 	if (base.k == K::S) return Em{"ys::str_at(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
 	std::string v = atR(base.c, iv, where, ix, idx.big);
@@ -1805,7 +1805,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		bool divs = bop == TokenType::MOD || bop == TokenType::FLOOR_DIV;
 		bool calls = false;
 		visit(b, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
-		if ((verSafe.count(key) || verDiv.count(key)) && pureIndex(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
+		if ((verSafe.count(key) || verDiv.count(key)) && quiet(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
 			return Em{divs && !factNonneg(key) ? std::string(bop == TokenType::MOD ? "ys::modp(" : "ys::fdivp(") + L.c + ", " + R.c + ")" : "(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 		if (!calls && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
@@ -2243,7 +2243,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
 			if (L.k == K::S && rint) return Em{"ys::str_mul(" + L.c + ", " + asIntLike(R) + ")", K::S};
-				if ((isList(L.k) || L.k == K::LO) && rint) return Em{"ys::list_mul(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
+				if ((isList(L.k) || L.k == K::LO || L.k == K::LX) && rint) return Em{"ys::list_mul(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
 				if (L.k == K::G && rint) return Em{"ys::list_rep_c(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
 		}
 		if (!lnum || !rnum) unsup("operator on these types", line, col);
