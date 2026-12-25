@@ -464,7 +464,7 @@ void CppTranspiler::paramUses(FuncStmt *func, const UserFunctionInfo &info, std:
 	passed.assign(func->params.size(), {});
 	for (size_t i = 0; i < func->params.size(); i++) {
 		const LocalDecl &d = decls[paramDecl[i]];
-		direct[i] = !d.stores.empty() || d.incDec || d.escapes;
+		direct[i] = !d.stores.empty() || d.incDec || d.escapes || d.changed;
 		passed[i] = d.passed;
 	}
 	decls = std::move(savedDecls);

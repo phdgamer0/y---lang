@@ -210,7 +210,7 @@ done
 
 # N1 (D196): where the old backend would print other output than the VM, `ymm -t` must stop with an error (nothing is built)
 nt="$(mktemp -d)"
-for n in list_field_shared_objs list_field_shared_ternary union_field_shared r2_vector_alias dict_field_handed_out n5_dict_field_list_dict n5_nested_copy_shares_inner n5_set_field_tuple n9_alias_ternary n9_alias_stored; do
+for n in list_field_shared_objs list_field_shared_ternary union_field_shared r2_vector_alias dict_field_handed_out n5_dict_field_list_dict n5_nested_copy_shares_inner n5_set_field_tuple n9_alias_ternary n9_alias_stored str_share_var_field_list str_share_loop_field str_share_param_field; do
 	cp "$here/refused/$n.ymm" "$nt/"
 	if "$ymm" -t -o "$nt/$n.bin" "$nt/$n.ymm" >/dev/null 2>&1 </dev/null || [ -e "$nt/$n.bin" ]; then bad "refused/$n: ymm -t built a program the old backend would run wrongly"; else pass=$((pass + 1)); fi
 	# N5 (D202): the error names the construct and says how to run the program
@@ -231,6 +231,9 @@ done
 # D216: only the strict native backend has weak fields: a native build of a non-strict file refuses them (it used to ignore the word)
 got="$(printf 'define class N: {\n   #public:\n      define function __construct__(): { let weak self.up: N | None = None }\n   #private:\n   #protected:\n}\ndefine function main(): { println(N().up) }\n' > "$work/weak_dyn.ymm" && "$ymm" --emit-cpp "$work/weak_dyn.ymm" -o /dev/null 2>&1 </dev/null | grep -c 'cannot transpile a `weak` field')"
 [ "$got" = 1 ] && pass=$((pass + 1)) || bad "weak_dyn: a weak field in a non-strict file is not refused by the native build"
+# the binding hooks are refused once, not at every mention (the definition and each use gave one error each)
+got="$(printf 'define class H: {\n   #public:\n      define function __construct__(v): { let self.v = v }\n      define function __copy__(): { return H(self.v) }\n      define function __ref__(): { return self }\n   #private:\n   #protected:\n}\ndefine function main(): { println(H(1).__copy__().v) }\n' > "$work/hook_dyn.ymm" && "$ymm" --emit-cpp "$work/hook_dyn.ymm" -o /dev/null 2>&1 </dev/null | grep -c '^error\[unsupported\]')"
+[ "$got" = 1 ] && pass=$((pass + 1)) || bad "hook_dyn: the binding hooks of a non-strict file are refused $got times, not once"
 for f in "$here"/cycle_warn/*.ymm; do
 	n="$(basename "${f%.ymm}")"
 	got="$(cd "$here/cycle_warn" && "$ymm" --emit-cpp "$n.ymm" -o /dev/null 2>&1 </dev/null; echo "rc=$?")"

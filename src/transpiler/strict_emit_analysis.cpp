@@ -1442,29 +1442,52 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 		for (FuncStmt *f : all) scan(f->body);
 	}
 
-static const std::set<std::string> &strInPlaceMethods() { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
-	static const std::set<std::string> inPlace = {"append", "camel_case", "capitalize", "casefold", "center", "dedent", "escape", "indent", "insert", "kebab_case", "ljust", "lower", "lstrip", "pad_left", "pad_right", "remove", "remove_prefix", "remove_suffix", "repeat", "replace", "replace_first", "replace_last", "reserve", "resize", "reverse", "rjust", "rstrip", "slug", "snake_case", "sort", "squeeze", "strip", "swapcase", "title", "trim", "trim_left", "trim_right", "truncate", "unescape", "upper", "wrap", "zfill"};
-	return inPlace;
-}
 void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 		strFrozen = true;
 		strCellInPlace = false;
 		strVarInPlace.clear();
 		// string variables stored into a field (`h.a = u`, `let self.a = a`): the VM stores the very cell (probed), so an in-place change of the variable shows in the field
-		std::set<std::string> fieldFed;
+		std::set<std::string> fieldFed; // the whole program
+		std::map<const Stmt *, std::set<std::string>> unitFed; // per function or method (nested functions and lambdas included): a by-value parameter or local holds a cell of its own, so a name fed to a field in another function is another variable
+		std::set<std::string> *fedTo = &fieldFed;
 		std::function<void(const std::vector<Stmt *> &)> feed = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
 				if (st->type == StmtType::FUNC) feed(static_cast<FuncStmt *>(st)->body);
 				else if (st->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) feed(*bd); }
-				else if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::GET && a->value && a->value->type == ExprType::VAR) fieldFed.insert(static_cast<VarExpr *>(a->value)->name); }
-				else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (l->name.find('.') != std::string::npos && l->value && l->value->type == ExprType::VAR) fieldFed.insert(static_cast<VarExpr *>(l->value)->name); }
+				else if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::GET && a->value && a->value->type == ExprType::VAR) fedTo->insert(static_cast<VarExpr *>(a->value)->name); }
+				else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (l->name.find('.') != std::string::npos && l->value && l->value->type == ExprType::VAR) fedTo->insert(static_cast<VarExpr *>(l->value)->name); }
 			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) feed(static_cast<LambdaExpr *>(x)->body); });
 		};
 		feed(program);
+		std::set<std::string> globals; // names that functions share: the top-level and class-level variables
+		auto unitsOf = [&](const std::vector<Stmt *> &ss, const std::function<void(FuncStmt *)> &fn) {
+			for (Stmt *st : ss) {
+				if (st->type == StmtType::FUNC) fn(static_cast<FuncStmt *>(st));
+				else if (st->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) for (Stmt *m : *bd) if (m->type == StmtType::FUNC) fn(static_cast<FuncStmt *>(m)); }
+			}
+		};
+		unitsOf(program, [&](FuncStmt *f) { fedTo = &unitFed[f]; feed(f->body); });
+		fedTo = &fieldFed;
+		auto addGlobals = [&](const std::vector<Stmt *> &ss) { visitStmts(ss, [&](Stmt *st) { if (st->type == StmtType::LET) globals.insert(static_cast<LetStmt *>(st)->name); else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globals.insert(n); }, [](Expr *) {}); };
+		addGlobals(program);
+		for (Stmt *st : program) if (st->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) addGlobals(*bd); }
+		const std::set<std::string> *curFed = nullptr; // the unit being scanned (null: outside any function: the whole program's set)
+		// a `@` parameter of a string type: the call may leave out the `@` (`f(l[0])`), the callee changes the caller's cell in place (`up(r.body)` with `up(@s: str)`)
+		auto refStrParam = [&](const std::vector<ParamSpec> &ps) {
+			for (const ParamSpec &q : ps)
+				if (q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid)) strFrozen = false, strCellInPlace = true;
+		};
 		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
 				switch (st->type) {
-				case StmtType::FUNC: scan(static_cast<FuncStmt *>(st)->body); break;
+				case StmtType::FUNC: {
+					const std::set<std::string> *saved = curFed;
+					if (!curFed) curFed = &unitFed[st];
+					refStrParam(static_cast<FuncStmt *>(st)->params);
+					scan(static_cast<FuncStmt *>(st)->body);
+					curFed = saved;
+					break;
+				}
 				case StmtType::CLASS: { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) scan(*bd); break; }
 				case StmtType::ASSIGN: {
 					auto *a = static_cast<AssignStmt *>(st);
@@ -1477,14 +1500,13 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 				default: break;
 				}
 			}, [&](Expr *x) {
-				if (x->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(x)->body);
+				if (x->type == ExprType::LAMBDA) { refStrParam(static_cast<LambdaExpr *>(x)->params); scan(static_cast<LambdaExpr *>(x)->body); }
 				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false, strCellInPlace = true;
 				else if (x->type == ExprType::METHOD_CALL) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
-					const std::set<std::string> &inPlace = strInPlaceMethods();
 					auto *m = static_cast<MethodCallExpr *>(x);
 					ExprType ot = m->object->type; // only a variable, an element or a field has a cell something else can share: `($s).trim()` and `f(x).upper()` change a temporary
-					bool shareable = ot == ExprType::INDEX || ot == ExprType::GET || (ot == ExprType::VAR && (boxedAll.count(static_cast<VarExpr *>(m->object)->name) || fieldFed.count(static_cast<VarExpr *>(m->object)->name))); // a variable that no list element or field is put together with (the boxed analysis) has a cell of its own
-					if ((!m->object->sty || m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && inPlace.count(m->method)) {
+					bool shareable = ot == ExprType::INDEX || ot == ExprType::GET || (ot == ExprType::VAR && (boxedAll.count(static_cast<VarExpr *>(m->object)->name) || (curFed ? curFed->count(static_cast<VarExpr *>(m->object)->name) || (globals.count(static_cast<VarExpr *>(m->object)->name) && fieldFed.count(static_cast<VarExpr *>(m->object)->name)) : fieldFed.count(static_cast<VarExpr *>(m->object)->name)))); // a variable that no list element or field is put together with (the boxed analysis) has a cell of its own
+					if ((!m->object->sty || m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethod(m->method)) {
 						if (ot == ExprType::VAR) strVarInPlace.insert(static_cast<VarExpr *>(m->object)->name);
 						else if (ot == ExprType::INDEX || ot == ExprType::GET) strCellInPlace = true;
 						if (shareable) strFrozen = false;
@@ -1528,7 +1550,7 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 				}
 				if (x->type == ExprType::METHOD_CALL && !dictEdit) {
 					auto *m = static_cast<MethodCallExpr *>(x);
-					if (m->object->type == ExprType::INDEX && dictStrT(static_cast<IndexExpr *>(m->object)->base->sty) && m->object->sty && (m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethods().count(m->method)) dictEdit = m;
+					if (m->object->type == ExprType::INDEX && dictStrT(static_cast<IndexExpr *>(m->object)->base->sty) && m->object->sty && (m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethod(m->method)) dictEdit = m;
 				}
 			});
 		};
@@ -2371,3 +2393,8 @@ void Emitter::renameModuleVar(ModInfo &m, const std::string n, const std::vector
 	}
 
 } // namespace ysemit
+
+bool strInPlaceMethod(const std::string &name) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
+	static const std::set<std::string> inPlace = {"append", "camel_case", "capitalize", "casefold", "center", "dedent", "escape", "indent", "insert", "kebab_case", "ljust", "lower", "lstrip", "pad_left", "pad_right", "remove", "remove_prefix", "remove_suffix", "repeat", "replace", "replace_first", "replace_last", "reserve", "resize", "reverse", "rjust", "rstrip", "slug", "snake_case", "sort", "squeeze", "strip", "swapcase", "title", "trim", "trim_left", "trim_right", "truncate", "unescape", "upper", "wrap", "zfill"};
+	return inPlace.count(name) != 0;
+}

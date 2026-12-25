@@ -1,0 +1,20 @@
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with .append() is lost when 'keep' returns
+ --> typed_param_field_share.Y:5:56
+  |
+5 |       define function keep(xs: list[str]) -> None: { xs.append(self.body) }
+  |                                                        ^ the caller's collection is not changed
+  = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> typed_param_field_share.Y:15:8
+   |
+15 |    let xs: list[str] = [r.body]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+15 ~    let const xs: list[str] = [r.body]
+
+warning: typed_param_field_share.Y (2 warnings)
+["PQ"] PQ pq
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1129,8 +1129,10 @@ int main(int argc, char *argv[]) {
 			if (!nativeStrict) { // __copy__ / __ref__ run at every plain / @ binding (arguments, loop variables, stores) in the VM; the old native backend does not yet (ruling 3 of 2026-12-14)
 				std::vector<Token> toks = tokenize(code);
 				for (const Token &t : toks)
-					if (t.type == TokenType::IDENTIFIER && (t.value == "__copy__" || t.value == "__ref__"))
+					if (t.type == TokenType::IDENTIFIER && (t.value == "__copy__" || t.value == "__ref__")) { // one error: every later mention (the definition, `x.__copy__()`, `__ref__`) has the same cause
 						transpiler.unsupportedAt("`" + t.value + "` (the native backends do not run the binding hooks at every argument, loop variable and store yet)", t.line, t.col);
+						break;
+					}
 			}
 			// D189: the strict pass above rewrote `program` in place to the instance names (`Rows_list_int`) whose classes only exist in monoProgram: the old backend takes that one
 			std::vector<Stmt *> &oldProgram = hasGenerics && !monoProgram.empty() ? monoProgram : program;

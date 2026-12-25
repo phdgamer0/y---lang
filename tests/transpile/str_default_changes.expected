@@ -1,0 +1,22 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> str_default_changes.Y:5:19
+  |
+5 | define function h(a, b = " x "): { b.append("!")
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'lam' is never changed
+  --> str_default_changes.Y:12:8
+   |
+12 |    let lam = define lambda function(s = "low"): { s.upper()
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lam = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lam`
+12 ~    let const lam = define lambda function(s = "low"): { s.upper()
+
+warning: str_default_changes.Y (2 warnings)
+[d] [d] [d] [d]
+[d] [d]  x !  x ! y! ["Q", "z"] ["Q", "z"]
+LOW LOW
+Program finished successfully in X seconds with code 0
+rc=0

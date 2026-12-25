@@ -1,0 +1,20 @@
+#mode=strict
+define function g(s: str = " d ") -> str: { s.strip()
+   return "[" + s + "]" }
+define function m(n: int = 3, s: str = "low", t: str = "x") -> str: { s.upper()
+   t.append(s)
+   return string(n) + s + t }
+define class C: {
+   #public:
+      let self.x: str = ""
+      define function __construct__(s: str = " d ") -> object: { s.strip()
+         self.x = s + "" }
+      define function w(s: str = "w") -> str: { s.upper()
+         return s }
+   #private:
+   #protected:
+}
+define function main() -> None: { println(g(), g(" d "), g())
+   println(m(), m(1), m(1, "q"), m())
+   let c: C = C()
+   println("[" + c.x + "]", c.w(), c.w(), c.w("e")) }

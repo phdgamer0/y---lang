@@ -1633,7 +1633,7 @@ struct FunctionObject : HeapObject {
 	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/typed-collection/`$` parameter (OP_CALL binds positionally)
 	ClassObject *owner = nullptr;
 	bool usesSelf = false; // a method whose body names `self`: calling it on the class (no instance) is an error
-	bool keepArgFlags = false; // the binder leaves the const flag of every argument alone (the native backend's operator stubs hand their operands through)
+	bool keepArgFlags = false; // the binder leaves every argument as it is, flags kept and containers not copied (the native backend's operator stubs hand their operands through)
 	int captureSlots = 0; // closure template: locals after the parameters that a call fills with `captured`
 	std::shared_ptr<HeapObject> origin; // a closure's copy shares the chunks of the function it was made from and keeps it alive
 	vector<Value> captured; // closure: values taken when the function value was made; every call pushes them into the slots after the parameters

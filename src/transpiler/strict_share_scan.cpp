@@ -139,7 +139,12 @@ struct Scan {
 	bool inMethod = false;
 	FuncStmt *curFn = nullptr;
 	std::string cls;
+	// strings: the VM stores the very string cell of a name, an element or a field, so an in-place change on either side shows on the other; the old backend copies the string
+	void sstore(Expr *e) {
+		if (e && e->sty && e->sty->k == TK::Str && (strong(e) || weak(e))) hit("sstore", e);
+	}
 	void store(Expr *e, const char *where) {
+		sstore(e);
 		if (sharedValue(e)) hit(where, e);
 		if (nestedCopyOf(e)) hit("ncopy", e);
 	}
@@ -148,6 +153,7 @@ struct Scan {
 	}
 	std::set<const Expr *> soleHolder; // names stored in a field that nothing else holds: a copy equals the shared value
 	void storeField(Expr *e, const char *where) {
+		sstore(e);
 		if (sharedIntoField(e) && !soleHolder.count(e)) hit(where, e);
 	}
 	void findSoleHolders(const std::vector<Stmt *> &b);
@@ -164,6 +170,7 @@ struct Scan {
 				for (auto *a : m->args) store(a, "a list, dict or set that a field holds or a method hands out is put into a collection by a method call (the VM shares it)");
 			if (m->res && m->res->kind == Resolved::Method)
 				for (auto *a : m->args) copySite(a);
+			if (strInPlaceMethod(m->method) && m->object && m->object->sty && m->object->sty->k == TK::Str && (m->object->type == ExprType::VAR || m->object->type == ExprType::INDEX || m->object->type == ExprType::GET)) hit("schg", e); // `s.upper()` on a name, an element or a field (not on a temporary)
 			if (m->object && m->object->type == ExprType::INDEX && ((isMutator(m->method) && isCont(m->object->sty)) || (m->object->sty && m->object->sty->k == TK::Class))) hit("elem", e);
 			break;
 		}
@@ -277,6 +284,7 @@ void Scan::stmt(Stmt *s) {
 		auto *a = static_cast<AssignStmt *>(s);
 		if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::GET) storeField(a->value, "a list, dict or set that a name, an element, a field or a method holds is assigned to a field (the VM shares it)");
 		if (a->op == TokenType::ASSIGN && a->target && a->target->type == ExprType::INDEX) store(a->value, "a list, dict or set that a field holds or a method hands out is assigned to an element (the VM shares it)");
+		if (a->target && a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->base && static_cast<IndexExpr *>(a->target)->base->sty && static_cast<IndexExpr *>(a->target)->base->sty->k == TK::Str) hit("schg", a->target); // `s[i] = c`
 		if (a->target && a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->base && static_cast<IndexExpr *>(a->target)->base->type == ExprType::INDEX) hit("elem", a->target);
 		for (Expr *t = a->target; t && t->type == ExprType::GET; t = static_cast<GetExpr *>(t)->object) // `xs[i].n = v`: a field of an element
 			if (static_cast<GetExpr *>(t)->object && static_cast<GetExpr *>(t)->object->type == ExprType::INDEX) { hit("elem", a->target); break; }
@@ -401,13 +409,16 @@ bool strictVmShares(const std::vector<Stmt *> &program, std::string &what, int &
 		for (auto &h : hits) std::fprintf(stderr, "share-scan: %s at %d:%d\n", h.kind.c_str(), h.line, h.col);
 		if (nest) std::fprintf(stderr, "share-scan: nested container type at %d:%d\n", nl, nc);
 	}
-	const Hit *el = nullptr, *ncp = nullptr;
+	const Hit *el = nullptr, *ncp = nullptr, *sst = nullptr, *sch = nullptr;
 	for (auto &h : hits) {
+		if (h.kind == "sstore") { if (!sst) sst = &h; continue; }
+		if (h.kind == "schg") { if (!sch) sch = &h; continue; }
 		if (h.kind == "elem") { if (!el) el = &h; continue; }
 		if (h.kind == "ncopy") { if (!ncp) ncp = &h; continue; }
 		if (h.kind == "capture") continue;
 		what = h.kind; line = h.line; col = h.col; return true;
 	}
+	if (sst && sch) { what = "a string that a name, an element or a field holds is stored in a field, list, dict or set (the VM shares the string cell) and a string is changed in place at line " + std::to_string(sch->line); line = sst->line; col = sst->col; return true; }
 	if (ncp && el) { what = "a list, dict or set that holds lists, dicts or sets is copied here (the VM's copy shares the inner ones) and one inner value is changed in place at line " + std::to_string(el->line); line = ncp->line; col = ncp->col; return true; }
 	return false;
 }

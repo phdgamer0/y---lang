@@ -1,0 +1,61 @@
+warning[W0044 never-changed]: 't' is never changed
+ --> str_param_changes.Y:1:41
+  |
+1 | define function a(s: str) -> str: { let t = s.strip()
+  |                                         ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+1 ~ define function a(s: str) -> str: { let const t = s.strip()
+
+warning[W0022 inplace-result]: 'strip' also changes 's' itself
+ --> str_param_changes.Y:1:45
+  |
+1 | define function a(s: str) -> str: { let t = s.strip()
+  |                                             ^
+  = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).strip(...)` works on a copy; a string also has the twin `stripped()`, which returns a new string and leaves 's' alone
+  = suggestion: work on a copy: `($s).strip(...)`
+1 ~ define function a(s: str) -> str: { let t = ($s).strip()
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> str_param_changes.Y:6:27
+  |
+6 | define function d(s: str, n: int = 2) -> str: { for i in 0..n do: { s.append("!") }
+  |                           ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+6 ~ define function d(s: str, const n: int = 2) -> str: { for i in 0..n do: { s.append("!") }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> str_param_changes.Y:17:41
+   |
+17 | define function h(s: str) -> str: { let k = define lambda function<<s>>(): { return s }
+   |                                         ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+17 ~ define function h(s: str) -> str: { let const k = define lambda function<<s>>(): { return s }
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> str_param_changes.Y:25:8
+   |
+25 |    let r = s.upper(false)
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+25 ~    let const r = s.upper(false)
+
+warning[W0044 never-changed]: 'lam' is never changed
+  --> str_param_changes.Y:49:8
+   |
+49 |    let lam = define lambda function(s: str) -> str: { s.strip()
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lam = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lam`
+49 ~    let const lam = define lambda function(s: str) -> str: { s.strip()
+
+warning: str_param_changes.Y (6 warnings)
+av|av | AV | AV |  AV !! |  AV  none |  AV  |  av 
+[[" AV "], " AV "]  av  AV   AV  av   AV  av  e vaZ  AV   av 
+[d] AVAV [AV] av  av 
+av|lit  av 
+Program finished successfully in X seconds with code 0
+rc=0

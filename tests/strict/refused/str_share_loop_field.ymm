@@ -1,0 +1,14 @@
+#mode=strict
+define class R: {
+   #public:
+      let self.body: str = "abc"
+      let self.l: list[str] = []
+      define function keep(xs: list[str]) -> None: { xs.append(self.body) }
+   #private:
+   #protected:
+}
+define function main() -> None: { let r: R = R()
+   for s in ["aa", "bb"] do: { r.body = s
+      r.l.append(r.body)
+      s.upper() }
+   println(r.l, r.body) }
