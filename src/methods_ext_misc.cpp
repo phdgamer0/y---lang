@@ -28,7 +28,7 @@ static Value pairsOf(XCtx &x, bool byValue, bool values) { // sorted_keys / sort
 	x.argc(0, 1);
 	bool rev = x.a.empty() ? false : x.a[0].asBool();
 	vector<std::pair<Value, Value>> kv(x.dict().begin(), x.dict().end());
-	std::stable_sort(kv.begin(), kv.end(), [&](auto &p, auto &q) { return byValue ? x.less(p.second, q.second) : x.less(p.first, q.first); });
+	stableSort(kv, [&](auto &p, auto &q) { return byValue ? x.less(p.second, q.second) : x.less(p.first, q.first); });
 	if (rev)
 		std::reverse(kv.begin(), kv.end());
 	vector<Value> out;
@@ -131,7 +131,7 @@ const XTable &extSetTable() {
 		{"any", XF(return setQuant(x, 0);)},
 		{"all", XF(return setQuant(x, 1);)},
 		{"to_list", XF(x.argc(0, 0); vector<Value> v(x.set().begin(), x.set().end());
-			try { std::stable_sort(v.begin(), v.end(), [&](const Value &p, const Value &q) { return x.less(p, q); }); } catch (LangError &) {} // not comparable: hash order
+			try { auto s = v; stableSort(s, [&](const Value &p, const Value &q) { return x.less(p, q); }); v = std::move(s); } catch (LangError &) {} // not comparable: insertion order
 			return Value::List(v);)},
 		{"is_empty", XF(x.argc(0, 0); return Value::Bool(x.set().empty());)},
 		{"min", XF(return setExtreme(x, 0);)},

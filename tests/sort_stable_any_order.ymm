@@ -1,0 +1,13 @@
+~ list.sort is stable and survives a comparator that is not a strict order
+define function main(): {
+   let ps = [(i % 3, i) for i in 0..40]
+   ps.sort(false, true, define lambda function(a, b): { return a[0] < b[0] })
+   println(ps)
+   let q = [3, 1, 2] * 30
+   q.sort(false, true, define lambda function(a, b): { return a <= b })
+   println(q.first(), q.last(), length(q), q.sum())
+   q.sort(false, true, define lambda function(a, b): { return true })
+   println(length(q), q.sum())
+   q.sort(false, true, define lambda function(a, b): { return false })
+   println(length(q), q.sum())
+}

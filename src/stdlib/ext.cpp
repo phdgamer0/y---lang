@@ -71,7 +71,7 @@ void registerExtBuiltins(Interpreter &in) {
 	};
 	def("sorted", "items:a, ?reverse:b", [lessFn](Args a, int l, int c) {
 		auto v = seqArg(a, 0, "sorted", l, c);
-		std::stable_sort(v.begin(), v.end(), lessFn);
+		stableSort(v, lessFn);
 		if (a.size() > 1 && a[1].asBool())
 			std::reverse(v.begin(), v.end());
 		return Value::List(v);

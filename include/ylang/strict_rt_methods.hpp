@@ -106,7 +106,7 @@ template <class L> inline auto l_last(const L &v, int line, int col) -> const st
 }
 template <class L> inline L l_sorted(const L &v, bool rev) { // sortedCopy: a stable sort, then reversed
 	L r(v);
-	std::stable_sort(r.begin(), r.end(), [](const auto &a, const auto &b) { return elv(a) < elv(b); });
+	stableSort(r, [](const auto &a, const auto &b) { return elv(a) < elv(b); });
 	if (rev) std::reverse(r.begin(), r.end());
 	return r;
 }
@@ -143,10 +143,11 @@ template <class L> inline void l_unique(L &v) { // the first of equal elements s
 	v = std::move(out);
 }
 void l_unique_i(std::vector<i64> &v);
-template <class L> inline void l_sort(L &v, bool rev) { // std::sort on a copy, replaced at the end (the VM)
+template <class L> inline void l_sort(L &v, bool rev) { // a sorted copy, replaced at the end (the VM)
 	L e(v);
 	if (e.size() > 1) {
-		std::sort(e.begin(), e.end(), [](const auto &a, const auto &b) { return elv(a) < elv(b); });
+		if constexpr (std::is_integral_v<typename L::value_type>) std::sort(e.begin(), e.end());
+		else stableSort(e, [](const auto &a, const auto &b) { return elv(a) < elv(b); }); // the VM's own steps: a nan has no place in the order
 		if (rev) std::reverse(e.begin(), e.end());
 	}
 	v = std::move(e);
@@ -169,7 +170,7 @@ template <class L, class F> inline void l_sort_by(L &v, F &&f, bool rev) {
 	for (auto &e : snap) keys.push_back(f(elv(e)));
 	std::vector<size_t> idx(snap.size());
 	for (size_t i = 0; i < idx.size(); i++) idx[i] = i;
-	std::stable_sort(idx.begin(), idx.end(), [&](size_t p, size_t q) { return keys[p] < keys[q]; });
+	stableSort(idx, [&](size_t p, size_t q) { return keys[p] < keys[q]; });
 	if (rev) std::reverse(idx.begin(), idx.end());
 	L out;
 	for (size_t i : idx) out.push_back(snap[i]);

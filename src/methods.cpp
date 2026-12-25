@@ -573,7 +573,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 						return lessValue(a, b, this->env, mRes, iRes);
 					}
 				};
-				std::sort(elems.begin(), elems.end(), cmp);
+				stableSort(elems, cmp);
 				if (reverseSort)
 					std::reverse(elems.begin(), elems.end());
 			}

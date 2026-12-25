@@ -2121,7 +2121,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
 			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
 			if (!pure) unsup("list method sort on a list of objects whose __less__ is missing or has calls", m->line, m->col);
-			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }), 0)", K::N};
+			return Em{"(ys::list_sort_less(" + recv.c + ", [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }), 0)", K::N};
 		}
 		unsup("list method " + mn + " on a list of objects", m->line, m->col);
 	}
@@ -2365,7 +2365,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				if (!pure) unsup("list method sort on a union of objects whose __less__ is missing or has calls", m->line, m->col);
 				chain += "if (a->index() == " + std::to_string(i) + ") return std::get<" + std::to_string(i) + ">(*a)->" + CN(lt->cls->name) + "::" + lt->cpp + "(std::visit([](const auto &y) -> " + cppT(lt->f->params[0].sty) + " { return y; }, *b)); ";
 			}
-			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const ys::Cp<" + cppT(et) + "> &a, const ys::Cp<" + cppT(et) + "> &b) -> bool { " + chain + "return false; }), 0)", K::N};
+			return Em{"(ys::list_sort_less(" + recv.c + ", [](const ys::Cp<" + cppT(et) + "> &a, const ys::Cp<" + cppT(et) + "> &b) -> bool { " + chain + "return false; }), 0)", K::N};
 		}
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && !hasListAlt(et) && !bigT(et)) return Em{"(ys::list_sort_vm(" + recv.c + ", " + where + "), 0)", K::N}; // LT8I: a list of scalar unions: the VM's own sort (its order of comparisons, its TypeError)
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::S) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N};

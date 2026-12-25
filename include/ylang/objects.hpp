@@ -7,6 +7,7 @@
 #include "ylang/abi.hpp"
 #include "bytes_kit.hpp"
 #include "ordtable.hpp"
+#include "stable_sort.hpp"
 #include <charconv>
 #include <cstdint>
 #include <cstring>
