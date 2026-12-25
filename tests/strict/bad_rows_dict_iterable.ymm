@@ -1,0 +1,18 @@
+#mode=strict
+~ calls the VM always refuses: a dict where a sequence is wanted, a size that is not the constant of that name
+import Math
+import Random
+let const N: int = 3
+define function f(const N: int) -> None: {
+   let const a: stack_array[int, N] = [0] * N
+   println(length(a))
+}
+define function main() -> None: {
+   let const d: dict[int, int] = {1: 2}
+   let xs: list[int] = [1]
+   println(sum(d), sorted(d), any(d), Math.Mean(d), Random.RandChoice(d))
+   xs.extend(d)
+   println(list(d), set(d), tuple(d), min(d), max(d))
+   println(xs.reduce(0, define lambda function(a: int, b: int) -> int: { return a + b }))
+   f(5)
+}

@@ -2908,6 +2908,7 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		generic = gen::any(); // an import in the first pass can bring generics in
 		ck.mono = opts.mono && generic;
 		gInferredReturns = opts.inferredReturns;
+		ck.dynamicFile = opts.inferredReturns != nullptr;
 		ck.program(generic ? gen::augment(prog, false) : prog);
 		gInferredReturns = nullptr;
 		if (gen::any() && gen::pending()) { // instances were asked for that do not exist yet: make them and check again (this pass's messages may be wrong)

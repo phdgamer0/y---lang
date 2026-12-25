@@ -777,6 +777,7 @@ std::string as_s(const V &v) {
 template <class T, class F> static std::vector<T> asList(const V &v, F conv) {
 	const Value &x = deref(v);
 	std::vector<T> r;
+	if (x.type == ValueType::STRING && x.asString().empty()) return r; // `"".map(fn)` with `fn -> int`: a native callable has no declared result to look at
 	if (x.type != ValueType::LIST) raise("TypeError", "internal: expected a list from the library, got " + typeSpecName(x.type));
 	auto *l = static_cast<ListObject *>(x.ref.get());
 	r.reserve(l->elements.size());

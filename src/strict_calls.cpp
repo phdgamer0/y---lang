@@ -23,6 +23,14 @@ static bool hasVars(TypeP t) {
 			return true;
 	return t->ret && hasVars(t->ret);
 }
+static bool mentionsVar(TypeP t, const std::string &name) { // is the type variable `name` (T, V, self) part of this pattern?
+	if (t->k == TK::Any && t->name == name)
+		return true;
+	for (TypeP a : t->args)
+		if (mentionsVar(a, name))
+			return true;
+	return false;
+}
 static bool isNamedArg(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; }
 static bool isPctArg(Expr *a) { return isNamedArg(a) && static_cast<BinExpr *>(a)->argForm == '%'; }
 static std::string argNameOf(Expr *a) { Expr *k = static_cast<BinExpr *>(a)->left; return k->type == ExprType::STRING ? static_cast<StringExpr *>(k)->val : ""; }
@@ -981,6 +989,25 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 			err("const-write", shown + " changes its receiver, which is const (ConstError at run time)", node->line, node->col, "", "const")
 				.helps.push_back("work on a copy: `$x`, or drop `const`");
 	}
+	const bool clamps = name == "clamp" || name == "Clamp";
+	if (!quiet && !dynamicFile && (recv || clamps)) // `f.get(9, 1)`, `clamp(x, 0, 1)` on floats: an int argument the call may give back is widened, as `let x: float = 1` is
+		for (size_t i = 0; i < args.size(); i++) {
+			TypeP pat = chosen->params[std::min(i, chosen->params.size() - 1)];
+			if (types[i]->k != TK::Int || args[i]->type == ExprType::OWNERSHIP || !(clamps || (pat->k == TK::Any && mentionsVar(chosen->ret, pat->name))))
+				continue;
+			if (strictSubst(pat, chosenB, recv ? recv : tInvalid())->k != TK::Float)
+				continue;
+			Expr *old = args[i], *wide;
+			if (old->type == ExprType::NUMBER)
+				wide = new NumberExpr(static_cast<NumberExpr *>(old)->val, true);
+			else {
+				Expr *one = new NumberExpr(1.0, true);
+				one->line = old->line, one->col = old->col, one->sty = tFloat();
+				wide = new BinExpr(old, one, TokenType::STAR);
+			}
+			wide->line = old->line, wide->col = old->col, wide->sty = tFloat();
+			args[i] = wide;
+		}
 	TypeP res = strictSubst(chosen->ret, chosenB, recv ? recv : tInvalid());
 	if (!recv) res = strictNumResult(name, types, res);
 	int idx = 0;

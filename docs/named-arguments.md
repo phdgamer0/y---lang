@@ -92,6 +92,7 @@ float64(value: any) -> float64
 string() -> str
 string(value: any) -> str
 list(items: iter[T]) -> list[T]
+list(items: dict[K, V]) -> list[K]
 list(items: int) -> list[int]
 list(items: float) -> list[float]
 list(items: bool) -> list[bool]
@@ -103,6 +104,7 @@ bytes(source: bytes) -> bytes
 bytes(source: iter[uint8]) -> bytes
 bytes(source: iter[int]) -> bytes
 set(items: iter[T]) -> set[T]
+set(items: dict[K, V]) -> set[K]
 set(a: T, b: T, *rest: T) -> set[T]
 pair(key: cont[K], value: cont[V]) -> pair[K, V]
 dict(pair: pair[K, V], *pairs: pair[K, V]) -> dict[K, V]
@@ -127,6 +129,7 @@ max(items: iter[int]) -> int
 max(items: iter[int | float]) -> int | float
 max(items: iter[float]) -> float
 max(items: iter[str]) -> str
+max(items: dict[K, V]) -> K
 min(a: int, b: int, c: int?) -> int
 min(a: int | float, b: int | float) -> int | float
 min(a: int | float, b: int | float, c: int | float) -> int | float
@@ -136,6 +139,7 @@ min(items: iter[int]) -> int
 min(items: iter[int | float]) -> int | float
 min(items: iter[float]) -> float
 min(items: iter[str]) -> str
+min(items: dict[K, V]) -> K
 sum(items: iter[int]) -> int
 sum(items: iter[int], *more: iter[int]) -> int
 sum(items: iter[list[T]]) -> list[T]
@@ -165,6 +169,7 @@ divmod(a: num, b: num) -> tuple[int, float]
 clamp(x: int, lo: int, hi: int) -> int
 clamp(x: float, lo: float, hi: float) -> float
 tuple(items: iter[T]) -> tuple[T, ...]
+tuple(items: dict[K, V]) -> tuple[K, ...]
 tuple(a: T, b: T, *rest: T) -> tuple[T, ...]
 sorted(items: iter[T]) -> list[T]
 sorted(items: iter[T], reverse: bool = false) -> list[T]
@@ -423,7 +428,8 @@ list[T].compact() -> self
 list[T].insert(index: int, value: T) -> self
 list[T].remove(value: T) -> self
 list[T].clear() -> self
-list[T].extend(items: iter[T]) -> self
+list[T].extend(items: cont[T]) -> self
+list[T].extend(items: vector[T]) -> self
 list[T].shuffle() -> self
 list[T].rotate(n: int) -> self
 list[T].unique() -> self
@@ -658,8 +664,7 @@ seq[T].count_by(fn: function[(T) -> U]) -> dict[U, int]
 seq[T].group_by(fn: function[(T) -> U]) -> dict[U, list[T]]
 seq[T].fold(init: U, fn: function[(U, T) -> U]) -> U
 seq[T].reduce(fn: function[(T, T) -> T]) -> T
-seq[T].reduce(init: U, fn: function[(U, T) -> U]) -> U
-seq[T].reduce(init: function[(T, T) -> T], fn: T) -> T
+seq[T].reduce(fn: function[(U, T) -> U], init: U) -> U
 seq[T].each(fn: function[(T) -> None]) -> self
 seq[T].to_list() -> list[T]
 seq[T].to_set() -> set[T]
@@ -1218,11 +1223,16 @@ vector[int].cross(other: vector[int]) -> float | vector[int]
 
 ```
 @Random.RandFloat() -> float
-@Random.RandChoice(items: iter[T]) -> T
+@Random.RandChoice(items: cont[T]) -> T
+@Random.RandChoice(items: str) -> str
 @Random.Sample(items: set[T], k: int) -> set[T]
 @Random.Sample(items: str, k: int) -> str
 @Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]
-@Random.Sample(items: iter[T], k: int) -> list[T]
+@Random.Sample(items: list[T], k: int) -> list[T]
+@Random.Sample(items: set[T], k: int) -> set[T]
+@Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]
+@Random.Sample(items: cont[T], k: int) -> list[T]
+@Random.Sample(items: str, k: int) -> str
 @Random.Seed(seed: int) -> None
 @Random.Shuffle(items: list[T]) -> list[T]
 @Random.Shuffle(items: str) -> str

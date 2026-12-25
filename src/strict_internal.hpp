@@ -136,6 +136,7 @@ struct StrictTc {
 	std::vector<Narrow> narrows;
 	FnCtx fn;
 	GetExpr *assignTargetNode = nullptr; // the field being stored to: a missing field is S0009, a method S0010 (as in S1), not S0020
+	bool dynamicFile = false; // the linter's pass over a file without the pragma: its types are read, its program must stay as it is
 	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
 	int quietErrs = 0; // how many diagnostics were dropped while quiet (generics 6: a probe call that fails)
 	bool dumping = false;

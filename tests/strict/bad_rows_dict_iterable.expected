@@ -1,0 +1,76 @@
+error[S0063 native-size]: the size of stack_array must be a constant integer >= 1 (a literal, or a `let const` name, with + - * // %)
+ --> bad_rows_dict_iterable.Y:7:17
+  |
+7 |    let const a: stack_array[int, N] = [0] * N
+  |                 ^^^^^^^^^^^ in the type of 'a'
+  = help: C++ needs the size in the type (`std::array<T, N>`): `let const N: int = 4` then `stack_array[int, N]`; for a size known only at run time use `list[T]`
+
+error[S0028 overload-resolution]: no signature of 'sum' takes (dict[int, int])
+  --> bad_rows_dict_iterable.Y:13:12
+   |
+13 |    println(sum(d), sorted(d), any(d), Math.Mean(d), Random.RandChoice(d))
+   |            ^^^
+   = help: the signatures are:
+  .sum(items: iter[int]) -> int
+  .sum(items: iter[int], *more: iter[int]) -> int
+  .sum(items: iter[list[T]]) -> list[T]
+  .sum(items: bytes) -> int
+  .sum(items: iter[int | float]) -> int | float
+  .sum(items: iter[float]) -> float
+  .sum(items: iter[float], *more: iter[float]) -> float
+  .sum(items: iter[fx]) -> fx
+
+error[S0028 overload-resolution]: no signature of 'sorted' takes (dict[int, int])
+  --> bad_rows_dict_iterable.Y:13:20
+   |
+13 |    println(sum(d), sorted(d), any(d), Math.Mean(d), Random.RandChoice(d))
+   |                    ^^^^^^
+   = help: the signatures are:
+  .sorted(items: iter[T]) -> list[T]
+  .sorted(items: iter[T], reverse: bool = false) -> list[T]
+
+error[S0028 overload-resolution]: no signature of 'any' takes (dict[int, int])
+  --> bad_rows_dict_iterable.Y:13:31
+   |
+13 |    println(sum(d), sorted(d), any(d), Math.Mean(d), Random.RandChoice(d))
+   |                               ^^^
+   = help: the signatures are:
+  .any(items: iter[T]) -> bool
+
+error[S0028 overload-resolution]: no signature of Math.Mean takes (dict[int, int])
+  --> bad_rows_dict_iterable.Y:13:43
+   |
+13 |    println(sum(d), sorted(d), any(d), Math.Mean(d), Random.RandChoice(d))
+   |                                           ^
+   = help: the signatures are:
+  @Math.Mean(items: iter[num]) -> float
+
+error[S0028 overload-resolution]: no signature of Random.RandChoice takes (dict[int, int])
+  --> bad_rows_dict_iterable.Y:13:59
+   |
+13 |    println(sum(d), sorted(d), any(d), Math.Mean(d), Random.RandChoice(d))
+   |                                                           ^
+   = help: the signatures are:
+  @Random.RandChoice(items: cont[T]) -> T
+  @Random.RandChoice(items: str) -> str
+
+error[S0028 overload-resolution]: no signature of list[int].extend() takes (dict[int, int]) on a list[int]
+  --> bad_rows_dict_iterable.Y:14:6
+   |
+14 |    xs.extend(d)
+   |      ^
+   = help: the signatures are:
+  !list[T].extend(items: cont[T]) -> self
+  !list[T].extend(items: vector[T]) -> self
+
+error[S0028 overload-resolution]: no signature of list[int].reduce() takes (int, function[(int, int) -> int]) on a list[int]
+  --> bad_rows_dict_iterable.Y:16:14
+   |
+16 |    println(xs.reduce(0, define lambda function(a: int, b: int) -> int: { return a + b }))
+   |              ^
+   = help: the signatures are:
+  seq[T].reduce(fn: function[(T, T) -> T]) -> T
+  seq[T].reduce(fn: function[(U, T) -> U], init: U) -> U
+
+error: could not compile bad_rows_dict_iterable.Y (8 errors)
+rc=1
