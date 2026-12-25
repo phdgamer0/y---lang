@@ -3649,3 +3649,31 @@ a socket server and client and an HTTPS client, built on Arch, run in bare Ubunt
 - New: `cmake/static_app.cmake`, `cmake/static_app/CMakeLists.txt`, `Interpreter::addStaticModule`, the CMake options `YLANG_STATIC_CORE` and `YLANG_NO_X11`, `tests/static_app/run.sh` (a CI step on Ubuntu and macOS).
 - Decided, owner to review: OpenSSL 3.5.10 and zlib 1.3.2 are built from pinned releases, since distributions ship no static ones; a static program never looks at the libraries of the machine it runs on;
   not on Windows yet; which libraries may be fully static is a list in the script (`httplib`, `json`, `crypto`, `qrgen`) plus `"static": "full"` in a library's `ylib.json`.
+
+## The last strict programs, round one (D224)
+
+Branch `native/last-35`. Of the 35 strict rows the native emitter still refused, **these are native now (22)**: `ch01/lap4`, `ch01/lap5`, `ch04/typed_names`, `ch05/ex/vector_param`, `ch05/p4/a23`, `ch05/p5/a29`, `ch05/p6/a51`, `ch06/d05c_set_bulk`, `ch06/e09_nested`, `ch06/f03_vector_arith`, `ch06/f05_vector_index`, `ch06/j04_functional_dict`, `ch06/set_bar_ops`, `ch08/returnconst`, `ch10/comp1`, `ch10/vec1`, `ch10/vec2`, `ch15/capt_top`. (18 rows; the manifest script names the final count.)
+
+### What changed
+- `let x: None = e`: e runs, every read of x is the literal None (a `nullptr_t` the C++ never reads).
+- `list[dict[K, V]]` and `list[set[int | str]]` (flat dicts and sets) are a list of shared cells (kind G, `ys::Cp`), printing through `fmt_g` overloads. An element that comes from a variable, field, call or element is refused (the VM shares it): found by a 40-program generator, one of which printed a different line before the guard (`dict from a call put in a list`).
+- Dict of dicts of dicts (any depth): the store chain `d[a][b][c] = v` and `dictCell` recurse.
+- A set member in a union of scalars (`5 | s`, `0 & s`): `flatListT` takes sets; truthiness and text of Cp members of a union (`utruthy_x`, `CellFmt`).
+- `is in` on a dict keyed by a union.
+- A float appended to a `list[int]` raises the VM's TypeError (also `float | None`, which names None). Before, `insert` / `extend` of a float into an int list ran through the VM list untyped and printed garbage: now refused (silent difference removed).
+- Vectors: dot product `v * w`, unary minus, `u += w` (a new vector, rebinding, probed), `list(v)` / `tuple(v)`, `@v` alias of a local vector and element stores through it, vector parameters (by value copies, `@`, `const`), functions and methods that return a fresh vector (a return of a reference parameter or a global stays refused: the VM returns the very vector), `__to_vector__`. `let u := v` is native only while neither name is changed in place anywhere in the function.
+- `int | float` field assignment; `int | None` reference (`@o`); capture list `<<base>>` of global `let const` scalars on a top-level function; a mutating method on the `const list` that a function returns from a global raises ConstError.
+
+### Stay refused, with the reason
+- By nature (the VM fails too, a file is missing): `ch12/z05`, `ch12/z06` (errmod.ymm), `ch13/cycle_main`, `ch13/odd` (even.ymm), `ch13/scope_leaky` (leaky.ymm), `ch13/l7` (imports BOOK.md, not a module).
+- `ch06/b19b_resize_catch`, `ch11x/reserve`: the VM's `reserve()` warns when the request fits the capacity of its own `std::vector`; not reproducible.
+- `ch04/p5`: reading a declared-but-unassigned variable gives the VM's NoType value.
+- `ch10/at1` (compound store through `__put__` with arithmetic on `int | str`), `ch10/sl2` (`int | slice | str` union), `ch10/conv3` (`range(obj)` has no element type, the loop variable cannot be proven int), `ch10/info1` (`__var_count__`, `__all_count__`: the reflection naming code covers only `__function_count__`), `ch10/mro1` (static field in a multiple-inheritance family), `ch09/ex94` (method call kind), `ch09/super_lexical` (`.__super__`), `example programs/list_functional_methods` (library result `dict[str, list[str]]`): not started, no probe done.
+
+### Checks
+See the numbers at the end of this section.
+
+### Decided, owner to review
+- `tests/strict/refused/lt3_vector_param` moved to `tests/strict/native` (vector parameters are native now); `.reason` of `n5_dict_field_list_dict`, `n5_nested_copy_shares_inner`, `r2_vector_alias` changed to the new reason (they still refuse).
+- `u += w` on vectors is `u = u + w` (probed); `-v` is `v * -1`.
+- A `float` into a `list[int]` raises at the call column of the argument, the VM at the method call column (header line compares equal; the column differs).
