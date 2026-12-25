@@ -5,7 +5,8 @@ ValueError: bad 9 4
 9223372036854775807 -9223372036854775808 0.30000000000000004 1e+300 1e-07 -0.0 2 2
 l 1 l+ 2 1
 1 2 q1 true
-IndexError: List index out of range 22 33
-DivisionByZeroError: Division by zero 23 21
+IndexError: List index out of range 21 33
+DivisionByZeroError: Division by zero 22 21
 no newline %(g) tab	q" 
+err 3
 rc=0
