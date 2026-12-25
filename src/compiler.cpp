@@ -488,7 +488,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (let->isConst && let->value && !specHasFixed(let->spec)) {
 				Value constVal;
 				if (tryExtractConstant(let->value, constVal)) {
-					knownGlobals[let->name] = constVal;
+					setKnownGlobal(let->name, constVal);
 				}
 			}
 			if (isCompileOnly && interp) {
@@ -669,7 +669,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		}
 		int arg = resolveLocal(v->name);
 		if (arg == -1) { // a global function (or constant) that is assigned to is no longer a compile-time constant
-			knownGlobals.erase(v->name);
+			unbuilt.erase(v->name);
+			if (knownGlobals->vars.count(v->name)) {
+				ownGlobals().vars.erase(v->name);
+				knownGlobals->env.reset();
+			}
 			noFold.insert(v->name);
 		}
 		std::shared_ptr<TypeSpec> targetSpec = specOf(v->name);
@@ -973,7 +977,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			break;
 		}
 		if (isCompileOnly) {
-			knownGlobals[f->name] = Value::NoType();
+			setKnownGlobal(f->name, Value::NoType());
 		}
 		emitIdentifier(OpCode::OP_DEFINE_VAR, f->name, f->line, f->col);
 		chunk->write((uint8_t)0, f->line, f->col);
@@ -1917,6 +1921,7 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 		tempComp.interp = this->interp;
 		tempComp.locals = this->locals; // pass current locals state
 		tempComp.knownGlobals = this->knownGlobals;
+		tempComp.unbuilt = this->unbuilt;
 		tempComp.scopeDepth = this->scopeDepth; // the copied locals carry their depths: a sandbox at depth 0 would pop them all at the loop's endScope
 		tempComp.inFunction = this->inFunction;
 		tempComp.knownEnums = this->knownEnums;
@@ -2099,23 +2104,20 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					return locals[arg].knownValue; // INJECT THE VALUE!
 				} else if (arg != -1) {
 					throw std::runtime_error("Not a constant"); // a parameter or variable of this name hides the global const
-				} else if (knownGlobals.count(v->name) && knownGlobals[v->name].type != ValueType::NOTYPE)
-					return knownGlobals[v->name]; // a NoType entry is only a placeholder for a not-yet-built function/class
+				} else if (const Value *kg = knownGlobal(v->name); kg && kg->type != ValueType::NOTYPE)
+					return *kg; // a NoType entry is only a placeholder for a not-yet-built function/class
 			}
 			if (expr->type == ExprType::CALL) {
 				auto c = static_cast<CallExpr *>(expr);
-				if (knownGlobals.count(c->name) && knownGlobals[c->name].type == ValueType::FUNCTION && resolveLocal(c->name) == -1 && !c->callee && !nestedAlias.count(c->name)) {
+				const Value *callee = knownGlobal(c->name);
+				if (callee && callee->type == ValueType::FUNCTION && resolveLocal(c->name) == -1 && !c->callee && !nestedAlias.count(c->name)) {
 					std::vector<Value> argVals;
 					for (auto arg : c->args) {
 						argVals.push_back(extract(arg));
 					}
 
 					Chunk tempChunk;
-					ByteCodeCompiler tempComp(&tempChunk);
-					tempComp.isCTLE = true;
-					tempComp.knownGlobals = knownGlobals;
-
-					int funcIdx = tempChunk.addConstant(knownGlobals[c->name]);
+					int funcIdx = tempChunk.addConstant(*callee);
 					tempChunk.write(OpCode::OP_CONSTANT, c->line, c->col);
 					tempChunk.write((uint8_t)funcIdx, c->line, c->col);
 
@@ -2132,14 +2134,19 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					VM tempVM;
 					tempVM.isCTLE = true;
 					tempVM.globals = std::make_shared<Env>();
-					for (auto &pair : knownGlobals) {
-						tempVM.globals->set(pair.first, pair.second, false, true);
+					if (!knownGlobals->env) {
+						knownGlobals->env = std::make_shared<Env>();
+						for (auto &pair : knownGlobals->vars)
+							knownGlobals->env->set(pair.first, pair.second, false, true);
 					}
+					tempVM.globals->parent = knownGlobals->env; // all of it is const: nothing the call does can change it
+					for (auto &name : unbuilt)
+						tempVM.globals->set(name, Value::NoType(), false, true);
 					tempVM.run(tempChunk);
 					if (!tempVM.stack.empty()) {
 						// a typed function that ends without a value returns its type's default in the real run (`-> list()` gives [])
 						// and the throw-away VM gives None: that call is left to the real run
-						auto *fo = static_cast<FunctionObject *>(knownGlobals[c->name].ref.get());
+						auto *fo = static_cast<FunctionObject *>(callee->ref.get());
 						if (fo && (fo->returnSpec || fo->returnType != ValueType::NOTYPE) &&
 							 (tempVM.stack.back().type == ValueType::NONE || tempVM.stack.back().type == ValueType::NOTYPE))
 							throw std::runtime_error("Not a constant");
@@ -2296,8 +2303,8 @@ ValueType ByteCodeCompiler::tryExtractType(Expr *e) {
 			int arg = resolveLocal(v->name);
 			if (arg != -1) // a parameter or local of this name hides a global constant of the same name
 				return locals[arg].hasKnownType ? locals[arg].knownType : ValueType::NOTYPE;
-			if (knownGlobals.count(v->name))
-				return knownGlobals[v->name].type;
+			if (const Value *kg = knownGlobal(v->name))
+				return kg->type;
 		}
 		return ValueType::NOTYPE;
 	}
@@ -2582,10 +2589,11 @@ void ByteCodeCompiler::compile(Expr *e) {
 				chunk->write((uint8_t)arg, v->line, v->col);
 			} else {
 				if (isCompileOnly && interp) {
-					if (!nestedAlias.count(v->name) && !interp->env->exists(v->name) && knownGlobals.find(v->name) == knownGlobals.end()) {
+					if (!nestedAlias.count(v->name) && !interp->env->exists(v->name) && !knownGlobal(v->name)) {
 						std::vector<string> names;
-						for (auto &kv : knownGlobals)
+						for (auto &kv : knownGlobals->vars)
 							names.push_back(kv.first);
+						names.insert(names.end(), unbuilt.begin(), unbuilt.end());
 						for (auto &kv : interp->env->vars)
 							names.push_back(kv.first);
 						for (auto &l : locals)
@@ -3412,6 +3420,7 @@ vector<CaptureSpec> ByteCodeCompiler::resolveCaptures(const vector<CaptureSpec> 
 		ByteCodeCompiler probe(probeChunk);
 		probe.inFunction = true;
 		probe.knownGlobals = knownGlobals;
+		probe.unbuilt = unbuilt;
 		probe.knownEnums = knownEnums;
 		probe.nestedAlias = nestedAlias;
 		probe.globalSpecs = globalSpecs;
@@ -3581,6 +3590,30 @@ std::shared_ptr<TypeSpec> ByteCodeCompiler::specOf(const string &name) {
 	return it == globalSpecs.end() ? nullptr : it->second;
 }
 
+const Value *ByteCodeCompiler::knownGlobal(const string &name) const {
+	static const Value unbuiltValue = Value::NoType();
+	if (unbuilt.count(name))
+		return &unbuiltValue;
+	auto it = knownGlobals->vars.find(name);
+	return it == knownGlobals->vars.end() ? nullptr : &it->second;
+}
+ByteCodeCompiler::KnownGlobals &ByteCodeCompiler::ownGlobals() {
+	if (knownGlobals.use_count() > 1) {
+		auto copy = std::make_shared<KnownGlobals>();
+		copy->vars = knownGlobals->vars;
+		knownGlobals = copy;
+	}
+	return *knownGlobals;
+}
+void ByteCodeCompiler::setKnownGlobal(const string &name, const Value &v) {
+	unbuilt.erase(name);
+	KnownGlobals &g = ownGlobals();
+	g.vars[name] = v;
+	if (g.env) {
+		g.env->vars.erase(name); // the entries are const: a second definition is no assignment
+		g.env->set(name, v, false, true);
+	}
+}
 void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stmt *> &fieldInits) {
 		Chunk *funcChunk = new Chunk();
 		ByteCodeCompiler subCompiler(funcChunk);
@@ -3588,7 +3621,8 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		subCompiler.interp = this->interp;
 		subCompiler.knownGlobals = this->knownGlobals;
 		subCompiler.noFold = this->noFold;
-		subCompiler.knownGlobals[f->name] = Value::NoType();
+		subCompiler.unbuilt = this->unbuilt;
+		subCompiler.unbuilt.insert(f->name);
 		subCompiler.knownEnums = this->knownEnums;
 		subCompiler.inFunction = true;
 		subCompiler.globalSpecs = this->globalSpecs;
@@ -3637,6 +3671,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 				subCompilerDef.isCompileOnly = this->isCompileOnly;
 				subCompilerDef.interp = this->interp;
 				subCompilerDef.knownGlobals = this->knownGlobals;
+				subCompilerDef.unbuilt = this->unbuilt;
 				subCompilerDef.noFold = this->noFold;
 				subCompilerDef.nestedAlias = nestedAlias; // `f(g = helper)`: a nested function is visible in a default too
 				for (size_t j = 0; j < pi; j++) // earlier parameters are visible to a default value
@@ -3690,6 +3725,8 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		emitConstant(funcVal, f->line, f->col);
 		// a function that defines another one is never run at compile time: the definition would land in the throw-away VM
 		// (a nested function is visible to the rest of the program once the outer function has run)
-		if (!isMethod && caps.empty() && !noFold.count(f->name) && !definesNested(f->body) && !nestedAlias.count(f->name))
-			knownGlobals[f->name] = funcVal;
+		if (!isMethod && caps.empty() && !noFold.count(f->name) && !definesNested(f->body) && !nestedAlias.count(f->name)) {
+			subCompiler.knownGlobals.reset(); // the body is compiled: nobody else reads the table, it is changed in place
+			setKnownGlobal(f->name, funcVal);
+		}
 	}

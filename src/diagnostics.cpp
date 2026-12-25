@@ -112,15 +112,25 @@ Diagnostic toDiagnostic(const LangError &e, bool runtime) {
 void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &mainSource, const string &mainFileName) {
 	Diagnostic d = shown;
 	// an error inside an imported module quotes that module's file
-	string source = mainSource, fileName = mainFileName;
+	static const string noSource;
+	const string *src = &mainSource;
+	string fileName = mainFileName;
 	if (!d.file.empty()) {
 		fileName = d.file;
 		auto it = moduleSources().find(d.file);
-		source = it == moduleSources().end() ? "" : it->second;
+		src = it == moduleSources().end() ? &noSource : &it->second;
 	}
+	const string &source = *src;
+	int atLine = 0; // the line quoted last: a diagnostic asks for its own line several times, each from the top of the file
+	string atText;
+	auto quoted = [&](int line) -> const string & {
+		if (line != atLine)
+			atText = sourceLine(source, line), atLine = line;
+		return atText;
+	};
 	auto where_ = [&](const TraceEntry &t) { return location(t.file.empty() ? mainFileName : t.file, t.line, t.col); };
 	// a position past the end of the file (an unclosed block): point at the end of the last line with text
-	if (d.line > 0 && !source.empty() && sourceLine(source, d.line).empty()) {
+	if (d.line > 0 && !source.empty() && quoted(d.line).empty()) {
 		int last = d.line;
 		while (last > 1 && sourceLine(source, last).find_first_not_of(" \t") == string::npos)
 			last--;
@@ -134,7 +144,7 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 	const char *color = err ? RED : YELLOW;
 	out << paint(color, err ? "error" : "warning") << paint(color, "[" + (diagnosticCode(d.kind).empty() || (err && diagnosticCode(d.kind)[0] == 'W') ? "" : diagnosticCode(d.kind) + " ") + d.kind + "]") << paint(BOLD, ": " + d.title) << "\n";
 
-	string text = sourceLine(source, d.line);
+	string text = quoted(d.line);
 	int width = (int)std::to_string(std::max(d.line, 1)).size();
 	string pad(width, ' ');
 	// the header column is the one the underline lands on (the focused word), so it is printed once that is known
@@ -198,12 +208,12 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 	for (const auto &h : d.helps)
 		line("help", h);
 	for (const auto &f : d.fixes) {
-		string fixed = sourceLine(source, f.line);
+		string fixed = quoted(f.line);
 		line("suggestion", f.what);
 		if (!fixed.empty() && applyFix(fixed, f)) {
 			std::replace(fixed.begin(), fixed.end(), '\t', ' ');
 			string num = std::to_string(f.line);
-			string orig = sourceLine(source, f.line);
+			string orig = quoted(f.line);
 			std::replace(orig.begin(), orig.end(), '\t', ' ');
 			size_t diff = 0; // a long line is quoted around its first changed character
 			while (diff < orig.size() && diff < fixed.size() && orig[diff] == fixed[diff]) diff++;

@@ -39,7 +39,16 @@ struct ByteCodeCompiler {
 	static inline bool programSpawns = false;
 	bool usedSelf = false; // the body being compiled names `self` (a function that needs an instance)
 	bool returnsConst = false;
-	std::map<string, Value> knownGlobals;
+	// Values of the globals seen so far. The compiler of a function body reads the table of the compiler that made it; the first change copies it.
+	struct KnownGlobals {
+		std::map<string, Value> vars;
+		std::shared_ptr<struct Env> env; // vars as the globals of a compile-time call, made by the first one
+	};
+	std::shared_ptr<KnownGlobals> knownGlobals = std::make_shared<KnownGlobals>();
+	std::set<string> unbuilt; // functions being compiled right now: known names without a value
+	const Value *knownGlobal(const string &name) const; // nullptr: not known; NoType: not built yet
+	KnownGlobals &ownGlobals();
+	void setKnownGlobal(const string &name, const Value &v);
 	// An enum class defined earlier at the top level of this file: the values of its public int members, so
 	// `case Color.RED:` can be a jump-table key. foldable=false: some member is not a plain constant, so no member is trusted.
 	struct EnumInfo {
