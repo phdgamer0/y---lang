@@ -1,0 +1,24 @@
+#mode=strict
+let g: int = 1
+let gs: str = "a"
+let gb: int = 9223372036854775807
+define function b() -> int: { g += 1
+   gs += "b"
+   return g }
+define function bad() -> int: { println("in bad")
+   throw ValueError("bad") }
+define function main() -> None: { println(g, b(), g, gs, b(), gs)
+   try: { println("start", g, bad(), "end") } catch Error as e do: { println(e, e.line, e.col) }
+   print(1, 2.5, true, "x")
+   println()
+   eprintln("err", g)
+   println(gb, -gb - 1, 0.1 + 0.2, 1e300, 1e-7, -0.0, 5 // 2, -7 % 3)
+   let loc: str = "l"
+   let f: function[() -> int] = define lambda function<<@loc>>() -> int: { loc += "+"
+      return 1 }
+   println(loc, f(), loc, length(loc), f())
+   let xs: list[int] = [1, 2]
+   println(xs[0], xs[1], "q" + string(xs[0]), xs[0] === 1)
+   try: { println("a", xs[0], xs[5]) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { println(g // (g - g), "never") } catch Error as e do: { println(e, e.line, e.col) }
+   println("no newline %(g)", "tab\tq\"", "") }

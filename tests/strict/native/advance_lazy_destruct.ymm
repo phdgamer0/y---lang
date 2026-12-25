@@ -1,0 +1,35 @@
+#mode=strict
+define class It: {
+   #public:
+      let self.n: int = 0
+      let self.max: int = 3
+      define function __construct__(m: int) -> object: { self.max = m }
+      define function __advance__(step: int) -> int: { self.n += 1
+         println("adv", step, self.n)
+         if step >= self.max: { throw IteratorError, "end" }
+         return step * 2 }
+      define function __destruct__() -> None: { println("gone", self.max) }
+   #private:
+   #protected:
+}
+define class Box: {
+   #public:
+      let self.m: int = 2
+      define function __construct__(m: int) -> object: { self.m = m }
+      define function __traverse__() -> It: { println("trav")
+         return It(self.m) }
+   #private:
+   #protected:
+}
+define function find(b: Box, w: int) -> int: { for x in b do: { if x === w: { return x } }
+   return -1 }
+define function main() -> None: { let b: Box = Box(3)
+   for x in b do: { if x === 2: { continue }
+      b.m = 1
+      println("x", x) }
+   println(find(Box(4), 4), find(Box(1), 9))
+   for x in Box(2) do: { for y in Box(1) do: { println(x, y) } }
+   for x in Box(0) do: { println("never") }
+   println([x + 1 for x in Box(2)], [x for x in Box(4) if x > 2])
+   try: { for x in Box(3) do: { if x === 2: { throw ValueError("in body") } } } catch Error as e do: { println(e, e.line, e.col) }
+   finally do: { println("fin") } }

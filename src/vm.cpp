@@ -2613,8 +2613,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						// `s += t`: append in place when only the target and this copy own the string (O(1) amortized instead of O(n))
-						if (a.type == ValueType::STRING && b.type == ValueType::STRING && !a.isConst && a.ref.use_count() == 2 && a.ref.get() != borrowedStr) {
+						// `s += t`: append in place when only the target and this copy own the string (never the constant of the program: the right side may have replaced the target) (O(1) amortized instead of O(n))
+						if (a.type == ValueType::STRING && b.type == ValueType::STRING && !a.isConst && a.ref.use_count() == 2 && a.ref.get() != borrowedStr && !static_cast<StringObject *>(a.ref.get())->literal) {
 							static_cast<StringObject *>(a.ref.get())->value += b.asString();
 							stack.push_back(a);
 						} else if (!invokeInplaceDunder(a, b, "__plus_eq__", line, col)) {

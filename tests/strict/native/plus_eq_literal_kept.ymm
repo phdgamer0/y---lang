@@ -1,0 +1,24 @@
+#mode=strict
+let gs: str = "a"
+define class C: {
+   #public:
+      let self.s: str = "a"
+      define function grow() -> int: { self.s += "b"
+         return 1 }
+      define function g2() -> str: { return self.s + string(self.grow()) }
+   #private:
+   #protected:
+}
+define function reset() -> None: { gs = "a" }
+define function app() -> int: { gs += "b"
+   return 1 }
+define function sum2() -> str: { reset()
+   return gs + string(app()) + gs }
+define function main() -> None: { for i in 0..4 do: { let c: C = C()
+      println(c.s, c.g2(), c.s, c.s + string(c.grow()), c.s)
+      println(sum2(), gs)
+      reset()
+      println(gs, gs + string(app()), gs) }
+   let c: C = C()
+   c.s += string(c.grow())
+   println(c.s, C().s) }

@@ -1,0 +1,31 @@
+#mode=strict
+define class A: inherits Error: {
+   #public:
+      let self.code: int = 7
+      let self.message: str = "dflt"
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+      let self.code: int = 8
+      let self.more: list[int] = [1]
+   #private:
+   #protected:
+}
+define class P: inherits Error: {
+   #public:
+      let self.k: int = 1
+   #private:
+   #protected:
+}
+define function main() -> None: { try: { throw B("m") } catch A as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw B() } catch Error as e do: { println(e.code, e.message, e.line, e.col) }
+   try: { throw P("p") } catch Error as e do: { println(e.code, e.message, e.line, e.col, e) }
+   try: { throw P, "q" } catch P as e do: { println(e.code, e.message, e.k) }
+   try: { throw ValueError("v") } catch Error as e do: { println(e.code, e.message) }
+   let a: A = A()
+   println(a.code, a.message, a.line)
+   a.code = 3
+   try: { throw a } catch A as e do: { println(e.code, e.message, e.line) }
+   try: { throw a } catch A as e do: { println(e.code, e.message, e.line) } }

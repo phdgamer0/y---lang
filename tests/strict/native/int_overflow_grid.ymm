@@ -1,0 +1,18 @@
+#mode=strict
+let cnt: int = 0
+define function c(v: int) -> int: { cnt += 1
+   return v }
+define function t(a: int, b: int, w: int) -> int: { let r: int = 0
+   if w === 0: { r = a + b } elif w === 1: { r = a - b } elif w === 2: { r = a * b } else: { r = c(a) + c(b) * 2 - 1 }
+   return r }
+define function main() -> None: { let M: int = 9223372036854775807
+   let m: int = -9223372036854775807 - 1
+   for const w in [0, 1, 2, 3] do: { for const a in [M, m, 0, -1, 3037000500] do: { for const b in [M, m, 1, -1, 3037000500] do: { try: { println(w, t(a, b, w)) } catch Error as e do: { println(w, e, e.line, e.col) } } } }
+   println(cnt)
+   println(c(M) * 2 === c(M) + c(M), cnt)
+   println(c(M) + 1 > c(M), c(m) - 1 < c(m), c(3) * c(5) % 4 !== c(3), cnt)
+   println(c(7) % 4 === 3, c(-7) % 4 === 1, c(-7) // 2 === -4, cnt)
+   let i: int = M - 2
+   try: { while true do: { i += 1 } } catch Error as e do: { println(i, e, e.line, e.col) }
+   let k: int = M
+   try: { k *= 2 } catch Error as e do: { println(k, e, e.line, e.col) } }
