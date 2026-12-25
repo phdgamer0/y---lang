@@ -1306,9 +1306,7 @@ inline Value __y_mul(double a, double b) { return Value::Float(a * b); }
 inline Value __y_mul(const Value& a, double b) { return __y_mul(a, Value::Float(b)); }
 inline Value __y_mul(double a, const Value& b) { return __y_mul(Value::Float(a), b); }
 
-inline Value __y_vm_mul(const Value& a, const Value& b); // OP_MUL itself (below): a BigInt times a float has its own algorithm there
 inline Value __y_mul(const Value& a, const Value& b) {
-    if ((a.type == ValueType::BIGINT && b.type == ValueType::FLOAT) || (a.type == ValueType::FLOAT && b.type == ValueType::BIGINT)) return __y_vm_mul(a, b);
     if (a.type == ValueType::INT && b.type == ValueType::INT) {
         long long res;
         if (!__builtin_mul_overflow(a.iVal, b.iVal, &res)) return Value::Int(res);
@@ -2381,7 +2379,6 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
 }
 inline Value __y_get_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, __y_any_class(), &obj, 1); } // `obj.__super__` inside a method: the op's frame has the site's class (owner) and its self
 inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
-inline Value __y_vm_mul(const Value& a, const Value& b) { static __YOp op(OpCode::OP_MUL, 2); return op(a, b); }
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
     if (obj.type == ValueType::DICT && obj.isConst && op.op == OpCode::OP_SET_PROPERTY) // the op's parameter copy would drop the const flag
         throw ConstError("Cannot change property '" + op.name + "' of a const object", op.line, op.col);
