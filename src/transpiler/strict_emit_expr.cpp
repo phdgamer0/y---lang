@@ -2400,8 +2400,8 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
 			}
 			if (L.k == K::LX && R.k == K::LX && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) {
-				if (fwIsFloat(fxK(L.ty->args[0]))) unsup("=== of lists of floats of a fixed-width kind (NaN elements)", line, col);
-				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
+				const bool fl = fwIsFloat(fxK(L.ty->args[0])); // the VM looks at the identity first: a list with a nan is equal to itself
+				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return fl ? std::string(neq ? "(!" : "(") + "ys::leq(" + a + ", " + c + "))" : "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
 			}
 			if (L.k == K::LO && R.k == K::LO)
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
@@ -2437,6 +2437,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			}
 			if (L.k == K::FN && R.k == K::FN && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; // the identity of the function object
 			if (L.k == K::G) return std::string(neq ? "(!ys::deq(" : "(ys::deq(") + a + ", " + c + "))";
+			if (L.k == K::LF) return std::string(neq ? "(!ys::leq(" : "(ys::leq(") + a + ", " + c + "))";
 			if (L.k == K::S || L.k == K::I || L.k == K::F || L.k == K::B || isList(L.k)) return "(" + a + (neq ? " != " : " == ") + c + ")";
 			unsup("=== on this type", line, col);
 		}), K::B};
@@ -2468,7 +2469,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		else if (R.k == K::LI && L.k == K::I && !L.big) fn = "ys::list_has<long long>";
 		else if (R.k == K::LI && L.k == K::I) fn = "ys::list_has_big";
 		else if (R.k == K::LF && L.k == K::F) fn = "ys::list_has<double>";
-		else if (R.k == K::G && L.k == kindOf(R.ty->args[0]) && (L.k == K::S || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G)) fn = "ys::dhas";
+		else if (R.k == K::G && L.k == kindOf(R.ty->args[0]) && (L.k == K::S || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G || (L.k == K::LX && L.ty && cppT(L.ty) == cppT(R.ty->args[0])))) fn = "ys::dhas";
 		else if ((L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S) && (R.k == K::LI || R.k == K::LF || R.k == K::LB || (R.k == K::G && R.ty && !R.ty->args.empty() && kindOf(R.ty->args[0]) == K::S)) &&
 			(R.k == K::LI ? K::I : R.k == K::LF ? K::F : R.k == K::LB ? K::B : K::S) != L.k) {
 			// LT2: an int in a list of floats (and every other pair of different kinds) is never found: the VM tests the kind as well as the value

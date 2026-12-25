@@ -265,7 +265,7 @@ K kindOf(TypeP t) {
 			if ((t->args[0]->k == TK::Dict || t->args[0]->k == TK::Set) && kindOf(t->args[0]) == (t->args[0]->k == TK::Dict ? K::D : K::SE) && flatCellElem(t->args[0])) return K::G; // a list of flat dicts / sets: shared cells (ys::Cp) like a list of lists
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
-				if (e == K::LI || e == K::LF || e == K::LB || e == K::G || e == K::LO) return K::G;
+				if (e == K::LI || e == K::LF || e == K::LB || e == K::LX || e == K::G || e == K::LO) return K::G;
 			}
 		}
 		return K::X;

@@ -20,7 +20,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	K rk = kindOf(c->sty);
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
 		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && (bigT(c->sty->args[1]) || dictCell(c->sty->args[1]) || kindOf(c->sty->args[1]) == K::NM || kindOf(c->sty->args[1]) == K::U))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
-	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO || rk == K::LX)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	struct Cl { std::string var; Expr *it; Expr *cond; };
 	std::vector<Cl> cls;
 	auto names = [](const std::string &v) {
@@ -39,7 +39,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	for (auto &cl : cls) if (!cl.var.empty()) nv += names(cl.var).size();
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
-	std::string out = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+	std::string out = "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 	bool ovf = false;
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
@@ -60,6 +60,9 @@ Em Emitter::compExpr(CompExpr *c) {
 				o += ind(d) + r + ".push_back(" + convE(c->expression, K::O, sk) + ");\n";
 			} else if (rk == K::G) {
 				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
+			} else if (rk == K::LX) {
+				Sink sk{"ys::S_ELEM", "", c->line, c->col};
+				o += ind(d) + r + ".push_back(" + convE(c->expression, K::FX, sk, c->sty->args[0]) + ");\n";
 			} else {
 				K ek = elemOf(rk);
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
@@ -118,8 +121,8 @@ Em Emitter::compExpr(CompExpr *c) {
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
-	if ((isList(rk) || rk == K::G || rk == K::LO) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
-		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+	if ((isList(rk) || rk == K::G || rk == K::LO || rk == K::LX) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
+		std::string decl = "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 		out.insert(decl.size(), reserveHint(c, r));
 	}
 	out += r + "; })";
@@ -2425,7 +2428,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort" && (lvalue || onceUse)) && !(onceUse && !lvalue)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
 		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }
-		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
+		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || ek == K::LX || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
 		if (kindOf(m->sty) == K::G && !freshRows && !((disc || onceUse) && ek == K::S && mn == "sort") && !onceUse && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);

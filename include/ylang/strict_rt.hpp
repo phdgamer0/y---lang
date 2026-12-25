@@ -1128,7 +1128,8 @@ template <class Sig> struct Fn;
 template <class T> inline bool deq(const T &a, const T &b) { return a == b; }
 template <class R, class... A> inline bool deq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; } // a function value is equal to itself only (its identity)
 template <class T> inline bool deq(const ys::Cp<T> &a, const ys::Cp<T> &b) { return deq(*a, *b); }
-template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
+template <class S> inline bool leq(const std::vector<S> &a, const std::vector<S> &b) { return &a == &b || a == b; } // lists of floats: a list with a nan is equal to itself only (the VM looks at the identity first)
+template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (&a == &b) return true; if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
 template <class T> inline bool dhas(const T &x, const std::vector<ys::Cp<T>> &v) { for (auto &e : v) if (deq(x, *e)) return true; return false; }
 template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x, int line, int col) { // list.insert(i, x): the VM does NOT clamp (probed): -len..len is valid, else IndexError
 	i64 n = (i64)v.size();
