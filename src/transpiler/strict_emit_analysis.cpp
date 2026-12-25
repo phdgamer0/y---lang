@@ -1616,6 +1616,12 @@ void Emitter::computeRisky(const std::vector<Stmt *> &program) {
 		});
 	}
 
+// built-in methods that only read their receiver (`upper`, `strip` and the like are in place in the VM: they change the object)
+static const std::set<std::string> &readOnlyMethods() {
+	static const std::set<std::string> r = {"length", "get", "keys", "values", "items", "contains", "has", "index", "find", "index_of", "count", "join", "split", "startswith", "endswith", "starts_with", "ends_with", "is_empty", "first", "last", "slice", "copy", "to_list", "sum", "min", "max", "union", "intersection", "difference"};
+	return r;
+}
+
 // D227: a by-value parameter that the callee only reads is a `const T &` natively. That is the copy the language asks for only while nothing can change the
 // caller's value during the call, so the call asks here what the callee can write. Everything not recognised counts as "writes anything".
 const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
@@ -1703,9 +1709,11 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				if (!meth) break;
 				auto *m = static_cast<MethodCallExpr *>(x);
 				args(as, false);
-				if (pureMeth.count(m->method)) break;
 				Expr *o = m->object;
-				if (o->type == ExprType::VAR && isOwn(o) && o->sty && !classOfType(o->sty)) break;
+				const bool ownLocal = o->type == ExprType::VAR && isOwn(o) && o->sty && !classOfType(o->sty);
+				if (!ownLocal && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
+				if (pureMeth.count(m->method)) break;
+				if (ownLocal) break;
 				type(o->sty, o->type == ExprType::VAR && refs.count(static_cast<VarExpr *>(o)->name) > 0);
 				break;
 			}
@@ -1773,6 +1781,7 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 			w.t.insert(d.w.t.begin(), d.w.t.end());
 			w.sub.insert(d.w.sub.begin(), d.w.sub.end());
 			w.fields.insert(d.w.fields.begin(), d.w.fields.end());
+			w.ip.insert(d.w.ip.begin(), d.w.ip.end());
 			todo.insert(todo.end(), d.calls.begin(), d.calls.end());
 		}
 		return totalW.emplace(f, std::move(w)).first->second;
@@ -1792,6 +1801,75 @@ bool Emitter::mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t) {
 		for (const std::string &x : w.t) if (x.find(p) != std::string::npos || (uni && p.find(x) != std::string::npos)) return true;
 		for (const std::string &x : w.sub) if (p.find(x) != std::string::npos) return true;
 		return false;
+	}
+
+// An operand read before the other one runs: a string, list or number the VM already holds when the right operand's call changes the variable it came from.
+// Calls that store a new value are told apart from built-in methods that change the object itself (`s.strip()`, `l.append(x)`): the VM's reader sees those.
+int Emitter::laterWrites(Expr *reader, Expr *writer) {
+		if (!reader || !writer) return 0;
+		std::function<void(Expr *, const std::function<void(Expr *)> &)> deep = [&](Expr *e, const std::function<void(Expr *)> &f) { // `visit` does not enter tuple, set and dict literals
+			visit(e, [&](Expr *x) {
+				f(x);
+				if (x->type == ExprType::TUPLE) for (Expr *y : static_cast<TupleExpr *>(x)->elements) deep(y, f);
+				else if (x->type == ExprType::SET) for (Expr *y : static_cast<SetExpr *>(x)->elements) deep(y, f);
+				else if (x->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(x)->items) { deep(kv.first, f); deep(kv.second, f); }
+			});
+		};
+		bool unknown = false;
+		std::set<std::string> refNames;
+		deep(writer, [&](Expr *x) {
+			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) { refNames.insert(static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name); }
+			if (x->type == ExprType::CALL && (static_cast<CallExpr *>(x)->callee || (x->res && x->res->kind == Resolved::FunctionValue))) unknown = true; // a closure may write any variable it captured
+		});
+		std::set<const Expr *> alias; // the places the reader's value can be (or hold): a change in place of one of those is seen through the value
+		std::function<void(Expr *)> aliasOf = [&](Expr *x) {
+			if (!x) return;
+			switch (x->type) {
+			case ExprType::VAR: case ExprType::GET: case ExprType::INDEX: alias.insert(x); break;
+			case ExprType::LIST: for (Expr *y : static_cast<ListExpr *>(x)->elements) aliasOf(y); break;
+			case ExprType::TUPLE: for (Expr *y : static_cast<TupleExpr *>(x)->elements) aliasOf(y); break;
+			case ExprType::SET: for (Expr *y : static_cast<SetExpr *>(x)->elements) aliasOf(y); break;
+			case ExprType::TERNARY: aliasOf(static_cast<TernaryExpr *>(x)->trueBranch); aliasOf(static_cast<TernaryExpr *>(x)->falseBranch); break;
+			case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); if (b->op == TokenType::AND || b->op == TokenType::OR) { aliasOf(b->left); aliasOf(b->right); } break; }
+			default: break;
+			}
+		};
+		aliasOf(reader);
+		std::vector<Expr *> cands;
+		deep(reader, [&](Expr *x) {
+			if (x->type == ExprType::GET || x->type == ExprType::INDEX) cands.push_back(x);
+			else if (x->type == ExprType::VAR) {
+				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+				if (!vi || vi->global || vi->boxed || vi->capBoxed || vi->isAlias || vi->viaRef || unknown || refNames.count(static_cast<VarExpr *>(x)->name)) cands.push_back(x);
+			}
+		});
+		if (cands.empty()) return 0;
+		const std::set<std::string> &readM = readOnlyMethods();
+		static const std::set<std::string> pureFn = {"length", "len", "print", "println", "eprint", "eprintln", "string", "int", "float", "bool", "abs", "min", "max", "sum", "range", "typeof", "round", "sorted", "reversed", "enumerate", "zip", "chr", "ord", "any", "all", "list", "set", "dict", "tuple", "hash", "isinstance"};
+		bool rebinds = false, inPlace = false;
+		deep(writer, [&](Expr *x) {
+			if (x->type == ExprType::INC_DEC) { rebinds = true; return; }
+			const bool call = x->type == ExprType::CALL, meth = x->type == ExprType::METHOD_CALL;
+			if (!call && !meth) return;
+			const Resolved *r = x->res;
+			if (!r) { rebinds = true; return; }
+			if (r->kind == Resolved::Builtin && call && pureFn.count(r->name)) return;
+			if (r->kind == Resolved::EnumMember || r->kind == Resolved::BoundMethod || r->kind == Resolved::UnboundMethod) return;
+			for (Expr *c : cands) {
+				try {
+					std::string ct = c->sty ? cppT(c->sty) : std::string();
+					if (r->kind == Resolved::BuiltinMethod && meth) {
+						Expr *o = static_cast<MethodCallExpr *>(x)->object;
+						if (!readM.count(static_cast<MethodCallExpr *>(x)->method) && (!o->sty || !c->sty || cppT(o->sty) == ct)) (alias.count(c) ? inPlace : rebinds) = true;
+					} else if ((r->kind == Resolved::UserFunction || r->kind == Resolved::Method || r->kind == Resolved::Magic || r->kind == Resolved::MagicReverse) && r->decl && fns.count(r->decl)) {
+						const bool method = r->kind != Resolved::UserFunction;
+						if (!c->sty || !mayOverwrite(r->decl, method, c, c->sty)) continue;
+						if (writesOf(r->decl, method).ip.count(ct) && alias.count(c)) inPlace = true; else rebinds = true;
+					} else rebinds = true;
+				} catch (...) { rebinds = true; }
+			}
+		});
+		return inPlace ? 2 : rebinds ? 1 : 0;
 	}
 
 bool Emitter::replacesField(const std::vector<Stmt *> &body, const std::string &field) {

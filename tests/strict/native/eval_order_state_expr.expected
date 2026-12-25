@@ -1,0 +1,471 @@
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:53:8
+   |
+53 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+53 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:56:8
+   |
+56 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+56 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:59:8
+   |
+59 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+59 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:62:8
+   |
+62 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+62 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:65:8
+   |
+65 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+65 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:68:8
+   |
+68 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+68 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:71:8
+   |
+71 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+71 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:74:8
+   |
+74 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+74 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:77:8
+   |
+77 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+77 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:80:8
+   |
+80 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+80 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:83:8
+   |
+83 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+83 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:86:8
+   |
+86 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+86 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> eval_order_state_expr.Y:98:8
+   |
+98 |    let o: C = C()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o`
+98 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:101:8
+    |
+101 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+101 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:104:8
+    |
+104 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+104 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:107:8
+    |
+107 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+107 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:110:8
+    |
+110 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+110 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:113:8
+    |
+113 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+113 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:116:8
+    |
+116 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+116 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:119:8
+    |
+119 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+119 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:122:8
+    |
+122 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+122 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:125:8
+    |
+125 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+125 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:128:8
+    |
+128 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+128 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:131:8
+    |
+131 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+131 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:134:8
+    |
+134 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+134 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:137:8
+    |
+137 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+137 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:140:8
+    |
+140 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+140 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:143:8
+    |
+143 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+143 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:146:8
+    |
+146 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+146 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:149:8
+    |
+149 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+149 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:152:8
+    |
+152 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+152 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:155:8
+    |
+155 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+155 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:158:8
+    |
+158 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+158 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:161:8
+    |
+161 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+161 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:164:8
+    |
+164 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+164 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:167:8
+    |
+167 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+167 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:170:8
+    |
+170 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+170 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:173:8
+    |
+173 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+173 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:176:8
+    |
+176 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+176 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:179:8
+    |
+179 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+179 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:182:8
+    |
+182 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+182 ~    let _o: C = C()
+
+warning[W0001 unused-variable]: 'o' is never read
+   --> eval_order_state_expr.Y:185:8
+    |
+185 |    let o: C = C()
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_o`
+185 ~    let _o: C = C()
+
+warning: eval_order_state_expr.Y (42 warnings)
+0
+a1
+1
+a
+2
+(1, 1)
+3
+[1, 1]
+4
+[1, 1]
+5
+az
+6
+["a", "z"]
+7
+("a", "z")
+8
+azab
+9
+az
+10
+(1, "a", 1, 2, "ab")
+11
+(1, "a", 1)
+12
+a
+13
+(1, 1)
+14
+a1
+15
+[1, 2, 1]
+16
+false
+17
+2
+18
+2.0
+19
+false
+20
+true
+21
+true
+22
+false
+23
+a1
+24
+az
+25
+a
+26
+2
+27
+1ab
+28
+[1, 2]
+29
+(1, 2)
+30
+zz
+31
+zab
+32
+2
+33
+az
+34
+(1, 1)
+35
+[1, 1]
+36
+["a", "z"]
+37
+z
+38
+["a"]
+39
+false
+40
+true
+41
+["a"]
+42
+aa
+43
+["a", "z"]
+44
+{"a" : 1}
+Program finished successfully in X seconds with code 0
+rc=0

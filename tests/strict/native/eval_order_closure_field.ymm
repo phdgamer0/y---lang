@@ -1,0 +1,22 @@
+#mode=strict
+~ native backend test: the VM has read the left operand when a call on the right changes it (a new string stored in a global, a field, a captured variable); every operator, literal and compound assignment
+define class O: {
+   #public:
+      let self.s: str = "x"
+      define function bump() -> int: { self.s += "y"
+         return 1 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let o: O = O()
+   o.s += string(o.bump())
+   println(o.s)
+   let s: str = "q"
+   let adds: function[() -> int] = define lambda function<<@s>>() -> int: { s += "!"
+      return 1 }
+   s += string(adds())
+   println(s)
+   s = s + string(adds())
+   println(s)
+}

@@ -181,6 +181,8 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 	} else return false;
 	if (!ok) return false;
 	if (inplace && !lvalue) c.tmpRecv = recv.c;
+	if (c.tmpRecv.empty() && c.seq) // an argument that stores a new string into the receiver's variable: the VM has the old object, a copy of the receiver is what the method works on
+		for (auto *x : m->args) if (laterWrites(m->object, x) == 1) { c.tmpRecv = recv.c; break; }
 	gUsesMeth = true;
 	std::string call = c.build(inplace && c.seq);
 	if (inplace) {

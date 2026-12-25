@@ -562,7 +562,7 @@ public:
 	std::set<std::string> pGlobals;
 	// D227: what a call can write: the C++ types of the variables, fields and containers it (and all it calls) can store into. `sub`: types written through a
 	// reference to a single value (an element or field of any holder of that type). `all`: not known (a closure, a function value, another task ...).
-	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields; }; // fields: names of the fields that are assigned as a whole
+	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields, ip; }; // fields: names of the fields that are assigned as a whole; ip: types a built-in method changes in place (the same object, not a new one)
 	struct DirectWrites { Writes w; std::vector<const FuncStmt *> calls; };
 	std::map<const FuncStmt *, DirectWrites> directW;
 	std::map<const FuncStmt *, Writes> totalW;
@@ -571,6 +571,8 @@ public:
 	bool wReady = false;
 	const DirectWrites &directWrites(const FuncStmt *f);
 	const Writes &writesOf(const FuncStmt *f, bool method);
+	bool snapKind(const Em &L, TypeP lt, std::string &ty); // the left operand can be bound to a temporary (a plain value kind): its C++ type
+	int laterWrites(Expr *reader, Expr *writer); // evaluating `writer` after `reader` was read: 0 changes nothing the reader read, 1 it stores a new value (the VM kept the old object: copy first), 2 it changes the object in place (the VM sees it)
 	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t); // the call can change or free the value `arg` (of type t) names while it runs
 	bool replacesField(const std::vector<Stmt *> &body, const std::string &field); // the statements, or what they call, assign a field of that name
 	bool liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c); // D227: a loop over a field or a row reads the very list, as the VM does

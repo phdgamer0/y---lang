@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'adds' is never changed
+  --> eval_order_closure_field.Y:16:8
+   |
+16 |    let adds: function[() -> int] = define lambda function<<@s>>() -> int: { s += "!"
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const adds = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const adds`
+16 ~    let const adds: function[() -> int] = define lambda function<<@s>>() -> int: { s += "!"
+
+warning: eval_order_closure_field.Y (1 warning)
+x1
+q1
+q11
+Program finished successfully in X seconds with code 0
+rc=0
