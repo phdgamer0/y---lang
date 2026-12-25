@@ -1,0 +1,31 @@
+#mode=strict
+~ `let self.f = p` in a constructor with a const parameter p: the elements are const only when the caller gave a const list (VM: the mark is set where the value is passed)
+define class Room: { #public: define function __construct__() -> object: { let self.things: list[int] = [1, 2, 3] } #protected: #private: }
+define class A: {
+   #public:
+      define function __construct__(const xs: list[Room]) -> object: { let self.items: list[Room] = xs }
+      define function t(const w: str) -> None: {
+         try: { println(w, self.items[0].things.pop(0)) } catch ConstError as e do: { println(w, e.message) }
+      }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__(const xs: list[Room]) -> object: { super().__construct__(xs) }
+   #protected:
+   #private:
+}
+define function mk(const xs: list[Room]) -> A: { return A(xs) }
+define function mk2(xs: list[Room]) -> A: { return A(xs) }
+define function mk3(const xs: list[Room]) -> A: { let ys: list[Room] = xs return A(ys) }
+define function main() -> None: {
+   let v: list[Room] = [Room()]
+   mk(v).t("mk plain") mk2(v).t("mk2 plain") mk3(v).t("mk3 plain") B(v).t("B plain")
+   let const c: list[Room] = [Room()]
+   mk(c).t("mk const") mk2(c).t("mk2 const") mk3(c).t("mk3 const") B(c).t("B const") A(c).t("A const")
+   let h := A(v)
+   A(h.items).t("field")
+   let const k := A(v)
+   A(k.items).t("const field")
+}

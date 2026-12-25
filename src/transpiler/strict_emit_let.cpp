@@ -701,7 +701,12 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 				for (auto &p : cur->f->params) if (p.isVariadic && p.name == static_cast<VarExpr *>(static_cast<CallExpr *>(l->value)->args[0])->name) listOfVariadic = true;
 			if (fk == K::G && !listOfVariadic && !gFieldInitOk(l)) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 			Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
-			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + ctagCont(l->value, convE(l->value, fk, sk, l->sty)) + ";\n";
+			bool ofConstParam = false; // its elements carry the marks the caller gave them (argMarks)
+			if (l->value->type == ExprType::VAR)
+				for (auto &p : cur->f->params) if (p.isConst && p.mode == CopyMode::SHALLOW && p.name == static_cast<VarExpr *>(l->value)->name) ofConstParam = true;
+			std::string v = convE(l->value, fk, sk, l->sty);
+			if (ofConstParam) markDone.insert(l->value); else v = ctagCont(l->value, v);
+			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + v + ";\n";
 			return;
 		}
 		K k = kindOf(l->sty);

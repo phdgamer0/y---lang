@@ -1,0 +1,20 @@
+#mode=strict
+define class Room: { #public: define function __construct__() -> object: { let self.things: list[int] = [1, 2, 3] } #protected: #private: }
+define class Game: {
+   #public:
+      define function __construct__(const rooms: dict[str, Room], const start: str) -> object: {
+         let self.rooms: dict[str, Room] = rooms
+         let self.here: Room = rooms[start]
+      }
+      define function take() -> int: { return self.here.things.pop(0) }
+      define function go(const to: str) -> None: { self.here = self.rooms[to] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let rooms: dict[str, Room] = {"a": Room(), "b": Room()}
+   let g := Game(rooms, "a")
+   try: { println("start", g.take()) } catch ConstError as e do: { println("start", e.message) }
+   g.go("b")
+   try: { println("moved", g.take()) } catch ConstError as e do: { println("moved", e.message) }
+}

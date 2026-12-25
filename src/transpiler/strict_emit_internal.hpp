@@ -385,6 +385,8 @@ public:
 	}
 	// D217: marks on the elements of a copied const container
 	bool tameParam(const FuncStmt *d, const std::string &name);
+	bool loopReads(const ForEachStmt *f);
+	bool fieldFromParam(const FuncStmt *d, const std::string &name);
 	bool tameBody(const std::vector<Stmt *> &body, const std::string &name);
 	int argMarks(Expr *x, Expr *call, size_t i);
 	bool taggedCont(TypeP t);

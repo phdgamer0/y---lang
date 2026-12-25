@@ -1,0 +1,15 @@
+#mode=strict
+~ a const list of lists given to a task whose parameter is const
+define class P: { #public: define function __construct__(const n: int) -> object: { let self.n: int = n } define function bump() -> None: { self.n++ } #protected: #private: }
+define function feed(const parts: list[list[str]], const k: int) -> int: { let n := 0 for const i, p in enumerate(parts) do: { n += length(p) * (i + k) } return n }
+define function pick(const ps: list[P]) -> list[P]: { return ps }
+define function wait(const crew: list[Task[int]]) -> int: { return [t.join() for t in crew].sum() }
+define function main() -> None: {
+   let const parts: list[list[str]] = [["a"], ["b", "c"]]
+   println((spawn feed(parts, 1)).join())
+   let const crew := [spawn feed(parts, k) for k in 0..3]
+   println((spawn wait(crew)).join())
+   let const ps: list[P] = [P(1)]
+   let const got := (spawn pick(ps)).join()
+   println(got[0].n, ps[0].n)
+}

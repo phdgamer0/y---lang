@@ -1,0 +1,17 @@
+#mode=strict
+define class P: { #public: define function __construct__(const n: int) -> object: { let self.n: int = n } define function bump() -> None: { self.n++ } #protected: #private: }
+define function width(const row: list[P]) -> int: { return length(row) }
+define function total(const row: list[int]) -> int: { return row.sum() }
+define function grow(row: list[P]) -> None: { row[0].bump() }
+define function main() -> None: {
+   let const rows: list[list[P]] = [[P(1), P(2)], [P(3)]]
+   for const row in rows do: {
+      println(width(row), row[0].n)
+      let copy: list[P] = row
+      copy.append(P(9))
+      println(length(copy), length(row))
+      try: { grow(row) } catch Error as e do: { println(e.message) }
+   }
+   let const by_name: dict[str, list[int]] = {"a": [5, 6]}
+   for const k, const row in by_name do: { println(k, total(row)) for const i, p in enumerate(row) do: { println(i, p) } }
+}

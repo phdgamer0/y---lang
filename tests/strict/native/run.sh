@@ -19,7 +19,7 @@ cd "$here"
 # Windows: programs the native backend cannot take there. All but native_methods_all_types use tasks: native tasks need Linux x86-64 / macOS (the backend reports VM-only);
 # native_methods_all_types: the cl.exe build has no __int128, so no range proofs (strict_range.hpp) and `fill(k * 2)` may overflow
 winskip=""
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) winskip=" task_map_parallel nest_task advance_lazy_self error_declared_defaults task_map_named task_map_named_global pure_modules_many_tasks thread_os_ffi_overlap native_methods_all_types n10_each_objs json_deep_tasks task_globals task_spawn_args task_spawn_class task_map_const_strs json_many_tasks " ;; esac
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) winskip=" task_map_parallel nest_task advance_lazy_self spawn_const_rows error_declared_defaults task_map_named task_map_named_global pure_modules_many_tasks thread_os_ffi_overlap native_methods_all_types n10_each_objs json_deep_tasks task_globals task_spawn_args task_spawn_class task_map_const_strs json_many_tasks " ;; esac
 for f in *.ymm; do
 	case "$winskip" in *" ${f%.ymm} "*) continue ;; esac
 	rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"

@@ -1,0 +1,13 @@
+mk plain Cannot call mutating method 'pop' on const object
+mk2 plain 1
+mk3 plain Cannot call mutating method 'pop' on const object
+B plain Cannot call mutating method 'pop' on const object
+mk const Cannot call mutating method 'pop' on const object
+mk2 const Cannot call mutating method 'pop' on const object
+mk3 const Cannot call mutating method 'pop' on const object
+B const Cannot call mutating method 'pop' on const object
+A const Cannot call mutating method 'pop' on const object
+field 2
+const field Cannot call mutating method 'pop' on const object
+Program finished successfully in X seconds with code 0
+rc=0

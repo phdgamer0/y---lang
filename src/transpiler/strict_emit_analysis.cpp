@@ -453,6 +453,30 @@ bool Emitter::tameBody(const std::vector<Stmt *> &body, const std::string &name)
 	return ok;
 }
 
+// a constructor's `let self.f = name`
+bool Emitter::fieldFromParam(const FuncStmt *d, const std::string &name) {
+	bool yes = false;
+	if (d->name == "__construct__")
+		visitStmts(d->body, [&](Stmt *st) {
+			if (st->type != StmtType::LET) return;
+			auto *l = static_cast<LetStmt *>(st);
+			if (l->name.compare(0, 5, "self.") == 0 && l->value && l->value->type == ExprType::VAR && static_cast<VarExpr *>(l->value)->name == name) yes = true;
+		}, [](Expr *) {});
+	return yes;
+}
+
+// a loop that changes nothing through its variables: each one is a plain value, `const` (its uses are const sources themselves) or only read
+bool Emitter::loopReads(const ForEachStmt *f) {
+	for (size_t i = 0; i < f->loopVars.size(); i++) {
+		if (i < f->isConst.size() && f->isConst[i]) continue;
+		TypeP t = i < f->varStys.size() ? f->varStys[i] : nullptr;
+		if (i < f->isRef.size() && f->isRef[i]) return false;
+		if (t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool)) continue;
+		if (!tameBody(f->body, f->loopVars[i])) return false;
+	}
+	return true;
+}
+
 // D217: a whole const container (not a module's member or a class name)
 bool Emitter::srcCont(Expr *x) {
 	if (!x || !x->sty || !gConstSrc.count(x) || !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET)) return false;
@@ -478,7 +502,11 @@ int Emitter::argMarks(Expr *x, Expr *call, size_t i) {
 	for (size_t k = 0; k <= i && k < d->params.size(); k++) if (d->params[k].isVariadic || d->params[k].isKwargs) return 2;
 	if (i >= d->params.size()) return 0;
 	const ParamSpec &p = d->params[i];
-	if (p.mode != CopyMode::SHALLOW || p.isConst) return 0; // a const parameter marks what it gets by itself; `@` / `$` are other rules
+	if (p.mode != CopyMode::SHALLOW) return 0; // `@` / `$` are other rules
+	if (p.isConst) { // a const parameter marks what it gets by itself, except for `let self.f = p`: the field shows the marks the caller's elements had
+		if (!cont || !fieldFromParam(d, p.name)) return 0;
+		return taggedCont(x->sty) ? 1 : flatNoMark(x->sty) ? 0 : 2;
+	}
 	if (tameParam(d, p.name)) return 0;
 	if (cont && !taggedCont(x->sty)) return flatNoMark(x->sty) ? 0 : 2;
 	return 1;
@@ -559,7 +587,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 	auto scanS = [&](Stmt *st) {
 		if (st->type == StmtType::FOR_EACH) { // the loop variable is a copy of an element: a container element of a const container shares inner cells the VM marks
 			auto *f = static_cast<ForEachStmt *>(st);
-			for (Expr *c : f->collections) if (src(c) && c->sty && ((c->sty->k == TK::List && c->sty->args.size() == 1 && (c->sty->args[0]->k == TK::List || c->sty->args[0]->k == TK::Dict) && cellType(c->sty->args[0])) || (c->sty->k == TK::Dict && c->sty->args.size() == 2 && (c->sty->args[1]->k == TK::List || c->sty->args[1]->k == TK::Dict) && cellType(c->sty->args[1]))) && !flatNoMark(c->sty->k == TK::List ? c->sty->args[0] : c->sty->args[1]) && !(f->loopVars.size() == 1 && tameBody(f->body, f->loopVars[0])))
+			for (Expr *c : f->collections) if (src(c) && c->sty && ((c->sty->k == TK::List && c->sty->args.size() == 1 && (c->sty->args[0]->k == TK::List || c->sty->args[0]->k == TK::Dict) && cellType(c->sty->args[0])) || (c->sty->k == TK::Dict && c->sty->args.size() == 2 && (c->sty->args[1]->k == TK::List || c->sty->args[1]->k == TK::Dict) && cellType(c->sty->args[1]))) && !flatNoMark(c->sty->k == TK::List ? c->sty->args[0] : c->sty->args[1]) && !loopReads(f))
 				unsup("a loop over a const container of lists whose elements hold lists, strings or objects (the VM marks the inner values of each element)", c->line, c->col);
 		}
 		if (st->type == StmtType::LET) wholeCont(static_cast<LetStmt *>(st)->value);
@@ -1378,7 +1406,7 @@ void Emitter::prepFn(FnInfo &fi) {
 bool Emitter::cellType(TypeP t) {
 		if (!t) return false;
 		if (isStackArray(t)) return false; // a matrix is held inline (D191): its rows are values, not shared cells
-		auto cell = [](TypeP a) { return a && !libValT(a) && !fileUnionT(a) && (a->k == TK::List || a->k == TK::Dict || a->k == TK::Set || a->k == TK::Str || a->k == TK::Class || a->k == TK::Vector || a->k == TK::Union); };
+		auto cell = [](TypeP a) { return a && !libValT(a) && !fileUnionT(a) && (a->k == TK::List || a->k == TK::Dict || a->k == TK::Set || a->k == TK::Str || (a->k == TK::Class && kindOf(a) != K::HD) || a->k == TK::Vector || a->k == TK::Union); };
 		if (t->k == TK::List) return t->args.size() && cell(t->args[0]);
 		if (t->k == TK::Dict) return t->args.size() > 1 && cell(t->args[1]);
 		return false;
@@ -1426,7 +1454,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			visitStmts(body, [&](Stmt *st) {
 				if (st->type != StmtType::FOR_EACH) return;
 				auto *fe = static_cast<ForEachStmt *>(st);
-				const bool allConst = std::find(fe->isConst.begin(), fe->isConst.end(), false) == fe->isConst.end(), anyRef = std::find(fe->isRef.begin(), fe->isRef.end(), true) != fe->isRef.end();
+				const bool allConst = loopReads(fe), anyRef = std::find(fe->isRef.begin(), fe->isRef.end(), true) != fe->isRef.end();
 				for (Expr *c : fe->collections) {
 					if (c->type != ExprType::CALL || (c->res && c->res->decl)) continue;
 					auto *ce = static_cast<CallExpr *>(c);
@@ -1443,7 +1471,9 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			}, [&](Expr *x) {
 				if (x->type == ExprType::CALL) {
 					const std::string &n = static_cast<CallExpr *>(x)->name;
-					if (!onlyRead.count(x) && !isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str" && n != "string")
+					if (CallExpr *in = static_cast<CallExpr *>(x)->spawnInner) { // `spawn f(xs)`: a const parameter only reads
+						for (size_t i = 0; i < in->args.size(); i++) if (!constParam(in, i, in->args[i])) chk(in->args[i]);
+					} else if (!onlyRead.count(x) && !isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str" && n != "string")
 						for (size_t i = 0; i < static_cast<CallExpr *>(x)->args.size(); i++) { Expr *a = static_cast<CallExpr *>(x)->args[i]; if (!constParam(x, i, a) && !userCall(x)) chk(a); }
 				} else if (x->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(x);
