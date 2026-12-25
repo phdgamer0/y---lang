@@ -145,6 +145,7 @@ struct Task {
 	Sched *home = nullptr;  // the worker that runs this task for its whole life (decided before it first runs; a task that has not started may be stolen)
 	bool started = false;
 	bool yielded = false;   // it gave up the worker by yield() (a preemption turn), not by waiting: while the pool is off, pick() takes such a task before an unstarted one
+	bool asked = false;     // that yield() was the program's own: every task that was ready before it runs first, also one that has not started
 	int64_t t_start = 0;    // several workers: when it first ran (the service time sample at its end)
 	bool pinned = false;    // never stolen: a Thread.start thread's task and every task it spawns stay on the thread's own worker
 	int64_t born = 0;       // several workers: when it was spawned (real clock): a task is only stolen after it waited kStealAge unstarted
@@ -994,7 +995,7 @@ Task *pick() {
 	}
 	size_t n = q->size();
 	if (G.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
-	if ((g_mt || G.lazy) && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && (!G.lazy || (q->back()->yielded && !tasks_known_tiny() && coarse_now() - q->front()->born < steal_age_ns())) && coarse_now() - q->front()->born < local_age_ns()) {
+	if ((g_mt || G.lazy) && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && !q->back()->asked && (!G.lazy || (q->back()->yielded && !tasks_known_tiny() && coarse_now() - q->front()->born < steal_age_ns())) && coarse_now() - q->front()->born < local_age_ns()) {
 		// several workers: a task that has not started yet waits a few milliseconds for an idle worker to take it (steal()); this worker goes on with a started one meanwhile.
 		// Without that, the worker that spawned a batch starts all of it itself, one task per preemption turn, and the tasks stay pinned to it.
 		Task *b = q->back(); // the task that just yielded or was woken sits at the back
@@ -1155,7 +1156,7 @@ void loop() {
 		if (G.lazy && G.flip_now) { G.flip_now = false; start_pool_threads(); } // two long tasks: the second one is still unstarted here (picking first would run it on this worker)
 		if (!t) t = pick();
 		t->state = RUNNING;
-		t->yielded = false;
+		t->yielded = t->asked = false;
 		if (G.lazy) { // the first sixteen tasks and then one in eight are timed: the pool starts only when tasks that ended were long (flip_wanted)
 			if (!t->started && t != G.root) {
 				if (++w->sample <= 16 || (w->sample & 7) == 0) t->t_start = real_now();
@@ -1280,7 +1281,7 @@ void sync_point() {
 	if (G.det && W->cur && (next_rand() & 3) == 0) yield(); // design 12.1: default switch chance 1/4
 }
 
-void yield() {
+static void yield_turn(bool asked) { // asked: the program's own yield(), which lets every ready task go first; else a preemption turn
 	Task *t = need_task("yield");
 	check_cancel();
 	Lk lk;
@@ -1292,9 +1293,11 @@ void yield() {
 }
 
 void block_on(WaitList &wl) {
+	t->asked = asked;
 	Task *t = need_task("block_on");
 	check_cancel();
 	Lk lk;
+void yield() { yield_turn(true); }
 	wl_push(wl, t);
 	t->state = BLOCKED;
 	park();
@@ -1441,7 +1444,7 @@ void tick_slow() {
 		else if (G.lazy && !G.flip_now && lazy_wants_pool()) G.flip_now = G.flip_wanted = true; // the loop starts the pool at the yield below
 		if (runq_empty() && tm_empty() && W->io_waiters == 0) return; // alone on this worker: nothing else could run here
 	}
-	yield();
+	yield_turn(false);
 }
 
 void chunk_poll() {
