@@ -1725,6 +1725,14 @@ Em Emitter::callExpr(CallExpr *c) {
 				for (Expr *a : c->args) { av.push_back(ex(a)); if (av.back().k != rk) unsup(n + " of these types", c->line, c->col); big = big || av.back().big; }
 				std::string list;
 				for (Em &v : av) list += (list.empty() ? "" : ", ") + (big ? asI(v) : v.c);
+				if (big && std::all_of(av.begin(), av.end(), [&](const Em &v) { return ftOf(v) != nullptr; })) { // operands with a 64-bit way of their own (`max(a[i], b[j] + v)`): so has the result
+					Em r = av[0];
+					for (size_t i = 1; i < av.size(); i++) {
+						Em next{"ys::Ext<" + std::string(n == "max" ? "true" : "false") + ", ys::I, 2>{{" + asI(r) + ", " + asI(av[i]) + "}}.get()", K::I, true};
+						r = withFT(next, r, av[i], n == "max" ? '>' : '<', "");
+					}
+					return r;
+				}
 				const char *T = rk == K::I ? (big ? "ys::I" : "int64_t") : rk == K::F ? "double" : "std::string";
 				return Em{std::string("ys::Ext<") + (n == "max" ? "true, " : "false, ") + T + ", " + std::to_string(av.size()) + ">{{" + list + "}}.get()", rk, big};
 			}

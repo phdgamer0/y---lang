@@ -328,6 +328,8 @@ bool Emitter::readsOnly(FuncStmt *f, int depth) {
 		return ok;
 	}
 
+// the same without the reads of globals: enough where neither operand calls anything (nobody writes a global between the two reads)
+bool Emitter::raises(Expr *e) { globalReads = false; const bool r = effectful(e); globalReads = true; return r; }
 bool Emitter::effectful(Expr *e) {
 		bool r = false;
 		visit(e, [&](Expr *x) {
@@ -348,7 +350,7 @@ bool Emitter::effectful(Expr *e) {
 			}
 			case ExprType::VAR: {
 				VarInfo *v = find(static_cast<VarExpr *>(x)->name);
-				if (v && v->global) r = true;
+				if (v && v->global && globalReads) r = true;
 				break;
 			}
 			default: break;

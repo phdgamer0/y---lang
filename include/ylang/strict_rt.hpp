@@ -659,6 +659,7 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 	return (size_t)i;
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
+inline i64 ix_of(I i) { if (i.b) { big_free(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
 // `xs[i]++`: the VM's text for a bad index is "List index out of bounds"
 inline void inc_check(size_t n, i64 i, int line, int col) { if (i < 0) i += (i64)n; if ((uint64_t)i >= (uint64_t)n) raise("IndexError", "List index out of bounds", line, col); }
 inline void inc_check(size_t n, I i, int line, int col) { if (i.b) { big_free(i.b); raise("TypeError", "List indices must be integers", line, col); } inc_check(n, i.v, line, col); }

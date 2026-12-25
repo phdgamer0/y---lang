@@ -155,7 +155,7 @@ std::string intLit(long long v);
 // the shape of an int expression built from + - * % // over native ints: it can be evaluated in plain 64-bit arithmetic with an overflow flag, and only
 // when the flag is set (a BigInt appears somewhere) through the generic ys::I code (docs/longtail.md, native speed 2)
 struct FT {
-	char op = 0; // 0: a leaf (a native int expression `leaf`), or one of + - * % /
+	char op = 0; // 0: a leaf (a native int expression `leaf`), or one of + - * % /, or > < (the greater / the less of the two: max, min)
 	std::string leaf, where; // where: "line, col" of a % or // (its zero-divide error)
 	std::shared_ptr<FT> a, b;
 };
@@ -353,6 +353,8 @@ public:
 	const std::vector<Stmt *> *prog0 = nullptr; // the top-level statements of the file being emitted
 	bool memberNamed(const std::string &n); // D229: some `x.n` (read, store, call target) appears anywhere in the program
 	bool effectful(Expr *e);
+	bool raises(Expr *e);
+	bool globalReads = true;
 
 	// 8J: an element of a tuple of objects is const for the VM (a write through it raises ConstError) unless the tuple came from `$`; the native tuple has no such flag, so an object element
 	// may only be READ through (`t[0].n`, `t[0] is x`); anything else (a call on it, a store, a binding, a reference) is refused
@@ -1000,6 +1002,7 @@ public:
 	std::string ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen);
 	std::string ftSink(const Em &e, const Sink &sk);
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where);
+	Em ixNative(const Em &e); // an index as a plain int64
 	bool ftOk(const Em &e) { return e.k == K::I && e.big && e.ft && e.ftc == e.c; }
 	Em binExpr(BinExpr *b);
 	Em fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col);

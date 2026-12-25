@@ -1043,7 +1043,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (base.k == K::LO) {
 				if (a->op != TokenType::ASSIGN) unsup("compound assignment on an object element", a->line, a->col);
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				Sink sk{"ys::S_ELEM", "", a->line, a->col};
 				// the index and the value first, then the store looks the slot up: the value may change the list (a held C++ reference would dangle)
@@ -1056,7 +1056,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (base.k == K::G) {
 				TypeP et = base.ty->args[0];
 				std::string ref = tmp();
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
@@ -1142,7 +1142,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				TypeP et = base.ty->args[0];
 				std::string T = cppT(et);
 				Sink sk{"ys::S_ELEM", "", a->line, a->col};
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I || idx.big) unsup("index of this type", a->line, a->col);
 				std::string ref = tmp(), where2 = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
@@ -1176,7 +1176,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			K ek = elemOf(base.k);
 			Sink sk{"ys::S_ELEM", "", a->line, a->col};
 			std::string ref = tmp();
-			Em idx = ex(ix->index);
+			Em idx = ixNative(ex(ix->index));
 			if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 			std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 			out += I + "{\n";

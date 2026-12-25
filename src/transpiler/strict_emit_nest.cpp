@@ -154,7 +154,7 @@ struct Planner {
 	Emitter &e;
 	Pure p;
 	std::function<bool(GetExpr *)> field;
-	struct Ent { std::string name; RgV v; };
+	struct Ent { std::string name; RgV v; std::set<std::string> deps; }; // a name, or `l - r` of two compared expressions (then deps: the names in it)
 	struct Loop { Stmt *s; bool inner; std::string turns; }; // turns: the interval of its variable
 	struct Acc { Stmt *loop; std::vector<IndexExpr *> chain; std::vector<RgV> idx; Expr *root; std::string list; size_t depth; bool intElem; std::string work; };
 	std::vector<Ent> scope;
@@ -250,6 +250,23 @@ struct Planner {
 		v = neg ? -(long long)n->val : (long long)n->val;
 		return true;
 	}
+	// the text of an index expression that reads only names, literals and fields: equal texts have equal values at one place ("" : anything else)
+	static std::string canon(Expr *x) {
+		long long v;
+		if (intLit(x, v)) return std::to_string(v);
+		switch (x->type) {
+		case ExprType::VAR: return static_cast<VarExpr *>(x)->name;
+		case ExprType::GET: { std::string o = canon(static_cast<GetExpr *>(x)->object); return o.empty() ? "" : o + "." + static_cast<GetExpr *>(x)->name; }
+		case ExprType::INDEX: { std::string a = canon(static_cast<IndexExpr *>(x)->base), b = canon(static_cast<IndexExpr *>(x)->index); return a.empty() || b.empty() ? "" : a + "[" + b + "]"; }
+		case ExprType::BINARY: {
+			auto *b = static_cast<BinExpr *>(x);
+			if (b->unary || !b->left || !b->right) return "";
+			std::string l = canon(b->left), r = canon(b->right);
+			return l.empty() || r.empty() ? "" : "(" + l + " " + std::to_string((int)b->op) + " " + r + ")";
+		}
+		default: return "";
+		}
+	}
 	Ent *entry(const std::string &n) { for (size_t i = scope.size(); i-- > 0;) if (scope[i].name == n) return &scope[i]; return nullptr; }
 	RgV var(const std::string &n) {
 		if (Ent *en = entry(n)) return en->v;
@@ -279,6 +296,10 @@ struct Planner {
 			const char *fn = b->op == TokenType::PLUS ? "rg_add" : b->op == TokenType::MINUS ? "rg_sub" : b->op == TokenType::STAR ? "rg_mul" : b->op == TokenType::MOD ? "rg_mod" : b->op == TokenType::FLOOR_DIV ? "rg_div" : nullptr;
 			if (!fn) return {};
 			RgV r = two(fn, rg(b->left), rg(b->right));
+			if (r.ok() && b->op == TokenType::MINUS) if (Ent *en = entry(diffKey(b->left, b->right))) if (en->v.ok()) { // `if w[i] <= j: dp[j - w[i]]`
+				r.t = "ys::rg_max(" + r.t + ", " + en->v.t + ")";
+				r.flags.insert(r.flags.end(), en->v.flags.begin(), en->v.flags.end());
+			}
 			if (r.ok()) (b->op == TokenType::MOD || b->op == TokenType::FLOOR_DIV ? r.div : r.safe).push_back(b);
 			return r;
 		}
@@ -317,6 +338,29 @@ struct Planner {
 	}
 
 	// ---- conditions
+	static std::string diffKey(Expr *l, Expr *r) {
+		const std::string a = canon(l), b = canon(r);
+		return a.empty() || b.empty() ? "?" : a + " - " + b;
+	}
+	// l >= r (k 0) or l > r (k 1) holds from here on: so does l - r >= k, until a name in it changes. Elements in it must not change either
+	void differ(Expr *l, Expr *r, int k) {
+		long long v;
+		if (intLit(l, v) || intLit(r, v)) return;
+		Ent en{diffKey(l, r), of("ys::rg_at(" + std::to_string(k) + ")"), {}};
+		bool ok = en.name != "?";
+		for (Expr *q : {l, r}) Emitter::visit(q, [&](Expr *x) {
+			if (x->type == ExprType::VAR) en.deps.insert(static_cast<VarExpr *>(x)->name);
+			else if (x->type == ExprType::GET) { if (!plainField(static_cast<GetExpr *>(x)) || p.fields.count(static_cast<GetExpr *>(x)->name) || !plainTargets) ok = false; }
+			else if (x->type == ExprType::INDEX) {
+				Expr *b = x;
+				while (b->type == ExprType::INDEX) b = static_cast<IndexExpr *>(b)->base;
+				if (!rootPlace(b) || !stable(b, en.v.flags)) ok = false;
+			}
+		});
+		for (const std::string &n : en.deps) if (!entry(n) && p.assigned.count(n)) ok = false;
+		if (ok) scope.push_back(en);
+	}
+	void touch(const std::string &n) { for (Ent &en : scope) if (en.deps.count(n)) en.v = RgV{}; } // n gets another value (or another variable gets the name)
 	static bool intE(Expr *x) { return x && x->sty && x->sty->k == TK::Int && !bigT(x->sty); }
 	void refine(Expr *c, bool yes) { // pushes narrower entries for the variables `c` (or its negation) compares
 		if (!c || c->type != ExprType::BINARY) return;
@@ -328,11 +372,12 @@ struct Planner {
 		if (op < 0) return;
 		if (!yes) op = op == 0 ? 3 : op == 1 ? 2 : op == 2 ? 1 : op == 3 ? 0 : op == 4 ? 5 : 4;
 		if (op == 5) return;
+		if (op != 4) { if (op >= 2) differ(b->left, b->right, op == 2); else differ(b->right, b->left, op == 0); }
 		const RgV l = rg(b->left), r = rg(b->right);
 		auto one = [&](Expr *x, const RgV &a, const RgV &o, int k) {
 			if (x->type != ExprType::VAR || x->res || !a.ok() || !o.ok()) return;
 			const char *fn = k < 2 ? "rg_lt" : k < 4 ? "rg_gt" : "rg_eq";
-			Ent en{static_cast<VarExpr *>(x)->name, two(fn, a, o, k == 4 ? "" : k & 1 ? ", true" : ", false")};
+			Ent en{static_cast<VarExpr *>(x)->name, two(fn, a, o, k == 4 ? "" : k & 1 ? ", true" : ", false"), {}};
 			en.v.mask = a.mask;
 			scope.push_back(en);
 		};
@@ -403,7 +448,7 @@ struct Planner {
 		// what the block declared goes; an outer name it assigned was updated in place, the caller forgets it
 		while (scope.size() > n) scope.pop_back();
 	}
-	void set(const std::string &n, const RgV &v) { if (Ent *en = entry(n)) { en->v = v; if (en->v.ok()) en->v.t = def(en->v.t); } }
+	void set(const std::string &n, const RgV &v) { touch(n); if (Ent *en = entry(n)) { en->v = v; if (en->v.ok()) en->v.t = def(en->v.t); } }
 	void stmt(Stmt *s) {
 		switch (s->type) {
 		case StmtType::LET: {
@@ -412,7 +457,8 @@ struct Planner {
 			RgV v = rg(l->value);
 			if (l->sty && (l->sty->k != TK::Int || bigT(l->sty))) v = RgV{};
 			if (v.ok()) v.t = def(v.t);
-			scope.push_back({l->name, v});
+			touch(l->name);
+			scope.push_back({l->name, v, {}});
 			return;
 		}
 		case StmtType::ASSIGN: {
@@ -459,7 +505,10 @@ struct Planner {
 		default: return;
 		}
 	}
-	void forgetKnown(const std::set<std::string> &names) { for (Ent &en : scope) if (names.count(en.name)) en.v = RgV{}; }
+	void forgetKnown(const std::set<std::string> &names) {
+		for (Ent &en : scope) if (names.count(en.name)) en.v = RgV{};
+		for (const std::string &n : names) touch(n);
+	}
 	void body(Stmt *s, const std::vector<Stmt *> &b, const std::string &turns, const std::function<void()> &enter) {
 		std::set<std::string> ch;
 		assignedIn(b, ch);
@@ -490,7 +539,8 @@ struct Planner {
 		body(f, f->body, v.t, [&] {
 			forgetKnown(ch);
 			v.mask = 1u << (loops.size() - 1);
-			scope.push_back({f->loopVars[0], v});
+			touch(f->loopVars[0]);
+			scope.push_back({f->loopVars[0], v, {}});
 		});
 	}
 	// `while k < n { ...; k += 1 }`: k is a counter when the body changes it in exactly one statement of its own, by a literal, and a part of the condition bounds it
@@ -547,7 +597,7 @@ struct Planner {
 			}
 			for (size_t q = 0; q < conj.size(); q++) { // a part of the condition in front of the bound sees the counter one step further
 				expr(conj[q]);
-				for (Cnt &c : cs) if (c.at == q) scope.push_back({c.name, c.r});
+				for (Cnt &c : cs) if (c.at == q) scope.push_back({c.name, c.r, {}});
 				refine(conj[q], true);
 			}
 		});
@@ -584,6 +634,17 @@ struct Planner {
 		Emitter::visitStmts(b, [&](Stmt *s) { long long c0 = c; const void *n0 = node; step(s); c = c0; node = n0; }, [](Expr *) {});
 		return top == 1 && all == 1;
 	}
+	static bool literalSteps(Stmt *root, const std::string &n) { // every change of n in the region is `n += literal`, `n -= literal`, `n++` or `n--`
+		bool ok = true;
+		long long v;
+		Emitter::visitStmts({root}, [&](Stmt *s) {
+			if (s->type == StmtType::ASSIGN && static_cast<AssignStmt *>(s)->target->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<AssignStmt *>(s)->target)->name == n) {
+				auto *a = static_cast<AssignStmt *>(s);
+				if ((a->op != TokenType::PLUS_EQ && a->op != TokenType::MINUS_EQ) || !intLit(a->value, v)) ok = false;
+			} else if (s->type == StmtType::FOR_EACH && static_cast<ForEachStmt *>(s)->loopVars[0] == n) ok = false;
+		}, [](Expr *) {});
+		return ok;
+	}
 	bool run(Stmt *root) {
 		if (!pureStmt(root, p) || !p.hasLoop) return false;
 		Emitter::visitStmts({root}, [&](Stmt *s) {
@@ -603,30 +664,13 @@ struct Planner {
 		for (const std::string &n : p.targets) { // the value an outer variable has in front of the region
 			if (p.lets.count(n) || !nodes.count(n)) continue;
 			VarInfo *v = intVar(n);
-			scope.push_back({n, v ? of(def("ys::rg_at(" + e.ex(nodes[n]).c + ")")) : RgV{}});
+			scope.push_back({n, v ? of(def("ys::rg_at(" + e.ex(nodes[n]).c + ")")) : RgV{}, {}});
 		}
 		stmt(root);
 		return !accs.empty();
 	}
 };
 
-// the text of an index expression that reads only names, literals and fields: equal texts have equal values at one place ("" : anything else)
-std::string canon(Expr *x) {
-	long long v;
-	if (Planner::intLit(x, v)) return std::to_string(v);
-	switch (x->type) {
-	case ExprType::VAR: return static_cast<VarExpr *>(x)->name;
-	case ExprType::GET: { std::string o = canon(static_cast<GetExpr *>(x)->object); return o.empty() ? "" : o + "." + static_cast<GetExpr *>(x)->name; }
-	case ExprType::INDEX: { std::string a = canon(static_cast<IndexExpr *>(x)->base), b = canon(static_cast<IndexExpr *>(x)->index); return a.empty() || b.empty() ? "" : a + "[" + b + "]"; }
-	case ExprType::BINARY: {
-		auto *b = static_cast<BinExpr *>(x);
-		if (b->unary || !b->left || !b->right) return "";
-		std::string l = canon(b->left), r = canon(b->right);
-		return l.empty() || r.empty() ? "" : "(" + l + " " + std::to_string((int)b->op) + " " + r + ")";
-	}
-	default: return "";
-	}
-}
 } // namespace
 
 struct NestGuard { // the state of one region, reset also when emission throws
@@ -726,9 +770,9 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 			std::set<std::string> &ch = changes[a.loop];
 			Planner::assignedIn({a.loop}, ch);
 		}
-		std::string key = canon(a.root);
+		std::string key = Planner::canon(a.root);
 		for (size_t i = 0; i < a.chain.size() && listT(a.chain[i]->sty); i++) {
-			const std::string ci = canon(a.chain[i]->index);
+			const std::string ci = Planner::canon(a.chain[i]->index);
 			bool fixed = !ci.empty();
 			visit(a.chain[i]->index, [&](Expr *x) {
 				if (x->type == ExprType::INDEX || (x->type == ExprType::VAR && changes[a.loop].count(static_cast<VarExpr *>(x)->name)) || (x->type == ExprType::GET && pn.p.fields.count(static_cast<GetExpr *>(x)->name))) fixed = false;
@@ -751,11 +795,12 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 	}
 	// Element values (D226 (d)): a loop three deep whose access leaves one loop out (`a[i][k] * b[k][j]` in i, j, k) reads each element many times. The elements the
 	// copy reads are scanned once (O(rows x columns), against O(n**3) turns); when all lie in [0, 2**31 - 1] the copy is analysed again with that as the value of
-	// those reads, so a product of two cannot overflow and a `%` has a non-negative operand. Sound only if (1) every scalar the region assigns is declared inside it
+	// those reads, so a product of two cannot overflow and a `%` has a non-negative operand. Sound only if (1) every scalar the region assigns is declared inside it or is a counter with literal steps
 	// (what the assumption gives a variable cannot flow into a copy that was not taken), (2) no store of the region can reach a scanned list (Planner::stable).
-	if (cur && cur->f && f->type == StmtType::FOR_EACH) {
+	if (cur && cur->f) {
 		bool ok = pn.p.fields.empty(), inFn = false;
-		for (const std::string &t : pn.p.targets) if (!pn.p.lets.count(t)) ok = false;
+		for (const std::string &t : pn.p.targets) // (an outer `while` counter only ever takes literal steps: nothing flows into it)
+			if (!pn.p.lets.count(t) && !Planner::literalSteps(f, t)) ok = false;
 		visitStmts(cur->f->body, [&](Stmt *st) { if (st == f) inFn = true; }, [](Expr *) {});
 		std::set<const void *> assume;
 		std::map<Stmt *, std::vector<std::string>> more;
