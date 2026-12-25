@@ -1135,7 +1135,7 @@ bool StrictTc::methodReturnsSelfState(const std::string &cls, const std::string 
 		sw::visitStmts(mi->decl->body, [&](Stmt *s) {
 			if (s->type != StmtType::RETURN) return;
 			Expr *v = static_cast<ReturnStmt *>(s)->value;
-			if (v && (v->type == ExprType::GET || v->type == ExprType::INDEX) && rootedAtSelf(v)) any = true;
+			if (v && (v->type == ExprType::GET || v->type == ExprType::INDEX || v->type == ExprType::VAR) && rootedAtSelf(v)) any = true; // (also `return self`)
 		}, [&](Expr *) {});
 	}
 	return any;

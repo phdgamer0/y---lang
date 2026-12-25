@@ -1608,6 +1608,7 @@ void StrictTc::checkMultiLet(MultiLetStmt *m) {
 		vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 		vi.type = t;
 		vi.isConst = k < m->isConsts.size() && m->isConsts[k];
+		vi.holdsConst = !vi.isConst && t->k == TK::Class && v && constSource(v);
 		declare(n, vi);
 		if (dumping && !quiet)
 			dumpLocals[curFn].push_back({m->line, "let " + n + ": " + t->str()});
@@ -1650,6 +1651,11 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 					*what = cn + "." + g->name;
 					return true;
 				}
+	}
+	if (r && r->sty && r->sty->k == TK::Class && (r->type == ExprType::METHOD_CALL || r->type == ExprType::CALL) && (r != t || recv) && constSource(r)) { // `team.best().n = 1` where team is const and best() hands out what it holds
+		*what = r->type == ExprType::CALL ? static_cast<CallExpr *>(r)->name + "()" : static_cast<MethodCallExpr *>(r)->method + "()";
+		lastConstHeld = true;
+		return true;
 	}
 	if (r && r != t && r->type == ExprType::VAR) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(r)->name);
@@ -1776,6 +1782,8 @@ bool StrictTc::constSource(Expr *e) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name);
 		return vi && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function && (vi->isConst || vi->holdsConst);
 	}
+	if (e->type == ExprType::TERNARY)
+		return constSource(static_cast<TernaryExpr *>(e)->trueBranch) || constSource(static_cast<TernaryExpr *>(e)->falseBranch);
 	if (e->type == ExprType::INDEX || e->type == ExprType::GET) {
 		Expr *r = rootOf(e);
 		VarInfo *vi = r && r->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(r)->name) : nullptr;
@@ -1952,6 +1960,14 @@ void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
 			expr(m->values[k], tts[k]);
 			if (tts[k]->k != TK::Invalid && m->values[k])
 				checkAgainst(m->values[k], tts[k], "assign");
+		}
+		std::vector<bool> src; // as in checkAssign; `a, b = b, a` reads both values first
+		for (size_t k = 0; k < m->values.size() && k < m->targets.size(); k++) src.push_back(constSource(m->values[k]));
+		for (size_t k = 0; k < src.size(); k++) {
+			VarInfo *vi = m->targets[k] && m->targets[k]->type == ExprType::VAR && tts[k]->k == TK::Class ? lookup(static_cast<VarExpr *>(m->targets[k])->name) : nullptr;
+			if (!vi || vi->isConst || vi->kind == VarInfo::Class || vi->kind == VarInfo::Function) continue;
+			vi->holdsConst = src[k];
+			if (src[k] && constEver) constEver->insert(vi);
 		}
 	}
 	for (auto *t : m->targets)

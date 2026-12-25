@@ -536,6 +536,12 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 			const std::vector<Expr *> &as = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
 			for (size_t i = 0; i < as.size(); i++) {
 				int m = argMarks(as[i], e, i);
+				{ // a const object in a variable given to a `@` parameter: the callee writes through the caller's handle, which has to carry the bit
+					Expr *a = as[i];
+					if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) a = static_cast<BinExpr *>(a)->right;
+					if (a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF) a = static_cast<OwnershipExpr *>(a)->expr;
+					if (a->sty && a->sty->k == TK::Class && gConstMay.count(a) && !(e->res && e->res->kind == Resolved::Builtin)) constTags = true;
+				}
 				if (m == 2) unsup("a const list / dict of lists, strings or objects given to a variadic parameter or one of flat strings that the callee can change", as[i]->line, as[i]->col);
 				if (m == 1) { constTags = true; Expr *a = as[i]; if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) a = static_cast<BinExpr *>(a)->right; markWant.insert(a); }
 			}
@@ -543,6 +549,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 		if (constTags) return;
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (srcS(el)) constTags = true;
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (srcS(kv.second)) constTags = true;
+		if (e->type == ExprType::TERNARY && (src(static_cast<TernaryExpr *>(e)->trueBranch) || src(static_cast<TernaryExpr *>(e)->falseBranch)) && e->sty && e->sty->k == TK::Class) constTags = true;
 		if (e->type == ExprType::METHOD_CALL) {
 			auto *m = static_cast<MethodCallExpr *>(e);
 			if ((m->method == "append" || m->method == "insert" || m->method == "add" || m->method == "push") && !m->args.empty() && srcS(m->args.back())) constTags = true;

@@ -46,6 +46,8 @@ inline std::set<const Expr *> gConstShared;
 // D190: values that are const sources (a const name or one that may hold a const value, an element / field of one, a call returning a const parameter): where one is stored in a collection or returned, the native
 // reference gets the const bit (a later write through the collection raises the VM's ConstError); calls of methods that provably write to `self` (the receiver is checked for the bit)
 inline std::set<const Expr *> gConstSrc;
+// those of them that start at a variable which is not const itself but may hold a const object (`g = next` in one branch): the native handle in the variable carries the bit, nothing is known here
+inline std::set<const Expr *> gConstMay;
 struct MutInfo { std::string msg; int line = 0, col = 0; }; // the ConstError the VM raises where the method first writes to self
 inline std::map<const Expr *, MutInfo> gMutCalls;
 

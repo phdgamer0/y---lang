@@ -675,7 +675,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		}
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
 		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : vi->cpp + " = " + val; }; // a boxed name is rebound: the list keeps the old object
-		if (a->op == TokenType::ASSIGN) return store(convE(a->value, k, sk, vi->ty));
+		if (a->op == TokenType::ASSIGN) return store(k == K::O ? ctagIf(a->value, convE(a->value, k, sk, vi->ty)) : convE(a->value, k, sk, vi->ty)); // (a variable that takes a const object can be passed as `@x`)
 		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
 			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
@@ -939,6 +939,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
 				unsup("a union field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->" + FLD(g->name) + (a->op == TokenType::ASSIGN ? std::string() : fsfx(g->name, tg->sty));
+			const std::string stored = constTags && a->op != TokenType::ASSIGN ? guardObj(g->object, 's', g->name, a->line, a->col) + "->" + FLD(g->name) + fsfx(g->name, tg->sty) : std::string(); // a compound assignment reads the field, works out the value, then finds the object const (the VM's order)
 			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
 				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + FLD(g->name) + " = true, " + go + ")->" + FLD(g->name) : go + "->ys_ck_" + FLD(g->name) + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->" + FLD(g->name);
@@ -946,11 +947,15 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
 			else if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty))) + ";\n";
-			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
+			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1) {
+				std::string v = fmtAny(ex(a->value), a->line, a->col);
+				if (!stored.empty()) { out += I + "{ std::string _v = " + v + "; " + strAppend(stored, "_v") + "; }\n"; return; }
+				out += I + strAppend(place, v) + ";\n";
+			}
 			else {
 				Em cur2{place, fk, false, tg->sty};
 				Em res = compound(a, cur2);
-				out += I + place + " = " + conv(res, fk, sk, a->line, a->col) + ";\n";
+				out += I + (stored.empty() ? place : stored) + " = " + conv(res, fk, sk, a->line, a->col) + ";\n";
 			}
 			return;
 		}

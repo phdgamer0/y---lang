@@ -142,6 +142,7 @@ template <class T> T raise_v(const char *type, const std::string &msg, int line 
 [[noreturn]] void rethrow(const Error &e);
 // D190: const views. A write through a reference that carries the const bit raises the VM's ConstError (the texts are the VM's). Emitted only in a program that stores a const value in a collection or returns one.
 template <class T> inline op<T> ctag(const op<T> &p) { return p.cview(); }
+template <class H, class T> inline op<T> ctag_as(const op<H> &holder, const op<T> &p) { return holder.cv() ? p.cview() : p; } // what is reached through a handle is as const as the handle
 template <class T> inline const op<T> &wo(const op<T> &p, const char *prop, int line, int col) { // `p.prop = v`
 	if (__builtin_expect(p.cv(), 0)) raise("ConstError", std::string("Cannot change property '") + prop + "' of a const object", line, col);
 	return p;

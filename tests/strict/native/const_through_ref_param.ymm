@@ -1,0 +1,49 @@
+#mode=strict
+~ a const object that a variable holds (`let g: Box = nx`) stays const behind an `@` parameter, a plain parameter and a second call
+define class Box: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n let self.xs: list[int] = [1] }
+      define function inc() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define class Hold: {
+   #public:
+      define function __construct__(b: Box) -> object: { let self.b: Box = b }
+   #protected:
+   #private:
+}
+define function bump(@b: Box) -> None: { b.n += 1 }
+define function binc(@b: Box) -> None: { b.inc() }
+define function bxs(@b: Box) -> None: { b.xs.append(4) }
+define function rebind(@b: Box) -> None: { b = Box(77) b.n += 1 }
+define function read(@b: Box) -> int: { return b.n }
+define function two(@b: Box) -> None: { bump(@b) }
+define function val(b: Box) -> None: { b.n += 1 }
+define function swap(@a: Box, @b: Box) -> None: { let t: Box = a a = b b = t }
+define function a1() -> None: { let g := Box(1) let const nx := Box(5) g = nx bump(@g) println("a1", g.n, nx.n) }
+define function a2() -> None: { let const nx := Box(5) let g := nx bump(@g) println("a2", g.n, nx.n) }
+define function a3() -> None: { let const nx := Box(5) let g: Box = nx binc(@g) println("a3", g.n, nx.n) }
+define function a4() -> None: { let const nx := Box(5) let g: Box = nx bxs(@g) println("a4", g.xs, nx.xs) }
+define function a5() -> None: { let const nx := Box(5) let g: Box = nx rebind(@g) println("a5", g.n, nx.n) }
+define function a6() -> None: { let const nx := Box(5) let g: Box = nx println("a6", read(@g)) two(@g) println("a6", g.n, nx.n) }
+define function a7() -> None: { let const nx := Box(5) let g: Box = nx val(g) println("a7", g.n, nx.n) }
+define function a8(const c: bool) -> None: { let const nx := Box(5) let g: Box = Box(3)
+   if c: { g = nx } bump(@g) println("a8", g.n, nx.n) }
+define function a9() -> None: { let const nx := Box(5) let g: Box = nx let h: Box = Box(1) swap(@g, @h) println("a9", g.n, h.n) bump(@h) println("a9", g.n, h.n) }
+define function b1(const nx: Box) -> None: { let g: Box = nx bump(@g) println("b1", g.n, nx.n) }
+define function b2() -> None: { let const hh := Hold(Box(6)) let g: Box = hh.b bump(@g) println("b2", g.n, hh.b.n) }
+define function b3() -> None: { let const bs: list[Box] = [Box(1), Box(2)] let g: Box = bs[0] bump(@g) println("b3", g.n, bs[0].n) }
+define function b4() -> None: { let const bs: list[Box] = [Box(1), Box(2)] for g in bs do: { bump(@g) println("b4", g.n) } }
+define function b5(const c: bool) -> None: { let g: Box = Box(3) let const nx := Box(5) for i in 0..3 do: { bump(@g) println("b5", g.n)
+   if c: { g = nx } } }
+define function run(const f: function[() -> None]) -> None: { try: { f() } catch Error as e do: { println(e, e.message, e.line, e.col) } }
+define function main() -> None: {
+   run(a1) run(a2) run(a3) run(a4) run(a5) run(a6) run(a7)
+   try: { a8(true) } catch Error as e do: { println(e, e.line, e.col) }
+   a8(false)
+   run(a9)
+   try: { b1(Box(8)) } catch Error as e do: { println(e, e.line, e.col) }
+   run(b2) run(b3) run(b4)
+   try: { b5(true) } catch Error as e do: { println(e, e.line, e.col) }
+}

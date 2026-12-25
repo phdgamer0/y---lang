@@ -382,6 +382,12 @@ public:
 	std::string ctagIf(Expr *x, const std::string &c) {
 		if (!constTags || !gConstSrc.count(x)) return c;
 		if (x->sty && x->sty->k == TK::Str && c.compare(0, 7, "ys::at(") != 0 && c.compare(0, 8, "ys::dat(") != 0) return c; // D217: only the cell of a string element can carry the mark
+		if (gConstMay.count(x)) {
+			Expr *r = x;
+			while (r->type == ExprType::INDEX || r->type == ExprType::GET || r->type == ExprType::METHOD_CALL) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : r->type == ExprType::GET ? static_cast<GetExpr *>(r)->object : static_cast<MethodCallExpr *>(r)->object;
+			if (r == x) return c; // the variable's own handle has the bit when it holds a const object
+			if (r->sty && kindOf(r->sty) == K::O) return "ys::ctag_as(" + ex(r).c + ", " + c + ")";
+		}
 		return "ys::ctag(" + c + ")";
 	}
 	// D217: marks on the elements of a copied const container

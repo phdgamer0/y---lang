@@ -1,0 +1,29 @@
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+  --> const_through_ref_param.ymm:23:17
+   |
+23 | define function swap(@a: Box, @b: Box) -> None: { let t: Box = a a = b b = t }
+   |                 ^^^^
+   = help: rename it; while it exists, calls to the built-in 'swap' reach this variable instead
+
+warning: const_through_ref_param.ymm (1 warning)
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 16 46
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 16 46
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 6 47
+ConstError: Cannot call mutating method 'append' on const object Cannot call mutating method 'append' on const object 18 45
+a5 78 5
+a6 5
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 16 46
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 22 44
+ConstError: Cannot change property 'n' of a const object 16 46
+a8 4 5
+a9 1 5
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 16 46
+ConstError: Cannot change property 'n' of a const object 16 46
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 16 46
+ConstError: Cannot change property 'n' of a const object Cannot change property 'n' of a const object 16 46
+b4 2
+b4 3
+b5 4
+ConstError: Cannot change property 'n' of a const object 16 46
+Program finished successfully in X seconds with code 0
+rc=0

@@ -547,6 +547,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			return u;
 		}
 		if (k == K::X || k == K::N) unsup("conditional of type " + e->sty->str(), e->line, e->col);
+		if (k == K::O) a.c = ctagIf(t->trueBranch, a.c), b.c = ctagIf(t->falseBranch, b.c);
 		Em r;
 		r.k = k;
 		if (k == K::P) {
@@ -821,7 +822,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 				}
 			} else
-			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";";
+			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + (vk == K::O ? ctagIf(kv.second, conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) : conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) + ";";
 			rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));";
 			n++;
 		}
