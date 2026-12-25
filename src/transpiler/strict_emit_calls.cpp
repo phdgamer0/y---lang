@@ -549,7 +549,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		call = (recv.empty() ? name : ((gd.on ? "ys::nn_call(" + recvT + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recvT) + "->" + name)) + "(";
 		if (temps) {
 			if (!recv.empty() && recv != "this") pre += borrow == 2 ? "auto *" + recvT + " = " + recv + "; " : borrow ? "auto *" + recvT + " = " + recv + ".get(); " : "auto " + recvT + " = " + recv + "; ";
-			std::vector<bool> seen(np, false);
+			std::vector<bool> seen(np, false), lateCopy(np, false); // lateCopy: a place copied by the call itself, after the other arguments
 			for (size_t k : evalOrder) seen[k] = true;
 			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
 			// the one argument that can raise or have an effect is a native-int expression: it is evaluated and converted (a failed store is the VM's TypeError at the call) in one go
@@ -560,6 +560,17 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
 				Em &e = args[i].e;
 				if (args[i].keep) continue;
+				{ // a list, dict, set or string place the VM copies when the call binds it, after the other arguments ran (the copy at the parameter is the call's own); an argument that stores a new value into it is the exception: the VM kept the old object
+					Expr *bx = bound[i];
+					bool place = bx && (bx->type == ExprType::VAR || (bx->type == ExprType::GET && simpleObj(static_cast<GetExpr *>(bx)->object))) && args[i].e.k == args[i].want && !args[i].e.big && args[i].e.c.find('\001') == std::string::npos
+						&& (isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S);
+					bool seenMe = false;
+					for (size_t k : evalOrder) {
+						if (k == i) { seenMe = true; continue; }
+						if (seenMe && place && !args[k].ref && bound[k] && laterWrites(bx, bound[k]) == 1) place = false;
+					}
+					if (place) { lateCopy[i] = true; continue; }
+				}
 				std::string t = tmp();
 				if (effArgs == 1 && !trivial(bound[i]) && args[i].want == K::I && !bigT(args[i].wantTy) && ftOk(e)) {
 					pre += "long long " + t + " = " + conv(e, K::I, args[i].sk, line, col, args[i].wantTy) + "; ";
@@ -574,6 +585,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t i = 0; i < np; i++) {
 				if (args[i].ref) continue;
 				std::string cv = conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy);
+				if (lateCopy[i]) cv = cppK(args[i].want, args[i].wantTy) + "(" + cv + ")";
 				if (args[i].e.big || args[i].want != args[i].e.k) {
 					std::string t = tmp();
 					pre += cppK(args[i].want, args[i].wantTy) + " " + t + " = " + cv + "; ";
