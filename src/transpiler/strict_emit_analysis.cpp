@@ -1414,7 +1414,21 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			return i < d->params.size() && d->params[i].isConst && d->params[i].mode == CopyMode::SHALLOW;
 		};
 		auto userCall = [](Expr *call) { return call->res && call->res->decl && call->res->kind != Resolved::Builtin; }; // D217: bindCall marks (argMarks) or the callee only reads
+		std::set<const Expr *> onlyRead; // `for i, w in enumerate(words)`: the loop holds copies of the strings (or const names), as in `for w in words`: nothing carries the mark
 		auto scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type != StmtType::FOR_EACH) return;
+				auto *fe = static_cast<ForEachStmt *>(st);
+				const bool allConst = std::find(fe->isConst.begin(), fe->isConst.end(), false) == fe->isConst.end(), anyRef = std::find(fe->isRef.begin(), fe->isRef.end(), true) != fe->isRef.end();
+				for (Expr *c : fe->collections) {
+					if (c->type != ExprType::CALL || (c->res && c->res->decl)) continue;
+					auto *ce = static_cast<CallExpr *>(c);
+					if (ce->name != "enumerate" && ce->name != "zip") continue;
+					bool strs = !anyRef;
+					for (Expr *a : ce->args) if (constCell(a)) strs = strs && a->sty && a->sty->k == TK::List && a->sty->args[0]->k == TK::Str;
+					if (strs || allConst) onlyRead.insert(c);
+				}
+			}, [](Expr *) {});
 			visitStmts(body, [&](Stmt *st) {
 				if (st->type == StmtType::LET) chkV(static_cast<LetStmt *>(st)->value);
 				else if (st->type == StmtType::ASSIGN) chkV(static_cast<AssignStmt *>(st)->value);
@@ -1422,7 +1436,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 			}, [&](Expr *x) {
 				if (x->type == ExprType::CALL) {
 					const std::string &n = static_cast<CallExpr *>(x)->name;
-					if (!isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str" && n != "string")
+					if (!onlyRead.count(x) && !isPrintFn(n) && n != "len" && n != "length" && n != "typeof" && n != "str" && n != "string")
 						for (size_t i = 0; i < static_cast<CallExpr *>(x)->args.size(); i++) { Expr *a = static_cast<CallExpr *>(x)->args[i]; if (!constParam(x, i, a) && !userCall(x)) chk(a); }
 				} else if (x->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(x);

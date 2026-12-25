@@ -1,0 +1,12 @@
+#mode=strict
+~ enumerate / zip over a const list of strings
+define function numbered(const words: list[str]) -> str: {
+   let out := ""
+   for i, w in enumerate(words) do: { w += "." out += f"{i}{w}" }
+   for a, b in zip(words, words) do: { out += a + b }
+   return out
+}
+define function main() -> None: {
+   let const words := ["ab", "cd"]
+   println(numbered(words), words)
+}
