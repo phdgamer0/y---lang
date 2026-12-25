@@ -1,0 +1,80 @@
+#mode=strict
+#module stats
+~ What is known about a part of a log. Two parts can be added, so the parts may be counted by different tasks.
+import Entry, parse from "entry.ymm"
+#public:
+define class Route: {
+   #public:
+      define function __construct__() -> object: {
+         let self.hits: int = 0
+         let self.errors: int = 0
+         let self.bytes: int = 0
+         let self.times: list[int] = []
+      }
+      define function count(const e: Entry) -> None: {
+         self.hits++
+         self.bytes += e.size
+         if e.status >= 500: { self.errors++ }
+         self.times.append(e.millis)
+      }
+      define function join(const other: Route) -> None: {
+         self.hits += other.hits
+         self.errors += other.errors
+         self.bytes += other.bytes
+         self.times.extend(other.times)
+      }
+      ~ the time that p percent of the requests stay under (nearest rank)
+      define function percentile(const p: int) -> int: {
+         if self.times.is_empty(): { return 0 }
+         let const sorted := self.times.sorted()
+         return sorted[max(0, (length(sorted) * p + 99) // 100 - 1)]
+      }
+   #protected:
+   #private:
+}
+define class Stats: {
+   #public:
+      define function __construct__() -> object: {
+         let self.lines: int = 0
+         let self.bad: int = 0
+         let self.first_bad: str = ""
+         let self.routes: dict[str, Route] = {}
+         let self.statuses: dict[int, int] = {}
+         let self.hosts: dict[str, int] = {}
+         let self.hours: list[int] = [0] * 24
+      }
+      define function count(const line: str) -> None: {
+         self.lines++
+         let const parsed: Entry | None = parse(line)
+         if parsed is Entry as e: {
+            let const name := f"{e.verb} {e.path}"
+            if name is not in self.routes: { self.routes[name] = Route() }
+            self.routes[name].count(e)
+            self.statuses[e.status] = self.statuses.get(e.status, 0) + 1
+            self.hosts[e.host] = self.hosts.get(e.host, 0) + 1
+            self.hours[e.hour]++
+         } else: {
+            self.bad++
+            if self.first_bad === "": { self.first_bad = line }
+         }
+      }
+      define function join(const other: Stats) -> None: {
+         self.lines += other.lines
+         self.bad += other.bad
+         if self.first_bad === "": { self.first_bad = other.first_bad }
+         for const name, route in other.routes do: {
+            if name is not in self.routes: { self.routes[name] = Route() }
+            self.routes[name].join(route)
+         }
+         for const k, n in other.statuses do: { self.statuses[k] = self.statuses.get(k, 0) + n }
+         for const k, n in other.hosts do: { self.hosts[k] = self.hosts.get(k, 0) + n }
+         for const i, n in enumerate(other.hours) do: { self.hours[i] += n }
+      }
+   #protected:
+   #private:
+}
+define function count_all(const lines: list[str]) -> Stats: {
+   let out := Stats()
+   for const l in lines do: { if l !== "": { out.count(l) } }
+   return out
+}

@@ -1,0 +1,31 @@
+#mode=strict
+#module entry
+~ One line of an access log in the common format, with the time in milliseconds at the end:
+~   10.0.0.7 - ann [26/Dec/2026:13:55:36 +0000] "GET /shop/42?x=1 HTTP/1.1" 200 2326 17
+import Regex
+#public:
+define class Entry: {
+   #public:
+      define function __construct__(const host: str, const user: str, const hour: int, const verb: str, const path: str, const status: int, const size: int, const millis: int) -> object: {
+         let self.host: str = host
+         let self.user: str = user
+         let self.hour: int = hour
+         let self.verb: str = verb
+         let self.path: str = path
+         let self.status: int = status
+         let self.size: int = size
+         let self.millis: int = millis
+      }
+   #protected:
+   #private:
+}
+~ None when the line is not a log line
+define function parse(const line: str) -> Entry | None: {
+   let const m := Regex.search(LINE, line)
+   if length(m) !== 9: { return None }
+   return Entry(m[1], m[2], int(m[3]), m[4], clean(m[5]), int(m[6]), 0 if m[7] === "-" else int(m[7]), int(m[8]))
+}
+#private:
+let const LINE: str = "^(\\S+) \\S+ (\\S+) \\[\\d+/\\w+/\\d+:(\\d\\d):\\d\\d:\\d\\d [+-]\\d{4}\\] \"([A-Z]+) (\\S+) HTTP/[\\d.]+\" (\\d{3}) (\\d+|-) (\\d+)$"
+~ without the query, and with every number replaced: /shop/42?x=1 is /shop/:n
+define function clean(const path: str) -> str: { return Regex.replace("/\\d+", path.split("?")[0], "/:n") }

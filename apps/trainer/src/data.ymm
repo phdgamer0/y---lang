@@ -1,0 +1,69 @@
+#mode=strict
+#module data
+~ Tables of numbers: made up on the spot or read from a CSV file whose last column is the target.
+import Csv
+import Math
+import Random
+import FileStream
+#public:
+define class Problem: {
+   #public:
+      define function __construct__(const name: str, const columns: list[str], const rows: list[list[float]]) -> object: {
+         let self.name: str = name
+         let self.columns: list[str] = columns
+         let self.rows: list[list[float]] = rows
+      }
+      define function inputs() -> int: { return length(self.columns) - 1 }
+      ~ the smallest and the largest value of a column
+      define function span_of(const column: int) -> tuple[float, float]: {
+         let low := self.rows[0][column]
+         let high := low
+         for const r in self.rows do: { low = min(low, r[column]) high = max(high, r[column]) }
+         return (low, high)
+      }
+      ~ every column between -1 and 1
+      define function scaled() -> Problem: {
+         let const spans := [self.span_of(i) for i in 0..length(self.columns)]
+         let out: list[list[float]] = []
+         for const r in self.rows do: {
+            let row: list[float] = []
+            for const i, v in enumerate(r) do: {
+               let low, high = spans[i]
+               row.append(0.0 if high === low else 2.0 * (v - low) / (high - low) - 1.0)
+            }
+            out.append(row)
+         }
+         return Problem(self.name, self.columns, out)
+      }
+   #protected:
+   #private:
+}
+define function make(const name: str, const count: int, const seed: int) -> Problem: {
+   let random := Random.Generator(seed)
+   let rows: list[list[float]] = []
+   for const _i in 0..count do: {
+      let const x := random.uniform(-1.0, 1.0)
+      let const y := random.uniform(-1.0, 1.0)
+      switch name: {
+         case "wave" then do: { rows.append([x, y, Math.Sin(3.0 * x) * Math.Cos(2.0 * y)]) break }
+         case "ring" then do: { rows.append([x, y, 1.0 if Math.Hypot(x, y) < 0.7 else -1.0]) break }
+         case "xor" do: { rows.append([x, y, -1.0 if (x > 0.0) === (y > 0.0) else 1.0]) break }
+         default do: { throw ValueError(f"unknown problem '{name}': wave, ring, xor or a file.csv") }
+      }
+   }
+   return Problem(name, ["x", "y", "target"], rows)
+}
+define function read(const path: str) -> Problem: {
+   let const file := FileStream.open(path, FileStream.Direction.READ)
+   let const lines := [l for l in file.read().split("\n") if l.trimmed() !== ""]
+   file.close()
+   if length(lines) < 11: { throw ValueError(f"{path}: at least ten rows are needed") }
+   let const columns := lines[0].split(",")
+   let rows: list[list[float]] = []
+   for const i, l in enumerate(lines[1:]) do: {
+      let const cells := l.split(",")
+      if length(cells) !== length(columns): { throw ValueError(f"{path}:{i + 2}: {length(cells)} cells, {length(columns)} expected") }
+      try: { rows.append([float(c.trimmed()) for c in cells]) } catch ValueError as e do: { throw ValueError(f"{path}:{i + 2}: {e.message}") }
+   }
+   return Problem(path, columns, rows)
+}

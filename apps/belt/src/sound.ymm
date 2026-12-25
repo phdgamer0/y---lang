@@ -1,0 +1,55 @@
+#mode=strict
+#module sound
+~ The sound track of a game, mixed from its events into a stereo WAV: no audio device is needed.
+import Audio
+import Event, Kind, WIDTH from "world.ymm"
+#public:
+let const RATE: int = 8000
+let const FPS: int = 60
+define function mix(const events: list[Event], const frames: int) -> list[float]: {
+   let out: list[float] = [0.0] * (2 * (frames * RATE // FPS + RATE))
+   for const e in events do: {
+      let const tone := voice(e.kind)
+      let const start := e.at * RATE // FPS
+      let const right := e.x / WIDTH
+      for const i, v in enumerate(tone) do: {
+         let const at := 2 * (start + i)
+         if at + 1 >= length(out): { break }
+         out[at] += v * (1.0 - right)
+         out[at + 1] += v * right
+      }
+   }
+   return [max(-1.0, min(1.0, v)) for v in out]
+}
+define function save(const path: str, const samples: list[float], const title: str) -> int: {
+   ~ the type is written out because a dict literal with a number and a list is not accepted as an argument (NIGHT-apps.md 26)
+   let const options: dict[str, int | list[dict[str, int | str]]] = {"channels": 2, "sample_rate": RATE, "metadata": [{"type": Audio.MetadataType.INFO, "key": Audio.InfoKey.TITLE, "text": title}]}
+   let const writer := Audio.WavWriter(path, options)
+   let const written := writer.write_pcm_frames(samples)
+   writer.close()
+   return written
+}
+~ (seconds, loudest sample) of a file
+define function measure(const path: str) -> tuple[float, float]: {
+   let const wav := Audio.Wav(path)
+   let const frames := wav.get_length_in_pcm_frames()
+   let top := 0.0
+   for const v in wav.read_pcm_frames_f32(frames) do: { top = max(top, abs(v)) }
+   return (frames / RATE, top)
+}
+#private:
+define function voice(const kind: Kind) -> list[float]: {
+   switch kind: {
+      case Kind.SHOT then do: { return tone(Audio.WaveformType.SQUARE, 880.0, 0.06, 0.2) }
+      case Kind.BLAST then do: { return tone(Audio.WaveformType.SAWTOOTH, 110.0, 0.25, 0.4) }
+      case Kind.CRASH then do: { return tone(Audio.WaveformType.SAWTOOTH, 55.0, 0.8, 0.7) }
+      case Kind.LEVEL then do: { return tone(Audio.WaveformType.SINE, 440.0, 0.4, 0.3) }
+      default do: { return tone(Audio.WaveformType.TRIANGLE, 660.0, 0.3, 0.3) }
+   }
+}
+define function tone(const shape: Audio.WaveformType, const frequency: float, const seconds: float, const loud: float) -> list[float]: {
+   let const wave := Audio.Waveform(shape, loud, frequency, {"channels": 1, "sample_rate": RATE})
+   let const n := int(seconds * RATE)
+   let const raw := wave.read_pcm_frames(n)
+   return [v * (1.0 - i / n) for i, v in enumerate(raw)]
+}

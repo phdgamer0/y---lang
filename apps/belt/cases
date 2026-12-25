@@ -1,0 +1,10 @@
+robot 1 1500 ann
+robot 7 6000 bob
+tape a.tape 3
+tape bad.tape 3
+tape bad2.tape 3
+tape none.tape 3
+robot x 100
+scores
+-
+fly 1 2

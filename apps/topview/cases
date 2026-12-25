@@ -1,0 +1,10 @@
+once rec1
+once rec2 tree
+once rec2 name
+between rec1 rec2 2
+between rec1 rec2 0.5 memory
+between rec1 rec2 0
+between rec1 rec2 x
+once none
+once rec1 size
+-

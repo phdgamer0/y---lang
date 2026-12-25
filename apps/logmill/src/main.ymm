@@ -1,0 +1,68 @@
+#mode=strict
+~ logmill: what happened in an access log.
+~   logmill report FILE[.gz] [alone|mapped|piped] [json]
+~   logmill make COUNT SEED                      a made-up log on stdout
+~   logmill race COUNT SEED                      all three ways over a made-up log: they must agree
+import Json
+import System
+import Stats, Route from "stats.ymm"
+import alone, mapped, piped from "mill.ymm"
+import load, make, checksum from "source.ymm"
+
+define function kb(const bytes: int) -> str: { return f"{bytes / 1024.0:.1f} KB" if bytes < 10000000 else f"{bytes / 1048576.0:.1f} MB" }
+define function report(const s: Stats) -> list[str]: {
+   let out: list[str] = [f"{s.lines} lines, {s.bad} not understood{f" (first: {s.first_bad})" if s.bad > 0 else ""}, {length(s.hosts)} hosts"]
+   out.append("status " + [f"{k}: {s.statuses[k]}" for k in s.statuses.sorted_keys()].join(", "))
+   let const top := s.routes.keys().to_list().sorted_by(define lambda function<<@const s>>(name: str) -> tuple[int, str]: { return (-s.routes[name].hits, name) })
+   out.append(f"{"route".padded_right(24)}{"hits".padded_left(8)}{"5xx".padded_left(6)}{"sent".padded_left(12)}{"p50".padded_left(6)}{"p99".padded_left(6)}")
+   for const name in top[:8] do: {
+      let const r := s.routes[name]
+      out.append(f"{name.padded_right(24)}{r.hits:8}{r.errors:6}{kb(r.bytes).padded_left(12)}{r.percentile(50):6}{r.percentile(99):6}")
+   }
+   let const most := max(1, max(s.hours))
+   for const h, n in enumerate(s.hours) do: { if n > 0: { out.append(f"{h:02} {"#" * (n * 40 // most)} {n}") } }
+   return out
+}
+define function as_json(const s: Stats) -> str: {
+   let routes: list[json] = []
+   for const name in s.routes.sorted_keys() do: {
+      let const r := s.routes[name]
+      let const row: json = {"route": name, "hits": r.hits, "errors": r.errors, "bytes": r.bytes, "p50": r.percentile(50), "p99": r.percentile(99)}
+      routes.append(row)
+   }
+   let const doc: json = {"lines": s.lines, "bad": s.bad, "routes": routes}
+   return Json.stringify(doc, 2)
+}
+define function way(const name: str, const lines: list[str]) -> Stats: {
+   switch name: {
+      case "alone" then do: { return alone(lines) }
+      case "mapped" then do: { return mapped(lines, 500) }
+      case "piped" do: { return piped(lines, 500, 4) }
+      default do: { throw ValueError(f"unknown way '{name}': alone, mapped or piped") }
+   }
+}
+define function main() -> None: {
+   let const argv := System.Argv()
+   let const n := length(argv)
+   try: {
+      if n >= 2 and argv[0] === "report": {
+         let const text := load(argv[1])
+         let const s := way(argv[2] if n > 2 else "mapped", text.split("\n"))
+         if n > 3 and argv[3] === "json": { println(as_json(s)) return }
+         println(f"checksum {checksum(text)}")
+         for const l in report(s) do: { println(l) }
+      }
+      elif n === 3 and argv[0] === "make": { print(make(int(argv[1]), int(argv[2]))) }
+      elif n === 3 and argv[0] === "race": {
+         let const lines := make(int(argv[1]), int(argv[2])).split("\n")
+         let const a := report(alone(lines)).join("\n")
+         let const b := report(mapped(lines, 500)).join("\n")
+         let const c := report(piped(lines, 500, 4)).join("\n")
+         println(a)
+         println("all three agree" if a === b and b === c else "THEY DIFFER")
+      }
+      else: { eprintln("usage: logmill report FILE [alone|mapped|piped] [json] | make COUNT SEED | race COUNT SEED") System.Exit(2) }
+   }
+   catch IOError as e then do: { eprintln("logmill:", e.message) System.Exit(1) }
+   catch ValueError as e do: { eprintln("logmill:", e.message) System.Exit(1) }
+}

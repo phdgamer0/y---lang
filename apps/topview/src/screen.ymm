@@ -1,0 +1,39 @@
+~ The curses side. Not strict: the Ncurses library has no strict signatures.
+import * from Ncurses
+import Snapshot from "snapshot.ymm"
+import rows, summary, HEADER, Order from "table.ymm"
+
+~ shows FRAMES pictures, one every SECONDS; q quits, c m n t choose the order
+define function live(root, frames, seconds): {
+   initscr()
+   cbreak()
+   noecho()
+   curs_set(0)
+   timeout(int(seconds * 1000))
+   let order = Order.CPU
+   let before = Snapshot(root)
+   let shown = 0
+   try: {
+      while shown < frames do: {
+         let now = Snapshot(root)
+         erase()
+         let width = getmaxx() - 1
+         mvaddstr(0, 0, summary(now))
+         standout()
+         mvaddstr(1, 0, HEADER)
+         standend()
+         for i, r in enumerate(rows(before, now, seconds, order)) do: {
+            if i + 2 >= getmaxy(): { break }
+            mvaddstr(i + 2, 0, r.text(width))
+         }
+         refresh()
+         shown++
+         before = now
+         let key = getch()
+         let keys = {99: Order.CPU, 109: Order.MEMORY, 110: Order.NAME, 116: Order.TREE}
+         if key === 113: { break }
+         if key is in keys: { order = keys[key] }
+      }
+   } finally do: { endwin() }
+   return shown
+}

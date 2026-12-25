@@ -1,0 +1,50 @@
+#mode=strict
+#module render
+~ Frames as pictures, drawn by raylib on the CPU: no window is needed.
+import Math
+import Raylib
+import World, Rock, Vec, WIDTH, HEIGHT from "world.ymm"
+#public:
+~ raylib reports every exported file on stdout
+define function quiet() -> None: { Raylib.set_trace_log_level(Raylib.LogLevel.WARNING) }
+define function draw(const world: World) -> Raylib.Image: {
+   let image := Raylib.Image.gen_color(int(WIDTH), int(HEIGHT), INK)
+   for const r in world.rocks do: { outline(image, r) }
+   for const s in world.shots do: { image.draw_circle(int(s.at.x), int(s.at.y), 2, Raylib.Color(255, 220, 90, 255)) }
+   let const nose := world.ship.at + world.ship.nose() * 11.0
+   for const side in [-2.5, 2.5] do: {
+      let const wing := world.ship.at + Vec(Math.Cos(world.ship.angle + side), Math.Sin(world.ship.angle + side)) * 9.0
+      image.draw_line(int(nose.x), int(nose.y), int(wing.x), int(wing.y), PAPER)
+      image.draw_line(int(world.ship.at.x), int(world.ship.at.y), int(wing.x), int(wing.y), PAPER)
+   }
+   if world.ship.shield > 0: { image.draw_circle_lines(int(world.ship.at.x), int(world.ship.at.y), 14, Raylib.Color(90, 200, 255, 255)) }
+   for const i in 0..world.lives do: { image.draw_rectangle(10 + i * 12, 10, 8, 8, PAPER) }
+   return image
+}
+~ how many pixels are not background, and a sum over all of them: two equal pictures have equal numbers
+define function fingerprint(const image: Raylib.Image) -> tuple[int, int]: {
+   let lit := 0
+   let sum := 0
+   for const i, c in enumerate(image.colors()) do: {
+      let const v := c.to_int()
+      if v !== INK_INT: { lit++ sum = (sum * 31 + v % 65521 + i) % 1000000007 }
+   }
+   return (lit, sum)
+}
+#private:
+let const INK: Raylib.Color = Raylib.Color(12, 14, 24, 255)
+let const PAPER: Raylib.Color = Raylib.Color(240, 240, 240, 255)
+let const INK_INT: int = INK.to_int()
+define function outline(const image: Raylib.Image, const rock: Rock) -> None: {
+   let const corners := 7
+   let last := corner(rock, corners - 1, corners)
+   for const i in 0..corners do: {
+      let const next := corner(rock, i, corners)
+      image.draw_line(int(last.x), int(last.y), int(next.x), int(next.y), Raylib.Color(150, 160, 190, 255))
+      last = next
+   }
+}
+define function corner(const rock: Rock, const i: int, const n: int) -> Vec: {
+   let const a := rock.angle + 2.0 * Math.PI * i / n
+   return rock.at + Vec(Math.Cos(a), Math.Sin(a)) * (rock.radius * (1.0 if i % 2 === 0 else 0.8))
+}

@@ -1,0 +1,63 @@
+#mode=strict
+#module table
+~ Two snapshots become the lines of a screen.
+import Snapshot, Process from "snapshot.ymm"
+#public:
+define class Order: inherits Enum: {
+   #public:
+      let CPU
+      let MEMORY
+      let NAME
+      let TREE
+   #protected:
+   #private:
+}
+define class Row: {
+   #public:
+      define function __construct__(const process: Process, const cpu: float, const memory: float, const depth: int) -> object: {
+         let self.process: Process = process
+         let self.cpu: float = cpu
+         let self.memory: float = memory
+         let self.depth: int = depth
+      }
+      define function text(const width: int) -> str: {
+         let const p := self.process
+         let const line := f"{p.pid:7} {p.state} {self.cpu:6.1f} {self.memory:6.1f} {p.threads:4} {"  " * self.depth}{p.name}"
+         return line if length(line) <= width else line[:width - 1] + "~"
+      }
+   #protected:
+   #private:
+}
+let const HEADER: str = "    PID S   CPU%   MEM%  THR NAME"
+define function rows(const before: Snapshot, const now: Snapshot, const seconds: float, const order: Order) -> list[Row]: {
+   let out: list[Row] = []
+   if order === Order.TREE: { walk(before, now, seconds, now.children(), 0, 0, @out) return out }
+   for const pid in now.processes.keys() do: { out.append(row_of(before, now, seconds, pid, 0)) }
+   switch order: {
+      case Order.CPU then do: { return out.sorted_by(define lambda function(r: Row) -> tuple[float, int]: { return (-r.cpu, r.process.pid) }) }
+      case Order.MEMORY then do: { return out.sorted_by(define lambda function(r: Row) -> tuple[float, int]: { return (-r.memory, r.process.pid) }) }
+      default do: { return out.sorted_by(define lambda function(r: Row) -> str: { return f"{r.process.name.lowered()} {r.process.pid:8}" }) }
+   }
+}
+define function summary(const now: Snapshot) -> str: {
+   let running := 0
+   let threads := 0
+   for const _pid, p in now.processes do: { if p.state === "R": { running++ } threads += p.threads }
+   let const used := now.total_kb - now.free_kb
+   return f"{length(now.processes)} processes, {running} running, {threads} threads, {used // 1024} of {now.total_kb // 1024} MB used{f", {now.skipped} unreadable" if now.skipped > 0 else ""}"
+}
+#private:
+let const TICKS: float = 100.0
+define function row_of(const before: Snapshot, const now: Snapshot, const seconds: float, const pid: int, const depth: int) -> Row: {
+   let const p := now.processes[pid]
+   let const old := before.processes[pid].ticks if pid is in before.processes else p.ticks
+   let const cpu := (p.ticks - old) / TICKS / seconds * 100.0
+   return Row(p, max(0.0, cpu), 100.0 * p.pages * 4 / max(1, now.total_kb), depth)
+}
+define function walk(const before: Snapshot, const now: Snapshot, const seconds: float, const children: dict[int, list[int]], const at: int, const depth: int, @out: list[Row]) -> None: {
+   if at is not in children: { return }
+   for const pid in children[at] do: {
+      out.append(row_of(before, now, seconds, pid, depth))
+      walk(before, now, seconds, children, pid, depth + 1, @out)
+   }
+}

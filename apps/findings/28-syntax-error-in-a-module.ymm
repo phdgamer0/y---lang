@@ -1,0 +1,5 @@
+#mode=strict
+~ The imported module has a syntax error. The message names only the consequence: "unknown type Report ... not a class".
+import Report, f from "28b-module.ymm"
+define function show(const r: Report) -> None: { println(r.size) }
+define function main() -> None: { show(Report()) }

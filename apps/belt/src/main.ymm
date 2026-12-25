@@ -1,0 +1,54 @@
+#mode=strict
+~ belt: a ship among rocks.
+~   belt robot SEED FRAMES [NAME]     the computer plays
+~   belt tape FILE SEED [NAME]        a recorded game
+~   belt scores                       the table
+~ A game writes work/last.png, work/last.wav and work/scores.json.
+import System
+import World, Keys from "world.ymm"
+import Pilot, Tape, Robot from "pilot.ymm"
+import draw, fingerprint, quiet from "render.ymm"
+import mix, save, measure from "sound.ymm"
+import Table, Entry, ScoreError from "scores.ymm"
+
+define function play(pilot: Pilot, const seed: int, const name: str) -> None: {
+   quiet()
+   let world := World(seed)
+   while not world.over() do: {
+      let const keys: str | None = pilot.keys(world)
+      if keys is str as k: { world.step(Keys(k)) } else: { break }
+      if world.frame % 300 === 0: { println(world.digest()) }
+   }
+   println(world.digest())
+   println("game over" if world.over() else "stopped", f"with {length(world.events)} events")
+   let const image := draw(world)
+   let lit, mark = fingerprint(image)
+   image.export("work/last.png")
+   println(f"picture: {lit} pixels lit, mark {mark}")
+   let const samples := mix(world.events, world.frame)
+   save("work/last.wav", samples, f"belt {seed}")
+   let seconds, top = measure("work/last.wav")
+   println(f"sound: {seconds:.2f} s, loudest {top:.3f}")
+   let table := Table("work/scores.json")
+   let const place: int | None = table.add(Entry(name, world.score, world.level))
+   println(f"{name} is number {place} of {length(table.entries)}" if place !== None else f"{name} is not in the table")
+}
+define function usage() -> None: {
+   eprintln("usage: belt robot SEED FRAMES [NAME] | belt tape FILE SEED [NAME] | belt scores")
+   System.Exit(2)
+}
+define function main() -> None: {
+   let const argv := System.Argv()
+   if argv.is_empty(): { usage() }
+   try: {
+      if argv[0] === "scores": { for const l in Table("work/scores.json").lines() do: { println(l) } return }
+      if length(argv) < 3: { usage() }
+      let const name := argv[3] if length(argv) > 3 else "you"
+      if argv[0] === "robot": { play(Robot(int(argv[2])), int(argv[1]), name) return }
+      if argv[0] === "tape": { play(Tape(argv[1]), int(argv[2]), name) return }
+      usage()
+   }
+   catch ScoreError as e then do: { eprintln("belt:", e.message) System.Exit(3) }
+   catch IOError as e then do: { eprintln("belt:", e.message) System.Exit(1) }
+   catch ValueError as e do: { eprintln("belt:", e.message) System.Exit(1) }
+}

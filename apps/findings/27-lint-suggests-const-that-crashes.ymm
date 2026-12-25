@@ -1,0 +1,17 @@
+#mode=strict
+~ W0044 says "'pilot' is never changed ... `const pilot`". With that change the program stops with ConstError: an override of `keys` writes to the object.
+define class Pilot: {
+   #public:
+      define function keys() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Tape: inherits Pilot: {
+   #public:
+      define function __construct__() -> object: { let self.at: int = 0 }
+      define function keys() -> int: { self.at++ return self.at }
+   #protected:
+   #private:
+}
+define function play(pilot: Pilot) -> int: { return pilot.keys() + pilot.keys() }
+define function main() -> None: { println(play(Tape())) }

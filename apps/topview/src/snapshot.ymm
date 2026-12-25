@@ -1,0 +1,74 @@
+#mode=strict
+#module snapshot
+~ The state of all processes at one moment, read from a folder laid out like /proc.
+import Os
+import FileStream
+#public:
+define class Process: {
+   #public:
+      define function __construct__(const pid: int, const parent: int, const name: str, const state: str, const ticks: int, const threads: int, const pages: int) -> object: {
+         let self.pid: int = pid
+         let self.parent: int = parent
+         let self.name: str = name
+         let self.state: str = state
+         let self.ticks: int = ticks
+         let self.threads: int = threads
+         let self.pages: int = pages
+      }
+   #protected:
+   #private:
+}
+define class Snapshot: {
+   #public:
+      define function __construct__(const root: str) -> object: {
+         let self.root: str = root
+         let self.processes: dict[int, Process] = {}
+         let self.skipped: int = 0
+         let self.total_kb: int = 0
+         let self.free_kb: int = 0
+         for const name in Os.ListNames(root) do: {
+            if not name.isdigit(): { continue }
+            try: {
+               let const p := parse_stat(read(f"{root}/{name}/stat"))
+               self.processes[p.pid] = p
+            }
+            catch IOError as e then do: { self.skipped++ }          ~ the process ended while we looked, or belongs to somebody else
+            catch ValueError as e do: { self.skipped++ }
+         }
+         for const line in read(f"{root}/meminfo").split("\n") do: {
+            let const parts := line.split()
+            if length(parts) < 2: { continue }
+            if parts[0] === "MemTotal:": { self.total_kb = int(parts[1]) }
+            if parts[0] === "MemAvailable:": { self.free_kb = int(parts[1]) }
+         }
+      }
+      ~ the children of every process, each list in order of pid; a process whose parent is not here is a root (key 0)
+      define function children() -> dict[int, list[int]]: {
+         let out: dict[int, list[int]] = {}
+         for const pid in self.processes.keys().sorted() do: {
+            let const p := self.processes[pid]
+            let const up := p.parent if p.parent is in self.processes else 0
+            if up is not in out: { out[up] = [] }
+            out[up].append(pid)
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+~ `12 (a name) S 1 ...`: the name may hold spaces and brackets, so the last `)` ends it
+define function parse_stat(const text: str) -> Process: {
+   let const open := text.find("(")
+   let const close := text.rfind(")")
+   if open < 0 or close < open: { throw ValueError("not a stat line") }
+   let const rest := text[close + 1:].split()
+   if length(rest) < 22: { throw ValueError("a stat line with too few fields") }
+   return Process(int(text[:open].trimmed()), int(rest[1]), text[open + 1:close], rest[0], int(rest[11]) + int(rest[12]), int(rest[17]), int(rest[21]))
+}
+#private:
+define function read(const path: str) -> str: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return text
+}

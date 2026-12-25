@@ -1,0 +1,42 @@
+#mode=strict
+~ topview: what the machine is doing.
+~   topview once ROOT [ORDER]                    one table (ROOT: /proc or a recorded copy)
+~   topview between ROOT1 ROOT2 SECONDS [ORDER]  the CPU use between two recorded copies
+~   topview live [FRAMES]                        a curses screen
+~ ORDER: cpu, memory, name, tree
+import System
+import Snapshot from "snapshot.ymm"
+import Order, rows, summary, HEADER from "table.ymm"
+
+define function order_of(const text: str) -> Order: {
+   switch text: {
+      case "cpu" then do: { return Order.CPU }
+      case "memory" then do: { return Order.MEMORY }
+      case "name" then do: { return Order.NAME }
+      case "tree" do: { return Order.TREE }
+      default do: { throw ValueError(f"unknown order '{text}'") }
+   }
+}
+define function show(const before: Snapshot, const now: Snapshot, const seconds: float, const order: Order) -> None: {
+   println(summary(now))
+   println(HEADER)
+   for const r in rows(before, now, seconds, order) do: { println(r.text(78)) }
+}
+define function main() -> None: {
+   let const argv := System.Argv()
+   let const n := length(argv)
+   try: {
+      if n >= 2 and argv[0] === "once": {
+         let const now := Snapshot(argv[1])
+         show(now, now, 1.0, order_of(argv[2] if n > 2 else "memory"))
+      }
+      elif n >= 4 and argv[0] === "between": {
+         let const seconds := float(argv[3])
+         if seconds <= 0.0: { throw ValueError("SECONDS must be positive") }
+         show(Snapshot(argv[1]), Snapshot(argv[2]), seconds, order_of(argv[4] if n > 4 else "cpu"))
+      }
+      else: { eprintln("usage: topview once ROOT [ORDER] | between ROOT1 ROOT2 SECONDS [ORDER]") System.Exit(2) }
+   }
+   catch IOError as e then do: { eprintln("topview:", e.message) System.Exit(1) }
+   catch ValueError as e do: { eprintln("topview:", e.message) System.Exit(1) }
+}

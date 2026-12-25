@@ -1,0 +1,62 @@
+#mode=strict
+#module model
+~ One OpenNN network trained in slices, so that a picture can be drawn between them.
+import OpenNN
+import Math
+import Problem from "data.ymm"
+#public:
+define class Report: {
+   #public:
+      define function __construct__(const history: list[float], const parameters: int, const error: float, const hits: float) -> object: {
+         let self.history: list[float] = history
+         let self.parameters: int = parameters
+         let self.error: float = error
+         let self.hits: float = hits
+      }
+   #protected:
+   #private:
+}
+define function train(const problem: Problem, const hidden: int, const slices: int, const epochs: int, const seed: int, const seen: function[(int, float) -> None]) -> Report: {
+   OpenNN.set_seed(seed)
+   let const inputs := problem.inputs()
+   let data := OpenNN.Dataset(length(problem.rows), [inputs], [1])
+   data.set_display(false)
+   data.set_data(problem.rows)
+   data.split_samples_sequential(0.8, 0.1, 0.1)
+   let net := OpenNN.ApproximationNetwork([inputs], [hidden], [1])
+   net.set_display(false)
+   let strategy := OpenNN.TrainingStrategy(net, data)
+   strategy.set_loss(OpenNN.LossMethod.MEAN_SQUARED_ERROR)
+   strategy.set_optimization_algorithm(OpenNN.OptimizationAlgorithm.QUASI_NEWTON_METHOD)
+   let optimizer := strategy.get_optimization_algorithm()
+   optimizer.set_display(false)
+   if optimizer is OpenNN.QuasiNewtonMethod as quasi: { quasi.set_maximum_epochs(epochs) }     ~ the signature says only Optimizer, which has no such method
+   let history: list[float] = []
+   for const s in 0..slices do: {
+      strategy.train()
+      let const e := error_of(net, problem)
+      history.append(e)
+      seen(s, e)
+   }
+   return Report(history, net.get_parameters_number(), history.last(), hits(net, problem))
+}
+#private:
+define function answers(net: OpenNN.NeuralNetwork, const problem: Problem) -> list[float]: {
+   let const inputs: list[list[float]] = [r[:-1] for r in problem.rows]
+   let const raw := net.calculate_outputs(inputs)
+   let out: list[float] = []
+   for const row in raw do: { if row is list as cells: { let const v := cells[0]
+      if v is float as f: { out.append(f) } } }
+   return out
+}
+define function error_of(net: OpenNN.NeuralNetwork, const problem: Problem) -> float: {
+   let sum := 0.0
+   for const i, a in enumerate(answers(net, problem)) do: { let const d := a - problem.rows[i].last() sum += d * d }
+   return Math.Sqrt(sum / length(problem.rows))
+}
+~ the share of rows whose sign is right
+define function hits(net: OpenNN.NeuralNetwork, const problem: Problem) -> float: {
+   let right := 0
+   for const i, a in enumerate(answers(net, problem)) do: { if (a > 0.0) === (problem.rows[i].last() > 0.0): { right++ } }
+   return right / length(problem.rows)
+}

@@ -1,0 +1,197 @@
+#mode=strict
+#module world
+~ The simulation: a ship among drifting rocks. No library is used here, so a run is the same on every machine.
+import Math
+import Random
+#public:
+let const WIDTH: float = 640.0
+let const HEIGHT: float = 400.0
+define class Kind: inherits Enum: {
+   #public:
+      let SHOT
+      let BLAST
+      let CRASH
+      let LEVEL
+      let SHIELD
+   #protected:
+   #private:
+}
+define class Event: {
+   #public:
+      define function __construct__(const at: int, const kind: Kind, const x: float) -> object: { let self.at: int = at let self.kind: Kind = kind let self.x: float = x }
+   #protected:
+   #private:
+}
+define class Vec: {
+   #public:
+      define function __construct__(const x: float, const y: float) -> object: { let self.x: float = x let self.y: float = y }
+      define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+      define function __minus__(const o: Vec) -> Vec: { return Vec(self.x - o.x, self.y - o.y) }
+      define function __times__(const k: float) -> Vec: { return Vec(self.x * k, self.y * k) }
+      define function length() -> float: { return Math.Sqrt(self.x * self.x + self.y * self.y) }
+      ~ the field has no border: what leaves on one side comes back on the other
+      define function wrapped() -> Vec: { return Vec(wrap(self.x, WIDTH), wrap(self.y, HEIGHT)) }
+      define function __to_string__() -> str: { return f"({self.x:.2f}, {self.y:.2f})" }
+   #protected:
+   #private:
+}
+define class Body: {
+   #public:
+      define function __construct__(const at: Vec, const speed: Vec, const radius: float) -> object: {
+         let self.at: Vec = at
+         let self.speed: Vec = speed
+         let self.radius: float = radius
+         let self.alive: bool = true
+      }
+      define function step() -> None: { self.at = (self.at + self.speed).wrapped() }
+      define function hits(const other: Body) -> bool: { return self.alive and other.alive and gap(self.at, other.at).length() < self.radius + other.radius }
+   #protected:
+   #private:
+}
+define class Rock: inherits Body: {
+   #public:
+      define function __construct__(const at: Vec, const speed: Vec, const size: int, const turn: float) -> object: {
+         super().__construct__(at, speed, 9.0 * size)
+         let self.size: int = size
+         let self.turn: float = turn
+         let self.angle: float = 0.0
+      }
+      define function step() -> None: { super().step() self.angle += self.turn }
+      define function points() -> int: { return [0, 100, 50, 20][self.size] }
+   #protected:
+   #private:
+}
+define class Shot: inherits Body: {
+   #public:
+      define function __construct__(const at: Vec, const speed: Vec) -> object: { super().__construct__(at, speed, 1.5) let self.left: int = 45 }
+      define function step() -> None: { super().step() self.left-- if self.left === 0: { self.alive = false } }
+   #protected:
+   #private:
+}
+define class Ship: inherits Body: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__(Vec(WIDTH / 2.0, HEIGHT / 2.0), Vec(0.0, 0.0), 8.0)
+         let self.angle: float = -Math.PI / 2.0
+         let self.shield: int = 90
+         let self.wait: int = 0
+      }
+      define function nose() -> Vec: { return Vec(Math.Cos(self.angle), Math.Sin(self.angle)) }
+      define function step() -> None: {
+         super().step()
+         self.speed = self.speed * 0.99
+         if self.shield > 0: { self.shield-- }
+         if self.wait > 0: { self.wait-- }
+      }
+   #protected:
+   #private:
+}
+~ the keys held during one frame
+define class Keys: {
+   #public:
+      define function __construct__(const text: str) -> object: {
+         let self.left: bool = "l" is in text
+         let self.right: bool = "r" is in text
+         let self.thrust: bool = "t" is in text
+         let self.fire: bool = "f" is in text
+      }
+   #protected:
+   #private:
+}
+define class World: {
+   #public:
+      define function __construct__(const seed: int) -> object: {
+         let self.random: Random.Generator = Random.Generator(seed)
+         let self.ship: Ship = Ship()
+         let self.rocks: list[Rock] = []
+         let self.shots: list[Shot] = []
+         let self.events: list[Event] = []
+         let self.frame: int = 0
+         let self.level: int = 0
+         let self.score: int = 0
+         let self.lives: int = 3
+         let self.next_life: int = 2000
+         self.new_level()
+      }
+      define function over() -> bool: { return self.lives === 0 }
+      define function step(const keys: Keys) -> None: {
+         if self.over(): { return }
+         self.frame++
+         if keys.left: { self.ship.angle -= 0.09 }
+         if keys.right: { self.ship.angle += 0.09 }
+         if keys.thrust: { self.ship.speed = self.ship.speed + self.ship.nose() * 0.12 }
+         if keys.fire and self.ship.wait === 0 and length(self.shots) < 6: {
+            self.shots.append(Shot(self.ship.at + self.ship.nose() * 10.0, self.ship.speed + self.ship.nose() * 6.0))
+            self.ship.wait = 7
+            self.note(Kind.SHOT, self.ship.at.x)
+         }
+         self.ship.step()
+         for r in self.rocks do: { r.step() }
+         for s in self.shots do: { s.step() }
+         self.collide()
+         self.rocks = [r for r in self.rocks if r.alive]
+         self.shots = [s for s in self.shots if s.alive]
+         if self.rocks.is_empty(): { self.new_level() }
+      }
+      ~ the state in a few numbers: equal states have equal text
+      define function digest() -> str: {
+         let sum := 0.0
+         for const r in self.rocks do: { sum += r.at.x * r.size + r.at.y + r.angle }
+         return f"frame {self.frame:5} level {self.level} score {self.score:6} lives {self.lives} rocks {length(self.rocks):2} shots {length(self.shots)} ship {self.ship.at} sum {sum:.4f}"
+      }
+   #protected:
+   #private:
+      define function note(const kind: Kind, const x: float) -> None: { self.events.append(Event(self.frame, kind, x)) }
+      define function new_level() -> None: {
+         self.level++
+         self.note(Kind.LEVEL, WIDTH / 2.0)
+         for const i in 0..(2 + self.level) do: {
+            let const side := self.random.uniform(0.0, WIDTH)
+            let const angle := self.random.uniform(0.0, 2.0 * Math.PI)
+            let const pace := 0.5 + 0.2 * self.level
+            self.rocks.append(Rock(Vec(side, 10.0 if i % 2 === 0 else HEIGHT - 10.0), Vec(Math.Cos(angle) * pace, Math.Sin(angle) * pace), 3, self.random.uniform(-0.05, 0.05)))
+         }
+      }
+      define function collide() -> None: {
+         let fresh: list[Rock] = []
+         for r in self.rocks do: {
+            for s in self.shots do: {
+               if s.hits(r): { s.alive = false self.break_rock(r, @fresh) }
+            }
+            if self.ship.shield === 0 and self.ship.hits(r): {
+               self.break_rock(r, @fresh)
+               self.lives--
+               self.note(Kind.CRASH, self.ship.at.x)
+               self.ship = Ship()
+            }
+         }
+         self.rocks.extend(fresh)
+      }
+      define function break_rock(rock: Rock, @fresh: list[Rock]) -> None: {
+         rock.alive = false
+         self.score += rock.points()
+         self.note(Kind.BLAST, rock.at.x)
+         if self.score >= self.next_life: { self.lives++ self.next_life += 2000 self.note(Kind.SHIELD, rock.at.x) }
+         if rock.size === 1: { return }
+         for const _i in 0..2 do: {
+            let const turn := self.random.uniform(-1.2, 1.2)
+            let const c := Math.Cos(turn)
+            let const s := Math.Sin(turn)
+            let const v := Vec(rock.speed.x * c - rock.speed.y * s, rock.speed.x * s + rock.speed.y * c) * 1.4
+            fresh.append(Rock(rock.at, v, rock.size - 1, rock.turn * 2.0))
+         }
+      }
+}
+~ the shortest way from b to a on a field without borders
+define function gap(const a: Vec, const b: Vec) -> Vec: {
+   let d := a - b
+   if d.x > WIDTH / 2.0: { d.x -= WIDTH } elif d.x < -WIDTH / 2.0: { d.x += WIDTH }
+   if d.y > HEIGHT / 2.0: { d.y -= HEIGHT } elif d.y < -HEIGHT / 2.0: { d.y += HEIGHT }
+   return d
+}
+#private:
+define function wrap(const v: float, const size: float) -> float: {
+   if v < 0.0: { return v + size }
+   if v >= size: { return v - size }
+   return v
+}

@@ -1,0 +1,47 @@
+#mode=strict
+#module mill
+~ Three ways through the same work: one loop, a map over chunks, and workers that take chunks from a channel.
+import Stats, count_all from "stats.ymm"
+#public:
+define function chunks(const lines: list[str], const size: int) -> list[list[str]]: {
+   let out: list[list[str]] = []
+   for const start in 0..length(lines)..size do: { out.append(lines[start:start + size]) }
+   return out
+}
+define function alone(const lines: list[str]) -> Stats: { return count_all(lines) }
+define function mapped(const lines: list[str], const size: int) -> Stats: {
+   let total := Stats()
+   for const part in Task.map(chunks(lines, size), count_all) do: { total.join(part) }
+   return total
+}
+define function piped(const lines: list[str], const size: int, const workers: int) -> Stats: {
+   let work := Channel[tuple[int, list[str]]](4)
+   let done := Channel[tuple[int, Stats]](4)
+   let const parts := chunks(lines, size)
+   let const feeder := spawn feed(parts, work)
+   let const crew := [spawn worker(work, done) for _i in 0..workers]
+   let const closer := spawn close_after(crew, done)
+   ~ the parts arrive in any order; they are added in the order of the file, so the result does not depend on it
+   let waiting: dict[int, Stats] = {}
+   let next := 0
+   let total := Stats()
+   for const item in done do: {
+      waiting[item[0]] = item[1]
+      while next is in waiting do: { total.join(waiting[next]) delete waiting[next] next++ }
+   }
+   closer.join()
+   feeder.join()
+   return total
+}
+#private:
+define function feed(const parts: list[list[str]], work: Channel[tuple[int, list[str]]]) -> None: {
+   for const i, p in enumerate(parts) do: { work.send((i, p)) }
+   work.close()
+}
+define function worker(work: Channel[tuple[int, list[str]]], done: Channel[tuple[int, Stats]]) -> None: {
+   for const item in work do: { done.send((item[0], count_all(item[1]))) }
+}
+define function close_after(crew: list[Task[None]], done: Channel[tuple[int, Stats]]) -> None: {
+   for t in crew do: { t.join() }
+   done.close()
+}

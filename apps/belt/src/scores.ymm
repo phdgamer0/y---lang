@@ -1,0 +1,69 @@
+#mode=strict
+#module scores
+~ The table of the best games, kept as Json.
+import Json
+import FileStream
+import Os
+#public:
+define class Entry: {
+   #public:
+      define function __construct__(const name: str, const score: int, const level: int) -> object: { let self.name: str = name let self.score: int = score let self.level: int = level }
+   #protected:
+   #private:
+}
+define class ScoreError: inherits Error: {
+   #public:
+      define function __construct__(const message: str) -> object: { super().__construct__(message, 3) }
+   #protected:
+   #private:
+}
+define class Table: {
+   #public:
+      define function __construct__(const path: str) -> object: {
+         let self.path: str = path
+         let self.entries: list[Entry] = []
+         if Os.Exists(path): { self.load() }
+      }
+      ~ the place in the table, None when the score is too low
+      define function add(entry: Entry) -> int | None: {
+         let place := 0
+         while place < length(self.entries) and self.entries[place].score >= entry.score do: { place++ }
+         if place >= 5: { return None }
+         self.entries.insert(place, entry)
+         self.entries = self.entries[:5]
+         self.save()
+         return place + 1
+      }
+      define function lines() -> list[str]: { return [f"{i + 1}. {e.name.padded_right(8)} {e.score:6}  level {e.level}" for i, e in enumerate(self.entries)] }
+   #protected:
+   #private:
+      define function load() -> None: {
+         let const file := FileStream.open(self.path, FileStream.Direction.READ)
+         let const text := file.read()
+         file.close()
+         let doc: json = None
+         try: { doc = Json.parse(text) } catch Error as e do: { throw ScoreError(f"{self.path} is damaged: {e.message}") }
+         if doc is list as rows: { for const row in rows do: { self.entries.append(entry_of(row, self.path)) } }
+         else: { throw ScoreError(f"{self.path} is not a list of scores") }
+      }
+      define function save() -> None: {
+         let rows: list[json] = []
+         for const e in self.entries do: {
+            let const row: json = {"name": e.name, "score": e.score, "level": e.level}
+            rows.append(row)
+         }
+         let const file := FileStream.open(self.path, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+         file.write(Json.stringify(rows, 2) + "\n")
+         file.close()
+      }
+}
+#private:
+define function entry_of(const row: json, const path: str) -> Entry: {
+   if row is dict as d: {
+      let const name: json = d["name"] if "name" is in d else None
+      let const score: json = d["score"] if "score" is in d else None
+      let const level: json = d["level"] if "level" is in d else None
+      if name is str as n: { if score is int as s: { if level is int as l: { return Entry(n, int(s), int(l)) } } }
+   }
+   throw ScoreError(f"{path}: a score needs name, score and level")
+}

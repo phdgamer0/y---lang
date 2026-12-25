@@ -13,7 +13,7 @@ export YENV_HOME="${YENV_HOME:-$here/../build/yenv-home}" # the libraries
 ulimit -c 0
 fail=0
 # an uncaught error: the VM also quotes the source line and lists the calls; both must agree on the rest. The VM's lint warnings (`warning...` up to an empty line) are not the program's
-tidy() { awk '/^warning[:[]/ {skip = 1} !skip && !/^ *([0-9]+ )?\|/ && !/^ +[^ ].* at [^ ]+\.ymm:[0-9]+:[0-9]+/ && !/^ *= called from:/ {sub(/  in [^ ]+\(\)$/, ""); sub(/^ +-->/, "-->"); sub(/^ +=/, "="); print} /^$/ {skip = 0}' "$1"; }
+tidy() { awk '/^warning: .*\([0-9]+ warnings?\)$/ {next} /^warning[:[]/ {skip = 1} !skip && !/^ *([0-9]+ )?\|/ && !/^ +[^ ].* at [^ ]+\.ymm:[0-9]+:[0-9]+/ && !/^ *= called from:/ {sub(/  in [^ ]+\(\)$/, ""); sub(/^ +-->/, "-->"); sub(/^ +=/, "="); print} /^$/ {skip = 0}' "$1"; }
 [ $# -gt 0 ] || set -- $(cd "$here" && for d in */cases; do echo "${d%/cases}"; done)
 for app in "$@"; do
 	cd "$here/$app" || exit 1

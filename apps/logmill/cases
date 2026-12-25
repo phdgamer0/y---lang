@@ -1,0 +1,12 @@
+report small.log alone
+report small.log mapped
+report small.log piped
+report small.log mapped json
+report small.log.gz
+report none.log
+report bad.gz
+report small.log sideways
+race 6000 5
+race 0 1
+make 3 x
+-

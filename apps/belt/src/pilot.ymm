@@ -1,0 +1,75 @@
+#mode=strict
+#module pilot
+~ Who holds the keys: a recorded file or the computer.
+import Math
+import FileStream
+import World, Keys, Rock, gap from "world.ymm"
+#public:
+define class Pilot: {
+   #public:
+      ~ the keys for the next frame, None at the end
+      define function keys(const world: World) -> str | None: { throw NotImplementedError("keys") }
+   #protected:
+   #private:
+}
+~ a recording: lines `FRAMES KEYS`, `-` for no key
+define class Tape: inherits Pilot: {
+   #public:
+      define function __construct__(const path: str) -> object: {
+         let self.runs: list[tuple[int, str]] = []
+         let self.at: int = 0
+         let self.left: int = 0
+         let const file := FileStream.open(path, FileStream.Direction.READ)
+         for const i, line in enumerate(file.read().split("\n")) do: {
+            let const parts := line.split("#")[0].split()
+            if parts.is_empty(): { continue }
+            if length(parts) !== 2: { throw ValueError(f"{path}:{i + 1}: expected FRAMES KEYS, got '{line}'") }
+            let count := 0
+            try: { count = int(parts[0]) } catch ValueError as e do: { throw ValueError(f"{path}:{i + 1}: '{parts[0]}' is not a number of frames") }
+            if count < 1: { throw ValueError(f"{path}:{i + 1}: the number of frames must be positive") }
+            for const k in parts[1].chars() do: { if k is not in ["l", "r", "t", "f", "-"]: { throw ValueError(f"{path}:{i + 1}: unknown key '{k}'") } }
+            self.runs.append((count, parts[1]))
+         }
+         file.close()
+      }
+      define function keys(const world: World) -> str | None: {
+         while self.left === 0 do: {
+            if self.at === length(self.runs): { return None }
+            self.left = self.runs[self.at][0]
+            self.at++
+         }
+         self.left--
+         return self.runs[self.at - 1][1]
+      }
+   #protected:
+   #private:
+}
+~ turns to the nearest rock, leads the shot, brakes when something is close
+define class Robot: inherits Pilot: {
+   #public:
+      define function __construct__(const frames: int) -> object: { let self.left: int = frames }
+      define function keys(const world: World) -> str | None: {
+         if self.left === 0: { return None }
+         self.left--
+         let best := 1.0e9
+         let aim := world.ship.angle
+         for const r in world.rocks do: {
+            let const d := gap(r.at, world.ship.at)
+            let const far := d.length() - r.radius
+            if far < best: {
+               best = far
+               let const ahead := d + (r.speed - world.ship.speed) * (far / 6.0)
+               aim = Math.Atan2(ahead.y, ahead.x)
+            }
+         }
+         let turn := aim - world.ship.angle
+         while turn > Math.PI do: { turn -= 2.0 * Math.PI }
+         while turn < -Math.PI do: { turn += 2.0 * Math.PI }
+         let out := "l" if turn < -0.05 else "r" if turn > 0.05 else ""
+         if abs(turn) < 0.12 and best < 240.0: { out += "f" }
+         if abs(turn) < 0.3 and best > 200.0: { out += "t" }
+         return out
+      }
+   #protected:
+   #private:
+}
