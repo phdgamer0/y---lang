@@ -27,8 +27,8 @@ book/ch01/lap1.ymm	strict	yes
 book/ch01/lap2.ymm	strict	yes	
 book/ch01/lap2_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found float, expected int (the original ends with E0031 IndexError)
 book/ch01/lap3.ymm	strict	yes	
-book/ch01/lap4.ymm	strict	no	conversion to int at 22:19
-book/ch01/lap5.ymm	strict	no	conversion to int at 24:19
+book/ch01/lap4.ymm	strict	yes	
+book/ch01/lap5.ymm	strict	yes	
 book/ch01/lap6.ymm	strict	yes	
 book/ch01/lap7.ymm	strict	yes	
 book/ch01/lint2.ymm	strict	yes	
@@ -982,7 +982,7 @@ book/ch04/typed_fn.ymm	dynamic-by-purpose	no	deliberate typed-variable/return Ty
 book/ch04/typed_forms.ymm	dynamic-by-purpose	no	`let w: NoType = "anything"`, `dictionary`, `lambda`: untyped spellings on purpose
 book/ch04/typed_list.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
 book/ch04/typed_multi.ymm	dynamic-by-purpose	no	deliberate typed-variable/return TypeError demo
-book/ch04/typed_names.ymm	strict	no	variable type None at 21:4
+book/ch04/typed_names.ymm	strict	yes	
 book/ch04/typed_nested.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
 book/ch04/typed_nolet.ymm	dynamic-by-purpose	no	deliberate typed-variable/return TypeError demo
 book/ch04/typed_ref.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
@@ -1142,7 +1142,7 @@ book/ch05/ex/three_forms.ymm	strict	yes
 book/ch05/ex/tuple_elements_const.ymm	strict	yes	
 book/ch05/ex/vector_copy_let.ymm	strict	yes	
 book/ch05/ex/vector_deep.ymm	strict	yes	
-book/ch05/ex/vector_param.ymm	strict	no	vector or list-tuple parameter at 1:14
+book/ch05/ex/vector_param.ymm	strict	yes	
 book/ch05/ex/vector_shared.ymm	strict	yes	
 book/ch05/n/a1.ymm	strict	yes	
 book/ch05/n/a2.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found int, expected str (the original ends with E0029 OwnershipError)
@@ -1192,7 +1192,7 @@ book/ch05/p4/a19.ymm	strict	yes
 book/ch05/p4/a20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p4/a21.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'undefined_name' is not defined (the original ends with E0013 NameError)
 book/ch05/p4/a22.ymm	strict	yes	
-book/ch05/p4/a23.ymm	strict	no	reference of this type at 2:27
+book/ch05/p4/a23.ymm	strict	yes	
 book/ch05/p4/a24.ymm	strict	yes	
 book/ch05/p4/a25.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p4/b01.ymm	strict	yes	
@@ -1335,7 +1335,7 @@ book/ch05/p5/a25.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p5/a26.ymm	strict	yes	
 book/ch05/p5/a27.ymm	strict	yes	
 book/ch05/p5/a28.ymm	strict	yes	
-book/ch05/p5/a29.ymm	strict	no	reference of this type at 1:74
+book/ch05/p5/a29.ymm	strict	yes	
 book/ch05/p5/a30.ymm	strict	yes	
 book/ch05/p5/a31.ymm	strict	yes	
 book/ch05/p5/a32.ymm	strict	yes	
@@ -1468,7 +1468,7 @@ book/ch05/p6/a47.ymm	strict	yes
 book/ch05/p6/a48.ymm	strict	yes	
 book/ch05/p6/a49.ymm	strict	yes	
 book/ch05/p6/a50.ymm	strict	yes	
-book/ch05/p6/a51.ymm	strict	no	variable type None at 2:1
+book/ch05/p6/a51.ymm	strict	yes	
 book/ch05/p6/a52.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p6/a53.ymm	strict	yes	
 book/ch05/p6/a54.ymm	strict	yes	
@@ -1825,7 +1825,7 @@ book/ch06/d03_set_mutation.ymm	strict	yes
 book/ch06/d04_set_algebra.ymm	dynamic-by-purpose	no	`a.union([1, 2])` deliberate TypeError
 book/ch06/d05_set_plus.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on set[int] and list[int] (the original catches an error and prints it)
 book/ch06/d05b_set_order.ymm	strict	yes	
-book/ch06/d05c_set_bulk.ymm	strict	no	variable type list[set[int]] at 9:4
+book/ch06/d05c_set_bulk.ymm	strict	yes	
 book/ch06/d06_set_join.ymm	strict	yes	
 book/ch06/d07_set_uses.ymm	strict	yes	
 book/ch06/d08_mistake_empty_set.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a dict[int, int] has no method 'add' (the original ends with E0015 AttributeError)
@@ -1838,7 +1838,7 @@ book/ch06/e05_dict_pop.ymm	strict	yes
 book/ch06/e06_dict_delete.ymm	strict	yes	
 book/ch06/e07_word_count.ymm	strict	yes	
 book/ch06/e08_dict_iter.ymm	strict	yes	
-book/ch06/e09_nested.ymm	strict	no	variable type dict[str, dict[str, dict[str, int]]] at 2:4
+book/ch06/e09_nested.ymm	strict	yes	
 book/ch06/e10_key_types.ymm	strict	yes	
 book/ch06/e11_key_named_get.ymm	strict	yes	
 book/ch06/e12_mistake_missing.ymm	dynamic-by-purpose	no	KeyError-by-design mistake demo
@@ -1846,9 +1846,9 @@ book/ch06/e13_dict_extended.ymm	strict	yes
 book/ch06/e14_dict_merge.ymm	strict	yes	
 book/ch06/f01_vector_create.ymm	strict	yes	
 book/ch06/f02_vector_type_error.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
-book/ch06/f03_vector_arith.ymm	strict	no	product of two vectors at 6:14
+book/ch06/f03_vector_arith.ymm	strict	yes	
 book/ch06/f04_vector_mismatch.ymm	strict	yes	
-book/ch06/f05_vector_index.ymm	strict	no	vector passed to list() at 7:12
+book/ch06/f05_vector_index.ymm	strict	yes	
 book/ch06/f06_vector_methods.ymm	strict	yes	
 book/ch06/f07_vector_errors.ymm	strict	yes	
 book/ch06/f08_vector_functional.ymm	strict	yes	
@@ -1891,7 +1891,7 @@ book/ch06/i05_slice_replace.ymm	dynamic-by-purpose	no	the program gives a name a
 book/ch06/j01_functional_list.ymm	strict	yes	
 book/ch06/j02_loose_trap.ymm	strict	yes	
 book/ch06/j03_functional_types.ymm	strict	yes	
-book/ch06/j04_functional_dict.ymm	strict	no	variable type list[dict[str, int]] at 7:4
+book/ch06/j04_functional_dict.ymm	strict	yes	
 book/ch06/j05_no_closure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'limit' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch06/j06_comprehension_instead.ymm	strict	yes	
 book/ch06/j07_functional_errors.ymm	dynamic-by-purpose	no	`nums.map(5)` and `nums.map()` deliberate errors
@@ -1945,7 +1945,7 @@ book/ch06/p6.ymm	strict	yes
 book/ch06/p7.ymm	strict	yes	
 book/ch06/p8.ymm	dynamic-by-purpose	no	mixed set literal `{1, 2.0, "a", (1, 2)}` (a tuple next to scalars has no element type); set + set
 book/ch06/p9.ymm	strict	yes	
-book/ch06/set_bar_ops.ymm	strict	no	`and`/`or` that yields an operand of this type at 11:14
+book/ch06/set_bar_ops.ymm	strict	yes	
 book/ch06/set_op_nonset.ymm	dynamic-by-purpose	no	deliberate TypeError: a set | int (a set operator with a non-set; strict refuses S0022)
 book/ch06/t.ymm	strict	yes	
 book/ch06/t2.ymm	strict	yes	
@@ -2506,7 +2506,7 @@ book/ch08/refvalue.ymm	strict	yes
 book/ch08/replaced.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('f' is defined twice with the same parameters)
 book/ch08/returncheck.ymm	dynamic-by-purpose	no	deliberate typed parameter/return TypeError demo
 book/ch08/returncollection.ymm	dynamic-by-purpose	no	deliberate typed parameter/return TypeError demo
-book/ch08/returnconst.ymm	strict	no	in-place method on the result of a user call (the VM returns the very object) at 8:18
+book/ch08/returnconst.ymm	strict	yes	
 book/ch08/returnfn.ymm	strict	yes	
 book/ch08/returnlocal.ymm	strict	yes	
 book/ch08/returnref.ymm	strict	yes	
@@ -2631,7 +2631,7 @@ book/ch09/ex99.ymm	strict	yes
 book/ch09/super_lexical.ymm	strict	no	.__super__ of this class at 11:59
 book/ch09/t5.ymm	dynamic-by-purpose	no	the program touches a private member: 'cash' is private in class 'W' (the original catches an error and prints it)
 book/ch10/assign1.ymm	dynamic-by-purpose	no	`g.b = 6` adds an undeclared field at run time (the `__assign__` hook is not called for fields); strict refuses undeclared fields on purpose
-book/ch10/at1.ymm	strict	no	operator on a union of scalars at 10:17
+book/ch10/at1.ymm	strict	no	store into an element of an object (no __put__, a compound store, or an object that may be None) at 24:14
 book/ch10/bit1.ymm	strict	yes	
 book/ch10/bit2.ymm	strict	yes	
 book/ch10/bitassign.ymm	strict	yes	
@@ -2647,7 +2647,7 @@ book/ch10/cmp4.ymm	strict	yes
 book/ch10/cmp5.ymm	strict	yes	
 book/ch10/cmp6.ymm	strict	yes	
 book/ch10/cmp7.ymm	strict	yes	
-book/ch10/comp1.ymm	strict	no	field of this type at 7:17
+book/ch10/comp1.ymm	strict	yes	
 book/ch10/comp2.ymm	strict	yes	
 book/ch10/comp3.ymm	strict	yes	
 book/ch10/comp4.ymm	strict	yes	
@@ -2661,7 +2661,7 @@ book/ch10/cont2.ymm	strict	yes
 book/ch10/cont3.ymm	strict	yes	
 book/ch10/conv1.ymm	strict	yes	
 book/ch10/conv2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError) [after a missing annotation the checker also reports it]
-book/ch10/conv3.ymm	strict	no	magic method __to_range__ at 7:7
+book/ch10/conv3.ymm	strict	no	for over this type at 14:4
 book/ch10/conv4.ymm	dynamic-by-purpose	no	`__to_int__` returns a str on purpose (TypeError); `vector(w)` with `__to_vector__` returning a list
 book/ch10/conv5.ymm	strict	yes	
 book/ch10/copy1.ymm	strict	yes	
@@ -2783,8 +2783,8 @@ book/ch10/un3.ymm	strict	yes
 book/ch10/un4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch10/un5.ymm	strict	yes	
 book/ch10/un6.ymm	strict	yes	
-book/ch10/vec1.ymm	strict	no	magic method __to_vector__ at 5:7
-book/ch10/vec2.ymm	strict	no	magic method __to_vector__ at 5:7
+book/ch10/vec1.ymm	strict	yes	
+book/ch10/vec2.ymm	strict	yes	
 book/ch11/e01.ymm	strict	yes	
 book/ch11/e02.ymm	strict	yes	
 book/ch11/e03.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'undefined_thing' is not defined (the original catches an error and prints it)
@@ -3658,7 +3658,7 @@ book/ch15/biglock.ymm	strict	yes
 book/ch15/boom.ymm	strict	yes	
 book/ch15/boom2.ymm	strict	yes	
 book/ch15/capt_native.ymm	strict	yes	
-book/ch15/capt_top.ymm	strict	no	a capture list on a top-level function (only `define lambda function<<...>>` closures are native) at 3:1
+book/ch15/capt_top.ymm	strict	yes	
 book/ch15/cli/args.ymm	strict	yes	
 book/ch15/cli/crash.ymm	strict	yes	
 book/ch15/cli/et.ymm	strict	yes	

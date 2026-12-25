@@ -3652,7 +3652,7 @@ a socket server and client and an HTTPS client, built on Arch, run in bare Ubunt
 
 ## The last strict programs, round one (D224)
 
-Branch `native/last-35`. Of the 35 strict rows the native emitter still refused, **these are native now (22)**: `ch01/lap4`, `ch01/lap5`, `ch04/typed_names`, `ch05/ex/vector_param`, `ch05/p4/a23`, `ch05/p5/a29`, `ch05/p6/a51`, `ch06/d05c_set_bulk`, `ch06/e09_nested`, `ch06/f03_vector_arith`, `ch06/f05_vector_index`, `ch06/j04_functional_dict`, `ch06/set_bar_ops`, `ch08/returnconst`, `ch10/comp1`, `ch10/vec1`, `ch10/vec2`, `ch15/capt_top`. (18 rows; the manifest script names the final count.)
+Branch `native/last-35`. Of the 35 strict rows the native emitter still refused, **these are native now (18)**: `ch01/lap4`, `ch01/lap5`, `ch04/typed_names`, `ch05/ex/vector_param`, `ch05/p4/a23`, `ch05/p5/a29`, `ch05/p6/a51`, `ch06/d05c_set_bulk`, `ch06/e09_nested`, `ch06/f03_vector_arith`, `ch06/f05_vector_index`, `ch06/j04_functional_dict`, `ch06/set_bar_ops`, `ch08/returnconst`, `ch10/comp1`, `ch10/vec1`, `ch10/vec2`, `ch15/capt_top`. Manifest: native yes 2588 -> 2606 of 2623 strict rows; 17 rows left (6 by nature, 2 VM capacity / NoType, 9 not done).
 
 ### What changed
 - `let x: None = e`: e runs, every read of x is the literal None (a `nullptr_t` the C++ never reads).
@@ -3671,7 +3671,11 @@ Branch `native/last-35`. Of the 35 strict rows the native emitter still refused,
 - `ch10/at1` (compound store through `__put__` with arithmetic on `int | str`), `ch10/sl2` (`int | slice | str` union), `ch10/conv3` (`range(obj)` has no element type, the loop variable cannot be proven int), `ch10/info1` (`__var_count__`, `__all_count__`: the reflection naming code covers only `__function_count__`), `ch10/mro1` (static field in a multiple-inheritance family), `ch09/ex94` (method call kind), `ch09/super_lexical` (`.__super__`), `example programs/list_functional_methods` (library result `dict[str, list[str]]`): not started, no probe done.
 
 ### Checks
-See the numbers at the end of this section.
+- `tests/strict/run.sh`: 417 programs, all pass (one refused-reason file was stale while the run went; fixed, the check passes). `tests/strictify/run.sh build/release/ymm` 18 of 18, `tests/ffi_gen/run.sh` 13 passed, `tests/strict/libs/run.sh` 13 pass.
+- Emitted C++ of the 1149 programs of `tests/strict/native` that existed before: identical (0 differences); 20 new programs.
+- `scripts/strict_sanitize.py` on the 20 new programs: clean. `clang++ -fsyntax-only` on the 7 changed emitter files: no output.
+- `scripts/strict_manifest_native.py`: 18 rows changed to yes (the 18 above), problems 0.
+- Not checked: tests/run.sh, concurrency suites, Windows/MSVC, the old backend of `ymm -t` on the new shapes.
 
 ### Decided, owner to review
 - `tests/strict/refused/lt3_vector_param` moved to `tests/strict/native` (vector parameters are native now); `.reason` of `n5_dict_field_list_dict`, `n5_nested_copy_shares_inner`, `r2_vector_alias` changed to the new reason (they still refuse).
