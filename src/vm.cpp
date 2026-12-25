@@ -2963,60 +2963,6 @@ void VM::run(Chunk &chunk) {
 										res.insert(res.end(), src.begin(), src.end());
 								}
 								stack.push_back(Value::Bytes(std::move(res)));
-							} else if ((a.type == ValueType::FLOAT && b.type == ValueType::BIGINT) ||
-										  (a.type == ValueType::BIGINT && b.type == ValueType::FLOAT)) {
-								Value fVal = (a.type == ValueType::FLOAT) ? a : b;
-								Value intVal = (a.type == ValueType::FLOAT) ? b : a;
-								auto *bigObj = static_cast<BigIntObject *>(intVal.ref.get());
-								std::vector<uint32_t> tempChunks = bigObj->chunks;
-								double floatBase = fVal.asFloat();
-								double result = 0.0;
-								double powerOf10 = 1.0;
-								bool overflow = false;
-								if (tempChunks.size() > 40) {
-									overflow = true;
-								} else {
-									while (!tempChunks.empty() && !(tempChunks.size() == 1 && tempChunks[0] == 0)) {
-										uint32_t rem = divMod1e9(tempChunks);
-										result += (floatBase * rem * powerOf10);
-										powerOf10 *= 1e9;
-										if (std::isinf(result) || std::isinf(powerOf10)) {
-											overflow = true;
-											break;
-										}
-									}
-								}
-								if (!overflow) {
-									if (bigObj->isNegative)
-										result = -result;
-									stack.push_back(Value::Float(result));
-								} else {
-									std::ostringstream ss;
-									ss << std::fixed << std::setprecision(6) << std::abs(floatBase);
-									std::string s = ss.str();
-									size_t decimalPos = s.find('.');
-									long long power = 0;
-									if (decimalPos != std::string::npos) {
-										power = s.length() - decimalPos - 1;
-										s.erase(decimalPos, 1);
-									}
-									BigIntObject mantissa(0);
-									BigIntObject ten(10);
-									for (char c : s) {
-										BigIntObject digit(c - '0');
-										mantissa = (mantissa * ten) + digit;
-									}
-									BigIntObject product = (*bigObj) * mantissa;
-									if (power > 0) {
-										BigIntObject divisor(1);
-										for (int i = 0; i < power; i++)
-											divisor = divisor * ten;
-										product = product / divisor;
-									}
-									bool resultNeg = (bigObj->isNegative) != (floatBase < 0);
-									product.isNegative = resultNeg;
-									stack.push_back(Value::BigInt(std::make_shared<BigIntObject>(product)));
-								}
 							} else {
 								try {
 									stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::STAR, a, b));

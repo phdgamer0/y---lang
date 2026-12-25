@@ -1450,6 +1450,8 @@ static int numCompare(const Value &a, const Value &b) {
 		double x = a.asFloat(), y = b.asFloat();
 		if (std::isnan(x) || std::isnan(y))
 			return 2;
+		if (a.type != b.type && x == y && std::isinf(x)) // an int too large for a double against the infinity it rounded to
+			return (a.type == ValueType::FLOAT) == (x > 0) ? 1 : -1;
 		if (x == y && std::isfinite(x) && (a.type != ValueType::FLOAT || b.type != ValueType::FLOAT)) { // an int beyond 2**53 rounded onto the float: compare exactly
 			double f = a.type == ValueType::FLOAT ? x : y;
 			Value fv = floorToInt(f); // f is whole here (it equals a rounded int)
@@ -1798,8 +1800,10 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			for (const auto &elem : v->elements) {
 				if (elem.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
 					res.push_back(BigIntObject::div(elem, b));
+				} else if (elem.type == ValueType::INT && b.type == ValueType::INT) {
+					res.push_back(EvaluateConstBinary(op, elem, b)); // exact beyond 2**53
 				} else {
-					res.push_back(Value::Int((long long)std::floor(elem.asFloat() / db)));
+					res.push_back(floorToInt(elem.asFloat() / db));
 				}
 			}
 			return Value::Vector(res);
