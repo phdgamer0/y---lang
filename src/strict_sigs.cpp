@@ -671,15 +671,21 @@ static const char *kRows = R"ROWS(
 .range(start: xnum, stop: xnum) -> range
 .range(start: xnum, stop: xnum, step: xnum) -> range
 .max(a: int, b: int, c: int?) -> int
+.max(a: int | float, b: int | float) -> int | float
+.max(a: int | float, b: int | float, c: int | float) -> int | float
 .max(a: float, b: float, c: float?) -> float
 .max(a: str, b: str) -> str
 .max(items: iter[int]) -> int
+.max(items: iter[int | float]) -> int | float
 .max(items: iter[float]) -> float
 .max(items: iter[str]) -> str
 .min(a: int, b: int, c: int?) -> int
+.min(a: int | float, b: int | float) -> int | float
+.min(a: int | float, b: int | float, c: int | float) -> int | float
 .min(a: float, b: float, c: float?) -> float
 .min(a: str, b: str) -> str
 .min(items: iter[int]) -> int
+.min(items: iter[int | float]) -> int | float
 .min(items: iter[float]) -> float
 .min(items: iter[str]) -> str
 .sum(items: iter[int]) -> int
@@ -688,9 +694,11 @@ static const char *kRows = R"ROWS(
 .sum(items: bytes) -> int
 .min(items: bytes) -> uint8
 .max(items: bytes) -> uint8
+.sum(items: iter[int | float]) -> int | float
 .sum(items: iter[float]) -> float
 .sum(items: iter[float], *more: iter[float]) -> float
 .abs(x: int) -> int
+.abs(x: int | float) -> int | float
 .abs(x: float) -> float
 .abs(x: bigint) -> bigint
 .abs(x: fx) -> fx

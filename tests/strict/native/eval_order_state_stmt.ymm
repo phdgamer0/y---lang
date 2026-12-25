@@ -1,0 +1,215 @@
+#mode=strict
+~ native backend test: the VM has read the left operand when a call on the right changes it (a new string stored in a global, a field, a captured variable); every operator, literal and compound assignment
+let gs: str = "ax"[0:1]
+let gi: int = 1
+let gx: float = 1.5
+let gl: list[int] = [1]
+let gls: list[str] = ["a"]
+let gst: set[int] = {1}
+let gb: bool = true
+let gt: tuple[int, str] = (1, "a")
+define class C: {
+   #public:
+      let self.s: str = "ax"[0:1]
+      let self.i: int = 1
+      let self.l: list[int] = [1]
+      define function grow() -> int: { self.s += "b"
+         self.i += 1
+         self.l.append(2)
+         return 1 }
+      define function get_s() -> str: { return self.s }
+   #private:
+   #protected:
+}
+define function reset() -> None: { gs = "ax"[0:1]
+   gi = 1
+   gx = 1.5
+   gl = [1]
+   gls = ["a"]
+   gst = {1}
+   gb = true
+   gt = (1, "a") }
+define function f() -> int: { gs += "b"
+   gi += 1
+   gx += 1.0
+   gl.append(2)
+   gls.append("b")
+   gst.add(2)
+   gb = false
+   gt = (2, "b")
+   return 1 }
+define function fs() -> str: { f()
+   return "z" }
+define function ff() -> float: { f()
+   return 0.5 }
+define function fb() -> bool: { f()
+   return true }
+define function r1() -> int: { return gi + f() }
+define function r2() -> str: { return gs + fs() }
+define function r3() -> tuple[int, int]: { return (gi, f()) }
+define function r4() -> list[int]: { return [gi] + [f()] }
+define function r5() -> list[str]: { return [gs, fs()] }
+define function c0() -> None: { reset()
+   let o: C = C()
+   try: { gs += string(f()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c1() -> None: { reset()
+   let o: C = C()
+   try: { gs += fs() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c2() -> None: { reset()
+   let o: C = C()
+   try: { gs = gs + fs() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c3() -> None: { reset()
+   let o: C = C()
+   try: { gs = fs() + gs } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c4() -> None: { reset()
+   let o: C = C()
+   try: { gi += f() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c5() -> None: { reset()
+   let o: C = C()
+   try: { gi = gi + f() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c6() -> None: { reset()
+   let o: C = C()
+   try: { gx += ff() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c7() -> None: { reset()
+   let o: C = C()
+   try: { gl += [f()] } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c8() -> None: { reset()
+   let o: C = C()
+   try: { gl = gl + [f()] } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c9() -> None: { reset()
+   let o: C = C()
+   try: { o.s += string(o.grow()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c10() -> None: { reset()
+   let o: C = C()
+   try: { o.s = o.s + string(o.grow()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c11() -> None: { reset()
+   let o: C = C()
+   try: { o.i += o.grow() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c12() -> None: { reset()
+   let o: C = C()
+   try: { o.l += [o.grow()] } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c13() -> None: { reset()
+   let o: C = C()
+   try: { gs *= f() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c14() -> None: { reset()
+   let o: C = C()
+   try: { gi -= f() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c15() -> None: { reset()
+   let o: C = C()
+   try: { gi *= f() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c16() -> None: { reset()
+   let o: C = C()
+   try: { gi = f() - gi } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c17() -> None: { reset()
+   let o: C = C()
+   try: { gs = string(gi) + fs() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c18() -> None: { reset()
+   let o: C = C()
+   try: { o.s += fs() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c19() -> None: { reset()
+   let o: C = C()
+   try: { println(gi, f()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c20() -> None: { reset()
+   let o: C = C()
+   try: { println(gs, fs()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c21() -> None: { reset()
+   let o: C = C()
+   try: { print(gs, fs()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c22() -> None: { reset()
+   let o: C = C()
+   try: { gl[0] = gi + f() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c23() -> None: { reset()
+   let o: C = C()
+   try: { gs = gs + gs + fs() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c24() -> None: { reset()
+   let o: C = C()
+   try: { gls.append(gs + fs()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c25() -> None: { reset()
+   let o: C = C()
+   try: { let w: str = gs + fs() } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function c26() -> None: { reset()
+   let o: C = C()
+   try: { gi = max(gi, f()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gi, gx, gl, gls, gst, gb, gt, o.s, o.i, o.l) }
+define function main() -> None: {
+   println("0")
+   c0()
+   println("1")
+   c1()
+   println("2")
+   c2()
+   println("3")
+   c3()
+   println("4")
+   c4()
+   println("5")
+   c5()
+   println("6")
+   c6()
+   println("7")
+   c7()
+   println("8")
+   c8()
+   println("9")
+   c9()
+   println("10")
+   c10()
+   println("11")
+   c11()
+   println("12")
+   c12()
+   println("13")
+   c13()
+   println("14")
+   c14()
+   println("15")
+   c15()
+   println("16")
+   c16()
+   println("17")
+   c17()
+   println("18")
+   c18()
+   println("19")
+   c19()
+   println("20")
+   c20()
+   println("21")
+   c21()
+   println("22")
+   c22()
+   println("23")
+   c23()
+   println("24")
+   c24()
+   println("25")
+   c25()
+   println("26")
+   c26()
+}

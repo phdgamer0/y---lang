@@ -1,0 +1,225 @@
+#mode=strict
+~ native backend test: a call on the right that changes the left operand IN PLACE (strip, append, an element store) is seen by the VM at once, one that stores a NEW object is not: both are matched
+let gs: str = "ax"[0:2]
+let gl: list[int] = [1, 2]
+let gls: list[str] = ["a", "b"]
+let gi: int = 1
+let gt: tuple[int, str] = (1, "a")
+define function reset() -> None: { gs = " ab "[0:4]
+   gl = [1, 2]
+   gls = ["a", "b"]
+   gi = 1
+   gt = (1, "a") }
+define function ip() -> int: { gs.strip()
+   gl.append(3)
+   gl[0] = 7
+   gls.append("c")
+   gi += 1
+   return 1 }
+define function rb() -> int: { gs = "zz"
+   gl = [9]
+   gls = ["q"]
+   gi = 5
+   gt = (5, "z")
+   return 1 }
+define function ipstr() -> str: { ip()
+   return "w" }
+define function rbstr() -> str: { rb()
+   return "w" }
+define function both() -> int: { gl.append(4)
+   gl = gl + [5]
+   gs.upper()
+   gs = gs + "!"
+   return 1 }
+define function c0() -> None: { reset()
+   try: { println(gs + string(ip())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c1() -> None: { reset()
+   try: { println(gs + string(rb())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c2() -> None: { reset()
+   try: { println(gl + [ip()]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c3() -> None: { reset()
+   try: { println(gl + [rb()]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c4() -> None: { reset()
+   try: { println([gl, [ip()]]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c5() -> None: { reset()
+   try: { println([gl, [rb()]]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c6() -> None: { reset()
+   try: { println((gs, ip())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c7() -> None: { reset()
+   try: { println((gs, rb())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c8() -> None: { reset()
+   try: { println(gls + [ipstr()]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c9() -> None: { reset()
+   try: { println(gls + [rbstr()]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c10() -> None: { reset()
+   try: { println([gls, [ipstr()]]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c11() -> None: { reset()
+   try: { println(length(gs) + ip()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c12() -> None: { reset()
+   try: { println(length(gs) + rb()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c13() -> None: { reset()
+   try: { println(gl[0] + ip()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c14() -> None: { reset()
+   try: { println(gl[0] + rb()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c15() -> None: { reset()
+   try: { println(gl[1] * rb()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c16() -> None: { reset()
+   try: { println(gs + gs.upper() + string(ip())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c17() -> None: { reset()
+   try: { println(gs.upper() + string(rb())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c18() -> None: { reset()
+   try: { println(gs.strip() + string(ip())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c19() -> None: { reset()
+   try: { println(gs + ipstr()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c20() -> None: { reset()
+   try: { println(gs + rbstr()) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c21() -> None: { reset()
+   try: { println(gs.replace("a", rbstr())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c22() -> None: { reset()
+   try: { println(gs.replace("a", ipstr())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c23() -> None: { reset()
+   try: { println(gl + gl + [rb()]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c24() -> None: { reset()
+   try: { println(gl + gl + [ip()]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c25() -> None: { reset()
+   try: { println([gi, ip(), gi]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c26() -> None: { reset()
+   try: { println([gi, rb(), gi]) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c27() -> None: { reset()
+   try: { println(gi + ip() + rb() + gi) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c28() -> None: { reset()
+   try: { println((gi, gt, rb())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c29() -> None: { reset()
+   try: { println((gt, ip())) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c30() -> None: { reset()
+   try: { println(gt + (rb(),)) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c31() -> None: { reset()
+   try: { println(ip() + gi) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c32() -> None: { reset()
+   try: { println(rb() + gi) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c33() -> None: { reset()
+   try: { println(string(rb()) + gs) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c34() -> None: { reset()
+   try: { println(ipstr() + gs) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c35() -> None: { reset()
+   try: { println(rbstr() + gs) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c36() -> None: { reset()
+   try: { println([rb()] + gl) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function c37() -> None: { reset()
+   try: { println([ip()] + gl) } catch Error as e do: { println("E", e, e.line, e.col) }
+   println(gs, gl, gls, gi, gt) }
+define function main() -> None: {
+   println("0")
+   c0()
+   println("1")
+   c1()
+   println("2")
+   c2()
+   println("3")
+   c3()
+   println("4")
+   c4()
+   println("5")
+   c5()
+   println("6")
+   c6()
+   println("7")
+   c7()
+   println("8")
+   c8()
+   println("9")
+   c9()
+   println("10")
+   c10()
+   println("11")
+   c11()
+   println("12")
+   c12()
+   println("13")
+   c13()
+   println("14")
+   c14()
+   println("15")
+   c15()
+   println("16")
+   c16()
+   println("17")
+   c17()
+   println("18")
+   c18()
+   println("19")
+   c19()
+   println("20")
+   c20()
+   println("21")
+   c21()
+   println("22")
+   c22()
+   println("23")
+   c23()
+   println("24")
+   c24()
+   println("25")
+   c25()
+   println("26")
+   c26()
+   println("27")
+   c27()
+   println("28")
+   c28()
+   println("29")
+   c29()
+   println("30")
+   c30()
+   println("31")
+   c31()
+   println("32")
+   c32()
+   println("33")
+   c33()
+   println("34")
+   c34()
+   println("35")
+   c35()
+   println("36")
+   c36()
+   println("37")
+   c37()
+}

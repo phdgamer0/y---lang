@@ -1,0 +1,56 @@
+#mode=strict
+~ native backend test: a list, set or dict passed by value is copied when the call binds it, after every argument ran (a call among the arguments that changes it in place is seen)
+let gl: list[int] = [1]
+let gls: list[str] = ["a"]
+let gst: set[int] = {1}
+let gs: str = "a"
+define class O: {
+   #public:
+      let self.l: list[int] = [1]
+      let self.d: dict[str, int] = {"a": 1}
+      let self.t: set[int] = {1}
+      define function grow() -> int: { self.l.append(2)
+         self.d["b"] = 2
+         self.t.add(2)
+         return 1 }
+      define function take(l: list[int], n: int) -> int: { return length(l) * 100 + n }
+   #private:
+   #protected:
+}
+define class P: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(l: list[int], n: int) -> object: { self.v = length(l) * 100 + n }
+   #private:
+   #protected:
+}
+define function f() -> int: { gl.append(2)
+   gls.append("b")
+   gst.add(2)
+   gs += "b"
+   return 1 }
+define function cnt(s: list[int], n: int) -> int: { return length(s) * 100 + n }
+define function cnts(s: list[str], n: int) -> int: { return length(s) * 100 + n }
+define function cntt(s: set[int], n: int) -> int: { return length(s) * 100 + n }
+define function cntd(s: dict[str, int], n: int) -> int: { return length(s) * 100 + n }
+define function cntm(s: list[int], n: int, w: list[int]) -> int: { return length(s) * 10000 + n * 100 + length(w) }
+define function cstr(s: str, n: int) -> str: { return s + string(n) }
+define function main() -> None: {
+   println(cnt(gl, f()))
+   println(cnts(gls, f()))
+   println(cntt(gst, f()))
+   println(cstr(gs, f()))
+   println(cntm(gl, f(), gl))
+   let o: O = O()
+   println(cnt(o.l, o.grow()))
+   println(cntd(o.d, o.grow()))
+   println(cntt(o.t, o.grow()))
+   println(o.take(o.l, o.grow()))
+   println(P(o.l, o.grow()).v)
+   println(P(gl, f()).v)
+   let loc: list[int] = [1]
+   let g: function[() -> int] = define lambda function<<@loc>>() -> int: { loc.append(7)
+      return 1 }
+   println(cnt(loc, g()))
+   println(cnt(loc, 0), cnt(gl, 0))
+}

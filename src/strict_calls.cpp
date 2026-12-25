@@ -957,6 +957,14 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 				.helps.push_back("work on a copy: `$x`, or drop `const`");
 	}
 	TypeP res = strictSubst(chosen->ret, chosenB, recv ? recv : tInvalid());
+	if (res->k == TK::Union && !recv && (name == "abs" || name == "max" || name == "min" || name == "sum")) { // the `int | float` rows: that type only when an int can be among the values
+		bool allFloat = true;
+		for (TypeP t : types) {
+			TypeP e = t->k == TK::Float ? t : strictIterElem(t);
+			allFloat = allFloat && e && e->k == TK::Float;
+		}
+		if (allFloat) res = tFloat();
+	}
 	int idx = 0;
 	for (const SigRow *r : all) {
 		if (r == chosen)

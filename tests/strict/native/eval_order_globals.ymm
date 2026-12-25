@@ -1,0 +1,17 @@
+#mode=strict
+~ native backend test: the VM has read the left operand when a call on the right changes it (a new string stored in a global, a field, a captured variable); every operator, literal and compound assignment
+let gs: str = "a"
+let gi: int = 1
+let gl: list[int] = [1]
+define function f() -> int: { gs += "b"
+   gi += 1
+   gl.append(2)
+   return 1 }
+define function main() -> None: {
+   println(gs + string(f()))
+   println(gs * f())
+   println((gi, f()))
+   println([length(gl)] + [f()])
+   println([gi] + [f()])
+   println(gi + f(), [gi, f()])
+}

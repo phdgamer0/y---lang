@@ -1510,6 +1510,7 @@ std::string fmt_num(const Num &a);
 inline Num num_store(const Num &a) { if (a.isF || !a.i.b) return a; return Num(slow_tof(clone(a.i))); }
 inline Num num_store(I a) { if (!a.b) return Num(a); return Num(slow_tof(a)); }
 inline double num_f(const Num &a) { if (__builtin_expect(!a.isF, 0)) raise("TypeError", "internal: an int where a float was expected", 0, 0); return a.f; }
+inline double num_tof(const Num &a) { return a.isF ? a.f : tof(clone(a.i)); } // an `int | float` stored into a float place
 inline I num_I(const Num &a) { if (__builtin_expect(a.isF, 0)) raise("TypeError", "internal: a float where an int was expected", 0, 0); return clone(a.i); }
 inline int64_t num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0)) raise("TypeError", "internal: not a small int", 0, 0); return a.i.v; }
 template <class T> inline V vof(const T &x) { return V::of(x); }

@@ -767,7 +767,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			Em v = ex(tl->elements[i]);
 			if (v.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
 			TypeP et = e->sty->args[i];
-			s += (i ? ", " : "") + conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
+			std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
+			bool early = false; // the tuple constructor binds a variable by reference: a call in a later element must not change what it reads
+			for (size_t j = i + 1; j < tl->elements.size() && !early; j++) early = laterWrites(tl->elements[i], tl->elements[j]) == 1;
+			s += (i ? ", " : "") + (early ? cppT(et) + "(" + cv + ")" : cv);
 		}
 		return Em{s + "}", K::T, false, e->sty};
 	}
@@ -1794,7 +1797,13 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (!calls && !(effectful(b->left) && effectful(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 	}
+	std::string lSnap, lSnapT; // the left operand is read first, before a call on the right changes it (or after a call on the left, before the right reads): bound to a temporary
+	if (b->left && !b->unary && (laterWrites(b->left, b->right) == 1 || laterWrites(b->right, b->left) != 0) && snapKind(L, b->left->sty, lSnapT)) {
+		lSnap = L.c;
+		L.c = tmp();
+	}
 	Em res = binary(bop, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
+	if (!lSnap.empty()) res.c = "\001 " + lSnapT + " " + L.c + " = " + lSnap + "; " + res.c + "; })";
 	if (res.k == K::RG && !res.ty && b->sty && kindOf(b->sty) != K::RG) return fromV(res.c, b->sty, b->line, b->col); // an operator on a widening union whose result the checker knows
 	if (res.k == K::RG && !res.ty) res.ty = b->sty;
 	if (res.k == K::NM && b->sty && kindOf(b->sty) != K::NM) { // the checker knows the result is an int or a float
@@ -1953,6 +1962,19 @@ bool plainConstLit(Expr *e) {
 }
 
 std::string hoistStatic(const std::string &c) { return "([]() -> const auto & { static const auto c_ = " + c + "; return c_; }())"; }
+
+bool Emitter::snapKind(const Em &L, TypeP lt, std::string &ty) {
+	if (L.big) return false;
+	switch (L.k) {
+	case K::I: ty = "long long"; return true;
+	case K::F: ty = "double"; return true;
+	case K::B: ty = "bool"; return true;
+	case K::S: ty = "std::string"; return true;
+	case K::LI: case K::LF: case K::LB: ty = cppK(L.k, L.ty); return true;
+	case K::T: case K::G: if (!L.ty && !lt) return false; ty = cppK(L.k, L.ty ? L.ty : lt); return true;
+	default: return false;
+	}
+}
 
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);

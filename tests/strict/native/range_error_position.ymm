@@ -1,0 +1,38 @@
+#mode=strict
+~ native backend test: the position of a range error is the range (the bound expression), not the loop variable, the comprehension or list()
+define function main() -> None: {
+   let hi: int = 9223372036854775807
+   let z: int = 0
+   let n: int = 3
+   let big: int = 4611686018427387904
+   try: { for i in 9223372036854775800..9223372036854775807 do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in range(0, hi) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in range(hi, hi + 0) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in range(0, 5, z) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in 0..5..z do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in 0...n..z do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in range(n, 0, -z) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in range(hi, 0, -1) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = [i for i in range(0, hi)]
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = [i * 2 for i in range(hi, 0, -1) if i > 3]
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = [i for i in range(0, 5, z)]
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = [i for i in 0..5..z]
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = list(range(0, 5, z))
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = list(0..5..z)
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = list(range(0, hi))
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = list(0..hi)
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in big * 4..big * 4 + 2 do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for i in range(big * 4, big * 4 + 2) do: { println(i) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = [i for i in big * 4..big * 4 + 2]
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { let l: list[int] = [i for i in range(0, big * 4)]
+      println(l) } catch Error as e do: { println(e, e.line, e.col) }
+}

@@ -660,7 +660,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
 		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : vi->cpp + " = " + val; }; // a boxed name is rebound: the list keeps the old object
 		if (a->op == TokenType::ASSIGN) return store(convE(a->value, k, sk, vi->ty));
-		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value))) {
+		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
 			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
 		}
@@ -909,7 +909,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
 			else if (a->op == TokenType::ASSIGN) out += I + place + " = " + (fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty))) + ";\n";
-			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
+			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};
 				Em res = compound(a, cur2);
@@ -1244,7 +1244,13 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 			if (!calls && ((arith && factSafe(a)) || (divs && factNonneg(a))))
 				return Em{"(" + cur2.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + rhs.c + ")", K::I};
 		}
-		return binary(op, cur2, rhs, false, effectful(a->value), a->value, nullptr, a->line, a->col, a->target->sty, a->value->sty);
+		std::string snapT; // `target op= call()`: the VM read the target before the call stored a new value into it
+		Em left = cur2;
+		const bool snap = laterWrites(a->target, a->value) == 1 && snapKind(cur2, a->target->sty, snapT);
+		if (snap) left.c = tmp();
+		Em res = binary(op, left, rhs, false, effectful(a->value), a->value, nullptr, a->line, a->col, a->target->sty, a->value->sty);
+		if (snap) res.c = "\001 " + snapT + " " + left.c + " = " + cur2.c + "; " + res.c + "; })";
+		return res;
 	}
 
 void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
@@ -1708,11 +1714,11 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				}
 				if (isRng) {
 					if (kindOf(f->varStys[i]) != K::I || bigT(f->varStys[i]) || (i < f->isRef.size() && f->isRef[i])) unsup("range loop variable type", f->line, f->col);
-					Sink sk{"ys::S_RANGE", "", f->line, f->col};
+					Sink sk{"ys::S_RANGE", "", col->line, col->col};
 					std::string A = ra ? convE(ra, K::I, sk) : "0LL", B = convE(rb, K::I, sk), S = rs ? convE(rs, K::I, sk) : "1LL";
 					std::string ia = tmp("start"), ib = tmp("stop"), is = tmp("step"), cn = tmp("count");
 					out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
-					out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+					out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(col->line) + ", " + std::to_string(col->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 					out += I + "    const long long " + cn + " = ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (incl ? "true" : "false") + ");\n";
 					rngStart[i] = ia; rngStep[i] = is;
 					refs.push_back(cn);
@@ -1815,7 +1821,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	}
 	if (b && vk != K::F) {
 		if (vk != K::I) unsup("range loop variable type", f->line, f->col);
-		Sink sk{"ys::S_RANGE", "", f->line, f->col};
+		Sink sk{"ys::S_RANGE", "", col->line, col->col};
 		std::string A = a ? convE(a, K::I, sk) : "0LL", B = convE(b, K::I, sk), S = st ? convE(st, K::I, sk) : "1LL";
 		bool shadowed = false; // `skip` moves the variable by hand; an inner binding of the same name is another variable
 		visitStmts(f->body, [&](Stmt *b) {
@@ -1852,7 +1858,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				std::string cmp = up ? (inclusive ? " <= " : " < ") : (inclusive ? " >= " : " > ");
 				std::string step = std::fabs(sv) == 1 ? (up ? "++" + std::string("$L$") : "--" + std::string("$L$")) : "$L$" + std::string(up ? " += " : " -= ") + Si;
 				if (!bLit) { // a variable bound: the check can fail at run time
-					out += I + "ys::range_check(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+					out += I + "ys::range_check(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + std::to_string(col->line) + ", " + std::to_string(col->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 				}
 				for (const std::string &lst : appendsOf(f->body)) out += I + "ys::reserve_for(" + lst + ", ys::range_count(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + (inclusive ? "true" : "false") + "));\n";
 				if (proofsOn) out += I + "#pragma GCC unroll 4\n";
@@ -1874,7 +1880,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		std::string ia = tmp("start"), ib = tmp("stop"), is = tmp("step"), ii = tmp("pos");
 		out += I + "{\n";
 		out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
-		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(col->line) + ", " + std::to_string(col->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 		for (const std::string &lst : appendsOf(f->body)) out += I + "    ys::reserve_for(" + lst + ", ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (inclusive ? "true" : "false") + "));\n"; // B7
 		std::string cmpPos = inclusive ? " <= " : " < ", cmpNeg = inclusive ? " >= " : " > ";
 		std::string cond;

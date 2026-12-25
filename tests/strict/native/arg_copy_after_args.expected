@@ -1,0 +1,178 @@
+warning[W0044 never-changed]: 'l' is never changed
+  --> arg_copy_after_args.Y:16:28
+   |
+16 |       define function take(l: list[int], n: int) -> int: { return length(l) * 100 + n }
+   |                            ^ only read
+   = help: write `const l` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const l`
+16 ~       define function take(const l: list[int], n: int) -> int: { return length(l) * 100 + n }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:16:42
+   |
+16 |       define function take(l: list[int], n: int) -> int: { return length(l) * 100 + n }
+   |                                          ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+16 ~       define function take(l: list[int], const n: int) -> int: { return length(l) * 100 + n }
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> arg_copy_after_args.Y:23:37
+   |
+23 |       define function __construct__(l: list[int], n: int) -> object: { self.v = length(l) * 100 + n }
+   |                                     ^ only read
+   = help: write `const l` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const l`
+23 ~       define function __construct__(const l: list[int], n: int) -> object: { self.v = length(l) * 100 + n }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:23:51
+   |
+23 |       define function __construct__(l: list[int], n: int) -> object: { self.v = length(l) * 100 + n }
+   |                                                   ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+23 ~       define function __construct__(l: list[int], const n: int) -> object: { self.v = length(l) * 100 + n }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> arg_copy_after_args.Y:32:21
+   |
+32 | define function cnt(s: list[int], n: int) -> int: { return length(s) * 100 + n }
+   |                     ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+32 ~ define function cnt(const s: list[int], n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:32:35
+   |
+32 | define function cnt(s: list[int], n: int) -> int: { return length(s) * 100 + n }
+   |                                   ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+32 ~ define function cnt(s: list[int], const n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> arg_copy_after_args.Y:33:22
+   |
+33 | define function cnts(s: list[str], n: int) -> int: { return length(s) * 100 + n }
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+33 ~ define function cnts(const s: list[str], n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:33:36
+   |
+33 | define function cnts(s: list[str], n: int) -> int: { return length(s) * 100 + n }
+   |                                    ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+33 ~ define function cnts(s: list[str], const n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> arg_copy_after_args.Y:34:22
+   |
+34 | define function cntt(s: set[int], n: int) -> int: { return length(s) * 100 + n }
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+34 ~ define function cntt(const s: set[int], n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:34:35
+   |
+34 | define function cntt(s: set[int], n: int) -> int: { return length(s) * 100 + n }
+   |                                   ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+34 ~ define function cntt(s: set[int], const n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> arg_copy_after_args.Y:35:22
+   |
+35 | define function cntd(s: dict[str, int], n: int) -> int: { return length(s) * 100 + n }
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+35 ~ define function cntd(const s: dict[str, int], n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:35:41
+   |
+35 | define function cntd(s: dict[str, int], n: int) -> int: { return length(s) * 100 + n }
+   |                                         ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+35 ~ define function cntd(s: dict[str, int], const n: int) -> int: { return length(s) * 100 + n }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> arg_copy_after_args.Y:36:22
+   |
+36 | define function cntm(s: list[int], n: int, w: list[int]) -> int: { return length(s) * 10000 + n * 100 + length(w) }
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+36 ~ define function cntm(const s: list[int], n: int, w: list[int]) -> int: { return length(s) * 10000 + n * 100 + length(w) ...
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:36:36
+   |
+36 | define function cntm(s: list[int], n: int, w: list[int]) -> int: { return length(s) * 10000 + n * 100 + length(w) }
+   |                                    ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+36 ~ define function cntm(s: list[int], const n: int, w: list[int]) -> int: { return length(s) * 10000 + n * 100 + length(w) ...
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> arg_copy_after_args.Y:36:44
+   |
+36 | define function cntm(s: list[int], n: int, w: list[int]) -> int: { return length(s) * 10000 + n * 100 + length(w) }
+   |                                            ^ only read
+   = help: write `const w` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const w`
+36 ~ ...efine function cntm(s: list[int], n: int, const w: list[int]) -> int: { return length(s) * 10000 + n * 100 + length(w) }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> arg_copy_after_args.Y:37:22
+   |
+37 | define function cstr(s: str, n: int) -> str: { return s + string(n) }
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+37 ~ define function cstr(const s: str, n: int) -> str: { return s + string(n) }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> arg_copy_after_args.Y:37:30
+   |
+37 | define function cstr(s: str, n: int) -> str: { return s + string(n) }
+   |                              ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+37 ~ define function cstr(s: str, const n: int) -> str: { return s + string(n) }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> arg_copy_after_args.Y:52:8
+   |
+52 |    let g: function[() -> int] = define lambda function<<@loc>>() -> int: { loc.append(7)
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+52 ~    let const g: function[() -> int] = define lambda function<<@loc>>() -> int: { loc.append(7)
+
+warning: arg_copy_after_args.Y (18 warnings)
+201
+301
+201
+abbb1
+60106
+201
+201
+201
+501
+601
+701
+201
+200 700
+Program finished successfully in X seconds with code 0
+rc=0
