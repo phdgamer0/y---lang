@@ -1,3 +1,4 @@
+#include "ylang/strict_emit.hpp"
 #include "internal.hpp"
 
 // an int operator below this one (through other int operators) is a + - * that may overflow
@@ -435,6 +436,11 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			decls[id].escapes = true;
 	};
 
+	auto changedInPlace = [&](const std::string &name) {
+		int id = resolve(name);
+		if (id >= 0)
+			decls[id].changed = true;
+	};
 	auto declared = [&](const std::string &name) { // is `name` bound by anything of this function (a local, parameter, nested function)?
 		for (auto &m : sc)
 			if (m.count(name))
@@ -581,6 +587,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		case ExprType::METHOD_CALL: {
 			auto m = static_cast<MethodCallExpr *>(e);
 			walkE(m->object);
+			if (m->object->type == ExprType::VAR && strInPlaceMethod(m->method))
+				changedInPlace(static_cast<VarExpr *>(m->object)->name);
 			for (auto a : m->args)
 				walkE(a);
 			break;
@@ -672,6 +680,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			auto a = static_cast<AssignStmt *>(s);
 			walkE(a->value);
 			walkE(a->target);
+			if (a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->base->type == ExprType::VAR)
+				changedInPlace(static_cast<VarExpr *>(static_cast<IndexExpr *>(a->target)->base)->name);
 			if (a->target->type == ExprType::VAR) {
 				int id = resolve(static_cast<VarExpr *>(a->target)->name);
 				if (id >= 0) {

@@ -11,6 +11,17 @@ struct VM;
 inline long g_maxCallDepth = 20000;
 inline std::string recursionText() { return "Maximum recursion depth exceeded (" + std::to_string(g_maxCallDepth) + " nested calls). Check the base case of the recursive function."; }
 
+// a string literal stored in a container or bound as a default must not stay the shared constant: in-place string methods would work on a throw-away copy
+inline Value ownString(Value v) {
+	if (v.type == ValueType::STRING && v.ref && static_cast<StringObject *>(v.ref.get())->literal) {
+		bool c = v.isConst, l = v.isLocked;
+		v = Value::String(static_cast<StringObject *>(v.ref.get())->value);
+		v.isConst = c;
+		v.isLocked = l;
+	}
+	return v;
+}
+
 struct VM {
 	VM(const VM &) = delete;
 	VM &operator=(const VM &) = delete;
@@ -106,7 +117,7 @@ struct VM {
 		tempVM.run(*defaultChunk);
 		if (tempVM.stack.empty())
 			return Value::None();
-		return tempVM.stack.back();
+		return ownString(tempVM.stack.back());
 	}
 	// flatten: the hot pushes inline std::vector::push_back instead of calling it
 	[[gnu::always_inline]] inline void push(const Value &v) { stack.push_back(v); }

@@ -1,0 +1,24 @@
+define function main(): { let m: list[list[int]] = [[1], [2]]
+   let l = [5]
+   m[0] = l
+   l.append(6)
+   println(m, l)
+   let d: dict[str, list[int]] = {"a": [1]}
+   d["a"] = l
+   d["b"] = l
+   l.append(7)
+   println(d, l)
+   let s = "s"
+   let xs: list[str] = ["a", "b"]
+   xs[0] = s
+   s.append("+")
+   println(xs, s)
+   let ds: dict[str, str] = {}
+   ds["k"] = s
+   s.append("-")
+   println(ds, s)
+   let ml = [[1]]
+   ml[0] = l
+   ml.append(l)
+   l.append(8)
+   println(ml, l) }

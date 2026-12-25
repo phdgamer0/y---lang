@@ -1,0 +1,51 @@
+define function a(s: str) -> str: { let t = s.strip()
+   return t + "|" + s }
+define function b(s: str) -> str: { return s.strip().upper() }
+define function c(s: str) -> str: { s.strip().upper()
+   return s }
+define function d(s: str, n: int = 2) -> str: { for i in 0..n do: { s.append("!") }
+   if length(s) > 3: { s.upper() }
+   return s }
+define function e(s: str | None) -> str: { if s is None: { return "none" }
+   s.upper()
+   return s }
+define function f(s): { s.upper()
+   return s }
+define function g(s: str) -> list: { let l = [s]
+   s.upper()
+   return [l, s] }
+define function h(s: str) -> str: { let k = define lambda function<<s>>(): { return s }
+   s.upper()
+   return k() + s }
+define function i(s: str) -> str: { let q = s
+   q.upper()
+   return q + s }
+define function j(s: str) -> str: {
+   s.lower(false)
+   let r = s.upper(false)
+   return r + s }
+define function k(s: str) -> str: { s[0] = "Z"
+   s += "e"
+   s.reverse()
+   return s }
+define function l(const s: str) -> str: { return s.upper(false) }
+define class C: {
+   #public:
+      let self.x = " q "
+      define function m(s: str) -> str: { s.strip()
+         self.x = s
+         s.upper()
+         return s + self.x }
+      define function __construct__(s: str = " d "): { s.strip()
+         self.x = s }
+   #private:
+   #protected:
+}
+define function main(): { let v = " av "
+   println(a(v), "|", b(v), "|", c(v), "|", d(v), "|", e(v), e(None), "|", f(v), "|", v)
+   println(g(v), h(v), i(v), j(v), k(v), l(v), v)
+   let o = C()
+   println("[" + o.x + "]", o.m(v), "[" + o.x + "]", C(v).x, v)
+   let lam = define lambda function(s: str) -> str: { s.strip()
+      return s }
+   println(lam(v) + "|" + lam("  lit "), v) }

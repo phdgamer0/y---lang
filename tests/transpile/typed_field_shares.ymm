@@ -1,0 +1,33 @@
+define class R: {
+   #public:
+      let self.l: list[int] = [1]
+      let self.d: dict[str, int] = {"a": 1}
+      let self.f: list[float] = [1.5]
+      let self.a = 1
+      let self.s: str = "q"
+   #private:
+   #protected:
+}
+define function main(): { let r = R()
+   let l = [5]
+   r.l = l
+   l.append(6)
+   println(r.l, l)
+   let d = {"x": 3}
+   r.d = d
+   d["y"] = 4
+   println(r.d, d)
+   let f = [2.5]
+   r.f = f
+   f.append(3.5)
+   println(r.f, f)
+   r.a = l
+   l.append(7)
+   println(r.a, r.l, l)
+   let s = "t"
+   r.a = s
+   s.append("+")
+   println(r.a, s)
+   r.s = r.a
+   s.append("-")
+   println(r.s, r.a, s) }

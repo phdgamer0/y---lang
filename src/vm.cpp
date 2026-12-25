@@ -191,17 +191,6 @@ void quickenChunk(Chunk &c); // vm_ops.cpp
 // the string last read from a class's static field through a subclass or an instance; only compared, never dereferenced
 static const void *borrowedStr = nullptr;
 
-// a string literal stored in a container must not stay the shared constant: in-place string methods would work on a throw-away copy
-static Value ownString(Value v) {
-	if (v.type == ValueType::STRING && v.ref && static_cast<StringObject *>(v.ref.get())->literal) {
-		bool c = v.isConst, l = v.isLocked;
-		v = Value::String(static_cast<StringObject *>(v.ref.get())->value);
-		v.isConst = c;
-		v.isLocked = l;
-	}
-	return v;
-}
-
 // truthiness as `if` sees it: an object with __to_bool__ answers for itself
 static bool truthyOf(const Value &v, int line, int col, const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
 	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir) {
@@ -517,9 +506,9 @@ void VM::run(Chunk &chunk) {
 		for (int i = 0; i < argCount; i++) {
 			Value &a = stack[base + i];
 			const ParamSpec &p = fn->params[i];
-			if (p.mode == CopyMode::SHALLOW && a.ref && !(p.isConst && isModuleValue(a))) {
+			if (p.mode == CopyMode::SHALLOW && a.ref && !fn->keepArgFlags && !(p.isConst && isModuleValue(a))) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
-				if (a.type == ValueType::INSTANCE && !fn->keepArgFlags && !(i == 0 && (fn->owner || p.name == "self")))
+				if (a.type == ValueType::INSTANCE && !(i == 0 && (fn->owner || p.name == "self")))
 					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
 			}
 			if (p.isConst)

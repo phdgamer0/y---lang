@@ -1,0 +1,14 @@
+define function f(s = " d "): { s.strip()
+   return "[" + s + "]" }
+define function g(s: str = " d ") -> str: { s.strip()
+   return "[" + s + "]" }
+define function h(a, b = " x "): { b.append("!")
+   return b }
+define function k(l = ["q"]): { l[0].upper()
+   l.append("z")
+   return l }
+define function main(): { println(f(), f(" d "), g(), g(" d "))
+   println(f(), g(), h(1), h(1), h(1, "y"), k(), k())
+   let lam = define lambda function(s = "low"): { s.upper()
+      return s }
+   println(lam(), lam()) }

@@ -69,7 +69,7 @@ struct NativeVar {
 struct LocalDecl {
 	enum Kind { ENV, NATIVE, VALUE, CONST } kind = ENV;
 	std::string type = "?"; // "?" not known yet, "long long" / "double" / "bool", "Value" = dynamic
-	bool locked = false, escapes = false, fixed = false, incDec = false, refParam = false;
+	bool locked = false, escapes = false, fixed = false, incDec = false, refParam = false, changed = false; // changed: a string method or `s[i] = c` changes it in place
 	Expr *init = nullptr;
 	std::vector<struct AssignStmt *> stores;
 	std::vector<std::pair<std::string, int>> passed; // `f(x)`: x is the argument at that position of a call by name (not a method call)
