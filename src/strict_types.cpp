@@ -1130,6 +1130,24 @@ bool StrictTc::mayMutate(Expr *e) {
 	return r;
 }
 
+// two tests of one name hold at once (`x is not None and x is not int`): the alternatives both leave
+static TypeP bothNarrow(TypeP a, TypeP b) {
+	if (a == b) return a;
+	auto alts = [](TypeP t) { return t->k == TK::Union ? t->args : std::vector<TypeP>{t}; };
+	std::vector<TypeP> both;
+	const std::vector<TypeP> bs = alts(b);
+	for (TypeP t : alts(a))
+		if (std::find(bs.begin(), bs.end(), t) != bs.end()) both.push_back(t);
+	return both.empty() ? b : tUnion(both);
+}
+static void addNarrows(std::map<std::string, TypeP> &to, const std::map<std::string, TypeP> &from) {
+	for (auto &kv : from) {
+		auto it = to.find(kv.first);
+		if (it == to.end()) to[kv.first] = kv.second;
+		else it->second = bothNarrow(it->second, kv.second);
+	}
+}
+
 void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg) {
 	if (!c || c->type != ExprType::BINARY)
 		return;
@@ -1188,14 +1206,14 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 		narrowFor(b->right, p2, n2);
 		bool later = mayMutate(b->right); // `a.f !== None and g()`: g runs after the test, so a field narrowing of the left side is stale
 		for (auto &kv : p1) if (!later || kv.first.find('.') == std::string::npos) pos[kv.first] = kv.second;
-		for (auto &kv : p2) pos[kv.first] = kv.second;
+		addNarrows(pos, p2);
 	} else if (b->op == TokenType::OR && b->left && b->right) {
 		std::map<std::string, TypeP> p1, n1, p2, n2;
 		narrowFor(b->left, p1, n1);
 		narrowFor(b->right, p2, n2);
 		bool later = mayMutate(b->right);
 		for (auto &kv : n1) if (!later || kv.first.find('.') == std::string::npos) neg[kv.first] = kv.second;
-		for (auto &kv : n2) neg[kv.first] = kv.second;
+		addNarrows(neg, n2);
 	}
 }
 // after `x = v` / `let x: T | None = v` with a value that is surely not None (or surely None): x has that type until the next write or join
