@@ -367,8 +367,25 @@ class Values:
         i, j = self.pick(vs), self.pick(vs)
         return self.pick([f"a[{i}][{j}]", f"b[{i}][{j}]", f"v[{i}]", f"u[{i}]", f"u[{j}]", f"v[{i} % n]", f"a[({i} + {j} + n) % n][{j}]", f"o[{i}]"])
 
+    def call(self, vs, xs):
+        return f"h{self.r.randint(0, 2)}({self.pick(['a', 'b', 'c'])}, {self.pick(['v', 'u', 'o'])}, {self.pick(vs + xs[-1:])}, {self.pick(vs)}, n)"
+
+    # a function that only computes: the loops may call a copy of it without checks
+    def helper(self, k):
+        self.k += 1
+        guard = self.pick(["", "   if i < 0 or i >= n: { return 0 }", "   if j >= length(v): { return j }", "   if i > j: { return v[j] }"])
+        body = self.pick([
+            ["   return g[i][j]"], ["   return g[(i + n - 1) % n][(j + 1) % n] * 2 - v[i]"], ["   return i * n + j"], ["   return (v[i] * 31 + v[j]) % 1000003"],
+            ["   let r: int = 0", "   for d in 0..n do: { r += g[i][d] }", "   return r"],
+            ["   let r: int = v[i]", "   for d in (0 - 1)..2 do: {", "      for e in (0 - 1)..2 do: {", "         if d !== 0 or e !== 0: { r += g[(i + d + n) % n][(j + e + n) % n] }", "      }", "   }", "   return r"],
+            ["   let r: int = i", "   let q: int = 0", "   while q < n do: { r = max(r, v[q] + j) q += 1 }", "   return r if r > 0 else 0 - r"],
+            ["   i += j", "   return v[i % n] + v[j]"]])
+        return [f"define function h{k}(g: list[list[int]], v: list[int], i: int, j: int, n: int) -> int: {{"] + ([guard] if guard else []) + body + ["}"]
+
     def term(self, vs, xs):
         c = self.r.random()
+        if c < 0.12:
+            return self.call(vs, xs)
         if c < 0.5:
             return self.elem(vs)
         if c < 0.75 and xs:
@@ -454,6 +471,8 @@ def program3(seed):
     r = random.Random(seed)
     g = Values(r)
     out = ["#mode=strict", f"~ nest_fuzz seed {seed} (values)"]
+    for k in range(3):
+        out += g.helper(k)
     nf = r.randint(2, 3)
     for k in range(nf):
         out += g.func(k)

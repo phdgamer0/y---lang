@@ -887,6 +887,12 @@ public:
 	std::set<const void *> verSafe, verDiv; // D235: the arithmetic of the indexes of that copy: `+ - *` that stay in 64 bits, `% //` by a positive divisor
 	bool inNest = false;
 	void nestPlan(Stmt *f, std::string &out, int d);
+	std::map<const FuncStmt *, bool> helperFns;
+	bool helperFn(FnInfo &fi);
+	bool exactMode = false; // emitting the `__x` copy of a helper
+	std::vector<FuncStmt *> pendingExact; // the helpers that need one
+	void emitExact(FuncStmt *f);
+	bool otherCalls(Expr *e, bool pure); // does e call anything but the exact copy of a helper (pure: and but the built-ins of an int expression)?
 	// ---- LT3 vectors
 	std::set<Expr *> mixedVec;
 	TypeP vecTarget = nullptr;

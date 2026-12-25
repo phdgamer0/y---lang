@@ -1812,7 +1812,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		visit(b, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
 		if ((verSafe.count(key) || verDiv.count(key)) && quiet(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
 			return Em{divs && !factNonneg(key) ? std::string(bop == TokenType::MOD ? "ys::modp(" : "ys::fdivp(") + L.c + ", " + R.c + ")" : "(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
-		if ((!calls || (verCalc.count(key) && quiet(b))) && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
+		if ((!calls || (verCalc.count(key) && !otherCalls(b, true))) && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 	}
 	std::string lSnap, lSnapT; // the left operand is read first, before a call on the right changes it (or after a call on the left, before the right reads): bound to a temporary

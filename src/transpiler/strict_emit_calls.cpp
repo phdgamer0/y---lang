@@ -1361,6 +1361,10 @@ Em Emitter::callExpr(CallExpr *c) {
 			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
 		}
 		if (!it->second.cls && it->second.f && rebound.count(it->second.f->name)) return bindCall(it->second, c->args, c->line, c->col, "", "gfn_" + it->second.f->name, it->second.ret); // LT2
+		if (verCalc.count(c) && !exactMode) { // D236: the loop has proved everything the helper does with these arguments
+			if (std::find(pendingExact.begin(), pendingExact.end(), it->second.f) == pendingExact.end()) pendingExact.push_back(it->second.f);
+			return bindCall(it->second, c->args, c->line, c->col, "", it->second.cpp + "__x", it->second.ret);
+		}
 		return bindCall(it->second, c->args, c->line, c->col, "", it->second.cpp, it->second.ret);
 	}
 	case Resolved::Magic: {

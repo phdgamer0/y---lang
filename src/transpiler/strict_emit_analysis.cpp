@@ -329,6 +329,11 @@ bool Emitter::readsOnly(FuncStmt *f, int depth) {
 	}
 
 // the same without the reads of globals: enough where neither operand calls anything (nobody writes a global between the two reads)
+bool Emitter::otherCalls(Expr *e, bool pure) {
+	bool r = false;
+	visit(e, [&](Expr *y) { if ((y->type == ExprType::CALL && !verCalc.count(y) && !(pure && y->res && y->res->kind == Resolved::Builtin && y->sty && y->sty->k == TK::Int)) || y->type == ExprType::METHOD_CALL) r = true; });
+	return r;
+}
 bool Emitter::raises(Expr *e) { globalReads = false; const bool r = effectful(e); globalReads = true; return r; }
 bool Emitter::effectful(Expr *e) {
 		bool r = false;
@@ -341,7 +346,8 @@ bool Emitter::effectful(Expr *e) {
 				r = true;
 				break;
 			}
-			case ExprType::CALL: case ExprType::METHOD_CALL: case ExprType::INC_DEC: case ExprType::FSTRING: r = true; break;
+			case ExprType::CALL: if (!verCalc.count(x)) r = true; break; // (the exact copy of a helper raises nothing)
+			case ExprType::METHOD_CALL: case ExprType::INC_DEC: case ExprType::FSTRING: r = true; break;
 			case ExprType::BINARY: {
 				auto op = static_cast<BinExpr *>(x)->op;
 				if (op == TokenType::SLASH || op == TokenType::FLOOR_DIV || op == TokenType::MOD || op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR || op == TokenType::POW) r = true;

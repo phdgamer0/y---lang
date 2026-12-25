@@ -258,6 +258,7 @@ inline bool rec_ok(int64_t p0, int64_t lo) {
 	int64_t room = soft_depth - depth;
 	return d < room - 4;
 }
+inline bool leaf_ok() { return depth < max_depth; }
 inline void leaf_check() { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
