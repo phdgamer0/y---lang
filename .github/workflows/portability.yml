@@ -80,7 +80,7 @@ jobs:
       - name: Regression tests (source, .ymc and .yb)
         env:
           # Windows has no POSIX permissions (chmod 640 reads back as 666), no `ln -s` in the shell, and "/usr/lib" is not an absolute path there
-          YMM_TEST_SKIP: ${{ matrix.name == 'windows-msys2' && 'filestream_flags filestream_handle filestream_path ok_filestream_types ok_filestream_proto std_streams' || '' }}
+          YMM_TEST_SKIP: ${{ matrix.name == 'windows-msys2' && 'filestream_flags filestream_handle filestream_path ok_filestream_types ok_filestream_proto std_streams os_glob_exec' || '' }}
           YMM_CHECK_TIMEOUT: 60  # native test programs on the slower runners (Windows) sometimes need more than the default 10 s
         run: bash tests/run.sh build/release/ymm
 

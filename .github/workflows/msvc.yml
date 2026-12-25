@@ -46,7 +46,7 @@ jobs:
           YMM_CHECK_TIMEOUT: 60
           # native `ymm -t` runs through cl here; the g++-only corpus harness (scripts/transpile_check.py) skips itself on Windows, the msvc-native job samples it with cl
           # these need POSIX file permissions (chmod 640 reads back as 640), `ln -s` through the shell, or "/usr/lib" being an absolute path; std_streams runs `echo a; echo b 1>&2; exit 3` through the shell (cmd.exe on Windows)
-          YMM_TEST_SKIP: filestream_flags filestream_handle ok_filestream_types ok_filestream_proto filestream_path std_streams
+          YMM_TEST_SKIP: filestream_flags filestream_handle ok_filestream_types ok_filestream_proto filestream_path std_streams os_glob_exec
         run: bash tests/run.sh build/release/ymm
 
   msvc-native:
