@@ -1,0 +1,25 @@
+  to_range 1
+2 integer
+3 integer
+4 integer
+5 integer
+1
+  to_range 1
+1.0 float
+1.25 float
+1.5 float
+1.75 float
+5
+3
+1
+  to_range 1
+1
+2
+3
+4
+5
+2.5
+float 0.0
+float 1.0
+ValueError: range() step must not be zero 36 57
+skipped

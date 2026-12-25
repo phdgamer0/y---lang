@@ -1,0 +1,66 @@
+#mode=strict
+define class Span: {
+   #public:
+      define function __construct__(const a: int, const b: int) -> object: {
+         let self.a: int = a
+         let self.b: int = b
+         let self.calls: int = 0
+      }
+      define function __to_range__() -> range: {
+         self.calls += 1
+         println("  to_range", self.calls)
+         return range(self.a, self.b)
+      }
+   #private:
+   #protected:
+}
+define class FSpan: {
+   #public:
+      define function __construct__(const a: float, const b: float, const st: float) -> object: {
+         let self.a: float = a
+         let self.b: float = b
+         let self.st: float = st
+      }
+      define function __to_range__() -> range: { return range(self.a, self.b, self.st) }
+   #private:
+   #protected:
+}
+define class Down: {
+   #public:
+      define function __to_range__() -> range: { return range(5, 0, -2) }
+   #private:
+   #protected:
+}
+define class Bad: {
+   #public:
+      define function __to_range__() -> range: { return range(1, 3, 0) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let s: Span = Span(2, 6)
+   for const i in range(s) do: { println(i, typeof(i)) }
+   println(s.calls)
+   for const i in range(Span(3, 3)) do: { println("never", i) }
+   let f: FSpan = FSpan(1.0, 2.0, 0.25)
+   for const x in range(f) do: { println(x, typeof(x)) }
+   for const k in range(Down()) do: { println(k) }
+   let total: float = 0.0
+   for const i in range(Span(0, 100)) do: {
+      if i === 5: { break }
+      println(i + 1)
+      total += 0.5
+   }
+   println(total)
+   for const i in range(FSpan(0.0, 1.0, 0.5)) do: {
+      if i is float: { println("float", i * 2.0) }
+   }
+   try: {
+      for const i in range(Bad()) do: { println(i) }
+   } catch Error as e do: { println(e, e.line, e.col) }
+   let n: Span | None = None
+   try: {
+      if n is Span: { for const i in range(n) do: { println(i) } }
+      println("skipped")
+   } catch Error as e do: { println(e, e.line, e.col) }
+}

@@ -2120,6 +2120,22 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
+	if (c.k == K::RG && vk == K::NM && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && col->type == ExprType::CALL && static_cast<CallExpr *>(col)->name == "range" && static_cast<CallExpr *>(col)->args.size() == 1
+		&& static_cast<CallExpr *>(col)->args[0]->sty && static_cast<CallExpr *>(col)->args[0]->sty->k == TK::Class) { // D229: `for i in range(obj)`: the range comes from `__to_range__`, so int or float is known only at run time and the loop variable is `int | float`
+		out += I + "{\n" + I + "    ys::RngInfo " + cc + " = ys::range_info(" + c.c + ");\n";
+		out += I + "    for (size_t " + ii + " = 0;; ++" + ii + ") {\n";
+		out += I + "        double " + cc + "c = " + cc + ".s + " + cc + ".st * (double)" + ii + ";\n";
+		out += I + "        if (!(" + cc + ".st > 0 ? (" + cc + ".incl ? " + cc + "c <= " + cc + ".e : " + cc + "c < " + cc + ".e) : (" + cc + ".incl ? " + cc + "c >= " + cc + ".e : " + cc + "c > " + cc + ".e))) break;\n";
+		push();
+		VarInfo &vi = declare(name, K::NM, false, f->line, f->col, f->varStys[0]);
+		out += I + "        ys::Num " + vi.cpp + " = " + cc + ".isF ? ys::Num(" + cc + "c) : ys::Num((int64_t)" + cc + "c);\n";
+		loops.push_back({ii + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (c.k == K::RG && (vk == K::I || vk == K::F) && !bigT(f->varStys[0]) && !(f->isRef.size() && f->isRef[0]) && rangeKnown(col)) {
 		// LT2: a range held in a variable, or a range with a float in it (`range(0, 1, 0.25)`): the VM's own range value; round k has start + step * k (the VM's formula,
 		// not a running sum) and the loop ends at the first value outside the bounds

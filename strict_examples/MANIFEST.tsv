@@ -2661,7 +2661,7 @@ book/ch10/cont2.ymm	strict	yes
 book/ch10/cont3.ymm	strict	yes	
 book/ch10/conv1.ymm	strict	yes	
 book/ch10/conv2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError) [after a missing annotation the checker also reports it]
-book/ch10/conv3.ymm	strict	no	for over this type at 14:4
+book/ch10/conv3.ymm	strict	yes	
 book/ch10/conv4.ymm	dynamic-by-purpose	no	`__to_int__` returns a str on purpose (TypeError); `vector(w)` with `__to_vector__` returning a list
 book/ch10/conv5.ymm	strict	yes	
 book/ch10/copy1.ymm	strict	yes	
