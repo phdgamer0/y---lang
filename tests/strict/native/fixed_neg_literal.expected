@@ -1,0 +1,28 @@
+warning[W0001 unused-variable]: 'u' is never read
+ --> fixed_neg_literal.Y:9:8
+  |
+9 |    let u: uint8 = 5
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_u`
+9 ~    let _u: uint8 = 5
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> fixed_neg_literal.Y:10:8
+   |
+10 |    let f: float32 = 1.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+10 ~    let const f: float32 = 1.5
+
+warning: fixed_neg_literal.Y (2 warnings)
+3
+-5
+6
+-1
+false false
+-3.0 0.5
+3
+Program finished successfully in X seconds with code 0
+rc=0

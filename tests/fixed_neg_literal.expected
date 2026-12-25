@@ -1,0 +1,57 @@
+warning[W0044 never-changed]: 'u' is never changed
+ --> fixed_neg_literal.Y:5:8
+  |
+5 |    let u: uint8 = 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const u`
+5 ~    let const u: uint8 = 5
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> fixed_neg_literal.Y:6:8
+  |
+6 |    let f: float32 = 1.5
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+6 ~    let const f: float32 = 1.5
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> fixed_neg_literal.Y:7:8
+  |
+7 |    let g: float64 = 1.5
+  |        ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+7 ~    let const g: float64 = 1.5
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> fixed_neg_literal.Y:8:8
+  |
+8 |    let k: int8 = 100
+  |        ^ only read
+  = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const k`
+8 ~    let const k: int8 = 100
+
+warning[W0044 never-changed]: 'v' is never changed
+ --> fixed_neg_literal.Y:9:8
+  |
+9 |    let v: int = 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const v`
+9 ~    let const v: int = 2
+
+warning: fixed_neg_literal.Y (5 warnings)
+3 7 3 7 3 -10 true
+-5 -1 -3 0.2
+-3.75 -3.0 1.0 2.5
+5 -1 -6
+E ValueError: Negative shift count
+E RuntimeWarning: mixed number types in '+': uint8 and int computed as int64; write an explicit cast (strict mode requires one)
+E RuntimeWarning: mixed number types in '+': int8 and int computed as int64; write an explicit cast (strict mode requires one)
+E RuntimeWarning: mixed number types in '+': int16 and int variable computed as int16; write an explicit cast (strict mode requires one)
+-3
+Program finished successfully in X seconds with code 0
+rc=0

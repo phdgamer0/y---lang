@@ -18,6 +18,7 @@
 #include <fstream>
 #include <sstream>
 
+static bool isNegatedLiteral(Expr *e);
 // an operand count is one byte in the bytecode; refuse instead of wrapping modulo 256
 static uint8_t countByte(size_t n, int line, int col) {
 	if (n > 255)
@@ -3107,6 +3108,8 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		// constant folding (experimental):
 		Value foldedResult;
 		if (tryExtractConstant(b, foldedResult)) {
+			if (b->unary && isNegatedLiteral(b) && (foldedResult.type == ValueType::INT || foldedResult.type == ValueType::FLOAT))
+				foldedResult.fw = FW_LITERAL; // `x + -2`: a negated number written in the source is a literal too
 			emitConstant(foldedResult, b->line, b->col);
 			return;
 		}
@@ -3331,9 +3334,17 @@ void ByteCodeCompiler::checkSignMix(BinExpr *b) {
 	throw TypeError(std::string("cannot mix ") + fwName(l) + " and " + fwName(r) + ": an unsigned and a signed fixed-width number need an explicit cast", b->line, b->col)
 		.help(std::string("write ") + fwName(fwIsSigned(l) ? r : l) + "-to-signed conversion yourself, e.g. int64(x) + y; a plain `ymm file` run only warns, a build (`ymm -c`) refuses");
 }
+// `-2`, `-(-2)`: a minus in front of a number that markLiteralOperand has marked as an operand written in the source
+static bool isNegatedLiteral(Expr *e) {
+	if (e->type == ExprType::NUMBER)
+		return static_cast<NumberExpr *>(e)->lit && !static_cast<NumberExpr *>(e)->fw;
+	return e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->unary && static_cast<BinExpr *>(e)->op == TokenType::MINUS && isNegatedLiteral(static_cast<BinExpr *>(e)->right);
+}
 void ByteCodeCompiler::markLiteralOperand(Expr *e) {
 	if (e && e->type == ExprType::NUMBER)
 		static_cast<NumberExpr *>(e)->lit = true;
+	else if (e && e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->unary && static_cast<BinExpr *>(e)->op == TokenType::MINUS)
+		markLiteralOperand(static_cast<BinExpr *>(e)->right);
 }
 void ByteCodeCompiler::emitConstant(Value v, int line, int col) {
 		int index = chunk->addConstant(v);
