@@ -1,0 +1,14 @@
+~ `$g` where g holds a const object is a new object, free to change
+define class Box: {
+   #public:
+      define function __construct__(n) -> object: { let self.n = n let self.l = [] }
+   #protected:
+   #private:
+}
+define function f(): { let const nx = Box(5) let g = nx let k = $g println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+define function f2(): { let const nx = Box(5) let g = nx let k = 1 k = $g println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+define function f3(): { let const nx = Box(5) let g = [nx] let k = $g[0] println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+define function chg($b): { b.n = 8 println(b.n) }
+define function f5(): { let const nx = Box(5) let g = nx chg($g) println(nx.n) chg(g) }
+define function f6(): { let const nx = Box(5) let g = nx let l = [$g] l[0].n = 4 let h = define lambda function <<$g>>(): { g.n = 2 println(g.n) } h() println(l[0].n, nx.n) }
+define function main(): { for h in [f, f2, f3, f5, f6] do: { try: { h() } catch Error as e do: { println(e, e.line, e.col) } } }
