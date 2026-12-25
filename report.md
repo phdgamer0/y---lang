@@ -3911,7 +3911,7 @@ Branch `native/emit-readable-2`. Leftovers of D225: `println` as a lambda, long 
 - **Temporaries.** A variable is read in place when no operand of the expression calls anything; the last operand is not copied (`ys::addk<..>(operand, f(i, 2), ..)`); the remaining ones are `operand`, `lhs`, `rhs` (spelled by `resolveNames`, a program name wins). Over the 53 benchmark programs: 4960 to 3967 lines, `_tN` words 1406 to 351, lambdas 287 to 98. Left as they were: the `_tN` of calls, statements and loops (about 110 sites in the emitter) and the `ys::LB` form.
 - **Bug found by the check (older than this work, in the base too).** `f(n) * n % 2 === f(n) % 2` (and `<`, `!==`) called `f` twice per operand in native code: `seq` built the operands once and `ftUse` again. Fixed (`ftUse` is called before `seq`); test `int_compare_calls_once` fails on the old emitter.
 
-Before and after, one loop and one `println` (`/tmp`-style example, `f(i, 2)` a call, `t % 7` may be a bigint):
+Before and after, one loop and one `println` (`f(i, 2)` is a call, `t % 7` may be a bigint):
 ```
 old:  t = [&]() __attribute__((always_inline)) {                               new:  t = [&]() __attribute__((always_inline)) {
           int64_t _t9 = t;                                                                 int64_t operand = t;
@@ -3926,7 +3926,7 @@ new:  ys::Line{x, s, ys::IT{ys::mod(ys::mk(t), ys::mk(7), 8, 20)}}.println();
 The C++ of that program: 68 lines to 38.
 
 ### Numbers
-Instructions (`perf stat -e instructions:u`, user mode, each side linked against its own runtime; baseline = HEAD before the three commits, built separately), all 53 programs of `tests/transpile/bench/strict` and `long/`; same output text (checked by the program list: 51 differ in C++, 2 are identical):
+Instructions (`perf stat -e instructions:u`, user mode, each side linked against its own runtime; baseline = HEAD before the three commits, built separately), all 53 programs of `tests/transpile/bench/strict` and `long/`; 51 programs differ in C++, 2 are identical. The comparison does not compare output text (the suite below does):
 - worst: `errors` +0.85 percent (5.2449G to 5.2897G; not chased), everything else within -0.3 .. +0.0 or faster;
 - faster: `long/linked_list` -17.5, `optional_scan` -11.5, `lib_int` -9.3, `long/method_calls` -9.1, `method_calls` -8.1, `list_build_sum` -7.9, `while_loop` -7.7, `const_arg` -6.9, `linked_list` -5.0, `narrow_as_copy` -5.0, `fib` -2.2.
 - Path to that result (one run each): the first version (reference held for numbers, 7-argument cold call) had `nested_loops` +35, `optional_scan` +17, `matrix_nested` +6.4, `fib` +5.7; every one was a register-allocation effect of how the check or the held reference is spelled, found with the same comparison. Two variants are in the header on purpose: with a literal right operand the operands go to the cold call unchanged (`narrow_ref` +3.8 percent with the recovered operand, 0 without), otherwise the left operand is recovered (`method_calls` +5.4 percent without it, -8 with it). Both are measured choices, not proofs; another GCC may choose otherwise.
