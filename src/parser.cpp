@@ -26,6 +26,7 @@ static void checkAssignTarget(Expr *e, int line, int col) {
 }
 
 #include "ylang/diagnostics.hpp"
+#include <optional>
 
 // Does control always leave this block (return, throw, exit, an endless loop, every branch of an if/try/switch)? A function that declares a result
 // type must not be able to fall off its end (the result would be None, not the declared type).
@@ -492,6 +493,7 @@ Expr *Parser::parseExpr() {
 	}
 
 Expr *Parser::parseTernary() {
+		ParseNestGuard g(nestDepth, peek()); // `a if c else b if d else ...` recurses
 		Expr *expr = parseRange();
 		if (peek().type == TokenType::IF) {
 			size_t current = pos + 1;
@@ -761,6 +763,7 @@ Expr *Parser::parsePower() {
 		Expr *left = parseUnary();
 		if (match(TokenType::POW)) {
 			Token opToken = tokens[pos - 1];
+			ParseNestGuard g(nestDepth, opToken);
 			Expr *right = parsePower();
 			return setPos(new BinExpr(left, right, TokenType::POW), opToken);
 		}
@@ -813,6 +816,14 @@ Expr *Parser::fixedLiteral(const string &text, const Token &tok) {
 }
 
 Expr *Parser::parseUnary() {
+		std::optional<ParseNestGuard> nest; // a prefix operator recurses: `- - - x`, `not not x`
+		switch (peek().type) {
+		case TokenType::MINUS: case TokenType::DOLLAR: case TokenType::NOT: case TokenType::BITWISE_NOT: case TokenType::PLUS_PLUS: case TokenType::MINUS_MINUS:
+			nest.emplace(nestDepth, peek());
+			break;
+		default:
+			break;
+		}
 		if (match(TokenType::MINUS)) {
 			Token opToken = tokens[pos - 1];
 			if (peek().type == TokenType::NUMBER && hasFwSuffix(peek().value) && !(pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::POW)) {
@@ -1562,7 +1573,9 @@ Expr *Parser::parsePrimary() {
 				error("Expected expression");
 		}
 	postfix:
-		while (true) {
+		for (int chain = 0;; chain++) {
+			if (chain > 4000) // the chain is a deep left spine that later passes recurse through
+				throw SyntaxError("Expression is too long (more than 4000 chained operators)", peek().line, peek().col);
 			if (expr && expr->type == ExprType::VAR && peek().type == TokenType::LBRACKET && peek().line == tokens[pos - 1].line) { // `Stack[int]`, `first[int]`: type arguments of a generic name
 				auto *gv = static_cast<VarExpr *>(expr);
 				if (gv->typeArgs.empty() && genericNames.count(gv->name)) {
