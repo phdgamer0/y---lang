@@ -954,6 +954,40 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (base.k == K::O) { // `obj[i] = v` runs __put__(i, v): the object, the index, then the value (probed: docs/strict-mode-log-s11.md)
 				const SType *ct = classOfType(ix->base->sty);
 				FuncStmt *pf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__put__") : nullptr;
+				FuncStmt *af = pf && ct && a->op == TokenType::PLUS_EQ ? findDunder(&classes[ct->name], "__at__") : nullptr;
+				if (af && fns.count(pf) && fns.count(af) && !mayBeNull(ix->base) && ix->base->type == ExprType::VAR && pf->params.size() == 2 && af->params.size() == 1 && af->retSty && pf->params[1].sty && cppT(af->retSty) == cppT(pf->params[1].sty)
+					&& af->retSty->k == TK::Union && af->retSty->args.size() == 2 && ((af->retSty->args[0]->k == TK::Int && af->retSty->args[1]->k == TK::Str) || (af->retSty->args[0]->k == TK::Str && af->retSty->args[1]->k == TK::Int))) {
+					// D229: `g[k] += v` on an object: index, `__at__(k)`, the value, the sum (the VM's own `+` on an `int | str` and an int or str), `__put__(k, sum)`; a sum that leaves 64 bits is a TypeError at the
+					// parameter of __put__ (probed), reported at the operator
+					TypeP ut = af->retSty;
+					Em idx = ex(ix->index);
+					if (idx.big || !ix->index->sty) unsup("compound store through __put__ with this index", a->line, a->col);
+					const std::string w = std::to_string(a->line) + ", " + std::to_string(a->col);
+					const std::string iv = tmp("ix"), cv = tmp("cur"), rv = tmp("rhs"), nv = tmp("sum");
+					out += I + "{\n" + I + "    " + cppK(idx.k, idx.ty ? idx.ty : ix->index->sty) + " " + iv + " = " + idx.c + ";\n";
+					push();
+					declare("ys_cix", idx.k, false, a->line, a->col, idx.ty ? idx.ty : ix->index->sty).cpp = iv;
+					VarExpr ixv("ys_cix");
+					ixv.line = a->line; ixv.col = a->col; ixv.sty = ix->index->sty;
+					FnInfo &afi = fns[af], &pfi = fns[pf];
+					Em at = bindCall(afi, {&ixv}, a->line, a->col, objRef(ix->base), afi.cpp, afi.ret);
+					out += I + "    " + cppT(ut) + " " + cv + " = " + at.c + ";\n";
+					Em r = ex(a->value);
+					if (!((r.k == K::I && !r.big) || r.k == K::S)) unsup("compound store through __put__ with this value", a->line, a->col);
+					out += I + "    auto " + rv + " = " + r.c + ";\n";
+					std::string ty;
+					for (TypeP m : ut->args) ty += (ty.empty() ? "" : "|") + std::string(m->k == TK::Int ? "int()" : "string()");
+					out += I + "    ys::V " + nv + "_v = ys::binop(" + std::to_string((int)TokenType::PLUS) + ", ys::uv(" + cv + "), " + vOf(Em{rv, r.k, false, r.ty}, a->line, a->col) + ", " + w + ");\n";
+					out += I + "    if (ys::V::tag(" + nv + "_v) == 2) ys::raise(\"TypeError\", \"Type mismatch for '" + pf->params[1].name + "': expected " + ty + ", got bigint()\", " + w + ");\n";
+					out += I + "    " + cppT(ut) + " " + nv + " = ys::from<" + cppT(ut) + ">(" + nv + "_v);\n";
+					declare("ys_cnv", K::U, false, a->line, a->col, ut).cpp = nv;
+					VarExpr nvv("ys_cnv");
+					nvv.line = a->line; nvv.col = a->col; nvv.sty = ut;
+					Em call = bindCall(pfi, {&ixv, &nvv}, a->line, a->col, objRef(ix->base), pfi.cpp, pfi.ret);
+					out += I + "    " + dropOf(call) + ";\n" + I + "}\n";
+					pop();
+					return;
+				}
 				if (!pf || !fns.count(pf) || a->op != TokenType::ASSIGN || mayBeNull(ix->base)) unsup("store into an element of an object (no __put__, a compound store, or an object that may be None)", a->line, a->col);
 				FnInfo &pfi = fns[pf];
 				Em call = bindCall(pfi, {ix->index, a->value}, a->line, a->col, objRef(ix->base), pfi.cpp, pfi.ret);

@@ -1,0 +1,41 @@
+#mode=strict
+define class G: {
+   #public:
+      define function __construct__() -> object: { let self.m: dict[int, int | str] = {1: 5, 2: "s"} }
+      define function __at__(const k: int) -> int | str: {
+         println("  at", k)
+         if k is in self.m: { return self.m[k] }
+         return 0
+      }
+      define function __put__(const k: int, v: int | str) -> None: {
+         println("  put", k, v)
+         self.m[k] = v
+      }
+   #private:
+   #protected:
+}
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.big: bool = true }
+      define function __at__(const k: int) -> str | int: {
+         if self.big: { return 9223372036854775807 }
+         return k
+      }
+      define function __put__(const k: int, const w: str | int) -> None: { println("  put", k, w) }
+   #private:
+   #protected:
+}
+define function ix(const k: int) -> int: { println("ix", k) return k }
+define function val(const k: int) -> int: { println("val", k) return k }
+define function main() -> None: {
+   let g: G = G()
+   g[ix(1)] += val(10)
+   g[ix(3)] += val(1)
+   g[ix(2)] += val(1)
+   g[ix(2)] += "x"
+   g[ix(1)] += "y"
+   println(g[1], g[2], g[3])
+   let h: H = H()
+   try: { h[1] += 10 } catch Error as e do: { println(e, e.line, e.col) }
+   try: { h[ix(2)] += "x" } catch Error as e do: { println(e, e.line, e.col) }
+}

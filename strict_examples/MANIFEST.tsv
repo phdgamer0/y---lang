@@ -2631,7 +2631,7 @@ book/ch09/ex99.ymm	strict	yes
 book/ch09/super_lexical.ymm	strict	yes	
 book/ch09/t5.ymm	dynamic-by-purpose	no	the program touches a private member: 'cash' is private in class 'W' (the original catches an error and prints it)
 book/ch10/assign1.ymm	dynamic-by-purpose	no	`g.b = 6` adds an undeclared field at run time (the `__assign__` hook is not called for fields); strict refuses undeclared fields on purpose
-book/ch10/at1.ymm	strict	no	store into an element of an object (no __put__, a compound store, or an object that may be None) at 24:14
+book/ch10/at1.ymm	strict	yes	
 book/ch10/bit1.ymm	strict	yes	
 book/ch10/bit2.ymm	strict	yes	
 book/ch10/bitassign.ymm	strict	yes	
