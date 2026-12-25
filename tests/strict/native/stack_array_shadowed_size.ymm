@@ -1,0 +1,13 @@
+#mode=strict
+~ the size of a stack_array is the nearest constant of that name
+let const N: int = 3
+define function main() -> None: {
+   let const a: stack_array[int, N] = [0] * N
+   if true: {
+      let const N: int = 4
+      let const b: stack_array[int, N] = [1] * N
+      println(length(b), N)
+   }
+   let const c: stack_array[int, N] = [2] * N
+   println(length(a), length(c), N)
+}

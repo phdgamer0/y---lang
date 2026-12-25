@@ -19,7 +19,12 @@ bool StrictTc::foldInt(Expr *e, long long &out) {
 		return true;
 	}
 	case ExprType::VAR: {
-		auto it = constInts.find(static_cast<VarExpr *>(e)->name);
+		const std::string &n = static_cast<VarExpr *>(e)->name;
+		if (VarInfo *vi = lookup(n)) { // the nearest declaration of the name decides, a parameter or loop variable too
+			out = vi->intVal;
+			return vi->hasInt;
+		}
+		auto it = constInts.find(n);
 		if (it == constInts.end())
 			return false;
 		out = it->second;

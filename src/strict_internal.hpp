@@ -70,6 +70,8 @@ struct VarInfo {
 	bool isRefParam = false;
 	bool readGuard = false;  // `let r = rw.read()`: a const view of the value in a RwLock (a write is the S-code read-guard-write)
 	bool holdsConst = false; // D184: a non-const variable of a class type that may hold a const object (bound or assigned from a const source): a property write or mutating method through it is a ConstError
+	bool hasInt = false; // `let const N = 4`: a value that can size a stack_array / bitset
+	long long intVal = 0;
 	bool constInner = false; // 8L: a copy of a const list / dict whose inner lists, strings and objects stay const (the VM raises ConstError on a write into one)
 };
 
@@ -243,7 +245,7 @@ struct StrictTc {
 	TypeP list(ListExpr *e, TypeP expected);
 	TypeP unionMemberFor(Expr *lit, TypeP expected, TK kind); // D198: the member of a union that a collection literal fits
 	// ---- native containers (src/strict_native.cpp)
-	std::map<std::string, long long> constInts; // `let const N = 4` names with a constant integer value: the size of a stack_array / bitset
+	std::map<std::string, long long> constInts; // the same for the top level, before its variables are declared
 	bool foldInt(Expr *e, long long &out);
 	TypeP nativeSpec(const TypeSpec *s, int line, int col, const std::string &what);
 	TypeP stackLiteral(ListExpr *e, TypeP expected);

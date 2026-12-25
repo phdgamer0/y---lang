@@ -1,0 +1,12 @@
+warning[W0009 constant-condition]: this if condition is always true
+ --> stack_array_shadowed_size.Y:6:7
+  |
+6 |    if true: {
+  |       ^^^^
+  = help: the condition does nothing; remove it and keep the body
+
+warning: stack_array_shadowed_size.Y (1 warning)
+4 4
+3 3 3
+Program finished successfully in X seconds with code 0
+rc=0

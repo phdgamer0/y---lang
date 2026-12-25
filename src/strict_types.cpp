@@ -1458,12 +1458,9 @@ void StrictTc::checkLet(LetStmt *l) {
 	} else
 		t = tInvalid();
 	l->sty = t;
-	if (!field) { // a local `let const N = 4` can size a stack_array too; a plain `let N` of the same name hides it
-		long long cv;
-		if (l->isConst && l->value && foldInt(l->value, cv))
-			constInts[nm] = cv;
-		else
-			constInts.erase(nm);
+	long long cv = 0;
+	const bool sizes = !field && l->isConst && l->value && foldInt(l->value, cv); // a local `let const N = 4` can size a stack_array too
+	if (!field) {
 		bool local = !(fn.name.empty() && scopes.size() == 1);
 		if (local && (isStackArray(t) || isBitset(t))) {
 			long long bytes = nativeBytes(t);
@@ -1473,6 +1470,8 @@ void StrictTc::checkLet(LetStmt *l) {
 	}
 	VarInfo vi;
 	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
+	vi.hasInt = sizes;
+	vi.intVal = cv;
 	vi.type = t;
 	vi.isConst = l->isConst;
 	if (l->value && l->value->type == ExprType::METHOD_CALL) { // `let r = rw.read()`: a read guard is a const view
@@ -2420,6 +2419,10 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 		seen.insert(n);
 		VarInfo cv;
 		cv.kind = VarInfo::Local;
+		std::set<std::string> written;
+		if (vi->hasInt) assignedIn(body, written);
+		cv.hasInt = vi->hasInt && !written.count(n);
+		cv.intVal = vi->intVal;
 		// a reference sees the variable, not today's value: the narrowed type holds only while nothing can assign the variable again
 		const bool fixed = vi->isConst || (ro && vi->kind != VarInfo::Global && !vi->isRefParam && !fn.assigned.count(n));
 		cv.type = mode == CopyMode::REF && !fixed ? vi->type : varType(n, vi);
