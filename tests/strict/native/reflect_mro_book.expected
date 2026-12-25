@@ -9,3 +9,5 @@
 {0 : "a", 3 : "z", 2 : "Y", 1 : "X"}
 2 {"Y", "X"}
 ("B", "C") ("B", "C")
+Program finished successfully in X seconds with code 0
+rc=0

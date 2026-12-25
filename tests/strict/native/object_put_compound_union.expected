@@ -23,3 +23,5 @@ ix 1
 TypeError: Type mismatch for 'w': expected int()|string(), got bigint() 39 16
 ix 2
   put 2 9223372036854775807x
+Program finished successfully in X seconds with code 0
+rc=0

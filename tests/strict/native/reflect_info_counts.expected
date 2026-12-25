@@ -5,3 +5,5 @@
 {"x" : 0, "y" : 0, "z" : 7}
 2 {"public" : ["__construct__", "norm"], "private" : ["hidden"], "protected" : []}
 6 {"x", "y", "z", "KIND", "norm", "__construct__"}
+Program finished successfully in X seconds with code 0
+rc=0

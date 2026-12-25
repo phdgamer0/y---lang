@@ -23,3 +23,5 @@ float 0.0
 float 1.0
 ValueError: range() step must not be zero 36 57
 skipped
+Program finished successfully in X seconds with code 0
+rc=0

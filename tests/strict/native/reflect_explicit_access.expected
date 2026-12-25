@@ -2,3 +2,5 @@
 {"public" : {"instance" : {"v" : 0}, "class" : {"PUB" : 1}}, "private" : {"instance" : {:}, "class" : {"HID" : 2}}, "protected" : {"instance" : {:}, "class" : {"PRO" : p}}}
 {"v", "PUB"} 2 {"v" : 0, "PUB" : 1}
 [1] 2
+Program finished successfully in X seconds with code 0
+rc=0

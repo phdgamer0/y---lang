@@ -3,3 +3,5 @@
 {"r" : 1, "b" : 2, "L_ONLY" : 1.5, "R_ID" : 10} {1 : "r", 2 : "b", 1.5 : "L_ONLY", 10 : "R_ID"}
 2 {"L_ONLY", "R_ID"} ("Left", "Right")
 2 6
+Program finished successfully in X seconds with code 0
+rc=0
