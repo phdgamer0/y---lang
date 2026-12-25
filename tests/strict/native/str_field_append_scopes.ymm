@@ -1,0 +1,29 @@
+#mode=strict
+~ A string field put in a list: the VM shares the cell, so an in-place change of the string shows in the list.
+~ Native takes it when nothing can reach that cell in place: a variable named like a constructor parameter that is
+~ stored in a field, but changed in place in another function, holds a cell of its own.
+define class Req: {
+   #public:
+      define function __construct__(b: str, p: str) -> object: {
+         let self.body: str = b
+         let self.path: str = p
+      }
+   #private:
+   #protected:
+}
+define function shout(b: str) -> None: {
+   b.upper()
+   b.append("!")
+}
+define function main() -> None: {
+   let r: Req = Req("abc", "p")
+   let xs: list[str] = []
+   xs.append(r.body)
+   let const ys: list[str] = [r.path]
+   let s: str = r.body
+   s.upper()
+   shout(r.body)
+   let b: str = "zz"
+   shout(b)
+   println(xs, ys, r.body, r.path, s, b)
+}

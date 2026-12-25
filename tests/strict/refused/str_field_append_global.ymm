@@ -1,0 +1,22 @@
+#mode=strict
+define class Req: {
+   #public:
+      define function __construct__(b: str, p: str) -> object: {
+         let self.body: str = b
+         let self.path: str = p
+      }
+   #private:
+   #protected:
+}
+
+let g: str = "gg"
+define function a(r: Req) -> None: { r.body = g }
+define function b() -> None: { g.upper() }
+define function main() -> None: {
+   let r: Req = Req("abc", "p")
+   let xs: list[str] = []
+   a(r)
+   xs.append(r.body)
+   b()
+   println(xs, r.body, g)
+}
