@@ -17,7 +17,7 @@ define function print_table(const r: Result) -> None: {
       for const row in cells do: { for const i, c in enumerate(row) do: { widths[i] = max(widths[i], length(c)) } }
       println([n.padded_right(widths[i]) for i, n in enumerate(r.names)].join(" | ").trimmed_right())
       println(["-" * w for w in widths].join("-+-"))
-      for const k, row in enumerate(cells) do: {
+      for const k, const row in enumerate(cells) do: {
          let parts: list[str] = []
          for const i, c in enumerate(row) do: {
             let const kind := type_name(r.rows[k][i])

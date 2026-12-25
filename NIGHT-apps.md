@@ -94,3 +94,48 @@ Same on the VM and natively. A developer looks for `OverflowError`.
 * `if xs[i + j] is T as n` is a syntax error: `as` wants a plain name, field or element
 * `skip` and `from` are keywords, so they are not usable as names; the message says only "Expected variable name"
 * S0027 "no strict signatures yet" is also shown when the library is not installed
+
+### 26 C: a dict literal with values of different kinds for a library's `dict` parameter (open)
+`Audio.WavWriter(path, {"channels": 2, "metadata": [...]})` is S0023; `Http.Response.json({...})` accepts the same shape because its parameter is `json`. Same cause as 09: the expected type is not passed down to the literal. Workaround: a variable with a written-out type (`apps/belt/src/sound.ymm`).
+
+### 27 B: a lint suggested a change that stops the program (fixed)
+`27-lint-suggests-const-that-crashes.ymm`. The list of built-in methods that only read (`keys`, `count`, `find`, ...) was also used for objects of imported classes, whose `keys` may write: W0044 said `const pilot`, and with that the program stopped with `ConstError`. Second lint: W0025 "imported but never used" for a class that only a parameter, field or result type names; without the import the program does not compile. Test `tests/strict/ok_lint_imported_class.ymm`.
+
+### 28 B: a syntax error in an imported strict module was not reported (fixed)
+`28-syntax-error-in-a-module.ymm`. The importer only said "unknown type 'Report' ... not a class". It now also says `the strict module "x.ymm" has a syntax error (line 7: ...)`. Test `tests/strict/bad_module_syntax.ymm`.
+
+### 29 B: `x is Module.Class as n` was a syntax error (fixed)
+OpenNN returns the base class `Optimizer`, whose signature has none of the setters, so the narrowing is needed for every training program. Test `tests/strict/libs/vm_as_class.ymm`.
+
+### 30 A: tasks, channels and locks inside a list given to a task arrived empty (VM, fixed)
+`30-handles-in-a-list-argument.ymm`. `spawn wait_all(crew)` with `crew: list[Task[None]]`: `TypeError: join() needs the object it belongs to`, or a `DeadlockError` when a channel is in the list. The native build is right. The arguments of a task were loaded as constants, and loading a constant list copies what it holds. Test `tests/concurrency/handles_in_containers.ymm`.
+
+### 31 A: the VM's garbage collector emptied a module that a library holds (fixed)
+`apps/tickets load 4 50`: after some hundred requests every JSON answer failed with `ImportError: Http: the Json module has no function stringify`. The Http library looks the Json module up once and keeps it in a C++ variable; the collector sees no reference from the program and clears it. Any server on the VM that runs long enough meets this. Test `tests/strict/libs/ok_module_held.ymm`.
+
+### 32 A: a list given to a constructor became const in the native program (fixed)
+`32-constructor-const-param.ymm`, met in cavern: `define function __construct__(const rooms: dict[str, Room])` with `let self.rooms: dict[str, Room] = rooms`. A later `self.rooms[k].things.pop(0)` works on the VM and raised `ConstError` natively. The VM marks the elements where a const value is passed, not in the constructor. Test `tests/strict/native/ctor_const_param.ymm`.
+
+### 33 B: `yenv run dev` and `yenv run release` fail for a project with modules (open, yenv)
+In `apps/paddle`: `ModuleNotFoundError: Module file not found: court.ymm`. The build writes `build/main.yb`, and the program looks for its modules next to that file, not in `src/`. `yenv run`, `run native` and `build native` work. Fix: `yenv build dev|release` copies the modules, or `ymm -c` records the source folder. (Yenv/src/cli.cpp:1454, 1497.)
+
+### 34 C: `for const k, v in d` makes only `k` const
+Each name needs its own word: `for const k, const v in d`. The cheat sheet's example (line 115) reads as if one `const` covered both. The effect is seen late: `v` is refused by the native backend as a copy that can be changed. In a comprehension `for const k in xs` is a syntax error, although the loop statement takes it.
+
+### 35 C: C-style out-parameters do not narrow
+`while SDL.poll_event(@e) do: { if e !== None: { e.type } }` is S0035 in strict files; `if e !== None as const ev` works. `ylib.json` types the out-parameters `any`, so nothing is checked. `SDL.Event()` has no constructor in the signature file; `apps/paddle/src/stage.ymm` is therefore a dynamic module.
+
+### 36 A: an exact power becomes a float (open, needs a ruling)
+`36-bigint-power-becomes-float.ymm`. The checker types `bigint ** int` as `float | bigint`; a variable written with that type holds `4.052555153018976e+18` instead of `4052555153018976267` for `3 ** 39`, because a result below 2^63 is an `int` at run time, no member of the union, and is widened to float. Nothing is reported. Also `x is bigint` is false for a declared `bigint` with a small value. Recommendation: an `int` that meets a union with `bigint` stays exact; `bigint ** <non-negative literal>` is `bigint`.
+
+### 37 A: `x !== None` crashes for a class that defines `__identical__` (open, needs a ruling)
+`37-none-test-calls-the-hook.ymm`. The hook is called with `None`: `TypeError: Type mismatch for 'o': expected Date, got None()`. The checker accepts the test, and the cheat sheet recommends it (S0024). `Time.Date`, `DateTime` and `TimeDelta` are affected. Recommendation: a comparison with `None` never calls a hook whose parameter cannot hold `None`. Workaround: `is not None`.
+
+### 38 B: arguments after a `*spread` are refused (open)
+`38-arguments-after-a-spread.ymm`: `Table(first, *middle, last)` for a variadic parameter is S0019 "takes 0 arguments, got more"; the VM runs it. Cause: src/strict_calls.cpp, `bindArgs`, sets `pos = np` after a spread.
+
+### 39 B: `yenv export` says "Self-contained: runs on any Linux x86_64 machine" when it is not (open, yenv / `ymm -t --static`)
+`apps/paddle`: `SDL` is imported in a dynamic module (`stage.ymm`). The exported file stops with `Unknown module 'SDL'`, also on the machine that built it, and it looks for `court.ymm` at the path it was built from. `apps/qrtext` (strict, QRgen imported in a module) exports correctly.
+
+### 40 B: `bigint` in a method signature is refused natively (open)
+`src/transpiler/strict_emit_analysis.cpp:1387`. An exact `Decimal` class (`apps/ledger`) cannot be built on the strict backend.

@@ -1,0 +1,125 @@
+#mode=strict
+#module importer
+~ turns the CSV file of a bank into entries. The rules file:
+~   columns date, text, amount      the meaning of the columns (- skips one)
+~   unit $
+~   account Assets:Bank
+~   other Expenses:Unknown
+~   /corner|bakery/i  Expenses:Food  Corner shop
+import FileStream
+import Csv
+import Hash
+import Regex
+import Journal, Entry, Posting, Place, State from "journal.ymm"
+import Amount, show from "money.ymm"
+import parse_decimal from "decimal.ymm"
+import parse_day, show_day from "days.ymm"
+#public:
+define class Rule: {
+   #public:
+      define function __construct__(const pattern: str, const account: str, const payee: str) -> object: {
+         let self.pattern: str = pattern
+         let self.account: str = account
+         let self.payee: str = payee
+         let self.used: int = 0
+      }
+      define function fits(const text: str) -> bool: { return length(Regex.span(self.pattern, text)) > 0 }
+   #protected:
+   #private:
+}
+define class Rules: {
+   #public:
+      define function __construct__(const text: str, const file: str) -> object: {
+         let self.columns: list[str] = ["date", "text", "amount"]
+         let self.unit: str = "$"
+         let self.account: str = "Assets:Bank"
+         let self.other: str = "Expenses:Unknown"
+         let self.rules: list[Rule] = []
+         for const i, const raw in enumerate(text.split("\n")) do: {
+            let const line := raw.trimmed()
+            if line === "" or line[0] === "#": { skip }
+            let const m := Regex.search("^/(.+)/(i?) +(\\S+)(?: +(.+))?$", line)
+            if length(m) > 0: { self.rules.append(Rule(("(?i)" if m[2] === "i" else "") + m[1], m[3], m[4])) skip }
+            let const cut := line.find(" ")
+            let const word := line if cut < 0 else line[0:cut]
+            let const rest := "" if cut < 0 else line[cut:length(line)].trimmed()
+            if word === "columns": { self.columns = [c.trimmed() for c in rest.split(",")] }
+            elif word === "unit": { self.unit = rest }
+            elif word === "account": { self.account = rest }
+            elif word === "other": { self.other = rest }
+            else: { throw ValueError(f"{file}:{i + 1}: unknown rule '{word}'") }
+         }
+         for const need in ["date", "text", "amount"] do: { if need is not in self.columns: { throw ValueError(f"{file}: no column '{need}'") } }
+      }
+      define function find(const text: str) -> Rule | None: {
+         for r in self.rules do: { if r.fits(text): { return r } }
+         return None
+      }
+   #protected:
+   #private:
+}
+define class Result: {
+   #public:
+      define function __construct__() -> object: {
+         let self.entries: list[Entry] = []
+         let self.known: int = 0 ~ already in the journal
+         let self.unknown: int = 0 ~ no rule fitted
+      }
+   #protected:
+   #private:
+}
+define function import_csv(const csv: str, const file: str, rules: Rules, j: Journal) -> Result: {
+   let out := Result()
+   let seen: set[str] = {,}
+   for e in j.entries do: { if "import" is in e.tags: { seen.add(e.tags["import"]) } }
+   let counts: dict[str, int] = {}
+   for const i, const row in enumerate(Csv.parse(csv)) do: {
+      let const place := Place(file, i + 1)
+      if length(row) === 1 and row[0] === "": { skip }
+      if length(row) !== length(rules.columns): { throw ValueError(f"{place}: {length(row)} columns, not {length(rules.columns)}") }
+      let const cell := {name: row[k] for k, name in enumerate(rules.columns)}
+      if i === 0 and not cell["date"][0].isdigit(): { skip } ~ a head line
+      try: {
+         let const day := parse_day(cell["date"])
+         let const amount := Amount(parse_decimal(cell["amount"]), rules.unit)
+         ~ the same line twice in one file is two payments: the count is part of the mark
+         let const key := f"{show_day(day)}|{cell["text"]}|{amount}"
+         counts[key] = counts.get(key, 0) + 1
+         let const mark := Hash.sha256(f"{key}|{counts[key]}")[0:12]
+         if mark is in seen: { out.known++ skip }
+         let account := rules.other
+         let payee := cell["text"]
+         let hit: Rule | None = rules.find(cell["text"])
+         if hit is not None as r: {
+            account = r.account
+            if r.payee !== "": { payee = r.payee }
+            r.used++
+         } else: { out.unknown++ }
+         let entry := Entry(day, State.OPEN, "", payee, place)
+         entry.tags["import"] = mark
+         entry.postings.append(Posting(rules.account, amount, place))
+         entry.postings.append(Posting(account, -amount, place))
+         out.entries.append(entry)
+      } catch ValueError as e do: { throw ValueError(f"{place}: {e.message}") }
+   }
+   return out
+}
+~ entries in the format that the reader reads
+define function written(const entries: list[Entry]) -> str: {
+   let out: list[str] = []
+   for e in entries do: {
+      let const tags := [f"{k}: {v}" for k, v in e.tags].join(", ")
+      let const state := e.state + " " if e.state !== State.OPEN else ""
+      let const code := f"({e.code}) " if e.code !== "" else ""
+      out.append(f"{show_day(e.day)} {state}{code}{e.payee}" + (f"  ; {tags}" if tags !== "" else ""))
+      for p in e.postings do: { out.append(f"   {p.account.padded_right(30)} {string(p.value()).padded_left(14)}") }
+      out.append("")
+   }
+   return out.join("\n")
+}
+define function read_text(const path: str) -> str: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return text
+}

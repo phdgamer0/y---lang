@@ -1,0 +1,4 @@
+2026-01-01 A
+   Assets:Bank  $5
+   Income:X
+   Income:Y

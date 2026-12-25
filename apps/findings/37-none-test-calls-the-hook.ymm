@@ -1,0 +1,12 @@
+#mode=strict
+~ `day !== None` on a value whose class defines `__identical__(const o: Date)` calls the hook with None: TypeError at run time, although the checker accepted the test
+~ and its messages recommend it. Every `T | None` of a class with such a hook is affected, Time.Date included. `is not None` works.
+import Date from Time
+define function show(const day: Date | None) -> str: {
+   if day !== None: { return day.iso() }
+   return "no day"
+}
+define function main() -> None: {
+   println(show(None))
+   println(show(Date(2026, 1, 5)))
+}

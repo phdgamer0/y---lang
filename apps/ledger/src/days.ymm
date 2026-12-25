@@ -1,0 +1,33 @@
+#mode=strict
+#module days
+~ days as whole numbers, so that they sort and are keys; the calendar comes from the Time module
+import Date, date_from_days from Time
+import Regex
+#public:
+define function parse_day(const text: str, const base_year: int = 0) -> int: {
+   let const m := Regex.search("^(?:(\\d{4})[-/.])?(\\d{1,2})[-/.](\\d{1,2})$", text)
+   if length(m) === 0 or (m[1] === "" and base_year === 0): { throw ValueError(f"'{text}' is not a day (2026-01-31)") }
+   let const y := base_year if m[1] === "" else int(m[1])
+   try: { return Date(y, int(m[2]), int(m[3])).to_days() } catch ValueError as e do: { throw ValueError(f"'{text}' is not a day: {e.message}") }
+}
+~ "2026", "2026-02", "2026-02-10": the first day and the day after the last
+define function parse_span(const text: str) -> tuple[int, int]: {
+   if Regex.match("\\d{4}", text): { return (Date(int(text), 1, 1).to_days(), Date(int(text) + 1, 1, 1).to_days()) }
+   let const m := Regex.search("^(\\d{4})[-/](\\d{1,2})$", text)
+   if length(m) > 0: {
+      let const first := Date(int(m[1]), int(m[2]), 1)
+      return (first.to_days(), first.plus_months(1).to_days())
+   }
+   let const d := parse_day(text)
+   return (d, d + 1)
+}
+define function show_day(const day: int) -> str: { return date_from_days(day).iso() }
+define function month_of(const day: int) -> str: { return show_day(day)[0:7] }
+define function next_month(const month: str) -> str: { return month_of(parse_span(month)[1]) }
+define function months(const first: int, const last: int) -> list[str]: {
+   let out: list[str] = []
+   let m := month_of(first)
+   let const stop := month_of(last)
+   while m <= stop do: { out.append(m) m = next_month(m) }
+   return out
+}

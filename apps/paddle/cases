@@ -1,0 +1,7 @@
+demo 5000
+demo many
+script "20. 30u 40. 25d 60. 20u 200. 40d 300." 150
+script "5u 3x 10."
+script "5u 3q"
+script "400. 30u 400." 0
+-

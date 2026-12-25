@@ -1,0 +1,129 @@
+#mode=strict
+~ ledger: accounts in text files, two sides for every entry.
+~   ledger FILE balance  [QUERY] [--flat] [--depth N] [--in UNIT] [--format text|csv|json|html] [--empty]
+~   ledger FILE register [QUERY] [--in UNIT] [--format F]
+~   ledger FILE monthly  [QUERY] [--in UNIT]
+~   ledger FILE budget MONTH | worth | stats | check | accounts
+~   ledger FILE import CSV RULES        prints the new entries
+~   ledger bench COUNT SEED
+import System
+import Time
+import Random
+import Reader, read_journal from "reader.ymm"
+import Options, balance, register, monthly, budget, worth, stats from "reports.ymm"
+import Rules, import_csv, written, read_text from "importer.ymm"
+import check from "check.ymm"
+
+define class Usage: inherits Error: {
+   #public:
+   #protected:
+   #private:
+}
+
+define function options(const words: list[str]) -> Options: {
+   let o := Options()
+   let query: list[str] = []
+   let i := 0
+   while i < length(words) do: {
+      let const w := words[i]
+      switch w: {
+         case "--flat" then do: { o.flat = true break }
+         case "--empty" then do: { o.empty = true break }
+         case "--in" then do: { i++ o.into = value(words, i, w) break }
+         case "--format" then do: { i++ o.format = value(words, i, w) break }
+         case "--depth" do: { i++ o.depth = int(value(words, i, w)) break }
+         default do: {
+            if w.startswith("--"): { throw Usage(f"unknown option {w}") }
+            query.append(w)
+            break
+         }
+      }
+      i++
+   }
+   o.query = query.join(" ")
+   return o
+}
+define function value(const words: list[str], const i: int, const option: str) -> str: {
+   if i >= length(words): { throw Usage(f"{option} needs a value") }
+   return words[i]
+}
+
+define function run(const argv: list[str]) -> int: {
+   if length(argv) === 3 and argv[0] === "bench": { return bench(int(argv[1]), int(argv[2])) }
+   if length(argv) < 2: { throw Usage("ledger FILE COMMAND ... | ledger bench COUNT SEED") }
+   let j := read_journal(argv[0])
+   let const rest := argv[2:length(argv)]
+   let o := options(rest)
+   switch argv[1]: {
+      case "balance" then do: { println(balance(j, o).render(o.format)) break }
+      case "register" then do: { println(register(j, o).render(o.format)) break }
+      case "monthly" then do: { println(monthly(j, o).render(o.format)) break }
+      case "budget" then do: {
+         if o.query === "": { throw Usage("budget needs a month") }
+         println(budget(j, o.query).render(o.format))
+         break
+      }
+      case "worth" then do: { println(worth(j, o).render(o.format)) break }
+      case "stats" then do: { println(stats(j).render(o.format)) break }
+      case "accounts" then do: { for const a in j.accounts() do: { println(a) } break }
+      case "check" then do: {
+         let const problems := check(j)
+         for const p in problems do: { println(p) }
+         println(f"{length(problems)} problem(s)")
+         return 0 if length(problems) === 0 else 3
+      }
+      case "import" do: {
+         if length(rest) !== 2: { throw Usage("import CSV RULES") }
+         let const r := import_csv(read_text(rest[0]), rest[0], Rules(read_text(rest[1]), rest[1]), j)
+         println(written(r.entries))
+         eprintln(f"{length(r.entries)} new, {r.known} known, {r.unknown} without a rule")
+         break
+      }
+      default do: { throw Usage(f"unknown command '{argv[1]}'") }
+   }
+   return 0
+}
+
+~ a made-up journal of COUNT entries, read, checked and reported
+define function bench(const count: int, const seed: int) -> int: {
+   Random.Seed(seed)
+   let const shops := ["Corner shop", "Bakery", "Fuel", "Books & more", "Cinema", "Pharmacy"]
+   let const kinds := ["Food", "Food:Bread", "Car:Fuel", "Books", "Fun", "Health"]
+   let lines: list[str] = ["2020-01-01 Opening", "   Assets:Bank   $100000.00", "   Equity:Opening", ""]
+   for const i in 0..count do: {
+      let const k := (i * 7 + seed) % length(shops)
+      let const cents := (i * 7919 + seed * 31) % 9000 + 100
+      lines.append(f"20{20 + i * 5 // count}-{i % 12 + 1:02}-{i % 28 + 1:02} * {shops[k]}  ; n: {i}")
+      lines.append(f"   Expenses:{kinds[k]}   ${cents // 100}.{cents % 100:02}")
+      lines.append("   Assets:Bank" if i % 3 > 0 else "   Assets:Cash")
+      lines.append("")
+   }
+   let t := Time.Now()
+   let reader := Reader()
+   reader.read(lines.join("\n"), "bench")
+   let const j := reader.done()
+   t = lap("read", t)
+   println(stats(j).text())
+   println(length(check(j)))
+   t = lap("check", t)
+   println(balance(j, options(["--depth", "2"])).text())
+   t = lap("balance", t)
+   println(register(j, options(["acct:food", "and", "(date:2021", "or", "amt>90)", "and", "not", "payee:bak"])).text().lines()[-1])
+   t = lap("register", t)
+   println(monthly(j, options(["Expenses"])).text().lines()[-1])
+   lap("monthly", t)
+   return 0
+}
+define function lap(const what: str, const since: float) -> float: {
+   let const now := Time.Now()
+   eprintln(f"{what}: {now - since:.3f} s")
+   return now
+}
+
+define function main() -> None: {
+   let status := 0
+   try: { status = run(System.Argv()) }
+   catch Usage as e then do: { eprintln("usage:", e.message) status = 2 }
+   catch Error as e do: { eprintln("ledger:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

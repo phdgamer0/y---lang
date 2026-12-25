@@ -1,0 +1,4 @@
+2026-02-01 * Trip to Lyon  ; place: Lyon, with: Kim
+   Expenses:Travel:Train  80 EUR
+   Expenses:Travel:Hotel  145.50 EUR
+   Assets:Card

@@ -1,0 +1,5 @@
+#mode=strict
+#module code
+import QRgen
+#public:
+define function drawn(const text: str) -> str: { return QRgen.QrCode.encode_text(text, QRgen.Ecc.LOW).to_text(1) }

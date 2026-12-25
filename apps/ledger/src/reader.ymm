@@ -1,0 +1,143 @@
+#mode=strict
+#module reader
+~ the text format:
+~   account Assets:Bank                       declares a name (with `check strict` others are errors)
+~   price 2026-01-05 ACME $12.50
+~   budget Expenses:Food $400                 per month
+~   alias food = Expenses:Food
+~   include other.txt
+~   2026-01-31 * (code) Payee  ; tag: value
+~      Expenses:Food     $12.50  ; note
+~      Assets:Stock      10 ACME @ $5  = 30 ACME
+~      Assets:Bank
+import FileStream
+import Os
+import Regex
+import Amount, Balance, parse_amount from "money.ymm"
+import Journal, Entry, Posting, Price, Place, JournalError, State from "journal.ymm"
+import parse_day from "days.ymm"
+#public:
+define class Reader: {
+   #public:
+      define function __construct__() -> object: {
+         let self.journal: Journal = Journal()
+         let self.aliases: dict[str, str] = {}
+         let self.open_files: list[str] = []
+         let self.year: int = 0
+      }
+      define function read_file(const path: str) -> Reader: {
+         if path is in self.open_files: { throw ValueError(f"{path} includes itself") }
+         let const f := FileStream.open(path, FileStream.Direction.READ)
+         let const text := f.read()
+         f.close()
+         self.open_files.append(path)
+         self.read(text, path)
+         self.open_files.pop()
+         return self
+      }
+      define function read(const text: str, const name: str) -> None: {
+         let entry: Entry | None = None
+         for const i, const raw in enumerate(text.split("\n")) do: {
+            let const place := Place(name, i + 1)
+            let const line := raw.replaced("\t", "    ").trimmed_right()
+            if line === "": {
+               self.close(entry)
+               entry = None
+            } elif line[0] === ";" or line[0] === "#": { skip }
+            elif line[0] === " ": {
+               if entry is None: { throw JournalError(place, "a posting outside an entry") }
+               try: { self.body(entry, line.trimmed(), place) } catch ValueError as e do: { throw JournalError(place, e.message) }
+            } else: {
+               self.close(entry)
+               entry = None
+               try: { entry = self.head(line, place) } catch ValueError as e do: { throw JournalError(place, e.message) }
+            }
+         }
+         self.close(entry)
+      }
+      define function done() -> Journal: { self.journal.finish() return self.journal }
+   #protected:
+   #private:
+      define function close(entry: Entry | None) -> None: {
+         if entry is not None as e: { e.settle() self.journal.entries.append(e) }
+      }
+      define function name_of(const word: str) -> str: { return self.aliases.get(word, word) }
+      define function amount(const text: str) -> Amount: {
+         let const a := parse_amount(text)
+         self.journal.see(a)
+         return a
+      }
+      ~ a line in the first column: a directive (no entry) or the head of an entry
+      define function head(const line: str, const place: Place) -> Entry | None: {
+         let const cut := line.find(" ")
+         let const word := line if cut < 0 else line[0:cut]
+         let const rest := "" if cut < 0 else line[cut + 1:length(line)].trimmed()
+         switch word: {
+            case "account" then do: { self.journal.declared.add(rest) return None }
+            case "year" then do: { self.year = int(rest) return None }
+            case "include" then do: { self.read_file(beside(place.file, rest)) return None }
+            case "alias" then do: {
+               let const m := Regex.search("^(\\S+) *= *(.+)$", rest)
+               if length(m) === 0: { throw ValueError("alias NAME = ACCOUNT") }
+               self.aliases[m[1]] = m[2]
+               return None
+            }
+            case "price" then do: {
+               let const w := rest.split(" ")
+               if length(w) < 3: { throw ValueError("price DAY COMMODITY AMOUNT") }
+               self.journal.prices.append(Price(parse_day(w[0], self.year), w[1], parse_amount(w[2:length(w)].join(" "))))
+               return None
+            }
+            case "budget" do: {
+               let const m := Regex.search("^(.+?)  *(\\S+(?: [A-Za-z]+)?)$", rest)
+               if length(m) === 0: { throw ValueError("budget ACCOUNT AMOUNT") }
+               let const account := self.name_of(m[1])
+               if account is not in self.journal.budget: { self.journal.budget[account] = Balance() }
+               self.journal.budget[account].add(self.amount(m[2]))
+               return None
+            }
+            default do: { break }
+         }
+         if not word[0].isdigit(): { throw ValueError(f"unknown directive '{word}'") }
+         let const m := Regex.search("^(?:([!*]) *)?(?:\\(([^)]*)\\) *)?([^;]*)(?:;(.*))?$", rest)
+         let entry := Entry(parse_day(word, self.year), m[1], m[2], m[3].trimmed(), place)
+         tags_of(m[4], entry)
+         return entry
+      }
+      define function body(entry: Entry, const text: str, const place: Place) -> None: {
+         let const semi := text.find(";")
+         let const note := "" if semi < 0 else text[semi + 1:length(text)].trimmed()
+         let const main := text if semi < 0 else text[0:semi].trimmed()
+         if main === "": { tags_of(note, entry) return }
+         ~ two spaces end the name of the account
+         let const m := Regex.search("^(.+?)(?: {2,}(.*))?$", main)
+         let p := Posting(self.name_of(m[1]), None, place)
+         p.note = note
+         let rest := m[2]
+         let const eq := rest.find("=")
+         if eq >= 0: {
+            p.expected = self.amount(rest[eq + 1:length(rest)])
+            rest = rest[0:eq].trimmed()
+         }
+         let const at := rest.find("@")
+         if at >= 0: {
+            let const total := rest[at:at + 2] === "@@"
+            let const price := self.amount(rest[at + (2 if total else 1):length(rest)])
+            let const a := self.amount(rest[0:at])
+            p.amount = a
+            p.cost = (Amount(-price.n, price.unit) if a.is_negative() else price) if total else price * a.n
+         } elif rest !== "": { p.amount = self.amount(rest) }
+         entry.postings.append(p)
+      }
+}
+
+define function read_journal(const path: str) -> Journal: { return Reader().read_file(path).done() }
+
+#private:
+define function tags_of(const note: str, entry: Entry) -> None: {
+   for const m in Regex.find_iter("([\\w-]+):([^,]*)", note) do: { entry.tags[m[1]] = m[2].trimmed() }
+}
+define function beside(const file: str, const other: str) -> str: {
+   let const cut := file.rfind("/")
+   return other if cut < 0 or other.startswith("/") else file[0:cut + 1] + other
+}

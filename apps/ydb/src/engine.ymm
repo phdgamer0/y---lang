@@ -307,7 +307,7 @@ define class Engine: {
                partners = buckets[k] if k is in buckets and l[probe] !== None else []
             }
             for const r in partners do: {
-               let const both := l + r.values
+               let both := l + r.values
                if truth(on.eval(both)): { out.append(both) hit = true }
             }
             if ref.outer and not hit: { out.append(l + blank) }

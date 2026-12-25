@@ -1,0 +1,78 @@
+#module stage
+~ the SDL side: a window (or none: the dummy driver), the keyboard as SDL events, sounds as samples in an audio stream.
+~ A dynamic file: SDL's signature file has no fields (`e.type`) and events come back through `@e`.
+import SDL
+import Math
+#public:
+define class Stage: {
+   #public:
+      define function __construct__(title, width, height, zoom, hidden): {
+         if hidden: {
+            SDL.Hint.set_with_priority(SDL.Hint.VIDEO_DRIVER, "dummy", SDL.HintPriority.OVERRIDE)
+            SDL.Hint.set_with_priority(SDL.Hint.AUDIO_DRIVER, "dummy", SDL.HintPriority.OVERRIDE)
+         }
+         let self.zoom = zoom
+         let self.window = SDL.Window(title, width * zoom, height * zoom, SDL.WindowFlags.HIDDEN if hidden else SDL.WindowFlags.RESIZABLE)
+         let self.pen = self.window.create_renderer("software" if hidden else None)
+         let self.sound = SDL.AudioStream([SDL.AudioFormat.F32, 1, 8000], [SDL.AudioFormat.S16, 1, 8000])
+         let self.open = true
+      }
+      ~ a key that a script presses goes through SDL's own queue, like one of the keyboard
+      define function press(key, down): {
+         let e = SDL.Event()
+         e.type = SDL.EventType.KEY_DOWN if down else SDL.EventType.KEY_UP
+         let k = SDL.KeyboardEvent()
+         k.key = SDL.Keycode.UP if key === "u" else SDL.Keycode.DOWN if key === "d" else SDL.Keycode.ESCAPE
+         k.down = down
+         e.key = k
+         e.push()
+      }
+      define function read_keys(keys): {
+         let e = None
+         while SDL.poll_event(@e) do: {
+            if e.type === SDL.EventType.QUIT: { self.open = false }
+            if e.type === SDL.EventType.KEY_DOWN or e.type === SDL.EventType.KEY_UP: {
+               let const down = e.type === SDL.EventType.KEY_DOWN
+               if e.key.key === SDL.Keycode.UP: { keys.up = down }
+               elif e.key.key === SDL.Keycode.DOWN: { keys.down = down }
+               elif e.key.key === SDL.Keycode.ESCAPE: { self.open = false }
+            }
+         }
+      }
+      define function draw(court, reach): {
+         let const z = float(self.zoom)
+         self.pen.set_draw_color(16, 24, 32, 255)
+         self.pen.clear()
+         self.pen.set_draw_color(240, 240, 240, 255)
+         for p in court.paddles do: { self.pen.fill_rect([(p.x - 1.0) * z, (p.y - reach) * z, 2.0 * z, 2.0 * reach * z]) }
+         self.pen.set_draw_color(255, 180, 0, 255)
+         self.pen.fill_rect([(court.ball_x - 1.0) * z, (court.ball_y - 1.0) * z, 2.0 * z, 2.0 * z])
+         self.pen.draw_debug_text(4.0, 4.0, court.score())
+      }
+      ~ the picture as text, one character for every `step` pixels
+      define function shot(step): {
+         let const s = self.pen.read_pixels(None)
+         let lines = []
+         let r = 0 let g = 0 let b = 0 let a = 0
+         for y in range(step // 2, s.h, step) do: {
+            let line = ""
+            for x in range(step // 2, s.w, step) do: {
+               s.read_pixel(x, y, @r, @g, @b, @a)
+               line += "o" if r === 255 else "#" if r === 240 else "."
+            }
+            lines.append(line)
+         }
+         return lines
+      }
+      define function show(): { self.pen.present() }
+      define function play(names): {
+         for n in names do: {
+            let const pitch = 880.0 if n === "hit" else 440.0 if n === "wall" else 220.0
+            self.sound.put_data([0.4 * Math.Sin(2.0 * Math.PI * pitch * i / 8000.0) for i in range(0, 240)])
+         }
+      }
+      define function played(): { self.sound.flush() return self.sound.available() }
+      define function wait(ms): { SDL.delay(ms) }
+   #protected:
+   #private:
+}

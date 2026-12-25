@@ -1,0 +1,75 @@
+#mode=strict
+#module money
+~ amounts of a commodity (USD, EUR, HOURS, "ACME") and balances that hold several of them
+import Decimal, parse_decimal, zero from "decimal.ymm"
+import Regex
+#public:
+define class Amount: {
+   #public:
+      define function __construct__(const n: Decimal, const unit: str) -> object: {
+         let self.n: Decimal = n
+         let self.unit: str = unit
+      }
+      define function is_zero() -> bool: { return self.n.is_zero() }
+      define function is_negative() -> bool: { return self.n.is_negative() }
+      define function __negative__() -> Amount: { return Amount(-self.n, self.unit) }
+      define function __plus__(const o: Amount) -> Amount: {
+         if self.unit !== o.unit: { throw ValueError(f"cannot add {o.unit} to {self.unit}") }
+         return Amount(self.n + o.n, self.unit)
+      }
+      define function __times__(const k: Decimal) -> Amount: { return Amount(self.n * k, self.unit) }
+      define function __identical__(const o: Amount) -> bool: { return self.unit === o.unit and self.n === o.n }
+      define function __distinct__(const o: Amount) -> bool: { return not (self === o) }
+      ~ $ and the like stand before the number, words behind it
+      define function __to_string__() -> str: { return show(self.n, self.unit) }
+   #protected:
+   #private:
+}
+
+define class Balance: {
+   #public:
+      define function __construct__() -> object: { let self.parts: dict[str, Decimal] = {} }
+      define function add(const a: Amount) -> Balance: {
+         self.parts[a.unit] = (self.parts[a.unit] + a.n) if a.unit is in self.parts else a.n
+         return self
+      }
+      define function merge(const o: Balance) -> Balance: {
+         for const unit, const n in o.parts do: { self.add(Amount(n, unit)) }
+         return self
+      }
+      define function units() -> list[str]: { return [u for u, n in self.parts if not n.is_zero()].sorted() }
+      define function amounts() -> list[Amount]: { return [Amount(self.parts[u], u) for u in self.units()] }
+      define function of(const unit: str) -> Decimal: { return self.parts[unit] if unit is in self.parts else zero() }
+      define function is_zero() -> bool: { return length(self.units()) === 0 }
+      define function __negative__() -> Balance: {
+         let r := Balance()
+         for const a in self.amounts() do: { r.add(-a) }
+         return r
+      }
+      define function __plus__(const o: Balance) -> Balance: { return Balance().merge(self).merge(o) }
+      define function __minus__(const o: Balance) -> Balance: { return self + -o }
+      define function __identical__(const o: Balance) -> bool: { return (self - o).is_zero() }
+      define function __to_string__() -> str: { return "0" if self.is_zero() else [string(a) for a in self.amounts()].join(", ") }
+   #protected:
+   #private:
+}
+
+~ "12.50 USD", "$12.50", "-$3", "EUR 7", "1,000 ACME"
+define function parse_amount(const text: str) -> Amount: {
+   let const m := Regex.search(AMOUNT, text.trimmed())
+   if length(m) === 0: { throw ValueError(f"'{text}' is not an amount") }
+   let const front := m[2]
+   let const back := m[5]
+   if front !== "" and back !== "": { throw ValueError(f"'{text}' has two commodities") }
+   if m[1] !== "" and m[3] !== "": { throw ValueError(f"'{text}' has two signs") }
+   let const n := parse_decimal(m[4])
+   return Amount(-n if m[1] + m[3] === "-" else n, front + back)
+}
+
+define function show(const n: Decimal, const unit: str) -> str: {
+   if unit === "": { return n.text(true) }
+   if unit.isalpha(): { return n.text(true) + " " + unit }
+   return ("-" if n.is_negative() else "") + unit + n.abs().text(true)
+}
+#private:
+let const AMOUNT: str = "^([-+]?)([^\\s\\d.,;+-]*) *([-+]?)((?:\\d[\\d,]*)?\\.?\\d*) *([^\\s\\d.,;+-]*)$"

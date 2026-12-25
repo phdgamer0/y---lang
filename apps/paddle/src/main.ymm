@@ -1,0 +1,76 @@
+~ paddle: a game of two paddles with SDL.
+~   paddle play                    a window, the arrow keys, Escape ends
+~   paddle script KEYS [EVERY]     no window: KEYS like "10u 25. 8d" (ten steps up, 25 without a key, 8 down), a picture every EVERY steps
+~   paddle demo STEPS              two machines, without SDL
+import System
+import Regex
+import Court, Keys, Chaser, WIDTH, HEIGHT, REACH from "court.ymm"
+import Stage from "stage.ymm"
+
+define function moves(const text: str) -> list: {
+   let out = []
+   for word in text.split(" ") do: {
+      let const m = Regex.search("^([0-9]+)([ud.x])$", word)
+      if length(m) === 0: { throw ValueError(f"'{word}' is not like 10u, 8d, 25. or 1x") }
+      for _i in 0..int(m[1]) do: { out.append(m[2]) }
+   }
+   return out
+}
+
+define function script(text, every): {
+   let keys = Keys()
+   let court = Court(keys, Chaser(3.0))
+   let stage = Stage("paddle", WIDTH, HEIGHT, 1, true)
+   let last = "."
+   for const key in moves(text) do: {
+      if key !== last: {
+         if last !== ".": { stage.press(last, false) }
+         if key !== ".": { stage.press(key, true) }
+         last = key
+      }
+      stage.read_keys(keys)
+      if not stage.open: { println(f"closed after {court.steps} steps") break }
+      court.step()
+      stage.play(court.sounds)
+      stage.draw(court, REACH)
+      if every > 0 and court.steps % every === 0: {
+         println(f"step {court.steps}  {court.score()}")
+         for const line in stage.shot(4) do: { println(line) }
+      }
+      stage.show()
+      if court.over(): { break }
+   }
+   println(f"{court.score()} after {court.steps} steps, longest rally {max(court.best, court.rally)}, {stage.played()} bytes of sound")
+}
+
+define function play(): {
+   let keys = Keys()
+   let court = Court(keys, Chaser(3.0))
+   let stage = Stage("paddle", WIDTH, HEIGHT, 5, false)
+   while stage.open and not court.over() do: {
+      stage.read_keys(keys)
+      court.step()
+      stage.draw(court, REACH)
+      stage.show()
+      stage.wait(16)
+   }
+   println(court.score())
+}
+
+define function demo(steps): {
+   let court = Court(Chaser(9.0), Chaser(5.0))
+   while court.steps < steps and not court.over() do: { court.step() }
+   println(f"{court.score()} after {court.steps} steps, longest rally {max(court.best, court.rally)}")
+}
+
+define function main(): {
+   let const argv = System.Argv()
+   let status = 0
+   try: {
+      if length(argv) === 1 and argv[0] === "play": { play() }
+      elif length(argv) > 1 and argv[0] === "script": { script(argv[1], int(argv[2]) if length(argv) > 2 else 0) }
+      elif length(argv) === 2 and argv[0] === "demo": { demo(int(argv[1])) }
+      else: { eprintln("usage: paddle play | script KEYS [EVERY] | demo STEPS") status = 2 }
+   } catch Error as e do: { eprintln("paddle:", e.message) status = 1 }
+   if status !== 0: { System.Exit(status) }
+}

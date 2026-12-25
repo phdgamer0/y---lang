@@ -3,5 +3,5 @@ script demo.txt work/a.log
 script nothing.txt
 serve x
 load 8 400
-compact damaged.log
+compact work/damaged.log
 -

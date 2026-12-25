@@ -1,0 +1,205 @@
+#mode=strict
+#module reports
+~ the reports: balance, register, monthly, budget, worth, stats
+import Journal, Entry, Posting from "journal.ymm"
+import Amount, Balance, show from "money.ymm"
+import Decimal, zero from "decimal.ymm"
+import Table, Column, Align from "table.ymm"
+import Query from "query.ymm"
+import show_day, month_of, months, parse_span from "days.ymm"
+#public:
+define class Options: {
+   #public:
+      define function __construct__() -> object: {
+         let self.into: str = "" ~ convert to this commodity
+         let self.depth: int = 99
+         let self.flat: bool = false
+         let self.format: str = "text"
+         let self.query: str = ""
+         let self.empty: bool = false
+      }
+   #protected:
+   #private:
+}
+
+~ a tree of accounts; `V` is what is added up in it
+define class Node[V]: {
+   #public:
+      define function __construct__(const name: str, const own: V) -> object: {
+         let self.name: str = name
+         let self.own: V = own
+         let self.total: V = own
+         let self.kids: list[Node[V]] = []
+      }
+      define function kid(const name: str) -> Node[V] | None: {
+         for k in self.kids do: { if k.name === name: { return k } }
+         return None
+      }
+      define function walk(const depth: int, visit: function[(Node[V], int) -> None]) -> None: {
+         for k in self.kids.sorted_by(define lambda function(n: Node[V]) -> str: { return n.name }) do: {
+            visit(k, depth)
+            k.walk(depth + 1, visit)
+         }
+      }
+   #protected:
+   #private:
+}
+
+define function balance(j: Journal, const o: Options) -> Table: {
+   let const q := Query(o.query)
+   let sums: dict[str, Balance] = {}
+   let all := Balance()
+   for e in j.entries do: {
+      for p in e.postings do: {
+         if not q.takes(e, p): { skip }
+         if p.account is not in sums: { sums[p.account] = Balance() }
+         sums[p.account].add(p.value())
+         all.add(p.value())
+      }
+   }
+   let const last := last_day(j)
+   let table := Table(Column("Balance", Align.RIGHT), Column("Account"))
+   if o.flat: {
+      for const account in sums.keys().sorted() do: { row(table, value_text(j, sums[account], o, last), account, sums[account], o) }
+   } else: {
+      let root := grow(sums)
+      root.walk(0, define lambda function<<table, j, o, last>>(n: Node[Balance], depth: int) -> None: {
+         if depth < o.depth: { row(table, value_text(j, n.total, o, last), "  " * depth + n.name, n.total, o) }
+      })
+   }
+   table.rule()
+   return table.add(value_text(j, all, o, last), "")
+}
+
+define function register(j: Journal, const o: Options) -> Table: {
+   let const q := Query(o.query)
+   let run := Balance()
+   let table := Table(Column("Date"), Column("Payee"), Column("Account"), Column("Amount", Align.RIGHT), Column("Total", Align.RIGHT))
+   for e in j.entries do: {
+      let first := true
+      for p in e.postings do: {
+         if not q.takes(e, p): { skip }
+         let const part := Balance().add(p.value())
+         let const value := j.tidy_all(part) if o.into === "" else j.convert(part, o.into, e.day)
+         run.merge(value)
+         table.add(show_day(e.day) if first else "", cut(e.payee, 24) if first else "", cut(p.account, 28), string(value), string(run))
+         first = false
+      }
+   }
+   return table
+}
+
+~ one row for each account, one column for each month; `into` or the commodity used most
+define function monthly(j: Journal, const o: Options) -> Table: {
+   let const q := Query(o.query)
+   if length(j.entries) === 0: { return Table(Column("Account")) }
+   let const unit := main_unit(j) if o.into === "" else o.into
+   let const names := months(j.entries[0].day, last_day(j))
+   let cells: dict[str, dict[str, Decimal]] = {}
+   for e in j.entries do: {
+      for p in e.postings do: {
+         if not q.takes(e, p): { skip }
+         let const n := j.convert(Balance().add(p.value()), unit, e.day).of(unit)
+         let const month := month_of(e.day)
+         if p.account is not in cells: { cells[p.account] = {} }
+         cells[p.account][month] = cells[p.account].get(month, zero()) + n
+      }
+   }
+   let table := Table(*([Column("Account")] + [Column(m, Align.RIGHT) for m in names] + [Column("Total", Align.RIGHT)])) ~ not `Table(a, *b, c)`: NIGHT-apps.md 38
+   let sums := [zero() for _m in names]
+   for const account in cells.keys().sorted() do: {
+      let const row := [cells[account].get(m, zero()) for m in names]
+      for const i, const n in enumerate(row) do: { sums[i] = sums[i] + n }
+      table.add_row([account] + [plain(n) for n in row] + [plain(total(row))])
+   }
+   table.rule()
+   return table.add_row([unit] + [plain(n) for n in sums] + [plain(total(sums))])
+}
+
+define function budget(j: Journal, const month: str) -> Table: {
+   let first, stop = parse_span(month)
+   let table := Table(Column("Account"), Column("Budget", Align.RIGHT), Column("Spent", Align.RIGHT), Column("Left", Align.RIGHT), Column("Used", Align.RIGHT), Column(""))
+   for const account in j.budget.keys().sorted() do: {
+      for const planned in j.budget[account].amounts() do: {
+         let spent := zero()
+         for e in j.entries do: {
+            if e.day < first or e.day >= stop: { skip }
+            for p in e.postings do: { if within(p.account, account): { spent = spent + j.convert(Balance().add(p.value()), planned.unit, e.day).of(planned.unit) } }
+         }
+         let const left := planned.n - spent
+         let const used := int(round((spent.to_float() / planned.n.to_float()) * 100.0)) if not planned.n.is_zero() else 0
+         table.add(account, show(planned.n, planned.unit), show(spent, planned.unit), show(left, planned.unit), f"{used}%", "over" if left.is_negative() else "#" * min(used // 10, 10))
+      }
+   }
+   return table
+}
+
+~ what is owned at the end of every month
+define function worth(j: Journal, const o: Options) -> Table: {
+   let const unit := main_unit(j) if o.into === "" else o.into
+   let table := Table(Column("Month"), Column("Assets", Align.RIGHT), Column("Liabilities", Align.RIGHT), Column("Net", Align.RIGHT))
+   if length(j.entries) === 0: { return table }
+   let have := Balance()
+   let owe := Balance()
+   let i := 0
+   for const month in months(j.entries[0].day, last_day(j)) do: {
+      let _first, stop = parse_span(month)
+      while i < length(j.entries) and j.entries[i].day < stop do: {
+         for p in j.entries[i].postings do: {
+            if within(p.account, "Assets"): { have.add(p.value()) }
+            if within(p.account, "Liabilities"): { owe.add(p.value()) }
+         }
+         i++
+      }
+      let const a := j.convert(have, unit, stop - 1)
+      let const l := j.convert(owe, unit, stop - 1)
+      table.add(month, string(a), string(l), string(a + l))
+   }
+   return table
+}
+
+define function stats(j: Journal) -> Table: {
+   let payees: set[str] = {,}
+   let postings := 0
+   for e in j.entries do: { payees.add(e.payee) postings += length(e.postings) }
+   let table := Table(Column("What"), Column("Count", Align.RIGHT))
+   table.add("entries", string(length(j.entries))).add("postings", string(postings)).add("payees", string(length(payees)))
+   table.add("accounts", string(length(j.accounts()))).add("prices", string(length(j.prices)))
+   if length(j.entries) > 0: { table.add("days", string(last_day(j) - j.entries[0].day + 1)) }
+   return table
+}
+
+define function within(const account: str, const parent: str) -> bool: { return account === parent or account.startswith(parent + ":") }
+
+#private:
+define function last_day(j: Journal) -> int: { return j.entries[-1].day if length(j.entries) > 0 else 0 }
+define function value_text(j: Journal, b: Balance, const o: Options, const day: int) -> str: { return string(j.tidy_all(b) if o.into === "" else j.convert(b, o.into, day)) }
+define function row(table: Table, const value: str, const name: str, b: Balance, const o: Options) -> None: { if o.empty or not b.is_zero(): { table.add(value, name) } }
+define function total(const ns: list[Decimal]) -> Decimal: { return ns.reduce(define lambda function(a: Decimal, b: Decimal) -> Decimal: { return a + b }, zero()) }
+define function plain(const n: Decimal) -> str: { return "." if n.is_zero() else n.rounded(2).text(true) }
+define function cut(const s: str, const n: int) -> str: { return s if length(s) <= n else s[0:n - 2] + ".." }
+
+define function grow(sums: dict[str, Balance]) -> Node[Balance]: {
+   let root := Node[Balance]("", Balance())
+   for const account, b in sums do: {
+      let at := root
+      for const name in account.split(":") do: {
+         let next: Node[Balance] | None = at.kid(name)
+         if next is None: {
+            next = Node[Balance](name, Balance())
+            at.kids.append(next)
+         }
+         next.total = next.total + b
+         at = next
+      }
+      at.own = b
+   }
+   return root
+}
+define function main_unit(j: Journal) -> str: {
+   let counts: dict[str, int] = {}
+   for e in j.entries do: { for p in e.postings do: { counts[p.value().unit] = counts.get(p.value().unit, 0) + 1 } }
+   let best := ""
+   for const unit, const n in counts do: { if best === "" or n > counts[best] or (n === counts[best] and unit < best): { best = unit } }
+   return best
+}

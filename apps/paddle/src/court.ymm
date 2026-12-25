@@ -1,0 +1,117 @@
+#mode=strict
+#module court
+~ the game without a screen: a court, a ball, two paddles. Fixed steps, no clock, no random numbers of the system: the same keys give the same match
+import Math
+#public:
+let const WIDTH: int = 160
+let const HEIGHT: int = 96
+let const REACH: float = 10.0
+let const GOAL: int = 5
+
+define class Side: inherits Enum: {
+   #public:
+      let LEFT = 0
+      let RIGHT = 1
+   #protected:
+   #private:
+}
+
+define class Paddle: {
+   #public:
+      define function __construct__(const x: float, const speed: float) -> object: {
+         let self.x: float = x
+         let self.y: float = HEIGHT / 2.0
+         let self.speed: float = speed
+         let self.score: int = 0
+      }
+      define function move(const way: float) -> None: { self.y = min(max(self.y + way * self.speed, REACH), HEIGHT - REACH) }
+      define function covers(const y: float) -> bool: { return Math.Abs(self.y - y) <= REACH + 1.0 }
+   #protected:
+   #private:
+}
+
+~ who steers a paddle: -1 up, 1 down, 0 stay
+define class Pilot: {
+   #public:
+      define function steer(const court: Court, const own: Paddle) -> float: { return 0.0 }
+   #protected:
+   #private:
+}
+define class Keys: inherits Pilot: {
+   #public:
+      define function __construct__() -> object: { let self.up: bool = false let self.down: bool = false }
+      define function steer(const court: Court, const own: Paddle) -> float: { return float(int(self.down) - int(self.up)) }
+   #protected:
+   #private:
+}
+define class Chaser: inherits Pilot: {
+   #public:
+      ~ `lag`: how far the ball may be away before it reacts
+      define function __construct__(const lag: float) -> object: { let self.lag: float = lag }
+      define function steer(const court: Court, const own: Paddle) -> float: {
+         let const far := court.ball_y - own.y
+         if Math.Abs(far) <= self.lag: { return 0.0 }
+         return 1.0 if far > 0.0 else -1.0
+      }
+   #protected:
+   #private:
+}
+
+define class Court: {
+   #public:
+      define function __construct__(left: Pilot, right: Pilot) -> object: {
+         let self.pilots: list[Pilot] = [left, right]
+         let self.paddles: list[Paddle] = [Paddle(6.0, 1.6), Paddle(WIDTH - 6.0, 1.3)]
+         let self.ball_x: float = 0.0
+         let self.ball_y: float = 0.0
+         let self.dx: float = 0.0
+         let self.dy: float = 0.0
+         let self.steps: int = 0
+         let self.rally: int = 0
+         let self.best: int = 0
+         let self.sounds: list[str] = []
+         self.serve(Side.LEFT)
+      }
+      define function over() -> bool: { return self.paddles[0].score === GOAL or self.paddles[1].score === GOAL }
+      define function step() -> None: {
+         if self.over(): { return }
+         self.steps++
+         self.sounds = []
+         for i, p in enumerate(self.paddles) do: { p.move(self.pilots[i].steer(self, p)) }
+         self.ball_x += self.dx
+         self.ball_y += self.dy
+         if self.ball_y < 1.0 or self.ball_y > HEIGHT - 1.0: {
+            self.dy = -self.dy
+            self.ball_y = min(max(self.ball_y, 1.0), HEIGHT - 1.0)
+            self.sounds.append("wall")
+         }
+         if self.dx < 0.0 and self.ball_x <= self.paddles[0].x: { self.meet(Side.LEFT) }
+         elif self.dx > 0.0 and self.ball_x >= self.paddles[1].x: { self.meet(Side.RIGHT) }
+      }
+      define function score() -> str: { return f"{self.paddles[0].score}:{self.paddles[1].score}" }
+   #protected:
+   #private:
+      define function serve(const to: int) -> None: {
+         self.ball_x = WIDTH / 2.0
+         self.ball_y = HEIGHT / 2.0
+         self.dx = -1.5 if to === Side.LEFT else 1.5
+         self.dy = 0.35 * (self.steps % 5 - 2)
+         self.best = max(self.best, self.rally)
+         self.rally = 0
+      }
+      define function meet(const at: int) -> None: {
+         let const p := self.paddles[at]
+         if p.covers(self.ball_y): {
+            ~ the further from the middle, the steeper; every hit is a little faster
+            self.dx = -self.dx * 1.04
+            self.dy = Math.Clamp((self.ball_y - p.y) / REACH * 1.8, -2.4, 2.4)
+            self.ball_x = p.x + (0.5 if at === Side.LEFT else -0.5)
+            self.rally++
+            self.sounds.append("hit")
+         } else: {
+            self.paddles[1 - at].score++
+            self.sounds.append("goal")
+            self.serve(at)
+         }
+      }
+}

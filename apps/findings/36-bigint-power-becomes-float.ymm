@@ -1,0 +1,9 @@
+#mode=strict
+~ The checker types `bigint ** int` as `float | bigint` (float for a negative exponent). Written down like that, an exact result below 2^63 is an `int`,
+~ which is no member of the union, and it is silently widened to float: 3 ** 39 loses its last digits. A larger result stays exact.
+define function main() -> None: {
+   let const small: float | bigint = bigint(3) ** 39
+   let const large: float | bigint = bigint(3) ** 41
+   println(small, bigint(3) ** 39)
+   println(large, small is bigint, large is bigint)
+}

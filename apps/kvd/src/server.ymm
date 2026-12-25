@@ -54,7 +54,7 @@ define function write_log(const path: str, lines: Channel[str]) -> int: {
       for const _line in lines do: { n++ }
       return n
    }
-   let f := FileStream.open(path, FileStream.Direction.APPEND)
+   let f := FileStream.open(path, FileStream.Direction.APPEND, FileStream.Direction.CREATE)
    for const line in lines do: { f.write(line + "\n") n++ }
    f.close()
    return n
@@ -142,7 +142,7 @@ define class Server: {
 }
 
 define function compact(const path: str, const store: Store) -> int: {
-   let const f := FileStream.open(path + ".new", FileStream.Direction.WRITE)
+   let const f := FileStream.open(path + ".new", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
    let const commands := store.dump()
    for const words in commands do: { f.write(log_line(words) + "\n") }
    f.close()

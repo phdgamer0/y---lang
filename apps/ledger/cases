@@ -1,0 +1,42 @@
+data/main.txt balance
+data/main.txt balance --flat --in $
+data/main.txt balance --depth 1 --in EUR
+data/main.txt balance acct:travel or stock
+data/main.txt register food
+data/main.txt register "acct:assets and not (amt<0 or cur:EUR)" --in $
+data/main.txt register "tag:place=Lyon" --format csv
+data/main.txt register "date>=2026-02 payee:broker" --format json
+data/main.txt register is:pending
+data/main.txt monthly Expenses
+data/main.txt monthly --in EUR --format html
+data/main.txt budget 2026-01
+data/main.txt budget 2026-02
+data/main.txt worth
+data/main.txt worth --in EUR
+data/main.txt stats
+data/main.txt accounts
+data/main.txt check
+data/odd.txt check
+data/empty.txt balance
+data/empty.txt monthly
+data/empty.txt worth
+data/empty.txt stats
+data/main.txt import data/bank.csv data/rules.txt
+data/main.txt import data/bank.csv data/main.txt
+data/bad1.txt balance
+data/bad2.txt balance
+data/bad3.txt balance
+data/bad4.txt balance
+data/bad5.txt balance
+data/bad6.txt balance
+data/none.txt balance
+data/main.txt balance "food and ("
+data/main.txt balance "amt>x"
+data/main.txt balance "a \"b"
+data/main.txt balance --format xml
+data/main.txt balance --depth
+data/main.txt balance --deep
+data/main.txt dance
+data/main.txt budget
+data/main.txt
+bench 300 7

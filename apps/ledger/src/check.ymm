@@ -1,0 +1,78 @@
+#mode=strict
+#module check
+~ what the reader does not refuse: undeclared accounts, broken `= amount` lines, entries that look like doubles
+import Journal, Entry, Posting from "journal.ymm"
+import Balance from "money.ymm"
+import show_day from "days.ymm"
+#public:
+define class Problem: {
+   #public:
+      define function __construct__(const where: str, const what: str) -> object: { let self.where: str = where let self.what: str = what }
+      define function __to_string__() -> str: { return f"{self.where}: {self.what}" }
+   #protected:
+   #private:
+}
+define class Check: { ~ the base of all checks
+   #public:
+      define function run(j: Journal) -> list[Problem]: { return [] }
+   #protected:
+   #private:
+}
+define class Declared: inherits Check: {
+   #public:
+      define function run(j: Journal) -> list[Problem]: {
+         let out: list[Problem] = []
+         if length(j.declared) === 0: { return out }
+         let told: set[str] = {,}
+         for e in j.entries do: {
+            for p in e.postings do: {
+               if p.account is in j.declared or p.account is in told: { skip }
+               told.add(p.account)
+               out.append(Problem(string(p.place), f"account {p.account} is not declared"))
+            }
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+define class Expected: inherits Check: {
+   #public:
+      define function run(j: Journal) -> list[Problem]: {
+         let out: list[Problem] = []
+         let sums: dict[str, Balance] = {}
+         for e in j.entries do: {
+            for p in e.postings do: {
+               if p.account is not in sums: { sums[p.account] = Balance() }
+               sums[p.account].add(p.value())
+               if p.expected is not None as want: {
+                  let const have := sums[p.account].of(want.unit)
+                  if have !== want.n: { out.append(Problem(string(p.place), f"{p.account} should hold {want}, it holds {have.text(true)}")) }
+               }
+            }
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+define class Doubles: inherits Check: {
+   #public:
+      define function run(j: Journal) -> list[Problem]: {
+         let out: list[Problem] = []
+         let seen: dict[str, Entry] = {}
+         for e in j.entries do: {
+            let const key := f"{e.day}|{e.payee}|{[p.account + string(p.value()) for p in e.postings].sorted().join("|")}"
+            if key is in seen: { out.append(Problem(string(e.place), f"looks like {seen[key].place} ({show_day(e.day)} {e.payee})")) } else: { seen[key] = e }
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+define function check(j: Journal) -> list[Problem]: {
+   let const checks: list[Check] = [Declared(), Expected(), Doubles()]
+   let out: list[Problem] = []
+   for c in checks do: { out.extend(c.run(j)) }
+   return out
+}

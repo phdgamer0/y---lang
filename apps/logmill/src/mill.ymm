@@ -35,7 +35,7 @@ define function piped(const lines: list[str], const size: int, const workers: in
 }
 #private:
 define function feed(const parts: list[list[str]], work: Channel[tuple[int, list[str]]]) -> None: {
-   for const i, p in enumerate(parts) do: { work.send((i, p)) }
+   for const i, const p in enumerate(parts) do: { work.send((i, p)) }
    work.close()
 }
 define function worker(work: Channel[tuple[int, list[str]]], done: Channel[tuple[int, Stats]]) -> None: {

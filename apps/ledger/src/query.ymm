@@ -1,0 +1,152 @@
+#mode=strict
+#module query
+~ a small language to choose postings:  acct:food and (payee:"corner" or amt>100) and not date:2026-02 and tag:place=Lyon
+~ A word alone is an account. The text becomes a tree of closures.
+import Posting, Entry, State from "journal.ymm"
+import Decimal, parse_decimal from "decimal.ymm"
+import parse_span from "days.ymm"
+import Regex
+#public:
+define class QueryError: inherits ValueError: {
+   #public:
+      define function __construct__(const what: str, const at: int) -> object: { super().__construct__(f"query, column {at + 1}: {what}") let self.at: int = at }
+   #protected:
+   #private:
+}
+define class Query: {
+   #public:
+      define function __construct__(const text: str) -> object: {
+         let self.text: str = text
+         let self.words: list[Word] = split(text)
+         let self.at: int = 0
+         let self.test: function[(Entry, Posting) -> bool] = define lambda function(e: Entry, p: Posting) -> bool: { return true }
+         if length(self.words) > 0: {
+            self.test = self.any_of()
+            if self.at < length(self.words): { throw QueryError(f"'{self.words[self.at].text}' is not expected here", self.words[self.at].at) }
+         }
+      }
+      define function takes(e: Entry, p: Posting) -> bool: { return self.test(e, p) }
+   #protected:
+   #private:
+      define function next_is(const word: str) -> bool: {
+         if self.at < length(self.words) and self.words[self.at].text.lowered() === word: { self.at++ return true }
+         return false
+      }
+      define function any_of() -> function[(Entry, Posting) -> bool]: {
+         let left := self.all_of()
+         while self.next_is("or") do: {
+            let const a := left
+            let const b := self.all_of()
+            left = define lambda function<<a, b>>(e: Entry, p: Posting) -> bool: { return a(e, p) or b(e, p) }
+         }
+         return left
+      }
+      define function all_of() -> function[(Entry, Posting) -> bool]: {
+         let left := self.one()
+         while self.at < length(self.words) and self.words[self.at].text !== ")" and self.words[self.at].text.lowered() !== "or" do: {
+            self.next_is("and")
+            let const a := left
+            let const b := self.one()
+            left = define lambda function<<a, b>>(e: Entry, p: Posting) -> bool: { return a(e, p) and b(e, p) }
+         }
+         return left
+      }
+      define function one() -> function[(Entry, Posting) -> bool]: {
+         if self.at >= length(self.words): { throw QueryError("something is missing at the end", length(self.text)) }
+         if self.next_is("not"): {
+            let const a := self.one()
+            return define lambda function<<a>>(e: Entry, p: Posting) -> bool: { return not a(e, p) }
+         }
+         let const w := self.words[self.at]
+         self.at++
+         if w.text === "(": {
+            let const inner := self.any_of()
+            if not self.next_is(")"): { throw QueryError("a ) is missing", w.at) }
+            return inner
+         }
+         if w.text === ")": { throw QueryError("nothing between the parentheses", w.at) }
+         return term(w)
+      }
+}
+#private:
+define class Word: {
+   #public:
+      define function __construct__(const text: str, const at: int) -> object: { let self.text: str = text let self.at: int = at }
+   #protected:
+   #private:
+}
+define function split(const text: str) -> list[Word]: {
+   let out: list[Word] = []
+   let i := 0
+   while i < length(text) do: {
+      if text[i] === " ": { i++ skip }
+      let const start := i
+      if text[i] is in "()": { i++ }
+      else: {
+         let quoted := false
+         while i < length(text) and (quoted or text[i] is not in " ()") do: {
+            if text[i] === "\"": { quoted = not quoted }
+            i++
+         }
+         if quoted: { throw QueryError("a \" is not closed", start) }
+      }
+      out.append(Word(text[start:i].replaced("\"", ""), start))
+   }
+   return out
+}
+define function holds(const text: str, const part: str) -> bool: { return text.lowered().find(part.lowered()) >= 0 }
+
+define function term(const w: Word) -> function[(Entry, Posting) -> bool]: {
+   let const m := Regex.search("^(amt|date)(<=|>=|<|>|=)(.+)$", w.text)
+   if length(m) > 0 and m[1] === "amt": { return amount_test(m[2], m[3], w.at) }
+   if length(m) > 0: { return date_test(m[2], m[3], w.at) }
+   let const cut := w.text.find(":")
+   ~ an account may hold a colon itself: only known words are keys
+   let const key := "" if cut < 0 else w.text[0:cut]
+   let const rest := w.text[cut + 1:length(w.text)]
+   switch key: {
+      case "acct" then do: { return define lambda function<<rest>>(e: Entry, p: Posting) -> bool: { return holds(p.account, rest) } }
+      case "payee" then do: { return define lambda function<<rest>>(e: Entry, p: Posting) -> bool: { return holds(e.payee, rest) } }
+      case "note" then do: { return define lambda function<<rest>>(e: Entry, p: Posting) -> bool: { return holds(p.note, rest) } }
+      case "code" then do: { return define lambda function<<rest>>(e: Entry, p: Posting) -> bool: { return e.code === rest } }
+      case "cur" then do: { return define lambda function<<rest>>(e: Entry, p: Posting) -> bool: { return p.value().unit === rest } }
+      case "date" then do: { return date_test("=", rest, w.at) }
+      case "is" then do: {
+         let const wanted := State.CLEARED if rest === "cleared" else State.PENDING if rest === "pending" else State.OPEN
+         return define lambda function<<wanted>>(e: Entry, p: Posting) -> bool: { return e.state === wanted }
+      }
+      case "tag" do: {
+         let const eq := rest.find("=")
+         let const name := rest if eq < 0 else rest[0:eq]
+         let const value := "" if eq < 0 else rest[eq + 1:length(rest)]
+         return define lambda function<<name, value, eq>>(e: Entry, p: Posting) -> bool: { return name is in e.tags and (eq < 0 or e.tags[name] === value) }
+      }
+      default do: { break }
+   }
+   let const all := w.text
+   return define lambda function<<all>>(e: Entry, p: Posting) -> bool: { return holds(p.account, all) }
+}
+define function amount_test(const op: str, const text: str, const at: int) -> function[(Entry, Posting) -> bool]: {
+   let limit := parse_decimal("0")
+   try: { limit = parse_decimal(text) } catch ValueError as e do: { throw QueryError(e.message, at) }
+   return define lambda function<<op, limit>>(e: Entry, p: Posting) -> bool: { return compared(op, p.value().n.compare(limit)) }
+}
+define function date_test(const op: str, const text: str, const at: int) -> function[(Entry, Posting) -> bool]: {
+   let first := 0
+   let stop := 0
+   try: { first, stop = parse_span(text) } catch ValueError as e do: { throw QueryError(e.message, at) }
+   ~ `date>2026-01` starts after January, `date<=2026-01` ends with it
+   return define lambda function<<op, first, stop>>(e: Entry, p: Posting) -> bool: {
+      return compared(op, -1 if e.day < first else 1 if e.day >= stop else 0)
+   }
+}
+define function compared(const op: str, const c: int) -> bool: {
+   switch op: {
+      case "<" then do: { return c < 0 }
+      case "<=" then do: { return c <= 0 }
+      case ">" then do: { return c > 0 }
+      case ">=" then do: { return c >= 0 }
+      default do: { return c === 0 }
+   }
+   return false
+}

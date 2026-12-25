@@ -1,0 +1,8 @@
+2026-01-01 A
+   Assets:Bank  $10  = $11
+   Income:X
+
+2026-01-01 A
+   Assets:Bank  $10
+   Income:X
+account Assets:Bank

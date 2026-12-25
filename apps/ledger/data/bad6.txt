@@ -1,0 +1,3 @@
+2026-01-01 A
+   Assets:Bank  5 USD EUR
+   Income:X

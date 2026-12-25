@@ -1,0 +1,138 @@
+#mode=strict
+#module journal
+~ the data: entries with postings, prices, budgets, declared accounts
+import Decimal from "decimal.ymm"
+import Amount, Balance from "money.ymm"
+#public:
+define class Place: { ~ where something was written
+   #public:
+      define function __construct__(const file: str, const line: int) -> object: { let self.file: str = file let self.line: int = line }
+      define function __to_string__() -> str: { return f"{self.file}:{self.line}" }
+   #protected:
+   #private:
+}
+define class JournalError: inherits Error: {
+   #public:
+      define function __construct__(const place: Place, const what: str) -> object: { super().__construct__(f"{place}: {what}") }
+   #protected:
+   #private:
+}
+define class State: inherits Enum: {
+   #public:
+      let OPEN = ""
+      let PENDING = "!"
+      let CLEARED = "*"
+   #protected:
+   #private:
+}
+define class Posting: {
+   #public:
+      define function __construct__(const account: str, const amount: Amount | None, const place: Place) -> object: {
+         let self.account: str = account
+         let self.amount: Amount | None = amount
+         let self.cost: Amount | None = None ~ the total price: `10 ACME @ $5` is $50
+         let self.expected: Amount | None = None ~ `= $100`: the balance the account must have after this posting
+         let self.note: str = ""
+         let self.place: Place = place
+      }
+      ~ what counts when the entry is balanced: the price when there is one
+      define function weight() -> Amount: {
+         if self.cost is not None as const c: { return c }
+         return self.value()
+      }
+      define function value() -> Amount: {
+         if self.amount is not None as const a: { return a }
+         throw JournalError(self.place, "the amount is missing")
+      }
+   #protected:
+   #private:
+}
+define class Entry: {
+   #public:
+      define function __construct__(const day: int, const state: str, const code: str, const payee: str, const place: Place) -> object: {
+         let self.day: int = day
+         let self.state: str = state
+         let self.code: str = code
+         let self.payee: str = payee
+         let self.place: Place = place
+         let self.postings: list[Posting] = []
+         let self.tags: dict[str, str] = {}
+      }
+      ~ fills the one posting without an amount; an entry that does not add up is an error
+      define function settle() -> None: {
+         let sum := Balance()
+         let open: Posting | None = None
+         for p in self.postings do: {
+            if p.amount is None: {
+               if open is not None: { throw JournalError(p.place, "two postings without an amount") }
+               open = p
+            } else: { sum.add(p.weight()) }
+         }
+         if length(self.postings) === 0: { throw JournalError(self.place, "an entry without postings") }
+         if open is not None as hole: {
+            let const rest := (-sum).amounts()
+            if length(rest) === 0: { throw JournalError(hole.place, "nothing is left for the posting without an amount") }
+            hole.amount = rest[0]
+            for const a in rest[1:length(rest)] do: { self.postings.append(Posting(hole.account, a, hole.place)) }
+         } elif not sum.is_zero(): { throw JournalError(self.place, f"the entry does not add up: {sum} too much") }
+      }
+      define function touches(const account: str) -> bool: { return self.postings.any(define lambda function<<account>>(p: Posting) -> bool: { return p.account === account }) }
+   #protected:
+   #private:
+}
+define class Price: {
+   #public:
+      define function __construct__(const day: int, const unit: str, const each: Amount) -> object: { let self.day: int = day let self.unit: str = unit let self.each: Amount = each }
+   #protected:
+   #private:
+}
+define class Journal: {
+   #public:
+      define function __construct__() -> object: {
+         let self.entries: list[Entry] = []
+         let self.prices: list[Price] = []
+         let self.budget: dict[str, Balance] = {} ~ per month
+         let self.declared: set[str] = {,}
+         let self.places: dict[str, int] = {} ~ the most digits seen for a commodity
+      }
+      define function see(const a: Amount) -> None: { self.places[a.unit] = max(self.places.get(a.unit, 0), a.n.scale) }
+      ~ the amount with the digits this commodity is written with
+      define function tidy(const a: Amount) -> Amount: { return Amount(a.n.rounded(self.places.get(a.unit, 2)), a.unit) }
+      define function tidy_all(const b: Balance) -> Balance: {
+         let r := Balance()
+         for const a in b.amounts() do: { r.add(self.tidy(a)) }
+         return r
+      }
+      define function accounts() -> list[str]: {
+         let seen: set[str] = {,}
+         for e in self.entries do: { for p in e.postings do: { seen.add(p.account) } }
+         return seen.to_list().sorted()
+      }
+      define function finish() -> None: { self.entries.sort_by(define lambda function(e: Entry) -> int: { return e.day }) }
+      ~ the price of one `unit` in `into` on a day: the last one before or on it, also through the reverse price
+      define function rate(const unit: str, const into: str, const day: int) -> Decimal | None: {
+         let best: Price | None = None
+         let turned: Price | None = None
+         for p in self.prices do: {
+            if p.day > day: { skip }
+            if p.unit === unit and p.each.unit === into: { if best is None or later(p, best): { best = p } }
+            elif p.unit === into and p.each.unit === unit: { if turned is None or later(p, turned): { turned = p } }
+         }
+         if best is not None as const b: { return b.each.n }
+         if turned is not None as const t: { return one().over(t.each.n, 8) }
+         return None
+      }
+      define function convert(const b: Balance, const into: str, const day: int) -> Balance: {
+         let r := Balance()
+         for const a in b.amounts() do: {
+            let const rate: Decimal | None = None if a.unit === into else self.rate(a.unit, into, day)
+            if rate is None: { r.add(a) } else: { r.add(Amount(a.n * rate, into)) }
+         }
+         return self.tidy_all(r)
+      }
+   #protected:
+   #private:
+}
+#private:
+define function later(const p: Price, const q: Price | None) -> bool: { return q is None or p.day >= q.day }
+define function one() -> Decimal: { return Decimal(bigint(1)) }

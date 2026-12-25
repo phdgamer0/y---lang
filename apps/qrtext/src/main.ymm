@@ -1,0 +1,9 @@
+#mode=strict
+~ qrtext: a QR code for the terminal.   qrtext TEXT
+import System
+import drawn from "code.ymm"
+define function main() -> None: {
+   let const argv := System.Argv()
+   if length(argv) !== 1: { eprintln("usage: qrtext TEXT") System.Exit(2) }
+   println(drawn(argv[0]))
+}

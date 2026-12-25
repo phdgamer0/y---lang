@@ -1,0 +1,48 @@
+; a small household
+account Assets:Bank
+account Assets:Cash
+alias food = Expenses:Food
+budget food $400
+budget Expenses:Rent $900
+price 2026-01-02 ACME $5.00
+price 2026-02-15 ACME $6.50
+price 2026-01-01 EUR $1.10
+include trip.txt
+
+2026-01-01 * Opening balances
+   Assets:Bank            $3,000.00
+   Equity:Opening
+
+2026-01-05 * (101) Landlord
+   Expenses:Rent          $900
+   Assets:Bank
+
+2026-01-09 Corner shop  ; receipt: 17
+   food                   $42.10  ; bread and more
+   Expenses:House         $10.05
+   Assets:Cash           -$52.15
+
+2026-01-08 ! Cash machine
+   Assets:Cash            $200
+   Assets:Bank           -$200  = $1,900.00
+
+2026-01-20 * Broker
+   Assets:Stock           10 ACME @ $5
+   Expenses:Fees          $1.99
+   Assets:Bank
+
+2026-01-31 * Employer
+   Assets:Bank            $2,500
+   Income:Salary
+
+2026-02-05 * (102) Landlord
+   Expenses:Rent          $900
+   Assets:Bank
+
+2026-02-11 Corner shop
+   food                   $450.40
+   Assets:Bank
+
+2026-02-20 * Broker
+   Assets:Stock          -4 ACME @@ $26
+   Assets:Bank            $26

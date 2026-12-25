@@ -1,0 +1,66 @@
+#mode=strict
+#module table
+~ a table of text that knows how to write itself: aligned, as CSV, as JSON, as HTML
+import Csv
+import Json
+#public:
+define class Align: inherits Enum: {
+   #public:
+      let LEFT
+      let RIGHT
+   #protected:
+   #private:
+}
+define class Column: {
+   #public:
+      define function __construct__(const name: str, const align: int = 0) -> object: { let self.name: str = name let self.align: int = align }
+   #protected:
+   #private:
+}
+define class Table: {
+   #public:
+      define function __construct__(*columns: Column) -> object: {
+         let self.columns: list[Column] = columns.to_list()
+         let self.rows: list[list[str]] = []
+         let self.lines: set[int] = {,} ~ a rule before these rows
+      }
+      define function add(*cells: str) -> Table: {
+         if length(cells) !== length(self.columns): { throw ValueError(f"{length(cells)} cells for {length(self.columns)} columns") }
+         self.rows.append(cells.to_list())
+         return self
+      }
+      define function add_row(const cells: list[str]) -> Table: { return self.add(*cells) }
+      define function rule() -> Table: { self.lines.add(length(self.rows)) return self }
+      define function render(const how: str) -> str: {
+         switch how: {
+            case "text" then do: { return self.text() }
+            case "csv" then do: { return Csv.stringify([[c.name for c in self.columns]] + self.rows).trimmed_right() }
+            case "json" then do: { return Json.stringify([self.record(r) for r in self.rows], 2) }
+            case "html" do: { return self.html() }
+            default do: { throw ValueError(f"unknown format '{how}': text, csv, json or html") }
+         }
+         return ""
+      }
+      define function text() -> str: {
+         let const widths := [max([length(r[i]) for r in self.rows] + [length(c.name)]) for i, c in enumerate(self.columns)]
+         let const rule := ["-" * w for w in widths].join("  ")
+         let out: list[str] = [self.line([c.name for c in self.columns], widths), rule]
+         for const i, const r in enumerate(self.rows) do: {
+            if i is in self.lines: { out.append(rule) }
+            out.append(self.line(r, widths))
+         }
+         return out.join("\n")
+      }
+   #protected:
+   #private:
+      define function line(const cells: list[str], const widths: list[int]) -> str: {
+         return [c.padded_left(widths[i]) if self.columns[i].align === Align.RIGHT else c.padded_right(widths[i]) for i, c in enumerate(cells)].join("  ").trimmed_right()
+      }
+      define function record(const cells: list[str]) -> dict[str, str]: { return {self.columns[i].name: c for i, c in enumerate(cells)} }
+      define function html() -> str: {
+         let const head := [f"<th>{escaped(c.name)}</th>" for c in self.columns].join("")
+         let const body := ["<tr>" + [f"<td class=\"{"r" if self.columns[i].align === Align.RIGHT else "l"}\">{escaped(c)}</td>" for i, c in enumerate(r)].join("") + "</tr>" for r in self.rows].join("\n")
+         return f"<table>\n<tr>{head}</tr>\n{body}\n</table>"
+      }
+}
+define function escaped(const s: str) -> str: { return s.replaced("&", "&amp;").replaced("<", "&lt;").replaced(">", "&gt;").replaced("\"", "&quot;") }

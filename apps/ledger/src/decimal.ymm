@@ -1,0 +1,99 @@
+#mode=strict
+#module decimal
+~ exact decimal numbers for money: a whole number of units of 10^-scale. The whole number is a bigint, so nothing overflows or is rounded in silence
+#public:
+define class Decimal: {
+   #public:
+      define function __construct__(const units: bigint, const scale: int = 0) -> object: {
+         let self.units: bigint = units
+         let self.scale: int = scale
+      }
+      ~ the same value with exactly `scale` digits; half goes to the even neighbour
+      define function rounded(const scale: int) -> Decimal: {
+         if scale >= self.scale: { return Decimal(self.units * power(scale - self.scale), scale) }
+         let const step := power(self.scale - scale)
+         let const whole := self.magnitude() // step
+         let const twice := (self.magnitude() - whole * step) * bigint(2)
+         let const up := twice > step or (twice === step and whole % bigint(2) === bigint(1))
+         let const r := whole + bigint(1) if up else whole
+         return Decimal(-r if self.units < bigint(0) else r, scale)
+      }
+      define function over(const other: Decimal, const scale: int) -> Decimal: {
+         if other.is_zero(): { throw DivisionByZeroError("division of a decimal by zero") }
+         ~ one digit more than asked for, plus a sticky digit so that a half is seen as a half only when it is exact
+         let const n := self.magnitude() * power(scale + 1 + other.scale)
+         let const d := other.magnitude() * power(self.scale)
+         let q := n // d * bigint(10)
+         if n % d !== bigint(0): { q += bigint(1) }
+         let const negative := (self.units < bigint(0)) !== (other.units < bigint(0))
+         return Decimal(-q if negative else q, scale + 2).rounded(scale)
+      }
+      define function is_zero() -> bool: { return self.units === bigint(0) }
+      define function is_negative() -> bool: { return self.units < bigint(0) }
+      define function magnitude() -> bigint: { return -self.units if self.units < bigint(0) else self.units }
+      define function abs() -> Decimal: { return Decimal(self.magnitude(), self.scale) }
+      define function to_float() -> float: { return float(self.units) / float(power(self.scale)) }
+      ~ -1, 0 or 1
+      define function compare(const other: Decimal) -> int: {
+         let const scale := max(self.scale, other.scale)
+         let const a := self.units * power(scale - self.scale)
+         let const b := other.units * power(scale - other.scale)
+         return -1 if a < b else 1 if a > b else 0
+      }
+      define function text(const grouped: bool = false) -> str: {
+         let digits := string(self.magnitude())
+         while length(digits) <= self.scale do: { digits = "0" + digits }
+         let const cut := length(digits) - self.scale
+         let whole := digits[0:cut]
+         if grouped: {
+            let parts: list[str] = []
+            while length(whole) > 3 do: {
+               parts.insert(0, whole[length(whole) - 3:length(whole)])
+               whole = whole[0:length(whole) - 3]
+            }
+            parts.insert(0, whole)
+            whole = parts.join(",")
+         }
+         let const sign := "-" if self.is_negative() else ""
+         return sign + whole + ("." + digits[cut:length(digits)] if self.scale > 0 else "")
+      }
+      define function __plus__(const o: Decimal) -> Decimal: {
+         let const scale := max(self.scale, o.scale)
+         return Decimal(self.units * power(scale - self.scale) + o.units * power(scale - o.scale), scale)
+      }
+      define function __minus__(const o: Decimal) -> Decimal: { return self + -o }
+      define function __times__(const o: Decimal) -> Decimal: { return Decimal(self.units * o.units, self.scale + o.scale) }
+      define function __negative__() -> Decimal: { return Decimal(-self.units, self.scale) }
+      define function __less__(const o: Decimal) -> bool: { return self.compare(o) < 0 }
+      define function __less_eq__(const o: Decimal) -> bool: { return self.compare(o) <= 0 }
+      define function __greater__(const o: Decimal) -> bool: { return self.compare(o) > 0 }
+      define function __greater_eq__(const o: Decimal) -> bool: { return self.compare(o) >= 0 }
+      define function __identical__(const o: Decimal) -> bool: { return self.compare(o) === 0 }
+      define function __distinct__(const o: Decimal) -> bool: { return self.compare(o) !== 0 }
+      define function __to_string__() -> str: { return self.text() }
+   #protected:
+   #private:
+}
+
+define function zero() -> Decimal: { return Decimal(bigint(0)) }
+
+~ "1,234.50", "-3", ".5"
+define function parse_decimal(const text: str) -> Decimal: {
+   let const s := text.replaced(",", "")
+   let const negative := s.startswith("-")
+   let const body := s[1:length(s)] if negative or s.startswith("+") else s
+   let const dot := body.find(".")
+   let const whole := body if dot < 0 else body[0:dot]
+   let const rest := "" if dot < 0 else body[dot + 1:length(body)]
+   if whole + rest === "" or not (whole + rest).isdigit(): { throw ValueError(f"'{text}' is not a number") }
+   let const units := bigint(whole + rest)
+   return Decimal(-units if negative else units, length(rest))
+}
+
+#private:
+~ not `bigint(10) ** n`: its type is `float | bigint`, and an exact small result becomes a float in it (NIGHT-apps.md 36)
+define function power(const n: int) -> bigint: {
+   let p := bigint(1)
+   for const _i in 0..n do: { p *= bigint(10) }
+   return p
+}

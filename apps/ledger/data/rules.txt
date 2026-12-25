@@ -1,0 +1,8 @@
+# the bank's export
+columns date, text, amount, -
+unit $
+account Assets:Bank
+other Expenses:Unknown
+/corner|bakery/i  Expenses:Food  Corner shop
+/^RENT/  Expenses:Rent  Landlord
+/salary/i  Income:Salary

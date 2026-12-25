@@ -1,0 +1,8 @@
+script demo.txt
+script demo.txt work/t.json
+script nothing.txt
+load 4 50
+serve x
+serve 99999 work/t.json
+board http://127.0.0.1:1 ann pw
+-

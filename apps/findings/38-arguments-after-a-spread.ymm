@@ -1,0 +1,7 @@
+#mode=strict
+~ `f(1, *rest, 4)` for a `*xs` parameter: S0019 "'f' takes 0 arguments, got more". The VM runs it (4 without the first line).
+define function f(*xs: int) -> int: { return length(xs) }
+define function main() -> None: {
+   let const rest: list[int] = [2, 3]
+   println(f(1, *rest, 4))
+}
