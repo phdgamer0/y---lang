@@ -1,0 +1,5 @@
+["Bottom", "Left", "Right", "Root"] ["Bottom", "Left", "Right", "Root"] Left>Right>Root
+4 {"r", "b", "L_ONLY", "R_ID"} [1, 2, 1.5, 10]
+{"r" : 1, "b" : 2, "L_ONLY" : 1.5, "R_ID" : 10} {1 : "r", 2 : "b", 1.5 : "L_ONLY", 10 : "R_ID"}
+2 {"L_ONLY", "R_ID"} ("Left", "Right")
+2 6

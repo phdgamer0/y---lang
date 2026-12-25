@@ -2481,4 +2481,17 @@ bool Emitter::selfFreeName(const std::string &method) {
 	return true;
 }
 
+
+bool Emitter::memberNamed(const std::string &n) {
+	bool hit = false;
+	std::function<void(Expr *)> ef;
+	ef = [&](Expr *x) {
+		if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->name == n) hit = true;
+		else if (x->type == ExprType::LAMBDA) visitStmts(static_cast<LambdaExpr *>(x)->body, [](Stmt *) {}, ef);
+	};
+	for (auto &kv : fns) if (kv.first) visitStmts(kv.first->body, [](Stmt *) {}, ef);
+	if (prog0) visitStmts(*prog0, [](Stmt *) {}, ef);
+	return hit;
+}
+
 } // namespace ysemit

@@ -349,6 +349,8 @@ public:
 	bool readsOnly(FuncStmt *f, int depth = 0);
 	bool selfFreeFn(const FuncStmt *f, std::set<const FuncStmt *> &seen); // D229: the body (and what it reaches through obj.m() / super().m()) never names `self`: it can run with no instance
 	bool selfFreeName(const std::string &method);
+	const std::vector<Stmt *> *prog0 = nullptr; // the top-level statements of the file being emitted
+	bool memberNamed(const std::string &n); // D229: some `x.n` (read, store, call target) appears anywhere in the program
 	bool effectful(Expr *e);
 
 	// 8J: an element of a tuple of objects is const for the VM (a write through it raises ConstError) unless the tuple came from `$`; the native tuple has no such flag, so an object element

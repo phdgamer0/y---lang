@@ -1,0 +1,17 @@
+#mode=strict
+define class P: {
+   #public:
+      let PUB : int = 1
+      let private HID : int = 2
+      let protected PRO : str = "p"
+      define function __construct__() -> object: { let self.v : int = 0 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const p: P = P()
+   println(P.__variable_names__)
+   println(p.__variable_pairs__)
+   println(p.__var_names__, p.__var_count__, p.__var_pairs__)
+   println(P.__var_values__, P.__all_count__)
+}

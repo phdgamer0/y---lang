@@ -30,6 +30,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			if (t && t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<ClassStmt *>(t)->name] = static_cast<ClassStmt *>(t)->genericOrigin;
 			if (t && t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<FuncStmt *>(t)->name] = static_cast<FuncStmt *>(t)->genericOrigin;
 		}
+		prog0 = &program0;
 		ffiPrepare(program0);
 		push(); // globals
 		{ // LT3: a top-level `let g : int = 6` after `let g : int = 5` of the file is the same name bound again (the functions read the latest value): an assignment, when both are plain scalars of one type
@@ -860,7 +861,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") hasDtor = true;
 		if (ci.fam) { // multiple-inheritance family: what the run-time MRO machinery does not model is refused
 			if (hasDtor) unsup("__destruct__ in a class of a multiple-inheritance family", ci.decl->line, ci.decl->col);
-			if (!staticNames(&ci).empty()) unsup("static field in a class of a multiple-inheritance family", ci.decl->line, ci.decl->col);
+			for (const std::string &sn : staticNames(&ci)) if (memberNamed(sn)) unsup("static field in a class of a multiple-inheritance family (read or written)", ci.decl->line, ci.decl->col); // D229: declared and listed by reflection only: the slots below, no accessors
 			if (copyClasses.count(ci.name)) unsup("__copy__ in a class of a multiple-inheritance family", ci.decl->line, ci.decl->col);
 			for (FuncStmt *f : ci.methods) if (f->name == "__clone__") unsup("__clone__ in a class of a multiple-inheritance family", f->line, f->col);
 		}
@@ -926,6 +927,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (const std::string &n : staticNames(&ci)) {
 				LetStmt *dl = staticDecl(&ci, n), *own = nullptr;
 				for (LetStmt *l : ci.statics) if (l->name == "obj." + n) own = l;
+				if (ci.fam && !own) continue; // D229: a class of a multiple-inheritance family keeps the slots it declares itself (the MRO lookup of the others is not modelled; nothing reads them: memberNamed)
 				K k = kindOf(dl->sty);
 				std::string T = cppK(k, dl->sty), slot = "ss_" + ci.name + "_" + n;
 				const bool lstS = isList(k) || k == K::G;
@@ -949,6 +951,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
 				// ruling 6 (2026-12-14): `instance.f = v` writes the slot of the nearest class (from the run-time class up) that has one, as the VM writes the class that declares the field
 				fwd += "inline void sthr_" + ci.name + "_" + n + "(" + T + " v) { " + (own || first ? std::string() : "if (!" + slot + ".has) return sthr_" + ci.par->name + "_" + n + "(std::move(v)); ") + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
+				if (ci.fam) continue; // no accessors (see above)
 				if (k == K::S) {
 					// `+=` on a string (probed: docs/strict-mode-log-s13.md): a slot's string starts as the program's constant (`lit`); the first `+=` makes a new string, the later ones append IN
 					// PLACE. A class with no slot of its own takes a copy of the result; when the owner's string is no longer the constant, the append changes the owner's string too.

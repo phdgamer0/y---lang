@@ -2733,7 +2733,7 @@ book/ch10/logic5.ymm	strict	yes
 book/ch10/logic6.ymm	strict	yes	
 book/ch10/machine.ymm	strict	yes	
 book/ch10/mixed1.ymm	strict	yes	
-book/ch10/mro1.ymm	strict	no	static field in a class of a multiple-inheritance family at 1:14
+book/ch10/mro1.ymm	strict	yes	
 book/ch10/nodunder.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/ops1.ymm	strict	yes	
 book/ch10/ops2.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on V and int (the original catches an error and prints it) [after a missing annotation the checker also reports it]

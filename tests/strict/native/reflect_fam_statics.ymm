@@ -1,0 +1,40 @@
+#mode=strict
+define class Root: {
+   #public:
+      let R_ID : int = 10
+      define function __construct__() -> object: { let self.r : int = 1 }
+      define function who() -> str: { return "Root" }
+   #private:
+   #protected:
+}
+define class Left: inherits Root: {
+   #public:
+      let L_ONLY : float = 1.5
+      define function who() -> str: { return "Left>" + super().who() }
+   #private:
+   #protected:
+}
+define class Right: inherits Root: {
+   #public:
+      let private R_HIDDEN : int = 3
+      define function who() -> str: { return "Right>" + super().who() }
+   #private:
+   #protected:
+}
+define class Bottom: inherits Left, Right: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__()
+         let self.b : int = 2
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const d: Bottom = Bottom()
+   println(Bottom.__mro__, d.__mro__, d.who())
+   println(d.__var_count__, d.__var_names__, d.__var_values__)
+   println(d.__var_pairs__, d.__var_reverse_pairs__)
+   println(Bottom.__var_count__, Bottom.__var_names__, Bottom.__parents__)
+   println(d.__function_count__, d.__all_count__)
+}

@@ -920,7 +920,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					for (int a = 0; a < 3; a++)
 						for (Stmt *st : *bodies[a]) {
 							if (st->type == StmtType::FUNC) fn[a].insert(static_cast<FuncStmt *>(st)->genericOrigin.empty() ? static_cast<FuncStmt *>(st)->name : static_cast<FuncStmt *>(st)->genericOrigin); // a generic method instance (`map_str`) is the method the program wrote (`map`)
-							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; if ((valRefl || cntRefl) && ln.compare(0, 5, "self.") == 0) unsup(g->name + " of a class that declares an instance field in its body", e->line, e->col); std::string sn = ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln; cv[a].insert(sn); stAcc[x][sn] = a; }
+							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; if ((valRefl || cntRefl) && ln.compare(0, 5, "self.") == 0) unsup(g->name + " of a class that declares an instance field in its body", e->line, e->col); std::string sn = ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln; auto *sl = static_cast<LetStmt *>(st); const int ea = sl->accessExplicit ? (int)sl->access : a; /* D229: `let private X` in the public section is private */ cv[ea].insert(sn); stAcc[x][sn] = ea; }
 							else unsup(g->name + " of this class", e->line, e->col);
 						}
 					for (auto &em : x->decl->erasedMethods) fn[em.second].insert(em.first); // the generic methods of the class: the VM lists them whether or not an instance exists
