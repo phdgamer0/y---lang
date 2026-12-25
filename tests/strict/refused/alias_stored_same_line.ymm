@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let gw: list[str] = ["", ""]
+   let gs: str = "ab"
+   gw[0] = gs.upper() gs.append("x")
+   println(gw[0], gs)
+}

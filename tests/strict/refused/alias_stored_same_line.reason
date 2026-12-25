@@ -1,0 +1,1 @@
+strict-native: no: the result of an in-place change of `gs` stored in a collection or field while the function changes `gs` again (the VM returns the receiver itself, so the stored value follows later changes)

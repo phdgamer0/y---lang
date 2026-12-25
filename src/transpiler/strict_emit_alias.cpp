@@ -273,10 +273,12 @@ Em Emitter::aliasEmit(Expr *x, bool discard) {
 	return Em{pre + r.c + "; })", r.k, r.big, r.ty};
 }
 
-// whether the current function changes `key` in place after the expression `v` ran: on a later line, or anywhere in a loop that holds `v` (it runs again on the same object)
+// whether the current function changes `key` in place after the expression `v` ran: later in the text, or anywhere in a loop that holds `v` (it runs again on the same object)
 bool Emitter::aliasChangedAfter(const std::string &key, Expr *v) {
 	if (!cur || !cur->f) return false;
 	bool later = false;
+	std::set<Expr *> inside; // v and its operands: they ran before the result was stored
+	visit(v, [&](Expr *y) { inside.insert(y); });
 	auto site = [&](Expr *y) -> bool {
 		if (y->type != ExprType::METHOD_CALL) return false;
 		auto *m = static_cast<MethodCallExpr *>(y);
@@ -297,7 +299,7 @@ bool Emitter::aliasChangedAfter(const std::string &key, Expr *v) {
 		}
 		visitStmt(st, [&](Stmt *b) { if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == root) rebound = true; }, [&](Expr *y) { if (y == v) has = true; if (site(y)) n++; });
 		if (has && n > 0 && !rebound) later = true;
-	}, [&](Expr *y) { if (site(y) && y != v && y->line > v->line) later = true; });
+	}, [&](Expr *y) { if (site(y) && !inside.count(y) && std::make_pair(y->line, y->col) > std::make_pair(v->line, v->col)) later = true; });
 	return later;
 }
 
