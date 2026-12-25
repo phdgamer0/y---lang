@@ -1099,7 +1099,7 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 	if (!ms || ms->empty())
 		return false;
 	std::string key = where + "." + name;
-	if (!visiting.insert(key).second)
+	if (!visiting.insert(key).second) // seen: its writes were found then, or are being looked for further up
 		return false;
 	static const std::set<std::string> mutatingBuiltin = {"append", "extend", "insert", "pop", "remove", "clear", "sort", "reverse", "add", "discard", "update", "setdefault", "popitem", "push", "fill", "swap", "shuffle", "resize"};
 	bool any = false;
@@ -1107,6 +1107,8 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 		if (!mi->decl || any)
 			continue;
 		sw::visitStmts(mi->decl->body, [&](Stmt *s) {
+			if (any)
+				return;
 			if (s->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(s);
 				if (a->target && a->target->type != ExprType::VAR && rootedAtSelf(a->target))
@@ -1121,6 +1123,8 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 					any = true;
 			}
 		}, [&](Expr *x) {
+			if (any)
+				return;
 			if (x->type == ExprType::INC_DEC) {
 				Expr *t = static_cast<IncDecExpr *>(x)->expr;
 				if (t && t->type != ExprType::VAR && rootedAtSelf(t))
@@ -1145,7 +1149,6 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 			}
 		});
 	}
-	visiting.erase(key);
 	return any;
 }
 
@@ -1198,8 +1201,7 @@ bool StrictTc::firstSelfMutation(const std::string &cls, const std::string &name
 				std::set<std::string> v2 = visiting;
 				MutInfo in;
 				if (methodMutatesSelf(cls, c->method, v2)) {
-					v2 = visiting;
-					if (firstSelfMutation(cls, c->method, v2, in)) { out = in; found = true; }
+					if (firstSelfMutation(cls, c->method, visiting, in)) { out = in; found = true; }
 				}
 			} else if (c->object && c->object->type == ExprType::GET && rootedAtSelf(c->object, &direct) && direct == c->object && static_cast<GetExpr *>(c->object)->object->type == ExprType::VAR) {
 				const FieldInfo *f = findField(cls, static_cast<GetExpr *>(c->object)->name);
