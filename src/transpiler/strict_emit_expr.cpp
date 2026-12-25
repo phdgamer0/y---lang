@@ -1475,6 +1475,8 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
 	std::string iv = idx.c;
+	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so the index is handed over unevaluated
+	if (ix->base->type == ExprType::INDEX && !verFast.count(ix) && effectful(ix->base) && effectful(ix->index) && pureIndex(ix->index)) iv = "ys::later([&] { return " + iv + "; })";
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
@@ -1794,6 +1796,8 @@ Em Emitter::binExpr(BinExpr *b) {
 		bool divs = bop == TokenType::MOD || bop == TokenType::FLOOR_DIV;
 		bool calls = false;
 		visit(b, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
+		if ((verSafe.count(key) || verDiv.count(key)) && pureIndex(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
+			return Em{divs && !factNonneg(key) ? std::string(bop == TokenType::MOD ? "ys::modp(" : "ys::fdivp(") + L.c + ", " + R.c + ")" : "(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 		if (!calls && !(effectful(b->left) && effectful(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 	}

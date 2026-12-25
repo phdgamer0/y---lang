@@ -742,7 +742,7 @@ public:
 	void computeFacts(FuncStmt *f, const std::set<const void *> *assume = nullptr, rng::Facts *only = nullptr);
 	rng::Facts rfv; // D226: the facts of the versioned copies whose element values were checked at run time
 	bool verVal = false; // the copy being emitted is one of them
-	bool factSafe(const void *k) const { return rf.safe.count(k) || (verVal && rfv.safe.count(k)); }
+	bool factSafe(const void *k) const { return rf.safe.count(k) || verSafe.count(k) || (verVal && rfv.safe.count(k)); }
 	bool factNonneg(const void *k) const { return rf.nonneg.count(k) || (verVal && rfv.nonneg.count(k)); }
 	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx);
 	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix);
@@ -870,15 +870,17 @@ public:
 
 	void forEach(ForEachStmt *f, std::string &out, int d);
 	void forEachBody(ForEachStmt *f, std::string &out, int d);
-	void forEachBodyV(ForEachStmt *f, std::string &out, int d);
+	void versioned(Stmt *f, std::string &out, int d, const std::function<void(std::string &, int)> &emit);
+	void versionedInner(Stmt *f, std::string &out, int d, const std::function<void(std::string &, int)> &emit);
 	// B8 for nests (strict_emit_nest.cpp, report D226): the innermost loops of a counted loop nest that cannot resize a list run unchecked behind one question asked before the nest
-	struct NestRow { IndexExpr *node; std::string name; };
-	struct NestInner { std::string guard; std::vector<const void *> nodes; std::vector<NestRow> rows; std::map<const void *, std::string> rowOf; bool valued = false; };
+	struct NestRow { IndexExpr *node; std::string key; std::vector<const void *> nodes; };
+	struct NestInner { std::string guard; std::vector<const void *> nodes, safe, div; std::vector<NestRow> rows; bool valued = false; };
 	std::map<const void *, std::string> verRow; // `x[i]` of the unchecked copy being emitted -> the reference to that row, fetched in front of the loop
-	std::map<const ForEachStmt *, NestInner> nestInner; // innermost loop -> the flags it needs and the accesses it may run unchecked
+	std::map<const Stmt *, NestInner> nestInner; // innermost loop -> the flags it needs and the accesses it may run unchecked
 	std::set<const void *> verFast; // the accesses of the copy being emitted that run unchecked
+	std::set<const void *> verSafe, verDiv; // D235: the arithmetic of the indexes of that copy: `+ - *` that stay in 64 bits, `% //` by a positive divisor
 	bool inNest = false;
-	void nestPlan(ForEachStmt *f, std::string &out, int d);
+	void nestPlan(Stmt *f, std::string &out, int d);
 	// ---- LT3 vectors
 	std::set<Expr *> mixedVec;
 	TypeP vecTarget = nullptr;

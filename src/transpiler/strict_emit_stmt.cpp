@@ -275,11 +275,13 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::WHILE: {
 			auto *w = static_cast<WhileStmt *>(s);
 			prepAs(w->body);
-			out += I + "while (" + condOf(w->condition) + ") {\n";
-			loops.push_back({});
-			{ std::string b; scoped(w->body, b, d + 1); wrapBody(b, out, d + 1); }
-			loops.pop_back();
-			out += I + "}\n";
+			versioned(w, out, d, [&](std::string &o, int dd) {
+				o += ind(dd) + "while (" + condOf(w->condition) + ") {\n";
+				loops.push_back({});
+				{ std::string b; scoped(w->body, b, dd + 1); wrapBody(b, o, dd + 1); }
+				loops.pop_back();
+				o += ind(dd) + "}\n";
+			});
 			return;
 		}
 		case StmtType::DO_WHILE: {
@@ -611,6 +613,7 @@ AssignStmt *Emitter::incToAssign(IncDecExpr *inc) {
 		a->line = inc->line;
 		a->col = inc->col;
 		if (rf.safe.count(inc)) rf.safe.insert(a);
+		if (verSafe.count(inc)) verSafe.insert(a);
 		return a;
 	}
 
