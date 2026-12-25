@@ -195,6 +195,7 @@ bool Base64Decode(const string &s, string &out) {
 	out.clear();
 	uint32_t acc = 0;
 	int bits = 0;
+	bool end = false;
 	for (char ch : s) {
 		int v;
 		if (ch >= 'A' && ch <= 'Z') v = ch - 'A';
@@ -202,8 +203,10 @@ bool Base64Decode(const string &s, string &out) {
 		else if (ch >= '0' && ch <= '9') v = ch - '0' + 52;
 		else if (ch == '+' || ch == '-') v = 62;
 		else if (ch == '/' || ch == '_') v = 63;
-		else if (ch == '=' || ch == '\n' || ch == '\r' || ch == ' ') continue;
+		else if (ch == '\n' || ch == '\r' || ch == ' ') continue;
+		else if (ch == '=') { end = true; continue; }
 		else return false;
+		if (end) return false; // data after the padding
 		acc = (acc << 6) | (uint32_t)v;
 		bits += 6;
 		if (bits >= 8) {
@@ -211,7 +214,7 @@ bool Base64Decode(const string &s, string &out) {
 			out += (char)((acc >> bits) & 255);
 		}
 	}
-	return true;
+	return bits != 6; // a single character left over is half a byte: the text was cut
 }
 string HexEncode(const string &s) { return hexOf((const unsigned char *)s.data(), s.size()); }
 bool HexDecode(const string &s, string &out) {
@@ -998,6 +1001,7 @@ void Interpreter::registerStdlib2Modules() {
 			string out;
 			for (auto &row : elemsOf(a[0], "Csv.stringify", l, c)) {
 				auto f = strsOf(row, "Csv.stringify", l, c);
+				if (f.size() == 1 && f[0].empty()) out += "\"\""; // an empty line is no row at all when it is read back
 				for (size_t i = 0; i < f.size(); i++) out += (i ? sep : "") + ylt::CsvField(f[i], sep[0]);
 				out += '\n';
 			}

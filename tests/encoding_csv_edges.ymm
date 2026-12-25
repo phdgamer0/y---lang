@@ -1,0 +1,13 @@
+~ base64_decode refuses a cut or continued text; a row with one empty field survives a CSV round trip; bisect compares bigints exactly
+import Encoding
+import Csv
+import Collections
+define function main(): {
+   for bad in ["A", "QQ==QQ==", "Q=Q="] do: {
+      try: { println(bad, Encoding.base64_decode(bad)) } catch ValueError as e do: { println(bad, e) }
+   }
+   println(Encoding.base64_decode("QQ=="), Encoding.base64_decode("QUJD"), Encoding.base64_decode(""))
+   let rows = [["a"], [""], ["b"], ["", ""]]
+   println(Csv.parse(Csv.stringify(rows)) === rows)
+   println(Collections.bisect_left([1, 9007199254740992, 9007199254740993], 9007199254740993), Collections.bisect_left([1, 10 ** 30], 10 ** 30), Collections.bisect_right([1, 10 ** 30], 10 ** 30))
+}
