@@ -1,5 +1,6 @@
 #include "internal.hpp"
 #include "ylang/type_test.hpp"
+#include "ylang/strict_emit.hpp"
 
 // D149: `x is in [1, 2, 3]` (a list, set or tuple literal of plain constants) is a temporary nobody can observe: built once into a function-local static
 static std::string testTag(VarExpr *v) { return v->isSpec ? v->isSpec->str() : v->name; } // `x is list[int]`: the text of the whole type
@@ -816,6 +817,11 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			// a method called on a local (boxed, so nothing else can rebind it during the call): per-site direct call once the class is known (__y_invoke_d)
 			const std::string recvRef = objStr.substr(8, objStr.size() - 9);
 			return "__y_invoke_d(" + op + ", __y_dsite<__COUNTER__>(), " + recvRef + ", {" + argsStr + "})";
+		}
+		if (mc->object->type == ExprType::VAR && !hasSpread && strInPlaceMethod(mc->method)) { // a typed `s: str` parameter is a C++ std::string: the call works on a copy in a Value, which goes back into the parameter
+			auto *rv = lookupNativeVar(static_cast<VarExpr *>(mc->object)->name);
+			if (rv && !rv->isRef && !rv->isConst && baseCppType(rv->cppType) == "std::string")
+				return "[&]() -> Value { " + seqPre + "Value _sv = " + objStr + "; Value _r = __y_invoke(" + op + ", _sv, {" + argsStr + "}); " + transpileExpr(mc->object) + " = _sv.asString(); return _r; }()";
 		}
 		const bool tmpRecv = programHasDelete && tempObject(mc->object); // the VM drops a temporary receiver when the call returns
 		const std::string recv = tmpRecv ? "_rcv" : objStr;

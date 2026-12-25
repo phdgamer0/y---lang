@@ -13,6 +13,8 @@ extern int gIntOverflow; // `--int-overflow=`: 0 bigint (the VM's rule), 1 raise
 extern bool gFxRelease; // `--release`: the generated program wraps fixed-width overflow instead of raising
 // `--task-stack=N --cleanup-grace=S --task-budget=N --deterministic=SEED` of `ymm -t`: baked into a program that uses native tasks (include/ylang/strict_task.hpp)
 void strictSetTaskFlags(const std::string &flags, bool usesSpawn);
+// the string methods that change the receiver in place (the VM returns the receiver itself)
+bool strInPlaceMethod(const std::string &name);
 // N5 (D202): a checked strict program with a route where the VM shares a list / dict / set that the old backend would copy (src/transpiler/strict_share_scan.cpp)
 bool strictVmShares(const std::vector<Stmt *> &program, std::string &what, int &line, int &col);
 extern std::string gOneWorkerWhy; // D214: why the tasks of the program just emitted share one worker (a global variable they use, ...); empty: they run on all of them

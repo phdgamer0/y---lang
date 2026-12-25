@@ -1493,11 +1493,11 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 				if (x->type == ExprType::LAMBDA) { refStrParam(static_cast<LambdaExpr *>(x)->params); scan(static_cast<LambdaExpr *>(x)->body); }
 				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false, strCellInPlace = true;
 				else if (x->type == ExprType::METHOD_CALL) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
-					static const std::set<std::string> inPlace = {"append", "camel_case", "capitalize", "casefold", "center", "dedent", "escape", "indent", "insert", "kebab_case", "ljust", "lower", "lstrip", "pad_left", "pad_right", "remove", "remove_prefix", "remove_suffix", "repeat", "replace", "replace_first", "replace_last", "reserve", "resize", "reverse", "rjust", "rstrip", "slug", "snake_case", "sort", "squeeze", "strip", "swapcase", "title", "trim", "trim_left", "trim_right", "truncate", "unescape", "upper", "wrap", "zfill"};
+					
 					auto *m = static_cast<MethodCallExpr *>(x);
 					ExprType ot = m->object->type; // only a variable, an element or a field has a cell something else can share: `($s).trim()` and `f(x).upper()` change a temporary
 					bool shareable = ot == ExprType::INDEX || ot == ExprType::GET || (ot == ExprType::VAR && (boxedAll.count(static_cast<VarExpr *>(m->object)->name) || (curFed ? curFed->count(static_cast<VarExpr *>(m->object)->name) || (globals.count(static_cast<VarExpr *>(m->object)->name) && fieldFed.count(static_cast<VarExpr *>(m->object)->name)) : fieldFed.count(static_cast<VarExpr *>(m->object)->name)))); // a variable that no list element or field is put together with (the boxed analysis) has a cell of its own
-					if ((!m->object->sty || m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && inPlace.count(m->method)) {
+					if ((!m->object->sty || m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethod(m->method)) {
 						if (ot == ExprType::VAR) strVarInPlace.insert(static_cast<VarExpr *>(m->object)->name);
 						else if (ot == ExprType::INDEX || ot == ExprType::GET) strCellInPlace = true;
 						if (shareable) strFrozen = false;
@@ -2343,3 +2343,8 @@ void Emitter::renameModuleVar(ModInfo &m, const std::string n, const std::vector
 	}
 
 } // namespace ysemit
+
+bool strInPlaceMethod(const std::string &name) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
+	static const std::set<std::string> inPlace = {"append", "camel_case", "capitalize", "casefold", "center", "dedent", "escape", "indent", "insert", "kebab_case", "ljust", "lower", "lstrip", "pad_left", "pad_right", "remove", "remove_prefix", "remove_suffix", "repeat", "replace", "replace_first", "replace_last", "reserve", "resize", "reverse", "rjust", "rstrip", "slug", "snake_case", "sort", "squeeze", "strip", "swapcase", "title", "trim", "trim_left", "trim_right", "truncate", "unescape", "upper", "wrap", "zfill"};
+	return inPlace.count(name) != 0;
+}

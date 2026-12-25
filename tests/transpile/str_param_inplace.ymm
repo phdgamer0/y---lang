@@ -1,0 +1,52 @@
+~ A typed `s: str` parameter is a C++ string in the old native backend: a method that changes the string in place
+~ (`s.strip()` as a statement) must change the parameter, as in the VM, and not a copy.
+define function clean(s: str) -> str: {
+   s.strip()
+   return s
+}
+define function shout(s: str) -> str: {
+   s.upper()
+   s.append("!")
+   s.insert(0, ">")
+   s.replace("A", "a")
+   return s
+}
+define function twice(s: str) -> str: {
+   s.reverse()
+   let t = ($s).lower()
+   s.append(t)
+   return s
+}
+define function untyped(s): {
+   s.lower()
+   return s
+}
+define function only_returns_copy(s: str) -> str: {
+   return s.upper()
+}
+define function byref(@s: str) -> None: { s.upper() }
+define class Holder: {
+   #public:
+      define function __construct__(v: str): { let self.v = v }
+      define function tidy(x: str) -> str: {
+         x.strip()
+         return x
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = "  raw  "
+   let const c = clean(a)
+   println("[" + c + "]", "[" + a + "]")
+   println(shout("abc"))
+   println(twice("Ab"))
+   println(untyped("QQ"))
+   let o = "keep"
+   println(only_returns_copy(o), o)
+   let r = "ref"
+   byref(@r)
+   println(r)
+   let h = Holder("x")
+   println("[" + h.tidy("  m ") + "]")
+}
