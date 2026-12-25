@@ -1,0 +1,52 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.n: str = n + "................................" let self.l: list[int] = [1, 2, 3] }
+      define function m(const f: function[() -> None]) -> str: { f() self.l.append(4) return self.n + string(self.l) }
+      define function g0() -> str: { drop() self.l.append(4) return self.n + string(self.l) }
+      define function deep(const k: int) -> str: { if k > 0: { return self.deep(k - 1) } return self.g0() }
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.c: C | None = C("held") }
+      define function wipe() -> None: { self.c = None }
+   #protected:
+   #private:
+}
+let g: list[C] = [C("g1"), C("g2")]
+let h := H()
+let k: C | None = C("kk")
+define function drop() -> None: { g.clear() h.wipe() k = None }
+define function viaParam(x: C) -> str: { return x.g0() }
+define function viaParam2(x: C) -> str: { drop() return x.n + x.g0() }
+define function loopy() -> None: { for x in g do: { println(x.g0()) println(x.n) } }
+define function reset() -> None: { g.append(C("g1")) g.append(C("g2")) h.c = C("held") k = C("kk") }
+define function main() -> None: {
+   let x := C("one")
+   let f := define lambda function<<@x>>() -> None: { x = C("two") }
+   println(x.m(f))
+   println(x.n)
+   println(viaParam(g[0]))
+   reset()
+   println(viaParam2(g[1]))
+   reset()
+   loopy()
+   reset()
+   let c1: C | None = h.c
+   if c1 is not None: { println(c1.g0()) }
+   reset()
+   if h.c is not None: { println(viaParam(h.c)) }
+   reset()
+   reset()
+   println(g[0].g0())
+   reset()
+   println(g[0].deep(3))
+   reset()
+   reset()
+   println([y.g0() for y in g])
+   reset()
+   reset()
+   println(length(g))
+}

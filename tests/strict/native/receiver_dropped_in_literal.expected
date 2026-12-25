@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 't' is never changed
+  --> receiver_dropped_in_literal.Y:12:8
+   |
+12 |    let t := (g[0].g0(), 1)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+12 ~    let const t := (g[0].g0(), 1)
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> receiver_dropped_in_literal.Y:15:8
+   |
+15 |    let d := {"a": g[0].g0()}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+15 ~    let const d := {"a": g[0].g0()}
+
+warning: receiver_dropped_in_literal.Y (2 warnings)
+("g1................................[1, 2, 3, 4]", 1)
+{"a" : "g3................................[1, 2, 3, 4]"}
+Program finished successfully in X seconds with code 0
+rc=0

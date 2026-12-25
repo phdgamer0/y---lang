@@ -837,6 +837,8 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 				if (!e) return;
 				okE.insert(e);
 				if (e->type == ExprType::LIST) { for (Expr *el : static_cast<ListExpr *>(e)->elements) allow(el, depth); return; }
+				if (e->type == ExprType::TUPLE) { for (Expr *el : static_cast<TupleExpr *>(e)->elements) allow(el, depth); return; }
+				if (e->type == ExprType::DICT) { for (auto &kv : static_cast<DictExpr *>(e)->items) allow(kv.second, depth); return; }
 				if (e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->op == TokenType::STAR && static_cast<BinExpr *>(e)->left->type == ExprType::LIST) { allow(static_cast<BinExpr *>(e)->left, depth); return; } // `[obj] * n`: the result holds the objects, the literal only drops its handles
 				if (depth > 0) return;
 				if (e->type == ExprType::CALL) {
