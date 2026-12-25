@@ -347,6 +347,7 @@ public:
 	}
 	static void visitStmt(Stmt *s, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef);
 	double mag(Expr *e);
+	bool ownVmList(Expr *obj);
 	bool safeInt(Expr *e) { return mag(e) <= 4.0e18; }
 	bool readsOnly(FuncStmt *f, int depth = 0);
 	bool selfFreeFn(const FuncStmt *f, std::set<const FuncStmt *> &seen); // D229: the body (and what it reaches through obj.m() / super().m()) never names `self`: it can run with no instance

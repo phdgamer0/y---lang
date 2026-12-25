@@ -131,6 +131,44 @@ Em Emitter::compExpr(CompExpr *c) {
 	return Em{out, rk, false, c->sty};
 }
 
+// a list of library objects or json values is the VM's own list and every native copy of the variable is the same list. It may grow in place when the variable is
+// the only one that has it: a local that starts as a literal or a comprehension and is only read, looped over, given to a library or returned afterwards
+bool Emitter::ownVmList(Expr *obj) {
+	if (obj->type != ExprType::VAR || !cur || !cur->f) return false;
+	const std::string &n = static_cast<VarExpr *>(obj)->name;
+	auto is = [&](Expr *x) { return x && x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n; };
+	int lets = 0, seen = 0, fine = 0;
+	bool ok = true;
+	for (auto &p : cur->f->params) if (p.name == n) ok = false;
+	visitStmts(cur->f->body, [&](Stmt *s) {
+		if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->name == n) {
+			Expr *v = static_cast<LetStmt *>(s)->value;
+			lets++;
+			if (!v || (v->type != ExprType::LIST && v->type != ExprType::COMPREHENSION)) ok = false;
+		} else if (s->type == StmtType::MULTI_LET) { for (auto &m : static_cast<MultiLetStmt *>(s)->names) if (m == n) ok = false; }
+		else if (s->type == StmtType::FUNC) ok = false;
+		else if (s->type == StmtType::RETURN && is(static_cast<ReturnStmt *>(s)->value)) fine++;
+		else if (s->type == StmtType::FOR_EACH) {
+			auto *fe = static_cast<ForEachStmt *>(s);
+			for (auto &v : fe->loopVars) if (v == n) ok = false;
+			for (Expr *c : fe->collections) if (is(c)) { fine++; if (mutatedNames(fe->body).count(n)) ok = false; }
+		}
+	}, [&](Expr *x) {
+		if (is(x)) seen++;
+		else if (x->type == ExprType::LAMBDA) ok = false;
+		else if (x->type == ExprType::INDEX) fine += is(static_cast<IndexExpr *>(x)->base);
+		else if (x->type == ExprType::CALL) { // (a function of the program may keep or return its parameter, which is a copy on the VM)
+			if (x->res && x->res->kind == Resolved::Builtin) for (Expr *a : static_cast<CallExpr *>(x)->args) fine += is(a);
+		}
+		else if (x->type == ExprType::METHOD_CALL) {
+			fine += is(static_cast<MethodCallExpr *>(x)->object);
+			const TypeP o = static_cast<MethodCallExpr *>(x)->object->sty;
+			if (o && ((o->k == TK::Module && o->name.compare(0, 5, "file:") != 0) || (o->k == TK::ClassObj && !classes.count(o->name)) || libClassType(o))) for (Expr *a : static_cast<MethodCallExpr *>(x)->args) fine += is(a); // (`ys.append(xs)` would share it)
+		}
+	});
+	return ok && lets == 1 && seen == fine;
+}
+
 Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int col, const std::string &recv, const std::string &name, K retK) {
 		auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
 		Guard gd = guard; // taken before the arguments are emitted: they may be calls themselves
@@ -2347,7 +2385,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			}
 			return fromV(call, m->sty, m->line, m->col);
 		}
-		if (mutating) unsup(libList(recv.ty) ? "in-place method on a list of file / Path objects (the list is the VM's own, shared by every copy)" : "in-place method on a number", m->line, m->col);
+		if (mutating && m->method == "append" && m->args.size() == 1 && m == discardExpr && recv.k == K::RG && recv.ty && recv.ty->k == TK::List && (libList(recv.ty) || jsonT(recv.ty)) && ownVmList(m->object)) {
+			Em a = ex(m->args[0]);
+			if (!(a.k == K::RG || a.k == K::NL || a.k == K::F || a.k == K::B || a.k == K::S || (a.k == K::I && (!a.big || safeInt(m->args[0]))))) unsup("append of this value to a list the VM holds", m->line, m->col);
+			return Em{"((void)ys::V::push(" + recv.c + ", " + vOf(a, m->line, m->col) + "))", K::N};
+		}
+		if (mutating) unsup(libList(recv.ty) ? "in-place method on a list of file / Path objects (the list is the VM's own, shared by every copy)" : jsonT(recv.ty) || (recv.ty && recv.ty->k == TK::List) ? "in-place method on a list the VM holds (every copy of the variable is the same list)" : "in-place method on a number", m->line, m->col);
 		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);

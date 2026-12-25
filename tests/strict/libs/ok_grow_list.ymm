@@ -1,0 +1,23 @@
+#mode=strict
+~ a local list of library objects, or of json values, grows with append on the native backend too
+import KitTest
+import Json
+define function ramps(const n: int) -> list[KitTest.Buffer]: {
+   let out: list[KitTest.Buffer] = []
+   for const i in 0..n do: { out.append(KitTest.Ramp(i + 2)) }
+   println(length(out), out[0].size())
+   return out
+}
+define function rows(const n: int) -> list[json]: {
+   let out: list[json] = []
+   for const i in 0..n do: { out.append(i) out.append(f"row {i}") out.append(None) }
+   return out
+}
+define function main() -> None: {
+   let xs := [KitTest.Ramp(1)]
+   xs.append(KitTest.Ramp(4))
+   println(KitTest.TotalSize(xs), KitTest.TotalSize(ramps(3)))
+   println(KitTest.Live())
+   for const b in xs do: { println(b.size()) }
+   println(Json.stringify(rows(2)), rows(1))
+}
