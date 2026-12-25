@@ -1416,8 +1416,11 @@ Em Emitter::callExpr(CallExpr *c) {
 			const std::string sep = lb + ".sp(); ", fl = lb + ".flush(); ";
 			const bool toErr = n[0] == 'e'; // eprint / eprintln: the same line, written to stderr (ys::LBE, ys::eout)
 			const std::string outFn = toErr ? "ys::eout(" : "ys::out(";
+			std::string items; // the same line as one ys::Line when every argument is an int, float, bool or string (no user code runs while it is formatted)
+			bool oneLine = !c->args.empty();
 			for (size_t i = 0; i < c->args.size(); i++) {
-				if (VarInfo *ev = erefOf(c->args[i])) { // a reference that can die prints NoType (S20)
+				if (VarInfo *ev = erefOf(c->args[i])) {
+					oneLine = false; // a reference that can die prints NoType (S20)
 					std::string t = tmp();
 					K ek = ev->k;
 					s += "auto " + t + " = " + ev->cpp + (isList(ek) && ev->ty ? ".ref(); " : ".val(); "); // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
@@ -1426,6 +1429,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				}
 				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
 				if (c->args[i]->type == ExprType::VAR && c->args[i]->sty && c->args[i]->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(c->args[i])->name) && classes.count(static_cast<VarExpr *>(c->args[i])->name)) { // LT1: a class prints as <class 'Name'>
+					oneLine = false;
 					post += (i ? sep : "") + lb + ".s(std::string(" + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
 					continue;
 				}
@@ -1442,6 +1446,23 @@ Em Emitter::callExpr(CallExpr *c) {
 				bool strShared = false;
 				if (v.k == K::S) for (size_t j = i + 1; j < c->args.size(); j++)
 					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
+				if (v.k == K::S && strShared) oneLine = false;
+				bool late = false; // a later argument can run user code that changes the variable this one reads: it is copied now
+				for (size_t j = i + 1; j < c->args.size(); j++)
+					visit(c->args[j], [&](Expr *x) {
+						auto scalar = [](Expr *y) { K yk = y && y->sty ? kindOf(y->sty) : K::U; return yk == K::I || yk == K::F || yk == K::B || yk == K::S; };
+						switch (x->type) {
+						case ExprType::VAR: case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::TERNARY: case ExprType::GET: break;
+						case ExprType::INDEX: { Expr *base = static_cast<IndexExpr *>(x)->base; K bk = base && base->sty ? kindOf(base->sty) : K::U; late |= !(isList(bk) || bk == K::S || bk == K::D || bk == K::M); break; } // an object's index runs user code
+						case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); late |= !((!b->left || scalar(b->left)) && scalar(b->right)); break; }
+						case ExprType::CALL: { auto *cl = static_cast<CallExpr *>(x); late |= !(cl->res && cl->res->kind == Resolved::Builtin && (cl->res->name == "length" || cl->res->name == "abs" || cl->res->name == "min" || cl->res->name == "max" || cl->res->name == "string" || cl->res->name == "int" || cl->res->name == "float")); break; }
+						default: late = true; break;
+						}
+					});
+				ExprType at = c->args[i]->type;
+				late &= !(at == ExprType::NUMBER || at == ExprType::BOOL || at == ExprType::STRING);
+				if (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S) items += (i ? ", " : "") + (v.big ? "ys::IT{" + v.c + "}" : v.k == K::F ? "ys::fmt_f(" + v.c + ")" : v.k == K::B ? "ys::fmt_b(" + v.c + ")" : late && v.k == K::I ? "int64_t(" + v.c + ")" : late && v.k == K::S ? "std::string(" + v.c + ")" : v.c);
+				else oneLine = false;
 				if (v.k == K::N && v.ty && v.ty->k == TK::None && !v.c.empty()) { // a call that returns nothing: it runs now, the value printed is None
 					s += "(void)(" + v.c + "); ";
 					post += (i ? sep : "") + lb + ".s(std::string(\"None\")); ";
@@ -1454,6 +1475,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				else if (plain) post += (i ? sep : "") + lb + ".s(" + item + "); ";
 				else post += (i ? sep : "") + fl + outFn + item + "); ";
 			}
+			if (oneLine) return Em{"ys::Line{" + items + "}." + n + "()", K::N};
 			s += std::string(toErr ? "ys::LBE " : "ys::LB ") + lb + "; " + post;
 			s += (n == "println" || n == "eprintln") ? lb + ".nl(); " : fl;
 			s += "})";

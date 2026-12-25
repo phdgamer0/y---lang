@@ -1,0 +1,29 @@
+#mode=strict
+~ println and print of ints, floats, bools, strings and a bigint: the arguments are taken in order, nothing is written when a later one raises
+let g: int = 1
+let word: str = "w"
+define function bump() -> int: {
+   g += 10
+   word += "!"
+   return g
+}
+define function boom(const n: int) -> int: { return 10 // n }
+define function main() -> None: {
+   let const x: int = 5
+   let const big: bigint = 2 ** 70
+   println(x, 2.5, true, "s", -7)
+   println(g, bump(), g)
+   println(word, bump(), word)
+   print(x, big * x)
+   print("|")
+   println()
+   println(x * 2 ** 62, big + 1)
+   let const long: str = "x" * 2000
+   try: {
+      println(long, long, boom(0))
+   } catch DivisionByZeroError as e do: { println("raised", e.message) }
+   try: {
+      println(1, boom(0), 2)
+   } catch DivisionByZeroError as _e do: { println("raised again") }
+   println(boom(3), length(long))
+}

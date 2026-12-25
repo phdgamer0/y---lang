@@ -542,6 +542,29 @@ template <bool Err> struct LBT {
 };
 using LB = LBT<false>;
 using LBE = LBT<true>;
+// the arguments of one print call, evaluated left to right (the braces fix the order). A number is held by value (a reference would keep the variable it names in
+// memory); a string or a temporary is held by reference, the emitter writes a copy of a variable that a later argument could change. A temporary lives to the end of the
+// statement; nothing is written when an argument raises.
+template <class T> using line_arg = std::conditional_t<std::is_arithmetic_v<std::decay_t<T>>, std::decay_t<T>, T &&>;
+template <class... T> struct Line {
+	std::tuple<line_arg<T>...> v;
+	Line(line_arg<T>... a) : v(std::forward<line_arg<T>>(a)...) {}
+	template <bool Err> void write(bool nl) {
+		LBT<Err> lb;
+		std::apply([&](auto &...a) { bool more = false; ((more ? lb.sp() : (void)(more = true), put(lb, a)), ...); }, v);
+		if (nl) lb.nl(); else lb.flush();
+	}
+	template <bool Err, class A> static void put(LBT<Err> &lb, A &a) {
+		if constexpr (std::is_integral_v<A>) lb.i((i64)a);
+		else if constexpr (std::is_same_v<A, IT>) lb.s(fmt_i(a));
+		else lb.s(a);
+	}
+	void print() { write<false>(false); }
+	void println() { write<false>(true); }
+	void eprint() { write<true>(false); }
+	void eprintln() { write<true>(true); }
+};
+template <class... T> Line(T &&...) -> Line<T...>;
 inline void out_sp() { out(" ", 1); }
 
 // ---------------------------------------------------------------------------------------------------- strings
