@@ -1471,7 +1471,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			}
 		std::string guess = closestMatch(m->method, names);
 		Diagnostic &d = err("no-such-member", "class '" + ot->name + "' has no method '" + m->method + "'", m->line, m->col, m->method, "no such method");
-		if (!guess.empty())
+		const std::string sub = subclassHelp(ot->name, m->method, m->object);
+		if (!sub.empty())
+			d.helps.push_back(sub);
+		else if (!guess.empty())
 			d.helps.push_back("did you mean '" + guess + "'?");
 		(void)cd;
 		return tInvalid();

@@ -248,6 +248,7 @@ struct StrictTc {
 	// ---- native containers (src/strict_native.cpp)
 	std::map<std::string, long long> constInts; // the same for the top level, before its variables are declared
 	bool foldInt(Expr *e, long long &out);
+	std::string subclassHelp(const std::string &cls, const std::string &member, Expr *object); // `if x is Sub as s` for a member only Sub has
 	TypeP nativeSpec(const TypeSpec *s, int line, int col, const std::string &what);
 	TypeP stackLiteral(ListExpr *e, TypeP expected);
 	void matrixCopy(Expr *&x, TypeP want); // D191: a row put into a matrix is a copy (the VM would share the list)

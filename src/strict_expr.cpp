@@ -424,6 +424,18 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 	return tInvalid();
 }
 
+// a member that only a subclass has: how to get at it
+std::string StrictTc::subclassHelp(const std::string &cls, const std::string &member, Expr *object) {
+	std::string sub;
+	for (auto &kv : classes)
+		if (sub.empty() && kv.first != cls && !gen::instOf(kv.first) && descends(kv.first, cls) && (findField(kv.first, member) || findMethods(kv.first, member)))
+			sub = kv.first;
+	if (sub.empty())
+		return "";
+	const std::string v = object && object->type == ExprType::VAR ? static_cast<VarExpr *>(object)->name : "x";
+	return "its subclass '" + sub + "' has it: `if " + v + " is " + sub + " as s: { ... s." + member + " ... }` (`is` alone does not change the type of `" + v + "`, `as` gives the checked value a name of type " + sub + ")";
+}
+
 // ------------------------------------------------------------------ literals
 bool isEmptyLiteral(Expr *e) {
 	switch (e->type) {
@@ -1071,7 +1083,10 @@ TypeP StrictTc::get(GetExpr *g) {
 			}
 		std::string guess = closestMatch(g->name, names);
 		Diagnostic &d = err("no-such-member", "class '" + ot->name + "' has no field '" + g->name + "'", g->line, g->col, g->name, "no such field");
-		if (!guess.empty())
+		const std::string sub = subclassHelp(ot->name, g->name, g->object);
+		if (!sub.empty())
+			d.helps.push_back(sub);
+		else if (!guess.empty())
 			d.helps.push_back("did you mean '" + guess + "'?");
 		return tInvalid();
 	}
