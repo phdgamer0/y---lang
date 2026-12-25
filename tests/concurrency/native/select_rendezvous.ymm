@@ -1,0 +1,60 @@
+#mode=strict
+~ channels of capacity 0 and select: a select that sends meets a select that receives; a value nobody took goes back with its sender
+define function snd(const ch: Channel[int]) -> None: {
+   sleep(0.02)
+   select: { when ch.send(5): { sleep(0.02) println("S sent") } after 0.5: { println("S after") } }
+}
+define function rcv(const ch: Channel[int]) -> None: { println("R got", ch.recv()) }
+define function swap_n(const a: Channel[int], const b: Channel[int], const n: int) -> int: {
+   let s := 0
+   for const i in 0..n do: {
+      select: {
+         when a.recv() as v: { s += v }
+         when b.send(i): { s += 0 }
+      }
+   }
+   return s
+}
+define function main() -> None: {
+   let const ch := Channel[int](0)
+   let const a := spawn snd(ch)
+   select: { when ch.recv() as v: { println("got", v) } after 0.5: { println("after") } }
+   a.join()
+   ~ select send parked first, plain recv later
+   let const b := spawn rcv(ch)
+   select: { when ch.send(6): { sleep(0.02) println("sent 6") } after 0.5: { println("after") } }
+   b.join()
+   let const c := spawn snd(ch)
+   sleep(0.05)
+   println("late", ch.recv())
+   c.join()
+   let const x := Channel[int](0)
+   let const y := Channel[int](0)
+   let const p := spawn swap_n(x, y, 1000)
+   let const q := spawn swap_n(y, x, 1000)
+   println(p.join() + q.join())
+   select: { when ch.recv() as v: { println("got", v) } after -1: { println("neg after") } }
+   println(ch.try_send(1))
+   let const d := spawn rcv(ch)
+   sleep(0.02)
+   println(ch.try_send(77))
+   d.join()
+   let const e := spawn rcv(ch)
+   sleep(0.02)
+   e.cancel()
+   e.join()
+   e.cancel()
+   println(e.cancelled(), a.cancelled())
+   a.cancel()
+   println(a.cancelled())
+   println(ch.try_send(78))
+   try: { ch.send(1, timeout: 0.02) println("sent?") } catch TimeoutError as t do: { println(t.message, ch.len()) }
+   try: { println(ch.recv(timeout: 0.02)) } catch TimeoutError as t do: { println(t.message) }
+   let const far := spawn rcv(ch)
+   select: { when ch.send(9): { sleep(0.02) println("sent 9") } after 1e10: { println("never") } }
+   far.join()
+   let const at := Atomic[int8](120)
+   try: { println(at.add(5)) println(at.add(5)) } catch OverflowError as o do: { println(o.message) }
+   try: { sleep(-1) } catch ValueError as v do: { println(v.message) }
+   try: { ch.recv(timeout: -1) } catch ValueError as v do: { println(v.message) }
+}
