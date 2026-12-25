@@ -1,1 +1,1 @@
-strict-native: no: variable type list[dict[str, int]]
+strict-native: no: store into a dict that is not a variable
