@@ -35,6 +35,8 @@ static bool blockHasBreak(const vector<Stmt *> &b) { // a `break` of this loop (
 			continue;
 		if (s->type == StmtType::BREAK)
 			return true;
+		if (s->type == StmtType::RETURN || s->type == StmtType::THROW)
+			return false; // the rest is never reached
 		if (s->type == StmtType::IF) {
 			auto *i = static_cast<IfStmt *>(s);
 			if (blockHasBreak(i->body) || blockHasBreak(i->elseBody))
@@ -60,7 +62,7 @@ static bool blockHasBreak(const vector<Stmt *> &b) { // a `break` of this loop (
 	}
 	return false;
 }
-static bool blockLeaves(const vector<Stmt *> &body) {
+bool blockLeaves(const vector<Stmt *> &body) {
 	for (Stmt *s : body) {
 		if (!s)
 			continue;
@@ -70,6 +72,8 @@ static bool blockLeaves(const vector<Stmt *> &body) {
 			return true;
 		case StmtType::IF: {
 			auto *i = static_cast<IfStmt *>(s);
+			if (i->condition && i->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(i->condition)->value && blockLeaves(i->body))
+				return true;
 			if (i->elseBody.empty())
 				break;
 			bool all = blockLeaves(i->body) && blockLeaves(i->elseBody);
@@ -108,9 +112,9 @@ static bool blockLeaves(const vector<Stmt *> &body) {
 			auto *w = static_cast<SwitchStmt *>(s);
 			if (w->defaultBody.empty())
 				break;
-			bool all = blockLeaves(w->defaultBody);
+			bool all = blockLeaves(w->defaultBody) && !blockHasBreak(w->defaultBody); // a `break` on the way ends the switch and goes on after it
 			for (auto &c : w->cases)
-				all = all && blockLeaves(c.body);
+				all = all && blockLeaves(c.body) && !blockHasBreak(c.body);
 			if (all)
 				return true;
 			break;

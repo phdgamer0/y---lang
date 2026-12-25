@@ -211,8 +211,6 @@ struct StrictTc {
 	void doReturn(ReturnStmt *r);
 	bool terminates(const std::vector<Stmt *> &body);
 	void assignedIn(const std::vector<Stmt *> &body, std::set<std::string> &names);
-	bool alwaysReturns(const std::vector<Stmt *> &body);
-	bool alwaysLeaves(Stmt *s, bool isLast);
 	void narrowFor(Expr *cond, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg);
 	void narrowStore(const std::string &n, int line, int col, TypeP declared, TypeP vt);
 	bool assignsWithin(std::vector<Stmt *> &body, const std::string &n, TypeP nt);

@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <set>
+bool blockLeaves(const vector<Stmt *> &body); // control never runs off the end of this block (return, throw, exit, an endless loop, every branch of an if / try / switch)
 class Parser {
 	std::set<string> modNames; // names bound by `import "f.ymm"`: a module is aliased only as `let const d = @mod`
 	void checkModuleAlias(Expr *val, bool constAlias);

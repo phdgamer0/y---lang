@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: 'f' is declared `-> int` but can reach its end without returning a value
+ --> switch_break_falls_out.Y:2:17
+  |
+2 | define function f(x: int()) -> int(): {
+  |                 ^
+  = help: every path must `return` a value, `throw`, or loop forever; a function that returns nothing is written `-> None`
+
+error: could not compile switch_break_falls_out.Y (1 error)
+rc=1

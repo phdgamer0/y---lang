@@ -1141,7 +1141,7 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 				checkAgainst(p.defaultValue, p.sty, "use as the default of '" + p.name + "'");
 		}
 	block(l->body, false);
-	if (ret->k != TK::None && ret->k != TK::Invalid && !alwaysReturns(l->body))
+	if (ret->k != TK::None && ret->k != TK::Invalid && !blockLeaves(l->body))
 		err("missing-return-value", "the lambda is declared `-> " + ret->str() + "` but can reach its end without returning a value", l->line, l->col, "", "may fall off the end");
 	pop();
 	curFn = saveCur;

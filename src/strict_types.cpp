@@ -1309,50 +1309,6 @@ bool StrictTc::terminates(const std::vector<Stmt *> &body) {
 	}
 	return false;
 }
-// can control reach the end of this body? (false when unsure: the VM raises at run time anyway)
-// any statement of the body that always leaves (code after it is dead code: the unreachable-code warning is enough, S15 F5)
-bool StrictTc::alwaysReturns(const std::vector<Stmt *> &body) {
-	Stmt *last = nullptr;
-	for (Stmt *s : body)
-		if (s)
-			last = s;
-	for (Stmt *s : body)
-		if (s && alwaysLeaves(s, s == last))
-			return true;
-	return false;
-}
-bool StrictTc::alwaysLeaves(Stmt *last, bool isLast) { return [&] {
-	switch (last->type) {
-	case StmtType::RETURN:
-	case StmtType::THROW:
-		return true;
-	case StmtType::IF: {
-		auto *i = static_cast<IfStmt *>(last);
-		if (i->condition && i->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(i->condition)->value && alwaysReturns(i->body))
-			return true;
-		if (i->elseBody.empty())
-			return false;
-		bool all = alwaysReturns(i->body) && alwaysReturns(i->elseBody);
-		for (auto &e : i->elifs)
-			all = all && alwaysReturns(e.second);
-		return all;
-	}
-	case StmtType::WHILE: {
-		auto *w = static_cast<WhileStmt *>(last);
-		return isLast && w->condition && w->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(w->condition)->value;
-	}
-	case StmtType::EXPR: {
-		auto *e = static_cast<ExprStmt *>(last)->expr;
-		return e && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == "exit";
-	}
-	case StmtType::SWITCH:
-	case StmtType::TRY:
-		return isLast; // unsure: accept (only as the last statement)
-	default:
-		return false;
-	}
-}(); }
-
 void StrictTc::assignedIn(const std::vector<Stmt *> &body, std::set<std::string> &names) {
 	StrictTc::eachStmtPublic(body, [&](Stmt *s) {
 		auto note = [&](Expr *t) {
@@ -2543,7 +2499,7 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 	finishNarrowing(f);
 	pendingNarrow = std::move(savedPending);
 	asRefAll = std::move(savedAs);
-	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && f->defaultRetArgs.empty() && !alwaysReturns(f->body))
+	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && f->defaultRetArgs.empty() && !blockLeaves(f->body))
 		err("missing-return-value", "'" + f->name + "' is declared `-> " + fn.ret->str() + "` but can reach its end without returning a value", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "may fall off the end")
 			.helps.push_back("add a `return` on every path, or declare the function `-> None`");
 	pop();
