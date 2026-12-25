@@ -49,7 +49,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col);
 
-enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX, HD, M }; // M: a matrix, a stack_array of stack_arrays (ys::SA<ys::SA<..>>, D191: index gives the row, everything else is the C++ value); HD: a native task handle (Task[R], Channel[T], Mutex[T], Atomic[T]: ys::tk::*, include/ylang/strict_task.hpp) // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX, HD, M, TR }; // TR: the result of a function whose tuple holds fresh lists, dicts, sets or objects (tupRes); only unpacking, a literal index and `return f()` take it as it is // M: a matrix, a stack_array of stack_arrays (ys::SA<ys::SA<..>>, D191: index gives the row, everything else is the C++ value); HD: a native task handle (Task[R], Channel[T], Mutex[T], Atomic[T]: ys::tk::*, include/ylang/strict_task.hpp) // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 extern std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 extern std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -169,6 +169,8 @@ struct Em {
 	std::string ftc;
 };
 
+bool tupRes(TypeP t); // a tuple that only a function result can be (K::TR)
+std::string tupResCpp(TypeP t);
 struct Sink {
 	const char *kind = "ys::S_TYPED";
 	std::string name;
@@ -332,7 +334,7 @@ public:
 		}
 		~BoxScope() { if (on) e.boxedNames = std::move(saved); }
 	};
-	std::string cppK(K k, TypeP t) { return isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t) ? cppT(t) : k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::TR ? tupResCpp(t) : isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t) ? cppT(t) : k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr);
 	static void kids(Expr *e, const std::function<void(Expr *)> &f);
@@ -370,6 +372,10 @@ public:
 	void computeSO(const std::vector<Stmt *> &program);
 
 	// the names whose value is put into a list as the same object (docs/strict-mode-log-s4.md, aliasing table)
+	std::set<const Expr *> trWant; // calls whose K::TR result the expression around them takes as it is
+	Em trVal(Expr *e) { if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) trWant.insert(e); return ex(e); }
+	std::string tupReturn(Expr *v, int line, int col);
+	bool tupOwned(Expr *x, bool &isVar);
 	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
 		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
 		K ek = kindOf(v->sty->args[0]);

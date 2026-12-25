@@ -1622,16 +1622,17 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 					return;
 				}
 			}
-			Em t = ex(l->values[0]);
-			if (t.k != K::T || t.ty->args.size() != l->names.size() || l->stys.size() != l->names.size()) unsup("unpacking of this value", l->line, l->col);
+			Em t = trVal(l->values[0]);
+			if ((t.k != K::T && t.k != K::TO && t.k != K::TR) || t.ty->args.size() != l->names.size() || l->stys.size() != l->names.size()) unsup("unpacking of this value", l->line, l->col);
 			std::string tv = tmp();
-			out += ind(1) + cppT(t.ty) + " " + tv + " = " + t.c + ";\n";
+			const bool own = l->values[0]->type != ExprType::VAR; // the elements of a temporary are moved out
+			out += ind(1) + (t.k == K::TR ? tupResCpp(t.ty) : cppT(t.ty)) + " " + tv + " = " + t.c + ";\n";
 			std::vector<std::string> vals;
 			for (size_t i = 0; i < l->names.size(); i++) {
 				TypeP et = t.ty->args[i];
 				K k = kindOf(l->stys[i]);
 				if (k == K::X || k == K::N || k == K::P || k != kindOf(et) || (k == K::T && cppT(et) != cppT(l->stys[i]))) unsup("unpacking into this variable type", l->line, l->col);
-				vals.push_back("ys::tget<" + std::to_string(i) + ">(" + tv + ")");
+				vals.push_back("ys::tget<" + std::to_string(i) + (t.k != K::T && own ? ">(std::move(" + tv + "))" : ">(" + tv + ")") + (k == K::O ? ".plain()" : "")); // (the VM drops the const flag of a tuple's element when it is unpacked)
 			}
 			for (size_t i = 0; i < l->names.size(); i++) {
 				bool locked = !(l->specs.size() > i && l->specs[i]);

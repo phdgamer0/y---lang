@@ -1,0 +1,61 @@
+#mode=strict
+~ functions whose tuple result holds lists, dicts, sets or objects: unpacked, indexed with a literal, passed on, assigned
+define class Block: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n let self.xs: list[int] = [n] }
+
+      define function split() -> tuple[Block, list[int], int]: { let ys: list[int] = $self.xs ys.append(0) return (Block(self.n + 1), ys, self.n) }
+   #protected:
+   #private:
+}
+define class A: {
+   #public:
+      define function parts(const n: int) -> tuple[list[int], str]: { return ([n], "A") }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function parts(const n: int) -> tuple[list[int], str]: { let r: list[int] = [n, n] return (r, "B") }
+   #protected:
+   #private:
+}
+define function sp(const xs: list[int], const n: int) -> tuple[list[int], list[int]]: { return (xs[:n], xs[n:]) }
+define function pass(const xs: list[int]) -> tuple[list[int], list[int]]: { return sp(xs, 1) }
+define function early(const n: int) -> tuple[list[str], dict[str, int], int]: {
+   let names: list[str] = []
+   let d: dict[str, int] = {}
+   if n < 0: { return ([], {}, -1) }
+   for i in 0..n do: { names.append(f"n{i}") d[f"k{i}"] = i }
+   if n > 3: { return (names, d, length(names)) }
+   return (names, d, n * 2)
+}
+define function tern(const c: bool) -> tuple[list[int], int]: { let a: list[int] = [1] return (a, 1) if c else ([2, 2], 2) }
+define function objs(const n: int) -> tuple[list[Block], int]: { let r: list[Block] = [] for i in 0..n do: { r.append(Block(i)) } return (r, n) }
+define function sets(const n: int) -> tuple[set[int], bool, float]: { let s: set[int] = {n} s.add(3) return (s, n > 1, n / 2) }
+define function two(const n: int) -> tuple[Block, Block]: { let a := Block(n) let b := Block(n + 1) return (b, a) }
+define function mv(const n: int) -> tuple[list[int], int]: { let xs: list[int] = [n, 5] return (xs, xs.pop()) }
+define function mv2(const n: int) -> tuple[list[int], int]: { let xs: list[int] = [n, 5] return (xs, length(xs)) }
+define function grid(const n: int) -> tuple[list[list[int]], int]: { let g: list[list[int]] = [] for i in 0..n do: { g.append([i, i]) } return (g, n) }
+define function big(const n: int) -> tuple[list[int], int]: { return ([n], n * 9223372036854775807) }
+define function rec(const n: int) -> tuple[list[int], int]: { if n === 0: { return ([], 0) } let xs, s = rec(n - 1) xs.append(n) return (xs, s + n) }
+define function main() -> None: {
+   let a, b = sp([1, 2, 3], 1) println(a, b)
+   a, b = pass([4, 5, 6]) println(a, b, pass([7, 8])[1][0], sp([1, 2, 3], 2))
+   let n1, d1, c1 = early(2) println(n1, d1, c1) n1.append("z") d1["q"] = 1 println(n1, d1)
+   let n2, d2, c2 = early(5) println(n2, d2, c2) let n3, d3, c3 = early(-1) println(n3, d3, c3)
+   println(tern(true)[0], tern(false)[0], tern(false)[1], tern(true))
+   let os, k = objs(3) println(length(os), os[2].n, k) os[0].n = 40
+   let s, f1, g1 = sets(4) println(s, f1, g1) s.add(9) println(length(s))
+   let p, q = two(7) println(p.n, q.n) p.n = 70
+   let bl := Block(20) let nb, ys, m = bl.split() println(nb.n, ys, m, bl.xs) println(bl.split()[1])
+   println(two(50)[0].n) println("after")
+   let x, y = mv(1) println(x, y) let x2, y2 = mv2(1) println(x2, y2)
+   let gr, gn = grid(2) println(gr, gn) gr[0].append(5) println(gr) println(grid(3)[0][1])
+   let ab: list[A] = [A(), B()] for o in ab do: { let l, w = o.parts(3) println(l, w) }
+   let rx, rs = rec(5) println(rx, rs)
+   try: { let u, v = big(3) println(u, v) } catch Error as e do: { println(e, e.line, e.col) }
+   for i in 0..3 do: { let u, v = mv2(i) u.append(i) println(u, v) }
+   let t: tuple[list[int], int] = mv2(9) println(t, t[0][1])
+   sp([1], 0)
+}

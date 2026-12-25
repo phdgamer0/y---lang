@@ -215,6 +215,12 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 			out += I + "ys::raise(\"OwnershipError\", \"Cannot return a reference to a local variable\", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
 			return;
 		}
+		if (cur->ret == K::TR) {
+			tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; tupSinkLine = s->line; tupSinkCol = s->col;
+			emitJump('r', I, out, tupReturn(r->value, s->line, s->col), s->line, s->col);
+			tupSinkExpr = nullptr;
+			return;
+		}
 		Sink sk{"ys::S_RETURN", dn(cur->f->name), s->line, s->col};
 		if (isCellKind(cur->ret)) {
 			// the VM returns the very object: a caller's `let r := f()` would share it with the list it came from
@@ -1292,13 +1298,22 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 	}
 
 void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
-		if (m->unpack || m->targets.size() != m->values.size()) unsup("tuple assignment", m->line, m->col);
+		TypeP ut = m->unpack && m->values.size() == 1 && m->values[0] ? m->values[0]->sty : nullptr;
+		if (ut ? ut->k != TK::Tuple || ut->flex || ut->args.size() != m->targets.size() : m->unpack || m->targets.size() != m->values.size()) unsup("tuple assignment", m->line, m->col);
 		std::string I = ind(d);
 		std::vector<std::string> ts;
 		std::vector<K> ks;
 		out += I + "{\n";
-		for (size_t i = 0; i < m->values.size(); i++) {
-			Em v = ex(m->values[i]);
+		std::string tv;
+		if (ut) {
+			Em t = trVal(m->values[0]);
+			if (t.k != K::T && t.k != K::TO && t.k != K::TR) unsup("unpacking of this value", m->line, m->col);
+			tv = tmp();
+			out += I + "    auto " + tv + " = " + t.c + ";\n";
+		}
+		for (size_t i = 0; i < m->targets.size(); i++) {
+			Em v = ut ? Em{"ys::tget<" + std::to_string(i) + ">(" + (m->values[0]->type == ExprType::VAR ? tv : "std::move(" + tv + ")") + ")", kindOf(ut->args[i]), false, ut->args[i]} : ex(m->values[i]);
+			if (ut && v.k == K::O) v.c += ".plain()"; // (the VM drops the const flag of a tuple's element when it is unpacked)
 			K k = kindOf(m->targets[i]->sty);
 			if (k == K::X || k == K::N) unsup("assignment type", m->line, m->col);
 			std::string t = tmp();
@@ -1308,7 +1323,7 @@ void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 				VarInfo *vi = find(static_cast<VarExpr *>(m->targets[i])->name);
 				if (vi) { sk.name = static_cast<VarExpr *>(m->targets[i])->name; if (vi->locked) sk.kind = "ys::S_LOCKED"; }
 			} else sk.kind = "ys::S_ELEM";
-			out += I + "    " + cppK(k, m->targets[i]->sty) + " " + t + " = " + conv(v, k, sk, m->line, m->col, m->targets[i]->sty) + ";\n";
+			out += I + "    " + cppK(k, m->targets[i]->sty) + " " + t + " = " + (k == K::O && !ut ? ctagIf(m->values[i], conv(v, k, sk, m->line, m->col, m->targets[i]->sty)) : conv(v, k, sk, m->line, m->col, m->targets[i]->sty)) + ";\n";
 			ts.push_back(t);
 			ks.push_back(k);
 		}

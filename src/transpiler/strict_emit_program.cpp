@@ -287,6 +287,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			fi.f = f;
 			fi.cpp = FNC(f->name, counts[f->name]++);
 			fi.ret = kindOf(f->retSty);
+			if (tupRes(f->retSty) && !f->isCached) fi.ret = K::TR;
 			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 			fi.retTy = f->retSty;
 			if (f->name == "main") {
@@ -295,7 +296,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				hasMain = true;
 			}
 			fi.leaf = !hasCalls(f);
-			if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")) + " of " + f->name, f->line, f->col);
+			if (fi.ret == K::X || (fi.ret == K::TO && f->isCached) || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")) + " of " + f->name, f->line, f->col);
 			prepFn(fi);
 			fns[f] = fi;
 		}
@@ -316,9 +317,10 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					if (!sigIds.count(k)) { int n = (int)sigIds.size(); sigIds[k] = n; }
 					fi.cpp = MNC(f->name, sigIds[k]);
 					fi.ret = kindOf(f->retSty);
+			if (tupRes(f->retSty) && !f->isCached) fi.ret = K::TR;
 			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
-					if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
+					if (fi.ret == K::X || (fi.ret == K::TO && f->isCached) || objKeyed(f->retSty)) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
 					// N1 (D196): a method returning a dict is native: the VM folds a call with constant arguments only for a plain function (compiler.cpp `!isMethod`), so no method result is re-inserted
 					for (auto &prev : bySig[k]) if (prev.first == ci && prev.second->name == f->name) unsup("two methods named " + f->name + " with the same signature in one class (the VM keeps the last)", f->line, f->col);
 					bySig[k].push_back({ci, f});
