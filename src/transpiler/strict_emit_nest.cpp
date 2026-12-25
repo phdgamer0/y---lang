@@ -645,8 +645,35 @@ struct Planner {
 		}, [](Expr *) {});
 		return ok;
 	}
+	// the turns of a loop nest with literal bounds, 0 when they are not known: for 3 x 3 neighbours the questions cost more than the checks
+	static long long literalTurns(Stmt *s) {
+		if (s->type != StmtType::FOR_EACH) return 0;
+		auto *f = static_cast<ForEachStmt *>(s);
+		if (f->collections[0]->type != ExprType::RANGE) return 0;
+		auto *r = static_cast<RangeExpr *>(f->collections[0]);
+		auto lit = [](Expr *x, long long &v) { // a literal, or a sum or difference of two (`(0 - 1)..2`)
+			if (!x) { v = 0; return true; }
+			if (intLit(x, v)) return true;
+			if (x->type != ExprType::BINARY || static_cast<BinExpr *>(x)->unary) return false;
+			auto *b = static_cast<BinExpr *>(x);
+			long long l, q;
+			if (!intLit(b->left, l) || !intLit(b->right, q) || (b->op != TokenType::PLUS && b->op != TokenType::MINUS)) return false;
+			v = b->op == TokenType::PLUS ? l + q : l - q;
+			return true;
+		};
+		long long a, b, in = 1;
+		if (!lit(r->start, a) || !lit(r->end, b) || r->step) return 0;
+		bool known = true;
+		Emitter::visitStmts(f->body, [&](Stmt *q) {
+			if (q->type != StmtType::FOR_EACH && q->type != StmtType::WHILE) return;
+			const long long t = literalTurns(q);
+			if (!t) known = false; else in = std::max(in, t);
+		}, [](Expr *) {});
+		return known ? std::max(b - a + 1, 1LL) * in : 0;
+	}
 	bool run(Stmt *root) {
 		if (!pureStmt(root, p) || !p.hasLoop) return false;
+		if (const long long t = literalTurns(root)) if (t <= 40) return false;
 		Emitter::visitStmts({root}, [&](Stmt *s) {
 			if (s->type != StmtType::ASSIGN || static_cast<AssignStmt *>(s)->target->type != ExprType::INDEX) return;
 			Expr *t = static_cast<AssignStmt *>(s)->target;

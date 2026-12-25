@@ -4080,10 +4080,12 @@ Instructions compared with C++ (`g++ -O3`), before and after:
 | matrix product, global lists | 4.7 | 1.14 |
 | longest common subsequence | 152 | 1.62 |
 | knapsack | 198 | 1.67 |
-| game of life with `%` wrap-around in a function | 12.3 | 6.3 (2.5 in cycles) |
+| game of life with `%` wrap-around in a function | 12.3 | 5.3 |
 | particles, `ps[i].v += f` | 288 | 1.10 |
 
 What is left is the overflow check of a plain `int`, which stops GCC from vectorising. The existing flag `--int-overflow=wrap` is the promise that no `int` leaves 64 bits.
+
+**A name for two variables (older bug, found by the night's bug hunt).** `strict_range.hpp` keeps its facts by name. A `let` in an inner block with the name of a global gave its value or length to the global: `big + 1` lost its overflow check and `xs[i]` its bounds check. Nothing is assumed about such a name now (`range_shadowed_global`).
 
 **Order of errors, found by the fuzzer (older bugs).** `q[i][p[j]]` checks `q[i]` before it reads `p[j]`; `c[i][j] = v` and `c[i][j] += v` check the row first, also for a list in a field; `ps[0].x = f()` evaluates and holds the object before it calls `f`.
 
