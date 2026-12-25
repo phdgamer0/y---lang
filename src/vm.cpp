@@ -308,6 +308,13 @@ static LangError undefinedName(const string &key, Env *env, int line, int col) {
 	return err;
 }
 
+// the method `name` of an object's class or its nearest ancestor, or nullptr
+static const ClassObject::MethodInfo *methodOf(const Value &obj, const string &name) {
+	for (auto *c : static_cast<InstanceObject *>(obj.ref.get())->klass->mro)
+		if (auto it = c->methods.find(name); it != c->methods.end())
+			return &it->second;
+	return nullptr;
+}
 // run one method to completion on a nested VM (bound methods, field initialisers)
 static Value callMethodNested(const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
 	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir,
@@ -1757,7 +1764,23 @@ void VM::run(Chunk &chunk) {
 						}
 
 						Value oldVal;
-						if (obj.type == ValueType::INSTANCE) {
+						ClassObject *staticOwner = nullptr; // `C.count++`, or `self.count++` for a class field: the class-wide field changes, as with `+= 1`
+						if (obj.type == ValueType::CLASS)
+							staticOwner = static_cast<ClassObject *>(obj.ref.get());
+						else if (obj.type == ValueType::INSTANCE && !static_cast<InstanceObject *>(obj.ref.get())->fields.count(name))
+							staticOwner = static_cast<InstanceObject *>(obj.ref.get())->klass;
+						if (staticOwner) {
+							checkFieldAccess(staticOwner, name, line, col);
+							auto &mro = staticOwner->mro;
+							auto has = std::find_if(mro.begin(), mro.end(), [&](ClassObject *c) { return c->staticFields.count(name) > 0; });
+							if (has == mro.end())
+								throw AttributeError((obj.type == ValueType::CLASS ? "Class '" + staticOwner->name + "' has no property '" : "Instance has no property '") + name + "'", line, col);
+							if (obj.type == ValueType::INSTANCE)
+								staticOwner = *has; // through the class itself a write makes the subclass's own field, as `C.x = v` does
+							oldVal = (*has)->staticFields[name];
+							if (oldVal.isConst)
+								throw ConstError("Cannot assign to const field '" + staticOwner->name + "." + name + "'", line, col);
+						} else if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldAccess(instance->klass, name, line, col);
 							if (instance->fields.find(name) != instance->fields.end()) {
@@ -1786,9 +1809,9 @@ void VM::run(Chunk &chunk) {
 							newVal = BigIntObject::add(oldVal, Value::BigInt(isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
-						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
+						} else if (oldVal.type == ValueType::INSTANCE || oldVal.type == ValueType::FIXED) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
 							Value cur = oldVal;
-							if (!isPrefix)
+							if (!isPrefix && cur.type == ValueType::INSTANCE)
 								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
 							incDecValue(cur, isInc, line, col);
 							newVal = pop();
@@ -1796,9 +1819,21 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("Increment/Decrement requires numeric property", line, col);
 						}
 
-						if (obj.type == ValueType::INSTANCE) {
+						if (staticOwner) {
+							checkFieldWrite(staticOwner, name, &oldVal, newVal, staticOwner->name + "." + name, line, col);
+							if (auto sp = fieldSpecOf(staticOwner, name))
+								enforceType(newVal, sp, "field '" + staticOwner->name + "." + name + "'", line, col);
+							newVal.isLocked = oldVal.isLocked;
+							if (!staticOwner->staticFields.count(name))
+								g_classEpoch++;
+							storeField(staticOwner->staticFields[name], Value(newVal));
+						} else if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldWrite(instance->klass, name, &oldVal, newVal, name, line, col); // `a.x++` past INT_MAX must not grow a locked int
+							if (newVal.type != oldVal.type || newVal.type == ValueType::FIXED)
+								if (auto sp = fieldSpecOf(instance->klass, name))
+									enforceType(newVal, sp, "field '" + name + "'", line, col);
+							newVal.isLocked = oldVal.isLocked; // `a.x := 1` stays locked
 							instance->fields[name] = newVal;
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
@@ -4894,6 +4929,8 @@ void VM::run(Chunk &chunk) {
 						uint8_t isInc = *ip++;
 						uint8_t isPrefix = *ip++;
 						Value index = pop();
+						if (index.type == ValueType::FIXED && (index.fw & 0x0F) < 9)
+							index = fixedToPlain(index);
 						Value obj = pop();
 						if (isConstView(obj))
 							throw ConstError("Cannot modify a const value", line, col);
@@ -4922,6 +4959,10 @@ void VM::run(Chunk &chunk) {
 							if (i < 0 || i >= listObj->elements.size())
 								throw IndexError("List index out of bounds", line, col);
 							oldVal = listObj->elements[i];
+						} else if (obj.type == ValueType::VECTOR || obj.type == ValueType::BYTES) {
+							oldVal = indexValue(obj, index, line, col);
+						} else if (const ClassObject::MethodInfo *at = obj.type == ValueType::INSTANCE ? methodOf(obj, "__at__") : nullptr) {
+							oldVal = callMethodNested(globals, methodResolver, importResolver, obj, static_cast<InstanceObject *>(obj.ref.get())->klass, at->func, {index}, line, col);
 						} else {
 							throw TypeError("Cannot increment index on this object type", line, col);
 						}
@@ -4933,9 +4974,9 @@ void VM::run(Chunk &chunk) {
 							newVal = BigIntObject::add(oldVal, Value::BigInt(isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
-						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
+						} else if (oldVal.type == ValueType::INSTANCE || oldVal.type == ValueType::FIXED) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
 							Value cur = oldVal;
-							if (!isPrefix)
+							if (!isPrefix && cur.type == ValueType::INSTANCE)
 								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
 							incDecValue(cur, isInc, line, col);
 							newVal = pop();
@@ -4943,13 +4984,26 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("Increment/Decrement requires numeric property", line, col);
 						}
 
-						if (newVal.type != oldVal.type)
+						if (newVal.type != oldVal.type || newVal.type == ValueType::FIXED)
 							checkElementWrite(obj, newVal, line, col); // an int that grows into a BigInt must still fit list[int]
 						if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
-							if (newVal.type != oldVal.type)
+							if (newVal.type != oldVal.type || newVal.type == ValueType::FIXED)
 								checkDictWrite(obj, index, newVal, line, col);
 							dictObj->items[index] = newVal;
+						} else if (obj.type == ValueType::VECTOR) {
+							if (newVal.type == ValueType::BIGINT)
+								throw OverflowError("an int element of a vector must fit 64 bits", line, col);
+							auto &el = static_cast<VectorObject *>(obj.ref.get())->elements;
+							el[index.asInt() < 0 ? index.asInt() + (long long)el.size() : index.asInt()] = newVal;
+						} else if (obj.type == ValueType::BYTES) {
+							auto &d = bytesOf(obj);
+							d[index.asInt() < 0 ? index.asInt() + (long long)d.size() : index.asInt()] = (uint8_t)newVal.iVal; // a uint8 + 1 that does not fit has raised already
+						} else if (obj.type == ValueType::INSTANCE) {
+							const ClassObject::MethodInfo *put = methodOf(obj, "__put__");
+							if (!put)
+								throw MutationError("Object does not support item assignment", line, col);
+							callMethodNested(globals, methodResolver, importResolver, obj, static_cast<InstanceObject *>(obj.ref.get())->klass, put->func, {index, newVal}, line, col);
 						} else if (obj.type == ValueType::LIST) {
 							auto *listObj = static_cast<ListObject *>(obj.ref.get());
 							long long i = index.iVal;

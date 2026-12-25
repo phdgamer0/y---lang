@@ -1,0 +1,17 @@
+warning[W0025 unused-import]: 'Vector' is imported but never used
+ --> incdec_targets.Y:2:8
+  |
+2 | import Vector
+  |        ^^^^^^
+  = help: remove the import, or use the name
+
+warning: incdec_targets.Y (1 warning)
+2 2
+255
+OverflowError: uint8 overflow: 255 (8 bits) + 1 (1 bit) needs 9 bits, uint8 holds 8 (unsigned)
+<2, 2, 2>
+[2, 255]
+OverflowError: uint8 overflow: 255 (8 bits) + 1 (1 bit) needs 9 bits, uint8 holds 8 (unsigned)
+bytes([2, 2, 255])
+Program finished successfully in X seconds with code 0
+rc=0
