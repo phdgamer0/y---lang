@@ -1289,7 +1289,7 @@ bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(bi
 // it is marked `dead` when the thread ends and `run_exit_destructors` of the root visits the dead ones.
 struct RegSet {
 	std::mutex mu;
-	std::map<uint64_t, DReg *> d;
+	DReg *newest = nullptr; // the live objects, linked from the newest to the oldest
 	std::atomic<bool> dead{false};
 	uint64_t seq = 0; // creation counter of this worker; a sequence number is (counter << 8 | the worker's index): in one worker exactly creation order, across workers an interleaving by age
 	unsigned idx = 0;
@@ -1302,9 +1302,21 @@ struct TlReg {
 	~TlReg() { s->dead.store(true); }
 };
 static RegSet &mine() { static thread_local TlReg t; return *t.s; }
-DReg::DReg() { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
-DReg::DReg(const DReg &) { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
-DReg::~DReg() { RegSet &r = *static_cast<RegSet *>(own); std::lock_guard<std::mutex> lk(r.mu); r.d.erase(dseq); }
+DReg::DReg() {
+	RegSet &r = mine();
+	own = &r;
+	std::lock_guard<std::mutex> lk(r.mu);
+	dseq = (++r.seq << 8) | r.idx;
+	if ((older = r.newest)) older->newer = this;
+	r.newest = this;
+}
+DReg::DReg(const DReg &) : DReg() {}
+DReg::~DReg() {
+	RegSet &r = *static_cast<RegSet *>(own);
+	std::lock_guard<std::mutex> lk(r.mu);
+	(newer ? newer->older : r.newest) = older;
+	if (older) older->newer = newer;
+}
 // the sets this thread may sweep: its own and those of ended threads
 static std::vector<RegSet *> sweepable() {
 	std::vector<RegSet *> r{&mine()};
@@ -1313,7 +1325,7 @@ static std::vector<RegSet *> sweepable() {
 	return r;
 }
 static bool have_dregs() {
-	for (RegSet *s : sweepable()) { std::lock_guard<std::mutex> lk(s->mu); if (!s->d.empty()) return true; }
+	for (RegSet *s : sweepable()) { std::lock_guard<std::mutex> lk(s->mu); if (s->newest) return true; }
 	return false;
 }
 void release_kids(std::vector<KidRel> k) {
@@ -1332,7 +1344,7 @@ static void native_exit_destructors() {
 		std::vector<std::pair<uint64_t, op<Obj>>> live;
 		for (RegSet *rs : sweepable()) {
 			std::vector<std::pair<uint64_t, DReg *>> snap;
-			{ std::lock_guard<std::mutex> lk(rs->mu); snap.assign(rs->d.begin(), rs->d.end()); }
+			{ std::lock_guard<std::mutex> lk(rs->mu); for (DReg *d = rs->newest; d; d = d->older) snap.emplace_back(d->dseq, d); }
 			for (auto &kv : snap)
 				if (!kv.second->ddead)
 					if (kv.second->ys_dobj()->rc - 1 < (1ull << 62) - 1) live.emplace_back(kv.first, op<Obj>(kv.second->ys_dobj()));

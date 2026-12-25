@@ -1932,6 +1932,7 @@ template <class T> inline unsigned long op<T>::use_count() const { return p_ ? s
 // user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.
 struct DReg {
 	uint64_t dseq = 0;
+	DReg *older = nullptr, *newer = nullptr; // its neighbours in `own`
 	void *own = nullptr; // the RegSet of the worker that made the object (strict_rt.cpp)
 	bool ddead = false;
 	DReg();
