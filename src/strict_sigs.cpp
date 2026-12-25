@@ -506,6 +506,13 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 				return true;
 			}
 		}
+		if (a->k == TK::Union) { // every member of the argument's union fits some member of the parameter's
+			Bindings copy = b;
+			if (!std::all_of(a->args.begin(), a->args.end(), [&](TypeP m) { return strictUnify(p, m, copy); }))
+				return false;
+			b = copy;
+			return true;
+		}
 		return false;
 	}
 	switch (p->k) {
