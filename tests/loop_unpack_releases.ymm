@@ -1,0 +1,19 @@
+~ the pair that a loop over two names takes apart is released at once: the objects die with the list, not with the function
+define class D: {
+   #public:
+      let self.n = 0
+      define function __construct__(n): { self.n = n }
+      define function __destruct__(): { println("  ~", self.n) }
+   #protected:
+   #private:
+}
+define function make(): { return [D(1), D(2)] }
+define function main(): {
+   for i, x in enumerate(make()) do: { println(i, x.n) }
+   println("after the loop")
+   let xs = [D(3), D(4), D(5)]
+   xs[0:2] = [D(6)]
+   println("after the slice store")
+   xs = []
+   println("end")
+}

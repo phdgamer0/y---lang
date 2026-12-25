@@ -1225,7 +1225,7 @@ void VM::run(Chunk &chunk) {
 							pv.type = ValueType::CLASS;
 							pv.ref = std::shared_ptr<HeapObject>(parent, [](HeapObject *) {});
 							push(pv);
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						if (name[0] == '_' && isReflectionName(name)) {
 							Value target = obj;
@@ -3921,19 +3921,21 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						if (v.type == ValueType::LIST || v.type == ValueType::TUPLE) { // `for i, x in enumerate(l)`: a sequence of pairs
 							const auto &els = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements : static_cast<TupleObject *>(v.ref.get())->elements;
-							std::vector<Value> ks, vs;
+							auto keys = std::make_shared<ListObject>(), vals = std::make_shared<ListObject>();
+							keys->elements.reserve(els.size());
+							vals->elements.reserve(els.size());
 							for (const Value &e : els) {
 								if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
 									throw TypeError("Cannot unpack " + string(typeName(e.type)) + "() into two variables (expected pairs)", line, col);
 								const auto &pr = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
 								if (pr.size() != 2)
 									throw TypeError("Cannot unpack a " + std::to_string(pr.size()) + "-element pair into two variables", line, col);
-								ks.push_back(pr[0]);
-								vs.push_back(pr[1]);
+								keys->elements.push_back(pr[0]);
+								vals->elements.push_back(pr[1]);
 							}
-							stack.push_back(Value::List(ks));
-							stack.push_back(Value::List(vs));
-							DISPATCH();
+							stack.push_back(Value::FromExisting(std::move(keys), ValueType::LIST));
+							stack.push_back(Value::FromExisting(std::move(vals), ValueType::LIST));
+							DISPATCH_SCOPED();
 						}
 						if (v.type != ValueType::DICT) {
 							throw TypeError("Cannot unpack a " + string(typeName(v.type)) + "() into two variables (needs a dict or a list of pairs)", line, col);
@@ -4568,7 +4570,7 @@ void VM::run(Chunk &chunk) {
 							if (db.type != ValueType::SET)
 								throw TypeError(string("a set ^ needs a set on the right, got ") + string(typeName(db.type)) + " (use `xor` for a logical test)", line, col);
 							stack.push_back(EvaluateConstBinary(TokenType::BITWISE_XOR, da, db));
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col)) {
 							a = Value::NoType();
@@ -4757,10 +4759,7 @@ void VM::run(Chunk &chunk) {
 									list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
 									list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
 									stack.push_back(val);
-									val = Value::NoType(); // release by hand: DISPATCH() skips destructors
-									index = Value::NoType();
-									base = Value::NoType();
-									DISPATCH();
+									DISPATCH_SCOPED();
 								}
 								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 									throw TypeError("List index must be a number", line,

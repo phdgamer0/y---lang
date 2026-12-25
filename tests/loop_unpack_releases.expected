@@ -1,0 +1,13 @@
+0 1
+1 2
+  ~ 1
+  ~ 2
+after the loop
+  ~ 3
+  ~ 4
+after the slice store
+  ~ 6
+  ~ 5
+end
+Program finished successfully in X seconds with code 0
+rc=0
