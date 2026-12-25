@@ -64,7 +64,14 @@ struct VM {
 		printOutput = false;
 	}
 	~VM() {
-		taskCtx().activeVMs.erase(std::remove(taskCtx().activeVMs.begin(), taskCtx().activeVMs.end(), this), taskCtx().activeVMs.end());
+		if (active)
+			leave();
+	}
+	bool active = true; // in activeVMs; false only for a finished VM that callNested keeps for the next call
+	void leave() {
+		auto &vms = taskCtx().activeVMs;
+		vms.erase(std::remove(vms.begin(), vms.end(), this), vms.end());
+		active = false;
 	}
 	void markObject(HeapObject *obj);
 	void markChunk(Chunk *c); // the constants of a code chunk (folded containers must outlive every collection)
@@ -138,6 +145,8 @@ inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
 		vm.globals = want;
 	}
 }
+// Runs fn(args) to its end on a VM of its own, as a direct call would (a dunder, a callback of a native function, a field initialiser).
+Value callNested(const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver, const Value &fn, const Value *args, size_t n, int line, int col);
 std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int l, int c, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
 // only classes and objects have the reflection properties (__parents__, __mro__, ...)
 bool isReflectionName(const std::string &name);

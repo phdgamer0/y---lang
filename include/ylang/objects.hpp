@@ -2216,6 +2216,7 @@ struct Interpreter {
 	void registerFfi();
 	LValue resolveLValue(Expr *e);
 	Value Resolve_methods(MethodCallExpr *m);
+	Value callFunction(const Value &fn, const Value *args, size_t n, int line, int col); // a callback of a native method: callNested with this program's globals
 	bool matchesError(const LangError &e, const string &typeName);
 	Value eval(Expr *e);
 	Value exec(Stmt *s);

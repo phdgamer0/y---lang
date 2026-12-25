@@ -978,27 +978,7 @@ Value callFn(const Value &fn, const std::vector<Value> &args, int l, int c) {
 	VM *cur = taskCtx().activeVMs.empty() ? nullptr : taskCtx().activeVMs.back();
 	if (!cur)
 		throw InternalError("Task.each/map/fold outside a running program", l, c);
-	VM vm;
-	vm.globals = cur->globals;
-	vm.homeGlobals = cur->homeGlobals;
-	vm.methodResolver = cur->methodResolver;
-	vm.importResolver = cur->importResolver;
-	vm.moduleDir = cur->moduleDir;
-	Chunk ch;
-	auto pushConst = [&](const Value &v) {
-		int i = ch.addConstant(v);
-		ch.write(OpCode::OP_CONSTANT, l, c);
-		ch.write((uint8_t)i, l, c);
-	};
-	for (auto &a : args)
-		pushConst(a);
-	pushConst(fn);
-	ch.write(OpCode::OP_CALL, l, c);
-	ch.write((uint8_t)args.size(), l, c);
-	ch.write(OpCode::OP_RETURN, l, c);
-	vm.run(ch);
-	Value r = vm.stack.empty() ? Value::None() : vm.stack.back();
-	vm.stack.clear();
+	Value r = callNested(cur->globals, cur->methodResolver, cur->importResolver, fn, args.data(), args.size(), l, c);
 	return r.type == ValueType::NOTYPE ? Value::None() : r;
 }
 bool isScalarValue(const Value &v) {

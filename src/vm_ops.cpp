@@ -1067,37 +1067,8 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 				std::vector<Value> args = {v, classObjVal};
 				return {true, nat->func(args, l, c)};
 			} else {
-				// ---> INJECT THE CONTEXT INTO THE TEMP VM <---
-				VM tempVM;
-				tempVM.globals = globals;
-				tempVM.methodResolver = methodResolver;
-				tempVM.importResolver = importResolver;
-
-				Chunk tempChunk;
-				int selfIdx = tempChunk.addConstant(v);
-				tempChunk.write(OpCode::OP_CONSTANT, l, c);
-				tempChunk.write((uint8_t)selfIdx, l, c);
-
-				int objIdx = tempChunk.addConstant(classObjVal);
-				tempChunk.write(OpCode::OP_CONSTANT, l, c);
-				tempChunk.write((uint8_t)objIdx, l, c);
-
-				int methIdx = tempChunk.addConstant(dunderMethod->func);
-				tempChunk.write(OpCode::OP_CONSTANT, l, c);
-				tempChunk.write((uint8_t)methIdx, l, c);
-
-				tempChunk.write(OpCode::OP_CALL, l, c);
-				tempChunk.write((uint8_t)2, l, c);
-				tempChunk.write(OpCode::OP_RETURN, l, c);
-
-				try {
-					tempVM.run(tempChunk);
-					if (!tempVM.stack.empty())
-						return {true, tempVM.stack.back()};
-				} catch (...) {
-					throw;
-				}
-				return {true, Value::None()};
+				const Value args[] = {v, classObjVal};
+				return {true, callNested(globals, methodResolver, importResolver, dunderMethod->func, args, 2, l, c)};
 			}
 		}
 	}
@@ -1168,46 +1139,8 @@ bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globa
 			}
 			// PATH B: y-- Bytecode Dunder (Temp VM)
 			else {
-				VM tempVM;
-				tempVM.globals = globals;
-				tempVM.methodResolver = methodResolver;
-				tempVM.importResolver = importResolver;
-
-				Chunk tempChunk;
-
-				// Push self
-				int selfIdx = tempChunk.addConstant(a);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)selfIdx, 0, 0);
-
-				// Push classObj
-				int objIdx = tempChunk.addConstant(classObjVal);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)objIdx, 0, 0);
-
-				// Push other (b)
-				int otherIdx = tempChunk.addConstant(b);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)otherIdx, 0, 0);
-
-				// Push method
-				int methIdx = tempChunk.addConstant(lessMethod->func);
-				tempChunk.write(OpCode::OP_CONSTANT, 0, 0);
-				tempChunk.write((uint8_t)methIdx, 0, 0);
-
-				// Call (self, class, other)
-				tempChunk.write(OpCode::OP_CALL, 0, 0);
-				tempChunk.write((uint8_t)3, 0, 0);
-				tempChunk.write(OpCode::OP_RETURN, 0, 0);
-
-				try {
-					tempVM.run(tempChunk);
-					if (!tempVM.stack.empty())
-						return tempVM.stack.back().isTruthy();
-				} catch (...) {
-					throw;
-				} // Let user crashes propagate cleanly
-				return false;
+				const Value args[] = {a, classObjVal, b};
+				return callNested(globals, methodResolver, importResolver, lessMethod->func, args, 3, 0, 0).isTruthy();
 			}
 		}
 	}
