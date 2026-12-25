@@ -145,6 +145,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 				funcDef += "    }\n";
 			} else {
 				funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				if (programHasDelete && i >= 2 && pType == "Value") funcDef += "    " + cppParam(p) + " = Value();\n"; // the Env holds it alone: it dies with the locals, last first, or when the body assigns the name
 			}
 		}
 	}

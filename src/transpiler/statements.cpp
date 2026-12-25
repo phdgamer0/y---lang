@@ -1289,6 +1289,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 					funcDef += "    }\n";
 				} else {
 					funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+					if (programHasDelete && pType == "Value") funcDef += "    " + cppParam(p) + " = Value();\n"; // the Env holds it alone: it dies with the locals, last first, or when the body assigns the name
 				}
 			}
 		}
