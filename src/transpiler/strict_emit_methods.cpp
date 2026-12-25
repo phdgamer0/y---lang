@@ -354,8 +354,9 @@ bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	if (!recv.ty || recv.ty->k != TK::Dict || recv.ty->args.size() != 2) return false;
 	TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
 	auto plain = [&](TypeP t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Str) && !bigT(t); };
-	if (!plain(kt) || kt->k == TK::Float || !plain(vt)) return false;
 	const K kk = kindOf(kt), vk = kindOf(vt);
+	const bool objs = vk == K::O && vt->k == TK::Class; // dict[str, Record]: has_key, is_empty and pop(key)
+	if (!plain(kt) || kt->k == TK::Float || !(plain(vt) || (objs && (mn == "has_key" || mn == "is_empty" || (mn == "pop" && n == 1))))) return false;
 	const std::string wh = loc(m);
 	Call c;
 	{
@@ -375,7 +376,7 @@ bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	else if (mn == "has_value" && n == 1 && m->args[0]->sty && m->args[0]->sty->k == vt->k) { A(0, vk); c.tmpl = "ys::sm::d_has_value($R, $0)"; rk = K::B; }
 	else if (mn == "is_empty" && n == 0) { c.tmpl = "($R).empty()"; rk = K::B; }
 	else if ((mn == "update" || mn == "merge") && n == 1 && mutator && disc && sameDict(0)) { A(0, K::D); c.tmpl = "(ys::sm::d_update($R, $0), 0)"; }
-	else if (mn == "pop" && n == 1 && mutator && m->args[0]->sty && m->args[0]->sty->k == kt->k) { A(0, kk); c.tmpl = "ys::sm::d_pop($R, $0, " + wh + ")"; rk = vk; }
+	else if (mn == "pop" && n == 1 && mutator && m->args[0]->sty && m->args[0]->sty->k == kt->k) { A(0, kk); c.tmpl = std::string(objs ? "ys::sm::d_pop_obj" : "ys::sm::d_pop") + "($R, $0, " + wh + ")"; rk = vk; }
 	else if (mn == "pop" && n == 0 && mutator) { c.tmpl = "ys::sm::d_pop0($R, " + wh + ")"; rk = vk; }
 	else if (mn == "get_or_insert" && n == 2 && mutator && m->args[0]->sty && m->args[0]->sty->k == kt->k && m->args[1]->sty && m->args[1]->sty->k == vt->k) { A(0, kk); A(1, vk); c.tmpl = "ys::sm::d_get_or_insert($R, $0, $1)"; rk = vk; }
 	else if (mn == "find_key" && n == 1 && m->args[0]->sty && m->args[0]->sty->k == vt->k && m->sty && kindOf(m->sty) == K::P) { A(0, vk); c.tmpl = "ys::sm::d_find_key($R, $0)"; rk = K::P; rty = m->sty; }

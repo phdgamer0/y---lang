@@ -207,6 +207,13 @@ template <class D, class K> inline typename D::mapped_type d_pop(D &d, const K &
 	d.erase(k);
 	return v;
 }
+template <class D, class K> inline typename D::mapped_type d_pop_obj(D &d, const K &k, int line, int col) { // objects have no VM value: the error comes from an empty dict (it names only the key)
+	auto it = d.find(k);
+	if (__builtin_expect(it == d.end(), 0)) draise(Dict<typename D::key_type, i64>(), "pop", {vof(k)}, line, col);
+	auto v = it->second;
+	d.erase(k);
+	return v;
+}
 template <class D> inline typename D::mapped_type d_pop0(D &d, int line, int col) {
 	if (__builtin_expect(d.empty(), 0)) draise(d, "pop", {}, line, col);
 	auto it = d.begin();

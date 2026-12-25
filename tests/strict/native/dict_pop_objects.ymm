@@ -1,0 +1,29 @@
+#mode=strict
+~ has_key, is_empty and pop of a dict that holds objects
+define class R: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.n: str = n }
+      define function __destruct__() -> None: { println("gone", self.n) }
+   #protected:
+   #private:
+}
+define class St: {
+   #public:
+      define function __construct__() -> object: { let self.rs: dict[str, R] = {} }
+      define function drop(const k: str) -> None: { self.rs.pop(k) println("dropped") }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := St()
+   s.rs["a"] = R("a")
+   s.rs["b"] = R("b")
+   s.rs["c"] = R("c")
+   println(s.rs.has_key("a"), s.rs.is_empty(), s.rs.has_key("z"))
+   s.drop("a")
+   let r := s.rs.pop("b")
+   r.n = "B"
+   println(r.n, length(s.rs))
+   try: { s.drop("q") } catch KeyError as e do: { println(e.message) }
+   s.rs.pop("q")
+}

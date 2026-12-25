@@ -1,0 +1,16 @@
+true false false
+gone a
+dropped
+B 1
+Key q is not in the dictionary
+gone c
+gone B
+error[E0032 KeyError]: Key q is not in the dictionary
+  --> dict_pop_objects.Y:28:8  in main()
+   |
+28 |    s.rs.pop("q")
+   |        ^
+   = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1
