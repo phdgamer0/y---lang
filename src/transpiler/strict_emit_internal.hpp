@@ -174,11 +174,12 @@ struct Sink {
 	std::string name;
 	int line = 0, col = 0;
 	bool raw = false; // name is a C++ expression (const char *), not a text
-	std::string args() const { // LT2: a module variable renamed apart from the file's (`count__ymod1`) shows its written name
+	std::string nameText() const { // LT2: a module variable renamed apart from the file's (`count__ymod1`) shows its written name
 		std::string shown = name;
 		if (!raw) { size_t at = shown.find("__ymod"); if (at != std::string::npos) shown.resize(at); }
-		return std::string(kind) + ", " + (raw ? name : quote(shown)) + ", " + std::to_string(line) + ", " + std::to_string(col);
+		return raw ? name : quote(shown);
 	}
+	std::string args() const { return std::string(kind) + ", " + nameText() + ", " + std::to_string(line) + ", " + std::to_string(col); }
 };
 
 bool plainConstLit(Expr *e);
@@ -991,7 +992,7 @@ public:
 	// the generic recompute of an expression after an overflow, out of line (A3): its calls and temporaries stay out of the fast path's registers and layout; it only names value temporaries
 	std::string cold(const std::string &gen) { return "([=]() __attribute__((noinline, cold)) { return " + gen + "; })()"; }
 	std::string ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen);
-	std::string ftSink(const Em &e, const std::string &args, bool rawName);
+	std::string ftSink(const Em &e, const Sink &sk);
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where);
 	bool ftOk(const Em &e) { return e.k == K::I && e.big && e.ft && e.ftc == e.c; }
 	Em binExpr(BinExpr *b);

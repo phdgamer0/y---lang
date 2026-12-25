@@ -335,7 +335,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			if (e.k == K::P && e.ty && optInner(e.ty) && optInner(e.ty)->k == TK::Float && std::string(sk.kind) == "ys::S_ELEM" && !e.c.empty() && e.c[0] != '\001') // `float | None` appended to a list[int]: the VM names the kind of the value (probed)
 				return "[&]() -> long long { auto o_ = " + e.c + "; ys::raise(\"TypeError\", o_ ? \"Cannot put float() into list()[int()]\" : \"Cannot put None() into list()[int()]\", " + std::to_string(line) + ", " + std::to_string(col) + "); }()";
 			if (e.k != K::I) unsup("conversion to int", line, col);
-			if (ftOk(e)) return ftSink(e, sk.args(), sk.raw);
+			if (ftOk(e)) return ftSink(e, sk);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}
 		if (want == K::F) {

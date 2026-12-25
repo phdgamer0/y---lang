@@ -240,12 +240,16 @@ std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::functio
 		std::vector<std::shared_ptr<FT>> bound;
 		std::vector<std::shared_ptr<FT>> divs;
 		for (const Em *e : es) bound.push_back(ftBind(*ftOf(*e), pre, &divs));
+		bool flag = false; // some operation can set _ovf (`%` and `//` by a positive literal cannot)
 		for (size_t i = 0; i < es.size(); i++) {
-			std::string n = "_fr" + std::to_string(i);
-			calc += "long long " + n + " = " + ftFast(*bound[i]) + "; ";
-			fv.push_back(n);
+			std::string n = "_fr" + std::to_string(i), fast = ftFast(*bound[i]);
+			flag |= fast.find("_ovf") != std::string::npos;
+			calc += "long long " + n + " = " + fast + "; ";
+			fv.push_back(fast);
 			gv.push_back(ftGen(*bound[i]));
 		}
+		if (!flag) return pre.empty() ? finFast(fv) : "\001 " + pre + finFast(fv) + "; })";
+		for (size_t i = 0; i < es.size(); i++) fv[i] = "_fr" + std::to_string(i);
 		std::string gen;
 		if (es.size() > 1) { // the operands that can raise, left first
 			std::vector<std::string> names;
@@ -258,23 +262,25 @@ std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::functio
 
 	// an int expression stored into a typed int: an overflow of the last `+ - *` always gives a BigInt, which the typed place refuses (TypeError), so that path never
 	// returns and is one call to a cold function. An overflow inside an operand (`a * b % 1000`) may come back into 64 bits: that keeps the generic recompute.
-std::string Emitter::ftSink(const Em &e, const std::string &args, bool rawName) {
+std::string Emitter::ftSink(const Em &e, const Sink &sk) {
+		const std::string args = sk.args();
 		std::string pre;
 		std::shared_ptr<FT> f = ftBind(*e.ft, pre);
 		auto gen = [&]() { return "ys::to_int(" + ftGen(*f) + ", " + args + ")"; };
+		auto wrap = [&](const std::string &x) { return pre.empty() ? x : "\001 " + pre + x + "; })"; };
 		if (f->op != '+' && f->op != '-' && f->op != '*') {
-			std::string calc = "bool _ovf = false; long long _fr0 = " + ftFast(*f) + "; ";
-			return "\001 " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (_fr0); })";
+			std::string fast = ftFast(*f);
+			if (fast.find("_ovf") == std::string::npos) return wrap(fast);
+			return "\001 " + pre + "bool _ovf = false; long long _fr0 = " + fast + "; __builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (_fr0); })";
 		}
-		bool inner = f->a->op || f->b->op;
-		std::string fa = tmp(), fb = tmp(), r = tmp();
-		std::string calc = inner ? "bool _ovf = false; " : "";
-		calc += "long long " + fa + " = " + ftFast(*f->a) + "; long long " + fb + " = " + ftFast(*f->b) + "; ";
-		const char *bi = f->op == '+' ? "__builtin_add_overflow" : f->op == '-' ? "__builtin_sub_overflow" : "__builtin_mul_overflow";
-		const char *opn = f->op == '+' ? "ys::ADD" : f->op == '-' ? "ys::SUB" : "ys::MUL";
-		std::string tail = "\001 long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) " + (rawName ? "ys::ovf_bin(" + std::string(opn) + ", " + fa + ", " + fb + ", " + args + ")" : "ys::ovf_bin2(" + std::string(opn) + ", " + fa + ", " + fb + ", \001 static const ys::OvfSite _st{" + args + "}; &_st; }))") + "; " + r + "; })"; // a name computed at run time cannot sit in a static record
-		if (!inner) return "\001 " + pre + calc + tail + "; })";
-		return "\001 " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail + "); })";
+		std::string xa = ftFast(*f->a), xb = ftFast(*f->b);
+		const bool lit = litVal(xb) != 0; // see ys::addk_c
+		const char *ck = f->op == '+' ? (lit ? "ys::addk_c<" : "ys::addk<") : f->op == '-' ? (lit ? "ys::subk_c<" : "ys::subk<") : "ys::mulk<";
+		// the sink, line and column are template arguments: a cold call with seven arguments would put one on the stack and cost every call of a small recursive function
+		auto tail = [&](const std::string &a, const std::string &b) { return std::string(ck) + sk.kind + ", " + std::to_string(sk.line) + ", " + std::to_string(sk.col) + ">(" + a + ", " + b + ", " + sk.nameText() + ")"; };
+		if (xa.find("_ovf") == std::string::npos && xb.find("_ovf") == std::string::npos) return wrap(tail(xa, xb));
+		std::string fa = tmp(), fb = tmp();
+		return "\001 " + pre + "bool _ovf = false; long long " + fa + " = " + xa + "; long long " + fb + " = " + xb + "; __builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail(fa, fb) + "); })";
 	}
 
 Em Emitter::withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {

@@ -1,0 +1,26 @@
+#mode=strict
+~ a + - * that overflows into a typed int shows the exact value, for every operand value (the check recovers the left operand of + and - from the result)
+define class Box: {
+   #public:
+      let self.n: int = 0
+   #protected:
+   #private:
+}
+define function plus(const a: int, const b: int) -> int: { return a + b }
+define function minus(const a: int, const b: int) -> int: { return a - b }
+define function times(const a: int, const b: int) -> int: { return a * b }
+define function main() -> None: {
+   let const top: int = 9223372036854775807
+   let const bottom: int = -9223372036854775807 - 1
+   let samples: list[int] = [top, bottom, 1, -1, 2, -2, 4611686018427387904, -4611686018427387905, 0]
+   let box := Box()
+   for a in samples do: {
+      for b in samples do: {
+         try: { println("+", a, b, plus(a, b)) } catch TypeError as e do: { println("+", a, b, e.message) }
+         try: { println("-", a, b, minus(a, b)) } catch TypeError as e do: { println("-", a, b, e.message) }
+         try: { println("*", a, b, times(a, b)) } catch TypeError as e do: { println("*", a, b, e.message) }
+         try: { box.n = a + b } catch TypeError as e do: { println("field +", a, b, e.message) }
+         try: { box.n = a - b } catch TypeError as e do: { println("field -", a, b, e.message) }
+      }
+   }
+}

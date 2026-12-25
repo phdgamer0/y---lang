@@ -357,6 +357,16 @@ template <i64 C> inline i64 mulc(i64 x, bool &o) {
 	if (__builtin_expect((uint64_t)x + (uint64_t)K > 2ull * (uint64_t)K, 0)) { o = true; return 0; }
 	return x * C;
 }
+// `a op b` stored into a typed int: the result, or the TypeError of the BigInt it overflows into. Where it is stored (sink, line, column) is in the template
+// arguments, so the cold call has three arguments (a seventh would go on the stack of every caller)
+template <int Op, int S, int L, int C> [[noreturn]] __attribute__((cold, noinline)) void ovf_at(i64 a, i64 b, const char *name) { ovf_bin(Op, a, b, S, name, L, C); }
+// (for + and - the cold call gets the first operand back from the wrapped result, so the check does not keep a copy of it; with a constant second operand
+// (`x + 1`) the operands go as they are: measured, GCC keeps a loop counter in fewer instructions that way)
+template <int S, int L, int C> inline i64 addk(i64 a, i64 b, const char *name) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) ovf_at<ADD, S, L, C>((i64)((uint64_t)r - (uint64_t)b), b, name); return r; }
+template <int S, int L, int C> inline i64 subk(i64 a, i64 b, const char *name) { i64 r; if (__builtin_expect(__builtin_sub_overflow(a, b, &r), 0)) ovf_at<SUB, S, L, C>((i64)((uint64_t)r + (uint64_t)b), b, name); return r; }
+template <int S, int L, int C> inline i64 addk_c(i64 a, i64 b, const char *name) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) ovf_at<ADD, S, L, C>(a, b, name); return r; }
+template <int S, int L, int C> inline i64 subk_c(i64 a, i64 b, const char *name) { i64 r; if (__builtin_expect(__builtin_sub_overflow(a, b, &r), 0)) ovf_at<SUB, S, L, C>(a, b, name); return r; }
+template <int S, int L, int C> inline i64 mulk(i64 a, i64 b, const char *name) { i64 r; if (__builtin_expect(__builtin_mul_overflow(a, b, &r), 0)) ovf_at<MUL, S, L, C>(a, b, name); return r; }
 inline i64 addo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) o = true; return r; }
 inline i64 subo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_sub_overflow(a, b, &r), 0)) o = true; return r; }
 inline i64 mulo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_mul_overflow(a, b, &r), 0)) o = true; return r; }
