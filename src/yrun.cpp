@@ -388,7 +388,7 @@ static int fixCommand(const std::string &path, bool dryRun, const std::string &o
 		std::cout << name << ": " << applied << " fix" << (applied == 1 ? "" : "es") << " available (dry run: the file is unchanged)\n";
 	else {
 		std::ofstream out(path, std::ios::binary | std::ios::trunc);
-		out << code;
+		out << code << std::flush;
 		if (!out) {
 			std::cerr << "FATAL ERROR: cannot write " << path << "\n";
 			return 1;
@@ -525,6 +525,10 @@ int main(int argc, char *argv[]) {
 			else if (a == "--quiet") {} // fix prints only its result
 			else if (a.compare(0, 7, "--only=") == 0) only = a.substr(7);
 			else if (!file) file = argv[i];
+			else {
+				std::cerr << "FATAL ERROR: ymm fix takes one file, got '" << a << "' too\n";
+				return 1;
+			}
 		}
 		if (!file) {
 			std::cerr << "usage: ymm fix [--dry-run] [--only=lint-kind] file.ymm\n";
@@ -672,6 +676,11 @@ int main(int argc, char *argv[]) {
 	}
 	if (humanReadable && !compileOnly) {
 		std::cerr << "FATAL ERROR: -h only applies together with -c (ymm -c -h file.ymm writes file.yb)\n";
+		return 1;
+	}
+
+	if (compileOnly && scriptArgs.size() > 1) {
+		std::cerr << "FATAL ERROR: -c takes one file, got '" << scriptArgs[1] << "' too (the output goes to the current directory)\n";
 		return 1;
 	}
 
@@ -1160,7 +1169,7 @@ int main(int argc, char *argv[]) {
 			else onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });
 			if (emitOnly) {
 				std::ofstream out(emitPath.empty() ? (p.parent_path() / (p.stem().string() + ".cpp")).string() : emitPath, std::ios::binary);
-				out << cppOut;
+				out << cppOut << std::flush;
 				if (!out) {
 					std::cerr << "FATAL ERROR: cannot write the C++ output file\n";
 					return 1;
@@ -1292,7 +1301,7 @@ int main(int argc, char *argv[]) {
 			else
 				saveCompiled(&chunk, buf, from);
 			std::ofstream outFile(outPath, humanReadable ? std::ios::out : std::ios::binary);
-			outFile << buf.str();
+			outFile << buf.str() << std::flush;
 			if (!outFile) {
 				std::cerr << "FATAL ERROR: cannot write " << outPath << "\n";
 				return 1;
