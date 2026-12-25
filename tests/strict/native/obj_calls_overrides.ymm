@@ -1,0 +1,43 @@
+#mode=strict
+~ obj.m() / obj(...) / class-called methods
+define class S: {
+   #public:
+      let self.k: int = 7
+      let self.v: list[int] = [1, 2]
+      define function name() -> str: { return "s" }
+      define function size(a: int, b: int = 2) -> int: { return a + b }
+      define function desc() -> str: { return obj.name() + string(obj.size(1)) }
+      define function twice() -> str: { return obj.desc() + obj.desc() }
+      define function make() -> S: { return obj() }
+      define function rd(y: list[int]) -> int: { println(obj.name())
+         return y[0] }
+      define function lam() -> int: { let f := define lambda function(x: int) -> int: { return x + 1 }
+         return f(obj.size(1, 1)) }
+   #private:
+   #protected:
+}
+let g: S = S()
+define class T: inherits S: {
+   #public:
+      define function name() -> str: { g.v[0] = 90
+         return "t" }
+      define function size(a: int, b: int = 5) -> int: { return a * b }
+      define function desc() -> str: { return super().desc() + "!" }
+   #private:
+   #protected:
+}
+define class U: inherits T: {
+   #public:
+      let self.extra: str = "u"
+      define function name() -> str: { return super().name() + "u" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(S().desc(), T().desc(), U().desc(), S().twice(), U().twice())
+   println(S.desc(), T.desc(), U.desc(), T.twice(), U.twice())
+   let s: S = U().make()
+   println(s.__class_name__, s.name(), s.k, S().make().__class_name__, T.make().__class_name__)
+   println(T().rd(g.v), g.v)
+   println(S().lam(), T().lam(), T.lam())
+}

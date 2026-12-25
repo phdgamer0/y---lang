@@ -1,0 +1,57 @@
+#mode=strict
+define class A: {
+   #public:
+      let KIND: str = "a"
+      let private HID: int = 3
+      define function __construct__(n: int) -> object: { let self.x: int = n
+         let private self.sec: int = 1
+         let self.zz: str = "z" }
+      define function zeta() -> int: { return 1 }
+      define function alpha() -> int: { return 1 }
+   #private:
+      define function hid() -> int: { return 2 }
+   #protected:
+      define function prot() -> int: { return 2 }
+}
+define class B: inherits A: {
+   #public:
+      let ZED: int = 4
+      define function __construct__() -> object: { super().__construct__(4)
+         let self.y: int = 2 }
+      define function up() -> class[A]: { return obj.__super__ }
+      define function zeta() -> int: { return 5 }
+      define function beta() -> int: { return 5 }
+   #private:
+   #protected:
+}
+define class M1: {
+   #public:
+      let S1: int = 1
+      define function m1() -> int: { return 1 }
+   #private:
+   #protected:
+}
+define class M2: {
+   #public:
+      let S2: int = 2
+      let private S3: int = 2
+      define function m2() -> int: { return 1 }
+   #private:
+   #protected:
+}
+define class MM: inherits M1, M2: {
+   #public:
+      let S4: str = "x"
+      define function __construct__() -> object: { let self.own: int = 1 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b := B()
+   println(b.up())
+   println(b.__var_count__, b.__function_count__, b.__all_count__)
+   println(b.__var_names__, b.__all_names__)
+   println(B.__function_count__)
+   let m := MM()
+   println(m.__var_count__, m.__function_count__, m.__all_count__, m.__var_names__, m.__all_names__, m.__var_values__, m.__var_pairs__, MM.__mro__)
+}

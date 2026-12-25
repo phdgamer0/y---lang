@@ -1,0 +1,27 @@
+to_range
+0 integer
+2 integer
+3 integer
+to_range
+5
+3
+1
+to_range
+0.5 float
+1.0 float
+1.5 float
+2.0 float
+ValueError: no range 24 50
+to_range
+ValueError: range() step must not be zero 12 17
+to_range
+to_range
+0 0
+100 1
+to_range
+1 0
+100 1
+to_range
+2 0
+100 1
+rc=0

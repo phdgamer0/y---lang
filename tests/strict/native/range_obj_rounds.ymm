@@ -1,0 +1,42 @@
+#mode=strict
+~ range(obj)
+define class R: {
+   #public:
+      let self.a: int = 0
+      let self.b: int = 0
+      let self.st: int = 1
+      define function __construct__(a: int, b: int, st: int) -> object: { self.a = a
+         self.b = b
+         self.st = st }
+      define function __to_range__() -> range: { println("to_range")
+         return range(self.a, self.b, self.st) }
+   #private:
+   #protected:
+}
+define class F: {
+   #public:
+      define function __to_range__() -> range: { return range(0.5, 2.5, 0.5) }
+   #private:
+   #protected:
+}
+define class E: {
+   #public:
+      define function __to_range__() -> range: { throw ValueError("no range") }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let r := R(0, 5, 1)
+   for i in range(r) do: { r.b = 2
+      if i === 1: { continue }
+      println(i, typeof(i))
+      if i === 3: { break } }
+   for i in range(R(5, 0, -2)) do: { println(i) }
+   for i in range(R(3, 3, 1)) do: { println("never") }
+   for x in range(F()) do: { println(x, typeof(x)) }
+   try: { for x in range(E()) do: { println(x) } } catch Error as e do: { println(e, e.line, e.col) }
+   try: { for x in range(R(0, 3, 0)) do: { println(x)
+      break } } catch Error as e do: { println(e, e.line, e.col) }
+   for i in range(R(0, 3, 1)) do: { for j in range(R(0, 2, 1)) do: { println(i, j)
+      i = 100 } }
+}

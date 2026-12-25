@@ -1,0 +1,20 @@
+#mode=strict
+~ group_by results: aliasing of lists and strings
+define function main() -> None: {
+   let words: list[str] = ["bb", "a", "cc", "b", "dd"]
+   let g: dict[str, list[str]] = words.group_by(define lambda function(w: str) -> str: { return w[0] })
+   let h: dict[str, list[str]] = g
+   g["b"].append("new")
+   println(g, h, words)
+   h["a"] = ["only"]
+   println(g["a"], h["a"], g.sorted_keys(), h.sorted_keys(true))
+   for const k in g.sorted_keys() do: { g[k].append(k) }
+   println(g)
+   let l: list[str] = g["b"]
+   l.append("copy")
+   println(l, g["b"])
+   try: { println(g["nokey"]) } catch Error as e do: { println(e, e.line, e.col) }
+   let none: list[str] = []
+   let e: dict[str, list[str]] = none.group_by(define lambda function(w: str) -> str: { return w })
+   println(e, length(e), e.sorted_keys())
+}

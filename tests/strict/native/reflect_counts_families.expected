@@ -1,0 +1,6 @@
+<class 'A'>
+6 5 11
+{"x", "sec", "zz", "y", "ZED", "KIND"} {"x", "sec", "zz", "y", "ZED", "KIND", "beta", "zeta", "up", "__construct__", "alpha"}
+5
+4 3 7 {"own", "S4", "S1", "S2"} {"own", "S4", "S1", "S2", "__construct__", "m1", "m2"} [1, "x", 1, 2] {"own" : 1, "S4" : "x", "S1" : 1, "S2" : 2} ["MM", "M1", "M2"]
+rc=0

@@ -1,0 +1,39 @@
+#mode=strict
+~ g[k] += v through __at__ / __put__
+define class G: {
+   #public:
+      let self.c: dict[str, int | str] = {}
+      let self.n: int = 0
+      define function __at__(k: str) -> int | str: { println("at", k)
+         if k is in self.c: { return self.c[k] }
+         throw KeyError("none " + k) }
+      define function __put__(k: str, value: int | str) -> None: { println("put", k, value)
+         self.c[k] = value }
+   #private:
+   #protected:
+}
+define function key(s: str) -> str: { println("key", s)
+   return s }
+define function val(i: int) -> int: { println("val", i)
+   return i }
+define function main() -> None: {
+   let g := G()
+   g["a"] = 5
+   g[key("a")] += val(3)
+   println(g["a"])
+   g["s"] = "x"
+   g["s"] += "yz"
+   println(g["s"])
+   try: { g["s"] += 1
+      println(g["s"]) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { g["a"] += "t"
+      println(g["a"]) } catch Error as e do: { println(e, e.line, e.col) }
+   try: { g[key("zz")] += val(1) } catch Error as e do: { println(e, e.line, e.col) }
+   g["b"] = 9223372036854775807
+   try: { g["b"] += 1
+      println(g["b"]) } catch Error as e do: { println(e, e.line, e.col) }
+   let t: str = "q"
+   g[t] = t
+   g[t] += t
+   println(g[t], t)
+}

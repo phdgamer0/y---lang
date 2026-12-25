@@ -1,0 +1,32 @@
+put a 5
+key a
+at a
+val 3
+put a 8
+at a
+8
+put s x
+at s
+put s xyz
+at s
+xyz
+at s
+put s xyz1
+at s
+xyz1
+at a
+put a 8t
+at a
+8t
+key zz
+at zz
+KeyError: none zz 9 10
+put b 9223372036854775807
+at b
+TypeError: Type mismatch for 'value': expected int()|string(), got bigint() 33 18
+put q q
+at q
+put q qq
+at q
+qq q
+rc=0
