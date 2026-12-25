@@ -1,0 +1,24 @@
+#mode=strict
+~ helper of class_of_field.ymm, which imports only Box
+define class Tag: {
+   #public:
+      define function __construct__(const text: str) -> object: { let self.text: str = text }
+      define function show() -> str: { return "<" + self.text + ">" }
+      define function rename(const text: str) -> None: { self.text = text }
+   #protected:
+   #private:
+}
+define class Special: inherits Tag: {
+   #public:
+      define function __construct__(const text: str) -> object: { super().__construct__(text) }
+      define function show() -> str: { return "<<" + self.text + ">>" }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.tag: Tag = Tag("x") let self.all: dict[str, Tag] = {"a": Tag("y"), "b": Special("z")} }
+      define function newest() -> Tag: { return self.all["b"] }
+   #protected:
+   #private:
+}

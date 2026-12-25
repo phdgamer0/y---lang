@@ -1,0 +1,7 @@
+#mode=strict
+import Box from "native/mod_field_classes.ymm"
+define function main() -> None: {
+   let const box := Box()
+   let const tag: Tag = box.tag
+   println(Tag("a").show(), tag is Tag, box.tag.nothing())
+}

@@ -55,7 +55,7 @@ struct StrictModule {
 	std::vector<Stmt *> program; // kept alive (never freed: types and decls point into it)
 	std::map<std::string, std::vector<std::shared_ptr<FuncInfo>>> funcs;
 	std::map<std::string, TypeP> globals;
-	std::map<std::string, std::shared_ptr<ClassData>> classes;
+	std::map<std::string, std::shared_ptr<ClassData>> classes, hidden; // hidden: classes of the modules it imports, which it did not import by name
 	bool strict = false;
 	std::set<std::string> privateNames; // `#private:` names of a `#module` file: importers may not use them
 };
@@ -163,6 +163,7 @@ struct StrictTc {
 	TypeP specOrNull(const std::shared_ptr<TypeSpec> &s, ValueType t, bool written, int line, int col, const std::string &what);
 
 	// ---- classes
+	ClassData *ownClass(const std::string &n);
 	ClassData *findClass(const std::string &n);
 	bool descends(const std::string &a, const std::string &b, int depth = 0);
 	std::vector<std::string> mro(const std::string &c); // the class and its ancestors, nearest first (C3, as the VM)
@@ -327,8 +328,8 @@ struct StrictTc {
 	bool constSrcAny(Expr *e); // D190: like constSource, for lists, dicts and sets too
 	bool constSource(Expr *e); // D184: the value of `e` is a const object of a class type (const name, element or field of one, a variable that holds one, a call returning a const parameter)
 	bool methodMutatesSelf(const std::string &cls, const std::string &name, std::set<std::string> &visiting); // D172: a method that provably writes to `self` (a const receiver refuses it at run time)
-	bool typeMatchesLiteralContext(Expr *e, TypeP want);
 	bool overrideMutatesSelf(const std::string &cls, const std::string &name); // of some subclass
+	bool typeMatchesLiteralContext(Expr *e, TypeP want);
 	Resolved *newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl = nullptr, int ov = 0, const std::string &sig = "");
 	std::string describeFn(const FuncInfo &f);
 	TypeP checkAgainst(Expr *e, TypeP want, const std::string &what);

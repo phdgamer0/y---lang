@@ -1,0 +1,9 @@
+#mode=strict
+~ members of a class of an imported module that this file reaches only through a field, an element or a result
+import Box from "mod_field_classes.ymm"
+define function main() -> None: {
+   let box := Box()
+   box.tag.rename("w")
+   println(box.tag.show(), box.tag.text, box.all["a"].show(), box.newest().show())
+   for const name in box.all.sorted_keys() do: { println(name, box.all[name].text) }
+}

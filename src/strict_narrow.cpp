@@ -164,7 +164,7 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 	}
 	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && b->left) {
 		const std::string &n = static_cast<VarExpr *>(b->right)->name;
-		if (findClass(n)) {
+		if (ownClass(n)) {
 			t.src = b->left;
 			t.neg = b->op == TokenType::IS_NOT;
 			t.pick = [this, n](TypeP a) { return a->k == TK::Class && (a->name == n || descends(a->name, n) || descends(n, a->name)); };

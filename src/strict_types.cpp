@@ -217,7 +217,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 	case ValueType::CLASS: { // `class` (any class) or `class[Shape]` (Shape or a subclass)
 		if (s->className.empty())
 			return tClassObj("");
-		ClassData *cd = findClass(s->className);
+		ClassData *cd = ownClass(s->className);
 		if (!cd) {
 			err("unknown-name", "unknown class '" + s->className + "' in class[" + s->className + "] of " + what, line, col, s->className, "not a class")
 				.helps.push_back("write the name of a class that is defined in this file or imported");
@@ -239,7 +239,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 	case ValueType::INSTANCE: {
 		if (s->className.empty() || s->className == "object")
 			return tClass("object");
-		if (const GenericDecl *g = gen::decl(s->className); g && g->isClass && !findClass(s->className)) { // Stack[int]
+		if (const GenericDecl *g = gen::decl(s->className); g && g->isClass && !ownClass(s->className)) { // Stack[int]
 			if (!s->nsQual && bareNamespaceClass(g, s->className, line, col)) return tInvalid();
 			if (s->typeArgs.size() < g->minArgs() || s->typeArgs.size() > g->tparams.size()) {
 				err("generic-arity", "'" + g->name + "' takes " + std::to_string(g->minArgs()) + (g->minArgs() == g->tparams.size() ? "" : " to " + std::to_string(g->tparams.size())) + " type argument(s): write " + g->name + "[" + g->tparams[0] + (g->tparams.size() > 1 ? ", ..." : "") + "]", line, col, g->name, "in the type of " + what);
@@ -254,13 +254,13 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			if (mono) { const_cast<TypeSpec *>(s)->className = gi->name; const_cast<TypeSpec *>(s)->typeArgs.clear(); }
 			return tClass(gi->name);
 		}
-		if ((s->className == "Task" || s->className == "Thread" || s->className == "Channel" || s->className == "Mutex" || s->className == "RwLock" || s->className == "Atomic") && s->typeArgs.empty() && !findClass(s->className) && !gen::decl(s->className) && s->className != "Atomic" && s->className != "Mutex" && s->className != "RwLock") { // a bare `Task` / `Channel`: any element type
+		if ((s->className == "Task" || s->className == "Thread" || s->className == "Channel" || s->className == "Mutex" || s->className == "RwLock" || s->className == "Atomic") && s->typeArgs.empty() && !ownClass(s->className) && !gen::decl(s->className) && s->className != "Atomic" && s->className != "Mutex" && s->className != "RwLock") { // a bare `Task` / `Channel`: any element type
 			std::string lc = s->className;
 			lc[0] = (char)(lc[0] + 32);
 			if (lc == "rwLock") lc = "rwlock";
 			return tClassArgs(lc, {tAny("")});
 		}
-		if ((s->className == "Task" || s->className == "Thread" || s->className == "Channel" || s->className == "Mutex" || s->className == "RwLock" || s->className == "Atomic") && s->typeArgs.size() == 1 && !findClass(s->className) && !gen::decl(s->className)) {
+		if ((s->className == "Task" || s->className == "Thread" || s->className == "Channel" || s->className == "Mutex" || s->className == "RwLock" || s->className == "Atomic") && s->typeArgs.size() == 1 && !ownClass(s->className) && !gen::decl(s->className)) {
 			TypeP el = resolveSpec(s->typeArgs[0].get(), ValueType::NOTYPE, false, line, col, what);
 			if (el->k == TK::Invalid) return tInvalid();
 			if (s->className == "Atomic" && el->k != TK::Int && el->k != TK::Bool && !(el->k == TK::Fixed && el->name.find("float") == std::string::npos)) {
@@ -276,7 +276,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			err("generic-arity", "'" + s->className + "' is not a generic class: it takes no type arguments", line, col, s->className, "not generic");
 			return tInvalid();
 		}
-		ClassData *cd = findClass(s->className);
+		ClassData *cd = ownClass(s->className);
 		if (!cd && (s->className == "Path" || s->className == "Permission" || s->className == "Serial" || s->className == "OutStream" || s->className == "InStream")) // the library handle types (a user class of the same name wins)
 			return tClass(s->className == "Path" ? "path" : s->className == "Permission" ? "permission" : s->className == "OutStream" ? "outstream" : s->className == "InStream" ? "instream" : "serial");
 		if (!cd) { // a library class or enum: `KitTest.Buffer`, or `Buffer` after `import KitTest {Buffer}`
@@ -290,7 +290,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		}
 		if (!cd) {
 			err("unknown-name", "unknown type '" + s->className + "' in the type of " + what, line, col, s->className, "not a class")
-				.helps.push_back("types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names");
+				.helps.push_back(hiddenClasses.count(s->className) ? "it is a class of an imported module that this file does not import: add it to the names of `import ... from`" : "types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names");
 			return tInvalid();
 		}
 		if (cd->isEnum)
@@ -315,13 +315,18 @@ TypeP StrictTc::specOrNull(const std::shared_ptr<TypeSpec> &s, ValueType t, bool
 }
 
 // ------------------------------------------------------------------ classes
-ClassData *StrictTc::findClass(const std::string &n) {
+ClassData *StrictTc::ownClass(const std::string &n) { // a class this file can name
 	if (inImported && !hiddenClasses.empty()) { // the code of an instance is the module's code: its helper classes are the module's, even when this file has a class of that name
 		auto h = hiddenClasses.find(n);
 		if (h != hiddenClasses.end()) return h->second.get();
 	}
 	auto it = classes.find(n);
 	return it == classes.end() ? nullptr : it->second.get();
+}
+ClassData *StrictTc::findClass(const std::string &n) { // also a class of an imported module that this file did not import: the type of a field, an element or a result of one it did
+	if (ClassData *cd = ownClass(n)) return cd;
+	auto h = hiddenClasses.find(n);
+	return h == hiddenClasses.end() ? nullptr : h->second.get();
 }
 bool StrictTc::descends(const std::string &a, const std::string &b, int depth) {
 	if (a == b || b == "object")
@@ -472,7 +477,7 @@ static std::shared_ptr<FuncInfo> makeInfo(StrictTc &ck, FuncStmt *f, const std::
 }
 
 void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
-	ClassData *cd = findClass(c->name);
+	ClassData *cd = ownClass(c->name);
 	if (!cd || cd->resolved)
 		return;
 	cd->resolved = true;
@@ -481,7 +486,7 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 	for (auto &p : cd->parents) {
 		if (p == "Enum")
 			cd->isEnum = true;
-		else if (ClassData *pd = findClass(p)) {
+		else if (ClassData *pd = ownClass(p)) {
 			if (pd->decl && !pd->resolved)
 				buildClass(pd->decl, nullptr);
 			if (pd->isEnum)
@@ -873,6 +878,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		kv.second->module = mod;
 		mod->classes[kv.first] = kv.second;
 	}
+	mod->hidden = sub.hiddenClasses;
 	mod->globals = sub.globalTypes;
 	{
 		auto &e = gModuleSources[path];
@@ -965,6 +971,7 @@ void StrictTc::hideModuleClasses(const StrictModule &mod) {
 		hv.isConst = true;
 		hiddenFuncs[kv.first] = hv;
 	}
+	for (auto &kv : mod.hidden) hiddenClasses.insert(kv); // what the module itself reaches through its imports
 }
 
 void StrictTc::checkImport(ImportStmt *s) {
@@ -1475,7 +1482,7 @@ void StrictTc::checkLet(LetStmt *l) {
 		t = asTest ? narrowedBy(vt, *asTest, true) : vt; // `if v is int as n:` n has the narrowed type (a union stays a union)
 		if (asTest && !asTest->neg && !asTest->cls.empty() && vt->k == TK::Class && vt->name == "object" && !findClass("object"))
 			t = tClass(asTest->cls); // `if o is Shape as s:` on an `object()`: the only way to its members
-		else if (asTest && !asTest->neg && !asTest->cls.empty() && findClass(asTest->cls)) { // `if s is Circle as c:` with s a Shape (or Shape | None): c is a Circle
+		else if (asTest && !asTest->neg && !asTest->cls.empty() && ownClass(asTest->cls)) { // `if s is Circle as c:` with s a Shape (or Shape | None): c is a Circle
 			auto down = [&](TypeP a) { return a->k == TK::Class && a->name != asTest->cls && findClass(a->name) && descends(asTest->cls, a->name); };
 			if (down(t))
 				t = tClass(asTest->cls);
@@ -2080,7 +2087,7 @@ void StrictTc::checkTry(TryStmt *t) {
 		TypeP bt = tClass("Error");
 		std::vector<TypeP> alts;
 		for (auto &tn : c.types) {
-			if (!findClass(tn)) {
+			if (!ownClass(tn)) {
 				err("unknown-name", "'" + tn + "' is not an error class", c.line, c.col, tn, "unknown class");
 				alts.push_back(tInvalid());
 			} else
@@ -2382,7 +2389,7 @@ void StrictTc::stmt(Stmt *s) {
 	case StmtType::THROW: {
 		auto *t = static_cast<ThrowStmt *>(s);
 		if (!t->errorType.empty()) {
-			if (!findClass(t->errorType) || !descends(t->errorType, "Error"))
+			if (!ownClass(t->errorType) || !descends(t->errorType, "Error"))
 				err("bad-throw", "'" + t->errorType + "' is not an error class", t->line, t->col, t->errorType, "not an Error")
 					.helps.push_back("only Error and its subclasses can be thrown");
 			if (t->message) {
