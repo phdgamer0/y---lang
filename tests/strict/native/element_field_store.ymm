@@ -1,0 +1,41 @@
+#mode=strict
+~ `++` on an element: the index and the list may be fields and arithmetic
+define class C: {
+   #public:
+      define function __construct__() -> object: { let self.around: int = 0 let self.tag: str = "" }
+   #protected:
+   #private:
+}
+define class Board: {
+   #public:
+      define function __construct__(const w: int) -> object: {
+         let self.w: int = w
+         let self.counts: list[int] = [0] * (w * w)
+         let self.cells: list[list[C]] = [[C() for _x in 0..w] for _y in 0..w]
+         let self.at: int = 0
+      }
+      define function hit(const x: int, const y: int) -> None: {
+         self.counts[y * self.w + x]++
+         self.counts[(y * self.w + x) >> 1]--
+         self.counts[self.at]++
+         self.cells[y][x].around++
+         self.cells[y][x].around += 2
+         self.cells[y][x].tag = f"{x}/{y}"
+         self.cells[y][x].tag += "!"
+      }
+      define function next_row() -> int: { self.at++ return self.at }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Board(3)
+   b.hit(1, 2)
+   b.hit(1, 2)
+   b.hit(0, 0)
+   println(b.counts, [[c.around for c in row] for row in b.cells], b.cells[2][1].tag)
+   b.cells[b.next_row()][0].around = 50
+   println(b.at, b.cells[1][0].around)
+   try: { b.counts[b.w * 7]++ } catch IndexError as e do: { println(e.message) }
+   try: { b.cells[b.w][0].around++ } catch IndexError as e do: { println(e.message) }
+   b.cells[2][b.w * 2].around = 1
+}

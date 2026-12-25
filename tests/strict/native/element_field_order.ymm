@@ -1,0 +1,16 @@
+#mode=strict
+define class C: { #public: define function __construct__() -> object: { let self.v: int = 1 } #protected: #private: }
+define class H: { #public: define function __construct__() -> object: { let self.cs: list[C] = [C(), C()] }
+ define function get(const i: int) -> C: { println("obj", i) return self.cs[i] }
+ define function val(const i: int) -> int: { println("val", i) return i } #protected: #private: }
+define function main() -> None: {
+   let h := H()
+   h.get(0).v = h.val(5)
+   h.get(1).v += h.val(6)
+   h.get(1).v++
+   println(h.cs[0].v, h.cs[1].v)
+   let i := 0
+   h.cs[i].v = h.val(3)
+   try: { h.cs[7].v = h.val(9) } catch IndexError as e do: { println(e.message) }
+   try: { h.cs[i + 7].v += h.val(9) } catch IndexError as e do: { println(e.message) }
+}

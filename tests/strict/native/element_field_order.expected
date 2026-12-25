@@ -1,0 +1,11 @@
+obj 0
+val 5
+obj 1
+val 6
+obj 1
+5 8
+val 3
+List index out of range
+List index out of range
+Program finished successfully in X seconds with code 0
+rc=0

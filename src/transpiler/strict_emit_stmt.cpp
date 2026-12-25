@@ -592,7 +592,9 @@ std::string Emitter::incCheck(IncDecExpr *inc, const std::string &I) {
 		if (!ix->base->sty || kindOf(ix->base->sty) != K::LI) return "";
 		bool pure = true;
 		visit(ix, [&](Expr *x) {
-			if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS) pure = false; }
+			auto isInt = [](Expr *y) { return !y || (y->sty && y->sty->k == TK::Int); };
+			if (x->type == ExprType::BINARY) { auto *b = static_cast<BinExpr *>(x); if (b->op != TokenType::PLUS && b->op != TokenType::MINUS && !(isInt(b->left) && isInt(b->right))) pure = false; } // arithmetic on ints: the second evaluation gives the same value (an error came with the first)
+			else if (x->type == ExprType::GET) { if (!simpleObj(x)) pure = false; }
 			else if (!(x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::INDEX)) pure = false;
 		});
 		if (!pure) unsup("++/-- on a list element whose index has side effects", inc->line, inc->col);
@@ -882,6 +884,27 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				return;
 			}
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
+			if ((!simpleObj(g->object) || (g->object->type != ExprType::VAR && effectful(a->value))) && kindOf(g->object->sty) == K::O && !constTags && !mayBeNull(g->object)) { // `cells[y][x].n += 1`, `f(i).n = v`: the VM evaluates the object first, once: held in a variable, then a plain field assignment
+				Em o = ex(g->object);
+				if (o.k != K::O) unsup("field assignment through this object", a->line, a->col);
+				out += I + "{\n";
+				push();
+				auto *hv = new VarExpr(tmp("obj")); // emitted nodes live as long as the program's
+				hv->sty = g->object->sty;
+				hv->line = g->object->line;
+				hv->col = g->object->col;
+				VarInfo &vi = declare(hv->name, K::O, false, a->line, a->col, hv->sty);
+				out += I + "    " + cppT(hv->sty) + " " + vi.cpp + " = " + o.c + ";\n";
+				auto *g2 = new GetExpr(*g);
+				g2->object = hv;
+				auto *a2 = new AssignStmt(*a);
+				a2->target = g2;
+				if (rf.safe.count(a)) rf.safe.insert(a2);
+				assign(a2, out, d + 1);
+				pop();
+				out += I + "}\n";
+				return;
+			}
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
 			if (fk == K::S && a->op == TokenType::ASSIGN && a->value) { // D222: the VM stores the very string cell of a variable, an element or a field: an in-place change of either shows in the other (probed)

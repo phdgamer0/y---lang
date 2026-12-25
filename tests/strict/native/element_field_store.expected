@@ -1,0 +1,13 @@
+[3, 0, 0, -2, 0, 0, 0, 2, 0] [[3, 0, 0], [0, 0, 0], [0, 6, 0]] 1/2!
+1 50
+List index out of bounds
+List index out of range
+error[E0031 IndexError]: List index out of range
+  --> element_field_store.Y:40:14  in main()
+   |
+40 |    b.cells[2][b.w * 2].around = 1
+   |              ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1
