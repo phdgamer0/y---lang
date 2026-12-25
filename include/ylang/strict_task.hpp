@@ -259,7 +259,7 @@ struct SelReg { // a case of a select that waits on a channel
 	SelWait *w;
 	int idx;
 	bool is_send;
-	void *slot; // recv: the std::optional<T> that takes the value
+	std::shared_ptr<void> slot; // recv: the std::optional<T> that takes the value; send: the T it offers
 };
 struct ChanBase : RcBase {
 	// `mu` guards everything below (several workers; docs/concurrency-workers.md, "Per-object locks"); the select lists of `selw` are scheduler-lock lists of the selecting tasks
@@ -273,6 +273,7 @@ struct ChanBase : RcBase {
 	void notify_senders(SelWait *but = nullptr) { if (!cap) for (auto &r : selw) if (r.is_send && r.w != but) ys::wake_all(r.w->wl); } // a receiver is about to park on a channel of capacity 0
 	bool select_recv_parked() const { for (auto &r : selw) if (!r.is_send && r.w->chosen.load(std::memory_order_acquire) == -1) return true; return false; }
 
+	bool select_send_parked() const { if (!cap) for (auto &r : selw) if (r.is_send && r.w->chosen.load(std::memory_order_acquire) == -1) return true; return false; }
 	virtual size_t size() const = 0;
 	virtual bool recv_ready() const = 0;
 	virtual bool send_ready() const = 0;
@@ -291,7 +292,18 @@ template <class T> struct ChanSt : ChanBase {
 	size_t size() const override { return q.size(); }
 	// capacity 0: the value nobody took leaves the channel with its sender
 	void take_back() { q.pop_back(); popped++; ys::wake_one(sendq); }
-	bool recv_ready() const override { return !q.empty() || closed; }
+	bool recv_ready() const override { return !q.empty() || closed || (!ys::XNeed<T>::value && select_send_parked()); } // (a value that is copied on the way: the sender wakes and hands it over)
+	// capacity 0: a parked select that sends here is chosen; what it offers, or null when there is none
+	std::shared_ptr<void> claim_select() {
+		if (!cap) for (auto &r : selw) {
+			int e = -1;
+			if (!r.is_send || !r.w->chosen.compare_exchange_strong(e, r.idx)) continue;
+			std::shared_ptr<void> v = r.slot;
+			ys::wake_all(r.w->wl);
+			return v;
+		}
+		return nullptr;
+	}
 	bool send_ready() const override { return closed || (cap ? q.size() < cap : (q.empty() && (!recvq.empty() || select_recv_parked()))); }
 };
 template <class T> class Channel {
@@ -377,6 +389,7 @@ public:
 	T recv_locked(int line = 0, int col = 0) {
 		ChanSt<T> &c = *s_;
 		if (!c.q.empty()) return take_();
+		if constexpr (!ys::XNeed<T>::value) if (!c.closed) if (auto v = c.claim_select()) return *static_cast<T *>(v.get());
 		raise_closed(true, line, col);
 	}
 	bool send_locked(T &v, int line = 0, int col = 0) { // false: no room and nobody waits for the value (v is untouched)
@@ -391,7 +404,7 @@ public:
 				for (auto &r : c.selw) {
 					int e = -1;
 					if (r.is_send || !r.w->chosen.compare_exchange_strong(e, r.idx)) continue;
-					static_cast<std::optional<T> *>(r.slot)->emplace(std::move(v)); // the select reads it after it has taken this channel's lock again
+					static_cast<std::optional<T> *>(r.slot.get())->emplace(std::move(v)); // the select reads it after it has taken this channel's lock again
 					ys::wake_all(r.w->wl);
 					return true;
 				}
@@ -452,6 +465,7 @@ public:
 		sync();
 		if (!c.q.empty()) return take_();
 		if (c.closed) raise_closed(true, line, col);
+		if (auto v = c.claim_select()) { if constexpr (ys::XNeed<T>::value) return ys::xfer(*static_cast<T *>(v.get())); else return *static_cast<T *>(v.get()); }
 		ys::raise("EmptyContainerError", "channel is empty", line, col);
 	}
 	void close() {
