@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -241,7 +241,7 @@ deep ms    953.85595703125
 <li><strong>Vectors are copied like lists</strong>, so pass a big vector to a read-only function with <code>@const</code> too. <strong>Objects are shared</strong>, so passing them costs nothing; the question for them is not speed but whether sharing is what you want.</li>
 </ol>
 <h3 id="5122-memory-and-lifetime"><a class="header" href="#5122-memory-and-lifetime">5.12.2 Memory and lifetime</a></h3>
-<p>Under the surface, y– values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference holds the value (or the container, for an element reference) alive as long as the reference exists. That is why <code>@l[0]</code> in 5.6.6 kept the old list alive. The consequence for your programs is that a long-lived reference to an element of a big list can keep the whole list in memory. Chapter 15, Tools, Internals and a Final Project, describes the VM’s memory model in more detail.</p>
+<p>Under the surface, y– values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference does not count as a name: it keeps neither the value nor the container of an element alive. That is why <code>@l[0]</code> in 5.6.6 raised a <code>ReferenceError</code> once the old list was gone. The consequence for your programs is that a long-lived reference to an element of a big list does not hold the list in memory, but something else has to own the list for as long as you use the reference. Chapter 15, Tools, Internals and a Final Project, describes the VM’s memory model in more detail.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-35. Reproduce the measurement of 5.12 on lists of 1,000, 100,000 and 1,000,000 elements. How does each of the three costs grow with the size?</p>
 <p>Exercise 5-36. Write a function <code>sum_all(@const l)</code> and another <code>sum_copy(l)</code>. Time each on a list of 500,000 integers. What do you conclude about when <code>@const</code> matters?</p>

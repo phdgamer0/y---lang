@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -276,7 +276,27 @@ define function main(): {
 
 error: could not compile nodefault.ymm (1 error)
 </code></pre>
-<p>A path counts as finished when it ends in <code>return</code>, <code>throw</code>, <code>exit()</code> or an endless <code>while true</code> loop, and an <code>if</code>, <code>try</code> or <code>switch</code> counts when every branch does. The rule does not apply to a function with no <code>-&gt; ...</code>, to <code>-&gt; None</code>, to a spec that includes <code>None</code> (<code>-&gt; int | None</code>), or to a spec with a value in the parentheses (<code>-&gt; int(5)</code> above): those may fall off the end. A bare <code>return</code> still hands back the default of the spec, an empty list for <code>-&gt; list()</code>. Where you want an empty list as the fallback, say so: <code>-&gt; list([])</code> or <code>return []</code>.</p>
+<p>A path counts as finished when it ends in <code>return</code>, <code>throw</code>, <code>exit()</code> or an endless <code>while true</code> loop, and an <code>if</code>, <code>try</code> or <code>switch</code> counts when every branch does. A <code>switch</code> with a case that leaves by <code>break</code> does not count, because the program goes on behind it:</p>
+<pre><code class="language-ymm">#mode=strict
+define function pick(const n: int) -&gt; str: {
+   switch n: {
+      case 1 do: { return "one" }
+      default do: { break }
+   }
+}
+define function main() -&gt; None: { println(pick(1)) }
+</code></pre>
+<pre><code class="language-text">error[S0025 missing-return-value]: 'pick' is declared `-&gt; str` but can reach its end without returning a value
+ --&gt; switch_break_no_return.ymm:2:17
+  |
+2 | define function pick(const n: int) -&gt; str: {
+  |                 ^^^^ may fall off the end
+  = help: add a `return` on every path, or declare the function `-&gt; None`
+
+error: could not compile switch_break_no_return.ymm (1 error)
+</code></pre>
+<p>That program is a strict file, so the error has a number of its own (<code>S0025</code>); a dynamic file with a <code>-&gt; str()</code> gets the error shown above.</p>
+<p>The rule does not apply to a function with no <code>-&gt; ...</code>, to <code>-&gt; None</code>, to a spec that includes <code>None</code> (<code>-&gt; int | None</code>), or to a spec with a value in the parentheses (<code>-&gt; int(5)</code> above): those may fall off the end. A bare <code>return</code> still hands back the default of the spec, an empty list for <code>-&gt; list()</code>. Where you want an empty list as the fallback, say so: <code>-&gt; list([])</code> or <code>return []</code>.</p>
 <p>The same rule holds for a lambda (Section 8.11) with a <code>-&gt; ...</code> clause. A lambda whose body can reach its end without a <code>return</code> is rejected at compile time, with the same exemptions (<code>-&gt; None</code>, a spec that includes <code>None</code>, a written default such as <code>-&gt; int(5)</code>, and no <code>-&gt;</code> at all):</p>
 <pre><code class="language-ymm">define function main(): {
    let const f = define lambda function(n: int) -&gt; int: {

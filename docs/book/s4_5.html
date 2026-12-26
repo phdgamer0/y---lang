@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -2469,9 +2469,9 @@ define function main() -&gt; None: {
 </code></pre>
 <pre><code class="language-text">1.0
 3.0 [1.0, 2.0]
-[1.0, 2.0, 4]
+[1.0, 2.0, 4.0]
 </code></pre>
-<p>One case stays: <code>b.items.append(4)</code> calls a method of the erased collection, which keeps the int on the VM, so write <code>4.0</code> (the program built with <code>ymm -t</code> prints <code>[1.0, 2.0, 4.0]</code>). A field typed <code>T</code> is no longer locked to the type of its first value on the VM in a strict file, so a field that starts as <code>None</code> can be set later:</p>
+<p>A method that stores into the list follows the same rule: <code>b.items.append(4)</code> puts <code>4.0</code> into a <code>list[float]</code>. A field typed <code>T</code> is no longer locked to the type of its first value on the VM in a strict file, so a field that starts as <code>None</code> can be set later:</p>
 <pre><code class="language-ymm">#mode=strict
 
 define class Box[T]: {

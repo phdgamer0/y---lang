@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -387,7 +387,7 @@ true false 2
 {3 : "a", 1 : "b", 2 : "c"} [("a", 3), ("b", 1), ("c", 2)] false true
 {"a" : 3, "b" : 1, "c" : 2}
 </code></pre>
-<p><code>invert</code> swaps keys and values; when two keys share a value, only one of them survives. <code>to_list</code> returns the <code>(key, value)</code> tuples, like <code>items</code>. The editing methods are <code>merge(other)</code>, which copies every pair of <code>other</code> in (the other side wins on a clash), <code>merge_with(other, f)</code>, which settles a clash with <code>f(old, new)</code>, and <code>get_or_insert(key, value)</code>, the same operation as <code>get_default</code>: it stores the value when the key is missing and returns whatever the key holds.</p>
+<p><code>invert</code> swaps keys and values; when two keys share a value, only one of them survives. <code>to_list</code> returns the <code>(key, value)</code> tuples, like <code>items</code>. The editing methods are <code>merge(other)</code>, which copies every pair of <code>other</code> in (the other side wins on a clash), <code>merge_with(other, f)</code>, which settles a clash with <code>f(old, new)</code>, and <code>get_or_insert(key, value)</code>, the same operation as <code>get_default</code>: it stores the value when the key is missing and returns whatever the key holds. A dictionary with declared types keeps them in these methods too; the example after the next one shows the error.</p>
 <pre><code class="language-ymm">define function main(): {
    let m = {"a": 1}
    m.merge({"a": 10, "b": 2})
@@ -400,6 +400,25 @@ true false 2
 <pre><code class="language-text">true
 15
 0 3
+</code></pre>
+<p>When the dictionary was declared with types, a value of another type is refused with a <code>TypeError</code>, as <code>d[k] = v</code> refuses it. <code>swap(@a[0], @b)</code> checks the element type of a list in the same way:</p>
+<pre><code class="language-ymm">define function main(): {
+   let stock: dict[str, int] = {"pens": 3}
+   stock.merge({"ink": 5})
+   println(stock)
+   try: { stock.merge({"paper": "many"}) } catch TypeError as e do: { println("merge:", e.message) }
+   try: { stock.get_or_insert("glue", "none") } catch TypeError as e do: { println("get_or_insert:", e.message) }
+   let nums: list[int] = [1, 2]
+   let word = "two"
+   try: { swap(@nums[0], @word) } catch TypeError as e do: { println("swap:", e.message) }
+   println(stock, nums, word)
+}
+</code></pre>
+<pre><code class="language-text">{"pens" : 3, "ink" : 5}
+merge: Cannot put string() into dict()[string(), int()] as a value
+get_or_insert: Cannot put string() into dict()[string(), int()] as a value
+swap: Cannot put string() into list()[int()]
+{"pens" : 3, "ink" : 5} [1, 2] two
 </code></pre>
 <h3 id="659-common-mistakes"><a class="header" href="#659-common-mistakes">6.5.9 Common mistakes</a></h3>
 <p><strong>Reading a key that may not exist.</strong></p>

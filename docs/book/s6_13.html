@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -190,7 +190,7 @@
 </tbody>
 </table>
 </div>
-<p>With two variables the loop unpacks each entry of a dictionary, each pair of a list of pairs (<code>for i, x in enumerate(l)</code>, <code>zip(a, b)</code>, <code>[(1, 2), (3, 4)]</code>), and it walks <em>two collections</em> together when you write them with a comma. A list of non-pairs throws a <code>TypeError</code> (“Cannot unpack int() into two variables”). The two-collection form stops when the shorter one runs out.</p>
+<p>With two or more variables the loop unpacks each element of a list of rows, and with two variables it also unpacks each entry of a dictionary, so <code>for i, x in enumerate(l)</code>, <code>for a, b in zip(xs, ys)</code> and <code>for a, b in [(1, 2), (3, 4)]</code> all work. The loop walks <em>two collections</em> together when you write them with a comma. A list of non-pairs throws a <code>TypeError</code> (“Cannot unpack int() into two variables”). The two-collection form stops when the shorter one runs out.</p>
 <pre><code class="language-ymm">define function main(): {
    let names = ["a", "b", "c"]
    let nums = [1, 2, 3, 4]
@@ -214,6 +214,25 @@ h
 i
 </code></pre>
 <p>Four numbers and three names printed three lines. The fourth number was never visited. <code>enumerate</code> yields <code>(index, element)</code> tuples and the list of pairs yields its pairs, so both unpack into two names. <code>enumerate(xs, start)</code> begins counting at <code>start</code>.</p>
+<p>Rows may have any number of items, as long as the loop has one variable for each. A row of another size is a <code>TypeError</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let rows = [("ann", 31, true), ("bob", 27, false)]
+   for name, age, active in rows do: { println(name, age, active) }
+   for a, b, c in [(1, 2, 3), (4, 5)] do: { println(a + b + c) }
+}
+</code></pre>
+<pre><code class="language-text">ann 31 true
+bob 27 false
+error[E0017 TypeError]: Cannot unpack a 2-element tuple into 3 loop variables
+ --&gt; for_rows.ymm:4:4  in main()
+  |
+4 |    for a, b, c in [(1, 2, 3), (4, 5)] do: { println(a + b + c) }
+  |    ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>A comprehension takes at most two variables in each <code>for</code>.</p>
 <p>A loop over a dictionary can also take the value by reference. In <code>for k, v in d</code> the variable <code>v</code> is a copy, so assigning to it changes nothing in the dictionary; the compiler warns about such an assignment (lint <code>loop-variable-reassigned</code>) because it is almost never intended, and the first loop below triggers that warning on purpose. In <code>for k, @v in d</code> the variable <code>v</code> refers to the stored value, so assigning to it (or calling an in-place method on it) writes back. <code>for k, @const v in d</code> gives a read-only reference.</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"a": 1, "b": 2}

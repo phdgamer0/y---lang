@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -577,6 +577,22 @@ Program crashed: error code -3400200, process exit status 1
 </code></pre>
 <p>The message reads the same way: <code>9223372036854775807</code> has 63 bits and <code>1</code> has 1, the sum needs 65 bits (the largest 64-bit <code>int</code> is 63 magnitude bits plus the sign), and <code>int</code> holds 64. A fixed-width message has the same shape and ends with the width of the type and <code>unsigned</code>, or <code>signed: 7+sign</code> for <code>int8</code> (<code>100 + 100</code> as <code>int8</code> needs 9 bits: 200 takes 8, plus the sign); only the plain <code>int</code> message names the flag.</p>
 <p>With the default the program stops with a <code>TypeError</code>, because the result is a bigint and <code>m</code> is a locked <code>int</code> (Chapter 4), exactly as in the VM. A variable that may hold a bigint keeps working under every setting. <code>--release</code> is separate: it changes fixed-width kinds such as <code>uint8</code>, not plain <code>int</code>.</p>
+<p><strong>Checks in loops.</strong> You seldom need <code>wrap</code> for speed. In front of a nest of loops the native program works out, once, how large every index and every stored <code>int</code> can become. When all of them fit, it runs a copy of the innermost loop without bounds checks and without overflow checks. When one does not fit, it runs the loop with its checks, so an error appears in the same iteration, with the same text and position. This covers <code>for</code> loops and counting <code>while</code> loops, lists of any depth, fields, globals, and small helper functions that only compute. Counted in instructions, against the same program in C++ built with <code>g++ -O3</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Program</th><th style="text-align: right">Instructions, C++ = 1</th></tr>
+</thead>
+<tbody>
+<tr><td>matrix product, <code>int</code></td><td style="text-align: right">0.96</td></tr>
+<tr><td>matrix product, <code>while</code> loops</td><td style="text-align: right">1.14</td></tr>
+<tr><td>game of life, edges joined with <code>%</code> in a helper function</td><td style="text-align: right">1.33</td></tr>
+<tr><td>knapsack</td><td style="text-align: right">1.34</td></tr>
+<tr><td>longest common subsequence</td><td style="text-align: right">1.62</td></tr>
+</tbody>
+</table>
+</div>
+<p>The overflow checks stay in a single loop over a list (<code>for const x in xs do: { s += x }</code>), because finding the largest element would take as long as the loop itself, and in a nest that stores into lists as deep as itself, such as the longest common subsequence.</p>
 <p><strong>Files that cannot be built as programs.</strong> A file that starts with <code>#module</code> is imported by programs and has no <code>main</code>, so <code>ymm -t</code> and <code>ymm --emit-cpp</code> refuse it with <code>E0074 ModuleError</code> (<code>this file is a module ('#module'): it cannot be built as a program</code>); build a program that imports it instead, and the module’s code is compiled into that program (section 13.3.9). The <code>--workers=N</code> flag and the <code>YMM_WORKERS</code> variable choose the number of worker threads of a native program that uses tasks (Chapter 17).</p>
 <p><strong>Comparing a fixed-width integer with <code>===</code>.</strong> <code>===</code> needs both sides to be of the same kind, and a fixed-width integer and a plain literal are not: <code>int64 === 0</code> is <code>false</code>, on the VM and in a native build alike (a design rule, checked with the same output on both). Convert one side so the kinds match: give the literal the fixed-width type (<code>int64(0)</code>), or convert the variable (<code>int(a)</code>). The ordering operators <code>&lt;</code>, <code>&gt;=</code> compare by value and need no conversion:</p>
 <pre><code class="language-ymm">#mode=strict

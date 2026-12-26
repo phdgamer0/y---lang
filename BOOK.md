@@ -15717,10 +15717,10 @@ define function main() -> None: {
 ```text
 1.0
 3.0 [1.0, 2.0]
-[1.0, 2.0, 4]
+[1.0, 2.0, 4.0]
 ```
 
-One case stays: `b.items.append(4)` calls a method of the erased collection, which keeps the int on the VM, so write `4.0` (the program built with `ymm -t` prints `[1.0, 2.0, 4.0]`). A field typed `T` is no longer locked to the type of its first value on the VM in a strict file, so a field that starts as `None` can be set later:
+A method that stores into the list follows the same rule: `b.items.append(4)` puts `4.0` into a `list[float]`. A field typed `T` is no longer locked to the type of its first value on the VM in a strict file, so a field that starts as `None` can be set later:
 
 ```ymm
 #mode=strict
@@ -22028,7 +22028,7 @@ define function main(): {
 
 ### 5.12.2 Memory and lifetime
 
-Under the surface, y-- values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference holds the value (or the container, for an element reference) alive as long as the reference exists. That is why `@l[0]` in 5.6.6 kept the old list alive. The consequence for your programs is that a long-lived reference to an element of a big list can keep the whole list in memory. Chapter 15, Tools, Internals and a Final Project, describes the VM's memory model in more detail.
+Under the surface, y-- values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference does not count as a name: it keeps neither the value nor the container of an element alive. That is why `@l[0]` in 5.6.6 raised a `ReferenceError` once the old list was gone. The consequence for your programs is that a long-lived reference to an element of a big list does not hold the list in memory, but something else has to own the list for as long as you use the reference. Chapter 15, Tools, Internals and a Final Project, describes the VM's memory model in more detail.
 
 ### Exercises
 
@@ -24250,7 +24250,7 @@ true false 2
 {"a" : 3, "b" : 1, "c" : 2}
 ```
 
-`invert` swaps keys and values; when two keys share a value, only one of them survives. `to_list` returns the `(key, value)` tuples, like `items`. The editing methods are `merge(other)`, which copies every pair of `other` in (the other side wins on a clash), `merge_with(other, f)`, which settles a clash with `f(old, new)`, and `get_or_insert(key, value)`, the same operation as `get_default`: it stores the value when the key is missing and returns whatever the key holds.
+`invert` swaps keys and values; when two keys share a value, only one of them survives. `to_list` returns the `(key, value)` tuples, like `items`. The editing methods are `merge(other)`, which copies every pair of `other` in (the other side wins on a clash), `merge_with(other, f)`, which settles a clash with `f(old, new)`, and `get_or_insert(key, value)`, the same operation as `get_default`: it stores the value when the key is missing and returns whatever the key holds. A dictionary with declared types keeps them in these methods too; the example after the next one shows the error.
 
 ```ymm
 define function main(): {
@@ -24267,6 +24267,30 @@ define function main(): {
 true
 15
 0 3
+```
+
+When the dictionary was declared with types, a value of another type is refused with a `TypeError`, as `d[k] = v` refuses it. `swap(@a[0], @b)` checks the element type of a list in the same way:
+
+```ymm
+define function main(): {
+   let stock: dict[str, int] = {"pens": 3}
+   stock.merge({"ink": 5})
+   println(stock)
+   try: { stock.merge({"paper": "many"}) } catch TypeError as e do: { println("merge:", e.message) }
+   try: { stock.get_or_insert("glue", "none") } catch TypeError as e do: { println("get_or_insert:", e.message) }
+   let nums: list[int] = [1, 2]
+   let word = "two"
+   try: { swap(@nums[0], @word) } catch TypeError as e do: { println("swap:", e.message) }
+   println(stock, nums, word)
+}
+```
+
+```text
+{"pens" : 3, "ink" : 5}
+merge: Cannot put string() into dict()[string(), int()] as a value
+get_or_insert: Cannot put string() into dict()[string(), int()] as a value
+swap: Cannot put string() into list()[int()]
+{"pens" : 3, "ink" : 5} [1, 2] two
 ```
 
 ### 6.5.9 Common mistakes
@@ -26163,7 +26187,7 @@ Chapter 7, Control Flow, covers the loop statements in full. This section collec
 | dict | each **key** | each key and its value (`for k, @v` makes `v` a reference to the stored value) |
 | range | each number | |
 
-With two variables the loop unpacks each entry of a dictionary, each pair of a list of pairs (`for i, x in enumerate(l)`, `zip(a, b)`, `[(1, 2), (3, 4)]`), and it walks *two collections* together when you write them with a comma. A list of non-pairs throws a `TypeError` ("Cannot unpack int() into two variables"). The two-collection form stops when the shorter one runs out.
+With two or more variables the loop unpacks each element of a list of rows, and with two variables it also unpacks each entry of a dictionary, so `for i, x in enumerate(l)`, `for a, b in zip(xs, ys)` and `for a, b in [(1, 2), (3, 4)]` all work. The loop walks *two collections* together when you write them with a comma. A list of non-pairs throws a `TypeError` ("Cannot unpack int() into two variables"). The two-collection form stops when the shorter one runs out.
 
 ```ymm
 define function main(): {
@@ -26192,6 +26216,31 @@ i
 ```
 
 Four numbers and three names printed three lines. The fourth number was never visited. `enumerate` yields `(index, element)` tuples and the list of pairs yields its pairs, so both unpack into two names. `enumerate(xs, start)` begins counting at `start`.
+
+Rows may have any number of items, as long as the loop has one variable for each. A row of another size is a `TypeError`:
+
+```ymm
+define function main(): {
+   let rows = [("ann", 31, true), ("bob", 27, false)]
+   for name, age, active in rows do: { println(name, age, active) }
+   for a, b, c in [(1, 2, 3), (4, 5)] do: { println(a + b + c) }
+}
+```
+
+```text
+ann 31 true
+bob 27 false
+error[E0017 TypeError]: Cannot unpack a 2-element tuple into 3 loop variables
+ --> for_rows.ymm:4:4  in main()
+  |
+4 |    for a, b, c in [(1, 2, 3), (4, 5)] do: { println(a + b + c) }
+  |    ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+```
+
+A comprehension takes at most two variables in each `for`.
 
 A loop over a dictionary can also take the value by reference. In `for k, v in d` the variable `v` is a copy, so assigning to it changes nothing in the dictionary; the compiler warns about such an assignment (lint `loop-variable-reassigned`) because it is almost never intended, and the first loop below triggers that warning on purpose. In `for k, @v in d` the variable `v` refers to the stored value, so assigning to it (or calling an in-place method on it) writes back. `for k, @const v in d` gives a read-only reference.
 
@@ -28588,7 +28637,7 @@ error[E0017 TypeError]: Cannot unpack a 3-element pair into two variables
 Program crashed: error code -3030000, process exit status 1
 ```
 
-Sets, strings and ranges are not made of pairs, and a set or string with two loop variables gives `Cannot unpack non-dictionary`. In `let a, b = value`, a tuple or list with the wrong number of items is a `ValueError` and any other type is a `TypeError`.
+Sets, strings and ranges are not made of pairs, and a set or string with two loop variables gives `Cannot unpack non-dictionary`. In `let a, b = value`, a tuple or list with the wrong number of items is a `ValueError` and any other type is a `TypeError`. Three or more loop variables take rows of three or more items apart in the same way (section 6.13.1).
 
 A single loop variable over a dict gets the keys, and a key cannot be changed in place. Writing `for @v in d` is therefore an `OwnershipError` that names the right form:
 
@@ -30226,7 +30275,7 @@ unknown command: bad line
 total 13
 ```
 
-`skip`, on the other hand, is refused inside a switch (section 7.8.3), because the innermost construct is the switch and not the for-each loop that owns the iterator.
+A plain `skip` does the same as `continue` there. `skip` with a count (section 7.8.3) is refused inside a switch, because the innermost construct is the switch and not the for-each loop that owns the iterator.
 
 ### 7.9.9 A word-counting state machine
 
@@ -33497,7 +33546,33 @@ error[E0008 SyntaxError]: 'make_list' is declared `-> list` but can reach its en
 error: could not compile nodefault.ymm (1 error)
 ```
 
-A path counts as finished when it ends in `return`, `throw`, `exit()` or an endless `while true` loop, and an `if`, `try` or `switch` counts when every branch does. The rule does not apply to a function with no `-> ...`, to `-> None`, to a spec that includes `None` (`-> int | None`), or to a spec with a value in the parentheses (`-> int(5)` above): those may fall off the end. A bare `return` still hands back the default of the spec, an empty list for `-> list()`. Where you want an empty list as the fallback, say so: `-> list([])` or `return []`.
+A path counts as finished when it ends in `return`, `throw`, `exit()` or an endless `while true` loop, and an `if`, `try` or `switch` counts when every branch does. A `switch` with a case that leaves by `break` does not count, because the program goes on behind it:
+
+```ymm
+#mode=strict
+define function pick(const n: int) -> str: {
+   switch n: {
+      case 1 do: { return "one" }
+      default do: { break }
+   }
+}
+define function main() -> None: { println(pick(1)) }
+```
+
+```text
+error[S0025 missing-return-value]: 'pick' is declared `-> str` but can reach its end without returning a value
+ --> switch_break_no_return.ymm:2:17
+  |
+2 | define function pick(const n: int) -> str: {
+  |                 ^^^^ may fall off the end
+  = help: add a `return` on every path, or declare the function `-> None`
+
+error: could not compile switch_break_no_return.ymm (1 error)
+```
+
+That program is a strict file, so the error has a number of its own (`S0025`); a dynamic file with a `-> str()` gets the error shown above.
+
+The rule does not apply to a function with no `-> ...`, to `-> None`, to a spec that includes `None` (`-> int | None`), or to a spec with a value in the parentheses (`-> int(5)` above): those may fall off the end. A bare `return` still hands back the default of the spec, an empty list for `-> list()`. Where you want an empty list as the fallback, say so: `-> list([])` or `return []`.
 
 The same rule holds for a lambda (Section 8.11) with a `-> ...` clause. A lambda whose body can reach its end without a `return` is rejected at compile time, with the same exemptions (`-> None`, a spec that includes `None`, a written default such as `-> int(5)`, and no `->` at all):
 
@@ -33776,7 +33851,7 @@ three
 
 When several overloads could accept a call, y-- picks the best one. The order of preference is:
 
-1. **Exact type match.** The argument's type is the parameter's type: an `int` for `int()`.
+1. **Exact type match.** The argument's type is the parameter's type: an `int` for `int()`. An object matches its own class exactly, and that beats an overload for a class it inherits from.
 2. **Castable match.** The argument can be converted to the parameter's type: an `int` for `float()`.
 3. **Untyped parameter.** The parameter has no type, so anything fits.
 
@@ -33801,6 +33876,33 @@ float
 ```
 
 `f(1)` has no integer overload, but an int can be converted to a float, which beats the untyped version. `f("s")` cannot be converted to a float, so the untyped one is used. `g(1)` takes the float version since only that one can accept an integer.
+
+A `Dog` is an `Animal` too, but the overload for `Dog` is the closer one, whatever the order of the definitions:
+
+```ymm
+define class Animal: {
+   #public:
+      define function __construct__(): {}
+   #protected:
+   #private:
+}
+define class Dog: inherits Animal: {
+   #public:
+      define function __construct__(): { super().__construct__() }
+   #protected:
+   #private:
+}
+define function name(_x: Animal): { return "animal" }
+define function name(_x: Dog): { return "dog" }
+
+define function main(): {
+   println(name(Dog()), name(Animal()))
+}
+```
+
+```text
+dog animal
+```
 
 With several parameters, each argument is compared with its own parameter, and the overload that is at least as good for every argument and better for one wins:
 
@@ -58829,12 +58931,27 @@ A 65 ☺ "a\nb" 2.0 [1, "x", None]
 ```
 
 - `abs(x)` is the absolute value of an int, a float or a BigInt. `round(x)` rounds to the nearest integer, halves away from zero (`round(2.5)` is `3`, `round(-2.5)` is `-3`), and `round(x, n)` keeps `n` decimals. The result of `round(x)` is always an integer: a float of about 1e19 or more, too big for a 64-bit integer, gives a BigInt (`round(1e19)` is `10000000000000000000`).
-- `clamp(x, lo, hi)` limits `x` to the range from `lo` to `hi`. It raises an error when `lo` is larger than `hi`.
+- `clamp(x, lo, hi)` limits `x` to the range from `lo` to `hi`. It raises an error when `lo` is larger than `hi`. In a dynamic file the result is one of the three values as you wrote it, so `clamp(7.5, 0, 5)` is the int `5`. In a strict file the result of a float `x` has the type `float`, so the limits are floats as well (the example follows this list).
 - `divmod(a, b)` returns the pair `(quotient, remainder)` as a tuple. The quotient rounds down, so `divmod(-17, 5)` is `(-4, 3)`. Dividing by zero is an error.
 - `sorted(items)` returns a new sorted list from a list, tuple, set, range or string. A true second argument sorts from the largest down. `reversed(items)` returns the elements in the opposite order. Both leave `items` alone.
 - `enumerate(items, start)` pairs each element with its position; the start defaults to 0. `zip(a, b, ...)` pairs elements from several containers and stops at the shortest. Both return lists of tuples, so `list(...)` around them is optional.
 - `any(items)` is true when some element is true, `all(items)` when none is false. So `any([])` is `false` and `all([])` is `true`. Both take a list, tuple, set, range or string and raise an error for anything else.
 - `chr(n)` is the character with code point `n` and `ord(c)` the code point of a one-character string. `repr(x)` is the text of `x` as source code would show it: strings come with quotes and escapes.
+
+Here is `clamp` in a strict file:
+
+```ymm
+#mode=strict
+
+define function main() -> None: {
+   let const x: float = 7.5
+   println(clamp(x, 0, 5))
+}
+```
+
+```text
+5.0
+```
 
 Misuse is reported with the function's name and what it expected:
 
@@ -68222,6 +68339,18 @@ Program crashed: error code -3400200, process exit status 1
 The message reads the same way: `9223372036854775807` has 63 bits and `1` has 1, the sum needs 65 bits (the largest 64-bit `int` is 63 magnitude bits plus the sign), and `int` holds 64. A fixed-width message has the same shape and ends with the width of the type and `unsigned`, or `signed: 7+sign` for `int8` (`100 + 100` as `int8` needs 9 bits: 200 takes 8, plus the sign); only the plain `int` message names the flag.
 
 With the default the program stops with a `TypeError`, because the result is a bigint and `m` is a locked `int` (Chapter 4), exactly as in the VM. A variable that may hold a bigint keeps working under every setting. `--release` is separate: it changes fixed-width kinds such as `uint8`, not plain `int`.
+
+**Checks in loops.** You seldom need `wrap` for speed. In front of a nest of loops the native program works out, once, how large every index and every stored `int` can become. When all of them fit, it runs a copy of the innermost loop without bounds checks and without overflow checks. When one does not fit, it runs the loop with its checks, so an error appears in the same iteration, with the same text and position. This covers `for` loops and counting `while` loops, lists of any depth, fields, globals, and small helper functions that only compute. Counted in instructions, against the same program in C++ built with `g++ -O3`:
+
+| Program | Instructions, C++ = 1 |
+|---|---:|
+| matrix product, `int` | 0.96 |
+| matrix product, `while` loops | 1.14 |
+| game of life, edges joined with `%` in a helper function | 1.33 |
+| knapsack | 1.34 |
+| longest common subsequence | 1.62 |
+
+The overflow checks stay in a single loop over a list (`for const x in xs do: { s += x }`), because finding the largest element would take as long as the loop itself, and in a nest that stores into lists as deep as itself, such as the longest common subsequence.
 
 **Files that cannot be built as programs.** A file that starts with `#module` is imported by programs and has no `main`, so `ymm -t` and `ymm --emit-cpp` refuse it with `E0074 ModuleError` (`this file is a module ('#module'): it cannot be built as a program`); build a program that imports it instead, and the module's code is compiled into that program (section 13.3.9). The `--workers=N` flag and the `YMM_WORKERS` variable choose the number of worker threads of a native program that uses tasks (Chapter 17).
 

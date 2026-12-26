@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -619,13 +619,23 @@ A 65 ☺ "a\nb" 2.0 [1, "x", None]
 </code></pre>
 <ul>
 <li><code>abs(x)</code> is the absolute value of an int, a float or a BigInt. <code>round(x)</code> rounds to the nearest integer, halves away from zero (<code>round(2.5)</code> is <code>3</code>, <code>round(-2.5)</code> is <code>-3</code>), and <code>round(x, n)</code> keeps <code>n</code> decimals. The result of <code>round(x)</code> is always an integer: a float of about 1e19 or more, too big for a 64-bit integer, gives a BigInt (<code>round(1e19)</code> is <code>10000000000000000000</code>).</li>
-<li><code>clamp(x, lo, hi)</code> limits <code>x</code> to the range from <code>lo</code> to <code>hi</code>. It raises an error when <code>lo</code> is larger than <code>hi</code>.</li>
+<li><code>clamp(x, lo, hi)</code> limits <code>x</code> to the range from <code>lo</code> to <code>hi</code>. It raises an error when <code>lo</code> is larger than <code>hi</code>. In a dynamic file the result is one of the three values as you wrote it, so <code>clamp(7.5, 0, 5)</code> is the int <code>5</code>. In a strict file the result of a float <code>x</code> has the type <code>float</code>, so the limits are floats as well (the example follows this list).</li>
 <li><code>divmod(a, b)</code> returns the pair <code>(quotient, remainder)</code> as a tuple. The quotient rounds down, so <code>divmod(-17, 5)</code> is <code>(-4, 3)</code>. Dividing by zero is an error.</li>
 <li><code>sorted(items)</code> returns a new sorted list from a list, tuple, set, range or string. A true second argument sorts from the largest down. <code>reversed(items)</code> returns the elements in the opposite order. Both leave <code>items</code> alone.</li>
 <li><code>enumerate(items, start)</code> pairs each element with its position; the start defaults to 0. <code>zip(a, b, ...)</code> pairs elements from several containers and stops at the shortest. Both return lists of tuples, so <code>list(...)</code> around them is optional.</li>
 <li><code>any(items)</code> is true when some element is true, <code>all(items)</code> when none is false. So <code>any([])</code> is <code>false</code> and <code>all([])</code> is <code>true</code>. Both take a list, tuple, set, range or string and raise an error for anything else.</li>
 <li><code>chr(n)</code> is the character with code point <code>n</code> and <code>ord(c)</code> the code point of a one-character string. <code>repr(x)</code> is the text of <code>x</code> as source code would show it: strings come with quotes and escapes.</li>
 </ul>
+<p>Here is <code>clamp</code> in a strict file:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function main() -&gt; None: {
+   let const x: float = 7.5
+   println(clamp(x, 0, 5))
+}
+</code></pre>
+<pre><code class="language-text">5.0
+</code></pre>
 <p>Misuse is reported with the function’s name and what it expected:</p>
 <pre><code class="language-ymm">define function main(): {
    try: { println(sorted(5)) } catch Error as e do: { println(e.message) }

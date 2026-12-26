@@ -112,7 +112,7 @@ Fixed-width types `int8`..`uint64`, `float32`, `bigint`, `bytes` exist (`docs/fi
 #mode=strict
 define function main() -> None: {
    let xs: list[int] = [1, 2, 3, 4, 5]
-   for const x in xs do: { print(x) }                         ~ for const i, x in enumerate(xs); for const k, v in dict
+   for const x in xs do: { print(x) }                         ~ for const i, x in enumerate(xs); for const k, v in dict; for const a, b, c in rows (rows of any size)
    for const i in 1..4 do: { print(i) }                       ~ 1..4 is half-open: 1 2 3; also range(a, b, step)
    for let j = 0 if j < 3 then j++ do: { print(j) }           ~ C-style loop
    let n := 0

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -821,7 +821,7 @@ end of iteration 3
 <pre><code class="language-text">unknown command: bad line
 total 13
 </code></pre>
-<p><code>skip</code>, on the other hand, is refused inside a switch (section 7.8.3), because the innermost construct is the switch and not the for-each loop that owns the iterator.</p>
+<p>A plain <code>skip</code> does the same as <code>continue</code> there. <code>skip</code> with a count (section 7.8.3) is refused inside a switch, because the innermost construct is the switch and not the for-each loop that owns the iterator.</p>
 <h3 id="799-a-word-counting-state-machine"><a class="header" href="#799-a-word-counting-state-machine">7.9.9 A word-counting state machine</a></h3>
 <p>A state machine over a string shows the style. The state <code>between</code> means “not inside a word” and <code>inside</code> means “inside a word”. The loop feeds the characters one by one into the switch. Here the switch leaves after each character with <code>break</code>, and the state variable carries over to the next character.</p>
 <pre><code class="language-ymm">define function main(): {

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -503,7 +503,7 @@ error[E0017 TypeError]: Cannot unpack a 3-element pair into two variables
 
 Program crashed: error code -3030000, process exit status 1
 </code></pre>
-<p>Sets, strings and ranges are not made of pairs, and a set or string with two loop variables gives <code>Cannot unpack non-dictionary</code>. In <code>let a, b = value</code>, a tuple or list with the wrong number of items is a <code>ValueError</code> and any other type is a <code>TypeError</code>.</p>
+<p>Sets, strings and ranges are not made of pairs, and a set or string with two loop variables gives <code>Cannot unpack non-dictionary</code>. In <code>let a, b = value</code>, a tuple or list with the wrong number of items is a <code>ValueError</code> and any other type is a <code>TypeError</code>. Three or more loop variables take rows of three or more items apart in the same way (section 6.13.1).</p>
 <p>A single loop variable over a dict gets the keys, and a key cannot be changed in place. Writing <code>for @v in d</code> is therefore an <code>OwnershipError</code> that names the right form:</p>
 <pre><code class="language-ymm">define function main(): {
     let d = {"a": 1, "b": 2}

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0214827a.js";
+            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -246,7 +246,7 @@ three
 <h3 id="883-how-the-best-match-is-chosen"><a class="header" href="#883-how-the-best-match-is-chosen">8.8.3 How the best match is chosen</a></h3>
 <p>When several overloads could accept a call, y– picks the best one. The order of preference is:</p>
 <ol>
-<li><strong>Exact type match.</strong> The argument’s type is the parameter’s type: an <code>int</code> for <code>int()</code>.</li>
+<li><strong>Exact type match.</strong> The argument’s type is the parameter’s type: an <code>int</code> for <code>int()</code>. An object matches its own class exactly, and that beats an overload for a class it inherits from.</li>
 <li><strong>Castable match.</strong> The argument can be converted to the parameter’s type: an <code>int</code> for <code>float()</code>.</li>
 <li><strong>Untyped parameter.</strong> The parameter has no type, so anything fits.</li>
 </ol>
@@ -267,6 +267,28 @@ any
 float
 </code></pre>
 <p><code>f(1)</code> has no integer overload, but an int can be converted to a float, which beats the untyped version. <code>f("s")</code> cannot be converted to a float, so the untyped one is used. <code>g(1)</code> takes the float version since only that one can accept an integer.</p>
+<p>A <code>Dog</code> is an <code>Animal</code> too, but the overload for <code>Dog</code> is the closer one, whatever the order of the definitions:</p>
+<pre><code class="language-ymm">define class Animal: {
+   #public:
+      define function __construct__(): {}
+   #protected:
+   #private:
+}
+define class Dog: inherits Animal: {
+   #public:
+      define function __construct__(): { super().__construct__() }
+   #protected:
+   #private:
+}
+define function name(_x: Animal): { return "animal" }
+define function name(_x: Dog): { return "dog" }
+
+define function main(): {
+   println(name(Dog()), name(Animal()))
+}
+</code></pre>
+<pre><code class="language-text">dog animal
+</code></pre>
 <p>With several parameters, each argument is compared with its own parameter, and the overload that is at least as good for every argument and better for one wins:</p>
 <pre><code class="language-ymm">define function f(_a, _b): { return "plain" }
 define function f(_a: int(), _b): { return "int first" }
