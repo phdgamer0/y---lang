@@ -117,7 +117,7 @@ objects in them (it falls back, and says so now). BOOK.md 6.13.1 and line 115 of
 Seen on the way: `13-lambda-in-a-method-private.ymm`: a lambda that captures `<<@self>>` cannot use private members (S0021);
 `14-const-local-returned.ymm`: a const local that a function returns stays const for the caller. Both are how the language is written down today.
 
-## 5. Questions for the owner (nothing changed)
+## 5. Questions for the owner (nothing changed, except 4 and 10)
 
 1. **Strict turns an int argument into a float where the static type is float** (`fs.get(9, 1)`, `clamp(x, 0, 1)`, `b.items.append(4)`); the same
    program without the pragma keeps the int. That breaks "the pragma changes nothing", and it is what makes VM and native print the same.
@@ -125,8 +125,9 @@ Seen on the way: `13-lambda-in-a-method-private.ymm`: a lambda that captures `<<
 2. **`fs.contains(1)`, `fs.index(2)`, `1 is in fs` on a `list[float]`** are always false (`1 === 1.0` is false). Recommendation: a lint in strict.
 3. **A const object loses its mark through a loop variable or unpacking** (`for q in xs do: { q.n = 15 }`, `let u, v = t`), while `xs[0].n = 15` raises
    ConstError. Recommendation: keep the mark in OP_FOR_ITER, OP_UNPACK_N, OP_UNPACK_DICT and in the checker.
-4. **Dynamic writes that skip the element type** of a `dict[str, int]` or `list[int]`: `merge`, `update`, `get_or_insert`, `merge_with`,
-   `set.add_all`, `list.interleave` accept a wrong type; `append` and `d[k] = v` raise. Recommendation: check them all.
+4. **Changed without your ruling, please confirm** (54890948): `dict.merge`, `merge_with`, `get_or_insert` and `swap(@xs[0], @y)` now raise a TypeError when the value
+   does not fit the declared element type; before, a `dict[str, int]` took a string there. `update`, `append`, `d[k] = v`, `set.add_all` and `list.interleave` raise as
+   well. If you want the old behaviour back, 37cc3a87 must go with it: it trusts that every write is checked.
 5. **`3 ** 50` is a float, `3.pow(50)` a bigint.** `n.pow(-1)` is an int for the checker and a float on the VM, `f.round(-1)` the other way round.
 6. `sort(true)` (descending) reverses equal elements, so it is not stable in the original order. Recommendation: stable for both directions.
 7. `for i, p in pairs` does not run `__copy__`, every other binding does (ruling of 2026-12-14).
