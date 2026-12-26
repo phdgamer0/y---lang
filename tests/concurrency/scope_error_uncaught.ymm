@@ -1,0 +1,21 @@
+#mode=strict
+~ an error that no catch takes leaves a scope whose task has failed: AggregateError of both, at the end of a task and of the program
+define function read() -> int: { throw TimeoutError("late") }
+define function bad(const s: str) -> int: { sleep(0.01) throw ValueError(s) }
+define function script(const s: str) -> int: {
+   let const t := spawn bad(s)
+   sleep(0.05)
+   println(read())
+   return t.join()
+}
+define function plain() -> int: {
+   let const t := spawn read()
+   return t.join() + 1
+}
+define function main() -> None: {
+   let const a := spawn script("in a task")
+   try: { println(a.join()) } catch AggregateError as e do: { println(e.message, length(e.errors)) }
+   let const b := spawn plain()
+   try: { println(b.join()) } catch TimeoutError as e do: { println(e.message, e.line) }
+   println(script("in main"))
+}

@@ -1,0 +1,8 @@
+2 tasks failed: [TimeoutError: late] [ValueError: in a task] 2
+late 3
+error[E0070 AggregateError]: 2 tasks failed: [TimeoutError: late] [ValueError: in main]
+ --> scope_error_uncaught.ymm
+  = note: AggregateError (code -3570000): several tasks failed at one scope exit
+
+Program crashed: error code -3570000, process exit status 1
+rc=1

@@ -280,7 +280,7 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 		} catch (LangError &e) {
 			// binding main's parameters fails before any line runs: point at the main definition (its last emitted op)
 			auto *mainFn = static_cast<FunctionObject *>(mainVal.ref.get());
-			if (e.line == 0 && mainFn->chunk && !mainFn->chunk->lines.empty()) {
+			if (e.line == 0 && e.type != "AggregateError" && mainFn->chunk && !mainFn->chunk->lines.empty()) {
 				e.line = mainFn->chunk->lines.back();
 				e.col = mainFn->chunk->columns.back();
 			}

@@ -1058,6 +1058,17 @@ void VM::run(Chunk &chunk) {
 						recordFrames(e.trace, runBase);
 						if (e.file.empty() && !e.trace.empty())
 							e.file = e.trace[0].file;
+						if (runBase == 0 && taskCtx().activeVMs.size() == 1) { // it leaves the program or the task: its scopes end here, so that the errors of their tasks join it as they do in front of a handler
+							stackLife->kill(0);
+							g_hot.unwinding++;
+							while (!stack.empty())
+								stack.pop_back();
+							g_hot.unwinding--;
+							const std::string file = e.file;
+							mergeUnwound(e);
+							if (e.file.empty())
+								e.file = file;
+						}
 					}
 					{ if (inCatch) throw; else throw e; }
 				}
