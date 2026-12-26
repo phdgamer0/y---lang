@@ -1,0 +1,14 @@
+~ list.clear() lets go of its elements first to last
+define class D: {
+   #public:
+      let self.n = 0
+      define function __construct__(n): { self.n = n }
+      define function __destruct__(): { println("  ~", self.n) }
+   #protected:
+   #private:
+}
+define function main(): {
+   let xs = [D(1), D(2), D(3)]
+   xs.clear()
+   println("cleared", length(xs))
+}

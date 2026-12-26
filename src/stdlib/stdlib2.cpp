@@ -337,7 +337,7 @@ static int pipeCloexec(int p[2]) {
 #endif
 }
 // a write to a closed pipe is an error, not the end of this process. A handler, not SIG_IGN: exec passes an ignored signal on, and then `yes | head -1`
-// in a child reports a broken pipe instead of ending
+// in a child reports a broken pipe instead of ending (the child sets the default itself: whoever started ymm may ignore the signal, CI runners do)
 static void noSigpipe() { signal(SIGPIPE, [](int) {}); }
 #endif
 ProcessResult ProcessRun(const vector<string> &argv, const string &input, const string &cwd, double timeout, const vector<string> &env, int l, int c) {
@@ -436,7 +436,7 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 	pid_t pid = fork();
 	if (pid < 0) fail("IOError", string("Process.run: fork failed: ") + std::strerror(errno), l, c);
 	if (pid == 0) { // only async-signal-safe calls from here
-		dup2(pin[0], 0); dup2(pout[1], 1); dup2(perr[1], 2);
+		signal(SIGPIPE, SIG_DFL); dup2(pin[0], 0); dup2(pout[1], 1); dup2(perr[1], 2);
 		for (int fd : {pin[0], pin[1], pout[0], pout[1], perr[0], perr[1], pexec[0]}) close(fd);
 		if (!cwd.empty() && chdir(cwd.c_str()) != 0) { int e = errno; ssize_t w = write(pexec[1], &e, sizeof e); (void)w; _exit(127); }
 		execve(av[0], av.data(), ownEnv ? ev.data() : environ);
@@ -782,7 +782,7 @@ void Interpreter::registerStdlib2Modules() {
 			pid_t pid = fork();
 			if (pid < 0) fail("IOError", string("Process.spawn: fork failed: ") + std::strerror(errno), l, c);
 			if (pid == 0) {
-				dup2(pin[0], 0); dup2(pout[1], 1); dup2(perr[1], 2);
+				signal(SIGPIPE, SIG_DFL); dup2(pin[0], 0); dup2(pout[1], 1); dup2(perr[1], 2);
 				for (int fd : {pin[0], pin[1], pout[0], pout[1], perr[0], perr[1], pexec[0]}) close(fd);
 				if (!cwd.empty() && chdir(cwd.c_str()) != 0) { int e = errno; ssize_t w = write(pexec[1], &e, sizeof e); (void)w; _exit(127); }
 				execve(av[0], av.data(), ownEnv ? ev.data() : environ);

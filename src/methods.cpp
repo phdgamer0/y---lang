@@ -1235,7 +1235,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "clear") {
 			checkConst();
-			elems.clear();
+			std::vector<Value> gone;
+			gone.swap(elems); // the list is empty when a destructor runs, and keeps what one appends
+			for (auto &g : gone) g = Value(); // front to back on every platform: libc++'s clear() destroys back to front
+			gone.clear();
+			if (elems.empty()) gone.swap(elems); // the storage is used again
 			return target;
 		}
 		if (m->method == "extend") {

@@ -2318,6 +2318,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		}
 	}
 	auto fnSeq = [&](const std::string &fn, const std::string &r) { // fn(L, r), L first when both sides run code (a field of a temporary object is copied: the object dies with its statement)
+		if (pinned.count(L.c) && runsCode(rexpr)) { // a held place says after r which list it was; C++ leaves the order of two arguments to the compiler
+			const std::string b = tmp();
+			return "\001 auto &&" + b + " = " + r + "; " + fn + "(" + L.c + ", std::forward<decltype(" + b + ")>(" + b + ")); })";
+		}
 		if (!runsCode(lexpr) || !runsCode(rexpr)) return fn + "(" + L.c + ", " + r + ")";
 		std::string a = tmp();
 		return std::string("\001 auto ") + (tempRoot(lexpr) ? "" : "&&") + a + " = " + L.c + "; " + fn + "(std::forward<decltype(" + a + ")>(" + a + "), " + r + "); })";

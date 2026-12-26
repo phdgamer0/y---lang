@@ -1085,7 +1085,7 @@ void VM::run(Chunk &chunk) {
 						recordFrames(e.trace, runBase);
 						if (e.file.empty() && !e.trace.empty())
 							e.file = e.trace[0].file;
-						if (runBase == 0 && taskCtx().activeVMs.size() == 1) { // it leaves the program or the task: its scopes end here, so that the errors of their tasks join it as they do in front of a handler
+						if (g_concMergeUnwound && runBase == 0 && taskCtx().activeVMs.size() == 1) { // it leaves the program or the task: its scopes end here, so that the errors of their tasks join it as they do in front of a handler (without tasks the objects live until the sweep at the end, newest first)
 							stackLife->kill(0);
 							g_hot.unwinding++;
 							while (!stack.empty())
@@ -4840,9 +4840,11 @@ void VM::run(Chunk &chunk) {
 									b = std::max(a, std::min(b, len));
 									for (const auto &r : repl)
 										checkElementWrite(base, r, line, col); // typed list: reject before anything changes
+									std::vector<Value> gone(std::make_move_iterator(list->elements.begin() + a), std::make_move_iterator(list->elements.begin() + b));
 									list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
 									list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
 									stack.push_back(val);
+									for (auto &g : gone) g = Value(); // the list is whole again when a destructor runs; front to back on every platform (libc++'s vector destroys back to front)
 									DISPATCH_SCOPED();
 								}
 								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -5326,6 +5328,8 @@ void VM::run(Chunk &chunk) {
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								goto dispatch_scoped;
 							}
+#else
+							if (isThrowableValue(thrown)) throw thrownAgain(thrown, false);
 #endif
 							throwErrorValue(thrown, line, col);
 						}
@@ -5367,6 +5371,8 @@ void VM::run(Chunk &chunk) {
 							currentChunk = frame->function ? frame->function->chunk : &chunk;
 							goto dispatch_scoped;
 						}
+#else
+						if (isThrowableValue(errorVal)) throw thrownAgain(errorVal, true);
 #endif
 						throwErrorValue(errorVal, line, col, true);
 					}
@@ -5386,6 +5392,8 @@ void VM::run(Chunk &chunk) {
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								goto dispatch_scoped;
 							}
+#else
+							if (isThrowableValue(err)) throw thrownAgain(err, true);
 #endif
 							throwErrorValue(err, line, col, true);
 						}

@@ -1365,6 +1365,7 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 	auto rec = std::make_shared<TaskRec>();
 	rec->id = s.nextId++;
 	rec->name = std::string(thread ? "thread " : "task ") + std::to_string(++s.spawnSeq);
+	g_concMergeUnwound = mergeUnwoundImpl; // set by the first task: the VM asks it whether there can be any
 	if (thread) { rec->threadId = rec->id; rec->threadName = rec->name; } // FFI handles opened in this thread are pinned to it (ffi_call.cpp)
 	else if (s.cur) { rec->threadId = s.cur->threadId; rec->threadName = s.cur->threadName; }
 	rec->line = l;
@@ -2364,7 +2365,6 @@ void registerConcurrency(Env &env) {
 	g_concMarkInstance = markInstance;
 	g_concGcSafe = gcSafe;
 	g_concRaisePending = raisePendingImpl;
-	g_concMergeUnwound = mergeUnwoundImpl;
 	transferHook = transferHookImpl;
 	env.set("__spawn", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false); }), false);
 	env.set("__spawn_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true); }), false); // `spawn<<caps>>: {...}`: the closure was written right here

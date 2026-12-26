@@ -1,0 +1,14 @@
+~ an error that nothing catches: the objects that are left die newest first, whatever list or variable holds them
+define class D: {
+   #public:
+      let self.n = 0
+      define function __construct__(n): { self.n = n }
+      define function __destruct__(): { println("  ~", self.n) }
+   #protected:
+   #private:
+}
+define function main(): {
+   let xs = [D(1), D(2), D(3)]
+   let y = D(4)
+   throw ValueError, "x"
+}
