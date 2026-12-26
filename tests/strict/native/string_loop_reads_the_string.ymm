@@ -1,0 +1,42 @@
+#mode=strict
+~ A loop over a string reads the string object it started on: a change in place by a call in the body is seen, a new string is not
+let g: str = "abc"
+let h: str = "abc"
+define class Lex: {
+   #public:
+      let self.text: str = "xyz"
+      let self.out: str = ""
+      define function run() -> None: {
+         for const c in self.text do: { self.more() self.out.append(c) }
+         println(self.text, self.out)
+      }
+      define function more() -> None: {
+         if length(self.text) < 6: { self.text.append("+") }
+      }
+   #protected:
+   #private:
+}
+define function ch() -> int: {
+   if length(g) < 8: { g.append("!") }
+   return 1
+}
+define function other() -> str: {
+   h = "zzzzzz"
+   return ""
+}
+define function put() -> str: {
+   g[2] = "z"
+   return ""
+}
+define function main() -> None: {
+   for const v in g do: { print(v, ch(), "") }
+   println(g)
+   for const v in h do: { print(v, other()) }
+   println(h)
+   for const v, i in g, 0..20 do: { print(v, i, put()) }
+   println(g)
+   Lex().run()
+   let l := Lex()
+   for const c in l.text do: { l.more() print(c) }
+   println(l.text)
+}

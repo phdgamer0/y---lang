@@ -210,6 +210,32 @@ std::vector<Expr *> Emitter::aliasKids(Expr *x) {
 	}
 }
 
+bool Emitter::strPlace(Expr *x) {
+	return x->sty && x->sty->k == TK::Str && (x->type == ExprType::GET ? classOfType(static_cast<GetExpr *>(x)->object->sty) != nullptr : isPlace(x));
+}
+
+int Emitter::strChange(Expr *place, const std::vector<Expr *> &later) {
+	if (!strPlace(place) || rawEm.count(place)) return 0;
+	const Eff e = effOf(later);
+	const bool local = localArg(place, K::S) && !e.given.count(static_cast<VarExpr *>(place)->name);
+	const bool rep = !local && rebinds(e, place, false, true); // (fills everStr)
+	bool in = !local && strTouched(place, e);
+	const std::string key = aliasKey(place);
+	std::vector<std::string> ms;
+	if (!key.empty()) for (Expr *x : later) aliasMuts(x, ms);
+	for (auto &m : ms) in |= keysMeet(key, m);
+	return (rep ? 1 : 0) + (in ? 2 : 0);
+}
+
+// e can change the string in `place` in place
+bool Emitter::strTouched(Expr *place, const Eff &e) {
+	if (e.ip.count("std::string")) return true;
+	if (!e.all) return false;
+	rebinds(e, place, false, true); // everStr
+	if (place->type == ExprType::VAR) { VarInfo *vi = find(static_cast<VarExpr *>(place)->name); return everStr.count(static_cast<VarExpr *>(place)->name) || ((!vi || vi->viaRef || vi->isAlias) && !everStr.empty()); }
+	return everStr.count("[]") || everStr.count(place->type == ExprType::GET ? "." + static_cast<GetExpr *>(place)->name : "[]");
+}
+
 bool Emitter::aliasConflict(Expr *x) {
 	auto it = aliasMemo.find(x);
 	if (it != aliasMemo.end()) return it->second;
@@ -223,7 +249,26 @@ bool Emitter::aliasConflict(Expr *x) {
 		for (size_t i = 0; i + 1 < kids.size() && !bad; i++) {
 			if (fmtArgs.count(kids[i])) continue;
 			AliasIn a = aliasOf(kids[i]);
+			if (kids[i]->sty && kids[i]->sty->k == TK::Str) { // a string operand: the VM holds the object itself
+				Expr *root = kids[i];
+				while (root->type == ExprType::METHOD_CALL && aliasMutKind(static_cast<MethodCallExpr *>(root))) root = static_cast<MethodCallExpr *>(root)->object;
+				const int ch = strChange(root, std::vector<Expr *>(kids.begin() + i + 1, kids.end()));
+				if (ch == 3) unsup("an operand that a later operand of the same expression both changes in place and replaces", x->line, x->col);
+				if (ch == 2 && root != kids[i] && a.kind != 1) unsup("a string operand that a later operand of the same expression can change in place", x->line, x->col);
+				if (ch == 2 || (ch == 1 && root == kids[i] && x->type != ExprType::LIST && x->type != ExprType::TUPLE && x->type != ExprType::DICT)) { bad = true; break; } // (a literal builds its elements in order)
+			}
+			if (kids[i]->type == ExprType::LIST || kids[i]->type == ExprType::TUPLE || kids[i]->type == ExprType::DICT) // a literal holds the string objects themselves, the C++ copies
+				for (Expr *el : aliasKids(kids[i])) if (strChange(el, std::vector<Expr *>(kids.begin() + i + 1, kids.end())) & 2) unsup("a string in a literal that a later operand of the same expression can change in place", x->line, x->col);
 			if (!a.kind) continue;
+			if (x->type == ExprType::FSTRING && kids[i]->sty) { // the text is put together at the end: a call further on that changes the list, dict, set or string in place shows
+				const Eff e = effOf(std::vector<Expr *>(kids.begin() + i + 1, kids.end()));
+				const bool shared = !localArg(kids[i], kindOf(kids[i]->sty));
+				if (shared && ((e.all && !(strFrozen && kids[i]->sty->k == TK::Str)) || e.ip.count(cppT(kids[i]->sty)))) {
+					if (a.kind == 2) unsup("a string element or field in an f-string whose later part changes a string in place (the VM shows the changed one)", x->line, x->col);
+					bad = true;
+					break;
+				}
+			}
 			for (size_t j = i + 1; j < kids.size() && !bad; j++) {
 				std::vector<std::string> ms;
 				aliasMuts(kids[j], ms);
@@ -249,6 +294,12 @@ Em Emitter::aliasEmit(Expr *x, bool discard) {
 		if (c->type == ExprType::NUMBER || c->type == ExprType::STRING || c->type == ExprType::BOOL) continue;
 		AliasIn a = aliasOf(c);
 		std::string t = tmp();
+		if (const int ch = strChange(c, std::vector<Expr *>(kids.begin() + ci + 1, kids.end()))) { // a new string in the place: the old one is copied; a change in place is seen through a reference
+			pre += std::string() + (ch == 1 ? "std::string " : "auto &&") + t + " = " + ex(c).c + "; ";
+			rawEm[c] = Em{t, K::S, false, c->sty};
+			set.push_back(c);
+			continue;
+		}
 		if (a.kind == 1 && c->type != ExprType::METHOD_CALL && c->sty && rebinds(effOf(std::vector<Expr *>(kids.begin() + ci + 1, kids.end())), c, false, true)) { // a later operand can also give the place a new value
 			std::string bind, place;
 			if ((c->sty->k == TK::Str && !strPins) || !holdPlace(c, bind, place)) unsup("an operand that a later operand of the same expression both changes in place and replaces", c->line, c->col);

@@ -551,7 +551,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		}
 		bool anyDecl = false;
 		for (auto &ar : args) if (!ar.refDecl.empty()) anyDecl = true;
-		bool temps = eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
+		bool clash = false; // one argument can write the place another one names: C++ gives them no order
+		if (eff) for (size_t i = 0; i < np && !clash; i++) {
+			if (args[i].ref || !bound[i] || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S)) continue;
+			for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q]) && laterWrites(bound[i], bound[q])) clash = true;
+		}
+		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
 		std::string pre, call;
 		std::string recvT = recv;
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }
@@ -578,6 +583,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (k == i) { seenMe = true; continue; }
 						if (seenMe && place && !args[k].ref && bound[k] && laterWrites(bx, bound[k]) == 1) place = false;
 					}
+					if (!place && seenMe && args[i].e.k == args[i].want && !args[i].e.big && args[i].want != K::S && [&] { std::vector<Expr *> later; bool past = false; for (size_t k : evalOrder) { if (past && !args[k].ref && bound[k]) later.push_back(bound[k]); if (k == i) past = true; } return holdFor(bx, later, pre, args[i].e.c) || (bx && (bx->type == ExprType::VAR || (bx->type == ExprType::GET && simpleObj(bx))) && heldKind(args[i].want) && !rebinds(effOf(later), bx, false)); }()) place = true;
 					if (place) { lateCopy[i] = true; continue; }
 				}
 				std::string t = tmp();
@@ -2491,6 +2497,19 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	std::string list;
 	if ((recv.k == K::LI || recv.k == K::LB) && m->res && m->res->sig.size() && m->res->sig[0] == '!') for (auto *a : m->args) if (a->sty && (a->sty->k == TK::Float || (a->sty->k == TK::List && a->sty->args.size() == 1 && a->sty->args[0]->k == TK::Float))) unsup("a float put into a list of ints through the VM (the VM raises a TypeError, the native list does not check)", m->line, m->col);
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+	if (recv.k == K::S && lvalue && (strChange(m->object, m->args) & 1)) { // an argument can give the variable a new string: the method works on the one it had
+		std::string bind, place, as;
+		if (!(pinsOn(), strPins) || !holdPlace(m->object, bind, place)) unsup("a string method whose arguments can give the variable a new string", m->line, m->col);
+		for (size_t i = 0; i < m->args.size(); i++) {
+			const std::string t = tmp();
+			bind += "ys::V " + t + " = " + vOf(ex(m->args[i]), m->line, m->col) + "; ";
+			as += (i ? ", " : "") + t;
+		}
+		const std::string held = "ys::mcall(" + place + ", " + quote(m->method) + ", {" + as + "}, " + where + ")";
+		Em r = m->sty && m->sty->k == TK::None ? Em{"((void)" + held + ")", K::N} : fromV(held, m->sty, m->line, m->col);
+		r.c = "\001 " + bind + r.c + "; })";
+		return r;
+	}
 	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
 	if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 	return fromV(call, m->sty, m->line, m->col);

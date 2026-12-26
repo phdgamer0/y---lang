@@ -1737,6 +1737,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				if (!b->sty || classOfType(b->sty)) { w.all = true; break; }
 				if (b->type == ExprType::VAR && isOwn(b)) { if (kindOf(b->sty) == K::LO) w.obj = true; break; }
 				type(b->sty, false);
+				try { w.ip.insert(cppT(b->sty)); } catch (...) {}
 				break;
 			}
 			case ExprType::GET: w.fields.insert(static_cast<GetExpr *>(t)->name); type(t->sty, false); break;
@@ -1969,7 +1970,7 @@ bool Emitter::liveList(Expr *col, const std::vector<Stmt *> &body, const std::st
 		return false;
 	}
 
-static bool heldKind(K k) { return isList(k) || k == K::G || k == K::LO || k == K::LX || k == K::D || k == K::SE; }
+bool heldKind(K k) { return isList(k) || k == K::G || k == K::LO || k == K::LX || k == K::D || k == K::SE; }
 
 void Emitter::effNode(Eff &e, Expr *x) {
 	const bool call = x->type == ExprType::CALL, meth = x->type == ExprType::METHOD_CALL;
@@ -2007,6 +2008,7 @@ void Emitter::effNode(Eff &e, Expr *x) {
 	e.fields.insert(w.fields.begin(), w.fields.end());
 	e.refT.insert(w.refT.begin(), w.refT.end());
 	e.t.insert(w.t.begin(), w.t.end());
+	e.ip.insert(w.ip.begin(), w.ip.end());
 }
 
 Emitter::Eff Emitter::effOf(const std::vector<Expr *> &xs) {
@@ -2028,17 +2030,22 @@ bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
 			if (t->type == ExprType::VAR) everEff.names.insert(static_cast<VarExpr *>(t)->name);
 			if (t->type == ExprType::GET && !(ctor && static_cast<GetExpr *>(t)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(t)->object)->name == "self")) everEff.fields.insert(static_cast<GetExpr *>(t)->name);
 		};
+		auto strIn = [&](Expr *t) { // a string changed in place, by the name of the place
+			while (t->type == ExprType::METHOD_CALL) t = static_cast<MethodCallExpr *>(t)->object;
+			if (t->sty && t->sty->k == TK::Str) everStr.insert(t->type == ExprType::VAR ? static_cast<VarExpr *>(t)->name : t->type == ExprType::GET ? "." + static_cast<GetExpr *>(t)->name : "[]");
+		};
 		walk = [&](const std::vector<Stmt *> &b, bool ctor) {
 			visitStmts(b, [&](Stmt *s) {
-				if (s->type == StmtType::ASSIGN) place(static_cast<AssignStmt *>(s)->target, ctor);
+				if (s->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(s)->target; place(t, ctor); if (t->type == ExprType::INDEX) strIn(static_cast<IndexExpr *>(t)->base); }
 				else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) place(t, ctor);
 				else if (s->type == StmtType::FUNC) { for (auto &c : static_cast<FuncStmt *>(s)->captures) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<FuncStmt *>(s)->body, static_cast<FuncStmt *>(s)->name == "__construct__"); }
 				else if (s->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(s); for (auto *cb : {&c->publicBody, &c->privateBody, &c->protectedBody}) walk(*cb, false); }
 			}, [&](Expr *x) {
 				visit(x, [&](Expr *y) {
+					if (y->type == ExprType::METHOD_CALL && aliasMutKind(static_cast<MethodCallExpr *>(y))) strIn(static_cast<MethodCallExpr *>(y)->object);
 					if (y != x && y->type != ExprType::LAMBDA && y->type != ExprType::OWNERSHIP) return;
 					if (y->type == ExprType::LAMBDA) { for (auto &c : static_cast<LambdaExpr *>(y)->captures) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<LambdaExpr *>(y)->body, false); }
-					else if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) place(static_cast<OwnershipExpr *>(y)->expr, false);
+					else if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) { place(static_cast<OwnershipExpr *>(y)->expr, false); strIn(static_cast<OwnershipExpr *>(y)->expr); }
 				});
 			});
 		};
@@ -2076,7 +2083,7 @@ bool Emitter::objMoves(Expr *obj, const Eff &e, bool dry) {
 	if (n == "self") return false;
 	if (e.given.count(n)) return true;
 	VarInfo *vi = dry ? nullptr : find(n);
-	if (!dry && (!vi || !(vi->global || vi->viaRef || vi->isAlias || vi->capBoxed || vi->boxed))) return false;
+	if (!dry && (!vi || !(vi->global || vi->viaRef || vi->isAlias || vi->capBoxed || vi->boxed || (e.all && refCaptured(n))))) return false;
 	return e.all || e.names.count(n) || e.refT.count(t);
 }
 
@@ -2093,11 +2100,11 @@ bool Emitter::holdPlace(Expr *base, std::string &bind, std::string &place) {
 	};
 	if (pinned.count(c)) { place = c; return true; }
 	const std::string k = tmp("held");
-	if (c.compare(0, 7, "ys::dr(") == 0 && whole(6)) { bind = "auto " + k + " = " + c.substr(7, c.size() - 8) + "; "; place = "ys::dr(" + k + ")"; return true; }
-	if (c.compare(0, 2, "(*") == 0 && whole(0)) { bind = "auto " + k + " = " + c.substr(2, c.size() - 3) + "; "; place = "(*" + k + ")"; return true; }
+	if (c.compare(0, 7, "ys::dr(") == 0 && whole(6)) { bind = "auto " + k + " = " + c.substr(7, c.size() - 8) + "; "; pinned.insert(place = "ys::dr(" + k + ")"); return true; }
+	if (c.compare(0, 2, "(*") == 0 && whole(0)) { bind = "auto " + k + " = " + c.substr(2, c.size() - 3) + "; "; pinned.insert(place = "(*" + k + ")"); return true; }
 	if (base->type != ExprType::VAR && base->type != ExprType::GET) return false;
-	if (c.size() > 4 && c.compare(c.size() - 4, 4, ".r()") == 0) { bind = "auto " + k + " = " + c.substr(0, c.size() - 4) + ".cell(); "; place = "(*" + k + ")"; return true; }
-	if (!pinsOn()) return false;
+	if (c.size() > 4 && c.compare(c.size() - 4, 4, ".r()") == 0) { bind = "auto " + k + " = " + c.substr(0, c.size() - 4) + ".cell(); "; pinned.insert(place = "(*" + k + ")"); return true; }
+	if (!pinsOn() && !(strPins && base->sty && base->sty->k == TK::Str)) return false;
 	if (base->type == ExprType::GET) {
 		auto *g = static_cast<GetExpr *>(base);
 		StaticRef sr;
@@ -2105,6 +2112,15 @@ bool Emitter::holdPlace(Expr *base, std::string &bind, std::string &place) {
 	}
 	bind += "ys::Pin " + k + "(" + c + "); ";
 	pinned.insert(place = k + ".r()");
+	return true;
+}
+
+bool Emitter::holdFor(Expr *x, const std::vector<Expr *> &later, std::string &pre, std::string &c) {
+	if (!x || !x->sty || !(x->type == ExprType::VAR || x->type == ExprType::GET || x->type == ExprType::INDEX) || !heldKind(kindOf(x->sty)) || !rebinds(effOf(later), x, false)) return false;
+	std::string bind, place;
+	if (!holdPlace(x, bind, place)) return false;
+	pre += bind;
+	c = place;
 	return true;
 }
 
@@ -2166,6 +2182,8 @@ bool Emitter::pinsOn() {
 			break;
 		}
 		case ExprType::LAMBDA: walk(static_cast<LambdaExpr *>(x)->body); break;
+		case ExprType::BINARY: check(static_cast<BinExpr *>(x)->left, {static_cast<BinExpr *>(x)->right}); break;
+		case ExprType::FSTRING: { auto &ps = static_cast<FStringExpr *>(x)->parts; for (size_t i = 0; i + 1 < ps.size(); i++) check(ps[i], std::vector<Expr *>(ps.begin() + i + 1, ps.end())); break; }
 		default: break;
 		}
 	};
@@ -2195,8 +2213,16 @@ bool Emitter::pinsOn() {
 bool Emitter::localArg(Expr *x, K want) {
 		if (x->type != ExprType::VAR) return false;
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
-		return vi && !vi->global && !vi->boxed && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !vi->constRef && vi->k == want;
+		if (!vi || vi->global || vi->boxed || vi->isAlias || vi->dyn || vi->eref || vi->capBoxed || vi->viaRef || vi->refElem || vi->constRef || vi->k != want) return false;
+		return !refCaptured(static_cast<VarExpr *>(x)->name);
 	}
+
+bool Emitter::refCaptured(const std::string &n) {
+	if (!cur || !cur->f) return false;
+	auto it = capWrittenIn.find(cur->f);
+	if (it == capWrittenIn.end()) it = capWrittenIn.emplace(cur->f, capWritten(cur->f->body)).first;
+	return it->second.count(n) > 0;
+}
 
 void Emitter::computeKeepOpt(const std::vector<Stmt *> &program) {
 		keepOpt = mods.empty();

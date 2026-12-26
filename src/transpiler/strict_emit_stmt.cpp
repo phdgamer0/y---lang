@@ -686,6 +686,11 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
 			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
 		}
+		if (k == K::S && a->op == TokenType::PLUS_EQ) {
+			const int ch = strChange(a->target, {a->value});
+			if (ch == 3) unsup("an operand that a later operand of the same expression both changes in place and replaces", a->line, a->col);
+			if (ch == 2) { const std::string t = tmp(), v = fmtAny(ex(a->value), a->line, a->col); return "\001 const std::string " + t + " = " + v + "; " + store(place + " + " + t) + "; })"; } // the change in place comes first
+		}
 		Em cur2{place, k, false, vi->ty};
 		Em res = compound(a, cur2);
 		return store(conv(res, k, sk, a->line, a->col, vi->ty));
@@ -1509,6 +1514,30 @@ Emitter::Eff Emitter::bodyEff(ForEachStmt *f) {
 	return e;
 }
 
+// A loop over a string: the VM reads the string object it started on, so a change in place that a call in the body makes is seen and a new string in the variable or field is not.
+// true: a place that can change in place, read it as the loop goes; false: a copy will do. Both kinds of change at once are refused.
+bool Emitter::strLoopLive(ForEachStmt *f, Expr *col) {
+	if (!strPlace(col)) return false;
+	if (col->type == ExprType::VAR) {
+		VarInfo *vi = find(static_cast<VarExpr *>(col)->name);
+		if (!vi || !(vi->global || vi->boxed || vi->capBoxed || vi->isAlias || vi->viaRef || vi->refElem || refCaptured(static_cast<VarExpr *>(col)->name))) return false; // no call reaches it, forEachBody looks at the body itself
+	}
+	Eff e = bodyEff(f);
+	visitStmts(f->body, [&](Stmt *st) {
+		if (st->type != StmtType::ASSIGN) return;
+		Expr *t = static_cast<AssignStmt *>(st)->target;
+		if (t->type == ExprType::VAR) e.names.insert(static_cast<VarExpr *>(t)->name);
+		else if (t->type == ExprType::GET) e.fields.insert(static_cast<GetExpr *>(t)->name);
+		else if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && static_cast<IndexExpr *>(t)->base->sty->k == TK::Str) e.ip.insert("std::string");
+		else if (t->type == ExprType::INDEX && t->sty && t->sty->k == TK::Str) e.t.insert("std::string");
+	}, [&](Expr *x) {
+		if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str && isPlace(static_cast<MethodCallExpr *>(x)->object) && aliasMutKind(static_cast<MethodCallExpr *>(x))) e.ip.insert("std::string");
+	});
+	if (!strTouched(col, e)) return false;
+	if (rebinds(e, col, false, true)) unsup("loop over a string the body changes", f->line, f->col);
+	return true;
+}
+
 void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	{ // a loop body that only reads and prints cannot change the element strings a temporary list shares with its source
 		bool calls = false;
@@ -1850,7 +1879,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			std::string ref = c.c;
 			if (!plainVar) {
 				ref = tmp();
-				out += I + "    " + (c.k == K::S ? std::string("const std::string") : cppK(c.k, c.ty)) + " " + ref + " = " + c.c + ";\n";
+				out += I + "    " + (c.k == K::S ? std::string(strLoopLive(f, col) ? "const std::string &" : "const std::string") : cppK(c.k, c.ty)) + " " + ref + " = " + c.c + ";\n";
 			}
 			refs.push_back(ref);
 			ks.push_back(c.k);
@@ -2249,7 +2278,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if (col->type == ExprType::VAR && (reassigns(f->body, static_cast<VarExpr *>(col)->name) || mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)) && !strPlainWrites(f->body, static_cast<VarExpr *>(col)->name))
 			unsup("loop over a string the body changes", f->line, f->col);
 		out += I + "{\n";
-		out += I + "    const std::string " + cc + " = " + c.c + ";\n";
+		out += I + "    const std::string " + (strLoopLive(f, col) ? "&" : "") + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::S, false, f->line, f->col);

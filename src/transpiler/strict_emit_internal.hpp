@@ -99,6 +99,7 @@ bool concHandleOk(TypeP t);
 K kindOf(TypeP t);
 bool isList(K k);
 bool isCellKind(K k);
+bool heldKind(K k); // a list, dict or set
 // the C++ type of a value of static type t (an element of a list is stored as std::shared_ptr of this when it is a string or a list)
 // a type that holds a class instance at any depth: its list must die front to back (ys::Lst; libc++'s vector destroys back to front)
 bool holdsObj(const TypeP &t);
@@ -594,19 +595,26 @@ public:
 	bool liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c); // D227: a loop over a field or a row reads the very list, as the VM does
 	// A list, dict or set the VM holds while calls in the rest of the expression (or the loop body) give its variable, field or row a new value: `xs[f()]`, `xs.append(f())`,
 	// `println(xs, f())`, `for x in xs: f()`. The C++ name would show the new value (or a row that is gone), so the place is held for as long as it is read (ys::Pin, a copy of the cell).
-	struct Eff { bool all = false; std::set<std::string> names, fields, refT, t, given; }; // what the calls of some expressions store as a whole; given: variables passed as `@name` to a call that may store into them
+	struct Eff { bool all = false; std::set<std::string> names, fields, refT, t, ip, given; }; // what the calls of some expressions store as a whole; given: variables passed as `@name` to a call that may store into them
 	void effNode(Eff &e, Expr *x); // adds the call x itself makes (not those of its operands)
 	Eff effOf(const std::vector<Expr *> &xs);
 	bool objMoves(Expr *obj, const Eff &e, bool dry = false);
 	Eff bodyEff(ForEachStmt *f);
+	bool strLoopLive(ForEachStmt *f, Expr *col);
+	bool strTouched(Expr *place, const Eff &e);
+	bool strPlace(Expr *x); // a variable, field or element that holds a string
+	bool refCaptured(const std::string &n); // a closure of the current function holds the variable by reference
+	int strChange(Expr *place, const std::vector<Expr *> &later); // what `later` can do to the string read from `place`: 1 give the place a new string, 2 change the string in place, 3 both
 	bool loopList(ForEachStmt *f, Expr *col, const std::string &I, std::string &out, Em &c);
 	bool rebinds(const Eff &e, Expr *base, bool dry, bool str = false); // str: a string variable counts too (the receiver of a change in place)
 	bool holdPlace(Expr *base, std::string &bind, std::string &place);
+	bool holdFor(Expr *x, const std::vector<Expr *> &later, std::string &pre, std::string &c); // c: how x is read now; true: x is held in `pre` and c names the held place
 	std::set<std::string> pinned; // the places holdPlace made
 	bool pinsOn(); // some place of the program is held: whole-list stores go through ys::rebind
 	std::string rebindTo(const std::string &place, K k, const std::string &val); // `place = val`
 	std::map<const ForEachStmt *, std::vector<Expr *>> compParts; // the loops of a comprehension: the expressions that run inside them
-	Eff everEff; // what the whole program stores
+	Eff everEff;
+	std::set<std::string> everStr; // what the whole program stores
 	std::set<std::string> everCaptured; // the names its closures capture
 	bool everReady = false;
 	int pinState = -1;
@@ -614,7 +622,7 @@ public:
 	std::string hoist(Expr *&slot); // the value of `slot` in a temporary (C++ gives the operands of a call no order, or reads the object first)
 	// `body` runs with the held place in `slot` and the values of `first`, worked out after the place was taken, in temporaries; false: nothing to hold
 	template <class F> bool withHeld(Expr *&slot, const std::vector<Expr *> &writers, const std::vector<Expr **> &first, std::string &bind, F body) {
-		if (!slot || !slot->sty || !rebinds(effOf(writers), slot, false)) return false;
+		if (!slot || !slot->sty || !rebinds(effOf(writers), slot, false, slot->type == ExprType::INDEX)) return false; // (a string element is a cell: held like a row)
 		std::string place;
 		const K k = kindOf(slot->sty);
 		if (!holdPlace(slot, bind, place)) return false;
@@ -630,6 +638,7 @@ public:
 		body();
 		return true;
 	}
+	std::map<const FuncStmt *, std::set<std::string>> capWrittenIn; // see localArg
 	bool localArg(Expr *x, K want); // a variable nothing but the caller's own statements can reach
 	std::map<std::string, std::vector<const FuncStmt *>> pByName;
 	std::function<bool(Expr *, const FuncStmt *)> pExprOk;

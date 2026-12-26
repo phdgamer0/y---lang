@@ -35,6 +35,21 @@ Em Emitter::ex(Expr *e, bool discard) {
 			if (!store) { const std::string &mn = static_cast<MethodCallExpr *>(e)->method; store = mn == "append" || mn == "insert" || mn == "add" || mn == "push" || mn == "extend_one"; }
 			if (store) for (Expr *k : aliasKids(e)) aliasStore(k);
 		}
+		if (e->type == ExprType::INDEX || e->type == ExprType::METHOD_CALL) { // `s[f()]`, `s.append(f())` where f gives s a new string: the VM works on the old one
+			Expr *b = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<MethodCallExpr *>(e)->object;
+			const int ch = b->sty && b->sty->k == TK::Str ? strChange(b, e->type == ExprType::INDEX ? std::vector<Expr *>{static_cast<IndexExpr *>(e)->index} : static_cast<MethodCallExpr *>(e)->args) : 0;
+			if (ch == 3 && e->type == ExprType::INDEX) unsup("an operand that a later operand of the same expression both changes in place and replaces", e->line, e->col);
+			const bool inPlace = e->type == ExprType::METHOD_CALL && aliasMutKind(static_cast<MethodCallExpr *>(e)); // the call may leave the string where it is: no copy, methodCall pins the variable
+			if (inPlace && (ch & 1) && b->type != ExprType::VAR) unsup("a string method whose arguments can give the field or element a new string", e->line, e->col);
+			if (ch == 1 && !inPlace) {
+				const std::string t = tmp(), pre = "\001 std::string " + t + " = " + ex(b).c + "; ";
+				rawEm[b] = Em{t, K::S, false, b->sty};
+				Em r = ex(e, discard);
+				rawEm.erase(b);
+				r.c = pre + r.c + "; })";
+				return r;
+			}
+		}
 		if (!aliasBusy.count(e) && (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL || e->type == ExprType::BINARY || e->type == ExprType::TUPLE || e->type == ExprType::LIST || e->type == ExprType::DICT || e->type == ExprType::FSTRING) && aliasConflict(e)) return aliasEmit(e, discard); // N9
 		if (e->sty && objKeyed(e->sty) && !soOk.count(e)) unsup("a set of objects or a dict keyed by objects used other than through a `let` literal, length, `is in`, a loop, an index or a print", e->line, e->col);
 		WCtx wsave = wctx; // D190: only the chain of variables, fields and elements of a write target is checked for the const bit, not what it calls or indexes with
@@ -1836,13 +1851,17 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (!calls && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 	}
+	std::string held; // a list, dict or set on the left that the right operand can replace: the operator reads the old one, with what was changed in place
+	const bool leftHeld = b->left && !b->unary && laterWrites(b->right, b->left) == 0 && holdFor(b->left, {b->right}, held, L.c);
 	std::string lSnap, lSnapT; // the left operand is read first, before a call on the right changes it (or after a call on the left, before the right reads): bound to a temporary
-	if (b->left && !b->unary && (laterWrites(b->left, b->right) == 1 || laterWrites(b->right, b->left) != 0) && snapKind(L, b->left->sty, lSnapT)) {
+	const bool leftPlace = b->left && (b->left->type == ExprType::VAR || (b->left->type == ExprType::GET && simpleObj(b->left))) && (isList(L.k) || L.k == K::G || L.k == K::LO || L.k == K::LX); // not replaced (else held): read where the operator runs
+	if (!leftHeld && b->left && !b->unary && ((laterWrites(b->left, b->right) == 1 && !leftPlace) || laterWrites(b->right, b->left) != 0) && snapKind(L, b->left->sty, lSnapT)) {
 		lSnap = L.c;
 		L.c = tmp();
 	}
 	Em res = binary(bop, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
 	if (!lSnap.empty()) res.c = "\001 " + lSnapT + " " + L.c + " = " + lSnap + "; " + res.c + "; })";
+	if (leftHeld) res.c = "\001 " + held + res.c + "; })";
 	if (res.k == K::RG && !res.ty && b->sty && kindOf(b->sty) != K::RG) return fromV(res.c, b->sty, b->line, b->col); // an operator on a widening union whose result the checker knows
 	if (res.k == K::RG && !res.ty) res.ty = b->sty;
 	if (res.k == K::NM && b->sty && kindOf(b->sty) != K::NM) { // the checker knows the result is an int or a float
@@ -2081,7 +2100,8 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	auto seq = [&](const std::string &lc, const std::string &lty, const std::string &rc, const std::string &rty, const std::function<std::string(std::string, std::string)> &mk) {
 		if (!order) return mk(lc, rc);
 		// a string or list variable is an object the VM reads when the operator runs, after the other operand's effects (a method may change it in place)
-		bool lLate = lexpr && lexpr->type == ExprType::VAR && (L.k == K::S || isList(L.k)), rLate = rexpr && rexpr->type == ExprType::VAR && (R.k == K::S || isList(R.k));
+		const bool lCont = isList(L.k) || L.k == K::G || L.k == K::LO || L.k == K::LX || L.k == K::D || L.k == K::SE;
+		bool lLate = (lexpr && lexpr->type == ExprType::VAR && (L.k == K::S || isList(L.k))) || (lCont && lexpr && (pinned.count(lc) || lexpr->type == ExprType::VAR || (lexpr->type == ExprType::GET && simpleObj(lexpr)))), rLate = rexpr && rexpr->type == ExprType::VAR && (R.k == K::S || isList(R.k));
 		std::string a = lLate ? lc : tmp(), b2 = rLate ? rc : tmp();
 		return "\001 " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
 	};
