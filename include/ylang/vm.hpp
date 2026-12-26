@@ -102,6 +102,7 @@ struct VM {
 	void raisePendingWarning();
 	void gc_collect();
 	void gcMarkRoots();                    // clears every mark, then marks what the program can still reach
+	void gcMarkHeld();                     // and what only C++ code holds
 	void deleteInstance(const Value &v); // `delete x`: __destruct__ now, then every other reference to the object reads NoType
 	void run(Chunk &chunk);
 

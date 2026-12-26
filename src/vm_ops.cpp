@@ -432,6 +432,80 @@ void VM::deleteInstance(const Value &v) {
 	}
 }
 
+// What C++ code holds is no garbage either: the handler a library calls, a module it looked up, a value in a native frame. No root shows such a holder, but the
+// counts do: an object that nothing marked is part of an unreachable circle only if all its references come from other unmarked objects. One with a
+// reference more (or with none from them: it would have been freed) is held from outside, and everything it reaches is alive.
+// A holder that is not counted here (a task's or a channel's own values) keeps its object: the safe side.
+void VM::gcMarkHeld() {
+	struct Count { long found = 0, all = 0; };
+	std::unordered_map<const HeapObject *, Count> refs;
+	std::unordered_set<const void *> shared; // an Env or a cell that several objects hold: its values are counted once
+	auto ref = [&](const auto &p, long times = 1) {
+		if (!p || p->gc_marked || p.use_count() == 0) // (0: borrowRef, no reference of its own)
+			return;
+		Count &c = refs[p.get()];
+		c.found += times;
+		c.all = p.use_count();
+	};
+	auto val = [&](const Value &v, long times = 1) { ref(v.ref, times); };
+	auto env = [&](const Env *e) {
+		for (; e && shared.insert(e).second; e = e->parent.get())
+			for (auto &kv : e->vars)
+				val(kv.second.value);
+	};
+	for (HeapObject *o = g_hot.gcHead; o; o = o->gc_next) {
+		if (o->gc_marked)
+			continue;
+		switch (o->type) {
+		case ValueType::LIST: for (auto &v : static_cast<ListObject *>(o)->elements) val(v); break;
+		case ValueType::TUPLE: for (auto &v : static_cast<TupleObject *>(o)->elements) val(v); break;
+		case ValueType::VECTOR: for (auto &v : static_cast<VectorObject *>(o)->elements) val(v); break;
+		case ValueType::SET: for (auto &v : static_cast<SetObject *>(o)->elements) val(v); break;
+		case ValueType::DICT: for (auto &kv : static_cast<DictObject *>(o)->items) { val(kv.first); val(kv.second); } break;
+		case ValueType::PAIRED: for (auto &kv : static_cast<PairedObject *>(o)->pairs) { val(kv.first); val(kv.second); } break;
+		case ValueType::FUNCTION: {
+			auto *f = static_cast<FunctionObject *>(o);
+			env(f->closure.get());
+			ref(f->origin);
+			for (auto &v : f->captured) val(v);
+			for (auto &kv : f->cache) { for (auto &v : kv.first) val(v); val(kv.second); }
+			for (auto &kv : f->singleArgCache) { val(kv.first); val(kv.second); }
+			break;
+		}
+		case ValueType::CLASS: {
+			auto *c = static_cast<ClassObject *>(o);
+			for (auto &v : c->parents) val(v);
+			for (auto &kv : c->staticFields) val(kv.second);
+			for (auto &kv : c->methods) val(kv.second.func);
+			break;
+		}
+		case ValueType::INSTANCE: ref(static_cast<InstanceObject *>(o)->klassHold); for (auto &kv : static_cast<InstanceObject *>(o)->fields) val(kv.second); break;
+		case ValueType::NATIVE_FUNCTION: for (auto &v : static_cast<NativeFunctionObject *>(o)->held) val(v, 2); break; // a bound method: `func` captured it too
+		case ValueType::SUPER: val(static_cast<SuperObject *>(o)->instance); break;
+		case ValueType::OVERLOAD: {
+			auto *l = static_cast<OverloadObject *>(o);
+			for (auto &v : l->overloads) val(v);
+			for (auto &kv : l->signatureCache) val(kv.second);
+			break;
+		}
+		case ValueType::REFERENCE:
+			if (auto *vr = dynamic_cast<VarRefObject *>(o)) env(vr->env.get());
+			else if (auto *sr = dynamic_cast<StackRefObject *>(o)) { if (sr->closed && shared.insert(sr->closed.get()).second) val(*sr->closed); }
+			else if (auto *dr = dynamic_cast<DictRefObject *>(o)) val(dr->key);
+			else if (auto *pr = dynamic_cast<PropRefObject *>(o)) ref(pr->inst);
+			break;
+		default: break;
+		}
+	}
+	std::vector<HeapObject *> held;
+	for (HeapObject *o = g_hot.gcHead; o; o = o->gc_next)
+		if (!o->gc_marked)
+			if (auto it = refs.find(o); it == refs.end() || it->second.found < it->second.all)
+				held.push_back(o);
+	for (HeapObject *o : held)
+		markObject(o);
+}
+
 // A collection marks every live object, so its cost grows with the heap. One every 50000 allocations made a program
 // that keeps a large structure alive spend most of its time marking it again and again (quadratic in the heap size).
 // The next collection now waits for twice as many allocations as there were live objects, at least 50000: the marking work
@@ -439,6 +513,7 @@ void VM::deleteInstance(const Value &v) {
 // `g_hot.gcAllocCount > 50000`; the counter is set below zero here to make the wait longer.
 void VM::gc_collect() {
 		gcMarkRoots();
+		gcMarkHeld();
 		// objects about to be freed as unreachable garbage: every destructor runs first, while all of them are still whole
 		// (a destructor may reach a sibling in the same cycle); then whatever they made reachable again is marked and kept
 		std::vector<Value> doomed;
@@ -455,16 +530,8 @@ void VM::gc_collect() {
 					runDestructor(doomed[i]);
 			doomed.clear();
 			gcMarkRoots();
+			gcMarkHeld();
 		}
-		// a class made of native functions is a module or a library class: C++ code may hold it where no root shows (Http keeps the Json module), and it is no
-		// part of a circle the program made. It stays whole; the last C++ handle frees it.
-		for (HeapObject *c = g_hot.gcHead; c; c = c->gc_next)
-			if (!c->gc_marked && c->type == ValueType::CLASS) {
-				auto *k = static_cast<ClassObject *>(c);
-				auto native = [](const Value &v) { return v.type == ValueType::NATIVE_FUNCTION; };
-				if (std::any_of(k->staticFields.begin(), k->staticFields.end(), [&](auto &kv) { return native(kv.second); }) || std::any_of(k->methods.begin(), k->methods.end(), [&](auto &kv) { return native(kv.second.func); }))
-					markObject(c);
-			}
 		g_hot.gcCursor = g_hot.gcHead;
 		int live = 0;
 		while (g_hot.gcCursor) {

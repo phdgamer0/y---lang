@@ -82,6 +82,12 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 			acc = call(a.v(0), {acc, e}, a.line, a.col);
 		return acc;
 	});
+	auto listeners = std::make_shared<std::vector<Value>>(); // held by C++ only, like the handlers of a web server
+	m.fn("Listen", {{"f", "function"}}, "None", "Keeps f; Emit calls it.", [listeners](Args &a) { listeners->push_back(a.v(0)); return Value::None(); });
+	m.fn("Emit", {{"x", "any"}}, "int", "Calls every kept function with x; how many there were.", [call, listeners](Args &a) {
+		for (const Value &f : *listeners) call(f, {a.v(0)}, a.line, a.col);
+		return Value::Int((long long)listeners->size());
+	});
 	// enums, static functions, class constants
 	m.enumeration("Shade", "Test enum.", {{"DARK", 0}, {"MID", 5}, {"LIGHT", 6}});
 	m.fn("ShadeName", {{"s", "Shade"}}, "str", "The name of a shade.", [](Args &a) { return Value::String(a.i(0) == 0 ? "dark" : a.i(0) == 5 ? "mid" : "light"); });

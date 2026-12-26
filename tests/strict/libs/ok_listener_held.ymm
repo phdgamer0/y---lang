@@ -1,0 +1,22 @@
+#mode=strict
+~ functions that only the C++ code of a library holds, and what they captured, stay whole when the VM collects garbage (the handlers of a web server)
+import KitTest
+define class Node: { #public: define function __construct__(const n: int) -> object: { let self.n: int = n let self.kids: list[Node] = [] } #protected: #private: }
+define class Log: { #public: define function __construct__() -> object: { let self.lines: list[int] = [] } #protected: #private: }
+define function listen(const name: str, log: Log) -> None: {
+   let const words := [name, "got"]
+   KitTest.Listen(define lambda function<<@const words, @log>>(x: int) -> None: {
+      log.lines.append(x)
+      println(words, x, length(log.lines))
+   })
+}
+define function circles(const n: int) -> None: { for const i in 0..n do: { let a := Node(i) a.kids.append(a) } }
+define function main() -> None: {
+   listen("one", Log())
+   listen("two", Log())
+   println(KitTest.Emit(1))
+   circles(60000)
+   println(KitTest.Emit(2))
+   circles(60000)
+   println(KitTest.Emit(3))
+}
