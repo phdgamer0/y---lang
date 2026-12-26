@@ -2144,13 +2144,13 @@ bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
 			visitStmts(b, [&](Stmt *s) {
 				if (s->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(s)->target; place(t, ctor); if (t->type == ExprType::INDEX) strIn(static_cast<IndexExpr *>(t)->base); }
 				else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) place(t, ctor);
-				else if (s->type == StmtType::FUNC) { for (auto &c : static_cast<FuncStmt *>(s)->captures) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<FuncStmt *>(s)->body, static_cast<FuncStmt *>(s)->name == "__construct__"); }
+				else if (s->type == StmtType::FUNC) { for (auto &c : static_cast<FuncStmt *>(s)->captures) if (c.mode == CopyMode::REF) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<FuncStmt *>(s)->body, static_cast<FuncStmt *>(s)->name == "__construct__"); }
 				else if (s->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(s); for (auto *cb : {&c->publicBody, &c->privateBody, &c->protectedBody}) walk(*cb, false); }
 			}, [&](Expr *x) {
 				visit(x, [&](Expr *y) {
 					if (y->type == ExprType::METHOD_CALL && aliasMutKind(static_cast<MethodCallExpr *>(y))) strIn(static_cast<MethodCallExpr *>(y)->object);
 					if (y != x && y->type != ExprType::LAMBDA && y->type != ExprType::OWNERSHIP) return;
-					if (y->type == ExprType::LAMBDA) { for (auto &c : static_cast<LambdaExpr *>(y)->captures) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<LambdaExpr *>(y)->body, false); }
+					if (y->type == ExprType::LAMBDA) { for (auto &c : static_cast<LambdaExpr *>(y)->captures) if (c.mode == CopyMode::REF) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<LambdaExpr *>(y)->body, false); }
 					else if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) { place(static_cast<OwnershipExpr *>(y)->expr, false); strIn(static_cast<OwnershipExpr *>(y)->expr); }
 				});
 			});

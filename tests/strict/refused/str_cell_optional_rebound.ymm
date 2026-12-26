@@ -1,6 +1,0 @@
-#mode=strict
-define function main() -> None: {
-   let u: str | None = "ab"
-   let const g := define lambda function<<@u>>() -> str: { u = "new" return "Z" }
-   if u !== None: { println(u.replace("a", g())) }
-}

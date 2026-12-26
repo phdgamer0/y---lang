@@ -633,7 +633,7 @@ public:
 	std::map<const ForEachStmt *, std::vector<Expr *>> compParts; // the loops of a comprehension: the expressions that run inside them
 	Eff everEff;
 	std::set<std::string> everStr; // what the whole program stores
-	std::set<std::string> everCaptured; // the names its closures capture
+	std::set<std::string> everCaptured; // the names its closures capture by reference
 	bool everReady = false;
 	int pinState = -1;
 	bool strPins = false; // set with pinState: some string variable is held, stores into string variables go through ys::rebind too
