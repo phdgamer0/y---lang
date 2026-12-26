@@ -1,0 +1,38 @@
+#mode=strict
+~ a call inside a comprehension takes elements out of the list that is walked: the variable still names the element of its round
+
+let g: list[str] = ["the first text, long enough for the heap", "the second text, long enough for the heap", "the third text, long enough for the heap"]
+
+define function drop() -> int: { g.pop() return 1 }
+define function wipe() -> int: { g.clear() return 2 }
+define function put_new() -> int: { g[0] = "a new text in the place of the first one" return 3 }
+
+define function through(@xs: list[str]) -> list[str]: {
+   return [v + string(wipe_it(@xs)) + v for v in xs]
+}
+define function wipe_it(@xs: list[str]) -> int: { xs.clear() return 4 }
+
+define class Shelf: {
+   #public:
+      let self.names: list[str] = ["a name that is long enough for the heap", "another name that is long enough for it"]
+      define function lose() -> int: { self.names.clear() return 5 }
+      define function list_all() -> list[str]: { return [n + string(self.lose()) + n for n in self.names] }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   println([v + string(drop()) + v for v in g], g)
+   g = ["the first text, long enough for the heap", "the second text, long enough for the heap"]
+   println([v + string(wipe()) + v for v in g], g)
+   g = ["the first text, long enough for the heap", "the second text, long enough for the heap"]
+   println([v + string(put_new()) + v for v in g], g)
+   println([v for v in g if put_new() === 3 and length(v) > 3])
+   let own: list[str] = ["one text that is long enough for the heap", "two texts that are long enough for the heap"]
+   println(through(@own), own)
+   let s: Shelf = Shelf()
+   println(s.list_all(), s.names)
+   let rows: list[list[int]] = [[1, 2], [3, 4], [5, 6]]
+   let const cut := define lambda function<<@rows>>(n: int) -> int: { rows.clear() return n }
+   println([r[0] + cut(1) + r[1] for r in rows])
+}

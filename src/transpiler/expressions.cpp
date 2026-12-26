@@ -424,7 +424,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos || pc.first.find("__y_get_index(") != std::string::npos || isDivLike(pc.first) || (keptScalar(k) && pc.second != INT_MAX))
 						fallible++;
 				}
-				if (seqCall || fallible >= 2) {
+				if (seqCall || fallible >= 2) { // (seqCall: a call among them, or two that can raise)
 					std::vector<size_t> order(pieces.size()); // evaluate in source order, pass in parameter order
 					for (size_t k = 0; k < order.size(); k++) order[k] = k;
 					std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return pieces[x].second < pieces[y].second; });
@@ -945,11 +945,15 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					const char *nm = bin->op == TokenType::PLUS ? "add" : bin->op == TokenType::MINUS ? "sub" : "mul";
 					return "[&]() -> Value { long long _sl = " + transpileExpr(bin->left) + "; long long _sr = " + transpileExpr(bin->right) + "; long long _r; if (__builtin_expect(!__builtin_" + nm + "_overflow(_sl, _sr, &_r), 1)) return Value::Int(_r); return __y_val(" + nbody + "); }()";
 				}
+				if (!hasCall(bin)) // ordered only for the errors: the result stays a native value
+					return "[&]() { " + lt + " _sl = " + transpileExpr(bin->left) + "; " + rt + " _sr = " + transpileExpr(bin->right) + "; return " + nbody + "; }()";
 				return "[&]() -> Value { " + lt + " _sl = " + transpileExpr(bin->left) + "; " + rt + " _sr = " + transpileExpr(bin->right) + "; return __y_val(" + nbody + "); }()";
 			}
 			std::string body = transpileExpr(&tmp);
 			if (programHasDelete) // the operands die left first, right after the operator ran
 				return "[&]() -> Value { Value _sl = __y_val(" + transpileExpr(bin->left) + "); Value _sr = __y_val(" + transpileExpr(bin->right) + "); Value _r = __y_val(" + body + "); _sl = Value::None(); _sr = Value::None(); return _r; }()";
+			if (!hasCall(bin)) // ordered only for the errors: nothing can change what the operands name, no copies
+				return "[&]() -> Value { auto &&_sl = " + operand(bin->left) + "; auto &&_sr = " + operand(bin->right) + "; return __y_val(" + body + "); }()";
 			return "[&]() -> Value { Value _sl = __y_val(" + transpileExpr(bin->left) + "); Value _sr = __y_val(" + transpileExpr(bin->right) + "); return __y_val(" + body + "); }()";
 		}
 		if (isNativeType(exprType(e, false)))
@@ -1283,7 +1287,15 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 
 	if (exprType(e, false) == "bool")
 		return emitNative(e, false);
-	if (e->type == ExprType::BINARY && !needsOrder(static_cast<BinExpr *>(e))) { // an ordered operator goes through transpileExpr below
+	if (e->type == ExprType::BINARY && !programHasDelete && !g_usesPos && needsOrder(static_cast<BinExpr *>(e))) { // the two operands in source order, then the plain bool test
+		auto bin = static_cast<BinExpr *>(e);
+		VarExpr phl("\x01L"), phr("\x01R");
+		BinExpr tmp(&phl, &phr, bin->op);
+		if (!hasCall(bin))
+			return "[&]() -> bool { auto &&_sl = " + operand(bin->left) + "; auto &&_sr = " + operand(bin->right) + "; return " + transpileCond(&tmp) + "; }()";
+		return "[&]() -> bool { Value _sl = __y_val(" + transpileExpr(bin->left) + "); Value _sr = __y_val(" + transpileExpr(bin->right) + "); return " + transpileCond(&tmp) + "; }()";
+	}
+	if (e->type == ExprType::BINARY && !needsOrder(static_cast<BinExpr *>(e))) { // otherwise an ordered operator goes through transpileExpr below
 		auto bin = static_cast<BinExpr *>(e);
 		string left = operand(bin->left);
 		string right = operand(bin->right);
