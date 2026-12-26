@@ -1,0 +1,30 @@
+~ still refused: from outside, from an unrelated class, and a method that the calling parent does not have
+define class A: {
+   #public:
+      define function run(): { return self.step() }
+      define function late(): { return self.other() }
+   #protected:
+      define function step(): { return "A" }
+   #private:
+}
+define class B: inherits A: {
+   #public:
+   #protected:
+      define function step(): { return "B" }
+      define function other(): { return "other" }
+   #private:
+}
+define class X: {
+   #public:
+      define function poke(const b): { return b.step() }
+   #protected:
+      define function step(): { return "X" }
+   #private:
+}
+define function t(const f): { try: { println(f()) } catch AccessError as e do: { println(e.message) } }
+define function main(): {
+   t(define lambda function(): { return B().run() })
+   t(define lambda function(): { return B().late() })
+   t(define lambda function(): { return B().step() })
+   t(define lambda function(): { return X().poke(B()) })
+}

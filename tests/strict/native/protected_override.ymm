@@ -1,0 +1,27 @@
+#mode=strict
+~ the template-method pattern: a parent's code calls its protected method, which the class of the object has overridden
+define class Shape: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function describe() -> str: { return self.name() + " " + self.size() }
+   #protected:
+      define function name() -> str: { return "shape" }
+      define function size() -> str: { return f"{self.n}" }
+   #private:
+}
+define class Square: inherits Shape: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n) }
+   #protected:
+      define function name() -> str: { return "square" }
+      define function size() -> str: { return super().size() + "x" + super().size() }
+   #private:
+}
+define class Tiny: inherits Square: {
+   #public:
+      define function __construct__() -> object: { super().__construct__(1) }
+   #protected:
+      define function name() -> str: { return "tiny " + super().name() }
+   #private:
+}
+define function main() -> None: { println(Shape(3).describe(), Square(4).describe(), Tiny().describe()) }

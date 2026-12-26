@@ -734,13 +734,20 @@ void VM::run(Chunk &chunk) {
 		return false;
 	};
 	// a field is private/protected as declared by the nearest class in the MRO that declares it
-	auto memberAllowed = [&](AccessLevel access, ClassObject *decl) {
+	auto memberAllowed = [&](AccessLevel access, ClassObject *decl, const string *method = nullptr) {
 		ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
 		if (!callerCls)
 			return false;
 		if (access == AccessLevel::PRIVATE)
 			return callerCls == decl;
-		return std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end();
+		if (std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end())
+			return true;
+		// a parent's code calls its own protected method, and the object's class has overridden it (the template-method pattern)
+		if (method && std::find(decl->mro.begin(), decl->mro.end(), callerCls) != decl->mro.end())
+			for (auto *c : callerCls->mro)
+				if (auto it = c->methods.find(*method); it != c->methods.end())
+					return it->second.access != AccessLevel::PRIVATE;
+		return false;
 	};
 	// the per-name-constant cache entry of the running chunk (lazily sized)
 	auto attrCacheOf = [&](size_t nameIdx) -> Chunk::AttrCache & {
@@ -1480,7 +1487,7 @@ void VM::run(Chunk &chunk) {
 									for (auto *ancestor : cls->mro) {
 										if (ancestor->methods.count(name)) {
 											auto &mi = ancestor->methods[name];
-											if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor))
+											if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor, &name))
 												throw AccessError("Cannot access " + string(mi.access == AccessLevel::PRIVATE ? "private" : "protected") + " method '" + name + "' of '" + ancestor->name + "'", line, col);
 											stack.push_back(bindMethod(obj, ancestor, mi.func));
 											found = true;
@@ -1510,7 +1517,7 @@ void VM::run(Chunk &chunk) {
 									}
 									if (ancestor->methods.count(name)) {
 										auto &mi = ancestor->methods[name];
-										if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor))
+										if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor, &name))
 											throw AccessError("Cannot access " + string(mi.access == AccessLevel::PRIVATE ? "private" : "protected") + " method '" + name + "' of '" + ancestor->name + "'", line, col);
 										stack.push_back(mi.func);
 										found = true;
@@ -5140,7 +5147,7 @@ void VM::run(Chunk &chunk) {
 								}
 
 								if (!shouldDispatch) {
-									if (!siteHit && methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner)) {
+									if (!siteHit && methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner, &methodName)) {
 										bool priv = methodInfo->access == AccessLevel::PRIVATE;
 										throw AccessError("Cannot access " + string(priv ? "private" : "protected") + " method '" + methodName + "' of '" + methodOwner->name + "'", line, col)
 											.help(priv ? "a private method can only be called by methods of '" + methodOwner->name + "'"
