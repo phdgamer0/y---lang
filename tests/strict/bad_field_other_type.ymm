@@ -1,0 +1,27 @@
+#mode=strict
+~ a subclass gives a field of its parent another type; `===` with an operand the class's __identical__ does not take
+define class A: {
+   #public:
+      let tag: int = 5
+      let self.w: int = 1
+      let self.same: int = 1
+      define function __construct__() -> object: { let self.v: int = 1 }
+      define function __identical__(const o: A) -> bool: { return self.v === o.v }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      let tag: str = "x"
+      let self.w: str = "w"
+      let self.same: int = 2
+      define function __construct__() -> object: { super().__construct__() let self.v: str = "s" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const a: A = B()
+   println(a.tag + 1, a.w + 1, a.v + 1, a.same)
+   println(a === A(), a !== None, a == 1)
+   println(a === 1)
+}

@@ -70,6 +70,7 @@ struct Resolved {
 	std::string name, owner, sig;
 	const FuncStmt *decl = nullptr;
 	int overload = 0;
+	bool atRunTime = false; // the VM may choose another overload for the object or union member it finds at run time (refused natively)
 };
 
 struct StrictOptions {

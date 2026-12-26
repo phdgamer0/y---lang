@@ -1,0 +1,32 @@
+#mode=strict
+~ an object of a subclass runs the subclass's method: it must take the call's arguments, and one answer type for all that can run
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.v: int = 1 }
+      define function m(const _x: int) -> str: { return "int" }
+      define function m(const _x: str) -> str: { return "str" }
+      define function n(const _x: int) -> str: { return "A" }
+      define function __plus__(const _x: int) -> str: { return "A" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function m(const _x: int) -> str: { return "B int" }
+      define function n(const _x: int, const _y: int) -> str: { return "B" }
+      define function __plus__(const _x: str) -> str: { return "B" }
+   #protected:
+   #private:
+}
+define function h(const _x: A) -> str: { return "A" }
+define function h(const _x: B) -> int: { return 1 }
+define function main() -> None: {
+   let const a: A = B()
+   println(a.m(1))
+   println(a.m("s"))
+   println(a.n(1))
+   println(a + 1)
+   println(h(a))
+   println(h(B()))
+}

@@ -29,6 +29,7 @@ std::string Emitter::vecElemV(const Em &e, char want, int line, int col) { // th
 	}
 
 Em Emitter::ex(Expr *e, bool discard) {
+		if (e->res && e->res->atRunTime) unsup("an overload of '" + e->res->name + "' that is chosen by the value at run time", e->line, e->col);
 		if (!rawEm.empty()) if (auto rw = rawEm.find(e); rw != rawEm.end()) return rw->second;
 		if (e->type == ExprType::LIST || e->type == ExprType::TUPLE || e->type == ExprType::DICT || e->type == ExprType::METHOD_CALL) { // N9: a stored in-place result
 			bool store = e->type != ExprType::METHOD_CALL;

@@ -72,7 +72,7 @@ error[S0028 overload-resolution]: the operand fits several overloads of __plus__
    |
 33 |    println(p + 1)
    |              ^ ambiguous
-   = help: cast the operand to the type of the wanted one
+   = help: cast or narrow the operand to the type of the wanted one
 
 error[S0022 operator-type]: __plus_eq__ of class 'P' returns str, which replaces the object in the variable
   --> bad_operator_order.Y:34:6

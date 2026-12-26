@@ -1,12 +1,6 @@
 A A C
 C C A B
 A int C float
-error[E0017 TypeError]: Ambiguous call: more than one overload of 'g' fits these arguments equally well
-  --> overload_subclass.Y:16:12  in main()
-   |
-16 |    println(g(c))
-   |            ^
-   = note: TypeError (code -3030000): a value has the wrong type for the operation
-
-Program crashed: error code -3030000, process exit status 1
-rc=1
+B
+Program finished successfully in X seconds with code 0
+rc=0

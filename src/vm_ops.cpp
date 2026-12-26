@@ -514,14 +514,75 @@ bool coerceToType(Value &v, ValueType want) {
 		return false;
 	return true;
 }
-// a class parameter (`o: Shape`) and an object of that very class, not of a subclass
-static bool exactClass(const ParamSpec &p, const Value &v) {
-	const Value &x = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
-	if (!p.spec || p.spec->className.empty() || x.type != ValueType::INSTANCE)
+// does the element `e` have the type `s` as it is, without a conversion?
+static bool exactElems(const Value &x, const TypeSpec &s);
+static bool exactElem(const Value &e, const TypeSpec &s) {
+	for (const auto &a : s.alts)
+		if (exactElem(e, *a))
+			return true;
+	if (!s.alts.empty())
+		return false;
+	if (s.base == ValueType::NOTYPE)
 		return true;
-	const string &want = p.spec->className;
-	const size_t dot = want.rfind('.');
-	return static_cast<InstanceObject *>(x.ref.get())->klass->name == (dot == string::npos ? want : want.substr(dot + 1));
+	if (e.type != s.base || (e.type == ValueType::FIXED && fwKind(e) != s.fw))
+		return false;
+	return s.args.empty() || exactElems(e, s);
+}
+static bool exactElems(const Value &x, const TypeSpec &s) {
+	const std::shared_ptr<TypeSpec> *own = nullptr;
+	const vector<Value> *es = nullptr;
+	switch (x.type) {
+	case ValueType::LIST: own = &static_cast<ListObject *>(x.ref.get())->elemSpec; es = &static_cast<ListObject *>(x.ref.get())->elements; break;
+	case ValueType::VECTOR: own = &static_cast<VectorObject *>(x.ref.get())->elemSpec; es = &static_cast<VectorObject *>(x.ref.get())->elements; break;
+	case ValueType::SET: own = &static_cast<SetObject *>(x.ref.get())->elemSpec; break;
+	case ValueType::DICT: own = &static_cast<DictObject *>(x.ref.get())->elemSpec; break;
+	case ValueType::TUPLE:
+		es = &static_cast<TupleObject *>(x.ref.get())->elements;
+		for (size_t i = 0; i < es->size() && !s.args.empty(); i++)
+			if (!exactElem((*es)[i], *s.args[std::min(i, s.args.size() - 1)]))
+				return false;
+		return true;
+	default: return true;
+	}
+	if (*own) // it was bound to a typed name: that type counts, also for an empty one
+		return (*own)->str() == s.str();
+	if (es) {
+		for (const auto &e : *es)
+			if (!exactElem(e, *s.args[0]))
+				return false;
+	} else if (x.type == ValueType::SET) {
+		for (const auto &e : static_cast<SetObject *>(x.ref.get())->elements)
+			if (!exactElem(e, *s.args[0]))
+				return false;
+	} else
+		for (const auto &kv : static_cast<DictObject *>(x.ref.get())->items)
+			if (!exactElem(kv.first, *s.args[0]) || (s.args.size() > 1 && !exactElem(kv.second, *s.args[1])))
+				return false;
+	return true;
+}
+// among overloads whose parameter has the kind of the argument: 0 is the closest (the object's own class, the very element types), 99 the most general.
+// The strict checker ranks the same way (overloadScore, strict_calls.cpp).
+static int fitDistance(const ParamSpec &p, const Value &v) {
+	const Value &x = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
+	switch (x.type) {
+	case ValueType::INSTANCE: {
+		if (!p.spec || p.spec->className.empty())
+			return 99;
+		const string &want = p.spec->className;
+		const size_t dot = want.rfind('.');
+		const string name = dot == string::npos ? want : want.substr(dot + 1);
+		const auto &mro = static_cast<InstanceObject *>(x.ref.get())->klass->mro;
+		for (size_t i = 0; i < mro.size(); i++)
+			if (mro[i]->name == name)
+				return (int)std::min<size_t>(i, 98);
+		return 98;
+	}
+	case ValueType::LIST: case ValueType::VECTOR: case ValueType::SET: case ValueType::DICT: case ValueType::TUPLE:
+		if (!p.spec || p.spec->args.empty())
+			return 99;
+		return exactElems(x, *p.spec) ? 0 : 1;
+	default: return 0;
+	}
 }
 void VM::callValue(Value callee, int argCount, int line, int col) {
 	if ((long)frames.size() >= g_maxCallDepth) // same limit as OP_CALL: methods and constructors go through here too
@@ -625,8 +686,6 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							if (p.spec && !valueFitsType(argVal, *p.spec))
 								return false;
 							int fit = enumSlot(p, argVal) ? 6 : typeFitScore(p.type, checkType); // 6: fits by value, below an exact class match
-							if (fit == 10 && checkType == ValueType::INSTANCE && !exactClass(p, argVal))
-								fit = 9; // `f(o: Shape)` for a Circle: a match, below `f(o: Circle)`
 							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
 								valueDependent = true;
 								Value probe = argVal; // a whole float converts for `int`, as in a direct call
@@ -635,7 +694,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							}
 							if (fit < 0)
 								return false;
-							currentScore += fit;
+							currentScore += fit * 100 - (fit == 10 ? fitDistance(p, argVal) : 0);
 							return true;
 						};
 						for (int argIdx = 0; argIdx < argCount && typesMatch; argIdx++) {

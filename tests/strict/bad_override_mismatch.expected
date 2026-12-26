@@ -1,0 +1,30 @@
+error[S0017 type-mismatch]: the object can be a B, whose 'm' does not take (str)
+  --> bad_override_mismatch.Y:27:14
+   |
+27 |    println(a.m("s"))
+   |              ^
+   = help: the method of 'B' is m(_x: int) -> str; the VM runs it for such an object: give it the parameters of the method it overrides, or another name
+
+error[S0017 type-mismatch]: the object can be a B, whose 'n' does not take (int)
+  --> bad_override_mismatch.Y:28:14
+   |
+28 |    println(a.n(1))
+   |              ^
+   = help: the method of 'B' is n(_x: int, _y: int) -> str; the VM runs it for such an object: give it the parameters of the method it overrides, or another name
+
+error[S0017 type-mismatch]: the object can be a B, whose '__plus__' does not take (int)
+  --> bad_override_mismatch.Y:29:14
+   |
+29 |    println(a + 1)
+   |              ^
+   = help: the method of 'B' is __plus__(_x: str) -> str; the VM runs it for such an object: give it the parameters of the method it overrides, or another name
+
+error[S0028 overload-resolution]: which overload of 'h' runs depends on the value at run time, and they return different types
+  --> bad_override_mismatch.Y:30:12
+   |
+30 |    println(h(a))
+   |            ^ decided at run time
+   = help: test the value with `is ... as` first and call with the narrowed name, or give the overloads one return type
+
+error: could not compile bad_override_mismatch.Y (4 errors)
+rc=1

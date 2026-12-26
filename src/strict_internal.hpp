@@ -243,7 +243,9 @@ struct StrictTc {
 	TypeP binary(BinExpr *b, TypeP expected);
 	TypeP binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool inplace = false);
 	int assignLine = 0, assignCol = 0; // while the operator of `x += v` is checked
-	FuncInfo *overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col);
+	FuncInfo *overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col, bool &atRunTime, Expr *operand = nullptr);
+	void checkOverrides(const std::string &cls, const std::string &name, Resolved *res, std::vector<Expr *> *args, const std::vector<TypeP> &types, const std::vector<std::string> &names, int line, int col);
+	int chooseOverload(const std::vector<std::shared_ptr<FuncInfo>> &cands, const std::vector<TypeP> &types, const std::vector<std::string> &names, bool &atRunTime, const std::vector<Expr *> *args = nullptr);
 	TypeP magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace);
 	TypeP list(ListExpr *e, TypeP expected);
 	TypeP unionMemberFor(Expr *lit, TypeP expected, TK kind); // D198: the member of a union that a collection literal fits

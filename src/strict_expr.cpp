@@ -862,8 +862,11 @@ TypeP StrictTc::index(IndexExpr *e) {
 			err("bad-subscript", "class '" + base->name + "' cannot be indexed: it has no __at__", e->line, e->col, "", base->str());
 			return tInvalid();
 		}
-		if (FuncInfo *m = overloadFor(*ms, "__at__", idx, e->line, e->col)) {
-			e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
+		bool dyn;
+		if (FuncInfo *m = overloadFor(*ms, "__at__", idx, e->line, e->col, dyn)) {
+			auto *r = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
+			r->atRunTime = dyn;
+			e->res = r;
 			return m->ret;
 		}
 		err("bad-subscript", "no __at__ of class '" + base->name + "' takes an index of type " + idx->str(), e->index->line, e->index->col, "", idx->str());
@@ -1255,22 +1258,24 @@ static const char *inplaceFor(TokenType op) {
 	}
 }
 
-// the operator method that takes this operand: the one whose parameter has exactly its type, else the only one it fits (the VM raises TypeError for several)
-FuncInfo *StrictTc::overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col) {
-	FuncInfo *fit = nullptr;
-	bool several = false;
-	for (auto &m : ms) {
-		if (m->params.empty() || !strictAssignable(arg, m->params[0].type))
-			continue;
-		if (m->params[0].type == arg)
-			return m.get();
-		several = several || fit;
-		if (!fit)
-			fit = m.get();
-	}
-	if (several && arg->k != TK::Invalid)
-		err("overload-resolution", "the operand fits several overloads of " + name + " equally well", line, col, "", "ambiguous").helps.push_back("cast the operand to the type of the wanted one");
-	return fit;
+// the operator method that takes this operand, chosen as for a call
+FuncInfo *StrictTc::overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col, bool &atRunTime, Expr *operand) {
+	atRunTime = false;
+	bool fits = false;
+	for (auto &m : ms)
+		fits = fits || (!m->params.empty() && strictAssignable(arg, m->params[0].type));
+	if (!fits)
+		return nullptr;
+	if (ms.size() == 1)
+		return ms[0].get();
+	const std::vector<Expr *> args{operand};
+	const int ci = chooseOverload(ms, {arg}, {""}, atRunTime, operand ? &args : nullptr);
+	if (ci >= 0)
+		return ms[ci].get();
+	if (arg->k != TK::Invalid)
+		err("overload-resolution", ci == -1 ? "the operand fits several overloads of " + name + " equally well" : "which overload of " + name + " runs depends on the operand at run time, and they return different types", line, col, "", "ambiguous")
+			.helps.push_back("cast or narrow the operand to the type of the wanted one");
+	return ms[0].get();
 }
 
 // operator on a class operand: __plus__ on the left, or __r_plus__ on the right when the left is not a class
@@ -1290,9 +1295,14 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (!ms)
 			return nullptr;
 		*handled = true;
-		if (FuncInfo *m = overloadFor(*ms, name, arg, node ? node->line : 0, node ? node->col : 0)) {
-			if (node)
-				node->res = newRes(kind, name, m->owner, m->decl, m->index);
+		bool dyn;
+		if (FuncInfo *m = overloadFor(*ms, name, arg, node ? node->line : 0, node ? node->col : 0, dyn, !node ? nullptr : kind == Resolved::MagicReverse ? node->left : node->right)) {
+			if (node) {
+				auto *r = newRes(kind, name, m->owner, m->decl, m->index);
+				r->atRunTime = dyn;
+				node->res = r;
+				checkOverrides(cls, name, r, nullptr, {arg}, {""}, node->line, node->col);
+			}
 			return m->ret ? m->ret : tInvalid();
 		}
 		return tInvalid(); // the dunder exists, no overload takes this argument
@@ -1396,6 +1406,17 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	case TokenType::NEQ:
 	case TokenType::STRICT_EQ:
 	case TokenType::STRICT_NEQ:
+		if (L->k == TK::Class || R->k == TK::Class) { // the left object's method, else the right one's; without any the objects are compared by identity
+			const char *n = op == TokenType::EQ ? "__equals__" : op == TokenType::NEQ ? "__differs__" : op == TokenType::STRICT_EQ ? "__identical__" : "__distinct__";
+			auto *lm = L->k == TK::Class ? findMethods(L->name, n) : nullptr;
+			auto *rm = !lm && R->k == TK::Class ? findMethods(R->name, n) : nullptr;
+			TypeP arg = lm ? R : L;
+			bool dyn;
+			if ((lm || rm) && !overloadFor(lm ? *lm : *rm, n, arg, line, col, dyn) && arg->k != TK::Invalid)
+				err("operator-type", std::string("no ") + n + " of class '" + (lm ? L : R)->name + "' takes a " + arg->str(), line, col, opText(op), arg->str())
+					.helps.push_back("the VM calls it for every operand of '" + std::string(opText(op)) + "'; give its parameter a type that holds this one, or ask `is None` first");
+		}
+		return tBool();
 	case TokenType::IS:
 	case TokenType::IS_NOT:
 		return tBool();
@@ -1467,9 +1488,13 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 				auto *ms = obj->k == TK::Class ? findMethods(obj->name, name) : nullptr;
 				if (!ms)
 					return nullptr;
-				FuncInfo *m = overloadFor(*ms, name, arg, line, col);
-				if (m && node)
-					node->res = newRes(Resolved::Magic, name, m->owner, m->decl, m->index);
+				bool dyn;
+				FuncInfo *m = overloadFor(*ms, name, arg, line, col, dyn);
+				if (m && node) {
+					auto *r = newRes(Resolved::Magic, name, m->owner, m->decl, m->index);
+					r->atRunTime = dyn;
+					node->res = r;
+				}
 				if (!m && arg->k != TK::Invalid)
 					err("operator-type", std::string("no ") + name + " of class '" + obj->name + "' takes a " + arg->str(), line, col, "", arg->str());
 				return tBool();

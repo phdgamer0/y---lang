@@ -2612,6 +2612,17 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 		if (it == classes.end() || it->second->decl != static_cast<ClassStmt *>(s))
 			continue;
 		std::vector<std::string> chain = mro(it->first);
+		for (auto &fk : it->second->fields) // one object has one field of a name: the parent's code reads what the subclass stores
+			for (size_t ci = 1; ci < chain.size() && fk.second.type; ci++) {
+				ClassData *pc = findClass(chain[ci]);
+				auto pf = pc ? pc->fields.find(fk.first) : std::map<std::string, FieldInfo>::iterator();
+				if (!pc || pf == pc->fields.end() || !pf->second.type)
+					continue;
+				if (pf->second.type != fk.second.type && pf->second.type->k != TK::Invalid && fk.second.type->k != TK::Invalid)
+					err("type-mismatch", "the field '" + fk.first + "' of '" + it->first + "' is " + fk.second.type->str() + ", in its parent '" + chain[ci] + "' it is " + pf->second.type->str(), fk.second.line ? fk.second.line : s->line, 1, fk.first, fk.second.type->str())
+						.helps.push_back("both names are the same field of the object: use the parent's type, or another name");
+				break;
+			}
 		for (auto &mk : it->second->methods) {
 			if (mk.first == "__construct__" || mk.first == "__destruct__")
 				continue;
