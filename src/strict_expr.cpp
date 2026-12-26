@@ -684,14 +684,23 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 				dumpLocals[curFn].push_back({c->line, "for " + vs[k] + ": " + types[k]->str()});
 		}
 	};
+	int scopes = 1; // the filter `if y is not None` holds for everything after it
+	auto narrowBy = [&](Expr *cond) {
+		checkCondition(cond);
+		std::map<std::string, TypeP> pos, neg;
+		narrowFor(cond, pos, neg);
+		push();
+		scopes++;
+		applyNarrow(pos);
+	};
 	bindVars(c->varName, c->iterable);
 	if (c->filter)
-		checkCondition(c->filter);
+		narrowBy(c->filter);
 	for (auto &cl : c->rest) {
 		if (!cl.var.empty())
 			bindVars(cl.var, cl.iterable);
 		else
-			checkCondition(cl.cond);
+			narrowBy(cl.cond);
 	}
 	c->varStys = vts;
 	TypeP wantEl = nullptr;
@@ -714,7 +723,8 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 	} else if (et->k != TK::Invalid) {
 		result = tVarTuple(et); // `(x for x in xs)`: a tuple whose length is a run-time fact
 	}
-	pop();
+	while (scopes--)
+		pop();
 	return result;
 }
 
@@ -1360,6 +1370,10 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (TypeP nr = nativeBinary(op, L, R, node)) return nr;
 	if (L->k == TK::Var && !varHas(L).empty()) { // `t += x` with `[T: has __plus__]`
 		if (TypeP h = hasOperation(op, L, R, node, !quiet)) return h;
+	}
+	if (inplace && L->k == TK::Var && unbound(L)->k != TK::Var) { // `t += x` with `[T: int | float]`: as `t + x`, a T again when both are one
+		TypeP bound = unbound(L), r = binaryTypes(op, bound, unbound(R), node, inplace);
+		return L == R && r == bound ? L : r;
 	}
 	// two enum values are compared only within one enum: across enums they would compare the underlying numbers / strings (a bug)
 	if (L->k == TK::Enum && R->k == TK::Enum && !strictAssignable(L, R) && !strictAssignable(R, L))

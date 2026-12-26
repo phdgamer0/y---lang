@@ -1,0 +1,29 @@
+#mode=strict
+~ the filter of a comprehension narrows its variables for the value and the clauses after it; `t += x` with a number constraint
+define class P: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(const n: int) -> object: { self.n = n }
+   #protected:
+   #private:
+}
+define function total[T: int | float](const xs: list[T]) -> T: {
+   let s: T = xs[0]
+   for const i in 1..length(xs) do: { s += xs[i] }
+   return s
+}
+define function main() -> None: {
+   let const ys: list[int | None] = [1, None, 3]
+   println([y + 1 for y in ys if y is not None])
+   let const z: list[int] = [y for y in ys if y is not None]
+   println(z, sum(z))
+   println({string(y): y for y in ys if y is not None and y > 1})
+   println({y for y in ys if y is not None}, sum([y for y in ys if y is not None]))
+   let const us: list[int | str] = [1, "a", 2]
+   println(sum([u for u in us if u is int]), [u.uppered() for u in us if u is str])
+   let const ps: list[P | None] = [P(1), None, P(5)]
+   println([p.n for p in ps if p is not None], [p.n + y for p in ps if p is not None for y in ys if y is not None])
+   let const lim: int | None = 2
+   println([x for x in 0..5 if lim is not None and x < lim])
+   println(total([1, 2, 3]), total([1.5, 2.5]))
+}
