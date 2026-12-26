@@ -1,0 +1,9 @@
+#mode=strict
+~ a list literal given to append or insert takes the element type of the list, as in `w[0] = [9]`
+define function main() -> None: {
+   let w: list[list[float]] = [[1, 2.5]]
+   w.append([6])
+   w.insert(0, [7, 8])
+   w[1] = [9]
+   println(w, sum(w[2]))
+}

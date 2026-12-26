@@ -952,6 +952,10 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					if (recv)
 						strictUnify(r->recv, recv, b);
 					TypeP pt = r->params[std::min(i, r->params.size() - 1)];
+					if (recv && recv->k == TK::List && (name == "append" || name == "insert")) { // the VM stores `rows.append([6])` in a list[list[float]] as [6.0]
+						hint = strictSubst(pt, b, recv);
+						break;
+					}
 					if (pt->k == TK::Any || pt->k == TK::Union || pt->k == TK::Func)
 						break;
 					Bindings b2 = b;

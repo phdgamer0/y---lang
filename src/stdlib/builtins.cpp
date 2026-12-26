@@ -1169,6 +1169,8 @@ void Interpreter::registerBuiltins() {
 			throw ConstError("cannot swap constants", l, c);
 		if ((val1->isLocked || val2->isLocked) && !val1->sameType(*val2))
 			throw ConstError("cannot change the type of the locked variables", l, c);
+		checkRefWrite(args[0], *val2, l, c); // an element of a typed list or dict
+		checkRefWrite(args[1], *val1, l, c);
 		std::swap(*val1, *val2);
 		return Value::None();
 	}),

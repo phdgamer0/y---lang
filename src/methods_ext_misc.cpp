@@ -50,10 +50,10 @@ static Value quant(XCtx &x, int kind) { // 0 any, 1 all, 2 count: f(key, value)
 }
 const XTable &extDictTable() {
 	static const XTable t = {
-		{"get_or_insert", XF(x.mut(); x.argc(2, 2); auto &d = x.dict(); auto it = d.find(x.a[0]); if (it != d.end()) return it->second; d[x.a[0]] = x.a[1]; return x.a[1];)},
-		{"merge", XF(x.mut(); x.argc(1, 1); auto o = dictArg(x, 0); for (auto &kv : o) x.dict()[kv.first] = kv.second; return x.self;)},
+		{"get_or_insert", XF(x.mut(); x.argc(2, 2); auto &d = x.dict(); auto it = d.find(x.a[0]); if (it != d.end()) return it->second; x.checkWrite(x.a[0], x.a[1]); d[x.a[0]] = x.a[1]; return x.a[1];)},
+		{"merge", XF(x.mut(); x.argc(1, 1); auto o = dictArg(x, 0); for (auto &kv : o) x.checkWrite(kv.first, kv.second); for (auto &kv : o) x.dict()[kv.first] = kv.second; return x.self;)},
 		{"merge_with", XF(x.mut(); x.argc(2, 2); auto o = dictArg(x, 0); Value f = x.fnArg(1);
-			for (auto &kv : o) { auto it = x.dict().find(kv.first); if (it == x.dict().end()) x.dict()[kv.first] = kv.second; else { Value r = x.call(f, {it->second, kv.second}); x.dict()[kv.first] = r; } }
+			for (auto &kv : o) { auto it = x.dict().find(kv.first); Value r = it == x.dict().end() ? kv.second : x.call(f, {it->second, kv.second}); x.checkWrite(kv.first, r); x.dict()[kv.first] = r; }
 			return x.self;)},
 		{"invert", XF(x.argc(0, 0); DictMap out; for (auto &kv : x.dict()) out[kv.second] = kv.first; return Value::Dict(out);)},
 		{"filter_keys", XF(x.argc(1, 1); Value f = x.fnArg(0); DictMap out; for (auto &kv : vector<std::pair<Value, Value>>(x.dict().begin(), x.dict().end())) if (x.test(f, kv.first)) out[kv.first] = kv.second; return Value::Dict(out);)},

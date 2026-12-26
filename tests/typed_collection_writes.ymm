@@ -1,0 +1,33 @@
+~ dict.merge, merge_with, get_or_insert and swap(@x, @y) keep the declared element types; a typed collection given to a typed parameter
+define function first(const a: list[int]): { return a[0] if length(a) > 0 else -1 }
+define function rows(const m: list[list[int]]): { return length(m) }
+define function look(const d: dict[str, list[int]], const k): { return d[k] }
+define function change(a: list[int]): { a.append(9) return length(a) }
+define function wrong(a: list[int]): { a.append("s") }
+define function half(const fs: list[float]): { return fs[0] / 2 }
+define function lines(const fs: list[list[float]]): { return fs[0] }
+define function test(const name, const f): { try: { f() println(name, "no error") } catch Error as e do: { println(name, e.message) } }
+define function main(): {
+   let d: dict[str, int] = {"a": 1}
+   test("merge", define lambda function<<@d>>(): { d.merge({"b": 2, "z": "s"}) })
+   test("merge_with", define lambda function<<@d>>(): { d.merge_with({"a": 5}, define lambda function(const o, const n): { return "s" }) })
+   test("get_or_insert", define lambda function<<@d>>(): { d.get_or_insert("q", "s") })
+   println(d, d.merge({"b": 2}), d.get_or_insert("c", 3), d.merge_with({"a": 5}, define lambda function(const o, const n): { return o + n }))
+   let f: dict[str, float] = {"a": 1} println(f.merge({"b": 2}))
+   let xs: list[int] = [1, 2, 3] let ys: list[int] = [7] let ss = ["s"]
+   test("swap", define lambda function<<@xs, @ss>>(): { swap(@xs[0], @ss[0]) })
+   swap(@xs[0], @ys[0]) println(xs, ys, ss)
+   ~ the same list again and again, then through another name with a wider type
+   let m: list[list[int]] = [[1], [2]] let e: dict[str, list[int]] = {"k": m[0]}
+   for const i in 0..3 do: { print(first(xs), rows(m), look(e, "k"), change(xs), first(m[1]), "") } println(xs)
+   let wide: list[int | str] = @m[0] wide.append("s")
+   test("rows", define lambda function<<@m>>(): { rows(m) })
+   test("look", define lambda function<<@e>>(): { look(e, "k") })
+   test("first", define lambda function(): { first(["a"]) })
+   test("float", define lambda function(): { let const fs: list[float] = [1, 2] first(fs) })
+   let const frozen: list[list[int]] = [[1], [2]] println(rows(frozen), first(frozen[0]))
+   ~ an int list bound to `list[float]` becomes a list of floats of the callee; the one of the caller stays
+   let plain = [1, 2] let floats: list[float] = [3] println(half(plain), plain, half(floats), half(floats), floats)
+   let grid = [[1, 2]] let g2: list[list[float]] = [[5]] println(lines(grid), lines(g2), lines(g2), g2)
+   test("wrong", define lambda function<<@xs>>(): { wrong(xs) }) println(xs)
+}

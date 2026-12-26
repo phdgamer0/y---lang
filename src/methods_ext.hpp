@@ -44,6 +44,7 @@ struct XCtx {
 	ValueMap &dict() const { return static_cast<DictObject *>(self.ref.get())->items; }
 	ValueSet &set() const { return static_cast<SetObject *>(self.ref.get())->elements; }
 	void checkWrite(const Value &v) const { checkElementWrite(self, v, m->line, m->col); }
+	void checkWrite(const Value &k, const Value &v) const { checkDictWrite(self, k, v, m->line, m->col); }
 };
 
 using XFn = Value (*)(XCtx &);
