@@ -37,7 +37,7 @@ fi
 grep -E "^NOT PASSING" "$log" | head -20
 [ $status = 0 ] && echo "native backend tests: all programs pass" || tail -15 "$log"
 if [ $status != 0 ] && [ -f "$log.json" ]; then # name the programs and the first differing line (a CI log has nothing else to go on)
-	python3 -c 'import json,sys; [print("  %s: %s %s" % (r.get("path", "?"), r.get("reason", ""), r.get("detail", ""))) for r in json.load(open(sys.argv[1]))["programs"] if r.get("class") != "pass" and "no .expected" not in (str(r.get("reason", "")) + str(r.get("detail", ""))) and r.get("class") not in ("vm_skip", "by_nature")]' "$log.json"
+	python3 -c 'import json,sys; [print("  %s: %s %s" % (r.get("path", "?"), r.get("reason", ""), r.get("detail", ""))) for r in json.load(open(sys.argv[1]))["programs"] if r.get("class") != "pass" and "no .expected" not in (str(r.get("reason", "")) + str(r.get("detail", ""))) and r.get("class") not in ("module", "vm_skip", "by_nature")]' "$log.json"
 fi
 rm -f "$log" "$log.json"
 exit $status
