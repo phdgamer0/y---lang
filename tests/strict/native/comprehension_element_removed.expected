@@ -1,0 +1,9 @@
+["the first text, long enough for the heap1the first text, long enough for the heap", "the second text, long enough for the heap1the second text, long enough for the heap"] ["the first text, long enough for the heap"]
+["the first text, long enough for the heap2the first text, long enough for the heap"] []
+["the first text, long enough for the heap3the first text, long enough for the heap", "the second text, long enough for the heap3the second text, long enough for the heap"] ["a new text in the place of the first one", "the second text, long enough for the heap"]
+["a new text in the place of the first one", "the second text, long enough for the heap"]
+["one text that is long enough for the heap4one text that is long enough for the heap"] []
+["a name that is long enough for the heap5a name that is long enough for the heap"] []
+[4]
+Program finished successfully in X seconds with code 0
+rc=0

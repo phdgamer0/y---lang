@@ -2236,8 +2236,17 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				vi.isAlias = true;
 				out += I + "        auto &" + vi.cpp + " = " + ref + "[" + ii + "];\n";
 			} else
-			if (compBodies.count(f)) // a comprehension variable is the element itself (shared with the list)
+			if (compBodies.count(f)) { // a comprehension variable is the element itself (shared with the list)
+				std::vector<Stmt *> parts;
+				for (Expr *x : compParts[f]) if (x) parts.push_back(new ExprStmt(x));
+				const bool calls = !readOnlyBody(parts);
+				for (Stmt *p : parts) delete p;
+				if (!vi.boxed && calls) { // a call may take the element out of the list: the round holds it
+					const std::string held = tmp("held");
+					out += I + "        auto " + held + " = " + ref + "[" + ii + "];\n" + I + "        auto &" + vi.cpp + " = ys::dr(" + held + ");\n";
+				} else
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
+			}
 			else if (!vi.boxed && !reassigns(f->body, name) && readOnlyBody(f->body)) // nothing changes the list or the element while the body runs: the variable names the element
 				out += I + "        auto &" + vi.cpp + " = " + val + ";\n";
 			else
