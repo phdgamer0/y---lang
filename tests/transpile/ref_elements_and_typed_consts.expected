@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> ref_elements_and_typed_consts.Y:14:25
+   |
+14 | define function add(@a, n, @b): {
+   |                         ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+14 ~ define function add(@a, const n, @b): {
+
+warning: ref_elements_and_typed_consts.Y (1 warning)
+[30, 20, 10]
+{"a" : 2, "b" : 1}
+2 1
+[[3, 3], [2, 4]] [30, 22, 10]
+index [30, 22, 10]
+true true 4.0 true true 5 true true
+Program finished successfully in X seconds with code 0
+rc=0

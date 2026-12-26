@@ -19,7 +19,7 @@ define function main(): {
    let pi = 3.14159265
    println(pi.round(2), pi.floor(), pi.ceil(), pi.trunc())
    println(pi.to_string(3), (-2.5).abs(), pi.is_integer(), 4.0.is_integer())
-   println(pi.clamp(0, 3), pi.sign(), pi.degrees().round(1))
+   println(pi.clamp(0.0, 3.0), pi.sign(), pi.degrees().round(1))
 
    ~ Rounding rule: half away from zero.
    let h = 2.5

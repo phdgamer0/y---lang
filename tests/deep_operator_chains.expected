@@ -1,5 +1,5 @@
 error[E0008 SyntaxError]: Nesting is too deep (more than 1000 levels)
- --> deep_operator_chains.Y:2:2025
+ --> deep_operator_chains.Y:2:2029
   |
 2 | ...- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ...
   |                                            ^

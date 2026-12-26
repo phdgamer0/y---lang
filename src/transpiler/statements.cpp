@@ -3,7 +3,7 @@
 
 // the code of a finally block, in its own scope
 // a typed const written as a literal of just that type needs no check; `let const h: float = 3` holds 3.0 and `let const n: int = "a"` raises
-static bool constFits(const std::shared_ptr<TypeSpec> &spec, Expr *v) {
+bool constFits(const std::shared_ptr<TypeSpec> &spec, Expr *v) {
 	if (!spec) return true;
 	if (!spec->isPlain()) return false;
 	if (v->type == ExprType::NUMBER) {

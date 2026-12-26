@@ -1,0 +1,38 @@
+~ elements and fields handed over by reference keep their place while the other arguments run; a typed const written as another kind of literal is a boxed value
+define class P: {
+   #public:
+      let self.v = 1
+      let self.w = 2
+   #protected:
+   #private:
+}
+define function exchange(@a, @b): {
+   let t = a
+   a = b
+   b = t
+}
+define function add(@a, n, @b): {
+   a += n
+   b += n
+}
+define function two(): { return 2 }
+define function main(): {
+   let l = [10, 20, 30]
+   exchange(@l[0], @l[2])
+   println(l)
+   let d = {"a": 1, "b": 2}
+   exchange(@d["a"], @d["b"])
+   println(d)
+   let p = P()
+   exchange(@p.v, @p.w)
+   println(p.v, p.w)
+   let m = [[1, 2], [3, 4]]
+   exchange(@m[0][1], @m[1][0])
+   add(@m[0][0], two(), @l[1])
+   println(m, l)
+   try: { exchange(@l[0], @l[9]) } catch IndexError do: { println("index", l) }
+   let const r: bigint = 0
+   let const h: float = 3
+   let const u: int | str = 4
+   println(r === 0, h === 3.0, h + 1, h > 2, u === 4, u + 1, r < 1, 0 === r)
+}

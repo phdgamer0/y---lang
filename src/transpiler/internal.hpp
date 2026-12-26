@@ -42,6 +42,7 @@ std::string joinType(const std::string &a, const std::string &b);
 TokenType compoundOp(TokenType op);
 std::string compoundCall(TokenType op, const std::string &cur, const std::string &val);
 bool intLiteral(NumberExpr *n);
+bool constFits(const std::shared_ptr<TypeSpec> &spec, Expr *v);
 bool simpleCompExpr(Expr *e);
 std::string funcKeyOf(FuncStmt *f);
 void inheritRefSpec(CppTranspiler *t, LetStmt *let);

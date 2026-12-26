@@ -644,7 +644,7 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			if (let->isConst) {
 				d.kind = LocalDecl::CONST;
 				d.fixed = true;
-				d.type = (let->value && (let->value->type == ExprType::NUMBER || let->value->type == ExprType::BOOL)) ? exprType(let->value, false) : "Value";
+				d.type = (let->value && constFits(let->spec, let->value) && (let->value->type == ExprType::NUMBER || let->value->type == ExprType::BOOL)) ? exprType(let->value, false) : "Value";
 				if (d.type.empty())
 					d.type = "Value";
 			} else if (let->value && let->value->type == ExprType::CALL) {

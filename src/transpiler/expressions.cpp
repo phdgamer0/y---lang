@@ -433,6 +433,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					// the VM binds (copies) by-value arguments after all of them are evaluated: a `__y_shallow(x)` / `__y_deep(x)` piece
 					// captures x now and copies when the call is made
 					std::vector<std::string> wrapFn(pieces.size());
+					std::vector<bool> byRef(pieces.size());
 					for (size_t k : order) {
 						std::string code = pieces[k].first;
 						for (const char *w : {"__y_shallow(", "__y_deep("}) {
@@ -521,12 +522,17 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 								anyDefer = true;
 							}
 						}
+						const std::string lv = "__y_tmp_lvalue(";
+						if (wrapFn[k].empty() && code.rfind(lv, 0) == 0 && code.back() == ')') { // it names a temporary that must outlive this declaration (`f(@l[0], @l[2])`): hold the temporary, make the lvalue at the call
+							byRef[k] = true;
+							code = code.substr(lv.size(), code.size() - lv.size() - 1);
+						}
 						ord += (wrapFn[k].empty() ? "auto &&_o" : "Value _o") + std::to_string(k) + " = " + code + "; ";
 					}
 					if (anyDefer) ord += "_df.check(); ";
 					if (anyDefer) ord.insert(std::string("[&]() -> decltype(auto) { ").size(), "__YDefer _df; ");
 					for (size_t k = 0; k < pieces.size(); k++)
-						fwd += (k ? ", " : "") + (wrapFn[k].empty() ? "std::forward<decltype(_o" + std::to_string(k) + ")>(_o" + std::to_string(k) + ")" : wrapFn[k] + "(std::move(_o" + std::to_string(k) + "))");
+						fwd += (k ? ", " : "") + (byRef[k] ? "__y_tmp_lvalue(_o" + std::to_string(k) + ")" : wrapFn[k].empty() ? "std::forward<decltype(_o" + std::to_string(k) + ")>(_o" + std::to_string(k) + ")" : wrapFn[k] + "(std::move(_o" + std::to_string(k) + "))");
 					if (info.returnTypeStr == "void") ord += targetFunc + "(" + fwd + "); return Value::None(); }()"; // a function without a result gives None
 					else ord += "return " + targetFunc + "(" + fwd + "); }()";
 					if (programHasDelete)
