@@ -271,3 +271,9 @@ Each call looked the function up by name under a lock. `apps/glimmer`, 320 x 192
 ### What a developer would miss most
 
 A type alias; `json` that can be indexed; interfaces or abstract methods; a profiler; the backend's name in the normal output of `ymm -t`; a formatter; error messages of native refusals with a file name; a debugger was not needed, the traces are good.
+
+## Checks
+
+On the last source state (11309d6d): `tests/run.sh` 403 passed, `tests/concurrency` 60 passed, `tests/strict/libs` 21 programs (checker, VM, native). The same VM tests and the concurrency tests with a collection every 200 allocations (a private build): 403 and 60 passed. `apps/run.sh`: no difference; seven programs are refused natively and were only run on the VM.
+Before the last three source commits (5cb0de9c or older): `tests/strict/native` all programs, `tests/transpile` 222 pass and 3 skipped by nature, `clang++ -fsyntax-only` on the changed files. After them only the native programs that use dicts of lists, `has_key` or `is_empty` were built again.
+Not checked: MSVC and macOS builds, ThreadSanitizer, the old book examples, sound on a real device, a real terminal or window.
