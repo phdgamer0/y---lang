@@ -56,6 +56,20 @@ Tests: tests/concurrency/native/wake_and_cancel.ymm, select_rendezvous.ymm, `fd_
 * b1fb2334 Regex gave "no match" when the engine gave up; b8471b8b Os.Exists, Os.Glob, Os.Exec, times before 1970; 14373d32 cached y-- modules
 * 5195169b a full disk was not reported; d45f857a and d2c52451 lint never-changed, typed const
 
+### 8. Native: freed memory was read
+* A list, dict, set or string field of a temporary object. `println(1, mk(2).xs, mk(3).xs.index(3))`: the emitted `auto &&t = mk_(2)->xs;` refers into an object that is gone at the semicolon (garbage numbers, or a crash). `Emitter::TempObj` (strict_emit_internal.hpp) binds the object to a name first; print arguments, method receivers and arguments, `sorted` / `zip`, `x in`, loops, comprehensions and stores use it. The field is not copied, so a change by a method of an object that lives on still shows. Programs with `__destruct__` keep the older rule: the value is taken and the object destroyed at once, any other position is refused.
+  Tests: strict/native/field_of_temporary, _kinds, _destruct; clean under the address and undefined-behaviour sanitizers.
+* ca463257 a local passed as `@name` to a call of the same statement that replaces it; loops over several collections, over pairs and over a field returned by `__traverse__`; the object of `o.f = call()`.
+  Tests: strict/native/replaced_by_reference_argument, loop_list_held, store_through_replaced_object.
+
+### 9. Native: an operand that a later operand of the same expression changes
+* The VM holds the object an operand names. A later call that changes it in place shows, one that gives the variable a new value does not. Smallest: `println(g, add(), g)` with a string g and `add` running `g.append("!")`; `g[f()]` where f gives g a new string. A matrix of place (global, field, `@` parameter, captured variable) x change x context found the wrong ones: for strings 56 of 256 accepted programs differed, now 0. Where one operand both changes the string in place and replaces it, the program is refused with the reason.
+* A loop over a string read a copy: `for c in g` with a body whose call appends to g ended too early.
+  Tests: strict/native/operand_changed_by_later_operand, string_changed_by_later_operand, string_loop_reads_the_string.
+
+### 10. Native: smaller ones
+* `a, b = x, y` stores the last target first, as the VM does (multi_assign_order). An object that may be None put into a union type did not compile (nullable_object_into_union). `x is str as n` gives n a string of its own, aa9f0fe2 (as_name_is_a_copy). A string that a tuple, dict or field shares while a string of that kind is changed in place is refused, 39897c28.
+
 ## Handed over
 Three errors in the loop analysis (strict_emit_nest.cpp, strict_range.hpp), given to the coordinator as a patch with the tests `nest_other_side_overflow` and `range_shadow_break`; in night/mat as 426ccbbe. R1 of an earlier version of this file (a local in an inner block hides a global of the same name) is 4b5fa7c3.
 
@@ -67,7 +81,11 @@ Three errors in the loop analysis (strict_emit_nest.cpp, strict_range.hpp), give
 
 * `[[i * n + j for j in 0..n] for i in 0..n]` with a parameter n is refused by the native backend when it cannot prove that the products fit ("comprehension with an int expression that can overflow"); `int(..)` around the expression helps. A flat comprehension that is returned or bound by `let` works. To do: the slow path for a list of rows, with the VM's text (`got list()[list()[int()], list()[bigint()]]`).
 
+* Native RecursionError names line 0, column 0 (`raise_recursion` in strict_rt.cpp has no position).
+* Refused natively: `cur.append(ch) ... d[k] = cur` (`cur += ch` works); `let a, b = two()` where the result is a list of lists; a string method result of a field together with a later operand that runs a function value (it could change the field).
+
 ## Questions for the owner
+0. A string that is a dict key, changed in place through the variable it came from, changes the key inside the dict: the entry can no longer be found. Recommendation: copy the key.
 1. `return` out of `try ... finally` runs the finally block before the destructors of the try block's locals. Recommendation: destructors first, as at every other scope exit.
 2. f-string format codes and `Json.stringify` refuse fixed-width numbers. Recommendation: treat them as int / float.
 3. `Time.Parse` accepts trailing text and 31 February. Recommendation: ValueError.
@@ -83,6 +101,7 @@ Three errors in the loop analysis (strict_emit_nest.cpp, strict_range.hpp), give
 ## Files read
 src: yrun, vm_ops, vm, types, task_rt, strict_task_rt, conc (to about 2600), strict_conc, std_ymm, stdymm/*.ymm (not nativebitset), strict_rt_methods (145-268); stdlib: json, regex, regex_pcre, time, serial, math, events, lib_typed, io, stdlib2 (900-1107), builtins (30-1200), filestream (430-end); strict_sigs (rows without a module)
 include/ylang: strict_task.hpp, task_rt.hpp, vm.hpp, strict_rt_methods.hpp, strict_rt.hpp (900-1200)
-src/transpiler: strict_share_scan, strict_range.hpp, strict_emit_nest, _conc, _types, _shape, _polish, _methods, _containers, _alias, _names, _stmt (1-520, 560-1700, 2050-2200), _program (255-335, 470-860), _let (500-800, 1550-1665), parts of _expr, _analysis, _calls; statements (150-340)
+src/transpiler: strict_share_scan, strict_range.hpp, strict_emit_nest, _conc, _types, _shape, _polish, _methods, _containers, _alias, _names, _lex, _format, _program, _stmt, _let, most of _analysis, _calls (1-690 and parts), parts of _expr; statements (150-340)
+src/strict_rt.cpp
 
-Not read: src/transpiler: strict_emit_lex, _format, the rest of the files above, statements, prepass, internal, imports, helpers, finalize, expressions, classes, analysis; the rest of strict_rt.hpp and strict_rt.cpp, transpiler_runtime.hpp. Lexer, parser, checker, linter and the rest of the standard library belong to the other hunter.
+Not read: src/transpiler: the rest of strict_emit_calls, _expr, _analysis and _internal.hpp; of the old backend statements (the rest), prepass, internal, imports, helpers, finalize, expressions, classes, analysis; the rest of strict_rt.hpp; transpiler_runtime.hpp. Lexer, parser, checker, linter and the rest of the standard library belong to the other hunter.
