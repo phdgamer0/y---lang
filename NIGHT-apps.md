@@ -5,7 +5,39 @@ natively, runs every case on the VM and natively and compares stdout, stderr and
 
 ## Applications
 
-(table at the end of the night)
+| program | what | lines, files | libraries | cases | native build | slowest case: VM | native, 1 worker | native, 4 workers |
+|---|---|---|---|---|---|---|---|---|
+| arena | game server and bots over WebSocket | 413, 6 | Crypto, Http, Json | 8 | refused | 0.70 s, 50 MB |  |  |
+| belt | space shooter that writes its frames and sound | 500, 6 | Audio, Json, Raylib | 10 | old backend, 13.9 s | 7.16 s, 618 MB | 5.13 s, 1043 MB | 4.03 s, 1043 MB |
+| bourse | exchange: order book, accounts, candles | 367, 3 |  | 7 | old backend, 18.6 s | 3.80 s, 65 MB | 4.83 s, 63 MB | 4.77 s, 63 MB |
+| calc | calculator with units and variables | 223, 1 |  | 7 | old backend, 20.9 s | 0.01 s, 17 MB | 0.01 s, 13 MB | 0.01 s, 13 MB |
+| cavern | text adventure | 333, 1 |  | 8 | strict, 7.7 s | 0.01 s, 19 MB | < 0.01 s, 10 MB | < 0.01 s, 10 MB |
+| chess | chess engine with perft | 650, 3 |  | 4 | strict, 10.1 s | 5.74 s, 28 MB | 0.05 s, 15 MB | 0.05 s, 13 MB |
+| glimmer | ray tracer, a task per row | 449, 4 | Raylib | 13 | strict, 14.4 s | 21.91 s, 51 MB | 0.25 s, 36 MB | 0.18 s, 37 MB |
+| kvd | key-value server and client | 651, 5 | Crypto, Socket | 7 | refused | 1.06 s, 31 MB |  |  |
+| ledger | double-entry accounting | 1243, 11 | Json | 42 | old backend, 12.4 s | 0.25 s, 44 MB | 0.21 s, 36 MB | 0.21 s, 36 MB |
+| logmill | log analysis with tasks | 266, 5 | Json | 12 | old backend, 11.7 s | 0.42 s, 34 MB | 0.47 s, 26 MB | 0.47 s, 26 MB |
+| mdsite | Markdown site generator | 618, 3 | Crypto, Json, QRgen | 10 | old backend, 7.4 s | 0.05 s, 35 MB | 0.03 s, 27 MB | 0.03 s, 27 MB |
+| octo | 8 bit console (CHIP-8) and its assembler | 428, 3 | Crypto, Raylib | 25 | refused | 2.51 s, 50 MB |  |  |
+| paddle | paddle game | 271, 3 | SDL | 7 | old backend, 9.2 s | 0.05 s, 56 MB | 0.06 s, 37 MB | 0.06 s, 37 MB |
+| plotd | chart service | 466, 6 | Crypto, Http, Json, Raylib | 16 | refused | 1.01 s, 190 MB |  |  |
+| qrtext | QR codes as text | 14, 2 | QRgen | 3 | strict, 2.1 s | < 0.01 s, 22 MB | < 0.01 s, 13 MB | < 0.01 s, 16 MB |
+| reader | neural network that reads drawn digits | 147, 3 | OpenNN, Raylib, Tui | 9 | old backend, 10.5 s | 0.96 s, 67 MB | 0.92 s, 59 MB | 0.88 s, 59 MB |
+| sheet | spreadsheet | 1102, 6 | Crypto, Json, Raylib, Tui | 9 | old backend, 19.2 s | 3.77 s, 141 MB | 3.74 s, 135 MB | 3.91 s, 135 MB |
+| snake | snake | 179, 1 |  | 11 | refused | 0.09 s, 26 MB |  |  |
+| studio | tunes to sound, spectrum | 347, 4 | Audio, Crypto, Raylib, Tui | 17 | old backend, 17.9 s | 3.68 s, 100 MB | 4.14 s, 80 MB | 3.99 s, 81 MB |
+| sudoku | sudoku solver | 150, 1 |  | 9 | strict, 6.4 s | 2.30 s, 20 MB | 0.03 s, 15 MB | 0.04 s, 13 MB |
+| sweeper | minesweeper | 175, 1 |  | 7 | strict, 5.5 s | 0.02 s, 22 MB | < 0.01 s, 15 MB | < 0.01 s, 15 MB |
+| tarn | interpreter of a small language | 1381, 7 |  | 19 | old backend, 11.0 s | 9.03 s, 30 MB | 10.49 s, 25 MB | 10.64 s, 25 MB |
+| tickets | ticket tracker with a web API | 499, 6 | Crypto, Http, Json, QRgen, Tui | 8 | refused | 0.13 s, 49 MB |  |  |
+| topview | process monitor | 226, 5 | Ncurses | 10 | old backend, 8.4 s | 0.03 s, 23 MB | 0.01 s, 17 MB | 0.01 s, 17 MB |
+| trainer | network training | 175, 3 | Json, OpenNN, Tui | 11 | old backend, 12.5 s | 0.79 s, 62 MB | 0.54 s, 50 MB | 0.52 s, 50 MB |
+| twenty48 | 2048 | 172, 1 |  | 7 | refused | 1.06 s, 23 MB |  |  |
+| vault | password store | 453, 6 | Crypto, Json, QRgen, Tui | 4 | old backend, 17.6 s | 0.24 s, 43 MB | 0.23 s, 35 MB | 0.22 s, 35 MB |
+| wordle | word game and solver | 156, 1 |  | 9 | strict, 7.6 s | 7.74 s, 21 MB | 0.24 s, 13 MB | 0.23 s, 13 MB |
+| ydb | SQL database | 1754, 7 | Json | 5 | old backend, 23.8 s | 0.25 s, 34 MB | 0.24 s, 26 MB | 0.24 s, 26 MB |
+
+Every case gives the same stdout, stderr and exit status on the VM and natively, with 1 and with 4 workers (464 comparisons, no difference). "old backend": the strict native backend refuses the program (reasons in finding 47) and `ymm -t` falls back. "refused": neither backend builds it, the cases ran on the VM only. Build times are for one program with the runtime already compiled; the machine was shared, so times under a second are rough.
 
 ## Findings
 
@@ -198,7 +230,7 @@ Still refused, with the program that needs it:
 
 Recommendation: in this order, `Mutex`/`Channel` of user objects, `enumerate` over VM-held lists, `is` for library classes.
 
-### 48 A: the VM's garbage collector emptied what a closure had captured (fixed)
+### 48 A: the VM's garbage collector emptied what a closure had captured (fixed, 5cb0de9c)
 `48-gc-empties-captures.ymm`, met in `apps/bourse`: after some 3000 orders a listener stopped with `ReferenceError: the reference is dead`. The collector never looked at the captured values of a closure (`FunctionObject::captured`, src/vm_ops.cpp `markObject`). A closure that outlives its scope is the only holder of what it captured, by value or by reference, so the first collection emptied lists and dicts, removed the fields of objects and killed references: wrong results without an error when the captured value is a list. Every program with callbacks, undo closures or handlers that runs long enough (50,000 allocations) meets it. Native code was right. Test `tests/gc_closure_captures.ymm`.
 
 ### 49 A: writes to const objects that the native program let through (fixed, 45043c17)
@@ -213,6 +245,9 @@ A module without generics of its own, with a field `orders: Deque[Order]` (Colle
 ### 52 B: `Math.Abs` was a call of the VM's library (fixed, 334c2553)
 Each call looked the function up by name under a lock. `apps/glimmer`, 320 x 192 with 2 samples: 5.0 s with 1 worker, 7.4 s with 2, 10.8 s with 4. After the fix, with twice the samples: 2.0 s, 1.2 s and 0.7 s.
 
+### 53 A: the garbage collector emptied functions that only a library holds (fixed, 11309d6d)
+`apps/plotd load 4 600`: "[Http] the handler of POST /charts failed" for every request after the first collection. A route handler is a closure that only the C++ code of the Http library holds; no root of the VM shows it, so the collector took it for garbage and emptied it. The same for WebSocket handlers (`arena`), and it is the general form of 31. The collector now compares the number of references an unmarked object has with the number it finds in other unmarked objects: more than that means somebody outside holds it, and it stays with everything it reaches (`VM::gcMarkHeld`, src/vm_ops.cpp). This replaces the special case of 31, needs no change in the libraries, and costs time only in proportion to the garbage (5.1 s instead of 4.7 s for a program that makes 3 million objects in circles). Test `tests/strict/libs/ok_listener_held.ymm`.
+
 ## Assessment
 
 29 programs, 13,900 lines, all in strict mode; the largest has 1750 lines (`ydb`), so nothing here says how a program of 10,000 lines feels. Every library was used at least once.
@@ -223,13 +258,13 @@ Each call looked the function up by name under a lock. `apps/glimmer`, 320 x 192
 * The checker. Most mistakes were found before the first run, with a message that names the fix. `vault` and `reader` ran correctly almost at once.
 * Tasks and channels. Servers, a crew of workers, a task per row of a picture: short code, no data race, equal output with 1 and 4 workers. `glimmer` gives bit-identical floats on the VM and natively.
 * The libraries together. `tickets` (Http, Json, QRgen, Crypto, Tui), `studio` (Audio, Raylib, Regex, Tui) and `arena` (WebSocket, Json) needed no glue. `yenv init`, `install`, `run`, `build native` worked for all projects.
-* The strict native backend, when it accepts the program: 10 to 60 times faster than the VM, a tenth of the memory, and after this night no known difference in output.
+* The strict native backend, when it accepts the program: 30 to 115 times faster than the VM on the programs that compute (chess, glimmer, sudoku, wordle), two thirds of the memory, and no difference in output left in these programs. The known open ones are findings 01, 14 and 15.
 
 ### What hurt, in this order
 
-1. **Native speed is all or nothing.** One refused construct in one function sends the whole program to the old backend, which was as slow as the VM or slower (`tarn` 10.4 s on the VM, 14.5 s native; `bourse` 4.0 and 5.2 s), and nothing says so unless `--strict-report` is given. A developer sees "native" and measures no gain. The most useful change would be to refuse per function and keep the rest on the strict backend; the cheapest is a note with the reason and the file.
+1. **Native speed is all or nothing.** One refused construct in one function sends the whole program to the old backend, which was as slow as the VM or slower (`tarn` 9.0 s on the VM, 10.5 s native; `bourse` 3.8 and 4.8 s), and nothing says so unless `--strict-report` is given. A developer sees "native" and measures no gain. The most useful change would be to refuse per function and keep the rest on the strict backend; the cheapest is a note with the reason and the file.
 2. **`const` is a property of the object, not of the name.** The lint recommends `let const`, the program then stores or returns the object, and a write far away stops at run time (01, 14, 27, 32, 43). I met it in most programs over 300 lines, and it is the only part of the language I never learned to predict. The checker knows enough to report it.
-3. **The VM's garbage collector had two holes** (31, 48) that only show in programs that run long: a server lost a module, a closure lost its captures. Both are fixed. No test ran the collector often; see the measurement below.
+3. **The VM's garbage collector had three holes** (31, 48, 53) that only show in programs that run long: a server lost a module, a closure lost its captures, a library lost its handlers. All three programs with a web server stopped answering after a few hundred requests. They are fixed. No test ran the collector often; with a build that collects every 200 allocations the VM tests and the applications found the third one in minutes. Recommendation: an environment variable for it (`YMM_GC_EVERY=n`) and one nightly run of `tests/run.sh` with it.
 4. **Unions have to be written out.** No type alias, no inference of a union result, `as` needed at each narrowing, no triples in loops. `tarn` repeats one union 60 times.
 5. **Small syntax traps**: a `switch` case without `break` repeats, `if` after a statement on one line is a conditional expression, list parameters are copies, `===` between a float and an int is false.
 
