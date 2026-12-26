@@ -51,6 +51,11 @@ for t in plain lib; do
 	[ -s $t.vm ] || { echo "FAIL $t: the VM printed nothing"; fail=1; }
 	if [ "$so" = so ] && readelf -d $t 2>/dev/null | grep -q NEEDED; then echo "FAIL $t: needs shared libraries"; fail=1; fi
 done
+# a module that a program loads from its source file when it runs: no self-contained program, so no file is written
+printf 'define function two(): { return 2 }\n' > part.ymm
+printf 'import two from "part.ymm"\ndefine function main(): { println(two()) }\n' > parts.ymm
+"$ymm" -t --static parts.ymm > parts.log 2>&1 && { echo "FAIL parts: a program that needs part.ymm at run time is built with --static"; fail=1; }
+grep -q "cannot link the module 'part.ymm'" parts.log && [ ! -e parts ] || { echo "FAIL parts: no reason given, or a file written"; head -5 parts.log; fail=1; }
 "$ymm" --static plain.ymm > /dev/null 2>&1 && { echo "FAIL --static without -t is accepted"; fail=1; }
 [ $fail = 0 ] && echo "static programs: all pass"
 exit $fail

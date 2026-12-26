@@ -247,6 +247,7 @@ std::string emitNativeRaw(Expr *e, bool checked);
 	struct Unsupported { std::string what; int line, col; };
 	std::vector<Unsupported> unsupported;
 	std::string emitVMImport(ImportStmt *imp, bool local = false);
+	const ImportStmt *fileImport = nullptr; // the first import of a .ymm file: the program loads it from its source when it runs
 	std::function<bool(const std::string &)> isBuiltinModule; // set by ymm: is this an `import` the C++ output can do without?
 	void unsupportedAt(const std::string &what, int line, int col) { unsupported.push_back({what, line, col}); }
 

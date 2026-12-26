@@ -27,6 +27,8 @@ to allow programs without any shared library.
 
 ## Limits
 
+- A program that imports `.ymm` files must be compiled by the strict native backend (`#mode=strict`, nothing refused). The old backend loads modules from their source
+  files at run time, so ymm refuses such a program with `--static` and names the module.
 - HTTPS uses the certificate authorities in `/etc/ssl` of the target machine; `SSL_CERT_FILE` names another file.
 - With shared system libraries the target needs a glibc at least as new as the build machine's.
 - OpenSSL fixes reach a program only when it is built again.

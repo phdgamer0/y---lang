@@ -1155,6 +1155,16 @@ int main(int argc, char *argv[]) {
 				std::cerr << "error: could not transpile " << n << " (" << transpiler.unsupported.size() << (transpiler.unsupported.size() == 1 ? " unsupported construct)\n" : " unsupported constructs)\n");
 				return 1;
 			}
+			if (staticApp && !nativeStrict && transpiler.fileImport) { // such a program loads the module from its source file when it runs: no program for another machine
+				Diagnostic d;
+				d.kind = "unsupported";
+				d.title = "`ymm -t --static` cannot link the module '" + transpiler.fileImport->libName + "' into the program: " + (pragma.strict ? "the strict native backend refuses this program (" + nativeWhy + "), and the old one loads modules from their source files at run time" : "only the strict native backend compiles modules, and this file is not `#mode=strict`");
+				d.line = transpiler.fileImport->line;
+				d.col = transpiler.fileImport->col;
+				d.helps.push_back("make the program and its modules `#mode=strict`, or build without --static for this machine only");
+				renderDiagnostic(std::cerr, d, code, n);
+				return 1;
+			}
 			std::string cppOut;
 			if (nativeStrict) cppOut = nativeCpp;
 			else onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });

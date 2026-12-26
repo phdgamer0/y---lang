@@ -84,7 +84,7 @@ Severity: A wrong result or silent VM/native difference, B refusal / crash / wro
 ### 14 A: `let const x := ...; return x` (open, needs a ruling)
 `14-const-local-returned.ymm`: the VM drops the const when the call is an argument, keeps it through a variable; native raises `ConstError` in both. The checker is silent. W0044 recommends `let const` for exactly such locals, and the error then appears far away: about eight times in ydb and kvd. Recommendation: returning a const local does not make the object const, or the checker reports it.
 
-### 15 A: an error leaves a scope with a failed task (open)
+### 15 A: an error leaves a scope with a failed task (fixed, tests/concurrency/scope_error_uncaught.ymm)
 `15-error-leaves-scope-with-failed-task.ymm`: the VM prints only the scope's error and loses the task's; native raises `AggregateError` of both, as docs/concurrency.md says. Cause: `handleLangError` in src/vm.cpp, the branch without a handler, throws without merging the scope's failures. The `line` of such an error is 0.
 
 ### 16 A: a const string stored in a list changes (fixed as a refusal)
@@ -166,7 +166,7 @@ OpenNN returns the base class `Optimizer`, whose signature has none of the sette
 ### 32 A: a list given to a constructor became const in the native program (fixed)
 `32-constructor-const-param.ymm`, met in cavern: `define function __construct__(const rooms: dict[str, Room])` with `let self.rooms: dict[str, Room] = rooms`. A later `self.rooms[k].things.pop(0)` works on the VM and raised `ConstError` natively. The VM marks the elements where a const value is passed, not in the constructor. Test `tests/strict/native/ctor_const_param.ymm`.
 
-### 33 B: `yenv run dev` and `yenv run release` fail for a project with modules (open, yenv)
+### 33 B: `yenv run dev` and `yenv run release` fail for a project with modules (fixed in yenv: the build copies the modules)
 In `apps/paddle`: `ModuleNotFoundError: Module file not found: court.ymm`. The build writes `build/main.yb`, and the program looks for its modules next to that file, not in `src/`. `yenv run`, `run native` and `build native` work. Fix: `yenv build dev|release` copies the modules, or `ymm -c` records the source folder. (Yenv/src/cli.cpp:1454, 1497.)
 
 ### 34 C: `for const k, v in d` makes only `k` const
@@ -184,7 +184,7 @@ Each name needs its own word: `for const k, const v in d`. The cheat sheet's exa
 ### 38 B: arguments after a `*spread` were refused (fixed, 77a90812)
 `38-arguments-after-a-spread.ymm`: `Table(first, *middle, last)` for a variadic parameter was S0019 "takes 0 arguments, got more"; the VM ran it. Cause: src/strict_calls.cpp, `bindArgs`, skipped all parameters after a spread. What follows a spread must now fit every parameter it can land in; a second spread is checked too (it was not checked at all before). Test: tests/strict/{ok,bad}_spread_then_args. A spread into a variadic function is still refused natively, with a reason.
 
-### 39 B: `yenv export` says "Self-contained: runs on any Linux x86_64 machine" when it is not (open, yenv / `ymm -t --static`)
+### 39 B: `yenv export` says "Self-contained: runs on any Linux x86_64 machine" when it is not (fixed: `ymm -t --static` refuses a program that loads modules from their source files)
 `apps/paddle`: `SDL` is imported in a dynamic module (`stage.ymm`). The exported file stops with `Unknown module 'SDL'`, also on the machine that built it, and it looks for `court.ymm` at the path it was built from. `apps/qrtext` (strict, QRgen imported in a module) exports correctly.
 
 ### 40 B: `bigint` in a method signature is refused natively (open)

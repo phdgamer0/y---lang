@@ -15,6 +15,7 @@ std::string importModuleName(const std::string &path) {
 // idempotence and the circular-import error are the VM's
 // local: the import is inside a function or block, its names become locals (see __y_run_import_scoped)
 std::string CppTranspiler::emitVMImport(ImportStmt *imp, bool local) {
+	if (!fileImport && imp->libName.size() > 4 && imp->libName.compare(imp->libName.size() - 4, 4, ".ymm") == 0) fileImport = imp;
 	Chunk ic;
 	ByteCodeCompiler bc(&ic);
 	bc.compileStmt(imp);
