@@ -79,7 +79,7 @@ void Interpreter::registerIoModules() {
 			if (!fullPath.empty() && fullPath.back() != '/' && fullPath.back() != '\\')
 				fullPath += "/";
 			fullPath += name;
-			std::ofstream outfile(fullPath);
+			std::ofstream outfile(fullPath, std::ios::app); // append: creates a missing file, leaves an existing one as it is, no check-then-create race
 			if (!outfile)
 				ioFail(fs::is_directory(loc) ? EACCES : ENOENT, "cannot create file", fullPath, l, c);
 			outfile.close();
