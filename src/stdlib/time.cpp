@@ -52,19 +52,7 @@ void Interpreter::registerTimeModule() {
 		}, "timestamp:n, format:s");
 		// Stdlib 2: Time.Parse(text, format) -> seconds since the epoch, the text read as UTC with the strftime codes of Time.Format (%Y %m %d %H %M %S %y %b %B %j %p %%)
 		define("Parse", [](const vector<Value> &args, int l, int c) {
-			std::tm tm{};
-			tm.tm_mday = 1;
-			tm.tm_year = 70;
-			std::istringstream in(args[0].asString());
-			in >> std::get_time(&tm, args[1].asString().c_str());
-			if (in.fail())
-				throw ValueError("Time.Parse: '" + args[0].asString() + "' does not match the format '" + args[1].asString() + "'", l, c);
-#ifdef _WIN32
-			time_t t = _mkgmtime(&tm);
-#else
-			time_t t = timegm(&tm);
-#endif
-			return Value::Float((double)t);
+			return Value::Float(ylt::TimeParse(args[0].asString(), args[1].asString(), l, c));
 		}, "text:s, format:s");
 		define("Local", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)

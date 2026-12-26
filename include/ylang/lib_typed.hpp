@@ -71,6 +71,7 @@ double TimeClock();
 void TimeSleep(double ms, int l, int c);
 bool LocalTime(double ts, std::tm &out); // false: out of range
 std::string TimeFormat(double ts, const std::string &fmt, int l, int c);
+double TimeParse(const std::string &text, const std::string &fmt, int l, int c);
 
 // ---- Os
 bool OsExistsPath(const std::string &path);
