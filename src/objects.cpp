@@ -30,7 +30,7 @@ void enableColors() {
 
 // the inner containers of a const container are shared by a shallow copy: keep them const there too,
 // so the copy cannot be used to change what the const name still reaches
-static bool isSharedMutable(const Value &e) {
+bool isSharedMutable(const Value &e) {
 	return e.type == ValueType::LIST || e.type == ValueType::BYTES || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
 }
 std::function<bool(const Value &, std::string &)> instanceTextHook;

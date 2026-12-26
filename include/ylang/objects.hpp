@@ -1270,6 +1270,7 @@ struct ShareInstancesScope {
 	ShareInstancesScope() { g_shareInstances = true; }
 	~ShareInstancesScope() { g_shareInstances = saved; }
 };
+bool isSharedMutable(const Value &e); // a copy of a const collection marks such an element const
 Value shallowCopy(const Value &val);
 inline bool isModuleValue(const Value &v) { return v.type == ValueType::DICT && v.ref && static_cast<DictObject *>(v.ref.get())->isModule; } // `import "f.ymm"`: a const parameter takes it as it is
 Value deepCopy(const Value &val);

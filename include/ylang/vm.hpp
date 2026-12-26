@@ -182,7 +182,23 @@ bool classIsA(ClassObject *cls, const string &ancestor);
 extern bool g_userHooks;
 // D159: the callee only reads this collection, so the call hands over the caller's own one instead of a shallow copy
 inline bool readInPlace(const ParamSpec &p, const Value &v) {
-	return p.readOnly && !g_userHooks && (v.type == ValueType::LIST || v.type == ValueType::SET || v.type == ValueType::TUPLE || (v.type == ValueType::DICT && !isModuleValue(v)));
+	if (!p.readOnly || g_userHooks)
+		return false;
+	if (v.type == ValueType::LIST) {
+		if (v.isConst) // the copy marks the rows and objects of a const list const
+			for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
+				if (isSharedMutable(e))
+					return false;
+		return true;
+	}
+	if (v.type == ValueType::DICT) {
+		if (v.isConst)
+			for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items)
+				if (isSharedMutable(kv.second))
+					return false;
+		return !isModuleValue(v);
+	}
+	return v.type == ValueType::SET || v.type == ValueType::TUPLE;
 }
 bool fitsUnchanged(const Value &v, const TypeSpec &s); // the argument v fits the parameter type s, and binding it converts and attaches nothing
 bool isEnumTypeName(const string &name); // a class name written as a type that names an enum in the running program

@@ -1,0 +1,30 @@
+~ a list a function only reads is not copied (D159): the const mark of the rows, objects and strings of a const list still holds
+define class P: { #public: define function __construct__(): { let self.n = 1 } #protected: #private: }
+define function a(xs): { let r = xs[0] r[0] = 50 return (r, xs[0]) }
+define function b(xs): { let r = xs[0] r.n = 50 return xs[0].n }
+define function c(xs): { let r = $xs[0] r[0] = 50 return (r, xs[0]) }
+define function d(xs): { for r in xs do: { r[0] = 7 } return xs }
+define function e(xs): { for r in xs do: { r.n = 7 } return xs[0].n }
+define function f(xs): { let r = xs + [[1]] r[0][0] = 8 return (r, xs[0]) }
+define function g(xs): { return [x for x in xs if length(x) > 0] }
+define function h(d): { let r = d["a"] r[0] = 3 return (r, d["a"], d["a"] === [1, 2]) }
+define function i(t): { let r = t[0] r[0] = 3 return (r, t) }
+define function t(const n, const f): { try: { println(n, f()) } catch Error as e do: { println(n, "ERR", e.message) } }
+define function main(): {
+   let const m = [[1, 2], [3]] let q = [[1, 2], [3]] let const cp = [P()] let vp = [P()]
+   let const dd = {"a": [1, 2]} let d2 = {"a": [1, 2]} let const tt = ([1], 2)
+   t(1, define lambda function<<m>>(): { return a(m) }) t(2, define lambda function<<q>>(): { return a(q) })
+   t(3, define lambda function<<cp>>(): { return b(cp) }) t(4, define lambda function<<vp>>(): { return b(vp) })
+   t(5, define lambda function<<m>>(): { return c(m) }) t(6, define lambda function<<q>>(): { return c(q) })
+   t(9, define lambda function<<cp>>(): { return e(cp) }) t(10, define lambda function<<vp>>(): { return e(vp) })
+   t(11, define lambda function<<m>>(): { return f(m) }) t(12, define lambda function<<q>>(): { return f(q) })
+   t(13, define lambda function<<dd>>(): { return h(dd) }) t(14, define lambda function<<d2>>(): { return h(d2) })
+   t(15, define lambda function<<tt>>(): { return i(tt) })
+   println(a(m), a(q), c(m), h(dd), h(d2), i(tt), m, q)
+   try: { let z = g(m) z.append(1) z[0][0] = 99 println(z, m) } catch Error as e do: { println(e.message) }
+   try: { let z = g(q) z.append(1) z[0][0] = 99 println(z, q) } catch Error as e do: { println(e.message) }
+   try: { println(b(cp)) } catch Error as e do: { println(e.message) }
+   try: { println(e(cp)) } catch Error as e do: { println(e.message) }
+   try: { println(d(m), m) } catch Error as e do: { println(e.message) }
+   try: { println(f(m), m) } catch Error as e do: { println(e.message) }
+}
