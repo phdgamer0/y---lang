@@ -1,0 +1,8 @@
+#mode=strict
+define function rebind(const a: list[int], const b: list[int]) -> int: { return length(a) + length(b) }
+define function leq(const a: int, const b: int) -> bool: { return a <= b }
+define function nv(const a: list[str]) -> int: { return length(a) }
+define function main() -> None: {
+   let const x: list[int] = [1, 2]
+   println(rebind(x, [3]), leq(1, 2), nv(["a"]))
+}
