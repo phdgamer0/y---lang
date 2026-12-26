@@ -62,6 +62,9 @@ Tests: tests/concurrency/native/wake_and_cancel.ymm, select_rendezvous.ymm, `fd_
 * ca463257 a local passed as `@name` to a call of the same statement that replaces it; loops over several collections, over pairs and over a field returned by `__traverse__`; the object of `o.f = call()`.
   Tests: strict/native/replaced_by_reference_argument, loop_list_held, store_through_replaced_object.
 
+* c130341f `[v + string(f()) for v in g]` where f takes elements out of g: v named freed memory. The round now holds its element when a call can run in it.
+  Test: strict/native/comprehension_element_removed; clean under both sanitizers.
+
 ### 9. Native: an operand that a later operand of the same expression changes
 * The VM holds the object an operand names. A later call that changes it in place shows, one that gives the variable a new value does not. Smallest: `println(g, add(), g)` with a string g and `add` running `g.append("!")`; `g[f()]` where f gives g a new string. A matrix of place (global, field, `@` parameter, captured variable) x change x context found the wrong ones: for strings 56 of 256 accepted programs differed, now 0. Where one operand both changes the string in place and replaces it, the program is refused with the reason.
 * A loop over a string read a copy: `for c in g` with a body whose call appends to g ended too early.
@@ -69,6 +72,13 @@ Tests: tests/concurrency/native/wake_and_cancel.ymm, select_rendezvous.ymm, `fd_
 
 ### 10. Native: smaller ones
 * `a, b = x, y` stores the last target first, as the VM does (multi_assign_order). An object that may be None put into a union type did not compile (nullable_object_into_union). `x is str as n` gives n a string of its own, aa9f0fe2 (as_name_is_a_copy). A string that a tuple, dict or field shares while a string of that kind is changed in place is refused, 39897c28.
+
+* 6f44c1cf `x | {f()}` and `x & {f()}` on sets, where f gives x a new set, used the new one. 4be3efff the names of new runtime helpers (rebind, leq, nv) are reserved, so a program can use them.
+
+### 11. Older backend: which of two errors comes first
+* c4611d19 `(1.5 / z) / xs[5]` with z = 0.0: the VM reports "Division by zero", the native program reported "List index out of range", because the C++ compiler chooses the order of the operands of a helper call. The rule for the order (`seqNeeded` in helpers.cpp) only looked for calls. It now also asks whether two operands can raise (`canRaise`), and it covers every place that uses the rule: binary operators, conditions, indexes, slices, ranges and arguments. 13 of the 17 lines of the new test were wrong before. 45 forms x 9 pairs of operands, and 45 x 5 with typed parameters and error positions, now equal the VM.
+  Cost: 2.3 % more instructions in a loop that does nothing but add and compare elements of untyped lists; expressions in which at most one operand can raise are emitted as before.
+  Test: transpile/operand_error_order.
 
 ## Handed over
 Three errors in the loop analysis (strict_emit_nest.cpp, strict_range.hpp), given to the coordinator as a patch with the tests `nest_other_side_overflow` and `range_shadow_break`; in night/mat as 426ccbbe. R1 of an earlier version of this file (a local in an inner block hides a global of the same name) is 4b5fa7c3.
@@ -83,6 +93,8 @@ Three errors in the loop analysis (strict_emit_nest.cpp, strict_range.hpp), give
 
 * Native RecursionError names line 0, column 0 (`raise_recursion` in strict_rt.cpp has no position).
 * Refused natively: `cur.append(ch) ... d[k] = cur` (`cur += ch` works); `let a, b = two()` where the result is a list of lists; a string method result of a field together with a later operand that runs a function value (it could change the field).
+
+* Compiled as C++23 the emitted code fails: `lv(std::string &&s) { return s; }` in strict_rt_methods.hpp binds a reference to an rvalue there. The build uses C++17, where it is right. `return static_cast<std::string &>(s);` would serve both; not changed tonight because each change of a runtime header makes a new 200 MB header set.
 
 ## Questions for the owner
 0. A string that is a dict key, changed in place through the variable it came from, changes the key inside the dict: the entry can no longer be found. Recommendation: copy the key.
@@ -101,7 +113,16 @@ Three errors in the loop analysis (strict_emit_nest.cpp, strict_range.hpp), give
 ## Files read
 src: yrun, vm_ops, vm, types, task_rt, strict_task_rt, conc (to about 2600), strict_conc, std_ymm, stdymm/*.ymm (not nativebitset), strict_rt_methods (145-268); stdlib: json, regex, regex_pcre, time, serial, math, events, lib_typed, io, stdlib2 (900-1107), builtins (30-1200), filestream (430-end); strict_sigs (rows without a module)
 include/ylang: strict_task.hpp, task_rt.hpp, vm.hpp, strict_rt_methods.hpp, strict_rt.hpp (900-1200)
-src/transpiler: strict_share_scan, strict_range.hpp, strict_emit_nest, _conc, _types, _shape, _polish, _methods, _containers, _alias, _names, _lex, _format, _program, _stmt, _let, most of _analysis, _calls (1-690 and parts), parts of _expr; statements (150-340)
+src/transpiler: strict_share_scan, strict_range.hpp, strict_emit_nest, _conc, _types, _shape, _polish, _methods, _containers, _alias, _names, _lex, _format, _program, _stmt, _let, most of _analysis, _calls (1-690 and parts), parts of _expr; statements (150-340), helpers (160-390), expressions (385-550, 820-1100, 1270-1390), analysis (160-380)
 src/strict_rt.cpp
 
-Not read: src/transpiler: the rest of strict_emit_calls, _expr, _analysis and _internal.hpp; of the old backend statements (the rest), prepass, internal, imports, helpers, finalize, expressions, classes, analysis; the rest of strict_rt.hpp; transpiler_runtime.hpp. Lexer, parser, checker, linter and the rest of the standard library belong to the other hunter.
+Not read: src/transpiler: the rest of strict_emit_calls, _expr, _analysis and _internal.hpp; of the old backend statements (the rest), prepass, internal, imports, finalize, classes, and the rest of helpers, expressions and analysis; the rest of strict_rt.hpp; transpiler_runtime.hpp. Lexer, parser, checker, linter and the rest of the standard library belong to the other hunter.
+
+## Not a bug
+A loop or comprehension over a list that its own body lengthens each round never ends (`[v + string(f(@x)) for v in x]` where f appends to x). The list is read as the loop goes, as chapter 7 of the book says. Two of my probes of this form ran on without a parent (417384, 3944662); both are stopped, and the script now gives each program a time limit.
+
+## Checks on the last state (c4611d19)
+* tests/strict/run.sh without its native lane: 441 passed, 0 failed. tests/transpile/run.sh: 234 pass, 3 differ by nature (as before).
+* About 4,000 strict programs: no program that was accepted is refused now. The 127 whose emitted code differs from 39897c28 all pass natively.
+* Matrix place x change x context under the address sanitizer: strings, lists of int, lists of strings, dicts, sets, lists of lists, objects and lists of objects. Left are only loops over a list that grows for ever, cut off at different points.
+* Not repeated after the last two commits: the VM lane (397 passed) and the concurrency lanes (59, 82 and 82 programs), last run on 78e7f3ab; the complete tests/strict/native, last run on 39897c28. No build with MSVC or on macOS; clang checked the syntax of the changed files only.
