@@ -551,7 +551,7 @@ void VM::run(Chunk &chunk) {
 		if (fn->plainCall < 0) {
 			fn->plainCall = 1;
 			for (const ParamSpec &p : fn->params)
-				if (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP || (p.spec && !p.spec->args.empty()))
+				if (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP)
 					fn->plainCall = 0;
 				else if (p.spec && fn->plainCall)
 					fn->plainCall = 2;
@@ -566,7 +566,7 @@ void VM::run(Chunk &chunk) {
 			const ValueType pt = fn->params[i].type;
 			if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt && !(pt == ValueType::FLOAT && a.type == ValueType::INT)))
 				return false;
-			if (fn->plainCall == 2 && fn->params[i].spec && !fitsUnchanged(a, *fn->params[i].spec))
+			if (fn->plainCall == 2 && fn->params[i].spec && !paramFits(fn->params[i], a))
 				return false;
 		}
 		for (int i = 0; i < argCount; i++) {

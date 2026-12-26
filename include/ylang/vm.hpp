@@ -180,9 +180,10 @@ void registerBuiltinClasses(Env &env);
 void markBuiltinClasses(VM &vm);
 bool classIsA(ClassObject *cls, const string &ancestor);
 extern bool g_userHooks;
+bool typeStays(const ParamSpec &p, const Value &v); // binding the collection v to the declared type of p converts nothing in it and gives no row a type
 // D159: the callee only reads this collection, so the call hands over the caller's own one instead of a shallow copy
 inline bool readInPlace(const ParamSpec &p, const Value &v) {
-	if (!p.readOnly || g_userHooks)
+	if (!p.readOnly || g_userHooks || (v.type != ValueType::LIST && v.type != ValueType::DICT && v.type != ValueType::SET && v.type != ValueType::TUPLE) || (p.spec && !typeStays(p, v)))
 		return false;
 	if (v.type == ValueType::LIST) {
 		if (v.isConst) // the copy marks the rows and objects of a const list const
@@ -198,9 +199,9 @@ inline bool readInPlace(const ParamSpec &p, const Value &v) {
 					return false;
 		return !isModuleValue(v);
 	}
-	return v.type == ValueType::SET || v.type == ValueType::TUPLE;
+	return true;
 }
-bool fitsUnchanged(const Value &v, const TypeSpec &s); // the argument v fits the parameter type s, and binding it converts and attaches nothing
+bool paramFits(const ParamSpec &p, const Value &v); // the argument v fits the type of parameter p, and binding it converts and attaches nothing
 bool isEnumTypeName(const string &name); // a class name written as a type that names an enum in the running program
 bool enumFitsValue(ClassObject *cls, const Value &v); // `x: Color`: v is one of the enum's member values
 Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`

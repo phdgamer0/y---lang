@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/diagnostics.hpp"
+#include "readonly_param.hpp"
 #include <cstdlib>
 #include <mutex>
 #include <unordered_map>
@@ -784,7 +785,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			for (size_t i = 0; fast && i < params.size(); i++) {
 				const ParamSpec &p = params[i];
 				const Value &a = stack[base + i];
-				if (p.isVariadic || p.isKwargs || (p.spec && !fitsUnchanged(a, *p.spec)) || p.mode == CopyMode::DEEP || isKwPack(a) ||
+				if (p.isVariadic || p.isKwargs || (p.spec && !paramFits(p, a)) || p.mode == CopyMode::DEEP || isKwPack(a) ||
 					 a.type == ValueType::OMIT_MARKER || (p.type != ValueType::NOTYPE && a.type != p.type))
 					fast = false;
 			}
@@ -871,7 +872,14 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			if (p.mode == CopyMode::SHALLOW && !function->keepArgFlags && !(p.isConst && isModuleValue(v))) {
 				if (v.type == ValueType::INSTANCE && p.name != "self" && p.name != "obj") // the implicit receiver parameters of a method are not bindings
 					bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
-				return shallowCopy(v);
+				Value copy = shallowCopy(v);
+				if (p.spec && !p.spec->args.empty() && copy.type == v.type && copy.ref != v.ref) { // the copy starts with the type of its source: enforceType then has nothing to do when that is the declared one
+					if (v.type == ValueType::LIST)
+						static_cast<ListObject *>(copy.ref.get())->elemSpec = static_cast<ListObject *>(v.ref.get())->elemSpec;
+					else if (v.type == ValueType::DICT)
+						static_cast<DictObject *>(copy.ref.get())->elemSpec = static_cast<DictObject *>(v.ref.get())->elemSpec;
+				}
+				return copy;
 			}
 			return v;
 		};
@@ -1016,7 +1024,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			bool specConst = false;
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = nullptr;
-				if (readInPlace(p, argVal) || (p.readOnly && isModuleValue(argVal)))
+				if (readInPlace(p, argVal) || (p.readOnly && isModuleValue(argVal) && typeStays(p, argVal)))
 					checkFitOnly(argVal, p.spec, "'" + p.name + "'", line, col); // the caller's own object: validate, attach nothing
 				else
 					alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
@@ -2659,7 +2667,60 @@ static void markConstElements(Value &v, const TypeSpec &a) {
 	}
 }
 
+static bool sameSpec(const TypeSpec &a, const TypeSpec &b) {
+	if (&a == &b)
+		return true;
+	if (a.base != b.base || a.fw != b.fw || a.isRef != b.isRef || a.isConst != b.isConst || a.variadic != b.variadic || a.className != b.className || a.args.size() != b.args.size() || a.alts.size() != b.alts.size())
+		return false;
+	for (size_t i = 0; i < a.args.size(); i++)
+		if (!sameSpec(*a.args[i], *b.args[i]))
+			return false;
+	for (size_t i = 0; i < a.alts.size(); i++)
+		if (!sameSpec(*a.alts[i], *b.alts[i]))
+			return false;
+	return true;
+}
+
+// a list or dict that was bound to this very type before: every write since was checked, so its elements need no new look (only nested containers do, they can be
+// bound to another type through another name)
+static bool attachedAs(const Value &v, const TypeSpec &s, const TypeSpec **known = nullptr) { // known: the type of the row before, already compared
+	if (v.type != s.base || !s.alts.empty() || s.args.empty() || s.isRef || s.isConst || !s.nativeKind.empty())
+		return false;
+	const TypeSpec *has = nullptr;
+	if (v.type == ValueType::LIST && s.args.size() == 1)
+		has = static_cast<ListObject *>(v.ref.get())->elemSpec.get();
+	else if (v.type == ValueType::DICT && s.args.size() == 2)
+		has = static_cast<DictObject *>(v.ref.get())->elemSpec.get();
+	auto flat = [](const TypeSpec &e) {
+		if (!e.args.empty() || e.isRef || e.isConst)
+			return false;
+		for (const auto &a : e.alts)
+			if (!a->args.empty() || a->isRef || a->isConst)
+				return false;
+		return true;
+	};
+	if (!has || (s.args.size() == 2 && !flat(*s.args[0])) || (!(known && *known == has) && !sameSpec(*has, s)))
+		return false;
+	if (known)
+		*known = has;
+	const TypeSpec &el = *s.args.back(), *row = nullptr;
+	if (flat(el))
+		return true;
+	if (v.type == ValueType::LIST) {
+		const bool flatRows = el.base == ValueType::LIST && el.args.size() == 1 && flat(*el.args[0]);
+		for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
+			if (!(flatRows && row && e.type == ValueType::LIST && static_cast<ListObject *>(e.ref.get())->elemSpec.get() == row) && !attachedAs(e, el, &row))
+				return false;
+	} else
+		for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items)
+			if (!attachedAs(kv.second, el, &row))
+				return false;
+	return true;
+}
+
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
+	if (attachedAs(v, *spec))
+		return spec.get();
 	const TypeSpec *alt = fitSpec(v, *spec, false);
 	if (!alt) {
 		throwTypeMismatch(what, spec, v, line, col);
@@ -2680,7 +2741,7 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 }
 
 void checkFitOnly(const Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
-	if (!fitSpec(v, *spec, false))
+	if (!attachedAs(v, *spec) && !fitSpec(v, *spec, false))
 		throwTypeMismatch(what, spec, v, line, col);
 }
 
@@ -2707,6 +2768,9 @@ bool fitsUnchanged(const Value &v, const TypeSpec &s) {
 			return true;
 	return false;
 }
+
+bool typeStays(const ParamSpec &p, const Value &v) { return rop::checkOnly(*p.spec) || attachedAs(v, *p.spec); }
+bool paramFits(const ParamSpec &p, const Value &v) { return p.spec->args.empty() ? fitsUnchanged(v, *p.spec) : readInPlace(p, v) && (!rop::checkOnly(*p.spec) || attachedAs(v, *p.spec)); }
 
 bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spec, false) != nullptr; }
 

@@ -101,7 +101,7 @@ inline void markReadOnlyParams(std::vector<ParamSpec> &params, const std::vector
 	std::set<std::string> names;
 	for (const auto &p : params) names.insert(p.name);
 	for (auto &p : params)
-		if (p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs && (!p.spec || checkOnly(*p.spec)) && onlyReads(body, p.name, names))
+		if (p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs && onlyReads(body, p.name, names))
 			p.readOnly = true;
 }
 }
