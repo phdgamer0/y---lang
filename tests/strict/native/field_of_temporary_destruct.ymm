@@ -1,0 +1,29 @@
+#mode=strict
+define class I: {
+   #public:
+      let self.n: int = 3
+   #protected:
+   #private:
+}
+define class D: {
+   #public:
+      let self.s: str = ""
+      let self.n: int = 4
+      let self.l: list[int] = [1, 2]
+      let self.inner: I = I()
+      define function __construct__(const s: str) -> object: { self.s = s }
+      define function __destruct__() -> None: { println("gone", self.s) }
+   #protected:
+   #private:
+}
+define function mk(const s: str) -> D: { return D(s) }
+define function one() -> int: { println("one") return 1 }
+define function main() -> None: {
+   println(1, mk("a").s, one())
+   let x := mk("c").s println(x)
+   println(mk("d").s + "z", one())
+   println(mk("e").n + one())
+   let y := mk("f").inner println(y.n, one())
+   println(mk("g").inner.n, one())
+   println("end")
+}

@@ -295,7 +295,8 @@ Em Emitter::aliasEmit(Expr *x, bool discard) {
 		AliasIn a = aliasOf(c);
 		std::string t = tmp();
 		if (const int ch = strChange(c, std::vector<Expr *>(kids.begin() + ci + 1, kids.end()))) { // a new string in the place: the old one is copied; a change in place is seen through a reference
-			pre += std::string() + (ch == 1 ? "std::string " : "auto &&") + t + " = " + ex(c).c + "; ";
+			TempObj owner(*this, c);
+			pre += owner.pre + (ch == 1 ? "std::string " : "auto &&") + t + " = " + ex(c).c + "; ";
 			rawEm[c] = Em{t, K::S, false, c->sty};
 			set.push_back(c);
 			continue;
@@ -309,6 +310,8 @@ Em Emitter::aliasEmit(Expr *x, bool discard) {
 			continue;
 		}
 		if (a.kind == 1) {
+			TempObj owner(*this, c);
+			pre += owner.pre;
 			Em v;
 			if (c->type == ExprType::METHOD_CALL) { // run the change as a statement, then the receiver itself is the value
 				Expr *root = c;

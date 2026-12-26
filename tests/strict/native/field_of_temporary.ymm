@@ -1,0 +1,80 @@
+#mode=strict
+~ A field or element of an object that only the expression holds: the object has to live as long as something refers into it
+define class In: {
+   #public:
+      let self.xs: list[int] = []
+      let self.v: int = 1
+      define function __construct__(const n: int) -> object: { self.xs = [n, n, n, n, n, n, n, n] self.v = n }
+      define function sum(const a: int, const b: int) -> int: { return a + b + self.v + self.xs[7] }
+      define function bump() -> int: { self.v += 1 return self.v }
+   #protected:
+   #private:
+}
+define class S: {
+   #public:
+      let self.xs: list[int] = []
+      let self.ss: list[str] = ["one string on the heap, long enough", "another string on the heap, long enough"]
+      let self.rows: list[list[int]] = []
+      let self.s: str = "a string that is too long for the small buffer"
+      let self.d: dict[str, int] = {"a key that is too long for the buffer": 1, "b": 2}
+      let self.st: set[int] = {5, 6, 7}
+      let self.u: int | str = "a union that holds a string on the heap, long"
+      let self.inner: In = In(1)
+      define function __construct__(const n: int) -> object: { self.xs = [n, n, n, n, n, n, n, n] self.rows = [[n, 1, 2, 3, 4, 5], [n, 9]] self.inner = In(n) }
+      define function me() -> S: { return self }
+      define function grow() -> int: { self.xs.append(99) return length(self.xs) }
+   #protected:
+   #private:
+}
+define function mk(const n: int) -> S: { return S(n) }
+define function rows(const n: int) -> list[list[int]]: { return [[n, n, n, n], [n, 1]] }
+define function one() -> int: { return 1 }
+define function show(const a: list[int], const b: int, const s: str) -> None: { println(a, b, s) }
+define function main() -> None: {
+   println(1, mk(2).xs, mk(3).xs.index(3))
+   println(mk(1).inner.xs, mk(2).rows[0], mk(3).rows, one())
+   println(mk(1).s, mk(1).ss, mk(1).d, mk(1).st, mk(1).u, one())
+   println(mk(4).xs.count(one()), mk(1).s.find("string"))
+   println(mk(4).s.replace("a", mk(5).s))
+   println(mk(4).s.upper())
+   println(mk(4).s.split(" "))
+   println(mk(4).s.starts_with(mk(1).s), mk(1).ss.join(mk(1).ss[1]))
+   println(mk(4).d.get("b", one()), mk(4).d["b"] + one(), one() is in mk(1).st)
+   println(mk(4).rows[one()].index(4), mk(4).rows[one()][0], rows(3)[0], rows(4)[one()], rows(5)[0].index(5))
+   println(mk(1).ss[0].upper(), mk(1).ss[one()].find("string", one()))
+   println(mk(6).inner.sum(one(), one()), mk(6).inner.bump())
+   println(mk(1).xs + [one()], [one()] + mk(1).xs, mk(1).xs === [one(), 2], mk(1).s + string(one()))
+   println(f"{mk(1).xs} {one()} {mk(2).s} {one()}")
+   println(sorted(mk(1).ss), zip(mk(1).xs, mk(2).rows[one()]), length(mk(1).xs) + one(), sum(mk(3).xs))
+   show(mk(1).xs, one(), mk(2).s)
+   show(mk(1).rows[one()], one(), mk(2).ss[one()])
+   for const x in mk(4).xs do: { print(x, "") }
+   for const x in mk(4).inner.xs do: { print(x, "") }
+   for const x in mk(4).rows[0] do: { print(x, "") }
+   for const x in rows(8)[0] do: { print(x, "") }
+   for const x in mk(4).ss do: { print(x, "") }
+   for const k, v in mk(4).d do: { print(k, v, "") }
+   for const x in mk(4).st do: { print(x, "") }
+   for const c in mk(4).s do: { print(c) }
+   for const a, i in mk(5).xs, 0..3 do: { print(a, i, "") }
+   println()
+   println([x for x in mk(4).xs], [length(r) for r in mk(4).rows])
+   let l: list[int] = [0]
+   l.extend(mk(7).xs)
+   println(l)
+   mk(1).xs.append(one())
+   mk(1).inner.v = one()
+   mk(1).inner.xs[one()] = one()
+   ~ the object lives on: what a method changes is the object's own list, and later operands see it
+   let o := S(3)
+   o.me().xs.append(one())
+   println(o.me().xs, o.grow(), o.xs)
+   o.me().inner.v = 40 + one()
+   o.me().inner.xs[one()] = 41
+   println(o.inner.v, o.inner.xs, o.me().s, o.me().rows[0], one())
+   o.me().rows[0].append(77)
+   println(o.rows)
+   for const x in o.me().xs do: { if length(o.xs) < 13: { o.xs.append(x) } print(x, "") }
+   println()
+   if mk(1).u: { println("yes") }
+}

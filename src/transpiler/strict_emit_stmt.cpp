@@ -862,7 +862,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			v.cpp = t; v.k = K::O; v.ty = obj->sty;
 			VarExpr held("\x01" + t);
 			held.sty = obj->sty; held.line = obj->line; held.col = obj->col;
-			out += I + "{\n" + I + "    " + (calm ? "auto &&" : "const auto ") + t + " = " + objRef(obj) + ";\n";
+			out += I + "{\n" + I + "    " + (calm && !tempRoot(obj) ? "auto &&" : "const auto ") + t + " = " + objRef(obj) + ";\n";
 			scopes.back()[held.name] = v;
 			struct Back { GetExpr *g; Expr *obj; std::map<std::string, VarInfo> &sc; const std::string &n; ~Back() { g->object = obj; sc.erase(n); } } back{g, obj, scopes.back(), held.name};
 			g->object = &held;
@@ -1501,6 +1501,7 @@ bool Emitter::loopList(ForEachStmt *f, Expr *col, const std::string &I, std::str
 		return true;
 	}
 	if (!(isList(c.k) || c.k == K::G || c.k == K::LO || c.k == K::LX)) return false;
+	if (TempObj owner(*this, col); owner.obj) { out += I + owner.pre + "\n"; c.c = ex(col).c; return true; }
 	std::string bind, place;
 	if (rebinds(bodyEff(f), col, false) && holdPlace(col, bind, place)) { out += I + bind + "\n"; c.c = place; return true; } // a call in the body gives the list's place a new value
 	return c.k != K::LX && liveList(col, f->body, I, out, c);
@@ -2278,7 +2279,9 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if (col->type == ExprType::VAR && (reassigns(f->body, static_cast<VarExpr *>(col)->name) || mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)) && !strPlainWrites(f->body, static_cast<VarExpr *>(col)->name))
 			unsup("loop over a string the body changes", f->line, f->col);
 		out += I + "{\n";
-		out += I + "    const std::string " + (strLoopLive(f, col) ? "&" : "") + cc + " = " + c.c + ";\n";
+		TempObj owner(*this, col);
+		if (owner.obj) c.c = ex(col).c;
+		out += I + "    " + owner.pre + "const std::string " + (strLoopLive(f, col) ? "&" : "") + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::S, false, f->line, f->col);
@@ -2327,7 +2330,9 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	if (c.k == K::M && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1) { // a matrix (D191): the variable is a copy of the row, the matrix is read live (its size cannot change)
 		TypeP rt = c.ty->args[0];
 		if (vk != kindOf(rt)) unsup("matrix loop variable type", f->line, f->col);
-		out += I + "{\n" + I + "    auto &&" + cc + " = " + c.c + ";\n";
+		TempObj owner(*this, col);
+		if (owner.obj) c.c = ex(col).c;
+		out += I + "{\n" + I + "    " + owner.pre + "auto &&" + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, rt);

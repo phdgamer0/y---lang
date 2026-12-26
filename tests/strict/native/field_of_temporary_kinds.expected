@@ -1,0 +1,16 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+  --> field_of_temporary_kinds.Y:25:23
+   |
+25 |       define function set() -> int: { self.n = 50 return 2 }
+   |                       ^^^
+   = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning: field_of_temporary_kinds.Y (1 warning)
+6
+6 false 1
+called
+52
+true 1
+optional string that is long enough to be on the heap 1
+Program finished successfully in X seconds with code 0
+rc=0

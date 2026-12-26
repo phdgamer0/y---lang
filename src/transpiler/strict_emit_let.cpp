@@ -1727,7 +1727,7 @@ std::string Emitter::truthy(const Em &v) {
 				std::string t = a->k == TK::Class ? truthy(Em{g, K::O, false, a}) : a->k == TK::None ? "false" : "ys::utruthy_x(" + g + ")";
 				r += "(" + u + ".index() == " + std::to_string(i) + ") ? (" + t + ") : ";
 			}
-			return "\001 const auto &" + u + " = (" + v.c + "); " + r + "false; })";
+			return "\001 const auto " + u + " = (" + v.c + "); " + r + "false; })";
 		}
 		case K::RG: if (v.ty && v.ty->k == TK::Bytes) return "ys::bytes_truthy(" + v.c + ")"; unsup("truth value of this type", 0, 0);
 		default: unsup("truth value of this type", 0, 0);

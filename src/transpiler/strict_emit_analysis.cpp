@@ -2087,7 +2087,35 @@ bool Emitter::objMoves(Expr *obj, const Eff &e, bool dry) {
 	return e.all || e.names.count(n) || e.refT.count(t);
 }
 
+Expr *Emitter::tempRoot(Expr *x) {
+	bool part = false;
+	for (; x;) {
+		if (dtorWrap.count(x)) return nullptr; // its value is taken and the object destroyed at once (ex)
+		if (x->type == ExprType::GET) { x = static_cast<GetExpr *>(x)->object; part = true; }
+		else if (x->type == ExprType::INDEX) { x = static_cast<IndexExpr *>(x)->base; part = true; }
+		else if (x->type == ExprType::METHOD_CALL && (aliasMutKind(static_cast<MethodCallExpr *>(x)) & 1)) x = static_cast<MethodCallExpr *>(x)->object; // returns its receiver
+		else break;
+	}
+	if (!x || !part || !x->sty || x->type == ExprType::VAR || rawEm.count(x)) return nullptr;
+	const K k = kindOf(x->sty);
+	return (k == K::O && x->sty->k == TK::Class) || heldKind(k) ? x : nullptr;
+}
+
+Emitter::TempObj::TempObj(Emitter &em, Expr *x) : e(em) {
+	Expr *o = e.tempRoot(x);
+	if (!o) return;
+	Em v = e.ex(o);
+	const std::string t = e.tmp("owner");
+	pre = "auto &&" + t + " = " + v.c + "; "; // a new value lives as long as the name
+	v.c = t;
+	if (!v.ty) v.ty = o->sty;
+	e.rawEm[o] = v;
+	obj = o;
+}
+
 bool Emitter::holdPlace(Expr *base, std::string &bind, std::string &place) {
+	TempObj owner(*this, base);
+	if (owner.obj) { place = ex(base).c; bind = owner.pre; if (base->type == ExprType::INDEX && !pinned.count(place)) { std::string b2; if (holdPlace(base, b2, place)) bind += b2; } return true; }
 	const std::string c = ex(base).c;
 	auto whole = [&](size_t open) { // the parenthesis opened at `open` closes at the end of the text
 		int depth = 0;

@@ -608,6 +608,18 @@ public:
 	bool loopList(ForEachStmt *f, Expr *col, const std::string &I, std::string &out, Em &c);
 	bool rebinds(const Eff &e, Expr *base, bool dry, bool str = false); // str: a string variable counts too (the receiver of a change in place)
 	bool holdPlace(Expr *base, std::string &bind, std::string &place);
+	// `mk().xs`, `mk().inner.rows[0]`, `rows()[0]`: a field or element of a value nothing else holds dies with it, so a C++ reference to it would dangle. Such a place that is about to be
+	// bound by reference is emitted under a TempObj: `pre` binds the value the chain starts from to a name, ex(x) then reads through that name.
+	struct TempObj {
+		Emitter &e;
+		Expr *obj = nullptr;
+		std::string pre;
+		TempObj(Emitter &em, Expr *x);
+		~TempObj() { if (obj) e.rawEm.erase(obj); }
+		TempObj(const TempObj &) = delete;
+		TempObj &operator=(const TempObj &) = delete;
+	};
+	Expr *tempRoot(Expr *x); // the value the chain x starts from, null when x is no field or element or the chain starts from a variable
 	bool holdFor(Expr *x, const std::vector<Expr *> &later, std::string &pre, std::string &c); // c: how x is read now; true: x is held in `pre` and c names the held place
 	std::set<std::string> pinned; // the places holdPlace made
 	bool pinsOn(); // some place of the program is held: whole-list stores go through ys::rebind

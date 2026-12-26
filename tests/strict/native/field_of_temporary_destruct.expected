@@ -1,0 +1,39 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> field_of_temporary_destruct.Y:23:8
+   |
+23 |    let x := mk("c").s println(x)
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+23 ~    let const x := mk("c").s println(x)
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> field_of_temporary_destruct.Y:26:8
+   |
+26 |    let y := mk("f").inner println(y.n, one())
+   |        ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+26 ~    let const y := mk("f").inner println(y.n, one())
+
+warning: field_of_temporary_destruct.Y (2 warnings)
+gone a
+one
+1 a 1
+gone c
+c
+gone d
+one
+dz 1
+gone e
+one
+5
+gone f
+one
+3 1
+gone g
+one
+3 1
+end
+Program finished successfully in X seconds with code 0
+rc=0

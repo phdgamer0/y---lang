@@ -1,0 +1,39 @@
+#mode=strict
+define class A: {
+   #public:
+      let self.k: int = 5
+      define function run(const a: int, const b: int) -> int: { return a + b + self.k }
+   #protected:
+   #private:
+}
+define class B: {
+   #public:
+      let self.k: str = "bbbb"
+      define function run(const a: int, const b: int) -> int: { return a + b + length(self.k) }
+   #protected:
+   #private:
+}
+define class M: {
+   #public:
+      let self.a: A | B = B()
+      let self.o: A | None = A()
+      let self.opt: str | None = "optional string that is long enough to be on the heap"
+      let self.n: int = 1
+      let self.b: bool = true
+      let self.s: str = "sss"
+      let self.f: function[(int) -> str] = define lambda function(const x: int) -> str: { return "called" * x }
+      define function set() -> int: { self.n = 50 return 2 }
+   #protected:
+   #private:
+}
+define function mk() -> M: { return M() }
+define function one() -> int: { return 1 }
+define function up(@n: int) -> None: { n += 1 }
+define function bump(@n: int, const k: int) -> None: { n += k }
+define function main() -> None: {
+   println(mk().a.run(one(), one()))
+   println(mk().a.run(one(), one()), mk().o is None, one())
+   println(mk().f(one()))
+   let p := mk() bump(@p.n, p.set()) println(p.n)
+   println((one() === 1 and mk().b), one()) println(mk().opt, one())
+}

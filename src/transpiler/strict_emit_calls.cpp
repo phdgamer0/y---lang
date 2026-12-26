@@ -748,7 +748,7 @@ Em Emitter::callValue(CallExpr *c) {
 	}
 	bool temps = eff >= 2 || (c->callee && eff >= 1);
 	if (anyAt) { // the pointer form; falls back to the by-value call when the function has no `@` parameter
-		std::string fn = tmp(), pre2 = "const auto &" + fn + " = " + fv.c + "; ", pa, va;
+		std::string fn = tmp(), pre2 = "const auto " + fn + " = " + fv.c + "; ", pa, va;
 		for (size_t i = 0; i < c->args.size(); i++) {
 			TypeP want = fv.ty->args[i];
 			Sink sk{"ys::S_PARAM", "", c->line, c->col};
@@ -1462,6 +1462,9 @@ Em Emitter::callExpr(CallExpr *c) {
 				}
 				printArg = c->args[i];
 				printSiblings = &c->args;
+				const K argK = c->args[i]->sty ? kindOf(c->args[i]->sty) : K::X;
+				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == c->args.size()) ? nullptr : c->args[i]);
+				if (owner.obj) { oneLine = false; s += owner.pre; }
 				Em v = ex(c->args[i]);
 				if (i + 1 < c->args.size() && c->args[i]->sty && rebinds(effOf(std::vector<Expr *>(c->args.begin() + i + 1, c->args.end())), c->args[i], false)) {
 					std::string bind, place;
@@ -1859,6 +1862,11 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
+	if (TempObj owner(*this, m->object); owner.obj) {
+		Em r = methodCall(m);
+		r.c = "\001 " + owner.pre + r.c + "; })";
+		return r;
+	}
 	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
 	if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->args.empty()) {
 		Em held;
@@ -2200,10 +2208,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"(ys::sremove(" + recv.c + ", " + v + ", " + where + "), 0)", K::N};
 		}
 		if ((mn == "add_all" || mn == "remove_all") && m->args.size() == 1 && isPlace(m->object) && m == discardExpr && (ek == K::I || ek == K::S) && !bigT(et)) { // N1 (D196): the VM inserts / erases the items in order (methods_ext_misc.cpp)
+			TempObj owner(*this, m->args[0]);
 			Em a = ex(m->args[0]);
 			if (!a.ty || a.ty->k != TK::List || a.ty->args.size() != 1 || cppT(a.ty->args[0]) != cppT(et) || a.k != (ek == K::I ? K::LI : K::G)) unsup("set " + mn + " with a list of another type", m->line, m->col);
 			std::string t = tmp();
-			return Em{"([&]() { auto &&" + t + " = " + a.c + "; for (auto &e_ : " + t + ") " + recv.c + (mn == "add_all" ? ".insert(" : ".erase(") + (ek == K::I ? "e_" : "*e_") + "); return 0; }())", K::N};
+			return Em{"([&]() { " + owner.pre + "auto &&" + t + " = " + a.c + "; for (auto &e_ : " + t + ") " + recv.c + (mn == "add_all" ? ".insert(" : ".erase(") + (ek == K::I ? "e_" : "*e_") + "); return 0; }())", K::N};
 		}
 		static const std::map<std::string, std::string> algebra = {{"union", "ys::set_union"}, {"intersection", "ys::set_inter"}, {"difference", "ys::set_diff"}, {"symmetric_difference", "ys::set_symdiff"}};
 		static const std::map<std::string, std::string> tests = {{"issubset", "ys::set_subset"}, {"is_subset", "ys::set_subset"}, {"issuperset", "ys::set_superset"}, {"is_superset", "ys::set_superset"}, {"isdisjoint", "ys::set_disjoint"}, {"is_disjoint", "ys::set_disjoint"}};
@@ -2551,10 +2560,11 @@ bool Emitter::builtinListFn(CallExpr *c, Em &out) {
 		bool impure = false;
 		for (auto *x : c->args) if (!simpleObj(x)) impure = true;
 		for (size_t i = 0; i < c->args.size(); i++) {
+			TempObj owner(*this, c->args[i]);
 			Em a = ex(c->args[i]);
 			if (a.k != kindOf(c->args[i]->sty)) return false;
 			std::string t = tmp();
-			decls += "auto &&" + t + " = " + a.c + "; ";
+			decls += owner.pre + "auto &&" + t + " = " + a.c + "; ";
 			names += (i ? ", " : "") + t;
 		}
 		gUsesMeth = true;
