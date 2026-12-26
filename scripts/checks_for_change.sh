@@ -43,15 +43,16 @@ checks=()
 [ $vm = 1 ] || [ $conc = 1 ] && checks+=("bash tests/concurrency/run.sh $ymm")
 [ $vm = 1 ] || [ $ntask = 1 ] || [ $native = 1 ] && checks+=("bash tests/concurrency/native.sh $ymm")
 [ $ntask = 1 ] && checks+=("bash tests/native_rt/run.sh")
-# tests/run.sh runs tests/transpile and tests/strict itself: never both at once (they would share build paths)
-[ $vm = 0 ] && [ $old = 1 ] && checks+=("bash tests/transpile/run.sh $ymm")
-[ $vm = 0 ] && { [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ]; } && checks+=("bash tests/strict/run.sh $ymm")
-[ $vm = 1 ] || [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ] && checks+=("bash tests/strict/native/run.sh $ymm")
+# tests/run.sh runs tests/transpile and tests/strict itself, tests/strict/run.sh runs tests/strict/native: never both at once (they would share build paths)
+[ $vm = 0 ] && [ $checker = 0 ] && [ $old = 1 ] && checks+=("bash tests/transpile/run.sh $ymm")
+# the linter runs the strict checker on every file and the checker may rewrite the program (an int argument made a float): the VM tests run for it too
+[ $vm = 0 ] && [ $checker = 1 ] && checks+=("bash tests/run.sh $ymm")
+[ $vm = 0 ] && [ $checker = 0 ] && { [ $old = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ]; } && checks+=("bash tests/strict/run.sh $ymm")
 [ $vm = 1 ] || [ $checker = 1 ] && checks+=("nice python3 scripts/strict_examples_check.py -j $jobs --all")
 [ $vm = 1 ] || [ $native = 1 ] && checks+=("nice python3 scripts/strict_native_all.py build/strict_native_all -j $jobs")
 # VM against strict native on generated programs (they found what the suites missed: set/dict copy order, 2026-12-12)
 [ $vm = 1 ] || [ $native = 1 ] && checks+=("rm -rf build/fuzz_check && for m in plain --classes --errors --dicts --tuples; do nice python3 scripts/strict_fuzz.py \$( [ \$m = plain ] || echo \$m ) --seed 4242 --count 60 --out build/fuzz_check/\${m#--} >/dev/null || exit 1; done && nice python3 scripts/transpile_check.py --ymm $ymm -j $jobs --strict build/fuzz_check")
-[ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j $jobs --json build/corpus.json \"example programs\" \"$book\"/examples/ch*")
+[ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j $jobs --fail --json build/corpus.json \"example programs\" \"$book\"/examples/ch*")
 
 echo "changed since $base: $(echo "$changed" | wc -l) files (vm=$vm old-transpiler=$old checker=$checker native=$native strict-tests=$strict_tests)"
 [ ${#checks[@]} = 0 ] && { echo "no program output can change: no checks needed"; exit 0; }

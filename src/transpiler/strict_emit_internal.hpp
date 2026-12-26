@@ -355,6 +355,8 @@ public:
 	const std::vector<Stmt *> *prog0 = nullptr; // the top-level statements of the file being emitted
 	bool memberNamed(const std::string &n); // D229: some `x.n` (read, store, call target) appears anywhere in the program
 	bool effectful(Expr *e);
+	bool runsCode(Expr *e); // evaluating it can run user code or change something: its place among the other operands is visible
+	bool replacesPlace(Expr *place, Expr *writer); // a call in the writer assigns a field or global of that name as a whole
 	bool raises(Expr *e);
 	bool quiet(Expr *e);
 	bool quietRow(Expr *e);

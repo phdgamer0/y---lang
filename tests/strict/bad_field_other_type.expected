@@ -1,0 +1,39 @@
+error[S0017 type-mismatch]: the field 'tag' of 'B' is str, in its parent 'A' it is int
+  --> bad_field_other_type.Y:15:11
+   |
+15 |       let tag: str = "x"
+   |           ^^^ str
+   = help: both names are the same field of the object: use the parent's type, or another name
+
+error[S0017 type-mismatch]: the field 'w' of 'B' is str, in its parent 'A' it is int
+  --> bad_field_other_type.Y:16:16
+   |
+16 |       let self.w: str = "w"
+   |                ^ str
+   = help: both names are the same field of the object: use the parent's type, or another name
+
+error[S0017 type-mismatch]: the field 'v' of 'B' is str, in its parent 'A' it is int
+  --> bad_field_other_type.Y:18:85
+   |
+18 |       define function __construct__() -> object: { super().__construct__() let self.v: str = "s" }
+   |                                                                                     ^ str
+   = help: both names are the same field of the object: use the parent's type, or another name
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bad_field_other_type.Y:25:37
+   |
+25 |    println(a === A(), a !== None, a == 1)
+   |                                     ^^
+   = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+25 ~    println(a === A(), a !== None, a === 1)
+
+error[S0022 operator-type]: no __identical__ of class 'A' takes a int
+  --> bad_field_other_type.Y:26:14
+   |
+26 |    println(a === 1)
+   |              ^^^ int
+   = help: the VM calls it for every operand of '==='; give its parameter a type that holds this one, or ask `is None` first
+
+error: could not compile bad_field_other_type.Y (4 errors, 1 warning)
+rc=1

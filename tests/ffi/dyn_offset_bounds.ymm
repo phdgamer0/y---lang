@@ -1,0 +1,16 @@
+~ a pointer into the middle of a block of Ffi.alloc is checked against that block, also after Ffi.free
+import Ffi
+define function t(const name, const f) -> None: { try: { println(name, f()) } catch Error as e do: { println(name, e) } }
+define function main() -> None: {
+   let const p = Ffi.alloc(8)
+   let const q = Ffi.offset(p, 4)
+   t("inside", define lambda function<<q>>(): { Ffi.write_int32(q, 0, 7) return Ffi.read_int32(q, 0) })
+   t("over the end", define lambda function<<q>>(): { return Ffi.read_int64(q, 0) })
+   t("back", define lambda function<<q>>(): { return Ffi.read_int32(q, -4) })
+   t("before", define lambda function<<q>>(): { return Ffi.read_int32(q, -5) })
+   t("one past", define lambda function<<p>>(): { return Ffi.read_int32(Ffi.offset(p, 8), 0) })
+   t("bytes", define lambda function<<q>>(): { return Ffi.read_bytes(q, 8) })
+   Ffi.free(p)
+   t("freed", define lambda function<<p>>(): { return Ffi.read_int32(p, 0) })
+   t("freed inside", define lambda function<<q>>(): { return Ffi.read_int32(q, 0) })
+}

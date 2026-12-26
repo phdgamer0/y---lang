@@ -1226,7 +1226,8 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		std::vector<std::string> tv(ems.size()); // the typed argument
 		std::vector<bool> big(ems.size(), false);
 		bool ok = true, anyBig = false;
-		int impure = 0;
+		int impure = 0, read = 0;
+		bool run = false;
 		for (size_t i = 0; i < ems.size() && ok; i++) {
 			const Em &e = ems[i];
 			char L = t.args[i];
@@ -1239,11 +1240,13 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 			else ok = false;
 			bool leaf = args[i]->type == ExprType::NUMBER || args[i]->type == ExprType::STRING || args[i]->type == ExprType::VAR;
 			if (!leaf) impure++;
+			if (args[i]->type != ExprType::NUMBER && args[i]->type != ExprType::STRING) read++;
+			run |= runsCode(args[i]);
 		}
 		if (!ok) continue;
-		if (impure > 1 && !anyBig) continue; // C++ does not order the arguments of a call: at most one may be an expression that can have effects (the big path binds them in order)
 		std::string decls, cond, boxedList;
-		if (anyBig) { // an int that may be a BigInt: bind every argument in order; a small value takes the typed entry, a BigInt the VM's function
+		const bool order = impure > 1 || (run && read > 1); // C++ does not order the arguments of a call: each is bound in turn
+		if (anyBig || order) { // an int that may be a BigInt: bind every argument in order; a small value takes the typed entry, a BigInt the VM's function
 			for (size_t i = 0; i < ems.size(); i++) {
 				std::string nm = tmp();
 				if (big[i]) {
@@ -1275,6 +1278,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		case 'V': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::string>>") continue; r.k = K::G; r.c = "ys::strvec(" + call + ")"; break;
 		}
 		if (kindOf(sty) != r.k) continue;
+		if (order && !anyBig) r.c = "\001 " + decls + r.c + "; })";
 		if (anyBig) {
 			Em bx = fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + boxedList + "}, " + where + ")", sty, line, col);
 			r.c = "\001 " + decls + "(" + cond + ") ? " + r.c + " : " + bx.c + "; })";
@@ -1454,7 +1458,9 @@ Em Emitter::callExpr(CallExpr *c) {
 			for (auto *a : c->args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to an error constructor", c->line, c->col);
 			if (!c->args.empty()) { Em m = ex(c->args[0]); if (m.k != K::S) unsup("error message that is not a string", c->line, c->col); msg = fmtAny(m, c->line, c->col); }
 			if (hasCode) { Em n = ex(c->args[1]); if (n.k != K::I || n.big) unsup("error code that is not a small int", c->line, c->col); code = n.c; }
-			return Em{"ys::make_error(" + quote(c->res->owner) + ", " + msg + ", " + (hasCode ? "true" : "false") + ", " + code + ", 0, 0)", K::ER};
+			std::string pre;
+			if (hasCode && runsCode(c->args[1])) { std::string m = tmp(); pre = "\001 std::string " + m + " = " + msg + "; "; msg = m; } // the message first
+			return Em{pre + "ys::make_error(" + quote(c->res->owner) + ", " + msg + ", " + (hasCode ? "true" : "false") + ", " + code + ", 0, 0)" + (pre.empty() ? "" : "; })"), K::ER};
 		}
 		if (ci == classes.end()) unsup("constructor of a class outside the file", c->line, c->col);
 		FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
@@ -1663,7 +1669,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (a.k != K::I || b.k != K::I) unsup("range bound", c->line, c->col);
 			Em st{"ys::mk(1)", K::I, true};
 			if (r->step) { Em s2 = ex(r->step); if (s2.k != K::I) unsup("range step", c->line, c->col); st = Em{asI(s2), K::I, true}; }
-			return Em{"ys::range_list(" + asI(a) + ", " + asI(b) + ", " + st.c + ", " + (r->endInclusive ? "true" : "false") + ", " + std::to_string(r->line) + ", " + std::to_string(r->col) + ")", K::LI}; // the VM names the range, not list()
+			std::string pre;
+			if (runsCode(r->start) + runsCode(r->end) + runsCode(r->step) > 1) { // in source order
+				std::string A = tmp(), B = tmp(), S = tmp();
+				pre = "\001 ys::IT " + A + " = " + asI(a) + "; ys::IT " + B + " = " + asI(b) + "; ys::IT " + S + " = " + st.c + "; ";
+				a = Em{A, K::I, true}; b = Em{B, K::I, true}; st.c = S;
+			}
+			return Em{pre + "ys::range_list(" + asI(a) + ", " + asI(b) + ", " + st.c + ", " + (r->endInclusive ? "true" : "false") + ", " + std::to_string(r->line) + ", " + std::to_string(r->col) + ")" + (pre.empty() ? "" : "; })"), K::LI}; // the VM names the range, not list()
 		}
 		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::CALL && kindOf(c->sty) == K::LI) { // list(range(a, b, s)) (S16)
 			auto *rc = static_cast<CallExpr *>(c->args[0]);
@@ -1672,7 +1684,11 @@ Em Emitter::callExpr(CallExpr *c) {
 				std::vector<Em> as;
 				for (auto *x : rc->args) { as.push_back(ex(x)); if (as.back().k != K::I) unsup("range bound", c->line, c->col); }
 				std::string A = as.size() == 1 ? "ys::mk(0)" : asI(as[0]), B = as.size() == 1 ? asI(as[0]) : asI(as[1]), S = as.size() == 3 ? asI(as[2]) : "ys::mk(1)";
-				return Em{"ys::range_list(" + A + ", " + B + ", " + S + ", false, " + std::to_string(rc->line) + ", " + std::to_string(rc->col) + ", true)", K::LI};
+				int run = 0;
+				for (auto *x : rc->args) run += runsCode(x);
+				std::string pre;
+				if (run > 1) for (std::string *p : {&A, &B, &S}) { std::string t = tmp(); pre += "ys::IT " + t + " = " + *p + "; "; *p = t; } // in source order
+				return Em{(pre.empty() ? "" : "\001 " + pre) + "ys::range_list(" + A + ", " + B + ", " + S + ", false, " + std::to_string(rc->line) + ", " + std::to_string(rc->col) + ", true)" + (pre.empty() ? "" : "; })"), K::LI};
 			}
 		}
 		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::G && kindOf(c->sty) == K::G && cppT(c->args[0]->sty) == cppT(c->sty)) { // list(x) of a list of lists: a new list that shares the elements, as in the VM (the bridge below copies them)
@@ -1944,6 +1960,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float)
 		for (auto *a : m->args) if (a->sty && a->sty->k != TK::Float) unsup("float.clamp with a bound that is not a float (the VM returns the bound as it is)", m->line, m->col);
+	if (m->method == "round" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float && m->args.size() == 1 && m->args[0]->type != ExprType::NUMBER)
+		unsup("float.round with digits that may be negative (the VM returns an int then)", m->line, m->col);
 	std::string where = loc(m);
 	for (auto *a : m->args)
 		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);
@@ -2125,6 +2143,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return callValue(&ce);
 	}
 	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
+	for (Expr *x : m->args) if (!(m->object->sty && m->object->sty->k == TK::Str) && replacesPlace(m->object, x)) unsup("a method whose argument puts another value in the place of its receiver", m->line, m->col); // the VM read the receiver first (a string receiver is taken by value: eval_order_in_place)
 	if (m->object->type == ExprType::VAR && m->res && !m->res->sig.empty()) { // S23: a method that changes a const reference raises ConstError
 		VarInfo *cr = find(static_cast<VarExpr *>(m->object)->name);
 		if (cr && cr->constRef) {
@@ -2215,8 +2234,9 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
 			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
 			if (!pure) unsup("list method " + mn + " on a list of objects whose __less__ is missing or has calls", m->line, m->col);
-			if (mn == "sorted") return Em{"[](" + cppT(recv.ty) + " l) { std::stable_sort(l.begin(), l.end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }); return l; }(" + recv.c + ")", K::LO, false, recv.ty};
-			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }), 0)", K::N};
+			const std::string less = "[](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->" + CN(lt->cls->name) + "::" + lt->cpp + "(b); }";
+			if (mn == "sorted") return Em{"[](" + cppT(recv.ty) + " l) { ys::list_sort_less(l, " + less + "); return l; }(" + recv.c + ")", K::LO, false, recv.ty};
+			return Em{"(ys::list_sort_less(" + recv.c + ", " + less + "), 0)", K::N};
 		}
 		{ // the methods that only pick, test or order the elements: the result holds the very objects, as in the VM
 			const std::string sm = "ys::sm::";
@@ -2504,7 +2524,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				if (!pure) unsup("list method sort on a union of objects whose __less__ is missing or has calls", m->line, m->col);
 				chain += "if (a->index() == " + std::to_string(i) + ") return std::get<" + std::to_string(i) + ">(*a)->" + CN(lt->cls->name) + "::" + lt->cpp + "(std::visit([](const auto &y) -> " + cppT(lt->f->params[0].sty) + " { return y; }, *b)); ";
 			}
-			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const ys::Cp<" + cppT(et) + "> &a, const ys::Cp<" + cppT(et) + "> &b) -> bool { " + chain + "return false; }), 0)", K::N};
+			return Em{"(ys::list_sort_less(" + recv.c + ", [](const ys::Cp<" + cppT(et) + "> &a, const ys::Cp<" + cppT(et) + "> &b) -> bool { " + chain + "return false; }), 0)", K::N};
 		}
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && !hasListAlt(et) && !bigT(et)) return Em{"(ys::list_sort_vm(" + recv.c + ", " + where + "), 0)", K::N}; // LT8I: a list of scalar unions: the VM's own sort (its order of comparisons, its TypeError)
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::S) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N};

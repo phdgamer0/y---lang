@@ -1,0 +1,27 @@
+warning[W0048 dropped-mutation]: 'a' is a copy: the change made with .append() is lost when 'wrong' returns
+ --> typed_collection_writes.Y:6:41
+  |
+6 | define function wrong(a: list[int]): { a.append("s") }
+  |                                         ^ the caller's collection is not changed
+  = help: return it (`return a`) and use the result, take it by reference (`@a`), or keep it in a field
+
+warning: typed_collection_writes.Y (1 warning)
+merge Cannot put string() into dict()[string(), int()] as a value
+merge_with Cannot put string() into dict()[string(), int()] as a value
+get_or_insert Cannot put string() into dict()[string(), int()] as a value
+{"a" : 6, "b" : 2, "c" : 3} {"a" : 6, "b" : 2, "c" : 3} 3 {"a" : 6, "b" : 2, "c" : 3}
+{"a" : 1.0, "b" : 2.0}
+swap Cannot put string() into list()[int()]
+[7, 2, 3] [1] ["s"]
+7 2 [1] 4 2 7 2 [1] 4 2 7 2 [1] 4 2 [7, 2, 3]
+rows Type mismatch for 'm': expected list()[list()[int()]], got list()[list()[int(), string()], list()[int()]]
+look Type mismatch for 'd': expected dict()[string(), list()[int()]], got dict()[string(), list()[int(), string()]]
+first Type mismatch for 'a': expected list()[int()], got list()[string()]
+float Type mismatch for 'a': expected list()[int()], got list()[float()]
+2 1
+0.5 [1, 2] 1.5 1.5 [3.0]
+[1.0, 2.0] [5.0] [5.0] [[5.0]]
+wrong Cannot put string() into list()[int()]
+[7, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

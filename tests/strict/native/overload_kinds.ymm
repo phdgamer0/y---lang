@@ -1,0 +1,26 @@
+#mode=strict
+~ overloads on typed collections, enums, a base class two levels up; the choice is the VM's
+define class Color: inherits Enum: { #public: let RED = 1 let BLUE = 2 #protected: #private: }
+define class A: { #public: define function __construct__() -> object: { let self.v: int = 1 } #protected: #private: }
+define class B: inherits A: { #public: define function __construct__() -> object: { super().__construct__() } #protected: #private: }
+define class C: inherits B: { #public: define function __construct__() -> object: { super().__construct__() } #protected: #private: }
+define function f(const _x: Color) -> str: { return "color" }
+define function f(const _x: int) -> str: { return "int" }
+define function f2(const _x: Color) -> str: { return "color" }
+define function f2(const _x: float) -> str: { return "float" }
+define function kind(const _xs: list[int]) -> str: { return "ints" }
+define function kind(const _xs: list[str]) -> str: { return "strs" }
+define function kf(const _xs: list[int]) -> str: { return "ints" }
+define function kf(const _xs: list[float]) -> str: { return "floats" }
+define function near(const _x: A) -> str: { return "A" }
+define function near(const _x: B) -> str: { return "B" }
+define function g(const _x: C, const _y: C, const _z: float) -> str: { return "CC float" }
+define function g(const _x: A, const _y: A, const _z: int) -> str: { return "AA int" }
+define function main() -> None: {
+   let const e: list[int] = []
+   let const s: list[str] = []
+   println(f(Color.RED), f(1), f2(Color.RED), f2(2.5))
+   println(kind(e), kind(s), kind([1]), kf([1, 2]), kf([1.0, 2.0]), kf([1.5]))
+   println(near(A()), near(B()), near(C()))
+   println(g(C(), C(), 1), g(C(), C(), 1.5))
+}

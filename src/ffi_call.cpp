@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -74,11 +75,21 @@ std::string versionedSo(const std::string &n) {
 	const std::string yenv = yenvDir();
 	if (!yenv.empty()) dirs.push_back(yenv + "/lib");
 	std::string best, prefix = "lib" + n + ".so.";
+	auto older = [&](const std::string &x, const std::string &y) { // versions number by number: .so.9 is older than .so.10
+		std::stringstream a(x.substr(prefix.size())), b(y.substr(prefix.size()));
+		for (std::string p, q;;) {
+			const bool more = (bool)std::getline(a, p, '.'), moreB = (bool)std::getline(b, q, '.');
+			if (!more || !moreB) return !more && moreB;
+			const long m = std::strtol(p.c_str(), nullptr, 10), k = std::strtol(q.c_str(), nullptr, 10);
+			if (m != k) return m < k;
+			if (p != q) return p < q;
+		}
+	};
 	for (auto &d : dirs) {
 		std::error_code ec;
 		for (auto it = std::filesystem::directory_iterator(d, ec); !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
 			std::string f = it->path().filename().string();
-			if (f.compare(0, prefix.size(), prefix) == 0 && f > best.substr(best.rfind('/') == std::string::npos ? 0 : best.rfind('/') + 1))
+			if (f.compare(0, prefix.size(), prefix) == 0 && (best.empty() || older(best.substr(best.rfind('/') + 1), f)))
 				best = d + "/" + f;
 		}
 	}
@@ -805,15 +816,15 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 std::map<uintptr_t, size_t> g_allocs;
 // Blocks given to Ffi.free are held back, the newest 16 MB of them, before the C library gets them: while an address counts as freed no malloc of foreign
 // code can hand it out again (a valid pointer from C was refused as "freed"), and the record stays small. An older one is forgotten and used as given.
-std::set<uintptr_t> g_freed;
+std::map<uintptr_t, size_t> g_freed;
 std::deque<std::pair<uintptr_t, size_t>> g_held;
 size_t g_heldBytes = 0;
 constexpr size_t kHeldMax = 16u << 20;
 void holdFreed(uintptr_t p, size_t n) {
+	g_freed[p] = n;
 	n += 64; // what the C library needs for the block, about: many tiny blocks count too
 	g_held.emplace_back(p, n);
 	g_heldBytes += n;
-	g_freed.insert(p);
 	while (g_heldBytes > kHeldMax) {
 		auto [q, m] = g_held.front();
 		g_held.pop_front();
@@ -838,15 +849,19 @@ long long needInt(const Value &v0, const char *fn, const char *what_, int l, int
 // a pointer from Ffi.alloc is bounds-checked and refused after Ffi.free; one that came from foreign code is not known and is used as given
 void checkAccess(uintptr_t p, long long off, size_t n, const char *fn, int l, int c) {
 	if (!p) throw NullReferenceError(std::string("Ffi.") + fn + "(): the pointer is NULL", l, c);
-	uintptr_t a = p + (uintptr_t)off;
-	if (g_freed.count(p)) throw ReferenceError(std::string("Ffi.") + fn + "(): the memory was freed with Ffi.free", l, c);
-	auto it = g_allocs.upper_bound(p);
-	if (it == g_allocs.begin()) return;
-	--it;
-	if (p >= it->first && p < it->first + it->second) {
-		if (off < 0 || (uintptr_t)off + n > it->second) throw IndexError(std::string("Ffi.") + fn + "(): offset " + std::to_string(off) + " with " + std::to_string(n) + " bytes is outside the " + std::to_string(it->second) + " bytes allocated", l, c);
-	}
-	(void)a;
+	// the block that p points into, or just past the end of (`Ffi.offset(p, size)`): no other block starts there
+	auto blockOf = [p](const std::map<uintptr_t, size_t> &m) {
+		auto it = m.upper_bound(p);
+		if (it == m.begin()) return m.end();
+		--it;
+		return p <= it->first + it->second ? it : m.end();
+	};
+	if (blockOf(g_freed) != g_freed.end()) throw ReferenceError(std::string("Ffi.") + fn + "(): the memory was freed with Ffi.free", l, c);
+	auto it = blockOf(g_allocs);
+	if (it == g_allocs.end()) return;
+	const long long at = (long long)(p - it->first), size = (long long)it->second; // `at` is in 0..size: p may point into the middle of the block
+	if (off < -at || off > size - at || (long long)n > size - at - off)
+		throw IndexError(std::string("Ffi.") + fn + "(): offset " + std::to_string(off) + " with " + std::to_string(n) + " bytes is outside the " + std::to_string(size) + " bytes allocated" + (at ? " (the pointer is " + std::to_string(at) + " bytes into the block)" : ""), l, c);
 }
 } // namespace
 

@@ -1,0 +1,25 @@
+error[E0008 SyntaxError]: packed(...) must be a whole number from 1 to 1073741824, got 99999999999999999999999
+ --> bad_struct_counts.ymm:1:25
+  |
+1 | extern struct A: packed(99999999999999999999999): { x: int32 }
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0008 SyntaxError]: the array size of 'x' must be a whole number from 1 to 1073741824, got 99999999999999999999999
+ --> bad_struct_counts.ymm:2:29
+  |
+2 | extern struct B: { x: int32[99999999999999999999999] }
+  |                             ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0008 SyntaxError]: packed(...) must be a whole number from 1 to 1073741824, got 1.5
+ --> bad_struct_counts.ymm:3:25
+  |
+3 | extern struct C: packed(1.5): { x: int32 }
+  |                         ^
+
+error[E0008 SyntaxError]: the array size of 'x' must be a whole number from 1 to 1073741824, got 0
+ --> bad_struct_counts.ymm:4:29
+  |
+4 | extern struct D: { x: int32[0] }
+  |                             ^
+
+error: could not compile bad_struct_counts.ymm (4 errors)

@@ -7,6 +7,7 @@
 #include "ylang/abi.hpp"
 #include "bytes_kit.hpp"
 #include "ordtable.hpp"
+#include "stable_sort.hpp"
 #include <charconv>
 #include <cstdint>
 #include <cstring>
@@ -1247,6 +1248,7 @@ struct VectorEqual {
 	}
 };
 static void setAdd(ValueSet &elems, const Value &v);
+ValueSet::const_iterator setFind(const ValueSet &s, const Value &v); // the element of s that is === v, or s.end()
 // how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()
@@ -1268,6 +1270,7 @@ struct ShareInstancesScope {
 	ShareInstancesScope() { g_shareInstances = true; }
 	~ShareInstancesScope() { g_shareInstances = saved; }
 };
+bool isSharedMutable(const Value &e); // a copy of a const collection marks such an element const
 Value shallowCopy(const Value &val);
 inline bool isModuleValue(const Value &v) { return v.type == ValueType::DICT && v.ref && static_cast<DictObject *>(v.ref.get())->isModule; } // `import "f.ymm"`: a const parameter takes it as it is
 Value deepCopy(const Value &val);
@@ -1630,7 +1633,7 @@ struct FunctionObject : HeapObject {
 	std::shared_ptr<Env> closure;
 	bool isCached;
 	int8_t isCtor = -1; // -1 unknown; set by OP_RETURN: the function is a __construct__
-	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/typed-collection/`$` parameter (OP_CALL binds positionally)
+	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/`$` parameter (OP_CALL binds positionally), 2: the same with a class, union or collection type (paramFits)
 	ClassObject *owner = nullptr;
 	bool usesSelf = false; // a method whose body names `self`: calling it on the class (no instance) is an error
 	bool keepArgFlags = false; // the binder leaves every argument as it is, flags kept and containers not copied (the native backend's operator stubs hand their operands through)
@@ -2021,7 +2024,8 @@ enum class OpCode : uint8_t {
 	OP_SET_OR, // [a, b] -> union when both are sets, else `a or b` (a when truthy, else b)
 	OP_SET_AND, // [a, b] -> intersection when both are sets, else `a and b` (b when a is truthy, else a)
 	OP_SET_XOR, // [a, b] -> symmetric difference when a is a set (b must be one: TypeError), else `a xor b`
-	OP_WIDE // hi, then an instruction: its name operand (a constant index) is hi*256 + the operand byte (more than 256 names in one function; format version 5 / 6)
+	OP_WIDE, // hi, then an instruction: its name operand (a constant index) is hi*256 + the operand byte (more than 256 names in one function; format version 5 / 6)
+	OP_UNPACK_STREAMS // n: pops a list or tuple of n-element tuples / lists and pushes n lists, one per position (`for a, b, c in triples`)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {
@@ -2050,9 +2054,10 @@ struct Chunk {
 		ClassObject::MethodInfo *method = nullptr;
 		uint8_t flags = 0; // set: fieldFlagsOf
 		bool hasSpec = false; // set: a declared collection/union type applies
+		const uint8_t *site = nullptr; // decl: the instruction that has run
 	};
 	struct AttrCache {
-		AttrSlot get, set, invoke;
+		AttrSlot get, set, invoke, decl;
 	};
 	vector<AttrCache> attrCache;
 	vector<std::string> captureNames; // a closure template: the names of its captures, in order (TransferError texts)

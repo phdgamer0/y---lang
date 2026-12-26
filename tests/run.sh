@@ -212,6 +212,18 @@ repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# the REPL waits for a closing bracket, but one inside a string, an f-string or a comment is no bracket
+repl="$(printf 'println("(")\nprintln("a [") ~ (\nprintln(\n"b")\nexit\n' | $to "$ymm" 2>&1 | tr -d '\r' | tail -n +5)"
+if [ "$repl" != "$(printf '(\na [\nb\nExiting the interactive shell...')" ]; then
+	echo "FAIL repl brackets:"; echo "$repl" | head -8; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+# --deterministic=A..B runs every seed; an argument of the script that looks the same is the script's
+detd="$(mktemp -d)"
+printf 'import System\ndefine function main(): { if System.Args()[1:] !== ["--deterministic=7", "x"]: { throw ValueError(System.Args()) } }\n' > "$detd/d.ymm"
+det="$($to "$ymm" --quiet --deterministic=1..2 "$detd/d.ymm" --deterministic=7 x 2>&1 </dev/null | tr -d '\r')"
+if [ "$det" = "seeds 1..2: all passed" ]; then pass=$((pass + 1))
+else echo "FAIL deterministic range with script arguments: $det"; fail=$((fail + 1)); fi
+rm -rf "$detd"
 # compiled-file robustness: header checks, truncated files, -t failing cleanly on an error in the source
 if [ $update = 0 ]; then
 	fails=0
@@ -232,6 +244,12 @@ if [ $update = 0 ]; then
 	"$ymm" nov.yb 2>&1 | grep -q "missing '.version'" || chk "versionless .yb accepted"
 	grep -q '^\.version 1' $f.yb || chk ".yb has no .version line"
 	"$ymm" -t $f.ymc 2>&1 | grep -q "^FATAL ERROR: -t transpiles" || chk "-t on .ymc message"
+	# a strict program that the strict native backend does not take: one line says why and where, --quiet does not
+	printf '#mode=strict\ndefine function main() -> None: {\n   let const t: tuple[int, list[int]] = (1, [2])\n   println(t)\n}\n' > fallb.ymm
+	if "$ymm" --emit-cpp --strict-report fallb.ymm -o /dev/null 2>&1 </dev/null | grep -q '^strict-native: no'; then # pick another program once the backend takes this one
+		"$ymm" -t fallb.ymm -o fallb.bin 2>&1 >/dev/null </dev/null | grep -q "^note: fallb.ymm:3:4: the strict native backend does not take this program (" || chk "-t does not say that it falls back to the older backend"
+		"$ymm" --quiet -t fallb.ymm -o fallb.bin 2>&1 >/dev/null </dev/null | grep -q "strict native backend" && chk "--quiet -t still prints the fallback note"
+	else chk "fallb.ymm is native now: the fallback note needs another program"; fi
 	# nothing the VM runs is refused any more (imports of user files work), so -t refusing means: an error in the source fails cleanly
 	printf 'define function main(): { let x = 1 + }\n' > tclass.ymm
 	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?

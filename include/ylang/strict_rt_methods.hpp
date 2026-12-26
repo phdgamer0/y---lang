@@ -106,7 +106,7 @@ template <class L> inline auto l_last(const L &v, int line, int col) -> const st
 }
 template <class L> inline L l_sorted(const L &v, bool rev) { // sortedCopy: a stable sort, then reversed
 	L r(v);
-	std::stable_sort(r.begin(), r.end(), [](const auto &a, const auto &b) { return elv(a) < elv(b); });
+	stableSort(r, [](const auto &a, const auto &b) { return elv(a) < elv(b); });
 	if (rev) std::reverse(r.begin(), r.end());
 	return r;
 }
@@ -146,7 +146,7 @@ void l_unique_i(std::vector<i64> &v);
 inline void sort_floats(std::vector<double> &v) { // what the VM's stable sort gives, with the speed of std::sort: only nan (not ordered) and -0.0 / 0.0 (equal, but different texts) need care
 	std::vector<double> zeros;
 	for (double x : v) {
-		if (x != x) return safeStableSort(v, [](double a, double b) { return a < b; });
+		if (x != x) return stableSort(v, [](double a, double b) { return a < b; });
 		if (x == 0) zeros.push_back(x);
 	}
 	std::sort(v.begin(), v.end());
@@ -157,7 +157,7 @@ template <class L> inline void l_sort(L &v, bool rev) { // on a copy, replaced a
 	if (e.size() > 1) {
 		if constexpr (std::is_same_v<L, std::vector<double>>) sort_floats(e);
 		else if constexpr (std::is_arithmetic_v<typename L::value_type> || std::is_same_v<typename L::value_type, std::string>) std::sort(e.begin(), e.end());
-		else safeStableSort(e, [](const auto &a, const auto &b) { return elv(a) < elv(b); }); // equal strings in shared cells are different places
+		else stableSort(e, [](const auto &a, const auto &b) { return elv(a) < elv(b); }); // equal strings in shared cells are different places
 		if (rev) std::reverse(e.begin(), e.end());
 	}
 	v = std::move(e);
@@ -180,7 +180,7 @@ template <class L, class F> inline void l_sort_by(L &v, F &&f, bool rev) {
 	for (auto &e : snap) keys.push_back(f(elv(e)));
 	std::vector<size_t> idx(snap.size());
 	for (size_t i = 0; i < idx.size(); i++) idx[i] = i;
-	std::stable_sort(idx.begin(), idx.end(), [&](size_t p, size_t q) { return keys[p] < keys[q]; });
+	stableSort(idx, [&](size_t p, size_t q) { return keys[p] < keys[q]; });
 	if (rev) std::reverse(idx.begin(), idx.end());
 	L out;
 	for (size_t i : idx) out.push_back(snap[i]);

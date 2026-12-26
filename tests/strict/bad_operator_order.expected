@@ -1,0 +1,85 @@
+warning[W0005 self-comparison]: 'g' is compared with itself
+  --> bad_operator_order.Y:25:44
+   |
+25 |    println(p < 2, p >= 2, 2 > p, 2 <= p, g < g, g > g)
+   |                                            ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'g' is compared with itself
+  --> bad_operator_order.Y:25:51
+   |
+25 |    println(p < 2, p >= 2, 2 > p, 2 <= p, g < g, g > g)
+   |                                                   ^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0022 operator-type]: '>' does not work on P and int
+  --> bad_operator_order.Y:26:14
+   |
+26 |    println(p > 2)
+   |              ^ unsupported operands
+   = help: the class of the operand defines no __greater__ for it
+
+error[S0022 operator-type]: '<=' does not work on P and int
+  --> bad_operator_order.Y:27:14
+   |
+27 |    println(p <= 2)
+   |              ^^ unsupported operands
+   = help: the class of the operand defines no __less_eq__ for it
+
+error[S0022 operator-type]: no __less__ of class 'P' takes a str
+  --> bad_operator_order.Y:28:14
+   |
+28 |    println(p < "a")
+   |              ^ str
+
+warning[W0005 self-comparison]: 'g' is compared with itself
+  --> bad_operator_order.Y:29:14
+   |
+29 |    println(g <= g)
+   |              ^^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0022 operator-type]: '<=' does not work on G and G
+  --> bad_operator_order.Y:29:14
+   |
+29 |    println(g <= g)
+   |              ^^ unsupported operands
+   = help: the class of the operand defines no __less_eq__ for it
+
+warning[W0005 self-comparison]: 'g' is compared with itself
+  --> bad_operator_order.Y:30:14
+   |
+30 |    println(g >= g)
+   |              ^^
+   = help: the result never depends on the value; compare it with something else
+
+error[S0022 operator-type]: '>=' does not work on G and G
+  --> bad_operator_order.Y:30:14
+   |
+30 |    println(g >= g)
+   |              ^^ unsupported operands
+   = help: the class of the operand defines no __greater_eq__ for it
+
+error[S0022 operator-type]: '<' does not work on G and int
+  --> bad_operator_order.Y:31:14
+   |
+31 |    println(g < 1)
+   |              ^ unsupported operands
+   = help: the class of the operand defines no __less__ for it
+
+error[S0028 overload-resolution]: the operand fits several overloads of __plus__ equally well
+  --> bad_operator_order.Y:33:14
+   |
+33 |    println(p + 1)
+   |              ^ ambiguous
+   = help: cast or narrow the operand to the type of the wanted one
+
+error[S0022 operator-type]: __plus_eq__ of class 'P' returns str, which replaces the object in the variable
+  --> bad_operator_order.Y:34:6
+   |
+34 |    p += 1
+   |      ^^ str
+   = help: return `self`, or nothing
+
+error: could not compile bad_operator_order.Y (8 errors, 4 warnings)
+rc=1

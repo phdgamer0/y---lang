@@ -1,4 +1,4 @@
-// D159: a typed flat collection parameter (`xs: list[int]`) the body provably only reads. The VM then skips the per-call shallow copy.
+// D159: a parameter (`xs`, `xs: list`, `xs: list[int]`) whose list, set, dict or tuple the body provably only reads. The VM then skips the per-call shallow copy.
 // The proof is deliberately small: every use of the name must be one of the listed read-only forms, and the body may call nothing
 // except a few built-ins (so nothing can change the caller's list while the function runs). Anything else keeps the copy.
 // An operator method or __str__ runs without a call in the text: the VM ignores the mark once a class has such a method (g_userHooks).
@@ -9,20 +9,15 @@
 #include <string>
 #include <vector>
 namespace rop {
-inline bool flatScalar(const TypeSpec &a) {
-	return a.alts.empty() && a.args.empty() && !a.isRef && !a.isConst && a.className.empty() &&
-			 (a.base == ValueType::INT || a.base == ValueType::STRING || a.base == ValueType::BOOL);
-}
-inline bool flatCollectionSpec(const TypeSpec &s) {
-	if (!s.alts.empty() || s.isRef || s.isConst || !s.className.empty() || s.args.empty())
+// binding a value to this type only checks it: nothing in it is converted (an int in a `list[float]`, a fixed-width number), marked const or given
+// a type of its own (a row of a `list[list[int]]` is typed from then on, also for the caller)
+inline bool checkOnly(const TypeSpec &a, bool inside = false) {
+	if ((inside && !a.args.empty()) || a.isRef || a.isConst || a.base == ValueType::FLOAT || a.base == ValueType::FIXED || a.base == ValueType::BIGINT)
 		return false;
-	if (s.base != ValueType::LIST && s.base != ValueType::SET && s.base != ValueType::DICT)
-		return false;
-	if (s.args.size() != (s.base == ValueType::DICT ? 2u : 1u))
-		return false;
-	for (const auto &a : s.args)
-		if (!flatScalar(*a))
-			return false;
+	for (const auto &x : a.alts)
+		if (!checkOnly(*x, inside)) return false;
+	for (const auto &x : a.args)
+		if (!checkOnly(*x, true)) return false;
 	return true;
 }
 inline bool isVar(Expr *e, const std::string &n) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n; }
@@ -106,7 +101,7 @@ inline void markReadOnlyParams(std::vector<ParamSpec> &params, const std::vector
 	std::set<std::string> names;
 	for (const auto &p : params) names.insert(p.name);
 	for (auto &p : params)
-		if (p.spec && p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs && flatCollectionSpec(*p.spec) && onlyReads(body, p.name, names))
+		if (p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs && onlyReads(body, p.name, names))
 			p.readOnly = true;
 }
 }

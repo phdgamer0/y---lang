@@ -1,0 +1,9 @@
+~ Time reads the TZ variable at every call
+import Time
+import Os
+define function main(): {
+   for const z in ["UTC0", "XYZ-3", "ABC5:30", "UTC0"] do: {
+      Os.SetEnv("TZ", z)
+      println(z, Time.UtcOffset(0), Time.Format(0, "%Y-%m-%d %H:%M"))
+   }
+}

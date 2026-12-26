@@ -3,6 +3,7 @@
 // the same results and the same error texts. No VM types: this header is included by native programs.
 #pragma once
 #include <cmath>
+#include <ctime>
 #include <functional>
 #include <random>
 #include <string>
@@ -68,6 +69,7 @@ std::string ConvertToBase(const std::string &num, long long n, long long m, int 
 double TimeNow();
 double TimeClock();
 void TimeSleep(double ms, int l, int c);
+bool LocalTime(double ts, std::tm &out); // false: out of range
 std::string TimeFormat(double ts, const std::string &fmt, int l, int c);
 
 // ---- Os

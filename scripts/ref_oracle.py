@@ -6,7 +6,7 @@ Every program creates variables holding unique tags (1000, 1001, ...), takes `@`
 target's life (function return, block end, loop iteration, exception unwinding, early return, recursion, lambda,
 catch, switch, delete, pop / clear / remove of an element or dict entry), then runs code that puts new unique tags in
 the same stack slots / list positions / dict keys, and finally prints each reference:
-  `D<k> <value>`  must read NoType (the target is dead)
+  `D<k> <value>`  must read NoType or raise ReferenceError (the target is dead)
   `L<k> <value>`  must read the tag of its target (the target is alive)
   `W<k> <value>`  a variable that must still hold its own tag after a write through a dead reference
 Any other value is a bug (a reference that revives or reads another variable). Crashes and sanitizer reports are
@@ -136,17 +136,17 @@ class Gen:
             out.append("%s()" % f)
         elif k == 15:  # live reference through a parameter: must stay alive
             out += ["let live%d = %d" % (n, v), "live.append(@live%d)  livet.append(%d)" % (n, v)]
-        elif k == 16:  # a write through a reference to a removed element / entry is dropped
+        elif k == 16:  # a write through a reference to a removed element / entry is a ReferenceError and changes nothing
             w = self.t()
             if r.random() < 0.5:
                 L = "L%d" % n
                 out += ["let %s = [%d, %d, %d]" % (L, v, self.t(), self.t()), "let q%d = @%s[2]" % (n, L), "%s.%s" % (L, r.choice(["pop()", "clear()", "pop(2)"])),
-                        "q%d = %d" % (n, w), "%s.append(%d)" % (L, self.t()), "%s.append(%d)" % (L, self.t()), "%s.append(%d)" % (L, self.t())]
+                        "try: { q%d = %d } catch ReferenceError as e do: {}" % (n, w), "%s.append(%d)" % (L, self.t()), "%s.append(%d)" % (L, self.t()), "%s.append(%d)" % (L, self.t())]
                 self.checks.append(("W", L, w))
             else:
                 D = "D%d" % n
                 out += ["let %s = {\"k\": %d, \"o\": %d}" % (D, v, self.t()), "let q%d = @%s[\"k\"]" % (n, D), "%s.%s" % (D, r.choice(["pop(\"k\")", "clear()"])),
-                        "q%d = %d" % (n, w), "%s[\"k\"] = %d" % (D, self.t())]
+                        "try: { q%d = %d } catch ReferenceError as e do: {}" % (n, w), "%s[\"k\"] = %d" % (D, self.t())]
                 self.checks.append(("W", D, w))
         elif k == 17:  # while loop local and break
             out += ["let w%d = 0" % n, "while w%d < 3 do: {" % n, "   let v = %d + w%d" % (v, n), "   %s" % self.dead("@v"), "   w%d += 1" % n, "   if w%d === 2: { break }" % n, "}"]
@@ -166,11 +166,11 @@ class Gen:
             out.append("%s()" % f)
         elif k == 23:  # do-while body local
             out += ["let d%d = 0" % n, "do: {", "   let v = %d" % v, "   %s" % self.dead("@v"), "   d%d += 1" % n, "} while d%d < 2" % n]
-        elif k == 25:  # containers reachable only through references must survive garbage collections
+        elif k == 25:  # a reference does not keep its container alive (ruling 4 of 2026-12-14): NoType or the tag
             self.funcs.append("define function %s(): {\n   let d = {\"k\": %d}\n   let l = [%d, [%d]]\n   return [@d[\"k\"], @l[0], @l[1][0]]\n}" % (f, v, self.t(), self.t()))
             t2, t3 = self.tag - 1, self.tag
             out += ["let hold%d = %s()" % (n, f), "churn(60000)",
-                    "live.append(hold%d[0])  livet.append(%d)" % (n, v), "live.append(hold%d[1])  livet.append(%d)" % (n, t2), "live.append(hold%d[2])  livet.append(%d)" % (n, t3)]
+                    "ambl.append(hold%d[0])  ambt.append(%d)" % (n, v), "ambl.append(hold%d[1])  ambt.append(%d)" % (n, t2), "ambl.append(hold%d[2])  ambt.append(%d)" % (n, t3)]
         elif k == 26:  # folded call results (containers) must survive too
             out += ["churn(60000)", "let fc%d = fl()" % n, "live.append(fc%d[0])  livet.append(1)" % n, "churn(60000)", "live.append(fl()[2])  livet.append(3)"]
         else:  # method local
@@ -187,8 +187,8 @@ class Gen:
         out.append("define function main(): {")
         out += ["   " + ln for ln in "\n".join(self.body).split("\n")]
         out.append("   junk()")
-        out += ["   let ci = 0", "   while ci < length(dead) do: {", "      println(\"D\", ci, dead[ci], deadk[ci])", "      ci += 1", "   }",
-                "   ci = 0", "   while ci < length(ambl) do: {", "      println(\"A\", ci, ambl[ci], ambt[ci])", "      ci += 1", "   }",
+        out += ["   let ci = 0", "   while ci < length(dead) do: {", "      try: { println(\"D\", ci, dead[ci], deadk[ci]) } catch ReferenceError as e do: { println(\"D\", ci, \"NoType\", deadk[ci]) }", "      ci += 1", "   }",
+                "   ci = 0", "   while ci < length(ambl) do: {", "      try: { println(\"A\", ci, ambl[ci], ambt[ci]) } catch ReferenceError as e do: { println(\"A\", ci, \"NoType\", ambt[ci]) }", "      ci += 1", "   }",
                 "   ci = 0", "   while ci < length(live) do: {", "      println(\"L\", ci, live[ci], livet[ci])", "      ci += 1", "   }"]
         for kind, idx, tag in self.checks:
             if kind == "W":

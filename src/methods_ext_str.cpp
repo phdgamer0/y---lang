@@ -195,7 +195,7 @@ static Value toInt(XCtx &x) {
 	errno = 0;
 	char *end = nullptr;
 	long long v = std::strtoll(s.c_str(), &end, (int)base);
-	if (*end)
+	if (end != s.c_str() + s.size()) // also a NUL inside the text
 		bad();
 	if (errno == ERANGE) {
 		if (base != 10)
@@ -209,7 +209,7 @@ static Value toFloat(XCtx &x) {
 	const string &s = x.str();
 	char *end = nullptr;
 	double v = s.empty() || isSp(s[0]) ? 0 : std::strtod(s.c_str(), &end);
-	if (s.empty() || isSp(s[0]) || *end || isSp(s.back()))
+	if (s.empty() || isSp(s[0]) || end != s.c_str() + s.size() || isSp(s.back()))
 		x.fail<ValueError>("cannot convert " + reprOf(S(s)) + " to a float");
 	return Value::Float(v);
 }

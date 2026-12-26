@@ -1,0 +1,75 @@
+#mode=strict
+~ calls, reference arguments and in-place methods inside tuple, dict and set literals: the native analyses did not look into those literals
+define function bump(@n: int) -> int: {
+	n += 1
+	return n
+}
+define function show(k: str, n: int) -> int: {
+	println(k, n)
+	return n
+}
+define function loop1() -> None: {
+	let n := 3
+	let c := 0
+	for i in 0..n do: {
+		let t := (bump(@n), i)
+		c += t[0]
+		if c > 100: { break }
+	}
+	println("loop1", n, c)
+}
+define function loop2() -> None: {
+	let xs := [1, 2, 3, 4, 5, 6]
+	let s := 0
+	try: {
+		for i in 0..length(xs) do: {
+			let t := (xs.pop(), i)
+			s += xs[i] + t[0]
+		}
+	} catch Error as e do: { println(e.message, e.line) }
+	println("loop2", s, xs)
+}
+define function loop3() -> None: {
+	let xs := [1, 2, 3, 4, 5, 6]
+	let s := 0
+	try: {
+		for i in 0..length(xs) do: {
+			let d := {"a": xs.pop()}
+			s += xs[i] + d["a"]
+		}
+	} catch Error as e do: { println(e.message, e.line) }
+	println("loop3", s, xs)
+}
+define function order() -> None: {
+	let t := (show("a", 1), show("b", 2), show("c", 3))
+	println(t)
+	let d := {show("k", 1): show("v", 2), show("k2", 3): show("v2", 4)}
+	println(d)
+	let s := {show("x", 1), show("y", 2)}
+	println(length(s))
+	println((show("l", 1), 2) === (show("r", 1), 2))
+}
+define function str1() -> None: {
+	let s := "ab"
+	let t := (s.upper(), 1)
+	println(s, t)
+}
+define function inc() -> None: {
+	let i := 0
+	while i < 5 do: {
+		let t := (bump(@i), bump(@i))
+		println(i, t)
+	}
+	let j := 5
+	let r := 10 / j
+	let z := (bump(@j), j)
+	println(r, z, 10 // j, j)
+}
+define function main() -> None: {
+	loop1()
+	loop2()
+	loop3()
+	order()
+	str1()
+	inc()
+}

@@ -1,0 +1,17 @@
+#mode=strict
+~ `x is Sub` alone does not change the type of x: the message says how `as` does
+define class Shape: { #public: #protected: #private: }
+define class Circle: inherits Shape: {
+   #public:
+      let self.r: int = 0
+      define function __construct__(const r: int) -> object: { self.r = r }
+      define function area() -> int: { return 3 * self.r * self.r }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const xs: list[Shape] = [Circle(2), Shape()]
+   println([s.r for s in xs if s is Circle])
+   for const s in xs do: { if s is Circle: { println(s.area()) } }
+   for const s in xs do: { if s is Circle as c: { println(c.r, c.area()) } }
+}

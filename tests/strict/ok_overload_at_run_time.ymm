@@ -1,0 +1,31 @@
+#mode=strict
+~ which overload or override runs depends on the object: the VM decides at run time, strict native refuses (the older backend runs it)
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.v: int = 1 }
+      define function k(const x: int, const y: int) -> int: { return x * 10 + y }
+      define function m(const _x: int) -> str: { return "A" }
+      define function run() -> str: { return self.step() }
+   #protected:
+      define function step() -> str: { return "A.step" }
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function k(const y: int, const x: int) -> int: { return x * 10 + y }
+      define function m(const _x: int, const y: str = "d") -> str: { return "C" + y }
+   #protected:
+      define function step() -> str: { return "C.step" }
+   #private:
+}
+define function h(const _x: A) -> str: { return "A" }
+define function h(const _x: C) -> str: { return "C" }
+define function f(const _x: int | str) -> str: { return "union" }
+define function f(const _x: float) -> str: { return "float" }
+define function u(const b: bool) -> int | str: { if b: { return 1 } return "s" }
+define function main() -> None: {
+   let const xs: list[A] = [C(), A()]
+   for const x in xs do: { println(h(x), x.k(1, 2), x.k(%x = 1, %y = 2), x.m(1), x.run()) }
+   println(f(u(true)), f(u(false)), f(1.5))
+}

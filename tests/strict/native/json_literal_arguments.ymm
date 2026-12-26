@@ -1,0 +1,19 @@
+#mode=strict
+~ a dict or list literal passed where the parameter is json is the literal `let doc: json = {...}` would be
+import Json
+define function show(const doc: json) -> str: { return Json.stringify(doc) }
+define class Store: {
+   #public:
+      let self.n: int = 0
+      define function put(const doc: json) -> None: { self.n += 1 println(self.n, Json.stringify(doc)) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const rows: json = [1, 2]
+   println(Json.stringify({"table": "t", "rows": rows, "n": None, "f": 1.5}))
+   println(Json.stringify([1, "a", {"k": [true, rows]}]))
+   println(show({"a": 1, "b": "two", "c": [1, "x"], "d": {}}), show([]), show([rows, 1]))
+   let s := Store()
+   s.put({"rows": rows, "more": [1.5, None]})
+}

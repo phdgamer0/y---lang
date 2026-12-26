@@ -55,13 +55,8 @@ void Interpreter::registerMathModules() {
 				return (double)v.iVal;
 			if (v.type == ValueType::BOOL)
 				return v.asBool() ? 1.0 : 0.0;
-			if (v.type == ValueType::BIGINT) {
-				try {
-					return std::stod(valueToString(v));
-				} catch (...) {
-					return INFINITY;
-				}
-			}
+			if (v.type == ValueType::BIGINT)
+				return v.asFloat();
 			throw TypeError("Expected a number", l, c);
 		};
 		// log2 of a positive BigInt too large for a double: top 53 bits plus the dropped bit count
@@ -355,21 +350,13 @@ void Interpreter::registerMathModules() {
 				if (!r->isValid)
 					throw EmptyContainerError("Cannot choose from empty range", l,
 						c);
-				double diff = std::abs(r->end - r->start);
-				double steps = diff / std::abs(r->step);
-				long long count = 0;
-				if (r->step > 0 && r->end > r->start)
-					count = (long long)(r->endInclusive ? floor(steps) + 1
-																	: ceil(steps));
-				else if (r->step < 0 && r->end < r->start)
-					count = (long long)(r->endInclusive ? floor(steps) + 1
-																	: ceil(steps));
+				const long long count = rangeLength(r);
 				if (count <= 0)
 					throw EmptyContainerError("Cannot choose from empty range", l,
 						c);
 				std::uniform_int_distribution<long long> dis(0, count - 1);
 				long long offset = dis(getGen());
-				double val = r->start + (offset * r->step);
+				double val = rangeNth(r, offset);
 				return r->isFloat ? Value::Float(val) : Value::Int((long long)val);
 			}
 			throw TypeError(
@@ -430,16 +417,7 @@ void Interpreter::registerMathModules() {
 				pool.assign(s.begin(), s.end());
 			} else if (v.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(v.ref.get());
-				long long rangeSize = 0;
-				if (r->step > 0) {
-					rangeSize = std::ceil((r->end - r->start) / r->step);
-					if (r->endInclusive && r->start + rangeSize * r->step == r->end)
-						rangeSize++;
-				} else if (r->step < 0) {
-					rangeSize = std::ceil((r->start - r->end) / -r->step);
-					if (r->endInclusive && r->start + rangeSize * r->step == r->end)
-						rangeSize++;
-				}
+				const long long rangeSize = rangeLength(r);
 				if (k > rangeSize)
 					throw ValueError("Sample larger than population", l, c);
 				std::unordered_set<long long> chosenIndices;
@@ -449,7 +427,7 @@ void Interpreter::registerMathModules() {
 				}
 				vector<Value> deepResult;
 				for (long long idx : chosenIndices) {
-					double val = r->start + (idx * r->step);
+					double val = rangeNth(r, idx);
 					deepResult.push_back(r->isFloat ? Value::Float(val) : Value::Int((long long)val));
 				}
 				return Value::List(deepResult);

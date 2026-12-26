@@ -7,7 +7,7 @@
 #include <vector>
 
 template <class T, class Less>
-void safeStableSort(std::vector<T> &v, Less less) {
+void stableSort(std::vector<T> &v, Less less) {
 	const size_t n = v.size(), run = 8;
 	for (size_t lo = 0; lo < n; lo += run)
 		for (size_t i = lo + 1, hi = std::min(lo + run, n); i < hi; i++) {

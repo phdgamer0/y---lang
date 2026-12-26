@@ -1,0 +1,2 @@
+#mode=strict
+define function bar() -> str: { return "sub b" }

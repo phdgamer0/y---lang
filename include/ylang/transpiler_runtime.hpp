@@ -869,6 +869,23 @@ struct __YLoop {
         streams.push_back(Value::List(ks));
         streams.push_back(Value::List(vs));
     }
+    // `for a, b, c in rows`: a list of n-element tuples (OP_UNPACK_STREAMS)
+    __YLoop(const Value &x0, size_t n, unsigned consts, std::nullptr_t) : constMask(consts) {
+        Value x = x0;
+        while (x.type == ValueType::REFERENCE && x.get_ptr_safe()) x = *x.get_ptr_safe();
+        if (x.type != ValueType::LIST && x.type != ValueType::TUPLE)
+            throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into " + std::to_string(n) + " loop variables (needs a list of tuples)", 0, 0);
+        std::vector<std::vector<Value>> parts(n);
+        for (const Value &e : x.type == ValueType::LIST ? static_cast<ListObject *>(x.ref.get())->elements : static_cast<TupleObject *>(x.ref.get())->elements) {
+            if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
+                throw TypeError("Cannot unpack " + std::string(typeName(e.type)) + "() into " + std::to_string(n) + " loop variables (expected a tuple)", 0, 0);
+            const auto &row = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
+            if (row.size() != n)
+                throw TypeError("Cannot unpack a " + std::to_string(row.size()) + "-element " + typeName(e.type) + " into " + std::to_string(n) + " loop variables", 0, 0);
+            for (size_t k = 0; k < n; k++) parts[k].push_back(row[k]);
+        }
+        for (auto &p : parts) streams.push_back(Value::List(p));
+    }
     Value toStream(const Value &c) {
         if (c.type == ValueType::INSTANCE) {
             auto d = tryCastDunder(c, "__traverse__", 0, 0, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver);
@@ -1306,9 +1323,7 @@ inline Value __y_mul(double a, double b) { return Value::Float(a * b); }
 inline Value __y_mul(const Value& a, double b) { return __y_mul(a, Value::Float(b)); }
 inline Value __y_mul(double a, const Value& b) { return __y_mul(Value::Float(a), b); }
 
-inline Value __y_vm_mul(const Value& a, const Value& b); // OP_MUL itself (below): a BigInt times a float has its own algorithm there
 inline Value __y_mul(const Value& a, const Value& b) {
-    if ((a.type == ValueType::BIGINT && b.type == ValueType::FLOAT) || (a.type == ValueType::FLOAT && b.type == ValueType::BIGINT)) return __y_vm_mul(a, b);
     if (a.type == ValueType::INT && b.type == ValueType::INT) {
         long long res;
         if (!__builtin_mul_overflow(a.iVal, b.iVal, &res)) return Value::Int(res);
@@ -2377,7 +2392,6 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
 }
 inline Value __y_get_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, __y_any_class(), &obj, 1); } // `obj.__super__` inside a method: the op's frame has the site's class (owner) and its self
 inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
-inline Value __y_vm_mul(const Value& a, const Value& b) { static __YOp op(OpCode::OP_MUL, 2); return op(a, b); }
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
     if (obj.type == ValueType::DICT && obj.isConst && op.op == OpCode::OP_SET_PROPERTY) // the op's parameter copy would drop the const flag
         throw ConstError("Cannot change property '" + op.name + "' of a const object", op.line, op.col);

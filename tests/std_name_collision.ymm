@@ -1,0 +1,23 @@
+~ a class or function of the program with the name of one in a standard module: `Module.name` is the module's, the bare name the program's
+import Collections
+import Process
+import Time
+define class Date: {
+   #public:
+      let self.n = 0
+      define function __construct__(const n) -> object: { self.n = n }
+   #protected:
+   #private:
+}
+define function start(const x) -> int: { println("mine", x) return 7 }
+define function main(): {
+   println(start(3), Date(4).n)
+   let const d = Time.Date(2020, 1, 2)
+   println(d, d.year)
+   let const Deque = 5
+   let q = Collections.Deque()
+   q.push_back(1)
+   println(Deque, length(q))
+   let c = Process.start(["true"])
+   println(c.wait())
+}

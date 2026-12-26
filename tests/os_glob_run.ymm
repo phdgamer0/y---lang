@@ -1,0 +1,12 @@
+~ Os.Glob keeps the prefix as written and goes no deeper than the pattern; Os.Run takes a command that ends in a comment; Os.Exec keeps NUL bytes
+import Os
+define function main(): {
+   Os.Console("mkdir -p os_glob_run_dir/a/b && echo 1 > os_glob_run_dir/x.txt && echo 2 > os_glob_run_dir/a/b/y.txt")
+   println(Os.Glob("os_glob_run_dir/*.txt"), Os.Glob("./os_glob_run_dir/*.txt"), Os.Glob("os_glob_run_dir//*.txt"))
+   println(Os.Glob("os_glob_run_dir/**/*.txt").sorted(), Os.Glob("os_glob_run_dir/*/*/*.txt"))
+   Os.Cd("os_glob_run_dir")
+   println(Os.Glob("*.txt"), Os.Glob("./*.txt"), Os.Glob("./**/*.txt").sorted())
+   println(Os.Run("echo hi # a comment"), length(Os.Exec("printf 'a\\0b'")))
+   Os.Cd("..")
+   Os.Console("rm -r os_glob_run_dir")
+}

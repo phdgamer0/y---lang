@@ -77,12 +77,16 @@ define function absPath(path: str) -> str: {
    return trimmed(Os.Cwd()) + "/" + path
 }
 
-define function readFile(path: str) -> str: {
+define function readRaw(path: str) -> str: {
    if not Os.IsFile(path): { throw ToolError(f"cannot read {path}") }
    let const f := FileStream.open(path, FileStream.Direction.READ)
    let const t : str = f.read()
    f.close()
-   return ($t).replace("\r\n", "\n")
+   return t
+}
+
+define function readFile(path: str) -> str: {
+   return ($readRaw(path)).replace("\r\n", "\n")
 }
 
 define function removeIf(path: str) -> None: {
@@ -1815,8 +1819,10 @@ define function main() -> None: {
          }
          if o.check: { continue }
          if o.inPlace: {
-            writeFile(path + ".bak", readFile(path))
-            writeFile(path, r.text)
+            if r.note !== "already strict": { ~ a second run would put the converted text over the backup of the original
+               writeFile(path + ".bak", readRaw(path))
+               writeFile(path, r.text)
+            }
          }
          elif o.output !== "": { writeFile(o.output, r.text) }
          else: { print(r.text) }

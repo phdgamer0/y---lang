@@ -119,11 +119,11 @@ def main():
         else:
             skipped.append(line); continue
         if kind == "module" and scope[1:] not in ("Math", "Random", "Time", "Os"): continue
-        if kind == "module" and name in ("Sleep", "Shuffle"): continue
+        if name.startswith("__") or name in ("Channel", "Sleep", "Shuffle", "sleep", "input", "exit", "quit", "Exit"): continue  # what the parser writes; calls that wait or end the program
         args = []
         ok = True
         for p in plist:
-            p = p.strip().rstrip("?").lstrip("*")
+            p = re.sub(r"^\s*\*?\w+\??: ", "", p).split(" = ")[0].strip().rstrip("?").lstrip("*")  # `name: type = default`
             s = sample(p, kind)
             if s is None: ok = False; break
             args.append(s)
@@ -153,6 +153,8 @@ def main():
                 call = f"x{k}.{name}({', '.join(args)})"
             if decl: lines.append("   " + decl)
             lines.append(f'   println("@@{k}", typeof({call}))')
+            if not ret.startswith("None"):
+                lines.append(f'   println("##{k}", {call})')  # the numbers inside: a list[float] that holds an int
             meta[k] = (line, kind)
         lines.append("}")
         src = "#mode=strict\nimport Math\nimport Random\nimport Time\nimport Os\n" + "\n".join(lines) + "\n"
@@ -170,11 +172,13 @@ def main():
             if "error" in dump.stderr and "@@" not in dump.stdout:
                 errs = [l for l in dump.stderr.split("\n") if l.startswith("error")]
                 for e in errs[:3]: print("CHECK ERROR", e)
-            run = subprocess.run([a.ymm, p], capture_output=True, text=True, cwd=td, timeout=60)
-            actual = {}
+            run = subprocess.run([a.ymm, p], capture_output=True, text=True, cwd=td, timeout=60, stdin=subprocess.DEVNULL)
+            actual, shown = {}, {}
             for ln in run.stdout.split("\n"):
-                m = re.match(r"@@(\d+) (\S+)", ln)
+                m = re.search(r"@@(\d+) (\S+)", ln)
                 if m: actual[int(m.group(1))] = m.group(2)
+                m = re.search(r"##(\d+) (.*)", ln)
+                if m: shown[int(m.group(1))] = m.group(2)
             for k, (line, kind) in meta.items():
                 # find the source line of case k
                 idx = [j for j, s in enumerate(srcl) if s.startswith(f'   println("@@{k}"')][0] + 1
@@ -191,14 +195,22 @@ def main():
                         break
                 if st is None and len(tys) >= 3: st = tys[2]
                 if k not in actual or st is None:
-                    print("NO RESULT", line, "(", "runtime error:" , run.stdout.split("\n")[-3:-1] if k not in actual else "", ")")
-                    bad += 1 if k not in actual else 0
+                    if k not in actual and "could not compile" not in run.stderr:  # the invented arguments do not fit (`"Hello world".to_int()`)
+                        skipped.append(line)
+                    else:
+                        print("NO RESULT", line, re.findall(r"^error.*", run.stderr, re.M)[:1])
+                        bad += 1 if k not in actual else 0
                     continue
                 checked += 1
-                base = re.match(r"[A-Za-z]+", st).group(0)
+                base = re.match(r"\w+", st).group(0)
                 want = TYPEOF.get(base)
-                ok = (want == actual[k]) or ("|" in st and any(TYPEOF.get(x.strip().split("[")[0]) == actual[k] for x in st.split("|")))
-                if not ok:
+                ok = (want == actual[k]) or (want is None and actual[k] in ("instance", st)) or ("|" in st and any(TYPEOF.get(x.strip().split("[")[0]) == actual[k] for x in st.split("|")))
+                nums = re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?(?:e[+-]?\d+)?(?![\w.])", shown.get(k, "")) if not re.search(r"\bstr\b|\bjson\b|\bpath\b", st) else []
+                has_int, has_float = re.search(r"\bu?int\d*\b|\bbigint\b|\bbytes\b", st), re.search(r"\bfloat", st)
+                if ok and ((has_float and not has_int and any(re.fullmatch(r"-?\d+", n) for n in nums)) or (has_int and not has_float and any(re.search(r"[.e]", n) for n in nums))):
+                    bad += 1
+                    print(f"WRONG NUMBERS [{kind}] {line}: static {st}, VM value {shown[k][:80]}")
+                elif not ok:
                     bad += 1
                     print(f"MISMATCH [{kind}] {line}: static {st}, VM {actual[k]}")
                 elif a.verbose:

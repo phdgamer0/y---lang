@@ -27,6 +27,33 @@ static bool isCallable(const Value &v) {
 	return v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION;
 }
 
+static bool setErase(ValueSet &elems, const Value &val) {
+	auto it = setFind(elems, val);
+	if (it == elems.cend())
+		return false;
+	elems.erase(it);
+	return true;
+}
+// min() / max() of a list or tuple: numbers by value, strings by text; elements that do not compare keep the first one
+static Value extremeOf(const std::vector<Value> &elems, bool wantMax) {
+	Value best = elems[0];
+	for (size_t i = 1; i < elems.size(); i++) {
+		const Value &a = wantMax ? best : elems[i], &b = wantMax ? elems[i] : best; // is a < b?
+		bool better = false;
+		if (a.type == ValueType::INT && b.type == ValueType::INT)
+			better = a.iVal < b.iVal;
+		else if (a.type == ValueType::FIXED || b.type == ValueType::FIXED || (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)))
+			better = EvaluateConstBinary(TokenType::LT, a, b).bVal;
+		else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)
+			better = a.asFloat() < b.asFloat();
+		else if (a.type == ValueType::STRING && b.type == ValueType::STRING)
+			better = a.asString() < b.asString();
+		if (better)
+			best = elems[i];
+	}
+	return best;
+}
+
 string removedFileName(const string &name); // stdlib/filestream.cpp
 static const std::vector<string> &methodNames(const string &kind) {
 	static const std::map<string, std::vector<string>> names = {
@@ -253,14 +280,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			error("base() target must be between 2 and 36", "ValueError");
 		if (target.type == ValueType::INT || target.type == ValueType::FLOAT) {
 			string res = "";
-			bool isNeg = false;
-			double val = target.asFloat();
-			if (val < 0) {
-				isNeg = true;
-				val = -val;
-			}
-			long long intPart = (long long)val;
-			double fracPart = val - intPart;
+			const bool isInt = target.type == ValueType::INT, isNeg = isInt ? target.iVal < 0 : target.fVal < 0;
+			const double val = std::fabs(target.asFloat());
+			if (!isInt && !(val < 18446744073709551616.0))
+				error("base() needs a number below 2**64", "ValueError");
+			unsigned long long intPart = isInt ? (isNeg ? 0ULL - (unsigned long long)target.iVal : (unsigned long long)target.iVal) : (unsigned long long)val;
+			double fracPart = isInt ? 0 : val - (double)intPart;
 			if (intPart == 0)
 				res = "0";
 			else {
@@ -531,7 +556,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *listObj = static_cast<ListObject *>(target.ref.get());
 			vector<Value> elems = listObj->elements;
 			if (elems.size() > 1) {
-				safeStableSort(elems, [&](const Value &a, const Value &b) {
+				stableSort(elems, [&](const Value &a, const Value &b) {
 					if (!isCallable(customLambda))
 						return lessValue(a, b, this->env, mRes, iRes);
 					const Value args[] = {a, b};
@@ -665,6 +690,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (target.type == ValueType::STRING) {
 				string s = "";
 				bool allStr = true;
+				if (src.empty() && m->method == "map" && lambda.type == ValueType::FUNCTION) { // no element to look at: the declared result decides (`-> int` gives a list)
+					auto *fo = static_cast<FunctionObject *>(lambda.ref.get());
+					allStr = !fo->returnSpec && (fo->returnType == ValueType::STRING || fo->returnType == ValueType::NOTYPE);
+				}
 				for (auto &v : src) {
 					if (v.type != ValueType::STRING) {
 						allStr = false;
@@ -1261,7 +1290,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return target;
 		}
 		if (m->method == "sum") {
-			if (elems.empty() && listObj->elemSpec && listObj->elemSpec->args.size() == 1 && listObj->elemSpec->args[0]->base == ValueType::FLOAT && listObj->elemSpec->args[0]->alts.empty())
+			if (emptyFloatSeq(target))
 				return Value::Float(0.0); // N9: a list typed list[float] sums to a float even when empty (the checker says float)
 			Value total = Value::Int(0); // exact: int overflow becomes a BigInt, a float makes the result a float
 			total.fw = 0x40; // FW_LITERAL: the seed adopts the first fixed-width element silently
@@ -1275,47 +1304,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "min") {
 			if (elems.empty())
 				error("min() on empty list", "ValueError");
-			Value minVal = elems[0];
-			for (size_t i = 1; i < elems.size(); i++) {
-				bool smaller = false;
-				if (elems[i].type == ValueType::INT &&
-					 minVal.type == ValueType::INT)
-					smaller = elems[i].asInt() < minVal.asInt();
-				else if (elems[i].type == ValueType::FIXED || minVal.type == ValueType::FIXED)
-					smaller = EvaluateConstBinary(TokenType::LT, elems[i], minVal).bVal;
-				else if (elems[i].type == ValueType::FLOAT ||
-							minVal.type == ValueType::FLOAT)
-					smaller = elems[i].asFloat() < minVal.asFloat();
-				else if (elems[i].type == ValueType::STRING &&
-							minVal.type == ValueType::STRING)
-					smaller = elems[i].asString() < minVal.asString();
-				if (smaller)
-					minVal = elems[i];
-			}
-			return minVal;
+			return extremeOf(elems, false);
 		}
 		if (m->method == "max") {
 			if (elems.empty())
 				error("max() on empty list", "ValueError");
-			Value maxVal = elems[0];
-			for (size_t i = 1; i < elems.size(); i++) {
-				bool larger = false;
-				if (elems[i].type == ValueType::INT &&
-					 maxVal.type == ValueType::INT)
-					larger = elems[i].asInt() > maxVal.asInt();
-				else if (elems[i].type == ValueType::FIXED || maxVal.type == ValueType::FIXED)
-					larger = EvaluateConstBinary(TokenType::GT, elems[i], maxVal).bVal;
-				else if (elems[i].type == ValueType::FLOAT ||
-							maxVal.type == ValueType::FLOAT)
-					larger = elems[i].asFloat() > maxVal.asFloat();
-				else if (elems[i].type == ValueType::STRING &&
-							maxVal.type == ValueType::STRING)
-					larger = elems[i].asString() > maxVal.asString();
-
-				if (larger)
-					maxVal = elems[i];
-			}
-			return maxVal;
+			return extremeOf(elems, true);
 		}
 		if (m->method == "average") {
 			if (elems.empty())
@@ -1558,13 +1552,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				error("remove() takes exactly one argument", "ArgumentError");
 			Value val = eval(m->args[0]);
-			auto &elems = setObj->elements;
-			for (auto it = elems.begin(); it != elems.end(); ++it) {
-				if (it->strictEquals(val)) {
-					elems.erase(it);
-					return target;
-				}
-			}
+			if (setErase(setObj->elements, val))
+				return target;
 			error("Element not found in set: " + valueToString(val), "KeyError");
 		}
 		if (m->method == "discard") {
@@ -1572,13 +1561,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				error("discard() takes exactly one argument", "ArgumentError");
 			Value val = eval(m->args[0]);
-			auto &elems = setObj->elements;
-			for (auto it = elems.begin(); it != elems.end(); ++it) {
-				if (it->strictEquals(val)) {
-					elems.erase(it);
-					return target;
-				}
-			}
+			if (setErase(setObj->elements, val))
+				return target;
 			return target;
 		}
 		if (m->method == "pop") {
@@ -1777,47 +1761,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "min") {
 			if (elems.empty())
 				error("min() on empty tuple", "ValueError");
-			Value minVal = elems[0];
-			for (size_t i = 1; i < elems.size(); i++) {
-				bool smaller = false;
-				if (elems[i].type == ValueType::INT &&
-					 minVal.type == ValueType::INT)
-					smaller = elems[i].asInt() < minVal.asInt();
-				else if (elems[i].type == ValueType::FIXED || minVal.type == ValueType::FIXED)
-					smaller = EvaluateConstBinary(TokenType::LT, elems[i], minVal).bVal;
-				else if (elems[i].type == ValueType::FLOAT ||
-							minVal.type == ValueType::FLOAT)
-					smaller = elems[i].asFloat() < minVal.asFloat();
-				else if (elems[i].type == ValueType::STRING &&
-							minVal.type == ValueType::STRING)
-					smaller = elems[i].asString() < minVal.asString();
-				if (smaller)
-					minVal = elems[i];
-			}
-			return minVal;
+			return extremeOf(elems, false);
 		}
 		if (m->method == "max") {
 			if (elems.empty())
 				error("max() on empty tuple", "ValueError");
-			Value maxVal = elems[0];
-			for (size_t i = 1; i < elems.size(); i++) {
-				bool larger = false;
-				if (elems[i].type == ValueType::INT &&
-					 maxVal.type == ValueType::INT)
-					larger = elems[i].asInt() > maxVal.asInt();
-				else if (elems[i].type == ValueType::FIXED || maxVal.type == ValueType::FIXED)
-					larger = EvaluateConstBinary(TokenType::GT, elems[i], maxVal).bVal;
-				else if (elems[i].type == ValueType::FLOAT ||
-							maxVal.type == ValueType::FLOAT)
-					larger = elems[i].asFloat() > maxVal.asFloat();
-				else if (elems[i].type == ValueType::STRING &&
-							maxVal.type == ValueType::STRING)
-					larger = elems[i].asString() > maxVal.asString();
-
-				if (larger)
-					maxVal = elems[i];
-			}
-			return maxVal;
+			return extremeOf(elems, true);
 		}
 		if (m->method == "average") {
 			if (elems.empty())

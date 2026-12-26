@@ -87,7 +87,7 @@ uint8 overflow: 255 (8 bits) + 1 (1 bit) needs 9 bits, uint8 holds 8 (unsigned)
 (255, "uint8")
 uint8 overflow: 255 (8 bits) + 1 (1 bit) needs 9 bits, uint8 holds 8 (unsigned)
 (6, 2)
-Cannot increment index on this object type
+Object does not support item assignment
 [2, 254]
 uint8 overflow: 255 (8 bits) + 1 (1 bit) needs 9 bits, uint8 holds 8 (unsigned)
 bytes([2, 254])

@@ -1,0 +1,9 @@
+error[S0024 possibly-none]: '+' on a value that may be None (int | None)
+  --> bad_switch_narrow.Y:10:23
+   |
+10 |             println(v + 1)
+   |                       ^ may be None
+   = help: test `x is not None` first
+
+error: could not compile bad_switch_narrow.Y (1 error)
+rc=1

@@ -631,19 +631,26 @@ template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a
 	for (int64_t i = lo; i < hi; i += step) r.push_back(v[(size_t)i]);
 	return r;
 }
-// `x[a:b:c]` (docs/strict-mode-log-s9.md): the VM's slice indices. Only an int that is not a BigInt counts as given; a missing (or BigInt) bound takes the default of the step's direction.
-std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
+// `x[a:b:c]` (docs/strict-mode-log-s9.md): the VM's slice indices, `count` positions from `at` on. A missing bound takes the default of the step's direction, a BigInt bound is clamped.
+struct SliceRun { int64_t at, step; size_t count; };
+SliceRun slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
 template <class T> inline std::vector<T> list_pslice(const std::vector<T> &v, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	const SliceRun s = slice_idx(v.size(), ha, a, hb, b, hc, c, line, col);
+	if (s.step == 1) return s.count ? std::vector<T>(v.begin() + s.at, v.begin() + s.at + (int64_t)s.count) : std::vector<T>();
 	std::vector<T> r;
-	for (int64_t i : slice_idx(v.size(), ha, a, hb, b, hc, c, line, col)) r.push_back(v[(size_t)i]);
+	r.reserve(s.count);
+	for (size_t k = 0; k < s.count; k++) r.push_back(v[(size_t)(s.at + (int64_t)k * s.step)]);
 	return r;
 }
 inline std::string str_pslice(const std::string &s, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	const SliceRun p = slice_idx(s.size(), ha, a, hb, b, hc, c, line, col);
+	if (p.step == 1) return p.count ? s.substr((size_t)p.at, p.count) : std::string();
 	std::string r;
-	for (int64_t i : slice_idx(s.size(), ha, a, hb, b, hc, c, line, col)) r += s[(size_t)i];
+	r.reserve(p.count);
+	for (size_t k = 0; k < p.count; k++) r += s[(size_t)(p.at + (int64_t)k * p.step)];
 	return r;
 }
-int str_cmp(const std::string &a, const std::string &b);
+inline int str_cmp(const std::string &a, const std::string &b) { return a.compare(b); }
 bool str_has(const std::string &needle, const std::string &s);
 inline bool truthy(const std::string &s) { return !s.empty(); }
 inline bool truthy(i64 v) { return v != 0; }
@@ -788,6 +795,8 @@ template <class T> inline const T &at(const std::vector<T> &v, I i, int line, in
 // an element of a temporary list is read by value: a reference would dangle
 template <class T> inline T at(std::vector<T> &&v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class L, class N> struct AtSeq { L &&v; N i; decltype(auto) at(int line, int col) { return ys::at(std::forward<L>(v), i, line, col); } }; // `f()[g()]`: AtSeq{f(), g()} evaluates left to right
+template <class L, class N> AtSeq(L &&, N) -> AtSeq<L, N>;
 // an index evaluated after the list it is used on (indexExpr): `at(q[i], later(p[j]))`
 template <class F> struct Later { F f; };
 template <class F> inline Later<F> later(F f) { return {f}; }
@@ -1176,16 +1185,17 @@ template <class F, class T> inline T pick_max(F lt, std::initializer_list<T> xs)
 template <class F, class T> inline T pick_min(F lt, std::initializer_list<T> xs) { T best = *xs.begin(); for (const T &x : xs) if (lt(x, best)) best = x; return best; }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
 template <class V> inline bool lseq(const V &a, const V &b);
-// `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with safeStableSort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished
+// `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with stableSort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished
 template <class S, class F> inline void list_sort_cells_cmp(std::vector<S> &v, const F &fn, bool rev, bool mod) {
 	std::vector<S> e = v;
 	if (e.size() > 1) {
-		safeStableSort(e, [&](const S &a, const S &b) { return fn(*a, *b); });
+		stableSort(e, [&](const S &a, const S &b) { return fn(*a, *b); });
 		if (rev) std::reverse(e.begin(), e.end());
 	}
 	if (mod) v = std::move(e);
 }
-template <class S> inline void list_sort_cells(std::vector<S> &v) { safeStableSort(v, [](const S &a, const S &b) { return lseq(*a, *b); }); }
+template <class S, class F> inline void list_sort_less(std::vector<S> &v, const F &less) { std::vector<S> e = v; stableSort(e, less); v = std::move(e); } // by a __less__ hook: an error in it leaves the list as it was
+template <class S> inline void list_sort_cells(std::vector<S> &v) { stableSort(v, [](const S &a, const S &b) { return lseq(*a, *b); }); }
 template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }
 
 // ---------------------------------------------------------------------------------------------------- the bridge lock (N2, D197)
@@ -1372,10 +1382,18 @@ template <class T> inline double divf(T a, T b, int l, int c) { // `/` is a floa
 }
 template <class T> inline int64_t fdiv(T a, T b, int l, int c) { // `//` of two ints is an int64
 	if (b == 0) raise_zero_div(l, c);
-	y_i128 p = a, q = b, r = p / q;
-	if ((p % q != 0) && ((p < 0) != (q < 0))) r -= 1;
-	if (r < fwMin(FW_I64) || r > fwMax(FW_I64)) { YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c)); return (int64_t)(uint64_t)(y_u128)r; }
-	return (int64_t)r;
+	if constexpr (std::is_unsigned_v<T>) {
+		const uint64_t r = (uint64_t)a / b;
+		if (r > (uint64_t)INT64_MAX) YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c));
+		return (int64_t)r;
+	} else {
+		const int64_t p = a, q = b;
+		if (q == -1) {
+			if (p == INT64_MIN) { YS_FX_OVF(ovf128(FW_I64, "//", a, b, l, c)); return p; }
+			return -p;
+		}
+		return p / q - (p % q != 0 && (p < 0) != (q < 0));
+	}
 }
 template <class T> inline T mod(T a, T b, int l, int c) {
 	if constexpr (isf<T>) {
@@ -1384,9 +1402,12 @@ template <class T> inline T mod(T a, T b, int l, int c) {
 		return (T)((r != 0 && ((r < 0) != (q < 0))) ? r + q : r);
 	} else {
 		if (b == 0) raise_zero_mod(l, c);
-		y_i128 p = a, q = b, r = p % q;
-		if (r != 0 && ((r < 0) != (q < 0))) r += q;
-		return (T)r;
+		if constexpr (std::is_unsigned_v<T>) return (T)(a % b);
+		else {
+			if (b == -1) return 0; // the smallest value % -1 traps in C++
+			const T r = (T)(a % b);
+			return r != 0 && (r < 0) != (b < 0) ? (T)(r + b) : r;
+		}
 	}
 }
 template <class T> inline T pw(T a, T b, int l, int c) { // floats, unsigned ints (and signed ints whose exponent the emitter knows is not negative)
@@ -1414,18 +1435,15 @@ template <class T> inline T pw(T a, T b, int l, int c) { // floats, unsigned int
 	}
 }
 template <class T> inline T shl(T a, T b, int l, int c) {
-	y_i128 x = a, y = b, r;
-	if (y < 0) raise("ValueError", "Negative shift count", l, c);
-	if (x == 0) r = 0;
-	else if (y >= 120) r = (y_i128)1 << 126;
-	else if (y128_mul_overflow(x, (y_i128)1 << (int)y, &r)) r = (y_i128)1 << 126;
-	if (!fwFits(kd<T>::v, r)) { YS_FX_OVF(ovf("<<", a, b, l, c)); return wrap128<T>(r); }
-	return (T)r;
+	if (b < 0) raise("ValueError", "Negative shift count", l, c);
+	const bool in = (uint64_t)b < sizeof(T) * 8;
+	const T r = in ? (T)((uint64_t)a << b) : (T)0; // the low bits
+	if (in ? (T)(r >> b) != a : a != 0) YS_FX_OVF(ovf("<<", a, b, l, c));
+	return r;
 }
 template <class T> inline T shr(T a, T b, int l, int c) {
-	y_i128 x = a, y = b;
-	if (y < 0) raise("ValueError", "Negative shift count", l, c);
-	return (T)(y >= 127 ? (x < 0 ? -1 : 0) : (x >> (int)y));
+	if (b < 0) raise("ValueError", "Negative shift count", l, c);
+	return (T)((uint64_t)b < sizeof(T) * 8 ? a >> b : a < 0 ? -1 : 0);
 }
 template <class T> inline T band(T a, T b) { return (T)(a & b); }
 template <class T> inline T bor(T a, T b) { return (T)(a | b); }
@@ -2032,6 +2050,7 @@ template <class T> inline unsigned long op<T>::use_count() const { return p_ ? s
 // user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.
 struct DReg {
 	uint64_t dseq = 0;
+	DReg *older = nullptr, *newer = nullptr; // its neighbours in `own`
 	void *own = nullptr; // the RegSet of the worker that made the object (strict_rt.cpp)
 	bool ddead = false;
 	DReg();
@@ -2481,7 +2500,7 @@ template <class T> inline void dpush(Lst<op<T>> &v, const op<T> &x) { v.push_bac
 template <class... T> inline void dpush(std::vector<ys::Cp<std::tuple<T...>>> &v, const std::tuple<T...> &x) { v.push_back(ys::mkcell<std::tuple<T...>>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
-template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); std::sort(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)
+template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); stableSort(v, [](const K &a, const K &b) { return a < b; }); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)
 inline void lpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void lpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void lpush(std::vector<B8> &v, bool x) { v.push_back(x); }
@@ -2489,8 +2508,8 @@ template <class T> inline void lpush(std::vector<ys::Cp<T>> &v, T x) { v.push_ba
 // `list.map(f)` on a list of objects: f runs on each element in order (a snapshot of the handles)
 template <class L, class E, class F> inline L list_map(const std::vector<E> &v, const F &f) { std::vector<E> snap(v); L r; r.reserve(snap.size()); for (const E &e : snap) lpush(r, f(e)); return r; }
 // sorted_keys / sorted_by_value: stable sort by `<` (keys are int or str; values int, float, bool or str), reversed afterwards when asked (the VM's pairsOf)
-template <class L, class K, class V> inline L dsorted_keys(const Dict<K, V> &d, bool rev) { std::vector<K> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(kv.first); std::stable_sort(v.begin(), v.end(), [](const K &a, const K &b) { return a < b; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; }
-template <class L, class K, class V> inline L dsorted_by_value(const Dict<K, V> &d, bool rev) { std::vector<std::pair<K, V>> v(d.begin(), d.end()); std::stable_sort(v.begin(), v.end(), [](const std::pair<K, V> &a, const std::pair<K, V> &b) { return a.second < b.second; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &kv : v) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
+template <class L, class K, class V> inline L dsorted_keys(const Dict<K, V> &d, bool rev) { std::vector<K> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(kv.first); stableSort(v, [](const K &a, const K &b) { return a < b; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; }
+template <class L, class K, class V> inline L dsorted_by_value(const Dict<K, V> &d, bool rev) { std::vector<std::pair<K, V>> v(d.begin(), d.end()); stableSort(v, [](const std::pair<K, V> &a, const std::pair<K, V> &b) { return a.second < b.second; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &kv : v) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
 template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }} // namespace ys
 namespace ys {
 // Lst is a std::vector for every helper that takes one; these generic helpers take any `const T &` and would win over the vector overloads by an exact match

@@ -1,0 +1,16 @@
+error[S0020 no-such-member]: class 'Shape' has no field 'r'
+  --> bad_subclass_member.Y:14:15
+   |
+14 |    println([s.r for s in xs if s is Circle])
+   |               ^ no such field
+   = help: its subclass 'Circle' has it: `if s is Circle as s: { ... s.r ... }` (`is` alone does not change the type of `s`, `as` gives the checked value a name of type Circle)
+
+error[S0020 no-such-member]: class 'Shape' has no method 'area'
+  --> bad_subclass_member.Y:15:56
+   |
+15 |    for const s in xs do: { if s is Circle: { println(s.area()) } }
+   |                                                        ^^^^ no such method
+   = help: its subclass 'Circle' has it: `if s is Circle as s: { ... s.area ... }` (`is` alone does not change the type of `s`, `as` gives the checked value a name of type Circle)
+
+error: could not compile bad_subclass_member.Y (2 errors)
+rc=1

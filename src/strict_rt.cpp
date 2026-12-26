@@ -278,6 +278,7 @@ static I fromValue(const Value &v0) {
 	if (v.type == ValueType::BOOL) return I{v.bVal ? 1 : 0, nullptr};
 	if (v.type == ValueType::BIGINT) return I{0, mkbig(v)}; // a BigInt value stays boxed, even one that fits 64 bits (S9: a small BigInt differs from an int under `===` and as an index)
 	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
+		if (v.fVal != std::trunc(v.fVal)) raise("TypeError", "internal: the float " + valueToString(v) + " came back where an int was expected"); // `2.pow(-1)` is 0.5: never cut it to 0
 		if (!(v.fVal >= -9223372036854775808.0 && v.fVal < 9223372036854775808.0)) raise("TypeError", "internal: a float outside the int64 range came back where an int was expected"); // a C++ cast of it is undefined
 		return I{(int64_t)v.fVal, nullptr};
 	}
@@ -408,27 +409,13 @@ I int_of(I x, int line, int col) { // int(x) of a bigint: the VM's own int(): an
 	});
 	return I{0, nullptr};
 }
-double powf_(double a, double b, int line, int col) { return valBin(TokenType::POW, Value::Float(a), Value::Float(b), line, col).asFloat(); }
-// BigInt * float: the VM's run-time OP_MUL sums decimal chunks (a different rounding from EvaluateConstBinary), so run the instruction itself
-static Value vmMul(const Value &x, const Value &y, int line, int col) {
-	static std::unique_ptr<VM> vm;
-	if (!vm) {
-		vm = std::make_unique<VM>();
-		vm->globals = boot().interp.env;
-	}
-	Chunk ch;
-	ch.write(OpCode::OP_MUL, line, col);
-	ch.write(OpCode::OP_RETURN, line, col);
-	vm->stack.clear();
-	vm->stack.push_back(x);
-	vm->stack.push_back(y);
-	GUARD(line, col, vm->run(ch););
-	return vm->stack.empty() ? Value::None() : vm->stack.back();
+double powf_(double a, double b, int line, int col) { // not in the header: a compiler that sees the exponent turns pow(x, 2.0) into x * x, which rounds differently now and then
+	if (a == 0.0 && b < 0) return valBin(TokenType::POW, Value::Float(a), Value::Float(b), line, col).asFloat(); // raises
+	return std::pow(a, b);
 }
 double mix_slow(int op, I a, double b, bool flip, int line, int col) {
 	Value x = toValue(a), y = Value::Float(b);
 	if (a.b) big_free(a.b);
-	if (op == MUL) return (flip ? vmMul(y, x, line, col) : vmMul(x, y, line, col)).asFloat();
 	return (flip ? valBin(opToken(op), y, x, line, col) : valBin(opToken(op), x, y, line, col)).asFloat();
 }
 I mix_floordiv_slow(I a, double b, bool flip, int line, int col) {
@@ -437,6 +424,7 @@ I mix_floordiv_slow(I a, double b, bool flip, int line, int col) {
 	return fromValue(flip ? valBin(TokenType::FLOOR_DIV, y, x, line, col) : valBin(TokenType::FLOOR_DIV, x, y, line, col));
 }
 double pow_if(I a, double b, int line, int col) {
+	if (!a.b) return powf_((double)a.v, b, line, col);
 	Value x = toValue(a);
 	if (a.b) big_free(a.b);
 	return valBin(TokenType::POW, x, Value::Float(b), line, col).asFloat();
@@ -532,14 +520,14 @@ std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int l
 	for (int64_t i = lo; i < hi; i += step) r += s[(size_t)i];
 	return r;
 }
-std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+SliceRun slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
 	// the VM's buildSlice and getSliceIndices (vm_ops.cpp): a bound or step that outgrew the int range is an error
 	const bool big = a.b || b.b || c.b, sa = ha, sb = hb;
-	int64_t len = (int64_t)n, step = hc ? std::max(-len - 1, std::min(c.v, len + 1)) : 1;
 	if (a.b) big_free(a.b);
 	if (b.b) big_free(b.b);
 	if (c.b) big_free(c.b);
 	if (big) raise("TypeError", "Slice bounds and steps must be int, got bigint()", line, col);
+	int64_t len = (int64_t)n, step = hc ? c.v : 1;
 	if (step == 0) raise("ValueError", "Slice step cannot be zero", line, col);
 	int64_t start, end;
 	if (step > 0) { start = sa ? a.v : 0; end = sb ? b.v : len; }
@@ -557,12 +545,10 @@ std::vector<int64_t> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I 
 		if (start < -1) start = -1;
 		if (end < -1) end = -1;
 	}
-	std::vector<int64_t> r;
-	if (step > 0) { for (int64_t i = start; i < end; i += step) if (i >= 0 && i < len) r.push_back(i); }
-	else { for (int64_t i = start; i > end; i += step) if (i >= 0 && i < len) r.push_back(i); }
-	return r;
+	// start is inside the sequence whenever anything is selected, so the positions are start, start + step, ...
+	if (step > 0) return {start, step, end > start ? (size_t)((end - start - 1) / step + 1) : 0};
+	return {start, step, start > end ? (size_t)((uint64_t)(start - end - 1) / (0 - (uint64_t)step) + 1) : 0};
 }
-int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
 void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
@@ -792,6 +778,7 @@ std::string as_s(const V &v) {
 template <class T, class F> static std::vector<T> asList(const V &v, F conv) {
 	const Value &x = deref(v);
 	std::vector<T> r;
+	if (x.type == ValueType::STRING && x.asString().empty()) return r; // `"".map(fn)` with `fn -> int`: a native callable has no declared result to look at
 	if (x.type != ValueType::LIST) raise("TypeError", "internal: expected a list from the library, got " + typeSpecName(x.type));
 	auto *l = static_cast<ListObject *>(x.ref.get());
 	r.reserve(l->elements.size());
@@ -1304,7 +1291,7 @@ bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(bi
 // it is marked `dead` when the thread ends and `run_exit_destructors` of the root visits the dead ones.
 struct RegSet {
 	std::mutex mu;
-	std::map<uint64_t, DReg *> d;
+	DReg *newest = nullptr; // the live objects, linked from the newest to the oldest
 	std::atomic<bool> dead{false};
 	uint64_t seq = 0; // creation counter of this worker; a sequence number is (counter << 8 | the worker's index): in one worker exactly creation order, across workers an interleaving by age
 	unsigned idx = 0;
@@ -1317,9 +1304,21 @@ struct TlReg {
 	~TlReg() { s->dead.store(true); }
 };
 static RegSet &mine() { static thread_local TlReg t; return *t.s; }
-DReg::DReg() { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
-DReg::DReg(const DReg &) { RegSet &r = mine(); own = &r; std::lock_guard<std::mutex> lk(r.mu); dseq = (++r.seq << 8) | r.idx; r.d[dseq] = this; }
-DReg::~DReg() { RegSet &r = *static_cast<RegSet *>(own); std::lock_guard<std::mutex> lk(r.mu); r.d.erase(dseq); }
+DReg::DReg() {
+	RegSet &r = mine();
+	own = &r;
+	std::lock_guard<std::mutex> lk(r.mu);
+	dseq = (++r.seq << 8) | r.idx;
+	if ((older = r.newest)) older->newer = this;
+	r.newest = this;
+}
+DReg::DReg(const DReg &) : DReg() {}
+DReg::~DReg() {
+	RegSet &r = *static_cast<RegSet *>(own);
+	std::lock_guard<std::mutex> lk(r.mu);
+	(newer ? newer->older : r.newest) = older;
+	if (older) older->newer = newer;
+}
 // the sets this thread may sweep: its own and those of ended threads
 static std::vector<RegSet *> sweepable() {
 	std::vector<RegSet *> r{&mine()};
@@ -1328,7 +1327,7 @@ static std::vector<RegSet *> sweepable() {
 	return r;
 }
 static bool have_dregs() {
-	for (RegSet *s : sweepable()) { std::lock_guard<std::mutex> lk(s->mu); if (!s->d.empty()) return true; }
+	for (RegSet *s : sweepable()) { std::lock_guard<std::mutex> lk(s->mu); if (s->newest) return true; }
 	return false;
 }
 void release_kids(std::vector<KidRel> k) {
@@ -1347,7 +1346,7 @@ static void native_exit_destructors() {
 		std::vector<std::pair<uint64_t, op<Obj>>> live;
 		for (RegSet *rs : sweepable()) {
 			std::vector<std::pair<uint64_t, DReg *>> snap;
-			{ std::lock_guard<std::mutex> lk(rs->mu); snap.assign(rs->d.begin(), rs->d.end()); }
+			{ std::lock_guard<std::mutex> lk(rs->mu); for (DReg *d = rs->newest; d; d = d->older) snap.emplace_back(d->dseq, d); }
 			for (auto &kv : snap)
 				if (!kv.second->ddead)
 					if (kv.second->ys_dobj()->rc - 1 < (1ull << 62) - 1) live.emplace_back(kv.first, op<Obj>(kv.second->ys_dobj()));

@@ -1,0 +1,11 @@
+~ `for a, b, c in rows` in a dynamic file: lists or tuples of the same size as the variables, a clear error otherwise
+define function try_(const f): { try: { f() } catch Error as e do: { println(e) } }
+define function main(): {
+   for const a, b, c in [(1, 2, 3), [4, 5, 6]] do: { println(a, b, c) }
+   for const a, b, c in ((1, [2], "x"), (3, [4], "y")) do: { println(a, b, c) }
+   try_(define lambda function(): { for const a, b, c in [(1, 2, 3), (1, 2)] do: { println(a, b, c) } })
+   try_(define lambda function(): { for const a, b, c in [(1, 2, 3), 7] do: { println(a, b, c) } })
+   try_(define lambda function(): { for const a, b, c in {"k": 1} do: { println(a, b, c) } })
+   try_(define lambda function(): { for const a, b, c in 5 do: { println(a, b, c) } })
+   for a, b, c, d, e, f, g in [(1, 2, 3, 4, 5, 6, 7)] do: { a += g println(a, b, c, d, e, f, g) }
+}

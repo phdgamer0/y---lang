@@ -1,0 +1,20 @@
+error[S0032 bad-subscript]: cannot unpack tuple[int, str, str] into 2 variables
+ --> bad_loop_rows.Y:5:22
+  |
+5 |    for const a, b in rows do: { println(a, b) }
+  |                      ^^^^ tuple[int, str, str]
+
+error[S0032 bad-subscript]: cannot unpack tuple[int, str, str] into 4 variables
+ --> bad_loop_rows.Y:6:28
+  |
+6 |    for const a, b, c, d in rows do: { println(a, b, c, d) }
+  |                            ^^^^ tuple[int, str, str]
+
+error[S0032 bad-subscript]: a dict gives two loop variables, the key and the value, not 3
+ --> bad_loop_rows.Y:8:25
+  |
+8 |    for const a, b, c in m do: { println(a, b, c) }
+  |                         ^ dict[str, int]
+
+error: could not compile bad_loop_rows.Y (3 errors)
+rc=1

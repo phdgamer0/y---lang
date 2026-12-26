@@ -1,0 +1,61 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bigint_exact_methods.Y:2:23
+  |
+2 | define function times(a, b): { return a * b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function times(const a, b): { return a * b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bigint_exact_methods.Y:2:26
+  |
+2 | define function times(a, b): { return a * b }
+  |                          ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function times(a, const b): { return a * b }
+
+warning[W0044 never-changed]: 'bad' is never changed
+  --> bigint_exact_methods.Y:14:8
+   |
+14 |    for bad in ["12\0abc", "1.5\0"] do: {
+   |        ^^^ only read
+   = help: write `for const bad in ...`
+   = suggestion: make it const: `for const`
+14 ~    for const bad in ["12\0abc", "1.5\0"] do: {
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> bigint_exact_methods.Y:15:58
+   |
+15 |       try: { println(bad.to_int()) } catch ValueError as e do: { println("ValueError") }
+   |                                                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+15 ~       try: { println(bad.to_int()) } catch ValueError as _e do: { println("ValueError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> bigint_exact_methods.Y:16:60
+   |
+16 |       try: { println(bad.to_float()) } catch ValueError as e do: { println("ValueError") }
+   |                                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+16 ~       try: { println(bad.to_float()) } catch ValueError as _e do: { println("ValueError") }
+
+warning: bigint_exact_methods.Y (5 warnings)
+1 1000000000000000000000000000000 -1000000000000000000000000000000
+9007199254740993 FF -11111111 -8000000000000000
+9007199254740992 false
+9007199254740992
+13835058055282163712 12
+9999999999999999999 930000000000000000007 -10000000000000000000 70000000000000000000
+true true -1.234567890123457e+31
+inf -inf 0.0
+true -999999999999999999999999999999999999999999999999999999999999
+ValueError
+ValueError
+ValueError
+ValueError
+Program finished successfully in X seconds with code 0
+rc=0

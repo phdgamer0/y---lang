@@ -471,6 +471,8 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 				return false;
 			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
 				return false;
+			if (n == "iter" && a->k == TK::Dict) // list, tuple, set, min and max have a row for a dict (its keys); the others raise TypeError in the VM
+				return false;
 			if (n == "cont" && a->k != TK::List && a->k != TK::Tuple && a->k != TK::Set && a->k != TK::Range) // `pair(...)` takes containers, not a str or a dict (TypeError in the VM)
 				return false;
 			TypeP e = strictIterElem(a);
@@ -651,6 +653,7 @@ static const char *kRows = R"ROWS(
 .string() -> str
 .string(value: any) -> str
 .list(items: iter[T]) -> list[T]
+.list(items: dict[K, V]) -> list[K]
 .list(items: int) -> list[int]
 .list(items: float) -> list[float]
 .list(items: bool) -> list[bool]
@@ -662,6 +665,7 @@ static const char *kRows = R"ROWS(
 .bytes(source: iter[uint8]) -> bytes
 .bytes(source: iter[int]) -> bytes
 .set(items: iter[T]) -> set[T]
+.set(items: dict[K, V]) -> set[K]
 .set(a: T, b: T, *rest: T) -> set[T]
 .pair(key: cont[K], value: cont[V]) -> pair[K, V]
 .dict(pair: pair[K, V], *pairs: pair[K, V]) -> dict[K, V]
@@ -686,6 +690,7 @@ static const char *kRows = R"ROWS(
 .max(items: iter[int | float]) -> int | float
 .max(items: iter[float]) -> float
 .max(items: iter[str]) -> str
+.max(items: dict[K, V]) -> K
 .min(a: int, b: int, c: int?) -> int
 .min(a: int | float, b: int | float) -> int | float
 .min(a: int | float, b: int | float, c: int | float) -> int | float
@@ -695,6 +700,7 @@ static const char *kRows = R"ROWS(
 .min(items: iter[int | float]) -> int | float
 .min(items: iter[float]) -> float
 .min(items: iter[str]) -> str
+.min(items: dict[K, V]) -> K
 .sum(items: iter[int]) -> int
 .sum(items: iter[int], *more: iter[int]) -> int
 .sum(items: iter[list[T]]) -> list[T]
@@ -724,6 +730,7 @@ static const char *kRows = R"ROWS(
 .clamp(x: int, lo: int, hi: int) -> int
 .clamp(x: float, lo: float, hi: float) -> float
 .tuple(items: iter[T]) -> tuple[T, ...]
+.tuple(items: dict[K, V]) -> tuple[K, ...]
 .tuple(a: T, b: T, *rest: T) -> tuple[T, ...]
 .sorted(items: iter[T]) -> list[T]
 .sorted(items: iter[T], reverse: bool = false) -> list[T]
@@ -787,8 +794,7 @@ seq[T].count_by(fn: function[(T) -> U]) -> dict[U, int]
 seq[T].group_by(fn: function[(T) -> U]) -> dict[U, list[T]]
 seq[T].fold(init: U, fn: function[(U, T) -> U]) -> U
 seq[T].reduce(fn: function[(T, T) -> T]) -> T
-seq[T].reduce(init: U, fn: function[(U, T) -> U]) -> U
-seq[T].reduce(init: function[(T, T) -> T], fn: T) -> T
+seq[T].reduce(fn: function[(U, T) -> U], init: U) -> U
 list[T].scan(fn: function[(U, T) -> U], init: U) -> list[U]
 seq[T].each(fn: function[(T) -> None]) -> self
 seq[T].to_list() -> list[T]
@@ -848,7 +854,8 @@ list[T].drop_while(fn: function[(T) -> bool]) -> list[T]
 !list[T].insert(index: int, value: T) -> self
 !list[T].remove(value: T) -> self
 !list[T].clear() -> self
-!list[T].extend(items: iter[T]) -> self
+!list[T].extend(items: cont[T]) -> self
+!list[T].extend(items: vector[T]) -> self
 !list[T].shuffle() -> self
 !list[T].rotate(n: int) -> self
 !list[T].unique() -> self
@@ -1258,11 +1265,16 @@ range.reverse(mutate: bool = true) -> range
 @Math.ConvertToBase(text: str, from_base: int, to_base: int) -> str
 # ---- module Random
 @Random.RandFloat() -> float
-@Random.RandChoice(items: iter[T]) -> T
+@Random.RandChoice(items: cont[T]) -> T
+@Random.RandChoice(items: str) -> str
 @Random.Sample(items: set[T], k: int) -> set[T]
 @Random.Sample(items: str, k: int) -> str
 @Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]
-@Random.Sample(items: iter[T], k: int) -> list[T]
+@Random.Sample(items: list[T], k: int) -> list[T]
+@Random.Sample(items: set[T], k: int) -> set[T]
+@Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]
+@Random.Sample(items: cont[T], k: int) -> list[T]
+@Random.Sample(items: str, k: int) -> str
 # ---- module Time
 @Time.Sleep(seconds: num) -> None
 @Time.Now() -> float

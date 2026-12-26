@@ -1,0 +1,31 @@
+#mode=strict
+~ two tests of one variable in one condition narrow it together: `x is not None and x is not int` leaves only str of int | str | None
+define function a(const x: int | str | None) -> str: {
+   if x is not None and x is not int: { return x.uppered() }
+   return "-"
+}
+define function b(const x: int | str | None) -> str: {
+   if x is int or x is None: { return "-" }
+   return x.uppered()
+}
+define function c(const x: int | str | None) -> int: {
+   if not (x is None or typeof(x) === "string"): { return x + 1 }
+   return 0
+}
+define function d(const x: int | str | None, const y: int | None) -> int: {
+   if y is None or x === None or x is str: { return -1 }
+   return x + y
+}
+define function e(const xs: list[int | str | None]) -> int: {
+   let n := 0
+   for const x in xs do: {
+      if x is None or x is str: { continue }
+      n += x
+   }
+   return n
+}
+define function main() -> None: {
+   println(a("q"), a(1), a(None), b("w"), b(2), b(None))
+   println(c(4), c("z"), c(None), d(1, 2), d("a", 2), d(None, 2), d(3, None))
+   println(e([1, "a", None, 5]))
+}

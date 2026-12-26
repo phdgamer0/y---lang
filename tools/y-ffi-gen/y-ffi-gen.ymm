@@ -131,7 +131,7 @@ define class TokList: {
    #private:
 }
 
-define function tokList(toks: list[Tok]) -> TokList: {
+define function tokList(const toks: list[Tok]) -> TokList: {
    let out : TokList = TokList()
    for const t in toks do: { out.items.append(t) }
    return out
@@ -229,7 +229,7 @@ define class Source: {
          let inside : bool = false
          if self.root is not None: {
             let const r : str = self.root
-            inside = dirOf(name) === r or (r !== "" and name.startswith(r + "/"))
+            inside = name[0:1] !== "<" and (dirOf(name) === r or (r !== "" and name.startswith(r + "/"))) ~ "<built-in>" has no folder
          }
          self.scope.append(inside)
          return length(self.files) - 1
@@ -303,18 +303,75 @@ define class Env: {
       define function __construct__(source: Source) -> object: {
          let self.source : Source = source
          let self.enumConsts : dict[str, int] = {}
-         let self.depth : int = 0
       }
    #protected:
    #private:
+}
+
+let const P31 : bigint = bigint(2147483648)
+let const P32 : bigint = P31 * 2
+let const P63 : bigint = P32 * P31
+let const P64 : bigint = P63 * 2
+
+~ The value of a C constant expression with its C type: int, unsigned int, or their 64-bit forms (long is 64 bits here).
+define class CVal: {
+   #public:
+      define function __construct__(bits: int, uns: bool, wide: bool) -> object: {
+         let self.bits : int = bits ~ an unsigned value of 2**63 or more is stored minus 2**64
+         let self.uns : bool = uns
+         let self.wide : bool = wide
+      }
+   #protected:
+   #private:
+}
+
+define function cVal(const v: bigint, const uns: bool, const wide: bool) -> CVal: {
+   return CVal(int(v - P64) if v >= P63 else int(v), uns, wide)
+}
+
+define function num(const c: CVal) -> bigint: {
+   return bigint(c.bits) + P64 if c.uns and c.bits < 0 else bigint(c.bits)
+}
+
+~ v in the type: wrapped as two's complement does
+define function cWrap(const v: bigint, const uns: bool, const wide: bool) -> CVal: {
+   let const m : bigint = P64 if wide else P32
+   let r : bigint = v % m
+   if not uns and r * 2 >= m: { r = r - m }
+   return cVal(r, uns, wide)
+}
+
+define function cInt(const v: int) -> CVal: {
+   return CVal(v, false, v > 2147483647 or v < -2147483648)
+}
+
+define function cBool(const b: bool) -> CVal: {
+   return CVal(1 if b else 0, false, false)
+}
+
+define function toInt(const c: CVal) -> int: {
+   if c.uns and c.bits < 0: { throw SkipError(f"integer constant {num(c)} does not fit in 63 bits") }
+   return c.bits
+}
+
+~ C divides toward zero, `//` rounds down
+define function cDiv(const a: bigint, const b: bigint) -> bigint: {
+   let const q : bigint = a // b
+   return q + 1 if q < 0 and q * b !== a else q
 }
 
 define function digitValue(const c: str) -> int: {
    return "0123456789abcdef".find(c)
 }
 
-define function intLiteral(const text: str) -> int: {
+define function cLiteral(const text: str) -> CVal: {
    let t : str = ($text).lower()
+   let uns : bool = false
+   let wide : bool = false
+   while length(t) > 0 and (t.endswith("u") or t.endswith("l")) do: {
+      if t.endswith("u"): { uns = true } else: { wide = true }
+      t = t[0:length(t) - 1]
+   }
    let base : int = 10
    if t.startswith("0x"): {
       base = 16
@@ -324,20 +381,49 @@ define function intLiteral(const text: str) -> int: {
       base = 2
       t = t[2:]
    }
-   elif length(t) > 1 and t[0] === "0" and t.is_digit(): {
+   elif length(t) > 1 and t[0] === "0": {
       base = 8
       t = t[1:]
    }
-   while length(t) > 0 and (t.endswith("u") or t.endswith("l")) do: { t = t[0:length(t) - 1] }
    if length(t) === 0: { throw SkipError(f"bad number {text}") }
-   let v : int = 0
+   let v : bigint = bigint(0)
    for const c in t.chars() do: {
       let const d : int = digitValue(c)
       if d < 0 or d >= base: { throw SkipError(f"not an integer constant: {text}") }
-      if v > (9223372036854775807 - d) // base: { throw SkipError(f"integer constant {text} does not fit in 63 bits") }
       v = v * base + d
    }
-   return v
+   if v >= P64: { throw SkipError(f"integer constant {text} does not fit in 64 bits") }
+   ~ the first type of int, unsigned (not for a decimal literal without u), long, unsigned long that holds it
+   if not wide and v >= P32: { wide = true }
+   if not wide and not uns and v >= P31: {
+      if base === 10: { wide = true } else: { uns = true }
+   }
+   if wide and v >= P63: { uns = true }
+   return cVal(v, uns, wide)
+}
+
+define function intLiteral(const text: str) -> int: {
+   return toInt(cLiteral(text))
+}
+
+~ `(type)value`: the words between the parentheses
+define function cCast(const words: list[str], const c: CVal) -> CVal: {
+   if "*" is in words: { throw SkipError("a pointer constant") }
+   let bits : int = 32
+   let uns : bool = "unsigned" is in words
+   for const w in words do: {
+      let const y : str = preferred(w)
+      if w === "float" or w === "double" or w === "void" or w === "bool" or w === "_Bool": { throw SkipError(f"a cast to {w} in a constant") }
+      if w === "char" or y === "int8" or y === "uint8": { bits = 8 }
+      elif w === "short" or y === "int16" or y === "uint16": { bits = 16 }
+      elif w === "long" or y === "int64" or y === "uint64" or y === "c_size" or y === "c_ssize": { bits = 64 }
+      if y.startswith("uint") or y === "c_size": { uns = true }
+   }
+   if bits >= 32: { return cWrap(num(c), uns, bits === 64) }
+   let const m : bigint = bigint(256 if bits === 8 else 65536)
+   let r : bigint = num(c) % m
+   if not uns and r * 2 >= m: { r = r - m }
+   return cVal(r, false, false)
 }
 
 define function charValue(text: str) -> int: {
@@ -354,10 +440,15 @@ define function charValue(text: str) -> int: {
 
 define class ExprEval: {
    #public:
-      define function __construct__(env: Env, toks: TokList, pos: int) -> object: {
+      define function __construct__(env: Env, toks: TokList, pos: int, depth: int = 0) -> object: {
          let self.env : Env = env
          let self.toks : TokList = toks
          let self.pos : int = pos
+         let self.depth : int = depth
+      }
+
+      define function value() -> int: {
+         return toInt(self.expr(1))
       }
 
       define function cur() -> Tok: {
@@ -379,48 +470,60 @@ define class ExprEval: {
          return 0
       }
 
-      define function apply(const op: str, const a: int, const b: int) -> int: {
-         if op === "||": { return 1 if (a !== 0 or b !== 0) else 0 }
-         if op === "&&": { return 1 if (a !== 0 and b !== 0) else 0 }
-         if op === "|": { return a || b }
-         if op === "^": { return a ^^ b }
-         if op === "&": { return a && b }
-         if op === "==": { return 1 if a === b else 0 }
-         if op === "!=": { return 1 if a !== b else 0 }
-         if op === "<": { return 1 if a < b else 0 }
-         if op === ">": { return 1 if a > b else 0 }
-         if op === "<=": { return 1 if a <= b else 0 }
-         if op === ">=": { return 1 if a >= b else 0 }
-         if op === "<<": { return a << b }
-         if op === ">>": { return a >> b }
-         if op === "+": { return a + b }
-         if op === "-": { return a - b }
+      define function apply(const op: str, const l: CVal, const r: CVal) -> CVal: {
+         if op === "||": { return cBool(l.bits !== 0 or r.bits !== 0) }
+         if op === "&&": { return cBool(l.bits !== 0 and r.bits !== 0) }
+         if op === "<<" or op === ">>": { ~ in the type of the left operand
+            if r.bits < 0 or r.bits >= (64 if l.wide else 32): { throw SkipError("a shift by a negative or too large count in a constant") }
+            let p : bigint = bigint(1)
+            for const i in 0..r.bits do: { p = p * 2 }
+            return cWrap(num(l) * p if op === "<<" else num(l) // p, l.uns, l.wide)
+         }
+         ~ both operands in their common type: the wider one, unsigned wins at the same width
+         let const wide : bool = l.wide or r.wide
+         let const uns : bool = (l.uns and l.wide === wide) or (r.uns and r.wide === wide)
+         let const x : CVal = cWrap(num(l), uns, wide)
+         let const y : CVal = cWrap(num(r), uns, wide)
+         let const a : bigint = num(x)
+         let const b : bigint = num(y)
+         if op === "==": { return cBool(a === b) }
+         if op === "!=": { return cBool(a !== b) }
+         if op === "<": { return cBool(a < b) }
+         if op === ">": { return cBool(a > b) }
+         if op === "<=": { return cBool(a <= b) }
+         if op === ">=": { return cBool(a >= b) }
+         if op === "|": { return cWrap(bigint(x.bits || y.bits), uns, wide) }
+         if op === "^": { return cWrap(bigint(x.bits ^^ y.bits), uns, wide) }
+         if op === "&": { return cWrap(bigint(x.bits && y.bits), uns, wide) }
+         if op === "+": { return cWrap(a + b, uns, wide) }
+         if op === "-": { return cWrap(a - b, uns, wide) }
+         if op === "*": { return cWrap(a * b, uns, wide) }
          if b === 0: { throw SkipError("division by zero in a constant") }
-         if op === "*": { return a * b }
-         if op === "/": { return a // b }
-         return a % b
+         let const q : bigint = cDiv(a, b)
+         return cWrap(q if op === "/" else a - q * b, uns, wide)
       }
 
       ~ expr := unary { binary-op unary }, precedence climbing; the ?: operator is not supported
-      define function expr(const minPrec: int) -> int: {
-         let lhs : int = self.unary()
+      define function expr(const minPrec: int) -> CVal: {
+         let lhs : CVal = self.unary()
          while true do: {
             let const t : Tok = self.cur()
             let const p : int = self.prec(t.text) if t.kind === "p" else 0
             if p === 0 or p < minPrec: { break }
             self.pos += 1
-            let const rhs : int = self.expr(p + 1)
+            let const rhs : CVal = self.expr(p + 1)
             lhs = self.apply(t.text, lhs, rhs)
          }
          return lhs
       }
 
-      define function unary() -> int: {
+      define function unary() -> CVal: {
          let const t : Tok = self.cur()
          if t.kind === "p": {
             if t.text === "-": {
                self.pos += 1
-               return -self.unary()
+               let const o : CVal = self.unary()
+               return cWrap(-num(o), o.uns, o.wide)
             }
             if t.text === "+": {
                self.pos += 1
@@ -428,22 +531,26 @@ define class ExprEval: {
             }
             if t.text === "!": {
                self.pos += 1
-               return 1 if self.unary() === 0 else 0
+               return cBool(self.unary().bits === 0)
             }
             if t.text === "~": {
                self.pos += 1
-               return !!self.unary()
+               let const o : CVal = self.unary()
+               return cWrap(-num(o) - 1, o.uns, o.wide)
             }
             if t.text === "(": {
                self.pos += 1
                let const nxt : Tok = self.cur()
                if nxt.kind === "id" and (nxt.text is in TYPEWORDS or preferred(nxt.text) !== ""): {
-                  ~ a cast: the value is kept, the type is ignored
-                  while self.cur().kind !== "eof" and self.cur().text !== ")" do: { self.pos += 1 }
+                  let words : list[str] = []
+                  while self.cur().kind !== "eof" and self.cur().text !== ")" do: {
+                     words.append(self.cur().text)
+                     self.pos += 1
+                  }
                   self.pos += 1
-                  return self.unary()
+                  return cCast(words, self.unary())
                }
-               let const v : int = self.expr(1)
+               let const v : CVal = self.expr(1)
                if self.cur().text !== ")": { throw SkipError("missing ) in a constant") }
                self.pos += 1
                return v
@@ -452,23 +559,21 @@ define class ExprEval: {
          }
          if t.kind === "num": {
             self.pos += 1
-            return intLiteral(t.text)
+            return cLiteral(t.text)
          }
          if t.kind === "chr": {
             self.pos += 1
-            return charValue(t.text)
+            return cInt(charValue(t.text))
          }
          if t.kind === "id": {
             self.pos += 1
             if t.text === "sizeof": { throw SkipError("sizeof in a constant") }
-            if t.text is in self.env.enumConsts: { return self.env.enumConsts[t.text] }
+            if t.text is in self.env.enumConsts: { return cInt(self.env.enumConsts[t.text]) }
             if t.text is in self.env.source.macros: {
                let m : Macro = self.env.source.macros[t.text]
-               if m.funcLike or self.env.depth > 8: { throw SkipError(f"macro {t.text} is not a constant") }
-               self.env.depth += 1
-               let sub : ExprEval = ExprEval(self.env, tokList(lexLine(m.body, m.file)), 0)
-               let const v : int = sub.expr(1)
-               self.env.depth -= 1
+               if m.funcLike or self.depth > 8: { throw SkipError(f"macro {t.text} is not a constant") }
+               let sub : ExprEval = ExprEval(self.env, tokList(lexLine(m.body, m.file)), 0, self.depth + 1)
+               let const v : CVal = sub.expr(1)
                if sub.cur().kind !== "eof": { throw SkipError(f"macro {t.text} is not a constant") }
                return v
             }
@@ -633,7 +738,7 @@ define class Parser: {
          let self.enums : list[EnumDef] = []
          let self.items : list[Item] = []
          let self.attrPacked : bool = false
-         let self.attrAlign : int = 0
+         let self.attrAlign : int = 0 ~ -1: an alignment that is no plain number
          let self.asmLabel : str = ""
       }
 
@@ -699,9 +804,7 @@ define class Parser: {
                while k < self.pos do: {
                   let const t : Tok = self.toks.items[k]
                   if t.kind === "id" and (t.text === "packed" or t.text === "__packed__"): { self.attrPacked = true }
-                  if t.kind === "id" and (t.text === "aligned" or t.text === "__aligned__") and k + 2 < self.pos and self.toks.items[k + 1].text === "(": {
-                     if self.toks.items[k + 2].kind === "num": { self.attrAlign = intLiteral(self.toks.items[k + 2].text) }
-                  }
+                  if t.kind === "id" and (t.text === "aligned" or t.text === "__aligned__"): { self.attrAlign = self.alignArg(k + 1) }
                   k += 1
                }
             }
@@ -709,6 +812,7 @@ define class Parser: {
                self.pos += 1
                let const open : int = self.pos
                if self.isP("("): { self.skipGroup("(", ")") }
+               if w === "_Alignas": { self.attrAlign = self.alignArg(open) }
                if w !== "_Alignas" and w !== "__declspec": {
                   ~ an asm label renames the symbol: int f(void) __asm__("g");  (strings next to each other are joined)
                   let label : str = ""
@@ -723,6 +827,13 @@ define class Parser: {
             elif w === "__extension__": { self.pos += 1 }
             else: { break }
          }
+      }
+
+      ~ `(16)` at token k: 16; anything else (nothing, sizeof, a type): -1
+      define function alignArg(const k: int) -> int: {
+         let const it : list[Tok] = self.toks.items
+         if k + 2 < self.pos and it[k].text === "(" and it[k + 1].kind === "num" and it[k + 2].text === ")": { return intLiteral(it[k + 1].text) }
+         return -1
       }
 
       ~ ----- specifiers -----
@@ -816,6 +927,8 @@ define class Parser: {
          let const kw : str = self.cur().text
          let const file : int = self.cur().file
          self.pos += 1
+         let const outerPacked : bool = self.attrPacked ~ of the member this type belongs to
+         let const outerAlign : int = self.attrAlign
          self.attrPacked = false
          self.attrAlign = 0
          self.skipAttrs()
@@ -851,8 +964,9 @@ define class Parser: {
             self.attrAlign = 0
             self.skipAttrs()
             if self.attrPacked or packedBefore: { st.pack = 1 }
-            if self.attrAlign > 0: { st.align = self.attrAlign }
-            elif alignBefore > 0: { st.align = alignBefore }
+            if self.attrAlign !== 0: { st.align = self.attrAlign }
+            elif alignBefore !== 0: { st.align = alignBefore }
+            if st.align < 0 and st.bad === "": { st.bad = "an alignment that is not a plain number" }
             if tag === "" or key === "": { self.structs.append(st) }
             elif length(self.structs) === 0 or self.structs[length(self.structs) - 1] !== st: { self.structs.append(st) }
          }
@@ -860,6 +974,8 @@ define class Parser: {
             if kw === "union": { st.bad = "union" }
             if st is not in self.structs: { self.structs.append(st) }
          }
+         self.attrPacked = outerPacked
+         self.attrAlign = outerAlign
          let t : CType = CType("struct")
          t.st = st
          return t
@@ -868,6 +984,8 @@ define class Parser: {
       define function parseStructBody(st: CStruct) -> None: {
          st.defined = true
          while not self.isP("}") and self.cur().kind !== "eof" do: {
+            self.attrPacked = false
+            self.attrAlign = 0
             self.skipAttrs()
             let spec : Spec = self.parseSpecifiers()
             if self.accept(";"): {
@@ -883,6 +1001,7 @@ define class Parser: {
                      if st.bad === "": { st.bad = "bit-field" }
                   }
                   self.skipAttrs()
+                  if (self.attrPacked or self.attrAlign !== 0) and st.bad === "": { st.bad = "a member with its own packed or aligned attribute" }
                   st.fields.append(CField(d.name, d.type))
                   if not self.accept(","): { break }
                }
@@ -904,7 +1023,7 @@ define class Parser: {
             self.skipAttrs()
             if self.accept("="): {
                let ev : ExprEval = ExprEval(self.env, self.toks, self.pos)
-               next = ev.expr(1)
+               next = ev.value()
                self.pos = ev.pos
             }
             def.names.append(name)
@@ -917,6 +1036,7 @@ define class Parser: {
          }
          self.expect("}")
          if lowest >= 0 and highest > 2147483647: { def.ytype = "uint32" }
+         if highest > 4294967295 or lowest < -2147483648 or (lowest < 0 and highest > 2147483647): { def.ytype = "int64" }
          self.enums.append(def)
          let t : CType = scalarType(def.ytype)
          t.enumDef = def
@@ -956,7 +1076,7 @@ define class Parser: {
             self.skipQualifiersInBrackets()
             if not self.isP("]"): {
                let ev : ExprEval = ExprEval(self.env, self.toks, self.pos)
-               count = ev.expr(1)
+               count = ev.value()
                self.pos = ev.pos
             }
             self.expect("]")
@@ -1379,7 +1499,7 @@ define class Gen: {
             let why : str = ""
             try: {
                let ev : ExprEval = ExprEval(env, tokList(toks), 0)
-               let const v : int = ev.expr(1)
+               let const v : int = ev.value()
                if ev.cur().kind === "eof": {
                   self.intConst(name, "int32" if (v >= -2147483648 and v <= 2147483647) else "int64", v)
                   self.emittedNames.add(name)

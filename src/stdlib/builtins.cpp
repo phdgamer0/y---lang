@@ -188,11 +188,7 @@ static bool parseWholeInt(const std::string &text, Value &out) {
 		out = Value::Int(v);
 		return true;
 	}
-	BigIntObject res(0), ten(10);
-	for (char ch : t)
-		res = (res * ten) + BigIntObject(ch - '0');
-	res.isNegative = neg;
-	out = Value::BigInt(std::make_shared<BigIntObject>(res));
+	out = Value::BigInt((neg ? "-" : "") + t);
 	return true;
 }
 
@@ -296,16 +292,7 @@ void Interpreter::registerBuiltins() {
 				throw OverflowError("Cannot convert " + std::string(d < 0 ? "-inf" : "inf") + " to int", l, c);
 			if (d >= (double)LLONG_MIN && d < 9223372036854775808.0) // (double)LLONG_MAX is 2**63 itself
 				return Value::Int((long long)d);
-			std::ostringstream ss;
-			ss << std::fixed << std::setprecision(0) << std::abs(d);
-			std::string s = ss.str();
-			BigIntObject res(0);
-			BigIntObject ten(10);
-			for (char ch : s)
-				if (ch >= '0' && ch <= '9')
-					res = (res * ten) + BigIntObject(ch - '0');
-			res.isNegative = (d < 0);
-			return Value::BigInt(std::make_shared<BigIntObject>(res));
+			return bigFromDouble(d);
 		}
 		if (v.type == ValueType::STRING) {
 			Value parsed;
@@ -1004,7 +991,7 @@ void Interpreter::registerBuiltins() {
 	env->set("sum", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("sum", args, 1, -1, l, c);
 		Value total = Value::Int(0);
-		bool have = false;
+		bool have = false, emptyFloats = false; // N9: an empty list typed list[float] sums to a float (the checker says float)
 		// elements are added with the language's own `+`: int overflow becomes BigInt, a float makes a float, vectors add up to a vector,
 		// lists concatenate. Only the argument itself is unpacked (list, tuple, set, range, or a lone vector), never its elements.
 		auto add = [&](Value v) {
@@ -1035,8 +1022,7 @@ void Interpreter::registerBuiltins() {
 				break;
 			case ValueType::LIST: {
 				auto *lo = static_cast<ListObject *>(v.ref.get());
-				if (lo->elements.empty() && args.size() == 1 && lo->elemSpec && lo->elemSpec->args.size() == 1 && lo->elemSpec->args[0]->base == ValueType::FLOAT && lo->elemSpec->args[0]->alts.empty())
-					return Value::Float(0.0); // N9: an empty list typed list[float] sums to a float (the checker says float)
+				emptyFloats |= emptyFloatSeq(v);
 				for (const auto &e : lo->elements)
 					add(e);
 				break;
@@ -1046,6 +1032,7 @@ void Interpreter::registerBuiltins() {
 					add(e);
 				break;
 			case ValueType::SET:
+				emptyFloats |= emptyFloatSeq(v);
 				for (const auto &e : static_cast<SetObject *>(v.ref.get())->elements)
 					add(e);
 				break;
@@ -1070,7 +1057,7 @@ void Interpreter::registerBuiltins() {
 				add(v);
 			}
 		}
-		return total;
+		return !have && emptyFloats ? Value::Float(0.0) : total;
 	}),
 		false);
 	env->set("__forref_check", Value::Native([](const vector<Value> &args, int l, int c) {
@@ -1182,6 +1169,8 @@ void Interpreter::registerBuiltins() {
 			throw ConstError("cannot swap constants", l, c);
 		if ((val1->isLocked || val2->isLocked) && !val1->sameType(*val2))
 			throw ConstError("cannot change the type of the locked variables", l, c);
+		checkRefWrite(args[0], *val2, l, c); // an element of a typed list or dict
+		checkRefWrite(args[1], *val1, l, c);
 		std::swap(*val1, *val2);
 		return Value::None();
 	}),

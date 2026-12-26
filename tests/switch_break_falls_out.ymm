@@ -1,0 +1,8 @@
+~ no-compile: a `break` in a case leaves the switch, so this function can end without its value
+define function f(x: int()) -> int(): {
+   switch x: {
+      case 1 do: { if x > 0: { break } return 1 }
+      default do: { return 2 }
+   }
+}
+define function main(): { println(f(1)) }

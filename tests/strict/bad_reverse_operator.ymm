@@ -1,0 +1,13 @@
+#mode=strict
+~ a reverse operator that has no overload for the left operand
+define class P: {
+   #public:
+      define function __r_plus__(const o: str) -> str: { return o + "!" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const p := P()
+   println("a" + p)
+   println(1 + p)
+}

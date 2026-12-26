@@ -13,6 +13,7 @@ error[S0028 overload-resolution]: no signature of 'max' takes (Plain, Plain)
   .max(items: iter[int | float]) -> int | float
   .max(items: iter[float]) -> float
   .max(items: iter[str]) -> str
+  .max(items: dict[K, V]) -> K
   .max(items: bytes) -> uint8
   .max(a: fx, b: fx, c: fx?) -> fx
   .max(items: iter[fx]) -> fx
@@ -32,6 +33,7 @@ error[S0028 overload-resolution]: no signature of 'max' takes (Money, Plain)
   .max(items: iter[int | float]) -> int | float
   .max(items: iter[float]) -> float
   .max(items: iter[str]) -> str
+  .max(items: dict[K, V]) -> K
   .max(items: bytes) -> uint8
   .max(a: fx, b: fx, c: fx?) -> fx
   .max(items: iter[fx]) -> fx
@@ -43,6 +45,7 @@ error[S0028 overload-resolution]: no signature of 'list' takes (Money)
    |            ^^^^
    = help: the signatures are:
   .list(items: iter[T]) -> list[T]
+  .list(items: dict[K, V]) -> list[K]
   .list(items: int) -> list[int]
   .list(items: float) -> list[float]
   .list(items: bool) -> list[bool]

@@ -121,12 +121,12 @@ static std::string runArgvCapture(const std::vector<std::string> &args, int &sta
 	return out;
 }
 // --deterministic=A..B: the program runs once per seed (a new process each: a program leaves global state behind); the first seed that fails is reported
-static int runSeedRange(int argc, char **argv, unsigned long long first, unsigned long long last) {
+static int runSeedRange(int argc, char **argv, int scriptAt, unsigned long long first, unsigned long long last) {
 	for (unsigned long long seed = first; seed <= last; seed++) {
 		std::vector<std::string> cmd;
 		for (int i = 0; i < argc; i++) {
 			std::string a = argv[i];
-			cmd.push_back(i > 0 && a.compare(0, 16, "--deterministic=") == 0 ? "--deterministic=" + std::to_string(seed) : a);
+			cmd.push_back(i > 0 && i < scriptAt && a.compare(0, 16, "--deterministic=") == 0 ? "--deterministic=" + std::to_string(seed) : a);
 		}
 		int st = 0;
 		std::string out = runArgvCapture(cmd, st);
@@ -549,6 +549,7 @@ int main(int argc, char *argv[]) {
 	unsigned long long detSeed = 0, detLast = 0;
 	std::string taskFlagsStr; // --task-stack=.. --task-budget=.. --cleanup-grace=.. as written (baked into native programs that use tasks)
 	std::vector<std::string> scriptArgs;
+	int scriptAt = 0; // where the script path is in argv: what follows belongs to the script
 	if (const char *q = std::getenv("YMM_QUIET")) g_quiet = *q && std::string(q) != "0";
 
 	// flags only before the script path; everything after it belongs to the script
@@ -656,6 +657,7 @@ int main(int argc, char *argv[]) {
 			std::cerr << "FATAL ERROR: unknown option '" << arg << "' (ymm --help lists the options)\n";
 			return 1;
 		} else {
+			if (scriptArgs.empty()) scriptAt = i;
 			scriptArgs.push_back(arg);
 		}
 	}
@@ -676,7 +678,7 @@ int main(int argc, char *argv[]) {
 	}
 
 	if (detOn && detRange)
-		return runSeedRange(argc, argv, detSeed, detLast);
+		return runSeedRange(argc, argv, scriptAt, detSeed, detLast);
 	if (detOn)
 		concSetDeterministic(detSeed);
 	if (workersAsked != 1 && !transpileToCpp && !compileOnly && !g_quiet)
@@ -773,7 +775,9 @@ int main(int argc, char *argv[]) {
 			std::unique_ptr<Chunk> chunk;
 			CompiledSource from;
 			try {
-				chunk.reset(ext == ".ymc" ? loadCompiled(file, from) : loadAssembly(file, &from));
+				std::stringstream whole; // in memory: the loader asks how many bytes are left at every count, a system call each time on a file
+				whole << file.rdbuf();
+				chunk.reset(ext == ".ymc" ? loadCompiled(whole, from) : loadAssembly(whole, &from));
 				if (chunk)
 					verifyChunk(chunk.get());
 				g_fixedRelease = from.release; // a `--release` build: fixed-width arithmetic wraps
@@ -1165,6 +1169,16 @@ int main(int argc, char *argv[]) {
 				renderDiagnostic(std::cerr, d, code, n);
 				return 1;
 			}
+			if (!nativeStrict && pragma.strict && !emitOnly && !strictReport && !g_quiet && !std::getenv("YMM_STRICT_OLD")) { // the fallback is slower: say so, and why
+				std::string why = nativeWhy, where = n;
+				const size_t at = why.rfind(" at ");
+				int ln = 0, cl = 0;
+				if (at != std::string::npos && std::sscanf(why.c_str() + at, " at %d:%d", &ln, &cl) == 2) {
+					why.erase(at);
+					where += ":" + std::to_string(ln) + ":" + std::to_string(cl);
+				}
+				std::cerr << "note: " << where << ": the strict native backend does not take this program (" << why << "); it is built with the older, slower backend\n";
+			}
 			std::string cppOut;
 			if (nativeStrict) cppOut = nativeCpp;
 			else onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });
@@ -1390,20 +1404,19 @@ void runREPL() {
 			rx.history_add(line);
 		}
 		codeBuffer += line + "\n";
-		for (char c : line) {
-			if (c == '{')
-				openBraces++;
-			if (c == '}')
-				openBraces--;
-			if (c == '(')
-				openParens++;
-			if (c == ')')
-				openParens--;
-			if (c == '[')
-				openBrackets++;
-			if (c == ']')
-				openBrackets--;
-		}
+		openBraces = openParens = openBrackets = 0;
+		try { // counted in the tokens: a bracket inside a string or a comment opens nothing
+			lexErrors.clear();
+			for (const Token &t : tokenize(codeBuffer)) {
+				if (t.type == TokenType::LBRACE) openBraces++;
+				if (t.type == TokenType::RBRACE) openBraces--;
+				if (t.type == TokenType::LPAREN) openParens++;
+				if (t.type == TokenType::RPAREN) openParens--;
+				if (t.type == TokenType::LBRACKET) openBrackets++;
+				if (t.type == TokenType::RBRACKET) openBrackets--;
+			}
+		} catch (const std::exception &) {
+		} // reported below
 		if (openBraces > 0 || openParens > 0 || openBrackets > 0) {
 			continue;
 		}

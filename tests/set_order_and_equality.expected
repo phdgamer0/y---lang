@@ -1,0 +1,5 @@
+{1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999}
+true false false true
+KeyError: Element not found in set: 5
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,35 @@
+#mode=strict
+~ comparisons of objects the VM has no method for, an operand no overload or several overloads take
+define class P: {
+   #public:
+      let self.v: int = 1
+      define function __construct__(const v: int) -> object: { self.v = v }
+      define function __less__(const o: int) -> bool: { return self.v < o }
+      define function __plus__(const o: float) -> float: { return o }
+      define function __plus__(const o: bigint) -> float: { return float(o) }
+      define function __plus_eq__(const o: int) -> str: { return "s" }
+   #protected:
+   #private:
+}
+define class G: {
+   #public:
+      let self.v: int = 1
+      define function __construct__(const v: int) -> object: { self.v = v }
+      define function __greater__(const o: G) -> bool: { return self.v > o.v }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p := P(1)
+   let const g := G(1)
+   println(p < 2, p >= 2, 2 > p, 2 <= p, g < g, g > g)
+   println(p > 2)
+   println(p <= 2)
+   println(p < "a")
+   println(g <= g)
+   println(g >= g)
+   println(g < 1)
+   println(p + 1.5)
+   println(p + 1)
+   p += 1
+}

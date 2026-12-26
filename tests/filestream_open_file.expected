@@ -1,0 +1,5 @@
+bytes([1, 2]) bytes([255]) bytes([]) 3
+IOError: cannot create 'filestream_open_file.bin': it already exists (Direction.EXCLUSIVE)
+3 3 bytes([1, 2, 255])
+Program finished successfully in X seconds with code 0
+rc=0

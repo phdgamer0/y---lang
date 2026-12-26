@@ -1,0 +1,9 @@
+#mode=strict
+~ the loop variables and the size of the tuples must agree
+define function main() -> None: {
+   let const rows: list[tuple[int, str, str]] = [(1, "a", "b")]
+   for const a, b in rows do: { println(a, b) }
+   for const a, b, c, d in rows do: { println(a, b, c, d) }
+   let const m: dict[str, int] = {"a": 1}
+   for const a, b, c in m do: { println(a, b, c) }
+}

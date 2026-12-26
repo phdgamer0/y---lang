@@ -1,0 +1,11 @@
+#mode=strict
+~ a closure that holds a reference sees later stores: the narrowed type of the moment does not count
+define function main() -> None: {
+   let x: int | None = 5
+   let const f := define lambda function<<@const x>>() -> int: { return x + 1 }
+   x = None
+   println(f())
+   let y: int | None = 5
+   let const g := define lambda function<<@y>>() -> None: { y = None }
+   if y is not None: { g() println(y + 1) }
+}

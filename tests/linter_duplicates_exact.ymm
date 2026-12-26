@@ -1,0 +1,17 @@
+~ numbers that only look equal as doubles or with 6 decimals are no duplicates; real duplicates still are
+define function main(): {
+   let const x = 9007199254740993
+   if x === 9007199254740992: { println("no") } elif x === 9007199254740993: { println("yes") } else: { println("none") }
+   switch x: {
+      case 9007199254740992 then do: { println("a") break }
+      case 9007199254740993 then do: { println("b") break }
+      default do: { break }
+   }
+   switch 0.1234567: {
+      case 0.1234568 then do: { println("a") break }
+      case 0.1234567 then do: { println("b") break }
+      case 0.1234567 then do: { println("c") break }
+      default do: { break }
+   }
+   println({9007199254740992: 1, 9007199254740993: 2})
+}

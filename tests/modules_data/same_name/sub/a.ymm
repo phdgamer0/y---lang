@@ -1,0 +1,3 @@
+#mode=strict
+import bar from "b.ymm"
+define function aa() -> str: { return bar() }

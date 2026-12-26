@@ -1,0 +1,8 @@
+{"a" : ["ant", "asp"], "b" : ["bee"]}
+[[4]] []
+{:} {:} {2 : {:}}
+[2, 4, 6]
+["x"] [] ["x"]
+[] ["x"] []
+Program finished successfully in X seconds with code 0
+rc=0

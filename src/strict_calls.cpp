@@ -23,6 +23,14 @@ static bool hasVars(TypeP t) {
 			return true;
 	return t->ret && hasVars(t->ret);
 }
+static bool mentionsVar(TypeP t, const std::string &name) { // is the type variable `name` (T, V, self) part of this pattern?
+	if (t->k == TK::Any && t->name == name)
+		return true;
+	for (TypeP a : t->args)
+		if (mentionsVar(a, name))
+			return true;
+	return false;
+}
 static bool isNamedArg(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; }
 static bool isPctArg(Expr *a) { return isNamedArg(a) && static_cast<BinExpr *>(a)->argForm == '%'; }
 static std::string argNameOf(Expr *a) { Expr *k = static_cast<BinExpr *>(a)->left; return k->type == ExprType::STRING ? static_cast<StringExpr *>(k)->val : ""; }
@@ -184,6 +192,118 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 	return true;
 }
 
+// How well a value whose type at run time is `v` fits a parameter, as the VM ranks it when it chooses an overload (typeFitScore, fitDistance in vm_ops.cpp).
+static int overloadScore(StrictTc &ck, TypeP p, TypeP v) {
+	if (!p || p->k == TK::Any || p->k == TK::Union || p->k == TK::Json)
+		return !p || p->k == TK::Any || strictAssignable(v, p) ? 200 : -1;
+	const TypeP u = strictEnumUnder(v); // a member of an Enum is its plain int or str
+	if (p->k == TK::Enum)
+		return strictEnumUnder(p) == u ? 600 : -1;
+	if (p->k == TK::Class) {
+		if (u->k != TK::Class || !strictAssignable(u, p))
+			return -1;
+		const auto chain = ck.mro(u->name);
+		for (size_t i = 0; i < chain.size(); i++)
+			if (chain[i] == p->name)
+				return 1000 - (int)std::min<size_t>(i, 98);
+		return 901; // `object`
+	}
+	if (p == u)
+		return 1000;
+	if (u->k == TK::Bool)
+		return p->k == TK::Int ? 400 : p->k == TK::Float ? 300 : -1;
+	if (u->k == TK::Int)
+		return p->k == TK::Float || p->k == TK::BigInt ? 500 : -1;
+	if (u->k == TK::Float)
+		return p->k == TK::Int ? 400 : -1; // a whole float converts
+	if (p->k == u->k && (p->k == TK::List || p->k == TK::Set || p->k == TK::Dict || p->k == TK::Tuple || p->k == TK::Vector))
+		return p->args.empty() || p->args[0]->k == TK::Any ? 901 : strictAssignable(u, p) ? 999 : -1;
+	return strictAssignable(u, p) ? 1000 : -1;
+}
+
+// The overload the VM runs for arguments of these static types; -1 when several fit equally well. A union or a class with subclasses can choose another one at
+// run time: atRunTime is set then, and the answer is -2 when those return different types.
+int StrictTc::chooseOverload(const std::vector<std::shared_ptr<FuncInfo>> &cands, const std::vector<TypeP> &types, const std::vector<std::string> &names, bool &atRunTime, const std::vector<Expr *> *args) {
+	auto paramOf = [&](const FuncInfo &f, size_t i) -> const ParamInfo * {
+		for (size_t k = 0; k < f.params.size(); k++)
+			if (names[i].empty() ? k == i : f.params[k].name == names[i])
+				return f.params[k].variadic || f.params[k].kwargs ? nullptr : &f.params[k];
+		return nullptr;
+	};
+	std::vector<std::vector<TypeP>> forms(types.size()); // what each argument can be at run time, its static type first
+	size_t combos = 1;
+	for (size_t i = 0; i < types.size(); i++) {
+		const Expr *made = args ? (isNamedArg((*args)[i]) ? static_cast<BinExpr *>((*args)[i])->right : (*args)[i]) : nullptr;
+		const bool exact = made && made->res && made->res->kind == Resolved::Constructor; // `f(Circle(1))`: no subclass
+		bool differs = false;
+		for (auto &c : cands) {
+			const ParamInfo *a = paramOf(*c, i), *b = paramOf(*cands[0], i);
+			differs = differs || (a ? a->type : nullptr) != (b ? b->type : nullptr);
+		}
+		for (TypeP t : differs && types[i]->k == TK::Union ? types[i]->args : std::vector<TypeP>{types[i]}) {
+			forms[i].push_back(t);
+			if (differs && !exact && t->k == TK::Class)
+				for (auto &kv : classes)
+					if (kv.first != t->name && kv.second && !kv.second->isEnum && descends(kv.first, t->name))
+						forms[i].push_back(tClass(kv.first));
+		}
+		combos *= forms[i].size();
+		if (combos > 4096) { // too many to look at
+			atRunTime = true;
+			forms[i].resize(1);
+			combos = 1;
+			for (size_t k = 0; k <= i; k++) combos *= forms[k].size();
+		}
+	}
+	int first = -1;
+	std::set<int> all;
+	std::vector<size_t> at(types.size(), 0);
+	for (size_t n = 0; n < combos; n++) {
+		int best = -1, bestScore = -1;
+		for (size_t ci = 0; ci < cands.size(); ci++) {
+			const FuncInfo &f = *cands[ci];
+			size_t need = 0;
+			bool open = false;
+			for (auto &p : f.params) {
+				open = open || p.variadic || p.kwargs;
+				need += !p.variadic && !p.kwargs && !p.hasDefault;
+			}
+			if (types.size() < need || (!open && types.size() > f.params.size()))
+				continue;
+			int score = 0;
+			for (size_t i = 0; i < types.size() && score >= 0; i++)
+				if (const ParamInfo *p = paramOf(f, i)) {
+					const int s = overloadScore(*this, p->type, forms[i][at[i]]);
+					score = s < 0 ? -1 : score + s;
+				}
+			if (score > bestScore)
+				best = (int)ci, bestScore = score;
+			else if (score >= 0 && score == bestScore)
+				best = -1;
+		}
+		if (n == 0)
+			first = best;
+		all.insert(best);
+		for (size_t i = 0; i < at.size() && ++at[i] == forms[i].size(); i++)
+			at[i] = 0;
+	}
+	if (all.size() == 1)
+		return first;
+	atRunTime = true;
+	TypeP ret = nullptr;
+	for (int ci : all) {
+		if (ci < 0)
+			continue;
+		if (first < 0)
+			first = ci;
+		TypeP r = cands[ci]->ret ? cands[ci]->ret : tInvalid();
+		if (ret && ret != r)
+			return -2;
+		ret = r;
+	}
+	return first;
+}
+
 // the one overload of `cands` that fits; reports when none or several do
 TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::vector<std::shared_ptr<FuncInfo>> &cands, const std::string &shown, Resolved::Kind kind, std::vector<CopyMode> *modes) {
 	(void)modes;
@@ -278,28 +398,23 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 		return tInvalid();
 	}
 	int chosen = okIdx[0];
-	if (okIdx.size() > 1) {
-		// the most exact one: count the arguments whose type is exactly the parameter's
-		int best = -1, bestScore = -1;
-		bool tie = false;
-		for (int ci : okIdx) {
-			int score = 0;
-			size_t pi = 0;
-			for (size_t i = 0; i < args.size(); i++) {
-				if (isNamedArg(args[i]) || args[i]->type == ExprType::SPREAD)
-					continue;
-				if (pi < cands[ci]->params.size() && cands[ci]->params[pi].type == types[i])
-					score++;
-				pi++;
-			}
-			if (score > bestScore) {
-				best = ci;
-				bestScore = score;
-				tie = false;
-			} else if (score == bestScore)
-				tie = true;
+	bool atRunTime = false;
+	if (cands.size() > 1) {
+		std::vector<std::string> names(args.size());
+		bool spread = false;
+		for (size_t i = 0; i < args.size(); i++) {
+			spread = spread || args[i]->type == ExprType::SPREAD;
+			if (isNamedArg(args[i]) && static_cast<BinExpr *>(args[i])->left->type == ExprType::STRING)
+				names[i] = static_cast<StringExpr *>(static_cast<BinExpr *>(args[i])->left)->val;
 		}
-		if (tie) {
+		int best = spread ? okIdx[0] : ck.chooseOverload(cands, types, names, atRunTime, &args);
+		atRunTime = atRunTime || spread;
+		if (best == -2) {
+			ck.err("overload-resolution", "which overload of " + shown + " runs depends on the value at run time, and they return different types", node->line, node->col, "", "decided at run time")
+				.helps.push_back("test the value with `is ... as` first and call with the narrowed name, or give the overloads one return type");
+			return tInvalid();
+		}
+		if (best < 0) {
 			std::string sigs;
 			for (int ci : okIdx)
 				sigs += "  " + ck.describeFn(*cands[ci]) + "\n";
@@ -343,6 +458,7 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 		}
 	}
 	node->res = ck.newRes(kind, fi.name, fi.owner.empty() ? fi.modulePath : fi.owner, fi.decl, fi.index, ck.describeFn(fi));
+	const_cast<Resolved *>(node->res)->atRunTime = atRunTime;
 	if (fi.module)
 		const_cast<Resolved *>(node->res)->kind = kind == Resolved::UserFunction ? Resolved::ImportedFunction : kind;
 	return fi.ret ? fi.ret : tInvalid();
@@ -844,6 +960,7 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 	}
 	// the argument types (empty literals and lambdas take their type from the first row of matching arity)
 	std::vector<TypeP> types(args.size(), tInvalid());
+	std::vector<size_t> empties;
 	for (size_t i = 0; i < args.size(); i++) {
 		Expr *a = args[i];
 		if (a->type == ExprType::SPREAD) {
@@ -858,6 +975,10 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					if (recv)
 						strictUnify(r->recv, recv, b);
 					TypeP pt = r->params[std::min(i, r->params.size() - 1)];
+					if (recv && recv->k == TK::List && (name == "append" || name == "insert")) { // the VM stores `rows.append([6])` in a list[list[float]] as [6.0]
+						hint = strictSubst(pt, b, recv);
+						break;
+					}
 					if (pt->k == TK::Any || pt->k == TK::Union || pt->k == TK::Func)
 						break;
 					Bindings b2 = b;
@@ -898,7 +1019,31 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					fnHint = tFunc(ps, rr->k == TK::Invalid ? tAny() : rr);
 					break;
 				}
+		if ((!hint || hasVars(hint)) && isEmptyLiteral(a)) { // `groups.get(k, [])`: typed below, from the receiver and the other arguments
+			empties.push_back(i);
+			continue;
+		}
 		types[i] = expr(a, fnHint ? fnHint : hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
+	}
+	for (size_t i : empties) {
+		TypeP hint = nullptr;
+		for (const SigRow *r : rows) {
+			Bindings b;
+			if ((!r->variadic && args.size() > r->params.size()) || (recv && !strictUnify(r->recv, recv, b)))
+				continue;
+			bool ok = true;
+			for (size_t j = 0; j < args.size() && ok; j++)
+				ok = strictUnify(r->params[std::min(j, r->params.size() - 1)], types[j], b);
+			if (!ok)
+				continue;
+			TypeP want = r->params[std::min(i, r->params.size() - 1)];
+			TypeP h = hasVars(want) ? strictSubst(want, b, recv ? recv : tInvalid()) : tInvalid();
+			if (h->k != TK::Invalid && h->k != TK::Any && !hasVars(h)) {
+				hint = h;
+				break;
+			}
+		}
+		types[i] = expr(args[i], hint);
 	}
 	bool anyInvalid = false;
 	for (TypeP t : types)
@@ -982,6 +1127,34 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 			err("const-write", shown + " changes its receiver, which is const (ConstError at run time)", node->line, node->col, "", "const")
 				.helps.push_back("work on a copy: `$x`, or drop `const`");
 	}
+	const bool clamps = name == "clamp" || name == "Clamp";
+	if (!quiet && !dynamicFile && (recv || clamps)) // `f.get(9, 1)`, `clamp(x, 0, 1)` on floats: an int argument the call may give back is widened, as `let x: float = 1` is
+		for (size_t i = 0; i < args.size(); i++) {
+			TypeP pat = chosen->params[std::min(i, chosen->params.size() - 1)];
+			const ExprType et = args[i]->type;
+			if (recv && (et == ExprType::LIST || et == ExprType::SET || et == ExprType::DICT)) { // `s.union({1, 2})`, `b.items.extend([1])`: the elements of the literal too
+				TypeP to = pat;
+				if (pat->k == TK::Any && !pat->args.empty() && et != ExprType::DICT)
+					to = et == ExprType::LIST ? tList(pat->args[0]) : tSet(pat->args[0]);
+				if (pat->k != TK::Any || chosen->mutating || mentionsVar(chosen->ret, "T") || mentionsVar(chosen->ret, "V") || mentionsVar(chosen->ret, "self"))
+					widenErased(args[i], strictSubst(to, chosenB, recv));
+				continue;
+			}
+			if (types[i]->k != TK::Int || args[i]->type == ExprType::OWNERSHIP || !(clamps || (pat->k == TK::Any && (chosen->mutating || mentionsVar(chosen->ret, pat->name)))))
+				continue;
+			if (strictSubst(pat, chosenB, recv ? recv : tInvalid())->k != TK::Float)
+				continue;
+			Expr *old = args[i], *wide;
+			if (old->type == ExprType::NUMBER)
+				wide = new NumberExpr(static_cast<NumberExpr *>(old)->val, true);
+			else {
+				Expr *one = new NumberExpr(1.0, true);
+				one->line = old->line, one->col = old->col, one->sty = tFloat();
+				wide = new BinExpr(old, one, TokenType::STAR);
+			}
+			wide->line = old->line, wide->col = old->col, wide->sty = tFloat();
+			args[i] = wide;
+		}
 	TypeP res = strictSubst(chosen->ret, chosenB, recv ? recv : tInvalid());
 	if (!recv) res = strictNumResult(name, types, res);
 	int idx = 0;
@@ -1107,7 +1280,8 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 		if (!mi->decl || any)
 			continue;
 		sw::visitStmts(mi->decl->body, [&](Stmt *s) {
-			if (any) return;
+			if (any)
+				return;
 			if (s->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(s);
 				if (a->target && a->target->type != ExprType::VAR && rootedAtSelf(a->target))
@@ -1122,7 +1296,8 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 					any = true;
 			}
 		}, [&](Expr *x) {
-			if (any) return;
+			if (any)
+				return;
 			if (x->type == ExprType::INC_DEC) {
 				Expr *t = static_cast<IncDecExpr *>(x)->expr;
 				if (t && t->type != ExprType::VAR && rootedAtSelf(t))
@@ -1208,8 +1383,7 @@ bool StrictTc::firstSelfMutation(const std::string &cls, const std::string &name
 				std::set<std::string> v2 = visiting;
 				MutInfo in;
 				if (methodMutatesSelf(cls, c->method, v2)) {
-					v2 = visiting;
-					if (firstSelfMutation(cls, c->method, v2, in)) { out = in; found = true; }
+					if (firstSelfMutation(cls, c->method, visiting, in)) { out = in; found = true; }
 				}
 			} else if (c->object && c->object->type == ExprType::GET && rootedAtSelf(c->object, &direct) && direct == c->object && static_cast<GetExpr *>(c->object)->object->type == ExprType::VAR) {
 				const FieldInfo *f = findField(cls, static_cast<GetExpr *>(c->object)->name);
@@ -1435,7 +1609,18 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());
 			if (genericMethod)
 				return genericMethodCall(m, ot->name, cands, expected, "'" + ot->name + "." + m->method + "'", (int)Resolved::Method);
-			return strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::Method, nullptr);
+			TypeP r = strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::Method, nullptr);
+			if (m->res && m->res->decl) {
+				std::vector<TypeP> types;
+				std::vector<std::string> names;
+				for (auto *a : m->args) {
+					const bool named = isNamedArg(a) && static_cast<BinExpr *>(a)->left->type == ExprType::STRING;
+					types.push_back(a->sty ? a->sty : tInvalid());
+					names.push_back(named ? static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val : "");
+				}
+				checkOverrides(ot->name, m->method, const_cast<Resolved *>(m->res), &m->args, types, names, m->line, m->col);
+			}
+			return r;
 		}
 		// a field that holds a function
 		if (const FieldInfo *f = findField(ot->name, m->method))
@@ -1453,7 +1638,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			}
 		std::string guess = closestMatch(m->method, names);
 		Diagnostic &d = err("no-such-member", "class '" + ot->name + "' has no method '" + m->method + "'", m->line, m->col, m->method, "no such method");
-		if (!guess.empty())
+		const std::string sub = subclassHelp(ot->name, m->method, m->object);
+		if (!sub.empty())
+			d.helps.push_back(sub);
+		else if (!guess.empty())
 			d.helps.push_back("did you mean '" + guess + "'?");
 		(void)cd;
 		return tInvalid();
@@ -1504,6 +1692,53 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		return tInvalid();
 	}
 	return builtinMethod(m, ot, expected);
+}
+
+// The object can be of a subclass that redefines the method. The VM then runs that one: it must take the same arguments. When its parameters differ from the
+// chosen method's, or it has other overloads, the choice is made at run time (refused natively: a C++ virtual function has one signature).
+void StrictTc::checkOverrides(const std::string &cls, const std::string &name, Resolved *res, std::vector<Expr *> *args, const std::vector<TypeP> &types, const std::vector<std::string> &names, int line, int col) {
+	auto *base = findMethods(cls, name);
+	if (!base || !res || !res->decl)
+		return;
+	FuncInfo *chosen = nullptr;
+	for (auto &m : *base)
+		if (m->decl == res->decl)
+			chosen = m.get();
+	if (!chosen)
+		return;
+	bool named = false;
+	for (auto &n : names)
+		named = named || !n.empty();
+	for (auto &kv : classes) {
+		if (kv.first == cls || !kv.second || (kv.second->parents.size() < 2 && !kv.second->methods.count(name)) || !descends(kv.first, cls))
+			continue;
+		auto *ms = findMethods(kv.first, name);
+		if (!ms || ms == base)
+			continue;
+		bool takes = false;
+		for (auto &m : *ms) {
+			std::string problem;
+			std::vector<TypeP> t = types;
+			takes = takes || (args ? bindArgs(*m, *args, t, problem, nullptr) : !m->params.empty() && strictAssignable(types[0], m->params[0].type));
+		}
+		if (!takes) {
+			std::string argl;
+			for (size_t i = 0; i < types.size(); i++)
+				argl += (i ? ", " : "") + types[i]->str();
+			err("type-mismatch", "the object can be a " + kv.first + ", whose '" + name + "' does not take (" + argl + ")", line, col, name, "")
+				.helps.push_back("the method of '" + kv.first + "' is " + describeFn(*(*ms)[0]) + "; the VM runs it for such an object: give it the parameters of the method it overrides, or another name");
+			return;
+		}
+		bool same = ms->size() == base->size();
+		for (size_t k = 0; k < ms->size() && same; k++) {
+			auto &a = (*ms)[k]->params, &b = (*base)[k]->params;
+			same = a.size() == b.size();
+			for (size_t i = 0; i < a.size() && same; i++)
+				same = a[i].type == b[i].type && a[i].variadic == b[i].variadic && a[i].kwargs == b[i].kwargs && a[i].isRef == b[i].isRef && (!named || a[i].name == b[i].name);
+		}
+		if (!same)
+			res->atRunTime = true;
+	}
 }
 
 TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {

@@ -27,6 +27,7 @@ static void checkAssignTarget(Expr *e, int line, int col) {
 }
 
 #include "ylang/diagnostics.hpp"
+#include <optional>
 
 // Does control always leave this block (return, throw, exit, an endless loop, every branch of an if/try/switch)? A function that declares a result
 // type must not be able to fall off its end (the result would be None, not the declared type).
@@ -36,6 +37,8 @@ static bool blockHasBreak(const vector<Stmt *> &b) { // a `break` of this loop (
 			continue;
 		if (s->type == StmtType::BREAK)
 			return true;
+		if (s->type == StmtType::RETURN || s->type == StmtType::THROW)
+			return false; // the rest is never reached
 		if (s->type == StmtType::IF) {
 			auto *i = static_cast<IfStmt *>(s);
 			if (blockHasBreak(i->body) || blockHasBreak(i->elseBody))
@@ -61,7 +64,7 @@ static bool blockHasBreak(const vector<Stmt *> &b) { // a `break` of this loop (
 	}
 	return false;
 }
-static bool blockLeaves(const vector<Stmt *> &body) {
+bool blockLeaves(const vector<Stmt *> &body) {
 	for (Stmt *s : body) {
 		if (!s)
 			continue;
@@ -71,6 +74,8 @@ static bool blockLeaves(const vector<Stmt *> &body) {
 			return true;
 		case StmtType::IF: {
 			auto *i = static_cast<IfStmt *>(s);
+			if (i->condition && i->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(i->condition)->value && blockLeaves(i->body))
+				return true;
 			if (i->elseBody.empty())
 				break;
 			bool all = blockLeaves(i->body) && blockLeaves(i->elseBody);
@@ -109,9 +114,9 @@ static bool blockLeaves(const vector<Stmt *> &body) {
 			auto *w = static_cast<SwitchStmt *>(s);
 			if (w->defaultBody.empty())
 				break;
-			bool all = blockLeaves(w->defaultBody);
+			bool all = blockLeaves(w->defaultBody) && !blockHasBreak(w->defaultBody); // a `break` on the way ends the switch and goes on after it
 			for (auto &c : w->cases)
-				all = all && blockLeaves(c.body);
+				all = all && blockLeaves(c.body) && !blockHasBreak(c.body);
 			if (all)
 				return true;
 			break;
@@ -480,8 +485,13 @@ struct ParseNestGuard {
 	~ParseNestGuard() { d--; }
 };
 
-Expr *Parser::parseExpr() {
+Expr *Parser::parseExpr(bool inVector) {
 		ParseNestGuard g(nestDepth, peek());
+		struct Restore {
+			bool &flag, old;
+			~Restore() { flag = old; }
+		} gt{allowGT, allowGT};
+		allowGT = !inVector; // brackets inside the element (`<xs[a > b], f(c > d)>`) parse an expression of their own
 		Expr *e = parseTernary();
 		int chain = 0; // a long a+b+c... chain is a deep left spine that later passes recurse through
 		for (Expr *c = e; c && c->type == ExprType::BINARY; c = static_cast<BinExpr *>(c)->left)
@@ -491,6 +501,7 @@ Expr *Parser::parseExpr() {
 	}
 
 Expr *Parser::parseTernary() {
+		ParseNestGuard g(nestDepth, peek()); // `a if c else b if d else ...` recurses
 		Expr *expr = parseRange();
 		if (peek().type == TokenType::IF) {
 			size_t current = pos + 1;
@@ -565,6 +576,27 @@ Expr *Parser::parseRange() {
 		return start;
 	}
 
+// `let self.a, self.b = 1, 2` is one `let` per field; a statement of any other kind stays as it is
+static void pushStmt(vector<Stmt *> &body, Stmt *st, bool classLevel) {
+	auto *ml = st && st->type == StmtType::MULTI_LET ? static_cast<MultiLetStmt *>(st) : nullptr;
+	if (!ml || (!classLevel && std::none_of(ml->names.begin(), ml->names.end(), [](const string &n) { return n.find('.') != string::npos; }))) {
+		body.push_back(st);
+		return;
+	}
+	if (ml->unpack)
+		throw SyntaxError("One value cannot be unpacked into fields", ml->line, ml->col).help("unpack into plain names first (`let a, b = pair`), then set the fields");
+	for (size_t i = 0; i < ml->names.size(); i++) {
+		auto *let = new LetStmt(ml->names[i], ml->values[i], ml->isConsts[i], ml->isLocked, ml->accesses[i]);
+		let->spec = ml->specs[i];
+		let->accessExplicit = ml->accesses[i] != AccessLevel::PUBLIC;
+		let->eqLine = ml->eqLine;
+		let->eqCol = ml->eqCol;
+		let->line = ml->line;
+		let->col = ml->col;
+		body.push_back(let);
+	}
+}
+
 vector<Stmt *> Parser::parseBlock() {
 		ParseNestGuard g(nestDepth, peek());
 		vector<Stmt *> body;
@@ -573,7 +605,7 @@ vector<Stmt *> Parser::parseBlock() {
 			Token open = tokens[pos - 1];
 			while (!isAtEnd() && peek().type != TokenType::RBRACE) {
 				if (Stmt *st = parseStmtRecovering(true))
-					body.push_back(st);
+					pushStmt(body, st, false);
 			}
 			if (peek().type != TokenType::RBRACE) {
 				SyntaxError e("Expected '}' to close block", peek().line, peek().col);
@@ -585,7 +617,7 @@ vector<Stmt *> Parser::parseBlock() {
 			scopeDepth--;
 			return body;
 		}
-		body.push_back(parseStmt());
+		pushStmt(body, parseStmt(), false);
 		scopeDepth--;
 		return body;
 	}
@@ -760,6 +792,7 @@ Expr *Parser::parsePower() {
 		Expr *left = parseUnary();
 		if (match(TokenType::POW)) {
 			Token opToken = tokens[pos - 1];
+			ParseNestGuard g(nestDepth, opToken);
 			Expr *right = parsePower();
 			return setPos(new BinExpr(left, right, TokenType::POW), opToken);
 		}
@@ -812,6 +845,14 @@ Expr *Parser::fixedLiteral(const string &text, const Token &tok) {
 }
 
 Expr *Parser::parseUnary() {
+		std::optional<ParseNestGuard> nest; // a prefix operator recurses: `- - - x`, `not not x`
+		switch (peek().type) {
+		case TokenType::MINUS: case TokenType::DOLLAR: case TokenType::NOT: case TokenType::BITWISE_NOT: case TokenType::PLUS_PLUS: case TokenType::MINUS_MINUS:
+			nest.emplace(nestDepth, peek());
+			break;
+		default:
+			break;
+		}
 		if (match(TokenType::MINUS)) {
 			Token opToken = tokens[pos - 1];
 			if (peek().type == TokenType::NUMBER && hasFwSuffix(peek().value) && !(pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::POW)) {
@@ -871,6 +912,18 @@ Expr *Parser::parseFString() {
 			if (idx < t.map.size())
 				return t.map[idx];
 			return {t.line, t.col};
+		};
+		// the text of a field is parsed by this parser on its own tokens, so it knows the generics, classes and type parameters of the file
+		auto onTokens = [&](vector<Token> &toks, size_t at, auto &&run) {
+			struct Swap {
+				Parser &p;
+				vector<Token> &other;
+				size_t old;
+				~Swap() { p.tokens.swap(other); p.pos = old; }
+			} back{*this, toks, pos};
+			tokens.swap(toks);
+			pos = at;
+			run();
 		};
 		vector<Expr *> parts;
 		string buffer;
@@ -952,28 +1005,27 @@ Expr *Parser::parseFString() {
 				if (firstLine)
 					tk.col += base.second - 1;
 			}
-			Parser subParser(subTokens);
 			Expr *e = nullptr;
-			try {
-				e = subParser.parseExpr();
-			} catch (SyntaxError &err) { // the sub-parser's end is the end of the field, not of the file
-				if (err.label == "found end of file")
-					err.label = "found the end of the {} field";
-				throw;
-			}
-			if (!subParser.isAtEnd()) {
-				Token &bad = subParser.peek();
-				throw SyntaxError("Unexpected '" + bad.value + "' in f-string expression",
-					bad.line, bad.col);
-			}
+			onTokens(subTokens, 0, [&] {
+				try {
+					e = parseExpr();
+				} catch (SyntaxError &err) { // the end of the tokens is the end of the field, not of the file
+					if (err.label == "found end of file")
+						err.label = "found the end of the {} field";
+					throw;
+				}
+				if (!isAtEnd()) {
+					Token &bad = peek();
+					throw SyntaxError("Unexpected '" + bad.value + "' in f-string expression",
+						bad.line, bad.col);
+				}
+			});
 			if (!spec.empty()) {
 				Expr *specExpr = setPos(new StringExpr(spec), t);
 				if (spec.find('{') != string::npos) { // nested fields: {x:{w}.{p}f} builds the spec at run time
 					Token ft{TokenType::FSTRING, spec, open.first, open.second};
 					vector<Token> ftoks{ft};
-					Parser sp(ftoks);
-					sp.pos = 1;
-					specExpr = sp.parseFString();
+					onTokens(ftoks, 1, [&] { specExpr = parseFString(); });
 				}
 				vector<Expr *> args{e, specExpr};
 				vector<CopyMode> modes(2, CopyMode::SHALLOW);
@@ -1406,49 +1458,41 @@ Expr *Parser::parsePrimary() {
 			expr = setPos(new VarExpr(tokens[pos - 1].value), tokens[pos - 1]);
 		} else if (match(TokenType::LPAREN)) {
 			Token paren = tokens[pos - 1];
-			bool oldGT = allowGT;
-			allowGT = true;
-			try {
-				if (match(TokenType::COMMA)) {
-					consume(TokenType::RPAREN, "Expected ')' to close empty tuple");
+			if (match(TokenType::COMMA)) {
+				consume(TokenType::RPAREN, "Expected ')' to close empty tuple");
+				expr = setPos(new TupleExpr({}), paren);
+				} else if (match(TokenType::RPAREN)) {
 					expr = setPos(new TupleExpr({}), paren);
-					} else if (match(TokenType::RPAREN)) {
-						expr = setPos(new TupleExpr({}), paren);
-					} else {
-					Expr *e = parseExpr();
-					if (match(TokenType::FOR)) {
-						string varName;
-						Expr *iterable = nullptr, *filter = nullptr;
-						vector<CompClause> rest;
-						parseCompClauses(varName, iterable, filter, rest);
-						consume(TokenType::RPAREN,
-							"Expected ')' to close comprehension");
-						auto *comp = new CompExpr(e, nullptr, varName, iterable, filter,
-											  TokenType::LPAREN);
-						comp->rest = rest;
-						expr = setPos(comp, paren);
-					} else if (match(TokenType::COMMA)) {
-						vector<Expr *> tupleElems;
-						tupleElems.push_back(e);
-						if (peek().type != TokenType::RPAREN) {
-							do {
-								if (peek().type == TokenType::RPAREN)
-									break;
-								tupleElems.push_back(parseExpr());
-							} while (match(TokenType::COMMA));
-						}
-						consume(TokenType::RPAREN, "Expected ')' to close tuple");
-						expr = setPos(new TupleExpr(tupleElems), paren);
-					} else {
-						consume(TokenType::RPAREN, "Expected ')' to close grouping");
-						expr = e;
+				} else {
+				Expr *e = parseExpr();
+				if (match(TokenType::FOR)) {
+					string varName;
+					Expr *iterable = nullptr, *filter = nullptr;
+					vector<CompClause> rest;
+					parseCompClauses(varName, iterable, filter, rest);
+					consume(TokenType::RPAREN,
+						"Expected ')' to close comprehension");
+					auto *comp = new CompExpr(e, nullptr, varName, iterable, filter,
+										  TokenType::LPAREN);
+					comp->rest = rest;
+					expr = setPos(comp, paren);
+				} else if (match(TokenType::COMMA)) {
+					vector<Expr *> tupleElems;
+					tupleElems.push_back(e);
+					if (peek().type != TokenType::RPAREN) {
+						do {
+							if (peek().type == TokenType::RPAREN)
+								break;
+							tupleElems.push_back(parseExpr());
+						} while (match(TokenType::COMMA));
 					}
+					consume(TokenType::RPAREN, "Expected ')' to close tuple");
+					expr = setPos(new TupleExpr(tupleElems), paren);
+				} else {
+					consume(TokenType::RPAREN, "Expected ')' to close grouping");
+					expr = e;
 				}
-			} catch (...) {
-				allowGT = oldGT;
-				throw;
 			}
-			allowGT = oldGT;
 		} else if (match(TokenType::LBRACE)) {
 			Token brace = tokens[pos - 1];
 			if (match(TokenType::COMMA)) {
@@ -1537,17 +1581,9 @@ Expr *Parser::parsePrimary() {
 			Token startTok = tokens[pos - 1];
 			vector<Expr *> elements;
 			if (peek().type != TokenType::GT) {
-				bool oldGT = allowGT;
-				allowGT = false;
-				try {
-					do {
-						elements.push_back(parseExpr());
-					} while (match(TokenType::COMMA));
-				} catch (...) {
-					allowGT = oldGT;
-					throw;
-				}
-				allowGT = oldGT;
+				do {
+					elements.push_back(parseExpr(true));
+				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::GT, "Expected '>' to close vector literal");
 			expr = setPos(new VectorExpr(elements), startTok);
@@ -1562,7 +1598,9 @@ Expr *Parser::parsePrimary() {
 				error("Expected expression");
 		}
 	postfix:
-		while (true) {
+		for (int chain = 0;; chain++) {
+			if (chain > 4000) // the chain is a deep left spine that later passes recurse through
+				throw SyntaxError("Expression is too long (more than 4000 chained operators)", peek().line, peek().col);
 			if (expr && expr->type == ExprType::VAR && peek().type == TokenType::LBRACKET && peek().line == tokens[pos - 1].line) { // `Stack[int]`, `first[int]`: type arguments of a generic name
 				auto *gv = static_cast<VarExpr *>(expr);
 				if (gv->typeArgs.empty() && genericNames.count(gv->name)) {
@@ -2398,7 +2436,13 @@ Stmt *Parser::parseStmt() {
 			}
 			if (hasAssign) {
 				do {
+					const size_t from = pos;
 					values.push_back(parseExpr());
+					for (size_t i = from; names.size() > 1 && i + 2 < pos; i++) // fields are set one after the other (splitLets)
+						for (size_t k = 0; k + 1 < values.size() && k < names.size(); k++)
+							if (tokens[i + 1].type == TokenType::DOT && names[k] == tokens[i].value + "." + tokens[i + 2].value)
+								throw SyntaxError("'" + names[k] + "' is read here after this `let` has set it", tokens[i].line, tokens[i].col)
+									.help("write one `let` per field, in the order you mean");
 				} while (match(TokenType::COMMA));
 			}
 			auto canUnpack = [&]() { // one value for several plain names: unpacked at run time
@@ -2586,11 +2630,11 @@ Stmt *Parser::parseStmt() {
 				if (!stmt)
 					continue;
 				if (currentMode == TokenType::PUBLIC)
-					publicBody.push_back(stmt);
+					pushStmt(publicBody, stmt, true);
 				else if (currentMode == TokenType::PRIVATE)
-					privateBody.push_back(stmt);
+					pushStmt(privateBody, stmt, true);
 				else if (currentMode == TokenType::PROTECTED)
-					protectedBody.push_back(stmt);
+					pushStmt(protectedBody, stmt, true);
 			}
 			consume(TokenType::RBRACE, "Expected '}' to close class body");
 			classDepth--;

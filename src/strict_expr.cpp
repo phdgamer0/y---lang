@@ -332,14 +332,19 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		checkCondition(t->condition);
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(t->condition, pos, neg);
-		push();
-		applyNarrow(pos);
-		TypeP a = expr(t->trueBranch, expected);
-		pop();
-		push();
-		applyNarrow(neg);
-		TypeP b = expr(t->falseBranch, expected);
-		pop();
+		auto branch = [&](Expr *x, std::map<std::string, TypeP> &narrowed, TypeP want) {
+			push();
+			applyNarrow(narrowed);
+			TypeP r = expr(x, want);
+			pop();
+			return r;
+		};
+		// `xs if c else []`: the empty literal takes the type of the other branch
+		const bool emptyFirst = !expected && isEmptyLiteral(t->trueBranch);
+		TypeP b = emptyFirst ? branch(t->falseBranch, neg, nullptr) : nullptr;
+		TypeP a = branch(t->trueBranch, pos, emptyFirst && b->k != TK::Invalid ? b : expected);
+		if (!b)
+			b = branch(t->falseBranch, neg, !expected && isEmptyLiteral(t->falseBranch) && a->k != TK::Invalid ? a : expected);
 		if (a->k == TK::Invalid || b->k == TK::Invalid)
 			return tInvalid();
 		if (expected && strictAssignable(a, expected) && strictAssignable(b, expected))
@@ -421,8 +426,20 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 	return tInvalid();
 }
 
+// a member that only a subclass has: how to get at it
+std::string StrictTc::subclassHelp(const std::string &cls, const std::string &member, Expr *object) {
+	std::string sub;
+	for (auto &kv : classes)
+		if (sub.empty() && kv.first != cls && !gen::instOf(kv.first) && descends(kv.first, cls) && (findField(kv.first, member) || findMethods(kv.first, member)))
+			sub = kv.first;
+	if (sub.empty())
+		return "";
+	const std::string v = object && object->type == ExprType::VAR ? static_cast<VarExpr *>(object)->name : "x";
+	return "its subclass '" + sub + "' has it: `if " + v + " is " + sub + " as s: { ... s." + member + " ... }` (`is` alone does not change the type of `" + v + "`, `as` gives the checked value a name of type " + sub + ")";
+}
+
 // ------------------------------------------------------------------ literals
-static bool isEmptyLiteral(Expr *e) {
+bool isEmptyLiteral(Expr *e) {
 	switch (e->type) {
 	case ExprType::LIST: return static_cast<ListExpr *>(e)->elements.empty();
 	case ExprType::SET: return static_cast<SetExpr *>(e)->elements.empty();
@@ -669,14 +686,23 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 				dumpLocals[curFn].push_back({c->line, "for " + vs[k] + ": " + types[k]->str()});
 		}
 	};
+	int scopes = 1; // the filter `if y is not None` holds for everything after it
+	auto narrowBy = [&](Expr *cond) {
+		checkCondition(cond);
+		std::map<std::string, TypeP> pos, neg;
+		narrowFor(cond, pos, neg);
+		push();
+		scopes++;
+		applyNarrow(pos);
+	};
 	bindVars(c->varName, c->iterable);
 	if (c->filter)
-		checkCondition(c->filter);
+		narrowBy(c->filter);
 	for (auto &cl : c->rest) {
 		if (!cl.var.empty())
 			bindVars(cl.var, cl.iterable);
 		else
-			checkCondition(cl.cond);
+			narrowBy(cl.cond);
 	}
 	c->varStys = vts;
 	TypeP wantEl = nullptr;
@@ -699,7 +725,8 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 	} else if (et->k != TK::Invalid) {
 		result = tVarTuple(et); // `(x for x in xs)`: a tuple whose length is a run-time fact
 	}
-	pop();
+	while (scopes--)
+		pop();
 	return result;
 }
 
@@ -847,11 +874,13 @@ TypeP StrictTc::index(IndexExpr *e) {
 			err("bad-subscript", "class '" + base->name + "' cannot be indexed: it has no __at__", e->line, e->col, "", base->str());
 			return tInvalid();
 		}
-		for (auto &m : *ms)
-			if (m->params.size() >= 1 && strictAssignable(idx, m->params[0].type)) {
-				e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
-				return m->ret;
-			}
+		bool dyn;
+		if (FuncInfo *m = overloadFor(*ms, "__at__", idx, e->line, e->col, dyn)) {
+			auto *r = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
+			r->atRunTime = dyn;
+			e->res = r;
+			return m->ret;
+		}
 		err("bad-subscript", "no __at__ of class '" + base->name + "' takes an index of type " + idx->str(), e->index->line, e->index->col, "", idx->str());
 		return tInvalid();
 	}
@@ -1068,7 +1097,10 @@ TypeP StrictTc::get(GetExpr *g) {
 			}
 		std::string guess = closestMatch(g->name, names);
 		Diagnostic &d = err("no-such-member", "class '" + ot->name + "' has no field '" + g->name + "'", g->line, g->col, g->name, "no such field");
-		if (!guess.empty())
+		const std::string sub = subclassHelp(ot->name, g->name, g->object);
+		if (!sub.empty())
+			d.helps.push_back(sub);
+		else if (!guess.empty())
 			d.helps.push_back("did you mean '" + guess + "'?");
 		return tInvalid();
 	}
@@ -1119,6 +1151,7 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 	narrows.assign(1, Narrow());
 	fn = FnCtx();
 	fn.name = "lambda";
+	assignedIn(l->body, fn.assigned);
 	fn.isLambda = true;
 	fn.ret = ret;
 	std::vector<TypeP> collected;
@@ -1129,7 +1162,7 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 		auto &p = l->params[i];
 		VarInfo vi;
 		vi.kind = VarInfo::Param;
-		vi.type = p.isVariadic ? tList(pts[i]) : p.isKwargs ? tDict(tStr(), pts[i]) : pts[i];
+		vi.type = p.isVariadic ? tVarTuple(pts[i]) : p.isKwargs ? tDict(tStr(), pts[i]) : pts[i];
 		vi.isConst = p.isConst;
 		declare(p.name, vi);
 	}
@@ -1143,7 +1176,7 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 				checkAgainst(p.defaultValue, p.sty, "use as the default of '" + p.name + "'");
 		}
 	block(l->body, false);
-	if (ret->k != TK::None && ret->k != TK::Invalid && !alwaysReturns(l->body))
+	if (ret->k != TK::None && ret->k != TK::Invalid && !blockLeaves(l->body))
 		err("missing-return-value", "the lambda is declared `-> " + ret->str() + "` but can reach its end without returning a value", l->line, l->col, "", "may fall off the end");
 	pop();
 	curFn = saveCur;
@@ -1237,6 +1270,26 @@ static const char *inplaceFor(TokenType op) {
 	}
 }
 
+// the operator method that takes this operand, chosen as for a call
+FuncInfo *StrictTc::overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col, bool &atRunTime, Expr *operand) {
+	atRunTime = false;
+	bool fits = false;
+	for (auto &m : ms)
+		fits = fits || (!m->params.empty() && strictAssignable(arg, m->params[0].type));
+	if (!fits)
+		return nullptr;
+	if (ms.size() == 1)
+		return ms[0].get();
+	const std::vector<Expr *> args{operand};
+	const int ci = chooseOverload(ms, {arg}, {""}, atRunTime, operand ? &args : nullptr);
+	if (ci >= 0)
+		return ms[ci].get();
+	if (arg->k != TK::Invalid)
+		err("overload-resolution", ci == -1 ? "the operand fits several overloads of " + name + " equally well" : "which overload of " + name + " runs depends on the operand at run time, and they return different types", line, col, "", "ambiguous")
+			.helps.push_back("cast or narrow the operand to the type of the wanted one");
+	return ms[0].get();
+}
+
 // operator on a class operand: __plus__ on the left, or __r_plus__ on the right when the left is not a class
 TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace) {
 	*handled = false;
@@ -1253,14 +1306,17 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		auto *ms = findMethods(cls, name);
 		if (!ms)
 			return nullptr;
-		for (auto &m : *ms)
-			if (m->params.size() >= 1 && strictAssignable(arg, m->params[0].type)) {
-				*handled = true;
-				if (node)
-					node->res = newRes(kind, name, m->owner, m->decl, m->index);
-				return m->ret ? m->ret : tInvalid();
-			}
 		*handled = true;
+		bool dyn;
+		if (FuncInfo *m = overloadFor(*ms, name, arg, node ? node->line : 0, node ? node->col : 0, dyn, !node ? nullptr : kind == Resolved::MagicReverse ? node->left : node->right)) {
+			if (node) {
+				auto *r = newRes(kind, name, m->owner, m->decl, m->index);
+				r->atRunTime = dyn;
+				node->res = r;
+				checkOverrides(cls, name, r, nullptr, {arg}, {""}, node->line, node->col);
+			}
+			return m->ret ? m->ret : tInvalid();
+		}
 		return tInvalid(); // the dunder exists, no overload takes this argument
 	};
 	if (L->k == TK::Class) {
@@ -1271,6 +1327,9 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 						err("operator-type", std::string("no ") + ip + " of class '" + L->name + "' takes a " + R->str(), node ? node->line : 0, node ? node->col : 0, "", R->str());
 						return tInvalid();
 					}
+					if (r->k == TK::Str || r->isNum() || r->k == TK::Bool || r->k == TK::List || r->k == TK::Dict || r->k == TK::Set || r->k == TK::Tuple) // the VM stores what it returns (nothing: the object stays)
+						err("operator-type", std::string(ip) + " of class '" + L->name + "' returns " + r->str() + ", which replaces the object in the variable", node ? node->line : 0, node ? node->col : 0, "", r->str())
+							.helps.push_back("return `self`, or nothing");
 					return L; // changes the object in place; the variable keeps its class
 				}
 		if (d) {
@@ -1285,8 +1344,12 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	}
 	if (R->k == TK::Class && L->k != TK::Class && d) {
 		TypeP r = pick(R->name, "__r_" + base, L, Resolved::MagicReverse);
-		if (*handled)
+		if (*handled) {
+			if (r->k == TK::Invalid && L->k != TK::Invalid && node)
+				err("operator-type", "no __r_" + base + " of class '" + R->name + "' takes a " + L->str(), node->line, node->col, "", L->str())
+					.helps.push_back("the left operand's type must match a parameter of the dunder");
 			return r;
+		}
 	}
 	return nullptr;
 }
@@ -1309,6 +1372,10 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (TypeP nr = nativeBinary(op, L, R, node)) return nr;
 	if (L->k == TK::Var && !varHas(L).empty()) { // `t += x` with `[T: has __plus__]`
 		if (TypeP h = hasOperation(op, L, R, node, !quiet)) return h;
+	}
+	if (inplace && L->k == TK::Var && unbound(L)->k != TK::Var) { // `t += x` with `[T: int | float]`: as `t + x`, a T again when both are one
+		TypeP bound = unbound(L), r = binaryTypes(op, bound, unbound(R), node, inplace);
+		return L == R && r == bound ? L : r;
 	}
 	// two enum values are compared only within one enum: across enums they would compare the underlying numbers / strings (a bug)
 	if (L->k == TK::Enum && R->k == TK::Enum && !strictAssignable(L, R) && !strictAssignable(R, L))
@@ -1355,6 +1422,17 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	case TokenType::NEQ:
 	case TokenType::STRICT_EQ:
 	case TokenType::STRICT_NEQ:
+		if (L->k == TK::Class || R->k == TK::Class) { // the left object's method, else the right one's; without any the objects are compared by identity
+			const char *n = op == TokenType::EQ ? "__equals__" : op == TokenType::NEQ ? "__differs__" : op == TokenType::STRICT_EQ ? "__identical__" : "__distinct__";
+			auto *lm = L->k == TK::Class ? findMethods(L->name, n) : nullptr;
+			auto *rm = !lm && R->k == TK::Class ? findMethods(R->name, n) : nullptr;
+			TypeP arg = lm ? R : L;
+			bool dyn;
+			if ((lm || rm) && !overloadFor(lm ? *lm : *rm, n, arg, line, col, dyn) && arg->k != TK::Invalid)
+				err("operator-type", std::string("no ") + n + " of class '" + (lm ? L : R)->name + "' takes a " + arg->str(), line, col, opText(op), arg->str())
+					.helps.push_back("the VM calls it for every operand of '" + std::string(opText(op)) + "'; give its parameter a type that holds this one, or ask `is None` first");
+		}
+		return tBool();
 	case TokenType::IS:
 	case TokenType::IS_NOT:
 		return tBool();
@@ -1421,29 +1499,27 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (L->k == TK::Class || R->k == TK::Class) {
 			const char *n = op == TokenType::LT ? "__less__" : op == TokenType::GT ? "__greater__" : op == TokenType::LTE ? "__less_eq__" : "__greater_eq__";
 			const char *alt = op == TokenType::LT ? "__greater__" : op == TokenType::GT ? "__less__" : op == TokenType::LTE ? "__greater_eq__" : "__less_eq__";
-			if (L->k == TK::Class) {
-				if (auto *ms = findMethods(L->name, n)) {
-					if (node)
-						node->res = newRes(Resolved::Magic, n, (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
-					return tBool();
+			// as the VM: the left object's own method, else the mirrored one of the right object, else `__less__`: a > b is b < a, a <= b is !(b < a), a >= b is !(a < b)
+			auto viaMethod = [&](TypeP obj, const char *name, TypeP arg) -> TypeP {
+				auto *ms = obj->k == TK::Class ? findMethods(obj->name, name) : nullptr;
+				if (!ms)
+					return nullptr;
+				bool dyn;
+				FuncInfo *m = overloadFor(*ms, name, arg, line, col, dyn);
+				if (m && node) {
+					auto *r = newRes(Resolved::Magic, name, m->owner, m->decl, m->index);
+					r->atRunTime = dyn;
+					node->res = r;
 				}
-				if (auto *ms = findMethods(L->name, "__less__")) { // the VM derives the others from __less__
-					if (node)
-						node->res = newRes(Resolved::Magic, "__less__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
-					return tBool();
-				}
-				if (auto *ms = findMethods(L->name, alt)) { // `a < b` is `b > a` (only that one is derived: `<=` / `>=` need __less__)
-					if (node && op == TokenType::LT)
-						node->res = newRes(Resolved::Magic, alt, (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
-					return tBool();
-				}
-			}
-			if (L->k != TK::Class && R->k == TK::Class && findMethods(R->name, alt)) // `1 < t` runs t.__greater__(1): the VM mirrors the operator for a class on the right
+				if (!m && arg->k != TK::Invalid)
+					err("operator-type", std::string("no ") + name + " of class '" + obj->name + "' takes a " + arg->str(), line, col, "", arg->str());
 				return tBool();
-			std::string why;
-			if (!orderable(L, R, &why))
-				return bad(why.empty() ? "" : why);
-			return tBool();
+			};
+			if (TypeP r = viaMethod(L, n, R)) return r;
+			if (TypeP r = viaMethod(R, alt, L)) return r;
+			if (op != TokenType::LT)
+				if (TypeP r = op == TokenType::GTE ? viaMethod(L, "__less__", R) : viaMethod(R, "__less__", L)) return r;
+			return bad("the class of the operand defines no " + std::string(n) + (L->k == TK::Class ? "" : " or " + std::string(alt)) + " for it");
 		}
 		std::string why;
 		if (!orderable(L, R, &why))

@@ -12,7 +12,7 @@ OpCode mnemonicToOp(const std::string &mn) {
 		std::unordered_map<std::string, OpCode> t;
 		for (int i = 0; i <= (int)OpCode::OP_BUILD_LIST_CONST; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
-		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_WIDE; i++)
+		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_UNPACK_STREAMS; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -45,6 +45,7 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_INC_LOCAL:
 	case OpCode::OP_INCDEC:
 	case OpCode::OP_UNPACK_N:
+	case OpCode::OP_UNPACK_STREAMS:
 	case OpCode::OP_SPREAD_ARG:
 	case OpCode::OP_SPREAD_EXPAND:
 	case OpCode::OP_LIST_APPEND:
@@ -92,7 +93,7 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 		return 2 + 2 * at(i + 2);
 	case OpCode::OP_DEFINE_REF: // name, sub-op, and a target name only for variable refs
 	case OpCode::OP_SET_REF:
-		return 2 + ((OpCode)at(i + 2) == OpCode::OP_REF_VAR ? 1 : 0);
+		return 2 + ((OpCode)at(i + 2) == OpCode::OP_REF_VAR ? 1 : (OpCode)at(i + 2) == OpCode::OP_WIDE ? 3 : 0); // a wide target: WIDE hi REF_VAR lo
 	default:
 		return 0;
 	}
@@ -321,7 +322,7 @@ void saveAssembly(Chunk *mainChunk, std::ostream &os, const CompiledSource *src)
 		os << "  .name \"" << escapeString(f->name) << "\"\n";
 		os << "  .params " << f->params.size() << "\n";
 		for (auto &p : f->params) {
-			os << "    \"" << escapeString(p.name) << "\" " << (int)p.mode << " " << (int)p.type << " " << p.isConst << " " << p.isVariadic << " " << p.isKwargs << "\n";
+			os << "    \"" << escapeString(p.name) << "\" " << (int)p.mode << " " << (int)p.type << " " << (int)p.isConst + 2 * (int)p.readOnly << " " << p.isVariadic << " " << p.isKwargs << "\n";
 			if (p.spec)
 				os << "    .type " << p.spec->str() << "\n";
 			os << "    .default\n";
@@ -756,14 +757,16 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 							n.pop_back();
 						p.name = unescapeString(n);
 						int m, t;
-						bool ic, iv, ik;
+						int ic; // bit 0: const, bit 1: readOnly
+						bool iv, ik;
 						argss >> m >> t >> ic >> iv >> ik;
 						std::string rest;
-						if (argss.fail() || (argss >> rest) || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::BYTES)
+						if (argss.fail() || (argss >> rest) || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::BYTES || ic < 0 || ic > 3)
 							throw std::runtime_error("bad parameter line in .yb file: " + line);
 						p.mode = static_cast<CopyMode>(m);
 						p.type = static_cast<ValueType>(t);
-						p.isConst = ic;
+						p.isConst = ic & 1;
+						p.readOnly = ic & 2;
 						p.isVariadic = iv;
 						p.isKwargs = ik;
 						p.defaultValue = nullptr;
@@ -967,6 +970,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			need = 2;
 			break;
 		case OpCode::OP_UNPACK_N:
+		case OpCode::OP_UNPACK_STREAMS:
 			pops = 1;
 			pushes = code[i + 1];
 			break;
@@ -1018,7 +1022,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pushes = 1;
 			break;
 		case OpCode::OP_DEFINE_REF:
-			pops = (OpCode)code[i + 2] == OpCode::OP_REF_INDEX ? 2 : 0;
+			pops = (OpCode)code[i + ((OpCode)code[i] == OpCode::OP_WIDE ? 4 : 2)] == OpCode::OP_REF_INDEX ? 2 : 0;
 			break;
 		case OpCode::OP_CTLE_TICK: case OpCode::OP_SET_REF: case OpCode::OP_TRY_EXIT: case OpCode::OP_END_FINALLY:
 			break;
@@ -1104,7 +1108,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_WIDE)
+		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_UNPACK_STREAMS)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);
@@ -1121,12 +1125,13 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 		auto nameIdx = [&](size_t k) { constAt(wideHi + code[k], ValueType::STRING, false); };
 		size_t at0 = i; // where the instruction being checked starts (past an OP_WIDE prefix)
 		if (op == OpCode::OP_WIDE) {
-			if (i + 2 >= code.size() || code[i + 2] > (uint8_t)OpCode::OP_WIDE || (code[i + 2] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i + 2] < (uint8_t)OpCode::OP_JUMP_SET_OR) || (OpCode)code[i + 2] == OpCode::OP_WIDE)
+			if (i + 2 >= code.size() || code[i + 2] > (uint8_t)OpCode::OP_UNPACK_STREAMS || (code[i + 2] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i + 2] < (uint8_t)OpCode::OP_JUMP_SET_OR) || (OpCode)code[i + 2] == OpCode::OP_WIDE)
 				bad(i, "OP_WIDE is not followed by an instruction");
 			switch ((OpCode)code[i + 2]) {
 			case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:
 			case OpCode::OP_SET_PROPERTY: case OpCode::OP_INVOKE: case OpCode::OP_DEBUG_NAME: case OpCode::OP_REF_VAR:
 			case OpCode::OP_REF_PROPERTY: case OpCode::OP_INC_PROPERTY: case OpCode::OP_CLASS_FIELD: case OpCode::OP_CHECK_TYPE:
+			case OpCode::OP_DEFINE_REF: case OpCode::OP_SET_REF: case OpCode::OP_CATCH:
 				break;
 			default:
 				bad(i, "OP_WIDE before an instruction without a name operand");
@@ -1163,8 +1168,15 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 			break;
 		case OpCode::OP_DEFINE_REF: case OpCode::OP_SET_REF:
 			nameIdx(at0 + 1);
+			wideHi = 0; // the prefix belongs to the first name; the target has its own
 			if ((OpCode)code[at0 + 2] == OpCode::OP_REF_VAR)
 				nameIdx(at0 + 3);
+			else if ((OpCode)code[at0 + 2] == OpCode::OP_WIDE) {
+				if ((OpCode)code[at0 + 4] != OpCode::OP_REF_VAR)
+					bad(i, "a wide reference target is not a variable");
+				wideHi = (size_t)code[at0 + 3] << 8;
+				nameIdx(at0 + 5);
+			}
 			break;
 		case OpCode::OP_CHECK_TYPE:
 			if (code[at0 + 1] >= c->typeSpecs.size() || !c->typeSpecs[code[at0 + 1]])

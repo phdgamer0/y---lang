@@ -7,7 +7,7 @@
 usage: strict_bench.py [--ymm build/release/ymm] [--runs 5] [--scratch DIR] [prog.ymm ...]
 Scratch goes to $YMM_BENCH_SCRATCH (default build/strict_bench). The old backend's C++ is compiled with the precompiled runtime header
 (as scripts/transpile_bench.sh does); the new backend's C++ includes only include/ylang/strict_rt.hpp."""
-import argparse, glob, os, re, shutil, subprocess, sys, time
+import argparse, glob, hashlib, os, re, shutil, subprocess, sys, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--ymm", default="build/release/ymm")
@@ -28,10 +28,11 @@ INC = ["-I" + R + "/include/ylang", "-I" + R + "/include", "-I" + R + "/src"]
 BASE = ["-w", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES"] + os.environ.get("YMM_BENCH_FLAGS", "").split() + INC
 LINK = ["-no-pie", "-rdynamic", "-Wl,-rpath," + LIB, LIB + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"]
 env = dict(os.environ, TMPDIR=S)
+HEADERS = hashlib.sha1(b"".join(open(h, "rb").read() for h in sorted(glob.glob(R + "/include/ylang/*.hpp"))) + " ".join(BASE).encode()).hexdigest()[:12]  # a precompiled header of older headers must not be measured
 
 
 def pch(opt):
-    d = f"{S}/pch/{opt}"
+    d = f"{S}/pch/{opt}-{HEADERS}"
     os.makedirs(d, exist_ok=True)
     if not os.path.exists(d + "/pch.hpp.gch"):
         open(d + "/pch.hpp", "w").write('#include "ylang/transpiler_runtime.hpp"\n')

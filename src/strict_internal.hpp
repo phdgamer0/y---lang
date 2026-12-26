@@ -70,6 +70,8 @@ struct VarInfo {
 	bool isRefParam = false;
 	bool readGuard = false;  // `let r = rw.read()`: a const view of the value in a RwLock (a write is the S-code read-guard-write)
 	bool holdsConst = false; // D184: a non-const variable of a class type that may hold a const object (bound or assigned from a const source): a property write or mutating method through it is a ConstError
+	bool hasInt = false; // `let const N = 4`: a value that can size a stack_array / bitset
+	long long intVal = 0;
 	bool constInner = false; // 8L: a copy of a const list / dict whose inner lists, strings and objects stay const (the VM raises ConstError on a write into one)
 };
 
@@ -109,9 +111,11 @@ struct FnCtx {
 	bool sawReturnValue = false;
 	std::vector<std::shared_ptr<FuncInfo>> *dummy = nullptr;
 	int loopDepth = 0;
+	std::set<std::string> assigned; // the names the body assigns (not the closures inside it)
 	std::vector<TypeP> *retCollect = nullptr; // a spawn body without `-> T`: the types of its `return` values
 };
 
+bool isEmptyLiteral(Expr *e); // `[]`, `{}`, `{,}`
 bool hasOpKnown(const std::string &name); // generics 4: an operator method a `has` constraint may name
 inline bool isHasMethod(const TypeSpec &c, const std::string &n) { // generics 6: `n` is a method with a signature in this constraint
 	for (auto &m : c.hasMethods)
@@ -133,6 +137,7 @@ struct StrictTc {
 	std::vector<Narrow> narrows;
 	FnCtx fn;
 	GetExpr *assignTargetNode = nullptr; // the field being stored to: a missing field is S0009, a method S0010 (as in S1), not S0020
+	bool dynamicFile = false; // the linter's pass over a file without the pragma: its types are read, its program must stay as it is
 	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
 	int quietErrs = 0; // how many diagnostics were dropped while quiet (generics 6: a probe call that fails)
 	bool dumping = false;
@@ -213,8 +218,6 @@ struct StrictTc {
 	void doReturn(ReturnStmt *r);
 	bool terminates(const std::vector<Stmt *> &body);
 	void assignedIn(const std::vector<Stmt *> &body, std::set<std::string> &names);
-	bool alwaysReturns(const std::vector<Stmt *> &body);
-	bool alwaysLeaves(Stmt *s, bool isLast);
 	void narrowFor(Expr *cond, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg);
 	void narrowStore(const std::string &n, int line, int col, TypeP declared, TypeP vt);
 	bool assignsWithin(std::vector<Stmt *> &body, const std::string &n, TypeP nt);
@@ -241,12 +244,17 @@ struct StrictTc {
 	TypeP exprInner(Expr *e, TypeP expected);
 	TypeP binary(BinExpr *b, TypeP expected);
 	TypeP binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool inplace = false);
+	int assignLine = 0, assignCol = 0; // while the operator of `x += v` is checked
+	FuncInfo *overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col, bool &atRunTime, Expr *operand = nullptr);
+	void checkOverrides(const std::string &cls, const std::string &name, Resolved *res, std::vector<Expr *> *args, const std::vector<TypeP> &types, const std::vector<std::string> &names, int line, int col);
+	int chooseOverload(const std::vector<std::shared_ptr<FuncInfo>> &cands, const std::vector<TypeP> &types, const std::vector<std::string> &names, bool &atRunTime, const std::vector<Expr *> *args = nullptr);
 	TypeP magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace);
 	TypeP list(ListExpr *e, TypeP expected);
 	TypeP unionMemberFor(Expr *lit, TypeP expected, TK kind); // D198: the member of a union that a collection literal fits
 	// ---- native containers (src/strict_native.cpp)
-	std::map<std::string, long long> constInts; // `let const N = 4` names with a constant integer value: the size of a stack_array / bitset
+	std::map<std::string, long long> constInts; // the same for the top level, before its variables are declared
 	bool foldInt(Expr *e, long long &out);
+	std::string subclassHelp(const std::string &cls, const std::string &member, Expr *object); // `if x is Sub as s` for a member only Sub has
 	TypeP nativeSpec(const TypeSpec *s, int line, int col, const std::string &what);
 	TypeP stackLiteral(ListExpr *e, TypeP expected);
 	void matrixCopy(Expr *&x, TypeP want); // D191: a row put into a matrix is a copy (the VM would share the list)

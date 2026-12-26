@@ -1,0 +1,16 @@
+#mode=strict
+~ a call that is a float by its signature gives a float, on the VM too: the int argument is widened, an empty list[float] adds up to 0.0
+import Math
+define function main() -> None: {
+   let const fs: list[float] = [1.5, 2.5]
+   let const no: list[float] = []
+   let const d: dict[str, float] = {"a": 0.5}
+   let const x := 7.5
+   let const lo := 1
+   println(clamp(x, 0, 5), Math.Clamp(x, lo, 5), x.clamp(1, lo + 2), clamp(3, 1, 2))
+   println(fs.get(9, 1), d.get("q", 2), fs.fold(0, define lambda function(a: float, b: float) -> float: { return a + b }))
+   println(no.fold(0, define lambda function(a: float, b: float) -> float: { return a + b }))
+   println(sum(no), sum(no, no), no.sum(), no.product(), Math.Product(no), no.sum_by(define lambda function(v: float) -> float: { return v }))
+   println("".map(define lambda function(c: str) -> int: { return ord(c) }), "ab".map(define lambda function(c: str) -> int: { return ord(c) }), "".map(define lambda function(c: str) -> str: { return c }) + "|")
+   println([1, 2, 3].reduce(define lambda function(a: str, b: int) -> str: { return a + string(b) }, ">"))
+}

@@ -1,0 +1,6 @@
+B
+Cannot access protected method 'other' of 'B'
+Cannot access protected method 'step' of 'B'
+Cannot access protected method 'step' of 'B'
+Program finished successfully in X seconds with code 0
+rc=0

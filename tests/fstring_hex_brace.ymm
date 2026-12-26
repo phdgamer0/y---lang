@@ -1,0 +1,6 @@
+~ an escaped brace in an f-string is text, also when it is written as a code
+define function main(): {
+   let n = 5
+   println(f"\x7bn\x7d = {n}")
+   println(f"\x7b{n}\x7d")
+}

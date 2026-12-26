@@ -13,7 +13,8 @@ Classes: pass, unsupported, cpp_error, runtime_diff, native_crash, timeout, vm_s
 (by_nature = cannot match the VM by the nature of the program, see BY_NATURE; not a failure).
 A timeout (VM, compiler or native) is retried once, alone, after the parallel phase.
 (module = helper file that another program imports; listed but not counted.)
-Exit status: 0, or with --strict 1 if any counted program is not `pass`.
+Exit status: 0; with --strict 1 if any counted program is not `pass`; with --fail 1 if a program is runtime_diff, native_crash, cpp_error or
+timeout and is not in KNOWN_DIFF.
 Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
 or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
@@ -43,6 +44,20 @@ BY_NATURE = {
     "ch15/depth4.ymm": "probes the VM's value-stack size; a native program has no value stack",
     "ch14/random_range.ymm": "random output",
     "ch13/u1.ymm": "random output",
+}
+
+# Differences that are known and open (report.md): --fail does not stop on them. Take a line out when its program passes.
+CONST_OLD = "the old backend marks the object const, the VM the name (a name that holds a const object can be bound again)"
+ORDER = "the order in which tasks on several worker threads print"
+KNOWN_DIFF = {
+    "ch04/const_follow.ymm": CONST_OLD,
+    "ch04/const_native_print_first.ymm": CONST_OLD,
+    "ch04/const_rebind.ymm": CONST_OLD,
+    "ch13/use_shapes.ymm": "the old backend has no error for a missing name of a module object",
+    "ch17/native_print.ymm": ORDER,
+    "ch17/native_same_seed.ymm": ORDER,
+    "ch17/native_thread_os.ymm": ORDER,
+    "ch17/native_recursion.ymm": "the recursion limit of a task differs",
 }
 
 
@@ -838,6 +853,7 @@ def main():
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--fail", action="store_true", help="exit 1 on a difference, a crash, a C++ error or a timeout that is not in KNOWN_DIFF (skipped and refused programs are fine)")
     ap.add_argument("--native", action="store_true", help="a `#mode=strict` program that the native backend did not take (old backend) is not a pass")
     ap.add_argument("--batch", type=int, default=int(os.environ.get("YMM_CHECK_BATCH", "16")), help="programs per compiler process (1 = one each; default $YMM_CHECK_BATCH or 16)")
     ap.add_argument("--expected", action="store_true", help="compare the native output with <name>.expected instead of running the VM (tests/transpile/run.sh)")
@@ -881,6 +897,11 @@ def main():
         for r in bad:
             print(f"NOT PASSING {r['class']}: {r['path']}: {r['reason']} {r['detail'][:200]}", file=sys.stderr)
         sys.exit(1 if bad else 0)
+    if a.fail:
+        new = [r for r in recs if r["class"] in ("runtime_diff", "native_crash", "cpp_error", "timeout") and not r["path"].endswith(tuple(KNOWN_DIFF))]
+        for r in new:
+            print(f"FAILED {r['class']}: {r['path']}: {r['reason']} {r['detail'][:200]}", file=sys.stderr)
+        sys.exit(1 if new else 0)
 
 
 if __name__ == "__main__":

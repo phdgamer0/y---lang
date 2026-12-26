@@ -827,7 +827,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 		for (Stmt *st : program)
 			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->value) visit(static_cast<LetStmt *>(st)->value, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col); });
 		// a temporary that holds an object with a destructor lives to the end of the statement in C++ and dies as soon as nothing holds it in the VM: only the positions where
-		// nothing can happen in between are native (the whole value of a let / assignment / return / expression statement, the elements of a list literal there, one argument of
+		// nothing can happen in between are native (the whole value of a let / assignment / return / expression statement, the elements of a list, tuple, set or dict literal there, one argument of
 		// such a call, the receiver of such a call)
 		auto producer = [&](Expr *x) {
 			if (!x->sty || !dtorHolds(x->sty)) return false;
@@ -838,7 +838,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 			std::function<void(Expr *, int)> allow = [&](Expr *e, int depth) {
 				if (!e) return;
 				okE.insert(e);
-				if (e->type == ExprType::LIST) { for (Expr *el : static_cast<ListExpr *>(e)->elements) allow(el, depth); return; }
+				if (e->type == ExprType::LIST || e->type == ExprType::TUPLE || e->type == ExprType::SET || e->type == ExprType::DICT) { kids(e, [&](Expr *el) { allow(el, depth); }); return; }
 				if (e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->op == TokenType::STAR && static_cast<BinExpr *>(e)->left->type == ExprType::LIST) { allow(static_cast<BinExpr *>(e)->left, depth); return; } // `[obj] * n`: the result holds the objects, the literal only drops its handles
 				if (depth > 0) return;
 				if (e->type == ExprType::CALL) {

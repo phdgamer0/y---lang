@@ -8,8 +8,8 @@ using Args = const vector<Value> &;
 static Value normBig(const Value &v) { // a BigInt that fits comfortably in an int becomes an int again
 	if (v.type != ValueType::BIGINT)
 		return v;
-	string s = valueToString(v);
-	return s.size() <= 18 ? Value::Int(std::stoll(s)) : v;
+	long long small;
+	return static_cast<BigIntObject *>(v.ref.get())->fitsInt64(small) ? Value::Int(small) : v;
 }
 static vector<Value> seqArg(Args a, size_t i, const char *fn, int l, int c) {
 	vector<Value> out;
@@ -22,13 +22,19 @@ static double num(const Value &v, const char *fn, int l, int c) {
 		throw TypeError(string(fn) + "() needs a number, got " + nativeTypeName(v), l, c);
 	return v.asFloat();
 }
+static Value clampValue(Args a, const char *fn, int l, int c) {
+	auto less = [](const Value &x, const Value &y) { return EvaluateConstBinary(TokenType::LT, x, y).bVal; }; // whole numbers exactly, also above 2**53
+	if (less(a[2], a[1]))
+		throw ValueError(string(fn) + "() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
+	return less(a[0], a[1]) ? a[1] : less(a[2], a[0]) ? a[2] : a[0];
+}
 Value floorToInt(double q); // vm_ops.cpp: an int, a BigInt beyond 64 bits
 Value roundHalfAway(double v, long long digits, bool given, int l, int c) { // not static: the strict native runtime calls it (N9) // digits given and >= 0: a float, else an int
 	if (!std::isfinite(v))
 		throw ValueError("round() needs a finite number", l, c);
 	if (given && digits >= 0) {
-		double p = std::pow(10.0, (double)std::min<long long>(digits, 300));
-		return Value::Float(std::round(v * p) / p);
+		double p = std::pow(10.0, (double)std::min<long long>(digits, 300)), scaled = v * p;
+		return Value::Float(std::fabs(scaled) < 4503599627370496.0 ? std::round(scaled) / p : v); // from 2**52 on there is nothing after the point to round (and v * p can overflow)
 	}
 	double p = std::pow(10.0, (double)std::min<long long>(std::max<long long>(-digits, 0), 300));
 	double r = std::round(v / p) * p;
@@ -71,7 +77,7 @@ void registerExtBuiltins(Interpreter &in) {
 	};
 	def("sorted", "items:a, ?reverse:b", [lessFn](Args a, int l, int c) {
 		auto v = seqArg(a, 0, "sorted", l, c);
-		std::stable_sort(v.begin(), v.end(), lessFn);
+		stableSort(v, lessFn);
 		if (a.size() > 1 && a[1].asBool())
 			std::reverse(v.begin(), v.end());
 		return Value::List(v);
@@ -175,15 +181,7 @@ void registerExtBuiltins(Interpreter &in) {
 	});
 	def("divmod", "a:n, b:n", [](Args a, int l, int c) { return floorDivMod(a[0], a[1], l, c); });
 	def("repr", "x:a", [](Args a, int, int) { return Value::String(reprOf(a[0])); });
-	def("clamp", "x:n, lo:n, hi:n", [](Args a, int l, int c) {
-		if (a[1].asFloat() > a[2].asFloat())
-			throw ValueError("clamp() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
-		if (a[0].asFloat() < a[1].asFloat())
-			return a[1];
-		if (a[0].asFloat() > a[2].asFloat())
-			return a[2];
-		return a[0];
-	});
+	def("clamp", "x:n, lo:n, hi:n", [](Args a, int l, int c) { return clampValue(a, "clamp", l, c); });
 }
 
 // ---------------- Math ----------------
@@ -283,9 +281,7 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 			return Value::Int(ylt::ClampI(a[0].iVal, a[1].iVal, a[2].iVal, l, c));
 		if (a[0].type == ValueType::FLOAT && a[1].type == ValueType::FLOAT && a[2].type == ValueType::FLOAT)
 			return Value::Float(ylt::ClampF(a[0].fVal, a[1].fVal, a[2].fVal, l, c));
-		if (a[1].asFloat() > a[2].asFloat())
-			throw ValueError("Math.Clamp() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
-		return a[0].asFloat() < a[1].asFloat() ? a[1] : a[0].asFloat() > a[2].asFloat() ? a[2] : a[0];
+		return clampValue(a, "Math.Clamp", l, c);
 	}, "x:n, lo:n, hi:n");
 	define("Lerp", [](Args a, int, int) { return Value::Float(ylt::Lerp(a[0].asFloat(), a[1].asFloat(), a[2].asFloat())); }, "a:n, b:n, t:n");
 	define("Hypot", [](Args a, int, int) { return Value::Float(std::hypot(a[0].asFloat(), a[1].asFloat())); }, "x:n, y:n");
@@ -351,7 +347,7 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 	define("Variance", [=](Args a, int l, int c) { return Value::Float(variance(a, "Math.Variance", l, c)); }, "values:a");
 	define("StdDev", [=](Args a, int l, int c) { return Value::Float(std::sqrt(variance(a, "Math.StdDev", l, c))); }, "values:a");
 	define("Product", [](Args a, int l, int c) {
-		Value acc = Value::Int(1);
+		Value acc = emptyFloatSeq(a[0]) ? Value::Float(1.0) : Value::Int(1);
 		for (auto &e : seqArg(a, 0, "Math.Product", l, c)) {
 			num(e, "Math.Product", l, c);
 			acc = numMul(acc, e);

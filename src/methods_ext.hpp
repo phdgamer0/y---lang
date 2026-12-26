@@ -44,6 +44,7 @@ struct XCtx {
 	ValueMap &dict() const { return static_cast<DictObject *>(self.ref.get())->items; }
 	ValueSet &set() const { return static_cast<SetObject *>(self.ref.get())->elements; }
 	void checkWrite(const Value &v) const { checkElementWrite(self, v, m->line, m->col); }
+	void checkWrite(const Value &k, const Value &v) const { checkDictWrite(self, k, v, m->line, m->col); }
 };
 
 using XFn = Value (*)(XCtx &);
@@ -65,6 +66,15 @@ bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool constVi
 
 // numeric helpers shared with the Math module and the built-in functions
 bool isNum(const Value &v); // int, bigint or float
+// an empty list or set typed `list[float]` / `set[float]`: its sum and product are floats (the checker says float)
+inline bool emptyFloatSeq(const Value &v) {
+	const TypeSpec *t = nullptr;
+	if (v.type == ValueType::LIST && static_cast<ListObject *>(v.ref.get())->elements.empty())
+		t = static_cast<ListObject *>(v.ref.get())->elemSpec.get();
+	else if (v.type == ValueType::SET && static_cast<SetObject *>(v.ref.get())->elements.empty())
+		t = static_cast<SetObject *>(v.ref.get())->elemSpec.get();
+	return t && t->args.size() == 1 && t->args[0]->base == ValueType::FLOAT && t->args[0]->alts.empty();
+}
 Value numAdd(const Value &a, const Value &b);
 Value roundIntDigits(const Value &v, long long k); // an int or BigInt rounded to k digits left of the point, half away from zero
 Value numMul(const Value &a, const Value &b);

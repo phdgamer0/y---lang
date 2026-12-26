@@ -18,6 +18,8 @@
 // ------------------------------------------------------------------ reporting
 Diagnostic &StrictTc::err(const char *kind, const std::string &title, int line, int col, const std::string &focus, const std::string &label) {
 	static Diagnostic sink;
+	if (!line)
+		line = assignLine, col = assignCol;
 	if (quiet) {
 		quietErrs++;
 		sink = Diagnostic();
@@ -768,18 +770,21 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	if (full.find("./") != std::string::npos) full = std::filesystem::path(full).lexically_normal().generic_string(); // `sub/../m.ymm` is the file `m.ymm`
 	if (auto g = gModulesByFile.find(full); g != gModulesByFile.end()) { // one module object per file: every importer sees the same declarations (the native backend emits it once)
 		modules[path] = g->second;
-		StrictModuleSource known; // the backend looks the file up under the name written in the import
-		for (auto &kv : gModuleSources) if (kv.second.full == full) { known = kv.second; break; }
-		if (!known.full.empty()) {
-			auto &e = gModuleSources[path];
-			if (e.full.empty()) { e = known; e.ambiguous = false; }
-			else if (e.full != full) e.ambiguous = true;
-		}
+		if (auto src = gModuleSources.find(path); src != gModuleSources.end() && src->second.full != full) src->second.ambiguous = true; // "b.ymm" means another file for another importer
+		else if (src == gModuleSources.end()) // the backend looks the file up under the name written in the import
+			for (auto &kv : gModuleSources)
+				if (kv.second.full == full) {
+					StrictModuleSource known = kv.second;
+					known.ambiguous = false;
+					gModuleSources[path] = known;
+					break;
+				}
 		return g->second;
 	}
 	std::ifstream in(full, std::ios::binary);
 	if (!in) {
 		in.open(path, std::ios::binary);
+		if (in) full = path; // found in the working directory: its own imports start there
 		if (!in) { std::string inst = installedYmmPath(path); if (!inst.empty()) { full = inst; in.open(full, std::ios::binary); } }
 		if (!in) {
 			err("unknown-name", "cannot find the module \"" + path + "\"", at->line, at->col, "", "no such file");
@@ -1149,6 +1154,24 @@ bool StrictTc::mayMutate(Expr *e) {
 	return r;
 }
 
+// two tests of one name hold at once (`x is not None and x is not int`): the alternatives both leave
+static TypeP bothNarrow(TypeP a, TypeP b) {
+	if (a == b) return a;
+	auto alts = [](TypeP t) { return t->k == TK::Union ? t->args : std::vector<TypeP>{t}; };
+	std::vector<TypeP> both;
+	const std::vector<TypeP> bs = alts(b);
+	for (TypeP t : alts(a))
+		if (std::find(bs.begin(), bs.end(), t) != bs.end()) both.push_back(t);
+	return both.empty() ? b : tUnion(both);
+}
+static void addNarrows(std::map<std::string, TypeP> &to, const std::map<std::string, TypeP> &from) {
+	for (auto &kv : from) {
+		auto it = to.find(kv.first);
+		if (it == to.end()) to[kv.first] = kv.second;
+		else it->second = bothNarrow(it->second, kv.second);
+	}
+}
+
 void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg) {
 	if (!c || c->type != ExprType::BINARY)
 		return;
@@ -1207,14 +1230,14 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 		narrowFor(b->right, p2, n2);
 		bool later = mayMutate(b->right); // `a.f !== None and g()`: g runs after the test, so a field narrowing of the left side is stale
 		for (auto &kv : p1) if (!later || kv.first.find('.') == std::string::npos) pos[kv.first] = kv.second;
-		for (auto &kv : p2) pos[kv.first] = kv.second;
+		addNarrows(pos, p2);
 	} else if (b->op == TokenType::OR && b->left && b->right) {
 		std::map<std::string, TypeP> p1, n1, p2, n2;
 		narrowFor(b->left, p1, n1);
 		narrowFor(b->right, p2, n2);
 		bool later = mayMutate(b->right);
 		for (auto &kv : n1) if (!later || kv.first.find('.') == std::string::npos) neg[kv.first] = kv.second;
-		for (auto &kv : n2) neg[kv.first] = kv.second;
+		addNarrows(neg, n2);
 	}
 }
 // after `x = v` / `let x: T | None = v` with a value that is surely not None (or surely None): x has that type until the next write or join
@@ -1329,50 +1352,6 @@ bool StrictTc::terminates(const std::vector<Stmt *> &body) {
 	}
 	return false;
 }
-// can control reach the end of this body? (false when unsure: the VM raises at run time anyway)
-// any statement of the body that always leaves (code after it is dead code: the unreachable-code warning is enough, S15 F5)
-bool StrictTc::alwaysReturns(const std::vector<Stmt *> &body) {
-	Stmt *last = nullptr;
-	for (Stmt *s : body)
-		if (s)
-			last = s;
-	for (Stmt *s : body)
-		if (s && alwaysLeaves(s, s == last))
-			return true;
-	return false;
-}
-bool StrictTc::alwaysLeaves(Stmt *last, bool isLast) { return [&] {
-	switch (last->type) {
-	case StmtType::RETURN:
-	case StmtType::THROW:
-		return true;
-	case StmtType::IF: {
-		auto *i = static_cast<IfStmt *>(last);
-		if (i->condition && i->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(i->condition)->value && alwaysReturns(i->body))
-			return true;
-		if (i->elseBody.empty())
-			return false;
-		bool all = alwaysReturns(i->body) && alwaysReturns(i->elseBody);
-		for (auto &e : i->elifs)
-			all = all && alwaysReturns(e.second);
-		return all;
-	}
-	case StmtType::WHILE: {
-		auto *w = static_cast<WhileStmt *>(last);
-		return isLast && w->condition && w->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(w->condition)->value;
-	}
-	case StmtType::EXPR: {
-		auto *e = static_cast<ExprStmt *>(last)->expr;
-		return e && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == "exit";
-	}
-	case StmtType::SWITCH:
-	case StmtType::TRY:
-		return isLast; // unsure: accept (only as the last statement)
-	default:
-		return false;
-	}
-}(); }
-
 void StrictTc::assignedIn(const std::vector<Stmt *> &body, std::set<std::string> &names) {
 	StrictTc::eachStmtPublic(body, [&](Stmt *s) {
 		auto note = [&](Expr *t) {
@@ -1526,12 +1505,9 @@ void StrictTc::checkLet(LetStmt *l) {
 	} else
 		t = tInvalid();
 	l->sty = t;
-	if (!field) { // a local `let const N = 4` can size a stack_array too; a plain `let N` of the same name hides it
-		long long cv;
-		if (l->isConst && l->value && foldInt(l->value, cv))
-			constInts[nm] = cv;
-		else
-			constInts.erase(nm);
+	long long cv = 0;
+	const bool sizes = !field && l->isConst && l->value && foldInt(l->value, cv); // a local `let const N = 4` can size a stack_array too
+	if (!field) {
 		bool local = !(fn.name.empty() && scopes.size() == 1);
 		if (local && (isStackArray(t) || isBitset(t))) {
 			long long bytes = nativeBytes(t);
@@ -1541,6 +1517,8 @@ void StrictTc::checkLet(LetStmt *l) {
 	}
 	VarInfo vi;
 	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
+	vi.hasInt = sizes;
+	vi.intVal = cv;
 	vi.type = t;
 	vi.isConst = l->isConst;
 	if (l->value && l->value->type == ExprType::METHOD_CALL) { // `let r = rw.read()`: a read guard is a const view
@@ -1919,7 +1897,9 @@ void StrictTc::checkAssign(AssignStmt *a) {
 			err("const-write", "'+=' changes its receiver, which is const (ConstError at run time)" + std::string(lastConstHeld ? " (the variable holds a const object)" : ""), a->line, a->col, "", "const")
 				.helps.push_back("'" + cw + "' is const: use `" + cw + " = " + cw + " + ...` (a new object) or work on a copy `$x`");
 	}
+	assignLine = a->line, assignCol = a->col; // no operator node to take the place of a message from
 	TypeP res = binaryTypes(binop, target, vt, nullptr, true);
+	assignLine = assignCol = 0;
 	if (res->k == TK::Invalid)
 		return;
 	if (!strictAssignable(res, target)) {
@@ -1950,6 +1930,10 @@ void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
 		assignTargetNode = t && t->type == ExprType::GET ? static_cast<GetExpr *>(t) : nullptr;
 		tts.push_back(t ? expr(t) : tInvalid());
 		assignTargetNode = nullptr;
+		if (t && t->type == ExprType::VAR)
+			if (VarInfo *vi = lookup(static_cast<VarExpr *>(t)->name))
+				if ((vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global) && vi->type)
+					tts.back() = vi->type; // the declared type, not the narrowed one
 	}
 	for (size_t k = 0; k < m->targets.size(); k++) {
 		std::string cw;
@@ -2049,7 +2033,8 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 				if (vars.size() == 2) {
 					vars[0] = ct->args[0];
 					vars[1] = ct->args[1];
-				}
+				} else
+					err("bad-subscript", "a dict gives two loop variables, the key and the value, not " + std::to_string(vars.size()), col->line, col->col, "", ct->str());
 			} else if (ct->k != TK::Invalid) {
 				TypeP e = strictIterElem(ct);
 				if (e && e->k == TK::Tuple && !e->flex && e->args.size() == vars.size())
@@ -2145,6 +2130,23 @@ void StrictTc::checkTry(TryStmt *t) {
 }
 
 void StrictTc::checkSwitch(SwitchStmt *s) {
+	{ // a body that does not end in `break`, `return` or `throw` runs the whole switch again: like a loop, what it assigns loses its narrowing
+		std::set<std::string> assigned;
+		auto again = [&](const std::vector<Stmt *> &b) {
+			bool repeats = b.empty() || (b.back()->type != StmtType::BREAK && !leavesFunction(b));
+			if (!repeats)
+				eachStmtPublic(b, [&](Stmt *x) { repeats |= x->type == StmtType::CONTINUE; });
+			if (repeats)
+				assignedIn(b, assigned);
+		};
+		for (auto &c : s->cases)
+			again(c.body);
+		again(s->defaultBody);
+		if (!assigned.empty())
+			killPaths();
+		for (auto &n : assigned)
+			killNarrow(n);
+	}
 	TypeP tt = expr(s->target);
 	ConstFlow cf;
 	cfBegin(cf);
@@ -2467,7 +2469,13 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 		seen.insert(n);
 		VarInfo cv;
 		cv.kind = VarInfo::Local;
-		cv.type = varType(n, vi);
+		std::set<std::string> written;
+		if (vi->hasInt) assignedIn(body, written);
+		cv.hasInt = vi->hasInt && !written.count(n);
+		cv.intVal = vi->intVal;
+		// a reference sees the variable, not today's value: the narrowed type holds only while nothing can assign the variable again
+		const bool fixed = vi->isConst || (ro && vi->kind != VarInfo::Global && !vi->isRefParam && !fn.assigned.count(n));
+		cv.type = mode == CopyMode::REF && !fixed ? vi->type : varType(n, vi);
 		cv.isConst = ro || (mode == CopyMode::REF && vi->isConst); // a reference to a const stays const, `@const a` is read-only; a copy is a new, writable variable
 		out.push_back({n, cv});
 	};
@@ -2495,6 +2503,7 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 		err("generic-unsupported", "the nested function '" + f->name + "' has type parameters of its own: generics are allowed on a top-level function, a class and a method", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "type parameters here")
 			.helps.push_back("move the function to the top level, or put the type parameter on the enclosing generic");
 	fn = FnCtx();
+	assignedIn(f->body, fn.assigned);
 	fn.name = f->name;
 	fn.cls = cls;
 	fn.isCtor = cls && f->name == "__construct__";
@@ -2567,7 +2576,7 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 	finishNarrowing(f);
 	pendingNarrow = std::move(savedPending);
 	asRefAll = std::move(savedAs);
-	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && f->defaultRetArgs.empty() && !alwaysReturns(f->body))
+	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && f->defaultRetArgs.empty() && !blockLeaves(f->body))
 		err("missing-return-value", "'" + f->name + "' is declared `-> " + fn.ret->str() + "` but can reach its end without returning a value", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "may fall off the end")
 			.helps.push_back("add a `return` on every path, or declare the function `-> None`");
 	pop();
@@ -2630,6 +2639,17 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 		if (it == classes.end() || it->second->decl != static_cast<ClassStmt *>(s))
 			continue;
 		std::vector<std::string> chain = mro(it->first);
+		for (auto &fk : it->second->fields) // one object has one field of a name: the parent's code reads what the subclass stores
+			for (size_t ci = 1; ci < chain.size() && fk.second.type; ci++) {
+				ClassData *pc = findClass(chain[ci]);
+				auto pf = pc ? pc->fields.find(fk.first) : std::map<std::string, FieldInfo>::iterator();
+				if (!pc || pf == pc->fields.end() || !pf->second.type)
+					continue;
+				if (pf->second.type != fk.second.type && pf->second.type->k != TK::Invalid && fk.second.type->k != TK::Invalid)
+					err("type-mismatch", "the field '" + fk.first + "' of '" + it->first + "' is " + fk.second.type->str() + ", in its parent '" + chain[ci] + "' it is " + pf->second.type->str(), fk.second.line ? fk.second.line : s->line, 1, fk.first, fk.second.type->str())
+						.helps.push_back("both names are the same field of the object: use the parent's type, or another name");
+				break;
+			}
 		for (auto &mk : it->second->methods) {
 			if (mk.first == "__construct__" || mk.first == "__destruct__")
 				continue;
@@ -2949,6 +2969,7 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		generic = gen::any(); // an import in the first pass can bring generics in
 		ck.mono = opts.mono; // (also for a file without generics: a module it imports may make instances of its own)
 		gInferredReturns = opts.inferredReturns;
+		ck.dynamicFile = opts.inferredReturns != nullptr;
 		ck.program(generic ? gen::augment(prog, false) : prog);
 		gInferredReturns = nullptr;
 		if (gen::any() && gen::pending()) { // instances were asked for that do not exist yet: make them and check again (this pass's messages may be wrong)

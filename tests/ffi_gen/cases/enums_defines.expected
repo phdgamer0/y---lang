@@ -28,7 +28,7 @@ let const MASK : int32 = 255
 let const OCT : int32 = 493
 let const BIG : int64 = 5000000000
 let const NEG : int32 = -1
-~ y-ffi-gen: skipped macro TOO_BIG: integer constant 0xFFFFFFFFFFFFFFFFULL does not fit in 63 bits (0xFFFFFFFFFFFFFFFFULL)
+~ y-ffi-gen: skipped macro TOO_BIG: integer constant 18446744073709551615 does not fit in 63 bits (0xFFFFFFFFFFFFFFFFULL)
 let const FLAG_A : int32 = 1
 let const FLAG_B : int32 = 8
 let const FLAGS : int32 = 9

@@ -1,0 +1,136 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> literal_effects.Y:7:22
+  |
+7 | define function show(k: str, n: int) -> int: {
+  |                      ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+7 ~ define function show(const k: str, n: int) -> int: {
+
+warning[W0044 never-changed]: 't' is never changed
+  --> literal_effects.Y:15:7
+   |
+15 |   let t := (bump(@n), i)
+   |       ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+15 ~   let const t := (bump(@n), i)
+
+warning[W0044 never-changed]: 't' is never changed
+  --> literal_effects.Y:26:8
+   |
+26 |    let t := (xs.pop(), i)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+26 ~    let const t := (xs.pop(), i)
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> literal_effects.Y:36:7
+   |
+36 |   for i in 0..length(xs) do: {
+   |       ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+36 ~   for const i in 0..length(xs) do: {
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> literal_effects.Y:37:8
+   |
+37 |    let d := {"a": xs.pop()}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+37 ~    let const d := {"a": xs.pop()}
+
+warning[W0044 never-changed]: 't' is never changed
+  --> literal_effects.Y:44:6
+   |
+44 |  let t := (show("a", 1), show("b", 2), show("c", 3))
+   |      ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+44 ~  let const t := (show("a", 1), show("b", 2), show("c", 3))
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> literal_effects.Y:46:6
+   |
+46 |  let d := {show("k", 1): show("v", 2), show("k2", 3): show("v2", 4)}
+   |      ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+46 ~  let const d := {show("k", 1): show("v", 2), show("k2", 3): show("v2", 4)}
+
+warning[W0044 never-changed]: 's' is never changed
+  --> literal_effects.Y:48:6
+   |
+48 |  let s := {show("x", 1), show("y", 2)}
+   |      ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+48 ~  let const s := {show("x", 1), show("y", 2)}
+
+warning[W0044 never-changed]: 't' is never changed
+  --> literal_effects.Y:54:6
+   |
+54 |  let t := (s.upper(), 1)
+   |      ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+54 ~  let const t := (s.upper(), 1)
+
+warning[W0044 never-changed]: 't' is never changed
+  --> literal_effects.Y:60:7
+   |
+60 |   let t := (bump(@i), bump(@i))
+   |       ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+60 ~   let const t := (bump(@i), bump(@i))
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> literal_effects.Y:64:6
+   |
+64 |  let r := 10 / j
+   |      ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+64 ~  let const r := 10 / j
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> literal_effects.Y:65:6
+   |
+65 |  let z := (bump(@j), j)
+   |      ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+65 ~  let const z := (bump(@j), j)
+
+warning: literal_effects.Y (12 warnings)
+loop1 6 15
+List index out of range 27
+loop2 21 [1, 2]
+List index out of range 38
+loop3 21 [1, 2]
+a 1
+b 2
+c 3
+(1, 2, 3)
+k 1
+v 2
+k2 3
+v2 4
+{1 : 2, 3 : 4}
+x 1
+y 2
+2
+l 1
+r 1
+true
+AB ("AB", 1)
+2 (1, 2)
+4 (3, 4)
+6 (5, 6)
+2.0 (6, 6) 1 6
+Program finished successfully in X seconds with code 0
+rc=0

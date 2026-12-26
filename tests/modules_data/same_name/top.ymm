@@ -1,0 +1,4 @@
+#mode=strict
+import foo from "b.ymm"
+import aa from "sub/a.ymm"
+define function both() -> str: { return f"{foo()} {aa()}" }

@@ -1,0 +1,14 @@
+warning[W0017 duplicate-case]: this case value already appears on line 12
+  --> linter_duplicates_exact.Y:13:12
+   |
+13 |       case 0.1234567 then do: { println("c") break }
+   |            ^
+   = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning: linter_duplicates_exact.Y (1 warning)
+yes
+b
+b
+{9007199254740992 : 1, 9007199254740993 : 2}
+Program finished successfully in X seconds with code 0
+rc=0

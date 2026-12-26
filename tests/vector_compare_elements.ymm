@@ -1,0 +1,8 @@
+~ `>` inside a call or an index of a vector literal compares; the bare one closes the vector
+import Vector
+define function main(): {
+   let a = 3
+   let xs = [1, 2]
+   println(<int(a > 2), 1>)
+   println(<length([a > 2]), xs[int(a > 5)], 7>)
+}

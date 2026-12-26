@@ -21,6 +21,7 @@
 #endif
 
 #ifndef _WIN32
+#include <sys/stat.h>
 #include <sys/wait.h>
 #endif
 #include <cerrno>
@@ -132,7 +133,7 @@ void Interpreter::registerIoModules() {
 			return Value::List(results);
 		}, "path:s");
 		// Stdlib 2: Os.Walk(dir) = every file below dir (not the directories), as paths that start with dir, sorted; Os.Glob(pattern) with * ? and **; Os.MTime(path) = modification time in seconds, like Time.Now
-		auto walkFiles = [](const string &root, int l, int c, int levels = INT_MAX) { // levels: how many directories deep to look
+		auto walkFiles = [](const string &root, int maxDepth, int l, int c) { // maxDepth < 0: every level
 			std::error_code ec;
 			if (!fs::is_directory(root, ec))
 				throw FileNotFoundError("Path is not a directory: " + root, l, c);
@@ -140,7 +141,7 @@ void Interpreter::registerIoModules() {
 			for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; it != end; it.increment(ec)) {
 				if (ec)
 					break;
-				if (it.depth() >= levels)
+				if (maxDepth >= 0 && it.depth() >= maxDepth)
 					it.disable_recursion_pending();
 				std::error_code e2;
 				if (it->is_regular_file(e2))
@@ -151,7 +152,7 @@ void Interpreter::registerIoModules() {
 		};
 		define("Walk", [=](const vector<Value> &args, int l, int c) {
 			vector<Value> out;
-			for (auto &f : walkFiles(valueToString(args[0]), l, c))
+			for (auto &f : walkFiles(valueToString(args[0]), -1, l, c))
 				out.push_back(Value::String(f));
 			return Value::List(out);
 		}, "path:s");
@@ -163,13 +164,15 @@ void Interpreter::registerIoModules() {
 				pat.erase(0, 2);
 			}
 			size_t wild = pat.find_first_of("*?"), slash = wild == string::npos ? pat.rfind('/') : pat.rfind('/', wild);
-			string root = slash == string::npos ? "." : (slash == 0 ? "/" : pat.substr(0, slash));
+			const string prefix = slash == string::npos ? "" : pat.substr(0, slash + 1); // the paths start as the pattern does
+			string root = prefix.empty() ? "." : prefix;
+			while (root.size() > 1 && root.back() == '/')
+				root.pop_back();
+			const string rest = pat.substr(prefix.size());
 			string rx;
-			const size_t from = slash == string::npos ? 0 : slash + 1;
-			const int levels = pat.find("**", from) != string::npos ? INT_MAX : (int)std::count(pat.begin() + from, pat.end(), '/'); // only `**` reaches below the directories the pattern names
-			for (size_t i = from; i < pat.size(); i++) {
+			for (size_t i = prefix.size(); i < pat.size(); i++) {
 				char ch = pat[i];
-				if (ch == '*' && i + 2 < pat.size() + 0 && pat[i + 1] == '*' && pat[i + 2] == '/') { rx += "(?:.*/)?"; i += 2; }
+				if (ch == '*' && i + 2 < pat.size() && pat[i + 1] == '*' && pat[i + 2] == '/') { rx += "(?:.*/)?"; i += 2; }
 				else if (ch == '*' && i + 1 < pat.size() && pat[i + 1] == '*') { rx += ".*"; i++; }
 				else if (ch == '*') rx += "[^/]*";
 				else if (ch == '?') rx += "[^/]";
@@ -179,9 +182,10 @@ void Interpreter::registerIoModules() {
 			std::error_code ec;
 			if (!fs::is_directory(root, ec))
 				return Value::List(out);
-			string prefix = slash == string::npos ? "" : root == "/" ? "/" : root + "/";
-			for (auto &f : walkFiles(root, l, c, levels)) {
-				string rel = f.compare(0, 2, "./") == 0 && root == "." ? f.substr(2) : f.substr(root == "/" ? 1 : (root == "." ? 0 : root.size() + 1));
+			// without `**` a match lies as many folders down as the pattern has slashes: nothing below that is read
+			const int depth = rest.find("**") != string::npos ? -1 : (int)std::count(rest.begin(), rest.end(), '/');
+			for (auto &f : walkFiles(root, depth, l, c)) {
+				string rel = f.substr(root == "/" ? 1 : root.size() + 1);
 				if (ylt::RegexMatch(rx, rel, l, c))
 					out.push_back(Value::String(dot + prefix + rel));
 			}
@@ -189,11 +193,24 @@ void Interpreter::registerIoModules() {
 		}, "pattern:s");
 		define("MTime", [](const vector<Value> &args, int l, int c) {
 			std::error_code ec;
+#ifndef _WIN32
+			struct stat st; // C++17 converts between the file clock and the system clock only by reading both, so two calls for one file would differ
+			if (::stat(args[0].asString().c_str(), &st) != 0) {
+				ec.assign(errno, std::generic_category());
+				throw FileNotFoundError("cannot stat '" + args[0].asString() + "': " + ec.message(), l, c);
+			}
+#ifdef __APPLE__
+			return Value::Float((double)st.st_mtimespec.tv_sec + (double)st.st_mtimespec.tv_nsec / 1e9);
+#else
+			return Value::Float((double)st.st_mtim.tv_sec + (double)st.st_mtim.tv_nsec / 1e9);
+#endif
+#else
 			auto t = fs::last_write_time(valueToString(args[0]), ec);
 			if (ec)
 				throw FileNotFoundError("cannot stat '" + valueToString(args[0]) + "': " + ec.message(), l, c);
 			auto sys = std::chrono::time_point_cast<std::chrono::system_clock::duration>(t - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
-			return Value::Float(std::chrono::duration<double>(sys.time_since_epoch()).count() ); // seconds since the epoch, as Time.Now
+			return Value::Float(std::chrono::duration<double>(sys.time_since_epoch()).count()); // seconds since the epoch, as Time.Now
+#endif
 		}, "path:s");
 		define("MkDir", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)

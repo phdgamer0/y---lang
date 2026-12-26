@@ -1,0 +1,9 @@
+~ slice bounds that are fixed-width ints work as the same number does, an int64 is past the end of any list; a bigint is no index and no slice bound (book, "A bigint where an int is wanted")
+define function main(): {
+   let l = [5, 3, 9]
+   println(l[uint8(1):], l[:int8(-1)])
+   println(l[::9223372036854775807], l[9223372036854775807:], l[::-9223372036854775807])
+   for const b in [bigint(1), 10 ** 30, -(10 ** 30)] do: { try: { println(l[b:]) } catch TypeError as e do: { println(e) } }
+   try: { println(l["a":]) } catch TypeError as e do: { println(e) }
+   println(<100000000000000001, 7> // 1)
+}

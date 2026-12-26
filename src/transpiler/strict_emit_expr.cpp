@@ -29,6 +29,7 @@ std::string Emitter::vecElemV(const Em &e, char want, int line, int col) { // th
 	}
 
 Em Emitter::ex(Expr *e, bool discard) {
+		if (e->res && e->res->atRunTime) unsup("an overload of '" + e->res->name + "' that is chosen by the value at run time", e->line, e->col);
 		if (!rawEm.empty()) if (auto rw = rawEm.find(e); rw != rawEm.end()) return rw->second;
 		if (e->type == ExprType::LIST || e->type == ExprType::TUPLE || e->type == ExprType::DICT || e->type == ExprType::METHOD_CALL) { // N9: a stored in-place result
 			bool store = e->type != ExprType::METHOD_CALL;
@@ -669,10 +670,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (!isList(k)) unsup("list literal of type " + e->sty->str(), e->line, e->col);
 			K ek = elemOf(k);
 		Sink sk{"ys::S_ELEM", "", e->line, e->col};
-		if (ek == K::I && !bigT(e->sty->args[0])) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; a typed `let` / `return` of it is a type mismatch
+		if (ek == K::I && !bigT(e->sty->args[0]) && e == compSinkExpr && !compSinkPrint) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; a typed `let` / `return` of it is a type mismatch
 			bool anyBig = false;
 			for (Expr *x : l->elements) if (ex(x).big && !safeInt(x)) anyBig = true;
-			if (anyBig && e == compSinkExpr && !compSinkPrint) {
+			if (anyBig) {
 				std::string s = "ys::comp_li(std::vector<ys::I>{";
 				for (size_t i = 0; i < l->elements.size(); i++) {
 					Em v = ex(l->elements[i]);
@@ -684,9 +685,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		std::string s = std::string(cppOf(k)) + "{";
 		for (size_t i = 0; i < l->elements.size(); i++) {
 			if (i) s += ", ";
-			if (ek == K::I && ex(l->elements[i]).big && !safeInt(l->elements[i]))
-				unsup("list literal with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", l->elements[i]->line, l->elements[i]->col);
-			std::string v = convE(l->elements[i], ek, sk);
+			Expr *x = l->elements[i];
+			Em el = ex(x); // once: literals nest, and a second look at each level doubles the work of the level below
+			if (ek == K::I && el.big && !safeInt(x))
+				unsup("list literal with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", x->line, x->col);
+			std::string v = conv(el, ek, sk, x->line, x->col);
 			s += ek == K::B ? "(ys::B8)(" + v + ")" : v;
 		}
 		return Em{gcT(s + "}"), k};
@@ -1414,7 +1417,15 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		}
 		std::string b = tmp();
 		std::string fn = base.k == K::S ? "ys::str_pslice" : "ys::list_pslice";
-		return Em{"\001 auto " + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
+		// a variable, or a field / element reached from one, outlives this expression: read in place. Anything else, and a base that a bound replaces, is held in a copy
+		std::function<bool(Expr *)> stays = [&](Expr *x) {
+			if (x->type == ExprType::VAR) return true;
+			if (x->type == ExprType::GET) return !x->res && stays(static_cast<GetExpr *>(x)->object);
+			return x->type == ExprType::INDEX && !x->res && (base.k != K::S || kindOf(static_cast<IndexExpr *>(x)->base->sty) != K::S) && static_cast<IndexExpr *>(x)->index->type != ExprType::SLICE && static_cast<IndexExpr *>(x)->index->type != ExprType::RANGE && stays(static_cast<IndexExpr *>(x)->base);
+		};
+		bool inPlace = stays(ix->base);
+		for (Expr *p : parts) if (p && laterWrites(ix->base, p) == 1) inPlace = false;
+		return Em{"\001 " + std::string(inPlace ? "const auto &" : "auto ") + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
 	}
 	if (ix->index->type == ExprType::RANGE) {
 		auto *r = static_cast<RangeExpr *>(ix->index);
@@ -1430,8 +1441,13 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			st = asI(c);
 			hc = "true";
 		}
-		std::string sa = tmp(), sb = tmp(), sc = tmp();
-		std::string code = "\001 ys::IT " + sa + " = " + asI(a) + "; ys::IT " + sb + " = " + asI(b) + "; ys::IT " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
+		std::string sa = tmp(), sb = tmp(), sc = tmp(), pre;
+		if (runsCode(ix->base) && (runsCode(r->start) || runsCode(r->end) || runsCode(r->step))) { // the base first
+			std::string t = tmp();
+			pre = "auto &&" + t + " = " + base.c + "; ";
+			base.c = t;
+		}
+		std::string code = "\001 " + pre + "ys::IT " + sa + " = " + asI(a) + "; ys::IT " + sb + " = " + asI(b) + "; ys::IT " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
 		return Em{code, base.k, false, base.ty};
 	}
 	Em base = ex(ix->base);
@@ -1491,6 +1507,23 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
 	if (base.k != K::S) idx = ixNative(idx);
 	std::string iv = idx.c;
+	if ((runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
+		if (base.k == K::S) {
+			std::string t = tmp(), i = tmp();
+			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at(" + t + ", " + i + ", " + where + "); })", K::S};
+		}
+		if (base.k == K::G || base.k == K::LO || base.k == K::LX || isList(base.k)) {
+			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the list", ix->line, ix->col);
+			std::string at = "ys::AtSeq{" + base.c + ", " + iv + "}.at(" + where + ")";
+			if (base.k == K::LO) return Em{at, K::O, false, base.ty->args[0]};
+			if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + at + "))", K::FX, false, base.ty->args[0]}; }
+			if (base.k != K::G) return Em{(base.k == K::LB ? "(bool)" : "") + at, elemOf(base.k)};
+			TypeP et = base.ty->args[0];
+			if (bigT(et)) return Em{"ys::num_I(ys::cp(" + at + "))", K::I, true, et};
+			if (kindOf(et) == K::T || kindOf(et) == K::NM || kindOf(et) == K::U) return Em{"ys::cp(" + at + ")", kindOf(et), false, et};
+			return Em{"ys::dr(" + wcell(at) + ")", kindOf(et), false, et};
+		}
+	}
 	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so the index is handed over unevaluated
 	if (ix->base->type == ExprType::INDEX && !verFast.count(ix) && effectful(ix->base) && effectful(ix->index) && quiet(ix->index)) iv = "ys::later([&] { return " + iv + "; })";
 	if (base.k == K::G) {
@@ -2236,6 +2269,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return Em{call, op == TokenType::FLOOR_DIV ? K::I : K::F, op == TokenType::FLOOR_DIV};
 		}
 	}
+	auto fnSeq = [&](const std::string &fn, const std::string &r) { // fn(L, r), L first when both sides run code
+		if (!runsCode(lexpr) || !runsCode(rexpr)) return fn + "(" + L.c + ", " + r + ")";
+		std::string a = tmp();
+		return "\001 auto &&" + a + " = " + L.c + "; " + fn + "(std::forward<decltype(" + a + ")>(" + a + "), " + r + "); })";
+	};
 	switch (op) {
 	case TokenType::PLUS:
 		if (L.k == K::S || R.k == K::S) {
@@ -2250,15 +2288,15 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			std::string t1 = tmp(), t2 = tmp();
 			return Em{"\001 std::string " + t1 + " = " + a + "; std::string " + t2 + " = " + c + "; " + t1 + " + " + t2 + "; })", K::S};
 		}
-			if ((isList(L.k) || L.k == K::G || L.k == K::LO) && L.k == R.k) return Em{"ys::list_cat(" + L.c + ", " + R.c + ")", L.k, false, L.ty};
-			if (L.k == K::LX && R.k == K::LX && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return Em{"ys::list_cat(" + L.c + ", " + R.c + ")", K::LX, false, L.ty};
+			if ((isList(L.k) || L.k == K::G || L.k == K::LO) && L.k == R.k) return Em{fnSeq("ys::list_cat", R.c), L.k, false, L.ty};
+			if (L.k == K::LX && R.k == K::LX && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return Em{fnSeq("ys::list_cat", R.c), K::LX, false, L.ty};
 		[[fallthrough]];
 	case TokenType::MINUS:
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
-			if (L.k == K::S && rint) return Em{"ys::str_mul(" + L.c + ", " + asIntLike(R) + ")", K::S};
-				if ((isList(L.k) || L.k == K::LO || L.k == K::LX) && rint) return Em{"ys::list_mul(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
-				if (L.k == K::G && rint) return Em{"ys::list_rep_c(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
+			if (L.k == K::S && rint) return Em{fnSeq("ys::str_mul", asIntLike(R)), K::S};
+				if ((isList(L.k) || L.k == K::LO || L.k == K::LX) && rint) return Em{fnSeq("ys::list_mul", asIntLike(R)), L.k, false, L.ty};
+				if (L.k == K::G && rint) return Em{fnSeq("ys::list_rep_c", asIntLike(R)), L.k, false, L.ty};
 		}
 		if (!lnum || !rnum) unsup("operator on these types", line, col);
 		if (anyF) {

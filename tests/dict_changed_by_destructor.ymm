@@ -1,0 +1,17 @@
+~ a destructor that runs while its entry leaves the table may change that table
+let box = dict()
+define class T: {
+   #public:
+      define function __destruct__(): { box.clear() }
+   #protected:
+   #private:
+}
+define function main(): {
+   for i in 0..20 do: { box[i] = i }
+   box["a"] = T()
+   box["b"] = 5
+   delete box["a"]
+   println(box)
+   box["c"] = 1
+   println(box)
+}

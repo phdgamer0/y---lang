@@ -1,0 +1,53 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.a: int = 0
+      let self.xs: list[int] = [1, 2, 3]
+      let self.g: list[list[int]] = [[1, 2], [3, 4]]
+      let self.s: str = "hello"
+      define function __construct__(a: int) -> object: { self.a = a }
+   #protected:
+   #private:
+}
+let made: int = 0
+let last: P = P(0)
+let gl: list[int] = [1, 2, 3, 4]
+let gg: list[list[int]] = [[1, 2], [3, 4]]
+define function mk(const n: int) -> P: { made += 1
+ last = P(n)
+ return last }
+define function swap_gl() -> int: { gl = [9, 9]
+ return 1 }
+define function swap_row() -> int: { gg[0] = [7, 7]
+ return 5 }
+define function rows() -> list[list[int]]: { println("rows")
+ return [[1, 2], [3, 4]] }
+define function strs() -> list[str]: { println("strs")
+ return ["ab", "cd"] }
+define function one(const n: int) -> int: { println("one", n)
+ return n }
+define function text() -> str: { println("text")
+ return "abcdef" }
+define function main() -> None: {
+   mk(1).xs[1] += 5
+   println(made, last.xs)
+   mk(1).xs[one(2)] = one(4)
+   println(made, last.xs)
+   mk(1).g[one(1)][one(0)] += one(4)
+   println(made, last.g)
+   println(rows()[one(1)][one(0)], rows()[one(1)], strs()[one(1)], text()[one(2)], strs()[one(0)][one(1)])
+   println(text()[one(1)..one(3)], rows()[one(0)..one(1)], text()[one(1):one(3)])
+   println(gg)
+   let xs: list[int] = [1, 2, 3, 4, 5]
+   println(xs[0:xs.pop()])
+   println(xs)
+   let s: str = "abcdef"
+   println(s[0:length(s) - 1], s[1:], s[:-1], s[::-1])
+   let p: P = P(3)
+   println(p.xs[0:2], p.g[1][0:1], p.s[1:3], p.g[0:1])
+   let ys: list[int] = p.xs[0:2]
+   ys.append(4)
+   println(p.xs, ys)
+   println(gl[0:2], gg[0][0:2])
+   println([[1, 2], [3]][0:1], "literal"[1:3], (xs + ys)[1:3])
+}

@@ -18,7 +18,6 @@ static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLO
 #else
 #include <dlfcn.h>
 #endif
-extern bool g_userHooks; // vm_ops.cpp
 
 // const seen through a reference too: `@const x`, a const variable, or a reference into a const value
 static bool isConstView(const Value &v) {
@@ -552,8 +551,10 @@ void VM::run(Chunk &chunk) {
 		if (fn->plainCall < 0) {
 			fn->plainCall = 1;
 			for (const ParamSpec &p : fn->params)
-				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP)
+				if (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP)
 					fn->plainCall = 0;
+				else if (p.spec && fn->plainCall)
+					fn->plainCall = 2;
 			if (!fn->captured.empty())
 				fn->plainCall = 0; // a closure's call pushes its captured values: general path
 		}
@@ -563,13 +564,15 @@ void VM::run(Chunk &chunk) {
 		for (int i = 0; i < argCount; i++) {
 			const Value &a = stack[base + i];
 			const ValueType pt = fn->params[i].type;
-			if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt))
+			if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt && !(pt == ValueType::FLOAT && a.type == ValueType::INT)))
+				return false;
+			if (fn->plainCall == 2 && fn->params[i].spec && !paramFits(fn->params[i], a))
 				return false;
 		}
 		for (int i = 0; i < argCount; i++) {
 			Value &a = stack[base + i];
 			const ParamSpec &p = fn->params[i];
-			if (p.mode == CopyMode::SHALLOW && a.ref && !fn->keepArgFlags && !(p.isConst && isModuleValue(a))) {
+			if (p.mode == CopyMode::SHALLOW && a.ref && !fn->keepArgFlags && !(p.isConst && isModuleValue(a)) && !readInPlace(p, a)) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 				if (a.type == ValueType::INSTANCE && !(i == 0 && (fn->owner || p.name == "self")))
 					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
@@ -578,8 +581,13 @@ void VM::run(Chunk &chunk) {
 				a.isConst = true;
 			else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
 				a.isConst = false; // (a const receiver stays const) a const argument is not const in the callee unless the parameter says `const` (ruling 3)
-			if (p.type != ValueType::NOTYPE)
+			if (p.type != ValueType::NOTYPE) {
+				if (p.type == ValueType::FLOAT && a.type == ValueType::INT) {
+					a = Value::Float((double)a.iVal);
+					a.isConst = p.isConst;
+				}
 				a.isLocked = true;
+			}
 		}
 		if (frame)
 			frame->ip = retIp;
@@ -662,13 +670,21 @@ void VM::run(Chunk &chunk) {
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
-		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE};
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS};
 #endif
 	// the name operand just read: its low byte, plus the high byte an OP_WIDE prefix left (once)
 	auto wideName = [&](auto &p) -> size_t {
 		size_t n = (size_t)*p++ + wideHi;
 		wideHi = 0;
 		return n;
+	};
+	// the target of `let r = @x`: a wide variable name has its own OP_WIDE prefix
+	auto refTargetOp = [&](auto &p) -> OpCode {
+		if (static_cast<OpCode>(*p) == OpCode::OP_WIDE) {
+			wideHi = (unsigned)p[1] << 8;
+			p += 2;
+		}
+		return static_cast<OpCode>(*p++);
 	};
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -718,13 +734,20 @@ void VM::run(Chunk &chunk) {
 		return false;
 	};
 	// a field is private/protected as declared by the nearest class in the MRO that declares it
-	auto memberAllowed = [&](AccessLevel access, ClassObject *decl) {
+	auto memberAllowed = [&](AccessLevel access, ClassObject *decl, const string *method = nullptr) {
 		ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
 		if (!callerCls)
 			return false;
 		if (access == AccessLevel::PRIVATE)
 			return callerCls == decl;
-		return std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end();
+		if (std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end())
+			return true;
+		// a parent's code calls its own protected method, and the object's class has overridden it (the template-method pattern)
+		if (method && std::find(decl->mro.begin(), decl->mro.end(), callerCls) != decl->mro.end())
+			for (auto *c : callerCls->mro)
+				if (auto it = c->methods.find(*method); it != c->methods.end())
+					return it->second.access != AccessLevel::PRIVATE;
+		return false;
 	};
 	// the per-name-constant cache entry of the running chunk (lazily sized)
 	auto attrCacheOf = [&](size_t nameIdx) -> Chunk::AttrCache & {
@@ -765,7 +788,7 @@ void VM::run(Chunk &chunk) {
 		const uint8_t *p = ip - 6;
 		if (p >= currentChunk->code.data() && p[0] == (uint8_t)OpCode::OP_CHECK_TYPE && currentChunk->constants[p[2]].asString() == name) {
 			const auto &sp = currentChunk->typeSpecs[p[1]];
-			if (!sp->args.empty() || !sp->alts.empty() || (sp->base == ValueType::INSTANCE && !sp->className.empty() && isEnumTypeName(sp->className))) // an enum field: members are plain ints / strs, the class lock cannot see them
+			if (!sp->args.empty() || !sp->alts.empty() || sp->base == ValueType::BIGINT || (sp->base == ValueType::INSTANCE && !sp->className.empty() && isEnumTypeName(sp->className))) // an enum field: members are plain ints / strs, the class lock cannot see them
 				return sp;
 		}
 		return nullptr;
@@ -786,7 +809,11 @@ void VM::run(Chunk &chunk) {
 		if (((fl & 2) || (old && old->isLocked)) && old && old->type != ValueType::NOTYPE && old->type != val.type) {
 			if (old->type == ValueType::FLOAT && val.type == ValueType::INT) // a float field takes an int like a typed variable does
 				val = Value::Float((double)val.iVal);
-			else if (!(old->type == ValueType::BIGINT && val.type == ValueType::INT))
+			else if (old->type == ValueType::INT && val.type == ValueType::BIGINT) { // a field declared bigint may hold a small number as an int
+				auto sp = fieldSpecOf(cls, name);
+				if (!sp || sp->base != ValueType::BIGINT)
+					throw TypeError("Cannot change type of locked field '" + what + "': it holds int(), got bigint()", line, col);
+			} else if (!(old->type == ValueType::BIGINT && val.type == ValueType::INT))
 				throw TypeError("Cannot change type of locked field '" + what + "': it holds " + typeSpecName(old->type) + ", got " + typeSpecName(val.type), line, col);
 		}
 	};
@@ -1312,7 +1339,7 @@ void VM::run(Chunk &chunk) {
 							pv.type = ValueType::CLASS;
 							pv.ref = std::shared_ptr<HeapObject>(parent, [](HeapObject *) {});
 							push(pv);
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						if (name[0] == '_' && isReflectionName(name)) {
 							Value target = obj;
@@ -1497,7 +1524,7 @@ void VM::run(Chunk &chunk) {
 									for (auto *ancestor : cls->mro) {
 										if (ancestor->methods.count(name)) {
 											auto &mi = ancestor->methods[name];
-											if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor))
+											if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor, &name))
 												throw AccessError("Cannot access " + string(mi.access == AccessLevel::PRIVATE ? "private" : "protected") + " method '" + name + "' of '" + ancestor->name + "'", line, col);
 											stack.push_back(bindMethod(obj, ancestor, mi.func));
 											found = true;
@@ -1527,7 +1554,7 @@ void VM::run(Chunk &chunk) {
 									}
 									if (ancestor->methods.count(name)) {
 										auto &mi = ancestor->methods[name];
-										if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor))
+										if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor, &name))
 											throw AccessError("Cannot access " + string(mi.access == AccessLevel::PRIVATE ? "private" : "protected") + " method '" + name + "' of '" + ancestor->name + "'", line, col);
 										stack.push_back(mi.func);
 										found = true;
@@ -1698,6 +1725,11 @@ void VM::run(Chunk &chunk) {
 								throw NameError("'" + name + "' is a reserved name (it reads the reflection property) and cannot be a field of '" + instance->klass->name + "'", line, col);
 							auto &slot = attrCacheOf(nameIdx).set;
 							ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+							auto &dslot = attrCacheOf(nameIdx).decl;
+							if (isDecl && dslot.site == ip && dslot.cls == instance->klass && dslot.epoch == g_classEpoch && dslot.caller == callerCls && val.type != ValueType::REFERENCE && !(dslot.flags & 4)) {
+								storeField(instance->fields[name], std::move(val)); // the class knows this declaration: nothing about it has changed
+								break;
+							}
 							const bool cached = slot.cls == instance->klass && slot.epoch == g_classEpoch && slot.caller == callerCls;
 							if (!cached)
 								checkFieldAccess(instance->klass, name, line, col);
@@ -1754,10 +1786,18 @@ void VM::run(Chunk &chunk) {
 									}
 								}
 								if (auto sp = declSpec(name)) {
-									declCls->fieldSpecs[name] = sp;
-									g_classEpoch++;
+									auto &known = declCls->fieldSpecs[name];
+									if (known != sp) {
+										known = sp;
+										g_classEpoch++;
+									}
 								} else if (declCls->fieldSpecs.erase(name))
 									g_classEpoch++;
+								dslot.site = ip;
+								dslot.cls = instance->klass;
+								dslot.caller = callerCls;
+								dslot.epoch = g_classEpoch;
+								dslot.flags = fieldFlagsOf(instance->klass, name);
 							} else {
 								auto old = instance->fields.find(name);
 								if (old == instance->fields.end() && instance->klass->mro.size() > 1 && !(frame->function && frame->function->owner) && classIsA(instance->klass, "Enum"))
@@ -1836,14 +1876,23 @@ void VM::run(Chunk &chunk) {
 						}
 
 						Value oldVal;
-						ClassObject *staticOwner = nullptr; // `C.n++`, or `obj.n++` of a static field: the class-wide field, as `+= 1` writes it
-						if (obj.type == ValueType::CLASS) {
+						ClassObject *staticOwner = nullptr; // `C.count++`, or `self.count++` for a class field: the class-wide field changes, as with `+= 1`
+						if (obj.type == ValueType::CLASS)
 							staticOwner = static_cast<ClassObject *>(obj.ref.get());
-							if (!staticOwner->staticFields.count(name))
-								throw AttributeError("Class '" + staticOwner->name + "' has no attribute '" + name + "'", line, col);
+						else if (obj.type == ValueType::INSTANCE && !static_cast<InstanceObject *>(obj.ref.get())->fields.count(name))
+							staticOwner = static_cast<InstanceObject *>(obj.ref.get())->klass;
+						if (staticOwner) {
 							checkFieldAccess(staticOwner, name, line, col);
-						}
-						if (obj.type == ValueType::INSTANCE) {
+							auto &mro = staticOwner->mro;
+							auto has = std::find_if(mro.begin(), mro.end(), [&](ClassObject *c) { return c->staticFields.count(name) > 0; });
+							if (has == mro.end())
+								throw AttributeError((obj.type == ValueType::CLASS ? "Class '" + staticOwner->name + "' has no attribute '" : "Instance has no property '") + name + "'", line, col);
+							if (obj.type == ValueType::INSTANCE)
+								staticOwner = *has; // through the class itself a write makes the subclass's own field, as `C.x = v` does
+							oldVal = (*has)->staticFields[name];
+							if (oldVal.isConst)
+								throw ConstError("Cannot assign to const field '" + staticOwner->name + "." + name + "'", line, col);
+						} else if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldAccess(instance->klass, name, line, col);
 							if (instance->fields.find(name) != instance->fields.end()) {
@@ -1886,7 +1935,7 @@ void VM::run(Chunk &chunk) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
 						} else if (oldVal.type == ValueType::INSTANCE || oldVal.type == ValueType::FIXED) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
 							Value cur = oldVal;
-							if (!isPrefix)
+							if (!isPrefix && cur.type == ValueType::INSTANCE)
 								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
 							incDecValue(cur, isInc, line, col);
 							newVal = pop();
@@ -1895,16 +1944,20 @@ void VM::run(Chunk &chunk) {
 						}
 
 						if (staticOwner) {
-							const string what = staticOwner->name + "." + name;
-							checkFieldWrite(staticOwner, name, &oldVal, newVal, what, line, col);
+							checkFieldWrite(staticOwner, name, &oldVal, newVal, staticOwner->name + "." + name, line, col);
 							if (auto sp = fieldSpecOf(staticOwner, name))
-								enforceType(newVal, sp, "field '" + what + "'", line, col);
+								enforceType(newVal, sp, "field '" + staticOwner->name + "." + name + "'", line, col);
 							newVal.isLocked = oldVal.isLocked;
-							staticOwner->staticFields[name] = newVal;
+							if (!staticOwner->staticFields.count(name))
+								g_classEpoch++;
+							storeField(staticOwner->staticFields[name], Value(newVal));
 						} else if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldWrite(instance->klass, name, &oldVal, newVal, name, line, col); // `a.x++` past INT_MAX must not grow a locked int
-							newVal.isLocked = oldVal.isLocked;
+							if (newVal.type != oldVal.type || newVal.type == ValueType::FIXED)
+								if (auto sp = fieldSpecOf(instance->klass, name))
+									enforceType(newVal, sp, "field '" + name + "'", line, col);
+							newVal.isLocked = oldVal.isLocked; // `a.x := 1` stays locked
 							instance->fields[name] = newVal;
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
@@ -3982,19 +4035,21 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						if (v.type == ValueType::LIST || v.type == ValueType::TUPLE) { // `for i, x in enumerate(l)`: a sequence of pairs
 							const auto &els = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements : static_cast<TupleObject *>(v.ref.get())->elements;
-							std::vector<Value> ks, vs;
+							auto keys = std::make_shared<ListObject>(), vals = std::make_shared<ListObject>();
+							keys->elements.reserve(els.size());
+							vals->elements.reserve(els.size());
 							for (const Value &e : els) {
 								if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
 									throw TypeError("Cannot unpack " + string(typeName(e.type)) + "() into two variables (expected pairs)", line, col);
 								const auto &pr = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
 								if (pr.size() != 2)
 									throw TypeError("Cannot unpack a " + std::to_string(pr.size()) + "-element pair into two variables", line, col);
-								ks.push_back(pr[0]);
-								vs.push_back(pr[1]);
+								keys->elements.push_back(pr[0]);
+								vals->elements.push_back(pr[1]);
 							}
-							stack.push_back(Value::List(ks));
-							stack.push_back(Value::List(vs));
-							DISPATCH();
+							stack.push_back(Value::FromExisting(std::move(keys), ValueType::LIST));
+							stack.push_back(Value::FromExisting(std::move(vals), ValueType::LIST));
+							DISPATCH_SCOPED();
 						}
 						if (v.type != ValueType::DICT) {
 							throw TypeError("Cannot unpack a " + string(typeName(v.type)) + "() into two variables (needs a dict or a list of pairs)", line, col);
@@ -4008,6 +4063,32 @@ void VM::run(Chunk &chunk) {
 						}
 						stack.push_back(Value::List(keys->elements));
 						stack.push_back(Value::List(vals->elements));
+					}
+					DISPATCH();
+				}
+				OP(OP_UNPACK_STREAMS) : { // `for a, b, c in triples`: like UNPACK_DICT on a sequence of pairs, for any number of variables
+					{
+						const size_t n = *ip++;
+						Value v = pop();
+						if (v.type != ValueType::LIST && v.type != ValueType::TUPLE)
+							throw TypeError("Cannot unpack a " + string(typeName(v.type)) + "() into " + std::to_string(n) + " loop variables (needs a list of tuples)", line, col);
+						const auto &els = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements : static_cast<TupleObject *>(v.ref.get())->elements;
+						std::vector<std::shared_ptr<ListObject>> parts;
+						for (size_t k = 0; k < n; k++) {
+							parts.push_back(std::make_shared<ListObject>());
+							parts.back()->elements.reserve(els.size());
+						}
+						for (const Value &e : els) {
+							if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
+								throw TypeError("Cannot unpack " + string(typeName(e.type)) + "() into " + std::to_string(n) + " loop variables (expected a tuple)", line, col);
+							const auto &row = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
+							if (row.size() != n)
+								throw TypeError("Cannot unpack a " + std::to_string(row.size()) + "-element " + typeName(e.type) + " into " + std::to_string(n) + " loop variables", line, col);
+							for (size_t k = 0; k < n; k++)
+								parts[k]->elements.push_back(row[k]);
+						}
+						for (auto &p : parts)
+							stack.push_back(Value::FromExisting(std::move(p), ValueType::LIST));
 					}
 					DISPATCH();
 				}
@@ -4104,13 +4185,13 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_DEFINE_REF) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						string newVarName =
 							currentChunk->constants[nameIdx].asString();
-						OpCode subOp = static_cast<OpCode>(*ip++);
+						OpCode subOp = refTargetOp(ip);
 						if (subOp == OpCode::OP_REF_VAR) {
 							string targetName =
-								currentChunk->constants[*ip++].asString();
+								currentChunk->constants[wideName(ip)].asString();
 							if (!globals->exists(targetName))
 								throw undefinedName(targetName, globals.get(), line, col);
 							Var &targetVar = globals->lookup(targetName);
@@ -4164,13 +4245,13 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_SET_REF) : {
 					{
-						uint8_t nameIdx = *ip++;
+						size_t nameIdx = wideName(ip);
 						string varName = currentChunk->constants[nameIdx].asString();
 						if (!globals->exists(varName))
 							throw undefinedName(varName, globals.get(), line, col);
-						OpCode subOp = static_cast<OpCode>(*ip++);
+						OpCode subOp = refTargetOp(ip);
 						if (subOp == OpCode::OP_REF_VAR) {
-							string target = currentChunk->constants[*ip++].asString();
+							string target = currentChunk->constants[wideName(ip)].asString();
 							if (!globals->exists(target))
 								throw undefinedName(target, globals.get(), line, col);
 							Var &targetVar = globals->lookup(target);
@@ -4598,7 +4679,7 @@ void VM::run(Chunk &chunk) {
 							if (db.type != ValueType::SET)
 								throw TypeError(string("a set ^ needs a set on the right, got ") + string(typeName(db.type)) + " (use `xor` for a logical test)", line, col);
 							stack.push_back(EvaluateConstBinary(TokenType::BITWISE_XOR, da, db));
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col)) {
 							a = Value::NoType();
@@ -4761,10 +4842,7 @@ void VM::run(Chunk &chunk) {
 									list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
 									list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
 									stack.push_back(val);
-									val = Value::NoType(); // release by hand: DISPATCH() skips destructors
-									index = Value::NoType();
-									base = Value::NoType();
-									DISPATCH();
+									DISPATCH_SCOPED();
 								}
 								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 									throw TypeError("List index must be a number", line,
@@ -4891,6 +4969,8 @@ void VM::run(Chunk &chunk) {
 						uint8_t isInc = *ip++;
 						uint8_t isPrefix = *ip++;
 						Value index = pop();
+						if (index.type == ValueType::FIXED && (index.fw & 0x0F) < 9)
+							index = fixedToPlain(index);
 						Value obj = pop();
 						if (isConstView(obj))
 							throw ConstError("Cannot modify a const value", line, col);
@@ -4906,6 +4986,8 @@ void VM::run(Chunk &chunk) {
 							for (auto *c : static_cast<InstanceObject *>(obj.ref.get())->klass->mro)
 								if (auto it = c->methods.find(hook); it != c->methods.end())
 									return callMethodNested(globals, methodResolver, importResolver, obj, c, it->second.func, args, line, col);
+							if (string_view(hook) == "__put__")
+								throw MutationError("Object does not support item assignment", line, col); // as `o[i] += 1`
 							throw TypeError("Cannot increment index on this object type", line, col).help(string("define ") + hook + " in the class");
 						};
 
@@ -4927,10 +5009,10 @@ void VM::run(Chunk &chunk) {
 							if (i < 0 || i >= listObj->elements.size())
 								throw IndexError("List index out of bounds", line, col);
 							oldVal = listObj->elements[i];
+						} else if (obj.type == ValueType::VECTOR || obj.type == ValueType::BYTES) {
+							oldVal = indexValue(obj, index, line, col);
 						} else if (obj.type == ValueType::INSTANCE) {
 							oldVal = elementHook("__at__", {index});
-						} else if ((obj.type == ValueType::BYTES || obj.type == ValueType::VECTOR) && index.type == ValueType::INT) {
-							oldVal = indexValue(obj, index, line, col);
 						} else {
 							throw TypeError("Cannot increment index on this object type", line, col);
 						}
@@ -4944,7 +5026,7 @@ void VM::run(Chunk &chunk) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
 						} else if (oldVal.type == ValueType::INSTANCE || oldVal.type == ValueType::FIXED) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
 							Value cur = oldVal;
-							if (!isPrefix)
+							if (!isPrefix && cur.type == ValueType::INSTANCE)
 								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
 							incDecValue(cur, isInc, line, col);
 							newVal = pop();
@@ -4952,29 +5034,29 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("Increment/Decrement requires numeric property", line, col);
 						}
 
-						if (newVal.type != oldVal.type)
+						if (newVal.type != oldVal.type || newVal.type == ValueType::FIXED)
 							checkElementWrite(obj, newVal, line, col); // an int that grows into a BigInt must still fit list[int]
 						if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
-							if (newVal.type != oldVal.type)
+							if (newVal.type != oldVal.type || newVal.type == ValueType::FIXED)
 								checkDictWrite(obj, index, newVal, line, col);
 							dictObj->items[index] = newVal;
+						} else if (obj.type == ValueType::VECTOR) {
+							if (newVal.type == ValueType::BIGINT)
+								throw OverflowError("an int element of a vector must fit 64 bits", line, col);
+							auto &el = static_cast<VectorObject *>(obj.ref.get())->elements;
+							el[index.asInt() < 0 ? index.asInt() + (long long)el.size() : index.asInt()] = newVal;
+						} else if (obj.type == ValueType::BYTES) {
+							auto &d = bytesOf(obj);
+							d[index.asInt() < 0 ? index.asInt() + (long long)d.size() : index.asInt()] = (uint8_t)newVal.iVal; // a uint8 + 1 that does not fit has raised already
+						} else if (obj.type == ValueType::INSTANCE) {
+							elementHook("__put__", {index, newVal});
 						} else if (obj.type == ValueType::LIST) {
 							auto *listObj = static_cast<ListObject *>(obj.ref.get());
 							long long i = index.iVal;
 							if (i < 0)
 								i += listObj->elements.size();
 							listObj->elements[i] = newVal;
-						} else if (obj.type == ValueType::INSTANCE) {
-							elementHook("__put__", {index, newVal});
-						} else if (obj.type == ValueType::BYTES) {
-							auto &d = bytesOf(obj);
-							d[index.iVal < 0 ? index.iVal + (long long)d.size() : index.iVal] = bytesElemOf(newVal);
-						} else if (obj.type == ValueType::VECTOR) {
-							if (newVal.type == ValueType::BIGINT)
-								throw OverflowError("an int element of a vector must fit 64 bits", line, col);
-							auto &el = static_cast<VectorObject *>(obj.ref.get())->elements;
-							el[index.iVal < 0 ? index.iVal + (long long)el.size() : index.iVal] = newVal;
 						}
 
 						stack.push_back(isPrefix ? newVal : oldVal);
@@ -5103,7 +5185,7 @@ void VM::run(Chunk &chunk) {
 								}
 
 								if (!shouldDispatch) {
-									if (!siteHit && methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner)) {
+									if (!siteHit && methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner, &methodName)) {
 										bool priv = methodInfo->access == AccessLevel::PRIVATE;
 										throw AccessError("Cannot access " + string(priv ? "private" : "protected") + " method '" + methodName + "' of '" + methodOwner->name + "'", line, col)
 											.help(priv ? "a private method can only be called by methods of '" + methodOwner->name + "'"
@@ -5262,10 +5344,12 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CATCH) : {
 					{
 						uint8_t count = *ip++;
+						const size_t hi = wideHi; // one prefix for all the names of the clause
+						wideHi = 0;
 						const Value &errorVal = stack.back();
 						bool match = false;
 						for (int i = 0; i < count; i++) {
-							uint8_t typeIdx = *ip++;
+							const size_t typeIdx = hi | *ip++;
 							match = match || errorValueMatches(errorVal, currentChunk->constants[typeIdx].asString());
 						}
 						stack.push_back(Value::Bool(match));

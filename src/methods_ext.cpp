@@ -343,7 +343,7 @@ static Value sortedCopy(XCtx &x, const Value *f, bool reverse) {
 		for (auto &e : v) keys.push_back(x.call(*f, {e}));
 	vector<size_t> idx(v.size());
 	std::iota(idx.begin(), idx.end(), 0);
-	std::stable_sort(idx.begin(), idx.end(), [&](size_t p, size_t q) { return f ? x.less(keys[p], keys[q]) : x.less(v[p], v[q]); });
+	stableSort(idx, [&](size_t p, size_t q) { return f ? x.less(keys[p], keys[q]) : x.less(v[p], v[q]); });
 	if (reverse)
 		std::reverse(idx.begin(), idx.end());
 	vector<Value> out;
@@ -376,10 +376,11 @@ static XTable seqCommon() {
 			for (auto &e : x.seq()) out.push_back(Value::Tuple({Value::Int(i++), e})); return x.same(out);)},
 		{"min_by", XF(return pickBy(x, false);)},
 		{"max_by", XF(return pickBy(x, true);)},
-		{"sum_by", XF(x.argc(1, 1); Value f = x.fnArg(0); Value acc = Value::Int(0);
+		{"sum_by", XF(x.argc(1, 1); Value f = x.fnArg(0);
+			Value acc = x.seq().empty() && f.type == ValueType::FUNCTION && static_cast<FunctionObject *>(f.ref.get())->returnType == ValueType::FLOAT && !static_cast<FunctionObject *>(f.ref.get())->returnSpec ? Value::Float(0.0) : Value::Int(0);
 			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); if (!isNum(k)) x.fail<TypeError>(x.recv() + " needs the function to return numbers, got " + tn(k)); acc = numAdd(acc, k); }
 			return acc;)},
-		{"product", XF(x.argc(0, 0); Value acc = Value::Int(1);
+		{"product", XF(x.argc(0, 0); Value acc = emptyFloatSeq(x.self) ? Value::Float(1.0) : Value::Int(1);
 			for (auto &e : x.seq()) { if (!isNum(e)) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(e)); acc = numMul(acc, e); }
 			return acc;)},
 		{"group_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;

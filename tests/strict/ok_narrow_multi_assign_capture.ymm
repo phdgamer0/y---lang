@@ -1,0 +1,17 @@
+#mode=strict
+~ a multiple assignment stores by the declared type of a narrowed variable; a closure holding `@x` sees the declared type too
+define function maybe(const n: int) -> int | None: { return n if n > 0 else None }
+define function main() -> None: {
+   let x: int | None = 5
+   let y := 0
+   if x is not None: { x, y = None, 3 println(x, y) }
+   let z: int | None = maybe(5)
+   let const f := define lambda function<<@z>>(const v: int | None) -> None: { z = v }
+   f(None)
+   println(z)
+   let const k: int | None = 6
+   if k is not None: {
+      let const g := define lambda function<<@const k>>() -> int: { return k + 1 }
+      println(g())
+   }
+}

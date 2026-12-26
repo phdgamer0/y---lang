@@ -1,0 +1,24 @@
+warning[W0044 never-changed]: 'xs' is never changed
+ --> param_read_const_strings.Y:7:20
+  |
+7 | define function f6(xs): { return xs + ["z"] }
+  |                    ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+7 ~ define function f6(const xs): { return xs + ["z"] }
+
+warning: param_read_const_strings.Y (1 warning)
+AB ["ab", "cd"]
+AB ["ab", "cd"]
+["AB", "CD"] ["ab", "CD"]
+AB ["ab", "CD"]
+["AB", "CD"] ["AB", "CD"]
+["AB", "CD", "z"] ["AB", "CD"]
+AB {"a" : "ab"}
+AB ["ab", "cd"]
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+["AB", "CD"]
+Program finished successfully in X seconds with code 0
+rc=0

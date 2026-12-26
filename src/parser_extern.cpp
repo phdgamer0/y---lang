@@ -235,6 +235,17 @@ void Parser::expandExtern() {
 
 // `extern struct Name`, `extern struct Name: [packed(n): | align(n):] { field: type ... }`: a class with typed fields and a copy hook (a record: every
 // binding copies it, as for C) plus `__ffi_struct`, which registers the C layout. The checker and the VM find the class by ClassStmt::ffiKey.
+// a count in an extern struct: a whole number from 1 to 2^30
+static size_t externCount(const Token &t, const string &what) {
+	size_t n = 0;
+	for (char c : t.value) {
+		if (c == '_') continue;
+		if (!isdigit((unsigned char)c) || (n = n * 10 + (size_t)(c - '0')) > (size_t)1 << 30) { n = 0; break; }
+	}
+	if (n == 0) throw SyntaxError(what + " must be a whole number from 1 to 1073741824, got " + t.value, t.line, t.col);
+	return n;
+}
+
 void Parser::expandExternStruct(size_t start, const Token &ext) {
 	advance(); // `struct`
 	consume(TokenType::IDENTIFIER, "Expected the struct name");
@@ -248,7 +259,7 @@ void Parser::expandExternStruct(size_t start, const Token &ext) {
 			string attr = advance().value;
 			advance();
 			consume(TokenType::NUMBER, "Expected a number in " + attr + "(...)");
-			size_t n = (size_t)std::stoull(tokens[pos - 1].value);
+			size_t n = externCount(tokens[pos - 1], attr + "(...)");
 			consume(TokenType::RPAREN, "Expected ')'");
 			if (n == 0 || (n & (n - 1)) != 0)
 				throw SyntaxError(attr + "(" + std::to_string(n) + "): the number must be a power of two", tokens[pos - 1].line, tokens[pos - 1].col);
@@ -275,7 +286,7 @@ void Parser::expandExternStruct(size_t start, const Token &ext) {
 			string base;
 			for (size_t q = 0; q < tt.size(); q++) {
 				if (tt[q].type == TokenType::LBRACKET && q + 2 < tt.size() + 0 && tt[q + 1].type == TokenType::NUMBER && tt[q + 2].type == TokenType::RBRACKET && q + 3 == tt.size()) {
-					count = (size_t)std::stoull(tt[q + 1].value);
+					count = externCount(tt[q + 1], "the array size of '" + fname + "'");
 					break;
 				}
 				string v = tt[q].value;

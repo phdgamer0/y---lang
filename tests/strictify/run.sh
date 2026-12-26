@@ -45,6 +45,8 @@ cmp -s "$HERE/cases/basic.ymm" "$T/opts/p.ymm" || { echo "FAIL --check changed t
 (cd "$T/opts" && "$YMM" strictify --in-place --quiet p.ymm >/dev/null 2>&1) || { echo "FAIL --in-place: exit status"; fail=$((fail + 1)); }
 cmp -s "$HERE/cases/basic.ymm" "$T/opts/p.ymm.bak" || { echo "FAIL --in-place: no backup"; fail=$((fail + 1)); }
 head -1 "$T/opts/p.ymm" | grep -qx '#mode=strict' || { echo "FAIL --in-place: no pragma"; fail=$((fail + 1)); }
+(cd "$T/opts" && "$YMM" strictify --in-place --quiet p.ymm >/dev/null 2>&1) || { echo "FAIL --in-place twice: exit status"; fail=$((fail + 1)); }
+cmp -s "$HERE/cases/basic.ymm" "$T/opts/p.ymm.bak" || { echo "FAIL --in-place twice: the second run replaced the backup of the original"; fail=$((fail + 1)); }
 (cd "$T/opts" && "$YMM" strictify -h 2>&1 | grep -q '^usage: ymm strictify') || { echo "FAIL -h"; fail=$((fail + 1)); }
 (cd "$T/opts" && "$YMM" strictify --bogus p.ymm >/dev/null 2>&1); [ $? = 2 ] || { echo "FAIL unknown option: exit status"; fail=$((fail + 1)); }
 # a top-level `main()` call is dropped (main is called by itself), and global flags may come before the subcommand

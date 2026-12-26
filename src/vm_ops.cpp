@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/diagnostics.hpp"
+#include "readonly_param.hpp"
 #include <cstdlib>
 #include <mutex>
 #include <unordered_map>
@@ -597,6 +598,76 @@ bool coerceToType(Value &v, ValueType want) {
 		return false;
 	return true;
 }
+// does the element `e` have the type `s` as it is, without a conversion?
+static bool exactElems(const Value &x, const TypeSpec &s);
+static bool exactElem(const Value &e, const TypeSpec &s) {
+	for (const auto &a : s.alts)
+		if (exactElem(e, *a))
+			return true;
+	if (!s.alts.empty())
+		return false;
+	if (s.base == ValueType::NOTYPE)
+		return true;
+	if (e.type != s.base || (e.type == ValueType::FIXED && fwKind(e) != s.fw))
+		return false;
+	return s.args.empty() || exactElems(e, s);
+}
+static bool exactElems(const Value &x, const TypeSpec &s) {
+	const std::shared_ptr<TypeSpec> *own = nullptr;
+	const vector<Value> *es = nullptr;
+	switch (x.type) {
+	case ValueType::LIST: own = &static_cast<ListObject *>(x.ref.get())->elemSpec; es = &static_cast<ListObject *>(x.ref.get())->elements; break;
+	case ValueType::VECTOR: own = &static_cast<VectorObject *>(x.ref.get())->elemSpec; es = &static_cast<VectorObject *>(x.ref.get())->elements; break;
+	case ValueType::SET: own = &static_cast<SetObject *>(x.ref.get())->elemSpec; break;
+	case ValueType::DICT: own = &static_cast<DictObject *>(x.ref.get())->elemSpec; break;
+	case ValueType::TUPLE:
+		es = &static_cast<TupleObject *>(x.ref.get())->elements;
+		for (size_t i = 0; i < es->size() && !s.args.empty(); i++)
+			if (!exactElem((*es)[i], *s.args[std::min(i, s.args.size() - 1)]))
+				return false;
+		return true;
+	default: return true;
+	}
+	if (*own) // it was bound to a typed name: that type counts, also for an empty one
+		return (*own)->str() == s.str();
+	if (es) {
+		for (const auto &e : *es)
+			if (!exactElem(e, *s.args[0]))
+				return false;
+	} else if (x.type == ValueType::SET) {
+		for (const auto &e : static_cast<SetObject *>(x.ref.get())->elements)
+			if (!exactElem(e, *s.args[0]))
+				return false;
+	} else
+		for (const auto &kv : static_cast<DictObject *>(x.ref.get())->items)
+			if (!exactElem(kv.first, *s.args[0]) || (s.args.size() > 1 && !exactElem(kv.second, *s.args[1])))
+				return false;
+	return true;
+}
+// among overloads whose parameter has the kind of the argument: 0 is the closest (the object's own class, the very element types), 99 the most general.
+// The strict checker ranks the same way (overloadScore, strict_calls.cpp).
+static int fitDistance(const ParamSpec &p, const Value &v) {
+	const Value &x = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
+	switch (x.type) {
+	case ValueType::INSTANCE: {
+		if (!p.spec || p.spec->className.empty())
+			return 99;
+		const string &want = p.spec->className;
+		const size_t dot = want.rfind('.');
+		const string name = dot == string::npos ? want : want.substr(dot + 1);
+		const auto &mro = static_cast<InstanceObject *>(x.ref.get())->klass->mro;
+		for (size_t i = 0; i < mro.size(); i++)
+			if (mro[i]->name == name)
+				return (int)std::min<size_t>(i, 98);
+		return 98;
+	}
+	case ValueType::LIST: case ValueType::VECTOR: case ValueType::SET: case ValueType::DICT: case ValueType::TUPLE:
+		if (!p.spec || p.spec->args.empty())
+			return 99;
+		return exactElems(x, *p.spec) ? 0 : 1;
+	default: return 0;
+	}
+}
 void VM::callValue(Value callee, int argCount, int line, int col) {
 	if ((long)frames.size() >= g_maxCallDepth) // same limit as OP_CALL: methods and constructors go through here too
 		throw RecursionError(recursionText(), line, col);
@@ -707,7 +778,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							}
 							if (fit < 0)
 								return false;
-							currentScore += fit;
+							currentScore += fit * 100 - (fit == 10 ? fitDistance(p, argVal) : 0);
 							return true;
 						};
 						for (int argIdx = 0; argIdx < argCount && typesMatch; argIdx++) {
@@ -797,7 +868,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			for (size_t i = 0; fast && i < params.size(); i++) {
 				const ParamSpec &p = params[i];
 				const Value &a = stack[base + i];
-				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP || isKwPack(a) ||
+				if (p.isVariadic || p.isKwargs || (p.spec && !paramFits(p, a)) || p.mode == CopyMode::DEEP || isKwPack(a) ||
 					 a.type == ValueType::OMIT_MARKER || (p.type != ValueType::NOTYPE && a.type != p.type))
 					fast = false;
 			}
@@ -805,7 +876,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				for (size_t i = 0; i < params.size(); i++) {
 					Value &a = stack[base + i];
 					const ParamSpec &p = params[i];
-					if (p.mode == CopyMode::SHALLOW && a.ref && !function->keepArgFlags && !(p.isConst && isModuleValue(a))) { // a module goes to a const parameter as it is (a write through it raises)
+					if (p.mode == CopyMode::SHALLOW && a.ref && !function->keepArgFlags && !(p.isConst && isModuleValue(a)) && !readInPlace(p, a)) { // a module goes to a const parameter as it is (a write through it raises)
 						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 						if (a.type == ValueType::INSTANCE && !(i == 0 && (function->owner || p.name == "self")))
 							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
@@ -868,7 +939,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		};
 		// apply the copy mode to a bound argument; `$` always copies (even if the caller passed `@arg`)
 		auto applyMode = [&](Value v, const ParamSpec &p) {
-			if (p.readOnly && !g_userHooks && (v.type == ValueType::LIST || v.type == ValueType::SET || v.type == ValueType::DICT) && !(v.type == ValueType::DICT && static_cast<DictObject *>(v.ref.get())->isModule))
+			if (readInPlace(p, v))
 				return v; // D159: the body only reads it, no copy
 			if (p.mode == CopyMode::DEEP) {
 				if (v.type == ValueType::REFERENCE) {
@@ -884,7 +955,14 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			if (p.mode == CopyMode::SHALLOW && !function->keepArgFlags && !(p.isConst && isModuleValue(v))) {
 				if (v.type == ValueType::INSTANCE && p.name != "self" && p.name != "obj") // the implicit receiver parameters of a method are not bindings
 					bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
-				return shallowCopy(v);
+				Value copy = shallowCopy(v);
+				if (p.spec && !p.spec->args.empty() && copy.type == v.type && copy.ref != v.ref) { // the copy starts with the type of its source: enforceType then has nothing to do when that is the declared one
+					if (v.type == ValueType::LIST)
+						static_cast<ListObject *>(copy.ref.get())->elemSpec = static_cast<ListObject *>(v.ref.get())->elemSpec;
+					else if (v.type == ValueType::DICT)
+						static_cast<DictObject *>(copy.ref.get())->elemSpec = static_cast<DictObject *>(v.ref.get())->elemSpec;
+				}
+				return copy;
 			}
 			return v;
 		};
@@ -1029,7 +1107,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			bool specConst = false;
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = nullptr;
-				if (p.readOnly && !g_userHooks && (argVal.type == ValueType::LIST || argVal.type == ValueType::SET || argVal.type == ValueType::DICT))
+				if (readInPlace(p, argVal) || (p.readOnly && isModuleValue(argVal) && typeStays(p, argVal)))
 					checkFitOnly(argVal, p.spec, "'" + p.name + "'", line, col); // the caller's own object: validate, attach nothing
 				else
 					alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
@@ -1363,10 +1441,15 @@ bool warningCaught(const LangError &w) {
 				if (!h.chunk || h.catchAddress < 0)
 					continue;
 				const uint8_t *p = h.chunk->code.data() + h.catchAddress;
-				while (*p == (uint8_t)OpCode::OP_CATCH) {
+				while (*p == (uint8_t)OpCode::OP_CATCH || (*p == (uint8_t)OpCode::OP_WIDE && p[2] == (uint8_t)OpCode::OP_CATCH)) {
+					size_t hi = 0;
+					if (*p == (uint8_t)OpCode::OP_WIDE) {
+						hi = (size_t)p[1] << 8;
+						p += 2;
+					}
 					int n = p[1];
 					for (int i = 0; i < n; i++)
-						if (errorValueMatches(err, h.chunk->constants[p[2 + i]].asString()))
+						if (errorValueMatches(err, h.chunk->constants[hi | p[2 + i]].asString()))
 							return true;
 					p += 2 + n; // now at OP_JUMP_IF_FALSE
 					p += 3 + ((p[1] << 8) | p[2]) + 1; // its target is the OP_POP before the next catch
@@ -1812,16 +1895,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			auto *v = static_cast<VectorObject *>(a.ref.get());
 			std::vector<Value> res;
 			res.reserve(v->elements.size());
-			double db = b.asFloat();
-			for (const auto &elem : v->elements) {
-				if (elem.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-					res.push_back(BigIntObject::div(elem, b));
-				} else if (elem.type == ValueType::INT && b.type == ValueType::INT) {
-					res.push_back(EvaluateConstBinary(op, elem, b)); // exact beyond 2**53
-				} else {
-					res.push_back(floorToInt(elem.asFloat() / db));
-				}
-			}
+			for (const auto &elem : v->elements)
+				res.push_back(EvaluateConstBinary(op, elem, b)); // each component as `//` on two numbers: exact, floors
 			return Value::Vector(res);
 		} else if (b.type == ValueType::VECTOR) {
 			throw OperandTypeError("Cannot floor-divide by a vector");
@@ -2015,9 +2090,10 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 
 // `catch X` matches X and every error type below it (also used by transpiled code)
 
-// base[index] without dunders: the VM's OP_GET_INDEX, also called by transpiled code
 Value buildSlice(Value start, Value end, Value step, int line, int col) {
 	for (Value *part : {&start, &end, &step}) {
+		if (part->type == ValueType::REFERENCE && part->get_ptr_safe())
+			*part = Value(*part->get_ptr_safe());
 		if (part->type == ValueType::FIXED && (part->fw & 0x0F) < 9) // `xs[uint8(2):]`: any integer kind, as for an index
 			*part = fixedToPlain(*part);
 		if (part->type != ValueType::INT && part->type != ValueType::NONE && part->type != ValueType::NOTYPE)
@@ -2025,6 +2101,8 @@ Value buildSlice(Value start, Value end, Value step, int line, int col) {
 	}
 	return Value::Slice(start, end, step);
 }
+
+// base[index] without dunders: the VM's OP_GET_INDEX, also called by transpiled code
 Value indexValue(Value base, const Value &index0, int line, int col) {
 	const Value index = index0.type == ValueType::FIXED && (index0.fw & 0x0F) < 9 ? fixedToPlain(index0) : index0;
 	while (base.type == ValueType::REFERENCE) {
@@ -2047,7 +2125,12 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			hi = Value::None(); // `a[1...-1]` includes the last element
 		return indexValue(base, Value::Slice(Value::Int(lo), hi, Value::Int((long long)r->step)), line, col);
 	}
-	auto getSliceIndices = [&](size_t rawLen) -> std::vector<long long> {
+	struct Run { // the selected positions: `count` of them from `at` on
+		long long at, step;
+		size_t count;
+		long long operator[](size_t k) const { return at + (long long)k * step; }
+	};
+	auto getSliceIndices = [&](size_t rawLen) -> Run {
 		auto *s = static_cast<SliceObject *>(index.ref.get());
 		long long len = (long long)rawLen;
 		long long step = 1;
@@ -2093,25 +2176,19 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			if (end < -1)
 				end = -1;
 		}
-		std::vector<long long> result;
-		if (step > 0) {
-			for (long long i = start; i < end; i += step)
-				if (i >= 0 && i < len)
-					result.push_back(i);
-		} else {
-			for (long long i = start; i > end; i += step)
-				if (i >= 0 && i < len)
-					result.push_back(i);
-		}
-		return result;
+		// start is inside the sequence whenever anything is selected
+		if (step > 0)
+			return {start, step, end > start ? (size_t)((end - start - 1) / step + 1) : 0};
+		return {start, step, start > end ? (size_t)((unsigned long long)(start - end - 1) / (0 - (unsigned long long)step) + 1) : 0};
 	};
 		switch (base.type) {
 		case ValueType::BYTES: {
 			const auto &d = bytesOf(base);
 			if (index.type == ValueType::SLICE) {
-				std::vector<uint8_t> out;
-				for (long long i : getSliceIndices(d.size()))
-					out.push_back(d[i]);
+				const Run r = getSliceIndices(d.size());
+				std::vector<uint8_t> out(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					out[k] = d[r[k]];
 				return Value::Bytes(std::move(out));
 			}
 			if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2126,13 +2203,12 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::LIST: {
 			auto *list = static_cast<ListObject *>(base.ref.get());
 			if (index.type == ValueType::SLICE) {
-				auto indices =
-					getSliceIndices(list->elements.size());
+				const Run r = getSliceIndices(list->elements.size());
 				auto newList = std::make_shared<ListObject>();
-				newList->elements.reserve(indices.size());
-				for (long long i : indices)
-					newList->elements.push_back(list->elements[i]);
-				return (Value::List(newList->elements));
+				newList->elements.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newList->elements.push_back(list->elements[r[k]]);
+				return Value::FromExisting(std::move(newList), ValueType::LIST);
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError("List index must be int or slice",
@@ -2154,11 +2230,11 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::VECTOR: {
 			auto *vec = static_cast<VectorObject *>(base.ref.get());
 			if (index.type == ValueType::SLICE) {
-				auto indices = getSliceIndices(vec->elements.size());
+				const Run r = getSliceIndices(vec->elements.size());
 				std::vector<Value> newElems;
-				newElems.reserve(indices.size());
-				for (long long i : indices)
-					newElems.push_back(vec->elements[i]);
+				newElems.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newElems.push_back(vec->elements[r[k]]);
 				return (Value::Vector(newElems));
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2179,12 +2255,11 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::TUPLE: {
 			auto *tuple = static_cast<TupleObject *>(base.ref.get());
 			if (index.type == ValueType::SLICE) {
-				auto indices =
-					getSliceIndices(tuple->elements.size());
+				const Run r = getSliceIndices(tuple->elements.size());
 				std::vector<Value> newElems;
-				newElems.reserve(indices.size());
-				for (long long i : indices)
-					newElems.push_back(tuple->elements[i]);
+				newElems.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newElems.push_back(tuple->elements[r[k]]);
 				return (Value::Tuple(newElems));
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2215,11 +2290,13 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		case ValueType::STRING: {
 			const string &s = base.asString(); // no copy: `s[i]` in a loop must not be quadratic (base is held by the caller for the whole call)
 			if (index.type == ValueType::SLICE) {
-				auto indices = getSliceIndices(s.length());
-				string newStr = "";
-				newStr.reserve(indices.size());
-				for (long long i : indices)
-					newStr += s[i];
+				const Run r = getSliceIndices(s.length());
+				if (r.step == 1)
+					return Value::String(r.count ? s.substr((size_t)r.at, r.count) : string());
+				string newStr;
+				newStr.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					newStr += s[r[k]];
 				return (Value::String(newStr));
 			} else {
 				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2247,8 +2324,10 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			if (index.type == ValueType::SLICE) {
 				// slicing a range gives a list of the selected values
 				std::vector<Value> picked;
-				for (long long i : getSliceIndices(len))
-					picked.push_back(elem(i));
+				const Run r = getSliceIndices(len);
+				picked.reserve(r.count);
+				for (size_t k = 0; k < r.count; k++)
+					picked.push_back(elem(r[k]));
 				return Value::List(picked);
 			}
 			if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -2671,7 +2750,60 @@ static void markConstElements(Value &v, const TypeSpec &a) {
 	}
 }
 
+static bool sameSpec(const TypeSpec &a, const TypeSpec &b) {
+	if (&a == &b)
+		return true;
+	if (a.base != b.base || a.fw != b.fw || a.isRef != b.isRef || a.isConst != b.isConst || a.variadic != b.variadic || a.className != b.className || a.args.size() != b.args.size() || a.alts.size() != b.alts.size())
+		return false;
+	for (size_t i = 0; i < a.args.size(); i++)
+		if (!sameSpec(*a.args[i], *b.args[i]))
+			return false;
+	for (size_t i = 0; i < a.alts.size(); i++)
+		if (!sameSpec(*a.alts[i], *b.alts[i]))
+			return false;
+	return true;
+}
+
+// a list or dict that was bound to this very type before: every write since was checked, so its elements need no new look (only nested containers do, they can be
+// bound to another type through another name)
+static bool attachedAs(const Value &v, const TypeSpec &s, const TypeSpec **known = nullptr) { // known: the type of the row before, already compared
+	if (v.type != s.base || !s.alts.empty() || s.args.empty() || s.isRef || s.isConst || !s.nativeKind.empty())
+		return false;
+	const TypeSpec *has = nullptr;
+	if (v.type == ValueType::LIST && s.args.size() == 1)
+		has = static_cast<ListObject *>(v.ref.get())->elemSpec.get();
+	else if (v.type == ValueType::DICT && s.args.size() == 2)
+		has = static_cast<DictObject *>(v.ref.get())->elemSpec.get();
+	auto flat = [](const TypeSpec &e) {
+		if (!e.args.empty() || e.isRef || e.isConst)
+			return false;
+		for (const auto &a : e.alts)
+			if (!a->args.empty() || a->isRef || a->isConst)
+				return false;
+		return true;
+	};
+	if (!has || (s.args.size() == 2 && !flat(*s.args[0])) || (!(known && *known == has) && !sameSpec(*has, s)))
+		return false;
+	if (known)
+		*known = has;
+	const TypeSpec &el = *s.args.back(), *row = nullptr;
+	if (flat(el))
+		return true;
+	if (v.type == ValueType::LIST) {
+		const bool flatRows = el.base == ValueType::LIST && el.args.size() == 1 && flat(*el.args[0]);
+		for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
+			if (!(flatRows && row && e.type == ValueType::LIST && static_cast<ListObject *>(e.ref.get())->elemSpec.get() == row) && !attachedAs(e, el, &row))
+				return false;
+	} else
+		for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items)
+			if (!attachedAs(kv.second, el, &row))
+				return false;
+	return true;
+}
+
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
+	if (attachedAs(v, *spec))
+		return spec.get();
 	const TypeSpec *alt = fitSpec(v, *spec, false);
 	if (!alt) {
 		throwTypeMismatch(what, spec, v, line, col);
@@ -2692,9 +2824,36 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 }
 
 void checkFitOnly(const Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
-	if (!fitSpec(v, *spec, false))
+	if (!attachedAs(v, *spec) && !fitSpec(v, *spec, false))
 		throwTypeMismatch(what, spec, v, line, col);
 }
+
+static bool fitsAltUnchanged(const Value &v, const TypeSpec &a) {
+	if (v.type != a.base || !a.args.empty() || a.isRef || a.isConst)
+		return false;
+	if (v.type == ValueType::INSTANCE) {
+		if (a.className.empty())
+			return true;
+		for (auto *m : static_cast<InstanceObject *>(v.ref.get())->klass->mro) // `Module.Class` is left to fitSpec
+			if (m->name == a.className)
+				return true;
+		return false;
+	}
+	return a.className.empty() && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL || v.type == ValueType::STRING || v.type == ValueType::NONE);
+}
+bool fitsUnchanged(const Value &v, const TypeSpec &s) {
+	if (s.alts.empty())
+		return fitsAltUnchanged(v, s);
+	if (s.isConst || s.isRef)
+		return false;
+	for (const auto &a : s.alts)
+		if (fitsAltUnchanged(v, *a))
+			return true;
+	return false;
+}
+
+bool typeStays(const ParamSpec &p, const Value &v) { return rop::checkOnly(*p.spec) || attachedAs(v, *p.spec); }
+bool paramFits(const ParamSpec &p, const Value &v) { return p.spec->args.empty() ? fitsUnchanged(v, *p.spec) : readInPlace(p, v) && (!rop::checkOnly(*p.spec) || attachedAs(v, *p.spec)); }
 
 bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spec, false) != nullptr; }
 

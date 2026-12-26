@@ -1,0 +1,4 @@
+#mode=strict
+~ "b.ymm" is another file for top.ymm than for sub/a.ymm: each importer gets the one next to it (the checker took the first for both)
+import both from "modules_data/same_name/top.ymm"
+define function main() -> None: { println(both()) }

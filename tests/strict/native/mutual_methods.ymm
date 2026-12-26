@@ -1,0 +1,33 @@
+#mode=strict
+~ methods that call each other every way: the check whether one of them changes its object is one walk over them (it took 2.6 times longer with every method)
+define class M: {
+   #public:
+      let self.n: int = 0
+      define function m0(const d: int) -> int: { if d <= 0: { return 0 } return self.m1(d - 1) + self.m2(d - 1) + self.m3(d - 1) }
+      define function m1(const d: int) -> int: { if d <= 0: { return 1 } return self.m2(d - 1) + self.m3(d - 1) + self.m4(d - 1) }
+      define function m2(const d: int) -> int: { if d <= 0: { return 2 } return self.m3(d - 1) + self.m4(d - 1) + self.m5(d - 1) }
+      define function m3(const d: int) -> int: { if d <= 0: { return 3 } return self.m4(d - 1) + self.m5(d - 1) + self.m6(d - 1) }
+      define function m4(const d: int) -> int: { if d <= 0: { return 4 } return self.m5(d - 1) + self.m6(d - 1) + self.m7(d - 1) }
+      define function m5(const d: int) -> int: { if d <= 0: { return 5 } self.n += 1 return self.m6(d - 1) + self.m7(d - 1) + self.m8(d - 1) }
+      define function m6(const d: int) -> int: { if d <= 0: { return 6 } return self.m7(d - 1) + self.m8(d - 1) + self.m9(d - 1) }
+      define function m7(const d: int) -> int: { if d <= 0: { return 7 } return self.m8(d - 1) + self.m9(d - 1) + self.m10(d - 1) }
+      define function m8(const d: int) -> int: { if d <= 0: { return 8 } return self.m9(d - 1) + self.m10(d - 1) + self.m11(d - 1) }
+      define function m9(const d: int) -> int: { if d <= 0: { return 9 } return self.m10(d - 1) + self.m11(d - 1) + self.m12(d - 1) }
+      define function m10(const d: int) -> int: { if d <= 0: { return 10 } return self.m11(d - 1) + self.m12(d - 1) + self.m13(d - 1) }
+      define function m11(const d: int) -> int: { if d <= 0: { return 11 } return self.m12(d - 1) + self.m13(d - 1) + self.m14(d - 1) }
+      define function m12(const d: int) -> int: { if d <= 0: { return 12 } return self.m13(d - 1) + self.m14(d - 1) + self.m15(d - 1) }
+      define function m13(const d: int) -> int: { if d <= 0: { return 13 } return self.m14(d - 1) + self.m15(d - 1) + self.m16(d - 1) }
+      define function m14(const d: int) -> int: { if d <= 0: { return 14 } return self.m15(d - 1) + self.m16(d - 1) + self.m17(d - 1) }
+      define function m15(const d: int) -> int: { if d <= 0: { return 15 } return self.m16(d - 1) + self.m17(d - 1) + self.m18(d - 1) }
+      define function m16(const d: int) -> int: { if d <= 0: { return 16 } return self.m17(d - 1) + self.m18(d - 1) + self.m19(d - 1) }
+      define function m17(const d: int) -> int: { if d <= 0: { return 17 } return self.m18(d - 1) + self.m19(d - 1) + self.m20(d - 1) }
+      define function m18(const d: int) -> int: { if d <= 0: { return 18 } return self.m19(d - 1) + self.m20(d - 1) + self.m21(d - 1) }
+      define function m19(const d: int) -> int: { if d <= 0: { return 19 } return self.m20(d - 1) + self.m21(d - 1) + self.m22(d - 1) }
+      define function m20(const d: int) -> int: { if d <= 0: { return 20 } return self.m21(d - 1) + self.m22(d - 1) + self.m23(d - 1) }
+      define function m21(const d: int) -> int: { if d <= 0: { return 21 } return self.m22(d - 1) + self.m23(d - 1) + self.m0(d - 1) }
+      define function m22(const d: int) -> int: { if d <= 0: { return 22 } return self.m23(d - 1) + self.m0(d - 1) + self.m1(d - 1) }
+      define function m23(const d: int) -> int: { if d <= 0: { return 23 } return self.m0(d - 1) + self.m1(d - 1) + self.m2(d - 1) }
+   #protected:
+   #private:
+}
+define function main() -> None: { let m := M() println(m.m0(3), m.n) }

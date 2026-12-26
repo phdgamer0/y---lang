@@ -1,0 +1,13 @@
+~ Process: a child inherits no ignored SIGPIPE, a large write does not block, a timeout counts although the child closed its output
+import Process
+define function main(): {
+   for i in 0..2 do: { println(Process.run(["sh", "-c", "yes | head -1"])) }
+   let p = Process.start(["cat"])
+   let text = "0123456789" * 80000
+   p.write(text)
+   p.close_stdin()
+   let got = ""
+   while length(got) < 800000 do: { got += p.read(true) }
+   println(length(got), got === text, p.wait())
+   try: { Process.run(["sh", "-c", "exec >&- 2>&-; sleep 5"], "", "", 0.3) } catch TimeoutError as e do: { println("TimeoutError") }
+}

@@ -1,0 +1,10 @@
+#mode=strict
+~ without the pragma line the ints stay ints: only the checker knows that the literal stands in a float place
+define function main() -> None: {
+   let const a: set[float] = {1.0, 2.0}
+   println(a.union({1, 2, 3}), a.symmetric_difference({1, 5}))
+   let d: dict[str, float] = {"a": 1.0}
+   d.update({"b": 2})
+   println(d, a.is_subset({1, 2, 3}), a.difference({1}))
+   println((define lambda function(*q: int) -> int: { let const t := q return length(t) })(5))
+}

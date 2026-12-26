@@ -165,6 +165,10 @@ struct Linter {
 		return a && b && a->type == ExprType::VAR && b->type == ExprType::VAR &&
 				 static_cast<VarExpr *>(a)->name == static_cast<VarExpr *>(b)->name;
 	}
+	// two literals of one value and kind (1 and 1.0 differ); whole numbers a double cannot tell apart are compared by their digits
+	static bool sameNumber(const NumberExpr *a, const NumberExpr *b) {
+		return a->isFloat == b->isFloat && a->val == b->val && (a->isFloat || std::fabs(a->val) < 9007199254740992.0 || a->raw == b->raw);
+	}
 	// the same name, field or constant-indexed element written twice: x, self.x, b[0], d["k"]
 	static bool sameTarget(Expr *a, Expr *b) {
 		if (!a || !b || a->type != b->type)
@@ -179,7 +183,7 @@ struct Linter {
 			return sameTarget(x->base, y->base) && sameTarget(x->index, y->index);
 		}
 		case ExprType::NUMBER:
-			return static_cast<NumberExpr *>(a)->val == static_cast<NumberExpr *>(b)->val && static_cast<NumberExpr *>(a)->isFloat == static_cast<NumberExpr *>(b)->isFloat;
+			return sameNumber(static_cast<NumberExpr *>(a), static_cast<NumberExpr *>(b));
 		case ExprType::STRING:
 			return static_cast<StringExpr *>(a)->val == static_cast<StringExpr *>(b)->val;
 		case ExprType::BOOL:
@@ -1212,27 +1216,16 @@ struct Linter {
 			auto sw = static_cast<SwitchStmt *>(s);
 			expr(sw->target);
 			{ // two arms with the same literal: the second can never run
-				std::vector<std::pair<int, string>> seenVals;
+				std::vector<Expr *> seenVals;
 				for (auto &c : sw->cases) {
-					string key;
-					if (c.value && c.value->type == ExprType::NUMBER)
-						key = (static_cast<NumberExpr *>(c.value)->isFloat ? "f" : "n") + std::to_string(static_cast<NumberExpr *>(c.value)->val); // case is strict: 1 and 1.0 differ
-					else if (c.value && c.value->type == ExprType::STRING)
-						key = "s" + static_cast<StringExpr *>(c.value)->val;
-					else if (c.value && c.value->type == ExprType::BOOL)
-						key = static_cast<BoolExpr *>(c.value)->value ? "bt" : "bf";
-					if (key.empty())
+					if (!c.value || (c.value->type != ExprType::NUMBER && c.value->type != ExprType::STRING && c.value->type != ExprType::BOOL))
 						continue;
-					bool dup = false;
-					for (auto &sv : seenVals)
-						if (sv.second == key) {
-							warn("duplicate-case", "this case value already appears on line " + std::to_string(sv.first), c.value->line, c.value->col,
-								"the first matching case wins, so this body never runs; remove it or change the value");
-							dup = true;
-							break;
-						}
-					if (!dup)
-						seenVals.push_back({c.value->line, key});
+					auto first = std::find_if(seenVals.begin(), seenVals.end(), [&](Expr *v) { return sameTarget(v, c.value); });
+					if (first == seenVals.end())
+						seenVals.push_back(c.value);
+					else
+						warn("duplicate-case", "this case value already appears on line " + std::to_string((*first)->line), c.value->line, c.value->col,
+							"the first matching case wins, so this body never runs; remove it or change the value");
 				}
 			}
 			std::unordered_set<string> tn;
@@ -1390,6 +1383,7 @@ struct ConstLint {
 		int line, col;
 		int kind; // 0 let / global, 1 parameter, 2 loop variable, 3 `as` binding
 		bool written = false, read = false;
+		bool hasKid = false; // some D has this one as its parent
 		D *parent = nullptr; // `x is T as n`: n names (a part of) x, so a change through n is a change of x
 		bool ref = false; // `for @v`, `as @n`
 		string fixOld, fixNew;
@@ -1660,6 +1654,8 @@ struct ConstLint {
 	bool changed(D *d) {
 		if (d->written)
 			return true;
+		if (!d->hasKid)
+			return false;
 		for (D &o : store)
 			if (o.parent == d && changed(&o))
 				return true;
@@ -1739,7 +1735,7 @@ struct ConstLint {
 				if (parentD)
 					if (D *nd = find(l->name))
 						if (nd != parentD)
-							nd->parent = parentD;
+							nd->parent = parentD, parentD->hasKid = true;
 				break;
 			} else
 				ex(l->value, true);

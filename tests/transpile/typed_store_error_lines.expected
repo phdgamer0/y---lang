@@ -1,0 +1,8 @@
+Type mismatch for 'a': expected int(), got bigint() 9
+Type mismatch for 'a': expected int(), got bigint() 12
+Type mismatch for 'a': expected int(), got bigint() 15
+Cannot put bigint() into list()[int()] 19
+Cannot put bigint() into list()[int()] 22
+1 2 1 2
+Program finished successfully in X seconds with code 0
+rc=0

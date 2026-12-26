@@ -277,16 +277,26 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 	bool exists = fs::exists(p, ec);
 	if (exists && fs::is_directory(p, ec))
 		throw IOError("cannot open '" + path + "': it is a directory", l, c).help("list a directory with FileStream.Path(...).List()");
+	auto taken = [&] { throw IOError("cannot create '" + path + "': it already exists (Direction.EXCLUSIVE)", l, c); };
 	if (exists && (flags & F_EXCLUSIVE))
-		throw IOError("cannot create '" + path + "': it already exists (Direction.EXCLUSIVE)", l, c);
+		taken();
 	if (!exists) {
 		if (!(flags & F_CREATE))
 			throw FileNotFoundError("Cannot find or open file: " + path, l, c);
 		if ((flags & F_PARENTS) && p.has_parent_path())
 			fs::create_directories(p.parent_path(), ec);
 		errno = 0;
-		std::ofstream touch(path, std::ios::binary);
-		if (!touch)
+#ifndef _WIN32
+		if (flags & F_EXCLUSIVE) { // one step for the system: of two programs that take a lock file at the same moment one must fail
+			int fd = ::open(path.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0666);
+			if (fd < 0 && errno == EEXIST)
+				taken();
+			if (fd < 0)
+				ioFail(errno, "cannot create", path, l, c);
+			::close(fd);
+		} else
+#endif
+		if (std::ofstream touch(path, std::ios::binary); !touch)
 			ioFail(errno ? errno : ENOENT, "cannot create", path, l, c);
 	}
 	std::ios::openmode m = readOnly ? std::ios::in : (std::ios::in | std::ios::out);
@@ -321,6 +331,21 @@ Value fileValue(std::shared_ptr<FileObject> f) {
 	return v;
 }
 
+// The size of an open file, asked through its own stream (the path may be renamed, removed or relative to a folder the program has left).
+// -1: not a file with a size (a pipe, a terminal). The position stays.
+long long streamSize(FileObject *f) {
+	auto &s = f->stream;
+	s.clear();
+	s.flush();
+	const auto here = s.tellg();
+	s.seekg(0, std::ios::end);
+	const long long n = (long long)s.tellg();
+	s.clear();
+	if (here != std::streampos(-1))
+		s.seekg(here);
+	return n;
+}
+
 // ---- operations on a path that a handle and a Path both have
 // f is the open handle when there is one (it is flushed first, and Remove / MoveTo update it)
 bool commonOp(const string &name, FileObject *f, const string &path, const Args &g, Value &out) {
@@ -339,8 +364,11 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 	try {
 		if (name == "size") {
 			g.argc(0, 0);
-			if (f)
-				f->stream.flush();
+			const long long open = f ? streamSize(f) : -1;
+			if (open >= 0) {
+				out = Value::Int(open);
+				return true;
+			}
 			notThere();
 			if (fs::is_directory(p, ec))
 				throw IOError("'" + path + "' is a directory: it has no size in bytes", g.l, g.c);
@@ -671,7 +699,6 @@ Value handleMethod(XCtx &x) {
 		return out;
 	}
 	f->stream.clear();
-	auto size = [&]() { f->stream.flush(); return (long long)fs::file_size(f->path); };
 	if (name == "path") { g.argc(0, 0); return makePath(f->path); }
 	if (name == "is_binary") { g.argc(0, 0); return Value::Bool(f->binary); }
 	if (name == "flags") { g.argc(0, 0); return Value::Int(f->flags); }
@@ -684,7 +711,9 @@ Value handleMethod(XCtx &x) {
 		long long off = g.i(0, "offset"), whence = g.a.size() == 2 ? g.i(1, "whence") : 0;
 		if (whence < 0 || whence > 2)
 			throw ValueError("file.seek() whence must be FileStream.Whence.START, CURRENT or END", g.l, g.c);
-		long long base = whence == 0 ? 0 : whence == 1 ? (long long)f->stream.tellg() : size();
+		long long base = whence == 0 ? 0 : whence == 1 ? (long long)f->stream.tellg() : streamSize(f);
+		if (base < 0)
+			throw IOError("cannot seek in '" + f->path + "': it is not a regular file", g.l, g.c);
 		if (base + off < 0)
 			throw ValueError("file.seek() cannot go before the start of the file (position " + std::to_string(base + off) + ")", g.l, g.c);
 		f->stream.seekg(base + off);
@@ -713,21 +742,27 @@ Value handleMethod(XCtx &x) {
 	if (name == "read_bytes" || name == "read_raw") { // n bytes (fewer at the end of the file) as a bytes (one byte per element), or (ReadRaw) as a string of raw bytes; no argument: the rest of the file
 		g.argc(0, 1);
 		needRead();
-		long long left = 0;
-		long long here = f->stream.tellg();
-		long long total = size();
-		left = total > here ? total - here : 0;
-		long long n = g.a.size() == 1 ? g.i(0, "count") : left;
+		const bool all = g.a.empty();
+		const long long n = all ? 0 : g.i(0, "count");
 		if (n < 0)
 			throw ValueError(g.who + " needs a count of 0 or more, got " + std::to_string(n), g.l, g.c);
-		if (n > left)
-			n = left;
-		string buf((size_t)n, '\0');
-		concFileOp(f, [&] {
-			f->stream.read(&buf[0], n);
-			buf.resize((size_t)f->stream.gcount());
+		const long long total = streamSize(f), left = total < 0 ? -1 : std::max(0LL, total - (long long)f->stream.tellg());
+		string buf;
+		concFileOp(f, [&] { // to the end of the data, not of the size: a pipe has none, a file below /proc says 0
+			while (all || (long long)buf.size() < n) {
+				const size_t at = buf.size();
+				size_t step = std::max<size_t>({4096, at, (size_t)(left + 1)});
+				if (!all)
+					step = std::min(step, (size_t)n - at);
+				buf.resize(at + step);
+				f->stream.read(&buf[at], (std::streamsize)step);
+				const size_t got = (size_t)f->stream.gcount();
+				buf.resize(at + got);
+				if (got < step)
+					break;
+			}
 			f->stream.clear();
-		}, g.l, g.c, n >= 4096);
+		}, g.l, g.c, all ? left < 0 || left >= 4096 : n >= 4096);
 		if (name == "read_raw")
 			return Value::String(buf);
 		return Value::Bytes(std::vector<uint8_t>(buf.begin(), buf.end()));
@@ -745,11 +780,12 @@ Value handleMethod(XCtx &x) {
 			const auto &el = d.type == ValueType::LIST ? static_cast<ListObject *>(d.ref.get())->elements : static_cast<TupleObject *>(d.ref.get())->elements;
 			buf.reserve(el.size());
 			for (auto &e : el) {
-				if (e.type != ValueType::INT)
+				const Value b = e.type == ValueType::FIXED ? fixedToPlain(e) : e; // a list of uint8 holds bytes too
+				if (b.type != ValueType::INT)
 					throw TypeError("file.write_bytes() needs ints, got " + nativeTypeName(e) + " in the list", g.l, g.c);
-				if (e.iVal < 0 || e.iVal > 255)
-					throw ValueError("file.write_bytes() needs bytes between 0 and 255, got " + std::to_string(e.iVal), g.l, g.c);
-				buf.push_back((char)(unsigned char)e.iVal);
+				if (b.iVal < 0 || b.iVal > 255)
+					throw ValueError("file.write_bytes() needs bytes between 0 and 255, got " + std::to_string(b.iVal), g.l, g.c);
+				buf.push_back((char)(unsigned char)b.iVal);
 			}
 		} else
 			throw TypeError("file.write_bytes() needs a bytes, a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
@@ -799,7 +835,8 @@ const XTable &extFileTable() {
 long long fileSizeOf(FileObject *f, int l, int c) {
 	if (!f->isOpen)
 		throw FileClosedError("Cannot perform operation on closed file", l, c);
-	f->stream.flush();
+	if (const long long n = streamSize(f); n >= 0)
+		return n;
 	try {
 		return (long long)fs::file_size(f->path);
 	} catch (const fs::filesystem_error &e) {
