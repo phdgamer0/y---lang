@@ -2317,10 +2317,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return Em{call, op == TokenType::FLOOR_DIV ? K::I : K::F, op == TokenType::FLOOR_DIV};
 		}
 	}
-	auto fnSeq = [&](const std::string &fn, const std::string &r) { // fn(L, r), L first when both sides run code
+	auto fnSeq = [&](const std::string &fn, const std::string &r) { // fn(L, r), L first when both sides run code (a field of a temporary object is copied: the object dies with its statement)
 		if (!runsCode(lexpr) || !runsCode(rexpr)) return fn + "(" + L.c + ", " + r + ")";
 		std::string a = tmp();
-		return "\001 auto &&" + a + " = " + L.c + "; " + fn + "(std::forward<decltype(" + a + ")>(" + a + "), " + r + "); })";
+		return std::string("\001 auto ") + (tempRoot(lexpr) ? "" : "&&") + a + " = " + L.c + "; " + fn + "(std::forward<decltype(" + a + ")>(" + a + "), " + r + "); })";
 	};
 	switch (op) {
 	case TokenType::PLUS:

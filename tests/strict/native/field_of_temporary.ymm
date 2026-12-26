@@ -44,6 +44,7 @@ define function main() -> None: {
    println(mk(1).ss[0].upper(), mk(1).ss[one()].find("string", one()))
    println(mk(6).inner.sum(one(), one()), mk(6).inner.bump())
    println(mk(1).xs + [one()], [one()] + mk(1).xs, mk(1).xs === [one(), 2], mk(1).s + string(one()))
+   println(mk(1).st | {one()}, mk(1).st & {one(), 5}, mk(1).st - {one(), 5}, mk(2).rows + [[one()]], mk(1).ss + [string(one())], mk(1).s + string(one()))
    println(f"{mk(1).xs} {one()} {mk(2).s} {one()}")
    println(sorted(mk(1).ss), zip(mk(1).xs, mk(2).rows[one()]), length(mk(1).xs) + one(), sum(mk(3).xs))
    show(mk(1).xs, one(), mk(2).s)

@@ -501,7 +501,6 @@ Expr *Parser::parseExpr(bool inVector) {
 	}
 
 Expr *Parser::parseTernary() {
-		ParseNestGuard g(nestDepth, peek()); // `a if c else b if d else ...` recurses
 		Expr *expr = parseRange();
 		if (peek().type == TokenType::IF) {
 			size_t current = pos + 1;
@@ -533,6 +532,7 @@ Expr *Parser::parseTernary() {
 				return expr;
 			advance();
 			Token opToken = tokens[pos - 1];
+			ParseNestGuard g(nestDepth, opToken); // `a if c else b if d else ...` recurses; brackets are counted by parseExpr
 			Expr *condition = parseTernary();
 			consume(TokenType::ELSE, "Expected 'else' in ternary operator");
 			Expr *falseBranch = parseTernary();
