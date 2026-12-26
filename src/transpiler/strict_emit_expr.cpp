@@ -1810,8 +1810,13 @@ Em Emitter::binExpr(BinExpr *b) {
 				bool isAnd = b->op == TokenType::AND;
 				return Em{"\001 bool " + t + " = " + l.c + "; " + t + (isAnd ? " ? (void)(" + r.c + "), std::optional<bool>() : std::optional<bool>(" + t + "); })" : " ? std::optional<bool>(" + t + ") : ((void)(" + r.c + "), std::optional<bool>()); })"), K::P, false, b->sty};
 			}
-			if (rk == K::SE && b->bar && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) // `|` / `&` on two sets: union / intersection (both sides are evaluated, as in the VM)
-				return binary(b->op == TokenType::OR ? TokenType::BITWISE_OR : TokenType::BITWISE_AND, l, r, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
+			if (rk == K::SE && b->bar && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) { // `|` / `&` on two sets: union / intersection (both sides are evaluated, as in the VM)
+				std::string held;
+				const bool h = laterWrites(b->right, b->left) == 0 && holdFor(b->left, {b->right}, held, l.c); // as below for the other operators
+				Em res = binary(b->op == TokenType::OR ? TokenType::BITWISE_OR : TokenType::BITWISE_AND, l, r, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
+				if (h) res.c = "\001 " + held + res.c + "; })";
+				return res;
+			}
 			if (rk == K::SE && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) { // the words `and` / `or` on sets: one of the operands (a copy), probed
 				std::string t = tmp();
 				Em lt{t, K::SE, false, l.ty};

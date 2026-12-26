@@ -14,6 +14,8 @@ define class H: {
    #protected:
    #private:
 }
+let sg: set[int] = {1, 2}
+define function sfresh() -> int: { sg = {7, 8} return 1 }
 define function main() -> None: {
    println(f"{g} {add()} {g}")
    println(g + [put()])
@@ -42,4 +44,8 @@ define function main() -> None: {
    take(x, fresh2())
    x = [1, 2, 3]
    println(x + [fresh2()], x)
+   sg = {1, 2}
+   println(sg | {sfresh()}, sg)
+   sg = {1, 2}
+   println(sg & {sfresh(), 7}, sg)
 }
