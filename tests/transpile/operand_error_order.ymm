@@ -1,0 +1,47 @@
+~ two operands that can both raise: the first one's error is the program's, whatever order C++ would choose
+define class Box: {
+   #public:
+      let self.v = 1
+   #protected:
+   #private:
+}
+
+define function div_first(const z: float, const xs, const i: int): { return (1.5 / z) / xs[i] }
+define function index_first(const z: float, const xs, const i: int): { return xs[i] / (1.5 / z) }
+define function mod_and_div(const a: int, const b: int, const z: float): { return a % b + 1.0 / z }
+define function div_and_mod(const a: int, const b: int, const z: float): { return 1.0 / z + a % b }
+define function field_and_key(const b, const d): { return b.nope - d["q"] }
+define function key_and_field(const b, const d): { return d["q"] - b.nope }
+define function compare(const xs, const d): { if xs[9] < d["q"]: { return 1 } return 2 }
+define function compare_back(const xs, const d): { if d["q"] < xs[9]: { return 1 } return 2 }
+define function nested(const xs, const z: float): { return xs[xs[9]] + 1.0 / z }
+define function index_of(const xs, const d): { return xs[7][d["q"]] }
+define function typed_store(const xs, const a: int, const b: int): { let r: int = a % b + xs[9] return r }
+define function typed_store_back(const xs, const a: int, const b: int): { let r: int = xs[9] + a % b return r }
+define function bounds(const xs, const d): { let n = 0 for i in range(d["q"], xs[9]) do: { n += i } return n }
+define function part(const xs, const d): { return xs[xs[9]...d["q"]] }
+define function unordered(const a, const b, const xs): { return (a - b) * xs[9] }
+define function fine(const a: int, const b: int, const xs, const i: int): { return a % b + xs[i] * (a // b) - xs[0] }
+
+define function main(): {
+   let const xs = [1, 2, 3]
+   let const d = {"a": 1}
+   let const b = Box()
+   try: { println(div_first(0.0, xs, 5)) } catch Error as e do: { println("div_first", e.message) }
+   try: { println(index_first(0.0, xs, 5)) } catch Error as e do: { println("index_first", e.message) }
+   try: { println(mod_and_div(1, 0, 0.0)) } catch Error as e do: { println("mod_and_div", e.message) }
+   try: { println(div_and_mod(1, 0, 0.0)) } catch Error as e do: { println("div_and_mod", e.message) }
+   try: { println(field_and_key(b, d)) } catch Error as e do: { println("field_and_key", e.message) }
+   try: { println(key_and_field(b, d)) } catch Error as e do: { println("key_and_field", e.message) }
+   try: { println(compare(xs, d)) } catch Error as e do: { println("compare", e.message) }
+   try: { println(compare_back(xs, d)) } catch Error as e do: { println("compare_back", e.message) }
+   try: { println(nested(xs, 0.0)) } catch Error as e do: { println("nested", e.message) }
+   try: { println(index_of(xs, d)) } catch Error as e do: { println("index_of", e.message) }
+   try: { println(typed_store(xs, 1, 0)) } catch Error as e do: { println("typed_store", e.message) }
+   try: { println(typed_store_back(xs, 1, 0)) } catch Error as e do: { println("typed_store_back", e.message) }
+   try: { println(bounds(xs, d)) } catch Error as e do: { println("bounds", e.message) }
+   try: { println(part(xs, d)) } catch Error as e do: { println("part", e.message) }
+   try: { println(unordered("s", 1, xs)) } catch Error as e do: { println("unordered", e.message) }
+   try: { println(fine(7, 4, xs, 2)) } catch Error as e do: { println("fine", e.message) }
+   try: { println(fine(7, 0, xs, 9)) } catch Error as e do: { println("fine", e.message) }
+}

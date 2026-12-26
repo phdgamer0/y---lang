@@ -201,6 +201,7 @@ std::string emitNativeRaw(Expr *e, bool checked);
 	// one rule for the evaluation order of the operands of a construct (see helpers.cpp)
 	bool trivialOperand(Expr *e, bool strict);
 	bool seqNeeded(const std::vector<Expr *> &es);
+	bool canRaise(Expr *e, bool &number);
 	std::string hoistValues(const std::vector<Expr *> &es, std::vector<std::string> &codes);
 	bool needsOrder(BinExpr *b);
 	std::string flagArg(Expr *arg, const std::string &code);

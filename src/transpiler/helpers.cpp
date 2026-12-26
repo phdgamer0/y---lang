@@ -302,7 +302,7 @@ bool hasIncDec(Expr *e) {
 // right, each to a value. C++ orders function arguments freely (GCC: right to left) and reads variables lazily. So when one of the
 // operands can run user code (hasCall) and another is not trivial, every non-trivial operand is evaluated first, in source order, into
 // a temporary by value (CppTranspiler::hoistValues). Trivial: a literal, a constant, a C++ local that nothing but this function can
-// reach. Operands that only read (or raise) are left to C++: the two can only differ in which error comes first.
+// reach. Two operands that can raise need the order as well: the first one's error is the program's (seqNeeded).
 bool CppTranspiler::trivialOperand(Expr *e, bool strict) {
 	if (!e)
 		return true;
@@ -335,14 +335,57 @@ bool CppTranspiler::trivialOperand(Expr *e, bool strict) {
 		return false;
 	}
 }
+// can evaluating an expression without calls raise an error (an index, a missing field, a division by zero, an operator on the wrong types)?
+// `number` tells whether its value is a number whatever the variables hold; one walk, long operator chains ask for every operator
+bool CppTranspiler::canRaise(Expr *e, bool &number) {
+	number = false;
+	if (!e)
+		return false;
+	auto any = [&](const std::vector<Expr *> &v) { bool n; for (Expr *x : v) if (canRaise(x, n)) return true; return false; };
+	switch (e->type) {
+	case ExprType::NUMBER: number = true; return false;
+	case ExprType::VAR: case ExprType::INC_DEC: number = isNativeType(exprType(e, false)); return false;
+	case ExprType::STRING: case ExprType::BOOL: case ExprType::LAMBDA: case ExprType::OMIT_MARKER_EXPR: return false;
+	case ExprType::OWNERSHIP: return canRaise(static_cast<OwnershipExpr *>(e)->expr, number);
+	case ExprType::LIST: return any(static_cast<ListExpr *>(e)->elements);
+	case ExprType::TUPLE: return any(static_cast<TupleExpr *>(e)->elements);
+	case ExprType::TERNARY: { auto t = static_cast<TernaryExpr *>(e); return any({t->condition, t->trueBranch, t->falseBranch}); }
+	case ExprType::BINARY: {
+		auto b = static_cast<BinExpr *>(e);
+		bool ln = true, rn;
+		bool raises = b->left && canRaise(b->left, ln);
+		raises |= canRaise(b->right, rn);
+		switch (b->op) {
+		case TokenType::AND: case TokenType::OR: case TokenType::XOR: case TokenType::NXOR: case TokenType::NAND: case TokenType::NOR: case TokenType::NOT:
+		case TokenType::EQ: case TokenType::NEQ: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ: case TokenType::IS: case TokenType::IS_NOT: case TokenType::COLON:
+			return raises;
+		case TokenType::LT: case TokenType::LTE: case TokenType::GT: case TokenType::GTE:
+			return raises || !(ln && rn);
+		case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR:
+			number = ln && rn;
+			return raises || !number;
+		case TokenType::SLASH: case TokenType::FLOOR_DIV: case TokenType::MOD:
+			number = ln && rn;
+			return raises || !number || b->right->type != ExprType::NUMBER || static_cast<NumberExpr *>(b->right)->val == 0;
+		default: return true;
+		}
+	}
+	default: return true;
+	}
+}
 bool CppTranspiler::seqNeeded(const std::vector<Expr *> &es) {
 	bool anyCall = false, inc = false;
 	for (Expr *e : es) {
 		anyCall |= hasCall(e);
 		inc |= hasIncDec(e);
 	}
-	if (!anyCall)
-		return false;
+	if (!anyCall) {
+		int raising = 0;
+		bool number;
+		for (Expr *e : es)
+			raising += canRaise(e, number);
+		return raising >= 2;
+	}
 	int nontrivial = 0;
 	for (Expr *e : es)
 		nontrivial += !trivialOperand(e, inc);

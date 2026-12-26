@@ -1,0 +1,29 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> operand_error_order.Y:21:60
+   |
+21 | define function bounds(const xs, const d): { let n = 0 for i in range(d["q"], xs[9]) do: { n += i } return n }
+   |                                                            ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+21 ~ define function bounds(const xs, const d): { let n = 0 for const i in range(d["q"], xs[9]) do: { n += i } return n }
+
+warning: operand_error_order.Y (1 warning)
+div_first Division by zero
+index_first List index out of range
+mod_and_div Modulo by zero
+div_and_mod Division by zero
+field_and_key Instance of 'Box' has no attribute 'nope'
+key_and_field Key not found: q
+compare List index out of range
+compare_back Key not found: q
+nested List index out of range
+index_of List index out of range
+typed_store Modulo by zero
+typed_store_back List index out of range
+bounds Key not found: q
+part List index out of range
+unordered Unsupported operand types for -: string() and int()
+5
+fine Modulo by zero
+Program finished successfully in X seconds with code 0
+rc=0
