@@ -1,0 +1,44 @@
+#mode=strict
+~ A string operand is the string object itself: a later operand that changes it in place shows, one that gives the variable a new string does not
+let g: str = ""
+define class C: {
+   #public:
+      let self.s: str = "abc"
+      define function add() -> int: { self.s.append("!") return 1 }
+      define function renew() -> int: { self.s = "new" return 1 }
+   #protected:
+   #private:
+}
+define function add() -> int: { g.append("!") return 1 }
+define function renew() -> int: { g = "xyz" return 1 }
+define function may(const b: bool) -> int: {
+   if b: { g = "xyz" }
+   return 1
+}
+define function show(const s: str, const n: int) -> None: { println(s, n) }
+define function swap(@s: str) -> None: { println(s + string(renew()), s) g = "abc" println(s[renew()], s) g = "abc" show(s, renew()) }
+define function main() -> None: {
+   g = "abc" println(g, add(), g)
+   g = "abc" println(g + string(add()), g)
+   g = "abc" println(g[add()], g)
+   g = "abc" println(g.upper() + string(add()))
+   g = "abc" show(g, add()) println({g: add()})
+   println(f"{g} {add()} {g}")
+   g = "abc" g += string(add()) println(g)
+   g = "abc" println(g, renew(), g)
+   g = "abc" println(g + string(renew()), g)
+   g = "abc" println(g[renew()], g)
+   g = "abc" println(g[renew()...2], g)
+   g = "abc" g.append(string(renew())) println(g)
+   g = "abc" g.replace("a", string(may(false))) println(g)
+   g = "abc" g.append(string(may(false))) println(g)
+   g = "abc" show(g, renew()) println({g: renew()}, f"{g} {renew()}")
+   g = "abc" swap(@g)
+   let c := C()
+   println(c.s, c.add(), c.s + string(c.add()), c.s)
+   println(c.s, c.renew(), c.s)
+   c.s = "abc" println(c.s[c.renew()], c.s)
+   let x: str = "abc"
+   let f := define lambda function<<@x>>() -> int: { x.append("?") return 1 }
+   println(x, f(), x + string(f()), x) show(x, f())
+}

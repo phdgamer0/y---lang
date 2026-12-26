@@ -393,6 +393,7 @@ I ffloor(double a, double b, int line, int col) {
 }
 I from_double(double d, int line, int col) {
 	GUARD(line, col, {
+		YS_BRIDGE; // the environment is shared by the workers
 		Value r = boot().interp.env->get("int");
 		auto *nf = static_cast<NativeFunctionObject *>(r.ref.get());
 		return fromValue(nf->func({Value::Float(d)}, line, col));
@@ -404,6 +405,7 @@ I int_of(I x, int line, int col) { // int(x) of a bigint: the VM's own int(): an
 	Value v = toValue(x);
 	big_free(x.b);
 	GUARD(line, col, {
+		YS_BRIDGE; // the environment is shared by the workers
 		Value r = boot().interp.env->get("int");
 		return fromValue(static_cast<NativeFunctionObject *>(r.ref.get())->func({v}, line, col));
 	});
@@ -838,6 +840,7 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 	return V();
 }
 V get_field(V &recv, const char *name, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		if (vp(recv)->type != ValueType::INSTANCE) throw AttributeError(std::string("object has no field '") + name + "'", line, col);
 		auto *inst = static_cast<InstanceObject *>(vp(recv)->ref.get());
@@ -848,6 +851,7 @@ V get_field(V &recv, const char *name, int line, int col) {
 	return V();
 }
 void set_field(V &recv, const char *name, const V &val, int line, int col) {
+	YS_BRIDGE;
 	GUARD(line, col, {
 		Value obj = *vp(recv);
 		if (obj.isConst || obj.frozen) throw ConstError(std::string("Cannot change property '") + name + "' of a const object", line, col);
@@ -1392,7 +1396,7 @@ void exit_program(i64 code, int line, int col) {
 	_exit((int)code);
 }
 // an error inside __destruct__: the VM shows it as a Warning and goes on (vm_ops.cpp runDestructor)
-static std::unique_ptr<Error> gPendErr;
+static YS_TLS std::unique_ptr<Error> gPendErr; // belongs to g_pend, which is per thread too
 void dtor_failed(const char *cls, const Error &e) {
 	const LangError &l = le(e);
 	LangError w("Warning", std::string("__destruct__ of ") + cls + " failed: " + l.type + ": " + l.message, -7000000, l.line, l.col);

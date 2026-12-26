@@ -569,14 +569,16 @@ void Emitter::prepAs(const std::vector<Stmt *> &body) {
 		VarInfo *vi = find(v);
 		if (!vi || vi->global || vi->boxed || vi->isAlias || vi->dyn || !cur || !cur->f) return;
 		bool bad = false;
-		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { // a reference to v anywhere in the function (explicit, or an argument bound to an `@` parameter) can change it behind the block
-			auto isV = [&](Expr *e) { if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr; return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == v; };
+		auto refTo = [&](Expr *x, const std::string &n) { // a reference to n: explicit, or an argument bound to an `@` parameter
+			auto isV = [&](Expr *e) { if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr; return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n; };
 			if (x->type == ExprType::OWNERSHIP && isV(x)) bad = true;
 			const std::vector<Expr *> *args = nullptr;
 			if (x->type == ExprType::CALL) args = &static_cast<CallExpr *>(x)->args;
 			else if (x->type == ExprType::METHOD_CALL) args = &static_cast<MethodCallExpr *>(x)->args;
 			if (args) for (size_t i = 0; i < args->size(); i++) if (isV((*args)[i]) && (!x->res || (x->res->decl && i < x->res->decl->params.size() && x->res->decl->params[i].mode == CopyMode::REF))) bad = true;
-		});
+		};
+		auto caps = [&](const std::vector<CaptureSpec> &cs) { for (auto &c : cs) if (c.wildcard || c.name == v) bad = true; };
+		visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) caps(static_cast<FuncStmt *>(st)->captures); }, [&](Expr *x) { refTo(x, v); if (x->type == ExprType::LAMBDA) caps(static_cast<LambdaExpr *>(x)->captures); }); // one anywhere in the function can change v behind the block
 		if (bad) return;
 		std::vector<Stmt *> rest(body.begin() + 1, body.end());
 		auto root = [](Expr *t) { while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET)) t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object; return t && t->type == ExprType::VAR ? static_cast<VarExpr *>(t)->name : std::string(); };
@@ -587,7 +589,7 @@ void Emitter::prepAs(const std::vector<Stmt *> &body) {
 			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == v || n == l->name) bad = true; }
 			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == v || n == l->name) bad = true; }
 			else if (st->type == StmtType::DELETE) bad = true;
-		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC || x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA) bad = true; });
+		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC || x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA) bad = true; refTo(x, l->name); if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (aliasMutKind(m) && (root(m->object) == v || root(m->object) == l->name)) bad = true; } });
 		if (!bad) asElide.insert(l);
 	}
 
@@ -754,6 +756,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			if (iv->type == ExprType::TUPLE) { tlLetOk = true; tlLetName = l->name; tlPend.clear(); }
 			else if (iv->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(iv)->mode == CopyMode::DEEP) {}
 			else if (iv->type == ExprType::VAR && find(static_cast<VarExpr *>(iv)->name) && find(static_cast<VarExpr *>(iv)->name)->k == K::TL) tlCopy = true;
+			else if ((iv->type == ExprType::CALL || iv->type == ExprType::METHOD_CALL) && iv->res && (iv->res->kind == Resolved::UserFunction || iv->res->kind == Resolved::Method)) {}
 			else unsup("tuple that holds lists from this expression", l->line, l->col);
 		}
 		if (!l->value) {
@@ -881,7 +884,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		if (!locked && (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST)) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkInto.clear(); tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		if (k == K::VC && l->spec) vecTarget = l->sty;
-		std::string v = ctagCont(l->value, convE(l->value, k, sk, l->sty));
+		std::string v = k == K::O ? ctagIf(l->value, convE(l->value, k, sk, l->sty)) : ctagCont(l->value, convE(l->value, k, sk, l->sty));
 		vecTarget = nullptr;
 		tlLetOk = false;
 		if (tlCopy) v = "ys::tl_copy(" + v + ")";
@@ -1340,7 +1343,7 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 			finishLet(l->name, dk, l->spec == nullptr, (dk == K::S ? std::string("std::string()") : "(" + cppK(dk, l->sty) + ")0"), l->line, l->col, out, false, false, l->sty); // never reached: the name stays known to the code after it
 			return;
 		}
-		bool gElem = lv && lv->k == K::G && lv->ty && lv->ty->args.size() == 1 && (kindOf(lv->ty->args[0]) == K::LI || kindOf(lv->ty->args[0]) == K::LF || kindOf(lv->ty->args[0]) == K::LB || kindOf(lv->ty->args[0]) == K::S) && !bigT(lv->ty->args[0]);
+		bool gElem = lv && lv->k == K::G && lv->ty && lv->ty->args.size() == 1 && (kindOf(lv->ty->args[0]) == K::LI || kindOf(lv->ty->args[0]) == K::LF || kindOf(lv->ty->args[0]) == K::LB || kindOf(lv->ty->args[0]) == K::LX || kindOf(lv->ty->args[0]) == K::S) && !bigT(lv->ty->args[0]);
 		const bool oElem = lv && lv->k == K::LO && lv->ty && lv->ty->k == TK::List && lv->ty->args.size() == 1 && l->sty && cppT(l->sty) == cppT(lv->ty->args[0]) && classOfType(l->sty) && !refHookOf(classOfType(l->sty)->name) && !copyClasses.count(classOfType(l->sty)->name); // 8D: `@l[i]` of a list of objects: the slot
 		// 8M: `let r: bigint = @l[i]` of a `list[bigint | int]`: r is the element's ys::Num cell (kept alive by the reference) seen as an owning int
 		const bool numElem = lv && lv->k == K::G && lv->ty && lv->ty->k == TK::List && lv->ty->args.size() == 1 && bigT(lv->ty->args[0]) && l->sty && l->sty->k == TK::BigInt && l->spec != nullptr && cppK(lv->k, lv->ty) == "std::vector<ys::Cp<ys::Num>>";
@@ -1625,16 +1628,17 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 					return;
 				}
 			}
-			Em t = ex(l->values[0]);
-			if (t.k != K::T || t.ty->args.size() != l->names.size() || l->stys.size() != l->names.size()) unsup("unpacking of this value", l->line, l->col);
+			Em t = trVal(l->values[0]);
+			if ((t.k != K::T && t.k != K::TO && t.k != K::TR) || t.ty->args.size() != l->names.size() || l->stys.size() != l->names.size()) unsup("unpacking of this value", l->line, l->col);
 			std::string tv = tmp();
-			out += ind(1) + cppT(t.ty) + " " + tv + " = " + t.c + ";\n";
+			const bool own = l->values[0]->type != ExprType::VAR; // the elements of a temporary are moved out
+			out += ind(1) + (t.k == K::TR ? tupResCpp(t.ty) : cppT(t.ty)) + " " + tv + " = " + t.c + ";\n";
 			std::vector<std::string> vals;
 			for (size_t i = 0; i < l->names.size(); i++) {
 				TypeP et = t.ty->args[i];
 				K k = kindOf(l->stys[i]);
 				if (k == K::X || k == K::N || k == K::P || k != kindOf(et) || (k == K::T && cppT(et) != cppT(l->stys[i]))) unsup("unpacking into this variable type", l->line, l->col);
-				vals.push_back("ys::tget<" + std::to_string(i) + ">(" + tv + ")");
+				vals.push_back("ys::tget<" + std::to_string(i) + (t.k != K::T && own ? ">(std::move(" + tv + "))" : ">(" + tv + ")") + (k == K::O ? ".plain()" : "")); // (the VM drops the const flag of a tuple's element when it is unpacked)
 			}
 			for (size_t i = 0; i < l->names.size(); i++) {
 				bool locked = !(l->specs.size() > i && l->specs[i]);
@@ -1660,7 +1664,7 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 			} else {
 				dyns.push_back(false);
 				if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
-				vals.push_back(convE(l->values[i], k, sk, l->stys[i]));
+				vals.push_back(k == K::O ? ctagIf(l->values[i], convE(l->values[i], k, sk, l->stys[i])) : convE(l->values[i], k, sk, l->stys[i]));
 			}
 		}
 		std::string t0 = std::to_string(uniq);
@@ -1728,7 +1732,7 @@ std::string Emitter::truthy(const Em &v) {
 				std::string t = a->k == TK::Class ? truthy(Em{g, K::O, false, a}) : a->k == TK::None ? "false" : "ys::utruthy_x(" + g + ")";
 				r += "(" + u + ".index() == " + std::to_string(i) + ") ? (" + t + ") : ";
 			}
-			return "\001 const auto &" + u + " = (" + v.c + "); " + r + "false; })";
+			return "\001 const auto " + u + " = (" + v.c + "); " + r + "false; })";
 		}
 		case K::RG: if (v.ty && v.ty->k == TK::Bytes) return "ys::bytes_truthy(" + v.c + ")"; unsup("truth value of this type", 0, 0);
 		default: unsup("truth value of this type", 0, 0);

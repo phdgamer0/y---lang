@@ -1,0 +1,17 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.n: str = n + "................................" let self.l: list[int] = [1, 2, 3] }
+      define function g0() -> str: { drop() self.l.append(4) return self.n + string(self.l) }
+   #protected:
+   #private:
+}
+let g: list[C] = [C("g1"), C("g2")]
+define function drop() -> None: { g.clear() }
+define function main() -> None: {
+   let t := (g[0].g0(), 1)
+   println(t)
+   g.append(C("g3"))
+   let d := {"a": g[0].g0()}
+   println(d)
+}

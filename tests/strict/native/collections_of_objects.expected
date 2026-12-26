@@ -1,0 +1,44 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> collections_of_objects.ymm:23:90
+   |
+23 |    println(c.pop().x, c.pop_at(0).x, c) c[0] = Point(7) println(c[0].x, c.to_list()) for p in c do: { println(p.x) }
+   |                                                                                          ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+23 ~ ... println(c.pop().x, c.pop_at(0).x, c) c[0] = Point(7) println(c[0].x, c.to_list()) for const p in c do: { println(p.x) }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> collections_of_objects.ymm:28:100
+   |
+28 | ...et b := a.copy() b[2] = Point(6) println(a, b) a.reverse() println(a) println(a.to_list()) for p in a do: { println(p) }
+   |                                                                                                   ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+28 ~ ...= a.copy() b[2] = Point(6) println(a, b) a.reverse() println(a) println(a.to_list()) for const p in a do: { println(p) }
+
+warning: collections_of_objects.ymm (2 warnings)
+0 2 Deque([<1>, <2>]) <3>
+Deque([<9>, <2>])
+5 [<9>, <5>] <5>
+<10>
+Deque([<10>])
+0
+IndexError: pop from an empty Deque
+CappedList(3, [<0>, <1>, <2>]) 3 true
+OverflowError: CappedList is full (capacity 3)
+2 0 CappedList(3, [<1>])
+7 [<7>]
+7
+true
+[<1>, <1>, <1>] 3
+4 [<1>, <4>, <1>]
+[<8>, <4>, <8>]
+[<8>, <4>, <8>] [<8>, <4>, <6>]
+[<8>, <4>, <8>]
+[<8>, <4>, <8>]
+<8>
+<4>
+<8>
+IndexError: FixedArray index out of range
+Program finished successfully in X seconds with code 0
+rc=0

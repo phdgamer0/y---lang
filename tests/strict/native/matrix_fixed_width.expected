@@ -1,0 +1,54 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> matrix_fixed_width.ymm:7:23
+  |
+7 |       define function set(const r: int, const c: int, const v: int32) -> None: { self.m[r][c] = v }
+  |                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> matrix_fixed_width.ymm:63:8
+   |
+63 |    let e: list[list[int32]] = [] println(e, length(e))
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+63 ~    let const e: list[list[int32]] = [] println(e, length(e))
+
+warning: matrix_fixed_width.ymm (2 warnings)
+[[1, 2], [3, 4]] 2 2 3 4
+10 10
+[[1, 7], [5, 5]] [[1, 7], [5, 5]] [[1, 7], [5, 5]] [1, 7]
+[[2, 7], [5, 5], [9]]
+3
+[[5, 7], [5, 5], [9]]
+[[5, 7], [5, 5], [9]] [8, 7]
+5 1
+false true false true
+[[5, 7], [5, 5], [9], [8, 6]]
+[8, 6]
+3
+[[2, 3, 4], [5, 7], [5, 5], [9]]
+[[2, 3, 4], [1], [5, 5], [9]]
+[[9], [5, 5], [1], [2, 3, 4]]
+2
+11 [[0, 0, 0], [0, 0, 11]] [[0, 0, 0], [0, 0, 0]]
+[[1], [0, 0, 11]]
+[[0, 1, 2], [3, 4, 5]] [[1, 2], [3, 4]] [[15, 18, 21], [42, 54, 66], [69, 90, 111]]
+[[0, 0, 0], [0, 1, 2], [0, 2, 4]]
+[[[1, 1], [1, 1]], [[1, 3], [1, 1]]] [[1, 3], [1, 1]] 2
+[0, 0, 0] 3
+[0, 1, 2] 3
+[0, 2, 4] 3
+[[0, 0, 0], [0, 1, 2], [0, 2, 4]]
+[[0, 0, 0], [0, 1, 2]] [0, 1]
+[] 0
+empty
+false true 9
+[[0, 0, 0], [0, 1, 2], [0, 2, 4], [0, 1]] [[0, 0, 0], [0, 1, 2], [0, 2, 4], [0, 1], [0]]
+IndexError: List index out of range 67 65
+IndexError: List index out of range 68 68
+IndexError: List assignment index out of range 69 58
+OverflowError: int32 overflow: 2147483647 (31 bits) + 1 (1 bit) needs 33 bits, int32 holds 32 (signed: 31+sign) 70 86
+OverflowError: int32(1200000000000000) does not fit int32 (-2147483648 to 2147483647) 71 89
+[]
+rc=0

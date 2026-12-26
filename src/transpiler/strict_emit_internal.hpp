@@ -49,7 +49,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col);
 
-enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX, HD, M }; // M: a matrix, a stack_array of stack_arrays (ys::SA<ys::SA<..>>, D191: index gives the row, everything else is the C++ value); HD: a native task handle (Task[R], Channel[T], Mutex[T], Atomic[T]: ys::tk::*, include/ylang/strict_task.hpp) // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX, HD, M, TR }; // TR: the result of a function whose tuple holds fresh lists, dicts, sets or objects (tupRes); only unpacking, a literal index and `return f()` take it as it is // M: a matrix, a stack_array of stack_arrays (ys::SA<ys::SA<..>>, D191: index gives the row, everything else is the C++ value); HD: a native task handle (Task[R], Channel[T], Mutex[T], Atomic[T]: ys::tk::*, include/ylang/strict_task.hpp) // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 extern std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 extern std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -99,6 +99,7 @@ bool concHandleOk(TypeP t);
 K kindOf(TypeP t);
 bool isList(K k);
 bool isCellKind(K k);
+bool heldKind(K k); // a list, dict or set
 // the C++ type of a value of static type t (an element of a list is stored as std::shared_ptr of this when it is a string or a list)
 // a type that holds a class instance at any depth: its list must die front to back (ys::Lst; libc++'s vector destroys back to front)
 bool holdsObj(const TypeP &t);
@@ -169,6 +170,8 @@ struct Em {
 	std::string ftc;
 };
 
+bool tupRes(TypeP t); // a tuple that only a function result can be (K::TR)
+std::string tupResCpp(TypeP t);
 struct Sink {
 	const char *kind = "ys::S_TYPED";
 	std::string name;
@@ -333,7 +336,7 @@ public:
 		}
 		~BoxScope() { if (on) e.boxedNames = std::move(saved); }
 	};
-	std::string cppK(K k, TypeP t) { return isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t) ? cppT(t) : k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::TR ? tupResCpp(t) : isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t) ? cppT(t) : k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr);
 	static void kids(Expr *e, const std::function<void(Expr *)> &f);
@@ -366,6 +369,7 @@ public:
 	// may only be READ through (`t[0].n`, `t[0] is x`); anything else (a call on it, a store, a binding, a reference) is refused
 	std::set<Expr *> toIdxOk;
 	void computeTO(const std::vector<Stmt *> &program);
+	void dropUnusedMethods(const std::vector<Stmt *> &program);
 
 	// 8J: a set of objects or a dict keyed by objects is emitted only in a few shapes (a `let` from a literal, `length`, `is in`, a loop, an index read, a store `d[k] = v`, `println`): every
 	// expression of such a type must be one of these uses, else the function is refused (the VM keeps a stale hash when an element changes; the other operations are not probed)
@@ -373,6 +377,10 @@ public:
 	void computeSO(const std::vector<Stmt *> &program);
 
 	// the names whose value is put into a list as the same object (docs/strict-mode-log-s4.md, aliasing table)
+	std::set<const Expr *> trWant; // calls whose K::TR result the expression around them takes as it is
+	Em trVal(Expr *e) { if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) trWant.insert(e); return ex(e); }
+	std::string tupReturn(Expr *v, int line, int col);
+	bool tupOwned(Expr *x, bool &isVar);
 	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
 		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
 		K ek = kindOf(v->sty->args[0]);
@@ -385,6 +393,12 @@ public:
 	std::string ctagIf(Expr *x, const std::string &c) {
 		if (!constTags || !gConstSrc.count(x)) return c;
 		if (x->sty && x->sty->k == TK::Str && c.compare(0, 7, "ys::at(") != 0 && c.compare(0, 8, "ys::dat(") != 0) return c; // D217: only the cell of a string element can carry the mark
+		if (gConstMay.count(x)) {
+			Expr *r = x;
+			while (r->type == ExprType::INDEX || r->type == ExprType::GET || r->type == ExprType::METHOD_CALL) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : r->type == ExprType::GET ? static_cast<GetExpr *>(r)->object : static_cast<MethodCallExpr *>(r)->object;
+			if (r == x) return c; // the variable's own handle has the bit when it holds a const object
+			if (r->sty && kindOf(r->sty) == K::O) return "ys::ctag_as(" + ex(r).c + ", " + c + ")";
+		}
 		return "ys::ctag(" + c + ")";
 	}
 	// D217: marks on the elements of a copied const container
@@ -490,8 +504,6 @@ public:
 	// D221: no code of the program changes a string in place (`s[i] = c`, `+=` on an element, a reference to a string element, an in-place string method on an element): two lists that
 	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
 	bool strFrozen = false;
-	bool strCellInPlace = false; // some element, field or reference of a string is changed in place
-	std::set<std::string> strVarInPlace; // variables of a string type that are changed in place (`s.append(..)`)
 	void computeStrFrozen(const std::vector<Stmt *> &program);
 	static bool cellType(TypeP t);
 	bool constCell(Expr *x);
@@ -573,7 +585,7 @@ public:
 	std::set<std::string> pGlobals;
 	// D227: what a call can write: the C++ types of the variables, fields and containers it (and all it calls) can store into. `sub`: types written through a
 	// reference to a single value (an element or field of any holder of that type). `all`: not known (a closure, a function value, another task ...).
-	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields, ip; }; // fields: names of the fields that are assigned as a whole; ip: types a built-in method changes in place (the same object, not a new one)
+	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields, ip, names, refT; }; // fields, names: names of the fields / variables that are assigned as a whole; refT: types assigned as a whole through a reference; ip: types a built-in method changes in place (the same object, not a new one)
 	struct DirectWrites { Writes w; std::vector<const FuncStmt *> calls; };
 	std::map<const FuncStmt *, DirectWrites> directW;
 	std::map<const FuncStmt *, Writes> totalW;
@@ -587,6 +599,64 @@ public:
 	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t); // the call can change or free the value `arg` (of type t) names while it runs
 	bool replacesField(const std::vector<Stmt *> &body, const std::string &field); // the statements, or what they call, assign a field of that name
 	bool liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c); // D227: a loop over a field or a row reads the very list, as the VM does
+	// A list, dict or set the VM holds while calls in the rest of the expression (or the loop body) give its variable, field or row a new value: `xs[f()]`, `xs.append(f())`,
+	// `println(xs, f())`, `for x in xs: f()`. The C++ name would show the new value (or a row that is gone), so the place is held for as long as it is read (ys::Pin, a copy of the cell).
+	struct Eff { bool all = false; std::set<std::string> names, fields, refT, t, ip, given; }; // what the calls of some expressions store as a whole; given: variables passed as `@name` to a call that may store into them
+	void effNode(Eff &e, Expr *x); // adds the call x itself makes (not those of its operands)
+	Eff effOf(const std::vector<Expr *> &xs);
+	bool objMoves(Expr *obj, const Eff &e, bool dry = false);
+	Eff bodyEff(ForEachStmt *f);
+	bool strLoopLive(ForEachStmt *f, Expr *col);
+	bool strTouched(Expr *place, const Eff &e);
+	bool strPlace(Expr *x); // a variable, field or element that holds a string
+	bool refCaptured(const std::string &n); // a closure of the current function holds the variable by reference
+	int strChange(Expr *place, const std::vector<Expr *> &later); // what `later` can do to the string read from `place`: 1 give the place a new string, 2 change the string in place, 3 both
+	bool loopList(ForEachStmt *f, Expr *col, const std::string &I, std::string &out, Em &c);
+	bool rebinds(const Eff &e, Expr *base, bool dry, bool str = false); // str: a string variable counts too (the receiver of a change in place)
+	bool holdPlace(Expr *base, std::string &bind, std::string &place);
+	// `mk().xs`, `mk().inner.rows[0]`, `rows()[0]`: a field or element of a value nothing else holds dies with it, so a C++ reference to it would dangle. Such a place that is about to be
+	// bound by reference is emitted under a TempObj: `pre` binds the value the chain starts from to a name, ex(x) then reads through that name.
+	struct TempObj {
+		Emitter &e;
+		Expr *obj = nullptr;
+		std::string pre;
+		TempObj(Emitter &em, Expr *x);
+		~TempObj() { if (obj) e.rawEm.erase(obj); }
+		TempObj(const TempObj &) = delete;
+		TempObj &operator=(const TempObj &) = delete;
+	};
+	Expr *tempRoot(Expr *x); // the value the chain x starts from, null when x is no field or element or the chain starts from a variable
+	bool holdFor(Expr *x, const std::vector<Expr *> &later, std::string &pre, std::string &c); // c: how x is read now; true: x is held in `pre` and c names the held place
+	std::set<std::string> pinned; // the places holdPlace made
+	bool pinsOn(); // some place of the program is held: whole-list stores go through ys::rebind
+	std::string rebindTo(const std::string &place, K k, const std::string &val); // `place = val`
+	std::map<const ForEachStmt *, std::vector<Expr *>> compParts; // the loops of a comprehension: the expressions that run inside them
+	Eff everEff;
+	std::set<std::string> everStr; // what the whole program stores
+	std::set<std::string> everCaptured; // the names its closures capture
+	bool everReady = false;
+	int pinState = -1;
+	bool strPins = false; // set with pinState: some string variable is held, stores into string variables go through ys::rebind too
+	std::string hoist(Expr *&slot); // the value of `slot` in a temporary (C++ gives the operands of a call no order, or reads the object first)
+	// `body` runs with the held place in `slot` and the values of `first`, worked out after the place was taken, in temporaries; false: nothing to hold
+	template <class F> bool withHeld(Expr *&slot, const std::vector<Expr *> &writers, const std::vector<Expr **> &first, std::string &bind, F body) {
+		if (!slot || !slot->sty || !rebinds(effOf(writers), slot, false, slot->type == ExprType::INDEX)) return false; // (a string element is a cell: held like a row)
+		std::string place;
+		const K k = kindOf(slot->sty);
+		if (!holdPlace(slot, bind, place)) return false;
+		std::string nm = "__hold" + std::to_string(++uniq);
+		push();
+		declare(nm, k, false, slot->line, slot->col, slot->sty).cpp = place;
+		auto *v = new VarExpr(nm);
+		v->sty = slot->sty; v->line = slot->line; v->col = slot->col;
+		std::vector<std::pair<Expr **, Expr *>> saved = {{&slot, slot}};
+		struct Back { Emitter *e; std::vector<std::pair<Expr **, Expr *>> &s; ~Back() { for (auto &p : s) *p.first = p.second; e->pop(); } } back{this, saved};
+		slot = v;
+		for (Expr **x : first) { Expr *was = *x; bind += hoist(*x); if (*x != was) saved.push_back({x, was}); }
+		body();
+		return true;
+	}
+	std::map<const FuncStmt *, std::set<std::string>> capWrittenIn; // see localArg
 	bool localArg(Expr *x, K want); // a variable nothing but the caller's own statements can reach
 	std::map<std::string, std::vector<const FuncStmt *>> pByName;
 	std::function<bool(Expr *, const FuncStmt *)> pExprOk;
@@ -651,6 +721,7 @@ public:
 		if (t->k == TK::Class) out.insert(t->name);
 		for (TypeP a : t->args) typeClasses(a, out, depth + 1);
 	}
+	std::set<const Expr *> dtorWrap; // calls and field reads with a temporary operand that holds an object with a destructor: the temporary dies when the call is over, not at the end of the statement
 	bool dtorHolds(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (holderClasses.count(n)) return true; return false; }
 	bool dtorDirect(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (dtorClasses.count(n)) return true; return false; }
 	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);
@@ -941,7 +1012,8 @@ public:
 	void aliasMuts(Expr *c, std::vector<std::string> &out);
 	std::vector<Expr *> aliasKids(Expr *x);
 	bool aliasConflict(Expr *x);
-	bool aliasChangedAfter(const std::string &key, Expr *v);
+	bool aliasChangedAfter(const std::string &key, Expr *v, const std::vector<Stmt *> *body = nullptr);
+	void checkStrCells(const std::vector<Stmt *> &program);
 	void aliasStore(Expr *v);
 	Em aliasEmit(Expr *x, bool discard);
 	Em ex(Expr *e, bool discard = false);

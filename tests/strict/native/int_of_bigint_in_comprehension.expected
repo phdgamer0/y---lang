@@ -1,0 +1,5 @@
+[0, 5, 10] [[0, 1], [7, 8]] {0 : 0, 1 : 4}
+OverflowError: int overflow: int(18000000000000000000) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign) 2 71
+OverflowError: int overflow: int(18000000000000000000) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign) 3 79
+OverflowError: int overflow: int(18000000000000000000) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign) 4 79
+rc=0

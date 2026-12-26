@@ -1,0 +1,59 @@
+warning[W0044 never-changed]: 'g' is never changed
+ --> deep_copy_of_held_const.ymm:8:50
+  |
+8 | define function f(): { let const nx = Box(5) let g = nx let k = $g println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+  |                                                  ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+8 ~ ...efine function f(): { let const nx = Box(5) let const g = nx let k = $g println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> deep_copy_of_held_const.ymm:9:51
+  |
+9 | ...fine function f2(): { let const nx = Box(5) let g = nx let k = 1 k = $g println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+  |                                                    ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+9 ~ ...unction f2(): { let const nx = Box(5) let const g = nx let k = 1 k = $g println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> deep_copy_of_held_const.ymm:10:51
+   |
+10 | ...efine function f3(): { let const nx = Box(5) let g = [nx] let k = $g[0] println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+   |                                                     ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+10 ~ ...function f3(): { let const nx = Box(5) let const g = [nx] let k = $g[0] println(isConst(k)) k.n = 3 println(k.n, nx.n) }
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> deep_copy_of_held_const.ymm:13:86
+   |
+13 | ... let g = nx let l = [$g] l[0].n = 4 let h = define lambda function <<$g>>(): { g.n = 2 println(g.n) } h() println(l[0].n...
+   |                                            ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+13 ~ ... let g = nx let l = [$g] l[0].n = 4 let const h = define lambda function <<$g>>(): { g.n = 2 println(g.n) } h() println(...
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> deep_copy_of_held_const.ymm:14:31
+   |
+14 | define function main(): { for h in [f, f2, f3, f5, f6] do: { try: { h() } catch Error as e do: { println(e, e.line, e.co...
+   |                               ^ only read
+   = help: write `for const h in ...`
+   = suggestion: make it const: `for const`
+14 ~ define function main(): { for const h in [f, f2, f3, f5, f6] do: { try: { h() } catch Error as e do: { println(e, e.line...
+
+warning: deep_copy_of_held_const.ymm (5 warnings)
+false
+3 5
+false
+3 5
+false
+3 5
+8
+5
+ConstError: Cannot change property 'n' of a const object 11 32
+2
+4 5
+Program finished successfully in X seconds with code 0
+rc=0

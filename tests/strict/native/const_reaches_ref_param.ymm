@@ -1,0 +1,30 @@
+#mode=strict
+~ the ways a const object reaches the variable that is given to an `@` parameter
+define class Box: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n let self.xs: list[int] = [1] let self.o: Box|None = None }
+      define function inc() -> None: { self.n += 1 }
+      define function me() -> Box: { return self }
+   #protected:
+   #private:
+}
+define function bump(@b: Box) -> None: { b.n += 1 }
+define function a1() -> None: { let const nx := Box(5) let g, h := nx, 3 bump(@g) println("a1", g.n, nx.n, h) }
+define function a2() -> None: { let const nx := Box(5) let g: Box = Box(1) let h: int = 0 g, h = nx, 3 bump(@g) println("a2", g.n, nx.n, h) }
+define function a3() -> None: { let const nx := Box(5) let g: Box|None = nx
+   if g is Box as k: { bump(@k) println("a3", k.n, nx.n) } }
+define function a4() -> None: { let const nx := Box(5) let g: Box = nx let r: Box = @g bump(@r) println("a4", g.n, nx.n) }
+define function a5() -> None: { let const nx := Box(5) let g: Box = nx let f := define lambda function<<@g>>() -> None: { bump(@g) } f() println("a5", g.n, nx.n) }
+define function a6() -> None: { let const nx := Box(5) let l: list[Box] = [] l.append(nx) let g: Box = l[0] bump(@g) println("a6", g.n, nx.n) }
+define function a7() -> None: { let const nx := Box(5) let g: Box = nx.me() bump(@g) println("a7", g.n, nx.n) }
+define function a8() -> None: { let const nx := Box(5) let g: Box = nx let k: Box = $g bump(@k) println("a8", g.n, nx.n, k.n) }
+define function a9() -> None: { let const nx := Box(5) let g: Box = Box(2) g.o = nx let q: Box|None = g.o
+   if q is Box as k: { bump(@k) println("a9", k.n, nx.n) } }
+define function b1() -> None: { let const nx := Box(5) let d: dict[str, Box] = {"a": nx} let g: Box = d["a"] bump(@g) println("b1", g.n, nx.n) }
+define function b2() -> None: { let const nx := Box(5) let t: tuple[Box, int] = (nx, 1) let g, h = t bump(@g) println("b2", g.n, nx.n, h) }
+define function b3() -> None: { let const nx := Box(5) let g: Box = nx if (nx.n > 2) else Box(1) bump(@g) println("b3", g.n, nx.n) }
+define function run(const f: function[() -> None]) -> None: { try: { f() } catch Error as e do: { println(e, e.line, e.col) } }
+define function main() -> None: {
+   run(a1) run(a2) run(a3) run(a4) run(a5) run(a6) run(a7) run(a8) run(a9)
+   run(b1) run(b2) run(b3)
+}

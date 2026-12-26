@@ -1,0 +1,24 @@
+#mode=strict
+~ the generic collections of the library with a class of the program as the element
+import DefaultDict, OrderedMap from Collections
+define class Point: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __display__() -> str: { return f"<{self.x}>" }
+      define function __equal__(const o: Point) -> bool: { return self.x === o.x }
+   #protected:
+   #private:
+}
+define function t_dd() -> None: {
+   let d := DefaultDict[str, Point](define lambda function() -> Point: { return Point(100) })
+   d["a"].x += 1 println(d["a"].x, d["b"]) d["c"] = Point(3) println(d, length(d), d.keys(), d.values())
+   println(d.get("zz", Point(8)).x, d.remove("a").x, "a" is in d) for k in d do: { println(k, d[k]) }
+}
+define function t_om() -> None: {
+   let m := OrderedMap[int, Point]() m[3] = Point(30) m[1] = Point(10) m[2] = Point(20) println(m, length(m))
+   println(m[2].x, m.first_key(), m.last_key(), m.keys(), m.values())
+   let k, v = m.pop_first() println(k, v.x) m[2].x = 21 println(m.get(9, Point(0)).x, m.remove(2)) println(m)
+   for q in m do: { println(q, m[q]) } println(m.lower_bound(2))
+   try: { println(m[77]) } catch Error as e do: { println(e) }
+}
+define function main() -> None: { t_dd() t_om() }

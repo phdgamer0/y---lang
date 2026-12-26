@@ -21,7 +21,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	const bool vmList = rk == K::RG && c->sty->k == TK::List && (jsonT(c->sty) || libList(c->sty)); // a list of json values or library objects: the VM's list, as for a literal
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
 		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && (bigT(c->sty->args[1]) || dictCell(c->sty->args[1]) || kindOf(c->sty->args[1]) == K::NM || kindOf(c->sty->args[1]) == K::U))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
-	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO || vmList)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO || rk == K::LX || vmList)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	struct Cl { std::string var; Expr *it; Expr *cond; };
 	std::vector<Cl> cls;
 	auto names = [](const std::string &v) {
@@ -40,7 +40,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	for (auto &cl : cls) if (!cl.var.empty()) nv += names(cl.var).size();
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
-	std::string out = vmList ? "\001 ys::V " + r + " = ys::V::newlist();\n" : "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+	std::string out = vmList ? "\001 ys::V " + r + " = ys::V::newlist();\n" : "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 	bool ovf = false;
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
@@ -65,6 +65,9 @@ Em Emitter::compExpr(CompExpr *c) {
 				o += ind(d) + r + ".push_back(" + convE(c->expression, K::O, sk) + ");\n";
 			} else if (rk == K::G) {
 				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
+			} else if (rk == K::LX) {
+				Sink sk{"ys::S_ELEM", "", c->line, c->col};
+				o += ind(d) + r + ".push_back(" + convE(c->expression, K::FX, sk, c->sty->args[0]) + ");\n";
 			} else {
 				K ek = elemOf(rk);
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
@@ -99,7 +102,13 @@ Em Emitter::compExpr(CompExpr *c) {
 		f->varStys.assign(c->varStys.begin() + vi, c->varStys.begin() + vi + vn.size());
 		size_t nvn = vn.size();
 		compBodies[f] = [&, i, vi, nvn](std::string &o2, int d2) { gen(i + 1, vi + nvn, o2, d2); };
+		{ // what runs inside this loop
+			std::vector<Expr *> &in = compParts[f];
+			in = {c->expression, c->valueExpr};
+			for (size_t j = i + 1; j < cls.size(); j++) { in.push_back(cls[j].it); in.push_back(cls[j].cond); }
+		}
 		forEach(f, o, d);
+		compParts.erase(f);
 		compBodies.erase(f);
 		delete f;
 	};
@@ -123,8 +132,8 @@ Em Emitter::compExpr(CompExpr *c) {
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
-	if ((isList(rk) || rk == K::G || rk == K::LO) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
-		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+	if ((isList(rk) || rk == K::G || rk == K::LO || rk == K::LX) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
+		std::string decl = "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 		out.insert(decl.size(), reserveHint(c, r));
 	}
 	out += r + "; })";
@@ -600,7 +609,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		}
 		bool anyDecl = false;
 		for (auto &ar : args) if (!ar.refDecl.empty()) anyDecl = true;
-		bool temps = eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
+		bool clash = false; // one argument can write the place another one names: C++ gives them no order
+		if (eff) for (size_t i = 0; i < np && !clash; i++) {
+			if (args[i].ref || !bound[i] || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S)) continue;
+			for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q]) && laterWrites(bound[i], bound[q])) clash = true;
+		}
+		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
 		std::string pre, call;
 		std::string recvT = recv;
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }
@@ -627,6 +641,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (k == i) { seenMe = true; continue; }
 						if (seenMe && place && !args[k].ref && bound[k] && laterWrites(bx, bound[k]) == 1) place = false;
 					}
+					if (!place && seenMe && args[i].e.k == args[i].want && !args[i].e.big && args[i].want != K::S && [&] { std::vector<Expr *> later; bool past = false; for (size_t k : evalOrder) { if (past && !args[k].ref && bound[k]) later.push_back(bound[k]); if (k == i) past = true; } return holdFor(bx, later, pre, args[i].e.c) || (bx && (bx->type == ExprType::VAR || (bx->type == ExprType::GET && simpleObj(bx))) && heldKind(args[i].want) && !rebinds(effOf(later), bx, false)); }()) place = true;
 					if (place) { lateCopy[i] = true; continue; }
 				}
 				std::string t = tmp();
@@ -791,7 +806,7 @@ Em Emitter::callValue(CallExpr *c) {
 	}
 	bool temps = eff >= 2 || (c->callee && eff >= 1);
 	if (anyAt) { // the pointer form; falls back to the by-value call when the function has no `@` parameter
-		std::string fn = tmp(), pre2 = "const auto &" + fn + " = " + fv.c + "; ", pa, va;
+		std::string fn = tmp(), pre2 = "const auto " + fn + " = " + fv.c + "; ", pa, va;
 		for (size_t i = 0; i < c->args.size(); i++) {
 			TypeP want = fv.ty->args[i];
 			Sink sk{"ys::S_PARAM", "", c->line, c->col};
@@ -1522,7 +1537,20 @@ Em Emitter::callExpr(CallExpr *c) {
 				}
 				printArg = c->args[i];
 				printSiblings = &c->args;
+				const K argK = c->args[i]->sty ? kindOf(c->args[i]->sty) : K::X;
+				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == c->args.size()) ? nullptr : c->args[i]);
+				if (owner.obj) { oneLine = false; s += owner.pre; }
 				Em v = ex(c->args[i]);
+				if (i + 1 < c->args.size() && c->args[i]->sty && rebinds(effOf(std::vector<Expr *>(c->args.begin() + i + 1, c->args.end())), c->args[i], false)) {
+					std::string bind, place;
+					if (holdPlace(c->args[i], bind, place)) { // read when the line is printed: what a later argument changes in place shows, a new value does not
+						oneLine = false;
+						s += bind;
+						post += (i ? sep : "") + fl + outFn + fmtAny(Em{place, v.k, false, v.ty ? v.ty : c->args[i]->sty}, c->line, c->col) + "); ";
+						printArg = nullptr; printSiblings = nullptr; compSinkExpr = nullptr;
+						continue;
+					}
+				}
 				printArg = nullptr;
 				printSiblings = nullptr;
 				compSinkExpr = nullptr;
@@ -1555,7 +1583,7 @@ Em Emitter::callExpr(CallExpr *c) {
 					post += (i ? sep : "") + lb + ".s(std::string(\"None\")); ";
 					continue;
 				}
-				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
+				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared) || (late && (v.k == K::O || v.k == K::T || v.k == K::U || v.k == K::P || v.k == K::NM || v.k == K::FX))) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
 				bool plain = v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S; // formatting these cannot run user code
 				std::string item = fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col);
 				if (v.k == K::I && !v.big) post += (i ? sep : "") + lb + ".i(" + t + "); ";
@@ -1620,7 +1648,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (v.k == K::S) return Em{"ys::as_f(ys::call_func(\"float\", {ys::V::of(" + v.c + ")}, " + where + "))", K::F};
 				unsup("float() of this type", c->line, c->col);
 			}
-			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ")", K::I, true} : v;
+			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ").v", K::I} : v; // what comes back fits 64 bits
 			if (v.k == K::B) return Em{"(long long)(" + v.c + ")", K::I};
 			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
 			if (v.k == K::S && !getenv("YMM_NO_BI")) return Em{"ys::bi_int_str(" + v.c + ", " + where + ")", K::I, true}; // N9
@@ -1782,10 +1810,12 @@ Em Emitter::callExpr(CallExpr *c) {
 			return Em{"(std::swap(" + sides[0] + ", " + sides[1] + "), 0)", K::N};
 		}
 		static const std::set<std::string> banned = {"swap", "isConst", "isLocked", "cppCompile"};
-		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
+		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list
 			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
 			Em av = ex(c->args[0]);
-			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL || (av.k == K::RG && jsonT(av.ty)))) unsup("built-in function repr of this type", c->line, c->col);
+			if (av.k == K::O) return Em{(nonStrHook() ? "(ys::disp_at(" + std::to_string(c->line) + ", " + std::to_string(c->col) + "), " : std::string("(")) + "ys::lstr_o(" + av.c + "))", K::S}; // the text a list shows for it
+			if (av.k == K::LO || av.k == K::G || av.k == K::D || av.k == K::SE || av.k == K::T || av.k == K::TO || av.k == K::LX || av.k == K::FX) return Em{fmtAny(av, c->line, c->col), K::S}; // only a string on its own differs from string(x)
+			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL || av.k == K::NL || av.k == K::P || av.k == K::NM || av.k == K::U || av.k == K::RG)) unsup("built-in function repr of this type", c->line, c->col);
 			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
 		}
 		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);
@@ -1918,7 +1948,23 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 
 Em Emitter::methodCall(MethodCallExpr *m) {
 	if (gConstOverrides.count(m)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col);
+	if (TempObj owner(*this, m->object); owner.obj) {
+		Em r = methodCall(m);
+		r.c = "\001 " + owner.pre + r.c + "; })";
+		return r;
+	}
 	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
+	if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->args.empty()) {
+		Em held;
+		std::string bind;
+		const WCtx wsv = wctx;
+		if (constTags && !m->res->sig.empty() && m->res->sig[0] == '!') wctx = WCtx{true, m->method, m->line, m->col, false};
+		std::vector<Expr **> first;
+		for (Expr *&x : m->args) first.push_back(&x);
+		const bool done = withHeld(m->object, m->args, first, bind, [&] { wctx = wsv; held = methodCall(m); });
+		wctx = wsv;
+		if (done) { held.c = "\001 " + bind + held.c + "; })"; return held; }
+	}
 	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
 	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
 		std::vector<CopyMode> md;
@@ -2290,10 +2336,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"(ys::sremove(" + recv.c + ", " + v + ", " + where + "), 0)", K::N};
 		}
 		if ((mn == "add_all" || mn == "remove_all") && m->args.size() == 1 && isPlace(m->object) && m == discardExpr && (ek == K::I || ek == K::S) && !bigT(et)) { // N1 (D196): the VM inserts / erases the items in order (methods_ext_misc.cpp)
+			TempObj owner(*this, m->args[0]);
 			Em a = ex(m->args[0]);
 			if (!a.ty || a.ty->k != TK::List || a.ty->args.size() != 1 || cppT(a.ty->args[0]) != cppT(et) || a.k != (ek == K::I ? K::LI : K::G)) unsup("set " + mn + " with a list of another type", m->line, m->col);
 			std::string t = tmp();
-			return Em{"([&]() { auto &&" + t + " = " + a.c + "; for (auto &e_ : " + t + ") " + recv.c + (mn == "add_all" ? ".insert(" : ".erase(") + (ek == K::I ? "e_" : "*e_") + "); return 0; }())", K::N};
+			return Em{"([&]() { " + owner.pre + "auto &&" + t + " = " + a.c + "; for (auto &e_ : " + t + ") " + recv.c + (mn == "add_all" ? ".insert(" : ".erase(") + (ek == K::I ? "e_" : "*e_") + "); return 0; }())", K::N};
 		}
 		static const std::map<std::string, std::string> algebra = {{"union", "ys::set_union"}, {"intersection", "ys::set_inter"}, {"difference", "ys::set_diff"}, {"symmetric_difference", "ys::set_symdiff"}};
 		static const std::map<std::string, std::string> tests = {{"issubset", "ys::set_subset"}, {"is_subset", "ys::set_subset"}, {"issuperset", "ys::set_superset"}, {"is_superset", "ys::set_superset"}, {"isdisjoint", "ys::set_disjoint"}, {"is_disjoint", "ys::set_disjoint"}};
@@ -2485,6 +2532,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->object->type == ExprType::GET && recv.k == K::S && !strField(m->object) && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("in-place string method on a static or narrowed field", m->line, m->col);
 	bool lvalue = isPlace(m->object) || dictStr || (recv.k == K::S && strField(m->object));
 	bool disc = m == discardExpr;
+	if (recv.k == K::S && m->object->type == ExprType::VAR && !m->args.empty() && aliasMutKind(m) && (recv.c.rfind("ys::unopt(", 0) == 0 || recv.c.rfind("std::get<", 0) == 0) && rebinds(effOf(m->args), m->object, true, true))
+		unsup("a string of a union variable changed in place while its arguments give the variable a new value", m->line, m->col);
 	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
 		auto *in = static_cast<MethodCallExpr *>(m->object);
 		bool chain = in->res && in->res->kind != Resolved::Method && m->object->sty && m->object->sty->k == TK::Str;
@@ -2559,7 +2608,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort" && (lvalue || onceUse)) && !(onceUse && !lvalue)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
 		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }
-		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
+		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || ek == K::LX || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
 		if (kindOf(m->sty) == K::G && !freshRows && !((disc || onceUse) && ek == K::S && mn == "sort") && !onceUse && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
@@ -2593,6 +2642,19 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	std::string list;
 	if ((recv.k == K::LI || recv.k == K::LB) && m->res && m->res->sig.size() && m->res->sig[0] == '!') for (auto *a : m->args) if (a->sty && (a->sty->k == TK::Float || (a->sty->k == TK::List && a->sty->args.size() == 1 && a->sty->args[0]->k == TK::Float))) unsup("a float put into a list of ints through the VM (the VM raises a TypeError, the native list does not check)", m->line, m->col);
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+	if (recv.k == K::S && lvalue && (strChange(m->object, m->args) & 1)) { // an argument can give the variable a new string: the method works on the one it had
+		std::string bind, place, as;
+		if (!(pinsOn(), strPins) || !holdPlace(m->object, bind, place)) unsup("a string method whose arguments can give the variable a new string", m->line, m->col);
+		for (size_t i = 0; i < m->args.size(); i++) {
+			const std::string t = tmp();
+			bind += "ys::V " + t + " = " + vOf(ex(m->args[i]), m->line, m->col) + "; ";
+			as += (i ? ", " : "") + t;
+		}
+		const std::string held = "ys::mcall(" + place + ", " + quote(m->method) + ", {" + as + "}, " + where + ")";
+		Em r = m->sty && m->sty->k == TK::None ? Em{"((void)" + held + ")", K::N} : fromV(held, m->sty, m->line, m->col);
+		r.c = "\001 " + bind + r.c + "; })";
+		return r;
+	}
 	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
 	if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 	return fromV(call, m->sty, m->line, m->col);
@@ -2634,10 +2696,11 @@ bool Emitter::builtinListFn(CallExpr *c, Em &out) {
 		bool impure = false;
 		for (auto *x : c->args) if (!simpleObj(x)) impure = true;
 		for (size_t i = 0; i < c->args.size(); i++) {
+			TempObj owner(*this, c->args[i]);
 			Em a = ex(c->args[i]);
 			if (a.k != kindOf(c->args[i]->sty)) return false;
 			std::string t = tmp();
-			decls += "auto &&" + t + " = " + a.c + "; ";
+			decls += owner.pre + "auto &&" + t + " = " + a.c + "; ";
 			names += (i ? ", " : "") + t;
 		}
 		gUsesMeth = true;

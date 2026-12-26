@@ -265,7 +265,7 @@ K kindOf(TypeP t) {
 			if ((t->args[0]->k == TK::Dict || t->args[0]->k == TK::Set) && kindOf(t->args[0]) == (t->args[0]->k == TK::Dict ? K::D : K::SE) && flatCellElem(t->args[0])) return K::G; // a list of flat dicts / sets: shared cells (ys::Cp) like a list of lists
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
-				if (e == K::LI || e == K::LF || e == K::LB || e == K::G || e == K::LO) return K::G;
+				if (e == K::LI || e == K::LF || e == K::LB || e == K::LX || e == K::G || e == K::LO) return K::G;
 			}
 		}
 		return K::X;
@@ -295,6 +295,25 @@ bool objKey(TypeP t) { return t && t->k == TK::Class && gHashCls.count(t->name);
 std::string cppKey(TypeP t) { return objKey(t) ? "ys::OKey<" + CN(t->name) + ">" : cppT(t); } // 8J: the element of a set / key of a dict
 
 bool objKeyed(TypeP t) { return t && ((t->k == TK::Set && t->args.size() == 1 && objKey(t->args[0])) || (t->k == TK::Dict && t->args.size() == 2 && objKey(t->args[0]))); }
+
+// A tuple with an element that is neither a scalar nor (alone) an object: no variable holds one in C++ (a tuple of flat lists is the VM's own, K::TL), but a function can hand one back when its containers are fresh
+bool tupRes(TypeP t) {
+	if (!t || t->k != TK::Tuple || t->flex || t->args.empty() || !(kindOf(t) == K::X || kindOf(t) == K::TL)) return false;
+	for (TypeP a : t->args) {
+		if (bigT(a) || objKeyed(a)) return false;
+		switch (kindOf(a)) {
+		case K::I: case K::F: case K::B: case K::S: case K::FX: case K::LI: case K::LF: case K::LB: case K::LX: case K::G: case K::LO: case K::D: case K::SE: case K::O: case K::T: break;
+		default: return false;
+		}
+	}
+	return true;
+}
+
+std::string tupResCpp(TypeP t) {
+	std::string r;
+	for (TypeP a : t->args) r += (r.empty() ? "std::tuple<" : ", ") + cppT(a);
+	return r + ">";
+}
 
 std::string cppT(TypeP t) {
 	if (isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t)) return nativeCpp(t); // D187

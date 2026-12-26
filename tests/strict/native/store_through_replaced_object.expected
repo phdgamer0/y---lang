@@ -1,0 +1,27 @@
+warning[W0044 never-changed]: 'first' is never changed
+  --> store_through_replaced_object.Y:30:8
+   |
+30 |    let first := c
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const first = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const first`
+30 ~    let const first := c
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> store_through_replaced_object.Y:31:8
+   |
+31 |    let g := define lambda function<<@c>>() -> int: { c = C() return 8 }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+31 ~    let const g := define lambda function<<@c>>() -> int: { c = C() return 8 }
+
+warning: store_through_replaced_object.Y (2 warnings)
+{"y" : 1} {"y" : 1, "x" : 5}
+[1, 2] [1, 5]
+[1, 2] [1, 7]
+1 6
+1 5
+1 8
+Program finished successfully in X seconds with code 0
+rc=0

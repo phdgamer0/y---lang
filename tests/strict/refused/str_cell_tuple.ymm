@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let s := "a"
+   let const t := (s, 1)
+   s.append("1")
+   println(t, s)
+}

@@ -639,7 +639,7 @@ inline Value __y_make_ref_keep(const std::shared_ptr<Env>& env, const std::strin
 // a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target
 inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, bool isConst) {
     if (ref.ref && ref.ref->type == ValueType::REFERENCE) { // a reference object keeps knowing when its target dies: the parameter never holds a raw pointer a callee could pass on (`@y`)
-        Var v; v.value = ref; v.isLocked = locked; v.isConst = isConst;
+        Var v; v.value = ref; v.isLocked = locked; v.isConst = isConst; v.seq = env->seqOf(name);
         if (dynamic_cast<__YVarRef *>(ref.ref.get())) v.alias = ref.get_ptr_safe(); // the variable lives through the call: reads take the pointer, `@y` hands on the reference object
         env->vars[name] = v;
     } else {
@@ -1699,33 +1699,23 @@ inline std::vector<Env*> __y_live_envs;
 inline int __y_try_depth = 0; // open transpiled try blocks
 struct __YTryDepth { __YTryDepth() { __y_try_depth++; } ~__YTryDepth() { __y_try_depth--; } };
 inline bool __y_has_destructors = false; // some class has a __destruct__
-inline void __y_release_env(Env *e, bool unwinding = false) {
+inline void __y_release_env(Env *e) { // the variables let go of what they hold in the order the VM pops their slots: the last one declared first
     if (!__y_has_destructors || e->vars.size() < 2) return;
-    std::unordered_map<HeapObject *, std::vector<Var *>> want; // every variable that holds the object: it dies when the last one lets go
+    std::vector<Var *> held;
     bool anyDtor = false;
     for (auto &kv : e->vars) {
         Var &v = kv.second;
-        if (v.value.type == ValueType::REFERENCE && v.value.ref) { // `let r = @obj.f` keeps obj alive: it goes where the VM pops the slot of r
-            if (auto *pr = dynamic_cast<PropRefObject *>(v.value.ref.get())) {
-                want[pr].push_back(&v);
-                if (pr->inst && pr->inst->needsDestruct) anyDtor = true;
-            }
-            continue;
-        }
-        if (v.alias || !v.value.ref) continue;
-        ValueType vt = v.value.type; // a class or a function was made long ago: looking for it would walk the whole heap list on every call
-        if (vt == ValueType::CLASS || vt == ValueType::FUNCTION || vt == ValueType::NATIVE_FUNCTION || vt == ValueType::OVERLOAD) continue;
-        want[v.value.ref.get()].push_back(&v);
-        if (v.value.type == ValueType::INSTANCE && static_cast<InstanceObject *>(v.value.ref.get())->needsDestruct) anyDtor = true;
+        if (v.value.type == ValueType::REFERENCE) { // `let r = @obj.f` keeps obj alive: it goes where the VM pops the slot of r
+            auto *pr = v.value.ref ? dynamic_cast<PropRefObject *>(v.value.ref.get()) : nullptr;
+            if (!pr) continue;
+            if (pr->inst && pr->inst->needsDestruct) anyDtor = true;
+        } else if (v.alias || !v.value.ref) continue;
+        else if (v.value.type == ValueType::INSTANCE && static_cast<InstanceObject *>(v.value.ref.get())->needsDestruct) anyDtor = true;
+        held.push_back(&v);
     }
-    if (!anyDtor || want.size() < 2) return;
-    std::vector<std::vector<Var *> *> newestFirst;
-    for (HeapObject *h = g_hot.gcHead; h && newestFirst.size() < want.size(); h = h->gc_next) {
-        auto it = want.find(h);
-        if (it != want.end()) newestFirst.push_back(&it->second);
-    }
-    if (unwinding) { for (auto *vs : newestFirst) for (Var *v : *vs) v->value = Value::None(); }
-    else for (auto it = newestFirst.rbegin(); it != newestFirst.rend(); ++it) for (Var *v : **it) v->value = Value::None();
+    if (!anyDtor || held.size() < 2) return;
+    std::sort(held.begin(), held.end(), [](Var *a, Var *b) { return a->seq > b->seq; });
+    for (Var *v : held) v->value = Value::None();
 }
 // an error no try block can take is not unwound by the VM: the scopes it leaves stay alive and their objects die with the program
 inline std::vector<std::shared_ptr<Env>> __y_zombie_envs;
@@ -1737,7 +1727,7 @@ struct __YEnvReg {
     ~__YEnvReg() {
         bool unwinding = std::uncaught_exceptions() > uncaught;
         if (unwinding && __y_try_depth == 0) __y_zombie_envs.push_back(keep);
-        else __y_release_env(env, true); // ruling 2 (2026-12-14): a call's locals die newest first too
+        else __y_release_env(env); // ruling 2 (2026-12-14): a call's locals die newest first too
         __y_live_envs.pop_back();
     }
 };
@@ -1764,7 +1754,7 @@ struct EnvRestorer {
     ~EnvRestorer() {
         bool unwinding = std::uncaught_exceptions() > uncaught;
         if (unwinding && __y_try_depth == 0 && __y_has_destructors) __y_zombie_envs.push_back(current_env);
-		else __y_release_env(current_env.get(), true); // a block's slots are popped top down: the newest local dies first (a call's own Env goes newest first too: __YEnvReg, ruling 2 of 2026-12-14)
+		else __y_release_env(current_env.get()); // a block's slots are popped top down: the newest local dies first (a call's own Env goes newest first too: __YEnvReg, ruling 2 of 2026-12-14)
 		__y_live_envs.pop_back();
 		current_env = previous_env;
     }

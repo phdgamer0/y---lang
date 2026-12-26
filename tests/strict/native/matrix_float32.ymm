@@ -1,0 +1,73 @@
+#mode=strict
+define class Grid: {
+   #public:
+      define function __construct__(const h: int, const w: int) -> object: {
+         let self.m: list[list[float32]] = [[float32(0)] * w for _ in 0..h]
+      }
+      define function set(const r: int, const c: int, const v: float32) -> None: { self.m[r][c] = v }
+      define function get(const r: int, const c: int) -> float32: { return self.m[r][c] }
+      define function add(const r: int, const c: int, const v: float32) -> None: { self.m[r][c] += v }
+      define function rows() -> int: { return length(self.m) }
+   #protected:
+   #private:
+}
+define function total(const m: list[list[float32]]) -> int: {
+   let t := 0
+   for const i in 0..length(m) do: { for const j in 0..length(m[i]) do: { t += int(m[i][j]) } }
+   return t
+}
+define function walk(const m: list[list[float32]]) -> int: {
+   let t := 0
+   for const row in m do: { for const x in row do: { t += int(x) } }
+   return t
+}
+define function bump(@m: list[list[float32]]) -> None: { m[0][0] += float32(1) m.append([float32(9)]) }
+define function byval(m: list[list[float32]]) -> int: { m[0][0] = float32(5) return length(m) }
+define function make(const h: int, const w: int) -> list[list[float32]]: {
+   let m: list[list[float32]] = []
+   for const i in 0..h do: { let row: list[float32] = [] for const j in 0..w do: { row.append(float32(i * w + j)) } m.append(row) }
+   return m
+}
+define function mul(const a: list[list[float32]], const b: list[list[float32]]) -> list[list[float32]]: {
+   let const n := length(a)
+   let c: list[list[float32]] = [[float32(0)] * n for _ in 0..n]
+   for const i in 0..n do: { for const j in 0..n do: {
+      let s := float32(0)
+      for const x in 0..n do: { s += a[i][x] * b[x][j] }
+      c[i][j] = s
+   } }
+   return c
+}
+define function err(const f: function[() -> None]) -> None: { try: { f() } catch Error as e do: { println(e, e.line, e.col) } }
+define function main() -> None: {
+   let m: list[list[float32]] = [[1, 2], [3, 4]]
+   println(m, length(m), length(m[0]), m[1][0], m[-1][-1])
+   println(total(m), walk(m))
+   m[0][1] = float32(7) m[1][0] += float32(2) m[1][1]++
+   println(m, string(m), f"{m} {m[0]}")
+   bump(m) println(m) println(byval(m)) println(m)
+   let r := m[0] r[0] = float32(8) println(m, r)
+   let c := $m c[0][0] = float32(1) println(m[0][0], c[0][0])
+   println(m === c, m === $m, m[0] === c[0], m !== c)
+   m.append(r) m[3][1] = float32(6) println(m) println(m.pop()) println(length(m))
+   m.insert(0, [float32(2), float32(3)]) m[0].append(float32(4)) println(m)
+   m[1] = [float32(1)] println(m) m.reverse() println(m)
+   let const g := Grid(2, 3) println(g.rows())
+   let h := Grid(2, 3) h.set(1, 2, float32(5)) h.add(1, 2, float32(6)) println(h.get(1, 2), h.m, g.m) h.m[0] = [float32(1)] println(h.m)
+   println(make(2, 3), mul([[1, 2], [3, 4]], [[1, 0], [0, 1]]), mul(make(3, 3), make(3, 3)))
+   let sq: list[list[float32]] = [[float32(i * j) for j in 0..3] for i in 0..3] println(sq)
+   let d3: list[list[list[float32]]] = [[[float32(1)] * 2 for _ in 0..2] for _ in 0..2] d3[1][0][1] = float32(3) println(d3, d3[1], length(d3[1][0]))
+   for const row in sq do: { println(row, length(row)) }
+   for row in sq do: { row.append(float32(1)) } println(sq)
+   println(sq[0..2], sq[1][0..2])
+   let e: list[list[float32]] = [] println(e, length(e))
+   if e: { println("no") } else: { println("empty") }
+   let const probe: list[float32] = [float32(1), float32(2)] println(probe is in m, sq[1] is in sq, length([x for row in sq for x in row]))
+   sq.extend(make(1, 2)) println(sq, sq + make(1, 1))
+   err(define lambda function<<@const m>>() -> None: { println(m[9][0]) })
+   err(define lambda function<<@const m>>() -> None: { println(m[0][9]) })
+   err(define lambda function<<@m>>() -> None: { m[0][9] = float32(1) })
+   err(define lambda function<<@m>>() -> None: { m[0][0] = float32(1.5) m[0][0] += float32(1) println("max", m[0][0]) })
+   err(define lambda function<<@m>>() -> None: { let v := 300 * 4000000000000 m[0][0] = float32(v) println("conv", m[0][0]) })
+   m.clear() println(m)
+}

@@ -1,0 +1,54 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> matrix_float32.ymm:7:23
+  |
+7 |       define function set(const r: int, const c: int, const v: float32) -> None: { self.m[r][c] = v }
+  |                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> matrix_float32.ymm:63:8
+   |
+63 |    let e: list[list[float32]] = [] println(e, length(e))
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+63 ~    let const e: list[list[float32]] = [] println(e, length(e))
+
+warning: matrix_float32.ymm (2 warnings)
+[[1.0, 2.0], [3.0, 4.0]] 2 2 3.0 4.0
+10 10
+[[1.0, 7.0], [5.0, 5.0]] [[1.0, 7.0], [5.0, 5.0]] [[1.0, 7.0], [5.0, 5.0]] [1.0, 7.0]
+[[2.0, 7.0], [5.0, 5.0], [9.0]]
+3
+[[5.0, 7.0], [5.0, 5.0], [9.0]]
+[[5.0, 7.0], [5.0, 5.0], [9.0]] [8.0, 7.0]
+5.0 1.0
+false true false true
+[[5.0, 7.0], [5.0, 5.0], [9.0], [8.0, 6.0]]
+[8.0, 6.0]
+3
+[[2.0, 3.0, 4.0], [5.0, 7.0], [5.0, 5.0], [9.0]]
+[[2.0, 3.0, 4.0], [1.0], [5.0, 5.0], [9.0]]
+[[9.0], [5.0, 5.0], [1.0], [2.0, 3.0, 4.0]]
+2
+11.0 [[0.0, 0.0, 0.0], [0.0, 0.0, 11.0]] [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+[[1.0], [0.0, 0.0, 11.0]]
+[[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]] [[1.0, 2.0], [3.0, 4.0]] [[15.0, 18.0, 21.0], [42.0, 54.0, 66.0], [69.0, 90.0, 111.0]]
+[[0.0, 0.0, 0.0], [0.0, 1.0, 2.0], [0.0, 2.0, 4.0]]
+[[[1.0, 1.0], [1.0, 1.0]], [[1.0, 3.0], [1.0, 1.0]]] [[1.0, 3.0], [1.0, 1.0]] 2
+[0.0, 0.0, 0.0] 3
+[0.0, 1.0, 2.0] 3
+[0.0, 2.0, 4.0] 3
+[[0.0, 0.0, 0.0], [0.0, 1.0, 2.0], [0.0, 2.0, 4.0]]
+[[0.0, 0.0, 0.0], [0.0, 1.0, 2.0]] [0.0, 1.0]
+[] 0
+empty
+false true 9
+[[0.0, 0.0, 0.0], [0.0, 1.0, 2.0], [0.0, 2.0, 4.0], [0.0, 1.0]] [[0.0, 0.0, 0.0], [0.0, 1.0, 2.0], [0.0, 2.0, 4.0], [0.0, 1.0], [0.0]]
+IndexError: List index out of range 67 65
+IndexError: List index out of range 68 68
+IndexError: List assignment index out of range 69 58
+max 2.5
+conv 1200000000000000.0
+[]
+rc=0

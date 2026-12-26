@@ -142,6 +142,7 @@ template <class T> T raise_v(const char *type, const std::string &msg, int line 
 [[noreturn]] void rethrow(const Error &e);
 // D190: const views. A write through a reference that carries the const bit raises the VM's ConstError (the texts are the VM's). Emitted only in a program that stores a const value in a collection or returns one.
 template <class T> inline op<T> ctag(const op<T> &p) { return p.cview(); }
+template <class H, class T> inline op<T> ctag_as(const op<H> &holder, const op<T> &p) { return holder.cv() ? p.cview() : p; } // what is reached through a handle is as const as the handle
 template <class T> inline const op<T> &wo(const op<T> &p, const char *prop, int line, int col) { // `p.prop = v`
 	if (__builtin_expect(p.cv(), 0)) raise("ConstError", std::string("Cannot change property '") + prop + "' of a const object", line, col);
 	return p;
@@ -946,6 +947,40 @@ template <class V> struct FCell {
 	V &r() const { return *c_; }
 	const Cp<V> &cell() const { return c_; }
 };
+// A list, dict or set that an expression or a loop reads while calls inside it may give its variable or field a new value (`xs[f()]` where f runs `xs = []`): the VM stays on the
+// old object. The reader pins the place; a whole store looks whether it is pinned and, if so, hands the old value to the pins. (A list for all threads: a task can move to another one.)
+struct PinBase {
+	const void *at;
+	PinBase *prev = nullptr, *next = nullptr;
+	static inline std::atomic<PinBase *> head{nullptr};
+	static inline std::atomic_flag busy = ATOMIC_FLAG_INIT;
+	struct Lock { Lock() { while (busy.test_and_set(std::memory_order_acquire)) {} } ~Lock() { busy.clear(std::memory_order_release); } };
+	explicit PinBase(const void *p) : at(p) { Lock l; next = head.load(std::memory_order_relaxed); if (next) next->prev = this; head.store(this, std::memory_order_relaxed); }
+	~PinBase() { Lock l; if (prev) prev->next = next; else head.store(next, std::memory_order_relaxed); if (next) next->prev = prev; }
+	PinBase(const PinBase &) = delete;
+	PinBase &operator=(const PinBase &) = delete;
+};
+template <class T> struct Pin : PinBase {
+	T &x;
+	std::shared_ptr<T> old;
+	explicit Pin(T &v) : PinBase(&v), x(v) {}
+	T &r() { return old ? *old : x; }
+};
+template <class T, class U> inline void rebind(T &x, U &&v) {
+	if (__builtin_expect(!PinBase::head.load(std::memory_order_relaxed), 1)) { x = std::forward<U>(v); return; }
+	T nv(std::forward<U>(v)); // (`v` may be x itself)
+	std::shared_ptr<T> old;
+	{
+		PinBase::Lock l;
+		for (PinBase *p = PinBase::head.load(std::memory_order_relaxed); p; p = p->next)
+			if (p->at == &x) {
+				if (!old) old = std::make_shared<T>(std::move(x));
+				static_cast<Pin<T> *>(p)->old = old;
+				p->at = nullptr;
+			}
+	}
+	x = std::move(nv);
+}
 // ---------------------------------------------------------------------------------------------------- shared cells (docs/strict-mode-log-s4.md)
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
@@ -1171,7 +1206,8 @@ template <class Sig> struct Fn;
 template <class T> inline bool deq(const T &a, const T &b) { return a == b; }
 template <class R, class... A> inline bool deq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; } // a function value is equal to itself only (its identity)
 template <class T> inline bool deq(const ys::Cp<T> &a, const ys::Cp<T> &b) { return deq(*a, *b); }
-template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
+template <class S> inline bool leq(const std::vector<S> &a, const std::vector<S> &b) { return &a == &b || a == b; } // lists of floats: a list with a nan is equal to itself only (the VM looks at the identity first)
+template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (&a == &b) return true; if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
 template <class T> inline bool dhas(const T &x, const std::vector<ys::Cp<T>> &v) { for (auto &e : v) if (deq(x, *e)) return true; return false; }
 template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x, int line, int col) { // list.insert(i, x): the VM does NOT clamp (probed): -len..len is valid, else IndexError
 	i64 n = (i64)v.size();
@@ -1735,8 +1771,9 @@ template <class Dst> inline Dst to_un_int(I x) {
 	return Dst(std::in_place_type<Num>, Num(x));
 }
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
-template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
+template <class Dst, class P, class H> inline Dst to_un_obj(const H &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }
+template <class... T> inline V tl_of(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return tl_new(e, true); } // a function's tuple of lists as the VM's own
 template <class S> inline V vof(const std::vector<ys::Cp<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
 template <class K, class T, class H> inline V vof(const OrdMap<K, T, H> &m) { V d = V::newdict(); for (auto &kv : m) V::dict_put(d, vof(kv.first), vof(kv.second)); return d; } // a dict[K, scalar or list] for the library, entries in order
 template <class K, class T, class H> inline void read_back(const V &v, OrdMap<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
@@ -1912,6 +1949,7 @@ template <class V> inline V enum_value(const std::vector<std::pair<std::string, 
 
 // ---------------------------------------------------------------------------------------------------- `T | None` (docs/strict-mode-log-s6.md)
 template <class T> inline T unopt(const std::optional<T> &o) { if (__builtin_expect(!o, 0)) raise("TypeError", "internal: an optional that was narrowed holds None", 0, 0); return *o; }
+template <class T> inline T &unopt(std::optional<T> &o) { if (__builtin_expect(!o, 0)) raise("TypeError", "internal: an optional that was narrowed holds None", 0, 0); return *o; } // the value in its place: `u.append(..)`, `u[0] = ..` change the variable
 inline bool tv(i64 x) { return x != 0; }
 inline bool tv(double x) { return x != 0.0; }
 inline bool tv(bool x) { return x; }

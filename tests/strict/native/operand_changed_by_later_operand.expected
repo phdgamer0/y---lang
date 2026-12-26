@@ -1,0 +1,42 @@
+warning[W0044 never-changed]: 'add2' is never changed
+  --> operand_changed_by_later_operand.Y:38:8
+   |
+38 |    let add2 := define lambda function<<@x>>() -> int: { x.append(4) return 1 }
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const add2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const add2`
+38 ~    let const add2 := define lambda function<<@x>>() -> int: { x.append(4) return 1 }
+
+warning[W0044 never-changed]: 'fresh2' is never changed
+  --> operand_changed_by_later_operand.Y:39:8
+   |
+39 |    let fresh2 := define lambda function<<@x>>() -> int: { x = [7, 8] return 1 }
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const fresh2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fresh2`
+39 ~    let const fresh2 := define lambda function<<@x>>() -> int: { x = [7, 8] return 1 }
+
+warning: operand_changed_by_later_operand.Y (2 warnings)
+[1, 2, 3, 4] 1 [1, 2, 3, 4]
+[5, 2, 3, 4, 1]
+false
+[5, 2, 3, 1]
+[7, 8] 1
+[5, 2, 3] 1
+[5, 2, 3] 1
+[1, 2, 3, 4] 1 [1, 2, 3, 4]
+[5, 2, 3, 4, 1]
+false
+[5, 2, 3, 4, 4, 1]
+[5, 2, 3] 1
+[5, 2, 3] 1
+[1, 2, 3, 4] 1 [1, 2, 3, 4]
+[1, 2, 3, 4, 4, 1]
+false
+[1, 2, 3, 4, 4, 4, 4] 1
+[1, 2, 3, 4, 4, 4, 4] 1
+[1, 2, 3, 1] [7, 8]
+{1, 2} {7, 8}
+{1} {7, 8}
+Program finished successfully in X seconds with code 0
+rc=0

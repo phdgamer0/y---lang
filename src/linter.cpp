@@ -1682,6 +1682,8 @@ struct ConstLint {
 		out.push_back(std::move(g));
 	}
 	void declLet(LetStmt *l, bool global) {
+		if (l->isConst && !scopes.empty() && scopes.back().count(l->name))
+			scopes.back()[l->name]->written = true; // `let x = 1`, then `let const x = 2`: the second replaces the first, which a const refuses at file scope
 		if (l->isConst || !l->value || l->name.find('.') != string::npos || l->name[0] == '_')
 			return;
 		bool ref = l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF;

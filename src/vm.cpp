@@ -4701,6 +4701,7 @@ void VM::run(Chunk &chunk) {
 							Value res = deepCopy(v);
 							res.isConst = false;
 							res.isLocked = false;
+							res.frozen = false; // `$g` where g holds a const object: a new object, free to change
 							stack.push_back(res);
 						}
 					}

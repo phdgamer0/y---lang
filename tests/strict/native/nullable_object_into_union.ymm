@@ -1,0 +1,17 @@
+#mode=strict
+define class C: {
+   #public:
+      let self.n: int = 4
+   #protected:
+   #private:
+}
+define function pick(c: C | None) -> C | int | None: { return c }
+define function main() -> None: {
+   let w: C | None = None
+   println(w or 5)
+   let u: C | str | None = w
+   let v: C | int | None = pick(w) println(u is None, v is None)
+   w = C()
+   let t: C | str | None = w
+   if t is C as c: { c.n = 7 println(c.n) }
+}

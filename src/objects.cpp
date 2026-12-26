@@ -1433,7 +1433,7 @@ void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
 		if (locked && v.ref)
 			v.ref->typeLocked = true;
 		Value *target = (v.type == ValueType::REFERENCE && v.get_ptr_safe() && !(v.ref && v.ref->type == ValueType::REFERENCE)) ? v.get_ptr_safe() : nullptr;
-		vars[n] = Var{v, target, isConstVar, locked};
+		vars[n] = Var{v, target, isConstVar, locked, 0, (unsigned)vars.size() + 1};
 	}
 
 Value Env::get(const string &n) {

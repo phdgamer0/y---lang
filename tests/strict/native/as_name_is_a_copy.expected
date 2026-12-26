@@ -1,0 +1,26 @@
+warning[W0044 never-changed]: 'g' is never changed
+ --> as_name_is_a_copy.Y:8:8
+  |
+8 |    let g := define lambda function<<@u>>() -> None: { u = "a much longer string than before, on the heap" }
+  |        ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+8 ~    let const g := define lambda function<<@u>>() -> None: { u = "a much longer string than before, on the heap" }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> as_name_is_a_copy.Y:9:19
+  |
+9 |    if u is str as n: { g() println(n, u) }
+  |                   ^ only read
+  = help: bind it with `as const n`
+  = suggestion: make it const: `const n`
+9 ~    if u is str as const n: { g() println(n, u) }
+
+warning: as_name_is_a_copy.Y (2 warnings)
+ab1 ab
+cd cd2
+cdz cd2
+ab a much longer string than before, on the heap
+a much longer string than before, on the heap cd2
+Program finished successfully in X seconds with code 0
+rc=0

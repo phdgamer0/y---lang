@@ -22,9 +22,10 @@ inline void kids(Expr *e, const std::function<void(Expr *)> &f) {
 		case ExprType::VECTOR: for (auto *p : static_cast<VectorExpr *>(e)->elements) f(p); break;
 		case ExprType::DICT: for (auto &kv : static_cast<DictExpr *>(e)->items) { f(kv.first); f(kv.second); } break;
 		case ExprType::OWNERSHIP: f(static_cast<OwnershipExpr *>(e)->expr); break;
+		case ExprType::SPREAD: f(static_cast<SpreadExpr *>(e)->expr); break;
 		case ExprType::COMPREHENSION: {
 			auto *c = static_cast<CompExpr *>(e);
-			f(c->expression); f(c->iterable); f(c->filter);
+			f(c->expression); f(c->valueExpr); f(c->iterable); f(c->filter);
 			for (auto &cl : c->rest) { f(cl.iterable); f(cl.cond); }
 			break;
 		}

@@ -1,0 +1,51 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> repr_values.ymm:30:8
+   |
+30 |    let n: P1|None = None println(repr(n)) let m: P1|None = P1(3) println(repr(m)) println(repr(None))
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+30 ~    let const n: P1|None = None println(repr(n)) let m: P1|None = P1(3) println(repr(m)) println(repr(None))
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> repr_values.ymm:30:47
+   |
+30 |    let n: P1|None = None println(repr(n)) let m: P1|None = P1(3) println(repr(m)) println(repr(None))
+   |                                               ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+30 ~    let n: P1|None = None println(repr(n)) let const m: P1|None = P1(3) println(repr(m)) println(repr(None))
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> repr_values.ymm:31:8
+   |
+31 |    let u: int|str = "k" println(repr(u)) println(repr({1, 2}))
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+31 ~    let const u: int|str = "k" println(repr(u)) println(repr({1, 2}))
+
+warning: repr_values.ymm (3 warnings)
+<P0 instance>
+[<P0 instance>]
+<P0 instance>
+<1>
+[<1>]
+<1>
+<1>
+[<1>]
+<1>
+<9> [<9>] <9>
+[<1>, <2>]
+[<P0 instance>]
+["a", "b"]
+{"a" : 1}
+(1, "a")
+None
+<3>
+None
+"k"
+{1, 2}
+13
+Program finished successfully in X seconds with code 0
+rc=0

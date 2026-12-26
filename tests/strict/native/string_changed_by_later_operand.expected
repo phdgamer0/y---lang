@@ -1,0 +1,44 @@
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+  --> string_changed_by_later_operand.Y:19:17
+   |
+19 | define function swap(@s: str) -> None: { println(s + string(renew()), s) g = "abc" println(s[renew()], s) g = "abc" show...
+   |                 ^^^^
+   = help: rename it; while it exists, calls to the built-in 'swap' reach this variable instead
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> string_changed_by_later_operand.Y:42:8
+   |
+42 |    let f := define lambda function<<@x>>() -> int: { x.append("?") return 1 }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+42 ~    let const f := define lambda function<<@x>>() -> int: { x.append("?") return 1 }
+
+warning: string_changed_by_later_operand.Y (2 warnings)
+abc! 1 abc!
+abc!1 abc!
+b abc!
+ABC!1
+abc! 1
+{"abc!!" : 1}
+abc!!! 1 abc!!!
+abc!1
+abc 1 xyz
+abc1 xyz
+b xyz
+bc xyz
+xyz
+1bc
+abc1
+abc 1
+{"xyz" : 1} xyz 1
+abc1 xyz
+b xyz
+abc 1
+abc!! 1 abc!!1 abc!!
+abc!! 1 new
+b new
+abc?? 1 abc??1 abc??
+abc??? 1
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,51 @@
+#mode=strict
+~ The VM holds the list itself while the operands to its right run: what they change in place shows, a new list does not
+let g: list[int] = [1, 2, 3]
+define function add() -> int: { g.append(4) return 1 }
+define function put() -> int: { g[0] = 5 return 1 }
+define function fresh() -> int: { g = [7, 8] return 1 }
+define function take(const a: list[int], const b: int) -> None: { println(a, b) }
+define class H: {
+   #public:
+      let self.x: list[int] = [1, 2, 3]
+      define function add() -> int: { self.x.append(4) return 1 }
+      define function put() -> int: { self.x[0] = 5 return 1 }
+      define function fresh() -> int: { self.x = [7, 8] return 1 }
+   #protected:
+   #private:
+}
+let sg: set[int] = {1, 2}
+define function sfresh() -> int: { sg = {7, 8} return 1 }
+define function main() -> None: {
+   println(f"{g} {add()} {g}")
+   println(g + [put()])
+   g = [1, 2, 3]
+   println(g === [put(), 2, 3])
+   println(g + [fresh()])
+   println(f"{g} {fresh()}")
+   g = [1, 2, 3]
+   take(g, put())
+   take(g, fresh())
+   let h := H()
+   println(f"{h.x} {h.add()} {h.x}")
+   println(h.x + [h.put()])
+   println(h.x === [h.add(), 2, 3])
+   println(h.x + [h.fresh()])
+   h = H()
+   take(h.x, h.put())
+   take(h.x, h.fresh())
+   let x: list[int] = [1, 2, 3]
+   let add2 := define lambda function<<@x>>() -> int: { x.append(4) return 1 }
+   let fresh2 := define lambda function<<@x>>() -> int: { x = [7, 8] return 1 }
+   println(f"{x} {add2()} {x}")
+   println(x + [add2()])
+   println(x === [add2(), 2, 3])
+   take(x, add2())
+   take(x, fresh2())
+   x = [1, 2, 3]
+   println(x + [fresh2()], x)
+   sg = {1, 2}
+   println(sg | {sfresh()}, sg)
+   sg = {1, 2}
+   println(sg & {sfresh(), 7}, sg)
+}

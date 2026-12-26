@@ -1,0 +1,30 @@
+#mode=strict
+~ strings changed in place and stored in tuples, dicts and fields: accepted where no later change can reach the stored one
+define class P: {
+   #public:
+      let self.name: str = ""
+      define function set(const n: str) -> None: { self.name = n }
+   #protected:
+   #private:
+}
+define function pair(const s: str) -> tuple[str, int]: { return (s, length(s)) }
+define function main() -> None: {
+   let a := "a"
+   a.append("1")
+   let const t := (a, 2)
+   let const d: dict[str, str] = {"k": a}
+   println(t, d, a)
+   let b := "b"
+   let const q := pair(b)
+   let p := P()
+   p.set(b)
+   b.append("2")
+   println(q, p.name, b, (b, "shown"))
+   let xs: list[str] = ["x", "y"]
+   let const ys: list[str] = [xs[0], "z"]
+   xs[0].append("3")
+   println(xs, ys)
+   let pairs: list[tuple[str, int]] = []
+   for w in ["p", "q"] do: { w.append("4") pairs.append((w, 1)) }
+   println(pairs)
+}

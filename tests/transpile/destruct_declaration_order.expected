@@ -1,0 +1,155 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> destruct_declaration_order.Y:11:21
+   |
+11 | define function two(a: D, b: D) -> str: { let c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b.n }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+11 ~ define function two(const a: D, b: D) -> str: { let c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b....
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> destruct_declaration_order.Y:11:27
+   |
+11 | define function two(a: D, b: D) -> str: { let c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b.n }
+   |                           ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+11 ~ define function two(a: D, const b: D) -> str: { let c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b....
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> destruct_declaration_order.Y:11:47
+   |
+11 | define function two(a: D, b: D) -> str: { let c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b.n }
+   |                                               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+11 ~ define function two(a: D, b: D) -> str: { let _c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b.n }
+
+warning[W0001 unused-variable]: 'd' is never read
+  --> destruct_declaration_order.Y:11:63
+   |
+11 | define function two(a: D, b: D) -> str: { let c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b.n }
+   |                                                               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d`
+11 ~ define function two(a: D, b: D) -> str: { let c := D("c") let _d := D("d") println("two", a.n, b.n) return a.n + b.n }
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> destruct_declaration_order.Y:12:53
+   |
+12 | define function a() -> None: { let v := D("a1") let w := D("a2") v = D("a3") println("end", v.n, w.n) }
+   |                                                     ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+12 ~ define function a() -> None: { let v := D("a1") let const w := D("a2") v = D("a3") println("end", v.n, w.n) }
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> destruct_declaration_order.Y:13:53
+   |
+13 | define function b() -> None: { let v := D("b1") let w := D("b2")
+   |                                                     ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+13 ~ define function b() -> None: { let v := D("b1") let const w := D("b2")
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> destruct_declaration_order.Y:14:7
+   |
+14 |    if true: { v = D("b3") } println("end", v.n, w.n) }
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> destruct_declaration_order.Y:15:53
+   |
+15 | ...ion c() -> None: { let v := D("c1") let w := D("c2") try: { v = D("c3") } finally do: { println("fin") } println("end", ...
+   |                                            ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+15 ~ ...ion c() -> None: { let v := D("c1") let const w := D("c2") try: { v = D("c3") } finally do: { println("fin") } println("...
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> destruct_declaration_order.Y:16:53
+   |
+16 | define function d() -> None: { let v := D("d1") let w := D("d2")
+   |                                                     ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+16 ~ define function d() -> None: { let v := D("d1") let const w := D("d2")
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> destruct_declaration_order.Y:17:7
+   |
+17 |    if true: { try: { v = D("d3") } finally do: { println("fin") } } println("end", v.n, w.n) }
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> destruct_declaration_order.Y:18:53
+   |
+18 | define function e() -> None: { let v := D("e1") let w := D("e2")
+   |                                                     ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+18 ~ define function e() -> None: { let v := D("e1") let const w := D("e2")
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> destruct_declaration_order.Y:19:7
+   |
+19 |    if true: { let q := 1 v = D("e3") println(q) } println("end", v.n, w.n) }
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> destruct_declaration_order.Y:19:19
+   |
+19 |    if true: { let q := 1 v = D("e3") println(q) } println("end", v.n, w.n) }
+   |                   ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+19 ~    if true: { let const q := 1 v = D("e3") println(q) } println("end", v.n, w.n) }
+
+warning: destruct_declaration_order.Y (13 warnings)
+two f g
+- d
+- c
+- g
+- f
+fg
+two h i
+- d
+- c
+- i
+- h
+hi
+two x l
+- d
+- c
+- l
+- a1
+end a3 a2
+- a2
+- a3
+- b1
+end b3 b2
+- b2
+- b3
+- c1
+fin
+end c3 c2
+- c2
+- c3
+- d1
+fin
+end d3 d2
+- d2
+- d3
+- e1
+1
+end e3 e2
+- e2
+- e3
+end
+- x
+Program finished successfully in X seconds with code 0
+rc=0

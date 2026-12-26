@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let xs := [1, 2, 3]
+   let const f := define lambda function<<@*>>(const v: int) -> int: { xs = [9] return v }
+   println(xs[f(2)], xs)
+   xs = [1, 2, 3] println(xs, f(1), xs)
+}

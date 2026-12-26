@@ -1,1 +1,1 @@
-strict-native: no: the result of an in-place change of `s` stored in a collection or field while the function changes `s` again (the VM returns the receiver itself, so the stored value follows later changes)
+strict-native: no: a string that something else holds stored in a tuple, dict, field or another list while a string of that kind is changed in place (the VM shares it)

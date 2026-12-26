@@ -1289,6 +1289,7 @@ struct Var {
 	bool isConst = false;
 	bool isLocked = false;
 	unsigned delGen = 0; // bumped by `delete x`: references made before it (VarRefObject) are dead
+	unsigned seq = 0; // the how manieth variable of its Env this is: a scope lets go of them last first
 };
 struct LValue {
 	Value *ref = nullptr;
@@ -1384,11 +1385,13 @@ struct Env {
 	bool existsLocal(const string &n) { return vars.find(n) != vars.end(); }
 	void set(const string &n, Value v, bool locked, bool isConstVar = false);
 	Value get(const string &n);
+	unsigned seqOf(const string &n) { auto it = vars.find(n); return it != vars.end() ? it->second.seq : (unsigned)vars.size() + 1; }
 	void setAlias(const string &n, Value *target, bool locked = false, bool isConstVar = false) {
 		Var v;
 		v.alias = target;
 		v.isConst = isConstVar;
 		v.isLocked = locked;
+		v.seq = seqOf(n);
 		vars[n] = v;
 	}
 	void assign(const string &n, Value v);

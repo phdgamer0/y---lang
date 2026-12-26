@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'f' is never changed
+  --> const_reaches_ref_param.ymm:17:76
+   |
+17 | ... const nx := Box(5) let g: Box = nx let f := define lambda function<<@g>>() -> None: { bump(@g) } f() println("a5", g.n,...
+   |                                            ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+17 ~ ... const nx := Box(5) let g: Box = nx let const f := define lambda function<<@g>>() -> None: { bump(@g) } f() println("a5"...
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_reaches_ref_param.ymm:20:60
+   |
+20 | ...function a8() -> None: { let const nx := Box(5) let g: Box = nx let k: Box = $g bump(@k) println("a8", g.n, nx.n, k.n) }
+   |                                                        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+20 ~ ...on a8() -> None: { let const nx := Box(5) let const g: Box = nx let k: Box = $g bump(@k) println("a8", g.n, nx.n, k.n) }
+
+warning: const_reaches_ref_param.ymm (2 warnings)
+ConstError: Cannot change property 'n' of a const object 11 46
+ConstError: Cannot change property 'n' of a const object 11 46
+ConstError: Cannot change property 'n' of a const object 11 46
+ConstError: Cannot change property 'n' of a const object 11 46
+ConstError: Cannot change property 'n' of a const object 11 46
+ConstError: Cannot change property 'n' of a const object 11 46
+ConstError: Cannot change property 'n' of a const object 11 46
+a8 5 5 6
+ConstError: Cannot change property 'n' of a const object 11 46
+ConstError: Cannot change property 'n' of a const object 11 46
+b2 6 6 1
+ConstError: Cannot change property 'n' of a const object 11 46
+Program finished successfully in X seconds with code 0
+rc=0

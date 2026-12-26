@@ -204,6 +204,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				}
 			}
 		}
+		dropUnusedMethods(program);
 		collectClasses(program);
 		computeBoxed(program);
 		computeConstTags(program);
@@ -214,6 +215,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		computeRisky(program);
 		computeConsts(program);
 		computeStrFrozen(program);
+		checkStrCells(program);
 		checkConstAlias(program);
 		computeBinds(program);
 		std::vector<FuncStmt *> funcs;
@@ -322,6 +324,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			fi.f = f;
 			fi.cpp = FNC(f->name, counts[f->name]++);
 			fi.ret = kindOf(f->retSty);
+			if (tupRes(f->retSty) && !f->isCached) fi.ret = K::TR;
 			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 			fi.retTy = f->retSty;
 			if (f->name == "main") {
@@ -330,7 +333,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				hasMain = true;
 			}
 			fi.leaf = !hasCalls(f);
-			if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")) + " of " + f->name, f->line, f->col);
+			if (fi.ret == K::X || (fi.ret == K::TO && f->isCached) || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")) + " of " + f->name, f->line, f->col);
 			prepFn(fi);
 			fns[f] = fi;
 		}
@@ -351,9 +354,10 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					if (!sigIds.count(k)) { int n = (int)sigIds.size(); sigIds[k] = n; }
 					fi.cpp = MNC(f->name, sigIds[k]);
 					fi.ret = kindOf(f->retSty);
+			if (tupRes(f->retSty) && !f->isCached) fi.ret = K::TR;
 			if (fi.ret == K::TL || (fi.ret == K::VC && !vecReturnsOwned(f))) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
-					if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
+					if (fi.ret == K::X || (fi.ret == K::TO && f->isCached) || objKeyed(f->retSty)) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
 					// N1 (D196): a method returning a dict is native: the VM folds a call with constant arguments only for a plain function (compiler.cpp `!isMethod`), so no method result is re-inserted
 					for (auto &prev : bySig[k]) if (prev.first == ci && prev.second->name == f->name) unsup("two methods named " + f->name + " with the same signature in one class (the VM keeps the last)", f->line, f->col);
 					bySig[k].push_back({ci, f});
@@ -503,6 +507,38 @@ FuncStmt *Emitter::refHookOf(const std::string &cls) {
 			for (FuncStmt *f : x->methods) if (f->name == "__ref__") return f;
 		return nullptr;
 	}
+
+// An instance of a generic class has every method of the generic: one that no code names is left out, so a method whose types have no native form (`items() -> list[tuple[K, V]]` with a class V)
+// does not refuse a program that never calls it.
+void Emitter::dropUnusedMethods(const std::vector<Stmt *> &program) {
+	std::vector<std::pair<std::vector<Stmt *> *, FuncStmt *>> cand;
+	std::set<std::string> named;
+	bool reflects = false;
+	std::function<void(Stmt *)> sf;
+	std::function<void(Expr *)> ef = [&](Expr *x) {
+		if (x->type == ExprType::GET) named.insert(static_cast<GetExpr *>(x)->name);
+		else if (x->type == ExprType::METHOD_CALL) named.insert(static_cast<MethodCallExpr *>(x)->method);
+		else if (x->type == ExprType::STRING) named.insert(static_cast<StringExpr *>(x)->val);
+		else if (x->type == ExprType::LAMBDA) visitStmts(static_cast<LambdaExpr *>(x)->body, sf, ef);
+		if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->name.find("names__") != std::string::npos) reflects = true; // the tables of a class list its methods
+	};
+	sf = [&](Stmt *st) { if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, sf, ef); };
+	for (Stmt *st : program) {
+		if (st->type != StmtType::CLASS) { visitStmt(st, sf, ef); continue; }
+		auto *cs = static_cast<ClassStmt *>(st);
+		for (auto *body : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+			for (Stmt *m : *body) {
+				if (!cs->genericOrigin.empty() && m->type == StmtType::FUNC && static_cast<FuncStmt *>(m)->name.compare(0, 2, "__") != 0) cand.push_back({body, static_cast<FuncStmt *>(m)});
+				else visitStmt(m, sf, ef);
+			}
+	}
+	for (bool grew = true; grew && !reflects;) { // a method that is kept names others
+		grew = false;
+		for (auto &c : cand) if (c.second && named.count(c.second->name)) { visitStmt(c.second, sf, ef); c.second = nullptr; grew = true; }
+	}
+	if (reflects) return;
+	for (auto &c : cand) if (c.second) c.first->erase(std::remove(c.first->begin(), c.first->end(), static_cast<Stmt *>(c.second)), c.first->end());
+}
 
 void Emitter::checkRefHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
 		bool any = false;
@@ -865,6 +901,16 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 				default: break;
 				}
 			}, [](Expr *) {});
+			std::set<const Expr *> recv; // `f().name.upper()`: the string is changed in place, not a value
+			visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+				std::vector<Expr *> ops;
+				if (x->type == ExprType::METHOD_CALL) recv.insert(static_cast<MethodCallExpr *>(x)->object);
+				const bool user = x->res && (x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::Method || x->res->kind == Resolved::Constructor) && x->res->decl && !x->res->decl->returnsRef;
+				if (user && x->type == ExprType::CALL) ops = static_cast<CallExpr *>(x)->args;
+				else if (user && x->type == ExprType::METHOD_CALL) { ops = static_cast<MethodCallExpr *>(x)->args; ops.push_back(static_cast<MethodCallExpr *>(x)->object); }
+				else if (x->type == ExprType::GET && x->sty && (kindOf(x->sty) == K::I || kindOf(x->sty) == K::F || kindOf(x->sty) == K::B || kindOf(x->sty) == K::O || (kindOf(x->sty) == K::S && !recv.count(x)))) ops = {static_cast<GetExpr *>(x)->object};
+				for (Expr *o : ops) if (o && producer(o)) { dtorWrap.insert(x); okE.insert(o); }
+			});
 			visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
 				if (producer(x) && !okE.count(x)) bad("a temporary object in the middle of an expression (the VM destroys it earlier than C++ would)", x->line, x->col);
 			});

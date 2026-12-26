@@ -1,0 +1,23 @@
+#mode=strict
+let g: list[int] = [1, 2, 3]
+let cnt := 0
+define function bump() -> int: { cnt += 1 g.append(cnt) return cnt }
+define function grow(xs: list[int]) -> tuple[int, int]: { return (xs.pop(), 1) }
+define function both() -> tuple[int, tuple[int, int]]: { return (cnt, (bump(), cnt)) }
+define function vari(*xs: int) -> set[int]: { return {xs[0], length(xs)} }
+define function named(@a: int) -> dict[str, int]: { return {"a": a++, "b": a} }
+define function main() -> None: {
+   let const l: list[int] = [7, 8, 9]
+   println(grow($l), l)
+   println(both())
+   println(vari(4, 5))
+   let q := 3
+   println(named(@q), q)
+   let const z := {"x": g.pop(), "y": length(g)}
+   println(z, g)
+   for const x in g do: {
+      println({x: bump()}, (x, bump()))
+      if length(g) > 12: { break }
+   }
+   println({bump(), bump()}, [bump(), bump()])
+}

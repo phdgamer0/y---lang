@@ -1,0 +1,45 @@
+#mode=strict
+~ a channel of capacity 0 whose only sender is a parked select: try_recv and a select with `else` take its value; the overflow text names the element type of the Atomic
+define class Box: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function snd(const ch: Channel[int], const other: Channel[int], const n: int) -> int: {
+   select: { when ch.send(n): { return n } when other.recv() as v: { return -v } }
+   return 0
+}
+define function sndb(const ch: Channel[Box]) -> int: {
+   let const b := Box(5)
+   select: { when ch.send(b): { return b.n } after 3.0: { return -1 } }
+   return 0
+}
+define function err(const f: function[() -> int]) -> None: {
+   try: { println(f()) } catch Error as e do: { println(e) }
+}
+define function main() -> None: {
+   let const ch := Channel[int](0)
+   let const other := Channel[int](0)
+   let const a := spawn snd(ch, other, 7)
+   sleep(0.02)
+   println(ch.try_recv())
+   println(a.join())
+   err(define lambda function<<ch>>() -> int: { return ch.try_recv() })
+   let const b := spawn snd(ch, other, 8)
+   sleep(0.02)
+   select: { when ch.recv() as v: { println("got", v) } else: { println("else") } }
+   println(b.join())
+   select: { when ch.recv() as v: { println("got", v) } else: { println("else") } }
+   let const bc := Channel[Box](0)
+   let const c := spawn sndb(bc)
+   sleep(0.02)
+   println(bc.try_recv().n)
+   println(c.join())
+   let const x := Atomic[int64](int64(9223372036854775807))
+   let const y := Atomic[int](9223372036854775807)
+   let const z := Atomic[int8](int8(-128))
+   err(define lambda function<<x>>() -> int: { return int(x.add(int64(1))) })
+   err(define lambda function<<y>>() -> int: { return y.fetch_add(1) })
+   err(define lambda function<<z>>() -> int: { return int(z.fetch_sub(int8(1))) })
+}

@@ -1,0 +1,15 @@
+#mode=strict
+define class D: {
+   #public:
+      let self.n: str = ""
+      define function __construct__(const n: str) -> object: { self.n = n }
+      define function __destruct__() -> None: { println("gone " + self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := D("a") let b := D("b")
+   let c := D("c") let d := D("d")
+   a, b = c, d println("-")
+   a, b = b, a println("=") 
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function r(const n: int) -> tuple[int, int]: { return (r(n + 1)[0] + 1, 1) }
+define function s(const n: int) -> dict[str, int]: { return {"a": s(n + 1)["a"]} }
+define function main() -> None: {
+   try: { println(r(1)) } catch Error as e do: { println(e.message) }
+   try: { println(s(1)) } catch Error as e do: { println(e.message) }
+}

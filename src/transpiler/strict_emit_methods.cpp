@@ -15,18 +15,23 @@ struct Call {
 	std::string tmpl, recv;
 	std::vector<std::string> args;
 	std::vector<bool> isInt;
+	std::vector<std::string> owners; // what keeps the arguments alive (ownedArg)
 	bool seq = false;
 	std::string tmpRecv; // an in-place method on a temporary: the receiver is a local copy of this expression (a reference to a temporary would dangle)
+	bool pin = false; // an argument may give the receiver's variable another string: the method works on the one it had (ys::Pin)
+	std::string cell; // pin of a boxed variable: a store gives the variable a new cell, so the cell is held
 	std::string build(bool recvRef = false) const {
 		std::string pre, body;
 		std::vector<std::string> names;
+		bool seq = this->seq;
+		for (auto &o : owners) if (!o.empty()) seq = true;
 		if (seq) {
-			pre = "\001 " + (!tmpRecv.empty() ? "std::string r_ = std::string(" + tmpRecv + "); " : std::string(recvRef ? "std::string &r_ = " : "auto &&r_ = ") + recv + "; ");
-			for (size_t i = 0; i < args.size(); i++) pre += (isInt[i] ? "ys::i64 a" : "auto &&a") + std::to_string(i) + "_ = " + args[i] + "; ";
+			pre = "\001 " + (!tmpRecv.empty() ? "std::string r_ = std::string(" + tmpRecv + "); " : !cell.empty() ? "auto c_ = " + cell + "; auto &r_ = *c_; " : pin ? "ys::Pin r_(" + recv + "); " : std::string(recvRef ? "std::string &r_ = " : "auto &&r_ = ") + recv + "; ");
+			for (size_t i = 0; i < args.size(); i++) pre += (i < owners.size() ? owners[i] : std::string()) + (isInt[i] ? "ys::i64 a" : "auto &&a") + std::to_string(i) + "_ = " + args[i] + "; ";
 		}
 		for (size_t i = 0; i < tmpl.size(); i++) {
 			if (tmpl[i] != '$') { body += tmpl[i]; continue; }
-			if (tmpl[i + 1] == 'R') { body += seq ? "r_" : recv; i++; continue; }
+			if (tmpl[i + 1] == 'R') { body += seq ? pin && cell.empty() ? "r_.r()" : "r_" : recv; i++; continue; }
 			size_t k = tmpl[i + 1] - '0';
 			body += seq ? "a" + std::to_string(k) + "_" : args[k];
 			i++;
@@ -34,6 +39,13 @@ struct Call {
 		return seq ? pre + body + "; })" : body;
 	}
 };
+// argument x of the call, its owner held (Emitter::TempObj): build() binds the argument to a name
+Em ownedArg(Emitter &e, Call &c, Expr *x) {
+	Emitter::TempObj owner(e, x);
+	c.owners.resize(c.args.size() + 1);
+	c.owners.back() = owner.pre;
+	return e.ex(x);
+}
 } // namespace
 
 bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bool disc, Em &out) {
@@ -58,7 +70,7 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 		if (nonCalm == 1 && n > 0) c.seq = true;
 	}
 	bool ok = true;
-	auto S = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::S) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); return (int)i; };
+	auto S = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != K::S) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); return (int)i; };
 	auto I = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::I || e.big) ok = false; c.args.push_back("(ys::i64)(" + e.c + ")"); c.isInt.push_back(true); return (int)i; };
 	const std::string rlv = lvalue ? recv.c : "ys::sm::lv(std::string(" + recv.c + "))";
 	bool inplace = false; // the result is the receiver (a std::string &)
@@ -181,7 +193,8 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 	} else return false;
 	if (!ok) return false;
 	if (inplace && !lvalue) c.tmpRecv = recv.c;
-	if (c.tmpRecv.empty() && c.seq) // an argument that stores a new string into the receiver's variable: the VM has the old object, a copy of the receiver is what the method works on
+	if (inplace && lvalue && c.seq && m->object->type == ExprType::VAR) { pinsOn(); c.pin = strPins && rebinds(effOf(m->args), m->object, false, true); VarInfo *vi = c.pin ? find(static_cast<VarExpr *>(m->object)->name) : nullptr; if (vi && vi->boxed) c.cell = vi->cpp; }
+	else if (c.tmpRecv.empty() && c.seq) // an argument that stores a new string into the receiver's variable: the VM has the old object, a copy of the receiver is what the method works on
 		for (auto *x : m->args) if (laterWrites(m->object, x) == 1) { c.tmpRecv = recv.c; break; }
 	gUsesMeth = true;
 	std::string call = c.build(inplace && c.seq);
@@ -210,11 +223,12 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		std::string sep = "std::string()";
 		bool calmArgs = n == 0 || simpleObj(m->args[0]) || litExpr(m->args[0]);
 		Em a;
+		TempObj owner(*this, n ? m->args[0] : nullptr);
 		if (n) { a = ex(m->args[0]); if (a.k != K::S) return false; sep = a.c; }
 		gUsesMeth = true;
 		std::string fn = recv.k == K::G ? "ys::sm::s_join" : "ys::sm::s_join_ints";
-		if (calmArgs || simpleObj(m->object)) out = Em{fn + "(" + recv.c + ", " + sep + ")", K::S};
-		else { std::string r = tmp(), s = tmp(); out = Em{"\001 auto &&" + r + " = " + recv.c + "; auto &&" + s + " = " + sep + "; " + fn + "(" + r + ", " + s + "); })", K::S}; }
+		if (!owner.obj && (calmArgs || simpleObj(m->object))) out = Em{fn + "(" + recv.c + ", " + sep + ")", K::S};
+		else { std::string r = tmp(), s = tmp(); out = Em{"\001 auto &&" + r + " = " + recv.c + "; " + owner.pre + "auto &&" + s + " = " + sep + "; " + fn + "(" + r + ", " + s + "); })", K::S}; }
 		return true;
 	}
 	const bool isLI = recv.k == K::LI && et->k == TK::Int && !bigT(et), isLF = recv.k == K::LF && et->k == TK::Float, isGS = recv.k == K::G && et->k == TK::Str;
@@ -230,10 +244,10 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	}
 	bool ok = true;
 	auto isTy = [&](size_t i, TK k) { return m->args[i]->sty && m->args[i]->sty->k == k; };
-	auto X = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != ek || e.big) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); }; // an element
+	auto X = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != ek || e.big) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); }; // an element
 	auto I = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::I || e.big) ok = false; c.args.push_back("(ys::i64)(" + e.c + ")"); c.isInt.push_back(true); };
-	auto B = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::B) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
-	auto FN = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::FN) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto B = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != K::B) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto FN = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != K::FN) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
 	auto kindIs = [&](TypeP t, TK k) { return t && t->k == k && !bigT(t); };
 	auto elemKind = [&](TypeP t) { return ek == K::I ? kindIs(t, TK::Int) : ek == K::F ? kindIs(t, TK::Float) : kindIs(t, TK::Str); };
 	auto listOf = [&](TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && elemKind(t->args[0]) && kindOf(t) == recv.k; };
@@ -281,7 +295,7 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		I(0);
 		c.tmpl = "ys::list_pop_at($R, $0, " + wh + ")";
 	} else if (mn == "extend" && n == 1 && mutator && listOf(m->args[0]->sty)) {
-		Em e = ex(m->args[0]);
+		Em e = ownedArg(*this, c, m->args[0]);
 		if (e.k != recv.k) return false;
 		c.args.push_back(e.c);
 		c.isInt.push_back(false);
@@ -367,7 +381,7 @@ bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		c.seq = nonCalm > 0 && n > 0;
 	}
 	bool ok = true;
-	auto A = [&](size_t i, K want) { Em e = ex(m->args[i]); if (e.k != want || e.big) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto A = [&](size_t i, K want) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != want || e.big) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
 	auto sameDict = [&](size_t i) { TypeP a = m->args[i]->sty; return a && a->k == TK::Dict && a->args.size() == 2 && kindOf(a) == K::D && cppT(a) == cppT(recv.ty); };
 	c.recv = recv.c;
 	K rk = K::N;
@@ -411,7 +425,7 @@ bool Emitter::setMethodNative(MethodCallExpr *m, const Em &recv, Em &out) {
 		c.seq = nonCalm > 0 && n > 0;
 	}
 	bool ok = true;
-	auto FN = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::FN) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
+	auto FN = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != K::FN) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
 	auto lam = [&](size_t i, TK ret) { TypeP f = m->args[i]->sty; return f && f->k == TK::Func && f->args.size() == 1 && f->args[0]->k == et->k && f->ret && f->ret->k == ret; };
 	K rk = K::N;
 	TypeP rty = nullptr;

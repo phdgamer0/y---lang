@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[str] = ["p", "q"]
+   let const ts: list[tuple[str, int]] = [(x, 1) for x in xs]
+   xs[0].append("1")
+   println(ts, xs)
+}

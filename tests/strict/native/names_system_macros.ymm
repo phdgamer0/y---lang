@@ -1,0 +1,18 @@
+#mode=strict
+let const PATH_MAX := 4000
+let DBL_MAX: float = 1.5
+let CPU_COUNT := 8
+define function BIG_ENDIAN(const x: int) -> int: { return x + 1 }
+define class CSIGNAL: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.sched_priority: int = n let self.EADDRINUSE: int = 1 }
+      define function P_tmpdir() -> int: { return self.sched_priority }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const PIPE_BUF := 3
+   CPU_COUNT += 1 DBL_MAX += 1.0
+   let const c := CSIGNAL(5)
+   println(PATH_MAX, DBL_MAX, CPU_COUNT, BIG_ENDIAN(2), PIPE_BUF, c.P_tmpdir(), c.EADDRINUSE)
+}

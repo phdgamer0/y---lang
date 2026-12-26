@@ -527,7 +527,7 @@ int Select::wait(int line, int col) {
 	struct Reg {
 		std::vector<SelCase> &c;
 		SelWait *w;
-		Reg(std::vector<SelCase> &cs, SelWait *sel) : c(cs), w(sel) { for (size_t i = 0; i < c.size(); i++) c[i].ch->selw.push_back({w, (int)i, c[i].is_send, c[i].slot.get()}); }
+		Reg(std::vector<SelCase> &cs, SelWait *sel) : c(cs), w(sel) { for (size_t i = 0; i < c.size(); i++) c[i].ch->selw.push_back({w, (int)i, c[i].is_send, c[i].slot}); }
 		~Reg() { for (auto &x : c) { auto &v = x.ch->selw; v.erase(std::remove_if(v.begin(), v.end(), [this](const SelReg &r) { return r.w == w; }), v.end()); } }
 	} reg(cases_, &sw);
 	int64_t dl = has_after_ ? deadline_ns(std::max(0.0, after_)) : 0;

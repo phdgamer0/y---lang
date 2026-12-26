@@ -1,0 +1,21 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> string_cells_kept.Y:6:23
+  |
+6 |       define function set(const n: str) -> None: { self.name = n }
+  |                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
+  --> string_cells_kept.Y:10:17
+   |
+10 | define function pair(const s: str) -> tuple[str, int]: { return (s, length(s)) }
+   |                 ^^^^
+   = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
+
+warning: string_cells_kept.Y (2 warnings)
+("a1", 2) {"k" : "a1"} a1
+("b", 1) b b2 ("b2", "shown")
+["x3", "y"] ["x3", "z"]
+[("p4", 1), ("q4", 1)]
+Program finished successfully in X seconds with code 0
+rc=0

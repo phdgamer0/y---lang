@@ -1,1 +1,1 @@
-strict-native: no: a string field assigned a string that something else holds (the VM shares the string cell)
+strict-native: no: a string that something else holds stored in a tuple, dict, field or another list while a string of that kind is changed in place (the VM shares it)

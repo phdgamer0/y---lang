@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let s := "a"
+   let d: dict[str, str] = {}
+   d["k"] = s
+   s[0] = "b"
+   println(d, s)
+}

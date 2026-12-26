@@ -98,7 +98,9 @@ const std::set<std::string> &cppKeywords() {
 		"va_start", "va_end", "va_arg", "va_copy", "offsetof", "setjmp", "alloca", "ERROR", "TRUE", "FALSE", "BOOL", "NEAR", "FAR", "IN", "OUT", "OPTIONAL", "CONST", "VOID", "interface",
 		"near", "far", "small", "huge", "pascal", "cdecl", "stdcall", "fastcall", "unix", "sun", "mips", "sparc", "ppc", "vax", "BSD", "WIN32", "_WIN32", "_MSC_VER", "__GNUC__", "__clang__",
 		"SIGINT", "SIGTERM", "SIGSEGV", "SIGABRT", "SIGFPE", "SIGILL", "SIG_DFL", "SIG_IGN", "SIG_ERR", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_CREAT", "O_TRUNC",
-		"O_APPEND", "S_ISDIR", "S_ISREG", "WNOHANG", "ENOENT", "EACCES", "EEXIST", "EINVAL", "EINTR", "EAGAIN", "EPERM", "EIO", "ENOMEM", "EBADF", "EPIPE", "ERANGE", "EDOM"};
+		"O_APPEND", "S_ISDIR", "S_ISREG", "WNOHANG", "ENOENT", "EACCES", "EEXIST", "EINVAL", "EINTR", "EAGAIN", "EPERM", "EIO", "ENOMEM", "EBADF", "EPIPE", "ERANGE", "EDOM",
+#include "strict_emit_macros.inc"
+	};
 	return k;
 }
 

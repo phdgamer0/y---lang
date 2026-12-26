@@ -26,15 +26,13 @@ static uint8_t countByte(size_t n, int line, int col) {
 	return (uint8_t)n;
 }
 
-static bool specHasFixed(const std::shared_ptr<TypeSpec> &s) {
-	if (!s)
-		return false;
-	if (s->base == ValueType::FIXED)
-		return true;
-	for (const auto &a : s->alts)
-		if (a->base == ValueType::FIXED)
-			return true;
-	return false;
+// what a const declared with this type holds after its check, when that is known: `let const h: float = 3` holds 3.0, so inlining the written 3 would make `h + 1` an int
+// (a fixed-width const or a union keeps its kind at run time: not inlined)
+static bool constAfterCheck(const std::shared_ptr<TypeSpec> &s, Value &v) {
+	if (!s) return true;
+	if (!s->isPlain()) return false;
+	if (s->base == ValueType::FLOAT && v.type == ValueType::INT) v = Value::Float((double)v.asInt());
+	return s->base == v.type;
 }
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
@@ -448,14 +446,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 			if (let->isLocked && let->value) {
 				ValueType vt = tryExtractType(let->value);
-				if (vt != ValueType::NOTYPE) {
+				if (vt != ValueType::NOTYPE && (!let->spec || (let->spec->isPlain() && let->spec->base == vt))) { // `let x: float := 3` holds a float
 					locals.back().hasKnownType = true;
 					locals.back().knownType = vt;
 				}
 			}
-			if (let->isConst && let->value && !specHasFixed(let->spec)) { // a fixed-width const keeps its kind: inlining the plain value would drop it (`mm * mm` must raise OverflowError)
+			if (let->isConst && let->value) {
 				Value constVal;
-				if (tryExtractConstant(let->value, constVal)) {
+				if (tryExtractConstant(let->value, constVal) && constAfterCheck(let->spec, constVal)) {
 					locals.back().isConst = true;
 					locals.back().hasKnownValue = true;
 					locals.back().knownValue = constVal;
@@ -485,9 +483,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (lockNow)
 				flags |= 0x02;
 			chunk->write(flags, let->line, let->col);
-			if (let->isConst && let->value && !specHasFixed(let->spec)) {
+			if (let->isConst && let->value) {
 				Value constVal;
-				if (tryExtractConstant(let->value, constVal)) {
+				if (tryExtractConstant(let->value, constVal) && constAfterCheck(let->spec, constVal)) {
 					setKnownGlobal(let->name, constVal);
 				}
 			}

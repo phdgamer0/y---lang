@@ -1,0 +1,27 @@
+~ parameters and locals die in the order of their declaration, the last one first, whatever object they hold by then
+define class D: {
+   #public:
+      let self.n: str = ""
+      define function __construct__(const n: str) -> object: { self.n = n }
+      define function __destruct__() -> None: { println("-", self.n) }
+   #protected:
+   #private:
+}
+define function mk(const s: str) -> D: { return D(s) }
+define function two(a: D, b: D) -> str: { let c := D("c") let d := D("d") println("two", a.n, b.n) return a.n + b.n }
+define function a() -> None: { let v := D("a1") let w := D("a2") v = D("a3") println("end", v.n, w.n) }
+define function b() -> None: { let v := D("b1") let w := D("b2")
+   if true: { v = D("b3") } println("end", v.n, w.n) }
+define function c() -> None: { let v := D("c1") let w := D("c2") try: { v = D("c3") } finally do: { println("fin") } println("end", v.n, w.n) }
+define function d() -> None: { let v := D("d1") let w := D("d2")
+   if true: { try: { v = D("d3") } finally do: { println("fin") } } println("end", v.n, w.n) }
+define function e() -> None: { let v := D("e1") let w := D("e2")
+   if true: { let q := 1 v = D("e3") println(q) } println("end", v.n, w.n) }
+define function main() -> None: {
+   println(two(D("f"), D("g")))
+   println(two(mk("h"), mk("i")))
+   let f := D("x")
+   two(f, D("l"))
+   a() b() c() d() e()
+   println("end")
+}

@@ -1,0 +1,24 @@
+warning[W0004 redeclared-variable]: 'twice' is declared again in the same scope
+ --> const_typed_values.Y:5:11
+  |
+5 | let const twice = 2
+  |           ^^^^^
+  = help: the second `let` replaces the first; assign with `twice = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'z' is never changed
+ --> const_typed_values.Y:9:8
+  |
+9 |    let z: float := 3
+  |        ^ only read
+  = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const z`
+9 ~    let const z: float := 3
+
+warning: const_typed_values.Y (2 warnings)
+3.0 -3.0 3.0 4 2 4.0 -6.0 4.0 9.0 5.0 4.0 8
+Type mismatch for 'bad': expected int(), got string()
+Type mismatch for 'bad': expected int(), got float()
+Type mismatch for 'bad': expected list()[int()], got list()[string()]
+1.0 2 2.0
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,45 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> replaced_by_reference_argument.Y:8:27
+  |
+8 |       define function add(n: int) -> int: { self.i += n return self.i }
+  |                           ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+8 ~       define function add(const n: int) -> int: { self.i += n return self.i }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> replaced_by_reference_argument.Y:9:28
+  |
+9 |       define function many(n: int, l: list[int]) -> None: { println(n, l, self.i) }
+  |                            ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+9 ~       define function many(const n: int, l: list[int]) -> None: { println(n, l, self.i) }
+
+warning[W0044 never-changed]: 'l' is never changed
+ --> replaced_by_reference_argument.Y:9:36
+  |
+9 |       define function many(n: int, l: list[int]) -> None: { println(n, l, self.i) }
+  |                                    ^ only read
+  = help: write `const l` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const l`
+9 ~       define function many(n: int, const l: list[int]) -> None: { println(n, l, self.i) }
+
+warning: replaced_by_reference_argument.Y (3 warnings)
+[7, 7]
+[7, 7]
+[1, 2, 3] 1 [7, 7]
+1 1
+1 2
+[1, 2] [1, 2]
+[1, 2] 1 [1, 2]
+2
+[1, 2]
+2 1
+1 [1, 2] 1
+2 3
+abc a longer string for the heap Q
+newQ new
+xyz Q new
+Program finished successfully in X seconds with code 0
+rc=0
