@@ -1,0 +1,18 @@
+#mode=strict
+~ sorted_by / sort_by on a list of objects with a tuple key: element by element, equal keys keep their order
+define class Row: {
+   #public:
+      define function __construct__(const name: str, const cpu: float, const pid: int) -> object: { let self.name: str = name let self.cpu: float = cpu let self.pid: int = pid }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let rows: list[Row] = [Row("a", 1.0, 9), Row("b", 2.0, 3), Row("c", 1.0, 2), Row("d", 2.0, 1), Row("e", 2.0, 1), Row("f", 1.0, 9)]
+   let s := rows.sorted_by(define lambda function(r: Row) -> tuple[float, int]: { return (-r.cpu, r.pid) })
+   for const r in s do: { println(r.name, r.cpu, r.pid) }
+   let byName := rows.sorted_by(define lambda function(r: Row) -> tuple[int, str]: { return (r.pid, r.name) })
+   println(byName.map(define lambda function(r: Row) -> str: { return r.name }))
+   rows.sort_by(define lambda function(r: Row) -> tuple[str, int]: { return ("x", -r.pid) })
+   println(rows.map(define lambda function(r: Row) -> str: { return r.name }))
+   println(rows[0].name, s[0].name)
+}

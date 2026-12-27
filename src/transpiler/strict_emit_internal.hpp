@@ -381,6 +381,11 @@ public:
 	Em trVal(Expr *e) { if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) trWant.insert(e); return ex(e); }
 	std::string tupReturn(Expr *v, int line, int col);
 	bool tupOwned(Expr *x, bool &isVar);
+	static bool scalarTupleKey(TypeP t) { // a sort key `(-r.cpu, r.pid)`: a tuple of ints, floats and strings (the VM orders such keys element by element, as std::tuple does)
+		if (!t || t->k != TK::Tuple || t->flex || t->args.empty()) return false;
+		for (TypeP a : t->args) if (!a || !(a->k == TK::Int || a->k == TK::Float || a->k == TK::Str) || bigT(a)) return false;
+		return true;
+	}
 	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
 		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
 		K ek = kindOf(v->sty->args[0]);

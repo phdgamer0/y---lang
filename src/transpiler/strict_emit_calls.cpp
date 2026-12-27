@@ -2353,7 +2353,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			else if (test && mn == "find" && kindOf(m->sty) == K::O) { pick = "l_find_o"; rk = K::O; rty = m->sty; }
 			else if (test && mn == "find_index") { pick = "l_find_index"; rk = K::I; }
 			else if (ft && dc && mn == "each") { pick = "l_each"; rk = K::N; }
-			else if (ft && ft->ret && (ft->ret->k == TK::Int || ft->ret->k == TK::Float || ft->ret->k == TK::Str) && !bigT(ft->ret) && (mn == "sorted_by" || (lv && dc && mn == "sort_by"))) { pick = mn == "sort_by" ? "l_sort_by_o" : "l_sorted_by"; rk = mn == "sort_by" ? K::N : K::LO; rty = rk == K::N ? nullptr : recv.ty; }
+			else if (ft && ft->ret && (ft->ret->k == TK::Int || ft->ret->k == TK::Float || ft->ret->k == TK::Str || scalarTupleKey(ft->ret)) && !bigT(ft->ret) && (mn == "sorted_by" || (lv && dc && mn == "sort_by"))) { pick = mn == "sort_by" ? "l_sort_by_o" : "l_sorted_by"; rk = mn == "sort_by" ? K::N : K::LO; rty = rk == K::N ? nullptr : recv.ty; }
 			if (!pick.empty()) {
 				Em f = ex(m->args[0]);
 				if (f.k != K::FN || !(m->args[0]->type == ExprType::LAMBDA || m->args[0]->type == ExprType::VAR)) unsup("list method " + mn + " with this function", m->line, m->col);
