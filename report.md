@@ -4150,3 +4150,17 @@ Decided, owner to review. The owner ruled the seven behaviours; the details belo
 **Lints**: W0052 `float-int-lookup` (strict files only: `contains index count remove discard`, `is in`, `is not in`; an int literal made of digits gets a `ymm fix` to `N.0`; a negative literal or an int variable only warns); W0053 `hidden-overload` (top-level classes of the file; parent classes found by name in the same file; `__construct__` and `__destruct__` excluded; warns once per method name at the first overload of the subclass; "same overload" = same parameter kinds and types; a library parent is not looked into). W0010: any `skip` (with or without a count) counts as leaving the switch, like `continue`. No hits of the new lints over example programs, tests and strict_examples (5,470 files).
 
 **What the book must change**: Time.Parse (strict, list of codes, ValueError cases); Os.Make (leaves a file as it is); fixed-width numbers in f-string formats and Json (chapter on formats and Json, and the fixed-width chapter's refusal list); descending sorts are stable (sort, sorted, sorted_by_value); lint tables: W0052, W0053 and the W0010 note on `skip`; the chapter on overloads and inheritance (hiding, the new lint); `docs/agent-cheatsheet.md` lines on `Os.Make` ("creates an empty file": now "creates it if missing, leaves an existing one") and on `Time.Parse`.
+
+## Stores through `@`, typed parameters, type names, the rule table (27 December)
+
+Decided, owner to review.
+
+* A store through `@x` is checked against the declared type of the variable, field or element behind it, and an int stored into a declared float becomes a float (a bigint too). A variable without a declared type keeps the old rule (a locked variable keeps its type, others take anything).
+* `@x: int`: a declared int no longer grows into a bigint through a reference; the store raises, as `x = big` does.
+* `@p: float` counts as a declaration by itself, so `p = 3` stores 3.0 also when the caller's variable has no declared type. A parameter by value (`p: float`, `p = 3`) still raises: that one is open, the strict checker accepts it and `let x: float` gives 3.0. It is listed in KNOWN in `scripts/rule_table.py`.
+* `swap(@a, @b)` checks both sides before it changes either one; a lock stays with its variable.
+* Message: when the parameter has a type of its own, its lock speaks ("Cannot change type of locked variable via reference: it holds float(), got string()"); otherwise the variable's declared type does ("Type mismatch for 'x': expected float(), got string()").
+* Old native backend: a parameter with a declared list, dict, set, tuple, union or class type is checked at every store into it (functions, methods, lambdas). It was checked only on entry, so `define function f(p: list[int]): { p = ["s"] }` passed natively and raised on the VM.
+* Strict native: a list or dict comprehension keeps the const mark of the objects it collects (`[a for i in 0..3]` with a const `a`).
+* `scripts/rule_table.py`: every rule in every place, on the VM and natively, dynamic and strict: 1,665 cells, about 75 seconds with 8 jobs. `scripts/checks_for_change.sh` runs it first. `--optimized` builds with `ymm -t`.
+* Type names (`define type`), `not` constraints and the module `Types`: the choices are in docs/generics.md, "v7 decisions (for the owner)". The hint for `#constraint` is W0054 (`old-constraint`).
