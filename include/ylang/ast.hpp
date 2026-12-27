@@ -188,6 +188,8 @@ struct TypeSpec {
 	std::shared_ptr<TypeSpec> tbound; // generics 2: the constraint of that type parameter (`[T: int | float]`), checker only
 	struct HasMethod { string name; vector<std::shared_ptr<TypeSpec>> params; std::shared_ptr<TypeSpec> ret; }; // generics 6: `has size() -> int`
 	vector<HasMethod> hasMethods; // generics 6: the methods (with signatures) a constraint requires; their names are also in `has`
+	vector<std::shared_ptr<TypeSpec>> excluded; // generics 7: `[T: not int]`, `[T: Number and not float]`: the types a type argument may not be (a constraint spec only, checker only)
+	string alias; // generics 7: the name of the `define type` this spec was written as (messages show it with its meaning)
 	vector<string> has;	 // generics 4: `[T: has __plus__ and __less__]`: the operator methods a type argument must support (a constraint spec only, checker only)
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]
@@ -381,9 +383,19 @@ struct ReturnStmt : Stmt {
 	ReturnStmt(Expr *v) : Stmt(StmtType::RETURN), value(v) {}
 };
 // the tokens of a generic declaration: an instance is made by parsing them again with the type parameters bound (src/parser.cpp)
+// generics 7: `define type Table[V] = dict[str, list[V]]`: the tokens of the right side, parsed again at every use (src/parser.cpp)
+struct AliasDef {
+	vector<string> params;
+	vector<Token> body; // one line, no END token
+	string module;		  // the file it came from (empty: this one)
+	bool priv = false;  // in a `#private:` part of a module
+	int line = 0, col = 0;
+};
 struct GenericSrc {
 	vector<Token> tokens;
 	std::set<string> classNames, genericNames;
+	std::map<string, AliasDef> aliasDefs;
+	std::set<string> constraintOnly;
 	std::map<string, std::shared_ptr<TypeSpec>> constraintDefs; // `#constraint Num = has __plus__` of the file: an instance parses `[T: Num]` again
 };
 struct FuncStmt : Stmt {

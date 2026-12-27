@@ -39,6 +39,24 @@ const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 
 // Runs a program from an argument vector (no shell, so a path with `$(...)`, quotes, `;` or newlines is just an argument).
 // Returns the exit status, or -1 when it could not be started. quiet: stdout and stderr go to /dev/null.
+// generics 7: `#constraint Name = ...` still works; `ymm fix` rewrites the line to `define type Name = ...` (a hint: not an error under --release)
+static void addOldConstraintHints(std::vector<Diagnostic> &diags, const Parser &parser) {
+	for (auto &oc : parser.oldConstraints) {
+		Diagnostic g;
+		g.severity = Severity::Warning;
+		g.kind = "old-constraint";
+		g.title = "`#constraint " + oc.name + "` is the older spelling of `define type " + oc.name + "`";
+		g.line = oc.line;
+		g.col = oc.col;
+		g.focus = "#constraint";
+		g.label = "older spelling";
+		g.helps.push_back("write `define type " + oc.name + " = ...`: the same right side, and the name also works as a type where it names one (`ymm fix` rewrites the line)");
+		g.fixes.push_back({oc.line, oc.col, "#constraint", "define type", "write `define type`"});
+		for (auto &c : oc.commas) g.fixes.push_back({c.first, c.second, ",", " and", "`and` joins the `has` items in a type name"});
+		diags.push_back(std::move(g));
+	}
+}
+
 static int runArgv(const std::vector<std::string> &args, bool quiet) {
 	std::vector<char *> av;
 	for (const std::string &a : args)
@@ -346,6 +364,7 @@ static int fixCommand(const std::string &path, bool dryRun, const std::string &o
 			lintModuleFile = pragma.module;
 			lintStrictFile = pragma.strict;
 			diags = lintProgram(program, known);
+			addOldConstraintHints(diags, parser);
 			if (pragma.strict)
 				for (auto &d : strictCheck(program))
 					diags.push_back(std::move(d)); // their fixes (`=` to `:=`) are applied like the lints'
@@ -864,11 +883,12 @@ int main(int argc, char *argv[]) {
 			lintStrictFile = pragma.strict;
 			for (auto &w : lintProgram(program, known))
 				diags.push_back(std::move(w));
+			addOldConstraintHints(diags, parser);
 		}
 		int moreErrors = parser.droppedErrors;
 		auto report = [&](bool aborted) {
 			for (auto &d : diags) // --release: every warning is an error; strict mode: a `@` capture the closure never changes
-				if (d.severity == Severity::Warning && (releaseBuild || (pragma.strict && d.kind == "unmutated-ref-capture"))) {
+				if (d.severity == Severity::Warning && d.kind != "old-constraint" && (releaseBuild || (pragma.strict && d.kind == "unmutated-ref-capture"))) {
 					d.severity = Severity::Error;
 					d.notes.push_back(releaseBuild ? "this is an error because of --release (a warning is an error there)" : "this is an error because the file is in strict mode");
 				}

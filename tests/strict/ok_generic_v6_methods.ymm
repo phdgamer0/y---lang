@@ -18,7 +18,7 @@ define class Vec: {
    #protected:
    #private:
 }
-#constraint Sized = has size() -> int
+define type Sized = has size() -> int
 define function total_size[T: has size() -> int](const xs: list[T]) -> int: {
    let acc: int = 0
    for const x in xs do: { acc += x.size() }

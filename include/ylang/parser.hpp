@@ -22,6 +22,22 @@ class Parser {
 	std::shared_ptr<TypeSpec> parseConstraintBody();
 	void parseHasItem(TypeSpec &s);
 	std::set<string> seenConstraints;
+	// generics 7: `define type Name[P] = <type or constraint>`: a type is its tokens (parsed again at each use), a constraint is in constraintDefs
+	std::map<string, AliasDef> aliasDefs; // "Name", and "m.Name" for `import "m.ymm"`
+	std::set<string> constraintOnly;		  // names of `define type` lines whose right side is a constraint (`has`, `not`, `and`): only `[T: Name]`
+	std::vector<string> aliasStack;			  // the names being expanded (a cycle is an error)
+	std::map<string, std::shared_ptr<TypeSpec>> asubst; // expanding an alias: its parameters
+	std::shared_ptr<TypeSpec> expandAlias(const string &key, const Token &at);
+	void collectAliases(const vector<Token> &toks, const string &module, const std::set<string> *wanted, bool all, const string &prefix);
+	bool isAliasLine(size_t i) const;
+public:
+	struct OldConstraint { int line, col; string name; vector<std::pair<int, int>> commas; }; // a `#constraint` line: `ymm fix` rewrites it to `define type`
+	vector<OldConstraint> oldConstraints;
+private:
+	std::map<string, string> privateAliases; // imported `#private:` type names -> module
+	bool aliasOnlyImport = false;				 // the import statement just parsed named only type names: it is no statement
+	std::shared_ptr<TypeSpec> parseAliasBody(const AliasDef &d, const string &key, const std::map<string, std::shared_ptr<TypeSpec>> &args, bool asBound);
+	void checkAliasName(const Token &name);
 	void parseConstraintLine(); // `#constraint Name = ...` at the top level
 	std::set<string> tvars;		  // the type parameters of the generic declaration being parsed
 	std::map<string, std::shared_ptr<TypeSpec>> tsubst; // making an instance: type parameter -> the type it is bound to

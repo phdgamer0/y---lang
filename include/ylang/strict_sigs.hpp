@@ -64,6 +64,7 @@ extern TypeP (*gStrictClassIter)(const std::string &name);
 // hook: the underlying type (int or str) of the members of enum `name`
 extern TypeP (*gStrictEnumUnder)(const std::string &name);
 
+bool strictExcludedBy(TypeP m, TypeP excluded); // generics 7: `m` is the excluded type or a subclass of it
 bool strictAssignable(TypeP from, TypeP to); // may a value of type `from` be stored where `to` is declared (int -> float and int -> bigint widen)
 TypeP strictJoin(TypeP a, TypeP b);			// the one type of two list elements / ternary branches, or null
 TypeP strictIterElem(TypeP container);		// the type of the elements a `for` over `container` gives, or null when it cannot be iterated

@@ -1,3 +1,14 @@
+warning[W0054 old-constraint]: `#constraint Num` is the older spelling of `define type Num`
+ --> bad_generic_v5_defaults.Y:2:1
+  |
+2 | #constraint Num = has __plus__, __minus__
+  | ^ older spelling
+  = help: write `define type Num = ...`: the same right side, and the name also works as a type where it names one (`ymm fix` rewrites the line)
+  = suggestion: write `define type`
+2 ~ define type Num = has __plus__, __minus__
+  = suggestion: `and` joins the `has` items in a type name
+2 ~ #constraint Num = has __plus__ and __minus__
+
 error[S0042 generic-arity]: 'Cell' takes 1 to 2 type argument(s): write Cell[K, ...]
   --> bad_generic_v5_defaults.Y:16:17
    |
@@ -30,5 +41,5 @@ error[S0047 generic-bound]: the type argument str for T of 'Capped' has no `__mi
    |                          ^^^^^^ breaks the constraint T: has __plus__ and __minus__
    = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__minus__`)
 
-error: could not compile bad_generic_v5_defaults.Y (5 errors)
+error: could not compile bad_generic_v5_defaults.Y (5 errors, 1 warning)
 rc=1

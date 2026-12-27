@@ -1,0 +1,6 @@
+#mode=strict
+~ helper of type_names.ymm: type names that another file imports
+define type Num = int | float
+define type Table[V] = dict[str, list[V]]
+define type Ord = has __less__
+define type Wide = Num | str

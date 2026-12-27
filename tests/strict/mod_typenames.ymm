@@ -1,0 +1,9 @@
+#mode=strict
+#module typenames
+#public:
+define type Num = int | float
+define type Table[V] = dict[str, list[V]]
+define type Ord = has __less__
+define type Wide = Num | str
+#private:
+define type Secret = int

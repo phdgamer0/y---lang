@@ -1,0 +1,36 @@
+#mode=strict
+~ define type names are gone before emission: the native build equals the VM
+import Num, Table from "mod_typenames.ymm"
+import Types
+import Integral from Types
+define type Pt = tuple[int, int]
+define type Grid[T] = list[list[T]]
+define type Outer = list[Inner]
+define type Inner = int | float
+define type IdS = int | str
+define class Shape: { #public: define function __construct__() -> object: { } #protected: #private: }
+
+define function half(const x: Num) -> float: { return x / 2.0 }
+define function pick(const t: Table[int], const k: str) -> list[int]: { return t[k] }
+define function twice[T: Num](const a: T) -> T: { return a + a }
+define function not_int[T: not int](const a: T) -> str: { return typeof(a) }
+define function not_two[T: not int and not str](const a: T) -> str: { return typeof(a) }
+define function num_not_float[T: Num and not float](const a: T) -> T: { return a + a }
+define function intg[T: Integral](const a: T) -> T: { return a + a }
+define function tw[T: Types.Number](const a: T) -> T: { return a * a }
+
+define function main() -> int: {
+   let a: Num = 3
+   a = 2.5
+   let const p: Pt = (1, 2)
+   let const g: Grid[int] = [[1, 2], [3]]
+   let const o: Outer = [1, 2.5]
+   let const tb: Table[int] = {"a": [1, 2]}
+   println(a, p, g, o, pick(tb, "a"), half(3))
+   let const k: IdS = "q"
+   if k is IdS: { println("k is IdS") }
+   if k is IdS as const kk: { println("kk", kk) }
+   println(twice(4), twice(1.5), not_int(1.5), not_int("s"), not_two(2.5), num_not_float(5))
+   println(intg(7), tw(3), tw(2.5))
+   return 0
+}

@@ -1,0 +1,37 @@
+error[E0008 SyntaxError]: 'Secret' is private in the module 'mod_typenames': a `#private:` type name cannot be imported
+ --> bad_type_names.Y:2:1
+  |
+2 | import Secret from "mod_typenames.Y"
+  | ^^^^^^
+  = help: make it public in the module (put it after `#public:`)
+
+error[E0008 SyntaxError]: the type name 'A' is defined by itself (A -> B -> A)
+ --> bad_type_names.Y:4:22
+  |
+4 | define type B = list[A]
+  |                      ^
+  = help: a type name cannot use itself, directly or through other names: this version has no recursive types
+
+error[E0008 SyntaxError]: the type name 'int' is already a type or a class
+ --> bad_type_names.Y:6:13
+  |
+6 | define type int = str
+  |             ^^^
+  = help: pick another name
+
+error[E0008 SyntaxError]: the type name 'Num2' is defined twice
+ --> bad_type_names.Y:8:13
+  |
+8 | define type Num2 = str
+  |             ^^^^
+  = help: give the second one another name
+
+error[E0008 SyntaxError]: 'Ord2' names a constraint, not a type: it can only be used as `[T: Ord2]`
+  --> bad_type_names.Y:11:11
+   |
+11 |    let x: Ord2 = 1
+   |           ^^^^
+   = help: a type name whose right side uses `has`, `not` or `and` limits a type parameter; to declare a variable, write the type itself
+
+error: could not compile bad_type_names.Y (5 errors)
+rc=1
