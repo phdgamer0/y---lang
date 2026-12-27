@@ -834,6 +834,27 @@ bool StrictTc::checkBoundsOf(const std::string &gname, const std::vector<std::st
 	bool ok = true;
 	for (size_t i = 0; i < bounds.size() && i < targs.size(); i++) {
 		if (!bounds[i] || targs[i]->k == TK::Invalid) continue;
+		bool refused = false;
+		for (auto &ex : bounds[i]->excluded) { // generics 7: `[T: not int]`: the type argument (or a member of it) may not be the excluded type or a subclass of it
+			TypeP et = resolveSpec(ex.get(), ValueType::NOTYPE, false, line, col, "the excluded type of " + tparams[i]);
+			if (et->k == TK::Invalid) continue;
+			std::vector<TypeP> members = targs[i]->k == TK::Union ? targs[i]->args : std::vector<TypeP>{targs[i]};
+			for (TypeP m : members) {
+				std::vector<TypeP> inner = m->k == TK::Var && !m->args.empty() && !(m->args[0]->k == TK::Any && m->args[0]->name.compare(0, 4, "has:") == 0) ? m->args : std::vector<TypeP>{m};
+				bool hit = false;
+				for (TypeP x : inner) hit = hit || x->k == TK::Var || strictExcludedBy(x, et);
+				if (!hit) continue;
+				std::string ex_s = et->str();
+				const bool opaque = m->k == TK::Var && (m->args.empty() || (m->args[0]->k == TK::Any && m->args[0]->name.compare(0, 4, "has:") == 0));
+				err("generic-bound", "the type argument " + targs[i]->str() + " for " + tparams[i] + " of '" + gname + "' " + (opaque ? "may be " + ex_s + ", which `not " + ex_s + "` excludes" : m != targs[i] ? "contains " + m->str() + ", which `not " + ex_s + "` excludes" : et->k == TK::Class && m->str() != ex_s ? "is a subclass of " + ex_s + ", which `not " + ex_s + "` excludes" : "is excluded by `not " + ex_s + "`"), line, col, gname, "breaks the constraint " + tparams[i] + ": not " + ex_s)
+					.helps.push_back("the declaration says `" + tparams[i] + ": ... not " + ex_s + "`: " + (et->k == TK::Class ? "`not " + ex_s + "` excludes the class and its subclasses; " : "") + (opaque ? "a type parameter that is not itself limited by `not " + ex_s + "` could be that type: give it the same `not`" : "use a type argument that is not " + ex_s + (targs[i]->k == TK::Union ? " (a union with it is refused too)" : "")));
+				refused = true;
+				break;
+			}
+			if (refused) break;
+		}
+		if (refused) { ok = false; continue; }
+		if (bounds[i]->has.empty() && bounds[i]->alts.empty() && bounds[i]->base == ValueType::NOTYPE && bounds[i]->className.find(':') != std::string::npos && !bounds[i]->excluded.empty()) continue; // only `not` items: nothing else to check
 		if (!bounds[i]->has.empty()) { // generics 4: `[T: has __plus__ and __less__]`, checked at every instantiation
 			std::string missing, list;
 			for (auto &n : bounds[i]->has) list += (list.empty() ? "" : " and ") + n;

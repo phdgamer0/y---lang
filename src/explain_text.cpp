@@ -508,6 +508,10 @@ How to fix:
 Pass a type the constraint allows, or widen the constraint in the declaration. Inside the generic, an operation is allowed when it is valid for every allowed type; an unconstrained T still only stores, returns, passes on, prints and compares with `===`.
 
 A `has` constraint names operators (`[T: has __plus__ and __less__]`) and methods with a signature (`[T: has size() -> int and push(int) -> None]`). It is checked structurally: any type argument whose method fits passes (a class that defines it, or a built-in type that has it, with parameters that accept the listed types and a result that fits). The message names the missing method, or the signature the type has instead. A method that must return `None` accepts any result.
+
+`not` excludes types: `[T: not int]` accepts every type but int, `[T: Number and not float]`, `[T: not int and not str]`, `[T: not (int | float)]`. `not Shape` excludes Shape and its subclasses (a `Shape` or `Circle` argument is refused), a union argument that contains an excluded type is refused (`int | str` for `not int`), `not int` excludes `int` only (`int32`, `bool` and `float` are other types). A type parameter of another generic that is not itself limited by the same `not` may be the excluded type, so it is refused too. The message names the excluded type.
+
+A constraint can be named: `define type Num = int | float`, `define type Ord = has __less__`, `define type Plain = not int and not str`; `[T: Num]` uses it. The ready-made names are in the module Types (`import Number, Integral from Types`).
 )TXT"},
 		{"transfer-reference", R"TXT(A task owns its data. What it gets is a copy (`x`, `$x`), a shared `let const` value (`@const x`), or a handle of a Mutex, Atomic, Channel or Task (`@x`). Any other `@x` given to `spawn` (a capture or an argument) would let two tasks write one object, so the VM raises TransferError; a strict file refuses it when the type shows it.
 
@@ -3576,6 +3580,15 @@ with different parameters are overloads:
         println(speak(1), speak())
     }
 Methods of a class are not affected: a method may share its name with a function.
+)TXT"},
+		{"old-constraint", R"TXT(`#constraint Name = ...` is the older spelling of `define type Name = ...`. Both name a type or a constraint for `[T: Name]`; `define type` also lets the name be used as a type where it names one (`let x: Name = ...`). This is a hint: it is not an error under `--release`, and `ymm fix` rewrites the line (commas between `has` items become `and`).
+
+Example:
+    #constraint Num = has __plus__, __minus__
+
+becomes
+
+    define type Num = has __plus__ and __minus__
 )TXT"},
 		{"never-changed", R"TXT(A variable, parameter, loop variable or `as` binding that the program only reads. Marking it
 `const` states that, and the compiler then refuses any later write (a ConstError otherwise

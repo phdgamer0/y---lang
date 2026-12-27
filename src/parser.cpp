@@ -225,7 +225,13 @@ Stmt *Parser::parseAsBinding(Expr *cond) {
 		return nullptr;
 	Token at = advance();
 	Expr *src = nullptr;
-	if (auto *b = dynamic_cast<BinExpr *>(cond); b && b->left && b->right) {
+	if (auto *chain = dynamic_cast<BinExpr *>(cond); chain && chain->op == TokenType::OR && chain->left && chain->right) { // `v is Num as n` (Num is a union): v is int or v is float
+		Expr *l = chain->left;
+		for (auto *c2 = dynamic_cast<BinExpr *>(l); c2 && c2->op == TokenType::OR && c2->left; c2 = dynamic_cast<BinExpr *>(l)) l = c2->left;
+		if (auto *first = dynamic_cast<BinExpr *>(l); first && first->op == TokenType::IS) { src = first->left; cond = first; }
+	}
+	if (src) {
+	} else if (auto *b = dynamic_cast<BinExpr *>(cond); b && b->left && b->right) {
 		auto isNone = [](Expr *e) { auto *v = dynamic_cast<VarExpr *>(e); return v && v->name == "None"; };
 		if (b->op == TokenType::IS && !isNone(b->right) && (dynamic_cast<VarExpr *>(b->right) || (b->right->type == ExprType::GET && static_cast<GetExpr *>(b->right)->object->type == ExprType::VAR))) // `is Shape`, `is Raylib.Image`
 			src = b->left;
@@ -310,7 +316,22 @@ Stmt *Parser::parseStmtRecovering(bool inBlock) {
 			parseConstraintLine(); // a named constraint: not a statement
 			return nullptr;
 		}
+		if (!inBlock && classDepth == 0 && isAliasLine(pos)) { // `define type Name[P] = ...`: not a statement (the name is replaced where it is used, see aliasDefs)
+			Token d = advance();
+			advance();
+			Token name = advance();
+			checkAliasName(name);
+			int line = tokens[pos - 1].line;
+			while (!isAtEnd() && peek().line == line) advance();
+			if (topPrivate) privateNames.insert(name.value);
+			(void)d;
+			return nullptr;
+		}
 		Stmt *st = parseStmt();
+		if (aliasOnlyImport) { // `import Number from Types`: the names were types, nothing is imported at run time
+			aliasOnlyImport = false;
+			return nullptr;
+		}
 		if (!inBlock && classDepth == 0 && topPrivate)
 			privateTopNames(st, privateNames);
 		return st;
@@ -393,6 +414,98 @@ static void probeImportedGenerics(const string &modulePath, const std::set<strin
 	if (hit) // a generic of the module is imported: its generic methods (`s.mapped[float](f)`) and the module's other generics are written with type arguments too
 		out.insert(found.begin(), found.end());
 }
+
+// generics 7: `define type` lines
+bool Parser::isAliasLine(size_t i) const {
+	return i + 3 < tokens.size() && tokens[i].type == TokenType::DEFINE && tokens[i + 1].type == TokenType::IDENTIFIER && tokens[i + 1].value == "type" && tokens[i + 2].type == TokenType::IDENTIFIER &&
+			 (tokens[i + 3].type == TokenType::ASSIGN || tokens[i + 3].type == TokenType::LBRACKET);
+}
+void Parser::collectAliases(const vector<Token> &toks, const string &module, const std::set<string> *wanted, bool all, const string &prefix) {
+	int brace = 0;
+	bool priv = false;
+	for (size_t i = 0; i + 3 < toks.size(); i++) {
+		if (toks[i].type == TokenType::LBRACE) brace++;
+		else if (toks[i].type == TokenType::RBRACE) brace--;
+		else if (brace == 0 && toks[i].type == TokenType::HASHTAG && (toks[i + 1].type == TokenType::PRIVATE || toks[i + 1].type == TokenType::PUBLIC)) priv = toks[i + 1].type == TokenType::PRIVATE;
+		if (brace != 0 || toks[i].type != TokenType::DEFINE) continue;
+		if (!(toks[i + 1].type == TokenType::IDENTIFIER && toks[i + 1].value == "type" && toks[i + 2].type == TokenType::IDENTIFIER && (toks[i + 3].type == TokenType::ASSIGN || toks[i + 3].type == TokenType::LBRACKET))) continue;
+		AliasDef d;
+		const string name = toks[i + 2].value;
+		size_t k = i + 3;
+		if (toks[k].type == TokenType::LBRACKET) {
+			k++;
+			while (k < toks.size() && toks[k].type != TokenType::RBRACKET) {
+				if (toks[k].type == TokenType::IDENTIFIER) d.params.push_back(toks[k].value);
+				k++;
+			}
+			k++;
+		}
+		if (k >= toks.size() || toks[k].type != TokenType::ASSIGN) continue;
+		int line = toks[k].line;
+		for (k++; k < toks.size() && toks[k].type != TokenType::END && toks[k].line == line; k++) d.body.push_back(toks[k]);
+		d.module = module;
+		d.priv = priv;
+		d.line = toks[i + 2].line;
+		d.col = toks[i + 2].col;
+		if (!module.empty()) {
+			if (!all && !(wanted && wanted->count(name))) continue;
+			if (priv) { privateAliases[name] = module; continue; }
+			aliasDefs.emplace(prefix.empty() ? name : prefix + "." + name, d);
+		} else
+			aliasDefs.emplace(name, d); // the first definition wins; a second one is an error where it is read (checkAliasName)
+	}
+}
+void Parser::checkAliasName(const Token &name) {
+	bool builtin = false;
+	try { typeNameToValueType(name.value, name); builtin = true; } catch (SyntaxError &) {}
+	if (builtin || classNames.count(name.value) || genericNames.count(name.value) || name.value == "json" || name.value == "pair")
+		throw SyntaxError("the type name '" + name.value + "' is already a type or a class", name.line, name.col).help("pick another name");
+	auto it = aliasDefs.find(name.value);
+	if (it != aliasDefs.end() && (it->second.line != name.line || it->second.col != name.col || !it->second.module.empty()))
+		throw SyntaxError("the type name '" + name.value + "' is defined twice", name.line, name.col).help("give the second one another name");
+	if (constraintDefs.count(name.value) && !constraintOnly.count(name.value))
+		throw SyntaxError("the type name '" + name.value + "' is already a `#constraint`", name.line, name.col).help("pick another name");
+}
+std::shared_ptr<TypeSpec> Parser::parseAliasBody(const AliasDef &d, const string &key, const std::map<string, std::shared_ptr<TypeSpec>> &args, bool asBound) {
+	vector<Token> toks = d.body;
+	toks.push_back(Token{TokenType::END, "", d.line, d.col, {}});
+	Parser p(toks);
+	p.classNames = classNames;
+	p.genericNames = genericNames;
+	p.constraintDefs = constraintDefs;
+	p.constraintOnly = constraintOnly;
+	p.aliasDefs = aliasDefs;
+	p.modNames = modNames;
+	p.strictFile = strictFile;
+	p.anyClassType = anyClassType;
+	p.aliasStack = aliasStack;
+	p.aliasStack.push_back(key);
+	p.asubst = args;
+	auto r = asBound ? p.parseTypeBound() : p.parseTypeSpec(false, true);
+	if (!p.isAtEnd()) throw SyntaxError("the right side of the type name '" + key + "' is not a type: found " + describe(p.peek()), d.line, d.col);
+	return r;
+}
+std::shared_ptr<TypeSpec> Parser::expandAlias(const string &key, const Token &at) {
+	const AliasDef &d = aliasDefs.at(key);
+	if (std::find(aliasStack.begin(), aliasStack.end(), key) != aliasStack.end()) {
+		string chain;
+		for (auto &n : aliasStack) chain += n + " -> ";
+		throw SyntaxError("the type name '" + key + "' is defined by itself (" + chain + key + ")", at.line, at.col)
+			.help("a type name cannot use itself, directly or through other names: this version has no recursive types");
+	}
+	std::map<string, std::shared_ptr<TypeSpec>> args;
+	if (!d.params.empty()) {
+		if (peek().type != TokenType::LBRACKET) throw SyntaxError("the type name '" + key + "' takes " + std::to_string(d.params.size()) + " type argument(s): write " + key + "[" + d.params[0] + "...]", at.line, at.col);
+		advance();
+		auto given = parseTypeArgs();
+		if (given.size() != d.params.size()) throw SyntaxError("the type name '" + key + "' takes " + std::to_string(d.params.size()) + " type argument(s), got " + std::to_string(given.size()), at.line, at.col);
+		for (size_t i = 0; i < given.size(); i++) args[d.params[i]] = given[i];
+	}
+	if (constraintOnly.count(key))
+		throw SyntaxError("'" + key + "' names a constraint, not a type: it can only be used as `[T: " + key + "]`", at.line, at.col)
+			.help("a type name whose right side uses `has`, `not` or `and` limits a type parameter; to declare a variable, write the type itself");
+	return parseAliasBody(d, key, args, false);
+}
 Parser::Parser(vector<Token> &t) : tokens(t) {
 	for (const char *n : {"Channel", "Atomic", "Mutex", "RwLock"}) // built-in generic constructors: `Channel[int](4)` (the element type travels as a marker string, see concTypeMarker)
 		genericNames.insert(n);
@@ -422,6 +535,62 @@ Parser::Parser(vector<Token> &t) : tokens(t) {
 			if ((tokens[k].type == TokenType::CLASS || tokens[k].type == TokenType::FUNCTION) && k + 2 < tokens.size() && tokens[k + 1].type == TokenType::IDENTIFIER && tokens[k + 2].type == TokenType::LBRACKET)
 				genericNames.insert(tokens[k + 1].value);
 		}
+	collectAliases(tokens, "", nullptr, true, "");
+	for (size_t i = 0; i + 1 < tokens.size(); i++) // `import "file.ymm"` / `import a, B from "file.ymm"`: the type names of that file
+		if (tokens[i].type == TokenType::IMPORT) {
+			size_t k = i + 1;
+			std::set<string> names;
+			bool all = false;
+			while (k < tokens.size() && (tokens[k].type == TokenType::IDENTIFIER || tokens[k].type == TokenType::STAR || tokens[k].type == TokenType::COMMA)) {
+				if (tokens[k].type == TokenType::STAR) all = true;
+				else if (tokens[k].type == TokenType::IDENTIFIER) names.insert(tokens[k].value);
+				k++;
+			}
+			static thread_local int depth = 0;
+			if (depth > 4) continue;
+			string mod;
+			bool ns = false;
+			if (k + 1 < tokens.size() && tokens[k].type == TokenType::FROM && tokens[k + 1].type == TokenType::STRING && (all || !names.empty())) mod = tokens[k + 1].value;
+			else if (k < tokens.size() && tokens[k].type == TokenType::STRING && k == i + 1 && (k + 1 >= tokens.size() || tokens[k + 1].type != TokenType::FROM)) mod = tokens[k].value, ns = true;
+			if (mod.size() < 5 || mod.compare(mod.size() - 4, 4, ".ymm") != 0) continue;
+			std::filesystem::path fp(mod);
+			if (fp.is_relative() && !lexSourcePath.empty()) fp = std::filesystem::path(lexSourcePath).parent_path() / fp;
+			std::ifstream in(fp, std::ios::binary);
+			if (!in) { in.clear(); in.open(mod, std::ios::binary); }
+			if (!in) { std::string inst = installedYmmPath(mod); if (!inst.empty()) { in.clear(); in.open(inst, std::ios::binary); } }
+			if (!in) continue;
+			std::stringstream ss;
+			ss << in.rdbuf();
+			if (ss.str().find("define type") == string::npos && ss.str().find("define\ttype") == string::npos) continue;
+			vector<Token> mt;
+			try {
+				std::unordered_map<std::string, std::string> noMacros;
+				static const std::regex pragma("(^|\n)[ \t]*#(mode|module)[^\n]*"); // the pragma lines are blanked before lexing, as scanPragma does
+				mt = tokenize(std::regex_replace(ss.str(), pragma, "$1"), noMacros);
+			} catch (LangError &) { continue; }
+			size_t sl = mod.find_last_of("/\\");
+			string base = sl == string::npos ? mod : mod.substr(sl + 1);
+			depth++;
+			try { collectAliases(mt, base.substr(0, base.size() - 4), ns ? nullptr : &names, ns || all, ns ? base.substr(0, base.size() - 4) : ""); } catch (...) { depth--; throw; }
+			depth--;
+		}
+	for (int pass = 0; pass < 2; pass++) // the right side is a constraint (`has`, `not`, `and`): parsed now, so `[T: Name]` finds it
+		for (auto &kv : aliasDefs) {
+			bool cons = false;
+			const auto &b = kv.second.body;
+			int depthP = 0;
+			for (size_t j = 0; j < b.size(); j++) {
+				if (b[j].type == TokenType::LBRACKET || b[j].type == TokenType::LPAREN) depthP++;
+				else if (b[j].type == TokenType::RBRACKET || b[j].type == TokenType::RPAREN) depthP--;
+				else if (depthP == 0 && (b[j].type == TokenType::NOT || b[j].type == TokenType::AND)) cons = true;
+			}
+			if (!b.empty() && b[0].type == TokenType::IDENTIFIER && ((b[0].value == "has" && b.size() > 1 && b[1].type == TokenType::IDENTIFIER) || (b.size() == 1 && constraintDefs.count(b[0].value)))) cons = true;
+			if (!cons || !kv.second.params.empty() || constraintDefs.count(kv.first)) continue;
+			try {
+				auto c = parseAliasBody(kv.second, kv.first, {}, true);
+				if (c) { constraintDefs[kv.first] = c; constraintOnly.insert(kv.first); }
+			} catch (LangError &) {}
+		}
 	for (size_t i = 0; i + 3 < tokens.size(); i++) // `#constraint Num = has __plus__`: found first, so a generic written above it can use the name
 		if (tokens[i].type == TokenType::HASHTAG && tokens[i + 1].type == TokenType::IDENTIFIER && tokens[i + 1].value == "constraint" && tokens[i + 2].type == TokenType::IDENTIFIER && tokens[i + 3].type == TokenType::ASSIGN) {
 			size_t save = pos;
@@ -446,6 +615,8 @@ std::shared_ptr<GenericSrc> Parser::captureGeneric(size_t from) {
 	g->classNames = classNames;
 	g->genericNames = genericNames;
 	g->constraintDefs = constraintDefs;
+	g->aliasDefs = aliasDefs;
+	g->constraintOnly = constraintOnly;
 	return g;
 }
 Stmt *Parser::instantiate(const GenericSrc &src, const std::map<string, std::shared_ptr<TypeSpec>> &bound, const string &name) {
@@ -454,6 +625,8 @@ Stmt *Parser::instantiate(const GenericSrc &src, const std::map<string, std::sha
 	p.classNames = src.classNames;
 	p.genericNames = src.genericNames;
 	p.constraintDefs = src.constraintDefs;
+	p.aliasDefs = src.aliasDefs;
+	p.constraintOnly = src.constraintOnly;
 	p.tsubst = bound;
 	p.instName = name;
 	p.checkFallOff = false;
@@ -731,6 +904,30 @@ Expr *Parser::parseCompare() {
 				op = opToken.type;
 			}
 			Expr *right;
+			if ((op == TokenType::IS || op == TokenType::IS_NOT) && peek().type == TokenType::IDENTIFIER && aliasDefs.count(peek().value) && !tvars.count(peek().value)) { // generics 7: `x is Num` tests each member of the named type: `x is int or x is float`
+				Token nameTok = advance();
+				auto spec = expandAlias(nameTok.value, nameTok);
+				vector<std::shared_ptr<TypeSpec>> members;
+				if (!spec->alts.empty() && !spec->isJson) members = spec->alts; else members.push_back(spec);
+				vector<Expr *> tests;
+				for (size_t mi = 0; mi < members.size(); mi++) {
+					auto &m = members[mi];
+					Expr *subject = mi == 0 ? left : cloneSimple(left);
+					if (!subject) throw SyntaxError("`is " + nameTok.value + "` on this value needs a variable, a field or an element", nameTok.line, nameTok.col).help("keep the value in a variable first: `let v = ...` then `v is " + nameTok.value + "`");
+					string nm = m->base == ValueType::INSTANCE ? m->className : m->str();
+					if (nm.size() > 2 && nm.compare(nm.size() - 2, 2, "()") == 0) nm.resize(nm.size() - 2);
+					bool coll = m->base == ValueType::LIST || m->base == ValueType::SET || m->base == ValueType::DICT || m->base == ValueType::TUPLE || m->base == ValueType::VECTOR;
+					if (coll) nm = m->base == ValueType::LIST ? "list" : m->base == ValueType::SET ? "set" : m->base == ValueType::DICT ? "dict" : m->base == ValueType::TUPLE ? "tuple" : "vector";
+					auto *v = new VarExpr(nm);
+					if (coll && !m->args.empty()) v->isSpec = m;
+					setPos(v, nameTok);
+					tests.push_back(setPos(new BinExpr(subject, v, op == TokenType::IS ? TokenType::IS : TokenType::IS_NOT), opToken));
+				}
+				Expr *all = tests[0];
+				for (size_t ti = 1; ti < tests.size(); ti++) all = setPos(new BinExpr(all, tests[ti], op == TokenType::IS ? TokenType::OR : TokenType::AND), opToken);
+				left = all;
+				continue;
+			}
 			if ((op == TokenType::IS || op == TokenType::IS_NOT) && peek().type == TokenType::IDENTIFIER && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::LBRACKET &&
 				 (peek().value == "list" || peek().value == "dict" || peek().value == "set" || peek().value == "tuple" || peek().value == "vector")) { // generics 6: `x is list[int]`
 				Token nameTok = peek();
@@ -1863,6 +2060,7 @@ void Parser::parseConstraintLine() {
 	Token name = advance();
 	if (!match(TokenType::ASSIGN))
 		throw SyntaxError("Expected '=' after the constraint name '" + name.value + "'", peek().line, peek().col).help("write `#constraint " + name.value + " = has __plus__, __minus__` (or `= int | float`, `= Shape`)");
+	const size_t bodyFrom = pos;
 	auto body = parseConstraintBody(); // the whole line first: an error below leaves the next line parseable
 	if (!seenConstraints.insert(name.value).second) { // recorded, not thrown: the line is already consumed
 		errors.push_back(SyntaxError("the constraint '" + name.value + "' is defined twice", name.line, name.col).help("give the second one another name"));
@@ -1873,26 +2071,63 @@ void Parser::parseConstraintLine() {
 		return;
 	}
 	constraintDefs[name.value] = body;
-	(void)hash;
+	{
+		OldConstraint oc{hash.line, hash.col, name.value, {}};
+		for (size_t j = bodyFrom; j < pos; j++)
+			if (tokens[j].type == TokenType::COMMA && !body->has.empty()) oc.commas.push_back({tokens[j].line, tokens[j].col});
+		oldConstraints.push_back(oc);
+	}
 }
 std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
-	if (peek().type == TokenType::IDENTIFIER && constraintDefs.count(peek().value) && !(pos + 1 < tokens.size() && (tokens[pos + 1].type == TokenType::LBRACKET || tokens[pos + 1].type == TokenType::DOT))) {
-		auto s = std::make_shared<TypeSpec>(*constraintDefs[advance().value]);
-		while (!s->has.empty() && peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) { // `Num and Ord`, `Sized and __plus__`, `Sized and push(int) -> None`
+	// generics 7: `not T` (also `not (int | float)`) joined by `and` to a type or to `has` items: `Number and not float`, `not int and not str`
+	std::vector<std::shared_ptr<TypeSpec>> excl;
+	const Token first = peek();
+	auto notItem = [&]() {
+		advance(); // `not`
+		if (match(TokenType::LPAREN)) {
+			excl.push_back(parseTypeSpec(false));
+			consume(TokenType::RPAREN, "Expected ')' after the excluded types");
+		} else {
+			singleAlt = true;
+			excl.push_back(parseTypeSpec(false));
+		}
+	};
+	auto nextIsNot = [&]() { return peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::NOT; };
+	std::shared_ptr<TypeSpec> s;
+	if (peek().type == TokenType::NOT) {
+		notItem();
+	} else if (peek().type == TokenType::IDENTIFIER && constraintDefs.count(peek().value) && !(pos + 1 < tokens.size() && (tokens[pos + 1].type == TokenType::LBRACKET || tokens[pos + 1].type == TokenType::DOT))) {
+		s = std::make_shared<TypeSpec>(*constraintDefs[advance().value]);
+		while (peek().type == TokenType::AND && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) { // `Num and Ord`, `Sized and __plus__`, `Sized and push(int) -> None`
+			if (s->has.empty()) break;
 			advance();
+			if (constraintDefs.count(peek().value) && constraintDefs[peek().value]->has.empty() && !constraintDefs[peek().value]->excluded.empty()) { // `Ord and NotInt`: the exclusions of a named constraint
+				for (auto &e : constraintDefs[advance().value]->excluded) excl.push_back(e);
+				continue;
+			}
 			parseHasItem(*s);
 		}
-		return s;
-	}
-	if (peek().type == TokenType::IDENTIFIER && peek().value == "has" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
-		auto s = std::make_shared<TypeSpec>();
+	} else if (peek().type == TokenType::IDENTIFIER && peek().value == "has" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
+		s = std::make_shared<TypeSpec>();
 		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col); // where the constraint is written (an error about it points here)
 		advance();
 		do parseHasItem(*s);
-		while (match(TokenType::AND));
-		return s;
+		while (peek().type == TokenType::AND && !nextIsNot() && match(TokenType::AND));
+	} else {
+		s = parseTypeSpec(false);
+		if (peek().type == TokenType::AND && !nextIsNot() && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && constraintDefs.count(tokens[pos + 1].value))
+			throw SyntaxError("a type and a `has` constraint cannot be joined with `and`", peek().line, peek().col).help("write the type alone (`[T: int | float]`) or the `has` items alone (`[T: has __plus__ and __less__]`); `and not X` is allowed after either");
 	}
-	return parseTypeSpec(false);
+	while (nextIsNot()) {
+		advance(); // `and`
+		notItem();
+	}
+	if (!excl.empty()) {
+		s = s ? std::make_shared<TypeSpec>(*s) : std::make_shared<TypeSpec>();
+		if (s->className.empty() && s->alts.empty() && s->base == ValueType::NOTYPE) s->className = std::to_string(first.line) + ":" + std::to_string(first.col);
+		for (auto &e : excl) s->excluded.push_back(e);
+	}
+	return s;
 }
 std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	vector<std::shared_ptr<TypeSpec>> alts;
@@ -1921,6 +2156,16 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 		else {
 			consume(TokenType::IDENTIFIER, "Expected type name");
 			t = tokens[pos - 1].value;
+			if (modNames.count(t) && peek().type == TokenType::DOT && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && aliasDefs.count(t + "." + tokens[pos + 1].value) && !tvars.count(t)) { // `m.Num`: a type name of the module
+				advance();
+				string key = t + "." + advance().value;
+				auto b = std::make_shared<TypeSpec>(*expandAlias(key, nameTok));
+				b->isRef |= a->isRef;
+				b->isConst |= a->isConst;
+				b->alias = key;
+				alts.push_back(b);
+				continue;
+			}
 			if (modNames.count(t) && peek().type == TokenType::DOT && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) { // `m.Stack[int]`: a class of the module imported as `import "m.ymm"`
 				advance();
 				t = advance().value;
@@ -1935,6 +2180,21 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 				b->fromTvar = true;
 				b->isRef |= a->isRef;
 				b->isConst |= a->isConst;
+				alts.push_back(b);
+				continue;
+			}
+			if (asubst.count(t)) { // expanding a `define type`: its parameter is the type it is given
+				auto b = std::make_shared<TypeSpec>(*asubst[t]);
+				b->isRef |= a->isRef;
+				b->isConst |= a->isConst;
+				alts.push_back(b);
+				continue;
+			}
+			if (aliasDefs.count(t) && !tvars.count(t)) { // generics 7: a `define type` name
+				auto b = std::make_shared<TypeSpec>(*expandAlias(t, nameTok));
+				b->isRef |= a->isRef;
+				b->isConst |= a->isConst;
+				b->alias = t;
 				alts.push_back(b);
 				continue;
 			}
@@ -2065,6 +2325,23 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	} while (!single && match(TokenType::OR));
 	if (alts.size() == 1)
 		return alts[0];
+	{ // generics 7: a type name that is a union, written inside a union (`Num | str`): its members join this one; a duplicate is dropped
+		vector<std::shared_ptr<TypeSpec>> flat;
+		for (auto &a : alts) {
+			if (!a->alts.empty() && !a->isJson && a->tvar.empty() && !a->isRef && !a->isConst) {
+				for (auto &m : a->alts) flat.push_back(m);
+			} else
+				flat.push_back(a);
+		}
+		alts.clear();
+		for (auto &a : flat) {
+			bool dup = false;
+			if (a->isPlain() || !a->fw)
+				for (auto &b : alts) dup = dup || (b->str() == a->str() && b->isRef == a->isRef && b->isConst == a->isConst);
+			if (!dup) alts.push_back(a);
+		}
+		if (alts.size() == 1) return alts[0];
+	}
 	{ // a union has one fixed member order, the strict checker's (owner, 2026-12-19): scalars, bigint, None, then collections; the written order is not kept, so a store error lists
 	  // the members the same way everywhere and an int is never taken by an earlier `float`. Unions with a class, a fixed-width kind or `any` keep the written order.
 		auto rank = [](const TypeSpec &t) {
@@ -2334,6 +2611,16 @@ Stmt *Parser::parseStmt() {
 						libName = tokens[pos - 1].value;
 					}
 					noAs();
+					for (auto &sy : symbols)
+						if (privateAliases.count(sy) && !aliasDefs.count(sy))
+							throw SyntaxError("'" + sy + "' is private in the module '" + privateAliases[sy] + "': a `#private:` type name cannot be imported", t.line, t.col).help("make it public in the module (put it after `#public:`)");
+					{
+						vector<string> keep;
+						for (auto &sy : symbols)
+							if (!aliasDefs.count(sy) || aliasDefs[sy].module.empty()) keep.push_back(sy); // a type name of that file needs no import at run time
+						if (keep.empty()) aliasOnlyImport = true;
+						symbols = keep;
+					}
 					return setPos(new ImportStmt(libName, symbols), t);
 				}
 				if (peek().type == TokenType::COLON)

@@ -403,6 +403,18 @@ bool strictAssignable(TypeP from, TypeP to) {
 		return strictAssignable(strictEnumUnder(from), to);
 	return false;
 }
+// generics 7: is the type `m` the excluded type `et` itself, or a subclass of it (`not Shape` excludes Circle)? int is not float here (no widening), an enum is not its int
+bool strictExcludedBy(TypeP m, TypeP et) {
+	if (et->k == TK::Union) {
+		for (TypeP a : et->args)
+			if (strictExcludedBy(m, a)) return true;
+		return false;
+	}
+	if (m == et) return true;
+	if (m->k == TK::Int && et->k != TK::Int) return false;
+	if (m->k == TK::Enum && et->k != TK::Enum) return false;
+	return m->k != TK::Var && strictAssignable(m, et);
+}
 TypeP strictJoin(TypeP a, TypeP b) {
 	if (a == b)
 		return a;
