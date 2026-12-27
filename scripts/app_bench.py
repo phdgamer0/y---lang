@@ -9,12 +9,16 @@ usage: app_bench.py [--ymm build/release/ymm] [--runs 5] [--scratch DIR] [--vm] 
 import argparse, hashlib, os, re, subprocess, sys, tempfile, time
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# app: (arguments of the heavy case, stdin file or None). Run inside apps/<app>.
+# app: (arguments of the heavy case, stdin file or None, arguments of the lighter case the VM can do in seconds, its stdin). Run inside apps/<app>.
+# A stdin written FILE:N means the first N lines of FILE.
 CASES = {
-    "sudoku": (["solve", "hard.txt"], None),
-    "wordle": (["words.txt", "bench"], None),
-    "sweeper": (["60", "40", "200", "3"], "big.txt"),
-    "chess": None, "glimmer": None, "bourse": None, "tarn": None,
+    "sudoku": (["solve", "hard.txt"], None, ["solve", "p.txt"], None),
+    "wordle": (["words.txt", "bench"], None, ["words.txt", "bench", "60"], None),
+    "sweeper": (["60", "40", "200", "3"], "big.txt", ["60", "40", "200", "3"], "big.txt:1500"),
+    "chess": ([], "heavy.txt", [], "perft.txt"),
+    "glimmer": (["data/balls.txt", "640", "384", "4"], None, ["data/balls.txt", "160", "96", "2"], None),
+    "bourse": (["simulate", "100000", "7"], None, ["simulate", "30000", "7"], None),
+    "tarn": (["t/heavy.tn"], None, ["t/bench.tn"], None),
 }
 ap = argparse.ArgumentParser()
 ap.add_argument("--ymm", default=R + "/build/release/ymm")
@@ -93,7 +97,7 @@ rows = []
 for app in a.apps or list(CASES):
     row = dict(app=app)
     rows.append(row)
-    case = CASES[app]
+    case = CASES.get(app)
     hand = build_hand(app)
     d = f"{R}/apps/{app}"
     if case is None:
@@ -102,8 +106,19 @@ for app in a.apps or list(CASES):
     strict = strict_report(app)
     row["strict"] = strict
     if case:
-        args, stdin = case
-        stdin = f"{d}/{stdin}" if stdin else None
+        args, stdin, vargs, vstdin = case
+
+        def stdin_path(spec):
+            if not spec:
+                return None
+            f, _, n = spec.partition(":")
+            if not n:
+                return f"{d}/{f}"
+            out = f"{S}/{app}.stdin.{n}"
+            open(out, "w").writelines(open(f"{d}/{f}").readlines()[:int(n)])
+            return out
+
+        stdin, vstdin = stdin_path(stdin), stdin_path(vstdin)
         if hand:
             row["hand"] = best([hand] + args, cwd, stdin, a.runs)
         if strict == "yes":
@@ -113,18 +128,21 @@ for app in a.apps or list(CASES):
         if a.vm:
             try:
                 t = time.time()
-                p = subprocess.run([YMM, "--quiet", "src/main.ymm"] + args, stdin=open(stdin, "rb") if stdin else subprocess.DEVNULL, capture_output=True, cwd=cwd, env=env, timeout=600)
+                p = subprocess.run([YMM, "--quiet", "src/main.ymm"] + vargs, stdin=open(vstdin, "rb") if vstdin else subprocess.DEVNULL, capture_output=True, cwd=cwd, env=env, timeout=600)
                 row["vm"] = dict(t=time.time() - t, out=p.stdout, rc=p.returncode)
+                if hand:
+                    row["hand_vm"] = best([hand] + vargs, cwd, vstdin, a.runs)
             except subprocess.TimeoutExpired:
                 row["vm"] = None
     h, n, v = row.get("hand"), row.get("native"), row.get("vm")
     if h and n:
         row["same"] = h["out"] == n["out"] and h["rc"] == n["rc"]
-    if h and v:
-        row["vm_same"] = h["out"] == v["out"] and h["rc"] == v["rc"]
+    if v and row.get("hand_vm"):
+        row["vm_same"] = row["hand_vm"]["out"] == v["out"] and row["hand_vm"]["rc"] == v["rc"]
     print(f"  {app}: strict={strict}", file=sys.stderr, flush=True)
 
 fmt = lambda x, k: "-" if not x else {"t": f"{x['t']:.3f} s", "ins": f"{x['ins'] / 1e6:.0f} Mi" if x["ins"] else "-", "rss": f"{x['rss'] / 1024:.1f} MB"}[k]
+print("VM column: the lighter case of the table in this script, one run, and the ratio to the hand version on that case.")
 print("| app | strict backend | VM | native | hand C++ | time native/hand | instructions native/hand | memory native / hand | output equal |")
 print("|---|---|---|---|---|---|---|---|---|")
 for r in rows:
@@ -132,7 +150,8 @@ for r in rows:
     tr = f"{n['t'] / h['t']:.2f}x" if h and n else "-"
     ir = f"{n['ins'] / h['ins']:.2f}x" if h and n and n["ins"] and h["ins"] else "-"
     mem = f"{n['rss'] / 1024:.1f} / {h['rss'] / 1024:.1f} MB" if h and n else "-"
-    vm_s = "%.1f s" % v["t"] if v else "-"
+    hv = r.get("hand_vm")
+    vm_s = "%.1f s (%.0fx its hand C++)" % (v["t"], v["t"] / hv["t"]) if v and hv else "-"
     same = {True: "yes", False: "NO", None: "-"}[r.get("same")]
     if "vm_same" in r:
         same += "; VM " + ("yes" if r["vm_same"] else "NO")
