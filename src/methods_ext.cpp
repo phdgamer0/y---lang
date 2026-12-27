@@ -370,10 +370,10 @@ static XTable seqCommon() {
 		{"zip", XF(x.argc(1, 64); vector<vector<Value>> others; size_t n = x.seq().size();
 			for (size_t i = 0; i < x.a.size(); i++) { others.push_back(x.iter(i, "other")); n = std::min(n, others.back().size()); }
 			vector<Value> out;
-			for (size_t i = 0; i < n; i++) { vector<Value> row{x.seq()[i]}; for (auto &o : others) row.push_back(o[i]); out.push_back(Value::Tuple(row)); }
+			for (size_t i = 0; i < n; i++) { Value first = x.seq()[i]; if (first.type == ValueType::INSTANCE && (x.constView || x.self.isConst || first.isConst)) first.frozen = true; vector<Value> row{first}; for (auto &o : others) row.push_back(o[i]); out.push_back(Value::Tuple(row)); }
 			return x.same(out);)},
 		{"enumerate", XF(x.argc(0, 1); long long start = x.a.empty() ? 0 : x.intArg(0, "start"); vector<Value> out; long long i = start;
-			for (auto &e : x.seq()) out.push_back(Value::Tuple({Value::Int(i++), e})); return x.same(out);)},
+			for (auto &e : x.seq()) { Value el = e; if (el.type == ValueType::INSTANCE && (x.constView || x.self.isConst || el.isConst)) el.frozen = true; out.push_back(Value::Tuple({Value::Int(i++), el})); } return x.same(out);)},
 		{"min_by", XF(return pickBy(x, false);)},
 		{"max_by", XF(return pickBy(x, true);)},
 		{"sum_by", XF(x.argc(1, 1); Value f = x.fnArg(0);

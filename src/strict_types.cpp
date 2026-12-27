@@ -1580,6 +1580,7 @@ void StrictTc::checkMultiLet(MultiLetStmt *m) {
 			VarInfo vi;
 			vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 			vi.type = t;
+			vi.holdsConst = !m->isConsts[k] && t->k == TK::Class && constSrcAny(m->values[0]); // an object unpacked from a const tuple or list stays const
 			declare(m->names[k], vi);
 			if (dumping && !quiet)
 				dumpLocals[curFn].push_back({m->line, "let " + m->names[k] + ": " + t->str()});
@@ -2069,11 +2070,15 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 		}
 	}
 	f->varStys = vars;
+	bool constColl = false; // 27 Dec 2026: objects taken out of a const container stay const (the loop variable holds a const object)
+	for (Expr *c : f->collections)
+		constColl = constColl || constSrcAny(c);
 	push();
 	for (size_t k = 0; k < f->loopVars.size(); k++) {
 		VarInfo vi;
 		vi.type = vars[k];
 		vi.isConst = k < f->isConst.size() && f->isConst[k];
+		vi.holdsConst = constColl && !vi.isConst && vars[k]->k == TK::Class;
 		declare(f->loopVars[k], vi);
 		if (dumping && !quiet)
 			dumpLocals[curFn].push_back({f->line, "for " + f->loopVars[k] + ": " + vars[k]->str()});

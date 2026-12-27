@@ -1,0 +1,76 @@
+warning[W0001 unused-variable]: 'v' is never read
+  --> const_through_loops.Y:21:75
+   |
+21 | define function a4(): { let const a = Box(1)  let t = (a, Box(2))  let u, v = t  u.n = 15 println(t[0].n) }
+   |                                                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+21 ~ define function a4(): { let const a = Box(1)  let t = (a, Box(2))  let u, _v = t  u.n = 15 println(t[0].n) }
+
+warning[W0001 unused-variable]: 'v' is never read
+  --> const_through_loops.Y:22:66
+   |
+22 | define function a4b(): { let const xs = [Box(1), Box(2)]  let u, v = xs  u.n = 15 println(xs[0].n) }
+   |                                                                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+22 ~ define function a4b(): { let const xs = [Box(1), Box(2)]  let u, _v = xs  u.n = 15 println(xs[0].n) }
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> const_through_loops.Y:24:62
+   |
+24 | define function a6(): { let const xs = [Box(1), Box(2)]  let r = [q.n for q in xs]  println(r) }
+   |                                                              ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+24 ~ define function a6(): { let const xs = [Box(1), Box(2)]  let const r = [q.n for q in xs]  println(r) }
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'q' is overwritten
+  --> const_through_loops.Y:26:76
+   |
+26 | define function a8(): { let const xs = [Box(1), Box(2)]  for q in xs do: { q = Box(7)  q.n = 3  println(q.n) } }
+   |                                                                            ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @q in ...` to change the elements, or use another name
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> const_through_loops.Y:27:62
+   |
+27 | ...e function a9(): { let const xs = [Box(1), Box(2)]  for q in xs do: { println(q.n) } let a, b = xs  println(a.n + b.n) }
+   |                                                            ^ only read
+   = help: write `for const q in ...`
+   = suggestion: make it const: `for const`
+27 ~ ...tion a9(): { let const xs = [Box(1), Box(2)]  for const q in xs do: { println(q.n) } let a, b = xs  println(a.n + b.n) }
+
+warning[W0001 unused-variable]: 'v' is never read
+  --> const_through_loops.Y:29:60
+   |
+29 | define function a11(): { let t2 = (Box(1), Box(2))  let u, v = t2  u.n = 6  println(t2[0].n) }
+   |                                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+29 ~ define function a11(): { let t2 = (Box(1), Box(2))  let u, _v = t2  u.n = 6  println(t2[0].n) }
+
+warning: const_through_loops.Y (6 warnings)
+for ConstError
+for method ConstError
+enumerate ConstError
+zip ConstError
+unpack tuple ConstError
+unpack list ConstError
+dict ConstError
+comprehension read [1, 2]
+comprehension write ConstError
+rebind 3
+3
+reads 1
+2
+3
+pairs not const 4
+tuple not const 6
+ctor ConstError
+ctor read back ConstError
+ctor not const 8
+const in pairs ConstError
+list not const 20
+Program finished successfully in X seconds with code 0
+rc=0

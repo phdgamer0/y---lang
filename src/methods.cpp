@@ -1905,6 +1905,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			pairs.reserve(d->items.size());
 			for (auto &[k, v] : d->items) {
 				vector<Value> pair = {k, v};
+				if (pair[1].type == ValueType::INSTANCE && (pair[1].isConst || pair[1].frozen || target.isConst || target.frozen))
+					pair[1].frozen = true; // an object of a const dict stays const in the pair (27 Dec 2026)
 				pairs.push_back(Value::Tuple(pair));
 			}
 			return Value::List(pairs);
