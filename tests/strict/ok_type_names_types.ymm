@@ -1,0 +1,23 @@
+#mode=strict
+import Number, Ordered, Iterable, Collection, Hashable, Unsigned, Scalar from Types
+define class Rec: {
+   #public:
+      define function __construct__() -> object: { let self.kind: str = "r" }
+      define function type() -> str: { return self.kind }
+   #protected:
+   #private:
+}
+define function sq[T: Number](const a: T) -> T: { return a * a + a - a }
+define function mx[T: Ordered](const a: T, const b: T) -> T: { if a < b: { return b } return a }
+define function total(const xs: Iterable[int]) -> int: { if xs is list[int] as l: { return l[0] } return 0 }
+define function un[T: Unsigned](const a: T) -> T: { return a }
+define function sc[T: Scalar](const a: T) -> str: { return string(a) }
+define function main() -> int: {
+   let r := Rec()
+   println(r.type(), r.kind)
+   println(sq(3), sq(2.5), sq(int32(4)), sq(uint8(3)))
+   println(mx("a", "b"), mx(1, 2))
+   println(total([1, 2, 3]), total((4, 5)))
+   println(un(uint8(5)), sc(true), sc("x"))
+   return 0
+}

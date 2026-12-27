@@ -62,6 +62,8 @@ define function size_sum[T: has size() -> int](const xs: list[T]) -> int: {     
    for const x in xs do: { n += x.size() }
    return n
 }
+define type Num = int | float                  ~ a name for a type (also with parameters: `define type Table[V] = dict[str, list[V]]`); `let a: Num`, `list[Num]`, `[T: Num]`; imported like a function
+define function f[T: not int](const x: T) -> None: { }   ~ every type but int; `[T: Number and not float]`, `[T: not (int | float)]`; `import Number from Types` (Integral, Floating, Signed, Unsigned, FixedWidth, Scalar, Hashable, Ordered, Iterable[T], Collection[T])
 define function total[T: int | float](const xs: list[T], const z: T) -> T: {
    let acc: T = z
    for const x in xs do: { acc = acc + x }

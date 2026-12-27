@@ -1,0 +1,22 @@
+#mode=strict
+import Num from "mod_typenames.ymm"
+define class Shape: { #public: define function __construct__() -> object: { } #protected: #private: }
+define class Circle: inherits Shape: { #public: #protected: #private: }
+define function f[T: not int](const x: T) -> None: { }
+define function g[T: Num and not float](const x: T) -> None: { }
+define function h[T: not Shape](const x: T) -> None: { }
+define function k[T: not (int | float)](const x: T) -> None: { }
+define function u[T](const x: T) -> None: { f(x) }
+define function main() -> int: {
+   let m: int | str = 1
+   f(3)
+   f(m)
+   g(2.5)
+   h(Circle())
+   k(2.5)
+   f(int32(3))
+   f(true)
+   f("ok")
+   g(1)
+   return 0
+}

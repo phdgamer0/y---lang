@@ -1,0 +1,81 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> type_names_dynamic.Y:5:19
+  |
+5 | define function f(x: Number) -> str: { return typeof(x) }
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+5 ~ define function f(const x: Number) -> str: { return typeof(x) }
+
+warning[W0044 never-changed]: 'type' is never changed
+ --> type_names_dynamic.Y:7:8
+  |
+7 |    let type = 5                    ~ `type` is still an ordinary name
+  |        ^^^^ only read
+  = help: a variable that is only read can be `let const type = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const type`
+7 ~    let const type = 5                    ~ `type` is still an ordinary name
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> type_names_dynamic.Y:8:8
+  |
+8 |    let a: Num = 3
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+8 ~    let const a: Num = 3
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> type_names_dynamic.Y:10:8
+   |
+10 |    let p: Pair = (1, "x")
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+10 ~    let const p: Pair = (1, "x")
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> type_names_dynamic.Y:13:15
+   |
+13 |    try: { let b: Num = "no" } catch TypeError as e do: { println("TypeError") }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+13 ~    try: { let _b: Num = "no" } catch TypeError as e do: { println("TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> type_names_dynamic.Y:13:50
+   |
+13 |    try: { let b: Num = "no" } catch TypeError as e do: { println("TypeError") }
+   |                                                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+13 ~    try: { let b: Num = "no" } catch TypeError as _e do: { println("TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> type_names_dynamic.Y:14:48
+   |
+14 |    try: { println(f("s")) } catch TypeError as e do: { println("TypeError again") }
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+14 ~    try: { println(f("s")) } catch TypeError as _e do: { println("TypeError again") }
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> type_names_dynamic.Y:15:8
+   |
+15 |    let w: Wide = "s"
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+15 ~    let const w: Wide = "s"
+
+warning: type_names_dynamic.Y (8 warnings)
+3 5
+(1, "x")
+integer float
+TypeError
+TypeError again
+false true
+Program finished successfully in X seconds with code 0
+rc=0

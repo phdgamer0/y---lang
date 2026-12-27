@@ -1,0 +1,58 @@
+#mode=strict
+~ define type: a name for a type; it is the same type as what it names
+import Num, Table, Wide, Ord from "mod_typenames.ymm"
+import Types
+import Integral, Floating from Types
+define type Pt = tuple[int, int]
+define type Grid[T] = list[list[T]]
+define type Outer = list[Inner]      ~ may use a name declared below
+define type Inner = int | float
+define type IdS = int | str
+
+define class Shape: { #public: define function __construct__() -> object: { } #protected: #private: }
+define class Circle: inherits Shape: { #public: #protected: #private: }
+
+define function half(const x: Num) -> float: { return x / 2.0 }
+define function describe(const x: int | float) -> str: { return "num " + string(x) }
+define function pick(const t: Table[int], const k: str) -> list[int]: { return t[k] }
+define function biggest[T: Ord](const a: T, const b: T) -> T: { if a < b: { return b } return a }
+define function twice[T: Num](const a: T) -> T: { return a + a }
+define function not_int[T: not int](const a: T) -> str: { return typeof(a) }
+define function not_two[T: not int and not str](const a: T) -> str: { return typeof(a) }
+define function not_u[T: not (int | float)](const a: T) -> str: { return typeof(a) }
+define function num_not_float[T: Num and not float](const a: T) -> T: { return a + a }
+define function not_shape[T: not Shape](const a: T) -> str: { return typeof(a) }
+define function intg[T: Integral](const a: T) -> T: { return a + a }
+define function tw[T: Types.Number](const a: T) -> T: { return a * a }
+
+define class Box[T: Num]: {
+   #public:
+      define function __construct__(const v: T) -> object: { let self.v: T = v }
+      define function get() -> T: { return self.v }
+   #protected:
+   #private:
+}
+
+define function main() -> int: {
+   let a: Num = 3
+   a = 2.5
+   let const ws: list[Num] = [1, 2.5]
+   let const w: Wide = "x"
+   let const p: Pt = (1, 2)
+   let const g: Grid[int] = [[1, 2], [3]]
+   let const l: Outer = [1, 2.5]
+   let const tb: Table[int] = {"a": [1, 2]}
+   println(a, ws, w, p, g, l, pick(tb, "a"))
+   println(half(3), describe(a))
+   let const k: IdS = "q"
+   if k is IdS: { println("k is IdS") }
+   if k is IdS as const kk: { println("kk", kk) }
+   if w is Num as const n: { println("num", n) } else: { println("not num") }
+   println(biggest(3, 9), biggest("a", "b"), twice(4), twice(1.5))
+   println(not_int(1.5), not_int("s"), not_two(2.5), not_u("s"), num_not_float(5), not_shape(1))
+   println(intg(7), tw(3), tw(2.5))
+   let b := Box[Num](4)
+   println(b.get())
+   println(Box(2.5).get())
+   return 0
+}

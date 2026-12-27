@@ -1,0 +1,44 @@
+error[S0047 generic-bound]: the type argument T for T of 'f' may be int, which `not int` excludes
+ --> bad_type_not.Y:9:45
+  |
+9 | define function u[T](const x: T) -> None: { f(x) }
+  |                                             ^ breaks the constraint T: not int
+  = help: the declaration says `T: ... not int`: a type parameter that is not itself limited by `not int` could be that type: give it the same `not`
+
+error[S0047 generic-bound]: the type argument int for T of 'f' is excluded by `not int`
+  --> bad_type_not.Y:12:4
+   |
+12 |    f(3)
+   |    ^ breaks the constraint T: not int
+   = help: the declaration says `T: ... not int`: use a type argument that is not int
+
+error[S0047 generic-bound]: the type argument int | str for T of 'f' contains int, which `not int` excludes
+  --> bad_type_not.Y:13:4
+   |
+13 |    f(m)
+   |    ^ breaks the constraint T: not int
+   = help: the declaration says `T: ... not int`: use a type argument that is not int (a union with it is refused too)
+
+error[S0047 generic-bound]: the type argument float for T of 'g' is excluded by `not float`
+  --> bad_type_not.Y:14:4
+   |
+14 |    g(2.5)
+   |    ^ breaks the constraint T: not float
+   = help: the declaration says `T: ... not float`: use a type argument that is not float
+
+error[S0047 generic-bound]: the type argument Circle for T of 'h' is a subclass of Shape, which `not Shape` excludes
+  --> bad_type_not.Y:15:4
+   |
+15 |    h(Circle())
+   |    ^ breaks the constraint T: not Shape
+   = help: the declaration says `T: ... not Shape`: `not Shape` excludes the class and its subclasses; use a type argument that is not Shape
+
+error[S0047 generic-bound]: the type argument float for T of 'k' is excluded by `not int | float`
+  --> bad_type_not.Y:16:4
+   |
+16 |    k(2.5)
+   |    ^ breaks the constraint T: not int | float
+   = help: the declaration says `T: ... not int | float`: use a type argument that is not int | float
+
+error: could not compile bad_type_not.Y (6 errors)
+rc=1
