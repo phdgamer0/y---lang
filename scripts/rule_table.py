@@ -195,6 +195,10 @@ DEEP = {
     "comprehension over a field": ("let ys: list[Box] = [b for b in k.items]\nys[0].n = 8", "DS"),
     "list of a field": ("let ys: list[Box] = [k.b]\nys[0].n = 8", "DS"),
     "ternary": ("let b: Box = k.b if k.b.n > 0 else k.items[0]\nb.n = 8", "DS"),
+    "unpacked let": ("let b, w = (k.b, 1)\nb.n = 8 + w - 1", "DS"),
+    "unpacked let, the object": ("let j, w = (hs[0], 1)\nj.b.n = 8 + w - 1", "DS"),
+    "unpacked assignment": ("let b: Box = Box(1)\nlet w: int = 0\nb, w = (k.items[0], 1)\nb.n = 8 + w - 1", "DS"),
+    "unpacked result": ("let b: Box = Box(1)\nlet w: int = 0\nb, w = pack(k.b)\nb.n = 8 + w - 1", "DS"),
 }
 DEEP_DECL = """define class Deep: {
 #public:
@@ -206,6 +210,7 @@ let self.items: list[Box] = [b]
 #private:
 }
 define function poke(b: Box) -> None: { b.n = 8 }
+define function pack(b: Box) -> tuple[Box, int]: { return (b, 1) }
 define function poke_first(bs: list[Box]) -> None: { bs[0].n = 8 }
 """
 

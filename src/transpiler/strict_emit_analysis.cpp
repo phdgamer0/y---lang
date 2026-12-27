@@ -692,6 +692,10 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		visit(x, [&](Expr *e) { if (gConstSrc.count(e) && e->sty && (holdsObj(e->sty))) any = true; });
 		return any;
 	};
+	auto unpacked = [&](Expr *v, bool objs, bool c, int line, int col) {
+		if (v->type == ExprType::TUPLE) c = false; // `let a, b = (xs[0], h.b)`: the literal's elements carry their const bits, and each name takes one
+		if (objs && (c || constPart(v))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", line, col);
+	};
 	auto scanS = [&](Stmt *st) {
 		if (st->type == StmtType::FOR_EACH) {
 			auto *f = static_cast<ForEachStmt *>(st);
@@ -707,11 +711,11 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			bool objs = false;
 			bool c = false;
 			for (TypeP t : m->stys) { objs = objs || holdsObj(t); c = c || mayBeConst(t); }
-			if (c && m->values[0]->type == ExprType::TUPLE) { // `let a, b = (xs[0], xs[1])`: each name takes the element's own handle, with its const bit
-				c = false;
-				for (Expr *el : static_cast<TupleExpr *>(m->values[0])->elements) c = c || constHolder(el);
-			}
-			if (objs && (c || constPart(m->values[0]))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", m->line, m->col);
+			unpacked(m->values[0], objs, c, m->line, m->col);
+		} else if (st->type == StmtType::MULTI_ASSIGN) {
+			auto *m = static_cast<MultiAssignStmt *>(st);
+			if (!m->unpack || m->values.size() != 1 || !m->values[0]) return;
+			unpacked(m->values[0], holdsObj(m->values[0]->sty), mayBeConst(m->values[0]->sty), m->line, m->col);
 		}
 	};
 	auto scanE = [&](Expr *e) {

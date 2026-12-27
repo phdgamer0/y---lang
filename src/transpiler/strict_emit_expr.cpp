@@ -767,7 +767,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				Em v = ex(tl->elements[i]);
 				if (v.big && !safeInt(tl->elements[i])) unsup("tuple element that can overflow", e->line, e->col);
 				TypeP et = e->sty->args[i];
-				s += (i ? ", " : "") + conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
+				const std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
+				s += (i ? ", " : "") + (kindOf(et) == K::O ? ctagIf(tl->elements[i], cv) : cv);
 			}
 			return Em{s + "}", K::TO, false, e->sty};
 		}
@@ -797,7 +798,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					flags += (i ? ", " : "") + t;
 					built += (i ? ", " : "") + t + ".v";
 				} else {
-					s2 += cppT(et) + " " + t + " = " + conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et) + "; ";
+					const std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
+					s2 += cppT(et) + " " + t + " = " + (kindOf(et) == K::O ? ctagIf(tl->elements[i], cv) : cv) + "; ";
 					flags += (i ? ", " : "") + std::string("ys::mk(0)");
 					built += (i ? ", " : "") + std::string("std::move(") + t + ")";
 				}
@@ -812,6 +814,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
 			TypeP et = e->sty->args[i];
 			std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
+			if (kindOf(et) == K::O) cv = ctagIf(tl->elements[i], cv);
 			bool early = false; // the tuple constructor binds a variable by reference: a call in a later element must not change what it reads
 			for (size_t j = i + 1; j < tl->elements.size() && !early; j++) early = laterWrites(tl->elements[i], tl->elements[j]) == 1;
 			bool var = false;

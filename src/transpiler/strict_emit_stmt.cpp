@@ -1360,7 +1360,6 @@ void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 			out += I + "    auto " + tv + " = " + t.c + ";\n";
 			for (size_t i = 0; i < m->targets.size(); i++) {
 				Em v{"ys::tget<" + std::to_string(i) + ">(" + (m->values[0]->type == ExprType::VAR ? tv : "std::move(" + tv + ")") + ")", kindOf(ut->args[i]), false, ut->args[i]};
-				if (v.k == K::O) v.c += ".plain()"; // (the VM drops the const flag of a tuple's element when it is unpacked)
 				vals.push_back(v);
 			}
 		} else

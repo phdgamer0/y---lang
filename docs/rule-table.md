@@ -3,7 +3,7 @@
 Made by `scripts/rule_table.py --md docs/rule-table.md`: every rule in every place, with the expected result written down from the rule.
 A field reads `passed/run`; `-` = the place does not exist in that mode, `n refused` = `ymm -t` refuses the program and says why.
 
-Totals: dyn vm 1633/1637, dyn native 1617/1621, strict vm 1441/1442, strict native 1426/1427.
+Totals: dyn vm 1641/1645, dyn native 1625/1629, strict vm 1449/1450, strict native 1434/1435.
 
 
 ## declared type
@@ -114,6 +114,10 @@ Totals: dyn vm 1633/1637, dyn native 1617/1621, strict vm 1441/1442, strict nati
 | comprehension over a field | 2/2 | 2/2 | 2/2 | 2/2 |
 | list of a field | 2/2 | 2/2 | 2/2 | 2/2 |
 | ternary | 2/2 | 2/2 | 2/2 | 2/2 |
+| unpacked let | 2/2 | 2/2 | 2/2 | 2/2 |
+| unpacked let, the object | 2/2 | 2/2 | 2/2 | 2/2 |
+| unpacked assignment | 2/2 | 2/2 | 2/2 | 2/2 |
+| unpacked result | 2/2 | 2/2 | 2/2 | 2/2 |
 
 ## copy or share
 

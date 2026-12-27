@@ -4184,7 +4184,8 @@ The first full run on the merged code refused `tools/y-ffi-gen` natively: `check
 * What is reached through an object that may be a const view takes its mark at the places that store or write (`ctagHeld`, `constHolder`; `ys::ctag_as`): let, assignment, return, argument, element, list copy, field store, mutating method. Reads are not touched, and neither are programs without stored const objects.
 * "May be const" goes by class: the class of a const source, its subclasses, and the classes their fields hold (`constCls`, `mayBeConst`).
 * `for x in xs` over a list of objects builds natively with the mark, also over a const list. Loops with `enumerate`, `zip` and dict items, and the unpacking of anything but a tuple literal, are still refused when a const object can have the loop's class; the older backend builds those programs.
-* Rule table: 24 new cells, "const object, deep". Tests: `const_reached_through`, `const_loop_var`, `const_flow_other_class` in tests/strict/native.
+* The second full run found one more place: `let a, b = (xs[0], ys[0])` and `a, b = (...)` still dropped the mark from the names (the old rule), so a write through them was not refused. The elements of a tuple literal now carry their marks and the names keep them; an assignment that unpacks any other tuple follows the rule of `let` (refused when a const object can be in it).
+* Rule table: 32 new cells, "const object, deep". Tests: `const_reached_through`, `const_loop_var`, `const_flow_other_class` in tests/strict/native.
 
 Open, for the owner:
 

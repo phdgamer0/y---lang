@@ -1638,7 +1638,7 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 				TypeP et = t.ty->args[i];
 				K k = kindOf(l->stys[i]);
 				if (k == K::X || k == K::N || k == K::P || k != kindOf(et) || (k == K::T && cppT(et) != cppT(l->stys[i]))) unsup("unpacking into this variable type", l->line, l->col);
-				vals.push_back("ys::tget<" + std::to_string(i) + (t.k != K::T && own ? ">(std::move(" + tv + "))" : ">(" + tv + ")") + (k == K::O ? ".plain()" : "")); // (the VM drops the const flag of a tuple's element when it is unpacked)
+				vals.push_back("ys::tget<" + std::to_string(i) + (t.k != K::T && own ? ">(std::move(" + tv + "))" : ">(" + tv + ")")); // (an object keeps its const bit)
 			}
 			for (size_t i = 0; i < l->names.size(); i++) {
 				bool locked = !(l->specs.size() > i && l->specs[i]);
