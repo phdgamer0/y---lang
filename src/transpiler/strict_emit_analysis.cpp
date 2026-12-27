@@ -1502,6 +1502,26 @@ void Emitter::checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool meth
 		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N || (r == K::U && isScalarUnion(ret) && !hasMember(ret, TK::List) && !hasMember(ret, TK::Dict)))) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
 	}
 
+	// A `cached` function whose body is only return / let / if over its parameters, its own lets, numbers and bools, with operators and `?:`: no call, loop, output, global, field or
+	// assignment. A hit and a miss are then the same to the program (an error in the body is not stored either, so it is raised again on every call), and the lookup costs
+	// more than the body: such a function is called directly. (Parameters are scalar here: checkCached.)
+bool Emitter::cachedIsPure(FuncStmt *f) {
+		std::set<std::string> names;
+		bool ok = true;
+		for (auto &p : f->params) { names.insert(p.name); K k = kindOf(p.sty); if (k != K::I && k != K::B) ok = false; } // a float key: -0.0 and 0.0 are one entry, the result of the first call would be returned for both
+		visitStmts(f->body, [&](Stmt *s) {
+			if (s->type == StmtType::LET) names.insert(static_cast<LetStmt *>(s)->name);
+			else if (s->type != StmtType::RETURN && s->type != StmtType::IF) ok = false;
+		}, [&](Expr *e) {
+			switch (e->type) {
+			case ExprType::NUMBER: case ExprType::BOOL: case ExprType::BINARY: case ExprType::TERNARY: break;
+			case ExprType::VAR: if (!names.count(static_cast<VarExpr *>(e)->name)) ok = false; break;
+			default: ok = false;
+			}
+		});
+		return ok;
+	}
+
 	// the memo table type for these parameters and result, and the code that wraps an already emitted body `inner` (the text of a function that returns R)
 std::string Emitter::memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam) {
 		std::string keyT, key, R = ret == K::N ? "void" : cppK(ret, retTy), V = ret == K::N ? "char" : bigT(retTy) ? "ys::Num" : R;
@@ -2686,12 +2706,14 @@ bool Emitter::refCaptured(const std::string &n) {
 }
 
 void Emitter::computeKeepOpt(const std::vector<Stmt *> &program) {
-		keepOpt = mods.empty();
-		if (!keepOpt) return;
+		keepOpt = true;
 		std::set<std::string> globalNames, refVars;
 		std::vector<const std::vector<Stmt *> *> bodies{&program}; // (`visitStmts` does not enter functions and classes)
 		auto add = [&](FuncStmt *f) { bodies.push_back(&f->body); for (auto &p : f->params) if (p.mode == CopyMode::REF) refVars.insert(p.name); };
-		for (Stmt *st : program) {
+		std::vector<const std::vector<Stmt *> *> programs{&program}; // the imported modules too (sp6): their names and bodies are taken together, which is the more careful reading of every rule below
+		for (auto &m : mods) { programs.push_back(&m.program); bodies.push_back(&m.program); }
+		for (const std::vector<Stmt *> *prog : programs)
+		for (Stmt *st : *prog) {
 			if (st->type == StmtType::LET) globalNames.insert(static_cast<LetStmt *>(st)->name);
 			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globalNames.insert(n);
 			else if (st->type == StmtType::FUNC) add(static_cast<FuncStmt *>(st));

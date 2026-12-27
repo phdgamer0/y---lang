@@ -1,0 +1,33 @@
+#mode=strict
+~ With an imported library in the program (here Random) a method that nothing can interrupt runs without keeping `this` alive; a method that is called on a global (which the method may reset) keeps it.
+import Random
+
+define class Cell: {
+   #public:
+      define function __construct__(const v: int) -> object: {
+         let self.v: int = v
+      }
+      define function bump() -> int: { self.v += 1 return self.v }
+      define function twice() -> int: { self.bump() return self.bump() }
+      define function vanish() -> int: {
+         world = Cell(0)
+         self.v += 100
+         return self.v
+      }
+      define function seed_of(g: Random.Generator) -> int: { return self.v + g.randint(0, 0) }
+   #protected:
+   #private:
+}
+
+let world: Cell = Cell(1)
+
+define function main() -> None: {
+   let local := Cell(10)
+   println(local.bump(), local.twice(), local.v)
+   let g := Random.Generator(7)
+   println(local.seed_of(g))
+   println(world.vanish(), world.v)
+   let other := Cell(5)
+   world = other
+   println(other.bump(), world.v)
+}

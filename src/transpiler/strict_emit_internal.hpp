@@ -523,6 +523,7 @@ public:
 		for (CInfo *x : ci->mro) if (!x->ctors.empty()) return x->ctors;
 		return {};
 	}
+	bool cachedIsPure(FuncStmt *f);
 	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam);
 	static bool plainParamElem(const FuncStmt *f, Expr *v);
@@ -1074,6 +1075,9 @@ public:
 	std::string compSinkPre;
 	int compSinkLine = 0, compSinkCol = 0;
 	bool compSinkPrint = false;
+	bool joinSepOn = false; // `[s for ...].join("lit")`: the comprehension that is emitted next appends its strings into one string (sp3)
+	std::string joinSepC;
+	bool joinUsed = false;
 	bool compSinkSum = false, compSumDone = false; // 8L: `sum([int expression that can overflow for ...])`: the list of BigInts is summed on the spot
 	const Expr *tupSinkExpr = nullptr; // where the value of this tuple literal goes: what the VM says when an element outgrew 64 bits
 	std::string tupSinkPre, tupSinkInto; // tupSinkInto: the type of the collection it is stored in ("Cannot put ... into ...")

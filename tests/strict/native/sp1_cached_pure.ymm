@@ -1,0 +1,31 @@
+#mode=strict
+~ a cached function with no call, loop or global is called directly: the result is the same. Where it must not: a call, a global, output, a float key, an error.
+let calls: int = 0
+
+define cached function box_of(const r: int, const c: int) -> int: { return r // 3 * 3 + c // 3 }
+define cached function sign(const n: int) -> int: {
+   if n < 0: { return -1 }
+   return 1 if n > 0 else 0
+}
+define cached function quot(const a: int, const b: int) -> int: { return a // b }
+define cached function big(const a: int) -> int: { return a * 4611686018427387904 }
+define cached function lt(const a: int, const b: bool) -> bool: { return a < 3 and b }
+define cached function counted(const a: int) -> int: { calls += 1 return a }
+define cached function loud(const a: int) -> int: { println("loud", a) return a }
+define cached function fl(const x: float) -> float: { return x * 1.0 }
+define cached function helper(const a: int) -> int: { return abs(a) }
+
+define function main() -> None: {
+   println(box_of(4, 7), box_of(4, 7), box_of(8, 8), sign(-4), sign(0), sign(9), sign(9))
+   for i in [1, 0, 0] do: {
+      try: { println(quot(6, i)) } catch DivisionByZeroError as e do: { println("err", e.message) }
+   }
+   for i in [1, 2, 2] do: {
+      try: { println(big(i)) } catch TypeError as _e do: { println("type error") }
+   }
+   println(lt(1, true), lt(5, true), lt(1, false))
+   println(counted(1), counted(1), counted(2), calls)
+   println(loud(1), loud(1))
+   println(fl(0.0), fl(-0.0), fl(-0.0))
+   println(helper(-3), helper(-3))
+}

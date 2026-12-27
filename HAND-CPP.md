@@ -1,0 +1,151 @@
+# Applications against hand-written C++
+
+Goal of the owner: every application within 1.2x of hand-written C++. Nothing was changed in the compiler or the runtime; this file has the baselines, the measurements and the causes.
+
+## What was made
+
+* `apps/<name>/hand/main.cpp` for sudoku, wordle, sweeper, chess, glimmer, bourse, tarn: one file each, C++17, same algorithm and data structures in spirit as the y-- program, same output as the VM on every line of `apps/<name>/cases` (stdout and exit status byte for byte; checked by hand against VM output for the cases; the heavy cases and the light VM cases are checked again by `scripts/app_bench.py`). The VM was the reference.
+* `scripts/app_bench.py`: builds both, runs the heavy case, compares output, prints best of N CPU time (wall time for glimmer, which starts a thread per core), instructions (`perf stat -e instructions:u`), peak memory, ratio native / hand. `--vm` adds one VM run of a lighter case. Native builds are cached by source hash (`build/app_bench`), a first build is 90 to 140 s per app (the relink of the core library by `ymm -t`).
+* Heavy cases that were added (the old cases end in under 0.1 s): `apps/sudoku/hard.txt`, `apps/sweeper/big.txt`, `apps/chess/heavy.txt`, `apps/tarn/t/heavy.tn`; wordle uses `bench` (the whole list); bourse `simulate 100000 7`; glimmer `balls.txt 640 384 4`. They are not in `cases`: the VM needs minutes for them (`apps/run.sh` runs every case on the VM).
+* Flags of the hand versions: the ones of the `transpiled_bin` target that `ymm -t` uses in a development tree (read from `build.ninja`): `-std=c++17 -O3 -DNDEBUG -w -fPIE -ffp-contract=off -fno-lto`, linked `-no-pie`, `-pthread`. (The installed layout, src/yrun.cpp:1314, uses the same without `-DNDEBUG` and `-fno-lto`.) The native program is compiled with a precompiled header and links `libylang_core.so`; the hand version does not.
+
+Where a hand version differs from the program (all documented at the top of each file):
+
+* sudoku: `bit_count` is the same Kernighan loop as the program (`-DHAND_POPCOUNT` uses the instruction: 0.28 s against 0.45 s on the heavy case, measured once).
+* wordle: the letter counts of `score` are an array indexed by the byte (the program has a `dict[str, int]`); the entropy buckets are 243 counters plus the order of first sight (the y-- dict iterates in insertion order and the float sum must be taken in that order). The program's own algorithm is the same.
+* chess: moves are sorted by `(-rank, move)`: `list.sort` of tuples compares the whole tuple (a sort on the rank alone gave different node counts than the VM). Note: memory file "tuples compare by first element only" does not hold for `sort`; either the book or the sort is wrong, not decided here.
+* glimmer: no Raylib: the optional `FILE.png` argument is ignored and the line `written: ...` is missing when it is given (case 2 of `cases`). It computes the same picture: the SHA-256 in the last line is the same as the VM's, bit for bit, on every size tried. Threads: a pool of `hardware_concurrency` threads taking rows from an atomic counter (the program spawns a task per row).
+* bourse: open orders are a `std::map` by id (ids only grow, so this is the dict's insertion order, which the simulation's `cancel` relies on).
+* tarn: values are `std::variant`, strings are bytes (the test programs are ASCII), floats print like Python's repr, errors are C++ exceptions. Stdout, stderr and exit status equal the VM's on all 19 cases (stderr too).
+* All: uncaught-error messages on stderr are short imitations of the y-- diagnostics (not the full `error[E0023 ...]` text) except in tarn and in the apps that print their own messages.
+
+## Measurements
+
+Machine shared with another agent (load average 5 to 9 on 12 cores during all runs), so times are noisy: the CPU times below varied by up to 30 % between runs; instruction counts did not. Best of 7. `ymm` of this worktree at 4151252e.
+
+| app | strict backend | VM (light case, wall, noisy) | native (heavy) | hand C++ (heavy) | time native/hand | instructions native/hand | memory native / hand |
+|---|---|---|---|---|---|---|---|
+| sudoku | yes | 1.4 s | 1.26 s, 8712 Mi | 0.60 s, 2713 Mi | 2.1x (2.7x in another run) | 3.21x | 14.1 / 4.1 MB |
+| wordle | yes | 5.2 s | 0.66 s, 8567 Mi | 0.04 s, 396 Mi | 16.5x | 21.6x | 14.4 / 4.5 MB |
+| sweeper | yes | 0.7 s | 0.46 s, 5875 Mi | 0.07 s, 1050 Mi | 6.6x | 5.6x | 14.5 / 4.4 MB |
+| chess | no (1) | 6 to 16 s | not measured | 0.34 s, 4309 Mi | - | - | - |
+| glimmer | no (2) | 20 to 26 s | not measured | 0.34 s wall (1.0 s CPU on 12 threads), 7218 Mi | - | - | - |
+| bourse | no (3) | 2.7 to 3.3 s | not measured | 0.37 s, 801 Mi | - | - | - |
+| tarn | no (4) | 8 to 15 s | not measured | 0.20 s, 2275 Mi | - | - | - |
+
+The VM column is one run of a lighter case (sudoku `solve p.txt`, wordle `bench 60`, sweeper 1500 moves, chess `perft.txt`, glimmer 160x96x2, bourse 30000 orders, tarn `bench.tn`); the heavy cases would take minutes. Its output equals the hand version's on that case for all seven.
+
+Refusals of the strict backend (`ymm --emit-cpp --strict-report`), so these apps are not measured as native:
+1. chess: a string element or field in an f-string whose later part changes a string in place, at 135:17 (the other agent's work).
+2. glimmer: an operand that a later operand of the same expression both changes in place and replaces, at 102:39.
+3. bourse: dict method `get_or_insert`, at 22:77.
+4. tarn: `is` against a class related to a member of the union, at 81:15.
+
+For chess and glimmer the only native figures are the 26 December ones of `NIGHT-apps.md` (all cases together: chess 0.05 s, glimmer 0.25 s native). The hand versions run the same cases in about 0.03 s (chess, four case files, CPU) and 0.04 s (glimmer, 80x48x1 and 160x96x2). Those are timer-resolution figures from different days and runs: a rough 1.7x and 6x, nothing more. Memory: about 10 MB of the native program's 14 MB is the load of `libylang_core.so`, a fixed cost in every app; the hand versions are 4 MB.
+
+## Causes, with measurements
+
+How the numbers were made: the C++ that `ymm -t` writes (`/tmp/<app>.cpp`, same as `ymm --emit-cpp`) was edited by hand at one place, compiled with the flags above and the same includes (`-I include/ylang -I include -I src`, link `libylang_core.so`), output compared with the unedited program, then timed and counted. That is a measurement of what the emitter could save, not a fix.
+
+### sudoku (native 8.71 G instructions, hand 2.71 G)
+
+`perf record` (cycles:u): `box_of` 63.6 %, `Sudoku::search` 19.8 %, `candidates` 10.1 %, `put` 2.2 %, `~op<Obj>` 2.0 %, `clear_cell` 1.7 %.
+
+1. **`define cached function box_of` is a hash table lookup per call** (63.6 % of the time). Emitted (every call of `box_of`, four per cell test):
+   `static ys::CallMemo<int64_t,int64_t,int64_t> _memo; auto _key = std::make_tuple(r, c); if (const int64_t *_hit = _memo.find(_key)) return *_hit; ... _memo.put(_key, _r);`
+   Emitter: `Emitter::memoWrap`, src/transpiler/strict_emit_analysis.cpp:1435 (checked by `checkCached` just above). The body is `r // 3 * 3 + c // 3`, five instructions; the lookup costs more than the work. Measured: memo removed, nothing else changed: 1.31 s -> 0.43 s, instructions 8.71 G -> 4.19 G (3.0x, 2.1x). Code that is as fast and still obeys `cached`: skip the table when the function is pure integer arithmetic with no calls and no loops (the result cannot differ, no side effects to skip), or when the body is cheaper than a lookup by a count of nodes. `cached` stays for functions that loop or call.
+2. **Bit operators on `int` go through the `ys::IT` (int or bigint) type.** Emitted: `ys::IT _t = ys::bit_or(ys::mk(a), ys::mk(b)); ... ys::to_int(ys::bit_and(ys::mk(x), ys::sub(ys::mk(x), ys::mk(1))), ys::S_LOCKED, "x", 18, 26)` in `bit_count`, `candidates`, `put`, `clear_cell`, `search`. `|`, `&`, `^`, `~` of two int64 cannot leave int64, and `x - 1` has an overflow flag already. Emitter: strict_emit_expr.cpp:2417 (`BITWISE_*`, `ys::bit_and`...) and :1693 (`ys::bit_not`). Measured (on top of 1): `bit_count` as `x & (x - 1)` and `candidates` as `ALL & ~(rows[r] | cols[c] | boxes[box_of(r, c)])` with the same checked `ys::at`: 0.43 s -> 0.36 s, instructions 4.19 G -> 3.65 G (1.2x). Only `<<` can overflow (and `>>` with a negative count): `shl` needs the check, the other four do not. Code: plain `a | b` when both operands are int64 and the result type is int.
+3. What is left (3.65 G against the hand version's 2.71 G with the same loop; time equal or better: 0.36 s against 0.45 to 0.60 s): `ys::Frame _frame; ys::op<ys::Obj> _keep(this);` in every method (`candidates`, `put`, `clear_cell`, `search`; strict_emit_let.cpp:202-204, strict_emit_calls.cpp:1160), the checked `ys::at`. Not isolated.
+
+After 1 and 2 the program would be at about 0.36 s against 0.45 s for the hand version, which meets 1.2x (the hand version with `popcount` is 0.28 s: 1.3x).
+
+### wordle (native 8.57 G instructions, hand 0.40 G)
+
+`perf record`: `score` 27.3 %, `std::string::_M_construct` 12.8 %, `OrdTable<pair<string,...>>::find/insert` 11.2 %, `std::_Hash_bytes` 10.9 %, `ys::str_at` 6.4 %, `free` 4.6 %, `string(const string&)` 3.8 %, `Solver::entropy` 3.3 %, `malloc` 2.7 %, `list_mul` 1.3 %.
+
+1. **A `dict[str, int]` as a counter of five letters** (`let left: dict[str, int] = {}`; `left[answer[i]] = left.get(answer[i], 0) + 1`): `ys::Dict<std::string,int64_t>` = ordered table (insertion order) with a string hash, a `std::string` key built for each access (`ys::str_at` returns a `std::string`), and an allocation for the table. Emitted lines: `ys::Dict<std::string, int64_t> left`, `ys::dget(left, ys::str_at(answer, ys::mk(i), ...), 0)`, `left[std::move(_t38)] = ...`, 4 to 5 per call of `score`, 490k calls for the first guess and 100k for every word. Emitters: strict_emit_containers.cpp (dict literal and `[]` access), strict_emit_expr.cpp:1578 (`str_at`). Measured with a 256-entry `int64_t` array in place of the dict (everything else of `score` as in 2): 6.12 G -> 1.04 G instructions, 0.56 s -> 0.19 s (2.9x). The array is only right for one-byte keys; for other dicts the saving is a cheaper table (open addressing, small-string keys in place) and the avoided `std::string` temporaries, which is a part of the same gain.
+2. **`[Mark.GREY] * WORD` is a heap vector per call, and `guess[i] === answer[i]` builds two strings.** Emitted: `std::vector<int64_t> marks = ys::list_mul(std::vector<int64_t>{0}, ys::mk(WORD))` and `ys::str_at(guess, ys::mk(i)) == ys::str_at(answer, ys::mk(i))`. Emitters: strict_emit_expr.cpp:2354 (`list_mul`; the size is a constant: a local `int64_t[5]` or `std::array` does not escape), :1578 (`str_at`; for `===` of two indexings, compare the characters). Measured: stack array and byte compare, dict unchanged: 8.57 G -> 6.12 G instructions, 0.80 s -> 0.56 s (1.4x).
+3. `buckets: dict[int, int]` and its snapshot in `entropy` (`ys::dsnap`): with the counters as 243 ints plus the order of first sight: 1.04 G -> 0.90 G (the program sums in insertion order; this keeps it). 1.2x.
+4. Left over (0.90 G against 0.40 G; 0.10 s against 0.04 s): `std::string w_ = ys::dr(this->open[i])`, a string copy per element in `for const w in self.open` (strict_emit_stmt.cpp:1794, :1995; `const` loop variable over a `list[str]` could be a reference), `ys::Frame`.
+
+All four together: 8.57 G -> 0.90 G, 0.80 s -> 0.10 s.
+
+### sweeper (native 5.88 G instructions, hand 1.05 G)
+
+`perf record`: `Board::__display__` 23.3 %, `std::string::_M_append` 12.1 %, `ys::sm::s_join` 8.3 %, `_M_construct` 6.4 %, `std::to_string` 6.2 %, `vector<Cp<string>>::push_back` 4.6 and 3.7 %, `malloc`/`free` 5.4 %. About 70 % is in the board's picture (20000 moves, 2400 cells each: 48 million cell strings).
+
+1. **`[c.glyph(reveal_all) for c in row].join(" ")` builds a list of strings, then joins** (and the same for the header and per row `f"{y:>3} " + ...`, then `lines.join("\n")`). Emitted: `std::vector<ys::Cp<std::string>> _t25; ... _t25.push_back(ys::mkc<std::string>(c->glyph(reveal_all)))` ... `ys::sm::s_join(_t25, " ")`, per row `ys::Lst<ys::op<Cell>> row = ys::dr(_t23[pos])` (a copy of the row: 60 reference-count increments and decrements), `lines.push_back(mkc<string>(...))`, `return ys::sm::s_join(lines, "\n")`. Emitters: strict_emit_methods.cpp:229 (`s_join` of a comprehension), strict_emit_stmt.cpp (the `enumerate` loop: `dr` of the element). Measured: `__display__` rewritten to append into one `std::string` (separator when not first, same `glyph`, same `bi_fmt_i`), no list of strings, the row by reference: 5.88 G -> 2.94 G instructions, 0.51 s -> 0.28 s (1.8x). A join of a comprehension, or of a `list[str]` that is used only by the join, can be emitted as a loop that appends to the result.
+2. Left over (2.94 G against 1.05 G; 0.28 s against 0.08 s): `glyph` returns `std::string` (SSO, no allocation but 15 stores), `std::to_string(x % 10)`, `ys::Frame` and `op<Obj> _keep` in each method, `neighbours` returns a `list[tuple[int,int]]` per call (not looked at). Not isolated.
+
+### chess, glimmer, bourse, tarn
+
+Not on the strict backend, nothing to profile natively. The hand versions are the baselines for when they are: chess `heavy.txt` 0.34 s, glimmer 640x384x4 0.34 s wall, bourse 100000 orders 0.37 s, tarn `heavy.tn` 0.20 s. Things that the emitted C++ will probably show, from the programs (not measured): tarn is a `std::variant` interpreter on `int | float | str | bool | None | Obj` with `is X as` chains (one refusal is already about that); bourse has a dict of orders by id, a `Deque`, an `OrderedMap` (a tree) and closures as listeners; chess has `list[int]` per `pseudo_moves` and a `dict[int, Entry]` transposition table with an object per entry (the hand version: one vector per node and an `unordered_map` of structs); glimmer has a class per `Vec` and a `Hit` object per intersection (the hand version: structs by value).
+
+## Ranking of the causes over all apps, by expected gain
+
+(Measured gain = the experiment above; share = of the instructions or time of the app.)
+
+| # | cause | app | gain measured | emitter |
+|---|---|---|---|---|
+| 1 | `cached` on a trivial pure function: a hash lookup per call | sudoku | 3.0x time, 2.1x instructions | strict_emit_analysis.cpp:1435 `memoWrap` |
+| 2 | `dict[str, int]` as a counter, with a `std::string` per key access | wordle | 2.9x time, 5.9x instructions (with 3: below) | strict_emit_containers.cpp, strict_emit_expr.cpp:1578 |
+| 3 | join of a comprehension of strings builds a list of strings and a copy of the row | sweeper | 1.8x time, 2.0x instructions | strict_emit_methods.cpp:229, strict_emit_stmt.cpp |
+| 4 | `[x] * CONST` heap vector and `str_at` temporaries for a compare | wordle | 1.4x time, 1.4x instructions | strict_emit_expr.cpp:2354, :1578 |
+| 5 | bit operators through `ys::IT` | sudoku | 1.2x time, 1.15x instructions | strict_emit_expr.cpp:2417, :1693 |
+| 6 | `dict[int, int]` with a snapshot for the loop | wordle | 1.2x instructions after 2 and 4 | strict_emit_containers.cpp |
+| 7 | `ys::Frame` and `op<Obj> _keep` in every method, `dr` copy of string loop variables | all | not isolated; wordle residual 2.2x, sweeper residual 2.8x instructions, sudoku 1.35x | strict_emit_let.cpp:202-204, strict_emit_calls.cpp:1160, strict_emit_stmt.cpp:1794/:1995 |
+
+With 1 and 5 sudoku is within 1.2x of the hand version (0.36 s against 0.45 s with the same loop, 1.3x against the `popcount` version). With 2, 4 and 6 wordle is 2.5x off (0.10 s against 0.04 s), with 3 sweeper is 3.5x off (0.28 s against 0.08 s): after these, the item 7 residuals decide the 1.2x goal and they have not been taken apart.
+
+## What was not checked
+
+* chess, glimmer, bourse, tarn on the native backend (refused); no profile, no emitted C++ read for them.
+* The C++ memory of the native programs beyond the peak RSS (about 10 MB of it is the core library).
+* The residual after the experiments above (item 7): `ys::Frame`, `_keep`, `ys::at` bounds checks, `leaf_check` were never removed one by one, so their share is a remainder, not a measurement. The hand versions do bounds-check nothing, apart from what C++ containers give; the 1.2x goal as stated compares with unchecked C++.
+* Whether the proposed code for 1, 2, 3 obeys every language rule in all cases (`cached` and an error in the body; overflow of `<<`; a dict with other keys); each is a sketch of what was measured, not a verified change.
+* Other thread counts for glimmer, other machines, MSVC/clang builds of the hand files (only g++ was used).
+* The VM times of the table are single runs on a loaded machine and vary by 2x (chess 6 to 16 s).
+* Non-ASCII input in the hand versions (strings are bytes); `int()` of values outside int64 and `random(0)` in tarn.
+
+## Round 2: the ranked causes implemented (branch speed/apps)
+
+Numbers below are the emitted C++ compiled with the flags of the hand version and without the precompiled header (`scripts/app_bench.py` now does this by default;
+`--pch` gives the old dev-tree `ymm -t` build). Finding on the way: the dev-tree `ymm -t` compiles with a precompiled header, and for sudoku that build executed
+7.39 G instructions where the same C++ without the header executes 4.74 G. The installed `ymm -t` has no precompiled header, so the no-header numbers are the ones a user sees.
+
+| app | instructions before | after | hand | ratio before | ratio after |
+|---|---|---|---|---|---|
+| sudoku | 7537 Mi | 4113 Mi | 2713 Mi | 2.78x | 1.52x |
+| wordle | 8346 Mi | 5238 Mi | 396 Mi | 21.1x | 13.2x |
+| sweeper | 5954 Mi | 4289 Mi | 1050 Mi | 5.67x | 4.08x |
+
+CPU time after (best of 5): sudoku 0.40 s (hand 0.46 s), wordle 0.45 s (hand 0.04 s), sweeper 0.36 s (hand 0.07 s). Before (one run): 1.40 s, 0.83 s, 0.55 s.
+
+Items, one commit each:
+
+1. `cached` on a pure function (only `return` / `let` / `if`, int and bool parameters, no call, loop, output, global or field): called directly. On the VM an error in a
+   cached body is not stored (it is raised again on every call), and a float key would merge `0.0` and `-0.0`, so floats stay memoised. Test `sp1_cached_pure`. sudoku `box_of`: 7537 -> 4736 Mi together with item 2.
+2. `&&`, `||`, `^^`, `!!` of two native ints, and `>>` by a literal 0..62, are plain 64-bit operators. `<<` and shifts by a variable keep the checked operators (a result
+   that overflows is a TypeError). Test `sp2_int_bit_ops`. In sudoku the hot `1 << (v - 1)` is a variable shift, so the gain there is small.
+3. `[s for ...].join("literal")`: the comprehension appends into one string (4840 vs 5874 Mi on sweeper before the later items). The separator is a literal only, so no
+   evaluation order changes; an error in the middle drops the string as it dropped the list. Test `sp3_join_comprehension`.
+4. `a[i] === b[j]` on strings: two byte reads and a compare, no strings made, left index error first. `s[i]` builds its one-byte string inline (push_back: the library's
+   fill constructor is not inlined, 9.5 % of wordle). `[x] * n` of a one-element literal list: one allocation instead of two. Tests `sp4_str_at_compare`, `sp7_list_rep_one`.
+   Not done: the stack array for `[x] * CONST` (needs every use of the variable to accept `std::array`; the saving is one malloc and free per call, about 5 % of wordle).
+5. `dict[str, int]`: strings up to 16 bytes are hashed inline (the library hash was 11 % of wordle). Not done: a lookup by `string_view`. `OrdTable::locate` is a template, but
+   the table's equality is `std::equal_to<std::string>`, and the alias `ys::Dict` is matched by many `OrdMap<K, V, H>` templates, so a different equality type breaks them;
+   the clean change is a transparent `find` in `include/ylang/ordtable.hpp`, which this task did not cover. Test `sp5_dict_str_hash`.
+6. Residuals of item 7, measured on sudoku by deleting the line from the emitted C++: `op<Obj> _keep` 13 % of instructions, `ys::Frame` 7 %. The keep analysis
+   (`computeKeepOpt`) switched itself off for every program that imports a module (here `Random`); it now reads the modules too, and a method that nothing can interrupt
+   no longer holds `this` (14 -> 1 `_keep` in sudoku). `Frame` is not removed: it carries the error trace and the recursion limit. Not measured: the `dr` copies of loop variables.
+   Test `sp6_keep_with_import`.
+
+What keeps wordle at 13x: `score` allocates a `dict[str, int]` (index and node vectors, two mallocs) and a `list[int]` per call, hashes and compares strings for what the hand version
+keeps in a 256-int array, and `Dict::put` is 17 % by itself. The hand version needs no allocation. Closing this needs either a dict that does not allocate for a few entries
+(`ordtable.hpp`) or the owner's ruling on replacing a never-escaping `dict[str, int]` of one-character keys by an array (order and key errors must stay exact, so it is a proof, not a switch).
+What keeps sweeper at 4x: `__display__` builds each cell glyph as a `std::string` (the out-of-line construct from a literal, 15 %) and appends it; a glyph function returning `char` is not expressible
+without changing the program.
+
+Checks: `scripts/rule_table.py -j 4`: 2837 cells, 0 new failures. `scripts/strict_bench.py`: no kernel executes more instructions than before (cached_sq 0.70, dict_str_count 0.80, dict_lists 0.87,
+union_dict 0.87, variadic_calls 0.92, the rest 1.00); timings on the loaded machine are noise. `strict_sanitize.py` on the seven new tests: clean. `apps/run.sh sudoku wordle sweeper`: all equal.
+Not run: the whole `tests/strict/native` folder and `strict_native_all` (only the new tests and the rule table), the concurrency lane, MSVC and macOS builds.

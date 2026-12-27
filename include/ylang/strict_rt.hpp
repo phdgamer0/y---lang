@@ -617,6 +617,15 @@ std::string str_mul(const std::string &s, I n);
 inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
 std::string str_at(const std::string &s, I i, int line, int col);
 // the one byte `s[i]` is (a negative index counts from the end), the VM's errors when it is out of range (A13)
+// `s[i]` as a one-byte string: the bounds check and the byte inline, the raise out of line
+inline std::string str_at1(const std::string &s, I i, int line, int col) {
+	if (__builtin_expect(i.b == nullptr, 1)) {
+		i64 k = i.v;
+		if (k < 0) k += (i64)s.size();
+		if (__builtin_expect((uint64_t)k < s.size(), 1)) { std::string r; r.push_back(s[(size_t)k]); return r; }
+	}
+	return str_at(s, i, line, col); // raises
+}
 inline char str_ch(const std::string &s, I i, int line, int col) {
 	if (__builtin_expect(i.b == nullptr, 1)) {
 		i64 k = i.v;
@@ -810,6 +819,12 @@ template <class T, class F> inline decltype(auto) at(std::vector<T> &v, const La
 template <class T, class F> inline decltype(auto) at(const std::vector<T> &v, const Later<F> &i, int line, int col) { return at(v, i.f(), line, col); }
 template <class V, class F> inline decltype(auto) atu(V &v, const Later<F> &i) { return atu(v, i.f()); }
 template <class T, class F> inline T at(std::vector<T> &&v, const Later<F> &i, int line, int col) { return at(std::move(v), i.f(), line, col); }
+// `[x] * n` of a one-element list literal: one allocation (no temporary list); the same check and the same result as list_mul
+template <class T> inline std::vector<T> list_rep1(const T &x, I n) {
+	extern void check_rep(size_t, I);
+	check_rep(1, n);
+	return std::vector<T>(n.v > 0 ? (size_t)n.v : 0, x);
+}
 template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
@@ -2329,7 +2344,18 @@ template <class T, class U> inline bool is_a(const op<U> &p) { return p && dynam
 // like it, so a dict prints and loops in the same order in the VM and in native code (the hash only decides speed, never order).
 template <class T> struct DH;
 template <> struct DH<i64> { std::size_t operator()(const i64 &k) const { return std::hash<i64>{}(k) + 0x9e3779b9; } };
-template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return std::hash<std::string>{}(k) + 0x9e3779b9; } };
+// a string of up to 16 bytes is hashed inline (two overlapping loads, one multiply); longer ones by the library. The hash only decides speed, never the order of a dict
+inline std::size_t sh_hash(const char *p, std::size_t n) {
+	if (n > 16) return std::hash<std::string_view>{}(std::string_view(p, n)) + 0x9e3779b9;
+	std::uint64_t a, b;
+	if (n >= 8) { std::memcpy(&a, p, 8); std::memcpy(&b, p + n - 8, 8); }
+	else if (n >= 4) { std::uint32_t x, y; std::memcpy(&x, p, 4); std::memcpy(&y, p + n - 4, 4); a = x; b = y; }
+	else if (n > 0) { a = (std::uint8_t)p[0] | ((std::uint64_t)(std::uint8_t)p[n >> 1] << 8); b = (std::uint8_t)p[n - 1]; }
+	else { a = 0; b = 0; }
+	std::uint64_t h = (a ^ (b * 0xff51afd7ed558ccdull) ^ ((std::uint64_t)n << 56)) * 0x9E3779B97F4A7C15ull;
+	return (std::size_t)(h ^ (h >> 29));
+}
+template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return sh_hash(k.data(), k.size()); } };
 // a list of ints, floats or bools as a set element (a set of lists: the elements are copies, hashed and compared by content; the order of a loop is this table's, not the VM's)
 template <class T> inline std::size_t dh_elem(const T &x) { return std::hash<T>{}(x); }
 inline std::size_t dh_elem(const B8 &x) { return (bool)x ? 1 : 0; }

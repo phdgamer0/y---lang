@@ -1,0 +1,21 @@
+true false true true false
+true false true true
+false false [1, 2, 2, 2]
+err String index out of range
+err String index out of range
+err String index out of range
+err String index out of range
+{"b" : 1, "a" : 3, "n" : 2}
+2 3 4 5 0 6 -1
+{"" : 0, "ab" : 1, "abcdefgh" : 2, "abcdefghi" : 3, "abcdefghijklmnop" : 4, "abcdefghijklmnopq" : 5, "é" : 6}
+error[E0031 IndexError]: String index out of range
+  --> sp4_str_at_compare.Y:10:97  in same()
+   |
+10 | define function same(const a: str, const b: str, const i: int, const j: int) -> bool: { return a[i] === b[j] }
+   |                                                                                                 ^
+   = note: IndexError (code -3080000): an index is out of range
+   = called from:
+       main() at sp4_str_at_compare.Y:28:12
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

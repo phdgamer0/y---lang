@@ -227,7 +227,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			defs += usig + " {\n" + ub + tail + "}\n";
 			inner = "    if (ys::rec_ok(" + VN(f->params[rit->second.first].name) + ", " + std::to_string(rit->second.second) + "LL)) return " + un + "(" + args + ");\n" + inner;
 		}
-		if (f->isCached) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
+		if (f->isCached && !cachedIsPure(f)) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
 		fnConsts = nullptr;

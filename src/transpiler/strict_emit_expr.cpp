@@ -1555,7 +1555,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if ((runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
 		if (base.k == K::S) {
 			std::string t = tmp(), i = tmp();
-			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at(" + t + ", " + i + ", " + where + "); })", K::S};
+			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at1(" + t + ", " + i + ", " + where + "); })", K::S};
 		}
 		if (base.k == K::G || base.k == K::LO || base.k == K::LX || isList(base.k)) {
 			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the list", ix->line, ix->col);
@@ -1580,7 +1580,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
 	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + atR(base.c, iv, where, ix, idx.big) + "))", K::FX, false, base.ty->args[0]}; }
-	if (base.k == K::S) return Em{"ys::str_at(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
+	if (base.k == K::S) return Em{"ys::str_at1(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
 	std::string v = atR(base.c, iv, where, ix, idx.big);
 	K ek = elemOf(base.k);
@@ -1695,6 +1695,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (b->op == TokenType::BITWISE_NOT) {
 			if (v.k == K::FX && !fwIsFloat(fxK(v.ty))) return Em{"ys::fx::bnot<" + cppT(v.ty) + ">(" + v.c + ")", K::FX, false, v.ty};
 			if (v.k != K::I && v.k != K::B) unsup("!! on this type", b->line, b->col);
+			if (v.k == K::I && !v.big) return Em{"(~(" + v.c + "))", K::I};
 			return Em{"ys::bit_not(" + asIntLike(v) + ")", K::I, true};
 		}
 		unsup("unary operator", b->line, b->col);
@@ -2369,6 +2370,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
 			if (L.k == K::S && rint) return Em{fnSeq("ys::str_mul", asIntLike(R)), K::S};
+				if (isList(L.k) && rint && lexpr && lexpr->type == ExprType::LIST && static_cast<ListExpr *>(lexpr)->elements.size() == 1 && (!runsCode(lexpr) || !runsCode(rexpr)) && L.c.rfind("std::vector<", 0) == 0 && L.c.back() == '}') { // sp4: `[x] * n`, one allocation
+					size_t lb = L.c.find(">{");
+					if (lb != std::string::npos) return Em{"ys::list_rep1<" + L.c.substr(12, lb - 12) + ">(" + L.c.substr(lb + 2, L.c.size() - lb - 3) + ", " + asIntLike(R) + ")", L.k, false, L.ty};
+				}
 				if ((isList(L.k) || L.k == K::LO || L.k == K::LX) && rint) return Em{fnSeq("ys::list_mul", asIntLike(R)), L.k, false, L.ty};
 				if (L.k == K::G && rint) return Em{fnSeq("ys::list_rep_c", asIntLike(R)), L.k, false, L.ty};
 		}
@@ -2434,6 +2439,15 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (!lint || !rint) unsup("bit operator on these types", line, col);
 		const char *f = op == TokenType::BITWISE_SHL ? "ys::shl" : op == TokenType::BITWISE_SHR ? "ys::shr" : op == TokenType::BITWISE_AND ? "ys::bit_and" : op == TokenType::BITWISE_OR ? "ys::bit_or" : "ys::bit_xor";
 		bool sh = op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR;
+		if (L.k == K::I && R.k == K::I && !L.big && !R.big) { // both operands native 64-bit ints: `| & ^` of two int64 is an int64, a right shift by a literal 0..62 too; no overflow, no error to raise
+			long long cnt = -1;
+			Value fv;
+			if (op == TokenType::BITWISE_SHR && rexpr && foldConst(rexpr, fv) && fv.type == ValueType::INT) cnt = fv.iVal;
+			if (!sh || (op == TokenType::BITWISE_SHR && cnt >= 0 && cnt <= 62)) {
+				const char *sym = op == TokenType::BITWISE_AND ? " & " : op == TokenType::BITWISE_OR ? " | " : op == TokenType::BITWISE_XOR ? " ^ " : " >> ";
+				return Em{seq(L.c, "long long", R.c, "long long", [&](std::string a, std::string c) { return "(" + a + sym + c + ")"; }), K::I};
+			}
+		}
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 			return std::string(f) + "(" + asIntLike(la) + ", " + asIntLike(ra) + (sh ? ", " + where : std::string()) + ")";
@@ -2526,7 +2540,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
 			auto chCmp = [&](const Em &x, const Em &lit, std::string &res) {
 				std::string q; size_t n;
-				static const char at[] = "ys::str_at(";
+				static const char at[] = "ys::str_at1(";
 				if (x.c.compare(0, sizeof at - 1, at) != 0 || !asStrLit(lit.c, q, n) || n != 1) return false;
 				std::string ch = q.substr(1, q.size() - 2);
 				if (ch == "'") ch = "\\'";
@@ -2535,6 +2549,23 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			};
 			std::string res;
 			if (chCmp(L, R, res) || chCmp(R, L, res)) return Em{res, K::B};
+			// `a[i] === b[j]`: two byte reads and one compare, no string made (the left read runs first, as on the VM; the index errors are the same ones)
+			auto wholeAt = [&](const std::string &c) { // c is one `ys::str_at1(...)` call, nothing after it
+				static const char at[] = "ys::str_at1(";
+				if (c.compare(0, sizeof at - 1, at) != 0 || c.back() != ')') return false;
+				int depth = 0;
+				for (size_t k = sizeof at - 2; k < c.size(); k++) {
+					char ch = c[k];
+					if (ch == '"' || ch == '\'') { char q = ch; for (k++; k < c.size() && c[k] != q; k++) if (c[k] == '\\') k++; continue; }
+					if (ch == '(') depth++;
+					else if (ch == ')' && --depth == 0) return k + 1 == c.size();
+				}
+				return false;
+			};
+			if (wholeAt(L.c) && wholeAt(R.c)) {
+				auto ch = [](const std::string &c) { return "ys::str_ch(" + c.substr(sizeof "ys::str_at1(" - 1); };
+				return Em{seq(ch(L.c), "char", ch(R.c), "char", [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
+			}
 		}
 		if (L.k == K::I && R.k == K::I && (L.big || R.big) && (ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R)) // see `<`: ftUse evaluates each operand once
 			return Em{ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + (neq ? " != " : " == ") + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(neq ? "ys::ine(" : "ys::ieq(") + g[0] + ", " + g[1] + ")"; }), K::B};
