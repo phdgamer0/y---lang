@@ -47,9 +47,9 @@ swap Cannot change type of locked variable: it holds string(), got int()
 multi Cannot change type of locked variable: it holds int(), got string()
 [1, "s"] [1, 2]
 51
-ref 0 E: Cannot change type of locked variable via reference: it holds int(), got bigint() 7
+ref 0 E: Type mismatch for 'r': expected int(), got bigint() 7
 ref 1 21 21
-ref 2 E: Cannot change type of locked variable via reference: it holds int(), got float() 7
-ref 3 E: Cannot change type of locked variable via reference: it holds int(), got bigint() 7
+ref 2 E: Type mismatch for 'r': expected int(), got float() 7
+ref 3 E: Type mismatch for 'r': expected int(), got bigint() 7
 Program finished successfully in X seconds with code 0
 rc=0
