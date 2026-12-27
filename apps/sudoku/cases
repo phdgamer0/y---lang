@@ -7,4 +7,3 @@ make x 30
 solve nofile
 -
 make 1
-solve hard.txt
