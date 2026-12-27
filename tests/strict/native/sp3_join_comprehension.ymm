@@ -1,0 +1,33 @@
+#mode=strict
+~ `[s for ...].join("lit")` appends into one string while it runs. Evaluation order and an error in the middle are as on the VM; a variable separator, a filter, a nested comprehension and a list of ints keep the general path.
+let trace: list[str] = []
+
+define function mark(const s: str) -> str: {
+   trace.append(s)
+   return s
+}
+define function boom(const n: int) -> str: {
+   if n === 3: { throw ValueError, "three" }
+   return string(n)
+}
+
+define function main() -> None: {
+   println([string(x * x) for x in 0..6].join(" "))
+   println([string(x) for x in 0..4].join())
+   println([string(x) for x in 0..4 if x > 9].join(","), "|")
+   println([c + "!" for c in ["a", "bc", ""]].join("--"))
+   println([string(x) for x in 0..10 if x % 3 === 0].join("+"))
+   println([string(x) + string(y) for x in 0..3 for y in 0..2].join(" "))
+   println([[string(y) for y in 0..x].join("") for x in 1..4].join("/"))
+   let sep := ", "
+   println([string(x) for x in 0..3].join(sep))
+   println([x for x in 0..4].join("-"))
+   println(["é" + string(x) for x in 0..3].join("→"))
+   println([mark(string(x)) for x in 0..3].join(mark("|")))
+   println(trace)
+   try: { println([boom(x) for x in 0..6].join(",")) } catch ValueError as e do: { println("err", e.message) }
+   let words := ["x", "y"]
+   println([w + w for w in words].join(" "), words)
+   let const line := "a" + [string(x) for x in 0..3].join(" ") + "b"
+   println(line, length(line))
+}

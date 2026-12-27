@@ -5,6 +5,10 @@
 namespace ysemit {
 
 Em Emitter::compExpr(CompExpr *c) {
+	const bool jn0 = joinSepOn; // taken here: a comprehension inside this one's expressions is a plain list
+	const std::string jsep = joinSepC;
+	joinSepOn = false;
+	joinSepC.clear();
 	if (c->typeToken == TokenType::LPAREN && !c->valueExpr && c->sty && c->sty->k == TK::Tuple && c->sty->flex && c->sty->args.size() == 1) { // `(x for ...)`: a tuple of any length, built as the list and held as the VM's tuple
 		TypeP el = c->sty->args[0];
 		if (!(el->k == TK::Int || el->k == TK::Float || el->k == TK::Bool || el->k == TK::Str) || bigT(el)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
@@ -40,7 +44,8 @@ Em Emitter::compExpr(CompExpr *c) {
 	for (auto &cl : cls) if (!cl.var.empty()) nv += names(cl.var).size();
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
-	std::string out = vmList ? "\001 ys::V " + r + " = ys::V::newlist();\n" : "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
+	const bool jn = jn0 && rk == K::G && !c->valueExpr && c->typeToken == TokenType::LBRACKET && c->sty->args.size() == 1 && c->sty->args[0]->k == TK::Str && !bigT(c->sty->args[0]);
+	std::string out = jn ? "\001 std::string " + r + "; bool " + r + "_f = true;\n" : vmList ? "\001 ys::V " + r + " = ys::V::newlist();\n" : "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 	bool ovf = false;
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
@@ -63,6 +68,10 @@ Em Emitter::compExpr(CompExpr *c) {
 			} else if (rk == K::LO) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				o += ind(d) + r + ".push_back(" + convO(c->expression, sk) + ");\n"; // D190: with its const mark
+			} else if (jn) {
+				Sink sk{"ys::S_ELEM", "", c->line, c->col};
+				std::string v = convE(c->expression, K::S, sk);
+				o += ind(d) + "{ std::string _e = " + v + "; if (!" + r + "_f) " + r + " += " + jsep + "; " + r + "_f = false; " + r + " += _e; }\n";
 			} else if (rk == K::G) {
 				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
 			} else if (rk == K::LX) {
@@ -132,6 +141,7 @@ Em Emitter::compExpr(CompExpr *c) {
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
+	if (jn) { out += r + "; })"; joinUsed = true; return Em{out, K::S, false, nullptr}; }
 	if ((isList(rk) || rk == K::G || rk == K::LO || rk == K::LX) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
 		std::string decl = "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 		out.insert(decl.size(), reserveHint(c, r));
@@ -2250,7 +2260,14 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		WCtx wsv = wctx;
 		const bool strInPlace = m->res && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value); // D217: `s.upper()` changes s (the VM raises on a const one)
 		if (constTags && m->res && ((!m->res->sig.empty() && m->res->sig[0] == '!') || strInPlace)) wctx = WCtx{true, m->method, m->line, m->col, false};
+		const bool joinComp = m->method == "join" && m->args.size() <= 1 && m->object->type == ExprType::COMPREHENSION && (m->args.empty() || (m->args[0]->type == ExprType::STRING && m->args[0]->sty && m->args[0]->sty->k == TK::Str)) && m->res && m->res->kind != Resolved::Method && !getenv("YMM_NO_METHODS");
+		if (joinComp) { // sp3: the comprehension of strings is joined as it runs: one string, no list of strings
+			Em sep = m->args.empty() ? Em{"std::string()", K::S} : ex(m->args[0]);
+			if (sep.k == K::S) { joinSepOn = true; joinSepC = sep.c; joinUsed = false; }
+		}
 		recv = ex(m->object);
+		joinSepOn = false;
+		if (joinUsed) { joinUsed = false; wctx = wsv; gUsesMeth = true; return Em{recv.c, K::S}; }
 		wctx = wsv;
 	}
 	if (recv.k == K::FX) return fxMethod(m, recv);

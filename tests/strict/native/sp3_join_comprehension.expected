@@ -1,0 +1,17 @@
+0 1 4 9 16 25
+0123
+ |
+a!--bc!--!
+0+3+6+9
+00 01 10 11 20 21
+0/01/012
+0, 1, 2
+0-1-2-3
+é0→é1→é2
+0|1|2
+["0", "1", "2", "|"]
+err three
+xx yy ["x", "y"]
+a0 1 2b 7
+Program finished successfully in X seconds with code 0
+rc=0
