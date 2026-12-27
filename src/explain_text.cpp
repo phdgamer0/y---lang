@@ -508,6 +508,10 @@ How to fix:
 Pass a type the constraint allows, or widen the constraint in the declaration. Inside the generic, an operation is allowed when it is valid for every allowed type; an unconstrained T still only stores, returns, passes on, prints and compares with `===`.
 
 A `has` constraint names operators (`[T: has __plus__ and __less__]`) and methods with a signature (`[T: has size() -> int and push(int) -> None]`). It is checked structurally: any type argument whose method fits passes (a class that defines it, or a built-in type that has it, with parameters that accept the listed types and a result that fits). The message names the missing method, or the signature the type has instead. A method that must return `None` accepts any result.
+
+`not` excludes types: `[T: not int]` accepts every type but int, `[T: Number and not float]`, `[T: not int and not str]`, `[T: not (int | float)]`. `not Shape` excludes Shape and its subclasses (a `Shape` or `Circle` argument is refused), a union argument that contains an excluded type is refused (`int | str` for `not int`), `not int` excludes `int` only (`int32`, `bool` and `float` are other types). A type parameter of another generic that is not itself limited by the same `not` may be the excluded type, so it is refused too. The message names the excluded type.
+
+A constraint can be named: `define type Num = int | float`, `define type Ord = has __less__`, `define type Plain = not int and not str`; `[T: Num]` uses it. The ready-made names are in the module Types (`import Number, Integral from Types`).
 )TXT"},
 		{"transfer-reference", R"TXT(A task owns its data. What it gets is a copy (`x`, `$x`), a shared `let const` value (`@const x`), or a handle of a Mutex, Atomic, Channel or Task (`@x`). Any other `@x` given to `spawn` (a capture or an argument) would let two tasks write one object, so the VM raises TransferError; a strict file refuses it when the type shows it.
 
@@ -2687,6 +2691,50 @@ How to fix:
 Declare the collection `let const rows` and pass it as it is: the helpers read the same data and nothing is copied.
 If the copy is what you want, keep the code: the warning changes nothing at run time.
 )TXT"},
+		{"float-int-lookup", R"TXT(In a strict file a list[float] or set[float] holds floats only, and `1 === 1.0` is false: an int is never
+equal to a float element. A search for an int literal or an int variable (`fs.contains(1)`, `fs.index(2)`,
+`fs.count(3)`, `fs.remove(1)`, `fs.discard(1)`, `1 is in fs`) therefore never finds anything: `contains` and
+`is in` are always false, `index` and `remove` raise, `count` is 0.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let fs: list[float] = [1.0, 2.5]
+        println(fs.contains(1))
+    }
+
+ymm says: an int is never found in this list[float], so .contains(...) never matches
+
+How to fix:
+Search for a float: `fs.contains(1.0)`, or `fs.contains(float(n))` for a variable. `ymm fix file.ymm` writes `1.0`
+for an int literal. With --release this warning is an error.
+)TXT"},
+		{"hidden-overload", R"TXT(A method can be overloaded: several definitions with the same name and different parameters. When a
+subclass defines a method of that name, it replaces the parent's whole set: the parent's other overloads can no
+longer be called on the subclass. A strict file refuses the calls that this breaks; a dynamic file fails at run
+time with "Type mismatch". ymm warns where the subclass defines the method and names the overloads that are hidden.
+
+Example:
+    define class Base: {
+        #public:
+            define function show(x: int) -> str: { return "int" }
+            define function show(x: str) -> str: { return "str" }
+        #protected:
+        #private:
+    }
+    define class Sub: inherits Base: {
+        #public:
+            define function show(x: int) -> str: { return "sub int" }
+        #protected:
+        #private:
+    }
+
+ymm says: 'Sub.show' hides an overload of the parent class: show(x: str)
+
+How to fix:
+Define the hidden overloads in the subclass too (call the parent's with `super().show(x)`), or give the new
+method another name. With --release this warning is an error.
+)TXT"},
 		{"bare-named-argument", R"TXT(A named argument is written with a `%` in front of the name: `f(%size = 3)`. The older form `f(size = 3)` still
 works for your own functions, constructors and methods, but it looks like an assignment and, for the built-in
 functions and methods, it means a pair, not a name. One form that always means a name is easier to read.
@@ -3576,6 +3624,15 @@ with different parameters are overloads:
         println(speak(1), speak())
     }
 Methods of a class are not affected: a method may share its name with a function.
+)TXT"},
+		{"old-constraint", R"TXT(`#constraint Name = ...` is the older spelling of `define type Name = ...`. Both name a type or a constraint for `[T: Name]`; `define type` also lets the name be used as a type where it names one (`let x: Name = ...`). This is a hint: it is not an error under `--release`, and `ymm fix` rewrites the line (commas between `has` items become `and`).
+
+Example:
+    #constraint Num = has __plus__, __minus__
+
+becomes
+
+    define type Num = has __plus__ and __minus__
 )TXT"},
 		{"never-changed", R"TXT(A variable, parameter, loop variable or `as` binding that the program only reads. Marking it
 `const` states that, and the compiler then refuses any later write (a ConstError otherwise

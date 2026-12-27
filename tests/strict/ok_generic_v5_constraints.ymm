@@ -1,9 +1,9 @@
 #mode=strict
-~ generics v5: named constraints (`#constraint Num = has __plus__, __minus__`, then `[T: Num]`, `[T: Num and Ord]`)
-#constraint Num = has __plus__, __minus__
-#constraint Ord = has __less__
-#constraint Plus = has __plus__
-#constraint Small = int | float
+~ generics v5 and 7: named constraints (`define type Num = has __plus__ and __minus__`, then `[T: Num]`, `[T: Num and Ord]`); the older `#constraint` spelling is in tests/constraint_old_spelling_v5.ymm
+define type Num = has __plus__ and __minus__
+define type Ord = has __less__
+define type Plus = has __plus__
+define type Small = int | float
 
 define class Vec: {
    #public:

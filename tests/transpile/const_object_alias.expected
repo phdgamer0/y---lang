@@ -1,0 +1,42 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> const_object_alias.Y:6:23
+  |
+6 |       define function set(v): { self.n = v }
+  |                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'g' is never changed
+   --> const_object_alias.Y:149:8
+    |
+149 |    let g = define lambda function<<b>>(): { b.n = 8  println(b.n) }
+    |        ^ only read
+    = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const g`
+149 ~    let const g = define lambda function<<b>>(): { b.n = 8  println(b.n) }
+
+warning: const_object_alias.Y (2 warnings)
+alias_direct ConstError: Cannot change property 'n' of a const object
+alias_ref ConstError: Cannot change property 'n' of a const object
+alias_store ConstError: Cannot change property 'n' of a const object
+assign ConstError: Cannot change property 'n' of a const object
+byval ConstError: Cannot change property 'n' of a const object
+deep 6 5
+elem ConstError: Cannot change property 'n' of a const object
+fwd ConstError: Cannot change property 'n' of a const object
+global ConstError: Cannot change property 'n' of a const object
+loop ConstError: Cannot change property 'n' of a const object
+multi ConstError: Cannot change property 'n' of a const object
+mutable 6 6
+plain_direct ConstError: Cannot change property 'n' of a const object
+plain_ref ConstError: Cannot change property 'n' of a const object
+plain_set ConstError: Cannot change property 'n' of a const object
+rebind 8 5
+refref ConstError: Cannot change property 'n' of a const object
+tern ConstError: Cannot change property 'n' of a const object
+method 5
+ConstError: Cannot change property 'n' of a const object
+ret ConstError: Cannot change property 'n' of a const object
+dictval ConstError: Cannot change property 'n' of a const object
+closure ConstError: Cannot change property 'n' of a const object
+Program finished successfully in X seconds with code 0
+rc=0

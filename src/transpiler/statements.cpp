@@ -343,7 +343,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			} else if (i < ml->specs.size() && ml->specs[i] && !ml->unpack) { // `let a, b: int = 1, 2`: each typed name is checked like a single typed let
 				const auto &sp = ml->specs[i];
 				bool have = val != nullptr;
-				std::string valCode = have ? transpileExpr(val) : "";
+				std::string valCode = have ? letValue(val, transpileExpr(val)) : "";
 				if (!have) { // `let a: int(7), b: str("s")`: the declared default is the value
 					const TypeSpec *first = sp->alts.empty() ? sp.get() : nullptr;
 					for (auto &alt : sp->alts)
@@ -372,7 +372,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				setSpec(name, SpecInfo{sp->str(), "", false});
 			} else {
 				bindPlain(name);
-				std::string valStr = val ? "__y_val(" + transpileExpr(val) + ")" : "Value::NoType()";
+				std::string valStr = val ? "__y_val(" + letValue(val, transpileExpr(val)) + ")" : "Value::NoType()";
 				output += "    current_env->set(\"" + name + "\", " + valStr + ", " +
 							 (isLocked ? "true" : "false") + ", " +
 							 (isConst ? "true" : "false") + ");\n";
@@ -489,6 +489,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						output += "    " + cpp + " = " + (nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + compoundCall(assign->op, "__y_val(" + cpp + ")", "__y_val(" + transpileExpr(assign->value) + ")") + ");\n";
 						break;
 					}
+					const std::string rhsType = nv->cppType == "double&" || nv->cppType == "bool&" ? exprType(assign->value, false) : "";
+					if (assign->op != TokenType::ASSIGN && (nv->cppType == "bool&" || (nv->cppType == "double&" && rhsType != "double" && rhsType != "long long")) && !compoundCall(assign->op, "x", "y").empty()) { // `p += v` through `@p: float`: likewise
+						output += "    " + cpp + (nv->cppType == "bool&" ? " = __y_to_bool_ref(" : " = __y_to_float_ref(") + compoundCall(assign->op, "__y_val(" + cpp + ")", "__y_val(" + transpileExpr(assign->value) + ")") + ");\n";
+						break;
+					}
 					string valStr = transpileExpr(assign->value);
 					// a typed parameter, `:=` or typed local: a value of another type is the lock's error, never converted (`b = 2.5` into an int)
 					const bool strictLock = assign->op == TokenType::ASSIGN && (nv->isLocked || !nv->si.spec.empty()) && !nv->isRef && exprType(assign->value, false) != baseCppType(nv->cppType);
@@ -503,9 +508,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 					} else if (nv->cppType == "long long" || nv->cppType == "long long&") {
 						valStr = std::string(nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + valStr + ")";
 					} else if (nv->cppType == "double" || nv->cppType == "double&") {
-						valStr = "__y_to_float(" + valStr + ")";
+						valStr = (nv->cppType == "double&" ? "__y_to_float_ref(" : "__y_to_float(") + valStr + ")";
 					} else if (nv->cppType == "bool" || nv->cppType == "bool&") {
-						valStr = "__y_to_bool(" + valStr + ")";
+						valStr = (nv->cppType == "bool&" ? "__y_to_bool_ref(" : "__y_to_bool(") + valStr + ")";
 				} else if (nv->cppType == "std::string" || nv->cppType == "std::string&") {
 					valStr = "__y_to_str(" + valStr + ")";
 				}
@@ -916,7 +921,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				} else if (currentFuncNativeReturnType.back() == '&') { // bind the caller's variable itself
 					valStr = std::string(rt == "long long" ? "__y_env_int_ref" : rt == "double" ? "__y_env_float_ref" : rt == "bool" ? "__y_env_bool_ref" : "__y_env_val_ref") + "(current_env, \"" + v->name + "\")";
 				} else {
-					valStr = "__y_make_ref(current_env, \"" + v->name + "\")";
+					valStr = varRef(v->name);
 				}
 			} else if (auto idx = dynamic_cast<IndexExpr *>(ret->value)) {
 				valStr = "__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
@@ -1265,7 +1270,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			const auto &p = info.params[i];
 			const std::string &pType = info.paramTypeStrs[i];
 			shadowConst(p.name); // a param hides a global const of the same name
-			bindPlain(p.name);
+			bindParam(p);
 
 			if (p.isVariadic) {
 				funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, true);\n";
@@ -1282,7 +1287,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p), p.type != ValueType::NOTYPE && p.mode != CopyMode::REF};
 			} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
 				nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)}; // the C++ param itself, no Env slot
-					nativeScopes.back()[p.name].isParam = true;
+				nativeScopes.back()[p.name].isParam = true;
+				bindParam(p);
 			} else {
 				bool isLocked = (p.type != ValueType::NOTYPE);
 				if (p.mode == CopyMode::REF) {
@@ -1511,7 +1517,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				else if (pType == "std::string&")
 					conv = "const_cast<Value&>(" + a + ").asString()";
 				else if (pType == "Value&" || pType == "const Value&")
-					conv = "(" + a + ".get_ptr_safe() ? *" + a + ".get_ptr_safe() : const_cast<Value&>(" + a + "))";
+					conv = "__y_ref_place(" + a + ")";
 				else
 					conv = a;
 				call += (i ? ", " : "") + conv;

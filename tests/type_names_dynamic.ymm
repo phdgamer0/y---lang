@@ -1,0 +1,17 @@
+~ define type in a file without #mode=strict: the declared types are checked at run time
+import Num, Wide from "type_names_dynamic_lib.ymm"
+import Number from Types
+define type Pair = tuple[int, str]
+define function f(x: Number) -> str: { return typeof(x) }
+define function main(): {
+   let type = 5                    ~ `type` is still an ordinary name
+   let a: Num = 3
+   println(a, type)
+   let p: Pair = (1, "x")
+   println(p)
+   println(f(1), f(2.5))
+   try: { let b: Num = "no" } catch TypeError as e do: { println("TypeError") }
+   try: { println(f("s")) } catch TypeError as e do: { println("TypeError again") }
+   let w: Wide = "s"
+   println(w is Num, a is Num)
+}

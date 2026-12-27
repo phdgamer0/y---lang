@@ -1,0 +1,23 @@
+#mode=strict
+~ after `if a is int: return`, the second test is decided by the type that is left (it was `if (false)`)
+define function first(const a: int | float) -> str: {
+   if a is int: { return "int" }
+   if a is float: { return "float" }
+   return "none"
+}
+define function other(const a: int | float) -> str: {
+   if a is float: { return "float" }
+   if a is not int: { return "none" }
+   return "int"
+}
+define function total(const xs: list[int | float]) -> float: {
+   let t: float = 0.0
+   for const x in xs do: {
+      if x is int: { t += 1.0  skip }
+      if x is float: { t += x }
+   }
+   return t
+}
+define function main() -> None: {
+   println(first(1), first(1.5), other(1), other(1.5), total([1, 2.5, 3]))
+}

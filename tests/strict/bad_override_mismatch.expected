@@ -1,3 +1,10 @@
+warning[W0053 hidden-overload]: 'B.m' hides an overload of the parent class: m(_x: str)
+  --> bad_override_mismatch.Y:16:23
+   |
+16 |       define function m(const _x: int) -> str: { return "B int" }
+   |                       ^ the parent's other overloads cannot be called on a B
+   = help: define it in 'B' too (call the parent's with super()), or give the new method another name
+
 error[S0017 type-mismatch]: the object can be a B, whose 'm' does not take (str)
   --> bad_override_mismatch.Y:27:14
    |
@@ -26,5 +33,5 @@ error[S0028 overload-resolution]: which overload of 'h' runs depends on the valu
    |            ^ decided at run time
    = help: test the value with `is ... as` first and call with the narrowed name, or give the overloads one return type
 
-error: could not compile bad_override_mismatch.Y (4 errors)
+error: could not compile bad_override_mismatch.Y (4 errors, 1 warning)
 rc=1

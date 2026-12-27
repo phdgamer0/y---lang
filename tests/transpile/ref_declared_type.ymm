@@ -1,0 +1,258 @@
+~ what is stored through `@` must fit the declared type of the variable, element or field (an int into a float is widened)
+define function f(@p): { p = "zz" }
+define function seti(@p): { p = 3 }
+define function plus(@p): { p += 1.5 }
+define function inc(@p): { p++ }
+define function fwd(@p): { f(@p) }
+define function fwdi(@p): { seti(@p) }
+define function setl(@p): { p = ["x"] }
+define function setn(@p): { p = None }
+define function typed(@p: int): { p = 8 }
+let gi: int = 5
+let gf: float = 5.5
+define function byval(q: int): { try: { f(@q) } catch TypeError as e do: { return e.message }  return q }
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function touch(@p): { p = 4 }
+      define function put(@p): { p = "s" }
+   #protected:
+   #private:
+}
+define class T: {
+   #public:
+      define function __construct__(): { let self.n: int = 1  let self.x: float = 1.5  let self.u: int | str = 1  let self.l: list[int] = [1]  let self.b: bigint = 5  let self.d = 1 }
+   #protected:
+   #private:
+}
+define function big(@p): { p = 123456789012345678901234567890 }
+define function up(@p): { p++ }
+define function t_int_str(): {
+   let a: int = 1
+   try: { f(@a) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a, typeof(a))
+}
+define function t_float_int(): {
+   let a: float = 1.5
+   seti(@a)
+   println(a, typeof(a))
+}
+define function t_float_plus(): {
+   let a: float = 1.5
+   plus(@a)
+   println(a)
+}
+define function t_int_plus(): {
+   let a: int = 1
+   try: { plus(@a) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a)
+}
+define function t_int_max(): {
+   let a: int = 9223372036854775807
+   try: { inc(@a) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a)
+}
+define function t_fwd(): {
+   let a: int = 1
+   try: { fwd(@a) } catch TypeError as e do: { println("TypeError:", e.message) }
+   let b: float = 1.5
+   fwdi(@b)
+   println(a, b)
+}
+define function t_union(): {
+   let u: int | str = 1
+   f(@u)
+   println(u)
+   try: { plus(@u) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { setl(@u) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(u)
+}
+define function t_list(): {
+   let l: list[int] = [1]
+   try: { setl(@l) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(l)
+}
+define function t_opt(): {
+   let l: int | None = 1
+   setn(@l)
+   println(l)
+   try: { f(@l) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(l)
+}
+define function t_big(): {
+   let l: bigint = 12345678901234567890
+   seti(@l)
+   println(l, typeof(l))
+}
+define function t_global(): {
+   try: { f(@gi) } catch TypeError as e do: { println("TypeError:", e.message) }
+   seti(@gf)
+   println(gi, gf)
+}
+define function t_swap(): {
+   let a: float = 1.5
+   let b: str = "s"
+   try: { swap(@a, @b) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a, b)
+   let c: int = 2
+   try: { swap(@a, @c) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a, c)
+   let d: float = 9.5
+   swap(@a, @d)
+   println(a, d)
+   let x = 1
+   let y = "q"
+   swap(@x, @y)
+   println(x, y)
+}
+define function t_letref(): {
+   let a: int = 1
+   let r = @a
+   try: { f(@r) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a, r)
+}
+define function t_closure(): {
+   let a: int = 1
+   let g = define lambda function<<@a>>(): { a = 7 }
+   g()
+   println(a)
+}
+define function t_dynamic(): {
+   let a = 1
+   f(@a)
+   println(a)
+   let b := 1
+   try: { f(@b) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(b)
+}
+define function t_param(): {
+   let h = 1
+   println(byval(h))
+}
+define function t_typedp(): {
+   let a: int = 1
+   typed(@a)
+   println(a)
+   let u: int | str = 1
+   typed(@u)
+   u = "ok"
+   println(u)
+}
+define function t_nofirst(): {
+   let a: int
+   seti(@a)
+   println(a)
+   try: { f(@a) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a)
+}
+define function t_method(): {
+   let o = Box(1)
+   o.touch(@o.n)
+   println(o.n)
+   let k: int = 1
+   try: { o.put(@k) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(k)
+}
+define function t_loop(): {
+   let a: int = 0
+   for i in 0..3 do: { seti(@a) }
+   println(a)
+   let t = 0
+   while t < 3 do: { let q: float = 0.5
+    seti(@q)
+    println(q)
+    t += 1 }
+}
+define function t_copyafter(): {
+   let a: int = 1
+   let z = a
+   f(@z)
+   println(a, z)
+   let l = [a]
+   f(@l[0])
+   println(l)
+}
+define function t_fields(): {
+   let o = Box(1)
+   let t = T()
+   try: { f(@t.n) } catch TypeError as e do: { println(e.message) }
+   seti(@t.x)
+   try: { setl(@t.u) } catch TypeError as e do: { println(e.message) }
+   try: { setl(@t.l) } catch TypeError as e do: { println(e.message) }
+   try: { o.put(@t.l) } catch TypeError as e do: { println(e.message) }
+   big(@t.b)
+   println(t.n, t.x, t.u, t.l, t.b)
+   seti(@t.b)
+   up(@t.b)
+   println(t.b)
+   f(@t.d)
+   println(t.d)
+   let xs: list[float] = [1.5, 2.5]
+   o.touch(@xs[0])
+   try: { o.put(@xs[1]) } catch TypeError as e do: { println(e.message) }
+   println(xs)
+   let d: dict[str, int] = {"a": 1}
+   try: { o.put(@d["a"]) } catch TypeError as e do: { println(e.message) }
+   println(d)
+   let u = 5
+   o.put(@u)
+   println(u)
+   try: { swap(@t.n, @u) } catch ConstError as e do: { println(e.message) }
+   println(t.n, u)
+}
+define function t_swap_lock(): {
+   let a := 1
+   let b = 2
+   swap(@a, @b)
+   println(isLocked(a), isLocked(b), a, b)
+   b = "x"
+   println(b)
+}
+define function main(): {
+   println("-- int_str")
+   t_int_str()
+   println("-- float_int")
+   t_float_int()
+   println("-- float_plus")
+   t_float_plus()
+   println("-- int_plus")
+   t_int_plus()
+   println("-- int_max")
+   t_int_max()
+   println("-- fwd")
+   t_fwd()
+   println("-- union")
+   t_union()
+   println("-- list")
+   t_list()
+   println("-- opt")
+   t_opt()
+   println("-- big")
+   t_big()
+   println("-- global")
+   t_global()
+   println("-- swap")
+   t_swap()
+   println("-- letref")
+   t_letref()
+   println("-- closure")
+   t_closure()
+   println("-- dynamic")
+   t_dynamic()
+   println("-- param")
+   t_param()
+   println("-- typedp")
+   t_typedp()
+   println("-- nofirst")
+   t_nofirst()
+   println("-- method")
+   t_method()
+   println("-- loop")
+   t_loop()
+   println("-- copyafter")
+   t_copyafter()
+   println("-- fields")
+   t_fields()
+   println("-- swap_lock")
+   t_swap_lock()
+}

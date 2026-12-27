@@ -1,6 +1,6 @@
-# Generics (versions 1 to 6)
+# Generics (versions 1 to 7)
 
-A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 6 (method constraints `has size() -> int`, element type tests `x is list[int]`, string results of methods, default type arguments on generic methods, 5a for plain classes) is the section before the errors. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
+A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 5 (the instance returns the element cell, helper classes of a module, default type arguments, named constraints) is the last section before the errors. Version 6 (method constraints `has size() -> int`, element type tests `x is list[int]`, string results of methods, default type arguments on generic methods, 5a for plain classes) is the section before the errors. Version 7 (`define type` names for types and constraints, `not` exclusion, the module `Types`) is the section before the errors. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
 
 ## Writing a generic
 
@@ -423,6 +423,84 @@ The same rules as for functions and classes (version 5): after a default every l
 ### 5. 5a for plain classes
 
 The cell and reference twins of version 5.1 were made for methods of instances of generic classes only. They are now made for every non-virtual method of every class (`return self.rows[i]`, `return self.items`), so the shapes of 5.1 work for a plain class as well: a list element, a dict value, a `?:` branch, an `and` / `or` operand, a receiver, an index base, a store target. A method that is overridden (virtual), a class of a multiple-inheritance family, a call with `@` / `$` / spread / named arguments, a receiver that can be `None`, and a program that imports modules (the callers of a module function are unknown) are refused with a reason, as before. An inherited method (`Child` calling `Rows.row`) is fine: the twin is a member of the base.
+
+## Version 7
+
+### 1. `define type`: a name for a type
+
+```
+define type Num = int | float
+define type Pt = tuple[int, int]
+define type Table[V] = dict[str, list[V]]          ~ with a parameter: Table[int]
+define type Later = Early | None                    ~ may use a name declared below
+define type Early = list[Pt]
+
+let a: Num = 3                                      ~ variable, parameter, result, field, element, cast, `is` ...
+let ws: list[Num] = [1, 2.5]
+let t: Table[int] = {"a": [1, 2]}
+if a is Num: { ... }       if w is Num as n: { ... }
+define function twice[T: Num](const x: T) -> T: { return x + x }
+let b := Box[Num](4)                                ~ as a type argument
+```
+
+* A line of its own at the top level (one line; a name written below its use is fine). It is **only a name**: `Num` and `int | float` are the same type for overloads, invariance and `is`; a union named inside another union joins it (`Num | str` is `int | float | str`, a repeated member is dropped). The parser replaces the name by its right side while the file is compiled: nothing exists at run time and no backend sees the name (`ymm --emit-cpp` shows it in no place; the checker's messages show the type itself).
+* It works in files with and without `#mode=strict` (a declared `let x: Num` is checked at run time in a dynamic file exactly as `let x: int | float` is), in `.ymc` / `.yb` files (they store the type) and natively.
+* A name may use other names. A cycle (`A = B`, `B = A`, or `L[T] = list[L[T]]`) is a syntax error that prints the chain (`A -> B -> A`): this version has no recursive types. A name that is a class, a built-in type, `json`, `pair` or defined twice is a syntax error. A type parameter of the enclosing generic shadows a name.
+* `type` is not a reserved word: `let type = 1`, a field `type` and `define function type()` all work (the parser looks for `define type Name =` / `define type Name[`).
+* **Constraints**: when the right side starts with `has`, contains `not`, or joins with `and`, the name is a constraint. It works only in `[T: Name]` (and in the right side of another `define type`); `let x: Ord` is a syntax error that says why.
+* **Import**: `import Num from "m.ymm"`, `import "m.ymm"` then `m.Num` (also `m.Table[int]`), `import *`, `#module` files. In a module a name after `#private:` cannot be imported (syntax error "is private in the module"; a `#private:` name that a generic uses inside the module is fine). An import that names only type names loads nothing at run time. A name from a module can only use names the importer can see (built-in types and the module's other type names; a class of the module must be imported too).
+* The type names of a block-level `import` are file-wide (decision, below).
+
+### 2. `not`: every type but this one
+
+```
+define function show[T: not int](const x: T) -> str: { ... }
+define function g[T: Number and not float](const x: T) -> T: { ... }
+define function h[T: not int and not str](const x: T) -> None: { ... }
+define function k[T: not (int | float)](const x: T) -> None: { ... }
+```
+
+* `not X` goes alone or after `and` behind a type, a type name or a `has` list. `X` is one type or a parenthesised union. It is checked at every instantiation (S0047, "which the constraint excludes", and a help line that names the excluded type).
+* **Subclasses**: `not Shape` excludes `Shape` and its subclasses (`Circle`). A `Shape` argument for `not Circle` passes (static type; a value may be a Circle at run time).
+* **Unions**: a union type argument that contains an excluded member is refused (`int | str` for `not int`).
+* **Fixed-width kinds**: no widening counts: `not int` excludes `int` only; `int32`, `bigint`, `bool`, `float` and an enum are other types. `not float` does not exclude `int`.
+* **Opaque inside the body**: a `T` with only `not` constraints is as opaque as an unconstrained one (store, return, pass on, print, `===`). `Number and not float` is the union without `float`, so arithmetic works. A type parameter of another generic is a valid argument only when it is limited by a type that excludes the type, else S0047 "may be int" (give it the same `not`).
+* `not` also works in a `define type` line (`define type Plain = not int and not str`).
+
+### 3. The module `Types`
+
+`import Number, Integral from Types` or `import Types` then `Types.Number`. Written in y-- (`src/stdymm/types.ymm`, `define type` lines).
+
+| name | meaning |
+|---|---|
+| Integral | `int \| bigint \| int8 \| int16 \| int32 \| int64 \| uint8 \| uint16 \| uint32 \| uint64 \| byte` |
+| Floating | `float \| float32 \| float64` |
+| Number | `Integral \| Floating` |
+| Signed | `int \| bigint`, the signed fixed-width ints, the floats |
+| Unsigned | `uint8 \| uint16 \| uint32 \| uint64 \| byte` |
+| FixedWidth | the fixed-width kinds: `int8 .. uint64`, `byte`, `float32`, `float64` |
+| Scalar | `Number \| bool \| str` |
+| Hashable | `Scalar \| None` (what a dict key or set member may be; tuples are not listed) |
+| Ordered | constraint `has __less__` (only in `[T: Ordered]`) |
+| Iterable[T] | `list[T] \| set[T] \| tuple[T, ...] \| vector[T]` |
+| Collection[T] | `list[T] \| set[T] \| vector[T]` |
+
+`bool` is **not** a Number: it does not fit an `int` parameter, so a function that takes any Number should not take `True`. `str` is Ordered and Scalar, not a Number. `dict`, `range` and `str` iterate in a `for`, but their element type is not the `T` of the alias, so they are not in Iterable.
+
+### 4. `#constraint`
+
+Still valid. `ymm` (and `ymm fix`, which rewrites the line) reports the hint `old-constraint`: `#constraint Num = has __plus__, __minus__` becomes `define type Num = has __plus__ and __minus__`. It is a warning that `--release` does not turn into an error.
+
+## v7 decisions (for the owner)
+
+1. Names are substituted by the parser (tokens of the right side are parsed again at each use, with the parameters bound), so the checker, VM, compiler and both native backends needed no change. Cost: none at run time.
+2. A `define type` is one line (the right side ends at the line end).
+3. An imported name is found by reading the module file's text while the importer is parsed (up to 4 files deep); the right side may use only names the importer can see.
+4. Type names are file-wide, not scoped to a block (an `import` inside a block still makes them visible everywhere in the file).
+5. Constraint names are separate from types: `[T: Ordered]` only. `Number and Ordered` (a type with a `has` constraint) is refused with a message: use `not` after either one, or write the `has` list.
+6. `bool` is not a Number; `Hashable` excludes tuples; `Iterable` does not list str, dict and range.
+7. A private name is refused by the parser (E0008 syntax error with the module name), not by the checker code S0062.
+8. A type parameter that is only limited by another `not` is not accepted for a `not` constraint of another generic (it could be the excluded type).
 
 ## Errors
 

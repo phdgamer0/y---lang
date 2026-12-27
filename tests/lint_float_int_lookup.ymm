@@ -1,0 +1,11 @@
+#mode=strict
+~ W0052 float-int-lookup: an int searched in a list[float] / set[float] never matches (1 === 1.0 is false); owner ruling 27 Dec 2026
+define function main() -> None: {
+   let const fs: list[float] = [1.0, 2.5]
+   let st: set[float] = {1.0, 3.0}
+   let const n: int = 2
+   let const is_: list[int] = [1, 2]
+   println(fs.contains(1), fs.contains(n), fs.count(2), 1 is in fs, 2 is not in st)
+   st.discard(3)
+   println(fs.contains(1.0), fs.contains(float(n)), 1.0 is in fs, is_.contains(1), 1 is in is_, 2.5 is in st)
+}

@@ -1,4 +1,5 @@
 // Stdlib 2 (D176): the Json module; the text is read by yyjson (D212). Json.parse(text) -> json (dict / list / str / int / float / bool / None), Json.stringify(value, indent = 0) -> text.
+#include "ylang/fixed.hpp"
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -105,6 +106,11 @@ void jsonScalarText(const Value &v, string &o, int l, int c) {
 		return;
 	}
 	case ValueType::BIGINT: o += valueToString(v); return;
+	case ValueType::FIXED: // int8 .. uint64, byte, float32, float64: written as the int / float with the same value
+		if (fwKind(v) == FW_PTR) throw TypeError("Json.stringify: " + nativeTypeName(v) + " has no JSON form", l, c);
+		if (fwIsFloat(fwKind(v)) && !std::isfinite(v.fVal)) throw ValueError("Json.stringify: nan and inf have no JSON form", l, c);
+		o += fixedToString(v);
+		return;
 	case ValueType::FLOAT:
 		if (!std::isfinite(v.asFloat())) throw ValueError("Json.stringify: nan and inf have no JSON form", l, c);
 		o += formatNumber(v.asFloat());

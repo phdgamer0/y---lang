@@ -1,0 +1,13 @@
+#mode=strict
+import Secret from "mod_typenames.ymm"
+define type A = B
+define type B = list[A]
+define type Num2 = int | float
+define type int = str
+define type Ord2 = has __less__
+define type Num2 = str
+define function main() -> int: {
+   let c: A = [1]
+   let x: Ord2 = 1
+   return 0
+}

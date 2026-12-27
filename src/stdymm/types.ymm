@@ -1,0 +1,15 @@
+~ Standard module Types: ready-made names for the type groups generic code asks for.
+~ `import Number, Integral from Types`  or  `import Types` and `Types.Number`.
+~ Each line is a `define type`: a name only, resolved while the file is compiled.
+~ bool is not a Number (it is not accepted where an int is wanted); int32 and the other fixed-width kinds are their own types.
+define type Integral = int | bigint | int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | byte
+define type Floating = float | float32 | float64
+define type Number = Integral | Floating
+define type Signed = int | bigint | int8 | int16 | int32 | int64 | float | float32 | float64
+define type Unsigned = uint8 | uint16 | uint32 | uint64 | byte
+define type FixedWidth = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | byte | float32 | float64
+define type Scalar = Number | bool | str
+define type Hashable = Scalar | None
+define type Ordered = has __less__
+define type Iterable[T] = list[T] | set[T] | tuple[T, ...] | vector[T]
+define type Collection[T] = list[T] | set[T] | vector[T]

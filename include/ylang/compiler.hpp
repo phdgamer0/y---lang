@@ -75,6 +75,7 @@ struct ByteCodeCompiler {
 	void scanAssignments(const vector<Stmt *> &stmts);
 	std::map<string, std::shared_ptr<TypeSpec>> globalSpecs; // `let g: T` at the top level
 	void emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col);
+	void emitVarRef(const string &name, int line, int col); // `@name`: the reference knows the variable's declared type
 	std::shared_ptr<TypeSpec> specOf(const string &name); // declared type of a visible variable, or nullptr
 	bool isStaticNumeric(Expr *e);
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // the #public/#protected/#private section the method being compiled sits in

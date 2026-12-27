@@ -171,6 +171,8 @@ void checkFitOnly(const Value &v, const std::shared_ptr<TypeSpec> &spec, const s
 bool valueFitsType(const Value &v, const TypeSpec &spec);
 bool valueFitsTypeExact(const Value &v, const TypeSpec &spec); // a member of the union holds the value as it is
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col);
+bool lockForbids(const Value &ref, const Value &target, const Value &v); // a locked target reached through `ref` cannot hold a value of v's type
+inline bool refTakes(const Value &ref, const Value &v) { return ref.type != ValueType::REFERENCE || !ref.ref || static_cast<RefObject *>(ref.ref.get())->takes(v); } // checkRefWrite has nothing to do
 void checkRefWrite(const Value &ref, const Value &v, int line, int col); // write through @xs[i] / @d[k]
 void checkElementWrite(const Value &container, const Value &elem, int line, int col); // list/set/vector
 void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col);

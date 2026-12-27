@@ -149,6 +149,11 @@ std::string g_curFuncName; // the function whose body is being emitted (for retu
 std::string specRef(const std::string &text) {
 	return "[]() -> const std::shared_ptr<TypeSpec>& { static const auto s = parseTypeSpecText(" + cppStr(text) + "); return s; }()";
 }
+std::string CppTranspiler::varRef(const std::string &name, const char *make) const {
+	const std::string ref = std::string(make) + "(current_env, " + cppStr(name) + ")";
+	const SpecInfo *si = findSpec(name);
+	return si && !si->spec.empty() ? "__y_typed_ref(" + ref + ", " + specRef(si->spec) + ", []() -> const Value & { static const Value n = Value::String(" + cppStr(si->owner.empty() ? name : si->owner) + "); return n; }())" : ref;
+}
 
 // open switches, innermost last: {id, a `continue` inside left it}. A switch is a loop in the VM (the target is evaluated again after a case body, `break` leaves).
 std::vector<std::pair<int, bool>> g_openSwitches;

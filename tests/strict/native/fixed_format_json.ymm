@@ -1,0 +1,17 @@
+#mode=strict
+import Json
+
+define function main() -> None: {
+   let a: int8 = -5
+   let b: uint64 = 18446744073709551615
+   let c: float32 = 1.5
+   let d: byte = 200
+   let e: int64 = -9223372036854775807
+   let g: uint16 = 65535
+   let h: float32 = 0.1
+   println(f"{a:>5}|{a:x}|{a:+d}|{b:,}|{b:x}|{b:o}|{b:#b}|{c:.2f}|{c:8.3f}|{d:08b}|{d:X}|{e:,}|{g:^9}|{h}|{h:.3f}|{b:.1f}")
+   println(f"{b}|{c}|{d}|{a}|{h:g}|{-c:>7}")
+   println(Json.stringify([a, b, c, d, e, g, h]))
+   println(Json.stringify({"k": b, "f": float32(2.0)}))
+   println(Json.stringify([int8(1)], 2))
+}

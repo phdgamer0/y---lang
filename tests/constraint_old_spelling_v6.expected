@@ -1,0 +1,18 @@
+warning[W0054 old-constraint]: `#constraint Sized` is the older spelling of `define type Sized`
+  --> constraint_old_spelling_v6.Y:21:1
+   |
+21 | #constraint Sized = has size() -> int
+   | ^ older spelling
+   = help: write `define type Sized = ...`: the same right side, and the name also works as a type where it names one (`ymm fix` rewrites the line)
+   = suggestion: write `define type`
+21 ~ define type Sized = has size() -> int
+
+warning: constraint_old_spelling_v6.Y (1 warning)
+7 5
+14 3
+34
+6
+15
+ABC
+Program finished successfully in X seconds with code 0
+rc=0

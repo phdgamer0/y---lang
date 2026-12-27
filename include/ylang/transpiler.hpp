@@ -142,12 +142,19 @@ struct CppTranspiler {
 		auto t = topSpecs.find(name);
 		return t == topSpecs.end() ? nullptr : &t->second;
 	}
+	std::string varRef(const std::string &name, const char *make = "__y_make_ref") const; // `@name`: the reference knows the declared type
 	void setSpec(const std::string &name, const SpecInfo &si) {
 		if (nativeScopes.empty()) topSpecs[name] = si; else nativeScopes.back()[name].si = si;
 	}
 	// a plain (untyped) binding of `name` in the innermost scope: hides every outer declared type
 	void bindPlain(const std::string &name) {
 		if (nativeScopes.empty()) topSpecs.erase(name); else nativeScopes.back()[name].si = SpecInfo{};
+	}
+	// a parameter: a declared collection / union / class type is checked again at every store into it, as in the VM
+	template <class P> void bindParam(const P &p) {
+		bindPlain(p.name);
+		if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs)
+			nativeScopes.back()[p.name].si = {p.spec->str(), "", false};
 	}
 
 	CppTranspiler(Chunk *c) : chunk(c) {

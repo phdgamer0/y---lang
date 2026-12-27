@@ -51,7 +51,7 @@ Em Emitter::compExpr(CompExpr *c) {
 				Em k = ex(c->expression), v = ex(c->valueExpr);
 				if ((k.big && !safeInt(c->expression)) || (v.big && !safeInt(c->valueExpr))) unsup("dict comprehension with an int expression that can overflow", c->line, c->col);
 				std::string tk = tmp(), tv = tmp();
-				o += ind(d) + "{ " + cppT(kt) + " " + tk + " = " + conv(k, kindOf(kt), dsk, c->line, c->col) + "; " + cppT(vt) + " " + tv + " = " + conv(v, kindOf(vt), dsk, c->line, c->col) + "; " + r + "[std::move(" + tk + ")] = std::move(" + tv + "); }\n";
+				o += ind(d) + "{ " + cppT(kt) + " " + tk + " = " + conv(k, kindOf(kt), dsk, c->line, c->col) + "; " + cppT(vt) + " " + tv + " = " + ctagIf(c->valueExpr, conv(v, kindOf(vt), dsk, c->line, c->col)) + "; " + r + "[std::move(" + tk + ")] = std::move(" + tv + "); }\n";
 			} else if (rk == K::SE) {
 				Em k = ex(c->expression);
 				if (k.big && !safeInt(c->expression)) unsup("set comprehension with an int expression that can overflow", c->line, c->col);
@@ -62,7 +62,7 @@ Em Emitter::compExpr(CompExpr *c) {
 				o += ind(d) + "ys::V::push(" + r + ", " + vOf(v, c->line, c->col) + ");\n";
 			} else if (rk == K::LO) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
-				o += ind(d) + r + ".push_back(" + convE(c->expression, K::O, sk) + ");\n";
+				o += ind(d) + r + ".push_back(" + convO(c->expression, sk) + ");\n"; // D190: with its const mark
 			} else if (rk == K::G) {
 				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
 			} else if (rk == K::LX) {

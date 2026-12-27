@@ -194,6 +194,15 @@ mixed="$($to "$ymm" fix --dry-run removed_file_name_mixed.ymm 2>&1)"
 if [ "$got" != "$(norm < "$here/lint/removed_file_name.expected")" ] || [ "$mixed" != "removed_file_name_mixed.ymm: nothing to fix" ]; then
 	echo "FAIL removed-file-name lint:"; echo "$got"; echo "$mixed"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# float-int-lookup (W0052): `ymm fix` writes the float for an int literal and leaves the other uses; nothing of the literals is left afterwards
+fl="$(mktemp -d)"
+cp "$here/lint_float_int_lookup.ymm" "$fl/f.ymm"
+$to "$ymm" fix "$fl/f.ymm" >/dev/null 2>&1
+left="$($to "$ymm" "$fl/f.ymm" 2>&1 </dev/null | grep -c 'float-int-lookup')"
+if [ "$left" != 1 ] || ! grep -q 'fs.contains(1.0), fs.contains(n), fs.count(2.0), 1.0 is in fs, 2.0 is not in st' "$fl/f.ymm"; then
+	echo "FAIL float-int-lookup fix: $left left"; grep -n 'fs.contains(1' "$fl/f.ymm" | head -2; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+rm -rf "$fl"
 # ymm -D NAME[=value] and ymm.json "defines" feed <<ifdef>> / <<if>>
 defdir="$(mktemp -d)"
 cp "$here/macros_data/define_demo.ymm" "$defdir/d.ymm"

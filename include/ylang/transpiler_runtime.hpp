@@ -376,9 +376,11 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
     if (tgt) {
         if (isConst) throw ConstError("Cannot assign to const reference", 0, 0);
         if (tgt->isConst) throw ConstError("Cannot assign to const variable via reference", 0, 0);
-        if ((tgt->isLocked || isLocked) && tgt->type != ValueType::NOTYPE && tgt->type != nv.type)
+        if (isLocked && tgt->type == ValueType::FLOAT && (nv.type == ValueType::INT || nv.type == ValueType::BIGINT)) // `@x: float` is a declared float: it widens an int
+            return __y_store_val(slot, isConst, isLocked, Value::Float(nv.asFloat()), alias);
+        if (!isLocked && !refTakes(slot, nv)) checkRefWrite(slot, nv, 0, 0); // first: it may widen an int (a typed `@x: T` parameter: its own lock speaks)
+        if ((tgt->isLocked || isLocked) && lockForbids(slot, *tgt, nv))
             throw TypeError("Cannot change type of locked variable via reference: it holds " + typeSpecName(tgt->type) + ", got " + typeSpecName(nv.type), 0, 0);
-        if (slot.ref && slot.type == ValueType::REFERENCE) static_cast<RefObject *>(slot.ref.get())->checkStore(nv, 0, 0);
         bool c = tgt->isConst, l = tgt->isLocked;
         *tgt = nv;
         tgt->isConst = c;
@@ -454,6 +456,23 @@ inline long long __y_to_int_ref(const Value& v0) {
     throw TypeError("Cannot change type of locked variable via reference: it holds int(), got " + typeSpecName(v.type), 0, 0);
 }
 inline long long __y_to_int_ref(long long v) { return v; }
+// the same for `@x: float` (an int is widened) and `@x: bool`: never a silent conversion of another type
+inline double __y_to_float_ref(double v) { return v; }
+inline double __y_to_float_ref(long long v) { return (double)v; }
+inline double __y_to_float_ref(const Value& v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::FLOAT) return v.fVal;
+    if (v.type == ValueType::INT || v.type == ValueType::BIGINT) return v.asFloat();
+    throw TypeError("Cannot change type of locked variable via reference: it holds float(), got " + typeSpecName(v.type), 0, 0);
+}
+inline bool __y_to_bool_ref(bool v) { return v; }
+inline bool __y_to_bool_ref(const Value& v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::BOOL) return v.bVal;
+    throw TypeError("Cannot change type of locked variable via reference: it holds bool(), got " + typeSpecName(v.type), 0, 0);
+}
+inline bool __y_to_bool_ref(long long v) { return __y_to_bool_ref(Value::Int(v)); }
+inline bool __y_to_bool_ref(double v) { return __y_to_bool_ref(Value::Float(v)); }
 inline double __y_to_float(double v) { return v; }
 inline double __y_to_float(long long v) { return (double)v; }
 inline double __y_to_float(const Value& v) { return v.asFloat(); }
@@ -592,7 +611,7 @@ inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name,
 inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (see "Classes and objects")
 // a reference to an Env variable dies when the variable is deleted (the VM: reads NoType, writes are dropped)
 inline std::unordered_map<const Var*, unsigned> __y_var_gen;
-struct __YVarRef : RefObject { // holds its scope's Env weakly: when the scope ends the reference is dead, as in the VM
+struct __YVarRef : DeclaredRefObject { // holds its scope's Env weakly: when the scope ends the reference is dead, as in the VM
     std::weak_ptr<Env> env; std::string name; unsigned gen;
     std::shared_ptr<Env> keep; // a closure's `@` capture holds its scope: the variable outlives the call that made it
     __YVarRef(const std::shared_ptr<Env>& start, const std::string& n) : name(n) {
@@ -628,6 +647,18 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
     else r = Value::FromExisting(std::make_shared<__YVarRef>(env, name), ValueType::REFERENCE);
     if (var.isConst) r.isConst = true; // a reference to a const variable is const
     return r;
+}
+// `@a` of a variable with a declared type
+inline Value __y_typed_ref(Value r, const std::shared_ptr<TypeSpec> &sp, const Value &owner) { declareRef(r, sp, owner); return r; }
+// an argument of a `Value&` parameter: the place itself, or the reference object when what is stored must be checked (a declared type, an element, a field)
+inline Value &__y_ref_place(const Value &a) {
+    Value *t = a.get_ptr_safe();
+    if (!t) return const_cast<Value &>(a);
+    if (a.ref && a.ref->type == ValueType::REFERENCE) {
+        auto *var = dynamic_cast<__YVarRef *>(a.ref.get());
+        if (!var || var->declared) return const_cast<Value &>(a);
+    }
+    return *t;
 }
 // `function<<@x>>(...)`: the closure keeps the scope of x alive, so it may be called after the function that made it has returned (as in the VM)
 inline Value __y_make_ref_keep(const std::shared_ptr<Env>& env, const std::string& name) {
@@ -2374,7 +2405,7 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
         auto it = op.acOk ? inst->fields.find(op.name) : inst->fields.end();
         if (it != inst->fields.end()) {
             Value r = it->second;
-            if (obj.isConst) r.isConst = true; // a property of a const object is const
+            if (obj.isConst || obj.frozen) r.isConst = true; // a property of a const object is const
             return r;
         }
     }
@@ -2385,7 +2416,7 @@ inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
     if (obj.type == ValueType::DICT && obj.isConst && op.op == OpCode::OP_SET_PROPERTY) // the op's parameter copy would drop the const flag
         throw ConstError("Cannot change property '" + op.name + "' of a const object", op.line, op.col);
-    if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && !(op.imm[0] & 28) && op.spec.empty() &&
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && !obj.frozen && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && !(op.imm[0] & 28) && op.spec.empty() &&
         val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) { // a plain assignment `o.f = v`
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         ClassObject *caller = op.owner ? *op.owner : nullptr;
@@ -2407,7 +2438,7 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
     }
     // `let self.f = v` (a declaration): once the VM has run it for this class and caller, a repeat only stores the value with the declared const / lock flags
     // (the class tables it writes are the same, and g_classEpoch is part of the key)
-    if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && (op.imm[0] & 16) && op.spec.empty() &&
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && !obj.frozen && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && (op.imm[0] & 16) && op.spec.empty() &&
         val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) {
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         ClassObject *caller = op.owner ? *op.owner : nullptr;
@@ -2717,7 +2748,7 @@ inline Value __y_imul(const Value &a, const Value &b) {
 inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IDIV, TokenType::SLASH, a, b); }
 // `self.f += v` on an int field: one lookup and the add in place when the sites' caches say the field is plain (the general line otherwise)
 inline Value __y_field_iadd(__YOp &opSet, __YOp &opGet, const Value &obj, const Value &rhs) {
-    if (obj.type == ValueType::INSTANCE && !obj.isConst && rhs.type == ValueType::INT && opSet.op == OpCode::OP_SET_PROPERTY && opGet.op == OpCode::OP_GET_PROPERTY &&
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && !obj.frozen && rhs.type == ValueType::INT && opSet.op == OpCode::OP_SET_PROPERTY && opGet.op == OpCode::OP_GET_PROPERTY &&
         opSet.imm.size() == 1 && !(opSet.imm[0] & 28) && opSet.spec.empty() && !(opSet.name[0] == '_' && opSet.name[1] == '_') && !(opGet.name[0] == '_' && opGet.name[1] == '_')) {
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         ClassObject *caller = opSet.owner ? *opSet.owner : nullptr;
@@ -2764,6 +2795,12 @@ __Y_ST_OPS(sub, __builtin_sub_overflow, OP_ISUB, MINUS, -)
 __Y_ST_OPS(mul, __builtin_mul_overflow, OP_IMUL, STAR, *)
 #undef __Y_ST_OPS
 inline Value __y_shallow_copy(const Value &v) {
+    if (v.type == ValueType::INSTANCE && v.isConst) { // the object stays const, the variable that takes it can be bound again (OP_SHALLOW_COPY)
+        Value o = v;
+        o.isConst = false;
+        o.frozen = true;
+        return __y_no_dunder<2>(o, "__copy__") ? o : __y_shallow_copy(o);
+    }
     if (v.type == ValueType::INSTANCE) {
         if (v.ref.use_count() == 1) return v; // nothing else holds this brand-new object: nothing to copy (as OP_SHALLOW_COPY)
         if (__y_no_dunder<2>(v, "__copy__")) return v; // no __copy__: the instruction hands the same object back
@@ -2839,7 +2876,7 @@ inline Value __y_obj_index(const Value& base, const Value& index) {
 }
 inline void __y_obj_set_index(const Value& base, const Value& index, const Value& val) {
     static __YOp op(OpCode::OP_SET_INDEX, 3);
-    if (base.type == ValueType::INSTANCE && !base.isConst) { // __put__ runs in one nested run (the VM's), not one for the instruction and one for the method
+    if (base.type == ValueType::INSTANCE && !base.isConst && !base.frozen) { // __put__ runs in one nested run (the VM's), not one for the instruction and one for the method
         for (auto *anc : static_cast<InstanceObject *>(base.ref.get())->klass->mro) {
             auto mi = anc->methods.find("__put__");
             if (mi == anc->methods.end()) continue;
@@ -3166,9 +3203,10 @@ inline std::vector<Value> __y_iter_vector(const Value &v) {
 template <bool Raw = false>
 inline Value &__y_hooked_ref(const std::shared_ptr<Env> &env, const std::string &name) {
     Value &v = __y_env_val_ref(env, name);
-    if (!Raw) { // x is itself a `@x` parameter bound to a reference object (it also keeps a raw pointer for reads): hand the reference object on, so what the callee stores dies with the caller's variable
+    { // x is itself a `@x` parameter bound to a reference object (it also keeps a raw pointer for reads): hand the reference object on, so what the callee stores dies with the caller's variable
         auto &pv = __y_lookup(env, name);
-        if (pv.alias && pv.value.type == ValueType::REFERENCE && pv.value.ref && dynamic_cast<__YVarRef *>(pv.value.ref.get())) {
+        auto *own = pv.alias && pv.value.type == ValueType::REFERENCE && pv.value.ref ? dynamic_cast<__YVarRef *>(pv.value.ref.get()) : nullptr;
+        if (own && (!Raw || own->declared)) {
             static std::deque<Value> keepPass;
             keepPass.push_back(pv.value);
             if (keepPass.size() > 64) keepPass.pop_front();

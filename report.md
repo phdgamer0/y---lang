@@ -4127,3 +4127,40 @@ For `s += a[i][k] * b[k][j]` the largest step comes from the smallest and larges
 **Bugs of D235, found by the bug hunt and fixed.** `if i < m * k` took the overflow check from `m * k` itself; the element-value copies of two loops did not ask each other's questions; a name hidden by an inner `let` was still tracked at a `break`.
 
 Tests: `scripts/nest_fuzz.py --values` and `--fixed`, `tests/strict/native/{nest_sum_limit,nest_helper,nest_fixed_limit,nest_other_side_overflow,range_shadow_break}`. The fuzzer was checked against a broken bound (turns left out): it finds it.
+
+## Rulings of 27 December: library and lints
+
+Decided, owner to review. The owner ruled the seven behaviours; the details below are my choices where the ruling left room.
+
+**Time.Parse** (`ylt::TimeParse`, src/stdlib/lib_typed.cpp; `std::get_time` is gone, so glibc, libc++, MSVC and msys2 read the same way).
+* Codes: `%Y` (1-4 digits) `%y` (69-99 = 19xx, 00-68 = 20xx) `%m %d %e %H %I %M %S %j %b %B %h %a %A %p %T %R %F %D %n %t %%`. Any other code is a ValueError. Month and weekday names: full or three letters, any case; a weekday name is checked for spelling but not against the date.
+* A blank in the format matches any run of blanks, also none. Blanks at the end of the text are text left over (error). `%S` is 0-59 (no 60). `%p` needs `%I`. `%j` is used only when the format has no `%m` / `%d`. Missing text is an error ("text ends too early").
+* The seconds come from my own day count (`daysFromCivil`), not `timegm`, so there is no platform path left.
+
+**Os.Make** opens with `std::ios::app` (O_APPEND | O_CREAT): an existing file is untouched, a missing one is created, no check before. A directory or a folder without permission raise as before.
+
+**Fixed-width numbers**: `applyFormatSpec` (f-strings, `format`) reads int8..int64, uint8..uint64, byte, float32, float64 as the int / float of the same value; a uint64 above 2^63 prints right with `:,` `:x` `:o` `:b`, `:f` goes through a double. A float32 with no code and no precision prints its shortest float32 text (`0.1`), with a precision it formats the double. `Json.stringify` writes them the same way (`fixedToString`). The strict checker accepts them where `json` is expected (`strictJsonFits`), `ptr` excluded. The strict native backend reaches both through the VM (bridge), the old backend has no fixed-width numbers (refuses, as before).
+
+**Helper names**: only `src/stdymm/datetime.ymm` has private helpers; they are now `_ymm_pad_num`, `_ymm_days_in_month`, ... (11 names), so an error trace through them names them as internal. I could not make the plain names visible to a program on the VM, in a `.ymc` or natively before the change either (a module has its own names; the native names get numbered suffixes), so this is the prefix the ruling asked for, with a test (`std_helper_names`) that a program defines all eleven plain names itself and still gets the right dates. `import Date from Time` still brings the whole file's exports (DateTime, TimeDelta, datetime_now ...) into the import line, as before; they are not usable bare.
+
+**reverse(true, fn)**: the TypeError and the unchanged list were already in 10d3e797 (`checkElementWrite` in methods.cpp); I added the test `reverse_mutate_typed`. Checked the siblings: `map` takes no mutate flag, `fill`, `insert_sorted`, `interleave`, `intersperse`, `rotate` all raise before changing a typed list; `apply`/`transform`/`update` do not exist. Nothing else to fix.
+
+**Descending sorts**: sort with the order swapped (`less(b, a)`) in a stable merge sort, instead of reversing the ascending result: `list.sort(true)`, `sorted(x, true)`, `sorted_by / sort_by` with the flag, `sorted_by_value(true)`, `sort(true, mod, cmp)` (a comparator is called with swapped arguments), and the strict native runtime (`l_sorted`, `sort_floats` with `-0.0` / `0.0` and nan, `l_sort`, `l_sort_by`, `list_sort_cells_cmp`, `dsorted_by_value`). Lists of int / str / bool still use `std::sort` then `reverse` (equal elements cannot be told apart). The strict `sort_by` / `sorted_by` has no flag, so no change there. The old backend calls the VM's methods. No existing expected output changed.
+
+**Lints**: W0052 `float-int-lookup` (strict files only: `contains index count remove discard`, `is in`, `is not in`; an int literal made of digits gets a `ymm fix` to `N.0`; a negative literal or an int variable only warns); W0053 `hidden-overload` (top-level classes of the file; parent classes found by name in the same file; `__construct__` and `__destruct__` excluded; warns once per method name at the first overload of the subclass; "same overload" = same parameter kinds and types; a library parent is not looked into). W0010: any `skip` (with or without a count) counts as leaving the switch, like `continue`. No hits of the new lints over example programs, tests and strict_examples (5,470 files).
+
+**What the book must change**: Time.Parse (strict, list of codes, ValueError cases); Os.Make (leaves a file as it is); fixed-width numbers in f-string formats and Json (chapter on formats and Json, and the fixed-width chapter's refusal list); descending sorts are stable (sort, sorted, sorted_by_value); lint tables: W0052, W0053 and the W0010 note on `skip`; the chapter on overloads and inheritance (hiding, the new lint); `docs/agent-cheatsheet.md` lines on `Os.Make` ("creates an empty file": now "creates it if missing, leaves an existing one") and on `Time.Parse`.
+
+## Stores through `@`, typed parameters, type names, the rule table (27 December)
+
+Decided, owner to review.
+
+* A store through `@x` is checked against the declared type of the variable, field or element behind it, and an int stored into a declared float becomes a float (a bigint too). A variable without a declared type keeps the old rule (a locked variable keeps its type, others take anything).
+* `@x: int`: a declared int no longer grows into a bigint through a reference; the store raises, as `x = big` does.
+* `@p: float` counts as a declaration by itself, so `p = 3` stores 3.0 also when the caller's variable has no declared type. A parameter by value (`p: float`, `p = 3`) still raises: that one is open, the strict checker accepts it and `let x: float` gives 3.0. It is listed in KNOWN in `scripts/rule_table.py`.
+* `swap(@a, @b)` checks both sides before it changes either one; a lock stays with its variable.
+* Message: when the parameter has a type of its own, its lock speaks ("Cannot change type of locked variable via reference: it holds float(), got string()"); otherwise the variable's declared type does ("Type mismatch for 'x': expected float(), got string()").
+* Old native backend: a parameter with a declared list, dict, set, tuple, union or class type is checked at every store into it (functions, methods, lambdas). It was checked only on entry, so `define function f(p: list[int]): { p = ["s"] }` passed natively and raised on the VM.
+* Strict native: a list or dict comprehension keeps the const mark of the objects it collects (`[a for i in 0..3]` with a const `a`).
+* `scripts/rule_table.py`: every rule in every place, on the VM and natively, dynamic and strict: 1,665 cells, about 75 seconds with 8 jobs. `scripts/checks_for_change.sh` runs it first. `--optimized` builds with `ymm -t`.
+* Type names (`define type`), `not` constraints and the module `Types`: the choices are in docs/generics.md, "v7 decisions (for the owner)". The hint for `#constraint` is W0054 (`old-constraint`).

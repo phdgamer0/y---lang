@@ -4,6 +4,8 @@
 #include "ylang/errors.hpp"
 #include "ylang/objects.hpp"
 #include <algorithm>
+#include <cctype>
+#include <functional>
 #include <cerrno>
 #include <cmath>
 #include <chrono>
@@ -117,6 +119,113 @@ std::string TimeFormat(double ts, const std::string &fmt, int l, int c) {
 	size_t n = std::strftime(&buffer[0], buffer.size(), fmt.c_str(), &timeInfo);
 	buffer.resize(n);
 	return buffer;
+}
+
+// Time.Parse: one reader for every platform (std::get_time and strptime differ between glibc, libc++ and MSVC). The text must match the whole format:
+// text left over, a missing part and a date that does not exist (31 February, hour 25) are a ValueError.
+static long long daysFromCivil(long long y, unsigned m, unsigned d) {
+	y -= m <= 2;
+	long long era = (y >= 0 ? y : y - 399) / 400;
+	unsigned yoe = (unsigned)(y - era * 400);
+	unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+	unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	return era * 146097 + (long long)doe - 719468;
+}
+static int monthDays(long long y, int m) {
+	static const int dm[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+	bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+	return m == 2 && leap ? 29 : dm[m - 1];
+}
+double TimeParse(const std::string &text, const std::string &fmt, int l, int c) {
+	auto bad = [&](const std::string &why) {
+		fail("ValueError", "Time.Parse: '" + text + "' does not match the format '" + fmt + "'" + (why.empty() ? "" : " (" + why + ")"), l, c);
+	};
+	static const char *months[] = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"};
+	static const char *days[] = {"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"};
+	size_t ti = 0;
+	long long year = 1970;
+	int mon = 1, mday = 1, hour = 0, min = 0, sec = 0, yday = -1, ampm = -1;
+	bool hour12 = false, haveMon = false, haveDay = false;
+	auto isSpace = [](char ch) { return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\v' || ch == '\f'; };
+	auto num = [&](int maxDigits, int lo, int hi, const char *what) {
+		size_t st = ti;
+		long long v = 0;
+		while (ti < text.size() && (int)(ti - st) < maxDigits && text[ti] >= '0' && text[ti] <= '9') v = v * 10 + (text[ti++] - '0');
+		if (ti == st) bad(std::string("expected digits for ") + what);
+		if (v < lo || v > hi) bad(std::string(what) + " " + std::to_string(v) + " is out of range");
+		return (int)v;
+	};
+	auto name = [&](const char *const *names, int n, const char *what) {
+		for (int i = 0; i < n; i++) {
+			std::string full = names[i];
+			for (size_t len : {full.size(), (size_t)3}) {
+				if (ti + len > text.size()) continue;
+				bool ok = true;
+				for (size_t k = 0; k < len && ok; k++) ok = std::tolower((unsigned char)text[ti + k]) == full[k];
+				if (ok) { ti += len; return i; }
+			}
+		}
+		bad(std::string("expected ") + what);
+		return 0;
+	};
+	std::function<void(const std::string &)> run = [&](const std::string &f) {
+		for (size_t fi = 0; fi < f.size(); fi++) {
+			char ch = f[fi];
+			if (isSpace(ch)) {
+				while (ti < text.size() && isSpace(text[ti])) ti++;
+				continue;
+			}
+			if (ch != '%') {
+				if (ti >= text.size() || text[ti] != ch) bad(ti >= text.size() ? "text ends too early" : "unexpected text at position " + std::to_string(ti));
+				ti++;
+				continue;
+			}
+			if (++fi >= f.size()) bad("format ends with a lone %");
+			switch (f[fi]) {
+			case '%': if (ti >= text.size() || text[ti] != '%') bad("expected %"); ti++; break;
+			case 'Y': year = num(4, 0, 9999, "year"); break;
+			case 'y': { int v = num(2, 0, 99, "year"); year = v < 69 ? 2000 + v : 1900 + v; break; }
+			case 'm': mon = num(2, 1, 12, "month"); haveMon = true; break;
+			case 'd': case 'e': while (f[fi] == 'e' && ti < text.size() && text[ti] == ' ') ti++; mday = num(2, 1, 31, "day"); haveDay = true; break;
+			case 'H': hour = num(2, 0, 23, "hour"); hour12 = false; break;
+			case 'I': hour = num(2, 1, 12, "hour"); hour12 = true; break;
+			case 'M': min = num(2, 0, 59, "minute"); break;
+			case 'S': sec = num(2, 0, 59, "second"); break;
+			case 'j': yday = num(3, 1, 366, "day of the year"); break;
+			case 'b': case 'B': case 'h': mon = name(months, 12, "a month name") + 1; haveMon = true; break;
+			case 'a': case 'A': name(days, 7, "a weekday name"); break;
+			case 'p': {
+				if (ti + 2 > text.size()) bad("expected AM or PM");
+				char a = (char)std::toupper((unsigned char)text[ti]), b = (char)std::toupper((unsigned char)text[ti + 1]);
+				if (b != 'M' || (a != 'A' && a != 'P')) bad("expected AM or PM");
+				ampm = a == 'P';
+				ti += 2;
+				break;
+			}
+			case 'T': run("%H:%M:%S"); break;
+			case 'R': run("%H:%M"); break;
+			case 'F': run("%Y-%m-%d"); break;
+			case 'D': run("%m/%d/%y"); break;
+			case 'n': case 't': while (ti < text.size() && isSpace(text[ti])) ti++; break;
+			default: bad(std::string("unsupported code %") + f[fi]);
+			}
+		}
+	};
+	run(fmt);
+	if (ti < text.size()) bad("text left over at position " + std::to_string(ti));
+	if (ampm >= 0) {
+		if (!hour12) bad("%p needs %I");
+		hour = hour % 12 + (ampm ? 12 : 0);
+	} else if (hour12) hour = hour % 12;
+	if (yday > 0 && !haveMon && !haveDay) {
+		if (yday > 365 + (monthDays(year, 2) == 29)) bad("day of the year out of range");
+		mon = 1;
+		while (yday > monthDays(year, mon)) yday -= monthDays(year, mon++);
+		mday = yday;
+	}
+	if (mday > monthDays(year, mon)) bad("that day does not exist in the month");
+	long long dayCount = daysFromCivil(year, (unsigned)mon, (unsigned)mday);
+	return (double)(dayCount * 86400 + hour * 3600 + min * 60 + sec);
 }
 
 // ---- Os

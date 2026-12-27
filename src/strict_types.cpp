@@ -147,6 +147,19 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		}
 		TypeP b = resolveSpec(s->tbound.get(), ValueType::NOTYPE, false, line, col, "the constraint of " + s->tvar);
 		if (b->k == TK::Invalid) return tVar(s->tvar);
+		if (!s->tbound->excluded.empty()) { // generics 7: `Number and not float`: the excluded members are not allowed
+			std::vector<TypeP> keep;
+			for (TypeP m : b->k == TK::Union ? b->args : std::vector<TypeP>{b}) {
+				bool out = false;
+				for (auto &ex : s->tbound->excluded) {
+					TypeP et = resolveSpec(ex.get(), ValueType::NOTYPE, false, line, col, "the excluded type of " + s->tvar);
+					out = out || (et->k != TK::Invalid && strictExcludedBy(m, et));
+				}
+				if (!out) keep.push_back(m);
+			}
+			if (keep.empty()) return tVar(s->tvar);
+			b = keep.size() == 1 ? keep[0] : tUnion(keep);
+		}
 		return tVarBound(s->tvar, b->k == TK::Union ? b->args : std::vector<TypeP>{b});
 	}
 	if (s->isJson)

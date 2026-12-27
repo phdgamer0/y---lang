@@ -1,9 +1,27 @@
+warning[W0054 old-constraint]: `#constraint Bad` is the older spelling of `define type Bad`
+ --> bad_generic_v5_constraint_names.Y:2:1
+  |
+2 | #constraint Bad = has __nope__
+  | ^ older spelling
+  = help: write `define type Bad = ...`: the same right side, and the name also works as a type where it names one (`ymm fix` rewrites the line)
+  = suggestion: write `define type`
+2 ~ define type Bad = has __nope__
+
 error[S0047 generic-bound]: '__nope__' in the constraint of T is not an operator method
  --> bad_generic_v5_constraint_names.Y:2:23
   |
 2 | #constraint Bad = has __nope__
   |                       ^^^^^^^^ unknown operator method
   = help: the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__
+
+warning[W0054 old-constraint]: `#constraint Num` is the older spelling of `define type Num`
+ --> bad_generic_v5_constraint_names.Y:3:1
+  |
+3 | #constraint Num = has __plus__
+  | ^ older spelling
+  = help: write `define type Num = ...`: the same right side, and the name also works as a type where it names one (`ymm fix` rewrites the line)
+  = suggestion: write `define type`
+3 ~ define type Num = has __plus__
 
 error[S0043 generic-operation]: '*' on a value of type T: the constraint does not say it has `__times__`
  --> bad_generic_v5_constraint_names.Y:5:74
@@ -19,5 +37,5 @@ error[S0022 operator-type]: '*' does not work on str and str
   |                                                                          ^ unsupported operands
   = help: the VM raises TypeError for these operand types
 
-error: could not compile bad_generic_v5_constraint_names.Y (3 errors)
+error: could not compile bad_generic_v5_constraint_names.Y (3 errors, 2 warnings)
 rc=1

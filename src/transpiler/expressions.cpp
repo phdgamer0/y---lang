@@ -231,6 +231,9 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						} else {
 							if (mode != CopyMode::REF && seqCall)
 								return "__y_val(__y_env_val_ref(current_env, \"" + v->name + "\"))"; // a later argument may change the variable: the callee gets the value read now
+							if (mode == CopyMode::REF)
+								if (const SpecInfo *si = findSpec(v->name); si && !si->spec.empty())
+									return "__y_tmp_lvalue(" + varRef(v->name) + ")"; // what the callee stores must fit the declared type
 							bool noEsc = false; // the callee never lets this reference escape: the raw pointer is safe (see EscWalk)
 							if (mode == CopyMode::REF)
 								for (size_t k = 0; k < info.params.size() && k < info.refEscapes.size(); k++)
@@ -265,7 +268,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				} else {
 					if (mode == CopyMode::REF) {
 						if (auto v = dynamic_cast<VarExpr *>(argExpr)) {
-							return "__y_make_ref(current_env, \"" + v->name + "\")";
+							return varRef(v->name);
 						} else {
 							return "__y_val(" + transpileExpr(argExpr) + ")";
 						}
@@ -576,7 +579,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
 			if (mode == CopyMode::REF) {
 				if (auto v = dynamic_cast<VarExpr *>(call->args[i])) {
-					argsStr += "__y_make_ref(current_env, \"" + v->name + "\")";
+					argsStr += varRef(v->name);
 				} else if (auto idx = dynamic_cast<IndexExpr *>(call->args[i])) {
 					argsStr += "__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
 				} else if (auto g = dynamic_cast<GetExpr *>(call->args[i])) {
@@ -634,7 +637,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			for (const auto &c : lambda->captures) {
 				std::string val;
 				if (c.mode == CopyMode::REF)
-					val = "__y_make_ref_keep(current_env, " + cppStr(c.name) + ")";
+					val = varRef(c.name, "__y_make_ref_keep");
 				else {
 					VarExpr ve(c.name);
 					ve.line = c.line ? c.line : e->line;
@@ -738,7 +741,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		currentFuncDefaultRet = lambda->defaultRetArgs.empty() ? nullptr : lambda->defaultRetArgs[0];
 		nativeScopes = {{}};
 		for (const auto &p : lambda->params)
-			bindPlain(p.name);
+			bindParam(p);
 		for (const auto &c : lambda->captures)
 			bindPlain(c.name);
 
@@ -916,7 +919,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		auto o = static_cast<OwnershipExpr *>(e);
 		if (o->mode == CopyMode::REF) {
 			if (auto v = dynamic_cast<VarExpr *>(o->expr)) {
-				return "__y_make_ref(current_env, \"" + v->name + "\")";
+				return varRef(v->name);
 			} else if (auto idx = dynamic_cast<IndexExpr *>(o->expr)) {
 				return "__y_ref_index(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
 			} else if (auto g = dynamic_cast<GetExpr *>(o->expr)) { // @obj.field

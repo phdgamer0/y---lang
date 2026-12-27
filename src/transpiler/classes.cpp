@@ -125,7 +125,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		const auto &p = params[i];
 		const std::string &pType = info.paramTypeStrs[i];
 		shadowConst(p.name);
-		bindPlain(p.name);
+		bindParam(p);
 		if (p.isVariadic) {
 			funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, true);\n";
 		} else if (p.isKwargs) {
@@ -134,6 +134,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p), p.type != ValueType::NOTYPE && p.mode != CopyMode::REF};
 		} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
 			nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)};
+			bindParam(p);
 			nativeScopes.back()[p.name].isParam = true;
 		} else {
 			bool isLocked = (p.type != ValueType::NOTYPE);
@@ -261,7 +262,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		else if (pType == "std::string&")
 			conv = "const_cast<Value&>(" + a + ").asString()";
 		else if (pType == "Value&" || pType == "const Value&")
-			conv = "(" + a + ".get_ptr_safe() ? *" + a + ".get_ptr_safe() : const_cast<Value&>(" + a + "))";
+			conv = "__y_ref_place(" + a + ")";
 		else
 			conv = a;
 		call += (i ? ", " : "") + conv;

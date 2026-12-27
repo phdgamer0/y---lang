@@ -556,14 +556,16 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *listObj = static_cast<ListObject *>(target.ref.get());
 			vector<Value> elems = listObj->elements;
 			if (elems.size() > 1) {
-				stableSort(elems, [&](const Value &a, const Value &b) {
+				auto less = [&](const Value &a, const Value &b) {
 					if (!isCallable(customLambda))
 						return lessValue(a, b, this->env, mRes, iRes);
 					const Value args[] = {a, b};
 					return callFunction(customLambda, args, 2, m->line, m->col).isTruthy();
-				});
-				if (reverseSort)
-					std::reverse(elems.begin(), elems.end());
+				};
+				if (reverseSort) // descending and stable: equal elements keep their order
+					stableSort(elems, [&](const Value &a, const Value &b) { return less(b, a); });
+				else
+					stableSort(elems, less);
 			}
 			if (modifyOriginal) {
 				listObj->elements = std::move(elems);

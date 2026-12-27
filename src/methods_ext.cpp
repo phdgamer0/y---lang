@@ -343,9 +343,11 @@ static Value sortedCopy(XCtx &x, const Value *f, bool reverse) {
 		for (auto &e : v) keys.push_back(x.call(*f, {e}));
 	vector<size_t> idx(v.size());
 	std::iota(idx.begin(), idx.end(), 0);
-	stableSort(idx, [&](size_t p, size_t q) { return f ? x.less(keys[p], keys[q]) : x.less(v[p], v[q]); });
+	auto less = [&](size_t p, size_t q) { return f ? x.less(keys[p], keys[q]) : x.less(v[p], v[q]); };
 	if (reverse)
-		std::reverse(idx.begin(), idx.end());
+		stableSort(idx, [&](size_t p, size_t q) { return less(q, p); }); // descending and stable: equal elements keep their order
+	else
+		stableSort(idx, less);
 	vector<Value> out;
 	for (size_t i : idx) out.push_back(v[i]);
 	return x.same(out);

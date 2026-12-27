@@ -145,13 +145,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	case StmtType::DELETE: {
 		auto delStmt = static_cast<DeleteStmt *>(s);
 		if (auto v = dynamic_cast<VarExpr *>(delStmt->target)) {
-			int local = resolveLocal(v->name);
-			if (local != -1) {
-				emitByte(OpCode::OP_REF_LOCAL, delStmt->line, delStmt->col);
-				chunk->write((uint8_t)local, delStmt->line, delStmt->col);
-			} else
-				emitIdentifier(OpCode::OP_REF_VAR, v->name, delStmt->line,
-					delStmt->col);
+			emitVarRef(v->name, delStmt->line, delStmt->col);
 		} else if (auto idx = dynamic_cast<IndexExpr *>(delStmt->target)) {
 			// delete xs[i] / delete d[k] is pop(i) / pop(k): the element or key is removed
 			compile(idx->base);
@@ -986,13 +980,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (r->value) {
 			if (returnsRef) {
 				if (auto v = dynamic_cast<VarExpr *>(r->value)) {
-					int local = resolveLocal(v->name);
-					if (local != -1) {
-						emitByte(OpCode::OP_REF_LOCAL, r->line, r->col);
-						chunk->write((uint8_t)local, r->line, r->col);
-					} else {
-						emitIdentifier(OpCode::OP_REF_VAR, v->name, r->line, r->col);
-					}
+					emitVarRef(v->name, r->line, r->col);
 				} else if (auto idx = dynamic_cast<IndexExpr *>(r->value)) {
 					compile(idx->base);
 					compile(idx->index);
@@ -2638,15 +2626,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				emitByte(OpCode::OP_DEEP_COPY, o->line, o->col);
 			} else if (o->mode == CopyMode::REF) {
 				if (auto v = dynamic_cast<VarExpr *>(o->expr)) {
-					int local = resolveLocal(v->name);
-					if (local != -1) {
-						emitByte(OpCode::OP_REF_LOCAL, o->line,
-							o->col); // New OpCode
-						chunk->write((uint8_t)local, o->line, o->col);
-					} else {
-						emitIdentifier(OpCode::OP_REF_VAR, v->name, o->line,
-							o->col); // New usage
-					}
+					emitVarRef(v->name, o->line, o->col);
 				} else if (auto idx = dynamic_cast<IndexExpr *>(o->expr)) {
 					compile(idx->base);
 					compile(idx->index);
@@ -2777,14 +2757,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 					emitByte(OpCode::OP_DEEP_COPY, c->line, c->col);
 				} else if (mode == CopyMode::REF) {
 					if (auto v = dynamic_cast<VarExpr *>(arg)) {
-						int local = resolveLocal(v->name);
-						if (local != -1) {
-							emitByte(OpCode::OP_REF_LOCAL, c->line, c->col);
-							chunk->write((uint8_t)local, c->line, c->col);
-						} else {
-							emitIdentifier(OpCode::OP_REF_VAR, v->name, c->line,
-								c->col);
-						}
+						emitVarRef(v->name, c->line, c->col);
 					} else if (auto idx = dynamic_cast<IndexExpr *>(arg)) {
 						compile(idx->base);
 						compile(idx->index);
@@ -3489,13 +3462,8 @@ void ByteCodeCompiler::emitClosureBind(const vector<CaptureSpec> &resolved, int 
 		auto *v = new VarExpr(c.name);
 		v->line = line;
 		v->col = col;
-		int local = resolveLocal(c.name);
 		if (c.mode == CopyMode::REF) {
-			if (local != -1) {
-				emitByte(OpCode::OP_REF_LOCAL, line, col);
-				chunk->write((uint8_t)local, line, col);
-			} else
-				emitIdentifier(OpCode::OP_REF_VAR, c.name, line, col);
+			emitVarRef(c.name, line, col);
 		} else {
 			compile(v);
 			emitByte(c.mode == CopyMode::DEEP ? OpCode::OP_DEEP_COPY : OpCode::OP_SHALLOW_COPY, line, col);
@@ -3564,6 +3532,17 @@ void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, cons
 	emitByte(OpCode::OP_CHECK_TYPE, line, col);
 	chunk->write((uint8_t)specIdx, line, col);
 	chunk->write((uint8_t)(nameIdx & 0xff), line, col);
+}
+
+void ByteCodeCompiler::emitVarRef(const string &name, int line, int col) {
+	const int local = resolveLocal(name);
+	if (local != -1) {
+		emitByte(OpCode::OP_REF_LOCAL, line, col);
+		chunk->write((uint8_t)local, line, col);
+	} else
+		emitIdentifier(OpCode::OP_REF_VAR, name, line, col);
+	if (auto sp = specOf(name))
+		emitTypeCheck(sp, "@" + (local != -1 && !locals[local].specOwner.empty() ? locals[local].specOwner : name), line, col);
 }
 
 // an expression that can only produce a number (never an object with operator overloads)

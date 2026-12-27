@@ -31,9 +31,9 @@ gstr a1
 glist [1, 2]
 ref 9223372036854775811
 refMul 18446744073709551622
-refTyped 9223372036854775811
-refTypedMul 18446744073709551622
-refTypedSet 18446744073709551627
+refTyped ERR Type mismatch for 'q': expected int(), got bigint()
+refTypedMul ERR Type mismatch for 'q': expected int(), got bigint()
+refTypedSet ERR Type mismatch for 'q': expected int(), got bigint()
 fieldAdd ERR Cannot change type of locked field 'n': it holds int(), got bigint()
 fieldMul ERR Cannot change type of locked field 'n': it holds int(), got bigint()
 fieldInc None
