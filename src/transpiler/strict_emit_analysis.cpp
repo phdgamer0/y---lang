@@ -618,12 +618,41 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 // 27 Dec 2026 (owner ruling): an object that comes out of a const container (loop variable, unpacked name, enumerate / zip / items pair, tuple element) stays const in the VM.
 // The native loop variable is a plain pointer and an unpacked tuple element is a plain handle: they cannot carry the const view, so a program that could show the difference
 // (a loop or an unpacking of objects out of something const or something that holds const objects, whose names are written through) is refused.
+// Which objects can be const at run time: those of a const source's class, of its subclasses, and of the classes their fields hold; loops over other classes are built.
 void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	auto objKind = [&](TypeP t) { return t && t->k == TK::Class && classOfType(t) && kindOf(t) == K::O; };
 	std::function<bool(TypeP)> holdsObj = [&](TypeP t) {
 		if (!t) return false;
 		if (objKind(t)) return true;
 		for (TypeP a : t->args) if (holdsObj(a)) return true;
+		return false;
+	};
+	std::set<std::string> constCls; // the classes a const object can have
+	bool anyCls = false;			  // a const value of an open type
+	std::function<void(TypeP)> addType = [&](TypeP t) {
+		if (!t) return;
+		if (t->k == TK::Any || (t->k == TK::Class && t->name == "object")) anyCls = true;
+		else if (t->k == TK::Class) {
+			for (auto &kv : classes) {
+				if (kv.first != t->name && std::none_of(kv.second.mro.begin(), kv.second.mro.end(), [&](const CInfo *b) { return b->name == t->name; })) continue;
+				if (!constCls.insert(kv.first).second) continue;
+				for (CInfo *b : kv.second.mro) for (LetStmt *l : allFields(*b)) addType(l->sty);
+			}
+		}
+		for (TypeP a : t->args) addType(a);
+		addType(t->ret);
+	};
+	if (constTags) {
+		for (const Expr *e : gConstSrc) addType(e->sty);
+		for (const Expr *e : gConstMay) addType(e->sty);
+	}
+	std::function<bool(TypeP)> mayBeConst = [&](TypeP t) {
+		if (!t || !constTags) return false;
+		if (anyCls) return true;
+		if (t->k == TK::Any || (t->k == TK::Class && t->name == "object")) return !constCls.empty();
+		if (t->k == TK::Class)
+			for (const std::string &c : constCls) for (const CInfo *b : classes[c].mro) if (b->name == t->name) return true;
+		for (TypeP a : t->args) if (mayBeConst(a)) return true;
 		return false;
 	};
 	auto constPart = [&](Expr *x) { // the expression names, or is made of, a const source
@@ -635,17 +664,18 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		if (st->type == StmtType::FOR_EACH) {
 			auto *f = static_cast<ForEachStmt *>(st);
 			bool objs = false;
-			for (TypeP t : f->varStys) objs = objs || holdsObj(t);
+			bool c = false;
+			for (TypeP t : f->varStys) { objs = objs || holdsObj(t); c = c || mayBeConst(t); }
 			if (!objs || loopReads(f)) return;
-			bool c = constTags;
 			for (Expr *x : f->collections) c = c || constPart(x);
 			if (c) unsup("a loop over objects out of a const container, or a container that holds const objects, whose loop variable is written through (the VM keeps the objects const)", f->line, f->col);
 		} else if (st->type == StmtType::MULTI_LET) {
 			auto *m = static_cast<MultiLetStmt *>(st);
 			if (!m->unpack || m->values.empty() || !m->values[0]) return;
 			bool objs = false;
-			for (TypeP t : m->stys) objs = objs || holdsObj(t);
-			if (objs && (constTags || constPart(m->values[0]))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", m->line, m->col);
+			bool c = false;
+			for (TypeP t : m->stys) { objs = objs || holdsObj(t); c = c || mayBeConst(t); }
+			if (objs && (c || constPart(m->values[0]))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", m->line, m->col);
 		}
 	};
 	auto scanE = [&](Expr *e) {

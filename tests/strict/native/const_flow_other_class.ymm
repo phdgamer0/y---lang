@@ -1,0 +1,41 @@
+#mode = strict
+~ A const object of one class is stored in a list; loops that write through objects of a class no const object has are built natively
+~ (27 Dec 2026: the refusal looks at the classes a const object can have: its own, its subclasses, those of its fields).
+
+define class Tok: {
+   #public:
+      define function __construct__(text: str) -> object: { let self.text : str = text }
+   #protected:
+   #private:
+}
+
+define class Decl: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         let self.uses : int = 0
+      }
+   #protected:
+   #private:
+}
+
+define function lex(const line: str) -> list[Tok]: {
+   let out : list[Tok] = []
+   for const w in line.split(" ") do: { out.append(Tok(w)) }
+   return out
+}
+
+define function main() -> None: {
+   let toks : list[Tok] = []
+   for const t in lex("a b a c a") do: { toks.append(t) }
+   let decls : list[Decl] = [Decl("a"), Decl("b"), Decl("z")]
+   for d in decls do: {
+      for const t in toks do: { if t.text === d.name: { d.uses += 1 } }
+   }
+   for const d in decls do: { println(d.name, d.uses) }
+   let first, second = (decls[0], decls[1])
+   first.uses = 10
+   second.uses += first.uses
+   println(decls[0].uses, decls[1].uses)
+   try: { toks[0].text = "x" } catch ConstError as _e do: { println("const:", toks[0].text) }
+}
