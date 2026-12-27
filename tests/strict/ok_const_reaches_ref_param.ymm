@@ -14,10 +14,10 @@ define function a2() -> None: { let const nx := Box(5) let g: Box = Box(1) let h
 define function a3() -> None: { let const nx := Box(5) let g: Box|None = nx
    if g is Box as k: { bump(@k) println("a3", k.n, nx.n) } }
 define function a4() -> None: { let const nx := Box(5) let g: Box = nx let r: Box = @g bump(@r) println("a4", g.n, nx.n) }
-define function a5() -> None: { let const nx := Box(5) let g: Box = nx let f := define lambda function<<@g>>() -> None: { bump(@g) } f() println("a5", g.n, nx.n) }
+define function a5() -> None: { let const nx := Box(5) let g: Box = nx let const f := define lambda function<<@g>>() -> None: { bump(@g) } f() println("a5", g.n, nx.n) }
 define function a6() -> None: { let const nx := Box(5) let l: list[Box] = [] l.append(nx) let g: Box = l[0] bump(@g) println("a6", g.n, nx.n) }
 define function a7() -> None: { let const nx := Box(5) let g: Box = nx.me() bump(@g) println("a7", g.n, nx.n) }
-define function a8() -> None: { let const nx := Box(5) let g: Box = nx let k: Box = $g bump(@k) println("a8", g.n, nx.n, k.n) }
+define function a8() -> None: { let const nx := Box(5) let const g: Box = nx let k: Box = $g bump(@k) println("a8", g.n, nx.n, k.n) }
 define function a9() -> None: { let const nx := Box(5) let g: Box = Box(2) g.o = nx let q: Box|None = g.o
    if q is Box as k: { bump(@k) println("a9", k.n, nx.n) } }
 define function b1() -> None: { let const nx := Box(5) let d: dict[str, Box] = {"a": nx} let g: Box = d["a"] bump(@g) println("b1", g.n, nx.n) }
