@@ -1,0 +1,12 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 'q' is overwritten
+  --> ok_const_loops.Y:14:22
+   |
+14 |    for q in xs do: { q = Box(9)
+   |                      ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @q in ...` to change the elements, or use another name
+
+warning: ok_const_loops.Y (1 warning)
+9 1 2
+6
+Program finished successfully in X seconds with code 0
+rc=0
