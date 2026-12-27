@@ -51,6 +51,7 @@ private:
 	void expandExternStruct(size_t start, const Token &ext);
 
  public:
+	bool keepUnionSrc = false; // the native pass over union parameters: top-level functions with one keep their tokens (src/strict_union_copies.cpp)
 	bool anyClassType = false; // loading saved type text: any unknown name is a class
 
  private:

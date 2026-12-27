@@ -4203,3 +4203,15 @@ On the VM everything a method reaches through `self` is const when the object is
 * Speed, `ymm -t`, a class with a list of 5000 objects, 12 runs, the median (the machine was busy, so about 10% is noise). Without const objects: the same C++. With a const object in the program, the methods called on the const one: a call that returns an element 284 to 308 ms, a local from an element 233 to 290 ms, a loop over the elements 258 to 334 ms. The same methods on an object that is not const: no loss measured. The whole program runs 1.4% more instructions.
 * Rule table: 24 new cells in "const object, deep"; two are listed as open for the older native backend, which copies a `list[Box]` that a method returns into a typed name (also without const, and before this change). Test: `const_method_local` in tests/strict/native.
 * Still different: a method that itself holds a direct write (`self.b.n = 8`) is refused before it runs when it is called through a stored const object. The message is another one ("Cannot modify a const value"), what the method prints before the write is missing, and a write behind a false condition also raises. This was so before.
+
+### Union parameters: one C++ copy per member type (27 December)
+
+Owner ruling: copies only where they are faster. In strict native a top-level function with a parameter of a union of `int`, `float`, `bool`, `str` gets one C++ version per member type its calls use, and a union version for calls whose argument is a union itself (`src/strict_union_copies.cpp`, `docs/union-templates.md`: how, the list of what stays a variant, numbers). `int | float` kernel 3966 M to 536 M instructions, `str | int` 1121 M to 331 M.
+
+- The prototype changed the text before parsing, so the VM and the messages saw it. Now the native pass works on a second parse after the program was checked and its diagnostics printed; an error in a copy is never shown, that function keeps its variant.
+- `d(1)` for `p: float | str`: the prototype made a copy for `int` (the constraint accepts it by widening) and printed `integer 1`, the VM `float 1.0`. A copy is now taken only for an exact member type.
+- `if p is float as @f: { f = 1 }` writes the parameter: it counts as an assignment.
+- An instance of a generic no longer checks what follows `if p is str: { return ... }` when `p` is always a `str` there (it cannot run); before, `g(p)` after it was an error in that copy.
+- Found by the copies, wrong before too: `println(a ** b if b < 4 else 0)` with two ints did not compile in C++ (the power may be a float). The conditional is a number now; test `ternary_power_branch`.
+- `src/transpiler/strict_emit_reserved.inc` was out of date on this branch (`ctag_if`, `cvh`), so `tests/strict/run.sh` failed; regenerated.
+- Open, not strict native: the older native backend does not widen an int given to a `const p: float | str` of a dynamic program (KNOWN in the rule table).

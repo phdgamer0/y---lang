@@ -1,0 +1,12 @@
+#mode = strict
+define function f_int(p: int) -> str: { return "user " + string(p) }
+define function f(p: int | float) -> str: { return "f " + string(p) }
+define class f_float: {
+    #public:
+        let x: int = 3
+    #protected:
+    #private:
+}
+define function main() -> None: {
+    println(f(1), f(1.5), f_int(2), f_float().x)
+}

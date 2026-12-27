@@ -1,0 +1,10 @@
+#mode = strict
+define function deep(p: int | float, xs: list[int]) -> int: {
+    let i := 7
+    if p > 2: { return xs[i] }
+    return deep(p + 1, xs)
+}
+define function main() -> None: {
+    println("start")
+    println(deep(0.5, [1, 2]))
+}

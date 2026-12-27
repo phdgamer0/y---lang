@@ -1,0 +1,17 @@
+#mode = strict
+define function work(p: int | float, n: int) -> float: {
+    let s := 0.0
+    for i in 0..n do: { s += p * i }
+    return s
+}
+define function say(p: str | int) -> None: { println("say", p) }
+define function main() -> None: {
+    let a := spawn work(2, 10)
+    let b := spawn work(1.5, 10)
+    println(a.join(), b.join())
+    let t := spawn say("x")
+    t.join()
+    let u: str | int = 4
+    let t2 := spawn say(u)
+    t.join()2
+}

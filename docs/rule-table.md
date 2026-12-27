@@ -3,7 +3,7 @@
 Made by `scripts/rule_table.py --md docs/rule-table.md`: every rule in every place, with the expected result written down from the rule.
 A field reads `passed/run`; `-` = the place does not exist in that mode, `n refused` = `ymm -t` refuses the program and says why.
 
-Totals: dyn vm 1641/1645, dyn native 1625/1629, strict vm 1449/1450, strict native 1434/1435.
+Totals: dyn vm 2785/2785, dyn native 2730/2734, strict vm 2584/2584, strict native 2568/2568.
 
 
 ## declared type
@@ -43,10 +43,10 @@ Totals: dyn vm 1641/1645, dyn native 1625/1629, strict vm 1449/1450, strict nati
 | argument | 18/18 | 18/18 | 18/18 | 18/18 |
 | keyword argument | 18/18 | 18/18 | 18/18 | 18/18 |
 | default value | 18/18 | 18/18 | 18/18 | 18/18 |
-| parameter in the body | **17/18** | **17/18** | **17/18** | **17/18** |
-| parameter, untyped result | **17/18** | **17/18** | - | - |
-| method parameter | **17/18** | **17/18** | - | - |
-| lambda parameter | **17/18** | **17/18** | - | - |
+| parameter in the body | 18/18 | 18/18 | 18/18 | 18/18 |
+| parameter, untyped result | 18/18 | 18/18 | - | - |
+| method parameter | 18/18 | 18/18 | - | - |
+| lambda parameter | 18/18 | 18/18 | - | - |
 | return value | 18/18 | 18/18 | 18/18 | 18/18 |
 | ternary | 18/18 | 18/18 | 18/18 | 18/18 |
 | lambda result | 18/18 | 18/18 | 18/18 | 18/18 |
@@ -117,7 +117,19 @@ Totals: dyn vm 1641/1645, dyn native 1625/1629, strict vm 1449/1450, strict nati
 | unpacked let | 2/2 | 2/2 | 2/2 | 2/2 |
 | unpacked let, the object | 2/2 | 2/2 | 2/2 | 2/2 |
 | unpacked assignment | 2/2 | 2/2 | 2/2 | 2/2 |
-| unpacked result | 2/2 | 2/2 | 2/2 | 2/2 |
+| unpacked result | 2/2 | 2/2 | 2/2 | 1/1, 1 refused |
+| method, local from a field | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, local from an element | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, method of a local | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, argument | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, list argument | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, stored in a list | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, loop | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, self given away | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, through another method | 2/2 | 2/2 | 2/2 | 2/2 |
+| method, inherited | 2/2 | 2/2 | 2/2 | 2/2 |
+| method result | 2/2 | 2/2 | 2/2 | 2/2 |
+| method result, list | 2/2 | **0/2** | 2/2 | 2/2 |
 
 ## copy or share
 
@@ -246,15 +258,60 @@ Totals: dyn vm 1641/1645, dyn native 1625/1629, strict vm 1449/1450, strict nati
 | deleted key | 3/3 | 3/3 | - | - |
 | cleared dict | 3/3 | 3/3 | - | - |
 
+## dict owns its keys
+
+| place | dyn vm | dyn native | strict vm | strict native |
+|---|---:|---:|---:|---:|
+| keys() | 6/6 | 6/6 | 6/6 | 6/6 |
+| sorted_keys() | 6/6 | 6/6 | 6/6 | 6/6 |
+| list(d) | 6/6 | 6/6 | 6/6 | 6/6 |
+| comprehension | 6/6 | 6/6 | 6/6 | 6/6 |
+| comprehension, k and v | 6/6 | 6/6 | 6/6 | 6/6 |
+| comprehension, ternary | 6/6 | 6/6 | 6/6 | 6/6 |
+| find_key | 6/6 | 6/6 | - | - |
+| key_of_max | 6/6 | 6/6 | 6/6 | 6/6 |
+| key_of_min | 6/6 | 6/6 | 6/6 | 6/6 |
+| loop, append | 6/6 | 6/6 | 6/6 | 6/6 |
+| loop, k and v | 6/6 | 6/6 | 6/6 | 6/6 |
+
+## union parameter
+
+| place | dyn vm | dyn native | strict vm | strict native |
+|---|---:|---:|---:|---:|
+| read | 35/35 | 35/35 | 35/35 | 35/35 |
+| const | 35/35 | **33/35** | 35/35 | 35/35 |
+| $ | 35/35 | 35/35 | 35/35 | 35/35 |
+| type name | 35/35 | 35/35 | 35/35 | 35/35 |
+| named argument | 35/35 | 35/35 | 35/35 | 35/35 |
+| after a default | 35/35 | 35/35 | 35/35 | 35/35 |
+| default value | 35/35 | 35/35 | 35/35 | 35/35 |
+| default taken | 35/35 | 35/35 | 35/35 | 35/35 |
+| return p | 35/35 | 35/35 | 35/35 | 35/35 |
+| is | 35/35 | 35/35 | 35/35 | 35/35 |
+| is not | 35/35 | 35/35 | 35/35 | 35/35 |
+| is as | 35/35 | 35/35 | 35/35 | 35/35 |
+| assigned | 35/35 | 35/35 | 35/35 | 35/35 |
+| assigned in a branch | 35/35 | 35/35 | 35/35 | 35/35 |
+| multi assignment | 35/35 | 35/35 | 35/35 | 35/35 |
+| written through @ | 35/35 | 35/35 | 35/35 | 35/35 |
+| written by a closure | 35/35 | 35/35 | 35/35 | 35/35 |
+| read by a closure | 35/35 | 35/35 | 35/35 | 35/35 |
+| passed on | 35/35 | 35/35 | 35/35 | 35/35 |
+| recursion | 35/35 | 35/35 | 35/35 | 35/35 |
+| in a list | 35/35 | 35/35 | 35/35 | 35/35 |
+| two parameters | 35/35 | 35/35 | 35/35 | 35/35 |
+| three parameters | 35/35 | 35/35 | 35/35 | 35/35 |
+| function value | 35/35 | 35/35 | 35/35 | 35/35 |
+| method | 35/35 | 35/35 | 35/35 | 35/35 |
+| overload | 35/35 | 35/35 | 35/35 | 35/35 |
+| generic caller | 35/35 | 35/35 | 35/35 | 35/35 |
+| spawn | 35/35 | 0/0, 35 refused | 35/35 | 35/35 |
+| f-string and str() | 35/35 | 35/35 | 35/35 | 35/35 |
+| error message | 35/35 | 35/35 | 35/35 | 35/35 |
+
 ## Open failures
 
-* `dyn native` declared type / parameter in the body / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `dyn vm` declared type / parameter in the body / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `strict native` declared type / parameter in the body / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `strict vm` declared type / parameter in the body / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `dyn native` declared type / parameter, untyped result / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `dyn vm` declared type / parameter, untyped result / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `dyn native` declared type / method parameter / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `dyn vm` declared type / method parameter / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `dyn native` declared type / lambda parameter / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
-* `dyn vm` declared type / lambda parameter / float = 3: error: Cannot change type of locked variable: it holds float(), got int()
+* `dyn native` const object, deep / method result, list / write: no error, printed 5
+* `dyn native` const object, deep / method result, list / control: not const: printed 5, must be 8
+* `dyn native` union parameter / const / float | str, int literal: printed integer 3, must be float 3.0
+* `dyn native` union parameter / const / float | str, int variable: printed integer 3, must be float 3.0

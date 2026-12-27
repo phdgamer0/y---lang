@@ -1,0 +1,221 @@
+#mode = strict
+~ a function with a parameter `int | float` or `str | int` has one C++ copy per member type; the output is the VM's (docs/union-templates.md)
+define type Num_types = int | float
+define type Key_types = str | int
+define function half_types(p: Num_types) -> float: {
+    return p / 2
+}
+define function kind_types(const k: Key_types) -> str: {
+    if k is int: { return "int " + string(k + 1) }
+    return "str " + k
+}
+define function main_types() -> None: {
+    println(half_types(3), half_types(2.5), kind_types(3), kind_types("ab"))
+    let us: list[int | float] = [1, 2.5, 3]
+    for u in us do: { println(half_types(u)) }
+    let ks: list[str | int] = ["a", 2]
+    for k in ks do: { println(kind_types(k)) }
+    let u2: int | float = 5
+    println(half_types(u2), half_types(1 if length(us) > 2 else 2.5))
+}
+define function same_ret(p: int | float) -> int | float: {
+    return p
+}
+define function two_ret(a: int | float, b: int | float) -> str: {
+    return typeof(a) + " " + typeof(b) + " " + string(a + b) + " " + string(a * b)
+}
+define function main_ret() -> None: {
+    println(same_ret(3), same_ret(2.5), typeof(same_ret(3)))
+    println(two_ret(1, 2), two_ret(1, 2.5), two_ret(1.5, 2), two_ret(1.5, 2.5))
+    let us: list[int | float] = [1, 2.5]
+    for u in us do: { println(same_ret(u), two_ret(u, 1), two_ret(u, u)) }
+}
+define function pick_switch(p: int | float | str) -> str: {
+    switch p: {
+        case 1 then do: { return "one" }
+        case "a" do: { return "letter" }
+        default do: { return "other " + string(p) }
+    }
+}
+define function main_switch() -> None: {
+    println(pick_switch(1), pick_switch("a"), pick_switch(2.5), pick_switch("zz"), pick_switch(1.0))
+}
+define function three_three(a: int | float, b: int | float, c: str | bool) -> str: {
+    return string(a + b) + string(c)
+}
+define function main_three() -> None: {
+    println(three_three(1, 2.5, "x"), three_three(1.0, 2, true))
+}
+define function named_named(x: int, p: int | float) -> str: {
+    return string(x) + ":" + string(p) + typeof(p)
+}
+define function defaulted_named(x: int, p: int | float = 3) -> str: {
+    return string(x) + ":" + string(p) + typeof(p)
+}
+define function mixed_named(p: int | float, s: str | int = "d") -> str: {
+    return string(p) + string(s)
+}
+define function main_named() -> None: {
+    println(named_named(1, 2), named_named(1, 2.5), named_named(%p = 3.5, %x = 2), named_named(4, %p = 5))
+    println(defaulted_named(1), defaulted_named(1, 2.5), defaulted_named(1, 4), defaulted_named(%p = 2.0, %x = 9))
+    println(mixed_named(1), mixed_named(2.5, 3), mixed_named(%s = "q", %p = 1.5))
+}
+define function count_recur(p: int | float) -> int: {
+    if p <= 0: { return 0 }
+    return 1 + count_recur(p - 1)
+}
+define function mix_recur(p: int | float, n: int) -> float: {
+    if n === 0: { return p * 1.0 }
+    return mix_recur(p / 2, n - 1)
+}
+define function even_recur(p: int | float) -> bool: { return true if p <= 0 else odd_recur(p - 1) }
+define function odd_recur(p: int | float) -> bool: { return false if p <= 0 else even_recur(p - 1) }
+define function main_recur() -> None: {
+    println(count_recur(5), count_recur(4.5), mix_recur(8, 3), mix_recur(8.0, 2), even_recur(4), odd_recur(4.0))
+}
+define function asval_value(p: int | float) -> str: { return string(p) }
+define function other_value(p: int | float) -> str: { return string(p) }
+define function main_value() -> None: {
+    let g := asval_value
+    println(g(1), g(1.5), asval_value(2.5), other_value(1), other_value(2.5))
+}
+define function t_isf(p: int | float | str | bool) -> str: {
+    if p is bool: { return "b" }
+    elif p is int: { return "i" + string(p + 1) }
+    elif p is float: { return "f" + string(p / 2) }
+    else: { return "s" + p.upper() }
+}
+define function u_isf(p: int | float) -> str: {
+    if not (p is int): { return "F" }
+    if p is int and p > 3: { return "big" }
+    if p is str | int: { return "si" }
+    return "no"
+}
+define function main_isf() -> None: {
+    println(t_isf(true), t_isf(1), t_isf(1.5), t_isf("x"), u_isf(1), u_isf(1.5), u_isf(5))
+}
+define function ov_overl(p: int | float) -> str: { return "num " + string(p) }
+define function ov_overl(p: str) -> str: { return "str " + p }
+define function ex_overl(p: int) -> str: { return "int" }
+define function ex_overl(p: int | float) -> str: { return "union" }
+define function g_overl(p: int | float) -> str: { return ex_overl(p) + ov_overl(p) }
+define function main_overl() -> None: {
+    println(ov_overl(1), ov_overl(2.5), ov_overl("x"), ex_overl(1), ex_overl(1.5), g_overl(1), g_overl(2.5))
+}
+define function ex_overl2(p: int) -> str: { return "int" }
+define function ex_overl2(p: float) -> str: { return "float" }
+define function g_overl2(p: int | float) -> str: { return ex_overl2(p) }
+define function main_overl2() -> None: {
+    println(g_overl2(1), g_overl2(2.5))
+}
+define function first_genmix[T](xs: list[T], k: int | str) -> T: {
+    if k is int: { return xs[k] }
+    return xs[length(k)]
+}
+define function wrap_genmix[T: int | float](v: T) -> str: { return show_genmix(v) }
+define function show_genmix(p: int | float) -> str: { return string(p) + typeof(p) }
+define function main_genmix() -> None: {
+    println(first_genmix([1, 2, 3], 1), first_genmix(["a", "b"], "x"), wrap_genmix(1), wrap_genmix(2.5), show_genmix(3))
+}
+define function outer_nested(p: int | float) -> str: {
+    define function inner_nested(q: int | float) -> str: { return typeof(q) + string(q) }
+    return inner_nested(p) + inner_nested(2) + inner_nested(2.5)
+}
+define function main_nested() -> None: {
+    println(outer_nested(1), outer_nested(1.5))
+}
+define type A_chain = int | float
+define type B_chain = A_chain | str
+define function f_chain(p: B_chain) -> str: {
+    if p is str: { return "s" + p }
+    return g_chain(p)
+}
+define function g_chain(p: A_chain) -> str: { return typeof(p) + string(p) }
+define function o_chain(p: B_chain, q: A_chain, r: A_chain) -> str: { return f_chain(p) + g_chain(q) + g_chain(r) }
+define function main_chain() -> None: {
+    println(f_chain(1), f_chain(1.5), f_chain("x"), o_chain("s", 1, 2.5), o_chain(1, 2, 3))
+}
+define function b_bools(p: bool | int) -> str: { return string(p) + typeof(p) }
+define function c_bools(p: bool | str) -> str: { return ("T" if p else "F") + string(p) }
+define function d_bools(p: float | str) -> str: { return typeof(p) + string(p) }
+define function main_bools() -> None: {
+    println(b_bools(true), b_bools(3), c_bools(false), c_bools("x"), c_bools(""), d_bools(1.0), d_bools("q"))
+}
+define function d_bigi(p: int | str) -> str: { return typeof(p) + string(p) }
+define function plus_bigi(p: int | float) -> int | float: { return p + 9223372036854775807 }
+define function main_bigi() -> None: {
+    println(d_bigi(9223372036854775807), plus_bigi(0), plus_bigi(1.0))
+    println(plus_bigi(1))
+}
+define function eq_cmp(a: int | float, b: int | float) -> str: {
+    return string(a === b) + string(a == b) + string(a < b) + string(a >= b) + string(a !== b)
+}
+define function se_cmp(a: str | int, b: str | int) -> str: { return string(a === b) }
+define function arith_cmp(a: int | float, b: int | float) -> str: {
+    return string(a // b) + " " + string(a % b) + " " + string(a ** 2) + " " + string(a / b) + " " + string(-a) + " " + string(abs(a)) + " " + string(max(a, b))
+}
+define function main_cmp() -> None: {
+    println(eq_cmp(1, 1), eq_cmp(1, 1.0), eq_cmp(1.5, 2), eq_cmp(2.5, 2.5), se_cmp("a", "a"), se_cmp("1", 1), se_cmp(2, 2))
+    println(arith_cmp(7, 2), arith_cmp(7, 2.0), arith_cmp(-7.5, 2), arith_cmp(-7, 2), arith_cmp(7.5, 2.5))
+}
+define function sq_compr(p: int | float) -> int | float: { return p * p }
+define function clamp_compr(const x: int | float, const lo: int | float) -> int | float: { return lo if x < lo else x }
+define function main_compr() -> None: {
+    println([sq_compr(x) for x in [1, 2, 3]], [sq_compr(x) for x in [1.5, 2.5]])
+    println(clamp_compr(1, 2.5), clamp_compr(3, 2), clamp_compr(1.5, 1), clamp_compr(sq_compr(2), sq_compr(1.5)))
+    println(f"{sq_compr(3)} {sq_compr(1.5)}")
+}
+define function fmt_dflt2(p: int | float, w: int = 4) -> str: { return string(p) + "/" + string(w) }
+define function va_dflt2(p: int | float, *rest: int) -> int: { return length(rest) + int(p) }
+define function main_dflt2() -> None: {
+    println(fmt_dflt2(1), fmt_dflt2(1.5, 2), fmt_dflt2(%w = 3, %p = 2), va_dflt2(1, 2, 3), va_dflt2(1.5))
+}
+define function never_unusedf(p: int | float) -> str: { return string(p) }
+define function only_unusedf(p: str | int) -> str: { return "x" + string(p) }
+define function main_unusedf() -> None: {
+    println(only_unusedf(1))
+}
+define function f_ternret(p: int | float, neg: bool) -> int | float: { return -p if neg else p }
+define function g_ternret(p: str | int) -> str | int: {
+    let r: str | int = p
+    if r is int: { r = 1 }
+    else: { r = r + "?" }
+    return r
+}
+define function lst_ternret(p: int | float) -> list[int | float]: { return [p, p] }
+define function main_ternret() -> None: {
+    println(f_ternret(1, true), f_ternret(2.5, false), g_ternret(1), g_ternret("a"), lst_ternret(1), lst_ternret(1.5))
+}
+define function f_whilep(p: int | float) -> str: {
+    let i := 0
+    while i < p do: { i += 1 }
+    for j in 0..3 do: { if j > p: { return "early" + string(j) } }
+    try: { if p is float: { throw ValueError("f_whilep") } } catch ValueError as e do: { return e.message + string(e.line) } finally do: { i += 1 }
+    return string(i)
+}
+define function main_whilep() -> None: {
+    println(f_whilep(1), f_whilep(2.5), f_whilep(5), f_whilep(0.5))
+}
+define function main() -> None: {
+    main_types()
+    main_ret()
+    main_switch()
+    main_three()
+    main_named()
+    main_recur()
+    main_value()
+    main_isf()
+    main_overl()
+    main_overl2()
+    main_genmix()
+    main_nested()
+    main_chain()
+    main_bools()
+    main_bigi()
+    main_cmp()
+    main_compr()
+    main_dflt2()
+    main_unusedf()
+    main_ternret()
+    main_whilep()
+}

@@ -1,0 +1,143 @@
+#mode = strict
+~ union parameters that are assigned, written through a reference or a closure, stored, or widened: one version or copies, the output is the VM's
+define function r1_reassign(p: int | float) -> str: {
+    p = 1
+    return typeof(p) + string(p)
+}
+define function r2_reassign(p: int | float, q: int) -> str: {
+    p, q = 7, 8
+    return typeof(p) + string(p) + string(q)
+}
+define function r3_reassign(p: int | float) -> str: {
+    p += 1
+    return typeof(p) + string(p)
+}
+define function r4_reassign(p: str | int) -> str: {
+    if p is str: { p = 4 }
+    return typeof(p) + string(p)
+}
+define function main_reassign() -> None: {
+    println(r1_reassign(2.5), r1_reassign(3), r2_reassign(2.5, 1), r2_reassign(3, 1), r3_reassign(1), r3_reassign(1.5), r4_reassign("a"), r4_reassign(2))
+}
+define function setit_ref(@p: int | float) -> None: { p = 2.5 }
+define function viaRef_ref(p: int | float) -> str: {
+    setit_ref(@p)
+    return typeof(p) + string(p)
+}
+define function viaPlain_ref(p: int | float) -> str: {
+    setit_ref(p)
+    return typeof(p) + string(p)
+}
+define function main_ref() -> None: {
+    println(viaRef_ref(1), viaRef_ref(1.5), viaPlain_ref(1), viaPlain_ref(1.5))
+    let z: int | float = 4
+    setit_ref(@z)
+    println(z)
+}
+define function f_lamwrite(p: int | float) -> str: {
+    let g := define lambda function<<@p>>(z: int) -> None: { p = z }
+    g(3)
+    return typeof(p) + string(p)
+}
+define function h_lamwrite(p: int | float) -> str: {
+    let g := define lambda function<<*>>(z: int) -> str: { return typeof(p) + string(p + z) }
+    return g(3)
+}
+define function main_lamwrite() -> None: {
+    println(f_lamwrite(1.5), f_lamwrite(1), h_lamwrite(1), h_lamwrite(1.5))
+}
+define function add1_body(p: int | float) -> str: {
+    let xs: list[int | float] = [p, 1, 2.5]
+    let y: int | float = p
+    xs.append(p)
+    let d: dict[str, int | float] = {"a": p}
+    return string(xs) + string(y) + string(d)
+}
+define function lam_body(p: int | float) -> str: {
+    let f := define lambda function<<p>>(z: int) -> str: { return string(p + z) }
+    return f(2)
+}
+define function shadow_body(p: int | float) -> str: {
+    let s := ""
+    for p in [1, 2] do: { s += string(p) }
+    return s
+}
+define function shadow2_body(p: int | float) -> str: {
+    let s := string(p)
+    if p > 1: {
+        let p: str = "inner"
+        s += p
+    }
+    return s
+}
+define function main_body() -> None: {
+    println(add1_body(1), add1_body(1.5), lam_body(1), lam_body(1.5), shadow_body(1.5), shadow2_body(2))
+}
+define function app_sharedstr(p: str | int) -> str | int: { return p }
+define function app2_sharedstr($p: str | int) -> str: {
+    if p is str: { p.append("x") }
+    return string(p)
+}
+define function keep_sharedstr(xs: list[str | int], p: str | int) -> None: { xs.append(p) }
+define function main_sharedstr() -> None: {
+    let s := "abc"
+    let r: str | int = app_sharedstr(s)
+    if r is str: { r.append("Z") }
+    println(s, r, app2_sharedstr(s), s)
+    let xs: list[str | int] = []
+    keep_sharedstr(xs, s)
+    keep_sharedstr(xs, 4)
+    s.append("!")
+    println(xs, s)
+}
+define function dc_deepc($p: str | int, const q: str | int) -> str: { return string(p) + string(q) }
+define function mut_deepc(p: str | int) -> str: {
+    if p is str: { p.append("!") }
+    return string(p)
+}
+define function main_deepc() -> None: {
+    println(dc_deepc("a", 1), dc_deepc(1, "b"))
+    let s := "hey"
+    println(mut_deepc(s), s, mut_deepc(3))
+}
+define function d_widen(p: float | str) -> str: { return typeof(p) + string(p) }
+define function e_widen(p: float | bool, q: int | float) -> str: { return typeof(p) + string(p) + string(q) }
+define function main_widen() -> None: {
+    println(d_widen(1), d_widen(1.5), e_widen(2, 2), e_widen(true, 3))
+}
+let total_glob: int | float = 0
+define function add_glob(p: int | float) -> None: { total_glob = total_glob + p }
+define function rd_glob(p: int | float) -> int | float: { return total_glob * p }
+define function main_glob() -> None: {
+    add_glob(1)
+    add_glob(2.5)
+    println(total_glob, rd_glob(2), rd_glob(1.5))
+}
+define class Shape_method: {
+    #public:
+        define function area_method(p: int | float) -> str: { return "s" + string(p) + typeof(p) }
+    #protected:
+    #private:
+}
+define class Big_method: inherits Shape_method: {
+    #public:
+        define function area_method(p: int | float) -> str: { return "b" + string(p * 2) + typeof(p) }
+    #protected:
+    #private:
+}
+define function run_method(s: Shape_method, p: int | float) -> str: { return s.area_method(p) }
+define function main_method() -> None: {
+    let s: Shape_method = Big_method()
+    println(s.area_method(2), s.area_method(2.5), Shape_method().area_method(1), run_method(s, 3), run_method(s, 3.5))
+}
+define function main() -> None: {
+    main_reassign()
+    main_ref()
+    main_lamwrite()
+    main_body()
+    main_sharedstr()
+    main_deepc()
+    main_widen()
+    main_glob()
+    main_method()
+}

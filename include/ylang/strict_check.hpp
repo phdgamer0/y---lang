@@ -14,6 +14,10 @@
 std::vector<Diagnostic> strictCheck(const std::vector<Stmt *> &program);
 
 // the syntactic checks above plus the static type checker (stage S2, strict_types.hpp): every error of the file, sorted
+// union parameters of plain values, native pass only (src/strict_union_copies.cpp): turns the eligible functions of a freshly parsed program into generics
+struct UnionCopied { std::string name; int firstLine, lastLine; };
+std::vector<UnionCopied> markUnionCopies(const std::vector<Stmt *> &program, const std::vector<Token> &tokens, const std::set<std::string> &skip);
+std::set<std::string> unionCopiesToDrop(const std::vector<Diagnostic> &errors, const std::vector<UnionCopied> &done);
 std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const StrictOptions &opts);
 
 // pragma problems (unknown mode, mode twice) as diagnostics, like the checks

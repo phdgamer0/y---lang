@@ -1,0 +1,18 @@
+#mode = strict
+define function inv(p: int | float) -> float: {
+    if p === 0: {
+        throw ValueError("zero " + string(p))
+    }
+    return 1 / p
+}
+define function mul(p: int | float) -> int | float: {
+    return p * 9000000000000000000
+}
+define function modz(p: int | float) -> int | float: { return 5 % p }
+define function main() -> None: {
+    try: { println(inv(0)) } catch ValueError as e do: { println(e, e.message, e.line, e.col) }
+    try: { println(mul(5)) } catch Error as e do: { println(e, e.message, e.line, e.col) }
+    try: { println(modz(0)) } catch Error as e do: { println(e, e.message, e.line, e.col) }
+    try: { println(modz(0.0)) } catch Error as e do: { println(e, e.message, e.line, e.col) }
+    println(mul(5.0))
+}

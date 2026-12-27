@@ -1,0 +1,35 @@
+warning[W0044 never-changed]: 'p' is never changed
+ --> union_copies_errors.Y:2:21
+  |
+2 | define function inv(p: int | float) -> float: {
+  |                     ^ only read
+  = help: write `const p` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const p`
+2 ~ define function inv(const p: int | float) -> float: {
+
+warning[W0044 never-changed]: 'p' is never changed
+ --> union_copies_errors.Y:8:21
+  |
+8 | define function mul(p: int | float) -> int | float: {
+  |                     ^ only read
+  = help: write `const p` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const p`
+8 ~ define function mul(const p: int | float) -> int | float: {
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> union_copies_errors.Y:11:22
+   |
+11 | define function modz(p: int | float) -> int | float: { return 5 % p }
+   |                      ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+11 ~ define function modz(const p: int | float) -> int | float: { return 5 % p }
+
+warning: union_copies_errors.Y (3 warnings)
+ValueError: zero 0 zero 0 4 9
+4.5e+19
+DivisionByZeroError: Modulo by zero Modulo by zero 11 65
+DivisionByZeroError: Modulo by zero Modulo by zero 11 65
+4.5e+19
+Program finished successfully in X seconds with code 0
+rc=0

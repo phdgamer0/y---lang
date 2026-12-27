@@ -1,5 +1,6 @@
 #define REPLXX_STATIC
 #include "capture_check.hpp"
+#include "strict_generic.hpp"
 #include "installed_ymm.hpp"
 #include <cstdio>
 #include <cstring>
@@ -245,6 +246,48 @@ struct ASTCleaner {
 		program.clear();
 	}
 };
+
+// Union parameters of plain values (src/strict_union_copies.cpp): emits the program with one copy of each such function per member type. It works on its own parse,
+// so the caller still has the program as written when there is nothing to copy or the copies do not check or are outside the native subset (false).
+static bool emitUnionCopies(const vector<Token> &lexed, Interpreter &interp, const std::string &file, const std::string &stem, std::string &cpp) {
+	if (const char *off = std::getenv("YMM_UNION_COPIES"); off && std::string(off) == "0") return false; // to compare with and without
+	std::set<std::string> skip;
+	for (int round = 0; round < 4; round++) {
+		auto tokens = lexed;
+		Parser parser(tokens);
+		parser.checkFallOff = false;
+		parser.strictFile = true;
+		parser.keepUnionSrc = true;
+		vector<Stmt *> parsed, emitted; // not freed: the instances share nodes with it
+		while (!parser.isAtEnd())
+			if (Stmt *st = parser.parseStmtRecovering()) parsed.push_back(st);
+		if (!parser.errors.empty()) break;
+		auto copied = markUnionCopies(parsed, tokens, skip);
+		if (copied.empty()) break;
+		capchk::desugarNestedCaptures(parsed, true);
+		StrictOptions mo;
+		mo.file = file;
+		for (auto &kv : interp.env->vars) mo.knownBuiltins.push_back(kv.first);
+		mo.mono = true;
+		mo.monoOut = &emitted;
+		auto errors = strictTypeCheck(parsed, mo);
+		if (std::getenv("YMM_UNION_STATS")) {
+			for (auto &u : copied) std::cerr << "union-copies: " << u.name << "\n";
+			for (auto &d : errors) std::cerr << "union-copies: refused " << d.line << ":" << d.col << " " << d.title << "\n";
+		}
+		if (errors.empty()) {
+			std::string why;
+			bool ok = strictEmitCpp(emitted, stem, cpp, why);
+			if (!ok && std::getenv("YMM_UNION_STATS")) std::cerr << "union-copies: not native: " << why << "\n";
+			if (ok) return true;
+			break;
+		}
+		auto drop = unionCopiesToDrop(errors, copied);
+		skip.insert(drop.begin(), drop.end());
+	}
+	gen::reset({}); // the registry of generics forgets the copies
+	return false;
+}
 
 static bool g_quiet = false; // --quiet / YMM_QUIET: no "Program finished successfully" line
 // Runs the top-level code, then main() if the program defines one. Shared by .ymm, .ymc and .yb.
@@ -854,6 +897,7 @@ int main(int argc, char *argv[]) {
 		lexErrors.clear();
 		PragmaInfo pragma = scanPragma(code); // `#mode=strict` at the head of the file; the line is blanked for the lexer
 		auto tokens = tokenize(pragma.cleaned);
+		const vector<Token> lexed = pragma.strict && transpileToCpp ? tokens : vector<Token>(); // for emitUnionCopies (the parser rewrites `extern` blocks in place)
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
 		parser.strictFile = pragma.strict;
@@ -1048,6 +1092,11 @@ int main(int argc, char *argv[]) {
 							for (auto *body : {&static_cast<ClassStmt *>(t)->publicBody, &static_cast<ClassStmt *>(t)->privateBody, &static_cast<ClassStmt *>(t)->protectedBody})
 								for (Stmt *m : *body)
 									if (m && m->type == StmtType::FUNC && !static_cast<FuncStmt *>(m)->typeParams.empty()) hasGenerics = true;
+					strictSetTaskFlags(taskFlagsStr + (detOn ? "deterministic=" + std::to_string(detSeed) : std::string()), code.find("spawn") != std::string::npos);
+					if (emitUnionCopies(lexed, interp, scriptArgs[0], p.stem().string(), nativeCpp)) {
+						nativeStrict = true;
+						return;
+					}
 					if (hasGenerics) {
 						StrictOptions mo;
 						mo.file = scriptArgs[0];
@@ -1056,8 +1105,7 @@ int main(int argc, char *argv[]) {
 						mo.monoOut = &monoProgram;
 						strictTypeCheck(program, mo);
 					}
-					strictSetTaskFlags(taskFlagsStr + (detOn ? "deterministic=" + std::to_string(detSeed) : std::string()), code.find("spawn") != std::string::npos);
-			nativeStrict = strictEmitCpp(hasGenerics ? monoProgram : program, p.stem().string(), nativeCpp, nativeWhy);
+					nativeStrict = strictEmitCpp(hasGenerics ? monoProgram : program, p.stem().string(), nativeCpp, nativeWhy);
 				});
 				if (nativeStrict && !gOneWorkerWhy.empty())
 					std::cerr << "note: the tasks of this program run on one worker, because " << gOneWorkerWhy << " (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)\n";

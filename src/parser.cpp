@@ -3045,6 +3045,8 @@ Stmt *Parser::parseStmt() {
 					if (match(TokenType::COLON)) {
 						pwritten = true;
 						pspec = parseTypeSpec();
+						if (isInstance) // a copy of a function for one member of a union parameter
+							if (auto u = tsubst.find("__U" + std::to_string(params.size())); u != tsubst.end()) pspec = std::make_shared<TypeSpec>(*u->second);
 						TypeSpec *first = pspec->alts.empty() ? pspec.get() : nullptr;
 						for (auto &alt : pspec->alts) // a union takes its default from the first alt that has one
 							if (!first && !alt->defaults.empty())
@@ -3136,7 +3138,10 @@ Stmt *Parser::parseStmt() {
 			fn->typeParams = typeParams;
 			fn->typeBounds = typeBounds;
 			fn->typeDefaults = typeDefaults;
-			if (!typeParams.empty()) fn->gsrc = captureGeneric(declFrom);
+			bool unionParam = false;
+			if (keepUnionSrc && classDepth == 0)
+				for (auto &p : params) unionParam = unionParam || (p.spec && !p.spec->alts.empty());
+			if (!typeParams.empty() || unionParam) fn->gsrc = captureGeneric(declFrom);
 			if (isInstance) fn->genericOrigin = genericName;
 			fn->captures = fcaptures;
 			fn->hasCaptures = fHasCaptures;

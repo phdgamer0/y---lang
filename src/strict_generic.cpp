@@ -1086,6 +1086,13 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 			return tInvalid();
 		}
 	}
+	for (size_t i = 0; i < targs.size(); i++) // a union parameter's copies (src/strict_union_copies.cpp) are for the exact member types; anything else (an int for `float | str`, a smaller union) takes the union copy, which converts as the written function does
+		if (g.tparams[i].compare(0, 3, "__U") == 0) {
+			TypeP whole = resolveSpec(g.bounds[i].get(), ValueType::NOTYPE, false, c->line, c->col, "the parameter");
+			bool member = false;
+			for (TypeP m : whole->args) member = member || m->str() == targs[i]->str();
+			if (!member) targs[i] = whole;
+		}
 	if (!checkBounds(g, targs, c->line, c->col)) {
 		evalArgs();
 		return tInvalid();

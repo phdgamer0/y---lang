@@ -1,0 +1,58 @@
+warning[W0044 never-changed]: 'p' is never changed
+ --> union_copies_spawn.Y:2:22
+  |
+2 | define function work(p: int | float, n: int) -> float: {
+  |                      ^ only read
+  = help: write `const p` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const p`
+2 ~ define function work(const p: int | float, n: int) -> float: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> union_copies_spawn.Y:2:38
+  |
+2 | define function work(p: int | float, n: int) -> float: {
+  |                                      ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+2 ~ define function work(p: int | float, const n: int) -> float: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> union_copies_spawn.Y:4:9
+  |
+4 |     for i in 0..n do: { s += p * i }
+  |         ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~     for const i in 0..n do: { s += p * i }
+
+warning[W0044 never-changed]: 'p' is never changed
+ --> union_copies_spawn.Y:7:21
+  |
+7 | define function say(p: str | int) -> None: { println("say", p) }
+  |                     ^ only read
+  = help: write `const p` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const p`
+7 ~ define function say(const p: str | int) -> None: { println("say", p) }
+
+warning[W0001 unused-variable]: 't2' is never read
+  --> union_copies_spawn.Y:15:9
+   |
+15 |     let t2 := spawn say(u)
+   |         ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t2`
+15 ~     let _t2 := spawn say(u)
+
+warning[W0016 useless-expression]: this expression has no effect
+  --> union_copies_spawn.Y:16:13
+   |
+16 |     t.join()2
+   |             ^
+   = help: an expression statement is evaluated and thrown away; use its value, or remove it
+
+warning: union_copies_spawn.Y (6 warnings)
+90.0 67.5
+say x
+say 4
+Program finished successfully in X seconds with code 0
+rc=0

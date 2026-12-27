@@ -1,0 +1,171 @@
+warning[W0044 never-changed]: 'g' is never changed
+  --> union_copies_write.Y:38:9
+   |
+38 |     let g := define lambda function<<@p>>(z: int) -> None: { p = z }
+   |         ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+38 ~     let const g := define lambda function<<@p>>(z: int) -> None: { p = z }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> union_copies_write.Y:43:9
+   |
+43 |     let g := define lambda function<<*>>(z: int) -> str: { return typeof(p) + string(p + z) }
+   |         ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+43 ~     let const g := define lambda function<<*>>(z: int) -> str: { return typeof(p) + string(p + z) }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> union_copies_write.Y:51:9
+   |
+51 |     let y: int | float = p
+   |         ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+51 ~     let const y: int | float = p
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> union_copies_write.Y:53:9
+   |
+53 |     let d: dict[str, int | float] = {"a": p}
+   |         ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+53 ~     let const d: dict[str, int | float] = {"a": p}
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> union_copies_write.Y:57:9
+   |
+57 |     let f := define lambda function<<p>>(z: int) -> str: { return string(p + z) }
+   |         ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+57 ~     let const f := define lambda function<<p>>(z: int) -> str: { return string(p + z) }
+
+warning[W0024 unused-parameter]: parameter 'p' is never read
+  --> union_copies_write.Y:60:29
+   |
+60 | define function shadow_body(p: int | float) -> str: {
+   |                             ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> union_copies_write.Y:62:9
+   |
+62 |     for p in [1, 2] do: { s += string(p) }
+   |         ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+62 ~     for const p in [1, 2] do: { s += string(p) }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> union_copies_write.Y:65:30
+   |
+65 | define function shadow2_body(p: int | float) -> str: {
+   |                              ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+65 ~ define function shadow2_body(const p: int | float) -> str: {
+
+warning[W0026 shadowed-variable]: 'p' hides the parameter of the same name
+  --> union_copies_write.Y:68:13
+   |
+68 |         let p: str = "inner"
+   |             ^
+   = help: the outer 'p' (line 65) is untouched and comes back when this block ends; assign with `p = ...` to change it, or pick another name
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> union_copies_write.Y:68:13
+   |
+68 |         let p: str = "inner"
+   |             ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+68 ~         let const p: str = "inner"
+
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with .append() is lost when 'keep_sharedstr' returns
+  --> union_copies_write.Y:81:80
+   |
+81 | define function keep_sharedstr(xs: list[str | int], p: str | int) -> None: { xs.append(p) }
+   |                                                                                ^ the caller's collection is not changed
+   = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> union_copies_write.Y:103:25
+    |
+103 | define function d_widen(p: float | str) -> str: { return typeof(p) + string(p) }
+    |                         ^ only read
+    = help: write `const p` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const p`
+103 ~ define function d_widen(const p: float | str) -> str: { return typeof(p) + string(p) }
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> union_copies_write.Y:104:25
+    |
+104 | define function e_widen(p: float | bool, q: int | float) -> str: { return typeof(p) + string(p) + string(q) }
+    |                         ^ only read
+    = help: write `const p` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const p`
+104 ~ define function e_widen(const p: float | bool, q: int | float) -> str: { return typeof(p) + string(p) + string(q) }
+
+warning[W0044 never-changed]: 'q' is never changed
+   --> union_copies_write.Y:104:42
+    |
+104 | define function e_widen(p: float | bool, q: int | float) -> str: { return typeof(p) + string(p) + string(q) }
+    |                                          ^ only read
+    = help: write `const q` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const q`
+104 ~ define function e_widen(p: float | bool, const q: int | float) -> str: { return typeof(p) + string(p) + string(q) }
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> union_copies_write.Y:109:26
+    |
+109 | define function add_glob(p: int | float) -> None: { total_glob = total_glob + p }
+    |                          ^ only read
+    = help: write `const p` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const p`
+109 ~ define function add_glob(const p: int | float) -> None: { total_glob = total_glob + p }
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> union_copies_write.Y:110:25
+    |
+110 | define function rd_glob(p: int | float) -> int | float: { return total_glob * p }
+    |                         ^ only read
+    = help: write `const p` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const p`
+110 ~ define function rd_glob(const p: int | float) -> int | float: { return total_glob * p }
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> union_copies_write.Y:118:37
+    |
+118 |         define function area_method(p: int | float) -> str: { return "s" + string(p) + typeof(p) }
+    |                                     ^ only read
+    = help: write `const p` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const p`
+118 ~         define function area_method(const p: int | float) -> str: { return "s" + string(p) + typeof(p) }
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> union_copies_write.Y:124:37
+    |
+124 |         define function area_method(p: int | float) -> str: { return "b" + string(p * 2) + typeof(p) }
+    |                                     ^ only read
+    = help: write `const p` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const p`
+124 ~         define function area_method(const p: int | float) -> str: { return "b" + string(p * 2) + typeof(p) }
+
+warning: union_copies_write.Y (18 warnings)
+integer1 integer1 integer78 integer78 integer2 float2.5 integer4 integer2
+float2.5 float2.5 float2.5 float2.5
+2.5
+integer3 integer3 integer4 float4.5
+[1, 1, 2.5, 1]1{"a" : 1} [1.5, 1, 2.5, 1.5]1.5{"a" : 1.5} 3 3.5 12 2inner
+abc abcZ abcx abc
+[] abc!
+a1 1b
+hey! hey 3
+float1.0 float1.5 float2.02 booleantrue3
+3.5 7.0 5.25
+b4integer b5.0float s1integer b6integer b7.0float
+Program finished successfully in X seconds with code 0
+rc=0

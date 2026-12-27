@@ -1,0 +1,32 @@
+warning[W0044 never-changed]: 'p' is never changed
+ --> union_copies_uncaught.Y:2:22
+  |
+2 | define function deep(p: int | float, xs: list[int]) -> int: {
+  |                      ^ only read
+  = help: write `const p` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const p`
+2 ~ define function deep(const p: int | float, xs: list[int]) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> union_copies_uncaught.Y:3:9
+  |
+3 |     let i := 7
+  |         ^ only read
+  = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const i`
+3 ~     let const i := 7
+
+warning: union_copies_uncaught.Y (2 warnings)
+start
+error[E0031 IndexError]: List index out of range
+ --> union_copies_uncaught.Y:4:26  in deep()
+  |
+4 |     if p > 2: { return xs[i] }
+  |                          ^
+  = note: IndexError (code -3080000): an index is out of range
+  = called from:
+      deep() at union_copies_uncaught.Y:5:12  (x2)
+      main() at union_copies_uncaught.Y:9:13
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

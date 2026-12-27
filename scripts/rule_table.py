@@ -19,6 +19,8 @@ MODES = ["dyn vm", "dyn native", "strict vm", "strict native"]
 KNOWN = {  # "mode|cell name": why it is open
     "dyn native|const object, deep / method result, list / write": "the older native backend copies a list[Box] that a method returns into a typed name (27 Dec 2026)",
     "dyn native|const object, deep / method result, list / control: not const": "the same copy",
+    "dyn native|union parameter / const / float | str, int literal": "the older native backend does not widen an int given to a const parameter `float | str` (27 Dec 2026)",
+    "dyn native|union parameter / const / float | str, int variable": "the same",
 }
 
 # error: the class(es) that must be raised, None: `expect` is printed. `#` in the texts becomes the cell's own suffix.
@@ -475,7 +477,57 @@ def rule_dead():
         yield cell("dead reference", place, "control: alive", "", f"{mk}\nr = 5\nout(r)", "5", None, "D")
 
 
-RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead, rule_keys)}
+# ---------------------------------------------------------------- rule: a parameter of a union type holds exactly the value it was given (strict native makes one C++ copy per member type, src/strict_union_copies.cpp)
+def rule_union():
+    V = {"int": ("3", "integer 3", "INT"), "float": ("2.5", "float 2.5", "FLOAT"), "str": ("\"ab\"", "string ab", "STR"), "bool": ("true", "boolean true", "BOOL")}
+    show = "typeof(p) + \" \" + string(p)"
+    F = f"define function f#(p: U) -> str: {{ return {show} }}"
+    cls = "define class C#: {\n#public:\ndefine function m(p: U) -> str: { return " + show + " }\n#protected:\n#private:\n}"
+    # place: (declarations, the call with A for the argument, what is printed: S the value, K the member type's name, O the same for the value the body stores)
+    K = {
+        "read": (F, "f#(A)", "S"), "const": (F.replace("(p:", "(const p:"), "f#(A)", "S"), "$": (F.replace("(p:", "($p:"), "f#(A)", "S"),
+        "type name": ("define type T# = U\n" + F.replace(": U", ": T#"), "f#(A)", "S"),
+        "named argument": (F.replace("(p: U)", "(n: int, p: U)"), "f#(%p = A, %n = 1)", "S"), "after a default": (F.replace("(p: U)", "(p: U, n: int = 1)"), "f#(A)", "S"),
+        "default value": (F.replace("p: U", "p: U = I"), "f#(A)", "S"), "default taken": (F.replace("p: U", "p: U = I"), "f#()", "O"),
+        "return p": ("define function f#(p: U) -> U: { return p }\ndefine function g#(p: U) -> str: { return " + show + " }", "g#(f#(A))", "S"),
+        "is": ("define function f#(p: U) -> str: { TESTS\nreturn \"none\" }", "f#(A)", "K"), "is not": ("define function f#(p: U) -> str: { if not (p is M): { return \"other\" }\nreturn \"first\" }", "f#(A)", "N"),
+        "is as": ("define function f#(p: U) -> str: { if p is M as const n: { return \"first \" + string(n) }\nreturn \"other \" + string(p) }", "f#(A)", "NS"),
+        "assigned": (F.replace("{ return", "{ p = I\nreturn"), "f#(A)", "O"), "assigned in a branch": (F.replace("{ return", "{ if p is M: { p = I }\nelse: { p = I }\nreturn"), "f#(A)", "O"),
+        "multi assignment": (F.replace("(p: U)", "(p: U, n: int)").replace("{ return", "{ p, n = I, 2\nreturn"), "f#(A, 1)", "O"),
+        "written through @": ("define function st#(@q: U) -> None: { q = I }\n" + F.replace("{ return", "{ st#(@p)\nreturn"), "f#(A)", "O"),
+        "written by a closure": (F.replace("{ return", "{ let c := define lambda function<<@p>>() -> None: { p = I }\nc()\nreturn"), "f#(A)", "O"),
+        "read by a closure": (F.replace(f"return {show}", f"let c := define lambda function<<p>>() -> str: {{ return {show} }}\nreturn c()"), "f#(A)", "S"),
+        "passed on": (F + "\ndefine function g#(p: U) -> str: { return f#(p) }", "g#(A)", "S"), "recursion": (F.replace("(p: U)", "(p: U, n: int)").replace("{ return", "{ if n > 0: { return f#(p, n - 1) }\nreturn"), "f#(A, 2)", "S"),
+        "in a list": (F.replace(f"return {show}", "let xs: list[U] = [p, I]\nxs.append(p)\nreturn typeof(xs[2]) + \" \" + string(xs[2])"), "f#(A)", "S"),
+        "two parameters": (F.replace("(p: U)", "(q: U, p: U)"), "f#(I, A)", "S"), "three parameters": (F.replace("(p: U)", "(q: U, r: U, p: U)"), "f#(I, I, A)", "S"),
+        "function value": (F, "h(A)", "S"), "method": (cls, "C#().m(A)", "S"), "overload": (F + "\ndefine function f#(p: list[int]) -> str: { return \"list\" }", "f#(A)", "S"),
+        "generic caller": (F + "\ndefine function g#[T: U](v: T) -> str: { return f#(v) }", "g#(A)", "S"), "spawn": (F, "(spawn f#(A)).join()", "S"),
+        "f-string and str()": (F.replace(show, "f\"{typeof(p)} {p}\""), "f#(A)", "S"), "error message": (F.replace(f"return {show}", f"throw ValueError({show})"), "f#(A)", "E"),
+    }
+    for U in ("int | float", "str | int", "float | str", "int | float | str", "bool | str"):
+        ms = U.split(" | ")
+        for m in ms + (["int"] if U == "float | str" else []):  # an int given to `float | str` becomes a float
+            val, shown, kind = V[m]
+            if m not in ms:
+                shown, kind = "float 3.0", "FLOAT"
+            init, ishown, _ = V[ms[1] if kind.lower() == ms[0] else ms[0]]  # what the body stores: a value of another member type
+            for how in ("literal", "variable", "union variable"):
+                if m not in ms and how == "union variable":
+                    continue
+                for place, (decl, call, want) in K.items():
+                    pre = "" if how == "literal" else f"let a: {m if how == 'variable' else U} = {val}\n"
+                    tests = "\n".join(f"if p is {x}: {{ return \"{x.upper()}\" }}" for x in ms)
+                    fill = lambda t: re.sub(r"\b(U|I|A|M|TESTS)\b", lambda g: {"U": U, "I": init, "A": val if how == "literal" else "a", "M": ms[0], "TESTS": tests}[g[0]], t)
+                    first = kind.lower() == ms[0]
+                    exp = {"S": shown, "O": ishown, "K": kind, "N": "first" if first else "other", "NS": ("first " if first else "other ") + shown.split(" ", 1)[1], "E": None}[want]
+                    body = pre + ("let h := f#\n" if place == "function value" else "")
+                    if want == "E":
+                        yield cell("union parameter", place, f"{U}, {m} {how}", fill(decl), body + f"try: {{ out({fill(call)}) }} catch ValueError as e do: {{ out(e.message) }}", shown)
+                    else:
+                        yield cell("union parameter", place, f"{U}, {m} {how}", fill(decl), body + f"out({fill(call)})", exp)
+
+
+RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead, rule_keys, rule_union)}
 
 # ================================================================ running
 def source(cells, prelude, strict):

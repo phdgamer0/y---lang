@@ -1432,8 +1432,14 @@ void StrictTc::eachStmtPublic(const std::vector<Stmt *> &body, const std::functi
 void StrictTc::block(std::vector<Stmt *> &body, bool newScope) {
 	if (newScope)
 		push();
-	for (Stmt *s : body)
+	for (size_t k = 0; k < body.size(); k++) {
+		Stmt *s = body[k];
 		stmt(s);
+		if (genInst && k + 1 < body.size() && s && s->type == StmtType::IF) { // `if p is str: { return ... }` where T is str: what follows cannot run in this instance, so it is not checked, as a dead branch is not
+			auto *i = static_cast<IfStmt *>(s);
+			if (i->condition && i->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(i->condition)->value && i->elifs.empty() && i->elseBody.empty() && terminates(i->body)) body.resize(k + 1);
+		}
+	}
 	if (newScope)
 		pop();
 }
@@ -2882,7 +2888,9 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			inImported = !f->genericOrigin.empty() && gen::isImportedOrigin(f->genericOrigin);
 			if (inImported) importedCur = f->genericOrigin;
 			genInst = !f->genericOrigin.empty();
-			checkFunc(f, nullptr);
+			const GenInst *gi = genInst ? gen::instOf(f->name) : nullptr;
+			if (!(gi && gi->hasVar && gi->args[0]->name.compare(0, 3, "__U") == 0)) // a union parameter's copies: the body was checked as it is written, only the signature with the open type is needed
+				checkFunc(f, nullptr);
 			genInst = false;
 			inImported = false;
 		} else if (s->type == StmtType::CLASS) {

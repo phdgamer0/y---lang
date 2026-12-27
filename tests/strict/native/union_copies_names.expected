@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'p' is never changed
+ --> union_copies_names.Y:2:23
+  |
+2 | define function f_int(p: int) -> str: { return "user " + string(p) }
+  |                       ^ only read
+  = help: write `const p` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const p`
+2 ~ define function f_int(const p: int) -> str: { return "user " + string(p) }
+
+warning[W0044 never-changed]: 'p' is never changed
+ --> union_copies_names.Y:3:19
+  |
+3 | define function f(p: int | float) -> str: { return "f " + string(p) }
+  |                   ^ only read
+  = help: write `const p` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const p`
+3 ~ define function f(const p: int | float) -> str: { return "f " + string(p) }
+
+warning: union_copies_names.Y (2 warnings)
+f 1 f 1.5 user 2 3
+Program finished successfully in X seconds with code 0
+rc=0
