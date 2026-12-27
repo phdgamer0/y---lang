@@ -19,7 +19,26 @@
 
 
 // f"{value:spec}": [[fill]align][sign][#][0][width][,][.precision][type]
+// f32txt: the shortest text of a float32 (the spec has no type and no precision); u64: the value of a uint64 above 2^63 (v is then its bigint)
+static string applyFormatSpecImpl(const Value &v, const string &spec, int l, int c, const string *f32txt, const unsigned long long *u64);
 string applyFormatSpec(const Value &v, const string &spec, int l, int c) { // not static: the strict native runtime calls it (N9)
+	if (v.type == ValueType::FIXED && fwKind(v) != FW_PTR) { // int8 .. uint64, byte, float32, float64: formatted as the int / float with the same value
+		uint8_t k = fwKind(v);
+		if (fwIsFloat(k)) {
+			string txt = k == FW_F32 ? fixedToString(v) : string();
+			if (k == FW_F32 && txt.size() && txt[0] == '-')
+				txt.erase(0, 1);
+			return applyFormatSpecImpl(Value::Float(v.fVal), spec, l, c, k == FW_F32 ? &txt : nullptr, nullptr);
+		}
+		if (!fwIsSigned(k) && (unsigned long long)v.iVal > 9223372036854775807ULL) {
+			unsigned long long u = (unsigned long long)v.iVal;
+			return applyFormatSpecImpl(fixedToPlain(v), spec, l, c, nullptr, &u);
+		}
+		return applyFormatSpecImpl(Value::Int(v.iVal), spec, l, c, nullptr, nullptr);
+	}
+	return applyFormatSpecImpl(v, spec, l, c, nullptr, nullptr);
+}
+static string applyFormatSpecImpl(const Value &v, const string &spec, int l, int c, const string *f32txt, const unsigned long long *u64) {
 	auto bad = [&](const string &why) {
 		throw FormatError("Invalid format specifier '" + spec + "': " + why, l, c);
 	};
@@ -98,9 +117,9 @@ string applyFormatSpec(const Value &v, const string &spec, int l, int c) { // no
 				if (type == 0 || type == 'd')
 					digits = txt;
 				else {
-					if (v.type != ValueType::INT)
+					if (v.type != ValueType::INT && !u64)
 						bad(string("format code '") + type + "' is not supported for integers this large");
-					unsigned long long mag = v.asInt() < 0 ? 0ULL - (unsigned long long)v.asInt() : (unsigned long long)v.asInt();
+					unsigned long long mag = u64 ? *u64 : v.asInt() < 0 ? 0ULL - (unsigned long long)v.asInt() : (unsigned long long)v.asInt();
 					int base = type == 'o' ? 8 : (type == 'b' ? 2 : 16);
 					if (mag == 0)
 						digits = "0";
@@ -113,6 +132,8 @@ string applyFormatSpec(const Value &v, const string &spec, int l, int c) { // no
 						prefix = type == 'o' ? "0o" : (type == 'b' ? "0b" : (type == 'X' ? "0X" : "0x"));
 				}
 			} else if (type == 'f' || type == 'F' || type == 'e' || type == 'E' || type == 'g' || type == 'G' || type == '%') {
+				if (u64)
+					return applyFormatSpec(Value::Float((double)*u64), spec, l, c);
 				if (v.type != ValueType::INT)
 					bad("format code needs a float or a smaller integer");
 				return applyFormatSpec(Value::Float((double)v.asInt()), spec, l, c);
@@ -125,7 +146,7 @@ string applyFormatSpec(const Value &v, const string &spec, int l, int c) { // no
 				double ax = std::fabs(x);
 				char buf[1100];
 				if (type == 0 && prec < 0) {
-					string txt = valueToString(Value::Float(ax));
+					string txt = f32txt ? *f32txt : valueToString(Value::Float(ax));
 					digits = txt;
 				} else {
 					char fc = type == 0 ? 'g' : (type == '%' ? 'f' : type);

@@ -330,6 +330,7 @@ static bool classAssignable(const std::string &from, const std::string &to) {
 bool strictJsonFits(TypeP t) {
 	switch (t->k) {
 	case TK::Invalid: case TK::Json: case TK::None: case TK::Bool: case TK::Int: case TK::BigInt: case TK::Float: case TK::Str: return true;
+	case TK::Fixed: return t->name != "ptr"; // int8 .. uint64, float32, float64: written as the int / float with the same value
 	case TK::List: return strictJsonFits(t->args[0]);
 	case TK::Dict: return t->args[0]->k == TK::Str && strictJsonFits(t->args[1]);
 	case TK::Union:
