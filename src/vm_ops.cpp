@@ -1174,7 +1174,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		ip = frame->ip;
 	}
 
-Value VM::prepareIterable(Value collection, int line, int col) {
+Value VM::prepareIterable(Value collection, int line, int col, bool ownKeys) {
 		if (collection.type == ValueType::LIST ||
 			 collection.type == ValueType::BYTES ||
 			 collection.type == ValueType::SET ||
@@ -1193,7 +1193,7 @@ Value VM::prepareIterable(Value collection, int line, int col) {
 		if (collection.type == ValueType::DICT) {
 			auto *dict = static_cast<DictObject *>(collection.ref.get());
 			for (const auto &pair : dict->items)
-				list->elements.push_back(pair.first);
+				list->elements.push_back(ownKeys ? dictKeyOut(pair.first) : pair.first);
 		} else
 			throw TypeError("Object is not iterable", line, col);
 		return Value::List(list->elements);

@@ -1716,6 +1716,12 @@ inline Value dictKeyOwn(const Value &k) {
 	c.isConst = k.isConst;
 	return c;
 }
+// a key that leaves the dict (`keys()`, `find_key()` ...): the caller gets its own string, so changing it cannot change the key
+inline Value dictKeyOut(const Value &k) {
+	if (k.type == ValueType::STRING && k.ref) // a literal too: it cannot be changed in place
+		return Value::String(static_cast<StringObject *>(k.ref.get())->value);
+	return k.type == ValueType::TUPLE ? dictKeyOwn(k) : k;
+}
 inline Value &dictSlot(ValueMap &m, const Value &k) {
 	if (k.type == ValueType::STRING || k.type == ValueType::TUPLE)
 		return m.slot(k, dictKeyShared, dictKeyOwn);

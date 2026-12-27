@@ -132,6 +132,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, " + (p.isConst ? "true" : "false") + ");\n";
 		} else if (isNativeType(baseCppType(pType)) || baseCppType(pType) == "std::string") {
 			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p), p.type != ValueType::NOTYPE && p.mode != CopyMode::REF};
+			if (pType == "double") bindParam(p);
 		} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
 			nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)};
 			bindParam(p);

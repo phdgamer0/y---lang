@@ -1,0 +1,25 @@
+#mode = strict
+~ 27 Dec 2026: a parameter `p: float` takes an int in its body as `let x: float` does (3 is stored as 3.0).
+
+define class Meter: {
+   #public:
+      define function __construct__(v: float) -> object: { let self.v : float = v }
+      define function reset(to: float) -> float: {
+         to = 0
+         self.v = to
+         return to
+      }
+   #protected:
+   #private:
+}
+
+define function scale(p: float, n: int) -> float: {
+   p = n
+   p *= 1.5
+   p += 1
+   return p
+}
+
+define function main() -> None: {
+   println(scale(0.5, 3), Meter(2.5).reset(1.0))
+}

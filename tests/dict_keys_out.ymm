@@ -1,0 +1,24 @@
+~ 27 Dec 2026: a key that leaves a dict is the caller's own string: changing it in place never changes the dict
+define function make() -> dict[str, int]: {
+   let const a : str = "a" + "b"
+   let d : dict[str, int] = {}
+   d[a] = 1
+   d["c" + a] = 2
+   return d
+}
+
+define function main() -> None: {
+   let d : dict[str, int] = make()
+   let ks : list[str] = d.keys()
+   ks[0].upper()
+   let ss : list[str] = d.sorted_keys()
+   ss[0].append("z")
+   let cs : list[str] = [k for k in d]
+   cs[1].upper()
+   let ps : list[str] = [k for k, v in d if v > 0]
+   ps[0].replace("a", "q")
+   let ls : list[str] = list(d)
+   ls[1].append("!")
+   println(ks, ss, cs, ps, ls)
+   println(d, d.has_key("ab"), d.has_key("cab"))
+}

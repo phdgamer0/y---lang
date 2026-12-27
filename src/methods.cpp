@@ -599,7 +599,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		} else if (target.type == ValueType::DICT) {
 			auto *d = static_cast<DictObject *>(target.ref.get());
 			for (auto &pair : d->items)
-				elements.push_back(pair.first); // Iterate keys
+				elements.push_back(dictKeyOut(pair.first)); // Iterate keys
 		} else if (target.type == ValueType::STRING) {
 			string &s = static_cast<StringObject *>(target.ref.get())->value;
 			for (char c : s)
@@ -1892,7 +1892,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			vector<Value> keys;
 			keys.reserve(d->items.size());
 			for (auto &[k, v] : d->items)
-				keys.push_back(k);
+				keys.push_back(dictKeyOut(k));
 			return Value::List(keys);
 		}
 		if (m->method == "values") {

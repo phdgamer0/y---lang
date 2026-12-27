@@ -34,6 +34,8 @@ static bool constAfterCheck(const std::shared_ptr<TypeSpec> &s, Value &v) {
 	if (s->base == ValueType::FLOAT && v.type == ValueType::INT) v = Value::Float((double)v.asInt());
 	return s->base == v.type;
 }
+static std::shared_ptr<TypeSpec> paramSpec(const ParamSpec &p);
+
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
 		return;
@@ -2429,7 +2431,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 					chunk->write(0xff, comp->line, comp->col);
 					chunk->write(0xff, comp->line, comp->col);
 					chunk->write(two ? 2 : 1, comp->line, comp->col);
-					chunk->write(0x80, comp->line, comp->col); // share the element: the expression only reads it
+					const bool valueOnly = two && !isDict && comp->expression->type == ExprType::VAR && static_cast<VarExpr *>(comp->expression)->name == cl.var.substr(comma + 1);
+					chunk->write(valueOnly ? 0x80 : 0xC0, comp->line, comp->col); // 0x80: share the element, the expression only reads it; 0x40: the result may hold a dict's key
 					chunk->write(0, comp->line, comp->col);
 					beginScope();
 					if (two) {
@@ -2506,7 +2509,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			subCompiler.globalSpecs = this->globalSpecs;
 			for (const auto &param : lam->params) {
 				subCompiler.addLocal(param.name);
-				subCompiler.locals.back().spec = param.spec;
+				subCompiler.locals.back().spec = paramSpec(param);
 			}
 			for (const auto &c : caps) // captured values sit in the slots after the parameters (the call pushes them)
 				subCompiler.addLocal(c.name);
@@ -3584,6 +3587,14 @@ bool ByteCodeCompiler::isStaticNumeric(Expr *e) {
 	return false;
 }
 
+// a parameter written `p: float` is a declared float: `p = 3` in the body stores 3.0, as for `let x: float` (`p: float()` and `:=` lock the type instead)
+static std::shared_ptr<TypeSpec> paramSpec(const ParamSpec &p) {
+	if (p.spec || p.type != ValueType::FLOAT || p.mode == CopyMode::REF)
+		return p.spec;
+	static const auto floatSpec = [] { auto s = std::make_shared<TypeSpec>(); s->base = ValueType::FLOAT; return s; }();
+	return floatSpec;
+}
+
 std::shared_ptr<TypeSpec> ByteCodeCompiler::specOf(const string &name) {
 	int arg = resolveLocal(name);
 	if (arg != -1)
@@ -3684,7 +3695,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		}
 		for (const auto &param : actualParams) {
 			subCompiler.addLocal(param.name);
-			subCompiler.locals.back().spec = param.spec;
+			subCompiler.locals.back().spec = paramSpec(param);
 			if ((param.type == ValueType::INT || param.type == ValueType::FLOAT) && !param.spec && param.mode != CopyMode::REF) {
 				subCompiler.locals.back().hasKnownType = true; // a typed param is locked to its type
 				subCompiler.locals.back().knownType = param.type;

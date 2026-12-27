@@ -16,8 +16,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "scripts"))
 import transpile_check as tc  # its -O0 build with a precompiled header, cached by the emitted C++
 MODES = ["dyn vm", "dyn native", "strict vm", "strict native"]
-LOCKED_PARAM = "owner to decide: a parameter `p: float` is locked, so `p = 3` raises; a variable `let x: float` takes it as 3.0 (the strict checker accepts both)"
-KNOWN = {f"{m}|declared type / {p} / float = 3": LOCKED_PARAM for m in MODES for p in ("parameter in the body",) + (("parameter, untyped result", "method parameter", "lambda parameter") if m.startswith("dyn") else ())}  # "mode|cell name": why it is open
+KNOWN = {}  # "mode|cell name": why it is open
 
 # error: the class(es) that must be raised, None: `expect` is printed. `#` in the texts becomes the cell's own suffix.
 Cell = collections.namedtuple("Cell", "rule place case decl body expect error modes")
@@ -249,6 +248,22 @@ def rule_copy():
         yield cell("copy or share", place, "inner list", "", f"let l: list[list[int]] = [[1]]\n{body}\nm[0].append(9)\nout(l)", want)
 
 
+# ---------------------------------------------------------------- rule: a dict owns its keys, a key that leaves it is the caller's own string
+def rule_keys():
+    OUT = {  # place: (body that takes the key `ab` out as `xs[0]`, modes)
+        "keys()": ("let xs: list[str] = d.keys()", "DS"), "sorted_keys()": ("let xs: list[str] = d.sorted_keys()", "DS"),
+        "list(d)": ("let xs: list[str] = list(d)", "DS"),
+        "comprehension": ("let xs: list[str] = [k for k in d]", "DS"), "comprehension, k and v": ("let xs: list[str] = [k for k, v in d]", "DS"),
+        "comprehension, ternary": ("let xs: list[str] = [k if v > 0 else \"z\" for k, v in d]", "DS"),
+        "find_key": ("let xs = [d.find_key(1)]", "D"), "key_of_max": ("let xs: list[str] = [d.key_of_max()]", "DS"), "key_of_min": ("let xs: list[str] = [d.key_of_min()]", "DS"),
+        "loop, append": ("let xs: list[str] = []\nfor k in d do: { xs.append(k) }", "DS"), "loop, k and v": ("let xs: list[str] = []\nfor k, const v in d do: { if v > 0: { xs.append(k) } }", "DS"),
+    }
+    for place, (body, modes) in OUT.items():
+        for how, changed in (("upper()", "AB"), ('append("z")', "abz"), ('replace("a", "q")', "qb")):
+            for key, make in (("", 'let s: str = "a" + "b"\nlet d: dict[str, int] = {}\nd[s] = 1\n'), (", literal key", 'let d: dict[str, int] = {"ab": 1}\n')):
+                yield cell("dict owns its keys", place, how + key, "", make + body + f'\nxs[0].{how}\nout(xs[0], d.has_key("ab"), length(d))', changed + " true 1", None, modes)
+
+
 # ---------------------------------------------------------------- rule: every plain binding of an existing object runs __copy__, a fresh object does not
 HOOK = """define class Cp: {
 #public:
@@ -415,7 +430,7 @@ def rule_dead():
         yield cell("dead reference", place, "control: alive", "", f"{mk}\nr = 5\nout(r)", "5", None, "D")
 
 
-RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead)}
+RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead, rule_keys)}
 
 # ================================================================ running
 def source(cells, prelude, strict):

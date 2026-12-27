@@ -1,0 +1,4 @@
+["AB", "cab"] ["abz", "cab"] ["ab", "CAB"] ["qb", "cab"] ["ab", "cab!"]
+{"ab" : 1, "cab" : 2} true true
+Program finished successfully in X seconds with code 0
+rc=0

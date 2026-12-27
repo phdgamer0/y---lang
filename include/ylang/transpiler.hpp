@@ -155,6 +155,11 @@ struct CppTranspiler {
 		bindPlain(p.name);
 		if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs)
 			nativeScopes.back()[p.name].si = {p.spec->str(), "", false};
+		else if (!p.spec && p.type == ValueType::FLOAT && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) { // `p = 3` stores 3.0, as for `let x: float`
+			TypeSpec f;
+			f.base = ValueType::FLOAT;
+			nativeScopes.back()[p.name].si = {f.str(), "", false};
+		}
 	}
 
 	CppTranspiler(Chunk *c) : chunk(c) {

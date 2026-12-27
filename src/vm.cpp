@@ -502,6 +502,13 @@ __attribute__((noinline)) static void mergeUnwound(LangError &e) {
 		g_concMergeUnwound(e);
 }
 
+// the stream made at `ip` feeds a comprehension that may put the loop variable itself in its result (OP_FOR_ITER refMask bit 0x40, after the counter's constant):
+// a dict's keys are copied for it. A loop statement binds copies anyway.
+static bool keepsKeys(const uint8_t *ip) {
+	ip += *ip == (uint8_t)OpCode::OP_CONSTANT ? 2 : *ip == (uint8_t)OpCode::OP_CONSTANT_LONG ? 3 : 0;
+	return *ip == (uint8_t)OpCode::OP_FOR_ITER && (ip[4] & 0x40);
+}
+
 void VM::run(Chunk &chunk) {
 	// run() nested through natives and dunders uses the C stack; refuse before it overflows
 	int &runDepth = g_hot.runDepth;
@@ -4094,8 +4101,9 @@ void VM::run(Chunk &chunk) {
 						auto dict = static_cast<DictObject *>(v.ref.get());
 						auto keys = std::make_shared<ListObject>();
 						auto vals = std::make_shared<ListObject>();
+						const bool own = keepsKeys(ip);
 						for (const auto &pair : dict->items) {
-							keys->elements.push_back(pair.first);
+							keys->elements.push_back(own ? dictKeyOut(pair.first) : pair.first);
 							vals->elements.push_back(pair.second);
 						}
 						const bool cv = isConstView(v);
@@ -4337,7 +4345,7 @@ void VM::run(Chunk &chunk) {
 								stack.push_back(prepareIterable(v, line, col));
 							}
 						} else {
-							stack.push_back(prepareIterable(v, line, col));
+							stack.push_back(prepareIterable(v, line, col, keepsKeys(ip)));
 						}
 					}
 					DISPATCH();

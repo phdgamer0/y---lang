@@ -851,6 +851,7 @@ struct __YLoop {
     std::vector<Value> v;
     unsigned refMask = 0, constMask = 0;
     bool noCopy = false; // a comprehension binds its variable to the element itself (the VM copies only for a `for` statement)
+    bool dictKeys = false; // the first stream holds the keys of a dict
     const RangeObject *rng = nullptr; // `for x in a..b`: one plain range, stepped here without the generic stream code
     __YLoop(const std::vector<Value> &cols, unsigned refs, unsigned consts = 0) : refMask(refs), constMask(consts) {
         for (size_t i = 0; i < cols.size(); i++) {
@@ -888,6 +889,7 @@ struct __YLoop {
             if (refs & 2u) throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into two variables with '@' (only a dict gives references; a list of pairs is a copy)", 0, 0);
         } else if (x.type == ValueType::DICT) {
             auto d = std::static_pointer_cast<DictObject>(x.ref);
+            dictKeys = true;
             for (const auto &pair : d->items) {
                 ks.push_back(pair.first);
                 if (refs & 2u) {
@@ -936,6 +938,7 @@ struct __YLoop {
                 return d.second;
             }
         }
+        dictKeys = dictKeys || c.type == ValueType::DICT;
         return transpiled_vm.prepareIterable(c, 0, 0);
     }
     bool next(long long &i) {
@@ -991,6 +994,7 @@ struct __YLoop {
                 throw TypeError("Unsupported stream type in iterator", 0, 0);
             }
         }
+        if (noCopy && dictKeys) v[0] = dictKeyOut(v[0]); // a comprehension may put the key in its result
         for (size_t k = 0; k < v.size(); k++) { // `for v in l` binds a copy; `@v` aliases
             // 27 Dec 2026: an object out of a const container, or one that was const before, stays const (the name is rebindable: `frozen`); a tuple marks all its elements const, so there only `frozen` counts
             const bool inTuple = k < streams.size() && streams[k].type == ValueType::TUPLE;
@@ -3153,7 +3157,7 @@ inline std::vector<std::pair<Value, Value>> __y_pair_items(const Value &x0) {
     while (x.type == ValueType::REFERENCE && x.get_ptr_safe()) x = *x.get_ptr_safe();
     std::vector<std::pair<Value, Value>> out;
     if (x.type == ValueType::DICT) {
-        for (auto &kv : static_cast<DictObject *>(x.ref.get())->items) out.push_back({kv.first, kv.second});
+        for (auto &kv : static_cast<DictObject *>(x.ref.get())->items) out.push_back({dictKeyOut(kv.first), kv.second}); // the result may hold the key
     } else if (x.type == ValueType::LIST) {
         for (auto &el : static_cast<ListObject *>(x.ref.get())->elements) {
             const std::vector<Value> *pr = el.type == ValueType::LIST ? &static_cast<ListObject *>(el.ref.get())->elements : el.type == ValueType::TUPLE ? &static_cast<TupleObject *>(el.ref.get())->elements : nullptr;

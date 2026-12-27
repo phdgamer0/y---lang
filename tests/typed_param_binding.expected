@@ -6,8 +6,8 @@ copy
 copy
 2 instance
 3 Type mismatch for 'a': expected A, got int()
-4 Cannot change type of locked variable: it holds float(), got int()
-5 Cannot change type of locked variable: it holds float(), got int()
+4 (1.0, 3.0, "float", "float")
+5 (1.0, 3.0, "float", "float")
 6 s
 7 s
 8 Type mismatch for 'x': expected int()|string()|None(), got float()

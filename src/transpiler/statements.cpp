@@ -1308,6 +1308,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						  pType == "std::string" || pType == "const std::string&" ||
 						  pType == "std::string&") {
 				nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p), p.type != ValueType::NOTYPE && p.mode != CopyMode::REF};
+				if (pType == "double") bindParam(p);
 			} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
 				nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)}; // the C++ param itself, no Env slot
 				nativeScopes.back()[p.name].isParam = true;

@@ -636,7 +636,7 @@ void Interpreter::registerBuiltins() {
 			if (src.type == ValueType::DICT) {
 				std::vector<Value> keys;
 				for (auto &kv : static_cast<DictObject *>(src.ref.get())->items)
-					keys.push_back(kv.first);
+					keys.push_back(dictKeyOut(kv.first));
 				return Value::List(keys);
 			}
 			return Value::List({src});
@@ -1222,7 +1222,7 @@ void Interpreter::registerBuiltins() {
 				items.assign(e.begin(), e.end());
 			} else if (src.type == ValueType::DICT) {
 				for (auto &kv : static_cast<DictObject *>(src.ref.get())->items)
-					items.push_back(kv.first);
+					items.push_back(dictKeyOut(kv.first));
 			} else if (src.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(src.ref.get());
 				double cur = rangeNth(r, 0);

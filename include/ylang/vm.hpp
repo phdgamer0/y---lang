@@ -107,7 +107,7 @@ struct VM {
 	void run(Chunk &chunk);
 
  public:
-	Value prepareIterable(Value collection, int line, int col); // also used by transpiled comprehensions
+	Value prepareIterable(Value collection, int line, int col, bool ownKeys = false); // also used by transpiled comprehensions
 
  private:
 	void callValue(Value callee, int argCount, int line, int col);

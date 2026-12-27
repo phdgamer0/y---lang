@@ -22,7 +22,7 @@ static Value keyOf(XCtx &x, bool wantMax) {
 	for (auto &kv : d)
 		if (!best || (wantMax ? x.less(best->second, kv.second) : x.less(kv.second, best->second)))
 			best = &kv;
-	return best->first;
+	return dictKeyOut(best->first);
 }
 static Value pairsOf(XCtx &x, bool byValue, bool values) { // sorted_keys / sorted_by_value
 	x.argc(0, 1);
@@ -35,7 +35,7 @@ static Value pairsOf(XCtx &x, bool byValue, bool values) { // sorted_keys / sort
 		stableSort(kv, less);
 	vector<Value> out;
 	for (auto &p : kv)
-		out.push_back(values ? Value::Tuple({p.first, p.second}) : p.first);
+		out.push_back(values ? Value::Tuple({p.first, p.second}) : dictKeyOut(p.first));
 	return Value::List(out);
 }
 static Value quant(XCtx &x, int kind) { // 0 any, 1 all, 2 count: f(key, value)
@@ -57,12 +57,12 @@ const XTable &extDictTable() {
 		{"merge_with", XF(x.mut(); x.argc(2, 2); auto o = dictArg(x, 0); Value f = x.fnArg(1);
 			for (auto &kv : o) { auto it = x.dict().find(kv.first); Value r = it == x.dict().end() ? kv.second : x.call(f, {it->second, kv.second}); x.checkWrite(kv.first, r); dictSlot(x.dict(), kv.first) = r; }
 			return x.self;)},
-		{"invert", XF(x.argc(0, 0); DictMap out; for (auto &kv : x.dict()) dictSlot(out, kv.second) = kv.first; return Value::Dict(out);)},
+		{"invert", XF(x.argc(0, 0); DictMap out; for (auto &kv : x.dict()) dictSlot(out, kv.second) = dictKeyOut(kv.first); return Value::Dict(out);)},
 		{"filter_keys", XF(x.argc(1, 1); Value f = x.fnArg(0); DictMap out; for (auto &kv : vector<std::pair<Value, Value>>(x.dict().begin(), x.dict().end())) if (x.test(f, kv.first)) out[kv.first] = kv.second; return Value::Dict(out);)},
 		{"filter_values", XF(x.argc(1, 1); Value f = x.fnArg(0); DictMap out; for (auto &kv : vector<std::pair<Value, Value>>(x.dict().begin(), x.dict().end())) if (x.test(f, kv.second)) out[kv.first] = kv.second; return Value::Dict(out);)},
 		{"map_values", XF(x.argc(1, 1); Value f = x.fnArg(0); DictMap out; for (auto &kv : vector<std::pair<Value, Value>>(x.dict().begin(), x.dict().end())) out[kv.first] = x.call(f, {kv.second}); return Value::Dict(out);)},
 		{"map_keys", XF(x.argc(1, 1); Value f = x.fnArg(0); DictMap out; for (auto &kv : vector<std::pair<Value, Value>>(x.dict().begin(), x.dict().end())) out[x.call(f, {kv.first})] = kv.second; return Value::Dict(out);)},
-		{"find_key", XF(x.argc(1, 1); for (auto &kv : x.dict()) if (kv.second.strictEquals(x.a[0])) return kv.first; return Value::None();)},
+		{"find_key", XF(x.argc(1, 1); for (auto &kv : x.dict()) if (kv.second.strictEquals(x.a[0])) return dictKeyOut(kv.first); return Value::None();)},
 		{"has_value", XF(x.argc(1, 1); for (auto &kv : x.dict()) if (kv.second.strictEquals(x.a[0])) return Value::Bool(true); return Value::Bool(false);)},
 		{"has_key", XF(x.argc(1, 1); return Value::Bool(x.dict().count(x.a[0]) > 0);)},
 		{"key_of_max", XF(return keyOf(x, true);)},
