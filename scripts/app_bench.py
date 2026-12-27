@@ -6,7 +6,7 @@ check stdout and exit status are equal, print best-of-N time (CPU time user+syst
 An app the strict backend refuses is reported with the reason and not measured as native. --vm adds one VM run (can take minutes).
 
 usage: app_bench.py [--ymm build/release/ymm] [--runs 5] [--scratch DIR] [--vm] [--rebuild] [app ...]"""
-import argparse, hashlib, os, re, subprocess, sys, tempfile, time
+import argparse, glob, hashlib, os, re, subprocess, sys, tempfile, time
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # app: (arguments of the heavy case, stdin file or None, arguments of the lighter case the VM can do in seconds, its stdin). Run inside apps/<app>.
@@ -26,6 +26,8 @@ ap.add_argument("--runs", type=int, default=5)
 ap.add_argument("--scratch", default=os.environ.get("YMM_BENCH_SCRATCH", R + "/build/app_bench"))
 ap.add_argument("--vm", action="store_true", help="one VM run per app (timeout 600 s)")
 ap.add_argument("--rebuild", action="store_true")
+ap.add_argument("--gen", default=os.environ.get("YMM_BENCH_GEN", "/tmp/b_hunta/gen"), help="the generated-headers folder of the CMake build dir (-I)")
+ap.add_argument("--pch", action="store_true", help="build with `ymm -t` (the dev tree compiles with a precompiled header, which makes the code 30-50%% slower than the installed `ymm -t`); default: emit the C++ and compile it with the hand version's flags")
 ap.add_argument("apps", nargs="*")
 a = ap.parse_args()
 YMM = os.path.abspath(a.ymm)
@@ -71,11 +73,20 @@ def build_native(app):
         for f in sorted(fs):
             h.update(open(os.path.join(dp, f), "rb").read())
     st = os.stat(YMM)
-    h.update(f"{st.st_size}{st.st_mtime_ns}".encode())
+    h.update(f"{st.st_size}{st.st_mtime_ns}{a.pch}".encode())
+    for hp in sorted(glob.glob(R + "/include/ylang/strict_rt*.hpp") + [R + "/include/ylang/ordtable.hpp"]):
+        h.update(open(hp, "rb").read())
     out = f"{S}/{app}.{h.hexdigest()[:10]}.bin"
     if a.rebuild or not os.path.exists(out):
         t = time.time()
-        r = subprocess.run([YMM, "-t", "src/main.ymm", "-o", out], cwd=d, capture_output=True, text=True, env=env)
+        if a.pch:
+            r = subprocess.run([YMM, "-t", "src/main.ymm", "-o", out], cwd=d, capture_output=True, text=True, env=env)
+        else: # the emitted C++ compiled as the installed `ymm -t` does (no precompiled header), with the flags of the hand version
+            r = subprocess.run([YMM, "--emit-cpp", "src/main.ymm", "-o", out + ".cpp"], cwd=d, capture_output=True, text=True, env=env)
+            if not r.returncode:
+                lib = os.path.dirname(YMM)
+                r = subprocess.run(["c++"] + FLAGS + ["-DYLANG_NO_HEAVY_INCLUDES", "-I" + a.gen, "-I" + R + "/include/ylang", "-I" + R + "/include", "-I" + R + "/src", out + ".cpp", "-o", out,
+                                   "-no-pie", "-rdynamic", "-Wl,-rpath," + lib, lib + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"], capture_output=True, text=True, env=env)
         if r.returncode:
             print(r.stdout[-1500:], r.stderr[-1500:], file=sys.stderr)
             return None
