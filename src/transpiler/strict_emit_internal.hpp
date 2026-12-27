@@ -388,6 +388,7 @@ public:
 	}
 	bool cellInit = false; // finishLet: the value is already the cell of a boxed variable
 	void computeBoxed(const std::vector<Stmt *> &program);
+	void checkConstFlows(const std::vector<Stmt *> &program); // 27 Dec 2026: an object taken out of a const container by a loop or an unpacking stays const in the VM; the native handles cannot say so there: refuse
 	void computeConstTags(const std::vector<Stmt *> &program); // D190: does the program store or return a const source (then references carry a const bit and writes check it)
 	bool constTags = false;
 	std::string ctagIf(Expr *x, const std::string &c) {

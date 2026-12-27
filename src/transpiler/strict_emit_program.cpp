@@ -208,6 +208,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		collectClasses(program);
 		computeBoxed(program);
 		computeConstTags(program);
+		checkConstFlows(program);
 		computeTO(program);
 		computeSO(program);
 		computeKeepOpt(program);
@@ -836,24 +837,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 				}
 			}, [](Expr *) {});
 		pendOn = canFail && catchesWarn; // a failing destructor under such a catch waits for the end of the try or a return
-		// a `return` / `break` / `continue` out of a try with finally runs the finally BEFORE the locals of the try die in the VM (a normal end or a throw: after them, as in C++);
-		// natively the jump destroys the locals first, so a try like that that has a local holding an object with a destructor is not matched
-		for (FuncStmt *f : all)
-			visitStmts(f->body, [&](Stmt *st) {
-				if (st->type != StmtType::TRY) return;
-				auto *ts = static_cast<TryStmt *>(st);
-				if (ts->finallyBlock.empty()) return;
-				bool jump = false, held = false;
-				auto scan = [&](std::vector<Stmt *> &b) {
-					visitStmts(b, [&](Stmt *x) {
-						if (x->type == StmtType::RETURN || x->type == StmtType::BREAK || x->type == StmtType::CONTINUE) jump = true;
-						if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->sty && dtorHolds(static_cast<LetStmt *>(x)->sty)) held = true;
-					}, [](Expr *) {});
-				};
-				scan(ts->tryBlock);
-				for (auto &c : ts->catches) scan(c.body);
-				if (jump && held) bad("a return / break / continue out of a try with finally that holds an object with a destructor (the VM runs the finally before the locals die)", st->line, st->col);
-			}, [](Expr *) {});
+		// (27 Dec 2026: a return / break / continue out of a try with finally destroys the locals of the try first, as C++ does: nothing to refuse)
 		const std::set<const Expr *> spawnLams = spawnLambdas(all);
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
