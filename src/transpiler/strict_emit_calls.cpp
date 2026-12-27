@@ -71,7 +71,7 @@ Em Emitter::compExpr(CompExpr *c) {
 			} else if (jn) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				std::string v = convE(c->expression, K::S, sk);
-				o += ind(d) + "{ std::string _e = " + v + "; if (!" + r + "_f) " + r + " += " + jsep + "; " + r + "_f = false; " + r + " += _e; }\n";
+				o += ind(d) + "{ if (!" + r + "_f) " + r + ".append(" + jsep + "); " + r + "_f = false; " + r + " += " + v + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
 			} else if (rk == K::G) {
 				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
 			} else if (rk == K::LX) {
@@ -2260,10 +2260,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		WCtx wsv = wctx;
 		const bool strInPlace = m->res && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value); // D217: `s.upper()` changes s (the VM raises on a const one)
 		if (constTags && m->res && ((!m->res->sig.empty() && m->res->sig[0] == '!') || strInPlace)) wctx = WCtx{true, m->method, m->line, m->col, false};
-		const bool joinComp = m->method == "join" && m->args.size() <= 1 && m->object->type == ExprType::COMPREHENSION && (m->args.empty() || (m->args[0]->type == ExprType::STRING && m->args[0]->sty && m->args[0]->sty->k == TK::Str)) && m->res && m->res->kind != Resolved::Method && !getenv("YMM_NO_METHODS");
+		const bool joinComp = m->method == "join" && m->args.size() <= 1 && m->object->type == ExprType::COMPREHENSION && (m->args.empty() || m->args[0]->type == ExprType::STRING) && m->res && m->res->kind != Resolved::Method && !getenv("YMM_NO_METHODS");
 		if (joinComp) { // sp3: the comprehension of strings is joined as it runs: one string, no list of strings
-			Em sep = m->args.empty() ? Em{"std::string()", K::S} : ex(m->args[0]);
-			if (sep.k == K::S) { joinSepOn = true; joinSepC = sep.c; joinUsed = false; }
+			const std::string lit = m->args.empty() ? std::string() : static_cast<StringExpr *>(m->args[0])->val;
+			joinSepOn = true; joinSepC = quote(lit) + ", " + std::to_string(lit.size()); joinUsed = false;
 		}
 		recv = ex(m->object);
 		joinSepOn = false;

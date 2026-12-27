@@ -1,0 +1,29 @@
+#mode=strict
+~ `a[i] === b[j]` compares two bytes without making strings. Negative indexes, bytes of a multi-byte character, the left index error before the right one, and a dict keyed by one-character strings (the faster string hash) stay as on the VM.
+let trace: list[int] = []
+
+define function idx(const n: int) -> int: {
+   trace.append(n)
+   return n
+}
+
+define function same(const a: str, const b: str, const i: int, const j: int) -> bool: { return a[i] === b[j] }
+define function diff(const a: str, const b: str, const i: int, const j: int) -> bool: { return a[i] !== b[j] }
+
+define function main() -> None: {
+   println(same("abc", "xbz", 1, 1), same("abc", "xbz", 0, 0), same("abc", "cba", -1, 0), diff("abc", "cba", 0, 0), diff("abc", "abc", 2, -1))
+   println(same("é", "è", 0, 0), same("é", "è", 1, 1), same("é", "é", 1, 1), same("é", "é", 0, -2))
+   println("abc"[idx(1)] === "xbz"[idx(2)], "abc"[idx(2)] === "xbz"[idx(2)], trace)
+   try: { println(same("abc", "xyz", 3, 7)) } catch IndexError as e do: { println("err", e.message) }
+   try: { println(same("abc", "xyz", 0, 3)) } catch IndexError as e do: { println("err", e.message) }
+   try: { println(same("abc", "xyz", -4, 9)) } catch IndexError as e do: { println("err", e.message) }
+   try: { println(same("", "xyz", 0, 0)) } catch IndexError as e do: { println("err", e.message) }
+   let word := "banana"
+   let counts: dict[str, int] = {}
+   for const i in 0..length(word) do: { counts[word[i]] = counts.get(word[i], 0) + 1 }
+   println(counts)
+   let longer: dict[str, int] = {"": 0, "ab": 1, "abcdefgh": 2, "abcdefghi": 3, "abcdefghijklmnop": 4, "abcdefghijklmnopq": 5, "é": 6}
+   println(longer.get("abcdefgh", -1), longer.get("abcdefghi", -1), longer.get("abcdefghijklmnop", -1), longer.get("abcdefghijklmnopq", -1), longer.get("", -1), longer.get("é", -1), longer.get("x", -1))
+   println(longer)
+   println(same("abc", "xyz", 5, 9))
+}

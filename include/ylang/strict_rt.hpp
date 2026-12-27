@@ -617,6 +617,15 @@ std::string str_mul(const std::string &s, I n);
 inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
 std::string str_at(const std::string &s, I i, int line, int col);
 // the one byte `s[i]` is (a negative index counts from the end), the VM's errors when it is out of range (A13)
+// `s[i]` as a one-byte string: the bounds check and the byte inline, the raise out of line
+inline std::string str_at1(const std::string &s, I i, int line, int col) {
+	if (__builtin_expect(i.b == nullptr, 1)) {
+		i64 k = i.v;
+		if (k < 0) k += (i64)s.size();
+		if (__builtin_expect((uint64_t)k < s.size(), 1)) return std::string(1, s[(size_t)k]);
+	}
+	return str_at(s, i, line, col); // raises
+}
 inline char str_ch(const std::string &s, I i, int line, int col) {
 	if (__builtin_expect(i.b == nullptr, 1)) {
 		i64 k = i.v;

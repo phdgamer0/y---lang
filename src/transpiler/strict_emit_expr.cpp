@@ -1550,7 +1550,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if ((runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
 		if (base.k == K::S) {
 			std::string t = tmp(), i = tmp();
-			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at(" + t + ", " + i + ", " + where + "); })", K::S};
+			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at1(" + t + ", " + i + ", " + where + "); })", K::S};
 		}
 		if (base.k == K::G || base.k == K::LO || base.k == K::LX || isList(base.k)) {
 			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the list", ix->line, ix->col);
@@ -1575,7 +1575,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
 	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + atR(base.c, iv, where, ix, idx.big) + "))", K::FX, false, base.ty->args[0]}; }
-	if (base.k == K::S) return Em{"ys::str_at(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
+	if (base.k == K::S) return Em{"ys::str_at1(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
 	std::string v = atR(base.c, iv, where, ix, idx.big);
 	K ek = elemOf(base.k);
@@ -2518,7 +2518,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
 			auto chCmp = [&](const Em &x, const Em &lit, std::string &res) {
 				std::string q; size_t n;
-				static const char at[] = "ys::str_at(";
+				static const char at[] = "ys::str_at1(";
 				if (x.c.compare(0, sizeof at - 1, at) != 0 || !asStrLit(lit.c, q, n) || n != 1) return false;
 				std::string ch = q.substr(1, q.size() - 2);
 				if (ch == "'") ch = "\\'";
@@ -2527,6 +2527,23 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			};
 			std::string res;
 			if (chCmp(L, R, res) || chCmp(R, L, res)) return Em{res, K::B};
+			// `a[i] === b[j]`: two byte reads and one compare, no string made (the left read runs first, as on the VM; the index errors are the same ones)
+			auto wholeAt = [&](const std::string &c) { // c is one `ys::str_at1(...)` call, nothing after it
+				static const char at[] = "ys::str_at1(";
+				if (c.compare(0, sizeof at - 1, at) != 0 || c.back() != ')') return false;
+				int depth = 0;
+				for (size_t k = sizeof at - 2; k < c.size(); k++) {
+					char ch = c[k];
+					if (ch == '"' || ch == '\'') { char q = ch; for (k++; k < c.size() && c[k] != q; k++) if (c[k] == '\\') k++; continue; }
+					if (ch == '(') depth++;
+					else if (ch == ')' && --depth == 0) return k + 1 == c.size();
+				}
+				return false;
+			};
+			if (wholeAt(L.c) && wholeAt(R.c)) {
+				auto ch = [](const std::string &c) { return "ys::str_ch(" + c.substr(sizeof "ys::str_at1(" - 1); };
+				return Em{seq(ch(L.c), "char", ch(R.c), "char", [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
+			}
 		}
 		if (L.k == K::I && R.k == K::I && (L.big || R.big) && (ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R)) // see `<`: ftUse evaluates each operand once
 			return Em{ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + (neq ? " != " : " == ") + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(neq ? "ys::ine(" : "ys::ieq(") + g[0] + ", " + g[1] + ")"; }), K::B};
