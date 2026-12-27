@@ -1,0 +1,23 @@
+#mode=strict
+~ get_or_insert on a dict of objects: the object found, or the one given (which the dict then holds, as the VM does); the argument is made either way
+define class Account: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name let self.balance: int = 0 println("made", name) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let accounts: dict[str, Account] = {}
+   let a := accounts.get_or_insert("ann", Account("ann"))
+   a.balance += 5
+   let b := accounts.get_or_insert("ann", Account("other"))
+   b.balance += 7
+   println(accounts["ann"].balance, a.balance, length(accounts))
+   let fresh := Account("bob")
+   let const c := accounts.get_or_insert("bob", fresh)
+   fresh.balance = 40
+   println(c.balance, accounts["bob"].balance, accounts["bob"].name)
+   let byId: dict[int, Account] = {}
+   byId.get_or_insert(3, Account("three")).balance = 3
+   println(byId[3].balance, byId.keys())
+}
