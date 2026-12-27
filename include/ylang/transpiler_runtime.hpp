@@ -376,7 +376,7 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
     if (tgt) {
         if (isConst) throw ConstError("Cannot assign to const reference", 0, 0);
         if (tgt->isConst) throw ConstError("Cannot assign to const variable via reference", 0, 0);
-        checkRefWrite(slot, nv, 0, 0); // first: it may widen an int
+        if (!refTakes(slot, nv)) checkRefWrite(slot, nv, 0, 0); // first: it may widen an int
         if ((tgt->isLocked || isLocked) && lockForbids(slot, *tgt, nv))
             throw TypeError("Cannot change type of locked variable via reference: it holds " + typeSpecName(tgt->type) + ", got " + typeSpecName(nv.type), 0, 0);
         bool c = tgt->isConst, l = tgt->isLocked;
@@ -630,7 +630,7 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
     return r;
 }
 // `@a` of a variable with a declared type
-inline Value __y_typed_ref(Value r, const std::shared_ptr<TypeSpec> &sp, const char *owner) { declareRef(r, sp, owner); return r; }
+inline Value __y_typed_ref(Value r, const std::shared_ptr<TypeSpec> &sp, const Value &owner) { declareRef(r, sp, owner); return r; }
 // an argument of a `Value&` parameter: the place itself, or the reference object when what is stored must be checked (a declared type, an element, a field)
 inline Value &__y_ref_place(const Value &a) {
     Value *t = a.get_ptr_safe();

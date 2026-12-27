@@ -527,8 +527,8 @@ Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 			bool yi = yes(inner), yn = yes(tNone());
 			c = yi && yn ? "true" : yi ? "(" + L.c + ").has_value()" : yn ? "!(" + L.c + ").has_value()" : "false";
 		} else if (L.k == K::NM) {
-			bool yi = false, yf = false;
-			for (TypeP a : st->args) { if (a->k == TK::Int || a->k == TK::BigInt) yi = yi || yes(a); if (a->k == TK::Float) yf = yf || yes(a); }
+			bool yi = false, yf = false; // (after `if a is int: return` the static type is `float` alone)
+			for (TypeP a : st->k == TK::Union ? st->args : std::vector<TypeP>{st}) { if (a->k == TK::Int || a->k == TK::BigInt) yi = yi || yes(a); if (a->k == TK::Float) yf = yf || yes(a); }
 			c = yi && yf ? "true" : yi ? "!(" + L.c + ").isF" : yf ? "(" + L.c + ").isF" : "false";
 		} else if (L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL) {
 			c = yes(st) ? "true" : "false";
