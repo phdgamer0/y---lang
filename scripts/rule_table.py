@@ -10,12 +10,14 @@ so a template that is refused for some other reason cannot pass as "raises an er
 KNOWN lists open failures (exit status 1 only for a new one, or for a listed one that passes now: take it out).
 To add a rule: a function that yields Cell(...), named in RULES. To add a place: one more line in its dict.
 """
-import argparse, collections, concurrent.futures as cf, os, re, subprocess, sys, tempfile
+import argparse, collections, concurrent.futures as cf, os, re, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(HERE, "scripts"))
+import transpile_check as tc  # its -O0 build with a precompiled header, cached by the emitted C++
 MODES = ["dyn vm", "dyn native", "strict vm", "strict native"]
 LOCKED_PARAM = "owner to decide: a parameter `p: float` is locked, so `p = 3` raises; a variable `let x: float` takes it as 3.0 (the strict checker accepts both)"
-KNOWN = {f"{m}|declared type / parameter in the body / float = 3": LOCKED_PARAM for m in MODES}  # "mode|cell name": why it is open
+KNOWN = {f"{m}|declared type / {p} / float = 3": LOCKED_PARAM for m in MODES for p in ("parameter in the body",) + (("parameter, untyped result", "method parameter", "lambda parameter") if m.startswith("dyn") else ())}  # "mode|cell name": why it is open
 
 # error: the class(es) that must be raised, None: `expect` is printed. `#` in the texts becomes the cell's own suffix.
 Cell = collections.namedtuple("Cell", "rule place case decl body expect error modes")
@@ -62,6 +64,9 @@ STORE = {
     "keyword argument": ("define function f#(const p: T) -> T: { return p }", "let x: T = f#(%p = V)", "x", "DS"),
     "default value": ("define function f#(const p: T = V) -> T: { return p }", "let x: T = f#()", "x", "DS"),
     "parameter in the body": ("define function f#(p: T) -> T: { p = V  return p }", "let x: T = f#(I)", "x", "DS"),
+    "parameter, untyped result": ("define function f#(p: T): { p = V  return p }", "let x = f#(I)", "x", "D"),
+    "method parameter": ("define class P#: {\n#public:\ndefine function f(p: T): { p = V  return p }\n#protected:\n#private:\n}", "let m = P#()\nlet x = m.f(I)", "x", "D"),
+    "lambda parameter": ("", "let f := define lambda function(p: T): { p = V  return p }\nlet x = f(I)", "x", "D"),
     "return value": ("define function f#() -> T: { return V }", "let x: T = f#()", "x", "DS"),
     "ternary": ("", "let x: T = I\nx = V if length(\"a\") === 1 else I", "x", "DS"),
     "lambda result": ("", "let f := define lambda function() -> T: { return V }\nlet x: T = f()", "x", "DS"),
@@ -414,12 +419,32 @@ def verdict(c, got):
 
 
 class Runner:
-    def __init__(self, ymm, jobs, tmp):
-        self.ymm, self.tmp, self.pool, self.n = ymm, tmp, cf.ThreadPoolExecutor(jobs), 0
+    def __init__(self, ymm, jobs, tmp, optimized):
+        self.ymm, self.tmp, self.pool, self.n, self.optimized = ymm, tmp, cf.ThreadPoolExecutor(jobs), 0, optimized
+        self.lock = threading.Lock()
+
+    def prepare(self):  # the native half: the headers the emitted C++ needs, compiled once
+        os.environ.setdefault("YLANG_HOME", HERE)
+        tc.SLOTS = threading.BoundedSemaphore(os.cpu_count() or 4)
+        self.env = tc.Env(self.ymm, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(self.ymm))), "build", "transpile_check"))
+        self.env.ensure_pch()
+
+    def build(self, p):
+        """-> (binary or None, the first error)"""
+        if self.optimized:
+            rc, out = run([self.ymm, "-t", p, "-o", p + ".x"], os.path.dirname(p), 900)
+            m = re.search(r"error.*", out)
+            return (p + ".x", "") if os.path.exists(p + ".x") else (None, m[0] if m else out[-200:])
+        rc, out = run([self.ymm, "--emit-cpp", p, "-o", p + ".cpp"], os.path.dirname(p))
+        if not os.path.exists(p + ".cpp"):
+            m = re.search(r"error.*", out)
+            return None, m[0] if m else out[-200:]
+        return tc.compile_single(self.env, p + ".cpp", open(p + ".cpp").read())
 
     def write(self, text):
-        self.n += 1
-        d = os.path.join(self.tmp, str(self.n))
+        with self.lock:
+            self.n += 1
+            d = os.path.join(self.tmp, str(self.n))
         os.mkdir(d)
         p = os.path.join(d, "p.ymm")
         with open(p, "w") as f:
@@ -449,15 +474,13 @@ class Runner:
         if not cells:
             return {}
         p = self.write(source(cells, prelude, strict))
-        rc, out = run([self.ymm, "-t", p, "-o", p + ".x"], os.path.dirname(p), 900)
-        if not os.path.exists(p + ".x"):
+        exe, why = self.build(p)
+        if not exe:
             if len(cells) == 1:
-                m = re.search(r"error.*", out)
-                return {cells[0][0]: "! build: " + (m[0] if m else out[-200:])}
+                return {cells[0][0]: "! build: " + why}
             h = len(cells) // 2  # find the cell(s) that do not build
             return {**self.native(cells[:h], prelude, strict), **self.native(cells[h:], prelude, strict)}
-        rc, out = run([p + ".x"], os.path.dirname(p))
-        os.unlink(p + ".x")
+        rc, out = run([exe], os.path.dirname(p))
         r = results(out)
         missing = [c for c in cells if c[0] not in r]
         if missing and len(cells) > 1:  # the program stopped in the first of them: that one alone, then the rest
@@ -474,6 +497,7 @@ def main():
     ap.add_argument("-j", type=int, default=max(2, (os.cpu_count() or 4) // 2))
     ap.add_argument("--rule", action="append", choices=list(RULES))
     ap.add_argument("--vm-only", action="store_true")
+    ap.add_argument("--optimized", action="store_true", help="build with `ymm -t` (-O3, about 15 times slower) instead of the cached -O0 build")
     ap.add_argument("--md")
     ap.add_argument("--show", type=int, help="print the program of the cell with this number")
     ap.add_argument("--batch", type=int, default=60, help="cells per native program")
@@ -498,7 +522,9 @@ def main():
     refused = {}  # (mode, i) -> why a native build does not take the cell (not a failure: the program is told so)
     done = collections.Counter()
     with tempfile.TemporaryDirectory(prefix="ymm-rules-") as tmp:
-        R = Runner(a.ymm, a.j, tmp)
+        R = Runner(a.ymm, a.j, tmp, a.optimized)
+        if not a.vm_only and not a.optimized:
+            R.prepare()
         todo = [(m, ic) for ic in cells for m in "DS" if m in ic[1].modes]
         batches = collections.defaultdict(list)
 
@@ -535,7 +561,7 @@ def main():
         for (nmode, rule, back), ics in batches.items():
             for k in range(0, len(ics), a.batch):
                 jobs.append((nmode, rule, ics[k:k + a.batch]))
-        for (nmode, rule, ics), r in zip(jobs, cf.ThreadPoolExecutor(max(1, a.j // 2)).map(lambda j: R.native(j[2], prelude[j[1]], j[0] == "strict native"), jobs)):
+        for (nmode, rule, ics), r in zip(jobs, cf.ThreadPoolExecutor(a.j).map(lambda j: R.native(j[2], prelude[j[1]], j[0] == "strict native"), jobs)):
             for i, c in ics:
                 done[nmode] += 1
                 v = verdict(c, r.get(i))

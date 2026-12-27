@@ -150,6 +150,12 @@ struct CppTranspiler {
 	void bindPlain(const std::string &name) {
 		if (nativeScopes.empty()) topSpecs.erase(name); else nativeScopes.back()[name].si = SpecInfo{};
 	}
+	// a parameter: a declared collection / union / class type is checked again at every store into it, as in the VM
+	template <class P> void bindParam(const P &p) {
+		bindPlain(p.name);
+		if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs)
+			nativeScopes.back()[p.name].si = {p.spec->str(), "", false};
+	}
 
 	CppTranspiler(Chunk *c) : chunk(c) {
 		constScopes.push_back({});

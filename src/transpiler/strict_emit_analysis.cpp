@@ -576,6 +576,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 		if (constTags) return;
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (srcS(el)) constTags = true;
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (srcS(kv.second)) constTags = true;
+		if (e->type == ExprType::COMPREHENSION) { auto *c = static_cast<CompExpr *>(e); if (src(c->valueExpr ? c->valueExpr : c->expression)) constTags = true; }
 		if (e->type == ExprType::TERNARY && (src(static_cast<TernaryExpr *>(e)->trueBranch) || src(static_cast<TernaryExpr *>(e)->falseBranch)) && e->sty && e->sty->k == TK::Class) constTags = true;
 		if (e->type == ExprType::METHOD_CALL) {
 			auto *m = static_cast<MethodCallExpr *>(e);

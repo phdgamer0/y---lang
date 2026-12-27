@@ -39,6 +39,9 @@ while IFS= read -r f; do
 done <<< "$changed"
 
 checks=()
+# every language rule in every place, on the VM and natively (about a minute): first, because it names the rule that broke
+{ [ $vm = 1 ] || [ $old = 1 ] || [ $native = 1 ]; } && checks+=("python3 scripts/rule_table.py --ymm $ymm -j $((jobs > 2 ? jobs / 2 : 1))")
+[ $vm = 0 ] && [ $old = 0 ] && [ $native = 0 ] && [ $checker = 1 ] && checks+=("python3 scripts/rule_table.py --ymm $ymm -j $((jobs > 2 ? jobs / 2 : 1)) --vm-only")
 [ $vm = 1 ] && checks+=("bash tests/run.sh $ymm")
 [ $vm = 1 ] || [ $conc = 1 ] && checks+=("bash tests/concurrency/run.sh $ymm")
 [ $vm = 1 ] || [ $ntask = 1 ] || [ $native = 1 ] && checks+=("bash tests/concurrency/native.sh $ymm")

@@ -376,7 +376,9 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
     if (tgt) {
         if (isConst) throw ConstError("Cannot assign to const reference", 0, 0);
         if (tgt->isConst) throw ConstError("Cannot assign to const variable via reference", 0, 0);
-        if (!refTakes(slot, nv)) checkRefWrite(slot, nv, 0, 0); // first: it may widen an int
+        if (isLocked && tgt->type == ValueType::FLOAT && (nv.type == ValueType::INT || nv.type == ValueType::BIGINT)) // `@x: float` is a declared float: it widens an int
+            return __y_store_val(slot, isConst, isLocked, Value::Float(nv.asFloat()), alias);
+        if (!isLocked && !refTakes(slot, nv)) checkRefWrite(slot, nv, 0, 0); // first: it may widen an int (a typed `@x: T` parameter: its own lock speaks)
         if ((tgt->isLocked || isLocked) && lockForbids(slot, *tgt, nv))
             throw TypeError("Cannot change type of locked variable via reference: it holds " + typeSpecName(tgt->type) + ", got " + typeSpecName(nv.type), 0, 0);
         bool c = tgt->isConst, l = tgt->isLocked;
@@ -454,6 +456,23 @@ inline long long __y_to_int_ref(const Value& v0) {
     throw TypeError("Cannot change type of locked variable via reference: it holds int(), got " + typeSpecName(v.type), 0, 0);
 }
 inline long long __y_to_int_ref(long long v) { return v; }
+// the same for `@x: float` (an int is widened) and `@x: bool`: never a silent conversion of another type
+inline double __y_to_float_ref(double v) { return v; }
+inline double __y_to_float_ref(long long v) { return (double)v; }
+inline double __y_to_float_ref(const Value& v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::FLOAT) return v.fVal;
+    if (v.type == ValueType::INT || v.type == ValueType::BIGINT) return v.asFloat();
+    throw TypeError("Cannot change type of locked variable via reference: it holds float(), got " + typeSpecName(v.type), 0, 0);
+}
+inline bool __y_to_bool_ref(bool v) { return v; }
+inline bool __y_to_bool_ref(const Value& v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::BOOL) return v.bVal;
+    throw TypeError("Cannot change type of locked variable via reference: it holds bool(), got " + typeSpecName(v.type), 0, 0);
+}
+inline bool __y_to_bool_ref(long long v) { return __y_to_bool_ref(Value::Int(v)); }
+inline bool __y_to_bool_ref(double v) { return __y_to_bool_ref(Value::Float(v)); }
 inline double __y_to_float(double v) { return v; }
 inline double __y_to_float(long long v) { return (double)v; }
 inline double __y_to_float(const Value& v) { return v.asFloat(); }

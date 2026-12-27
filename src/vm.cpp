@@ -1005,7 +1005,10 @@ void VM::run(Chunk &chunk) {
 					"Cannot assign to const variable via reference",
 					line, col);
 			// slotVal.isLocked: a typed reference parameter (`@x: int()`) pins the target's type
-			if (!refTakes(slotVal, newVal))
+			if (slotVal.isLocked) { // its own lock speaks; `@x: float` is a declared float: it widens an int
+				if (target->type == ValueType::FLOAT && (newVal.type == ValueType::INT || newVal.type == ValueType::BIGINT))
+					newVal = Value::Float(newVal.asFloat());
+			} else if (!refTakes(slotVal, newVal))
 				checkRefWrite(slotVal, newVal, line, col); // first: it may widen an int
 			if ((target->isLocked || slotVal.isLocked) && lockForbids(slotVal, *target, newVal)) {
 				throw TypeError(

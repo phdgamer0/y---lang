@@ -741,7 +741,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		currentFuncDefaultRet = lambda->defaultRetArgs.empty() ? nullptr : lambda->defaultRetArgs[0];
 		nativeScopes = {{}};
 		for (const auto &p : lambda->params)
-			bindPlain(p.name);
+			bindParam(p);
 		for (const auto &c : lambda->captures)
 			bindPlain(c.name);
 
