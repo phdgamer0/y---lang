@@ -1,0 +1,10 @@
+TypeError: Cannot put string() into list()[int()]
+[1, 2, 3]
+[6, 4, 2]
+TypeError: Cannot put string() into list()[float()]
+[1.5, 2.5]
+["bb", "aa"]
+["bb", "aa"]
+["n2", "n4", "n6"] [6, 4, 2]
+Program finished successfully in X seconds with code 0
+rc=0
