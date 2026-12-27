@@ -648,6 +648,8 @@ TypeP StrictTc::tupleLit(TupleExpr *e, TypeP expected) {
 }
 
 TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
+	if (expected && expected->k == TK::Json && !c->valueExpr && c->typeToken == TokenType::LBRACKET)
+		expected = tList(tJson()); // as a list literal: where json is wanted the elements are json values
 	push();
 	std::vector<TypeP> vts;
 	auto bindVars = [&](const std::string &names, Expr *iterable) {
