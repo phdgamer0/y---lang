@@ -515,6 +515,7 @@ public:
 		for (CInfo *x : ci->mro) if (!x->ctors.empty()) return x->ctors;
 		return {};
 	}
+	bool cachedIsPure(FuncStmt *f);
 	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam);
 	static bool plainParamElem(const FuncStmt *f, Expr *v);
