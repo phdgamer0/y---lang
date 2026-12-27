@@ -1,0 +1,41 @@
+#mode=strict
+~ dicts and sets of up to 8 entries keep no index (a scan of the entries): growth past 8, deletes inside a small table and re-inserts keep the insertion order; `d.get(s[i], dflt)` looks a one-byte key up without a string (also for a byte of a multi-byte character, a missing key, a bad index).
+define function count(const word: str) -> dict[str, int]: {
+   let c: dict[str, int] = {}
+   for const i in 0..length(word) do: { c[word[i]] = c.get(word[i], 0) + 1 }
+   return c
+}
+
+define function main() -> None: {
+   println(count("mississippi"), count(""), count("é"))
+   let d: dict[int, str] = {}
+   for const i in 0..12 do: {
+      d[i * 5 % 7] = "v" + string(i)
+      if length(d) === 3 or length(d) === 8: { println(d) }
+   }
+   println(d, length(d))
+   let e: dict[str, int] = {"a": 1, "b": 2, "c": 3}
+   delete e["b"]
+   e["d"] = 4
+   e["b"] = 5
+   delete e["a"]
+   println(e, e.get("a", -1), e.get("b", -1), e.keys(), e.values())
+   for const i in 0..9 do: { e["k" + string(i)] = i }
+   delete e["c"]
+   e["c"] = 0
+   println(e, length(e))
+   let copy := $e
+   copy["zz"] = 1
+   println(length(e), length(copy), e === copy)
+   let s: set[int] = set()
+   for const i in 0..20 do: {
+      s.add(i * 3 % 11)
+      if i === 4 or i === 9: { println(s) }
+   }
+   println(s, 3 is in s, 12 is in s)
+   try: { println(e["nope"]) } catch KeyError as k do: { println("err", k.message) }
+   let w := "hello"
+   let n: dict[str, int] = {"h": 10, "e": 20}
+   println(n.get(w[0], 0), n.get(w[1], 0), n.get(w[2], 7), n.get(w[-1], 8))
+   try: { println(n.get(w[9], 0)) } catch IndexError as x do: { println("err", x.message) }
+}

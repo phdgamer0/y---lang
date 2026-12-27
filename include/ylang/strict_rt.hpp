@@ -2575,6 +2575,11 @@ template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) { DMemo
 template <class K, class V> inline void dclear(Dict<K, V> &d) { d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
 template <class K, class V> inline std::optional<V> dget(const Dict<K, V> &d, const K &k) { auto it = d.find(k); if (it == d.end()) return std::nullopt; return it->second; }
+// `d.get(s[i], dflt)` on a dict[str, V]: the key is one byte, hashed and compared as one (the hash of the one-byte string), no string made
+template <class V> inline V dget_ch(const Dict<std::string, V> &d, char c, const V &dflt) {
+	auto it = d.find_hashed(sh_hash(&c, 1), [c](const std::string &k) { return k.size() == 1 && k[0] == c; });
+	return it == d.end() ? dflt : it->second;
+}
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
 template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once

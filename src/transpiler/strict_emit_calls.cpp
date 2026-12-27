@@ -4,6 +4,20 @@
 
 namespace ysemit {
 
+// the text is one `ys::str_at1(...)` call and nothing else
+static bool isOneStrAt(const std::string &c) {
+	static const char at[] = "ys::str_at1(";
+	if (c.compare(0, sizeof at - 1, at) != 0 || c.back() != ')') return false;
+	int depth = 0;
+	for (size_t k = sizeof at - 2; k < c.size(); k++) {
+		char ch = c[k];
+		if (ch == '"' || ch == '\'') { char q = ch; for (k++; k < c.size() && c[k] != q; k++) if (c[k] == '\\') k++; continue; }
+		if (ch == '(') depth++;
+		else if (ch == ')' && --depth == 0) return k + 1 == c.size();
+	}
+	return false;
+}
+
 Em Emitter::compExpr(CompExpr *c) {
 	const bool jn0 = joinSepOn; // taken here: a comprehension inside this one's expressions is a plain list
 	const std::string jsep = joinSepC;
@@ -2494,6 +2508,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				Em dv = ex(m->args[1]);
 				if (dv.big && !safeInt(m->args[1])) unsup("dict get() with a default that can overflow", m->line, m->col);
 				std::string r = tmp(), tk = tmp(), td = tmp();
+				if (kk == K::S && cppT(kt) == "std::string" && vt->k != TK::Class && isOneStrAt(k.c)) // sp10: `d.get(s[i], dflt)`: the key is one byte, looked up without making a string
+					return Em{"\001 auto &&" + r + " = " + recv.c + "; char " + tk + " = ys::str_ch(" + k.c.substr(sizeof "ys::str_at1(" - 1) + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget_ch(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
 				return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
 			}
 			if (kindOf(m->sty) == K::O && vt->k == TK::Class) { std::string r = tmp(), tk = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + ", " + cppT(vt) + "()); })", K::O, false, m->sty}; } // a missing key: the null handle
