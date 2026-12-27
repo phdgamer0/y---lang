@@ -34,23 +34,7 @@ warning[W0044 never-changed]: 'p' is never changed
   = suggestion: make it const: `const p`
 7 ~ define function say(const p: str | int) -> None: { println("say", p) }
 
-warning[W0001 unused-variable]: 't2' is never read
-  --> union_copies_spawn.Y:15:9
-   |
-15 |     let t2 := spawn say(u)
-   |         ^^
-   = help: remove it, or start its name with '_' if it is unused on purpose
-   = suggestion: mark it as unused on purpose: `_t2`
-15 ~     let _t2 := spawn say(u)
-
-warning[W0016 useless-expression]: this expression has no effect
-  --> union_copies_spawn.Y:16:13
-   |
-16 |     t.join()2
-   |             ^
-   = help: an expression statement is evaluated and thrown away; use its value, or remove it
-
-warning: union_copies_spawn.Y (6 warnings)
+warning: union_copies_spawn.Y (4 warnings)
 90.0 67.5
 say x
 say 4

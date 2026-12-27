@@ -345,7 +345,7 @@ void asanLanded(void *fake); // after a switch: tell ASan (defined below, needs 
 }
 void coroPrepare(TaskRec *t) {
 #ifdef _WIN32
-	t->co.fiber = CreateFiber(kCStack, fiberEntry, nullptr);
+	t->co.fiber = CreateFiberEx(0, kCStack, FIBER_FLAG_FLOAT_SWITCH, fiberEntry, nullptr); // reserved, not committed: CreateFiber would take the whole 1 MB per task at once
 	if (!t->co.fiber) noTaskStack();
 #else
 	Sched &s = S();

@@ -13,5 +13,5 @@ define function main() -> None: {
     t.join()
     let u: str | int = 4
     let t2 := spawn say(u)
-    t.join()2
+    t2.join()
 }

@@ -276,7 +276,8 @@ if [ $update = 0 ]; then
 	cap=4000000; grep -qa __asan_init "$ymm" && cap=unlimited
 	mutant() { (ulimit -v $cap 2>/dev/null; exec $to "$ymm" "$1" >/dev/null 2>&1 </dev/null); }
 	crashed() { crashes=$((crashes + 1)); again=0; for _ in $(seq 1 20); do mutant "$1"; [ $? -ge 128 ] && again=$((again + 1)); done
-		echo "crash rc=$rc on $t #$n (${1##*.}), again $again/20: $(gzip -c "$1" | base64 | tr -d '\n')"; }
+		echo "crash rc=$rc on $t #$n (${1##*.}), again $again/20: $(gzip -c "$1" | base64 | tr -d '\n')"
+		(ulimit -v $cap 2>/dev/null; exec $to "$ymm" "$1" 2>&1 </dev/null) | tail -c 300; echo; }
 	RANDOM=20240607
 	cp "$here/concurrency/priority_det.ymm" . # a program with tasks: other instructions and helpers than the rest
 	for t in feature_basics feature_class feature_exceptions bugfix_compiler_try typed_functions feature_collections priority_det; do
