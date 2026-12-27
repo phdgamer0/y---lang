@@ -1,0 +1,28 @@
+#mode = strict
+~ 28 Dec 2026: loops over a const container of objects with several variables (enumerate, zip, dict values) or over a method result keep the const mark natively; a read-only loop needs none.
+define class B: { #public: define function __construct__(const n: int) -> object: { let self.n : int = n let self.tag : str = "b" + string(n) } #protected: #private: }
+define class Bag: {
+   #public:
+      define function __construct__(const items: list[B]) -> object: { let self.items : list[B] = items }
+      define function items_of() -> list[B]: { return self.items }
+   #protected:
+   #private:
+}
+define function bump(b: B) -> None: { b.n += 1 }
+define function show(const b: B) -> str: { return f"{b.tag}:{b.n}" }
+define function main() -> None: {
+   let const xs : list[B] = [B(1), B(2)]
+   let const d : dict[str, B] = {"a": B(7)}
+   let ys : list[B] = [B(5), B(6)]
+   for i, x in enumerate(xs) do: { try: { bump(x) println("written") } catch ConstError as _e do: { println("const enumerate", i) } }
+   for i, x in enumerate(ys) do: { bump(x) println("ok enumerate", i, x.n) }
+   for k, v in d do: { try: { bump(v) println("written") } catch ConstError as _e do: { println("const dict", k) } }
+   for x, y in xs, ys do: { try: { bump(x) println("written") } catch ConstError as _e do: { println("const zip", y.n) } }
+   for x, y in ys, xs do: { bump(x) println("ok zip", x.n, y.n) }
+   let const bag := Bag([B(3)])
+   for x in bag.items_of() do: { try: { bump(x) println("written") } catch ConstError as _e do: { println("const method result") } }
+   let plain := Bag([B(4)])
+   for x in plain.items_of() do: { bump(x) println("ok method result", x.n) }
+   for const i, x in enumerate(xs) do: { println(i, show(x), x.tag + "!") }
+   for const k, v in d do: { println(k, v.n, f"{v.tag}") }
+}

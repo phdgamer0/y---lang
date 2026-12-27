@@ -395,6 +395,9 @@ public:
 	bool constAnyCls = false;		  // a const value of an open type
 	bool mayBeConst(TypeP t);
 	bool loopCarries(const ForEachStmt *f);
+	// 27 Dec 2026: the variable of a loop over objects keeps the const bit of its element (when the program can have a const object of that class, and the body does more than read)
+	bool loopMarks(const ForEachStmt *f, TypeP t) { return mayBeConst(t) && (compBodies.count(f) || !loopReads(f)); }
+	std::string markElem(Expr *col, const std::string &elem) { return gConstSrc.count(col) && !gConstMay.count(col) ? "ys::ctag(" + elem + ")" : ctagHeld(col, elem); }
 	Expr *constHolder(Expr *x); // `h` of `h.f`, `h.f[i]`: an object that may be a const view at run time; what is reached through it is as const as it is
 	std::set<std::string> constLeak; // methods that can hand out something reached through `self` to code that may write it: they take `ys_cs`, whether they run on a const object
 	void computeConstLeaks();

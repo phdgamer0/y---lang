@@ -1,0 +1,33 @@
+#mode = strict
+~ 28 Dec 2026: `let self.here = rooms[start]` in a constructor: the object out of a const parameter stays const in the field, so a change through the field raises ConstError, as on the VM.
+define class Room: {
+   #public:
+      define function __construct__(const n: str) -> object: {
+         let self.n: str = n
+         let self.things: list[str] = ["a", "b"]
+      }
+   #protected:
+   #private:
+}
+define class Game: {
+   #public:
+      define function __construct__(const rooms: dict[str, Room], const start: str) -> object: {
+         let self.here: Room = rooms[start]
+      }
+      define function take() -> None: {
+         for const i, t in enumerate(self.here.things) do: {
+            println(t)
+            self.here.things.pop(i)
+            return
+         }
+      }
+   #protected:
+   #private:
+}
+define function main() -> int: {
+   let rooms: dict[str, Room] = {}
+   rooms["x"] = Room("x")
+   let g := Game(rooms, "x")
+   g.take()
+   return 0
+}

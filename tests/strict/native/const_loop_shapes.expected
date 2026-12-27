@@ -1,0 +1,16 @@
+const enumerate 0
+const enumerate 1
+ok enumerate 0 6
+ok enumerate 1 7
+const dict a
+const zip 6
+const zip 7
+ok zip 7 1
+ok zip 8 2
+const method result
+ok method result 5
+0 b1:1 b1!
+1 b2:2 b2!
+a 7 b7
+Program finished successfully in X seconds with code 0
+rc=0

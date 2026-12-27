@@ -1,0 +1,12 @@
+a
+error[E0027 ConstError]: Cannot call mutating method 'pop' on const object
+  --> const_ctor_field_obj.Y:20:29  in take()
+   |
+20 |             self.here.things.pop(i)
+   |                             ^
+   = note: ConstError (code -3060000): a const value was changed
+   = called from:
+       main() at const_ctor_field_obj.Y:31:5
+
+Program crashed: error code -3060000, process exit status 1
+rc=1

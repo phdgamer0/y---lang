@@ -1764,7 +1764,11 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				continue;
 			}
 			if (vi.boxed) { out += I + "        auto " + vi.cpp + " = ys::mkc<std::string>(" + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ");\n"; continue; } // a string that a list element may share is a cell
-			out += I + "        " + cppT(want) + " " + vi.cpp + " = ys::unkey(" + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ");\n";
+			{
+				std::string el = "ys::unkey(" + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ")";
+				if (f->loopVars.size() == 2 && i == 1 && kindOf(want) == K::O && loopMarks(f, want)) el = markElem(f->collections[0], el); // the values of a const dict are const
+				out += I + "        " + cppT(want) + " " + vi.cpp + " = " + el + ";\n";
+			}
 		}
 		loops.push_back({dii + " += "});
 		bodyOf(f, out, d + 2);
@@ -1961,7 +1965,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
 			if (ks[i] == K::S) out += I + "        std::string " + vi.cpp + "(1, " + at + ");\n";
 			else if (ks[i] == K::G) out += I + "        " + cppT(ets[i]) + " " + vi.cpp + " = ys::dr(" + at + ");\n";
-			else if (ks[i] == K::LO) out += I + "        " + cppT(f->varStys[i]) + " " + vi.cpp + " = " + at + ";\n";
+			else if (ks[i] == K::LO) out += I + "        " + cppT(f->varStys[i]) + " " + vi.cpp + " = " + (loopMarks(f, f->varStys[i]) ? markElem(f->collections[i], at) : at) + ";\n";
 			else if (i < f->isRef.size() && f->isRef[i]) { vi.refElem = true; out += I + "        " + (vk == K::B ? std::string("ys::B8") : cppOf(vk)) + " &" + vi.cpp + " = " + at + ";\n"; }
 			else out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + at + ";\n";
 		}
@@ -1990,7 +1994,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			out += I + "        long long " + vi.cpp + " = (long long)" + ii + ";\n";
 			VarInfo &vx = declare(f->loopVars[1], kindOf(et), false, f->line, f->col, et);
 			const std::string at = cc + "[" + ii + "]";
-			if (sk == K::LO) out += I + "        " + cppT(et) + " " + vx.cpp + " = " + at + ";\n";
+			if (sk == K::LO) out += I + "        " + cppT(et) + " " + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
 			else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
 			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && readOnlyBody(f->body) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
 			loops.push_back({ii + " += "});

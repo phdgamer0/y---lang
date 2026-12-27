@@ -707,7 +707,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			if (l->value->type == ExprType::VAR)
 				for (auto &p : cur->f->params) if (p.isConst && p.mode == CopyMode::SHALLOW && p.name == static_cast<VarExpr *>(l->value)->name) ofConstParam = true;
 			std::string v = convE(l->value, fk, sk, l->sty);
-			if (ofConstParam) markDone.insert(l->value); else v = ctagCont(l->value, v);
+			if (ofConstParam) markDone.insert(l->value); else v = fk == K::O ? ctagIf(l->value, v) : ctagCont(l->value, v); // an object out of a const source keeps its mark in the field
 			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + v + ";\n";
 			return;
 		}

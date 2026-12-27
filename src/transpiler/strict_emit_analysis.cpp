@@ -403,39 +403,94 @@ void Emitter::computeSO(const std::vector<Stmt *> &program) {
 // D217: the body of `d` only reads the parameter `name`: every use is one of the read forms below, so no element of the container can be changed, stored or returned through it.
 // Anything else (a call or method call on it, a loop variable that is used, a store, a literal / lambda / nested function that may hold it) keeps the answer false.
 bool Emitter::tameParam(const FuncStmt *d, const std::string &name) { return tameBody(d->body, name); }
+// the queries of one top-level tameBody call share a set: a body met again (a recursion, a method used twice) is taken as tame, and any body found not tame makes the whole answer false
+static std::set<std::pair<const void *, std::string>> gTameSeen;
+static int gTameDepth = 0;
 bool Emitter::tameBody(const std::vector<Stmt *> &body, const std::string &name) {
+	struct Depth { Depth() { gTameDepth++; } ~Depth() { if (--gTameDepth == 0) gTameSeen.clear(); } } depth;
+	if (!gTameSeen.insert({&body, name}).second) return true;
 	bool ok = true;
 	std::set<Expr *> good;
 	auto chain = [&](Expr *e) -> Expr * { while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET)) e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object; return e; };
 	auto isMe = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name; };
 	auto scalar = [](TypeP t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool); };
+	auto valueT = [&](TypeP t) { return scalar(t) || (t && (t->k == TK::Str || t->k == TK::None)); }; // a read of one of these is a copy: it cannot reach the object again
 	auto allow = [&](Expr *e) { Expr *r = chain(e); if (isMe(r)) good.insert(r); };
+	// a method that the receiver `m->object` (rooted at the name) runs and that only reads `self`: the method and every override
+	auto methodReads = [&](MethodCallExpr *m) {
+		if (!m->res || m->res->kind != Resolved::Method || !m->res->decl || gMutCalls.count(m) || gConstOverrides.count(m) || !valueT(m->sty)) return false;
+		for (auto &kv : classes) {
+			bool below = false;
+			for (const CInfo *b : kv.second.mro) below = below || b->name == m->res->owner;
+			if (!below) continue;
+			for (FuncStmt *f : kv.second.methods) if (f->name == m->method && !tameBody(f->body, "self")) return false;
+		}
+		return true;
+	};
+	// an argument that is the name (or a part of it): a value read is a copy; an object goes to a function whose parameter the body only reads
+	auto argOk = [&](Expr *call, size_t i, Expr *a) {
+		if (a->type == ExprType::OWNERSHIP) return;
+		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) return; // a named argument
+		if (!isMe(chain(a))) return;
+		if (valueT(a->sty)) { allow(a); return; }
+		const Resolved *r = call->res;
+		const FuncStmt *d = r && (r->kind == Resolved::UserFunction || r->kind == Resolved::Method || r->kind == Resolved::ImportedFunction || r->kind == Resolved::Constructor) ? r->decl : nullptr;
+		if (!d) return;
+		for (size_t k = 0; k <= i && k < d->params.size(); k++) if (d->params[k].isVariadic || d->params[k].isKwargs) return;
+		if (i >= d->params.size() || d->params[i].mode != CopyMode::SHALLOW) return;
+		if (tameBody(d->body, d->params[i].name)) allow(a);
+	};
 	visitStmts(body, [&](Stmt *st) {
 		switch (st->type) {
-		case StmtType::LET: case StmtType::ASSIGN: case StmtType::RETURN: case StmtType::EXPR: case StmtType::IF: case StmtType::WHILE: case StmtType::FOR: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::TRY: case StmtType::THROW: break;
+		case StmtType::LET: case StmtType::ASSIGN: case StmtType::EXPR: case StmtType::IF: case StmtType::WHILE: case StmtType::FOR: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::TRY: case StmtType::THROW: break;
+		case StmtType::RETURN: { Expr *v = static_cast<ReturnStmt *>(st)->value; if (v && valueT(v->sty) && v->type != ExprType::BINARY) allow(v); break; } // a returned string is a copy
 		case StmtType::FOR_EACH: {
 			auto *f = static_cast<ForEachStmt *>(st);
 			if (f->collections.size() == 1 && isMe(f->collections[0]) && f->loopVars.size() == 1 && !f->isRef[0] && f->varStys.size() == 1 && (scalar(f->varStys[0]) || (f->varStys[0] && f->varStys[0]->k == TK::Str))) good.insert(f->collections[0]);
+			else if (f->collections.size() == 1 && chain(f->collections[0]) != f->collections[0] && isMe(chain(f->collections[0])) && loopReads(f)) allow(f->collections[0]); // `for e in room.exits`: the inner loop only reads its variables
 			break;
 		}
 		default: ok = false; break;
 		}
-		if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (chain(t) && isMe(chain(t))) ok = false; }
+		if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (chain(t) && isMe(chain(t))) { ok = false; } }
 	}, [&](Expr *x) {
 		switch (x->type) {
 		case ExprType::INDEX: case ExprType::GET: if (scalar(x->sty)) allow(x); break;
 		case ExprType::CALL: {
 			auto *c = static_cast<CallExpr *>(x);
 			if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "length" || c->name == "len" || isPrintFn(c->name))) for (Expr *a : c->args) allow(a);
+			else for (size_t i = 0; i < c->args.size(); i++) argOk(c, i, c->args[i]);
 			break;
 		}
-		case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); if (scalar(x->sty)) { allow(b->left); allow(b->right); } break; }
-		case ExprType::VAR: case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::TERNARY: case ExprType::FSTRING: case ExprType::LIST: case ExprType::METHOD_CALL: case ExprType::RANGE: case ExprType::SLICE: case ExprType::COMPREHENSION: break;
+		case ExprType::METHOD_CALL: {
+			auto *m = static_cast<MethodCallExpr *>(x);
+			static const std::set<std::string> reads = {"size", "is_empty", "contains", "startswith", "endswith", "find", "count", "isdigit", "isalpha", "isalnum", "isspace", "has_key"};
+			if (isMe(chain(m->object))) {
+				const bool user = m->res && m->res->decl;
+				if (user ? methodReads(m) : (reads.count(m->method) && scalar(m->sty))) allow(m->object);
+			}
+			for (size_t i = 0; i < m->args.size(); i++) argOk(m, i, m->args[i]);
+			break;
+		}
+		case ExprType::FSTRING:
+			for (Expr *part : static_cast<FStringExpr *>(x)->parts) { Expr *o = part; if (o->type == ExprType::BINARY && static_cast<BinExpr *>(o)->op == TokenType::COLON) o = static_cast<BinExpr *>(o)->left; if (valueT(o->sty)) allow(o); }
+			break;
+		case ExprType::BINARY: {
+			auto *b = static_cast<BinExpr *>(x);
+			if (scalar(x->sty)) { allow(b->left); allow(b->right); }
+			else if (b->op != TokenType::AND && b->op != TokenType::OR && b->op != TokenType::COLON) { // `a.name + "x"`: a new string
+				if (b->left->sty && b->left->sty->k == TK::Str) allow(b->left);
+				if (b->right->sty && b->right->sty->k == TK::Str) allow(b->right);
+			}
+			break;
+		}
+		case ExprType::INC_DEC: if (isMe(chain(static_cast<IncDecExpr *>(x)->expr))) ok = false; break; // `p.n++` writes through p
+		case ExprType::VAR: case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::TERNARY: case ExprType::LIST: case ExprType::RANGE: case ExprType::SLICE: case ExprType::COMPREHENSION: break;
 		default: ok = false; break; // dict / set / tuple / lambda literals are not walked by kids(): a use inside could be hidden
 		}
 	});
 	if (!ok) return false;
-	visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (isMe(x) && !good.count(x)) ok = false; });
+	visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (isMe(x) && !good.count(x)) { ok = false; } });
 	return ok;
 }
 
@@ -677,9 +732,30 @@ void Emitter::computeConstLeaks() {
 
 // `for x in xs` over a list of objects: the variable is the element's own handle, which has the const bit; a const list and a list in a const object give it one
 bool Emitter::loopCarries(const ForEachStmt *f) {
-	if (f->collections.size() != 1 || f->loopVars.size() != 1 || (!f->isRef.empty() && f->isRef[0])) return false;
-	Expr *c = f->collections[0];
-	return c->sty && kindOf(c->sty) == K::LO && (c->type == ExprType::VAR || ((c->type == ExprType::GET || c->type == ExprType::INDEX) && simpleObj(c)));
+	if (f->varStys.size() != f->loopVars.size()) return false;
+	for (bool r : f->isRef) if (r) return false;
+	auto simple = [&](Expr *c) { return c->type == ExprType::VAR || c->type == ExprType::CALL || c->type == ExprType::METHOD_CALL || ((c->type == ExprType::GET || c->type == ExprType::INDEX) && simpleObj(c)); };
+	if (f->collections.size() == 1 && f->loopVars.size() == 1) {
+		Expr *c = f->collections[0];
+		return c->sty && kindOf(c->sty) == K::LO && simple(c);
+	}
+	if (f->collections.size() == 1 && f->loopVars.size() == 2 && f->collections[0]->sty) { // `for i, x in enumerate(objs)`, `for k, v in d` over a dict of objects
+		Expr *c = f->collections[0];
+		if (kindOf(c->sty) == K::D) return kindOf(c->sty->args[1]) == K::O && !bigT(c->sty->args[1]) && simple(c);
+		auto *ce = c->type == ExprType::CALL ? static_cast<CallExpr *>(c) : nullptr;
+		Expr *src = ce && ce->name == "enumerate" && !ce->callee && ce->res && ce->res->kind == Resolved::Builtin && ce->args.size() == 1 ? ce->args[0] : nullptr;
+		return src && src->sty && kindOf(src->sty) == K::LO && simple(src) && kindOf(f->varStys[0]) == K::I && cppT(f->varStys[1]) == cppT(src->sty->args[0]);
+	}
+	if (f->collections.size() >= 2) { // zip: every collection is a list of objects or of plain values
+		for (Expr *c : f->collections) {
+			if (!c->sty) return false;
+			const K k = kindOf(c->sty);
+			if (c->type == ExprType::RANGE || (c->type == ExprType::CALL && static_cast<CallExpr *>(c)->name == "range")) continue;
+			if (k == K::LO ? !simple(c) : !(isList(k) || k == K::S)) return false;
+		}
+		return true;
+	}
+	return false;
 }
 
 // 27 Dec 2026 (owner ruling): an object that comes out of a const container (loop variable, unpacked name, enumerate / zip / items pair, tuple element) stays const in the VM.
@@ -1659,7 +1735,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 					if (ce->name != "enumerate" && ce->name != "zip") continue;
 					bool strs = !anyRef;
 					for (Expr *a : ce->args) if (constCell(a)) strs = strs && a->sty && a->sty->k == TK::List && a->sty->args[0]->k == TK::Str;
-					if (strs || allConst) onlyRead.insert(c);
+					if (strs || allConst || (ce->name == "enumerate" && loopCarries(fe))) onlyRead.insert(c); // (a loop that marks its own elements: forEach)
 				}
 			}, [](Expr *) {});
 			visitStmts(body, [&](Stmt *st) {

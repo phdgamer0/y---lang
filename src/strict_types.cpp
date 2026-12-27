@@ -2097,7 +2097,8 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 		VarInfo vi;
 		vi.type = vars[k];
 		vi.isConst = k < f->isConst.size() && f->isConst[k];
-		vi.holdsConst = constColl && !vi.isConst && vars[k]->k == TK::Class;
+		const bool own = f->collections.size() > 1 && k < f->collections.size(); // `for a, b in xs, ys`: each variable has its own collection
+		vi.holdsConst = (own ? constSrcAny(f->collections[k]) : constColl) && !vi.isConst && vars[k]->k == TK::Class;
 		declare(f->loopVars[k], vi);
 		if (dumping && !quiet)
 			dumpLocals[curFn].push_back({f->line, "for " + f->loopVars[k] + ": " + vars[k]->str()});
