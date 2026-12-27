@@ -106,3 +106,46 @@ With 1 and 5 sudoku is within 1.2x of the hand version (0.36 s against 0.45 s wi
 * Other thread counts for glimmer, other machines, MSVC/clang builds of the hand files (only g++ was used).
 * The VM times of the table are single runs on a loaded machine and vary by 2x (chess 6 to 16 s).
 * Non-ASCII input in the hand versions (strings are bytes); `int()` of values outside int64 and `random(0)` in tarn.
+
+## Round 2: the ranked causes implemented (branch speed/apps)
+
+Numbers below are the emitted C++ compiled with the flags of the hand version and without the precompiled header (`scripts/app_bench.py` now does this by default;
+`--pch` gives the old dev-tree `ymm -t` build). Finding on the way: the dev-tree `ymm -t` compiles with a precompiled header, and for sudoku that build executed
+7.39 G instructions where the same C++ without the header executes 4.74 G. The installed `ymm -t` has no precompiled header, so the no-header numbers are the ones a user sees.
+
+| app | instructions before | after | hand | ratio before | ratio after |
+|---|---|---|---|---|---|
+| sudoku | 7537 Mi | 4113 Mi | 2713 Mi | 2.78x | 1.52x |
+| wordle | 8346 Mi | 5238 Mi | 396 Mi | 21.1x | 13.2x |
+| sweeper | 5954 Mi | 4289 Mi | 1050 Mi | 5.67x | 4.08x |
+
+CPU time after (best of 5): sudoku 0.40 s (hand 0.46 s), wordle 0.45 s (hand 0.04 s), sweeper 0.36 s (hand 0.07 s). Before (one run): 1.40 s, 0.83 s, 0.55 s.
+
+Items, one commit each:
+
+1. `cached` on a pure function (only `return` / `let` / `if`, int and bool parameters, no call, loop, output, global or field): called directly. On the VM an error in a
+   cached body is not stored (it is raised again on every call), and a float key would merge `0.0` and `-0.0`, so floats stay memoised. Test `sp1_cached_pure`. sudoku `box_of`: 7537 -> 4736 Mi together with item 2.
+2. `&&`, `||`, `^^`, `!!` of two native ints, and `>>` by a literal 0..62, are plain 64-bit operators. `<<` and shifts by a variable keep the checked operators (a result
+   that overflows is a TypeError). Test `sp2_int_bit_ops`. In sudoku the hot `1 << (v - 1)` is a variable shift, so the gain there is small.
+3. `[s for ...].join("literal")`: the comprehension appends into one string (4840 vs 5874 Mi on sweeper before the later items). The separator is a literal only, so no
+   evaluation order changes; an error in the middle drops the string as it dropped the list. Test `sp3_join_comprehension`.
+4. `a[i] === b[j]` on strings: two byte reads and a compare, no strings made, left index error first. `s[i]` builds its one-byte string inline (push_back: the library's
+   fill constructor is not inlined, 9.5 % of wordle). `[x] * n` of a one-element literal list: one allocation instead of two. Tests `sp4_str_at_compare`, `sp7_list_rep_one`.
+   Not done: the stack array for `[x] * CONST` (needs every use of the variable to accept `std::array`; the saving is one malloc and free per call, about 5 % of wordle).
+5. `dict[str, int]`: strings up to 16 bytes are hashed inline (the library hash was 11 % of wordle). Not done: a lookup by `string_view`. `OrdTable::locate` is a template, but
+   the table's equality is `std::equal_to<std::string>`, and the alias `ys::Dict` is matched by many `OrdMap<K, V, H>` templates, so a different equality type breaks them;
+   the clean change is a transparent `find` in `include/ylang/ordtable.hpp`, which this task did not cover. Test `sp5_dict_str_hash`.
+6. Residuals of item 7, measured on sudoku by deleting the line from the emitted C++: `op<Obj> _keep` 13 % of instructions, `ys::Frame` 7 %. The keep analysis
+   (`computeKeepOpt`) switched itself off for every program that imports a module (here `Random`); it now reads the modules too, and a method that nothing can interrupt
+   no longer holds `this` (14 -> 1 `_keep` in sudoku). `Frame` is not removed: it carries the error trace and the recursion limit. Not measured: the `dr` copies of loop variables.
+   Test `sp6_keep_with_import`.
+
+What keeps wordle at 13x: `score` allocates a `dict[str, int]` (index and node vectors, two mallocs) and a `list[int]` per call, hashes and compares strings for what the hand version
+keeps in a 256-int array, and `Dict::put` is 17 % by itself. The hand version needs no allocation. Closing this needs either a dict that does not allocate for a few entries
+(`ordtable.hpp`) or the owner's ruling on replacing a never-escaping `dict[str, int]` of one-character keys by an array (order and key errors must stay exact, so it is a proof, not a switch).
+What keeps sweeper at 4x: `__display__` builds each cell glyph as a `std::string` (the out-of-line construct from a literal, 15 %) and appends it; a glyph function returning `char` is not expressible
+without changing the program.
+
+Checks: `scripts/rule_table.py -j 4`: 2837 cells, 0 new failures. `scripts/strict_bench.py`: no kernel executes more instructions than before (cached_sq 0.70, dict_str_count 0.80, dict_lists 0.87,
+union_dict 0.87, variadic_calls 0.92, the rest 1.00); timings on the loaded machine are noise. `strict_sanitize.py` on the seven new tests: clean. `apps/run.sh sudoku wordle sweeper`: all equal.
+Not run: the whole `tests/strict/native` folder and `strict_native_all` (only the new tests and the rule table), the concurrency lane, MSVC and macOS builds.
