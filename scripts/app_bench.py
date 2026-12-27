@@ -146,7 +146,7 @@ for app in a.apps or list(CASES):
     print(f"  {app}: strict={strict}", file=sys.stderr, flush=True)
 
 fmt = lambda x, k: "-" if not x else {"t": f"{x['t']:.3f} s", "ins": f"{x['ins'] / 1e6:.0f} Mi" if x["ins"] else "-", "rss": f"{x['rss'] / 1024:.1f} MB"}[k]
-print("VM column: the lighter case of the table in this script, one run, and the ratio to the hand version on that case.")
+print("VM column: one run of the lighter case of the table in this script (the heavy case would take minutes), wall time; the output is compared with the hand version on that case.")
 print("| app | strict backend | VM | native | hand C++ | time native/hand | instructions native/hand | memory native / hand | output equal |")
 print("|---|---|---|---|---|---|---|---|---|")
 for r in rows:
@@ -154,8 +154,7 @@ for r in rows:
     tr = f"{n['t'] / h['t']:.2f}x" if h and n else "-"
     ir = f"{n['ins'] / h['ins']:.2f}x" if h and n and n["ins"] and h["ins"] else "-"
     mem = f"{n['rss'] / 1024:.1f} / {h['rss'] / 1024:.1f} MB" if h and n else "-"
-    hv = r.get("hand_vm")
-    vm_s = "%.1f s (%.0fx its hand C++)" % (v["t"], v["t"] / max(hv["t"], 0.01)) if v and hv else "-"
+    vm_s = "%.1f s" % v["t"] if v else "-"
     same = {True: "yes", False: "NO", None: "-"}[r.get("same")]
     if "vm_same" in r:
         same += "; VM " + ("yes" if r["vm_same"] else "NO")
