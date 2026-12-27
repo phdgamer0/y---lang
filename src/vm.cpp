@@ -670,7 +670,7 @@ void VM::run(Chunk &chunk) {
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
-		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS};
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS, &&TARGET_OP_POP_UNDER};
 #endif
 	// the name operand just read: its low byte, plus the high byte an OP_WIDE prefix left (once)
 	auto wideName = [&](auto &p) -> size_t {
@@ -2789,6 +2789,20 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_POP) : {
 					{
+				OP(OP_POP_UNDER) : {
+					{
+						const size_t n = *ip++;
+						Value top = std::move(stack.back());
+						stack.pop_back();
+						stackLife->kill(stack.size());
+						for (size_t i = 0; i < n && !stack.empty(); i++) { // newest first, like the pops that end a scope; a destructor may run user code
+							stackLife->kill(stack.size() - 1);
+							stack.pop_back();
+						}
+						stack.push_back(std::move(top));
+					}
+					DISPATCH();
+				}
 						if (!stack.empty()) {
 							stackLife->kill(stack.size() - 1);
 							stack.pop_back();

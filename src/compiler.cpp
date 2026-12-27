@@ -1012,7 +1012,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		}
 		if (!tryStack.empty()) { // the value waits on the stack while finally blocks run
 			pushTemp();
-			emitTryUnwind(0, r->line, r->col);
+			emitTryUnwind(0, r->line, r->col, true);
 			popTemps(1);
 		}
 		if (programSpawns)
@@ -1376,9 +1376,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (loopStack.empty())
 			throw ControlFlowError("break outside of loop", s->line, s->col);
 		size_t target = loopStack.size() - 1;
-		emitTryUnwind((int)target + 1, s->line, s->col);
+		int gone = emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
-			(int)locals.size() - loopStack[target].startLocalCount;
+			(int)locals.size() - loopStack[target].startLocalCount - gone;
 		if (programSpawns && localsToPop > 0)
 			emitByte(OpCode::OP_BREAK, s->line, s->col); // the locals die by an early exit: task handles among them cancel their tasks
 		for (int i = 0; i < localsToPop; i++)
@@ -1398,9 +1398,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			throw ControlFlowError("continue outside of loop", s->line,
 				s->col);
 		target--;
-		emitTryUnwind((int)target + 1, s->line, s->col);
+		int gone = emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
-			(int)locals.size() - loopStack[target].startLocalCount;
+			(int)locals.size() - loopStack[target].startLocalCount - gone;
 		if (programSpawns && localsToPop > 0)
 			emitByte(OpCode::OP_BREAK, s->line, s->col);
 		for (int i = 0; i < localsToPop; i++)
@@ -1452,8 +1452,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 }
 
 // leaving try statements early (break/continue/return): pop their handlers and run their finally blocks, innermost first
-void ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col) {
+// Returns how many locals it popped (the break / continue code pops the rest).
+// 2026-12-27 ruling: the locals of the try body die before the finally code runs, like on every other scope exit (a `return` keeps its value on the stack).
+int ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col, bool valueOnTop) {
 	vector<TryCtx> saved = tryStack;
+	const size_t fullSize = locals.size();
+	size_t live = fullSize; // locals still on the stack at run time
 	for (size_t i = saved.size(); i-- > 0 && saved[i].loopDepth >= minLoopDepth;) {
 		TryCtx ctx = saved[i];
 		for (int h = 0; h < ctx.handlers; h++)
@@ -1461,13 +1465,34 @@ void ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col) {
 		if (!ctx.finallyBody)
 			continue;
 		tryStack.resize(i); // the finally block is outside its own try statement
-		// it sees what the try statement saw, not the locals of the try body
-		vector<std::pair<size_t, string>> hidden;
-		for (size_t j = ctx.localsAtEntry; j < locals.size(); j++)
-			if (!locals[j].name.empty()) {
-				hidden.push_back({j, locals[j].name});
-				locals[j].name = "";
-			}
+		// it sees what the try statement saw: the locals of the try body are gone
+		const size_t keep = valueOnTop ? 1 : 0; // the return value (a temp local) stays on top
+		size_t entry = std::min((size_t)ctx.localsAtEntry, live - keep);
+		if (live - keep > entry) {
+			size_t n = live - keep - entry;
+			if (programSpawns)
+				emitByte(OpCode::OP_BREAK, line, col); // the locals die by an early exit: task handles among them cancel their tasks
+			if (valueOnTop) {
+				for (size_t left = n; left > 0;) {
+					size_t k = std::min(left, (size_t)255);
+					emitByte(OpCode::OP_POP_UNDER, line, col);
+					chunk->write((uint8_t)k, line, col);
+					left -= k;
+				}
+			} else
+				for (size_t k = 0; k < n; k++)
+					emitByte(OpCode::OP_POP, line, col);
+			if (programSpawns)
+				emitByte(OpCode::OP_CONTINUE, line, col);
+			live = entry + keep;
+		}
+		vector<Local> allLocals = locals;
+		if (live < locals.size()) { // the compiler's list follows the stack: [locals before the try, the temp]
+			Local temp = locals.back();
+			locals.resize(entry);
+			if (keep)
+				locals.push_back(temp);
+		}
 		vector<LoopContext> deeper(loopStack.begin() + ctx.loopDepth, loopStack.end());
 		loopStack.resize(ctx.loopDepth); // a break inside it means the loop around the try statement
 		beginScope();
@@ -1475,10 +1500,10 @@ void ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col) {
 			compileStmt(st);
 		endScope(line, col);
 		loopStack.insert(loopStack.end(), deeper.begin(), deeper.end());
-		for (auto &h : hidden)
-			locals[h.first].name = h.second;
+		locals = allLocals;
 	}
 	tryStack = saved;
+	return valueOnTop ? 0 : (int)(fullSize - live);
 }
 
 // `__shield_end()`: a call statement the compiler adds at the end of a `catch CancelledError` body and of every finally block

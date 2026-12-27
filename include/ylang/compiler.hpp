@@ -20,7 +20,7 @@ struct ByteCodeCompiler {
 		int localsAtEntry;
 	};
 	vector<TryCtx> tryStack;
-	void emitTryUnwind(int minLoopDepth, int line, int col);
+	int emitTryUnwind(int minLoopDepth, int line, int col, bool valueOnTop = false);
 	void compileTry(TryStmt *t);
 	void compileShieldEnd(int line);
 	void pushTemp() { addLocal(""); }       // a value an enclosing expression keeps on the stack: keeps local slot numbers right

@@ -1,0 +1,93 @@
+warning[W0001 unused-variable]: 'outer' is never read
+  --> finally_destructors.Y:10:8
+   |
+10 |    let outer = R("outer")
+   |        ^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_outer`
+10 ~    let _outer = R("outer")
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> finally_destructors.Y:12:11
+   |
+12 |       let a = R("a")
+   |           ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+12 ~       let const a = R("a")
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> finally_destructors.Y:13:11
+   |
+13 |       let b = R("b")
+   |           ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+13 ~       let const b = R("b")
+
+warning[W0001 unused-variable]: 'x' is never read
+  --> finally_destructors.Y:19:11
+   |
+19 |       let x = R("x")
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_x`
+19 ~       let _x = R("x")
+
+warning[W0001 unused-variable]: 'y' is never read
+  --> finally_destructors.Y:21:14
+   |
+21 |          let y = R("y")
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_y`
+21 ~          let _y = R("y")
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> finally_destructors.Y:27:8
+   |
+27 |    for i in 0..3 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+27 ~    for const i in 0..3 do: {
+
+warning[W0001 unused-variable]: 'r' is never read
+  --> finally_destructors.Y:29:14
+   |
+29 |          let r = R("r" + string(i))
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_r`
+29 ~          let _r = R("r" + string(i))
+
+warning[W0001 unused-variable]: 'p' is never read
+  --> finally_destructors.Y:38:11
+   |
+38 |       let p = R("p")
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_p`
+38 ~       let _p = R("p")
+
+warning: finally_destructors.Y (8 warnings)
+  destroy b
+  destroy a
+  finally
+  destroy outer
+value ab
+  destroy y
+  inner finally
+  destroy x
+  outer finally
+[1, 2, 3]
+  destroy r0
+  finally 0
+  destroy r1
+  finally 1
+loop done
+  body
+  destroy p
+  finally
+Program finished successfully in X seconds with code 0
+rc=0
