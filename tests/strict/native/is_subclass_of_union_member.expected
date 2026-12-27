@@ -1,0 +1,14 @@
+cell cell other obj scalar scalar none
+false true
+true true 4
+cell 1
+true
+error[E0024 EmptyContainerError]: list.last() on an empty list
+  --> is_subclass_of_union_member.Y:46:17  in main()
+   |
+46 |    println(empty.last())
+   |                 ^
+   = note: EmptyContainerError (code -3050100): an operation needs a non-empty container
+
+Program crashed: error code -3050100, process exit status 1
+rc=1

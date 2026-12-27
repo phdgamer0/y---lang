@@ -1,0 +1,47 @@
+#mode=strict
+~ `v is Cell` where the union holds the base class Obj: true when the object held is a Cell (or a subclass), false for another Obj; `v is Obj` where the union holds Cell
+define class Obj: {
+   #public:
+      define function __construct__() -> object: { let self.id: int = 0 }
+   #protected:
+   #private:
+}
+define class Cell: inherits Obj: {
+   #public:
+      define function __construct__(const v: int) -> object: { super().__construct__() let self.v: int = v }
+   #protected:
+   #private:
+}
+define class Wide: inherits Cell: {
+   #public:
+      define function __construct__(const v: int) -> object: { super().__construct__(v) }
+   #protected:
+   #private:
+}
+define class Other: inherits Obj: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+   #protected:
+   #private:
+}
+define function kind(const v: int | str | None | Obj) -> str: {
+   if v is Cell: { return "cell" }
+   if v is Other: { return "other" }
+   if v is Obj: { return "obj" }
+   if v is not None: { return "scalar" }
+   return "none"
+}
+define function sure(const v: int | Cell) -> bool: { return v is Obj }
+define function main() -> None: {
+   println(kind(Cell(1)), kind(Wide(2)), kind(Other()), kind(Obj()), kind(3), kind("x"), kind(None))
+   println(sure(4), sure(Cell(5)))
+   let stack: list[int | str | None | Obj] = [1, "two", Cell(3), None]
+   let const end: int | str | None | Obj = stack.last()
+   println(end is None, stack.first() === 1, length(stack))
+   stack.pop()
+   let const top: int | str | None | Obj = stack.last()
+   println(kind(top), stack.first())
+   let empty: list[int | Obj] = []
+   println(empty.is_empty())
+   println(empty.last())
+}

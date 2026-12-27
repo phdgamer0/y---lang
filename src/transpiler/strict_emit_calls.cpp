@@ -2649,6 +2649,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (i.k != K::I || i.big) unsup("pop index", m->line, m->col);
 			return Em{"ys::dr(ys::list_pop_at(" + recv.c + ", " + i.c + ", " + where + "))", ek, false, et}; // a copy, as pop() returns
 		}
+		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
+		if ((mn == "first" || mn == "last") && m->args.empty() && ek == K::U && !bigT(et) && m->sty && cppT(m->sty) == cppT(et)) { gUsesMeth = true; return Em{"ys::dr(ys::sm::l_end_o(" + recv.c + ", " + (mn == "last" ? "true" : "false") + ", " + where + "))", ek, false, et}; } // a list of a union: the element's value (an object is the same handle)
 		if (lvalue && mn == "pop" && m->args.empty()) return Em{"ys::dr(ys::list_pop(" + recv.c + ", " + where + "))", ek, false, et}; // the VM returns a copy
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};

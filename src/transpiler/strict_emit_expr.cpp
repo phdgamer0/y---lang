@@ -1717,7 +1717,20 @@ Em Emitter::binExpr(BinExpr *b) {
 				std::string cn = static_cast<VarExpr *>(r)->name;
 				bool exact = false, related = false;
 				for (auto *m : b->left->sty->args) if (m->k == TK::Class) { if (m->name == cn) exact = true; else if (classRelated(m->name, cn)) related = true; }
-				if (related) unsup("`is` against a class related to a member of the union", b->line, b->col);
+				if (related) {
+					// the member of the union holds an object of a class that may be the named one (a subclass of the member) or is it for sure (the member is a subclass of the named class)
+					auto below = [&](const std::string &d, const std::string &a) { auto ci = classes.find(d); if (ci == classes.end()) return false; for (const CInfo *x : ci->second.mro) if (x->name == a) return true; return false; }; // d descends from a
+					if (b->left->sty->k != TK::Union || kindOf(b->left->sty) != K::U || effectful(b->left)) unsup("`is` against a class related to a member of the union", b->line, b->col);
+					Em L = ex(b->left);
+					std::string orr;
+					for (auto *m : b->left->sty->args) {
+						if (m->k != TK::Class) continue;
+						const std::string alt = "std::holds_alternative<" + altCpp(m) + ">(" + L.c + ")";
+						if (m->name == cn || below(m->name, cn)) orr += (orr.empty() ? "" : " || ") + alt;
+						else if (below(cn, m->name)) orr += (orr.empty() ? "" : " || ") + std::string("(") + alt + " && ys::obj_is<" + CN(cn) + ">(std::get<" + altCpp(m) + ">(" + L.c + ")))";
+					}
+					return Em{std::string("(") + (neg ? "!(" : "(") + (orr.empty() ? "false" : orr) + "))", K::B};
+				}
 				StrictTest st;
 				st.src = b->left;
 				st.neg = neg;
