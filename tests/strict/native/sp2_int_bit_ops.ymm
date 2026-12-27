@@ -1,0 +1,25 @@
+#mode=strict
+~ `&&` `||` `^^` `!!` of two native ints are plain 64-bit operators; a right shift by a literal too. A shift left, a shift by a variable and an operand that is a BigInt keep the checked operators.
+define function sh(const a: int, const n: int) -> int: { return a >> n }
+define function shl(const a: int, const n: int) -> int: { return a << n }
+
+define function main() -> None: {
+   let a: int = 12345678901
+   let b: int = -987654321
+   println(a && b, a || b, a ^^ b, !!a, !!b, !!0)
+   println(a && 255, 255 || a, a ^^ -1, (a && 15) + (b || 3) * 2)
+   println(a >> 3, b >> 3, -1 >> 62, b >> 0, a >> 62, 5 >> 62)
+   println(sh(b, 70), sh(a, 63), sh(a, 2), sh(-5, 64))
+   try: { println(sh(a, -1)) } catch ValueError as e do: { println("err", e.message) }
+   println(shl(3, 4), shl(-1, 62))
+   try: { println(shl(3, 63)) } catch TypeError as _e do: { println("type error") }
+   try: { println(shl(a, 40)) } catch TypeError as _e do: { println("type error") }
+   let big := 2 ** 70
+   println(big && 255, big || 1, big ^^ 3, !!big, big >> 3, big >> 62)
+   let m: int = 0
+   for i in range(0, 5) do: { m = m || (1 && (i ^^ 3)) }
+   println(m)
+   let acc: int = 0
+   for i in range(0, 6) do: { acc = (acc ^^ (i && 5)) || (i >> 1) }
+   println(acc)
+}

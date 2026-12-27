@@ -1,0 +1,41 @@
+warning[W0044 never-changed]: 'big' is never changed
+  --> sp2_int_bit_ops.Y:17:8
+   |
+17 |    let big := 2 ** 70
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+17 ~    let const big := 2 ** 70
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> sp2_int_bit_ops.Y:20:8
+   |
+20 |    for i in range(0, 5) do: { m = m || (1 && (i ^^ 3)) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+20 ~    for const i in range(0, 5) do: { m = m || (1 && (i ^^ 3)) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> sp2_int_bit_ops.Y:23:8
+   |
+23 |    for i in range(0, 6) do: { acc = (acc ^^ (i && 5)) || (i >> 1) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+23 ~    for const i in range(0, 6) do: { acc = (acc ^^ (i && 5)) || (i >> 1) }
+
+warning: sp2_int_bit_ops.Y (3 warnings)
+11895051269 -537026689 -12432077958 -12345678902 987654320 -1
+53 12345679103 -12345678902 -1975308637
+1543209862 -123456791 -1 -987654321 0 0
+-1 0 3086419725 -1
+err Negative shift count
+48 -4611686018427387904
+type error
+type error
+0 1180591620717411303425 1180591620717411303427 -1180591620717411303425 147573952589676412928 256
+1
+2
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1690,6 +1690,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (b->op == TokenType::BITWISE_NOT) {
 			if (v.k == K::FX && !fwIsFloat(fxK(v.ty))) return Em{"ys::fx::bnot<" + cppT(v.ty) + ">(" + v.c + ")", K::FX, false, v.ty};
 			if (v.k != K::I && v.k != K::B) unsup("!! on this type", b->line, b->col);
+			if (v.k == K::I && !v.big) return Em{"(~(" + v.c + "))", K::I};
 			return Em{"ys::bit_not(" + asIntLike(v) + ")", K::I, true};
 		}
 		unsup("unary operator", b->line, b->col);
@@ -2416,6 +2417,15 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (!lint || !rint) unsup("bit operator on these types", line, col);
 		const char *f = op == TokenType::BITWISE_SHL ? "ys::shl" : op == TokenType::BITWISE_SHR ? "ys::shr" : op == TokenType::BITWISE_AND ? "ys::bit_and" : op == TokenType::BITWISE_OR ? "ys::bit_or" : "ys::bit_xor";
 		bool sh = op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR;
+		if (L.k == K::I && R.k == K::I && !L.big && !R.big) { // both operands native 64-bit ints: `| & ^` of two int64 is an int64, a right shift by a literal 0..62 too; no overflow, no error to raise
+			long long cnt = -1;
+			Value fv;
+			if (op == TokenType::BITWISE_SHR && rexpr && foldConst(rexpr, fv) && fv.type == ValueType::INT) cnt = fv.iVal;
+			if (!sh || (op == TokenType::BITWISE_SHR && cnt >= 0 && cnt <= 62)) {
+				const char *sym = op == TokenType::BITWISE_AND ? " & " : op == TokenType::BITWISE_OR ? " | " : op == TokenType::BITWISE_XOR ? " ^ " : " >> ";
+				return Em{seq(L.c, "long long", R.c, "long long", [&](std::string a, std::string c) { return "(" + a + sym + c + ")"; }), K::I};
+			}
+		}
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 			return std::string(f) + "(" + asIntLike(la) + ", " + asIntLike(ra) + (sh ? ", " + where : std::string()) + ")";
