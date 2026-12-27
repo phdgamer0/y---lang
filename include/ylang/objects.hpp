@@ -847,9 +847,14 @@ Value weakResolveSlow(const Value &slot);
 inline Value weakResolve(const Value &slot) { return slot.type == ValueType::NONE && slot.ref ? weakResolveSlow(slot) : slot; }
 // the fields of an instance in declaration order: base classes first, each in the order it declared them; a field no class declared (an error's message / code) goes last, by name
 std::vector<std::pair<string, Value>> orderedFields(const InstanceObject *inst);
+struct DeclaredRefObject;
 struct RefObject : HeapObject {
+	bool checks = true;						 // does checkStore do anything? (every store through a reference asks: no virtual call, no source position)
+	ValueType fits = ValueType::NOTYPE; // a value of this scalar type always passes checkStore
 	RefObject() : HeapObject(ValueType::REFERENCE) {}
+	bool takes(const Value &v) const { return !checks || (fits != ValueType::NOTYPE && v.type == fits); }
 	virtual Value *get_ptr() = 0;
+	virtual DeclaredRefObject *asDeclared() { return nullptr; } // a reference to a variable (runs for every `f(@a)`: no dynamic_cast)
 	virtual void checkStore(const Value &, int, int) {} // typed container element: reject a wrong value (src/vm_ops.cpp)
 };
 // what a reference points at once its target is gone: reads give NoType, writes are dropped
@@ -873,12 +878,14 @@ struct ListRefObject : RefObject {
 };
 // a reference to a variable; `let a: int`, `f(@a)`: what is stored through it must fit the declared type
 struct DeclaredRefObject : RefObject {
+	DeclaredRefObject() { checks = false; } // until declareRef
 	std::shared_ptr<TypeSpec> declared;
-	std::string owner; // the variable's name, for the message
+	std::shared_ptr<HeapObject> owner; // the variable's name for the message (a StringObject: every `f(@a)` makes one of these, so it stays small)
+	DeclaredRefObject *asDeclared() override { return this; }
 	void checkStore(const Value &v, int l, int c) override;
 };
 // the reference on top was made just now from a variable of this declared type (one that is passed on belongs to somebody else)
-void declareRef(const Value &ref, const std::shared_ptr<TypeSpec> &spec, const std::string &owner);
+void declareRef(const Value &ref, const std::shared_ptr<TypeSpec> &spec, const Value &owner);
 // which variable each VM stack slot holds, so a reference to a local can tell it died
 struct StackRefObject;
 struct StackLife {

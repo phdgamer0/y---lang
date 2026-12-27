@@ -152,7 +152,7 @@ std::string specRef(const std::string &text) {
 std::string CppTranspiler::varRef(const std::string &name, const char *make) const {
 	const std::string ref = std::string(make) + "(current_env, " + cppStr(name) + ")";
 	const SpecInfo *si = findSpec(name);
-	return si && !si->spec.empty() ? "__y_typed_ref(" + ref + ", " + specRef(si->spec) + ", " + cppStr(si->owner.empty() ? name : si->owner) + ")" : ref;
+	return si && !si->spec.empty() ? "__y_typed_ref(" + ref + ", " + specRef(si->spec) + ", []() -> const Value & { static const Value n = Value::String(" + cppStr(si->owner.empty() ? name : si->owner) + "); return n; }())" : ref;
 }
 
 // open switches, innermost last: {id, a `continue` inside left it}. A switch is a loop in the VM (the target is evaluated again after a case body, `break` leaves).

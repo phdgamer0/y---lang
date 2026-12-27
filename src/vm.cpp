@@ -1005,7 +1005,8 @@ void VM::run(Chunk &chunk) {
 					"Cannot assign to const variable via reference",
 					line, col);
 			// slotVal.isLocked: a typed reference parameter (`@x: int()`) pins the target's type
-			checkRefWrite(slotVal, newVal, line, col); // first: it may widen an int
+			if (!refTakes(slotVal, newVal))
+				checkRefWrite(slotVal, newVal, line, col); // first: it may widen an int
 			if ((target->isLocked || slotVal.isLocked) && lockForbids(slotVal, *target, newVal)) {
 				throw TypeError(
 					"Cannot change type of locked variable via reference: it holds " +
@@ -4141,7 +4142,8 @@ void VM::run(Chunk &chunk) {
 								throw ConstError("Cannot assign to const variable '" +
 														  name + "' via reference",
 									line, col);
-							checkRefWrite(v.value, val, line, col);
+							if (!refTakes(v.value, val))
+								checkRefWrite(v.value, val, line, col);
 							if (target->isLocked && lockForbids(v.value, *target, val)) {
 								throw TypeError(
 									"Cannot change type of locked variable '" + name +
@@ -4161,7 +4163,8 @@ void VM::run(Chunk &chunk) {
 								throw RuntimeError("Null pointer dereference.", line, col);
 							if (target->isConst)
 								throw ConstError("Cannot assign to const variable '" + name + "' via reference", line, col);
-							checkRefWrite(v.value, val, line, col);
+							if (!refTakes(v.value, val))
+								checkRefWrite(v.value, val, line, col);
 							if ((target->isLocked || v.value.isLocked) && lockForbids(v.value, *target, val))
 								throw TypeError("Cannot change type of locked variable '" + name + "' via reference", line, col);
 							val.isConst = target->isConst;
@@ -5417,11 +5420,11 @@ void VM::run(Chunk &chunk) {
 							if (vt == ts.base && (vt == ValueType::INT || vt == ValueType::FLOAT || vt == ValueType::BOOL || vt == ValueType::STRING) && ts.isPlain() && !ts.isRef)
 								DISPATCH();
 						}
-						const string what = currentChunk->constants[nameIdx].asString();
-						if (what[0] == '@') // after REF_LOCAL / REF_VAR: the reference keeps the variable's declared type
-							declareRef(stack.back(), currentChunk->typeSpecs[specIdx], what.substr(1));
+						const Value &what = currentChunk->constants[nameIdx];
+						if (what.asString()[0] == '@') // after REF_LOCAL / REF_VAR: the reference keeps the variable's declared type
+							declareRef(stack.back(), currentChunk->typeSpecs[specIdx], what);
 						else
-							enforceType(stack.back(), currentChunk->typeSpecs[specIdx], "'" + what + "'", line, col);
+							enforceType(stack.back(), currentChunk->typeSpecs[specIdx], "'" + what.asString() + "'", line, col);
 					}
 					DISPATCH();
 				}

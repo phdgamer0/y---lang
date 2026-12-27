@@ -2888,15 +2888,21 @@ void ListRefObject::checkStore(const Value &v, int l, int c) {
 		checkElementWrite(Value::FromExisting(lst, ValueType::LIST), v, l, c);
 }
 void DeclaredRefObject::checkStore(const Value &v, int l, int c) {
-	if (declared && !(v.type == declared->base && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL || v.type == ValueType::STRING) && declared->isPlain()))
-		enforceType(const_cast<Value &>(v), declared, "'" + owner + "'", l, c); // (an int into a float variable is widened, as in `a = 3`)
+	if (declared && !takes(v)) {
+		const string &name = static_cast<StringObject *>(owner.get())->value;
+		enforceType(const_cast<Value &>(v), declared, "'" + name.substr(name[0] == '@') + "'", l, c); // (an int into a float variable is widened, as in `a = 3`)
+	}
 }
-void declareRef(const Value &ref, const std::shared_ptr<TypeSpec> &spec, const string &owner) {
+void declareRef(const Value &ref, const std::shared_ptr<TypeSpec> &spec, const Value &owner) {
 	if (ref.type != ValueType::REFERENCE || ref.ref.use_count() != 1)
 		return;
-	if (auto *r = dynamic_cast<DeclaredRefObject *>(ref.ref.get())) {
+	if (auto *r = static_cast<RefObject *>(ref.ref.get())->asDeclared()) {
 		r->declared = spec;
-		r->owner = owner;
+		r->owner = owner.ref;
+		r->checks = true;
+		const ValueType b = spec->base;
+		if ((b == ValueType::INT || b == ValueType::FLOAT || b == ValueType::BOOL || b == ValueType::STRING) && spec->isPlain())
+			r->fits = b;
 	}
 }
 const std::shared_ptr<TypeSpec> *PropRefObject::declaredSpec() const {
@@ -2939,7 +2945,7 @@ void checkRefLoop(const Value &nv, const Value *dst, int line, int col) {
 }
 // a write through a reference value (`@xs[i]`, `@d[k]`): the element type of a typed collection still applies
 void checkRefWrite(const Value &ref, const Value &v, int line, int col) {
-	if (ref.type == ValueType::REFERENCE && ref.ref)
+	if (!refTakes(ref, v))
 		static_cast<RefObject *>(ref.ref.get())->checkStore(v, line, col);
 }
 
