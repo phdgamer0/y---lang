@@ -1225,8 +1225,8 @@ template <class V> inline bool lseq(const V &a, const V &b);
 template <class S, class F> inline void list_sort_cells_cmp(std::vector<S> &v, const F &fn, bool rev, bool mod) {
 	std::vector<S> e = v;
 	if (e.size() > 1) {
-		stableSort(e, [&](const S &a, const S &b) { return fn(*a, *b); });
-		if (rev) std::reverse(e.begin(), e.end());
+		if (rev) stableSort(e, [&](const S &a, const S &b) { return fn(*b, *a); }); // descending and stable: equal elements keep their order
+		else stableSort(e, [&](const S &a, const S &b) { return fn(*a, *b); });
 	}
 	if (mod) v = std::move(e);
 }
@@ -2547,7 +2547,7 @@ template <class T> inline void lpush(std::vector<ys::Cp<T>> &v, T x) { v.push_ba
 template <class L, class E, class F> inline L list_map(const std::vector<E> &v, const F &f) { std::vector<E> snap(v); L r; r.reserve(snap.size()); for (const E &e : snap) lpush(r, f(e)); return r; }
 // sorted_keys / sorted_by_value: stable sort by `<` (keys are int or str; values int, float, bool or str), reversed afterwards when asked (the VM's pairsOf)
 template <class L, class K, class V> inline L dsorted_keys(const Dict<K, V> &d, bool rev) { std::vector<K> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(kv.first); stableSort(v, [](const K &a, const K &b) { return a < b; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; }
-template <class L, class K, class V> inline L dsorted_by_value(const Dict<K, V> &d, bool rev) { std::vector<std::pair<K, V>> v(d.begin(), d.end()); stableSort(v, [](const std::pair<K, V> &a, const std::pair<K, V> &b) { return a.second < b.second; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &kv : v) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
+template <class L, class K, class V> inline L dsorted_by_value(const Dict<K, V> &d, bool rev) { std::vector<std::pair<K, V>> v(d.begin(), d.end()); if (rev) stableSort(v, [](const std::pair<K, V> &a, const std::pair<K, V> &b) { return b.second < a.second; }); else stableSort(v, [](const std::pair<K, V> &a, const std::pair<K, V> &b) { return a.second < b.second; }); L r; r.reserve(v.size()); for (auto &kv : v) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
 template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }} // namespace ys
 namespace ys {
 // Lst is a std::vector for every helper that takes one; these generic helpers take any `const T &` and would win over the vector overloads by an exact match

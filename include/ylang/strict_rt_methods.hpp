@@ -106,8 +106,8 @@ template <class L> inline auto l_last(const L &v, int line, int col) -> const st
 }
 template <class L> inline L l_sorted(const L &v, bool rev) { // sortedCopy: a stable sort, then reversed
 	L r(v);
-	stableSort(r, [](const auto &a, const auto &b) { return elv(a) < elv(b); });
-	if (rev) std::reverse(r.begin(), r.end());
+	if (rev) stableSort(r, [](const auto &a, const auto &b) { return elv(b) < elv(a); }); // descending and stable: equal elements keep their order
+	else stableSort(r, [](const auto &a, const auto &b) { return elv(a) < elv(b); });
 	return r;
 }
 template <class L> inline L l_reversed(const L &v) { return L(v.rbegin(), v.rend()); }
@@ -143,11 +143,16 @@ template <class L> inline void l_unique(L &v) { // the first of equal elements s
 	v = std::move(out);
 }
 void l_unique_i(std::vector<i64> &v);
-inline void sort_floats(std::vector<double> &v) { // what the VM's stable sort gives, with the speed of std::sort: only nan (not ordered) and -0.0 / 0.0 (equal, but different texts) need care
+inline void sort_floats(std::vector<double> &v, bool rev = false) { // what the VM's stable sort gives, with the speed of std::sort: only nan (not ordered) and -0.0 / 0.0 (equal, but different texts) need care
 	std::vector<double> zeros;
 	for (double x : v) {
-		if (x != x) return stableSort(v, [](double a, double b) { return a < b; });
+		if (x != x) return rev ? stableSort(v, [](double a, double b) { return b < a; }) : stableSort(v, [](double a, double b) { return a < b; });
 		if (x == 0) zeros.push_back(x);
+	}
+	if (rev) { // descending and stable: the zeros (-0.0 and 0.0 are equal) keep their order
+		std::sort(v.begin(), v.end(), std::greater<double>());
+		std::copy(zeros.begin(), zeros.end(), std::lower_bound(v.begin(), v.end(), 0.0, std::greater<double>()));
+		return;
 	}
 	std::sort(v.begin(), v.end());
 	std::copy(zeros.begin(), zeros.end(), std::lower_bound(v.begin(), v.end(), 0.0));
@@ -155,10 +160,12 @@ inline void sort_floats(std::vector<double> &v) { // what the VM's stable sort g
 template <class L> inline void l_sort(L &v, bool rev) { // on a copy, replaced at the end (the VM)
 	L e(v);
 	if (e.size() > 1) {
-		if constexpr (std::is_same_v<L, std::vector<double>>) sort_floats(e);
-		else if constexpr (std::is_arithmetic_v<typename L::value_type> || std::is_same_v<typename L::value_type, std::string>) std::sort(e.begin(), e.end());
-		else stableSort(e, [](const auto &a, const auto &b) { return elv(a) < elv(b); }); // equal strings in shared cells are different places
-		if (rev) std::reverse(e.begin(), e.end());
+		if constexpr (std::is_same_v<L, std::vector<double>>) sort_floats(e, rev);
+		else if constexpr (std::is_arithmetic_v<typename L::value_type> || std::is_same_v<typename L::value_type, std::string>) { // equal elements are not told apart
+			std::sort(e.begin(), e.end());
+			if (rev) std::reverse(e.begin(), e.end());
+		} else if (rev) stableSort(e, [](const auto &a, const auto &b) { return elv(b) < elv(a); }); // equal strings in shared cells are different places; descending and stable
+		else stableSort(e, [](const auto &a, const auto &b) { return elv(a) < elv(b); });
 	}
 	v = std::move(e);
 }
@@ -180,8 +187,8 @@ template <class L, class F> inline void l_sort_by(L &v, F &&f, bool rev) {
 	for (auto &e : snap) keys.push_back(f(elv(e)));
 	std::vector<size_t> idx(snap.size());
 	for (size_t i = 0; i < idx.size(); i++) idx[i] = i;
-	stableSort(idx, [&](size_t p, size_t q) { return keys[p] < keys[q]; });
-	if (rev) std::reverse(idx.begin(), idx.end());
+	if (rev) stableSort(idx, [&](size_t p, size_t q) { return keys[q] < keys[p]; }); // descending and stable: equal keys keep their order
+	else stableSort(idx, [&](size_t p, size_t q) { return keys[p] < keys[q]; });
 	L out;
 	for (size_t i : idx) out.push_back(snap[i]);
 	v = std::move(out);

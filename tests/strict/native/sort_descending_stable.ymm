@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let fz: list[float] = [0.0, -0.0, 1.5, 0.0, -0.0]
+   let ints: list[int] = [3, 1, 3, 2]
+   println(ints.sorted(true), sorted(ints, true), fz.sorted(true))
+   println(fz.sorted(true), fz.sorted())
+
+
+   let rows: list[list[str]] = [["1", "x"], ["1", "y"], ["2", "z"], ["1", "w"]]
+   rows.sort(true, true, define lambda function(const a: list[str], const b: list[str]) -> bool: { return a[0] < b[0] })
+   println(rows)
+   let d: dict[str, int] = {"a": 1, "b": 2, "c": 1, "d": 2, "e": 1}
+   println(d.sorted_by_value(true), d.sorted_by_value())
+   let words: list[str] = ["b", "a", "c", "a"]
+   println(sorted(words, true), words.sorted(true))
+}
