@@ -2352,6 +2352,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
 			if (L.k == K::S && rint) return Em{fnSeq("ys::str_mul", asIntLike(R)), K::S};
+				if (isList(L.k) && rint && lexpr && lexpr->type == ExprType::LIST && static_cast<ListExpr *>(lexpr)->elements.size() == 1 && (!runsCode(lexpr) || !runsCode(rexpr)) && L.c.rfind("std::vector<", 0) == 0 && L.c.back() == '}') { // sp4: `[x] * n`, one allocation
+					size_t lb = L.c.find(">{");
+					if (lb != std::string::npos) return Em{"ys::list_rep1<" + L.c.substr(12, lb - 12) + ">(" + L.c.substr(lb + 2, L.c.size() - lb - 3) + ", " + asIntLike(R) + ")", L.k, false, L.ty};
+				}
 				if ((isList(L.k) || L.k == K::LO || L.k == K::LX) && rint) return Em{fnSeq("ys::list_mul", asIntLike(R)), L.k, false, L.ty};
 				if (L.k == K::G && rint) return Em{fnSeq("ys::list_rep_c", asIntLike(R)), L.k, false, L.ty};
 		}
