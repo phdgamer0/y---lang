@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'h' is never changed
+  --> fstring_hook_numeric_call.Y:17:39
+   |
+17 | define function touch() -> str: { let h := Hook() return "t" + string(h.n) }
+   |                                       ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+17 ~ define function touch() -> str: { let const h := Hook() return "t" + string(h.n) }
+
+warning: fstring_hook_numeric_call.Y (1 warning)
+012 f2
+t1
+a!
+Program finished successfully in X seconds with code 0
+rc=0

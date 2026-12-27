@@ -1,0 +1,24 @@
+#mode = strict
+~ 28 Dec 2026: a call that only works on numbers and strings cannot run an object's hook, so an f-string with a string held through `?:` and such a call later is native even when a class has a hook that changes strings in place (`f"{log if ... else x} {touch()}"` with an object inside touch stays refused).
+let log: str = "a"
+define class Hook: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 1 }
+      define function __destruct__() -> None: { log += "!" }
+      define function __display__() -> str: {
+         let row := "<"
+         for const k in 0..self.n do: { row += "x".uppered() }
+         return row + ">"
+      }
+   #protected:
+   #private:
+}
+define function plain(const s: int) -> str: { return chr(97 + (s && 7)) + string((s >> 4) + 1) }
+define function touch() -> str: { let h := Hook() return "t" + string(h.n) }
+define function main() -> None: {
+   let rights := ""
+   for const i in 0..3 do: { rights += string(i) }
+   println(f"{"-" if rights === "" else rights} {plain(21)}")
+   println(touch())
+   println(log)
+}

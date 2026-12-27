@@ -1,0 +1,15 @@
+#mode = strict
+~ 28 Dec 2026: `VALUES[cells[slot_of(m)] && 7]`: the call is of an imported function that only works on numbers; it cannot give the global list a new value, so the index needs no copy of the list (the strict backend refused this as "an index whose evaluation replaces the list").
+import slot_of from "mod_index_helper.ymm"
+let const VALUES: list[int] = [0, 100, 320, 330, 500, 900, 0, 0]
+define class Pos: {
+   #public:
+      define function __construct__() -> object: { let self.cells: list[int] = [1, 2, 3, 4, 5, 6, 7, 8] }
+   #protected:
+   #private:
+}
+define function score(const pos: Pos, const m: int) -> int: { return VALUES[pos.cells[slot_of(m)] && 7] * 10 - VALUES[pos.cells[slot_of(m + 2)] && 7] }
+define function main() -> None: {
+   let const p := Pos()
+   for const m in 0..6 do: { println(m, score(p, m)) }
+}

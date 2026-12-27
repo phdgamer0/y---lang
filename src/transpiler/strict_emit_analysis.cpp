@@ -296,7 +296,7 @@ bool Emitter::readsOnly(FuncStmt *f, int depth) {
 			case ExprType::CALL: case ExprType::METHOD_CALL: {
 				const Resolved *r = x->res;
 				if (!r || !r->decl) { ok = false; break; }
-				if (r->kind == Resolved::UserFunction) { if (!readsOnly(const_cast<FuncStmt *>(r->decl), depth + 1)) ok = false; break; }
+				if (userFn(r)) { if (!readsOnly(const_cast<FuncStmt *>(r->decl), depth + 1)) ok = false; break; }
 				if (r->kind != Resolved::Method) { ok = false; break; }
 				for (auto &kv : fns) if (kv.second.cls && kv.first->name == r->decl->name && !readsOnly(const_cast<FuncStmt *>(kv.first), depth + 1)) ok = false;
 				break;
@@ -734,7 +734,7 @@ void Emitter::computeConstLeaks() {
 bool Emitter::loopCarries(const ForEachStmt *f) {
 	if (f->varStys.size() != f->loopVars.size()) return false;
 	for (bool r : f->isRef) if (r) return false;
-	auto simple = [&](Expr *c) { return c->type == ExprType::VAR || c->type == ExprType::CALL || c->type == ExprType::METHOD_CALL || ((c->type == ExprType::GET || c->type == ExprType::INDEX) && simpleObj(c)); };
+	auto simple = [&](Expr *c) { return c->type == ExprType::VAR || c->type == ExprType::CALL || c->type == ExprType::METHOD_CALL || ((c->type == ExprType::GET || c->type == ExprType::INDEX) && constChain(c)); };
 	if (f->collections.size() == 1 && f->loopVars.size() == 1) {
 		Expr *c = f->collections[0];
 		return c->sty && kindOf(c->sty) == K::LO && simple(c);
@@ -1100,7 +1100,7 @@ bool Emitter::freshContExpr(Expr *e) {
 		case ExprType::CALL: {
 			if (!e->res) return false;
 			if (e->res->kind == Resolved::Builtin) return static_cast<CallExpr *>(e)->name == "set" || static_cast<CallExpr *>(e)->name == "dict";
-			if (e->res->kind == Resolved::UserFunction) { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && ownedReturns(f); }
+			if (userFn(e->res)) { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && ownedReturns(f); }
 			return false;
 		}
 		case ExprType::METHOD_CALL: {
@@ -1125,7 +1125,7 @@ bool Emitter::freshListExpr(Expr *e) {
 			if (!e->res) return false;
 			switch (e->res->kind) {
 			case Resolved::Builtin: case Resolved::BuiltinMethod: case Resolved::ModuleFunction: return true;
-			case Resolved::UserFunction: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && (freshListReturns(f) || ownedReturns(f)); }
+			case Resolved::UserFunction: case Resolved::ImportedFunction: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && (freshListReturns(f) || ownedReturns(f)); }
 			case Resolved::Method: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && classes.count(e->res->owner) && !descDefines(&classes[e->res->owner], f->name) && (freshListReturns(f) || ownedReturns(f)); }
 			default: return false;
 			}
@@ -2174,8 +2174,45 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 		std::set<const FuncStmt *> seen;
 		std::vector<const FuncStmt *> todo = {f};
 		if (method && f) for (const FuncStmt *g : wMethods[f->name]) todo.push_back(g);
-		for (auto &kv : wMethods) // hooks run without a call in the text: destructors, copies, conversions, iterators, comparisons
-			if (kv.first.compare(0, 2, "__") == 0 && kv.first != "__construct__") todo.insert(todo.end(), kv.second.begin(), kv.second.end());
+		// hooks run without a call in the text: destructors, copies, conversions, iterators, comparisons. A hook of class C needs an object related to C: a function that, with
+		// everything it calls, has no expression of such a class (ints, floats, strings, lists of those, other classes) cannot run it
+		struct Touch { bool any = false; std::set<std::string> cls; };
+		auto touches = [&](const FuncStmt *g, Touch &t) {
+			auto addT = [&](TypeP ty) { std::function<void(TypeP)> go = [&](TypeP u) { if (!u) { t.any = true; return; } if (u->k == TK::Any || u->k == TK::Union || u->k == TK::ClassObj || u->k == TK::Invalid) t.any = true; if (u->k == TK::Class) t.cls.insert(u->name); for (TypeP x : u->args) go(x); if (u->ret) go(u->ret); }; go(ty); };
+			if (!g || g->hasCaptures || !g->captures.empty()) { t.any = true; return; }
+			addT(g->retSty);
+			for (auto &p : g->params) addT(p.sty);
+			visitStmts(g->body, [&](Stmt *st) {
+				if (st->type == StmtType::FOR_EACH) for (const SType *u : static_cast<ForEachStmt *>(st)->varStys) addT(u);
+				else if (st->type == StmtType::LET) addT(static_cast<LetStmt *>(st)->sty);
+				else if (st->type == StmtType::MULTI_LET) for (const SType *u : static_cast<MultiLetStmt *>(st)->stys) addT(u);
+				else if (st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::DELETE) t.any = true;
+			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) t.any = true; addT(x->sty); });
+		};
+		Touch tc;
+		{ std::set<const FuncStmt *> sn; std::vector<const FuncStmt *> td = {f}; // the calls of f in the text (and the methods that can run for them)
+			if (method && f) for (const FuncStmt *g : wMethods[f->name]) td.push_back(g);
+			while (!td.empty() && !tc.any) { const FuncStmt *g = td.back(); td.pop_back(); if (!sn.insert(g).second) continue; touches(g, tc); if (!g) break; const DirectWrites &dw = directWrites(g); td.insert(td.end(), dw.calls.begin(), dw.calls.end()); } }
+		if (tc.any || !tc.cls.empty()) {
+			std::set<std::string> held = tc.cls; // the classes of the values, and what their fields hold
+			for (bool more = !tc.any; more;) {
+				more = false;
+				for (const std::string &n : std::set<std::string>(held)) {
+					auto ci = classes.find(n);
+					if (ci == classes.end()) continue;
+					for (const CInfo *b : ci->second.mro) for (LetStmt *l : allFields(*b)) { std::set<std::string> fc; typeClasses(l->sty, fc); for (auto &x : fc) if (held.insert(x).second) more = true; }
+					for (auto &kv : classes) for (const CInfo *b : kv.second.mro) if (b->name == n && held.insert(kv.first).second) more = true; // a subclass can be what the value holds
+				}
+			}
+			for (auto &kv : wMethods) {
+				if (kv.first.compare(0, 2, "__") != 0 || kv.first == "__construct__") continue;
+				for (const FuncStmt *h : kv.second) {
+					auto fi = fns.find(h);
+					const bool run = tc.any || !fi->second.cls || [&] { for (const CInfo *b : fi->second.cls->mro) if (held.count(b->name)) return true; return false; }();
+					if (run) todo.push_back(h);
+				}
+			}
+		}
 		while (!todo.empty()) {
 			const FuncStmt *g = todo.back();
 			todo.pop_back();
@@ -2273,8 +2310,8 @@ int Emitter::laterWrites(Expr *reader, Expr *writer) {
 					if (r->kind == Resolved::BuiltinMethod && meth) {
 						Expr *o = static_cast<MethodCallExpr *>(x)->object;
 						if (!readM.count(static_cast<MethodCallExpr *>(x)->method) && (!o->sty || !c->sty || cppT(o->sty) == ct)) (alias.count(c) ? inPlace : rebinds) = true;
-					} else if ((r->kind == Resolved::UserFunction || r->kind == Resolved::Method || r->kind == Resolved::Magic || r->kind == Resolved::MagicReverse) && r->decl && fns.count(r->decl)) {
-						const bool method = r->kind != Resolved::UserFunction;
+					} else if ((userFn(r) || r->kind == Resolved::Method || r->kind == Resolved::Magic || r->kind == Resolved::MagicReverse) && r->decl && fns.count(r->decl)) {
+						const bool method = !userFn(r);
 						if (!c->sty || !mayOverwrite(r->decl, method, c, c->sty)) continue;
 						if (writesOf(r->decl, method).ip.count(ct) && alias.count(c)) inPlace = true; else rebinds = true;
 					} else rebinds = true;
@@ -2301,7 +2338,7 @@ bool Emitter::replacesPlace(Expr *place, Expr *writer) {
 		bool r = false;
 		visit(writer, [&](Expr *x) {
 			if (r || (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) || !x->res || !x->res->decl || !fns.count(x->res->decl)) return;
-			for (const std::string &n : writesOf(x->res->decl, x->res->kind != Resolved::UserFunction).fields) if (names.count(n)) r = true;
+			for (const std::string &n : writesOf(x->res->decl, !userFn(x->res)).fields) if (names.count(n)) r = true;
 		});
 		return r;
 	}
@@ -2352,7 +2389,7 @@ void Emitter::effNode(Eff &e, Expr *x) {
 			if (!at && !(d && i < d->params.size() && d->params[i].mode == CopyMode::REF)) continue;
 			if (at) v = static_cast<OwnershipExpr *>(v)->expr;
 			if (v->type != ExprType::VAR) continue;
-			const Writes *w = d ? &writesOf(d, r->kind != Resolved::UserFunction) : nullptr;
+			const Writes *w = d ? &writesOf(d, !userFn(r)) : nullptr;
 			std::string t;
 			try { if (v->sty) t = cppT(v->sty); } catch (...) {}
 			if (!w || w->all || t.empty() || w->refT.count(t)) e.given.insert(static_cast<VarExpr *>(v)->name);
@@ -2370,7 +2407,7 @@ void Emitter::effNode(Eff &e, Expr *x) {
 	}
 	if (!r->decl) { if (r->kind == Resolved::Constructor && classes.count(r->owner)) return; if (call || meth) e.all = true; return; }
 	if (!fns.count(r->decl)) { e.all = true; return; }
-	const Writes &w = writesOf(r->decl, r->kind != Resolved::UserFunction);
+	const Writes &w = writesOf(r->decl, !userFn(r));
 	e.all = e.all || w.all;
 	e.names.insert(w.names.begin(), w.names.end());
 	e.fields.insert(w.fields.begin(), w.fields.end());
@@ -2734,7 +2771,7 @@ void Emitter::computePure() {
 					K ak = kindOf(c->args[0]->sty);
 					return scalarListKind(ak) || ak == K::S || ak == K::LO;
 				}
-				return c->res->kind == Resolved::UserFunction && c->res->decl && pureFns.count(c->res->decl);
+				return userFn(c->res) && c->res->decl && pureFns.count(c->res->decl);
 			}
 			case ExprType::METHOD_CALL: {
 				auto *m = static_cast<MethodCallExpr *>(e);

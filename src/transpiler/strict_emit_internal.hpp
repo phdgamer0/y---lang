@@ -412,7 +412,7 @@ public:
 		Expr *h = constHolder(x);
 		std::string r;
 		if (h) {
-			if (!simpleObj(h)) unsup("a method called on an object taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
+			if (!constChain(h)) unsup("a method called on an object taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
 			r = constOf(h, objRef(h));
 		}
 		return (r.empty() ? "" : r + " || ") + "ys::cvh(" + c + ")";
@@ -421,7 +421,7 @@ public:
 		Expr *h = constHolder(x);
 		if (!h) return c;
 		if (isSelf(h)) return "ys::ctag_if(ys_cs, " + c + ")";
-		if (!simpleObj(h)) unsup("an object or container taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
+		if (!constChain(h)) unsup("an object or container taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
 		return "ys::ctag_as(" + ctagHeld(h, ex(h).c) + ", " + c + ")";
 	}
 	std::string ctagIf(Expr *x, const std::string &c) {
@@ -1171,6 +1171,9 @@ public:
 	std::string guardObj(Expr *x, char kind, const std::string &name, int line, int col);
 	struct Guard { bool on = false; std::string name; int line = 0, col = 0; } guard; // set by methodCall for the next bindCall
 	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
+	// as simpleObj, and an element by a variable or a literal: read twice (once for its const bit, once for the value) it gives the same object
+	bool constChain(Expr *x) { return x->type == ExprType::INDEX ? constChain(static_cast<IndexExpr *>(x)->base) && (static_cast<IndexExpr *>(x)->index->type == ExprType::VAR || simpleObj(x)) : x->type == ExprType::GET ? constChain(static_cast<GetExpr *>(x)->object) : simpleObj(x); }
+	static bool userFn(const Resolved *r) { return r && (r->kind == Resolved::UserFunction || r->kind == Resolved::ImportedFunction); } // a top-level function of this file or of an imported module
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 	Em methodCall(MethodCallExpr *m);
 	bool builtinListFn(CallExpr *c, Em &out); // N9: sorted / reversed / enumerate / zip of native lists
