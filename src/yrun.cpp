@@ -1253,6 +1253,11 @@ int main(int argc, char *argv[]) {
 				const size_t at = why.rfind(" at ");
 				int ln = 0, cl = 0;
 				if (at != std::string::npos && std::sscanf(why.c_str() + at, " at %d:%d", &ln, &cl) == 2) {
+					const size_t fl = why.find("(file ", at);
+					if (fl != std::string::npos) { // the refusal is in a module: its file (the first of two when a line has nodes in both)
+						std::string f = why.substr(fl + 6, why.find_first_of(" )", fl + 6) - (fl + 6));
+						if (!f.empty()) where = f;
+					}
 					why.erase(at);
 					where += ":" + std::to_string(ln) + ":" + std::to_string(cl);
 				}
