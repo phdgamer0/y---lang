@@ -1,0 +1,13 @@
+~ fixed-width numbers in f-string formats and in Json.stringify are read as the int / float with the same value (owner ruling 27 Dec 2026); the old native backend has no int8 .. float64
+import Json
+
+define function main(): {
+   let a: int8 = -5
+   let b: uint64 = 18446744073709551615
+   let c: float32 = 1.5
+   let d: byte = 200
+   println(f"{a:>5}|{a:+d}|{b:,}|{b:x}|{c:.2f}|{d:08b}|{d:X}|{b:.1f}")
+   println(f"{b}|{c}|{d}|{a}|{-c:>7}")
+   println(Json.stringify([a, b, c, d]))
+   println(Json.stringify({"k": b, "f": float32(2.0)}))
+}

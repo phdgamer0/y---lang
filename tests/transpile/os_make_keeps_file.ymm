@@ -1,0 +1,17 @@
+~ Os.Make leaves a file that exists as it is: no truncation, no error (owner ruling 27 Dec 2026); a missing file is created
+import Os
+import FileStream
+
+define function main(): {
+   let dir = "os_make_keeps_dir"
+   if not Os.Exists(dir): { Os.MkDir(dir) }
+   Os.Make(dir, "a.txt")
+   println(Os.FileSize(dir + "/a.txt"))
+   let w = FileStream.open(dir + "/a.txt", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   w.write("keep me")
+   w.close()
+   Os.Make(dir, "a.txt")
+   println(Os.FileSize(dir + "/a.txt"))
+   Os.Remove(dir + "/a.txt")
+   Os.RmDir(dir)
+}

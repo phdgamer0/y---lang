@@ -1,0 +1,20 @@
+warning[W0001 unused-variable]: 'e' is never read
+ --> time_parse_strict.Y:7:26
+  |
+7 |    } catch ValueError as e do: {
+  |                          ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+7 ~    } catch ValueError as _e do: {
+
+warning: time_parse_strict.Y (1 warning)
+1797762600.0
+1709164800.0
+ValueError
+ValueError
+ValueError
+ValueError
+ValueError
+1772722800.0
+Program finished successfully in X seconds with code 0
+rc=0

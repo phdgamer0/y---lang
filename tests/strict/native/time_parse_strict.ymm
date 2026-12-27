@@ -1,0 +1,29 @@
+#mode=strict
+import Time
+
+define function tryParse(const text: str, const fmt: str) -> str: {
+   try: {
+      return string(Time.Parse(text, fmt))
+   } catch ValueError as _e do: {
+      return "ValueError"
+   }
+}
+
+define function main() -> None: {
+   println(tryParse("2026-12-20 10:30:00", "%Y-%m-%d %H:%M:%S"))
+   println(tryParse("2024-02-29", "%Y-%m-%d"))
+   println(tryParse("2026-02-29", "%Y-%m-%d"))
+   println(tryParse("2026-02-31", "%Y-%m-%d"))
+   println(tryParse("2026-04-31", "%Y-%m-%d"))
+   println(tryParse("2026-12-20 25:00:00", "%Y-%m-%d %H:%M:%S"))
+   println(tryParse("2026-12-20 10:61", "%Y-%m-%d %H:%M"))
+   println(tryParse("2026-12-20 extra", "%Y-%m-%d"))
+   println(tryParse("2026-12-20 ", "%Y-%m-%d"))
+   println(tryParse("2026-12", "%Y-%m-%d"))
+   println(tryParse("", "%Y"))
+   println(tryParse("Dec 5 2026", "%b %d %Y"))
+   println(tryParse("5 March 26 3PM", "%d %B %y %I%p"))
+   println(tryParse("2026 100", "%Y %j"))
+   println(tryParse("100%", "%d%%"))
+   println(tryParse("x", "%Q"))
+}

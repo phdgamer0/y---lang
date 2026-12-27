@@ -344,6 +344,7 @@ static int fixCommand(const std::string &path, bool dryRun, const std::string &o
 			for (auto &kv : interp.env->vars)
 				known.push_back(kv.first);
 			lintModuleFile = pragma.module;
+			lintStrictFile = pragma.strict;
 			diags = lintProgram(program, known);
 			if (pragma.strict)
 				for (auto &d : strictCheck(program))
@@ -860,6 +861,7 @@ int main(int argc, char *argv[]) {
 			for (auto &kv : interp.env->vars)
 				known.push_back(kv.first);
 			lintModuleFile = pragma.module;
+			lintStrictFile = pragma.strict;
 			for (auto &w : lintProgram(program, known))
 				diags.push_back(std::move(w));
 		}

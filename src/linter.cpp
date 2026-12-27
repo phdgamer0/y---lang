@@ -429,6 +429,8 @@ struct Linter {
 			break;
 		case ExprType::BINARY: {
 			auto b = static_cast<BinExpr *>(e);
+			if ((b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && typed && lintStrictFile && b->left && b->right && b->right->sty)
+				floatLookup(b->right->sty, b->left, b->op == TokenType::IS_IN ? "is in" : "is not in", e->line, e->col, "`x is in` / `x is not in`");
 			switch (b->op) {
 			case TokenType::EQ:
 			case TokenType::STRICT_EQ:
@@ -566,6 +568,8 @@ struct Linter {
 					addFix(warn("removed-file-name", "'" + m->method + "' was renamed '" + now + "'", m->line, m->col + 1, "the PascalCase FileStream names were removed; use '" + now + "'", "", m->method),
 						m->line, m->col + 1, m->method, now, "use the new name: `" + now + "`");
 			}
+			if (typed && lintStrictFile && m->object && m->object->sty && !m->args.empty() && m->args[0])
+				floatLookup(m->object->sty, m->args[0], m->method, m->line, m->col + 1, "." + m->method + "(...)");
 			expr(m->object);
 			for (auto a : m->args)
 				expr(a);
@@ -854,6 +858,21 @@ struct Linter {
 		default: break;
 		}
 	}
+	// float-int-lookup: a list[float] / set[float] searched for an int (`fs.contains(1)`, `1 is in fs`): `1 === 1.0` is false, so the answer never changes
+	void floatLookup(const SType *coll, Expr *key, const string &how, int line, int col, const string &shown) {
+		static const std::unordered_set<string> lookups = {"contains", "index", "count", "remove", "discard", "is in", "is not in"};
+		if (!lookups.count(how) || (coll->k != TK::List && coll->k != TK::Set) || coll->args.empty() || coll->args[0]->k != TK::Float)
+			return;
+		auto *n = key->type == ExprType::NUMBER ? static_cast<NumberExpr *>(key) : nullptr;
+		bool literal = n && !n->isFloat && !n->fw && !n->raw.empty() && n->raw.find_first_not_of("0123456789") == string::npos;
+		if (!literal && !(key->sty && key->sty->k == TK::Int))
+			return;
+		bool inverse = how == "is not in";
+		Diagnostic &d = warn("float-int-lookup", string(inverse ? "an int is never in this " : "an int is never found in this ") + coll->str() + ", so " + shown + (inverse ? " is always true" : " never matches"), line, col,
+			"`1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)", "", how);
+		if (literal)
+			addFix(d, key->line, key->col, n->raw, n->raw + ".0", "write the float: `" + n->raw + ".0`");
+	}
 	// does the body leave the switch, or touch a variable the switch value is made of?
 	static bool exitsOrChanges(const std::vector<Stmt *> &body, const std::unordered_set<string> &names, bool callsChange) {
 		auto touches = [&](Expr *t) { Expr *r = rootOf(t); return r && r->type == ExprType::VAR && names.count(static_cast<VarExpr *>(r)->name); };
@@ -861,7 +880,7 @@ struct Linter {
 			if (!s)
 				continue;
 			switch (s->type) {
-			case StmtType::RETURN: case StmtType::BREAK: case StmtType::THROW: case StmtType::CONTINUE: return true; // continue goes on with the enclosing loop
+			case StmtType::RETURN: case StmtType::BREAK: case StmtType::THROW: case StmtType::CONTINUE: case StmtType::SKIP: return true; // continue and skip go on with the enclosing loop (skip leaves the switch like continue)
 			case StmtType::LET: if (names.count(static_cast<LetStmt *>(s)->name)) return true; break;
 			case StmtType::ASSIGN: if (touches(static_cast<AssignStmt *>(s)->target)) return true; break;
 			case StmtType::MULTI_ASSIGN: for (auto t : static_cast<MultiAssignStmt *>(s)->targets) if (touches(t)) return true; break;
@@ -2433,6 +2452,75 @@ static void bareNamedArgLint(const std::vector<Stmt *> &program, std::vector<Dia
 }
 
 
+// ---- W0053 hidden-overload: a subclass defines a method that has several overloads in a parent; the parent's overloads it does not redefine are no longer reachable through the subclass
+static void hiddenOverloadLint(const std::vector<Stmt *> &program, std::vector<Diagnostic> &out) {
+	std::unordered_map<string, ClassStmt *> classes;
+	for (Stmt *s : program)
+		if (s && s->type == StmtType::CLASS)
+			classes[static_cast<ClassStmt *>(s)->name] = static_cast<ClassStmt *>(s);
+	auto methodsOf = [](ClassStmt *c) {
+		std::vector<FuncStmt *> fs;
+		for (auto *body : {&c->publicBody, &c->protectedBody, &c->privateBody})
+			for (Stmt *s : *body)
+				if (s && s->type == StmtType::FUNC) fs.push_back(static_cast<FuncStmt *>(s));
+		return fs;
+	};
+	auto sig = [](const FuncStmt *f) {
+		string k;
+		for (auto &p : f->params)
+			k += string(p.isVariadic ? "*" : "") + (p.isKwargs ? "**" : "") + ":" + std::to_string((int)p.type) + (p.spec ? p.spec->str() : string()) + ",";
+		return k;
+	};
+	auto shown = [](const FuncStmt *f) {
+		string t = f->name + "(";
+		for (size_t i = 0; i < f->params.size(); i++) {
+			auto &p = f->params[i];
+			t += (i ? ", " : "") + string(p.isVariadic ? "*" : "") + (p.isKwargs ? "**" : "") + p.name;
+			if (p.written) { string ty = p.spec ? p.spec->str() : string(typeName(p.type)); t += ": " + (ty == "string" ? string("str") : ty); }
+		}
+		return t + ")";
+	};
+	for (auto &kv : classes) {
+		ClassStmt *c = kv.second;
+		if (c->parents.empty()) continue;
+		std::map<string, std::vector<FuncStmt *>> own; // sorted by name: a stable order of reports
+		for (FuncStmt *f : methodsOf(c))
+			own[f->name].push_back(f);
+		for (auto &m : own) {
+			if (m.first == "__construct__" || m.first == "__destruct__") continue;
+			std::vector<FuncStmt *> inherited; // every overload of the name in the ancestors, nearest first
+			std::unordered_set<string> seenSig, visited;
+			std::vector<string> todo(c->parents.begin(), c->parents.end());
+			for (size_t i = 0; i < todo.size(); i++) {
+				auto it = classes.find(todo[i]);
+				if (it == classes.end() || !visited.insert(todo[i]).second) continue;
+				for (FuncStmt *f : methodsOf(it->second))
+					if (f->name == m.first && seenSig.insert(sig(f)).second) inherited.push_back(f);
+				for (auto &p : it->second->parents) todo.push_back(p);
+			}
+			if (inherited.size() < 2) continue;
+			std::unordered_set<string> mine;
+			for (FuncStmt *f : m.second) mine.insert(sig(f));
+			string hidden;
+			int n = 0;
+			for (FuncStmt *f : inherited)
+				if (!mine.count(sig(f))) hidden += (n++ ? ", " : "") + shown(f);
+			if (!n) continue;
+			FuncStmt *at = m.second[0];
+			Diagnostic d;
+			d.severity = Severity::Warning;
+			d.kind = "hidden-overload";
+			d.title = "'" + c->name + "." + m.first + "' hides " + (n == 1 ? "an overload" : "overloads") + " of the parent class: " + hidden;
+			d.line = at->line;
+			d.col = at->col;
+			d.focus = m.first;
+			d.label = "the parent's other overloads cannot be called on a " + c->name;
+			d.helps.push_back("define " + string(n == 1 ? "it" : "them") + " in '" + c->name + "' too (call the parent's with super()), or give the new method another name");
+			out.push_back(std::move(d));
+		}
+	}
+}
+
 std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
 	Linter l;
 	l.builtins.insert(knownNames.begin(), knownNames.end());
@@ -2503,6 +2591,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 	ffiRawPointerLint(program, l.out);
 	droppedMutationLint(program, l.out);
 	bareNamedArgLint(program, l.out);
+	hiddenOverloadLint(program, l.out);
 	for (auto &kv : l.importUse)
 		if (!kv.second.used && !l.dynamicNames && !gTypeNames.count(kv.first))
 			l.warn("unused-import", "'" + kv.first + "' is imported but never used", kv.second.line, kv.second.col,

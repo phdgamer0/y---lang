@@ -1,0 +1,17 @@
+#mode=strict
+import Os
+import FileStream
+
+define function main() -> None: {
+   let dir := "os_make_keeps_dir"
+   if not Os.Exists(dir): { Os.MkDir(dir) }
+   Os.Make(dir, "a.txt")
+   println(Os.FileSize(dir + "/a.txt"))
+   let const w := FileStream.open(dir + "/a.txt", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   w.write("keep me")
+   w.close()
+   Os.Make(dir, "a.txt")
+   println(Os.FileSize(dir + "/a.txt"))
+   Os.Remove(dir + "/a.txt")
+   Os.RmDir(dir)
+}

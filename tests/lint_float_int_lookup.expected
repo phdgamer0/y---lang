@@ -1,0 +1,57 @@
+warning[W0052 float-int-lookup]: an int is never found in this list[float], so .contains(...) never matches
+ --> lint_float_int_lookup.Y:8:15
+  |
+8 |    println(fs.contains(1), fs.contains(n), fs.count(2), 1 is in fs, 2 is not in st)
+  |               ^^^^^^^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+  = suggestion: write the float: `1.0`
+8 ~    println(fs.contains(1.0), fs.contains(n), fs.count(2), 1 is in fs, 2 is not in st)
+
+warning[W0052 float-int-lookup]: an int is never found in this list[float], so .contains(...) never matches
+ --> lint_float_int_lookup.Y:8:31
+  |
+8 |    println(fs.contains(1), fs.contains(n), fs.count(2), 1 is in fs, 2 is not in st)
+  |                               ^^^^^^^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+
+warning[W0052 float-int-lookup]: an int is never found in this list[float], so .count(...) never matches
+ --> lint_float_int_lookup.Y:8:47
+  |
+8 |    println(fs.contains(1), fs.contains(n), fs.count(2), 1 is in fs, 2 is not in st)
+  |                                               ^^^^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+  = suggestion: write the float: `2.0`
+8 ~    println(fs.contains(1), fs.contains(n), fs.count(2.0), 1 is in fs, 2 is not in st)
+
+warning[W0052 float-int-lookup]: an int is never found in this list[float], so `x is in` / `x is not in` never matches
+ --> lint_float_int_lookup.Y:8:59
+  |
+8 |    println(fs.contains(1), fs.contains(n), fs.count(2), 1 is in fs, 2 is not in st)
+  |                                                           ^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+  = suggestion: write the float: `1.0`
+8 ~    println(fs.contains(1), fs.contains(n), fs.count(2), 1.0 is in fs, 2 is not in st)
+
+warning[W0052 float-int-lookup]: an int is never in this set[float], so `x is in` / `x is not in` is always true
+ --> lint_float_int_lookup.Y:8:71
+  |
+8 |    println(fs.contains(1), fs.contains(n), fs.count(2), 1 is in fs, 2 is not in st)
+  |                                                                       ^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+  = suggestion: write the float: `2.0`
+8 ~    println(fs.contains(1), fs.contains(n), fs.count(2), 1 is in fs, 2.0 is not in st)
+
+warning[W0052 float-int-lookup]: an int is never found in this set[float], so .discard(...) never matches
+ --> lint_float_int_lookup.Y:9:7
+  |
+9 |    st.discard(3)
+  |       ^^^^^^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+  = suggestion: write the float: `3.0`
+9 ~    st.discard(3.0)
+
+warning: lint_float_int_lookup.Y (6 warnings)
+false false 0 false true
+true false true true true false
+Program finished successfully in X seconds with code 0
+rc=0

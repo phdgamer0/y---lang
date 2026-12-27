@@ -1,0 +1,32 @@
+~ list[T].reverse(true, fn) with a function whose value does not fit T raises TypeError and leaves the list as it was (owner ruling 27 Dec 2026); reverse(false, fn) makes a new list
+define function label(const x): { return "n" + string(x) }
+define function twice(const x): { return x * 2 }
+
+define function main(): {
+   let xs: list[int] = [1, 2, 3]
+   try: {
+      xs.reverse(true, label)
+      println("no error")
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   println(xs)
+   xs.reverse(true, twice)
+   println(xs)
+   let fs: list[float] = [1.5, 2.5]
+   try: {
+      fs.reverse(true, label)
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   println(fs)
+   let ss: list[str] = ["a", "b"]
+   try: {
+      ss.reverse(true, twice)
+      println(ss)
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   println(ss)
+   println(xs.reverse(false, label), xs)
+}

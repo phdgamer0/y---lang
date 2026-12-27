@@ -1,0 +1,29 @@
+#mode=strict
+import Date, TimeDelta, datetime_parse_iso from Time
+
+~ the program's own functions have the names of the helpers inside the built-in Time module: neither sees the other
+define function pad_num(const n: int, const w: int) -> str: { return "mine" + string(n) + "/" + string(w) }
+define function is_leap_year(const y: int) -> str: { return "leap?" + string(y) }
+define function days_in_month(const _y: int, const _m: int) -> int: { return -1 }
+define function day_name(const n: int) -> str: { return "day" + string(n) }
+define function month_name(const n: int) -> str: { return "month" + string(n) }
+define function char_is(const n: int) -> str: { return "char" + string(n) }
+define function digits_at(const n: int) -> str: { return "digits" + string(n) }
+define function format_parts(const n: int) -> str: { return "parts" + string(n) }
+define function offset_text(const n: int) -> str: { return "offset" + string(n) }
+define function days_from_civil(const n: int) -> str: { return "dfc" + string(n) }
+define function civil_from_days(const n: int) -> str: { return "cfd" + string(n) }
+
+define function main() -> None: {
+   println(pad_num(5, 2), is_leap_year(2024), days_in_month(2024, 2), day_name(1), month_name(2), char_is(3), digits_at(4))
+   println(format_parts(1), offset_text(2), days_from_civil(3), civil_from_days(4))
+   let const d := Date(2024, 2, 29)
+   println(d.iso(), d.weekday(), (d + TimeDelta(1, 0, 0, 0, 0)).iso())
+   let const t := datetime_parse_iso("2026-12-21T13:05:09+03:00")
+   println(t.iso_offset(), t.format("%A %d %B %Y"))
+   try: {
+      Date(2023, 2, 30)
+   } catch ValueError as e do: {
+      println(e.message)
+   }
+}

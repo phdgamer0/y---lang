@@ -28,9 +28,11 @@ static Value pairsOf(XCtx &x, bool byValue, bool values) { // sorted_keys / sort
 	x.argc(0, 1);
 	bool rev = x.a.empty() ? false : x.a[0].asBool();
 	vector<std::pair<Value, Value>> kv(x.dict().begin(), x.dict().end());
-	stableSort(kv, [&](auto &p, auto &q) { return byValue ? x.less(p.second, q.second) : x.less(p.first, q.first); });
+	auto less = [&](auto &p, auto &q) { return byValue ? x.less(p.second, q.second) : x.less(p.first, q.first); };
 	if (rev)
-		std::reverse(kv.begin(), kv.end());
+		stableSort(kv, [&](auto &p, auto &q) { return less(q, p); }); // descending and stable: equal values keep their order
+	else
+		stableSort(kv, less);
 	vector<Value> out;
 	for (auto &p : kv)
 		out.push_back(values ? Value::Tuple({p.first, p.second}) : p.first);

@@ -1,0 +1,19 @@
+warning[W0053 hidden-overload]: 'Sub.show' hides an overload of the parent class: show(x: str)
+  --> lint_hidden_overload.Y:12:23
+   |
+12 |       define function show(const x: int) -> str: { return "sub int" }
+   |                       ^^^^ the parent's other overloads cannot be called on a Sub
+   = help: define it in 'Sub' too (call the parent's with super()), or give the new method another name
+
+warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+  --> lint_hidden_overload.Y:39:15
+   |
+39 |          case 1 do: { println("looping forever") }
+   |               ^
+   = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
+
+warning: lint_hidden_overload.Y (2 warnings)
+sub int f str so
+one
+Program finished successfully in X seconds with code 0
+rc=0
