@@ -2,7 +2,7 @@
 """Native strict backend against hand-written C++ for the applications (apps/<name>/hand/main.cpp, see HAND-CPP.md).
 For every app: build the y-- program with `ymm -t` (cached by source hash), build the hand version with the flags `ymm -t` uses for its
 own output (the transpiled_bin target: -std=c++17 -O3 -DNDEBUG -w -fPIE -ffp-contract=off -fno-lto, linked -no-pie; CMakeLists.txt, src/yrun.cpp), run the heavy case of the table below,
-check stdout and exit status are equal, print best-of-N wall time, instructions:u (perf stat), peak memory (max RSS) and native / hand.
+check stdout and exit status are equal, print best-of-N time (CPU time user+system, wall time for glimmer), instructions:u (perf stat), peak memory (max RSS) and native / hand.
 An app the strict backend refuses is reported with the reason and not measured as native. --vm adds one VM run (can take minutes).
 
 usage: app_bench.py [--ymm build/release/ymm] [--runs 5] [--scratch DIR] [--vm] [--rebuild] [app ...]"""
@@ -42,9 +42,11 @@ def run_once(cmd, cwd, stdin):
     tf = tempfile.NamedTemporaryFile(dir=S, delete=False).name
     t = time.time()
     with (open(stdin, "rb") if stdin else open(os.devnull, "rb")) as fin:
-        p = subprocess.run(["perf", "stat", "-x,", "-e", "instructions:u", "/usr/bin/time", "-f", "%e %M", "-o", tf] + cmd, stdin=fin, capture_output=True, cwd=cwd, env=env, timeout=900)
+        p = subprocess.run(["perf", "stat", "-x,", "-e", "instructions:u", "/usr/bin/time", "-f", "%e %U %S %M", "-o", tf] + cmd, stdin=fin, capture_output=True, cwd=cwd, env=env, timeout=900)
     last = open(tf).read().strip().split("\n")[-1].split()
-    dt, rss = float(last[0]), int(last[1])  # the program's own wall time and peak memory (without perf)
+    # the program's own time (without perf) and peak memory. The machine is shared: the time is user + system CPU time, which a busy
+    # machine changes less than wall time; glimmer starts a thread per core, so its time is wall time
+    dt, rss = (float(last[0]) if THREADED else float(last[1]) + float(last[2])), int(last[3])
     os.unlink(tf)
     m = re.search(rb"^(\d+),,instructions", p.stderr, re.M)
     return dt, int(m.group(1)) if m else None, rss, p.stdout, p.returncode
@@ -93,11 +95,13 @@ def build_hand(app, variant=()):
     return out
 
 
+THREADED = False
 rows = []
 for app in a.apps or list(CASES):
     row = dict(app=app)
     rows.append(row)
     case = CASES.get(app)
+    THREADED = app == "glimmer"
     hand = build_hand(app)
     d = f"{R}/apps/{app}"
     if case is None:
@@ -151,7 +155,7 @@ for r in rows:
     ir = f"{n['ins'] / h['ins']:.2f}x" if h and n and n["ins"] and h["ins"] else "-"
     mem = f"{n['rss'] / 1024:.1f} / {h['rss'] / 1024:.1f} MB" if h and n else "-"
     hv = r.get("hand_vm")
-    vm_s = "%.1f s (%.0fx its hand C++)" % (v["t"], v["t"] / hv["t"]) if v and hv else "-"
+    vm_s = "%.1f s (%.0fx its hand C++)" % (v["t"], v["t"] / max(hv["t"], 0.01)) if v and hv else "-"
     same = {True: "yes", False: "NO", None: "-"}[r.get("same")]
     if "vm_same" in r:
         same += "; VM " + ("yes" if r["vm_same"] else "NO")
