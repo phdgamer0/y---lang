@@ -683,6 +683,7 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 	return (size_t)i;
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
+inline size_t at_ix(I i, size_t n, int line, int col) { return __builtin_expect(i.b == nullptr, 1) ? at_idx(i.v, n, line, col) : at_idx_big(i, n, line, col); } // the call to the library only for a BigInt
 inline i64 ix_of(I i) { if (i.b) { big_free(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
 // `xs[i]++`: the VM's text for a bad index is "List index out of bounds"
 inline void inc_check(size_t n, i64 i, int line, int col) { if (i < 0) i += (i64)n; if ((uint64_t)i >= (uint64_t)n) raise("IndexError", "List index out of bounds", line, col); }
@@ -762,7 +763,12 @@ template <class T> inline T &atu(std::vector<T> &v, i64 i) { return v[(size_t)i]
 template <class T> inline const T &atu(const std::vector<T> &v, i64 i) { return v[(size_t)i]; }
 template <class T> inline T &atu(std::vector<T> &v, I i) { return v[(size_t)i.v]; } // (an index inside a list is never a BigInt)
 template <class T> inline const T &atu(const std::vector<T> &v, I i) { return v[(size_t)i.v]; }
-template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+// `[a, b, c][i]`: the elements of a literal list on the stack (the emitter writes std::array for an indexed literal)
+template <class T, size_t N> inline T at(const std::array<T, N> &v, i64 i, int line, int col) { return v[at_idx(i, N, line, col)]; }
+template <class T, size_t N> inline T at(const std::array<T, N> &v, I i, int line, int col) { return v[at_ix(i, N, line, col)]; }
+template <class T, size_t N> inline T atu(const std::array<T, N> &v, i64 i) { return v[(size_t)i]; }
+template <class T, size_t N> inline T atu(const std::array<T, N> &v, I i) { return v[(size_t)i.v]; }
+template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_ix(i, v.size(), line, col)]; }
 [[noreturn]] __attribute__((cold)) void raise_index_w(int line, int col); // "List assignment index out of range"
 inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte
 	if (i < 0) i += (i64)s.size();
@@ -806,10 +812,10 @@ template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	return v[(size_t)i];
 }
 template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
-template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_ix(i, v.size(), line, col)]; }
 // an element of a temporary list is read by value: a reference would dangle
 template <class T> inline T at(std::vector<T> &&v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
-template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_ix(i, v.size(), line, col)]; }
 template <class L, class N> struct AtSeq { L &&v; N i; decltype(auto) at(int line, int col) { return ys::at(std::forward<L>(v), i, line, col); } }; // `f()[g()]`: AtSeq{f(), g()} evaluates left to right
 template <class L, class N> AtSeq(L &&, N) -> AtSeq<L, N>;
 // an index evaluated after the list it is used on (indexExpr): `at(q[i], later(p[j]))`
