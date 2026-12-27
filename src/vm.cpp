@@ -4527,9 +4527,16 @@ void VM::run(Chunk &chunk) {
 									v = shallowCopy(v);
 									v.isLocked = false;
 									v.isConst = false;
+									if (v.type == ValueType::INSTANCE) { // `for i, p in pairs`: every loop variable is a bound copy, __copy__ runs (ruling 2026-12-14, 27 Dec 2026)
+										const void *before = v.ref.get();
+										bindCopyHook(v, line, col);
+										if (v.ref.get() != before)
+											goto keepConstDone;
+									}
 								}
 								if (keepConst && v.type == ValueType::INSTANCE)
 									v.frozen = true;
+							keepConstDone:;
 								if (constMask & (1u << i))
 									v.isConst = true;
 								stack.push_back(v);
