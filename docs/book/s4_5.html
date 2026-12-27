@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -1885,7 +1885,7 @@ define function main() -&gt; None: {
 <pre><code class="language-text">7 2.5
 5 6
 </code></pre>
-<p><code>#constraint Num = has __plus__, __minus__</code> makes <code>[T: Num]</code> mean exactly <code>[T: has __plus__ and __minus__]</code>, and <code>[T: Num and Ord]</code> joins two <code>has</code> constraints. A named constraint may also be a type constraint (<code>#constraint Small = int | float</code>, <code>#constraint Round = Shape</code>). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the <code>has</code> list is reported at the <code>#constraint</code> line. An imported generic carries its constraint written out, so the importing file needs no <code>#constraint</code> line.</p>
+<p><code>#constraint Num = has __plus__, __minus__</code> makes <code>[T: Num]</code> mean exactly <code>[T: has __plus__ and __minus__]</code>, and <code>[T: Num and Ord]</code> joins two <code>has</code> constraints. A named constraint may also be a type constraint (<code>#constraint Small = int | float</code>, <code>#constraint Round = Shape</code>). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the <code>has</code> list is reported at the <code>#constraint</code> line. An imported generic carries its constraint written out, so the importing file needs no <code>#constraint</code> line. Version 7 (“Type names”, below) gives such a line a newer spelling, <code>define type</code>; <code>#constraint</code> still works.</p>
 <p><strong>Method constraints.</strong> <code>has</code> also takes a method with its signature: <code>name(parameter types) -&gt; result type</code>. It joins to operator names and to other methods with <code>and</code> (a comma inside a <code>#constraint</code> line), and a named constraint can be joined to anything. This is how a generic function asks for “anything that has a <code>size()</code> that gives an int” without a class bound:</p>
 <pre><code class="language-ymm">#mode=strict
 
@@ -2715,6 +2715,110 @@ ROWS rows
 ["ab", "cd"]
 </code></pre>
 <p>What is refused by the native backend (the reason is in <code>--strict-report</code>; <code>ymm -t</code> builds it on the old backend only when that gives the VM’s output, section 5.3.7): a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an <code>@</code> or <code>$</code> argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be <code>None</code>; and a program that imports modules. A method result that is a <em>list field</em> is not on this list any more: since December 2026 the field is a shared cell, and a list element, a dict value, a <code>?:</code> branch and an <code>and</code> / <code>or</code> operand are native (section 4.8.2). A <em>dict field</em> put in one of those places is refused with an error by <code>ymm -t</code>, not run on the old backend (4.8.2, “A dict field is different”). <code>generic_plain_field_refused.ymm</code> (a method <code>get()</code> that returns <code>self.items</code>, put in a list literal, then <code>ys[0].append(2)</code>) was the first kind and is native now (so is a list field that is given a list the program also holds, <code>b.items = xs</code>, since December 2026; the program <code>generic_field_assign.ymm</code> below): the VM and the build with <code>-t</code> both print <code>[1, 2] [[1, 2], [7]]</code>, and <code>--strict-report</code> says <code>strict-native: yes</code>. The result is never copied behind your back on the VM.</p>
+<p><strong>Type names: <code>define type</code>.</strong> A line of its own at the top level gives a name to a type, and the name can then stand wherever the type can: a variable, a parameter, a result, a field, an element, a cast, an <code>is</code> test, a type argument. The name is only a name. <code>Num</code> and <code>int | float</code> are the same type for overloads, for invariance and for <code>is</code>; the parser puts the right side in place of the name while the file is compiled, so nothing exists at run time. The line may carry a type parameter (<code>define type Table[V] = dict[str, list[V]]</code>), may use names that are declared further down, and works in files with and without <code>#mode=strict</code> (a declared <code>let x: Num</code> is checked at run time in a dynamic file exactly as <code>let x: int | float</code> is). A union written inside another union joins it. A name may use other names, but not itself, directly or through the others: that is a syntax error that prints the chain (<code>A -&gt; B -&gt; A</code>), because this version has no recursive types. A name that is a class, a built-in type, <code>json</code> or <code>pair</code>, or that is defined twice, is a syntax error too. <code>type</code> is not a reserved word, so a variable or a field may still be called <code>type</code>.</p>
+<p><strong>Excluding types: <code>not</code>.</strong> In a constraint, <code>not X</code> allows every type but <code>X</code>, where <code>X</code> is one type or a parenthesised union. It stands alone or after <code>and</code>: <code>[T: not int]</code>, <code>[T: Number and not float]</code>, <code>[T: not int and not str]</code>, <code>[T: not (int | float)]</code>. The checker tests it at every call, with <code>S0047</code> and a help line that names the excluded type. <code>not Shape</code> excludes <code>Shape</code> and its subclasses, and a union argument that contains an excluded member (<code>int | str</code> for <code>not int</code>) is refused. No widening counts: <code>not int</code> excludes <code>int</code> and nothing else, so <code>int32</code>, <code>bigint</code>, <code>bool</code> and <code>float</code> are allowed, and <code>not float</code> does not exclude <code>int</code>. Inside the body a <code>T</code> with only <code>not</code> constraints is as opaque as an unconstrained one: it can be stored, returned, passed on, printed and compared with <code>===</code>. <code>Number and not float</code> is the union without <code>float</code>, so arithmetic works there.</p>
+<p><strong>The module <code>Types</code>.</strong> Generic code keeps asking for the same groups of types, so the standard module <code>Types</code> (written in y– with <code>define type</code> lines) names them. Write <code>import Number, Integral from Types</code>, or <code>import Types</code> and <code>Types.Number</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Name</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Integral</code></td><td><code>int</code>, <code>bigint</code>, <code>int8</code> to <code>int64</code>, <code>uint8</code> to <code>uint64</code>, <code>byte</code></td></tr>
+<tr><td><code>Floating</code></td><td><code>float</code>, <code>float32</code>, <code>float64</code></td></tr>
+<tr><td><code>Number</code></td><td><code>Integral</code> or <code>Floating</code></td></tr>
+<tr><td><code>Signed</code></td><td><code>int</code>, <code>bigint</code>, the signed fixed-width integers and the floats</td></tr>
+<tr><td><code>Unsigned</code></td><td><code>uint8</code> to <code>uint64</code>, <code>byte</code></td></tr>
+<tr><td><code>FixedWidth</code></td><td><code>int8</code> to <code>uint64</code>, <code>byte</code>, <code>float32</code>, <code>float64</code></td></tr>
+<tr><td><code>Scalar</code></td><td><code>Number</code>, <code>bool</code> or <code>str</code></td></tr>
+<tr><td><code>Hashable</code></td><td><code>Scalar</code> or <code>None</code>: what a dictionary key or a set member may be (tuples are not listed)</td></tr>
+<tr><td><code>Ordered</code></td><td>the constraint <code>has __less__</code>, only in <code>[T: Ordered]</code></td></tr>
+<tr><td><code>Iterable[T]</code></td><td><code>list[T]</code>, <code>set[T]</code>, <code>tuple[T, ...]</code> or <code>vector[T]</code></td></tr>
+<tr><td><code>Collection[T]</code></td><td><code>list[T]</code>, <code>set[T]</code> or <code>vector[T]</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>bool</code> is not a <code>Number</code>: it does not fit an <code>int</code> parameter, so a function that takes any number does not take <code>true</code>. <code>str</code> is <code>Ordered</code> and <code>Scalar</code>, not a <code>Number</code>. <code>str</code>, <code>dict</code> and <code>range</code> can be walked by a <code>for</code>, but their element type is not the <code>T</code> of the name, so they are not in <code>Iterable</code>. The program uses a type name with a parameter, a tuple name, <code>Number</code> as a constraint and as a type, <code>Integral</code> in an <code>is</code> test, and <code>not</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+import Number, Integral from Types
+
+define type Pt = tuple[int, int]
+define type Table[V] = dict[str, list[V]]
+
+define function double[T: Number](const x: T) -&gt; T: { return x + x }
+
+define function show[T: not int](const x: T) -&gt; None: { println("not an int:", x) }
+
+define function main() -&gt; None: {
+   let const p: Pt = (3, 4)
+   let const t: Table[int] = {"a": [1, 2]}
+   println(p, t)
+   println(double(4), double(1.5))
+   show("text")
+   show(2.5)
+   let const n: Number = 7
+   if n is Integral: { println("integral") }
+}
+</code></pre>
+<pre><code class="language-text">(3, 4) {"a" : [1, 2]}
+8 3.0
+not an int: text
+not an int: 2.5
+integral
+</code></pre>
+<p><code>double</code> runs for an <code>int</code> and for a <code>float</code> and returns the type it was given. <code>show</code> takes <code>"text"</code> and <code>2.5</code> but not <code>1</code>, and <code>true</code> is no <code>Number</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+import Number from Types
+
+define function show[T: not int](const x: T) -&gt; None: { println(x) }
+define function twice[T: Number](const x: T) -&gt; T: { return x + x }
+
+define function main() -&gt; None: {
+   show(1)
+   println(twice(true))
+}
+</code></pre>
+<pre><code class="language-text">error[S0047 generic-bound]: the type argument int for T of 'show' is excluded by `not int`
+ --&gt; types_bad.ymm:8:4
+  |
+8 |    show(1)
+  |    ^^^^ breaks the constraint T: not int
+  = help: the declaration says `T: ... not int`: use a type argument that is not int
+
+error[S0047 generic-bound]: the type argument bool for T of 'twice' is not one of int | float32 | float64 | int16 | int32 | int64 | int8 | uint16 | uint32 | uint64 | uint8 | float | bigint
+ --&gt; types_bad.ymm:9:12
+  |
+9 |    println(twice(true))
+  |            ^^^^^ breaks the constraint T: int | float32 | float64 | int16 | int32 | int64 | int8 | uint16 | uint32 | uint64 | uint8 | float | bigint
+  = help: the declaration says `T: int | float32 | float64 | int16 | int32 | int64 | int8 | uint16 | uint32 | uint64 | uint8 | float | bigint`: use a type that fits it
+
+error: could not compile types_bad.ymm (2 errors)
+</code></pre>
+<p>A name whose right side uses <code>has</code>, <code>not</code> or <code>and</code> is a <em>constraint name</em>. It works in <code>[T: Name]</code> and on the right side of another <code>define type</code>, and nowhere else: <code>let x: Ordered = 3</code> is a syntax error that says so. A type name from a module is imported like a class, <code>import Num from "m.ymm"</code> or <code>import "m.ymm"</code> and then <code>m.Num</code>; a name after <code>#private:</code> in a module cannot be imported. Other limits: a <code>define type</code> is one line; type names are file-wide, so an <code>import</code> inside a block still makes them visible everywhere in the file; a constraint name cannot be joined to a type with <code>and</code> (<code>Number and Ordered</code> is refused: write the <code>has</code> list after the type, or use <code>not</code>); and a type parameter that is limited only by another <code>not</code> is not accepted for the <code>not</code> constraint of another generic, because it could be the excluded type.</p>
+<p><strong><code>#constraint</code> is the old spelling.</strong> <code>#constraint Num = has __plus__, __minus__</code> still works, and means the same as <code>define type Num = has __plus__ and __minus__</code>. The checker prints the hint <code>W0054 old-constraint</code>, which <code>--release</code> does not turn into an error, and <code>ymm fix</code> rewrites the line (commas between <code>has</code> items become <code>and</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+#constraint Num = has __plus__, __minus__
+
+define function span[T: Num](const a: T, const b: T) -&gt; T: { return b - a }
+
+define function main() -&gt; None: {
+   println(span(3, 10))
+}
+</code></pre>
+<pre><code class="language-text">warning[W0054 old-constraint]: `#constraint Num` is the older spelling of `define type Num`
+ --&gt; old_constraint.ymm:2:1
+  |
+2 | #constraint Num = has __plus__, __minus__
+  | ^ older spelling
+  = help: write `define type Num = ...`: the same right side, and the name also works as a type where it names one (`ymm fix` rewrites the line)
+  = suggestion: write `define type`
+2 ~ define type Num = has __plus__, __minus__
+  = suggestion: `and` joins the `has` items in a type name
+2 ~ #constraint Num = has __plus__ and __minus__
+
+warning: old_constraint.ymm (1 warning)
+7
+</code></pre>
 <p><strong>What is still not there.</strong> Variance (refused with <code>S0058</code>); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an <code>as</code> binding of a list, dict or fixed-width value, which stays native-refused); a <em>dict</em> field returned by a method and put in a list element, dict value, <code>?:</code> branch or <code>and</code> / <code>or</code> operand, natively (<code>ymm -t</code> stops with an error; only list fields are cells); and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). A method or function that <em>makes</em> a dict and returns it is native (it was refused before December 2026); only a dict that an object <em>holds</em> and hands out is the limit above. Three details of the two backends:</p>
 <ul>
 <li>A literal never fits a constrained <code>T</code>: <code>let acc: T = 0</code> is refused, because <code>T</code> is erased on the VM and <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead.</li>
@@ -2950,7 +3054,7 @@ error: could not compile module_typo.ymm (1 error)
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

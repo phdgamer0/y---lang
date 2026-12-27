@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -188,7 +188,7 @@
 <tr><td>Passing</td><td>Plain parameters get a shallow copy. <code>@x</code> in the definition always binds the caller’s variable. <code>@</code> at the call turns a plain parameter into a reference. <code>$x</code> is always a deep copy.</td></tr>
 <tr><td>Return</td><td><code>return value</code>, or fall off the end for the default return value (<code>None</code>, or the value in <code>-&gt; int(5)</code>). One value only.</td></tr>
 <tr><td><code>-&gt;</code></td><td>Return type, checked and converted. A scalar spec acts as a cast, except that an <code>int()</code> return never takes a BigInt. Collection specs are checked strictly. <code>@</code> and <code>const</code> may precede the type.</td></tr>
-<tr><td>Overloading</td><td>Same name, different parameter types or counts. Best match: exact, then castable, then untyped. Ties are an “Ambiguous call” <code>TypeError</code>. The same parameter list twice is a <code>NameError</code>. A bool fits <code>int()</code> and <code>float()</code>; a BigInt fits only <code>bigint()</code>.</td></tr>
+<tr><td>Overloading</td><td>Same name, different parameter types or counts. Best match: exact (a union that lists the argument’s type counts, one rank below the single type), then castable, then untyped. Ties are an “Ambiguous call” <code>TypeError</code>. The same parameter list twice is a <code>NameError</code>. A bool fits <code>int()</code> and <code>float()</code>; a BigInt fits only <code>bigint()</code>.</td></tr>
 <tr><td><code>cached</code></td><td>Memoizes by argument values. Use for pure, expensive functions. No way to clear. Errors are not cached.</td></tr>
 <tr><td>Recursion</td><td>Allowed and common. At most 20,000 nested calls by default (<code>ymm --max-depth N</code> changes it), then <code>RecursionError</code>. No tail-call optimization.</td></tr>
 <tr><td>Lambdas</td><td><code>define lambda function(...)</code>. Stored, passed, or called in place: any expression can be called.</td></tr>
@@ -250,7 +250,7 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

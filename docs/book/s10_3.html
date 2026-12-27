@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -305,6 +305,7 @@ close t2
 close outer
 </code></pre>
 <p>The <code>risky</code> call threw, so <code>close risky</code> came out before the <code>catch</code> block ran. <code>_l.clear()</code> removed both elements at once, so <code>close a</code> and <code>close b</code> printed before <code>cleared</code>. And <code>_t = _u</code> replaced the object in <code>_t</code>, which nothing else held, so <code>close t</code> printed before <code>replaced</code>; the object <code>t2</code> is now held by both <code>_t</code> and <code>_u</code>, and it closes only at the end of the program, together with <code>outer</code>.</p>
+<p>A <code>try</code> block is a block like the others. When a <code>return</code>, <code>break</code>, <code>continue</code> or an error leaves it, the objects of its locals are destructed, newest first, <em>before</em> its <code>finally</code> block runs (section 11.5.4).</p>
 <h3 id="1033-delete"><a class="header" href="#1033-delete">10.3.3 <code>delete</code></a></h3>
 <p><code>delete x</code> runs the destructor of the object <strong>now</strong>, even if other references exist, and then every other plain name for it reads <code>NoType</code> and every reference to it is dead (Chapter 4). It is the way to end an object’s life explicitly. It works on a variable, a dict entry (<code>delete d[k]</code>) and a list element (<code>delete xs[i]</code>, which removes the element).</p>
 <pre><code class="language-ymm">define class Res: {
@@ -665,7 +666,7 @@ done
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

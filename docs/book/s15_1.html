@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -775,8 +775,9 @@ Successfully compiled to fin.yb
     3 : STR "not reached after return"
     4 : STR "ValueError"
     5 : INT -1
+    6 : STR "__shield_end"
     .code
-    0000  TRY_ENTER 0 77 0 0 @2
+    0000  TRY_ENTER 0 82 0 0 @2
     0005  TRY_ENTER 0 33 0 0 @2
     0010  GET_LOCAL 0 @3:20
     0012  GET_VAR 0 @3:16  ; int
@@ -816,19 +817,25 @@ Successfully compiled to fin.yb
     0070  GET_VAR 2 @9:9  ; println
     0072  CALL 2 @9:9
     0074  POP @9:9
-    0075  JUMP 0 12 @2  ; -&gt; 90
-    0078  CONSTANT 1 @9:17  ; done
-    0080  GET_LOCAL 0 @9:25
-    0082  GET_VAR 2 @9:9  ; println
-    0084  CALL 2 @9:9
-    0086  POP @9:9
-    0087  GET_LOCAL 1 @2
-    0089  RETHROW @2
-    0090  NOTYPE @1:1
-    0091  RETURN @1:1
+    0075  GET_VAR 6 @2  ; __shield_end
+    0077  CALL 0 @2
+    0079  POP @2
+    0080  JUMP 0 17 @2  ; -&gt; 100
+    0083  CONSTANT 1 @9:17  ; done
+    0085  GET_LOCAL 0 @9:25
+    0087  GET_VAR 2 @9:9  ; println
+    0089  CALL 2 @9:9
+    0091  POP @9:9
+    0092  GET_VAR 6 @2  ; __shield_end
+    0094  CALL 0 @2
+    0096  POP @2
+    0097  GET_LOCAL 1 @2
+    0099  RETHROW @2
+    0100  NOTYPE @1:1
+    0101  RETURN @1:1
     .endchunk
 </code></pre>
-<p>The <code>println("done", text)</code> of the <code>finally</code> block is the sequence <code>CONSTANT 1</code>, <code>GET_LOCAL 0</code>, <code>GET_VAR 2</code>, <code>CALL 2</code>, <code>POP</code>, and it appears four times in the listing: before the <code>RETURN</code> in the <code>try</code> body (address 18), before the <code>RETURN</code> in the <code>catch</code> body (address 50), at the end of a normal run (address 66), and in the handler that catches whatever nothing else caught (address 78), which ends in <code>RETHROW</code> so the error continues after the cleanup. Two <code>TRY_ENTER</code>s open the two nested handlers (the outer one guards the <code>catch</code> and <code>else</code> code, so an error there still runs the <code>finally</code>). The <code>return int(text)</code> leaves the value on the stack while the <code>finally</code> code runs, and the <code>RETURN</code> comes last. The statement <code>println("not reached after return")</code>, the <code>else do</code> block, is compiled but can only run when the <code>try</code> body ends without returning or throwing.</p>
+<p>The <code>println("done", text)</code> of the <code>finally</code> block is the sequence <code>CONSTANT 1</code>, <code>GET_LOCAL 0</code>, <code>GET_VAR 2</code>, <code>CALL 2</code>, <code>POP</code>, and it appears four times in the listing: before the <code>RETURN</code> in the <code>try</code> body (address 18), before the <code>RETURN</code> in the <code>catch</code> body (address 50), at the end of a normal run (address 66), and in the handler that catches whatever nothing else caught (address 83), which ends in <code>RETHROW</code> so the error continues after the cleanup. The copies at 66 and 83 end with <code>GET_VAR 6</code>, <code>CALL 0</code>, <code>POP</code>, a call of <code>__shield_end()</code> that the compiler adds to every <code>finally</code> block; it matters only for cancelled tasks (Chapter 17, and section 16.5.10). Two <code>TRY_ENTER</code>s open the two nested handlers (the outer one guards the <code>catch</code> and <code>else</code> code, so an error there still runs the <code>finally</code>). The <code>return int(text)</code> leaves the value on the stack while the <code>finally</code> code runs, and the <code>RETURN</code> comes last. The statement <code>println("not reached after return")</code>, the <code>else do</code> block, is compiled but can only run when the <code>try</code> body ends without returning or throwing.</p>
 <h3 id="1517-editing-a-yb-by-hand-and-the-verifier"><a class="header" href="#1517-editing-a-yb-by-hand-and-the-verifier">15.1.7 Editing a <code>.yb</code> by hand, and the verifier</a></h3>
 <p>Because a <code>.yb</code> file is text, you can edit it. This is a good way to see that the format is real, and a poor way to write programs. In <code>sq.yb</code>, constant 2 of <code>main</code> is the end of the range, <code>INT 4</code>. Change it to 6 with <code>sed</code>:</p>
 <pre><code class="language-bash">sed 's/^    2 : INT 4$/    2 : INT 6/' sq.yb &gt; sq_edit.yb
@@ -1067,7 +1074,7 @@ Program crashed: error code -3080000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

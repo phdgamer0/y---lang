@@ -16,9 +16,13 @@ const CASES = [
   ['let const weak obj.shared: Node | None = None', 'weak', 'keyword'],
   ['f(%size = 3)', '%size', 'params'], ['f(a, %size = 3)', '%size', 'params'], ['"a,b".replace(%old = ",", %new = ";")', '%new', 'params'],
   ['f(a,\n   %depth = 2)', '%depth', 'params'],
+  ['define type Num = int | float', 'define type', 'keyword'], ['define type Num = int | float', 'Num', 'title'],
+  ['define type Table[V] = dict[str, list[V]]', 'Table', 'title'], ['import Number from Types', 'Types', 'built_in'],
+  ['define function f[T: not int](x: T): {', 'not', 'keyword'],
   ['eprintln("x")', 'eprintln', 'built_in'], ['eprint("x")', 'eprint', 'built_in'],
 ];
 const NOT = [
+  ['let type = 1', 'type', 'keyword'], ['define function type(): {', 'type', 'keyword'], ['let Num = 2', 'Num', 'title'],
   ['let weak = 3', 'weak', 'keyword'], ['x = weak + acyclic', 'weak', 'keyword'], ['let acyclic = weak', 'acyclic', 'keyword'],
   ['let z = a % b', '% b', 'params'], ['let z = a %b', '%b', 'params'], ['let z = f(a, b %c)', '%c', 'params'], ['x %= 3', '%=', 'params'],
   ['let z = f(a %b == 1)', '%b', 'params'], ['print("%size = 3")', '%size', 'params'], ['let s = f"{a %b}"', '%b', 'params'],

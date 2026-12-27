@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -353,6 +353,42 @@ define function main(): {
 
 Program crashed: error code -3000000, process exit status 1
 </code></pre>
+<p><strong>A method that you redefine replaces all its overloads.</strong> When a class has several overloads of one method (section 9.5.7) and a subclass defines that name even once, the subclass has only its own version: the parent’s other overloads can no longer be called on the subclass. A call that only a parent’s overload could take fails with a <code>TypeError</code> (“Type mismatch …”), and in a strict file the checker refuses it. The lint <code>hidden-overload</code> (W0053) points at the definition in the subclass and names the overload that is hidden:</p>
+<pre><code class="language-ymm">define class Base: {
+   #public:
+      define function show(const x: int) -&gt; str: { return "int" }
+      define function show(const x: str) -&gt; str: { return "str" }
+   #protected:
+   #private:
+}
+
+define class Sub: inherits Base: {
+   #public:
+      define function show(const x: int) -&gt; str: { return "sub int " + string(x) }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let const s = Sub()
+   println(s.show(1))
+   try: { println(s.show("a")) } catch TypeError as e do: { println(e.message) }
+   println(Base().show("a"))
+}
+</code></pre>
+<pre><code class="language-text">warning[W0053 hidden-overload]: 'Sub.show' hides an overload of the parent class: show(x: str)
+  --&gt; hidden_overload.ymm:11:23
+   |
+11 |       define function show(const x: int) -&gt; str: { return "sub int " + string(x) }
+   |                       ^^^^ the parent's other overloads cannot be called on a Sub
+   = help: define it in 'Sub' too (call the parent's with super()), or give the new method another name
+
+warning: hidden_overload.ymm (1 warning)
+sub int 1
+Type mismatch for 'x': expected int(), got string()
+str
+</code></pre>
+<p><code>Base().show("a")</code> still works, since <code>Base</code> has both. To fix it, define the other overloads in the subclass too, calling the parent’s with <code>super()</code>, or give the new method another name. The lint looks at the top-level classes of one file, finds a parent by its name in the same file (a parent from a library is not looked into), skips <code>__construct__</code> and <code>__destruct__</code>, and warns once per method name, at the first overload of the subclass. Two overloads are the same when their parameters have the same kinds and types.</p>
 <h3 id="983-constructors-and-inheritance"><a class="header" href="#983-constructors-and-inheritance">9.8.3 Constructors and inheritance</a></h3>
 <p>A subclass without a <code>__construct__</code> of its own uses its parent’s, with the same arguments. A subclass with its own constructor replaces the parent’s: the parent’s constructor does <strong>not</strong> run unless you call it with <code>super().__construct__(...)</code>.</p>
 <pre><code class="language-ymm">define class Base: {
@@ -810,7 +846,7 @@ Program crashed: error code -3030000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

@@ -30,8 +30,11 @@
 				{ className: 'keyword', begin: '\\blet\\s+(const\\s+)?(weak|acyclic)(?=\\s+(self|obj)\\s*\\.)' },
 				// named argument `f(%name = value)`: the % counts at the start of an argument; `a %b` and `a % b` are modulo
 				{ className: 'params', begin: '(?<=(?:^|[(,])[ \\t]*)%[A-Za-z_]\\w*(?=\\s*=(?!=))' },
+				// `define type Name[P] = ...`: `type` is a keyword only there (`let type = 1` stays a name), the name is a title
+				{ className: 'keyword', begin: '\\bdefine\\s+type(?=\\s+[A-Za-z_]\\w*\\s*[=\\[])' },
+				{ className: 'title', begin: '(?<=\\bdefine\\s+type\\s+)[A-Za-z_]\\w*(?=\\s*[=\\[])' },
 				{ className: 'keyword', begin: '\\bat(?=\\s+(low|normal|high)\\b)' },
-				{ className: 'built_in', begin: '\\b(Channel|Mutex|RwLock|Atomic|Task|Thread|Process|Hash|Encoding|Csv|Json|Itertools|Collections|Ffi|Socket|Deque|DefaultDict|OrderedMap|CappedList|BitSet|FixedArray|Date|DateTime|TimeDelta|Generator)\\b' },
+				{ className: 'built_in', begin: '\\b(Channel|Mutex|RwLock|Atomic|Task|Thread|Process|Hash|Encoding|Csv|Json|Itertools|Collections|Ffi|Socket|Types|Deque|DefaultDict|OrderedMap|CappedList|BitSet|FixedArray|Date|DateTime|TimeDelta|Generator)\\b' },
 				{ className: 'meta', begin: '^\\s*#mode\\s*=\\s*(strict|dynamic)\\b' },
 				FSTRING, STRING, NUMBER,
 				{ className: 'function', beginKeywords: 'function', end: '[(:]', excludeEnd: true, contains: [{ className: 'title', begin: '[A-Za-z_]\\w*' }] },

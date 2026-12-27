@@ -7094,6 +7094,25 @@ define function main(): {
 
 `{1234567:,}` is `1,234,567`, `{1234.5678:,.2f}` rounds first and then groups. The width counts the commas, and the zero flag pads with zeros that are grouped as well: `{1234567:015,}` is `0000001,234,567`. A float printed with no type letter and no precision, such as `1e20`, prints in its round-trip form, and the comma does not change it. Add `f` to get grouped digits.
 
+The fixed-width numbers (`int8` to `int64`, `uint8` to `uint64`, `byte`, `float32` and `float64`, section 15.4.7) are formatted as the `int` or `float` with the same value, so every integer code above works for them, and a `uint64` above 2^63 prints right with `:,`, `:x`, `:o` and `:b`. A `float32` with no type letter and no precision prints the shortest text that reads back as the same `float32` (`0.1`, not `0.10000000149011612`); with a precision it is formatted as the `float` with the same value.
+
+```ymm
+define function main(): {
+   let const a: int8 = -5
+   let const big: uint64 = 18446744073709551615
+   let const half: float32 = 1.5
+   let const tenth: float32 = 0.1
+   let const b: byte = 200
+   println(f"{a:>5}|{a:+d}|{big:,}|{big:x}|{half:.2f}|{b:08b}|{b:X}")
+   println(f"{tenth}|{tenth:.3f}|{b}|{a}")
+}
+```
+
+```text
+   -5|-5|18,446,744,073,709,551,615|ffffffffffffffff|1.50|11001000|C8
+0.1|0.100|200|-5
+```
+
 #### Text and other values
 
 For a string, the precision is a maximum length, the type `s` is allowed but changes nothing, and alignment and fill work as for numbers. A value that is not a string or a number is shown as `println` shows it, then padded or cut in the same way.
@@ -8743,7 +8762,7 @@ warning[W0005 self-comparison]: 'a' is compared with itself
 warning: eq7.ymm (1 warning)
 ```
 
-Chapter 12 describes all 51 lints. Warnings do not stop the program, as the `true` printed after the warning shows.
+Chapter 12 describes all 54 lints. Warnings do not stop the program, as the `true` printed after the warning shows.
 
 ### 3.7.4 Common mistakes
 
@@ -15038,7 +15057,7 @@ define function main() -> None: {
 5 6
 ```
 
-`#constraint Num = has __plus__, __minus__` makes `[T: Num]` mean exactly `[T: has __plus__ and __minus__]`, and `[T: Num and Ord]` joins two `has` constraints. A named constraint may also be a type constraint (`#constraint Small = int | float`, `#constraint Round = Shape`). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the `has` list is reported at the `#constraint` line. An imported generic carries its constraint written out, so the importing file needs no `#constraint` line.
+`#constraint Num = has __plus__, __minus__` makes `[T: Num]` mean exactly `[T: has __plus__ and __minus__]`, and `[T: Num and Ord]` joins two `has` constraints. A named constraint may also be a type constraint (`#constraint Small = int | float`, `#constraint Round = Shape`). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the `has` list is reported at the `#constraint` line. An imported generic carries its constraint written out, so the importing file needs no `#constraint` line. Version 7 ("Type names", below) gives such a line a newer spelling, `define type`; `#constraint` still works.
 
 **Method constraints.** `has` also takes a method with its signature: `name(parameter types) -> result type`. It joins to operator names and to other methods with `and` (a comma inside a `#constraint` line), and a named constraint can be joined to anything. This is how a generic function asks for "anything that has a `size()` that gives an int" without a class bound:
 
@@ -16016,6 +16035,123 @@ ROWS rows
 ```
 
 What is refused by the native backend (the reason is in `--strict-report`; `ymm -t` builds it on the old backend only when that gives the VM's output, section 5.3.7): a method that returns one of its own parameters (a const parameter stays const on the VM); a twin call with an `@` or `$` argument, a spread, a named argument, a reference parameter or a call through a function value; a method that is overridden (virtual) or in a class family; a receiver that can be `None`; and a program that imports modules. A method result that is a *list field* is not on this list any more: since December 2026 the field is a shared cell, and a list element, a dict value, a `?:` branch and an `and` / `or` operand are native (section 4.8.2). A *dict field* put in one of those places is refused with an error by `ymm -t`, not run on the old backend (4.8.2, "A dict field is different"). `generic_plain_field_refused.ymm` (a method `get()` that returns `self.items`, put in a list literal, then `ys[0].append(2)`) was the first kind and is native now (so is a list field that is given a list the program also holds, `b.items = xs`, since December 2026; the program `generic_field_assign.ymm` below): the VM and the build with `-t` both print `[1, 2] [[1, 2], [7]]`, and `--strict-report` says `strict-native: yes`. The result is never copied behind your back on the VM.
+
+**Type names: `define type`.** A line of its own at the top level gives a name to a type, and the name can then stand wherever the type can: a variable, a parameter, a result, a field, an element, a cast, an `is` test, a type argument. The name is only a name. `Num` and `int | float` are the same type for overloads, for invariance and for `is`; the parser puts the right side in place of the name while the file is compiled, so nothing exists at run time. The line may carry a type parameter (`define type Table[V] = dict[str, list[V]]`), may use names that are declared further down, and works in files with and without `#mode=strict` (a declared `let x: Num` is checked at run time in a dynamic file exactly as `let x: int | float` is). A union written inside another union joins it. A name may use other names, but not itself, directly or through the others: that is a syntax error that prints the chain (`A -> B -> A`), because this version has no recursive types. A name that is a class, a built-in type, `json` or `pair`, or that is defined twice, is a syntax error too. `type` is not a reserved word, so a variable or a field may still be called `type`.
+
+**Excluding types: `not`.** In a constraint, `not X` allows every type but `X`, where `X` is one type or a parenthesised union. It stands alone or after `and`: `[T: not int]`, `[T: Number and not float]`, `[T: not int and not str]`, `[T: not (int | float)]`. The checker tests it at every call, with `S0047` and a help line that names the excluded type. `not Shape` excludes `Shape` and its subclasses, and a union argument that contains an excluded member (`int | str` for `not int`) is refused. No widening counts: `not int` excludes `int` and nothing else, so `int32`, `bigint`, `bool` and `float` are allowed, and `not float` does not exclude `int`. Inside the body a `T` with only `not` constraints is as opaque as an unconstrained one: it can be stored, returned, passed on, printed and compared with `===`. `Number and not float` is the union without `float`, so arithmetic works there.
+
+**The module `Types`.** Generic code keeps asking for the same groups of types, so the standard module `Types` (written in y-- with `define type` lines) names them. Write `import Number, Integral from Types`, or `import Types` and `Types.Number`:
+
+| Name | Meaning |
+|---|---|
+| `Integral` | `int`, `bigint`, `int8` to `int64`, `uint8` to `uint64`, `byte` |
+| `Floating` | `float`, `float32`, `float64` |
+| `Number` | `Integral` or `Floating` |
+| `Signed` | `int`, `bigint`, the signed fixed-width integers and the floats |
+| `Unsigned` | `uint8` to `uint64`, `byte` |
+| `FixedWidth` | `int8` to `uint64`, `byte`, `float32`, `float64` |
+| `Scalar` | `Number`, `bool` or `str` |
+| `Hashable` | `Scalar` or `None`: what a dictionary key or a set member may be (tuples are not listed) |
+| `Ordered` | the constraint `has __less__`, only in `[T: Ordered]` |
+| `Iterable[T]` | `list[T]`, `set[T]`, `tuple[T, ...]` or `vector[T]` |
+| `Collection[T]` | `list[T]`, `set[T]` or `vector[T]` |
+
+`bool` is not a `Number`: it does not fit an `int` parameter, so a function that takes any number does not take `true`. `str` is `Ordered` and `Scalar`, not a `Number`. `str`, `dict` and `range` can be walked by a `for`, but their element type is not the `T` of the name, so they are not in `Iterable`. The program uses a type name with a parameter, a tuple name, `Number` as a constraint and as a type, `Integral` in an `is` test, and `not`:
+
+```ymm
+#mode=strict
+import Number, Integral from Types
+
+define type Pt = tuple[int, int]
+define type Table[V] = dict[str, list[V]]
+
+define function double[T: Number](const x: T) -> T: { return x + x }
+
+define function show[T: not int](const x: T) -> None: { println("not an int:", x) }
+
+define function main() -> None: {
+   let const p: Pt = (3, 4)
+   let const t: Table[int] = {"a": [1, 2]}
+   println(p, t)
+   println(double(4), double(1.5))
+   show("text")
+   show(2.5)
+   let const n: Number = 7
+   if n is Integral: { println("integral") }
+}
+```
+
+```text
+(3, 4) {"a" : [1, 2]}
+8 3.0
+not an int: text
+not an int: 2.5
+integral
+```
+
+`double` runs for an `int` and for a `float` and returns the type it was given. `show` takes `"text"` and `2.5` but not `1`, and `true` is no `Number`:
+
+```ymm
+#mode=strict
+import Number from Types
+
+define function show[T: not int](const x: T) -> None: { println(x) }
+define function twice[T: Number](const x: T) -> T: { return x + x }
+
+define function main() -> None: {
+   show(1)
+   println(twice(true))
+}
+```
+
+```text
+error[S0047 generic-bound]: the type argument int for T of 'show' is excluded by `not int`
+ --> types_bad.ymm:8:4
+  |
+8 |    show(1)
+  |    ^^^^ breaks the constraint T: not int
+  = help: the declaration says `T: ... not int`: use a type argument that is not int
+
+error[S0047 generic-bound]: the type argument bool for T of 'twice' is not one of int | float32 | float64 | int16 | int32 | int64 | int8 | uint16 | uint32 | uint64 | uint8 | float | bigint
+ --> types_bad.ymm:9:12
+  |
+9 |    println(twice(true))
+  |            ^^^^^ breaks the constraint T: int | float32 | float64 | int16 | int32 | int64 | int8 | uint16 | uint32 | uint64 | uint8 | float | bigint
+  = help: the declaration says `T: int | float32 | float64 | int16 | int32 | int64 | int8 | uint16 | uint32 | uint64 | uint8 | float | bigint`: use a type that fits it
+
+error: could not compile types_bad.ymm (2 errors)
+```
+
+A name whose right side uses `has`, `not` or `and` is a *constraint name*. It works in `[T: Name]` and on the right side of another `define type`, and nowhere else: `let x: Ordered = 3` is a syntax error that says so. A type name from a module is imported like a class, `import Num from "m.ymm"` or `import "m.ymm"` and then `m.Num`; a name after `#private:` in a module cannot be imported. Other limits: a `define type` is one line; type names are file-wide, so an `import` inside a block still makes them visible everywhere in the file; a constraint name cannot be joined to a type with `and` (`Number and Ordered` is refused: write the `has` list after the type, or use `not`); and a type parameter that is limited only by another `not` is not accepted for the `not` constraint of another generic, because it could be the excluded type.
+
+**`#constraint` is the old spelling.** `#constraint Num = has __plus__, __minus__` still works, and means the same as `define type Num = has __plus__ and __minus__`. The checker prints the hint `W0054 old-constraint`, which `--release` does not turn into an error, and `ymm fix` rewrites the line (commas between `has` items become `and`):
+
+```ymm
+#mode=strict
+#constraint Num = has __plus__, __minus__
+
+define function span[T: Num](const a: T, const b: T) -> T: { return b - a }
+
+define function main() -> None: {
+   println(span(3, 10))
+}
+```
+
+```text
+warning[W0054 old-constraint]: `#constraint Num` is the older spelling of `define type Num`
+ --> old_constraint.ymm:2:1
+  |
+2 | #constraint Num = has __plus__, __minus__
+  | ^ older spelling
+  = help: write `define type Num = ...`: the same right side, and the name also works as a type where it names one (`ymm fix` rewrites the line)
+  = suggestion: write `define type`
+2 ~ define type Num = has __plus__, __minus__
+  = suggestion: `and` joins the `has` items in a type name
+2 ~ #constraint Num = has __plus__ and __minus__
+
+warning: old_constraint.ymm (1 warning)
+7
+```
 
 **What is still not there.** Variance (refused with `S0058`); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an `as` binding of a list, dict or fixed-width value, which stays native-refused); a *dict* field returned by a method and put in a list element, dict value, `?:` branch or `and` / `or` operand, natively (`ymm -t` stops with an error; only list fields are cells); and a module that calls its own generics as `m.g()` (inside the module the bare `g()` is the form). A method or function that *makes* a dict and returns it is native (it was refused before December 2026); only a dict that an object *holds* and hands out is the limit above. Three details of the two backends:
 
@@ -17182,6 +17318,97 @@ rebound: 41 1
 
 Only instances of classes are marked this way. Strings, lists and dictionaries are copied when a name is bound, so a copy never carried the mark.
 
+**Loops, unpacking and constructors.** The mark also travels through the places that bind an object to a new name without a `let` of its own: the variable of a `for` loop, the names of an unpacking (`let a, b = xs`), the variables of `enumerate`, `zip` and dict loops, the variable of a comprehension, and an argument that a constructor stores in a field (`let self.b = b`). An object that comes out of a const container, or that was const before, stays const there. The name may be rebound and the object may be read; a write through it is a `ConstError`. A strict file reports what the checker can prove as `S0026`, as in the examples above. The program below tries a loop, an unpacking and a constructor, and ends with a list that is not const, where the same loop changes the objects:
+
+```ymm
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+   #protected:
+   #private:
+}
+
+define class Holder: {
+   #public:
+      define function __construct__(b): { let self.b = b }
+   #protected:
+   #private:
+}
+
+define function in_loop(): {
+   let const boxes = [Box(1), Box(2)]
+   for q in boxes do: { q.n = 9 }
+}
+
+define function in_unpack(): {
+   let const boxes = [Box(1), Box(2)]
+   let a, _b = boxes
+   a.n = 9
+}
+
+define function in_constructor(): {
+   let const lone = Box(5)
+   let h = Holder(lone)
+   h.b.n = 9
+}
+
+define function main(): {
+   try: { in_loop() } catch ConstError as e do: { println("loop:", e.message) }
+   try: { in_unpack() } catch ConstError as e do: { println("unpack:", e.message) }
+   try: { in_constructor() } catch ConstError as e do: { println("constructor:", e.message) }
+   let plain = [Box(3)]
+   for q in plain do: { q.n = 30 }
+   println(plain[0].n)
+}
+```
+
+```text
+loop: Cannot change property 'n' of a const object
+unpack: Cannot change property 'n' of a const object
+constructor: Cannot change property 'n' of a const object
+30
+```
+
+Each refused write names the object, not the variable, and the objects of the caller keep their values.
+
+A tuple is the exception. It carries no const mark of its own for the objects inside, so unpacking a tuple that you built from non-const objects gives names that you may write through. Only an object that was const before it went into the tuple stays const:
+
+```ymm
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let const t = (Box(1), Box(2))
+   let u, _v = t
+   u.n = 6
+   println(t[0].n)
+
+   let const kept = Box(7)
+   let const pair = (kept, Box(8))
+   let w, _x = pair
+   try: { w.n = 0 } catch ConstError as e do: { println(e.message) }
+}
+```
+
+```text
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
+  --> const_tuple.ymm:15:14
+   |
+15 |    let const pair = (kept, Box(8))
+   |              ^^^^
+   = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
+
+warning: const_tuple.ymm (1 warning)
+6
+Cannot change property 'n' of a const object
+```
+
+`t[0].n` is `6` because the tuple `t` held plain boxes; `w` is refused because `kept` was const before the tuple was made. A tuple made by `tuple(xs)` from a const list does not carry the mark yet, and a row of a const list of lists is copied by a `for` loop as before, because only objects get the mark.
+
 In a strict file the same rule is checked before the program starts. The checker marks a variable of a class type as "holding a const object" when it is bound or assigned from a const source: a const name, a variable that already holds one, an element or field of a const value, or a call of a function that returns its `const` parameter. A property assignment, a mutating method call or a mutating `+=` through that variable is error `S0026 const-write`, with the extra words "the variable holds a const object":
 
 ```ymm
@@ -17889,7 +18116,7 @@ cannot write through 30
 [11, 21, 31]
 ```
 
-The first loop cannot write through its variable. The second changes the list in place, adding one to each element. The third receives copies, so `s = 0` changes only the copy, and the list keeps the values from before. The linter notices that assignment and prints the `loop-variable-reassigned` warning: the variable is a copy of the element, so the next pass replaces it and the list is unchanged; its help line suggests `for @s in ...` when you meant to change the elements. Chapter 5 returns to loops and references.
+The first loop cannot write through its variable. The second changes the list in place, adding one to each element. The third receives copies, so `s = 0` changes only the copy, and the list keeps the values from before. The linter notices that assignment and prints the `loop-variable-reassigned` warning: the variable is a copy of the element, so the next pass replaces it and the list is unchanged; its help line suggests `for @s in ...` when you meant to change the elements. Chapter 5 returns to loops and references. A loop over objects that sit in a const container leaves them const; section 4.8.2 ("Loops, unpacking and constructors") has the rule.
 
 ### 4.8.6 Details
 
@@ -20069,6 +20296,92 @@ define function main(): {
 [2.0, 2.5] float
 ```
 
+The check goes by the declared type of whatever the reference points at: a variable declared `: float`, a field declared `: float`, an element of a typed list, or a parameter written `@p: float` (the `@` and the type together count as a declaration, so the caller's variable need not have one). A whole number stored there becomes a float, and a value that does not fit is a `TypeError` that changes nothing. The message names the parameter's own type when it has one, and the variable's declared type otherwise. A variable with no declared type keeps the old rule: it takes any value, unless a `:=` lock holds it.
+
+```ymm
+define function set_to(@p: float, v): { p = v }
+
+define function main(): {
+   let x: float = 1.5
+   set_to(@x, 3)
+   println(x)
+   try: {
+      set_to(@x, "text")
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(x)
+   let loose = 1.5
+   set_to(@loose, 3)
+   println(loose)
+}
+```
+
+```text
+3.0
+Cannot change type of locked variable via reference: it holds float(), got string()
+3.0
+3.0
+```
+
+The first call stored `3` as `3.0` in `x`; the failed call left `x` at `3.0`; and `loose`, which has no declared type, also got `3.0` because `p` was declared `@p: float`. The same holds for an element and a field:
+
+```ymm
+define function put(@slot, v): { slot = v }
+
+define class Acc: {
+   #public:
+      define function __construct__(): { let self.total: float = 0.5 }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let xs: list[float] = [1.5, 2.5]
+   put(@xs[0], 4)
+   println(xs)
+   let a = Acc()
+   put(@a.total, 7)
+   println(a.total)
+   try: {
+      put(@xs[1], "two")
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(xs)
+}
+```
+
+```text
+[4.0, 2.5]
+7.0
+Cannot put string() into list()[float()]
+[4.0, 2.5]
+```
+
+`@x: int` keeps a declared integer an integer: a store through the reference that would make a BigInt raises, as `x = big` does on the variable itself. `swap(@a, @b)` checks both sides before it changes either one.
+
+```ymm
+define function grow(@n: int): { n = n * 10000000000000000000 }
+
+define function main(): {
+   let x: int = 5
+   try: {
+      grow(@x)
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(x)
+}
+```
+
+```text
+Cannot change type of locked variable via reference: it holds int(), got bigint()
+5
+```
+
+A parameter by value is different: `define function f(p: float): { p = 3 }` still raises on the VM, where `let x: float = 3` gives `3.0`. That mismatch is known and not settled.
+
 A `@` reference to an element with a bad index is an `IndexError` when the index is out of range, even if it is a BigInt that cannot be an index at all (`@l[2**70]`); a non-integer index (`@l[1.5]`, `@l["a"]`) is a `TypeError`.
 
 A `const` variable is covered in section 5.10.
@@ -21606,6 +21919,8 @@ A `for` loop gives each element of a collection to a variable. The ownership que
 | `for const v in l` | a read-only copy | `ConstError` |
 | `for @const v in l` | a read-only reference to the element | `ConstError` |
 
+One case changes the first row. When `l` is a const container that holds objects, the plain loop variable gets objects that are still const: `v.n = 1` is a `ConstError` although `v` is not written `const` (section 4.8.2). The name may be rebound; the object may be read.
+
 ### 5.11.1 Copy by default
 
 ```ymm
@@ -22829,6 +23144,40 @@ define function main(): {
 
 Elements that compare equal keep their original relative order: `"pear"` stayed before `"kiwi"`, and `(2, "b")` stayed before `(2, "a")`. The sort is stable.
 
+A descending sort is stable too. Equal elements keep their original order in both directions: the sort puts the larger element first and never reverses a finished ascending result. This holds for `sort(true)`, `sorted(x, true)`, `sorted_by` and `sort_by` with the flag, `sorted_by_value(true)` and `sort(true, mutate, fn)`, where the function is called with its two arguments swapped:
+
+```ymm
+define class Job: {
+   #public:
+      define function __construct__(level: int, name: str): {
+         let self.level = level
+         let self.name = name
+      }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let jobs = [Job(1, "a"), Job(2, "b"), Job(1, "c"), Job(2, "d")]
+   let by_level = define lambda function(j): { return j.level }
+   for const j in jobs.sorted_by(by_level, true) do: { print(j.level, j.name, "") }
+   println()
+   let rows = [[1, "x"], [1, "y"], [2, "z"], [1, "w"]]
+   rows.sort(true, true, define lambda function(a, b): { return a[0] < b[0] })
+   println(rows)
+   let scores = {"ann": 2, "bob": 1, "cy": 2, "di": 1}
+   println(scores.sorted_by_value(true))
+}
+```
+
+```text
+2 b 2 d 1 a 1 c 
+[[2, "z"], [1, "x"], [1, "y"], [1, "w"]]
+[("ann", 2), ("cy", 2), ("bob", 1), ("di", 1)]
+```
+
+Jobs `b` and `d` have level 2 and come out as `b d`; `a` and `c` come out as `a c`. The dictionary of scores keeps `ann` before `cy` and `bob` before `di`.
+
 `reverse()` reverses the list in place and returns it. Pass `false` to get a reversed copy instead and leave the original alone. An optional second argument is a lambda applied to each element of the copy.
 
 ```ymm
@@ -22846,6 +23195,33 @@ define function main(): {
 [3, 2, 1] [1, 2, 3]
 [3, 2, 1]
 [6, 4, 2]
+```
+
+The two arguments are `reverse(mutate = true, fn)`. With `true` and a function the list is reversed in place and each element is replaced by what the function returns. On a typed list (`list[int]`) a result that does not fit is a `TypeError`, raised before anything changes, so the list is as it was. With `false` a new list is made and the original is not checked or changed:
+
+```ymm
+define function twice(const x): { return x * 2 }
+define function label(const x): { return "n" + string(x) }
+
+define function main(): {
+   let xs: list[int] = [1, 2, 3]
+   xs.reverse(true, twice)
+   println(xs)
+   try: {
+      xs.reverse(true, label)
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(xs)
+   println(xs.reverse(false, label), xs)
+}
+```
+
+```text
+[6, 4, 2]
+Cannot put string() into list()[int()]
+[6, 4, 2]
+["n2", "n4", "n6"] [6, 4, 2]
 ```
 
 ### 6.2.7 Adding things up
@@ -24191,7 +24567,7 @@ define function main(): {
 [2, 4, 6] [1, 3, 5]
 ```
 
-Keys of different types can live in one dictionary, and `1` and `true` are different keys. A key of type `float` such as `2.5` works as well. Lists are accepted by the interpreter as keys, but you should not use them, because a mutable key cannot be found again once it changes. Use a tuple.
+Keys of different types can live in one dictionary, and `1` and `true` are different keys. A key of type `float` such as `2.5` works as well. Lists are accepted by the interpreter as keys, but a tuple is the better key, because it cannot change. The dictionary keeps its own copy of a list key (see below), so changing your list afterwards does not move the entry.
 
 ```ymm
 define function main(): {
@@ -24205,6 +24581,35 @@ define function main(): {
 int bool string tuple float
 5
 ```
+
+**Keys are copied.** A string or tuple key that something else holds (a variable, a list element, a field) is copied when a *new* entry is made: `d[k] = v`, a literal `{k: v}`, `update`, `merge`, `merge_with`, `get_or_insert`, `group_by`, `count_by`, `invert`, a comprehension, keyword arguments. The key is the dictionary's own from then on, so a string method that changes the variable in place does not change the key. An existing key is not copied again, and neither is a temporary or a literal, because nothing else can change them. List, set and bytes keys were always deep copies. The same holds for the members of a set.
+
+```ymm
+define function main(): {
+   let word = "ab"
+   let d = {}
+   d[word] = 1
+   word.upper()
+   println(d, word)
+
+   let names = ["cy"]
+   let const seen = {names[0]: true}
+   names[0].upper()
+   println(seen, names)
+
+   let const key = ("x", 1)
+   let const t = {key: "first"}
+   println(t[("x", 1)])
+}
+```
+
+```text
+{"ab" : 1} AB
+{"cy" : true} ["CY"]
+first
+```
+
+The first print shows `"ab"` in the dictionary and `AB` in `word`; the second shows `"cy"` in `seen` while the list now holds `"CY"`. One hole is left: `d.keys()` hands out the stored keys themselves, so `d.keys()[0].upper()` on a key that a variable also named changes the dictionary. Do not change the strings of that list in place.
 
 ### 6.5.7 Method names and keys
 
@@ -33851,7 +34256,7 @@ three
 
 When several overloads could accept a call, y-- picks the best one. The order of preference is:
 
-1. **Exact type match.** The argument's type is the parameter's type: an `int` for `int()`. An object matches its own class exactly, and that beats an overload for a class it inherits from.
+1. **Exact type match.** The argument's type is the parameter's type: an `int` for `int()`. An object matches its own class exactly, and that beats an overload for a class it inherits from. A union parameter that lists the argument's own type (`int | str` for an `int`) is an exact match too, though one rank below an overload that takes that type alone.
 2. **Castable match.** The argument can be converted to the parameter's type: an `int` for `float()`.
 3. **Untyped parameter.** The parameter has no type, so anything fits.
 
@@ -33962,6 +34367,35 @@ Program crashed: error code -3030000, process exit status 1
 ```
 
 The first two calls are exact for one overload. The third could be converted either way, so it is ambiguous. A fix is a third overload, `f(_a: int(), _b: int())`, or a call that converts one argument first: `f(1, float(1))`.
+
+**Unions in the choice.** A union parameter counts as exact when one of its members is the exact type of the argument, so it beats an overload that needs a conversion (`1` to `float`). An overload with one exact type still wins over the union, and that includes `object` for an instance. The program has one overload set of each kind:
+
+```ymm
+define class Dot: { #public: #protected: #private: }
+
+define function show(_x: int | str): { return "int | str" }
+define function show(_x: float): { return "float" }
+
+define function size(_x: int | str): { return "int | str" }
+define function size(_x: int): { return "int" }
+
+define function place(_x: Dot | int): { return "Dot | int" }
+define function place(_x: object): { return "object" }
+
+define function main(): {
+   println(show(1), show(1.5), show("s"))
+   println(size(1), size("s"))
+   println(place(Dot()), place(2))
+}
+```
+
+```text
+int | str float int | str
+int int | str
+object Dot | int
+```
+
+`show(1)` goes to the union because the other overload would convert `1` to a float. `size(1)` goes to the plain `int`. `place(Dot())` goes to `object` and `place(2)` to the union, since an `int` is no `object`.
 
 ### 8.8.4 Overloading on collection types
 
@@ -35800,7 +36234,7 @@ A function is introduced by `define [cached] function name(params) -> spec: { bo
 | Passing | Plain parameters get a shallow copy. `@x` in the definition always binds the caller's variable. `@` at the call turns a plain parameter into a reference. `$x` is always a deep copy. |
 | Return | `return value`, or fall off the end for the default return value (`None`, or the value in `-> int(5)`). One value only. |
 | `->` | Return type, checked and converted. A scalar spec acts as a cast, except that an `int()` return never takes a BigInt. Collection specs are checked strictly. `@` and `const` may precede the type. |
-| Overloading | Same name, different parameter types or counts. Best match: exact, then castable, then untyped. Ties are an "Ambiguous call" `TypeError`. The same parameter list twice is a `NameError`. A bool fits `int()` and `float()`; a BigInt fits only `bigint()`. |
+| Overloading | Same name, different parameter types or counts. Best match: exact (a union that lists the argument's type counts, one rank below the single type), then castable, then untyped. Ties are an "Ambiguous call" `TypeError`. The same parameter list twice is a `NameError`. A bool fits `int()` and `float()`; a BigInt fits only `bigint()`. |
 | `cached` | Memoizes by argument values. Use for pure, expensive functions. No way to clear. Errors are not cached. |
 | Recursion | Allowed and common. At most 20,000 nested calls by default (`ymm --max-depth N` changes it), then `RecursionError`. No tail-call optimization. |
 | Lambdas | `define lambda function(...)`. Stored, passed, or called in place: any expression can be called. |
@@ -38836,6 +39270,48 @@ error[E0012 RuntimeError]: super(): No superclass found (reached top of MRO).
 Program crashed: error code -3000000, process exit status 1
 ```
 
+**A method that you redefine replaces all its overloads.** When a class has several overloads of one method (section 9.5.7) and a subclass defines that name even once, the subclass has only its own version: the parent's other overloads can no longer be called on the subclass. A call that only a parent's overload could take fails with a `TypeError` ("Type mismatch ..."), and in a strict file the checker refuses it. The lint `hidden-overload` (W0053) points at the definition in the subclass and names the overload that is hidden:
+
+```ymm
+define class Base: {
+   #public:
+      define function show(const x: int) -> str: { return "int" }
+      define function show(const x: str) -> str: { return "str" }
+   #protected:
+   #private:
+}
+
+define class Sub: inherits Base: {
+   #public:
+      define function show(const x: int) -> str: { return "sub int " + string(x) }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let const s = Sub()
+   println(s.show(1))
+   try: { println(s.show("a")) } catch TypeError as e do: { println(e.message) }
+   println(Base().show("a"))
+}
+```
+
+```text
+warning[W0053 hidden-overload]: 'Sub.show' hides an overload of the parent class: show(x: str)
+  --> hidden_overload.ymm:11:23
+   |
+11 |       define function show(const x: int) -> str: { return "sub int " + string(x) }
+   |                       ^^^^ the parent's other overloads cannot be called on a Sub
+   = help: define it in 'Sub' too (call the parent's with super()), or give the new method another name
+
+warning: hidden_overload.ymm (1 warning)
+sub int 1
+Type mismatch for 'x': expected int(), got string()
+str
+```
+
+`Base().show("a")` still works, since `Base` has both. To fix it, define the other overloads in the subclass too, calling the parent's with `super()`, or give the new method another name. The lint looks at the top-level classes of one file, finds a parent by its name in the same file (a parent from a library is not looked into), skips `__construct__` and `__destruct__`, and warns once per method name, at the first overload of the subclass. Two overloads are the same when their parameters have the same kinds and types.
+
 ### 9.8.3 Constructors and inheritance
 
 A subclass without a `__construct__` of its own uses its parent's, with the same arguments. A subclass with its own constructor replaces the parent's: the parent's constructor does **not** run unless you call it with `super().__construct__(...)`.
@@ -40192,7 +40668,38 @@ The `__copy__` in `Box` builds a new `Box` with a number 100 higher, so we can s
 - The assignment `a = Box(2)` did not call it either: again the right-hand side is a fresh object. The last line, `2 101`, shows `a` holding `Box(2)` and `b` holding the copy.
 - Putting `a` in a list literal called nothing: `[a]` shares its elements. Iterating with `for x in l` called it again, because the loop variable is bound to the element like any plain variable (the loop printed `102`, the copy of `Box(2)`).
 
-The practical rule: the `__copy__` of an object runs at every plain binding of an object that is already held somewhere: `let`, `=`, `:=`, a by-value argument (also by keyword or default), a field store (`o.f = x`), an element store (`xs[i] = x`, `d[k] = x`), `append`, `insert`, `add`, each element of `extend`, and the variable of `for x in xs`. It does not depend on how many names share the object, only on whether the right-hand side is an object that exists already. A brand-new object (the result of a call or of a constructor, held by nothing else yet) is moved in, so `let a = Box(1)` and `f(Box(1))` call nothing, and neither do list, tuple, dict and set literals, `*args`, the receiver `self` of a method, or a `return`. If you write a `__copy__` that makes a different object from the original, as the example does on purpose, every such `let` stores that different object. The safe design is for `__copy__` to return an object equal to `self`, normally one that shares the same inner collections, which is what "shallow" means.
+The practical rule: the `__copy__` of an object runs at every plain binding of an object that is already held somewhere: `let`, `=`, `:=`, a by-value argument (also by keyword or default), a field store (`o.f = x`), an element store (`xs[i] = x`, `d[k] = x`), `append`, `insert`, `add`, each element of `extend`, and the variables of `for x in xs` and of `for i, x in rows` (every name that holds an object). It does not depend on how many names share the object, only on whether the right-hand side is an object that exists already. A brand-new object (the result of a call or of a constructor, held by nothing else yet) is moved in, so `let a = Box(1)` and `f(Box(1))` call nothing, and neither do list, tuple, dict and set literals, `*args`, the receiver `self` of a method, or a `return`. If you write a `__copy__` that makes a different object from the original, as the example does on purpose, every such `let` stores that different object. The safe design is for `__copy__` to return an object equal to `self`, normally one that shares the same inner collections, which is what "shallow" means.
+
+A loop with several names binds each of them in the same way. `rows` below is a list of `(number, object)` tuples, and `for i, p in rows` runs `__copy__` for `p` on every pass, so `p.n += 10` changes the copy and `rows` keeps its objects:
+
+```ymm
+define class P: {
+   #public:
+      define function __construct__(n: int): { let self.n = n }
+      define function __copy__(): { println("  copy", self.n)   return P(self.n) }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let rows = [(0, P(3)), (1, P(4))]
+   for i, p in rows do: {
+      p.n += 10
+      println(i, p.n)
+   }
+   println(rows[0][1].n, rows[1][1].n)
+}
+```
+
+```text
+  copy 3
+0 13
+  copy 4
+1 14
+3 4
+```
+
+An element without a `__copy__` costs nothing here.
 
 `$a` calls `__clone__` and `@a` calls `__ref__`:
 
@@ -40654,6 +41161,8 @@ close outer
 ```
 
 The `risky` call threw, so `close risky` came out before the `catch` block ran. `_l.clear()` removed both elements at once, so `close a` and `close b` printed before `cleared`. And `_t = _u` replaced the object in `_t`, which nothing else held, so `close t` printed before `replaced`; the object `t2` is now held by both `_t` and `_u`, and it closes only at the end of the program, together with `outer`.
+
+A `try` block is a block like the others. When a `return`, `break`, `continue` or an error leaves it, the objects of its locals are destructed, newest first, *before* its `finally` block runs (section 11.5.4).
 
 ### 10.3.3 `delete`
 
@@ -47530,6 +48039,54 @@ done
 
 On the iteration where `else` called `break`, `finally 1` printed before the loop ended.
 
+**The locals of the try block are gone before `finally` runs.** A `try` block is a block, so the locals declared in it end when the block is left, however it is left. An object whose last owner is such a local is destructed first, newest first, and then the `finally` block runs. A `return` value is worked out before that and stays alive while the objects go. The same order holds when an error leaves the block:
+
+```ymm
+define class Res: {
+   #public:
+      define function __construct__(name: str): { let self.name = name }
+      define function __destruct__(): { println("  free", self.name) }
+      define function tag() -> str: { return self.name }
+   #protected:
+   #private:
+}
+
+define function work(): {
+   try: {
+      let a = Res("a")
+      let b = Res("b")
+      return a.tag() + b.tag()
+   } finally do: {
+      println("  finally")
+   }
+}
+
+define function main(): {
+   println(work())
+   for const i in 0..2 do: {
+      try: {
+         let r = Res("r" + string(i))
+         if i === 0: { continue }
+         println("  body", r.tag())
+      } finally do: { println("  finally", i) }
+   }
+}
+```
+
+```text
+  free b
+  free a
+  finally
+ab
+  free r0
+  finally 0
+  body r1
+  free r1
+  finally 1
+```
+
+In `work` the value `"ab"` was built from `a` and `b`, then `b` and `a` were destructed, then `finally` printed, and then the value went to the caller. In the loop, `continue` on the first pass destructed `r0` before `finally 0`; the second pass ran to its end, printed its body line, and destructed `r1` as the block closed, again before `finally 1`. Cleanup code in a `finally` block can therefore rely on the objects of the block being closed already, and must not use them.
+
 ### 11.5.5 What a finally block can change
 
 A `finally` block is ordinary code, and it can throw or return. Both decide what happens next, and both replace what was pending. A `throw` in a `finally` block replaces a pending error, and an error thrown by a handler does not stop `finally` from running first:
@@ -49404,7 +49961,7 @@ The words are singular when the count is 1: `(1 warning)`, `(1 error)`.
 
 ### 12.2.4 Codes and `ymm explain`
 
-Every error class and every lint has a code, and `ymm explain` prints a page about one of them. Without an argument it lists them all: the 76 error classes (`E0001` to `E0076`) first, then the 51 lints (`W0001` to `W0051`), then the 73 checks of strict files (`S0001` to `S0073`, Chapter 4, section 4.5.13). The first lines of the list are:
+Every error class and every lint has a code, and `ymm explain` prints a page about one of them. Without an argument it lists them all: the 76 error classes (`E0001` to `E0076`) first, then the 54 lints (`W0001` to `W0054`), then the 73 checks of strict files (`S0001` to `S0073`, Chapter 4, section 4.5.13). The first lines of the list are:
 
 ```text
 Errors:
@@ -50605,7 +51162,7 @@ Exercise 12-12. Make a string that is never closed in the middle of a file that 
 
 A *lint* is a warning about code that is legal but probably not what you meant. The name comes from the C tool `lint`, which picked fluff off programs. In y--, the lints are computed once, before the program runs, by walking the syntax tree. They never change what your program does, and they never stop it from running.
 
-There are 51 lints, each with a code (`W0001` to `W0051`, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.
+There are 54 lints, each with a code (`W0001` to `W0054`, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.
 
 | Group | Lint | What it flags | Section |
 |---|---|---|---|
@@ -50660,6 +51217,9 @@ There are 51 lints, each with a code (`W0001` to `W0051`, section 12.2.4). They 
 | | `copied-task-items` | the list, set or dict given to `Task.each`, `map` or `fold` holds lists or objects and is not a `let const`: it is deeply copied for the tasks (strict files) | Chapter 17 |
 | | `reference-cycle` | a class whose objects can reach themselves through strong fields, in a native build of a strict file | Chapter 10 |
 | | `bare-named-argument` | a call of your own function that names an argument as `f(a = 1)` instead of `f(%a = 1)` | Chapter 8 |
+| | `float-int-lookup` | a `list[float]` or `set[float]` of a strict file searched for an int | 12.4.21 |
+| | `hidden-overload` | a method of a subclass that hides the other overloads of the same name in its parent | 12.4.21 |
+| | `old-constraint` | a `#constraint Name = ...` line, now written `define type Name = ...` | 12.4.21 |
 
 The sections keep the order in which the checker grew: the first ten lints, 12.4.1 to 12.4.9, the next six, 12.4.10 to 12.4.15 (with their exercises in 12.4.16), and then 29 more in five groups of related lints, 12.4.17 to 12.4.21. Section 12.4.22 puts the lints together in one program.
 
@@ -52969,7 +53529,7 @@ Successfully compiled to t13.ymc
 
 The only warning in `t13.ymm` is for the third switch, on a local `k` whose case body does nothing but print. The switch on the global `counter` calls `bump()` and is accepted, and so is `switch 1:`.
 
-**How to silence it.** Add the `break` (or `return`) that the body was missing. Almost every case wants one.
+**How to silence it.** Add the `break` (or `return`) that the body was missing. Almost every case wants one. A `skip` (with or without a count) also leaves the switch, like `continue`, so a body that ends with `skip` is not reported.
 
 ### 12.4.13 useless-expression
 
@@ -54742,6 +55302,36 @@ error: could not compile strict_const_write.ymm (2 errors)
 
 The mark also follows the object through `let`, plain assignment, `+=`, returns and elements; then the text of the error ends with "(the variable holds a const object)". Section 4.8.2 shows each case and the one place where the check is conservative (a rebinding to a fresh object inside a branch). The check does not follow a mutation through a function argument (`touch(f)` binds a copy), and a method that writes only under a condition is still refused, because the checker does not run the code. In a dynamic file the same mistake is a `ConstError` at run time.
 
+**`float-int-lookup`.** *What it checks.* In a strict file, a search of a `list[float]` or `set[float]` for an int: the methods `contains`, `index`, `count`, `remove` and `discard`, and the tests `is in` and `is not in`. *Why.* The elements are floats, and `1 === 1.0` is false, so an int is never found: `contains` and `is in` are always `false`, `count` is `0`, and `index` and `remove` raise. *Fix.* Search for a float. For an int literal made of digits, `ymm fix` writes `3.0`; a negative literal or an int variable only gets the warning (write `float(n)`). The code is `W0052`.
+
+```ymm
+#mode=strict
+define function main() -> None: {
+   let const prices: list[float] = [1.0, 2.5, 3.0]
+   println(prices.contains(3))
+   println(prices.index(2.5))
+}
+```
+
+```text
+warning[W0052 float-int-lookup]: an int is never found in this list[float], so .contains(...) never matches
+ --> lint_float_int.ymm:4:19
+  |
+4 |    println(prices.contains(3))
+  |                   ^^^^^^^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+  = suggestion: write the float: `3.0`
+4 ~    println(prices.contains(3.0))
+
+warning: lint_float_int.ymm (1 warning)
+false
+1
+```
+
+**`hidden-overload`.** *What it checks.* A class of the file that defines a method of which its parent has several overloads: the parent's other overloads cannot be called on the subclass. Chapter 9, section 9.8.2, has the program and the rules for what is compared. The code is `W0053`.
+
+**`old-constraint`.** *What it checks.* A line `#constraint Name = ...`, the older spelling of `define type Name = ...` (Chapter 4, section 4.5.18). It is a hint: `--release` does not turn it into an error, and `ymm fix` rewrites the line. The code is `W0054`.
+
 ### 12.4.22 All the lints together
 
 The interpreter's test suite includes one program that raises nine of the lints in a single run. It is a useful summary because you see the ordering rules in action. The warnings are sorted by line, the program still runs, and the program's own output follows the summary.
@@ -56325,7 +56915,7 @@ The code in the brackets is `E` and four digits for an error class and `W` and f
 
 ### 12.10.2 Lint summary
 
-Every lint has a code, `W0001` to `W0051`, in the order of the table below. The severity is `warning` except where the table says `error`. A `suggestion` in the last column means that the report carries a suggestion that `ymm fix` can apply.
+Every lint has a code, `W0001` to `W0054`, in the order of the table below. The severity is `warning` except where the table says `error`. A `suggestion` in the last column means that the report carries a suggestion that `ymm fix` can apply.
 
 | Code | Lint | Severity | Where it points | Silence by |
 |---|---|---|---|---|
@@ -56380,6 +56970,9 @@ Every lint has a code, `W0001` to `W0051`, in the order of the table below. The 
 | W0049 | `copied-task-items` | warning (strict files only) | `items` | `let const` for the collection |
 | W0050 | `reference-cycle` | warning (error with `--release`; strict files, native builds only) | the class | `weak` or `acyclic` on a field (Chapter 10, section 10.3.4) |
 | W0051 | `bare-named-argument` | warning (error with `--release`) | the name in `f(a = 1)` | `%a = 1`, applied by `ymm fix` (Chapter 8, section 8.3.3) |
+| W0052 | `float-int-lookup` | warning (error with `--release`; strict files only) | the method name, or the searched value for `is in` | a float (`3.0`), applied by `ymm fix` for an int literal made of digits |
+| W0053 | `hidden-overload` | warning (error with `--release`) | the method name in the subclass | defining the hidden overloads there too, or another name (Chapter 9, section 9.8.2) |
+| W0054 | `old-constraint` | warning (a hint: not an error with `--release`) | the `#constraint` line | `define type`, applied by `ymm fix` (Chapter 4, section 4.5.18) |
 
 ### 12.10.3 Message cheat sheet
 
@@ -58933,7 +59526,7 @@ A 65 ☺ "a\nb" 2.0 [1, "x", None]
 - `abs(x)` is the absolute value of an int, a float or a BigInt. `round(x)` rounds to the nearest integer, halves away from zero (`round(2.5)` is `3`, `round(-2.5)` is `-3`), and `round(x, n)` keeps `n` decimals. The result of `round(x)` is always an integer: a float of about 1e19 or more, too big for a 64-bit integer, gives a BigInt (`round(1e19)` is `10000000000000000000`).
 - `clamp(x, lo, hi)` limits `x` to the range from `lo` to `hi`. It raises an error when `lo` is larger than `hi`. In a dynamic file the result is one of the three values as you wrote it, so `clamp(7.5, 0, 5)` is the int `5`. In a strict file the result of a float `x` has the type `float`, so the limits are floats as well (the example follows this list).
 - `divmod(a, b)` returns the pair `(quotient, remainder)` as a tuple. The quotient rounds down, so `divmod(-17, 5)` is `(-4, 3)`. Dividing by zero is an error.
-- `sorted(items)` returns a new sorted list from a list, tuple, set, range or string. A true second argument sorts from the largest down. `reversed(items)` returns the elements in the opposite order. Both leave `items` alone.
+- `sorted(items)` returns a new sorted list from a list, tuple, set, range or string. A true second argument sorts from the largest down; equal elements keep their order in both directions. `reversed(items)` returns the elements in the opposite order. Both leave `items` alone.
 - `enumerate(items, start)` pairs each element with its position; the start defaults to 0. `zip(a, b, ...)` pairs elements from several containers and stops at the shortest. Both return lists of tuples, so `list(...)` around them is optional.
 - `any(items)` is true when some element is true, `all(items)` when none is false. So `any([])` is `false` and `all([])` is `true`. Both take a list, tuple, set, range or string and raise an error for anything else.
 - `chr(n)` is the character with code point `n` and `ord(c)` the code point of a one-character string. `repr(x)` is the text of `x` as source code would show it: strings come with quotes and escapes.
@@ -60738,7 +61331,7 @@ Native programs call the same clock functions, so the behaviour and the errors m
 
 ### 14.4.7 Parse: text to a timestamp
 
-`Time.Parse(text, format)` (`(str, str) -> float`) is the inverse of `Format`: it reads a text written with the `strftime` codes (`%Y %m %d %H %M %S` and the others of section 14.4.3) and returns the timestamp in seconds since the epoch. It reads the text as **UTC**, not as local time, so the result does not depend on the machine's zone (`Format` and `Local` do). A text that does not match the format is a `ValueError`.
+`Time.Parse(text, format)` (`(str, str) -> float`) is the inverse of `Format`: it reads a text written with the `strftime` codes (`%Y %m %d %H %M %S` and the others of section 14.4.3) and returns the timestamp in seconds since the epoch. It reads the text as **UTC**, not as local time, so the result does not depend on the machine's zone (`Format` and `Local` do). A text that does not match the format is a `ValueError`; the rules for that are below the first example.
 
 ```ymm
 import Time
@@ -60754,8 +61347,48 @@ define function main(): {
 ```text
 1797834615.0
 86400.0
-ValueError: Time.Parse: '21/12/2026' does not match the format '%Y-%m-%d'
+ValueError: Time.Parse: '21/12/2026' does not match the format '%Y-%m-%d' (unexpected text at position 2)
 ```
+
+`Parse` is strict: it uses the whole text and the whole format, and every part must be real. The codes it knows are `%Y` (one to four digits), `%y` (69 to 99 mean 1969 to 1999, 00 to 68 mean 2000 to 2068), `%m`, `%d`, `%e`, `%H`, `%I`, `%M`, `%S`, `%j`, `%b`, `%B`, `%h`, `%a`, `%A`, `%p`, `%T`, `%R`, `%F`, `%D`, `%n`, `%t` and `%%`. Any other code is a `ValueError`. Month and weekday names are read in full or as three letters, in any case; a weekday name is checked for spelling only, not against the date. A blank in the format matches any run of blanks, also none, and blanks at the end of the text are text left over. `%S` goes from 0 to 59, `%p` needs `%I`, and `%j` (the day of the year) is used only when the format has no `%m` or `%d`. A day that does not exist in its month, an hour of 25, text left over and text that ends too early are all errors, and the message says which:
+
+```ymm
+import Time
+
+define function try_parse(text: str, fmt: str): {
+   try: {
+      return string(Time.Parse(text, fmt))
+   } catch ValueError as e do: {
+      return "ValueError: " + e.message
+   }
+}
+
+define function main(): {
+   println(try_parse("2024-02-29", "%Y-%m-%d"))
+   println(try_parse("5 March 26 3PM", "%d %B %y %I%p"))
+   println(try_parse("Mon, 21 Dec 2026", "%a, %d %b %Y"))
+   println(try_parse("2026-02-29", "%Y-%m-%d"))
+   println(try_parse("2026-12-20 25:00:00", "%Y-%m-%d %H:%M:%S"))
+   println(try_parse("2026-12-20 extra", "%Y-%m-%d"))
+   println(try_parse("2026-12", "%Y-%m-%d"))
+   println(try_parse("2026-12-20", "%Y-%m-%d %Q"))
+   println(try_parse("2026-12-20 ", "%Y-%m-%d"))
+}
+```
+
+```text
+1709164800.0
+1772722800.0
+1797811200.0
+ValueError: Time.Parse: '2026-02-29' does not match the format '%Y-%m-%d' (that day does not exist in the month)
+ValueError: Time.Parse: '2026-12-20 25:00:00' does not match the format '%Y-%m-%d %H:%M:%S' (hour 25 is out of range)
+ValueError: Time.Parse: '2026-12-20 extra' does not match the format '%Y-%m-%d' (text left over at position 10)
+ValueError: Time.Parse: '2026-12' does not match the format '%Y-%m-%d' (text ends too early)
+ValueError: Time.Parse: '2026-12-20' does not match the format '%Y-%m-%d %Q' (unsupported code %Q)
+ValueError: Time.Parse: '2026-12-20 ' does not match the format '%Y-%m-%d' (text left over at position 10)
+```
+
+The seconds are counted by the library's own calendar and not by the platform, so the same text gives the same number on every system.
 
 The calendar classes `Date`, `DateTime` and `TimeDelta`, which do arithmetic on dates, are in section 14.20.
 
@@ -62037,7 +62670,7 @@ import ListNames, Cwd from Os
 
 | Function | Strict signature | Behaviour |
 |---|---|---|
-| `Make(dir, name)` | `Make(str, str) -> None` | creates the file `dir/name`; **an existing file is emptied** (14.8.3); the directory must exist |
+| `Make(dir, name)` | `Make(str, str) -> None` | creates the file `dir/name` if it is missing; **an existing file is left as it is** (14.8.3); the directory must exist |
 | `Exists(dir, name)` | `Exists(str, str) -> bool` | true when `dir/name` can be opened for reading |
 | `Exists(path)` | `Exists(str) -> bool` | true for a file or a directory (14.8.8) |
 | `IsFile(path)` | `IsFile(str) -> bool` | true for a regular file; never raises for a missing path |
@@ -62108,9 +62741,9 @@ Points to notice:
 
 `ListNames` also works on a **file**: it returns the lines of the file. That makes it the shortest way to read a text file into a list (section 14.9 shows `FileStream` for more control).
 
-### 14.8.3 `Make` empties an existing file
+### 14.8.3 `Make` leaves an existing file alone
 
-`Make` opens the file for writing and closes it, so an existing file loses its content. Use `FileStream` (section 14.9) with `Direction.CREATE` to create a file without that risk:
+`Make(dir, name)` opens the file in append mode and closes it. A missing file is created, empty. A file that exists keeps its content and nothing is raised. A directory that does not exist, or one you may not write to, raises as before. To start from an empty file, open it with `Direction.CREATE` and `Direction.TRUNCATE` (section 14.9):
 
 ```ymm
 import Os
@@ -62119,6 +62752,8 @@ import FileStream
 define function main(): {
    let const dir = "/tmp/ymm_ch16_make"
    Os.MkDir(dir)
+   Os.Make(dir, "y.txt")
+   println(Os.FileSize(dir + "/y.txt"))
    let f = FileStream.open(FileStream.Path(dir) / "x.txt", FileStream.Direction.CREATE)
    f.write("twelve bytes")
    f.close()
@@ -62130,9 +62765,12 @@ define function main(): {
 ```
 
 ```text
-12
 0
+12
+12
 ```
+
+The first `Make` made `y.txt`, which is empty. After the second `Make` the 12 bytes of `x.txt` were still there.
 
 ### 14.8.4 Lines, the working directory and the environment
 
@@ -65238,7 +65876,25 @@ Do not use `md5`, `sha1` or `fast` where an attacker could choose the input; the
 
 `Csv.parse` understands quoted fields, doubled quotes inside a quoted field, separators and newlines inside quotes, and `\r\n` line ends. `Csv.stringify` quotes a field when it needs it. A malformed JSON text is a `ValueError` that says where it stopped.
 
-`Json.parse` follows the JSON standard: `01`, `.5`, `1.`, `+1`, a comma after the last element, a comment and text that is not UTF-8 are errors. A whole number that does not fit an `int` becomes a `bigint`, and `Json.stringify` writes a `bigint` with all its digits. A key that appears twice keeps its last value. Both functions accept 512 levels of nesting, in a task of a native program too. In a strict file the type `json` stands for any value `Json.parse` can return; index it and check it with `is`, as with any union.
+`Json.parse` follows the JSON standard: `01`, `.5`, `1.`, `+1`, a comma after the last element, a comment and text that is not UTF-8 are errors. A whole number that does not fit an `int` becomes a `bigint`, and `Json.stringify` writes a `bigint` with all its digits. A key that appears twice keeps its last value. Both functions accept 512 levels of nesting, in a task of a native program too. In a strict file the type `json` stands for any value `Json.parse` can return; index it and check it with `is`, as with any union. `Json.stringify` writes the fixed-width numbers (`int8` to `uint64`, `byte`, `float32`, `float64`) as the plain number with the same value: a `uint64` above 2^63 keeps all its digits, and a `float32` prints its shortest text. In a strict file they fit the `json` type.
+
+```ymm
+import Json
+
+define function main(): {
+   let const a: int8 = -5
+   let const big: uint64 = 18446744073709551615
+   let const tenth: float32 = 0.1
+   let const b: byte = 200
+   println(Json.stringify([a, big, tenth, b]))
+   println(Json.stringify({"max": big, "f": float32(2.0)}))
+}
+```
+
+```text
+[-5,18446744073709551615,0.1,200]
+{"max":18446744073709551615,"f":2.0}
+```
 
 ```ymm
 import Csv
@@ -66512,8 +67168,9 @@ Successfully compiled to fin.yb
     3 : STR "not reached after return"
     4 : STR "ValueError"
     5 : INT -1
+    6 : STR "__shield_end"
     .code
-    0000  TRY_ENTER 0 77 0 0 @2
+    0000  TRY_ENTER 0 82 0 0 @2
     0005  TRY_ENTER 0 33 0 0 @2
     0010  GET_LOCAL 0 @3:20
     0012  GET_VAR 0 @3:16  ; int
@@ -66553,20 +67210,26 @@ Successfully compiled to fin.yb
     0070  GET_VAR 2 @9:9  ; println
     0072  CALL 2 @9:9
     0074  POP @9:9
-    0075  JUMP 0 12 @2  ; -> 90
-    0078  CONSTANT 1 @9:17  ; done
-    0080  GET_LOCAL 0 @9:25
-    0082  GET_VAR 2 @9:9  ; println
-    0084  CALL 2 @9:9
-    0086  POP @9:9
-    0087  GET_LOCAL 1 @2
-    0089  RETHROW @2
-    0090  NOTYPE @1:1
-    0091  RETURN @1:1
+    0075  GET_VAR 6 @2  ; __shield_end
+    0077  CALL 0 @2
+    0079  POP @2
+    0080  JUMP 0 17 @2  ; -> 100
+    0083  CONSTANT 1 @9:17  ; done
+    0085  GET_LOCAL 0 @9:25
+    0087  GET_VAR 2 @9:9  ; println
+    0089  CALL 2 @9:9
+    0091  POP @9:9
+    0092  GET_VAR 6 @2  ; __shield_end
+    0094  CALL 0 @2
+    0096  POP @2
+    0097  GET_LOCAL 1 @2
+    0099  RETHROW @2
+    0100  NOTYPE @1:1
+    0101  RETURN @1:1
     .endchunk
 ```
 
-The `println("done", text)` of the `finally` block is the sequence `CONSTANT 1`, `GET_LOCAL 0`, `GET_VAR 2`, `CALL 2`, `POP`, and it appears four times in the listing: before the `RETURN` in the `try` body (address 18), before the `RETURN` in the `catch` body (address 50), at the end of a normal run (address 66), and in the handler that catches whatever nothing else caught (address 78), which ends in `RETHROW` so the error continues after the cleanup. Two `TRY_ENTER`s open the two nested handlers (the outer one guards the `catch` and `else` code, so an error there still runs the `finally`). The `return int(text)` leaves the value on the stack while the `finally` code runs, and the `RETURN` comes last. The statement `println("not reached after return")`, the `else do` block, is compiled but can only run when the `try` body ends without returning or throwing.
+The `println("done", text)` of the `finally` block is the sequence `CONSTANT 1`, `GET_LOCAL 0`, `GET_VAR 2`, `CALL 2`, `POP`, and it appears four times in the listing: before the `RETURN` in the `try` body (address 18), before the `RETURN` in the `catch` body (address 50), at the end of a normal run (address 66), and in the handler that catches whatever nothing else caught (address 83), which ends in `RETHROW` so the error continues after the cleanup. The copies at 66 and 83 end with `GET_VAR 6`, `CALL 0`, `POP`, a call of `__shield_end()` that the compiler adds to every `finally` block; it matters only for cancelled tasks (Chapter 17, and section 16.5.10). Two `TRY_ENTER`s open the two nested handlers (the outer one guards the `catch` and `else` code, so an error there still runs the `finally`). The `return int(text)` leaves the value on the stack while the `finally` code runs, and the `RETURN` comes last. The statement `println("not reached after return")`, the `else do` block, is compiled but can only run when the `try` body ends without returning or throwing.
 
 ### 15.1.7 Editing a `.yb` by hand, and the verifier
 
@@ -71591,6 +72254,9 @@ The warnings come in source order, and the program still runs, so it ends with t
 | W0049 | `copied-task-items` | The collection given to `Task.each`, `map` or `fold` holds lists or objects and is not a `let const`, so it is deep-copied for the tasks (strict files only). | Declare it `let const` and pass it as it is. |
 | W0050 | `reference-cycle` | A class whose objects can reach themselves through strong fields (strict files, native builds). | Make the back reference `weak`, or mark a field `acyclic`. |
 | W0051 | `bare-named-argument` | A call of your own function written `f(a = 1)`. | Write `f(%a = 1)`; `ymm fix` does it. |
+| W0052 | `float-int-lookup` | A `list[float]` or `set[float]` of a strict file searched for an int (`fs.contains(1)`, `1 is in fs`): it never matches. | Search for a float (`1.0`); `ymm fix` does it for an int literal. |
+| W0053 | `hidden-overload` | A subclass method that hides the other overloads of the same name in its parent. | Define the other overloads in the subclass too, or rename the method. |
+| W0054 | `old-constraint` | A `#constraint Name = ...` line. | Write `define type Name = ...`; `ymm fix` does it. |
 
 The lints are heuristics. They look at one file, not at the whole program: imports of your own files and of `*` are tracked, but a name defined in an imported module may still be flagged by `undefined-name`; every lint says what it saw and where, so you can judge. They produce no false report for a name that comes from `import`, for functions nested inside a function and defined later, or for your own `Warning` classes. Chapter 12 describes the report format and how the linter treats each construct.
 

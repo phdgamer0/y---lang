@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -436,7 +436,7 @@ error: could not compile time_strict_bad.ymm (2 errors)
 </code></pre>
 <p>Native programs call the same clock functions, so the behaviour and the errors match the VM.</p>
 <h3 id="1447-parse-text-to-a-timestamp"><a class="header" href="#1447-parse-text-to-a-timestamp">14.4.7 Parse: text to a timestamp</a></h3>
-<p><code>Time.Parse(text, format)</code> (<code>(str, str) -&gt; float</code>) is the inverse of <code>Format</code>: it reads a text written with the <code>strftime</code> codes (<code>%Y %m %d %H %M %S</code> and the others of section 14.4.3) and returns the timestamp in seconds since the epoch. It reads the text as <strong>UTC</strong>, not as local time, so the result does not depend on the machine’s zone (<code>Format</code> and <code>Local</code> do). A text that does not match the format is a <code>ValueError</code>.</p>
+<p><code>Time.Parse(text, format)</code> (<code>(str, str) -&gt; float</code>) is the inverse of <code>Format</code>: it reads a text written with the <code>strftime</code> codes (<code>%Y %m %d %H %M %S</code> and the others of section 14.4.3) and returns the timestamp in seconds since the epoch. It reads the text as <strong>UTC</strong>, not as local time, so the result does not depend on the machine’s zone (<code>Format</code> and <code>Local</code> do). A text that does not match the format is a <code>ValueError</code>; the rules for that are below the first example.</p>
 <pre><code class="language-ymm">import Time
 
 define function main(): {
@@ -448,8 +448,42 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">1797834615.0
 86400.0
-ValueError: Time.Parse: '21/12/2026' does not match the format '%Y-%m-%d'
+ValueError: Time.Parse: '21/12/2026' does not match the format '%Y-%m-%d' (unexpected text at position 2)
 </code></pre>
+<p><code>Parse</code> is strict: it uses the whole text and the whole format, and every part must be real. The codes it knows are <code>%Y</code> (one to four digits), <code>%y</code> (69 to 99 mean 1969 to 1999, 00 to 68 mean 2000 to 2068), <code>%m</code>, <code>%d</code>, <code>%e</code>, <code>%H</code>, <code>%I</code>, <code>%M</code>, <code>%S</code>, <code>%j</code>, <code>%b</code>, <code>%B</code>, <code>%h</code>, <code>%a</code>, <code>%A</code>, <code>%p</code>, <code>%T</code>, <code>%R</code>, <code>%F</code>, <code>%D</code>, <code>%n</code>, <code>%t</code> and <code>%%</code>. Any other code is a <code>ValueError</code>. Month and weekday names are read in full or as three letters, in any case; a weekday name is checked for spelling only, not against the date. A blank in the format matches any run of blanks, also none, and blanks at the end of the text are text left over. <code>%S</code> goes from 0 to 59, <code>%p</code> needs <code>%I</code>, and <code>%j</code> (the day of the year) is used only when the format has no <code>%m</code> or <code>%d</code>. A day that does not exist in its month, an hour of 25, text left over and text that ends too early are all errors, and the message says which:</p>
+<pre><code class="language-ymm">import Time
+
+define function try_parse(text: str, fmt: str): {
+   try: {
+      return string(Time.Parse(text, fmt))
+   } catch ValueError as e do: {
+      return "ValueError: " + e.message
+   }
+}
+
+define function main(): {
+   println(try_parse("2024-02-29", "%Y-%m-%d"))
+   println(try_parse("5 March 26 3PM", "%d %B %y %I%p"))
+   println(try_parse("Mon, 21 Dec 2026", "%a, %d %b %Y"))
+   println(try_parse("2026-02-29", "%Y-%m-%d"))
+   println(try_parse("2026-12-20 25:00:00", "%Y-%m-%d %H:%M:%S"))
+   println(try_parse("2026-12-20 extra", "%Y-%m-%d"))
+   println(try_parse("2026-12", "%Y-%m-%d"))
+   println(try_parse("2026-12-20", "%Y-%m-%d %Q"))
+   println(try_parse("2026-12-20 ", "%Y-%m-%d"))
+}
+</code></pre>
+<pre><code class="language-text">1709164800.0
+1772722800.0
+1797811200.0
+ValueError: Time.Parse: '2026-02-29' does not match the format '%Y-%m-%d' (that day does not exist in the month)
+ValueError: Time.Parse: '2026-12-20 25:00:00' does not match the format '%Y-%m-%d %H:%M:%S' (hour 25 is out of range)
+ValueError: Time.Parse: '2026-12-20 extra' does not match the format '%Y-%m-%d' (text left over at position 10)
+ValueError: Time.Parse: '2026-12' does not match the format '%Y-%m-%d' (text ends too early)
+ValueError: Time.Parse: '2026-12-20' does not match the format '%Y-%m-%d %Q' (unsupported code %Q)
+ValueError: Time.Parse: '2026-12-20 ' does not match the format '%Y-%m-%d' (text left over at position 10)
+</code></pre>
+<p>The seconds are counted by the library’s own calendar and not by the platform, so the same text gives the same number on every system.</p>
 <p>The calendar classes <code>Date</code>, <code>DateTime</code> and <code>TimeDelta</code>, which do arithmetic on dates, are in section 14.20.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-9. Write a function <code>time_it(n)</code> that returns how many milliseconds <code>n</code> iterations of an empty loop take. Call it with 1000, 100000 and 10000000.</p>
@@ -507,7 +541,7 @@ ValueError: Time.Parse: '21/12/2026' does not match the format '%Y-%m-%d'
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

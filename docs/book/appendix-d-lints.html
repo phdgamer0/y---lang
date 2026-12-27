@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -446,6 +446,9 @@ error[E0050 DivisionByZeroError]: Division by zero
 <tr><td>W0049</td><td><code>copied-task-items</code></td><td>The collection given to <code>Task.each</code>, <code>map</code> or <code>fold</code> holds lists or objects and is not a <code>let const</code>, so it is deep-copied for the tasks (strict files only).</td><td>Declare it <code>let const</code> and pass it as it is.</td></tr>
 <tr><td>W0050</td><td><code>reference-cycle</code></td><td>A class whose objects can reach themselves through strong fields (strict files, native builds).</td><td>Make the back reference <code>weak</code>, or mark a field <code>acyclic</code>.</td></tr>
 <tr><td>W0051</td><td><code>bare-named-argument</code></td><td>A call of your own function written <code>f(a = 1)</code>.</td><td>Write <code>f(%a = 1)</code>; <code>ymm fix</code> does it.</td></tr>
+<tr><td>W0052</td><td><code>float-int-lookup</code></td><td>A <code>list[float]</code> or <code>set[float]</code> of a strict file searched for an int (<code>fs.contains(1)</code>, <code>1 is in fs</code>): it never matches.</td><td>Search for a float (<code>1.0</code>); <code>ymm fix</code> does it for an int literal.</td></tr>
+<tr><td>W0053</td><td><code>hidden-overload</code></td><td>A subclass method that hides the other overloads of the same name in its parent.</td><td>Define the other overloads in the subclass too, or rename the method.</td></tr>
+<tr><td>W0054</td><td><code>old-constraint</code></td><td>A <code>#constraint Name = ...</code> line.</td><td>Write <code>define type Name = ...</code>; <code>ymm fix</code> does it.</td></tr>
 </tbody>
 </table>
 </div>
@@ -502,7 +505,7 @@ error[E0050 DivisionByZeroError]: Division by zero
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

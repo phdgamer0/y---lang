@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -419,6 +419,34 @@ true false
 [(1, "z"), (2, "b"), (2, "a")]
 </code></pre>
 <p>Elements that compare equal keep their original relative order: <code>"pear"</code> stayed before <code>"kiwi"</code>, and <code>(2, "b")</code> stayed before <code>(2, "a")</code>. The sort is stable.</p>
+<p>A descending sort is stable too. Equal elements keep their original order in both directions: the sort puts the larger element first and never reverses a finished ascending result. This holds for <code>sort(true)</code>, <code>sorted(x, true)</code>, <code>sorted_by</code> and <code>sort_by</code> with the flag, <code>sorted_by_value(true)</code> and <code>sort(true, mutate, fn)</code>, where the function is called with its two arguments swapped:</p>
+<pre><code class="language-ymm">define class Job: {
+   #public:
+      define function __construct__(level: int, name: str): {
+         let self.level = level
+         let self.name = name
+      }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let jobs = [Job(1, "a"), Job(2, "b"), Job(1, "c"), Job(2, "d")]
+   let by_level = define lambda function(j): { return j.level }
+   for const j in jobs.sorted_by(by_level, true) do: { print(j.level, j.name, "") }
+   println()
+   let rows = [[1, "x"], [1, "y"], [2, "z"], [1, "w"]]
+   rows.sort(true, true, define lambda function(a, b): { return a[0] &lt; b[0] })
+   println(rows)
+   let scores = {"ann": 2, "bob": 1, "cy": 2, "di": 1}
+   println(scores.sorted_by_value(true))
+}
+</code></pre>
+<pre><code class="language-text">2 b 2 d 1 a 1 c 
+[[2, "z"], [1, "x"], [1, "y"], [1, "w"]]
+[("ann", 2), ("cy", 2), ("bob", 1), ("di", 1)]
+</code></pre>
+<p>Jobs <code>b</code> and <code>d</code> have level 2 and come out as <code>b d</code>; <code>a</code> and <code>c</code> come out as <code>a c</code>. The dictionary of scores keeps <code>ann</code> before <code>cy</code> and <code>bob</code> before <code>di</code>.</p>
 <p><code>reverse()</code> reverses the list in place and returns it. Pass <code>false</code> to get a reversed copy instead and leave the original alone. An optional second argument is a lambda applied to each element of the copy.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
@@ -432,6 +460,28 @@ true false
 <pre><code class="language-text">[3, 2, 1] [1, 2, 3]
 [3, 2, 1]
 [6, 4, 2]
+</code></pre>
+<p>The two arguments are <code>reverse(mutate = true, fn)</code>. With <code>true</code> and a function the list is reversed in place and each element is replaced by what the function returns. On a typed list (<code>list[int]</code>) a result that does not fit is a <code>TypeError</code>, raised before anything changes, so the list is as it was. With <code>false</code> a new list is made and the original is not checked or changed:</p>
+<pre><code class="language-ymm">define function twice(const x): { return x * 2 }
+define function label(const x): { return "n" + string(x) }
+
+define function main(): {
+   let xs: list[int] = [1, 2, 3]
+   xs.reverse(true, twice)
+   println(xs)
+   try: {
+      xs.reverse(true, label)
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(xs)
+   println(xs.reverse(false, label), xs)
+}
+</code></pre>
+<pre><code class="language-text">[6, 4, 2]
+Cannot put string() into list()[int()]
+[6, 4, 2]
+["n2", "n4", "n6"] [6, 4, 2]
 </code></pre>
 <h3 id="627-adding-things-up"><a class="header" href="#627-adding-things-up">6.2.7 Adding things up</a></h3>
 <p><code>sum()</code>, <code>min()</code>, <code>max()</code> and <code>average()</code> work on lists of numbers. <code>min</code> and <code>max</code> also work on lists of strings, which they compare alphabetically. <code>average()</code> returns a float, and <code>sum()</code> returns an int for a list of ints and a float as soon as one element is a float. An empty list makes <code>min</code> and <code>max</code> throw a <code>ValueError</code>; <code>sum</code> of an empty list is <code>0</code> and <code>average</code> of an empty list is <code>0.0</code>. Summing a list with a non-number throws a <code>TypeError</code>.</p>
@@ -828,7 +878,7 @@ different
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -515,6 +515,48 @@ finally 1
 done
 </code></pre>
 <p>On the iteration where <code>else</code> called <code>break</code>, <code>finally 1</code> printed before the loop ended.</p>
+<p><strong>The locals of the try block are gone before <code>finally</code> runs.</strong> A <code>try</code> block is a block, so the locals declared in it end when the block is left, however it is left. An object whose last owner is such a local is destructed first, newest first, and then the <code>finally</code> block runs. A <code>return</code> value is worked out before that and stays alive while the objects go. The same order holds when an error leaves the block:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name: str): { let self.name = name }
+      define function __destruct__(): { println("  free", self.name) }
+      define function tag() -&gt; str: { return self.name }
+   #protected:
+   #private:
+}
+
+define function work(): {
+   try: {
+      let a = Res("a")
+      let b = Res("b")
+      return a.tag() + b.tag()
+   } finally do: {
+      println("  finally")
+   }
+}
+
+define function main(): {
+   println(work())
+   for const i in 0..2 do: {
+      try: {
+         let r = Res("r" + string(i))
+         if i === 0: { continue }
+         println("  body", r.tag())
+      } finally do: { println("  finally", i) }
+   }
+}
+</code></pre>
+<pre><code class="language-text">  free b
+  free a
+  finally
+ab
+  free r0
+  finally 0
+  body r1
+  free r1
+  finally 1
+</code></pre>
+<p>In <code>work</code> the value <code>"ab"</code> was built from <code>a</code> and <code>b</code>, then <code>b</code> and <code>a</code> were destructed, then <code>finally</code> printed, and then the value went to the caller. In the loop, <code>continue</code> on the first pass destructed <code>r0</code> before <code>finally 0</code>; the second pass ran to its end, printed its body line, and destructed <code>r1</code> as the block closed, again before <code>finally 1</code>. Cleanup code in a <code>finally</code> block can therefore rely on the objects of the block being closed already, and must not use them.</p>
 <h3 id="1155-what-a-finally-block-can-change"><a class="header" href="#1155-what-a-finally-block-can-change">11.5.5 What a finally block can change</a></h3>
 <p>A <code>finally</code> block is ordinary code, and it can throw or return. Both decide what happens next, and both replace what was pending. A <code>throw</code> in a <code>finally</code> block replaces a pending error, and an error thrown by a handler does not stop <code>finally</code> from running first:</p>
 <pre><code class="language-ymm">define function handler_throws(): {
@@ -661,7 +703,7 @@ from finally
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

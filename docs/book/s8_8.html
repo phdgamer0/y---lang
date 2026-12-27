@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -246,7 +246,7 @@ three
 <h3 id="883-how-the-best-match-is-chosen"><a class="header" href="#883-how-the-best-match-is-chosen">8.8.3 How the best match is chosen</a></h3>
 <p>When several overloads could accept a call, y– picks the best one. The order of preference is:</p>
 <ol>
-<li><strong>Exact type match.</strong> The argument’s type is the parameter’s type: an <code>int</code> for <code>int()</code>. An object matches its own class exactly, and that beats an overload for a class it inherits from.</li>
+<li><strong>Exact type match.</strong> The argument’s type is the parameter’s type: an <code>int</code> for <code>int()</code>. An object matches its own class exactly, and that beats an overload for a class it inherits from. A union parameter that lists the argument’s own type (<code>int | str</code> for an <code>int</code>) is an exact match too, though one rank below an overload that takes that type alone.</li>
 <li><strong>Castable match.</strong> The argument can be converted to the parameter’s type: an <code>int</code> for <code>float()</code>.</li>
 <li><strong>Untyped parameter.</strong> The parameter has no type, so anything fits.</li>
 </ol>
@@ -336,6 +336,29 @@ error[E0017 TypeError]: Ambiguous call: more than one overload of 'f' fits these
 Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <p>The first two calls are exact for one overload. The third could be converted either way, so it is ambiguous. A fix is a third overload, <code>f(_a: int(), _b: int())</code>, or a call that converts one argument first: <code>f(1, float(1))</code>.</p>
+<p><strong>Unions in the choice.</strong> A union parameter counts as exact when one of its members is the exact type of the argument, so it beats an overload that needs a conversion (<code>1</code> to <code>float</code>). An overload with one exact type still wins over the union, and that includes <code>object</code> for an instance. The program has one overload set of each kind:</p>
+<pre><code class="language-ymm">define class Dot: { #public: #protected: #private: }
+
+define function show(_x: int | str): { return "int | str" }
+define function show(_x: float): { return "float" }
+
+define function size(_x: int | str): { return "int | str" }
+define function size(_x: int): { return "int" }
+
+define function place(_x: Dot | int): { return "Dot | int" }
+define function place(_x: object): { return "object" }
+
+define function main(): {
+   println(show(1), show(1.5), show("s"))
+   println(size(1), size("s"))
+   println(place(Dot()), place(2))
+}
+</code></pre>
+<pre><code class="language-text">int | str float int | str
+int int | str
+object Dot | int
+</code></pre>
+<p><code>show(1)</code> goes to the union because the other overload would convert <code>1</code> to a float. <code>size(1)</code> goes to the plain <code>int</code>. <code>place(Dot())</code> goes to <code>object</code> and <code>place(2)</code> to the union, since an <code>int</code> is no <code>object</code>.</p>
 <h3 id="884-overloading-on-collection-types"><a class="header" href="#884-overloading-on-collection-types">8.8.4 Overloading on collection types</a></h3>
 <p>Overloads can distinguish typed collections:</p>
 <pre><code class="language-ymm">define function kind(_xs: list()[int()]): { return "ints" }
@@ -435,7 +458,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

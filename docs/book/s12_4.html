@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="124-the-lints-one-by-one"><a class="header" href="#124-the-lints-one-by-one">12.4 The lints, one by one</a></h2>
 <p>A <em>lint</em> is a warning about code that is legal but probably not what you meant. The name comes from the C tool <code>lint</code>, which picked fluff off programs. In y–, the lints are computed once, before the program runs, by walking the syntax tree. They never change what your program does, and they never stop it from running.</p>
-<p>There are 51 lints, each with a code (<code>W0001</code> to <code>W0051</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
+<p>There are 54 lints, each with a code (<code>W0001</code> to <code>W0054</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -233,6 +233,9 @@
 <tr><td></td><td><code>copied-task-items</code></td><td>the list, set or dict given to <code>Task.each</code>, <code>map</code> or <code>fold</code> holds lists or objects and is not a <code>let const</code>: it is deeply copied for the tasks (strict files)</td><td>Chapter 17</td></tr>
 <tr><td></td><td><code>reference-cycle</code></td><td>a class whose objects can reach themselves through strong fields, in a native build of a strict file</td><td>Chapter 10</td></tr>
 <tr><td></td><td><code>bare-named-argument</code></td><td>a call of your own function that names an argument as <code>f(a = 1)</code> instead of <code>f(%a = 1)</code></td><td>Chapter 8</td></tr>
+<tr><td></td><td><code>float-int-lookup</code></td><td>a <code>list[float]</code> or <code>set[float]</code> of a strict file searched for an int</td><td>12.4.21</td></tr>
+<tr><td></td><td><code>hidden-overload</code></td><td>a method of a subclass that hides the other overloads of the same name in its parent</td><td>12.4.21</td></tr>
+<tr><td></td><td><code>old-constraint</code></td><td>a <code>#constraint Name = ...</code> line, now written <code>define type Name = ...</code></td><td>12.4.21</td></tr>
 </tbody>
 </table>
 </div>
@@ -2139,7 +2142,7 @@ warning: t13.ymm (1 warning)
 Successfully compiled to t13.ymc
 </code></pre>
 <p>The only warning in <code>t13.ymm</code> is for the third switch, on a local <code>k</code> whose case body does nothing but print. The switch on the global <code>counter</code> calls <code>bump()</code> and is accepted, and so is <code>switch 1:</code>.</p>
-<p><strong>How to silence it.</strong> Add the <code>break</code> (or <code>return</code>) that the body was missing. Almost every case wants one.</p>
+<p><strong>How to silence it.</strong> Add the <code>break</code> (or <code>return</code>) that the body was missing. Almost every case wants one. A <code>skip</code> (with or without a count) also leaves the switch, like <code>continue</code>, so a body that ends with <code>skip</code> is not reported.</p>
 <h3 id="12413-useless-expression"><a class="header" href="#12413-useless-expression">12.4.13 useless-expression</a></h3>
 <p><strong>What it checks.</strong> A statement that is only an expression, whose value is computed and thrown away, when the expression can have no effect: a name, a number, a string, <code>true</code> or <code>false</code>, a comparison or arithmetic on such things, a field read (<code>x.length</code>), an element read (<code>xs[0]</code>), or a list of those.</p>
 <p><strong>Why.</strong> An expression statement only matters for its side effects, and these expressions have none. They usually mean that a line does not say what its author thought: <code>x + 1</code> instead of <code>x = x + 1</code>, <code>x == 4</code> instead of an <code>if</code>, a name with no call parentheses (<code>cleanup</code> instead of <code>cleanup()</code>), or a mistyped keyword.</p>
@@ -3617,6 +3620,29 @@ error[S0026 const-write]: 'trim' changes its receiver, which is const (ConstErro
 error: could not compile strict_const_write.ymm (2 errors)
 </code></pre>
 <p>The mark also follows the object through <code>let</code>, plain assignment, <code>+=</code>, returns and elements; then the text of the error ends with “(the variable holds a const object)”. Section 4.8.2 shows each case and the one place where the check is conservative (a rebinding to a fresh object inside a branch). The check does not follow a mutation through a function argument (<code>touch(f)</code> binds a copy), and a method that writes only under a condition is still refused, because the checker does not run the code. In a dynamic file the same mistake is a <code>ConstError</code> at run time.</p>
+<p><strong><code>float-int-lookup</code>.</strong> <em>What it checks.</em> In a strict file, a search of a <code>list[float]</code> or <code>set[float]</code> for an int: the methods <code>contains</code>, <code>index</code>, <code>count</code>, <code>remove</code> and <code>discard</code>, and the tests <code>is in</code> and <code>is not in</code>. <em>Why.</em> The elements are floats, and <code>1 === 1.0</code> is false, so an int is never found: <code>contains</code> and <code>is in</code> are always <code>false</code>, <code>count</code> is <code>0</code>, and <code>index</code> and <code>remove</code> raise. <em>Fix.</em> Search for a float. For an int literal made of digits, <code>ymm fix</code> writes <code>3.0</code>; a negative literal or an int variable only gets the warning (write <code>float(n)</code>). The code is <code>W0052</code>.</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const prices: list[float] = [1.0, 2.5, 3.0]
+   println(prices.contains(3))
+   println(prices.index(2.5))
+}
+</code></pre>
+<pre><code class="language-text">warning[W0052 float-int-lookup]: an int is never found in this list[float], so .contains(...) never matches
+ --&gt; lint_float_int.ymm:4:19
+  |
+4 |    println(prices.contains(3))
+  |                   ^^^^^^^^
+  = help: `1 === 1.0` is false: look for a float (`1.0`) or convert with float(x)
+  = suggestion: write the float: `3.0`
+4 ~    println(prices.contains(3.0))
+
+warning: lint_float_int.ymm (1 warning)
+false
+1
+</code></pre>
+<p><strong><code>hidden-overload</code>.</strong> <em>What it checks.</em> A class of the file that defines a method of which its parent has several overloads: the parent’s other overloads cannot be called on the subclass. Chapter 9, section 9.8.2, has the program and the rules for what is compared. The code is <code>W0053</code>.</p>
+<p><strong><code>old-constraint</code>.</strong> <em>What it checks.</em> A line <code>#constraint Name = ...</code>, the older spelling of <code>define type Name = ...</code> (Chapter 4, section 4.5.18). It is a hint: <code>--release</code> does not turn it into an error, and <code>ymm fix</code> rewrites the line. The code is <code>W0054</code>.</p>
 <h3 id="12422-all-the-lints-together"><a class="header" href="#12422-all-the-lints-together">12.4.22 All the lints together</a></h3>
 <p>The interpreter’s test suite includes one program that raises nine of the lints in a single run. It is a useful summary because you see the ordering rules in action. The warnings are sorted by line, the program still runs, and the program’s own output follows the summary.</p>
 <pre><code class="language-ymm">~ lint warnings: the program still runs
@@ -3765,7 +3791,7 @@ rt
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

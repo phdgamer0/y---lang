@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -345,7 +345,7 @@ x 10
 27 2
 [2, 4, 6] [1, 3, 5]
 </code></pre>
-<p>Keys of different types can live in one dictionary, and <code>1</code> and <code>true</code> are different keys. A key of type <code>float</code> such as <code>2.5</code> works as well. Lists are accepted by the interpreter as keys, but you should not use them, because a mutable key cannot be found again once it changes. Use a tuple.</p>
+<p>Keys of different types can live in one dictionary, and <code>1</code> and <code>true</code> are different keys. A key of type <code>float</code> such as <code>2.5</code> works as well. Lists are accepted by the interpreter as keys, but a tuple is the better key, because it cannot change. The dictionary keeps its own copy of a list key (see below), so changing your list afterwards does not move the entry.</p>
 <pre><code class="language-ymm">define function main(): {
    let const d = {1: "int", true: "bool", "s": "string", (1, 2): "tuple", 2.5: "float"}
    println(d[1], d[true], d["s"], d[(1, 2)], d[2.5])
@@ -355,6 +355,29 @@ x 10
 <pre><code class="language-text">int bool string tuple float
 5
 </code></pre>
+<p><strong>Keys are copied.</strong> A string or tuple key that something else holds (a variable, a list element, a field) is copied when a <em>new</em> entry is made: <code>d[k] = v</code>, a literal <code>{k: v}</code>, <code>update</code>, <code>merge</code>, <code>merge_with</code>, <code>get_or_insert</code>, <code>group_by</code>, <code>count_by</code>, <code>invert</code>, a comprehension, keyword arguments. The key is the dictionary’s own from then on, so a string method that changes the variable in place does not change the key. An existing key is not copied again, and neither is a temporary or a literal, because nothing else can change them. List, set and bytes keys were always deep copies. The same holds for the members of a set.</p>
+<pre><code class="language-ymm">define function main(): {
+   let word = "ab"
+   let d = {}
+   d[word] = 1
+   word.upper()
+   println(d, word)
+
+   let names = ["cy"]
+   let const seen = {names[0]: true}
+   names[0].upper()
+   println(seen, names)
+
+   let const key = ("x", 1)
+   let const t = {key: "first"}
+   println(t[("x", 1)])
+}
+</code></pre>
+<pre><code class="language-text">{"ab" : 1} AB
+{"cy" : true} ["CY"]
+first
+</code></pre>
+<p>The first print shows <code>"ab"</code> in the dictionary and <code>AB</code> in <code>word</code>; the second shows <code>"cy"</code> in <code>seen</code> while the list now holds <code>"CY"</code>. One hole is left: <code>d.keys()</code> hands out the stored keys themselves, so <code>d.keys()[0].upper()</code> on a key that a variable also named changes the dictionary. Do not change the strings of that list in place.</p>
 <h3 id="657-method-names-and-keys"><a class="header" href="#657-method-names-and-keys">6.5.7 Method names and keys</a></h3>
 <p>If a string key has the same name as a dictionary method, as in <code>{"get": 5}</code>, then <code>d.get(...)</code> calls the method. To read the value, use the index operator <code>d["get"]</code>.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -497,7 +520,7 @@ Program crashed: error code -3090000, process exit status 1
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

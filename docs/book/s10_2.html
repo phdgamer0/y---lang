@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -240,7 +240,32 @@ define function main(): {
 <li>The assignment <code>a = Box(2)</code> did not call it either: again the right-hand side is a fresh object. The last line, <code>2 101</code>, shows <code>a</code> holding <code>Box(2)</code> and <code>b</code> holding the copy.</li>
 <li>Putting <code>a</code> in a list literal called nothing: <code>[a]</code> shares its elements. Iterating with <code>for x in l</code> called it again, because the loop variable is bound to the element like any plain variable (the loop printed <code>102</code>, the copy of <code>Box(2)</code>).</li>
 </ul>
-<p>The practical rule: the <code>__copy__</code> of an object runs at every plain binding of an object that is already held somewhere: <code>let</code>, <code>=</code>, <code>:=</code>, a by-value argument (also by keyword or default), a field store (<code>o.f = x</code>), an element store (<code>xs[i] = x</code>, <code>d[k] = x</code>), <code>append</code>, <code>insert</code>, <code>add</code>, each element of <code>extend</code>, and the variable of <code>for x in xs</code>. It does not depend on how many names share the object, only on whether the right-hand side is an object that exists already. A brand-new object (the result of a call or of a constructor, held by nothing else yet) is moved in, so <code>let a = Box(1)</code> and <code>f(Box(1))</code> call nothing, and neither do list, tuple, dict and set literals, <code>*args</code>, the receiver <code>self</code> of a method, or a <code>return</code>. If you write a <code>__copy__</code> that makes a different object from the original, as the example does on purpose, every such <code>let</code> stores that different object. The safe design is for <code>__copy__</code> to return an object equal to <code>self</code>, normally one that shares the same inner collections, which is what “shallow” means.</p>
+<p>The practical rule: the <code>__copy__</code> of an object runs at every plain binding of an object that is already held somewhere: <code>let</code>, <code>=</code>, <code>:=</code>, a by-value argument (also by keyword or default), a field store (<code>o.f = x</code>), an element store (<code>xs[i] = x</code>, <code>d[k] = x</code>), <code>append</code>, <code>insert</code>, <code>add</code>, each element of <code>extend</code>, and the variables of <code>for x in xs</code> and of <code>for i, x in rows</code> (every name that holds an object). It does not depend on how many names share the object, only on whether the right-hand side is an object that exists already. A brand-new object (the result of a call or of a constructor, held by nothing else yet) is moved in, so <code>let a = Box(1)</code> and <code>f(Box(1))</code> call nothing, and neither do list, tuple, dict and set literals, <code>*args</code>, the receiver <code>self</code> of a method, or a <code>return</code>. If you write a <code>__copy__</code> that makes a different object from the original, as the example does on purpose, every such <code>let</code> stores that different object. The safe design is for <code>__copy__</code> to return an object equal to <code>self</code>, normally one that shares the same inner collections, which is what “shallow” means.</p>
+<p>A loop with several names binds each of them in the same way. <code>rows</code> below is a list of <code>(number, object)</code> tuples, and <code>for i, p in rows</code> runs <code>__copy__</code> for <code>p</code> on every pass, so <code>p.n += 10</code> changes the copy and <code>rows</code> keeps its objects:</p>
+<pre><code class="language-ymm">define class P: {
+   #public:
+      define function __construct__(n: int): { let self.n = n }
+      define function __copy__(): { println("  copy", self.n)   return P(self.n) }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let rows = [(0, P(3)), (1, P(4))]
+   for i, p in rows do: {
+      p.n += 10
+      println(i, p.n)
+   }
+   println(rows[0][1].n, rows[1][1].n)
+}
+</code></pre>
+<pre><code class="language-text">  copy 3
+0 13
+  copy 4
+1 14
+3 4
+</code></pre>
+<p>An element without a <code>__copy__</code> costs nothing here.</p>
 <p><code>$a</code> calls <code>__clone__</code> and <code>@a</code> calls <code>__ref__</code>:</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
@@ -543,7 +568,7 @@ None
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 

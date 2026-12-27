@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e1114b5.js";
+            window.path_to_searchindex_js = "searchindex-62fee854.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -626,6 +626,76 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <pre><code class="language-text">[2.0, 2.5] float
 </code></pre>
+<p>The check goes by the declared type of whatever the reference points at: a variable declared <code>: float</code>, a field declared <code>: float</code>, an element of a typed list, or a parameter written <code>@p: float</code> (the <code>@</code> and the type together count as a declaration, so the caller’s variable need not have one). A whole number stored there becomes a float, and a value that does not fit is a <code>TypeError</code> that changes nothing. The message names the parameter’s own type when it has one, and the variable’s declared type otherwise. A variable with no declared type keeps the old rule: it takes any value, unless a <code>:=</code> lock holds it.</p>
+<pre><code class="language-ymm">define function set_to(@p: float, v): { p = v }
+
+define function main(): {
+   let x: float = 1.5
+   set_to(@x, 3)
+   println(x)
+   try: {
+      set_to(@x, "text")
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(x)
+   let loose = 1.5
+   set_to(@loose, 3)
+   println(loose)
+}
+</code></pre>
+<pre><code class="language-text">3.0
+Cannot change type of locked variable via reference: it holds float(), got string()
+3.0
+3.0
+</code></pre>
+<p>The first call stored <code>3</code> as <code>3.0</code> in <code>x</code>; the failed call left <code>x</code> at <code>3.0</code>; and <code>loose</code>, which has no declared type, also got <code>3.0</code> because <code>p</code> was declared <code>@p: float</code>. The same holds for an element and a field:</p>
+<pre><code class="language-ymm">define function put(@slot, v): { slot = v }
+
+define class Acc: {
+   #public:
+      define function __construct__(): { let self.total: float = 0.5 }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let xs: list[float] = [1.5, 2.5]
+   put(@xs[0], 4)
+   println(xs)
+   let a = Acc()
+   put(@a.total, 7)
+   println(a.total)
+   try: {
+      put(@xs[1], "two")
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(xs)
+}
+</code></pre>
+<pre><code class="language-text">[4.0, 2.5]
+7.0
+Cannot put string() into list()[float()]
+[4.0, 2.5]
+</code></pre>
+<p><code>@x: int</code> keeps a declared integer an integer: a store through the reference that would make a BigInt raises, as <code>x = big</code> does on the variable itself. <code>swap(@a, @b)</code> checks both sides before it changes either one.</p>
+<pre><code class="language-ymm">define function grow(@n: int): { n = n * 10000000000000000000 }
+
+define function main(): {
+   let x: int = 5
+   try: {
+      grow(@x)
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println(x)
+}
+</code></pre>
+<pre><code class="language-text">Cannot change type of locked variable via reference: it holds int(), got bigint()
+5
+</code></pre>
+<p>A parameter by value is different: <code>define function f(p: float): { p = 3 }</code> still raises on the VM, where <code>let x: float = 3</code> gives <code>3.0</code>. That mismatch is known and not settled.</p>
 <p>A <code>@</code> reference to an element with a bad index is an <code>IndexError</code> when the index is out of range, even if it is a BigInt that cannot be an index at all (<code>@l[2**70]</code>); a non-integer index (<code>@l[1.5]</code>, <code>@l["a"]</code>) is a <code>TypeError</code>.</p>
 <p>A <code>const</code> variable is covered in section 5.10.</p>
 <h3 id="569-two-names-one-thing-equality-and-printing"><a class="header" href="#569-two-names-one-thing-equality-and-printing">5.6.9 Two names, one thing: equality and printing</a></h3>
@@ -741,7 +811,7 @@ define function main(): {
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="ymm-highlight-73e97e6e.js"></script>
+        <script src="ymm-highlight-fd0d3c4f.js"></script>
 
 
 
