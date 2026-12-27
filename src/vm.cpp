@@ -2470,7 +2470,7 @@ void VM::run(Chunk &chunk) {
 							key = deepCopy(key);
 							key.isConst = true;
 						}
-						dict->items[key] = val;
+						dictSlot(dict->items, key) = val;
 					}
 					DISPATCH();
 				}
@@ -4554,7 +4554,7 @@ void VM::run(Chunk &chunk) {
 										key = deepCopy(key);
 										key.isConst = true;
 									}
-									dict->items[key] = ownString(entry.second);
+									dictSlot(dict->items, key) = ownString(entry.second);
 								}
 							}
 						}
@@ -4922,7 +4922,7 @@ void VM::run(Chunk &chunk) {
 								checkDictWrite(base, index, val, line, col);
 								if (auto it = dict->items.find(index); it != dict->items.end())
 									checkRefLoop(val, &it->second, line, col);
-								dict->items[index] = val;
+								dictSlot(dict->items, index) = val;
 							} else if (base.type == ValueType::STRING) {
 								auto *str = static_cast<StringObject *>(base.ref.get());
 								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)

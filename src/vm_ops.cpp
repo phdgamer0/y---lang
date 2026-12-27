@@ -1031,7 +1031,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						checkElement(val, p);
 						if (!p.isConst && val.type != ValueType::REFERENCE && val.type != ValueType::INSTANCE)
 							val.isConst = false;
-						dict->items[key] = val;
+						dictSlot(dict->items, key) = val;
 						usedKeys.insert(entry.first.asString());
 					}
 				}

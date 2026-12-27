@@ -1160,7 +1160,7 @@ Value Interpreter::exec(Stmt *s) {
 						throw TypeError("Dictionary cannot be used as a key",
 							s->line, s->col);
 					auto *dictObj = static_cast<DictObject *>(base.ref.get());
-					dictObj->items[key] = val;
+					dictSlot(dictObj->items, key) = val;
 					return Value::None();
 				}
 			}

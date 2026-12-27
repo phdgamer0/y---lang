@@ -771,7 +771,7 @@ inline Value __y_dict_lit(const std::vector<std::pair<Value, Value>> &kv) {
             key = deepCopy(key);
             key.isConst = true;
         }
-        dict->items[key] = kv[i].second;
+        dictSlot(dict->items, key) = kv[i].second;
     }
     return Value::Dict(dict->items);
 }
@@ -1576,7 +1576,7 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
             if (val.type == ValueType::REFERENCE) checkRefLoop(val, &it->second, 0, 0);
             it->second = val;
         } else {
-            dict->items[index0] = val;
+            dictSlot(dict->items, index0) = val;
         }
         return;
     }
@@ -1631,7 +1631,7 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
         }
         checkDictWrite(base, index, val, 0, 0);
         if (auto it = dict->items.find(index); it != dict->items.end()) checkRefLoop(val, &it->second, 0, 0);
-        dict->items[index] = val;
+        dictSlot(dict->items, index) = val;
     } else if (base.type == ValueType::STRING) {
         auto *str = static_cast<StringObject *>(base.ref.get());
         if (!plainIndex()) throw TypeError("String index must be a number", 0, 0);

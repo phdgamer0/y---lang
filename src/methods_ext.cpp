@@ -385,10 +385,10 @@ static XTable seqCommon() {
 			return acc;)},
 		{"group_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;
 			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k);
-				if (it == out.end()) out[k] = Value::List({e}); else static_cast<ListObject *>(it->second.ref.get())->elements.push_back(e); }
+				if (it == out.end()) dictSlot(out, k) = Value::List({e}); else static_cast<ListObject *>(it->second.ref.get())->elements.push_back(e); }
 			return Value::Dict(out);)},
 		{"count_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;
-			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k); if (it == out.end()) out[k] = Value::Int(1); else it->second.iVal++; }
+			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k); if (it == out.end()) dictSlot(out, k) = Value::Int(1); else it->second.iVal++; }
 			return Value::Dict(out);)},
 		{"find_index", XF(x.argc(1, 1); Value f = x.fnArg(0); long long i = 0;
 			for (auto &e : vector<Value>(x.seq())) { if (x.test(f, e)) return Value::Int(i); i++; } return Value::Int(-1);)},

@@ -1,0 +1,68 @@
+warning[W0044 never-changed]: 'e' is never changed
+ --> dict_key_copy.Y:9:8
+  |
+9 |    let e = {k2: 1}
+  |        ^ only read
+  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const e`
+9 ~    let const e = {k2: 1}
+
+warning[W0001 unused-variable]: 't' is never read
+  --> dict_key_copy.Y:12:8
+   |
+12 |    let t = ("x", 1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+12 ~    let _t = ("x", 1)
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> dict_key_copy.Y:24:8
+   |
+24 |    let g = {k5: 1 for _ in 1..2}
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+24 ~    let const g = {k5: 1 for _ in 1..2}
+
+warning[W0044 never-changed]: 'sc' is never changed
+  --> dict_key_copy.Y:34:8
+   |
+34 |    let sc = {k7}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const sc = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sc`
+34 ~    let const sc = {k7}
+
+warning[W0044 never-changed]: 'gb' is never changed
+  --> dict_key_copy.Y:38:8
+   |
+38 |    let gb = ["x", "xy", k8].group_by(ident)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const gb = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const gb`
+38 ~    let const gb = ["x", "xy", k8].group_by(ident)
+
+warning[W0044 never-changed]: 'inv' is never changed
+  --> dict_key_copy.Y:42:8
+   |
+42 |    let inv = {1: k9}.invert()
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const inv = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const inv`
+42 ~    let const inv = {1: k9}.invert()
+
+warning: dict_key_copy.Y (6 warnings)
+{"a" : 1} A
+{"b" : 1}
+{("q", 1) : 2}
+{"m", "n"}
+{"z" : 1}
+{"a" : 1, "w" : 2}
+{"v"}
+["x", "xy", "gb"]
+{"iv" : 1}
+{"a" : 1, "m" : 2}
+{"e" : 2} 2
+Program finished successfully in X seconds with code 0
+rc=0

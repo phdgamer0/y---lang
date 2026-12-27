@@ -1836,7 +1836,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (insertKey.type == ValueType::DICT)
 				error("Dictionary cannot be used as a key", "TypeError");
 			checkDictWrite(target, insertKey, defVal, m->line, m->col);
-			d->items[insertKey] = defVal;
+			dictSlot(d->items, insertKey) = defVal;
 			return defVal;
 		}
 		if (m->method == "clear") {
@@ -1859,7 +1859,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			for (const auto &[k, v] : otherDict->items) // all checked first: a bad entry adds nothing
 				checkDictWrite(target, k, v, m->line, m->col);
 			for (const auto &[k, v] : otherDict->items) {
-				d->items[k] = v;
+				dictSlot(d->items, k) = v;
 			}
 			return target;
 		}
