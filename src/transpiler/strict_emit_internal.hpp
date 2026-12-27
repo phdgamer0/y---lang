@@ -1174,6 +1174,7 @@ public:
 	// as simpleObj, and an element by a variable or a literal: read twice (once for its const bit, once for the value) it gives the same object
 	bool constChain(Expr *x) { return x->type == ExprType::INDEX ? constChain(static_cast<IndexExpr *>(x)->base) && (static_cast<IndexExpr *>(x)->index->type == ExprType::VAR || simpleObj(x)) : x->type == ExprType::GET ? constChain(static_cast<GetExpr *>(x)->object) : simpleObj(x); }
 	static bool userFn(const Resolved *r) { return r && (r->kind == Resolved::UserFunction || r->kind == Resolved::ImportedFunction); } // a top-level function of this file or of an imported module
+	static bool virt(const Resolved *r) { return r && !userFn(r) && r->kind != Resolved::Constructor; } // a call that may run an override (a constructor is named by its class)
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 	Em methodCall(MethodCallExpr *m);
 	bool builtinListFn(CallExpr *c, Em &out); // N9: sorted / reversed / enumerate / zip of native lists
