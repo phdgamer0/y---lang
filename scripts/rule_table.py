@@ -16,12 +16,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "scripts"))
 import transpile_check as tc  # its -O0 build with a precompiled header, cached by the emitted C++
 MODES = ["dyn vm", "dyn native", "strict vm", "strict native"]
-KNOWN = {  # "mode|cell name": why it is open
-    "dyn native|const object, deep / method result, list / write": "the older native backend copies a list[Box] that a method returns into a typed name (27 Dec 2026)",
-    "dyn native|const object, deep / method result, list / control: not const": "the same copy",
-    "dyn native|union parameter / const / float | str, int literal": "the older native backend does not widen an int given to a const parameter `float | str` (27 Dec 2026)",
-    "dyn native|union parameter / const / float | str, int variable": "the same",
-}
+KNOWN = {}  # "mode|cell name": why it is open
 
 # error: the class(es) that must be raised, None: `expect` is printed. `#` in the texts becomes the cell's own suffix.
 Cell = collections.namedtuple("Cell", "rule place case decl body expect error modes")

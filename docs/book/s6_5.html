@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-62fee854.js";
+            window.path_to_searchindex_js = "searchindex-11a92e09.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -377,7 +377,7 @@ x 10
 {"cy" : true} ["CY"]
 first
 </code></pre>
-<p>The first print shows <code>"ab"</code> in the dictionary and <code>AB</code> in <code>word</code>; the second shows <code>"cy"</code> in <code>seen</code> while the list now holds <code>"CY"</code>. One hole is left: <code>d.keys()</code> hands out the stored keys themselves, so <code>d.keys()[0].upper()</code> on a key that a variable also named changes the dictionary. Do not change the strings of that list in place.</p>
+<p>The first print shows <code>"ab"</code> in the dictionary and <code>AB</code> in <code>word</code>; the second shows <code>"cy"</code> in <code>seen</code> while the list now holds <code>"CY"</code>. The way out is closed as well: <code>keys()</code>, <code>sorted_keys()</code>, <code>find_key()</code>, <code>key_of_max()</code>, <code>key_of_min()</code>, <code>invert()</code>, <code>list(d)</code> and a comprehension over the dictionary give you strings of your own, so <code>d.keys()[0].upper()</code> changes the list and never the dictionary.</p>
 <h3 id="657-method-names-and-keys"><a class="header" href="#657-method-names-and-keys">6.5.7 Method names and keys</a></h3>
 <p>If a string key has the same name as a dictionary method, as in <code>{"get": 5}</code>, then <code>d.get(...)</code> calls the method. To read the value, use the index operator <code>d["get"]</code>.</p>
 <pre><code class="language-ymm">define function main(): {

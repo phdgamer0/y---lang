@@ -2216,17 +2216,18 @@ inline Value __y_finish_return(FunctionObject *fn, Value res) {
     std::shared_ptr<TypeSpec> strict = fn->returnSpec;
     if (auto *nn = dynamic_cast<__YNative *>(fn); nn && nn->cell && nn->cell->strictRet) strict = nn->cell->strictRet;
     auto *ch = new Chunk();
-    ch->write(OpCode::OP_CONSTANT, 0, 0);
-    ch->write((uint8_t)ch->addConstant(res), 0, 0);
+    ch->write(OpCode::OP_GET_LOCAL, 0, 0); // an argument, not a constant: a constant list is copied with its elements when it is read
+    ch->write((uint8_t)0, 0, 0);
     ch->write(OpCode::OP_RETURN, 0, 0);
-    auto done = std::make_shared<FunctionObject>(std::vector<ParamSpec>{}, fn->returnType, std::vector<Expr *>{}, fn->returnsConst, std::vector<Stmt *>{}, nullptr, false, ch, fn->returnsRef);
+    auto done = std::make_shared<FunctionObject>(std::vector<ParamSpec>{{"r", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false}}, fn->returnType, std::vector<Expr *>{}, fn->returnsConst, std::vector<Stmt *>{}, nullptr, false, ch, fn->returnsRef);
     done->returnSpec = strict;
     done->name = fn->name;
     done->module = fn->module;
+    done->keepArgFlags = true;
     Value fv;
     fv.type = ValueType::FUNCTION;
     fv.ref = done;
-    return __y_call_vm(fv, {});
+    return __y_call_vm(fv, {res});
 }
 // run `viaVm` (a VM call that binds and enters one of `targets`) so that the entered body runs here and not inside the VM's nested run
 template <class F> inline Value __y_enter_direct(std::vector<const __YCell *> targets, F &&viaVm) {

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-62fee854.js";
+            window.path_to_searchindex_js = "searchindex-11a92e09.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -226,7 +226,7 @@ blocked: Cannot change type of locked variable: it holds int(), got string()
 10
 text
 </code></pre>
-<p>The message says what the parameter holds and what it was given. <code>g</code> has an untyped parameter, so it may hold a number first and a string later. The attempt to change the type of a locked parameter is a <code>TypeError</code>, as it is for any locked variable (Chapter 4).</p>
+<p>The message says what the parameter holds and what it was given. <code>g</code> has an untyped parameter, so it may hold a number first and a string later. The attempt to change the type of a locked parameter is a <code>TypeError</code>, as it is for any locked variable (Chapter 4). One conversion is made for you: a parameter written <code>p: float</code> takes an int in the body as it does in a call, so after <code>p = 3</code> it holds <code>3.0</code>, the same as a variable declared with <code>let x: float</code>.</p>
 <h3 id="852-what-a-mismatch-looks-like"><a class="header" href="#852-what-a-mismatch-looks-like">8.5.2 What a mismatch looks like</a></h3>
 <p>When an argument does not fit, you get a <code>TypeError</code> that names the parameter and both types:</p>
 <pre><code class="language-ymm">define function area(const w: int(), const h: int()): { return w * h }

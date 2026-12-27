@@ -4214,4 +4214,4 @@ Owner ruling: copies only where they are faster. In strict native a top-level fu
 - An instance of a generic no longer checks what follows `if p is str: { return ... }` when `p` is always a `str` there (it cannot run); before, `g(p)` after it was an error in that copy.
 - Found by the copies, wrong before too: `println(a ** b if b < 4 else 0)` with two ints did not compile in C++ (the power may be a float). The conditional is a number now; test `ternary_power_branch`.
 - `src/transpiler/strict_emit_reserved.inc` was out of date on this branch (`ctag_if`, `cvh`), so `tests/strict/run.sh` failed; regenerated.
-- Open, not strict native: the older native backend does not widen an int given to a `const p: float | str` of a dynamic program (KNOWN in the rule table).
+- Two older-backend bugs the new cells found are fixed (27 December): an int given to a `const p: float | str` of a dynamic program is widened, and a list that a typed method returns shares its elements with the field (`__y_finish_return` passed it through a program constant, which is copied deep). KNOWN in the rule table is empty.

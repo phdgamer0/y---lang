@@ -24609,7 +24609,7 @@ define function main(): {
 first
 ```
 
-The first print shows `"ab"` in the dictionary and `AB` in `word`; the second shows `"cy"` in `seen` while the list now holds `"CY"`. One hole is left: `d.keys()` hands out the stored keys themselves, so `d.keys()[0].upper()` on a key that a variable also named changes the dictionary. Do not change the strings of that list in place.
+The first print shows `"ab"` in the dictionary and `AB` in `word`; the second shows `"cy"` in `seen` while the list now holds `"CY"`. The way out is closed as well: `keys()`, `sorted_keys()`, `find_key()`, `key_of_max()`, `key_of_min()`, `invert()`, `list(d)` and a comprehension over the dictionary give you strings of your own, so `d.keys()[0].upper()` changes the list and never the dictionary.
 
 ### 6.5.7 Method names and keys
 
@@ -33270,7 +33270,7 @@ blocked: Cannot change type of locked variable: it holds int(), got string()
 text
 ```
 
-The message says what the parameter holds and what it was given. `g` has an untyped parameter, so it may hold a number first and a string later. The attempt to change the type of a locked parameter is a `TypeError`, as it is for any locked variable (Chapter 4).
+The message says what the parameter holds and what it was given. `g` has an untyped parameter, so it may hold a number first and a string later. The attempt to change the type of a locked parameter is a `TypeError`, as it is for any locked variable (Chapter 4). One conversion is made for you: a parameter written `p: float` takes an int in the body as it does in a call, so after `p = 3` it holds `3.0`, the same as a variable declared with `let x: float`.
 
 ### 8.5.2 What a mismatch looks like
 

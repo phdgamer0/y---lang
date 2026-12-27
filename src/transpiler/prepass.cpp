@@ -826,6 +826,11 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 				pType = "Value";
 			} else {
 				pType = getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF);
+				if (pType == "const Value&" && p.mode != CopyMode::REF && p.spec) { // `const p: float | str`: an int becomes a float in the callee, so it needs a value of its own
+					bool hasInt = false, hasFloat = false;
+					for (const auto &t : p.spec->alts) hasInt = hasInt || t->base == ValueType::INT, hasFloat = hasFloat || t->base == ValueType::FLOAT;
+					if (hasFloat && !hasInt) pType = "Value";
+				}
 			}
 			info.paramTypeStrs.push_back(pType);
 			paramsStr += pType + " " + cppParam(p);
