@@ -615,6 +615,54 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 	}
 }
 
+// 27 Dec 2026 (owner ruling): an object that comes out of a const container (loop variable, unpacked name, enumerate / zip / items pair, tuple element) stays const in the VM.
+// The native loop variable is a plain pointer and an unpacked tuple element is a plain handle: they cannot carry the const view, so a program that could show the difference
+// (a loop or an unpacking of objects out of something const or something that holds const objects, whose names are written through) is refused.
+void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
+	auto objKind = [&](TypeP t) { return t && t->k == TK::Class && classOfType(t) && kindOf(t) == K::O; };
+	std::function<bool(TypeP)> holdsObj = [&](TypeP t) {
+		if (!t) return false;
+		if (objKind(t)) return true;
+		for (TypeP a : t->args) if (holdsObj(a)) return true;
+		return false;
+	};
+	auto constPart = [&](Expr *x) { // the expression names, or is made of, a const source
+		bool any = false;
+		visit(x, [&](Expr *e) { if (gConstSrc.count(e) && e->sty && (holdsObj(e->sty))) any = true; });
+		return any;
+	};
+	auto scanS = [&](Stmt *st) {
+		if (st->type == StmtType::FOR_EACH) {
+			auto *f = static_cast<ForEachStmt *>(st);
+			bool objs = false;
+			for (TypeP t : f->varStys) objs = objs || holdsObj(t);
+			if (!objs || loopReads(f)) return;
+			bool c = constTags;
+			for (Expr *x : f->collections) c = c || constPart(x);
+			if (c) unsup("a loop over objects out of a const container, or a container that holds const objects, whose loop variable is written through (the VM keeps the objects const)", f->line, f->col);
+		} else if (st->type == StmtType::MULTI_LET) {
+			auto *m = static_cast<MultiLetStmt *>(st);
+			if (!m->unpack || m->values.empty() || !m->values[0]) return;
+			bool objs = false;
+			for (TypeP t : m->stys) objs = objs || holdsObj(t);
+			if (objs && (constTags || constPart(m->values[0]))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", m->line, m->col);
+		}
+	};
+	auto scanE = [&](Expr *e) {
+		if (e->type == ExprType::TUPLE)
+			for (Expr *el : static_cast<TupleExpr *>(e)->elements)
+				if (gConstSrc.count(el) && objKind(el->sty)) unsup("a const object put in a tuple (the VM keeps it const when the tuple is unpacked)", el->line, el->col);
+	};
+	for (Stmt *st : program) {
+		if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, scanS, scanE);
+		else if (st->type == StmtType::CLASS) {
+			auto *cs = static_cast<ClassStmt *>(st);
+			for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+				for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, scanS, scanE);
+		}
+	}
+}
+
 void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 		auto mark = [&](Expr *x) {
 			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) { boxedNames.insert(static_cast<VarExpr *>(x)->name); if (boxTarget) boxTarget->insert(static_cast<VarExpr *>(x)->name); }

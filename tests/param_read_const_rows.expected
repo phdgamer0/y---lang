@@ -4,7 +4,7 @@
 4 50
 5 ([50, 2], [1, 2])
 6 ([50, 2], [1, 2])
-9 7
+9 ERR Cannot change property 'n' of a const object
 10 7
 11 ERR Cannot modify a const value
 12 ([[8, 2], [3], [1]], [8, 2])
@@ -15,7 +15,7 @@
 Cannot modify a const value
 [[99, 2], [3], 1] [[99, 2], [3]]
 Cannot change property 'n' of a const object
-7
+Cannot change property 'n' of a const object
 [[1, 2], [3]] [[1, 2], [3]]
 Cannot modify a const value
 Program finished successfully in X seconds with code 0

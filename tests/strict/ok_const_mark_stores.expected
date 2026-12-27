@@ -15,9 +15,9 @@
 7 2
 0 Cannot change property 'v' of a const object 35 27
 8 1
-1 written 8 1.0 a
+1 Cannot change property 'v' of a const object 36 27
 9 2
-2 written 3 1.0 a
+2 Cannot change property 'v' of a const object 37 26
 0 Cannot change property 'v' of a const object 35 27
 1 Cannot change property 'v' of a const object 36 27
 2 Cannot change property 'v' of a const object 37 26

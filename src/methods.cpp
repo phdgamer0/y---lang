@@ -1838,7 +1838,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (insertKey.type == ValueType::DICT)
 				error("Dictionary cannot be used as a key", "TypeError");
 			checkDictWrite(target, insertKey, defVal, m->line, m->col);
-			d->items[insertKey] = defVal;
+			dictSlot(d->items, insertKey) = defVal;
 			return defVal;
 		}
 		if (m->method == "clear") {
@@ -1861,7 +1861,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			for (const auto &[k, v] : otherDict->items) // all checked first: a bad entry adds nothing
 				checkDictWrite(target, k, v, m->line, m->col);
 			for (const auto &[k, v] : otherDict->items) {
-				d->items[k] = v;
+				dictSlot(d->items, k) = v;
 			}
 			return target;
 		}
@@ -1907,6 +1907,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			pairs.reserve(d->items.size());
 			for (auto &[k, v] : d->items) {
 				vector<Value> pair = {k, v};
+				if (pair[1].type == ValueType::INSTANCE && (pair[1].isConst || pair[1].frozen || target.isConst || target.frozen))
+					pair[1].frozen = true; // an object of a const dict stays const in the pair (27 Dec 2026)
 				pairs.push_back(Value::Tuple(pair));
 			}
 			return Value::List(pairs);

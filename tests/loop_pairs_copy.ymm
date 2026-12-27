@@ -1,0 +1,33 @@
+~ 2026-12-27 ruling: `for i, p in pairs` binds a copy like every other binding: __copy__ runs for each object
+define class P: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function __copy__(): { println("  copy", self.n) return P(self.n) }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function main(): {
+   let ps = [P(1), P(2)]
+   println("one variable")
+   for p in ps do: { p.n += 10 }
+   println("pairs")
+   let pairs = [(0, P(3)), (1, P(4))]
+   for i, p in pairs do: { p.n += 10  println(i, p.n) }
+   println(pairs[0][1].n, pairs[1][1].n)
+   println("enumerate")
+   for i, p in enumerate(ps) do: { p.n += 100 }
+   println(ps[0].n, ps[1].n)
+   println("dict")
+   let d = {"a": P(5)}
+   for k, v in d do: { v.n += 1 }
+   println(d["a"].n)
+   let plain = [(1, Plain(7))]
+   for i, q in plain do: { q.n += 1 }
+   println(plain[0][1].n)
+}

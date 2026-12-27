@@ -1,0 +1,13 @@
+#mode=strict
+~ 27 Dec 2026: a union parameter that holds the argument's own type ranks as exact; a single exact type still wins
+define function f(_x: int | str) -> str: { return "union" }
+define function f(_x: float) -> str: { return "float" }
+define function g(_x: int | str) -> str: { return "union" }
+define function g(_x: int) -> str: { return "int" }
+define function h(_x: int | float) -> str: { return "union" }
+define function h(_x: float) -> str: { return "float" }
+define function main() -> None: {
+   println(f(1), f(1.5), f("s"))
+   println(g(1), g("s"))
+   println(h(1), h(1.5))
+}

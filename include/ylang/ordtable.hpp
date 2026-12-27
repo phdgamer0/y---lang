@@ -219,6 +219,14 @@ template <class K, class V, class H = std::hash<K>, class E = std::equal_to<K>> 
 		return {iterator(this, r.first), r.second};
 	}
 	V &operator[](const K &k) { return this->nodes_[this->put(k, k, V()).first].v.second; }
+	// operator[] for a key that must be replaced by an owned copy (own(k)) when the entry is new and shared(k): one hash, no second lookup
+	template <class S, class O> V &slot(const K &k, S shared, O own) {
+		bool sh = shared(k); // before put: put adds a holder
+		auto r = this->put(k, k, V());
+		auto &n = this->nodes_[r.first].v;
+		if (r.second && sh) n.first = own(k);
+		return n.second;
+	}
 	V &operator[](K &&k) { return this->nodes_[this->put(k, std::move(k), V()).first].v.second; }
 	V &at(const K &k) {
 		auto f = this->find(k);

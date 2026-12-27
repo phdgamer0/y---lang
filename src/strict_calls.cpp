@@ -194,6 +194,12 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 
 // How well a value whose type at run time is `v` fits a parameter, as the VM ranks it when it chooses an overload (typeFitScore, fitDistance in vm_ops.cpp).
 static int overloadScore(StrictTc &ck, TypeP p, TypeP v) {
+	if (p && p->k == TK::Union && v) { // 27 Dec 2026: a union that holds the argument's own type ranks as exact, just below a single exact type (the VM: fit 9)
+		const TypeP uv = strictEnumUnder(v);
+		for (const TypeP &m : p->args)
+			if (m == v || m == uv || (m->k == TK::Class && uv->k == TK::Class && strictAssignable(uv, m) && ck.mro(uv->name).size() && std::find(ck.mro(uv->name).begin(), ck.mro(uv->name).end(), m->name) != ck.mro(uv->name).end()))
+				return 900;
+	}
 	if (!p || p->k == TK::Any || p->k == TK::Union || p->k == TK::Json)
 		return !p || p->k == TK::Any || strictAssignable(v, p) ? 200 : -1;
 	const TypeP u = strictEnumUnder(v); // a member of an Enum is its plain int or str

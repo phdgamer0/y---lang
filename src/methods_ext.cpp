@@ -372,10 +372,10 @@ static XTable seqCommon() {
 		{"zip", XF(x.argc(1, 64); vector<vector<Value>> others; size_t n = x.seq().size();
 			for (size_t i = 0; i < x.a.size(); i++) { others.push_back(x.iter(i, "other")); n = std::min(n, others.back().size()); }
 			vector<Value> out;
-			for (size_t i = 0; i < n; i++) { vector<Value> row{x.seq()[i]}; for (auto &o : others) row.push_back(o[i]); out.push_back(Value::Tuple(row)); }
+			for (size_t i = 0; i < n; i++) { Value first = x.seq()[i]; if (first.type == ValueType::INSTANCE && (x.constView || x.self.isConst || first.isConst)) first.frozen = true; vector<Value> row{first}; for (auto &o : others) row.push_back(o[i]); out.push_back(Value::Tuple(row)); }
 			return x.same(out);)},
 		{"enumerate", XF(x.argc(0, 1); long long start = x.a.empty() ? 0 : x.intArg(0, "start"); vector<Value> out; long long i = start;
-			for (auto &e : x.seq()) out.push_back(Value::Tuple({Value::Int(i++), e})); return x.same(out);)},
+			for (auto &e : x.seq()) { Value el = e; if (el.type == ValueType::INSTANCE && (x.constView || x.self.isConst || el.isConst)) el.frozen = true; out.push_back(Value::Tuple({Value::Int(i++), el})); } return x.same(out);)},
 		{"min_by", XF(return pickBy(x, false);)},
 		{"max_by", XF(return pickBy(x, true);)},
 		{"sum_by", XF(x.argc(1, 1); Value f = x.fnArg(0);
@@ -387,10 +387,10 @@ static XTable seqCommon() {
 			return acc;)},
 		{"group_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;
 			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k);
-				if (it == out.end()) out[k] = Value::List({e}); else static_cast<ListObject *>(it->second.ref.get())->elements.push_back(e); }
+				if (it == out.end()) dictSlot(out, k) = Value::List({e}); else static_cast<ListObject *>(it->second.ref.get())->elements.push_back(e); }
 			return Value::Dict(out);)},
 		{"count_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;
-			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k); if (it == out.end()) out[k] = Value::Int(1); else it->second.iVal++; }
+			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k); if (it == out.end()) dictSlot(out, k) = Value::Int(1); else it->second.iVal++; }
 			return Value::Dict(out);)},
 		{"find_index", XF(x.argc(1, 1); Value f = x.fnArg(0); long long i = 0;
 			for (auto &e : vector<Value>(x.seq())) { if (x.test(f, e)) return Value::Int(i); i++; } return Value::Int(-1);)},

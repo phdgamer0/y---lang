@@ -1,0 +1,13 @@
+#mode=strict
+~ 27 Dec 2026: a write through the loop variable of a const list is refused (ConstError at run time)
+define class Box: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const xs: list[Box] = [Box(1)]
+   for q in xs do: { q.n = 15 }
+}

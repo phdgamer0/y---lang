@@ -30,6 +30,21 @@ static bool isConstView(const Value &v) {
 	return false;
 }
 
+// 2026-12-27 ruling: an object that comes out of a const container or carries the const mark itself keeps it when a loop variable or an unpacked name is bound
+// (the name is rebindable, the object stays const: `frozen`, like `let acc = constParam`)
+// (a tuple marks all its elements const: there only `frozen` tells that the object was const before)
+static inline bool constInstance(const Value &v, bool containerConst, bool inTuple = false) {
+	return v.type == ValueType::INSTANCE && (containerConst || v.frozen || (v.isConst && !inTuple));
+}
+// an element taken out of a tuple into a list: the tuple's own const mark goes, the object's stays (as `frozen`)
+static inline Value untupled(const Value &e) {
+	if (e.type != ValueType::INSTANCE || !e.isConst)
+		return e;
+	Value r = e;
+	r.isConst = false;
+	return r;
+}
+
 // a value as it would be written in source: strings in quotes, also inside collections
 static std::string replRepr(const Value &v) {
 	NestGuard nestGuard;
@@ -670,7 +685,7 @@ void VM::run(Chunk &chunk) {
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
-		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS};
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS, &&TARGET_OP_POP_UNDER};
 #endif
 	// the name operand just read: its low byte, plus the high byte an OP_WIDE prefix left (once)
 	auto wideName = [&](auto &p) -> size_t {
@@ -1709,6 +1724,8 @@ void VM::run(Chunk &chunk) {
 						if (val.type == ValueType::INSTANCE)
 							bindCopyHook(val, line, col); // a field store runs __copy__ (ruling 3)
 						if (isDecl) {
+							if (val.type == ValueType::INSTANCE && val.isConst && !(accessByte & 4))
+								val.frozen = true; // `let self.b = b` with a const object: the field is not const, the object stays so (like `let x = constParam`)
 							val.isConst = accessByte & 4;
 							val.isLocked = accessByte & 8;
 						}
@@ -2473,7 +2490,7 @@ void VM::run(Chunk &chunk) {
 							key = deepCopy(key);
 							key.isConst = true;
 						}
-						dict->items[key] = val;
+						dictSlot(dict->items, key) = val;
 					}
 					DISPATCH();
 				}
@@ -2787,6 +2804,20 @@ void VM::run(Chunk &chunk) {
 				OP(OP_NOTYPE) : {
 					{
 						stack.push_back(Value::NoType());
+					}
+					DISPATCH();
+				}
+				OP(OP_POP_UNDER) : {
+					{
+						const size_t n = *ip++;
+						Value top = std::move(stack.back());
+						stack.pop_back();
+						stackLife->kill(stack.size());
+						for (size_t i = 0; i < n && !stack.empty(); i++) { // newest first, like the pops that end a scope; a destructor may run user code
+							stackLife->kill(stack.size() - 1);
+							stack.pop_back();
+						}
+						stack.push_back(std::move(top));
 					}
 					DISPATCH();
 				}
@@ -4047,11 +4078,14 @@ void VM::run(Chunk &chunk) {
 								const auto &pr = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
 								if (pr.size() != 2)
 									throw TypeError("Cannot unpack a " + std::to_string(pr.size()) + "-element pair into two variables", line, col);
-								keys->elements.push_back(pr[0]);
-								vals->elements.push_back(pr[1]);
+								const bool tp = e.type == ValueType::TUPLE;
+								keys->elements.push_back(tp ? untupled(pr[0]) : pr[0]);
+								vals->elements.push_back(tp ? untupled(pr[1]) : pr[1]);
 							}
+							const bool cv = isConstView(v);
 							stack.push_back(Value::FromExisting(std::move(keys), ValueType::LIST));
 							stack.push_back(Value::FromExisting(std::move(vals), ValueType::LIST));
+							stack[stack.size() - 1].isConst = stack[stack.size() - 2].isConst = cv; // the loop sees a const container
 							DISPATCH_SCOPED();
 						}
 						if (v.type != ValueType::DICT) {
@@ -4064,8 +4098,10 @@ void VM::run(Chunk &chunk) {
 							keys->elements.push_back(pair.first);
 							vals->elements.push_back(pair.second);
 						}
+						const bool cv = isConstView(v);
 						stack.push_back(Value::List(keys->elements));
 						stack.push_back(Value::List(vals->elements));
+						stack[stack.size() - 1].isConst = stack[stack.size() - 2].isConst = cv;
 					}
 					DISPATCH();
 				}
@@ -4088,10 +4124,13 @@ void VM::run(Chunk &chunk) {
 							if (row.size() != n)
 								throw TypeError("Cannot unpack a " + std::to_string(row.size()) + "-element " + typeName(e.type) + " into " + std::to_string(n) + " loop variables", line, col);
 							for (size_t k = 0; k < n; k++)
-								parts[k]->elements.push_back(row[k]);
+								parts[k]->elements.push_back(e.type == ValueType::TUPLE ? untupled(row[k]) : row[k]);
 						}
-						for (auto &p : parts)
+						const bool cv = isConstView(v);
+						for (auto &p : parts) {
 							stack.push_back(Value::FromExisting(std::move(p), ValueType::LIST));
+							stack.back().isConst = cv;
+						}
 					}
 					DISPATCH();
 				}
@@ -4344,14 +4383,20 @@ void VM::run(Chunk &chunk) {
 									DISPATCH();
 								}
 								Value v = list->elements[stepCount];
+								const bool keepConst = constInstance(v, isConstView(one));
 								if (!(refMask & 0x80) && v.type != ValueType::REFERENCE) {
 									if (v.ref)
 										v = shallowCopy(v);
 									v.isLocked = false;
 									v.isConst = false;
-									if (v.type == ValueType::INSTANCE)
+									if (v.type == ValueType::INSTANCE) {
+										const void *before = v.ref.get();
 										bindCopyHook(v, line, col); // the loop variable is a bound copy: __copy__ runs (ruling 3, 2026-12-14)
-								}
+										if (keepConst && v.ref.get() == before)
+											v.frozen = true;
+									}
+								} else if (keepConst && v.type == ValueType::INSTANCE)
+									v.frozen = true;
 								if (constMask & 1)
 									v.isConst = true;
 								stack.back().iVal++; // (the loop counter is on top; a __copy__ above may have moved the stack, so indexVal can dangle)
@@ -4361,6 +4406,14 @@ void VM::run(Chunk &chunk) {
 						}
 						bool valid = true;
 						vector<Value> nextValues;
+						unsigned streamConst = 0, tupleStream = 0; // bit i: the i-th stream is a const container / a tuple
+						for (int i = 0; i < count && i < 32; i++) {
+							const Value &st = stack[stack.size() - 1 - count + i];
+							if (isConstView(st) && st.type != ValueType::TUPLE)
+								streamConst |= 1u << i;
+							if (st.type == ValueType::TUPLE)
+								tupleStream |= 1u << i;
+						}
 						for (int i = 0; i < count; i++) {
 							int stackPos = stack.size() - 1 - count + i;
 							Value &stream = stack[stackPos];
@@ -4473,12 +4526,22 @@ void VM::run(Chunk &chunk) {
 						if (valid) {
 							for (size_t i = 0; i < nextValues.size(); i++) {
 								Value &v = nextValues[i];
+								const bool keepConst = i < 32 && constInstance(v, streamConst & (1u << i), i < 32 && (tupleStream & (1u << i)));
 								// `for v in l` binds a copy, like a plain parameter; `@v` aliases; comprehensions (0x80) only read
 								if (!(refMask & (1u << i)) && !(refMask & 0x80) && v.type != ValueType::REFERENCE) {
 									v = shallowCopy(v);
 									v.isLocked = false;
 									v.isConst = false;
+									if (v.type == ValueType::INSTANCE) { // `for i, p in pairs`: every loop variable is a bound copy, __copy__ runs (ruling 2026-12-14, 27 Dec 2026)
+										const void *before = v.ref.get();
+										bindCopyHook(v, line, col);
+										if (v.ref.get() != before)
+											goto keepConstDone;
+									}
 								}
+								if (keepConst && v.type == ValueType::INSTANCE)
+									v.frozen = true;
+							keepConstDone:;
 								if (constMask & (1u << i))
 									v.isConst = true;
 								stack.push_back(v);
@@ -4559,7 +4622,7 @@ void VM::run(Chunk &chunk) {
 										key = deepCopy(key);
 										key.isConst = true;
 									}
-									dict->items[key] = ownString(entry.second);
+									dictSlot(dict->items, key) = ownString(entry.second);
 								}
 							}
 						}
@@ -4591,6 +4654,8 @@ void VM::run(Chunk &chunk) {
 							elems[i] = pop();
 							if (elems[i].type == ValueType::REFERENCE)
 								throw OwnershipError("Cannot take a reference into a tuple (tuple elements cannot be referenced)", line, col);
+							if (elems[i].type == ValueType::INSTANCE && elems[i].isConst)
+								elems[i].frozen = true; // the tuple marks every element const; `frozen` remembers an object that was const before (a loop variable or unpacked name keeps it)
 						}
 						stack.push_back(Value::Tuple(elems));
 					}
@@ -4927,7 +4992,7 @@ void VM::run(Chunk &chunk) {
 								checkDictWrite(base, index, val, line, col);
 								if (auto it = dict->items.find(index); it != dict->items.end())
 									checkRefLoop(val, &it->second, line, col);
-								dict->items[index] = val;
+								dictSlot(dict->items, index) = val;
 							} else if (base.type == ValueType::STRING) {
 								auto *str = static_cast<StringObject *>(base.ref.get());
 								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
@@ -5544,8 +5609,10 @@ void VM::run(Chunk &chunk) {
 					{
 						size_t n = *ip++;
 						Value v = pop();
+						bool whole = isConstView(v);
 						while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 							v = *(v.get_ptr_safe());
+						whole = (whole || v.isConst || v.frozen) && v.type != ValueType::TUPLE; // a tuple is const as a rule: only an element that was const before counts
 						const std::vector<Value> *elems = v.type == ValueType::LIST	 ? &static_cast<ListObject *>(v.ref.get())->elements
 																: v.type == ValueType::TUPLE ? &static_cast<TupleObject *>(v.ref.get())->elements
 																									  : nullptr;
@@ -5555,7 +5622,10 @@ void VM::run(Chunk &chunk) {
 							throw ValueError("Cannot unpack " + std::to_string(elems->size()) + " values into " + std::to_string(n) + " variables", line, col);
 						std::vector<Value> copy = *elems; // the stack grows below: do not read from a container that may be freed
 						for (auto &e : copy) {
+							const bool keepConst = constInstance(e, whole, v.type == ValueType::TUPLE);
 							e.isConst = false; // a tuple's elements are const; the new variables are not
+							if (keepConst)
+								e.frozen = true; // ... but an object in them stays const
 							stack.push_back(e);
 						}
 					}

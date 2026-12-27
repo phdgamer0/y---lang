@@ -1,0 +1,19 @@
+#mode=strict
+~ 27 Dec 2026: an object of a const container stays const through loops and unpacking; reads and rebinding are fine
+define class Box: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const xs: list[Box] = [Box(1), Box(2)]
+   let total := 0
+   for const q in xs do: { total += q.n }
+   let a, b = xs
+   println(total, a.n, b.n)
+   let ys: list[Box] = [Box(5)]
+   for q in ys do: { q.n = 6 }
+   println(ys[0].n)
+}

@@ -500,7 +500,7 @@ void Emitter::checkStrCells(const std::vector<Stmt *> &program) {
 				if (a->target->type == ExprType::INDEX) {
 					Expr *b = static_cast<IndexExpr *>(a->target)->base;
 					if (b->sty && b->sty->k == TK::Str) mark(b, false);
-					else if (a->op == TokenType::ASSIGN) slots(b->sty, [&](const std::string &to) { put(a->value, to, strListT(b->sty)); if (b->sty->k == TK::Dict) put(static_cast<IndexExpr *>(a->target)->index, to, false); });
+					else if (a->op == TokenType::ASSIGN) slots(b->sty, [&](const std::string &to) { put(a->value, to, strListT(b->sty)); /* a dict key is copied (27 Dec 2026): nothing shares it */ });
 				} else if (a->target->type == ExprType::GET && a->op == TokenType::ASSIGN) put(a->value, "f:" + static_cast<GetExpr *>(a->target)->name, false);
 				break;
 			}
@@ -523,7 +523,7 @@ void Emitter::checkStrCells(const std::vector<Stmt *> &program) {
 			case ExprType::LAMBDA: scan(static_cast<LambdaExpr *>(x)->body, &static_cast<LambdaExpr *>(x)->params); break;
 			case ExprType::LIST: slots(x->sty, [&](const std::string &to) { for (Expr *e : static_cast<ListExpr *>(x)->elements) put(e, to, strListT(x->sty)); }); break;
 			case ExprType::TUPLE: slots(x->sty, [&](const std::string &to) { for (Expr *e : static_cast<TupleExpr *>(x)->elements) put(e, to, false); }); break;
-			case ExprType::DICT: slots(x->sty, [&](const std::string &to) { for (auto &kv : static_cast<DictExpr *>(x)->items) { put(kv.first, to, false); put(kv.second, to, false); } }); break;
+			case ExprType::DICT: slots(x->sty, [&](const std::string &to) { for (auto &kv : static_cast<DictExpr *>(x)->items) { put(kv.second, to, false); } /* the keys are copied (27 Dec 2026) */ }); break;
 			case ExprType::SPREAD: { Places p; strSlots(static_cast<SpreadExpr *>(x)->expr->sty, p); pour(x, p, static_cast<SpreadExpr *>(x)->expr->sty); break; }
 			case ExprType::COMPREHENSION: {
 				auto *c = static_cast<CompExpr *>(x);

@@ -1075,6 +1075,29 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	case StmtType::TRY: {
 		auto tstmt = static_cast<TryStmt *>(s);
 		bool hasFinally = !tstmt->finallyBlock.empty(), hasElse = !tstmt->elseBlock.empty();
+		if (hasFinally && programHasDelete) { // 27 Dec 2026: the VM destroys the try block's locals before a finally that a return / break / continue runs; here the finally code runs inside the body, before they die
+			// only a local can die early: a `let` anywhere in the try or catch blocks (nested blocks counted)
+			std::function<bool(const std::vector<Stmt *> &)> hasLet = [&](const std::vector<Stmt *> &b) {
+				for (Stmt *x : b) {
+					if (!x) continue;
+					switch (x->type) {
+					case StmtType::LET: case StmtType::MULTI_LET: case StmtType::FOR_EACH: return true; // a loop's own variables die too
+					case StmtType::IF: { auto i = static_cast<IfStmt *>(x); if (hasLet(i->body) || hasLet(i->elseBody)) return true; for (auto &el : i->elifs) if (hasLet(el.second)) return true; break; }
+					case StmtType::WHILE: if (hasLet(static_cast<WhileStmt *>(x)->body)) return true; break;
+					case StmtType::DO_WHILE: if (hasLet(static_cast<DoWhileStmt *>(x)->body)) return true; break;
+					case StmtType::FOR: return true;
+					case StmtType::TRY: { auto t = static_cast<TryStmt *>(x); if (hasLet(t->tryBlock) || hasLet(t->elseBlock) || hasLet(t->finallyBlock)) return true; for (auto &c : t->catches) if (hasLet(c.body)) return true; break; }
+					default: break;
+					}
+				}
+				return false;
+			};
+			bool held = hasLet(tstmt->tryBlock);
+			for (const auto &c : tstmt->catches) held = held || hasLet(c.body);
+			bool jumps = held && (!loopStack.empty() || containsReturn(tstmt->tryBlock));
+			for (const auto &c : tstmt->catches) jumps = jumps || (held && containsReturn(c.body));
+			if (jumps) unsupportedAt("a try with finally that a return / break / continue leaves, in a program with destructors (the VM destroys the try block's objects before the finally block; the old native backend does not yet)", s->line, s->col);
+		}
 		std::string okVar = getUniqueVar("_try_ok");
 		// finally also runs when an error escapes the try, a catch or the else block: wrap everything, run it, rethrow
 		std::string finFlag = getUniqueVar("_fin_done");

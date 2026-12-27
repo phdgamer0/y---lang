@@ -1,0 +1,17 @@
+~ 2026-12-27 ruling: a union parameter that holds the argument's own type ranks as an exact match; a single exact type still beats the union
+define function f(x: int | str): { return "union" }
+define function f(x: float): { return "float" }
+define function g(x: int | str): { return "union" }
+define function g(x: int): { return "int" }
+define function h(x: int | float): { return "union" }
+define function h(x: float): { return "float" }
+define class A: { #public: #protected: #private: }
+define class B: inherits A: { #public: #protected: #private: }
+define function k(x: A | int): { return "union" }
+define function k(x: object): { return "object" }
+define function main(): {
+   println(f(1), f(1.5), f("s"))
+   println(g(1), g("s"))
+   println(h(1), h(1.5))
+   println(k(B()), k(A()), k(2))
+}

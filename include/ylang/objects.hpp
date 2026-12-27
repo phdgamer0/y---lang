@@ -1691,6 +1691,36 @@ static void setAdd(ValueSet &elems, const Value &v) {
 	finalVal.isConst = true;
 	elems.insert(finalVal);
 }
+// 2026-12-27 ruling: a dict owns its keys. A key that a variable (or a list) also holds is copied when it is inserted, so `k.upper()` cannot change it
+// inside the dict (and break its hash). Only a new entry pays: an existing key stays, a temporary or a literal constant is stored as it is.
+inline bool dictKeyShared(const Value &k) {
+	if (k.type == ValueType::STRING)
+		return k.ref && !static_cast<StringObject *>(k.ref.get())->literal && k.ref.use_count() > 1;
+	if (k.type == ValueType::TUPLE) {
+		for (const Value &e : static_cast<TupleObject *>(k.ref.get())->elements)
+			if (e.type == ValueType::STRING || e.type == ValueType::TUPLE || e.type == ValueType::LIST || e.type == ValueType::BYTES || e.type == ValueType::SET)
+				return true;
+	}
+	return false;
+}
+inline Value dictKeyOwn(const Value &k) {
+	if (!dictKeyShared(k)) return k;
+	if (k.type == ValueType::STRING) {
+		Value c = Value::String(static_cast<StringObject *>(k.ref.get())->value);
+		c.isConst = k.isConst;
+		c.isLocked = k.isLocked;
+		return c;
+	}
+	ShareInstancesScope share_;
+	Value c = deepCopy(k);
+	c.isConst = k.isConst;
+	return c;
+}
+inline Value &dictSlot(ValueMap &m, const Value &k) {
+	if (k.type == ValueType::STRING || k.type == ValueType::TUPLE)
+		return m.slot(k, dictKeyShared, dictKeyOwn);
+	return m[k];
+}
 void enableColors();
 void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bool quoteStrings, Inspector *inspect = nullptr);
 void printValue(const Value &v);
@@ -2045,7 +2075,8 @@ enum class OpCode : uint8_t {
 	OP_SET_AND, // [a, b] -> intersection when both are sets, else `a and b` (b when a is truthy, else a)
 	OP_SET_XOR, // [a, b] -> symmetric difference when a is a set (b must be one: TypeError), else `a xor b`
 	OP_WIDE, // hi, then an instruction: its name operand (a constant index) is hi*256 + the operand byte (more than 256 names in one function; format version 5 / 6)
-	OP_UNPACK_STREAMS // n: pops a list or tuple of n-element tuples / lists and pushes n lists, one per position (`for a, b, c in triples`)
+	OP_UNPACK_STREAMS, // n: pops a list or tuple of n-element tuples / lists and pushes n lists, one per position (`for a, b, c in triples`)
+	OP_POP_UNDER // n: removes the n slots below the top value, newest first, and keeps the top (a `return` leaving a try block: its locals die before the finally code runs)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {

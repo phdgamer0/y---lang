@@ -92,8 +92,13 @@ void registerExtBuiltins(Interpreter &in) {
 		auto v = seqArg(a, 0, "enumerate", l, c);
 		long long i = a.size() > 1 ? a[1].iVal : 0;
 		vector<Value> out;
-		for (auto &e : v)
-			out.push_back(Value::Tuple({Value::Int(i++), e}));
+		const bool cc = a[0].isConst || a[0].frozen; // objects of a const list stay const in the pairs (27 Dec 2026)
+		for (auto &e : v) {
+			Value el = e;
+			if (el.type == ValueType::INSTANCE && (cc || el.isConst))
+				el.frozen = true;
+			out.push_back(Value::Tuple({Value::Int(i++), el}));
+		}
 		return Value::List(out);
 	});
 	in.env->set("zip", Value::Native([](Args a, int l, int c) {
@@ -108,8 +113,12 @@ void registerExtBuiltins(Interpreter &in) {
 		vector<Value> out;
 		for (size_t i = 0; i < n; i++) {
 			vector<Value> row;
-			for (auto &col : cols)
-				row.push_back(col[i]);
+			for (size_t k = 0; k < cols.size(); k++) {
+				Value el = cols[k][i];
+				if (el.type == ValueType::INSTANCE && (a[k].isConst || a[k].frozen || el.isConst))
+					el.frozen = true; // objects of a const list stay const
+				row.push_back(el);
+			}
 			out.push_back(Value::Tuple(row));
 		}
 		return Value::List(out);

@@ -770,6 +770,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							if (p.spec && !valueFitsType(argVal, *p.spec))
 								return false;
 							int fit = enumSlot(p, argVal) ? 6 : typeFitScore(p.type, checkType); // 6: fits by value, below an exact class match
+							if (fit < 9 && p.spec && !p.spec->alts.empty() && valueFitsTypeExact(argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() ? *argVal.get_ptr_safe() : argVal, *p.spec))
+								fit = 9; // a union with the argument's own type: just below a single exact type (1000 - distance >= 902), above a conversion
 							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
 								valueDependent = true;
 								Value probe = argVal; // a whole float converts for `int`, as in a direct call
@@ -1031,7 +1033,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						checkElement(val, p);
 						if (!p.isConst && val.type != ValueType::REFERENCE && val.type != ValueType::INSTANCE)
 							val.isConst = false;
-						dict->items[key] = val;
+						dictSlot(dict->items, key) = val;
 						usedKeys.insert(entry.first.asString());
 					}
 				}
@@ -2856,6 +2858,14 @@ bool typeStays(const ParamSpec &p, const Value &v) { return rop::checkOnly(*p.sp
 bool paramFits(const ParamSpec &p, const Value &v) { return p.spec->args.empty() ? fitsUnchanged(v, *p.spec) : readInPlace(p, v) && (!rop::checkOnly(*p.spec) || attachedAs(v, *p.spec)); }
 
 bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spec, false) != nullptr; }
+// does a member of the union `spec` hold the value as it is, without a widening? (an overload with such a parameter ranks as an exact match, 27 Dec 2026)
+bool valueFitsTypeExact(const Value &v, const TypeSpec &spec) {
+	const bool saved = g_exactFit;
+	g_exactFit = true;
+	const bool r = fitSpec(v, spec, false) != nullptr;
+	g_exactFit = saved;
+	return r;
+}
 
 // a write into a container that was bound to a typed name
 static void checkWrite(const std::shared_ptr<TypeSpec> &spec, const vector<std::shared_ptr<TypeSpec>> &allowed, const Value &v, const string &where, int line, int col) {

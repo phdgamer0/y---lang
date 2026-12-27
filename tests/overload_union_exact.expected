@@ -1,0 +1,63 @@
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> overload_union_exact.Y:2:19
+  |
+2 | define function f(x: int | str): { return "union" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> overload_union_exact.Y:3:19
+  |
+3 | define function f(x: float): { return "float" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> overload_union_exact.Y:4:19
+  |
+4 | define function g(x: int | str): { return "union" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> overload_union_exact.Y:5:19
+  |
+5 | define function g(x: int): { return "int" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> overload_union_exact.Y:6:19
+  |
+6 | define function h(x: int | float): { return "union" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> overload_union_exact.Y:7:19
+  |
+7 | define function h(x: float): { return "float" }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+  --> overload_union_exact.Y:10:19
+   |
+10 | define function k(x: A | int): { return "union" }
+   |                   ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+  --> overload_union_exact.Y:11:19
+   |
+11 | define function k(x: object): { return "object" }
+   |                   ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: overload_union_exact.Y (8 warnings)
+union float union
+int union
+union float
+object object union
+Program finished successfully in X seconds with code 0
+rc=0
