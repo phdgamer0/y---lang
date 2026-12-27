@@ -6,8 +6,9 @@ define function main() -> None: {
    println(fz.sorted(true), fz.sorted())
 
 
-   let rows: list[list[str]] = [["1", "x"], ["1", "y"], ["2", "z"], ["1", "w"]]
-   rows.sort(true, true, define lambda function(const a: list[str], const b: list[str]) -> bool: { return a[0] < b[0] })
+   let by_first := define lambda function(a: list[int], b: list[int]) -> bool: { return a[0] < b[0] }
+   let rows: list[list[int]] = [[1, 5], [1, 6], [2, 7], [1, 8]]
+   rows.sort(true, true, by_first)
    println(rows)
    let d: dict[str, int] = {"a": 1, "b": 2, "c": 1, "d": 2, "e": 1}
    println(d.sorted_by_value(true), d.sorted_by_value())
