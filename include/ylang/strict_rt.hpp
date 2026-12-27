@@ -622,7 +622,7 @@ inline std::string str_at1(const std::string &s, I i, int line, int col) {
 	if (__builtin_expect(i.b == nullptr, 1)) {
 		i64 k = i.v;
 		if (k < 0) k += (i64)s.size();
-		if (__builtin_expect((uint64_t)k < s.size(), 1)) return std::string(1, s[(size_t)k]);
+		if (__builtin_expect((uint64_t)k < s.size(), 1)) { std::string r; r.push_back(s[(size_t)k]); return r; }
 	}
 	return str_at(s, i, line, col); // raises
 }
