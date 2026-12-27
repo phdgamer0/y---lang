@@ -1,0 +1,7 @@
+300 0 1 -1
+["k0=0", "k919=1", "k838=2", "k757=3", "k676=4"]
+{"" : 0, "a" : 1, "ab" : 2, "abc" : 3, "abcde" : 5, "abcdef" : 6, "abcdefg" : 7, "abcdefgh" : 8, "abcdefghij" : 10, "abcdefghijklmno" : 11, "abcdefghijklmnop" : 12, "abcdefghijklmnopq" : 13, "é" : 14, "éé" : 15, "ééééééééé" : 16, "abcd" : 99}
+{"m" : 1, "i" : 4, "s" : 4, "p" : 2} 4 0
+err Key not found: z
+Program finished successfully in X seconds with code 0
+rc=0

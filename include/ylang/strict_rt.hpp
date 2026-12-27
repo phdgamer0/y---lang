@@ -2337,7 +2337,18 @@ template <class T, class U> inline bool is_a(const op<U> &p) { return p && dynam
 // like it, so a dict prints and loops in the same order in the VM and in native code (the hash only decides speed, never order).
 template <class T> struct DH;
 template <> struct DH<i64> { std::size_t operator()(const i64 &k) const { return std::hash<i64>{}(k) + 0x9e3779b9; } };
-template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return std::hash<std::string>{}(k) + 0x9e3779b9; } };
+// a string of up to 16 bytes is hashed inline (two overlapping loads, one multiply); longer ones by the library. The hash only decides speed, never the order of a dict
+inline std::size_t sh_hash(const char *p, std::size_t n) {
+	if (n > 16) return std::hash<std::string_view>{}(std::string_view(p, n)) + 0x9e3779b9;
+	std::uint64_t a, b;
+	if (n >= 8) { std::memcpy(&a, p, 8); std::memcpy(&b, p + n - 8, 8); }
+	else if (n >= 4) { std::uint32_t x, y; std::memcpy(&x, p, 4); std::memcpy(&y, p + n - 4, 4); a = x; b = y; }
+	else if (n > 0) { a = (std::uint8_t)p[0] | ((std::uint64_t)(std::uint8_t)p[n >> 1] << 8); b = (std::uint8_t)p[n - 1]; }
+	else { a = 0; b = 0; }
+	std::uint64_t h = (a ^ (b * 0xff51afd7ed558ccdull) ^ ((std::uint64_t)n << 56)) * 0x9E3779B97F4A7C15ull;
+	return (std::size_t)(h ^ (h >> 29));
+}
+template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return sh_hash(k.data(), k.size()); } };
 // a list of ints, floats or bools as a set element (a set of lists: the elements are copies, hashed and compared by content; the order of a loop is this table's, not the VM's)
 template <class T> inline std::size_t dh_elem(const T &x) { return std::hash<T>{}(x); }
 inline std::size_t dh_elem(const B8 &x) { return (bool)x ? 1 : 0; }

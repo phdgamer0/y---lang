@@ -1,0 +1,23 @@
+#mode=strict
+~ dict[str, int] with the inline string hash: short, 8, 9, 16, 17 and long keys, growth over many rebuilds, deletes, insertion order, the KeyError text, and a one-character key read from a string.
+define function main() -> None: {
+   let d: dict[str, int] = {}
+   for const i in 0..300 do: { d["k" + string(i * 7919 % 1000)] = i }
+   println(length(d), d["k0"], d["k7919" if false else "k919"], d.get("zz", -1))
+   let first: list[str] = []
+   for const k, v in d do: { if v < 5: { first.append(k + "=" + string(v)) } }
+   println(first)
+   let keys: list[str] = ["", "a", "ab", "abc", "abcd", "abcde", "abcdef", "abcdefg", "abcdefgh", "abcdefghi", "abcdefghij", "abcdefghijklmno", "abcdefghijklmnop", "abcdefghijklmnopq", "é", "éé", "ééééééééé"]
+   let e: dict[str, int] = {}
+   for const i, k in enumerate(keys) do: { e[k] = i }
+   for const i, k in enumerate(keys) do: { if e[k] !== i: { println("bad", k) } }
+   delete e["abcd"]
+   delete e["abcdefghi"]
+   e["abcd"] = 99
+   println(e)
+   let w := "mississippi"
+   let c: dict[str, int] = {}
+   for const i in 0..length(w) do: { c[w[i]] = c.get(w[i], 0) + 1 }
+   println(c, c["s"], c.get("z", 0))
+   try: { println(c["z"]) } catch KeyError as ex do: { println("err", ex.message) }
+}
