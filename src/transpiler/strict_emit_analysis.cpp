@@ -2565,12 +2565,14 @@ bool Emitter::refCaptured(const std::string &n) {
 }
 
 void Emitter::computeKeepOpt(const std::vector<Stmt *> &program) {
-		keepOpt = mods.empty();
-		if (!keepOpt) return;
+		keepOpt = true;
 		std::set<std::string> globalNames, refVars;
 		std::vector<const std::vector<Stmt *> *> bodies{&program}; // (`visitStmts` does not enter functions and classes)
 		auto add = [&](FuncStmt *f) { bodies.push_back(&f->body); for (auto &p : f->params) if (p.mode == CopyMode::REF) refVars.insert(p.name); };
-		for (Stmt *st : program) {
+		std::vector<const std::vector<Stmt *> *> programs{&program}; // the imported modules too (sp6): their names and bodies are taken together, which is the more careful reading of every rule below
+		for (auto &m : mods) { programs.push_back(&m.program); bodies.push_back(&m.program); }
+		for (const std::vector<Stmt *> *prog : programs)
+		for (Stmt *st : *prog) {
 			if (st->type == StmtType::LET) globalNames.insert(static_cast<LetStmt *>(st)->name);
 			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globalNames.insert(n);
 			else if (st->type == StmtType::FUNC) add(static_cast<FuncStmt *>(st));
