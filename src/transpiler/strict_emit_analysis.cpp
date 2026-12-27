@@ -912,7 +912,7 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 			}
 			if (e->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(e);
-				if (m->object->sty && kindOf(m->object->sty) == K::G && (m->method == "append" || m->method == "insert") && !m->args.empty()) mark(m->args.back());
+				if (m->object->sty && kindOf(m->object->sty) == K::G && (m->method == "append" || m->method == "insert") && !m->args.empty()) markDeep(m->args.back());
 			}
 		};
 		scanS = [&](Stmt *st) {

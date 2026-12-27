@@ -1,0 +1,35 @@
+#mode=strict
+~ a conditional of lists put in a list (the VM puts the very list of the branch taken), a default value that calls a function, a narrowed `tuple | None` read after `or`, and a name like spawn_tile in a program with no task
+define function fresh() -> list[list[int]]: { return [[0 for _c in 0..3] for _r in 0..2] }
+define class Grid: {
+   #public:
+      define function __construct__(const cells: list[list[int]] = fresh(), const score: int = 0) -> object: {
+         let self.cells: list[list[int]] = $cells
+         let self.score: int = score
+      }
+   #protected:
+   #private:
+}
+define function spawn_tile(const g: Grid) -> int: { return length(g.cells) }
+define function main() -> None: {
+   let out: list[list[int]] = []
+   let keep: list[list[int]] = []
+   for const flip in [true, false, true] do: {
+      let line := [1, 2, 3]
+      out.append(line.reversed() if flip else line)
+      keep.append(line)
+      line.append(9)
+   }
+   println(out)
+   println(keep)
+   out[1].append(5)
+   println(out, keep)
+   let g := Grid()
+   println(g.cells, g.score, spawn_tile(g))
+   let best: tuple[float, str] | None = None
+   for const d in ["a", "b", "c"] do: {
+      let const value := 2.5 if d !== "b" else 1.0
+      if best === None or value > best[0]: { best = (value, d) }
+   }
+   println(best)
+}

@@ -1092,7 +1092,7 @@ int main(int argc, char *argv[]) {
 							for (auto *body : {&static_cast<ClassStmt *>(t)->publicBody, &static_cast<ClassStmt *>(t)->privateBody, &static_cast<ClassStmt *>(t)->protectedBody})
 								for (Stmt *m : *body)
 									if (m && m->type == StmtType::FUNC && !static_cast<FuncStmt *>(m)->typeParams.empty()) hasGenerics = true;
-					strictSetTaskFlags(taskFlagsStr + (detOn ? "deterministic=" + std::to_string(detSeed) : std::string()), code.find("spawn") != std::string::npos);
+					strictSetTaskFlags(taskFlagsStr + (detOn ? "deterministic=" + std::to_string(detSeed) : std::string()), [&] { auto isId = [](char c) { return std::isalnum((unsigned char)c) || c == '_'; }; for (size_t at = code.find("spawn"); at != std::string::npos; at = code.find("spawn", at + 1)) if ((at == 0 || !isId(code[at - 1])) && (at + 5 >= code.size() || !isId(code[at + 5]))) return true; return false; }()); // the word `spawn` (a name like spawn_tile is not it)
 					if (emitUnionCopies(lexed, interp, scriptArgs[0], p.stem().string(), nativeCpp)) {
 						nativeStrict = true;
 						return;

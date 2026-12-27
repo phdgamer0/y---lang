@@ -178,6 +178,41 @@ bool Emitter::ownVmList(Expr *obj) {
 	return ok && lets == 1 && seen == fine;
 }
 
+// a function that computes a value from its arguments and its own locals: no output, no throw, no call of a user function, no change of a global or of what an argument holds. Its call can be
+// made where its result is needed (a default value `= empty_grid()`) with the same result and the same effects as the VM's call at that point
+bool Emitter::onlyOwnWork(const FuncStmt *f) {
+	if (!f || f->hasCaptures || !f->captures.empty() || f->isCached) return false;
+	for (auto &p : f->params) if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs) return false;
+	static const std::set<std::string> okFn = {"range", "length", "abs", "min", "max", "sum", "string", "int", "float", "bool"};
+	std::set<std::string> locals;
+	for (auto &p : f->params) locals.insert(p.name);
+	bool ok = true;
+	auto local = [&](Expr *x) { return x && x->type == ExprType::VAR && locals.count(static_cast<VarExpr *>(x)->name) > 0; };
+	visitStmts(f->body, [&](Stmt *st) {
+		switch (st->type) {
+		case StmtType::LET: locals.insert(static_cast<LetStmt *>(st)->name); break;
+		case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) locals.insert(n); break;
+		case StmtType::FOR_EACH: for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) locals.insert(n); break;
+		case StmtType::RETURN: case StmtType::IF: case StmtType::FOR: case StmtType::WHILE: case StmtType::ASSIGN: case StmtType::EXPR: case StmtType::BREAK: case StmtType::CONTINUE: break;
+		default: ok = false;
+		}
+	}, [&](Expr *x) {
+		switch (x->type) {
+		case ExprType::LAMBDA: case ExprType::SPREAD: ok = false; break;
+		case ExprType::CALL: { auto *c = static_cast<CallExpr *>(x); if (c->callee || !c->res || c->res->kind != Resolved::Builtin || !okFn.count(c->res->name)) ok = false; break; }
+		case ExprType::METHOD_CALL: { auto *m = static_cast<MethodCallExpr *>(x); if (!m->res || m->res->kind != Resolved::BuiltinMethod || !local(m->object)) ok = false; break; }
+		case ExprType::INC_DEC: if (!local(static_cast<IncDecExpr *>(x)->expr)) ok = false; break;
+		default: break;
+		}
+	});
+	if (!ok) return false;
+	visitStmts(f->body, [&](Stmt *st) {
+		if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; while (t && t->type == ExprType::INDEX) t = static_cast<IndexExpr *>(t)->base; if (!local(t)) ok = false; }
+	}, [](Expr *) {});
+	return ok;
+}
+
+
 Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int col, const std::string &recv, const std::string &name, K retK) {
 		auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
 		Guard gd = guard; // taken before the arguments are emitted: they may be calls themselves
@@ -388,6 +423,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 							auto *nb = new BinExpr(sub(b->left), sub(b->right), b->op);
 							nb->unary = b->unary; nb->line = b->line; nb->col = b->col; nb->sty = b->sty; nb->res = b->res;
 							return nb;
+						}
+						if (x->type == ExprType::CALL) { // a call of a function with no effect on anything, with literal arguments: evaluated at the call as the VM does
+							auto *cx = static_cast<CallExpr *>(x);
+							bool lit = !cx->callee && cx->res && userFn(cx->res) && cx->res->decl && onlyOwnWork(cx->res->decl);
+							for (Expr *ca : cx->args) lit = lit && (ca->type == ExprType::NUMBER || ca->type == ExprType::STRING || ca->type == ExprType::BOOL);
+							if (lit) return x;
 						}
 						if (x->type != ExprType::VAR) unsup("default value that is not a constant", line, col);
 						const std::string &vn = static_cast<VarExpr *>(x)->name;

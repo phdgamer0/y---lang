@@ -516,7 +516,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
 		if (vi->k == K::U && vi->ty && e->sty && flatListT(e->sty) && (hasMember(vi->ty, TK::List) || hasMember(vi->ty, TK::Dict))) return Em{"(*std::get<" + altCpp(e->sty) + ">(" + vi->cpp + "))", kindOf(e->sty), false, e->sty}; // LT8B: narrowed to the list member
-		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S || (kindOf(e->sty) == K::O && e->sty->k == TK::Class)) && !bigT(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, kindOf(e->sty) == K::O ? e->sty : nullptr}; // the checker narrowed the name to one member (S18)
+		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S || (kindOf(e->sty) == K::O && e->sty->k == TK::Class) || (kindOf(e->sty) == K::T && tupleAlt(e->sty))) && !bigT(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, kindOf(e->sty) == K::O || kindOf(e->sty) == K::T ? e->sty : nullptr}; // the checker narrowed the name to one member (S18)
 		if (vi->k == K::U && vi->ty && e->sty && e->sty->k == TK::Union && kindOf(e->sty) == K::O && isClassUnion(vi->ty)) return Em{"ys::un_opt_obj<" + cppT(classOfType(e->sty)) + ">(" + vi->cpp + ")", K::O, false, e->sty}; // the union of objects narrowed to one class and None
 		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
 		if (!vi->tlSyncs.empty()) { // 8H
@@ -1357,6 +1357,11 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 			// D221: a conditional of strings put in a list: with no in-place string change in the program, the element is a new cell holding the string of the branch taken
 			auto *tt = static_cast<TernaryExpr *>(x);
 			if (strFrozen && kindOf(et) == K::S && et->k == TK::Str && x->sty && x->sty->k == TK::Str && tt->trueBranch->sty && tt->falseBranch->sty && tt->trueBranch->sty->k == TK::Str && tt->falseBranch->sty->k == TK::Str) return "ys::mkc<" + T + ">(" + ex(x).c + ")";
+			// a conditional of lists: the VM puts the very list of the branch taken (a variable, an element) or the fresh list of a call; each branch is made as it would be alone
+			if (isList(kindOf(et)) && kindOf(x->sty) == kindOf(et) && tt->trueBranch->sty && tt->falseBranch->sty && cppT(tt->trueBranch->sty) == cppT(et) && cppT(tt->falseBranch->sty) == cppT(et)) {
+				std::string c = condOf(tt->condition), a = handle(tt->trueBranch, et), b = handle(tt->falseBranch, et);
+				return "(" + c + " ? " + a + " : " + b + ")";
+			}
 			unsup("conditional in a list element", x->line, x->col);
 		}
 		auto *t = static_cast<TernaryExpr *>(x); // generics v5.1: `[a if c else b]` with a generic call whose result the VM shares: the element is the cell of the branch taken
