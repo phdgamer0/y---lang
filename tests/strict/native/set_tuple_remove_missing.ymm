@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> int: {
+   let seen: set[tuple[int, int]] = set()
+   seen.add((1, 2))
+   seen.remove((1, 2))
+   println(length(seen))
+   try: { seen.remove((3, 4)) } catch Error as e do: { println(e.message) }
+   let names: set[tuple[str, int]] = set()
+   try: { names.remove(("a", 1)) } catch Error as e do: { println(e.message) }
+   return 0
+}

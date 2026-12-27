@@ -1628,6 +1628,24 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 					return;
 				}
 			}
+			if (TypeP lt = l->values[0]->sty; lt && lt->k == TK::List && lt->args.size() == 1 && l->stys.size() == l->names.size() && l->specs.size() <= l->names.size() && !bigT(lt->args[0])) {
+				// `let w, h = s.split("x")`, `let a, b, c = xs`: a list of numbers, bools or strings: the count is checked at run time (the VM's ValueError), each name takes a copy of its element
+				const K lk = kindOf(lt), ek = kindOf(lt->args[0]);
+				const bool strs = lk == K::G && lt->args[0]->k == TK::Str, nums = (lk == K::LI && ek == K::I) || (lk == K::LF && ek == K::F) || (lk == K::LB && ek == K::B);
+				bool same = strs || nums;
+				for (size_t i = 0; i < l->names.size() && same; i++) same = i < l->stys.size() && kindOf(l->stys[i]) == ek && cppT(l->stys[i]) == cppT(lt->args[0]) && !(l->specs.size() > i && l->specs[i]);
+				if (same) {
+					Em t = ex(l->values[0]);
+					std::string lv = tmp();
+					out += ind(1) + "const auto " + lv + " = " + t.c + ";\n";
+					out += ind(1) + "ys::unpack_n(" + lv + ".size(), " + std::to_string(l->names.size()) + ", " + std::to_string(l->line) + ", " + std::to_string(l->col) + ");\n";
+					for (size_t i = 0; i < l->names.size(); i++) {
+						const std::string el = lv + "[" + std::to_string(i) + "]";
+						finishLet(l->names[i], ek, true, strs ? "std::string(ys::dr(" + el + "))" : el, l->line, l->col, out, global, false, l->stys[i]);
+					}
+					return;
+				}
+			}
 			Em t = trVal(l->values[0]);
 			if ((t.k != K::T && t.k != K::TO && t.k != K::TR) || t.ty->args.size() != l->names.size() || l->stys.size() != l->names.size()) unsup("unpacking of this value", l->line, l->col);
 			std::string tv = tmp();

@@ -1,0 +1,35 @@
+#mode=strict
+~ `let a, b = list`: the elements of a list of numbers, bools or strings; the count is checked at run time
+define class Opt: {
+   #public:
+      define function __construct__() -> object: { let self.w: int = 0 let self.h: int = 0 }
+   #protected:
+   #private:
+}
+define function size_of(const text: str) -> tuple[int, int]: {
+   let w, h = text.split("x")
+   return (int(w), int(h))
+}
+define function main() -> None: {
+   let w, h = "3x4".split("x")
+   println(w, h)
+   let xs := [1, 2, 3]
+   let a, b, c = xs
+   xs[0] = 10
+   println(a + b + c, xs)
+   let fs := [1.5, 2.5]
+   let f, g = fs
+   println(f * g)
+   let bs := [true, false]
+   let p, q = bs
+   println(p, q)
+   let opt := Opt()
+   let ow, oh = "7x9".split("x")
+   opt.w = int(ow)
+   opt.h = int(oh)
+   println(opt.w * opt.h, size_of("5x6"))
+   try: { let m, n = "1x2x3".split("x") println(m, n) } catch Error as e do: { println(e.message) }
+   try: { println(size_of("12")) } catch Error as e do: { println(e.message) }
+   let u, v = "5".split("x")
+   println(u, v)
+}

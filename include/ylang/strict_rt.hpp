@@ -2387,6 +2387,7 @@ template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::ve
 inline std::string skey_str(i64 k) { return std::to_string(k); }
 inline std::string skey_str(const std::string &k) { return k; }
 template <class T> inline std::string skey_str(const std::vector<T> &k) { return V::str(vof(k)); }
+template <class... T> inline std::string skey_str(const std::tuple<T...> &k) { return V::str(vof(k)); }
 [[noreturn]] void raise_set_missing(const std::string &key, int line, int col); // "Element not found in set: k"
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
