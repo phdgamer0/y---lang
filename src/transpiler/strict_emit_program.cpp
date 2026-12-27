@@ -1912,6 +1912,26 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 		return true;
 	} catch (const Unsup &u) {
 		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);
+		{ // the position is in the file or in an imported module: name the files that have a node there
+			std::string files;
+			auto look = [&](const std::vector<Stmt *> &prog, const std::string &name) {
+				bool hit = false;
+				auto sf = [&](Stmt *x) { if (x->line == u.line && x->col == u.col) hit = true; };
+				auto ef = [&](Expr *x) { if (x->line == u.line && x->col == u.col) hit = true; };
+				for (Stmt *st : prog) {
+					sf(st);
+					if (st->type == StmtType::FUNC) Emitter::visitStmts(static_cast<FuncStmt *>(st)->body, sf, ef);
+					else if (st->type == StmtType::CLASS)
+						for (auto *body : {&static_cast<ClassStmt *>(st)->publicBody, &static_cast<ClassStmt *>(st)->privateBody, &static_cast<ClassStmt *>(st)->protectedBody})
+							for (Stmt *m : *body) { sf(m); if (m->type == StmtType::FUNC) Emitter::visitStmts(static_cast<FuncStmt *>(m)->body, sf, ef); }
+					else Emitter::visitStmts({st}, sf, ef);
+				}
+				if (hit) files += (files.empty() ? "" : " or ") + name;
+			};
+			look(program, scriptName + ".ymm");
+			for (auto &m : em.mods) look(m.program, m.path);
+			if (!files.empty()) why += " (file " + files + ")";
+		}
 		return false;
 	}
 }
