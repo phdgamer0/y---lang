@@ -1777,7 +1777,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && kindOf(f->collections[0]->sty->args[0]) == K::T) {
+	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && (kindOf(f->collections[0]->sty->args[0]) == K::T || kindOf(f->collections[0]->sty->args[0]) == K::TO)) {
 		// `for a, b in list_of_tuples`: the variables are copies of the elements of the tuple
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Expr *col = f->collections[0];
@@ -1802,7 +1802,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			if (f->varStys[i] != want && cppT(f->varStys[i]) != cppT(want)) unsup("unpacking loop variable type", f->line, f->col);
 			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
 			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
-			out += I + "        " + cppT(want) + " " + vi.cpp + " = std::get<" + std::to_string(i) + ">(" + tt + ");\n";
+			if (kindOf(et) == K::TO) out += I + "        " + cppT(want) + " " + vi.cpp + " = " + (kindOf(want) == K::O && loopMarks(f, want) ? markElem(col, "ys::tget<" + std::to_string(i) + ">(" + tt + ")") : "ys::tget<" + std::to_string(i) + ">(" + tt + ")") + ";\n";
+			else out += I + "        " + cppT(want) + " " + vi.cpp + " = std::get<" + std::to_string(i) + ">(" + tt + ");\n";
 		}
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);

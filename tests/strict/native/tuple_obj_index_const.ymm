@@ -1,0 +1,19 @@
+#mode=strict
+define class Expr: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define function main() -> int: {
+   let e := Expr(1)
+   let t := (e, 2)
+   try: { t[0].bump() } catch Error as x do: { println(x.message) }
+   let a, _b = t
+   try: { a.bump() } catch Error as x do: { println(x.message) }
+   println(e.n)
+   e.bump()
+   println(t[0].n)
+   return 0
+}

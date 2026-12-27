@@ -1523,7 +1523,10 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		long long n = (long long)base.ty->args.size(), at = neg ? n - v : v;
 		if (at < 0 || at >= n) unsup("tuple index out of range", ix->line, ix->col);
 		TypeP et = base.ty->args[(size_t)at];
-		if (base.k != K::T && kindOf(et) == K::O && !toIdxOk.count(ix)) unsup("an object element of a tuple used other than to read a field or compare identity (the VM's tuple makes it const)", ix->line, ix->col);
+		if (base.k != K::T && kindOf(et) == K::O && !toIdxOk.count(ix)) {
+			if (!constTags || base.k != K::TO) unsup("an object element of a tuple used other than to read a field or compare identity (the VM's tuple makes it const)", ix->line, ix->col);
+			return Em{"ys::ctag(ys::tget<" + std::to_string(at) + ">(" + base.c + "))", kindOf(et), false, et}; // the VM's tuple makes the element const
+		}
 		return Em{"ys::tget<" + std::to_string(at) + ">(" + base.c + ")", kindOf(et), false, et};
 	}
 	Em idx;
