@@ -209,6 +209,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		computeBoxed(program);
 		computeConstTags(program);
 		checkConstFlows(program);
+		computeConstLeaks();
 		computeTO(program);
 		computeSO(program);
 		computeKeepOpt(program);
@@ -973,9 +974,9 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		}
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
-			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "(" + fi.params + ");\n";
-			if (fi.cellTwin) st += "    ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + fi.params + ");\n"; // generics v5.1: the twins of a method
-			if (fi.refTwin) st += "    " + cppK(fi.ret, fi.retTy) + " &" + fi.cpp + "__ref(" + fi.params + ");\n";
+			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "(" + csParams(fi, true) + ");\n";
+			if (fi.cellTwin) st += "    ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + csParams(fi, true) + ");\n"; // generics v5.1: the twins of a method
+			if (fi.refTwin) st += "    " + cppK(fi.ret, fi.retTy) + " &" + fi.cpp + "__ref(" + csParams(fi, true) + ");\n";
 			if (fi.retFld && fi.isVirtual) unsup("a method returning a reference that is overridden", f->line, f->col);
 		}
 		if (ci.fam) { // every method is virtual in a family; a class that does not define the winner of the MRO forwards to it (C++ needs one final overrider)
@@ -988,7 +989,8 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 					seen.insert(fi.cpp);
 					std::string args;
 					for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
-					st += "    " + std::string(fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ") override { return " + CN(ci.mro[xi]->name) + "::" + fi.cpp + "(" + args + "); }\n";
+					if (takesCs(fi)) args += std::string(args.empty() ? "" : ", ") + "ys_cs";
+					st += "    " + std::string(fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + csParams(fi, true) + ") override { return " + CN(ci.mro[xi]->name) + "::" + fi.cpp + "(" + args + "); }\n";
 				}
 		}
 		{ // static fields (S13): a slot of this class per visible field; a read walks up to the first class with a slot; `obj.f` goes through the run-time class

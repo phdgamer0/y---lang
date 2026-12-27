@@ -2350,6 +2350,11 @@ template <class T> inline std::string dfmt(const OKey<T> &k) { return k.p ? k.p-
 template <class T> inline std::string dkey_str(const OKey<T> &k) { return k.p->ys_str(); }
 template <class K, class V> using Dict = OrdMap<K, V, DH<K>>;
 template <class K, class V, class = std::enable_if_t<is_handle<V>::value>> inline Dict<K, V> ctag(const Dict<K, V> &d) { Dict<K, V> r(d); for (auto &kv : r) kv.second = ctag(kv.second); return r; }
+template <class T> inline bool cvh(const op<T> &p) { return p.cv(); }
+template <class T> inline bool cvh(const T &) { return false; } // (a raw pointer, a weak field)
+template <class T> inline op<T> ctag_if(bool cs, op<T> p) { if (cs) return p.cview(); return p; } // reached through `self` of a method that may run on a const object
+template <class T> inline op<T> ctag_if(bool cs, const wp<T> &p) { return ctag_if(cs, p.lock()); }
+template <class C, class = std::enable_if_t<!is_handle<C>::value>> inline C ctag_if(bool cs, const C &c) { if (cs) return ctag(c); return c; }
 template <class H, class C> inline C ctag_as(H *, const C &c) { return c; } // (a raw pointer is never a const view)
 template <class H, class C, class = std::enable_if_t<!is_handle<C>::value>> inline C ctag_as(const op<H> &holder, const C &c) { if (holder.cv()) return ctag(c); return c; } // a list / dict copied out of an object that may be a const view
 inline std::string dfmt(i64 v) { return std::to_string(v); }

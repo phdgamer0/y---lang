@@ -1,0 +1,68 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> const_method_local.Y:8:23
+  |
+8 |       define function set(n: int) -> None: { self.n = n }
+  |                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'times' is never changed
+  --> const_method_local.Y:37:30
+   |
+37 |       define function deeper(times: int) -> None: { for i in 0..times do: { self.local() } }
+   |                              ^^^^^ only read
+   = help: write `const times` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const times`
+37 ~       define function deeper(const times: int) -> None: { for i in 0..times do: { self.local() } }
+
+warning[W0044 never-changed]: 'what' is never changed
+  --> const_method_local.Y:58:21
+   |
+58 | define function run(what: str, s: Shelf) -> None: {
+   |                     ^^^^ only read
+   = help: write `const what` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const what`
+58 ~ define function run(const what: str, s: Shelf) -> None: {
+
+warning[W0003 shadowed-builtin]: 'all' hides the built-in of the same name
+  --> const_method_local.Y:80:8
+   |
+80 |    let all : list[Shelf] = [fixed, rack, Shelf(Box(1)), Rack(Box(2))]
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'all' reach this variable instead
+
+warning: const_method_local.Y (4 warnings)
+local ConstError: Cannot change property 'n' of a const object 11
+rack
+local ConstError: Cannot change property 'n' of a const object 22
+local wrote 12
+rack
+local wrote 23
+call ConstError: Cannot change property 'n' of a const object 11
+call ConstError: Cannot change property 'n' of a const object 22
+call wrote 13
+call wrote 24
+arg ConstError: Cannot change property 'n' of a const object 11
+arg ConstError: Cannot change property 'n' of a const object 22
+arg wrote 14
+arg wrote 25
+stored ConstError: Cannot change property 'n' of a const object 11
+stored ConstError: Cannot change property 'n' of a const object 22
+stored wrote 15
+stored wrote 26
+each ConstError: Cannot change property 'n' of a const object 11
+each ConstError: Cannot change property 'n' of a const object 22
+each wrote 17
+each wrote 28
+deeper ConstError: Cannot change property 'n' of a const object 11
+rack
+deeper ConstError: Cannot change property 'n' of a const object 22
+deeper wrote 19
+rack
+rack
+deeper wrote 30
+first ConstError: Cannot change property 'n' of a const object 11
+first ConstError: Cannot change property 'n' of a const object 22
+first wrote 20
+first wrote 31
+Program finished successfully in X seconds with code 0
+rc=0

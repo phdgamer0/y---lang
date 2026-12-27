@@ -184,9 +184,9 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		std::string sig;
 		// GCC treats a function that only `main` calls as run-once and then optimises its loops for size (a constant `%` stays an idiv: 2.5x on a matrix product)
 		const char *hotAttr = "__attribute__((hot)) ";
-		if (fi.cls && cellMode) sig = std::string(hotAttr) + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + CN(fi.cls->name) + "::" + fi.cpp + "__cell(" + fi.params + ")"; // generics v5.1: the cell twin of a method
-		else if (fi.cls && refMode) sig = std::string(hotAttr) + cppK(fi.ret, fi.retTy) + " & " + CN(fi.cls->name) + "::" + fi.cpp + "__ref(" + fi.params + ")"; // generics v5.1: the reference twin of a method
-		else if (fi.cls) sig = std::string(hotAttr) + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + CN(fi.cls->name) + "::" + fi.cpp + "(" + fi.params + ")";
+		if (fi.cls && cellMode) sig = std::string(hotAttr) + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + CN(fi.cls->name) + "::" + fi.cpp + "__cell(" + csParams(fi, false) + ")"; // generics v5.1: the cell twin of a method
+		else if (fi.cls && refMode) sig = std::string(hotAttr) + cppK(fi.ret, fi.retTy) + " & " + CN(fi.cls->name) + "::" + fi.cpp + "__ref(" + csParams(fi, false) + ")"; // generics v5.1: the reference twin of a method
+		else if (fi.cls) sig = std::string(hotAttr) + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + CN(fi.cls->name) + "::" + fi.cpp + "(" + csParams(fi, false) + ")";
 		else {
 			sig = slotMode ? std::string("static ") + hotAttr + "size_t " + fi.cpp + "__slot(" + fi.params + ")" : cellMode ? std::string("static ") + hotAttr + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + fi.params + ")" : std::string("static ") + hotAttr + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + (exactMode ? "__x(" : "(") + fi.params + ")";
 			protos += sig + ";\n";

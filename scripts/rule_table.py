@@ -16,7 +16,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "scripts"))
 import transpile_check as tc  # its -O0 build with a precompiled header, cached by the emitted C++
 MODES = ["dyn vm", "dyn native", "strict vm", "strict native"]
-KNOWN = {}  # "mode|cell name": why it is open
+KNOWN = {  # "mode|cell name": why it is open
+    "dyn native|const object, deep / method result, list / write": "the older native backend copies a list[Box] that a method returns into a typed name (27 Dec 2026)",
+    "dyn native|const object, deep / method result, list / control: not const": "the same copy",
+}
 
 # error: the class(es) that must be raised, None: `expect` is printed. `#` in the texts becomes the cell's own suffix.
 Cell = collections.namedtuple("Cell", "rule place case decl body expect error modes")
@@ -198,6 +201,18 @@ DEEP = {
     "unpacked let, the object": ("let j, w = (hs[0], 1)\nj.b.n = 8 + w - 1", "DS"),
     "unpacked assignment": ("let b: Box = Box(1)\nlet w: int = 0\nb, w = (k.items[0], 1)\nb.n = 8 + w - 1", "DS"),
     "unpacked result": ("let b: Box = Box(1)\nlet w: int = 0\nb, w = pack(k.b)\nb.n = 8 + w - 1", "DS"),
+    "method, local from a field": ("k.by_field()", "DS"),
+    "method, local from an element": ("k.by_item()", "DS"),
+    "method, method of a local": ("k.by_set()", "DS"),
+    "method, argument": ("k.by_arg()", "DS"),
+    "method, list argument": ("k.by_list_arg()", "DS"),
+    "method, stored in a list": ("k.by_store()", "DS"),
+    "method, loop": ("k.by_loop()", "DS"),
+    "method, self given away": ("k.by_self()", "DS"),
+    "method, through another method": ("k.by_method()", "DS"),
+    "method, inherited": ("let const e := Deeper(h.b)\nlet es: list[Deep] = [e if length(hs) > 5 else hs[0]]\nes[0].by_field()", "DS"),
+    "method result": ("let b := k.give()\nb.n = 8", "DS"),
+    "method result, list": ("let ys: list[Box] = k.gives()\nys[0].n = 8", "DS"),
 }
 DEEP_DECL = """define class Deep: {
 #public:
@@ -205,10 +220,40 @@ define function __construct__(b: Box) -> object: {
 let self.b: Box = b
 let self.items: list[Box] = [b]
 }
+define function by_field() -> None: {
+let b: Box = self.b
+b.n = 8
+}
+define function by_item() -> None: {
+let b: Box = self.items[0]
+b.n = 8
+}
+define function by_set() -> None: {
+let b: Box = self.b
+b.set(8)
+}
+define function by_arg() -> None: { poke(self.b) }
+define function by_list_arg() -> None: { poke_first(self.items) }
+define function by_store() -> None: {
+let ys: list[Box] = [self.b]
+ys[0].n = 8
+}
+define function by_loop() -> None: { for b in self.items do: { b.n = 8 } }
+define function by_self() -> None: { poke_deep(self) }
+define function by_method() -> None: { self.by_field() }
+define function give() -> Box: { return self.b }
+define function gives() -> list[Box]: { return self.items }
+#protected:
+#private:
+}
+define class Deeper: inherits Deep: {
+#public:
+define function __construct__(b: Box) -> object: { super().__construct__(b) }
 #protected:
 #private:
 }
 define function poke(b: Box) -> None: { b.n = 8 }
+define function poke_deep(d: Deep) -> None: { d.b.n = 8 }
 define function pack(b: Box) -> tuple[Box, int]: { return (b, 1) }
 define function poke_first(bs: list[Box]) -> None: { bs[0].n = 8 }
 """

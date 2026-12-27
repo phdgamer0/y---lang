@@ -632,8 +632,47 @@ Expr *Emitter::constHolder(Expr *x) {
 	while (x->type == ExprType::INDEX) x = static_cast<IndexExpr *>(x)->base;
 	if (x->type != ExprType::GET) return nullptr;
 	Expr *h = static_cast<GetExpr *>(x)->object;
-	if (!h || !h->sty || kindOf(h->sty) != K::O || !classOfType(h->sty) || (h->type == ExprType::VAR && static_cast<VarExpr *>(h)->name == "self") || !mayBeConst(h->sty)) return nullptr;
+	if (!h || !h->sty || kindOf(h->sty) != K::O || !classOfType(h->sty) || (isSelf(h) && !selfCs()) || !mayBeConst(h->sty)) return nullptr;
 	return h;
+}
+
+// 27 Dec 2026 (owner ruling): a method that runs on a const object sees everything it reaches through `self` as const, also through a local (`let b = self.b`), an argument, a
+// list or its result. `this` has no const bit, so the methods where that can show take it as a last parameter. Every method of such a name takes it (overrides).
+void Emitter::computeConstLeaks() {
+	if (!constTags) return;
+	std::map<std::string, std::set<std::string>> calls; // method name -> the methods it calls on something reached through self
+	auto rooted = [](Expr *x) {
+		while (x->type == ExprType::INDEX || x->type == ExprType::GET) x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object;
+		return isSelf(x);
+	};
+	for (auto &kv : classes) {
+		bool can = constAnyCls;
+		for (const std::string &c : constCls) for (const CInfo *b : classes[c].mro) can = can || b->name == kv.first;
+		if (!can) continue;
+		for (FuncStmt *f : kv.second.methods) {
+			if (f->name == "__construct__" || f->name == "__destruct__") continue;
+			auto plainValue = [&](TypeP t) { K k = kindOf(t); return k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB; };
+			std::set<Expr *> used; // read through, called on, or the target of a store: not handed out itself
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN) used.insert(static_cast<AssignStmt *>(st)->target);
+				else if (st->type == StmtType::FOR_EACH && loopReads(static_cast<ForEachStmt *>(st))) for (Expr *c : static_cast<ForEachStmt *>(st)->collections) used.insert(c);
+			}, [&](Expr *e) {
+				if (e->type == ExprType::GET) used.insert(static_cast<GetExpr *>(e)->object);
+				else if (e->type == ExprType::INDEX) used.insert(static_cast<IndexExpr *>(e)->base);
+				else if (e->type == ExprType::METHOD_CALL) {
+					auto *m = static_cast<MethodCallExpr *>(e);
+					used.insert(m->object);
+					if (rooted(m->object) || (m->object->type == ExprType::CALL && static_cast<CallExpr *>(m->object)->name == "super")) calls[f->name].insert(m->method);
+				}
+				if (!used.count(e) && rooted(e) && (isSelf(e) || (mayBeConst(e->sty) && !plainValue(e->sty)))) constLeak.insert(f->name);
+			});
+		}
+	}
+	for (bool more = true; more;) {
+		more = false;
+		for (auto &kv : calls)
+			if (!constLeak.count(kv.first)) for (const std::string &m : kv.second) if (constLeak.count(m)) { constLeak.insert(kv.first); more = true; break; }
+	}
 }
 
 // `for x in xs` over a list of objects: the variable is the element's own handle, which has the const bit; a const list and a list in a const object give it one
@@ -655,20 +694,23 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		return false;
 	};
 	auto objList = [&](const ForEachStmt *f) { return f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::LO && !(f->isRef.size() && f->isRef[0]); };
+	auto eachBody = [](const std::vector<Stmt *> &prog, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef) {
+		for (Stmt *st : prog) {
+			if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, sf, ef);
+			else if (st->type == StmtType::CLASS) {
+				auto *cs = static_cast<ClassStmt *>(st);
+				for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+					for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, sf, ef);
+			}
+		}
+	};
 	if (!constTags) { // `for x in xs` over a const list of objects: the variable carries the mark, so the program needs the marks
 		auto look = [&](Stmt *st) {
 			if (st->type != StmtType::FOR_EACH) return;
 			auto *f = static_cast<ForEachStmt *>(st);
 			if (objList(f) && gConstSrc.count(f->collections[0]) && !loopReads(f)) constTags = true;
 		};
-		for (Stmt *st : program) {
-			if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, look, [](Expr *) {});
-			else if (st->type == StmtType::CLASS) {
-				auto *cs = static_cast<ClassStmt *>(st);
-				for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
-					for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, look, [](Expr *) {});
-			}
-		}
+		eachBody(program, look, [](Expr *) {});
 	}
 	std::function<void(TypeP)> addType = [&](TypeP t) {
 		if (!t) return;
@@ -686,6 +728,38 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	if (constTags) {
 		for (const Expr *e : gConstSrc) addType(e->sty);
 		for (const Expr *e : gConstMay) addType(e->sty);
+	} else { // `h.m()` on a const name: the marks are needed when m hands out a part of `self` and the program writes through objects of such a class
+		std::vector<MethodCallExpr *> on;
+		std::vector<TypeP> written; // the classes written through something that is not `self`
+		auto notSelf = [&](Expr *x) {
+			TypeP t = nullptr;
+			while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET)) {
+				x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object;
+				if (x && !t && objKind(x->sty)) t = x->sty;
+			}
+			if (t && !isSelf(x)) written.push_back(t);
+		};
+		eachBody(program, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) notSelf(static_cast<AssignStmt *>(st)->target);
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) notSelf(t);
+		}, [&](Expr *e) {
+			if (e->type == ExprType::INC_DEC) notSelf(static_cast<IncDecExpr *>(e)->expr);
+			if (e->type != ExprType::METHOD_CALL) return;
+			auto *m = static_cast<MethodCallExpr *>(e);
+			if (gConstSrc.count(m->object) && objKind(m->object->sty)) on.push_back(m);
+			if (gMutCalls.count(m) && objKind(m->object->sty) && !isSelf(m->object)) written.push_back(m->object->sty);
+		});
+		if (!on.empty() && !written.empty()) {
+			constTags = true;
+			for (auto *m : on) addType(m->object->sty);
+			computeConstLeaks();
+			constCls.clear();
+			constAnyCls = false;
+			for (auto *m : on) if (constLeak.count(m->method)) addType(m->object->sty);
+			constTags = std::any_of(written.begin(), written.end(), [&](TypeP t) { return mayBeConst(t); });
+			constLeak.clear();
+			if (!constTags) { constCls.clear(); constAnyCls = false; }
+		}
 	}
 	auto constPart = [&](Expr *x) { // the expression names, or is made of, a const source
 		bool any = false;
@@ -723,14 +797,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			for (Expr *el : static_cast<TupleExpr *>(e)->elements)
 				if (gConstSrc.count(el) && objKind(el->sty)) unsup("a const object put in a tuple (the VM keeps it const when the tuple is unpacked)", el->line, el->col);
 	};
-	for (Stmt *st : program) {
-		if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, scanS, scanE);
-		else if (st->type == StmtType::CLASS) {
-			auto *cs = static_cast<ClassStmt *>(st);
-			for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
-				for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, scanS, scanE);
-		}
-	}
+	eachBody(program, scanS, scanE);
 }
 
 void Emitter::computeBoxed(const std::vector<Stmt *> &program) {

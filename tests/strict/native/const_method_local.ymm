@@ -1,0 +1,84 @@
+#mode = strict
+~ 27 Dec 2026: inside a method that runs on a const object, what is reached through `self` is const, also through a local, an argument, a list or a result.
+~ The same method on an object that is not const writes.
+
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function set(n: int) -> None: { self.n = n }
+   #protected:
+   #private:
+}
+
+define function poke(b: Box) -> None: { b.n += 1 }
+
+define class Shelf: {
+   #public:
+      define function __construct__(b: Box) -> object: {
+         let self.b : Box = b
+         let self.items : list[Box] = [b, Box(b.n * 10)]
+      }
+      define function local() -> None: {
+         let b : Box = self.items[0]
+         b.n += 1
+      }
+      define function call() -> None: {
+         let b : Box = self.b
+         b.set(b.n + 1)
+      }
+      define function arg() -> None: { poke(self.b) }
+      define function stored() -> None: {
+         let ys : list[Box] = []
+         ys.append(self.b)
+         ys[0].n += 1
+      }
+      define function each() -> None: { for b in self.items do: { b.n += 1 } }
+      define function first() -> Box: { return self.items[0] }
+      define function deeper(times: int) -> None: { for i in 0..times do: { self.local() } }
+      define function total() -> int: {
+         let t : int = 0
+         for const b in self.items do: { t += b.n }
+         return t
+      }
+   #protected:
+   #private:
+}
+
+define class Rack: inherits Shelf: {
+   #public:
+      define function __construct__(b: Box) -> object: { super().__construct__(b) }
+      define function local() -> None: {
+         println("rack")
+         super().local()
+      }
+   #protected:
+   #private:
+}
+
+define function run(what: str, s: Shelf) -> None: {
+   try: {
+      switch what: {
+         case "local" then do: { s.local() break }
+         case "call" then do: { s.call() break }
+         case "arg" then do: { s.arg() break }
+         case "stored" then do: { s.stored() break }
+         case "each" then do: { s.each() break }
+         case "deeper" then do: { s.deeper(2) break }
+         default do: {
+            let b : Box = s.first()
+            b.n += 1
+            break
+         }
+      }
+      println(what, "wrote", s.total())
+   } catch ConstError as e do: { println(what, "ConstError:", e.message, s.total()) }
+}
+
+define function main() -> None: {
+   let const fixed : Shelf = Shelf(Box(1))
+   let const rack : Rack = Rack(Box(2))
+   let all : list[Shelf] = [fixed, rack, Shelf(Box(1)), Rack(Box(2))]
+   for const what in ["local", "call", "arg", "stored", "each", "deeper", "first"] do: {
+      for s in all do: { run(what, s) }
+   }
+}

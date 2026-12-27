@@ -4189,5 +4189,17 @@ The first full run on the merged code refused `tools/y-ffi-gen` natively: `check
 
 Open, for the owner:
 
-* A method called on a const object that writes through a local (`let b = self.items[0]`, then `b.n = 1`) is a ConstError on the VM and writes in strict native: `this` carries no mark. A direct `self.n = 1` in the method is caught.
+* (Ruled on 27 December, done: "Match the VM".) A method called on a const object that wrote through a local (`let b = self.items[0]`, then `b.n = 1`) wrote in strict native. See "Methods of a const object" below.
 * `let ks = d.keys()` and then `ks[0].upper()` still changes the key inside the dict. Loops over `d`, `d.keys()` and `d.items()` do not. Fixing it means that `keys()` copies its strings.
+
+### Methods of a const object, strict native (27 December)
+
+On the VM everything a method reaches through `self` is const when the object is const. Strict native lost that for a local, an argument, a list and a result, because `this` carries no mark.
+
+* A method that can hand out something reached through `self` takes a last parameter `bool ys_cs`: is the receiver a const view? The caller passes the bit of the handle, `true` for a const name, or its own `ys_cs` for a call on `self` and for `super()`. In the body `self` then counts as a holder like any other (`constHolder`, `ys::ctag_if`).
+* `computeConstLeaks` picks the methods: the class can have const objects, and the body uses `self`, or an object or list reached through it, as a value, or calls such a method. All methods of one name take the parameter, so overrides agree.
+* `h.m()` on a const name did not switch the marks on when no const object was stored anywhere. It does now, when `m` is such a method and the program writes through objects of a class it can reach.
+* The C++ of 1355 of the 1360 programs in tests/strict/native is unchanged (four older tests and the new one differ).
+* Speed, `ymm -t`, a class with a list of 5000 objects, 12 runs, the median (the machine was busy, so about 10% is noise). Without const objects: the same C++. With a const object in the program, the methods called on the const one: a call that returns an element 284 to 308 ms, a local from an element 233 to 290 ms, a loop over the elements 258 to 334 ms. The same methods on an object that is not const: no loss measured. The whole program runs 1.4% more instructions.
+* Rule table: 24 new cells in "const object, deep"; two are listed as open for the older native backend, which copies a `list[Box]` that a method returns into a typed name (also without const, and before this change). Test: `const_method_local` in tests/strict/native.
+* Still different: a method that itself holds a direct write (`self.b.n = 8`) is refused before it runs when it is called through a stored const object. The message is another one ("Cannot modify a const value"), what the method prints before the write is missing, and a write behind a false condition also raises. This was so before.

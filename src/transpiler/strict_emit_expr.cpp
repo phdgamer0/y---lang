@@ -383,7 +383,7 @@ bool Emitter::mayBeNull(Expr *x) {
 std::string Emitter::guardObj(Expr *x, char kind, const std::string &name, int line, int col) {
 		auto chk = [&](const std::string &c) { // D190: a write through a reference with the const bit raises ConstError
 			if (!constTags || c == "this") return c;
-			if (kind == 's' || wctx.on) if (constHolder(x)) return (kind == 's' ? "ys::wo(" + ctagHeld(x, c) + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : wctx.index ? "ys::wcv(" + ctagHeld(x, c) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + ctagHeld(x, c) + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")");
+			if (kind == 's' || wctx.on) if (Expr *h = constHolder(x); h && !isSelf(h)) return (kind == 's' ? "ys::wo(" + ctagHeld(x, c) + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : wctx.index ? "ys::wcv(" + ctagHeld(x, c) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + ctagHeld(x, c) + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")");
 			if (kind == 's') return "ys::wo(" + c + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
 			if (wctx.on) return wctx.index ? "ys::wcv(" + c + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + c + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")";
 			return c;
@@ -492,7 +492,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::VAR: {
 		auto *v = static_cast<VarExpr *>(e);
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};
-		if (v->name == "self" && cur && cur->cls) return Em{"ys::op<" + CN(cur->cls->name) + ">(this)", K::O, false, e->sty};
+		if (v->name == "self" && cur && cur->cls) { const std::string me = "ys::op<" + CN(cur->cls->name) + ">(this)"; return Em{selfCs() ? "ys::ctag_if(ys_cs, " + me + ")" : me, K::O, false, e->sty}; }
 		VarInfo *vi = find(v->name);
 		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
 		if (!vi && e->sty && e->sty->k == TK::Float && !classes.count(v->name) && (v->name == "PI" || v->name == "E" || v->name == "PHI" || v->name == "G" || v->name == "G_EARTH" || v->name == "EPSILON_0" || v->name == "PLANCK_H")) { // S25: a Math constant imported by name (`import * from Math`, `import PI from Math`)

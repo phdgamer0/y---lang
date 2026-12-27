@@ -184,6 +184,8 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 		guard = Guard();
 		int borrow = gd.on ? 0 : recvBorrow;
 		recvBorrow = 0;
+		Expr *const csx = csRecv;
+		csRecv = nullptr;
 		FuncStmt *fd = fi.f;
 		size_t np = fd->params.size();
 		std::vector<Expr *> bound(np, nullptr);
@@ -620,12 +622,17 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q]) && laterWrites(bound[i], bound[q])) clash = true;
 		}
 		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
+		// a method that takes `ys_cs`: is the receiver a const view? (a receiver checked by wmx is not)
+		const bool viaThis = recv == "this" || recv.compare(0, 13, "dynamic_cast<") == 0 || (recv.empty() && name.find("::") != std::string::npos);
+		const bool cs = takesCs(fi) && (viaThis ? selfCs() : recv.compare(0, 9, "ys::wmx(") != 0 && borrow != 2);
+		const bool csTemp = cs && !viaThis && !temps && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$>.-") != std::string::npos; // the receiver's text runs once
+		if (csTemp) temps = true;
 		std::string pre, call;
 		std::string recvT = recv;
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }
 		call = (recv.empty() ? name : ((gd.on ? "ys::nn_call(" + recvT + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recvT) + "->" + name)) + "(";
 		if (temps) {
-			if (!recv.empty() && recv != "this") pre += borrow == 2 ? "auto *" + recvT + " = " + recv + "; " : borrow ? "auto *" + recvT + " = " + recv + ".get(); " : "auto " + recvT + " = " + recv + "; ";
+			if (!recv.empty() && recv != "this") pre += borrow == 2 ? "auto *" + recvT + " = " + recv + "; " : borrow ? "auto *" + recvT + " = " + recv + ".get(); " : (csTemp ? "auto &&" : "auto ") + recvT + " = " + recv + "; ";
 			std::vector<bool> seen(np, false), lateCopy(np, false); // lateCopy: a place copied by the call itself, after the other arguments
 			for (size_t k : evalOrder) seen[k] = true;
 			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
@@ -676,6 +683,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t i = 0; i < np; i++)
 				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : args[i].cp ? cppK(args[i].want, args[i].wantTy) + "(" + conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy) + ")" : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
 		}
+		if (cs) call += std::string(np ? ", " : "") + (viaThis ? std::string("ys_cs") : csx ? constOf(csx, temps && !borrow ? recvT : recv) : "ys::cvh(" + (temps && !borrow ? recvT : recv) + ")");
 		call += ")";
 		Em r;
 		r.k = retK;
@@ -2141,7 +2149,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		{
 			if (constTags && gMutCalls.count(m)) recvBorrow = 0;
 			std::string rc = objRef(m->object);
-			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + ctagHeld(m->object, rc) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
+			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
+			else if (constTags) csRecv = m->object;
 			return bindCall(fi, m->args, m->line, m->col, rc, fi.cpp, fi.ret);
 		}
 	}

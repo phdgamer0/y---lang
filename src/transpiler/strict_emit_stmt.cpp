@@ -865,7 +865,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			v.cpp = t; v.k = K::O; v.ty = obj->sty;
 			VarExpr held("\x01" + t);
 			held.sty = obj->sty; held.line = obj->line; held.col = obj->col;
-			out += I + "{\n" + I + "    " + (calm && !tempRoot(obj) && !constHolder(obj) ? "auto &&" : "const auto ") + t + " = " + ctagHeld(obj, objRef(obj)) + ";\n";
+			Expr *const h = isSelf(constHolder(obj)) ? nullptr : constHolder(obj); // (a direct write through self is checked where the method is called)
+			out += I + "{\n" + I + "    " + (calm && !tempRoot(obj) && !h ? "auto &&" : "const auto ") + t + " = " + (h ? ctagHeld(obj, objRef(obj)) : objRef(obj)) + ";\n";
 			scopes.back()[held.name] = v;
 			struct Back { GetExpr *g; Expr *obj; std::map<std::string, VarInfo> &sc; const std::string &n; ~Back() { g->object = obj; sc.erase(n); } } back{g, obj, scopes.back(), held.name};
 			g->object = &held;

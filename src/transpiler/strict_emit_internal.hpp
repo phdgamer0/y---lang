@@ -396,14 +396,34 @@ public:
 	bool mayBeConst(TypeP t);
 	bool loopCarries(const ForEachStmt *f);
 	Expr *constHolder(Expr *x); // `h` of `h.f`, `h.f[i]`: an object that may be a const view at run time; what is reached through it is as const as it is
+	std::set<std::string> constLeak; // methods that can hand out something reached through `self` to code that may write it: they take `ys_cs`, whether they run on a const object
+	void computeConstLeaks();
+	bool takesCs(const FnInfo &fi) { return fi.cls && !fi.isCtor && fi.f && constLeak.count(fi.f->name); }
+	bool selfCs() { return cur && takesCs(*cur); }
+	static bool isSelf(const Expr *x) { return x && x->type == ExprType::VAR && static_cast<const VarExpr *>(x)->name == "self"; }
+	std::string csParams(const FnInfo &fi, bool decl) { return takesCs(fi) ? fi.params + (fi.params.empty() ? "" : ", ") + "bool ys_cs" + (decl ? " = false" : "") : fi.params; }
+	Expr *csRecv = nullptr; // set by methodCall for the next bindCall: the receiver's expression
+	std::string constOf(Expr *x, const std::string &c) { // is the object `x` (its C++ text c) a const view? "" when it cannot be
+		if (isSelf(x)) return selfCs() ? "ys_cs" : "";
+		if (gConstSrc.count(x) && !gConstMay.count(x)) return "true"; // the name is const, its handle has no bit
+		Expr *h = constHolder(x);
+		std::string r;
+		if (h) {
+			if (!simpleObj(h)) unsup("a method called on an object taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
+			r = constOf(h, objRef(h));
+		}
+		return (r.empty() ? "" : r + " || ") + "ys::cvh(" + c + ")";
+	}
 	std::string ctagHeld(Expr *x, const std::string &c) {
 		Expr *h = constHolder(x);
 		if (!h) return c;
+		if (isSelf(h)) return "ys::ctag_if(ys_cs, " + c + ")";
 		if (!simpleObj(h)) unsup("an object or container taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
 		return "ys::ctag_as(" + ctagHeld(h, ex(h).c) + ", " + c + ")";
 	}
 	std::string ctagIf(Expr *x, const std::string &c) {
 		if (!constTags) return c;
+		if (isSelf(x)) return c; // (its value has the mark: ex)
 		if (!gConstSrc.count(x)) return x && x->sty && kindOf(x->sty) == K::O ? ctagHeld(x, c) : c;
 		if (x->sty && x->sty->k == TK::Str && c.compare(0, 7, "ys::at(") != 0 && c.compare(0, 8, "ys::dat(") != 0) return c; // D217: only the cell of a string element can carry the mark
 		if (gConstMay.count(x)) {
