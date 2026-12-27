@@ -512,7 +512,8 @@ bool Emitter::taggedCont(TypeP t) {
 
 // D217: a const source container that is returned, bound by `let` or stored whole: the copy holds const views of the elements
 std::string Emitter::ctagCont(Expr *x, const std::string &c) {
-	if (!constTags || !srcCont(x)) return c;
+	if (!constTags) return c;
+	if (!srcCont(x)) return x && x->sty && (x->sty->k == TK::List || x->sty->k == TK::Dict) && taggedCont(x->sty) && mayBeConst(x->sty) && (c.empty() || c[0] != '\001') ? ctagHeld(x, c) : c;
 	if (!taggedCont(x->sty) && flatNoMark(x->sty)) return c;
 	if (!taggedCont(x->sty) || (!c.empty() && c[0] == '\001')) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col);
 	markDone.insert(x);
@@ -615,10 +616,36 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 	}
 }
 
+// can a value of type t be, or hold, an object that is const at run time?
+bool Emitter::mayBeConst(TypeP t) {
+	if (!t || !constTags) return false;
+	if (constAnyCls) return true;
+	if (t->k == TK::Any || (t->k == TK::Class && t->name == "object")) return !constCls.empty();
+	if (t->k == TK::Class)
+		for (const std::string &c : constCls) for (const CInfo *b : classes[c].mro) if (b->name == t->name) return true;
+	for (TypeP a : t->args) if (mayBeConst(a)) return true;
+	return false;
+}
+
+Expr *Emitter::constHolder(Expr *x) {
+	if (!constTags || !x) return nullptr;
+	while (x->type == ExprType::INDEX) x = static_cast<IndexExpr *>(x)->base;
+	if (x->type != ExprType::GET) return nullptr;
+	Expr *h = static_cast<GetExpr *>(x)->object;
+	if (!h || !h->sty || kindOf(h->sty) != K::O || !classOfType(h->sty) || (h->type == ExprType::VAR && static_cast<VarExpr *>(h)->name == "self") || !mayBeConst(h->sty)) return nullptr;
+	return h;
+}
+
+// `for x in xs` over a list of objects: the variable is the element's own handle, which has the const bit; a const list and a list in a const object give it one
+bool Emitter::loopCarries(const ForEachStmt *f) {
+	if (f->collections.size() != 1 || f->loopVars.size() != 1 || (!f->isRef.empty() && f->isRef[0])) return false;
+	Expr *c = f->collections[0];
+	return c->sty && kindOf(c->sty) == K::LO && (c->type == ExprType::VAR || ((c->type == ExprType::GET || c->type == ExprType::INDEX) && simpleObj(c)));
+}
+
 // 27 Dec 2026 (owner ruling): an object that comes out of a const container (loop variable, unpacked name, enumerate / zip / items pair, tuple element) stays const in the VM.
-// The native loop variable is a plain pointer and an unpacked tuple element is a plain handle: they cannot carry the const view, so a program that could show the difference
-// (a loop or an unpacking of objects out of something const or something that holds const objects, whose names are written through) is refused.
-// Which objects can be const at run time: those of a const source's class, of its subclasses, and of the classes their fields hold; loops over other classes are built.
+// `for x in xs` over a list of objects carries the mark (loopCarries, forEach). The variables of the other loops and of an unpacking do not, so a program that could show the
+// difference (its names are written through, and their class is one a const object can have) is refused.
 void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	auto objKind = [&](TypeP t) { return t && t->k == TK::Class && classOfType(t) && kindOf(t) == K::O; };
 	std::function<bool(TypeP)> holdsObj = [&](TypeP t) {
@@ -627,11 +654,25 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		for (TypeP a : t->args) if (holdsObj(a)) return true;
 		return false;
 	};
-	std::set<std::string> constCls; // the classes a const object can have
-	bool anyCls = false;			  // a const value of an open type
+	auto objList = [&](const ForEachStmt *f) { return f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::LO && !(f->isRef.size() && f->isRef[0]); };
+	if (!constTags) { // `for x in xs` over a const list of objects: the variable carries the mark, so the program needs the marks
+		auto look = [&](Stmt *st) {
+			if (st->type != StmtType::FOR_EACH) return;
+			auto *f = static_cast<ForEachStmt *>(st);
+			if (objList(f) && gConstSrc.count(f->collections[0]) && !loopReads(f)) constTags = true;
+		};
+		for (Stmt *st : program) {
+			if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, look, [](Expr *) {});
+			else if (st->type == StmtType::CLASS) {
+				auto *cs = static_cast<ClassStmt *>(st);
+				for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+					for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, look, [](Expr *) {});
+			}
+		}
+	}
 	std::function<void(TypeP)> addType = [&](TypeP t) {
 		if (!t) return;
-		if (t->k == TK::Any || (t->k == TK::Class && t->name == "object")) anyCls = true;
+		if (t->k == TK::Any || (t->k == TK::Class && t->name == "object")) constAnyCls = true;
 		else if (t->k == TK::Class) {
 			for (auto &kv : classes) {
 				if (kv.first != t->name && std::none_of(kv.second.mro.begin(), kv.second.mro.end(), [&](const CInfo *b) { return b->name == t->name; })) continue;
@@ -646,15 +687,6 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		for (const Expr *e : gConstSrc) addType(e->sty);
 		for (const Expr *e : gConstMay) addType(e->sty);
 	}
-	std::function<bool(TypeP)> mayBeConst = [&](TypeP t) {
-		if (!t || !constTags) return false;
-		if (anyCls) return true;
-		if (t->k == TK::Any || (t->k == TK::Class && t->name == "object")) return !constCls.empty();
-		if (t->k == TK::Class)
-			for (const std::string &c : constCls) for (const CInfo *b : classes[c].mro) if (b->name == t->name) return true;
-		for (TypeP a : t->args) if (mayBeConst(a)) return true;
-		return false;
-	};
 	auto constPart = [&](Expr *x) { // the expression names, or is made of, a const source
 		bool any = false;
 		visit(x, [&](Expr *e) { if (gConstSrc.count(e) && e->sty && (holdsObj(e->sty))) any = true; });
@@ -666,7 +698,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			bool objs = false;
 			bool c = false;
 			for (TypeP t : f->varStys) { objs = objs || holdsObj(t); c = c || mayBeConst(t); }
-			if (!objs || loopReads(f)) return;
+			if (!objs || loopReads(f) || loopCarries(f)) return;
 			for (Expr *x : f->collections) c = c || constPart(x);
 			if (c) unsup("a loop over objects out of a const container, or a container that holds const objects, whose loop variable is written through (the VM keeps the objects const)", f->line, f->col);
 		} else if (st->type == StmtType::MULTI_LET) {
@@ -675,6 +707,10 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			bool objs = false;
 			bool c = false;
 			for (TypeP t : m->stys) { objs = objs || holdsObj(t); c = c || mayBeConst(t); }
+			if (c && m->values[0]->type == ExprType::TUPLE) { // `let a, b = (xs[0], xs[1])`: each name takes the element's own handle, with its const bit
+				c = false;
+				for (Expr *el : static_cast<TupleExpr *>(m->values[0])->elements) c = c || constHolder(el);
+			}
 			if (objs && (c || constPart(m->values[0]))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", m->line, m->col);
 		}
 	};

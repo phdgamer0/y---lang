@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> const_loop_var.Y:10:8
+   |
+10 |    for x in xs do: { t += x.n }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+10 ~    for const x in xs do: { t += x.n }
+
+warning: const_loop_var.Y (1 warning)
+const
+const
+const
+const
+3
+12
+Program finished successfully in X seconds with code 0
+rc=0

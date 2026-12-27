@@ -181,6 +181,43 @@ def rule_const():
     rule_const.prelude = give
 
 
+# what is reached through a const object `h` that a list holds is const too, however deep (k is hs[0])
+DEEP = {
+    "field": ("k.b.n = 8", "DS"),
+    "field read back": ("let b := k.b\nb.n = 8", "DS"),
+    "method of a field": ("k.b.set(8)", "DS"),
+    "element of a field": ("k.items[0].n = 8", "DS"),
+    "element read back": ("let b := k.items[0]\nb.n = 8", "DS"),
+    "loop over a field": ("for b in k.items do: { b.n = 8 }", "DS"),
+    "argument": ("poke(k.b)", "DS"),
+    "list argument": ("poke_first(k.items)", "DS"),
+    "copy of a field list": ("let ys: list[Box] = k.items\nys[0].n = 8", "DS"),
+    "comprehension over a field": ("let ys: list[Box] = [b for b in k.items]\nys[0].n = 8", "DS"),
+    "list of a field": ("let ys: list[Box] = [k.b]\nys[0].n = 8", "DS"),
+    "ternary": ("let b: Box = k.b if k.b.n > 0 else k.items[0]\nb.n = 8", "DS"),
+}
+DEEP_DECL = """define class Deep: {
+#public:
+define function __construct__(b: Box) -> object: {
+let self.b: Box = b
+let self.items: list[Box] = [b]
+}
+#protected:
+#private:
+}
+define function poke(b: Box) -> None: { b.n = 8 }
+define function poke_first(bs: list[Box]) -> None: { bs[0].n = 8 }
+"""
+
+
+def rule_const_deep():
+    for place, (body, modes) in DEEP.items():
+        for const in ("const ", ""):
+            yield cell("const object, deep", place, "write" if const else "control: not const", "",
+                       f"let {const}h := Deep(Box(5))\nlet hs: list[Deep] = [h]\nlet k := hs[0]\n{body}\nout(h.b.n)", None if const else "8", ("ConstError",) if const else None, modes)
+    rule_const_deep.prelude = BOX + DEEP_DECL
+
+
 # ---------------------------------------------------------------- rule: a plain binding copies the container, @ and [t] share it, $ copies all
 def rule_copy():
     K = {  # place: (declarations, body that makes ys out of xs and changes ys, xs afterwards)
@@ -373,7 +410,7 @@ def rule_dead():
         yield cell("dead reference", place, "control: alive", "", f"{mk}\nr = 5\nout(r)", "5", None, "D")
 
 
-RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead)}
+RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead)}
 
 # ================================================================ running
 def source(cells, prelude, strict):

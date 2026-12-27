@@ -4176,3 +4176,17 @@ Decided, owner to review.
 * **A union parameter ranks as an exact match** when it contains the argument's exact type: fit 9 (score 900) in the VM, 900 in the checker. A single exact type (also `object`) still wins; a conversion (500) loses. So `k(B())` with `k(x: A | int)` and `k(x: object)` picks `object`.
 
 What the book must change: dict keys are copied; try/finally order (destructors first); const objects stay const through loops, unpacking and constructor arguments (and the tuple limit); `for i, p in pairs` runs `__copy__`; union parameters in overload choice (exact rank 900).
+
+### Const through a stored const object, strict native (27 December, after the merge)
+
+The first full run on the merged code refused `tools/y-ffi-gen` natively: `checkConstFlows` refused every loop that writes through objects as soon as the program stored any const object anywhere. Looking for a narrower rule showed a wrong result that was there before: with a const object `h` in a list, `hs[0].b.n = 8`, `let b := hs[0].b`, `poke(hs[0].b)` and a loop over `hs[0].items` raise a ConstError on the VM (const goes all the way down) and wrote natively.
+
+* What is reached through an object that may be a const view takes its mark at the places that store or write (`ctagHeld`, `constHolder`; `ys::ctag_as`): let, assignment, return, argument, element, list copy, field store, mutating method. Reads are not touched, and neither are programs without stored const objects.
+* "May be const" goes by class: the class of a const source, its subclasses, and the classes their fields hold (`constCls`, `mayBeConst`).
+* `for x in xs` over a list of objects builds natively with the mark, also over a const list. Loops with `enumerate`, `zip` and dict items, and the unpacking of anything but a tuple literal, are still refused when a const object can have the loop's class; the older backend builds those programs.
+* Rule table: 24 new cells, "const object, deep". Tests: `const_reached_through`, `const_loop_var`, `const_flow_other_class` in tests/strict/native.
+
+Open, for the owner:
+
+* A method called on a const object that writes through a local (`let b = self.items[0]`, then `b.n = 1`) is a ConstError on the VM and writes in strict native: `this` carries no mark. A direct `self.n = 1` in the method is caught.
+* `let ks = d.keys()` and then `ks[0].upper()` still changes the key inside the dict. Loops over `d`, `d.keys()` and `d.items()` do not. Fixing it means that `keys()` copies its strings.

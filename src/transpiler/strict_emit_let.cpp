@@ -1562,7 +1562,7 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 		vi.typedBig = dyn && bigT(sty);
 		std::string ty = dyn ? "ys::IOwn" : cppK(k, sty);
 		std::string val = val0;
-		if (!global && !dyn && k == K::O && cur && borrowSet.count(name) && ty.compare(0, 9, "ys::op<$c") == 0) { // a handle that only walks a frozen object graph: a raw pointer
+		if (!global && !dyn && k == K::O && cur && borrowSet.count(name) && !mayBeConst(sty) && ty.compare(0, 9, "ys::op<$c") == 0) { // a handle that only walks a frozen object graph: a raw pointer
 			vi.borrowed = true;
 			ty = ty.substr(7, ty.size() - 8) + " *";
 			val = "(" + val0 + ").get()";

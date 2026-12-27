@@ -383,6 +383,7 @@ bool Emitter::mayBeNull(Expr *x) {
 std::string Emitter::guardObj(Expr *x, char kind, const std::string &name, int line, int col) {
 		auto chk = [&](const std::string &c) { // D190: a write through a reference with the const bit raises ConstError
 			if (!constTags || c == "this") return c;
+			if (kind == 's' || wctx.on) if (constHolder(x)) return (kind == 's' ? "ys::wo(" + ctagHeld(x, c) + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : wctx.index ? "ys::wcv(" + ctagHeld(x, c) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + ctagHeld(x, c) + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")");
 			if (kind == 's') return "ys::wo(" + c + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
 			if (wctx.on) return wctx.index ? "ys::wcv(" + c + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + c + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")";
 			return c;

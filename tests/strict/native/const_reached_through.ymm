@@ -1,0 +1,40 @@
+#mode = strict
+~ 27 Dec 2026: `xs` holds a const object `a`; whatever is reached through xs[0] (a field, an element, a loop variable, an argument, a copy of the list) is const too.
+define class B: { #public: define function __construct__(const n: int) -> object: { let self.n : int = n let self.next : B | None = None } 
+  define function set(const v: int) -> None: { self.n = v }
+ #protected: #private: }
+define class A: { #public: define function __construct__(const n: int) -> object: { let self.items : list[B] = [B(n)] let self.one : B = B(n) let self.m : dict[str, B] = {"k": B(n)} }
+ #protected: #private: }
+define function poke(b: B) -> None: { b.n += 100 }
+define function t1(x: A) -> None: { let b : B = x.items[0] b.n += 1 }
+define function t2(x: A) -> None: { x.items[0].n += 1 }
+define function t3(x: A) -> None: { x.one.n += 1 }
+define function t4(x: A) -> None: { let o : B = x.one o.set(7) }
+define function t5(x: A) -> None: { poke(x.items[0]) }
+define function t6(x: A) -> None: { for b in x.items do: { b.n += 1 } }
+define function t7(x: A) -> None: { x.m["k"].n += 1 }
+define function t9(x: A) -> None: { let ys : list[B] = [x.one] ys[0].n += 1 }
+define function t10(x: A) -> None: { let ys : list[B] = x.items ys[0].n += 1 }
+define function t12(x: A) -> None: { x.one.set(3) }
+define function t14(x: A) -> None: { let ys : list[B] = [b for b in x.items] ys[0].n += 1 }
+define function t15(x: A) -> None: { x.one = B(3) }
+define function t16(x: A) -> None: { let b : B = x.one if x.one.n > 0 else x.items[0] b.n += 1 }
+define function t17(x: A) -> None: {
+  let b : B | None = x.one
+  if b is not None: { b.n += 1 } }
+define function give(x: A) -> B: { return x.one }
+define function t18(x: A) -> None: { let b : B = give(x) b.n += 1 }
+define function t19(x: A) -> None: { let b : B = B(0) b = x.items[0] b.n += 1 }
+define function t20(x: A) -> None: { let h : A = A(3) h.one = x.one h.one.n += 1 }
+define function main() -> None: {
+   let xs : list[A] = []
+   let const a : A = A(1)
+   xs.append(a)
+   xs.append(A(5))
+   let fs : list[function[(A) -> None]] = [t1, t2, t3, t4, t5, t6, t7, t9, t10, t12, t14, t15, t16, t17, t18, t19, t20]
+   for i, f in enumerate(fs) do: {
+      try: { f(xs[0]) println("t", i + 1, "WRITTEN", a.items[0].n, a.one.n, a.m["k"].n) } catch ConstError as e do: { println("t", i + 1, "const", e.message) }
+      f(xs[1])
+   }
+   println(xs[1].items[0].n, xs[1].one.n, xs[1].m["k"].n)
+}

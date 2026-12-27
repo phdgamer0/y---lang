@@ -388,11 +388,23 @@ public:
 	}
 	bool cellInit = false; // finishLet: the value is already the cell of a boxed variable
 	void computeBoxed(const std::vector<Stmt *> &program);
-	void checkConstFlows(const std::vector<Stmt *> &program); // 27 Dec 2026: an object taken out of a const container by a loop or an unpacking stays const in the VM; the native handles cannot say so there: refuse
+	void checkConstFlows(const std::vector<Stmt *> &program); // 27 Dec 2026: an object taken out of a const container by a loop or an unpacking stays const in the VM: refused where the native variable cannot carry the mark
 	void computeConstTags(const std::vector<Stmt *> &program); // D190: does the program store or return a const source (then references carry a const bit and writes check it)
 	bool constTags = false;
+	std::set<std::string> constCls; // the classes a const object can have at run time (its own, the subclasses, those its fields hold)
+	bool constAnyCls = false;		  // a const value of an open type
+	bool mayBeConst(TypeP t);
+	bool loopCarries(const ForEachStmt *f);
+	Expr *constHolder(Expr *x); // `h` of `h.f`, `h.f[i]`: an object that may be a const view at run time; what is reached through it is as const as it is
+	std::string ctagHeld(Expr *x, const std::string &c) {
+		Expr *h = constHolder(x);
+		if (!h) return c;
+		if (!simpleObj(h)) unsup("an object or container taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
+		return "ys::ctag_as(" + ctagHeld(h, ex(h).c) + ", " + c + ")";
+	}
 	std::string ctagIf(Expr *x, const std::string &c) {
-		if (!constTags || !gConstSrc.count(x)) return c;
+		if (!constTags) return c;
+		if (!gConstSrc.count(x)) return x && x->sty && kindOf(x->sty) == K::O ? ctagHeld(x, c) : c;
 		if (x->sty && x->sty->k == TK::Str && c.compare(0, 7, "ys::at(") != 0 && c.compare(0, 8, "ys::dat(") != 0) return c; // D217: only the cell of a string element can carry the mark
 		if (gConstMay.count(x)) {
 			Expr *r = x;

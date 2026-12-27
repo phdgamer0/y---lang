@@ -37,5 +37,10 @@ define function main() -> None: {
    first.uses = 10
    second.uses += first.uses
    println(decls[0].uses, decls[1].uses)
+   let const fixed : Decl = Decl("fixed")
+   let ds : list[Decl] = [fixed]
+   let one, other = (ds[0], decls[2])
+   other.uses = 4
+   try: { one.uses = 1 } catch ConstError as _e do: { println("const:", one.uses, other.uses) }
    try: { toks[0].text = "x" } catch ConstError as _e do: { println("const:", toks[0].text) }
 }

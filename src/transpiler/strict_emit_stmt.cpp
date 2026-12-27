@@ -865,7 +865,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			v.cpp = t; v.k = K::O; v.ty = obj->sty;
 			VarExpr held("\x01" + t);
 			held.sty = obj->sty; held.line = obj->line; held.col = obj->col;
-			out += I + "{\n" + I + "    " + (calm && !tempRoot(obj) ? "auto &&" : "const auto ") + t + " = " + objRef(obj) + ";\n";
+			out += I + "{\n" + I + "    " + (calm && !tempRoot(obj) && !constHolder(obj) ? "auto &&" : "const auto ") + t + " = " + ctagHeld(obj, objRef(obj)) + ";\n";
 			scopes.back()[held.name] = v;
 			struct Back { GetExpr *g; Expr *obj; std::map<std::string, VarInfo> &sc; const std::string &n; ~Back() { g->object = obj; sc.erase(n); } } back{g, obj, scopes.back(), held.name};
 			g->object = &held;
@@ -2243,15 +2243,18 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		{ auto hk = hookAt.find(col); const bool hooked = hk != hookAt.end() && hk->second == 3; // __copy__: the loop variable binds with the hook
 		// a body that runs only handle-pure code leaves the list as it is, so the element stays alive and the loop variable can be a raw pointer
 		bool walk = false;
-		if (plainVar && !refLoop && !hooked && !compBodies.count(f) && cur && cur->f && cppT(f->varStys[0]).compare(0, 9, "ys::op<$c") == 0) {
+		const bool marks = mayBeConst(f->varStys[0]) && (compBodies.count(f) || !loopReads(f)); // 27 Dec 2026: the variable keeps the element's const bit
+		if (plainVar && !refLoop && !hooked && !marks && !compBodies.count(f) && cur && cur->f && cppT(f->varStys[0]).compare(0, 9, "ys::op<$c") == 0) {
 			computePure();
 			VarInfo *lv = find(static_cast<VarExpr *>(col)->name);
 			std::set<std::string> noRefs;
 			walk = lv && lv->k == K::LO && !lv->boxed && !lv->capBoxed && !lv->isAlias && pBlockOk && pBlockOk(f->body, cur->f, noRefs) && onlyWalkUses(f->body, name);
 		}
+		std::string elem = ref + "[" + ii + "]";
+		if (marks && !refLoop) elem = gConstSrc.count(col) && !gConstMay.count(col) ? "ys::ctag(" + elem + ")" : ctagHeld(col, elem);
 		if (walk) { vi.borrowed = true; std::string T = cppT(f->varStys[0]); out += I + "        " + T.substr(7, T.size() - 8) + " *" + vi.cpp + " = " + ref + "[" + ii + "].get();\n"; }
 		else
-		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + (hooked ? "ys::hk_held(" + ref + "[" + ii + "])" : ref + "[" + ii + "]") + ";\n"; } // a reference variable is the slot of the list
+		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + (hooked ? "ys::hk_held(" + elem + ")" : elem) + ";\n"; } // a reference variable is the slot of the list
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();

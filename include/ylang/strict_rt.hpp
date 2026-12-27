@@ -2350,6 +2350,8 @@ template <class T> inline std::string dfmt(const OKey<T> &k) { return k.p ? k.p-
 template <class T> inline std::string dkey_str(const OKey<T> &k) { return k.p->ys_str(); }
 template <class K, class V> using Dict = OrdMap<K, V, DH<K>>;
 template <class K, class V, class = std::enable_if_t<is_handle<V>::value>> inline Dict<K, V> ctag(const Dict<K, V> &d) { Dict<K, V> r(d); for (auto &kv : r) kv.second = ctag(kv.second); return r; }
+template <class H, class C> inline C ctag_as(H *, const C &c) { return c; } // (a raw pointer is never a const view)
+template <class H, class C, class = std::enable_if_t<!is_handle<C>::value>> inline C ctag_as(const op<H> &holder, const C &c) { if (holder.cv()) return ctag(c); return c; } // a list / dict copied out of an object that may be a const view
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }

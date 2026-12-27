@@ -1,0 +1,28 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> const_reached_through.Y:4:19
+  |
+4 |   define function set(const v: int) -> None: { self.n = v }
+  |                   ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning: const_reached_through.Y (1 warning)
+t 1 const Cannot change property 'n' of a const object
+t 2 const Cannot change property 'n' of a const object
+t 3 const Cannot change property 'n' of a const object
+t 4 const Cannot change property 'n' of a const object
+t 5 const Cannot change property 'n' of a const object
+t 6 const Cannot change property 'n' of a const object
+t 7 const Cannot change property 'n' of a const object
+t 8 const Cannot change property 'n' of a const object
+t 9 const Cannot change property 'n' of a const object
+t 10 const Cannot change property 'n' of a const object
+t 11 const Cannot change property 'n' of a const object
+t 12 const Cannot change property 'one' of a const object
+t 13 const Cannot change property 'n' of a const object
+t 14 const Cannot change property 'n' of a const object
+t 15 const Cannot change property 'n' of a const object
+t 16 const Cannot change property 'n' of a const object
+t 17 const Cannot change property 'n' of a const object
+111 7 6
+Program finished successfully in X seconds with code 0
+rc=0

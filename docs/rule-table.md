@@ -3,7 +3,7 @@
 Made by `scripts/rule_table.py --md docs/rule-table.md`: every rule in every place, with the expected result written down from the rule.
 A field reads `passed/run`; `-` = the place does not exist in that mode, `n refused` = `ymm -t` refuses the program and says why.
 
-Totals: dyn vm 1609/1613, dyn native 1593/1597, strict vm 1417/1418, strict native 1402/1403.
+Totals: dyn vm 1633/1637, dyn native 1617/1621, strict vm 1441/1442, strict native 1426/1427.
 
 
 ## declared type
@@ -97,6 +97,23 @@ Totals: dyn vm 1609/1613, dyn native 1593/1597, strict vm 1417/1418, strict nati
 | closure, by reference | 2/2 | 2/2 | 2/2 | 2/2 |
 | map callback | 2/2 | 2/2 | 2/2 | 2/2 |
 | switch branch | 2/2 | 2/2 | 2/2 | 2/2 |
+
+## const object, deep
+
+| place | dyn vm | dyn native | strict vm | strict native |
+|---|---:|---:|---:|---:|
+| field | 2/2 | 2/2 | 2/2 | 2/2 |
+| field read back | 2/2 | 2/2 | 2/2 | 2/2 |
+| method of a field | 2/2 | 2/2 | 2/2 | 2/2 |
+| element of a field | 2/2 | 2/2 | 2/2 | 2/2 |
+| element read back | 2/2 | 2/2 | 2/2 | 2/2 |
+| loop over a field | 2/2 | 2/2 | 2/2 | 2/2 |
+| argument | 2/2 | 2/2 | 2/2 | 2/2 |
+| list argument | 2/2 | 2/2 | 2/2 | 2/2 |
+| copy of a field list | 2/2 | 2/2 | 2/2 | 2/2 |
+| comprehension over a field | 2/2 | 2/2 | 2/2 | 2/2 |
+| list of a field | 2/2 | 2/2 | 2/2 | 2/2 |
+| ternary | 2/2 | 2/2 | 2/2 | 2/2 |
 
 ## copy or share
 

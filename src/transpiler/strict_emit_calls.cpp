@@ -599,6 +599,11 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				ar.cp = false;
 				markDone.insert(x);
 			}
+			else if (constTags && i != vIdx && i != kIdx && ar.e.k == ar.want && !ar.e.big && !ar.e.c.empty() && ar.e.c[0] != '\001' && fd->params[i].mode == CopyMode::SHALLOW && constHolder(x) && x->sty && mayBeConst(x->sty) && (ar.want == K::O || taggedCont(x->sty)) && !tameParam(fd, fd->params[i].name)) { // reached through an object that may be a const view
+				ar.e.c = ctagHeld(x, ar.e.c);
+				ar.keep = false;
+				ar.cp = false;
+			}
 		}
 		int eff = 0;
 		bool anyBig = false;
@@ -2136,7 +2141,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		{
 			if (constTags && gMutCalls.count(m)) recvBorrow = 0;
 			std::string rc = objRef(m->object);
-			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + rc + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
+			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + ctagHeld(m->object, rc) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
 			return bindCall(fi, m->args, m->line, m->col, rc, fi.cpp, fi.ret);
 		}
 	}
