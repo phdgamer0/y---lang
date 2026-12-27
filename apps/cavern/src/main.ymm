@@ -213,7 +213,7 @@ define function load_world(const path: str) -> dict[str, Room]: {
 
 define class Game: {
    #public:
-      define function __construct__(const rooms: dict[str, Room], const start: str) -> object: {
+      define function __construct__(rooms: dict[str, Room], const start: str) -> object: {
          let self.rooms: dict[str, Room] = rooms
          let self.here: Room = rooms[start]
          let self.player: Player = Player()
