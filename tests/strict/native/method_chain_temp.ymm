@@ -1,0 +1,19 @@
+#mode=strict
+~ a chain whose results nobody else holds: each lives until the chain is over (the const object makes the methods check their receiver)
+define class Acc: {
+   #public:
+      define function __construct__(start: int) -> object: { let self.total: int = start }
+      define function add(const x: int) -> Acc: { self.total = self.total + x return self }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const k := Acc(1)
+   let ks: list[Acc] = [k]
+   println(length(ks))
+   let a := Acc(10)
+   a.add(5).add(6)
+   println(a.total)
+   Acc(3).add(1).add(1).add(2)
+   println(Acc(3).add(1).add(1).add(2).total)
+}

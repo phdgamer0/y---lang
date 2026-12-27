@@ -155,6 +155,10 @@ template <class T> inline const op<T> &wmx(const op<T> &p, const char *msg, int 
 	if (__builtin_expect(p.cv(), 0)) raise("ConstError", msg, line, col);
 	return p;
 }
+// a temporary is handed on by value: `auto &&t = wmx(f(), ...)` keeps it alive, a reference to the parameter would dangle
+template <class T> inline op<T> wo(op<T> &&p, const char *prop, int line, int col) { wo(static_cast<const op<T> &>(p), prop, line, col); return std::move(p); }
+template <class T> inline op<T> wm(op<T> &&p, const char *method, int line, int col) { wm(static_cast<const op<T> &>(p), method, line, col); return std::move(p); }
+template <class T> inline op<T> wmx(op<T> &&p, const char *msg, int line, int col) { wmx(static_cast<const op<T> &>(p), msg, line, col); return std::move(p); }
 template <class T> inline T *wmx(T *p, const char *, int, int) { return p; }
 // a raw pointer is an object that lives on the stack or is borrowed: never a const view
 template <class T> inline T *wo(T *p, const char *, int, int) { return p; }
@@ -164,6 +168,7 @@ template <class T> inline const op<T> &wcv(const op<T> &p, int line, int col) { 
 	if (__builtin_expect(p.cv(), 0)) raise("ConstError", "Cannot modify a const value", line, col);
 	return p;
 }
+template <class T> inline op<T> wcv(op<T> &&p, int line, int col) { wcv(static_cast<const op<T> &>(p), line, col); return std::move(p); } // a temporary: by value
 // LT1: a built-in error made as a value (`ValueError("m")`, `ValueError("m", 42)`)
 [[noreturn]] void throw_val(const Error &e, int line, int col); // `throw e`: an error never thrown (line 0) takes the position of the throw, a caught one keeps its own
 Error clone_error(const Error &e);
@@ -996,10 +1001,12 @@ template <class T> inline const Cp<T> &wcm(const Cp<T> &c, const char *method, i
 	if (__builtin_expect(c.cv(), 0)) raise("ConstError", std::string("Cannot call mutating method '") + method + "' on const object", line, col);
 	return c;
 }
+template <class T> inline Cp<T> wcm(Cp<T> &&p, const char *method, int line, int col) { wcm(static_cast<const Cp<T> &>(p), method, line, col); return std::move(p); } // a temporary: by value
 template <class T> inline const Cp<T> &wci(const Cp<T> &c, int line, int col) { // `l[i] = v` on a list held by a cell
 	if (__builtin_expect(c.cv(), 0)) raise("ConstError", "Cannot modify a const value", line, col);
 	return c;
 }
+template <class T> inline Cp<T> wci(Cp<T> &&p, int line, int col) { wci(static_cast<const Cp<T> &>(p), line, col); return std::move(p); } // a temporary: by value
 // A list whose elements can run a destructor (objects, cells holding them): they die first to last on every platform, like the VM (libc++'s std::vector destroys back to front)
 template <class S> struct Lst : std::vector<S> {
 	using B = std::vector<S>;
