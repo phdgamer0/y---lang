@@ -1,0 +1,197 @@
+~ a const object stays const for every variable that takes it, also through `@`; a deep copy does not
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function get(): { return self.n }
+      define function set(v): { self.n = v }
+   #protected:
+   #private:
+}
+define function bump(@b): { b.n += 1 }
+define function fwd(@b): { bump(@b) }
+define function byval(q): { bump(@q) }
+define function setn(@b): { b.n = 9 }
+define function rebind(@b): { b = Box(7) }
+let const ga = Box(5)
+let gb = ga
+define function t_alias_direct(): {
+   let const a = Box(5)
+   let b := a
+   b.n += 1
+   println(b.n)
+}
+define function t_alias_ref(): {
+   let const a = Box(5)
+   let b := a
+   bump(@b)
+   println(b.n)
+}
+define function t_alias_store(): {
+   let const a = Box(5)
+   let b := a
+   b.n = 6
+   println(b.n)
+}
+define function t_assign(): {
+   let const a = Box(5)
+   let b = Box(1)
+   b = a
+   bump(@b)
+   println(b.n)
+}
+define function t_byval(): {
+   let const a = Box(5)
+   byval(a)
+   println(a.n)
+}
+define function t_deep(): {
+   let const a = Box(5)
+   let b = $a
+   bump(@b)
+   println(b.n, a.n)
+}
+define function t_elem(): {
+   let const a = Box(5)
+   let xs = [a]
+   bump(@xs[0])
+   println(xs[0].n)
+}
+define function t_fwd(): {
+   let const a = Box(5)
+   let b = a
+   fwd(@b)
+   println(b.n)
+}
+define function t_global(): {
+   bump(@gb)
+   println(gb.n)
+}
+define function t_loop(): {
+   let const a = Box(5)
+   let b = Box(0)
+   for i in 0..2 do: { b = a }
+   bump(@b)
+   println(b.n)
+}
+define function t_multi(): {
+   let const a = Box(5)
+   let b, c = a, 1
+   bump(@b)
+   println(b.n, c)
+}
+define function t_mutable(): {
+   let a = Box(5)
+   let b = a
+   bump(@b)
+   println(b.n, a.n)
+}
+define function t_plain_direct(): {
+   let const a = Box(5)
+   let b = a
+   b.n += 1
+   println(b.n)
+}
+define function t_plain_ref(): {
+   let const a = Box(5)
+   let b = a
+   bump(@b)
+   println(b.n)
+}
+define function t_plain_set(): {
+   let const a = Box(5)
+   let b = a
+   setn(@b)
+   println(b.n)
+}
+define function t_rebind(): {
+   let const a = Box(5)
+   let b = a
+   rebind(@b)
+   b.n = 8
+   println(b.n, a.n)
+}
+define function t_refref(): {
+   let const a = Box(5)
+   let b = a
+   let r = @b
+   bump(@r)
+   println(b.n)
+}
+define function t_tern(): {
+   let const a = Box(5)
+   let b = a if a.n > 1 else Box(2)
+   bump(@b)
+   println(b.n)
+}
+define function give(b): { return b }
+define function t_method(): {
+   let const a = Box(5)
+   let b = a
+   println(b.get())
+   b.set(3)
+   println(b.n)
+}
+define function t_ret(): {
+   let b = give(ga)
+   b.n = 8
+   println(b.n)
+}
+define function t_dictval(): {
+   let const a = Box(5)
+   let d = {"k": a}
+   let b = d["k"]
+   b.n = 8
+   println(b.n)
+}
+define function t_closure(): {
+   let const a = Box(5)
+   let b = a
+   let g = define lambda function<<b>>(): { b.n = 8  println(b.n) }
+   g()
+}
+define function main(): {
+   try: { print("alias_direct ")
+ t_alias_direct() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("alias_ref ")
+ t_alias_ref() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("alias_store ")
+ t_alias_store() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("assign ")
+ t_assign() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("byval ")
+ t_byval() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("deep ")
+ t_deep() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("elem ")
+ t_elem() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("fwd ")
+ t_fwd() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("global ")
+ t_global() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("loop ")
+ t_loop() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("multi ")
+ t_multi() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("mutable ")
+ t_mutable() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("plain_direct ")
+ t_plain_direct() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("plain_ref ")
+ t_plain_ref() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("plain_set ")
+ t_plain_set() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("rebind ")
+ t_rebind() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("refref ")
+ t_refref() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("tern ")
+ t_tern() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("method ")
+ t_method() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("ret ")
+ t_ret() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("dictval ")
+ t_dictval() } catch ConstError as e do: { println("ConstError:", e.message) }
+   try: { print("closure ")
+ t_closure() } catch ConstError as e do: { println("ConstError:", e.message) }
+}

@@ -1005,14 +1005,13 @@ void VM::run(Chunk &chunk) {
 					"Cannot assign to const variable via reference",
 					line, col);
 			// slotVal.isLocked: a typed reference parameter (`@x: int()`) pins the target's type
-			if ((target->isLocked || slotVal.isLocked) && target->type != ValueType::NOTYPE && target->type != newVal.type) {
+			checkRefWrite(slotVal, newVal, line, col); // first: it may widen an int
+			if ((target->isLocked || slotVal.isLocked) && lockForbids(slotVal, *target, newVal)) {
 				throw TypeError(
 					"Cannot change type of locked variable via reference: it holds " +
 						typeSpecName(target->type) + ", got " + typeSpecName(newVal.type),
 					line, col);
 			}
-			if (slotVal.ref && slotVal.ref->type == ValueType::REFERENCE)
-				static_cast<RefObject *>(slotVal.ref.get())->checkStore(newVal, line, col);
 			newVal.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
 			newVal.isLocked = target->isLocked;
 			*target = newVal;
@@ -2691,7 +2690,7 @@ void VM::run(Chunk &chunk) {
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
-							if ((target->isLocked || stack[idx].isLocked) && r.type != target->type) // a typed `@x: int` parameter pins the target too
+							if ((target->isLocked || stack[idx].isLocked) && lockForbids(stack[idx], *target, r)) // a typed `@x: int` parameter pins the target too
 								throw TypeError(r.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(target->type) + ", got " + typeSpecName(r.type), line, col);
 							if (r.type != target->type && stack[idx].type == ValueType::REFERENCE && stack[idx].ref) // `for @v in typed_list`, `let r = @xs[0]`: the element type applies
 								static_cast<RefObject *>(stack[idx].ref.get())->checkStore(r, line, col);
@@ -4143,7 +4142,7 @@ void VM::run(Chunk &chunk) {
 														  name + "' via reference",
 									line, col);
 							checkRefWrite(v.value, val, line, col);
-							if (target->isLocked && target->type != val.type) {
+							if (target->isLocked && lockForbids(v.value, *target, val)) {
 								throw TypeError(
 									"Cannot change type of locked variable '" + name +
 										"' via reference",
@@ -4162,9 +4161,9 @@ void VM::run(Chunk &chunk) {
 								throw RuntimeError("Null pointer dereference.", line, col);
 							if (target->isConst)
 								throw ConstError("Cannot assign to const variable '" + name + "' via reference", line, col);
-							if ((target->isLocked || v.value.isLocked) && target->type != ValueType::NOTYPE && target->type != val.type)
+							checkRefWrite(v.value, val, line, col);
+							if ((target->isLocked || v.value.isLocked) && lockForbids(v.value, *target, val))
 								throw TypeError("Cannot change type of locked variable '" + name + "' via reference", line, col);
-							static_cast<RefObject *>(v.value.ref.get())->checkStore(val, line, col);
 							val.isConst = target->isConst;
 							val.isLocked = target->isLocked;
 							*target = val;
@@ -5418,8 +5417,11 @@ void VM::run(Chunk &chunk) {
 							if (vt == ts.base && (vt == ValueType::INT || vt == ValueType::FLOAT || vt == ValueType::BOOL || vt == ValueType::STRING) && ts.isPlain() && !ts.isRef)
 								DISPATCH();
 						}
-						enforceType(stack.back(), currentChunk->typeSpecs[specIdx],
-							"'" + currentChunk->constants[nameIdx].asString() + "'", line, col);
+						const string what = currentChunk->constants[nameIdx].asString();
+						if (what[0] == '@') // after REF_LOCAL / REF_VAR: the reference keeps the variable's declared type
+							declareRef(stack.back(), currentChunk->typeSpecs[specIdx], what.substr(1));
+						else
+							enforceType(stack.back(), currentChunk->typeSpecs[specIdx], "'" + what + "'", line, col);
 					}
 					DISPATCH();
 				}
@@ -5453,8 +5455,10 @@ void VM::run(Chunk &chunk) {
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
-							if (t->isLocked && v.type != t->type)
+							if (t->isLocked && lockForbids(stack[frame->basePointer + slot], *t, v))
 								throw TypeError(v.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(t->type) + ", got " + typeSpecName(v.type), line, col);
+							if (v.type != t->type)
+								checkRefWrite(stack[frame->basePointer + slot], v, line, col);
 							v.isConst = t->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
 							v.isLocked = t->isLocked;
 							*t = v;

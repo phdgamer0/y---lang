@@ -170,6 +170,7 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 void checkFitOnly(const Value &v, const std::shared_ptr<TypeSpec> &spec, const std::string &what, int line, int col); // enforceType's check without attaching anything to v (D159)
 bool valueFitsType(const Value &v, const TypeSpec &spec);
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col);
+bool lockForbids(const Value &ref, const Value &target, const Value &v); // a locked target reached through `ref` cannot hold a value of v's type
 void checkRefWrite(const Value &ref, const Value &v, int line, int col); // write through @xs[i] / @d[k]
 void checkElementWrite(const Value &container, const Value &elem, int line, int col); // list/set/vector
 void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col);

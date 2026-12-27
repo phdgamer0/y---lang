@@ -142,6 +142,7 @@ struct CppTranspiler {
 		auto t = topSpecs.find(name);
 		return t == topSpecs.end() ? nullptr : &t->second;
 	}
+	std::string varRef(const std::string &name, const char *make = "__y_make_ref") const; // `@name`: the reference knows the declared type
 	void setSpec(const std::string &name, const SpecInfo &si) {
 		if (nativeScopes.empty()) topSpecs[name] = si; else nativeScopes.back()[name].si = si;
 	}

@@ -1167,11 +1167,14 @@ void Interpreter::registerBuiltins() {
 			throw RuntimeError("cannot swap null references", l, c);
 		if (val1->isConst || val2->isConst)
 			throw ConstError("cannot swap constants", l, c);
-		if ((val1->isLocked || val2->isLocked) && !val1->sameType(*val2))
+		Value first = *val1, second = *val2; // (the checks may widen an int: into copies, the second one can still raise)
+		checkRefWrite(args[0], second, l, c); // a variable with a declared type, an element of a typed list or dict
+		checkRefWrite(args[1], first, l, c);
+		if ((val1->isLocked && lockForbids(args[0], *val1, second)) || (val2->isLocked && lockForbids(args[1], *val2, first)))
 			throw ConstError("cannot change the type of the locked variables", l, c);
-		checkRefWrite(args[0], *val2, l, c); // an element of a typed list or dict
-		checkRefWrite(args[1], *val1, l, c);
-		std::swap(*val1, *val2);
+		std::swap(first.isLocked, second.isLocked); // a lock belongs to the variable, not to the value
+		*val1 = second;
+		*val2 = first;
 		return Value::None();
 	}),
 		false);

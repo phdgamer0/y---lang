@@ -1,0 +1,99 @@
+warning[W0044 never-changed]: 'g' is never changed
+   --> ref_declared_type.Y:116:8
+    |
+116 |    let g = define lambda function<<@a>>(): { a = 7 }
+    |        ^ only read
+    = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const g`
+116 ~    let const g = define lambda function<<@a>>(): { a = 7 }
+
+warning: ref_declared_type.Y (1 warning)
+-- int_str
+TypeError: Type mismatch for 'a': expected int(), got string()
+1 integer
+-- float_int
+3.0 float
+-- float_plus
+3.0
+-- int_plus
+TypeError: Type mismatch for 'a': expected int(), got float()
+1
+-- int_max
+TypeError: Type mismatch for 'a': expected int(), got bigint()
+9223372036854775807
+-- fwd
+TypeError: Type mismatch for 'a': expected int(), got string()
+1 3.0
+-- union
+zz
+TypeError: Type mismatch for 'u': expected int()|string(), got list()[string()]
+zz1.5
+-- list
+TypeError: Type mismatch for 'l': expected list()[int()], got list()[string()]
+[1]
+-- opt
+None
+TypeError: Type mismatch for 'l': expected int()|None(), got string()
+None
+-- big
+3 integer
+-- global
+TypeError: Type mismatch for 'gi': expected int(), got string()
+5 3.0
+-- swap
+TypeError: Type mismatch for 'a': expected float(), got string()
+1.5 s
+TypeError: Type mismatch for 'c': expected int(), got float()
+1.5 2
+9.5 1.5
+q 1
+-- letref
+TypeError: Type mismatch for 'a': expected int(), got string()
+1 1
+-- closure
+7
+-- dynamic
+zz
+TypeError: Cannot change type of locked variable via reference: it holds int(), got string()
+1
+-- param
+Cannot change type of locked variable via reference: it holds int(), got string()
+-- typedp
+8
+ok
+-- nofirst
+3
+TypeError: Type mismatch for 'a': expected int(), got string()
+3
+-- method
+4
+TypeError: Type mismatch for 'k': expected int(), got string()
+1
+-- loop
+3
+3.0
+3.0
+3.0
+-- copyafter
+1 zz
+["zz"]
+-- fields
+Cannot change type of locked variable via reference: it holds int(), got string()
+Type mismatch for field 'u': expected int()|string(), got list()[string()]
+Type mismatch for field 'l': expected list()[int()], got list()[string()]
+Type mismatch for field 'l': expected list()[int()], got string()
+1 3.0 1 [1] 123456789012345678901234567890
+4
+zz
+Cannot put string() into list()[float()]
+[4.0, 2.5]
+Cannot put string() into dict()[string(), int()] as a value
+{"a" : 1}
+s
+cannot change the type of the locked variables
+1 s
+-- swap_lock
+true false 2 1
+x
+Program finished successfully in X seconds with code 0
+rc=0

@@ -2887,6 +2887,43 @@ void ListRefObject::checkStore(const Value &v, int l, int c) {
 	if (auto lst = list.lock(); lst && get_ptr() != deadRefTarget())
 		checkElementWrite(Value::FromExisting(lst, ValueType::LIST), v, l, c);
 }
+void DeclaredRefObject::checkStore(const Value &v, int l, int c) {
+	if (declared && !(v.type == declared->base && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL || v.type == ValueType::STRING) && declared->isPlain()))
+		enforceType(const_cast<Value &>(v), declared, "'" + owner + "'", l, c); // (an int into a float variable is widened, as in `a = 3`)
+}
+void declareRef(const Value &ref, const std::shared_ptr<TypeSpec> &spec, const string &owner) {
+	if (ref.type != ValueType::REFERENCE || ref.ref.use_count() != 1)
+		return;
+	if (auto *r = dynamic_cast<DeclaredRefObject *>(ref.ref.get())) {
+		r->declared = spec;
+		r->owner = owner;
+	}
+}
+const std::shared_ptr<TypeSpec> *PropRefObject::declaredSpec() const {
+	if (inst && inst->klass)
+		for (auto *c : inst->klass->mro)
+			if (auto it = c->fieldSpecs.find(name); it != c->fieldSpecs.end())
+				return &it->second;
+	return nullptr;
+}
+void PropRefObject::checkStore(const Value &v, int l, int c) { // the rules of `o.f = v`
+	Value *t = get_ptr();
+	if (t == deadRefTarget())
+		return;
+	if (t->isLocked && t->type == ValueType::FLOAT && v.type == ValueType::INT)
+		const_cast<Value &>(v) = Value::Float((double)v.iVal);
+	if (auto *sp = declaredSpec())
+		enforceType(const_cast<Value &>(v), *sp, "field '" + name + "'", l, c);
+}
+bool lockForbids(const Value &ref, const Value &target, const Value &v) {
+	if (target.type == ValueType::NOTYPE || target.type == v.type || (target.type == ValueType::BIGINT && v.type == ValueType::INT))
+		return false;
+	if (target.type == ValueType::INT && v.type == ValueType::BIGINT && ref.type == ValueType::REFERENCE) // a field declared bigint may hold a small number as an int
+		if (auto *p = dynamic_cast<PropRefObject *>(ref.ref.get()))
+			if (auto *sp = p->declaredSpec())
+				return (*sp)->base != ValueType::BIGINT;
+	return true;
+}
 void DictRefObject::checkStore(const Value &v, int l, int c) {
 	if (auto d = dict.lock(); d && get_ptr() != deadRefTarget())
 		checkDictWrite(Value::FromExisting(d, ValueType::DICT), key, v, l, c);

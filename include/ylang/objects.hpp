@@ -871,6 +871,14 @@ struct ListRefObject : RefObject {
 	void checkStore(const Value &v, int l, int c) override;
 	void breakCycles() override { list.reset(); }
 };
+// a reference to a variable; `let a: int`, `f(@a)`: what is stored through it must fit the declared type
+struct DeclaredRefObject : RefObject {
+	std::shared_ptr<TypeSpec> declared;
+	std::string owner; // the variable's name, for the message
+	void checkStore(const Value &v, int l, int c) override;
+};
+// the reference on top was made just now from a variable of this declared type (one that is passed on belongs to somebody else)
+void declareRef(const Value &ref, const std::shared_ptr<TypeSpec> &spec, const std::string &owner);
 // which variable each VM stack slot holds, so a reference to a local can tell it died
 struct StackRefObject;
 struct StackLife {
@@ -890,7 +898,7 @@ struct StackLife {
 	}
 	void closeSlot(size_t i); // a closure outlives the variable: they share one heap cell from now on
 };
-struct StackRefObject : RefObject { // @local
+struct StackRefObject : DeclaredRefObject { // @local
 	std::weak_ptr<StackLife> life;
 	size_t index;
 	uint64_t gen;
@@ -922,7 +930,7 @@ struct VectorRefObject : RefObject { // @v[i]
 	Value *get_ptr() override;
 	void breakCycles() override { vec.reset(); }
 };
-struct VarRefObject : RefObject {
+struct VarRefObject : DeclaredRefObject {
 	std::shared_ptr<Env> env;
 	std::string name;
 	unsigned gen = 0; // Var::delGen when the reference was made
@@ -941,6 +949,8 @@ struct PropRefObject : RefObject {
 			return deadRefTarget();
 		return &inst->fields[name];
 	}
+	void checkStore(const Value &v, int l, int c) override;
+	const std::shared_ptr<TypeSpec> *declaredSpec() const; // of the field; nullptr: none
 	void breakCycles() override { auto t_ = std::move(inst); }
 };
 struct DictRefObject : RefObject {

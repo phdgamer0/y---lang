@@ -261,7 +261,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		else if (pType == "std::string&")
 			conv = "const_cast<Value&>(" + a + ").asString()";
 		else if (pType == "Value&" || pType == "const Value&")
-			conv = "(" + a + ".get_ptr_safe() ? *" + a + ".get_ptr_safe() : const_cast<Value&>(" + a + "))";
+			conv = "__y_ref_place(" + a + ")";
 		else
 			conv = a;
 		call += (i ? ", " : "") + conv;
