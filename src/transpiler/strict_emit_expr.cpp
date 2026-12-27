@@ -579,9 +579,9 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::string T = cppT(e->sty);
 				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + conv(a, K::P, sk, e->line, e->col, e->sty) + ") : " + T + "(" + conv(b, K::P, sk, e->line, e->col, e->sty) + "))", K::P, false, e->sty};
 			}
-		if (k == K::NM) {
+		if (k == K::NM || ((k == K::I || k == K::F) && (a.k == K::NM || b.k == K::NM))) { // `a ** b if c else 0`: the type is int, the power may still be a float
 			auto nm = [&](const Em &v) { return v.k == K::NM ? v.c : v.k == K::F ? "ys::Num(" + v.c + ")" : v.big ? "ys::Num(" + v.c + ")" : "ys::Num((long long)(" + v.c + "))"; };
-			return Em{"(" + condOf(t->condition) + " ? " + nm(a) + " : " + nm(b) + ")", K::NM, false, e->sty};
+			return Em{"(" + condOf(t->condition) + " ? " + nm(a) + " : " + nm(b) + ")", K::NM, false, k == K::NM ? e->sty : (a.k == K::NM ? t->trueBranch : t->falseBranch)->sty};
 		}
 
 		if (k == K::U) {

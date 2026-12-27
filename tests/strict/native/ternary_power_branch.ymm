@@ -1,0 +1,13 @@
+#mode = strict
+define function f(a: int, b: int) -> None: {
+    println(a ** b if b < 4 else 0)
+    println(a, a ** b, 0 if b < 4 else a ** b)
+    print(a ** b if b < 4 else 2.5)
+    println("")
+    let z: int | float = a ** b if b < 9 else 1
+    println(z, f"{a ** b if b < 4 else 0}")
+}
+define function main() -> None: {
+    f(2, 3)
+    f(2, -1)
+}

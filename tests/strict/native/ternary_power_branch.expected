@@ -1,0 +1,38 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> ternary_power_branch.Y:2:19
+  |
+2 | define function f(a: int, b: int) -> None: {
+  |                   ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function f(const a: int, b: int) -> None: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> ternary_power_branch.Y:2:27
+  |
+2 | define function f(a: int, b: int) -> None: {
+  |                           ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function f(a: int, const b: int) -> None: {
+
+warning[W0044 never-changed]: 'z' is never changed
+ --> ternary_power_branch.Y:7:9
+  |
+7 |     let z: int | float = a ** b if b < 9 else 1
+  |         ^ only read
+  = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const z`
+7 ~     let const z: int | float = a ** b if b < 9 else 1
+
+warning: ternary_power_branch.Y (3 warnings)
+8
+2 8 0
+8
+8 8
+0.5
+2 0.5 0
+0.5
+0.5 0.5
+Program finished successfully in X seconds with code 0
+rc=0
