@@ -204,7 +204,7 @@ done
 for f in "$here"/refused/*.ymm; do
 	[ -e "$f" ] || continue
 	want="$(head -1 "${f%.ymm}.reason")"
-	got="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native' | sed -E 's/ at [0-9]+:[0-9]+$//')"
+	got="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native' | sed -E 's/ at [0-9]+:[0-9]+( \(file .*\))?$//')"
 	[ "$got" = "$want" ] && pass=$((pass + 1)) || bad "refused/$(basename "$f"): the native backend says '$got', expected '$want'"
 done
 
