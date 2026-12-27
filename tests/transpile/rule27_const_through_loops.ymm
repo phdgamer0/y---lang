@@ -1,0 +1,39 @@
+~ 2026-12-27 ruling: an object that comes out of a const container (loop variable, unpacked name, enumerate, zip, dict items, comprehension variable)
+~ or that is passed to a constructor stays const; reading and rebinding the name is allowed, writing through it is a ConstError
+define class Box: {
+   #public:
+      define function __construct__(n: int): { let self.n: int = n }
+      define function bump(): { self.n += 1 }
+   #protected:
+   #private:
+}
+define class Hold: {
+   #public:
+      define function __construct__(b): { let self.b = b }
+   #protected:
+   #private:
+}
+define function t(const name, const f): { try: { print(name, "")  f() } catch ConstError as _e do: { println("ConstError") } }
+define function a1(): { let const xs = [Box(1), Box(2)]  for q in xs do: { q.n = 15 } println(xs[0].n) }
+define function a1b(): { let const xs = [Box(1), Box(2)]  for q in xs do: { q.bump() } println(xs[0].n) }
+define function a2(): { let const xs = [Box(1), Box(2)]  for i, q in enumerate(xs) do: { q.n = 15 } println(xs[0].n) }
+define function a3(): { let const xs = [Box(1), Box(2)]  let ys = [Box(3), Box(4)]  for p, q in zip(xs, ys) do: { p.n = 15 } println(xs[0].n) }
+define function a4(): { let const a = Box(1)  let t = (a, Box(2))  let u, v = t  u.n = 15 println(t[0].n) }
+define function a4b(): { let const xs = [Box(1), Box(2)]  let u, v = xs  u.n = 15 println(xs[0].n) }
+define function a5(): { let const d = {"a": Box(1)}  for k, v in d do: { v.n = 15 } println(d["a"].n) }
+define function a6(): { let const xs = [Box(1), Box(2)]  let r = [q.n for q in xs]  println(r) }
+define function a7(): { let const xs = [Box(1), Box(2)]  let r = [q for q in xs]  r[0].n = 9 println(xs[0].n) }
+define function a8(): { let const xs = [Box(1), Box(2)]  for q in xs do: { q = Box(7)  q.n = 3  println(q.n) } }
+define function a9(): { let const xs = [Box(1), Box(2)]  for q in xs do: { println(q.n) } let a, b = xs  println(a.n + b.n) }
+define function a10(): { let ys = [(Box(1), 2)]  for q, k in ys do: { q.n = 4 }  println(ys[0][0].n) }
+define function a11(): { let t2 = (Box(1), Box(2))  let u, v = t2  u.n = 6  println(t2[0].n) }
+define function a12(): { let const a = Box(5)  let h = Hold(a)  h.b.n = 8  println(h.b.n) }
+define function a13(): { let const a = Box(5)  let h = Hold(a)  let c = h.b  c.n = 8  println(c.n) }
+define function a14(): { let a = Box(5)  let h = Hold(a)  h.b.n = 8  println(a.n) }
+define function a15(): { let const a = Box(5)  let pairs = [(a, 1)]  for q, k in pairs do: { q.n = 2 } println(a.n) }
+define function a16(): { let xs = [Box(1)]  for q in xs do: { q.n = 20 } println(xs[0].n) }
+define function main(): {
+   t("for", a1)  t("for method", a1b)  t("enumerate", a2)  t("zip", a3)  t("unpack tuple", a4)  t("unpack list", a4b)  t("dict", a5)  t("comprehension read", a6)
+   t("comprehension write", a7)  t("rebind", a8)  t("reads", a9)  t("pairs not const", a10)  t("tuple not const", a11)
+   t("ctor", a12)  t("ctor read back", a13)  t("ctor not const", a14)  t("const in pairs", a15)  t("list not const", a16)
+}

@@ -1075,6 +1075,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	case StmtType::TRY: {
 		auto tstmt = static_cast<TryStmt *>(s);
 		bool hasFinally = !tstmt->finallyBlock.empty(), hasElse = !tstmt->elseBlock.empty();
+		if (hasFinally && programHasDelete) { // 27 Dec 2026: the VM destroys the try block's locals before a finally that a return / break / continue runs; here the finally code runs inside the body, before they die
+			bool jumps = !loopStack.empty() || containsReturn(tstmt->tryBlock);
+			for (const auto &c : tstmt->catches) jumps = jumps || containsReturn(c.body);
+			if (jumps) unsupportedAt("a try with finally that a return / break / continue leaves, in a program with destructors (the VM destroys the try block's objects before the finally block; the old native backend does not yet)", s->line, s->col);
+		}
 		std::string okVar = getUniqueVar("_try_ok");
 		// finally also runs when an error escapes the try, a catch or the else block: wrap everything, run it, rethrow
 		std::string finFlag = getUniqueVar("_fin_done");

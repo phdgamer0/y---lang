@@ -1,0 +1,55 @@
+define function ident(s): { return s }
+define function main() -> None: {
+   let k = "a"
+   let d = {}
+   d[k] = 1
+   k.upper()
+   println(d, k)
+   let k2 = "b"
+   let e = {k2: 1}
+   k2.upper()
+   println(e)
+   let t = ("x", 1)
+   let k3 = "q"
+   let f = {}
+   f[(k3, 1)] = 2
+   k3.upper()
+   println(f)
+   let s = {"m"}
+   let k4 = "n"
+   s.add(k4)
+   k4.upper()
+   println(s)
+   let k5 = "z"
+   let g = {k5: 1 for _ in 1..2}
+   k5.upper()
+   println(g)
+   let k6 = "w"
+   let h = {"a": 1}
+   h.update({k6: 2})
+   h.get_or_insert(k6, 3)
+   k6.upper()
+   println(h)
+   let k7 = "v"
+   let sc = {k7}
+   k7.upper()
+   println(sc)
+   let k8 = "gb"
+   let gb = ["x", "xy", k8].group_by(ident)
+   k8.upper()
+   println(gb.keys())
+   let k9 = "iv"
+   let inv = {1: k9}.invert()
+   k9.upper()
+   println(inv)
+   let k10 = "m"
+   let mm = {"a": 1}
+   mm.merge({k10: 2})
+   k10.upper()
+   println(mm)
+   let k11 = "e"
+   let ex = {k11: 1}
+   ex[k11] = 2
+   k11.upper()
+   println(ex, ex["e"])
+}

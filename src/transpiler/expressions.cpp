@@ -1236,7 +1236,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 		}
 		if (isDict)
-			code += "        { Value _ck = __y_val(" + transpileExpr(c->expression) + "); _out[std::move(_ck)] = __y_val(" + transpileExpr(c->valueExpr) + "); }\n"; // key first, as in the VM (C++17 runs the right side of `=` first)
+			code += "        { Value _ck = __y_val(" + transpileExpr(c->expression) + "); dictSlot(_out, _ck) = __y_val(" + transpileExpr(c->valueExpr) + "); }\n"; // key first, as in the VM (C++17 runs the right side of `=` first)
 		else if (isSet)
 			code += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
 		else

@@ -879,6 +879,11 @@ struct __YLoop {
                 if (pr.size() != 2) throw TypeError("Cannot unpack a " + std::to_string(pr.size()) + "-element pair into two variables", 0, 0);
                 ks.push_back(pr[0]);
                 vs.push_back(pr[1]);
+                if (e.type == ValueType::TUPLE) { // a tuple marks every element const: only `frozen` says an object was const before
+                    ks.back().isConst = false;
+                    vs.back().isConst = false;
+                }
+                else if ((x.isConst || x.frozen) && vs.back().type == ValueType::INSTANCE) vs.back().frozen = true;
             }
             if (refs & 2u) throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into two variables with '@' (only a dict gives references; a list of pairs is a copy)", 0, 0);
         } else if (x.type == ValueType::DICT) {
@@ -891,6 +896,7 @@ struct __YLoop {
                     vs.push_back(r);
                 } else {
                     vs.push_back(pair.second);
+                    if (x.isConst && vs.back().type == ValueType::INSTANCE) vs.back().frozen = true; // 27 Dec 2026: an object out of a const dict stays const
                 }
             }
             refMask = 0; // the values already are references
@@ -913,7 +919,10 @@ struct __YLoop {
             const auto &row = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
             if (row.size() != n)
                 throw TypeError("Cannot unpack a " + std::to_string(row.size()) + "-element " + typeName(e.type) + " into " + std::to_string(n) + " loop variables", 0, 0);
-            for (size_t k = 0; k < n; k++) parts[k].push_back(row[k]);
+            for (size_t k = 0; k < n; k++) {
+                parts[k].push_back(row[k]);
+                if (e.type == ValueType::TUPLE) parts[k].back().isConst = false;
+            }
         }
         for (auto &p : parts) streams.push_back(Value::List(p));
     }
@@ -983,11 +992,15 @@ struct __YLoop {
             }
         }
         for (size_t k = 0; k < v.size(); k++) { // `for v in l` binds a copy; `@v` aliases
+            // 27 Dec 2026: an object out of a const container, or one that was const before, stays const (the name is rebindable: `frozen`); a tuple marks all its elements const, so there only `frozen` counts
+            const bool inTuple = k < streams.size() && streams[k].type == ValueType::TUPLE;
+            const bool keepConst = v[k].type == ValueType::INSTANCE && ((k < streams.size() && !inTuple && (streams[k].isConst || streams[k].frozen)) || v[k].frozen || (v[k].isConst && !inTuple));
             if (!noCopy && !(refMask & (1u << k)) && v[k].type != ValueType::REFERENCE) {
                 v[k] = (shallowCopy)(v[k]);
                 v[k].isLocked = false;
                 v[k].isConst = false;
             }
+            if (keepConst && v[k].type == ValueType::INSTANCE) v[k].frozen = true;
             if (constMask & (1u << k)) v[k].isConst = true;
         }
         return true;
@@ -1015,6 +1028,8 @@ inline void __y_bind_loop(const std::shared_ptr<Env> &env, const char *name, con
 inline Value __y_tuple_lit(std::vector<Value> els) {
     for (const auto &e : els)
         if (e.type == ValueType::REFERENCE) throw OwnershipError("Cannot take a reference into a tuple (tuple elements cannot be referenced)", 0, 0);
+    for (auto &e : els)
+        if (e.type == ValueType::INSTANCE && e.isConst) e.frozen = true; // the tuple marks every element const; `frozen` remembers an object that was const before (27 Dec 2026, as OP_BUILD_TUPLE)
     return Value::Tuple(std::move(els));
 }
 // xor (0), nxor (1), nand (2), nor (3) of two already evaluated operands
@@ -1607,7 +1622,8 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
             if (val.type == ValueType::REFERENCE) checkRefLoop(val, &it->second, 0, 0);
             it->second = val;
         } else {
-            dictSlot(dict->items, index0) = val;
+            Value key0 = index0; // index0 may be the variable itself (count 1): the copy makes a held key look shared
+            dictSlot(dict->items, key0) = val;
         }
         return;
     }
@@ -2446,6 +2462,7 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
             Value v = val;
             v.isConst = op.imm[0] & 4;
             v.isLocked = op.imm[0] & 8;
+            if (v.type == ValueType::INSTANCE && val.isConst && !(op.imm[0] & 4)) v.frozen = true; // a const object stored by a declaration stays const (27 Dec 2026, as the VM)
             inst->fields[op.name] = v;
             return v;
         }
@@ -2454,6 +2471,7 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
         Value v = val; // the op's parameter binder copied a container argument; the VM instruction stores the value itself (a list stays shared)
         v.isConst = op.imm[0] & 4;
         v.isLocked = op.imm[0] & 8;
+        if (v.type == ValueType::INSTANCE && val.isConst && !(op.imm[0] & 4)) v.frozen = true;
         inst->fields[op.name] = v;
         return v;
     }
@@ -3163,13 +3181,19 @@ inline std::string __y_const_msg(const std::shared_ptr<Env> &env, const char *na
 }
 // `let a, b = v` / `a, b = v`: one tuple or list unpacked into n variables (OP_UNPACK_N)
 inline std::vector<Value> __y_unpack(Value v, size_t n, int line, int col) {
+    const bool wasConst = v.isConst || v.frozen;
     while (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
     const std::vector<Value> *elems = v.type == ValueType::LIST ? &static_cast<ListObject *>(v.ref.get())->elements
                                     : v.type == ValueType::TUPLE ? &static_cast<TupleObject *>(v.ref.get())->elements : nullptr;
     if (!elems) throw TypeError("Cannot unpack " + std::string(typeName(v.type)) + " into " + std::to_string(n) + " variables: expected a tuple or list", line, col);
     if (elems->size() != n) throw ValueError("Cannot unpack " + std::to_string(elems->size()) + " values into " + std::to_string(n) + " variables", line, col);
     std::vector<Value> out = *elems;
-    for (auto &e : out) e.isConst = false; // a tuple's elements are const; the new variables are not
+    const bool whole = (wasConst || v.isConst || v.frozen) && v.type != ValueType::TUPLE;
+    for (auto &e : out) {
+        const bool keep = e.type == ValueType::INSTANCE && (whole || e.frozen || (e.isConst && v.type != ValueType::TUPLE));
+        e.isConst = false; // a tuple's elements are const; the new variables are not
+        if (keep) e.frozen = true; // ... but an object that was const stays so (27 Dec 2026)
+    }
     return out;
 }
 // `delete x`: the object's __destruct__ runs now and every other reference to it reads NoType. The VM scrubs the
