@@ -1,0 +1,42 @@
+#mode=strict
+~ 27 Dec 2026: the locals of a try block are destroyed before the finally block, also when return, break or continue leaves it
+define class R: {
+   #public:
+      let self.name: str = ""
+      define function __construct__(name: str) -> object: { self.name = name }
+      define function __destruct__() -> None: { println("  destroy", self.name) }
+   #protected:
+   #private:
+}
+define function early() -> str: {
+   let _outer := R("outer")
+   try: {
+      let const a := R("a")
+      let const b := R("b")
+      return "value " + a.name + b.name
+   } finally do: { println("  finally") }
+}
+define function nested() -> int: {
+   try: {
+      let _x := R("x")
+      try: {
+         let _y := R("y")
+         return 3
+      } finally do: { println("  inner finally") }
+   } finally do: { println("  outer finally") }
+}
+define function loops() -> None: {
+   for const i in 0..3 do: {
+      try: {
+         let _r := R("r" + string(i))
+         if i === 0: { continue }
+         if i === 1: { break }
+      } finally do: { println("  finally", i) }
+   }
+   println("loop done")
+}
+define function main() -> None: {
+   println(early())
+   println(nested())
+   loops()
+}

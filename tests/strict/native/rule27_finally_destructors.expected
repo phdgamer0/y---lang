@@ -1,0 +1,17 @@
+  destroy b
+  destroy a
+  finally
+  destroy outer
+value ab
+  destroy y
+  inner finally
+  destroy x
+  outer finally
+3
+  destroy r0
+  finally 0
+  destroy r1
+  finally 1
+loop done
+Program finished successfully in X seconds with code 0
+rc=0
