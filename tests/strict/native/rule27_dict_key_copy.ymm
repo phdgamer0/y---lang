@@ -1,0 +1,13 @@
+#mode=strict
+~ 27 Dec 2026: a dict owns its keys; changing the variable afterwards leaves the key alone
+define function main() -> None: {
+   let k: str = "a"
+   let d: dict[str, int] = {}
+   d[k] = 1
+   k.upper()
+   let k2: str = "b"
+   let const e: dict[str, int] = {k2: 1}
+   k2.upper()
+   println(d, k, e, k2)
+   println(d["a"], e["b"])
+}
