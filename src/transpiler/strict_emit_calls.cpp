@@ -2649,6 +2649,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && !hasListAlt(et) && !bigT(et)) return Em{"(ys::list_sort_vm(" + recv.c + ", " + where + "), 0)", K::N}; // LT8I: a list of scalar unions: the VM's own sort (its order of comparisons, its TypeError)
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::S) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N};
+		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::T && et->k == TK::Tuple && !et->args.empty() && [&] { for (TypeP a : et->args) if (a->k != TK::Int || bigT(a)) return false; return true; }()) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N}; // sp9: a list of int tuples: the whole tuple, std::tuple's own order, stable
 		if (lvalue && disc && mn == "sort" && m->args.empty() && (ek == K::LI || ek == K::LF || ek == K::LB)) return Em{"(ys::list_sort_cells(" + recv.c + "), 0)", K::N}; // LT-B5: a list of lists: the cells are moved, compared element by element
 		if (lvalue && disc && mn == "sort" && m->args.size() == 3 && (ek == K::LI || ek == K::LF || ek == K::LB)) { // a list of lists with a comparator (docs/longtail.md batch 3)
 			Em rv = ex(m->args[0]), mv = ex(m->args[1]), fn = ex(m->args[2]);
