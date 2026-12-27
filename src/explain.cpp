@@ -57,6 +57,8 @@ const std::vector<LintInfo> &lintTable() {
 		{"copied-task-items", "the list, set or dict given to Task.each / map / fold holds lists or objects and is not a `let const`: it is deeply copied for the tasks (strict mode)"},
 		{"reference-cycle", "a class whose objects can reach themselves through strong fields: a native program (`ymm -t`) has no cycle collector and frees such objects only when it ends (make the back reference `weak`, or mark a field `acyclic`)"},
 		{"bare-named-argument", "a call of your own function written `f(a = 1)`: a named argument is written `f(%a = 1)`"},
+		{"float-int-lookup", "a list[float] or set[float] searched for an int (`fs.contains(1)`, `1 is in fs`): `1 === 1.0` is false, so it never matches (strict files)"},
+		{"hidden-overload", "a subclass defines a method that has several overloads in its parent: the overloads it does not redefine are hidden"},
 	};
 	return table;
 }
