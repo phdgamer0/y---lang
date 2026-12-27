@@ -50,9 +50,7 @@ BY_NATURE = {
 CONST_OLD = "the old backend marks the object const, the VM the name (a name that holds a const object can be bound again)"
 ORDER = "the order in which tasks on several worker threads print"
 KNOWN_DIFF = {
-    "ch04/const_follow.ymm": CONST_OLD,
     "ch04/const_native_print_first.ymm": CONST_OLD,
-    "ch04/const_rebind.ymm": CONST_OLD,
     "ch13/use_shapes.ymm": "the old backend has no error for a missing name of a module object",
     "ch17/native_print.ymm": ORDER,
     "ch17/native_same_seed.ymm": ORDER,
