@@ -1,0 +1,49 @@
+#mode=strict
+~ a dict whose values are an object, scalars or None; a class named Obj; `is Sub as v` on a value typed as its base; any over a list of such values; a global dict indexed by a list element
+define class Obj: { #public: #protected: #private: }
+define class Cell: inherits Obj: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+   #protected:
+   #private:
+}
+define class Table: inherits Obj: {
+   #public:
+      define function __construct__() -> object: { let self.map: dict[str, int | float | str | bool | None | Obj] = {} }
+   #protected:
+   #private:
+}
+define class Boom: inherits Error: { #public: #protected: #private: }
+let const NAMES: dict[str, str] = {"a": "alpha", "b": "beta"}
+define function show(const v: int | float | str | bool | None | Obj) -> str: {
+   if v is Cell as const c: { return f"cell {c.v}" }
+   if v is Table as const t: { return "{" + [f"{k}={show(t.map[k])}" for k in t.map.sorted_keys()].join(", ") + "}" }
+   if v is Obj: { return "obj" }
+   return string(v)
+}
+define function find_cell(const items: list[int | float | str | bool | None | Obj], n: int) -> bool: {
+   return items.any(define lambda function<<n>>(x: int | float | str | bool | None | Obj) -> bool: { if x is Cell as const c: { return c.v === n } return false })
+}
+define function main() -> None: {
+   let t := Table()
+   t.map["one"] = 1
+   t.map["two"] = 2.5
+   t.map["three"] = "x"
+   t.map["none"] = None
+   t.map["yes"] = true
+   t.map["cell"] = Cell(7)
+   let inner := Table()
+   inner.map["deep"] = Cell(9)
+   t.map["inner"] = inner
+   println(show(t))
+   println(length(t.map), "cell" is in t.map, "nope" is in t.map)
+   for const k in t.map.keys().sorted() do: { println(k, show(t.map[k])) }
+   let const items: list[int | float | str | bool | None | Obj] = [1, "a", Cell(3), None, Obj()]
+   println(find_cell(items, 3), find_cell(items, 4))
+   let const cs: list[str] = ["a", "b"]
+   let text := ""
+   for const i in 0..2 do: { text += NAMES[cs[i]] + " " }
+   println(text)
+   try: { println(show(t.map["missing"])) } catch KeyError as e do: { println(e.message) }
+   try: { println(NAMES[cs[0] + "z"]) } catch KeyError as e do: { println(e.message) }
+}

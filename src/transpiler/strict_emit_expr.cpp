@@ -1551,7 +1551,8 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		TypeP vt = base.ty->args[1];
 		if (keyUnion(base.ty->args[0]) && idx.k != K::U && !idx.big) { Sink uk{"ys::S_TYPED", "", ix->line, ix->col}; idx = Em{conv(idx, K::U, uk, ix->line, ix->col, base.ty->args[0]), K::U, false, base.ty->args[0]}; } // 8L: a key into a dict keyed by a union
 		if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", ix->line, ix->col);
-		if (effectful(ix->base) && effectful(ix->index)) unsup("dict index with effects on both sides", ix->line, ix->col);
+		if (effectful(ix->base) && effectful(ix->index) && (ix->base->type != ExprType::VAR || runsCode(ix->index))) // (a global read first, then an index that only raises: no order to see)
+			 unsup("dict index with effects on both sides", ix->line, ix->col);
 		Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
 		if (objKey(base.ty->args[0])) { if (dictCell(vt) || bigT(vt)) unsup("dict keyed by objects with this value type", ix->line, ix->col); return Em{"ys::dat(" + base.c + ", " + cppKey(base.ty->args[0]) + "(" + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + "), " + where + ")", kindOf(vt), false, vt}; }
 		if (dictCell(vt)) return Em{"(*" + wcell("ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + ", " + where + ")") + ")", kindOf(vt), false, vt};
@@ -1731,7 +1732,7 @@ Em Emitter::binExpr(BinExpr *b) {
 				if (related) {
 					// the member of the union holds an object of a class that may be the named one (a subclass of the member) or is it for sure (the member is a subclass of the named class)
 					auto below = [&](const std::string &d, const std::string &a) { auto ci = classes.find(d); if (ci == classes.end()) return false; for (const CInfo *x : ci->second.mro) if (x->name == a) return true; return false; }; // d descends from a
-					if (b->left->sty->k != TK::Union || kindOf(b->left->sty) != K::U || effectful(b->left)) unsup("`is` against a class related to a member of the union", b->line, b->col);
+					if (b->left->sty->k != TK::Union || kindOf(b->left->sty) != K::U || (effectful(b->left) && !plainUnionIdx(b->left))) unsup("`is` against a class related to a member of the union", b->line, b->col);
 					Em L = ex(b->left);
 					std::string orr;
 					for (auto *m : b->left->sty->args) {

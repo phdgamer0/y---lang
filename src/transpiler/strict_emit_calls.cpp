@@ -2692,6 +2692,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
+		if (ek == K::U && isClassUnion(et) && (mn == "any" || mn == "all" || mn == "none") && m->args.size() == 1 && m->args[0]->sty && m->args[0]->sty->k == TK::Func && m->args[0]->sty->args.size() == 1 && m->args[0]->sty->ret && m->args[0]->sty->ret->k == TK::Bool && cppT(m->args[0]->sty->args[0]) == cppT(et)) { // a test over the elements of a list of variants that hold objects: the function is called with each element in order
+			Em f = ex(m->args[0]);
+			if (f.k != K::FN || !(m->args[0]->type == ExprType::LAMBDA || m->args[0]->type == ExprType::VAR)) unsup("list method " + mn + " with this function", m->line, m->col);
+			gUsesMeth = true;
+			return Em{"ys::sm::l_" + mn + "_f(" + recv.c + ", " + f.c + ")", K::B};
+		}
 		const bool onceUse = m == printArg || forColls.count(m) > 0; // a temporary list read once (printed, looped over): nothing can see the shared element strings later
 		if (lvalue && mn == "reverse" && m->args.empty() && (disc || onceUse) && !bigT(et)) // 8L: the cells swap places in the receiver; the value (the receiver itself) is only printed or dropped
 			return disc ? Em{"(std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()), 0)", K::N} : Em{"\001 std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()); " + cppT(recv.ty ? recv.ty : m->sty) + "(" + recv.c + "); })", K::G, false, recv.ty ? recv.ty : m->sty};

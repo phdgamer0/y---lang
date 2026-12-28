@@ -2398,6 +2398,7 @@ template <class T> inline op<T> ctag_if(bool cs, op<T> p) { if (cs) return p.cvi
 template <class T> inline op<T> ctag_if(bool cs, const wp<T> &p) { return ctag_if(cs, p.lock()); }
 template <class C, class = std::enable_if_t<!is_handle<C>::value>> inline C ctag_if(bool cs, const C &c) { if (cs) return ctag(c); return c; }
 template <class H, class C> inline C ctag_as(H *, const C &c) { return c; } // (a raw pointer is never a const view)
+template <class... T> inline std::variant<T...> ctag(const std::variant<T...> &v) { return std::visit([](const auto &x) -> std::variant<T...> { if constexpr (is_handle<std::decay_t<decltype(x)>>::value) return ctag(x); else return x; }, v); } // a variant that holds a handle: a const view of it
 template <class H, class C, class = std::enable_if_t<!is_handle<C>::value>> inline C ctag_as(const op<H> &holder, const C &c) { if (holder.cv()) return ctag(c); return c; } // a list / dict copied out of an object that may be a const view
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }

@@ -508,10 +508,17 @@ Em Emitter::elemTest(BinExpr *b) {
 		return Em{std::string(neg ? "(!(" : "(") + c + (neg ? "))" : ")"), K::B};
 	}
 
+// `args[0]`, `row[i]` of a list variable holding variants: it raises the same IndexError however often it is read, and changes nothing
+bool Emitter::plainUnionIdx(Expr *x) {
+	if (!x || x->type != ExprType::INDEX) return false;
+	auto *ix = static_cast<IndexExpr *>(x);
+	return ix->base->type == ExprType::VAR && ix->base->sty && ix->base->sty->k == TK::List && kindOf(ix->base->sty) == K::G && kindOf(x->sty) == K::U && (ix->index->type == ExprType::NUMBER || ix->index->type == ExprType::VAR) && !verFast.count(x);
+}
+
 Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 		TypeP st = t.src->sty;
 		if (!st) unsup("type test without a type", line, col);
-		if (effectful(t.src) && !jsonPure(t.src)) unsup("type test of a value with effects", line, col);
+		if (effectful(t.src) && !jsonPure(t.src) && !plainUnionIdx(t.src)) unsup("type test of a value with effects", line, col);
 		Em L = ex(t.src);
 		auto yes = [&](TypeP a) { return t.pick(a) != t.neg; };
 		std::string c;
@@ -615,7 +622,7 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 		if (val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::DEEP && (nk == K::O || nk == K::U)) unsup("`as $n` of an object", l->line, l->col);
 		if (bigT(nt)) unsup("`as` binding of a bigint", l->line, l->col);
 		if (isRef && src->type != ExprType::VAR) unsup("`as @n` of a field or an element", l->line, l->col);
-		if (effectful(src) && src->type != ExprType::GET) unsup("`as` binding of a value with effects", l->line, l->col);
+		if (effectful(src) && src->type != ExprType::GET && !plainUnionIdx(src)) unsup("`as` binding of a value with effects", l->line, l->col);
 		Em L = ex(src);
 		bool raw = false;
 		if (src->type == ExprType::VAR) { // the variable itself, not the checker's narrowed view of it (a temporary): a reference must bind to the variable
@@ -626,6 +633,14 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 		bool lval = true;
 		if (L.k == K::U) {
 			if (nk == K::U) { if (isRef) unsup("`as @n` of a part of a union", l->line, l->col); get = "ys::un_narrow<" + cppT(nt) + ">(" + L.c + ")"; lval = false; }
+			else if (nt->k == TK::Class && nk == K::O && st->k == TK::Union && gUserClasses.count(nt->name) && [&] { for (auto *m : st->args) if (m->k == TK::Class && m->name == nt->name) return false; return true; }()) { // `v is Arr as a` with `v: Obj | int | ...`: the member that holds an Arr is the Obj handle
+				TypeP base = nullptr;
+				auto ci = classes.find(nt->name);
+				if (ci != classes.end()) for (auto *m : st->args) if (m->k == TK::Class && !base) for (const CInfo *x : ci->second.mro) if (x->name == m->name) { base = m; break; }
+				if (!base || isRef) unsup("`as` binding of a class that is not a member of the union", l->line, l->col);
+				get = "ys::downcast<" + CN(nt->name) + ">(std::get<" + altCpp(base) + ">(" + L.c + "))";
+				lval = false;
+			}
 			else if (nt->k == TK::Class || nk != K::U) get = "std::get<" + altCpp(nt) + ">(" + L.c + ")";
 			else unsup("`as` binding of this union", l->line, l->col);
 		} else if (L.k == K::P) {
