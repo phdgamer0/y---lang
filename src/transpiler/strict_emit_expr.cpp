@@ -603,7 +603,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		} else {
 			if (a.k != k || b.k != k) unsup("conditional with mixed types", e->line, e->col);
 			if (k == K::G) { // D221: a list of strings, when no code of the program changes a string in place: the cells the VM shares cannot be seen
-				if (!strFrozen || e->sty->args.size() != 1 || kindOf(e->sty->args[0]) != K::S || a.ty == nullptr || b.ty == nullptr || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional that yields a list of lists or strings", e->line, e->col);
+				if (!strFrozen || e->sty->args.size() != 1 || !(kindOf(e->sty->args[0]) == K::S || isScalarUnion(e->sty->args[0])) || a.ty == nullptr || b.ty == nullptr || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional that yields a list of lists or strings", e->line, e->col);
 				std::string T = cppT(e->sty);
 				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", K::G, false, e->sty};
 			}
