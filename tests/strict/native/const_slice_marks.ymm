@@ -1,0 +1,23 @@
+#mode=strict
+~ a slice of a const list bound by `let const` or returned: the elements keep the const mark (a string changed in place through the copy is a ConstError), as for the other copies of a const list
+define function tail(const argv: list[str]) -> list[str]: {
+   let const rest := argv[1:length(argv)]
+   println(length(rest), rest)
+   return rest
+}
+define function both(const argv: list[str]) -> list[str]: {
+   let rest := argv[0:2]
+   rest.append("n" + "ew")
+   try: { rest[1].upper() } catch ConstError as err do: { println(err.message) }
+   return rest
+}
+define function main() -> None: {
+   let xs := ["a", "b", "c"]
+   let t := tail(xs)
+   println(t, xs)
+   try: { t[0].upper() } catch ConstError as err do: { println(err.message) }
+   let const u := both(xs)
+   println(u, xs)
+   xs[1].upper()
+   println(xs, t)
+}

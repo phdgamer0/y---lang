@@ -571,7 +571,7 @@ std::string Emitter::ctagCont(Expr *x, const std::string &c) {
 	if (!constTags) return c;
 	if (!srcCont(x)) return x && x->sty && (x->sty->k == TK::List || x->sty->k == TK::Dict) && taggedCont(x->sty) && mayBeConst(x->sty) && (c.empty() || c[0] != '\001') ? ctagHeld(x, c) : c;
 	if (!taggedCont(x->sty) && flatNoMark(x->sty)) return c;
-	if (!taggedCont(x->sty) || (!c.empty() && c[0] == '\001')) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col);
+	if (!taggedCont(x->sty)) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col); // (a statement expression is wrapped as it is: the pass that lowers it works on the text)
 	markDone.insert(x);
 	return "ys::ctag(" + c + ")";
 }
