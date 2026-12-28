@@ -902,7 +902,7 @@ Em Emitter::callValue(CallExpr *c) {
 			Sink sk{"ys::S_PARAM", "", c->line, c->col};
 			if (atArg[i]) { std::string n = as[i].c; pa += (i ? ", " : "") + ("&" + n); va += (i ? ", " : "") + n; continue; }
 			std::string t = tmp();
-			pre2 += cppT(want) + " " + t + " = " + conv(as[i], kindOf(want), sk, c->line, c->col, want) + "; ";
+			pre2 += cppT(want) + " " + t + " = " + (kindOf(want) == K::O || kindOf(want) == K::U ? ctagIf(c->args[i], conv(as[i], kindOf(want), sk, c->line, c->col, want)) : conv(as[i], kindOf(want), sk, c->line, c->col, want)) + "; ";
 			pa += (i ? ", " : "") + ("&" + t);
 			va += (i ? ", " : "") + t;
 		}
@@ -914,6 +914,7 @@ Em Emitter::callValue(CallExpr *c) {
 		TypeP want = fv.ty->args[i];
 		Sink sk{"ys::S_PARAM", "", c->line, c->col};
 		cv[i] = conv(as[i], kindOf(want), sk, c->line, c->col, want);
+		if (kindOf(want) == K::O || kindOf(want) == K::U) cv[i] = ctagIf(c->args[i], cv[i]); // the function is not known here, it may write to the object
 		if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
 		else if (Expr *x = c->args[i]; kindOf(want) != K::I && kindOf(want) != K::F && kindOf(want) != K::B && (x->type == ExprType::VAR || x->type == ExprType::GET || x->type == ExprType::INDEX || x->type == ExprType::TERNARY) && !localArg(x, kindOf(want)))
 			cv[i] = cppT(want) + "(" + cv[i] + ")"; // D227: the function is not known here, it may change the variable, field or element
@@ -1008,6 +1009,8 @@ Em Emitter::methodValue(GetExpr *g) {
 	auto *rs = new Resolved(*r);
 	rs->kind = Resolved::Method;
 	mc->res = rs; mc->sty = ft->ret; mc->line = g->line; mc->col = g->col;
+	if (auto it = gMutCalls.find(g); it != gMutCalls.end()) gMutCalls[mc] = it->second; // the call inside writes to the receiver, which can be a const object
+	if (auto it = gConstOverrideCls.find(g); it != gConstOverrideCls.end()) gConstOverrideCls[mc] = it->second;
 	Stmt *body;
 	if (ft->ret && ft->ret->k == TK::None) body = new ExprStmt(mc); else body = new ReturnStmt(mc);
 	body->line = g->line; body->col = g->col;
@@ -1015,6 +1018,7 @@ Em Emitter::methodValue(GetExpr *g) {
 	l->line = g->line; l->col = g->col;
 	l->sty = ft; l->retSty = ft->ret; l->retWritten = true;
 	if (bound) {
+		if (gConstSrc.count(g->object)) gConstCaps[body].push_back({static_cast<VarExpr *>(g->object)->name, g->object->sty, gConstMay.count(g->object) > 0});
 		CaptureSpec c;
 		c.name = static_cast<VarExpr *>(g->object)->name;
 		c.line = g->line; c.col = g->col;
@@ -1103,13 +1107,17 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 					oe->col = l->col;
 					src = oe;
 				}
+				if (src == ve && !l->body.empty() && gConstCaps.count(l->body[0]))
+					for (const ConstCap &cc : gConstCaps[l->body[0]]) if (cc.name == w.first) { gConstSrc.insert(ve); if (cc.may) gConstMay.insert(ve); }
 				Em ce = ex(src);
+				if (!xfCap && constTags && gConstSrc.count(ve)) ce.c = k == K::O || k == K::U ? ctagIf(ve, ce.c) : ctagCont(ve, ce.c); // the closure holds the same object: as const as the variable
 				if (xfCap) { // the closure was made with the by-value capture (a hooked object runs `__copy__` there), then the spawner copies what the task gets
 					if (frozenCaps.count(w.first)) {}
 					else if (taskBody && hookedT(vi->ty)) ce.c = "ys::hk_held(" + ce.c + ")";
 					else if (hookMentions(vi->ty)) unsup("native task capture of '" + w.first + "' (a collection that holds objects with __copy__)", l->line, l->col);
 					if (frozenCaps.count(w.first)) ce.c = "ys::xfer_frozen(" + ce.c + ", " + loc(l) + ")";
 					else ce.c = "ys::xfer_cap(" + ce.c + ")";
+					if (constTags && gConstSrc.count(ve)) ce.c = k == K::O || k == K::U ? ctagIf(ve, ce.c) : ctagCont(ve, ce.c); // the task's copy of a const object is const
 				}
 				c.cinit = c.cname + " = " + (c.persist ? "std::make_shared<" + c.ctype + ">(" + ce.c + ")" : ce.c);
 			}
@@ -2235,13 +2243,14 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			else recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn) ? 1 : 0;
 		}
 		{
-			if (constTags && (gMutCalls.count(m) || gConstOverrides.count(m) || (gConstOverrideCls.count(m) && m->object->type == ExprType::VAR && narrowNames.count(static_cast<VarExpr *>(m->object)->name)))) recvBorrow = 0;
+			if (constTags && (gMutCalls.count(m) || gConstOverrideCls.count(m))) recvBorrow = 0;
 			std::string rc = objRef(m->object);
 			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
-			else if (constTags && gConstOverrideCls.count(m) && rc != "this" && (gConstOverrides.count(m) || (m->object->type == ExprType::VAR && narrowNames.count(static_cast<VarExpr *>(m->object)->name)))) {
+			else if (constTags && gConstOverrideCls.count(m) && rc != "this") {
 				std::string cs;
-				for (auto &kv : gConstOverrideCls[m]) { if (!classes.count(kv.first)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col); cs += (cs.empty() ? "" : ", ") + std::string("{typeid(") + CN(kv.first) + "), " + quote(kv.second.msg) + ", " + std::to_string(kv.second.line) + ", " + std::to_string(kv.second.col) + "}"; }
-				rc = "ys::wmo(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", {" + cs + "})";
+				for (auto &kv : gConstOverrideCls[m]) { if (!classes.count(kv.first)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col); cs += "if (t == typeid(" + CN(kv.first) + ")) ys::raise(\"ConstError\", " + quote(kv.second.msg) + ", " + std::to_string(kv.second.line) + ", " + std::to_string(kv.second.col) + "); "; }
+				const bool sure = gConstOverrideSure.count(m) > 0;
+				rc = std::string(sure ? "ys::wmos(" : "ys::wmo(") + (sure || isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", [](const std::type_info &t) { " + cs + "})";
 				csRecv = m->object;
 			}
 			else if (constTags) csRecv = m->object;

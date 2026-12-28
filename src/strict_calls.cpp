@@ -1331,6 +1331,24 @@ bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name
 	return any;
 }
 
+// what the call (or the bound method value) `at` of `cls`.`name` does to its receiver: where the method itself writes to self, or else which subclasses override it with one that does
+void StrictTc::recordSelfWrites(const Expr *at, const std::string &cls, const std::string &name) {
+	auto where = [&](const std::string &c) {
+		std::set<std::string> visiting;
+		MutInfo mi;
+		return firstSelfMutation(c, name, visiting, mi) ? mi : MutInfo{"Cannot call mutating method '" + name + "' on const object", at->line, at->col};
+	};
+	std::set<std::string> visiting;
+	if (methodMutatesSelf(cls, name, visiting)) { gMutCalls[at] = where(cls); return; }
+	std::vector<std::pair<std::string, MutInfo>> writers;
+	for (auto *cs : {&classes, &hiddenClasses})
+		for (auto &kv : *cs) {
+			std::set<std::string> seen;
+			if (kv.first != cls && descends(kv.first, cls) && methodMutatesSelf(kv.first, name, seen)) writers.push_back({kv.first, where(kv.first)});
+		}
+	if (!writers.empty()) gConstOverrideCls[at] = writers;
+}
+
 bool StrictTc::overrideMutatesSelf(const std::string &cls, const std::string &name) {
 	for (auto *cs : {&classes, &hiddenClasses})
 		for (auto &kv : *cs) {
@@ -1601,28 +1619,16 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)" + (lastConstHeld ? " (the variable holds a const object)" : ""), m->line, m->col, m->method, "const")
 						.helps.push_back(lastConstHeld ? "'" + cw + "' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`" : "'" + cw + "' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where '" + cw + "' is declared");
 				else if (m->method != "__construct__" && overrideMutatesSelf(ot->name, m->method)) {
-					if (isConstTarget(m->object, &cw, true)) gConstOverrides.insert(m);
-					for (auto *cs : {&classes, &hiddenClasses})
-						for (auto &kv : *cs) {
-							std::set<std::string> v1;
-							if (kv.first != ot->name && descends(kv.first, ot->name) && methodMutatesSelf(kv.first, m->method, v1)) {
-								std::set<std::string> v2;
-								MutInfo mi2;
-								if (!firstSelfMutation(kv.first, m->method, v2, mi2)) mi2 = MutInfo{"Cannot call mutating method '" + m->method + "' on const object", m->line, m->col};
-								gConstOverrideCls[m].push_back({kv.first, mi2});
-							}
-						}
+					if (isConstTarget(m->object, &cw, true)) {
+						gConstOverrides.insert(m);
+						Expr *root = m->object;
+						while (root && (root->type == ExprType::INDEX || root->type == ExprType::GET)) root = root->type == ExprType::INDEX ? static_cast<IndexExpr *>(root)->base : static_cast<GetExpr *>(root)->object;
+						VarInfo *rv = root && root->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(root)->name) : nullptr;
+						if (!lastConstHeld && !(rv && rv->nameOnly)) gConstOverrideSure.insert(m);
+					}
 				}
 			}
-			if (m->method != "__construct__") {
-				std::set<std::string> visiting;
-				MutInfo mi;
-				if (methodMutatesSelf(ot->name, m->method, visiting)) {
-					visiting.clear();
-					if (!firstSelfMutation(ot->name, m->method, visiting, mi)) mi = MutInfo{"Cannot call mutating method '" + m->method + "' on const object", m->line, m->col};
-					gMutCalls[m] = mi;
-				}
-			}
+			if (m->method != "__construct__") recordSelfWrites(m, ot->name, m->method);
 			bool genericMethod = !m->typeArgs.empty();
 			for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());
 			if (genericMethod)

@@ -547,7 +547,7 @@ int Emitter::argMarks(Expr *x, Expr *call, size_t i) {
 	const bool obj = x->sty->k == TK::Class && classOfType(x->sty) && kindOf(x->sty) == K::O, cont = srcCont(x); // a user class (a FileStream is not marked by the VM)
 	if (!obj && !cont) return 0;
 	const FuncStmt *d = call->res ? call->res->decl : nullptr;
-	if (call->res && (call->res->kind == Resolved::FunctionValue || call->res->kind == Resolved::BoundMethod || call->res->kind == Resolved::UnboundMethod) && cont && !flatNoMark(x->sty)) return 2; // a call through a function value: the callee is unknown (an object given to one stays as before: its parameter's constness is not known)
+	if (call->res && (call->res->kind == Resolved::FunctionValue || call->res->kind == Resolved::BoundMethod || call->res->kind == Resolved::UnboundMethod) && cont && !flatNoMark(x->sty)) return 2; // a call through a function value: the callee is unknown (an object given to one is marked by callValue)
 	if (!d || call->res->kind == Resolved::Builtin) return 0;
 	if (!nm.empty()) { for (i = 0; i < d->params.size() && d->params[i].name != nm; i++) {} }
 	for (size_t k = 0; k <= i && k < d->params.size(); k++) if (d->params[k].isVariadic || d->params[k].isKwargs) return 2;
@@ -656,12 +656,13 @@ void Emitter::computeNarrowConst(const std::vector<Stmt *> &program) {
 			}, [&](Expr *e) {
 				if (e->type == ExprType::METHOD_CALL && (gMutCalls.count(e) || gConstOverrideCls.count(e)) && static_cast<MethodCallExpr *>(e)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<MethodCallExpr *>(e)->object)->name == l->name) written = true;
 			});
-			if (written) { narrowConst.insert(l); narrowNames.insert(l->name); constTags = true; }
+			if (written) { narrowConst.insert(l); constTags = true; }
 		}
 	}
 }
 
 void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
+	if (!gConstCaps.empty()) constTags = true; // a closure that holds a const object
 	if (!gConstOverrides.empty()) constTags = true; // a call on a const receiver that a subclass overrides with a writer: the handles carry the bit
 	std::function<bool(Expr *)> src = [&](Expr *x) {
 		if (x && x->type == ExprType::TERNARY) return src(static_cast<TernaryExpr *>(x)->trueBranch) || src(static_cast<TernaryExpr *>(x)->falseBranch);
@@ -706,6 +707,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 			const std::vector<Expr *> &as = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
 			for (size_t i = 0; i < as.size(); i++) {
 				int m = argMarks(as[i], e, i);
+				if (e->res && e->res->kind == Resolved::FunctionValue && as[i]->sty && gConstSrc.count(as[i]) && (classOfType(as[i]->sty) || isClassUnion(as[i]->sty))) constTags = true;
 				{ // a const object in a variable given to a `@` parameter: the callee writes through the caller's handle, which has to carry the bit
 					Expr *a = as[i];
 					if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) a = static_cast<BinExpr *>(a)->right;
@@ -717,6 +719,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 			}
 		}
 		if (e->type == ExprType::INDEX && e->sty && e->sty->k == TK::Class && static_cast<IndexExpr *>(e)->base->sty && static_cast<IndexExpr *>(e)->base->sty->k == TK::Tuple && kindOf(static_cast<IndexExpr *>(e)->base->sty) == K::TO && !toIdxOk.count(e)) constTags = true; // an object out of a tuple is a const view (the VM's tuple makes it const)
+		if (e->type == ExprType::GET && e->res && e->res->kind == Resolved::BoundMethod && gConstSrc.count(static_cast<GetExpr *>(e)->object) && (gMutCalls.count(e) || gConstOverrideCls.count(e))) constTags = true; // `let f := e.up` of a const e
 		if (constTags) return;
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (srcS(el)) constTags = true;
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (srcS(kv.second)) constTags = true;
@@ -749,12 +752,15 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 			if (l->name.find('.') != std::string::npos && src(l->value)) constTags = true;
 		}
 	};
+	std::function<void(const std::vector<Stmt *> &)> scanB = [&](const std::vector<Stmt *> &body) { // the walker does not enter lambda bodies and nested functions by itself
+		visitStmts(body, [&](Stmt *st) { scanS(st); if (st->type == StmtType::FUNC) scanB(static_cast<FuncStmt *>(st)->body); }, [&](Expr *e) { scanE(e); if (e->type == ExprType::LAMBDA) scanB(static_cast<LambdaExpr *>(e)->body); });
+	};
 	for (Stmt *st : program) {
-		if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, scanS, scanE);
+		if (st->type == StmtType::FUNC) scanB(static_cast<FuncStmt *>(st)->body);
 		else if (st->type == StmtType::CLASS) {
 			auto *cs = static_cast<ClassStmt *>(st);
 			for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
-				for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(mb)->body, scanS, scanE);
+				for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) scanB(static_cast<FuncStmt *>(mb)->body);
 		}
 	}
 }
@@ -892,6 +898,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	if (constTags) {
 		for (const Expr *e : gConstSrc) addType(e->sty);
 		for (const Expr *e : gConstMay) addType(e->sty);
+		for (auto &kv : gConstCaps) for (const ConstCap &c : kv.second) addType(c.type);
 	} else { // `h.m()` on a const name: the marks are needed when m hands out a part of `self` and the program writes through objects of such a class
 		std::vector<MethodCallExpr *> on;
 		std::vector<TypeP> written; // the classes written through something that is not `self`
@@ -911,7 +918,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			if (e->type != ExprType::METHOD_CALL) return;
 			auto *m = static_cast<MethodCallExpr *>(e);
 			if (gConstSrc.count(m->object) && objKind(m->object->sty)) on.push_back(m);
-			if (gMutCalls.count(m) && objKind(m->object->sty) && !isSelf(m->object)) written.push_back(m->object->sty);
+			if ((gMutCalls.count(m) || gConstOverrideCls.count(m)) && objKind(m->object->sty) && !isSelf(m->object)) written.push_back(m->object->sty);
 		});
 		if (!on.empty() && !written.empty()) {
 			constTags = true;

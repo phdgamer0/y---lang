@@ -142,6 +142,7 @@ def verify(ymm, rel, strict_file, orig_cache=None):
             res["diff"] = [l for l in difflib.unified_diff(norm(o1[0]).split("\n"), norm(o2[0]).split("\n"), lineterm="", n=0)
                            if not l.startswith(("---", "+++", "@@"))][:4]
             res["nat"], res["nreason"] = native_of(ymm, [base], b)
+            res["nreason"] = re.sub(r" \(file [^()]*\)$", "", res["nreason"] or "")   # the manifest row names the file already
         else:
             res["same"] = False
     return res

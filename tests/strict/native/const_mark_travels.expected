@@ -1,0 +1,40 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+  --> const_mark_travels.Y:31:17
+   |
+31 | define function set(c: Column) -> None: { c.slot = 9 }
+   |                 ^^^
+   = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning: const_mark_travels.Y (1 warning)
+Cannot change property 'slot' of a const object
+callee -1
+Cannot change property 'slot' of a const object
+callee_opt -1
+Cannot change property 'slot' of a const object
+callee_field -1
+Cannot change property 'slot' of a const object
+callee_each -1
+Cannot change property 'slot' of a const object
+stored -1
+Cannot change property 'slot' of a const object
+capture -1
+Cannot change property 'slot' of a const object
+capture_list -1
+Cannot change property 'slot' of a const object
+capture_ref -1
+changed
+capture_name 9
+changed
+capture_plain 4
+Cannot change property 'slot' of a const object
+bound -1
+Cannot change property 'slot' of a const object
+unbound -1
+Cannot change property 'slot' of a const object
+value -1
+Cannot change property 'slot' of a const object
+value_opt -1
+changed
+value_plain 9
+Program finished successfully in X seconds with code 0
+rc=0

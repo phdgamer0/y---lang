@@ -51,6 +51,9 @@ inline std::set<const Expr *> gConstStrVar; // a const string variable or field 
 inline std::set<const Expr *> gConstMay;
 struct MutInfo { std::string msg; int line = 0, col = 0; }; // the ConstError the VM raises where the method first writes to self
 inline std::map<const Expr *, MutInfo> gMutCalls;
+struct ConstCap { std::string name; TypeP type; bool may; };
+inline std::map<const Stmt *, std::vector<ConstCap>> gConstCaps; // by the first statement of a closure's body: the names it captures by value whose object (or whose elements' objects) is const, or may be
+inline std::set<const Expr *> gConstOverrideSure; // those whose receiver is const for certain (a const name or field, or what is reached through one), not only by what the handle holds
 inline std::map<const Expr *, std::vector<std::pair<std::string, MutInfo>>> gConstOverrideCls; // the same calls: for each class whose method of that name writes to self, where the VM raises
 inline std::set<const Expr *> gConstOverrides; // calls on a const receiver whose method does not write to self, but the override of a subclass does: ConstError on the VM when the object is of that subclass
 

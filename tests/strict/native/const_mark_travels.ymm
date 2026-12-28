@@ -1,0 +1,155 @@
+#mode=strict
+define class Expr: {
+   #public:
+      define function bind(const n: int) -> None: { if n < 0: { println("negative") } }
+      define function run() -> None: { self.bind(7) }
+      define function me() -> Expr: { return self }
+      define function eval() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Column: inherits Expr: {
+   #public:
+      define function __construct__() -> object: { let self.slot: int = -1 }
+      define function bind(const n: int) -> None: { self.slot = n }
+      define function eval() -> int: { return self.slot }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(e: Expr) -> object: { let self.e: Expr = e let self.xs: list[Expr] = [e] }
+      define function inner() -> None: {
+         for const q in self.xs do: {
+            try: { q.bind(5) println("changed") } catch ConstError as err do: { println("inner:", err.message) }
+         }
+      }
+   #protected:
+   #private:
+}
+~ the const mark of an object goes along: through `as` (also in a function that got it), captures, bound methods and function values
+define function set(c: Column) -> None: { c.slot = 9 }
+define function narrow(c: Expr) -> None: { if c is Column as v: { v.slot = 9 } }
+define function narrow_opt(c: Expr | None) -> None: { if c is Column as v: { v.slot = 9 } }
+define function narrow_field(c: Box) -> None: { if c.e is Column as v: { set(v) } }
+define function narrow_each(l: list[Expr]) -> None: { for c in l do: { if c is Column as v: { v.bind(9) } } }
+define function t_callee() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const a: Expr = xs[0]
+   try: { narrow(a) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("callee", xs[0].eval())
+}
+define function t_callee_opt() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const a: Expr | None = xs[0]
+   try: { narrow_opt(a) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("callee_opt", xs[0].eval())
+}
+define function t_callee_field() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const a := Box(xs[0])
+   try: { narrow_field(a) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("callee_field", xs[0].eval())
+}
+define function t_callee_each() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const a: list[Expr] = [xs[0]]
+   try: { narrow_each(a) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("callee_each", xs[0].eval())
+}
+define function t_stored() -> None: {
+   let xs: list[Expr] = [Column()]
+   for const e in xs do: {
+      if e is Column as v: {
+         let o: list[Column] = [v]
+         try: { o[0].slot = 9 println("changed") } catch ConstError as err do: { println(err.message) }
+      }
+   }
+   println("stored", xs[0].eval())
+}
+define function t_capture() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   let const f := define lambda function<<e>>(n: int) -> None: { e.bind(n) }
+   try: { f(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("capture", xs[0].eval())
+}
+define function t_capture_list() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: list[Expr] = [xs[0]]
+   let const f := define lambda function<<e>>(n: int) -> None: { e[0].bind(n) }
+   try: { f(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("capture_list", xs[0].eval())
+}
+define function t_capture_ref() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   let const f := define lambda function<<@const e>>(n: int) -> None: { if n > 0: { narrow(e) } }
+   try: { f(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("capture_ref", xs[0].eval())
+}
+define function t_capture_name() -> None: {
+   let xs: list[Expr] = [Column()]
+   let e: Expr = xs[0]
+   let const f := define lambda function<<@const e>>(n: int) -> None: { if n > 0: { narrow(e) } }
+   try: { f(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("capture_name", xs[0].eval())
+}
+define function t_capture_plain() -> None: {
+   let xs: list[Expr] = [Column()]
+   let e: Expr = xs[0]
+   let const f := define lambda function<<e>>(n: int) -> None: { e.bind(n) }
+   try: { f(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("capture_plain", xs[0].eval())
+}
+define function t_bound() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   let const f := e.bind
+   try: { f(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("bound", xs[0].eval())
+}
+define function t_unbound() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Column = Column()
+   let const f := Column.bind
+   try: { f(e, 4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("unbound", xs[0].eval())
+}
+define function t_value() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   let const f := narrow
+   try: { f(e) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("value", xs[0].eval())
+}
+define function t_value_opt() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr | None = xs[0]
+   let const f := narrow_opt
+   try: { f(e) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("value_opt", xs[0].eval())
+}
+define function t_value_plain() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const f := narrow
+   try: { f(xs[0]) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("value_plain", xs[0].eval())
+}
+define function main() -> None: {
+   t_callee()
+   t_callee_opt()
+   t_callee_field()
+   t_callee_each()
+   t_stored()
+   t_capture()
+   t_capture_list()
+   t_capture_ref()
+   t_capture_name()
+   t_capture_plain()
+   t_bound()
+   t_unbound()
+   t_value()
+   t_value_opt()
+   t_value_plain()
+}

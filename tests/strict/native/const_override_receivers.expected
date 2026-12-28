@@ -1,0 +1,48 @@
+Cannot change property 'slot' of a const object
+loop -1
+Cannot change property 'slot' of a const object
+enum -1
+Cannot change property 'slot' of a const object
+two -1
+a
+Cannot change property 'slot' of a const object
+dict -1
+Cannot change property 'slot' of a const object
+values -1
+Cannot change property 'slot' of a const object
+box_field -1
+Cannot change property 'slot' of a const object
+box_list -1
+Cannot change property 'slot' of a const object
+store -1
+Cannot change property 'slot' of a const object
+pass -1
+Cannot change property 'slot' of a const object
+pass_const -1
+Cannot change property 'slot' of a const object
+local -1
+Cannot change property 'slot' of a const object
+fresh -1
+Cannot change property 'slot' of a const object
+list -1
+Cannot change property 'slot' of a const object
+part -1
+Cannot change property 'slot' of a const object
+param_list -1
+Cannot change property 'slot' of a const object
+param_box -1
+inner: Cannot change property 'slot' of a const object
+inner -1
+Cannot change property 'slot' of a const object
+optional -1
+Cannot change property 'slot' of a const object
+run -1
+Cannot change property 'slot' of a const object
+me -1
+changed
+Cannot change property 'slot' of a const object
+mixed -1
+changed
+plain 4
+Program finished successfully in X seconds with code 0
+rc=0

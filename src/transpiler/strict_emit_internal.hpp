@@ -393,7 +393,6 @@ public:
 	bool deadLocal(Expr *v, Stmt *at);
 	std::map<const FuncStmt *, std::set<const Expr *>> deadArgs; // per function: the arguments of a method-call statement that name a local nobody mentions after it (and that nothing else holds)
 	bool deadArg(Expr *x);
-	std::set<std::string> narrowNames; // the names of those variables
 	std::set<const LetStmt *> narrowConst; // `if c.f is T as v` where c is a const name and v is written through (a method that writes, a field store): v is a const view, as on the VM
 	void computeNarrowConst(const std::vector<Stmt *> &program);
 	std::map<std::string, bool> fieldRO;

@@ -70,6 +70,7 @@ struct VarInfo {
 	bool isRefParam = false;
 	bool readGuard = false;  // `let r = rw.read()`: a const view of the value in a RwLock (a write is the S-code read-guard-write)
 	bool holdsConst = false; // D184: a non-const variable of a class type that may hold a const object (bound or assigned from a const source): a property write or mutating method through it is a ConstError
+	bool nameOnly = false; // `<<@const a>>` of a variable that is not const: the name is read-only, the object is not a const one (what it is given to may write to it)
 	bool hasInt = false; // `let const N = 4`: a value that can size a stack_array / bitset
 	long long intVal = 0;
 	bool constInner = false; // 8L: a copy of a const list / dict whose inner lists, strings and objects stay const (the VM raises ConstError on a write into one)
@@ -337,6 +338,7 @@ struct StrictTc {
 	bool constSrcAny(Expr *e); // D190: like constSource, for lists, dicts and sets too
 	bool constSource(Expr *e); // D184: the value of `e` is a const object of a class type (const name, element or field of one, a variable that holds one, a call returning a const parameter)
 	bool methodMutatesSelf(const std::string &cls, const std::string &name, std::set<std::string> &visiting); // D172: a method that provably writes to `self` (a const receiver refuses it at run time)
+	void recordSelfWrites(const Expr *at, const std::string &cls, const std::string &name);
 	bool overrideMutatesSelf(const std::string &cls, const std::string &name); // of some subclass
 	bool typeMatchesLiteralContext(Expr *e, TypeP want);
 	Resolved *newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl = nullptr, int ov = 0, const std::string &sig = "");

@@ -155,14 +155,20 @@ template <class T> inline const op<T> &wmx(const op<T> &p, const char *msg, int 
 	if (__builtin_expect(p.cv(), 0)) raise("ConstError", msg, line, col);
 	return p;
 }
-struct WmoCase { const std::type_info &cls; const char *msg; int line, col; };
-// a call on a const handle whose method a subclass overrides with one that writes to self: ConstError, where the VM raises it, when the object is exactly of such a class
-template <class T> inline op<T> wmo(op<T> p, std::initializer_list<WmoCase> cases) {
-	if (__builtin_expect(p.cv(), 0) && p.get())
-		for (const WmoCase &c : cases) if (typeid(*p.get()) == c.cls) raise("ConstError", c.msg, c.line, c.col);
+// a call whose method a subclass overrides with one that writes to self: when the handle is a const view, `writers(typeid)` raises the ConstError of the VM if the object is of such a class
+template <class T, class F> inline const op<T> &wmo(const op<T> &p, F writers) {
+	if (__builtin_expect(p.cv(), 0) && p.get()) writers(typeid(*p.get()));
 	return p;
 }
-template <class T> inline T *wmo(T *p, std::initializer_list<WmoCase>) { return p; }
+template <class T, class F> inline op<T> wmo(op<T> &&p, F writers) { wmo(static_cast<const op<T> &>(p), writers); return std::move(p); } // a temporary: by value
+template <class T, class F> inline T *wmo(T *p, F) { return p; }
+// the same on a receiver the checker knows to be const (`for const e in xs`): the handle need not carry the bit
+template <class T, class F> inline const op<T> &wmos(const op<T> &p, F writers) {
+	if (p.get()) writers(typeid(*p.get()));
+	return p;
+}
+template <class T, class F> inline op<T> wmos(op<T> &&p, F writers) { wmos(static_cast<const op<T> &>(p), writers); return std::move(p); }
+template <class T, class F> inline T *wmos(T *p, F writers) { if (p) writers(typeid(*p)); return p; }
 // a temporary is handed on by value: `auto &&t = wmx(f(), ...)` keeps it alive, a reference to the parameter would dangle
 template <class T> inline op<T> wo(op<T> &&p, const char *prop, int line, int col) { wo(static_cast<const op<T> &>(p), prop, line, col); return std::move(p); }
 template <class T> inline op<T> wm(op<T> &&p, const char *method, int line, int col) { wm(static_cast<const op<T> &>(p), method, line, col); return std::move(p); }
@@ -2356,7 +2362,7 @@ template <class T> inline T *nn_call(const op<T> &p, const char *name, int line,
 template <class T> inline T *nn_set(const op<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
 template <class T> inline std::string typeof_o(const op<T> &p) { return p ? "instance" : "None"; }
 template <class T, class U> inline bool obj_is(const op<U> &p) { return dynamic_cast<T *>(p.get()) != nullptr; } // `o is C` on a value whose static class is an ancestor of C (null: false)
-template <class T, class U> inline op<T> downcast(const op<U> &p) { return op<T>(dynamic_cast<T *>(p.get())); } // `o is C as v` on an `object()` (after the `is` test)
+template <class T, class U> inline op<T> downcast(const op<U> &p) { op<T> r(dynamic_cast<T *>(p.get())); return p.cv() ? r.cview() : r; } // `o is C as v` (after the `is` test): v is as const as o
 template <class T, class U> inline bool is_a(const op<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 
 // ---------------------------------------------------------------------------------------------------- dicts (docs/strict-mode-log-s7.md)

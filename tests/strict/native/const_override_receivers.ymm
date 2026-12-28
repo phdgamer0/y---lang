@@ -1,0 +1,206 @@
+#mode=strict
+define class Expr: {
+   #public:
+      define function bind(const n: int) -> None: { if n < 0: { println("negative") } }
+      define function run() -> None: { self.bind(7) }
+      define function me() -> Expr: { return self }
+      define function eval() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Column: inherits Expr: {
+   #public:
+      define function __construct__() -> object: { let self.slot: int = -1 }
+      define function bind(const n: int) -> None: { self.slot = n }
+      define function eval() -> int: { return self.slot }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(e: Expr) -> object: { let self.e: Expr = e let self.xs: list[Expr] = [e] }
+      define function inner() -> None: {
+         for const q in self.xs do: {
+            try: { q.bind(5) println("changed") } catch ConstError as err do: { println("inner:", err.message) }
+         }
+      }
+   #protected:
+   #private:
+}
+~ a method that only a subclass turns into a writing one, called on every form of const receiver: ConstError, and the object keeps its value
+define function go(e: Expr) -> None: { e.bind(4) }
+define function go_const(const e: Expr) -> None: { e.bind(4) }
+define function go_list(const l: list[Expr]) -> None: { l[0].bind(4) }
+define function go_box(const b: Box) -> None: { b.e.bind(4) }
+define function t_loop() -> None: {
+   let xs: list[Expr] = [Column()]
+   for const e in xs do: {
+      try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("loop", xs[0].eval())
+}
+define function t_enum() -> None: {
+   let xs: list[Expr] = [Column()]
+   for i, const e in enumerate(xs) do: {
+      try: { e.bind(4 + i) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("enum", xs[0].eval())
+}
+define function t_two() -> None: {
+   let xs: list[Expr] = [Column()]
+   for const a, const e in xs, xs do: {
+      try: { a.eval() e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("two", xs[0].eval())
+}
+define function t_dict() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const d: dict[str, Expr] = {"a": xs[0]}
+   for const k, const e in d do: {
+      try: { println(k) e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("dict", xs[0].eval())
+}
+define function t_values() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const d: dict[str, Expr] = {"a": xs[0]}
+   for const e in d.values() do: {
+      try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("values", xs[0].eval())
+}
+define function t_box_field() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const g: list[Box] = [Box(xs[0])]
+   for const b in g do: {
+      try: { b.e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("box_field", xs[0].eval())
+}
+define function t_box_list() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const g: list[Box] = [Box(xs[0])]
+   for const b in g do: {
+      try: { b.xs[0].bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("box_list", xs[0].eval())
+}
+define function t_store() -> None: {
+   let xs: list[Expr] = [Column()]
+   let o: list[Expr] = []
+   for const e in xs do: { o.append(e) }
+   try: { o[0].bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("store", xs[0].eval())
+}
+define function t_pass() -> None: {
+   let xs: list[Expr] = [Column()]
+   for const e in xs do: {
+      try: { go(e) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("pass", xs[0].eval())
+}
+define function t_pass_const() -> None: {
+   let xs: list[Expr] = [Column()]
+   for const e in xs do: {
+      try: { go_const(e) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("pass_const", xs[0].eval())
+}
+define function t_local() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("local", xs[0].eval())
+}
+define function t_fresh() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = Column()
+   try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("fresh", xs[0].eval())
+}
+define function t_list() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const l: list[Expr] = [xs[0]]
+   try: { l[0].bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("list", xs[0].eval())
+}
+define function t_part() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const b := Box(xs[0])
+   try: { b.e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("part", xs[0].eval())
+}
+define function t_param_list() -> None: {
+   let xs: list[Expr] = [Column()]
+   try: { go_list(xs) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("param_list", xs[0].eval())
+}
+define function t_param_box() -> None: {
+   let xs: list[Expr] = [Column()]
+   try: { go_box(Box(xs[0])) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("param_box", xs[0].eval())
+}
+define function t_inner() -> None: {
+   let xs: list[Expr] = [Column()]
+   Box(xs[0]).inner()
+   println("inner", xs[0].eval())
+}
+define function t_optional() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr | None = xs[0]
+   if e is not None: {
+      try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("optional", xs[0].eval())
+}
+define function t_run() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   try: { e.run() println("changed") } catch ConstError as err do: { println(err.message) }
+   println("run", xs[0].eval())
+}
+define function t_me() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   try: { e.me().bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("me", xs[0].eval())
+}
+define function t_mixed() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const ys: list[Expr] = [Expr(), xs[0]]
+   for const e in ys do: {
+      try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("mixed", xs[0].eval())
+}
+define function t_plain() -> None: {
+   let xs: list[Expr] = [Column()]
+   for e in xs do: {
+      try: { e.bind(4) println("changed") } catch ConstError as err do: { println(err.message) }
+   }
+   println("plain", xs[0].eval())
+}
+define function main() -> None: {
+   t_loop()
+   t_enum()
+   t_two()
+   t_dict()
+   t_values()
+   t_box_field()
+   t_box_list()
+   t_store()
+   t_pass()
+   t_pass_const()
+   t_local()
+   t_fresh()
+   t_list()
+   t_part()
+   t_param_list()
+   t_param_box()
+   t_inner()
+   t_optional()
+   t_run()
+   t_me()
+   t_mixed()
+   t_plain()
+}

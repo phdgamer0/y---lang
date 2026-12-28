@@ -1080,12 +1080,14 @@ TypeP StrictTc::get(GetExpr *g) {
 			if (ms->size() == 1 && (*ms)[0]->type && accessible((*ms)[0]->access, mw)) {
 				if (ot->k == TK::Class) {
 					g->res = newRes(Resolved::BoundMethod, g->name, ot->name, (*ms)[0]->decl, (*ms)[0]->index);
+					recordSelfWrites(g, ot->name, g->name);
 					return (*ms)[0]->type;
 				}
 				std::vector<TypeP> ps{tClass(ot->name)};
 				for (TypeP a : (*ms)[0]->type->args)
 					ps.push_back(a);
 				g->res = newRes(Resolved::UnboundMethod, g->name, ot->name, (*ms)[0]->decl, (*ms)[0]->index);
+				recordSelfWrites(g, ot->name, g->name);
 				return tFunc(ps, (*ms)[0]->type->ret ? (*ms)[0]->type->ret : tInvalid());
 			}
 			if (ms->size() > 1)

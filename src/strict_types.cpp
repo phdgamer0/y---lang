@@ -1780,10 +1780,13 @@ bool StrictTc::constSrcAny(Expr *e) {
 	std::string cw;
 	if (e->type == ExprType::VAR) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name);
-		return vi && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function && vi->kind != VarInfo::Module && vi->kind != VarInfo::Import && vi->isConst && !vi->readGuard;
+		return vi && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function && vi->kind != VarInfo::Module && vi->kind != VarInfo::Import && vi->isConst && !vi->nameOnly && !vi->readGuard;
 	}
-	if (e->type == ExprType::INDEX || e->type == ExprType::GET)
-		return isConstTarget(e, &cw);
+	if (e->type == ExprType::INDEX || e->type == ExprType::GET) {
+		Expr *r = rootOf(e);
+		VarInfo *vi = r && r->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(r)->name) : nullptr;
+		return !(vi && vi->nameOnly) && isConstTarget(e, &cw);
+	}
 	if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee) {
 		VarInfo *vi = lookup(static_cast<CallExpr *>(e)->name);
 		return vi && vi->kind == VarInfo::Function && vi->funcs.size() == 1 && returnsConstParam(*vi->funcs[0]);
@@ -1802,14 +1805,14 @@ bool StrictTc::constSource(Expr *e) {
 	std::string cw;
 	if (e->type == ExprType::VAR) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name);
-		return vi && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function && (vi->isConst || vi->holdsConst);
+		return vi && vi->kind != VarInfo::Class && vi->kind != VarInfo::Function && ((vi->isConst && !vi->nameOnly) || vi->holdsConst);
 	}
 	if (e->type == ExprType::TERNARY)
 		return constSource(static_cast<TernaryExpr *>(e)->trueBranch) || constSource(static_cast<TernaryExpr *>(e)->falseBranch);
 	if (e->type == ExprType::INDEX || e->type == ExprType::GET) {
 		Expr *r = rootOf(e);
 		VarInfo *vi = r && r->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(r)->name) : nullptr;
-		return (vi && vi->holdsConst && vi->kind != VarInfo::Class) || isConstTarget(e, &cw);
+		return (vi && vi->holdsConst && vi->kind != VarInfo::Class) || (!(vi && vi->nameOnly) && isConstTarget(e, &cw));
 	}
 	if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee) {
 		VarInfo *vi = lookup(static_cast<CallExpr *>(e)->name);
@@ -2518,6 +2521,12 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 		const bool fixed = vi->isConst || (ro && vi->kind != VarInfo::Global && !vi->isRefParam && !fn.assigned.count(n));
 		cv.type = mode == CopyMode::REF && !fixed ? vi->type : varType(n, vi);
 		cv.isConst = ro || (mode == CopyMode::REF && vi->isConst); // a reference to a const stays const, `@const a` is read-only; a copy is a new, writable variable
+		cv.nameOnly = ro && ((!vi->isConst && !vi->holdsConst) || vi->nameOnly);
+		std::function<bool(TypeP)> holdsObj = [&](TypeP t) { return t && (t->k == TK::Class || std::any_of(t->args.begin(), t->args.end(), holdsObj)); };
+		if (mode == CopyMode::SHALLOW && !cv.isConst && ((vi->isConst && !vi->nameOnly) || vi->holdsConst) && !body.empty() && holdsObj(cv.type)) { // the variable is new, the object is the same one: it stays const
+			auto &cc = gConstCaps[body[0]];
+			if (std::none_of(cc.begin(), cc.end(), [&](const ConstCap &x) { return x.name == n; })) cc.push_back({n, cv.type, !vi->isConst});
+		}
 		out.push_back({n, cv});
 	};
 	for (auto &c : caps)

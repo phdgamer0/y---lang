@@ -672,7 +672,7 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 				get = "ys::downcast<" + CN(nt->name) + ">(" + get + ")";
 				lval = false;
 			}
-		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && nt->k == TK::Class && st->name != nt->name && gUserClasses.count(nt->name) && st->name != "object") { // `s is Circle as c` with s a Shape: the subclass handle
+		} else if (const SType *sc = L.k == K::O ? classOfType(st) : nullptr; nk == K::O && sc && sc->k == TK::Class && nt->k == TK::Class && sc->name != nt->name && gUserClasses.count(nt->name) && sc->name != "object") { // `s is Circle as c` with s a Shape or a `Shape | None`: the subclass handle
 			if (isRef) unsup("`as @n` to a subclass", l->line, l->col);
 			get = "ys::downcast<" + CN(nt->name) + ">(" + L.c + ")";
 			lval = false;
@@ -689,6 +689,11 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			lval = src->type == ExprType::VAR;
 		} else unsup("`as` binding of this kind of value", l->line, l->col);
 		bool tagged = false;
+		if (constTags && nk == K::O && !isRef) { // the object is as const as where it was read: a const name, a part of a const object
+			const std::string marked = ctagIf(src, get);
+			tagged = marked != get;
+			get = marked;
+		}
 		if (narrowConst.count(l) && nk == K::O && !isRef) { get = "ys::ctag(" + get + ")"; tagged = true; } // what is narrowed out of a const name stays const: a write through it raises the ConstError of the VM
 		bool constRef = l->isConst;
 		if (isRef) {

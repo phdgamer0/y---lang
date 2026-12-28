@@ -1,0 +1,56 @@
+#mode=strict
+define class Expr: {
+   #public:
+      define function bind(const n: int) -> None: { if n < 0: { println("negative") } }
+      define function run() -> None: { self.bind(7) }
+      define function me() -> Expr: { return self }
+      define function eval() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Column: inherits Expr: {
+   #public:
+      define function __construct__() -> object: { let self.slot: int = -1 }
+      define function bind(const n: int) -> None: { self.slot = n }
+      define function eval() -> int: { return self.slot }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(e: Expr) -> object: { let self.e: Expr = e let self.xs: list[Expr] = [e] }
+      define function inner() -> None: {
+         for const q in self.xs do: {
+            try: { q.bind(5) println("changed") } catch ConstError as err do: { println("inner:", err.message) }
+         }
+      }
+   #protected:
+   #private:
+}
+~ the copy a task gets of a const object is const
+define function t_spawn_capture() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: Expr = xs[0]
+   let const t := spawn<<e>>: { e.bind(3) return 1 }
+   try: { println(t.join()) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("spawn_capture", xs[0].eval())
+}
+define function t_spawn_capture_list() -> None: {
+   let xs: list[Expr] = [Column()]
+   let const e: list[Expr] = [xs[0]]
+   let const t := spawn<<e>>: { e[0].bind(3) return 1 }
+   try: { println(t.join()) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("spawn_capture_list", xs[0].eval())
+}
+define function t_spawn_plain() -> None: {
+   let xs: list[Expr] = [Column()]
+   let e: Expr = xs[0]
+   let const t := spawn<<e>>: { e.bind(3) return e.eval() }
+   try: { println(t.join()) println("changed") } catch ConstError as err do: { println(err.message) }
+   println("spawn_plain", xs[0].eval())
+}
+define function main() -> None: {
+   t_spawn_capture()
+   t_spawn_capture_list()
+   t_spawn_plain()
+}

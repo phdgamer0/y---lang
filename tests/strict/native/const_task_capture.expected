@@ -1,0 +1,9 @@
+Cannot change property 'slot' of a const object
+spawn_capture -1
+Cannot change property 'slot' of a const object
+spawn_capture_list -1
+3
+changed
+spawn_plain -1
+Program finished successfully in X seconds with code 0
+rc=0
