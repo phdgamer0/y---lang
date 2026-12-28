@@ -388,7 +388,9 @@ public:
 	}
 	bool deadLocal(Expr *v, Stmt *at);
 	std::map<const FuncStmt *, std::set<const Expr *>> deadArgs; // per function: the arguments of a method-call statement that name a local nobody mentions after it (and that nothing else holds)
-	bool deadArg(Expr *x); // `self.f = local`: a local `let` of the function's own top level that nothing mentions after this statement (nothing else holds the value: it is the field's alone)
+	bool deadArg(Expr *x);
+	std::map<std::string, bool> fieldRO;
+	bool fieldNeverMutated(const std::string &cls, const std::string &name); // no code of the program changes (index store, mutating method, `@` loop, argument of an unknown call) a collection read through a field of that name // `self.f = local`: a local `let` of the function's own top level that nothing mentions after this statement (nothing else holds the value: it is the field's alone)
 	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
 		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
 		K ek = kindOf(v->sty->args[0]);

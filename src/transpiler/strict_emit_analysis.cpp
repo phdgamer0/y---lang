@@ -569,6 +569,51 @@ bool Emitter::flatNoMark(TypeP t) {
 	return (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str) || (t->k == TK::Dict && t->args.size() == 2 && t->args[1]->k == TK::Str);
 }
 
+static const std::set<std::string> &readOnlyMethods();
+bool Emitter::fieldNeverMutated(const std::string &cls, const std::string &name) {
+	const std::string key = cls + "." + name;
+	auto it = fieldRO.find(key);
+	if (it != fieldRO.end()) return it->second;
+	std::set<const Expr *> safe, tgt;
+	std::vector<const std::vector<Stmt *> *> bodies = {progPtr};
+	for (auto &kv : classes) for (FuncStmt *m : kv.second.methods) bodies.push_back(&m->body);
+	// a lambda body is not reached by the walker: every body found is scanned in turn
+	for (size_t bi = 0; bi < bodies.size(); bi++) {
+		visitStmts(*bodies[bi], [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::GET) safe.insert(a->target); else tgt.insert(a->target); }
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) { if (t->type == ExprType::GET) safe.insert(t); else tgt.insert(t); }
+			else if (st->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(st); bool ref = false; for (bool r : f->isRef) ref = ref || r; if (!ref) for (Expr *c : f->collections) safe.insert(c); }
+			else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (l->value && l->value->type == ExprType::GET) safe.insert(l->value); }
+		}, [&](Expr *e) {
+			if (e->type == ExprType::LAMBDA) bodies.push_back(&static_cast<LambdaExpr *>(e)->body);
+			if (e->type == ExprType::INC_DEC) tgt.insert(static_cast<IncDecExpr *>(e)->expr);
+			if (e->type == ExprType::INDEX && !tgt.count(e)) safe.insert(static_cast<IndexExpr *>(e)->base);
+			else if (e->type == ExprType::METHOD_CALL && readOnlyMethods().count(static_cast<MethodCallExpr *>(e)->method)) safe.insert(static_cast<MethodCallExpr *>(e)->object);
+			else if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && (static_cast<CallExpr *>(e)->name == "length" || static_cast<CallExpr *>(e)->name == "string" || isPrintFn(static_cast<CallExpr *>(e)->name))) for (Expr *a : static_cast<CallExpr *>(e)->args) safe.insert(a);
+			else if (e->type == ExprType::FSTRING) for (Expr *p : static_cast<FStringExpr *>(e)->parts) safe.insert(p);
+			else if (e->type == ExprType::BINARY) { safe.insert(static_cast<BinExpr *>(e)->left); safe.insert(static_cast<BinExpr *>(e)->right); }
+			else if (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode != CopyMode::REF) safe.insert(static_cast<OwnershipExpr *>(e)->expr);
+			else if (e->type == ExprType::LIST) for (Expr *x : static_cast<ListExpr *>(e)->elements) safe.insert(x); // (the list it builds holds the same list: shown by the type of the list, see the note in NATIVE-apps.md)
+			else if (e->type == ExprType::COMPREHENSION) { auto *c = static_cast<CompExpr *>(e); safe.insert(c->valueExpr ? c->valueExpr : c->expression); }
+			else if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) { // an argument that the callee only reads: a const parameter
+				const Resolved *r = e->res;
+				const FuncStmt *d = r && (r->kind == Resolved::UserFunction || r->kind == Resolved::Method || r->kind == Resolved::ImportedFunction) ? r->decl : nullptr;
+				const auto &as = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
+				if (d) for (size_t i = 0; i < as.size() && i < d->params.size(); i++) if (d->params[i].isConst && !d->params[i].isVariadic) safe.insert(as[i]);
+			}
+		});
+	}
+	bool ok = true;
+	for (size_t bi = 0; bi < bodies.size(); bi++)
+		visitStmts(*bodies[bi], [](Stmt *) {}, [&](Expr *e) {
+			if (e->type == ExprType::GET && static_cast<GetExpr *>(e)->name == name && !safe.count(e)) {
+				const SType *oc = classOfType(static_cast<GetExpr *>(e)->object->sty);
+				if (!oc || classRelated(oc->name, cls)) ok = false;
+			}
+		});
+	return fieldRO[key] = ok;
+}
+
 bool Emitter::taggedCont(TypeP t) {
 	std::string s = cppK(kindOf(t), t);
 	return s.find("<ys::Cp<") != std::string::npos || s.find("<ys::op<") != std::string::npos || s.find(", ys::Cp<") != std::string::npos || s.find(", ys::op<") != std::string::npos;

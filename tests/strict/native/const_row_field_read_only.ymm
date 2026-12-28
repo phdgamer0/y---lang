@@ -1,0 +1,29 @@
+#mode=strict
+~ a const list of union values stored whole into a field that the program only reads through (no write, no mutating call, no loop by reference)
+define class Row: {
+   #public:
+      define function __construct__(const values: list[int | float | str | bool | None]) -> object: { let self.values: list[int | float | str | bool | None] = values }
+      define function set_values(const values: list[int | float | str | bool | None]) -> None: { self.values = values }
+      define function width() -> int: { return length(self.values) }
+   #protected:
+   #private:
+}
+define class Other: {
+   #public:
+      define function __construct__() -> object: { let self.values: list[int] = [] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const base: list[int | float | str | bool | None] = [1, "a", None]
+   let row := Row([0])
+   row.set_values(base)
+   let other := Other()
+   other.values.append(4)
+   let copy := $row.values
+   copy[0] = "changed"
+   println(row.values, row.width(), copy, other.values, base)
+   for const v in row.values do: { println(v) }
+   let const rows: list[list[int | float | str | bool | None]] = [r.values for r in [row]]
+   println(rows)
+}
