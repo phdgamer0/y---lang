@@ -209,6 +209,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		computeBoxed(program);
 		computeTO(program);
 		computeConstTags(program);
+		computeNarrowConst(program);
 		checkConstFlows(program);
 		computeConstLeaks();
 		computeSO(program);

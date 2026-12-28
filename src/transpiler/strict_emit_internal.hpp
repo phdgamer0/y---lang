@@ -389,6 +389,8 @@ public:
 	bool deadLocal(Expr *v, Stmt *at);
 	std::map<const FuncStmt *, std::set<const Expr *>> deadArgs; // per function: the arguments of a method-call statement that name a local nobody mentions after it (and that nothing else holds)
 	bool deadArg(Expr *x);
+	std::set<const LetStmt *> narrowConst; // `if c.f is T as v` where c is a const name and v is written through (a method that writes, a field store): v is a const view, as on the VM
+	void computeNarrowConst(const std::vector<Stmt *> &program);
 	std::map<std::string, bool> fieldRO;
 	bool fieldNeverMutated(const std::string &cls, const std::string &name); // no code of the program changes (index store, mutating method, `@` loop, argument of an unknown call) a collection read through a field of that name // `self.f = local`: a local `let` of the function's own top level that nothing mentions after this statement (nothing else holds the value: it is the field's alone)
 	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists

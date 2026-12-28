@@ -652,6 +652,8 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			get = L.c;
 			lval = src->type == ExprType::VAR;
 		} else unsup("`as` binding of this kind of value", l->line, l->col);
+		bool tagged = false;
+		if (narrowConst.count(l) && nk == K::O && !isRef) { get = "ys::ctag(" + get + ")"; tagged = true; } // what is narrowed out of a const name stays const: a write through it raises the ConstError of the VM
 		bool constRef = l->isConst;
 		if (isRef) {
 			if (!lval || L.k == K::NM) unsup("`as @n` of this value", l->line, l->col);
@@ -661,7 +663,7 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			out += ind(1) + (constRef ? "const " : "") + cppK(nk, nt) + " &" + vi.cpp + " = " + get + ";\n";
 			return;
 		}
-		if ((nk == K::S || nk == K::O) && lval && asElide.count(l) && !boxedNames.count(l->name)) {
+		if ((nk == K::S || nk == K::O) && lval && !tagged && asElide.count(l) && !boxedNames.count(l->name)) {
 			VarInfo &vi = declare(l->name, nk, false, l->line, l->col, nt);
 			vi.aliasOk = false;
 			vi.isAlias = true;
@@ -885,7 +887,12 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		if (!locked && (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST)) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkInto.clear(); tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		if (k == K::VC && l->spec) vecTarget = l->sty;
-		std::string v = k == K::O ? ctagIf(l->value, convE(l->value, k, sk, l->sty)) : ctagCont(l->value, convE(l->value, k, sk, l->sty));
+		std::string v;
+		if (k == K::RG && constTags && srcCont(l->value)) { // a json value is built afresh from the container: no cell of it carries a mark; a const variable cannot be written, a plain one could be
+			if (!l->isConst) unsup("a const container converted into a json variable that is not const", l->line, l->col);
+			markDone.insert(l->value);
+			v = convE(l->value, k, sk, l->sty);
+		} else v = k == K::O ? ctagIf(l->value, convE(l->value, k, sk, l->sty)) : ctagCont(l->value, convE(l->value, k, sk, l->sty));
 		vecTarget = nullptr;
 		tlLetOk = false;
 		if (tlCopy) v = "ys::tl_copy(" + v + ")";

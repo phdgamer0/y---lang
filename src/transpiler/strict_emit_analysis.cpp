@@ -629,6 +629,37 @@ std::string Emitter::ctagCont(Expr *x, const std::string &c) {
 	return "ys::ctag(" + c + ")";
 }
 
+void Emitter::computeNarrowConst(const std::vector<Stmt *> &program) {
+	std::vector<const FuncStmt *> all;
+	for (Stmt *st : program) if (st->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(st));
+	for (auto &kv : classes) for (FuncStmt *m : kv.second.methods) all.push_back(m);
+	for (const FuncStmt *f : all) {
+		std::set<std::string> cn;
+		for (auto &p : f->params) if (p.isConst) cn.insert(p.name);
+		std::vector<const LetStmt *> narrows;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (l->isConst) cn.insert(l->name); if (l->asNarrow) narrows.push_back(l); }
+			else if (st->type == StmtType::FOR_EACH) { auto *fe = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < fe->loopVars.size(); i++) if (i < fe->isConst.size() && fe->isConst[i]) cn.insert(fe->loopVars[i]); }
+		}, [](Expr *) {});
+		for (const LetStmt *l : narrows) {
+			if (l->isConst || !l->sty || l->sty->k != TK::Class || !classOfType(l->sty) || !l->value || l->value->type == ExprType::OWNERSHIP) continue;
+			Expr *r = l->value;
+			while (r && (r->type == ExprType::INDEX || r->type == ExprType::GET)) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : static_cast<GetExpr *>(r)->object;
+			if (!r || r == l->value || r->type != ExprType::VAR || !cn.count(static_cast<VarExpr *>(r)->name)) continue; // (a const name itself is the checker's business)
+			bool written = false;
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::ASSIGN) return;
+				Expr *t = static_cast<AssignStmt *>(st)->target;
+				while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET)) t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object;
+				if (t && t != static_cast<AssignStmt *>(st)->target && t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == l->name) written = true;
+			}, [&](Expr *e) {
+				if (e->type == ExprType::METHOD_CALL && gMutCalls.count(e) && static_cast<MethodCallExpr *>(e)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<MethodCallExpr *>(e)->object)->name == l->name) written = true;
+			});
+			if (written) { narrowConst.insert(l); constTags = true; }
+		}
+	}
+}
+
 void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 	if (!gConstOverrideCls.empty()) constTags = true; // a call on a const receiver that a subclass overrides with a writer: the handles carry the bit
 	std::function<bool(Expr *)> src = [&](Expr *x) {
