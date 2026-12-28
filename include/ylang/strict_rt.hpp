@@ -244,7 +244,9 @@ inline YS_TLS long soft_depth = 20000; // min(max_depth, 20000): the one compare
 __attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
 struct Frame {
 	Frame() {
-		if (__builtin_expect(depth >= soft_depth, 0)) frame_slow();
+		if (__builtin_expect(depth >= soft_depth, 0)) { // a task checks the stack address on every call (soft_depth 0): the compare is inline, only the raise is out of line
+			if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion();
+		}
 		++depth;
 	}
 	~Frame() { --depth; }
