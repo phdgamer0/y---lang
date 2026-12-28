@@ -1,0 +1,17 @@
+#mode=strict
+~ an int | float result stored into a union of int, float, str, bool, None: a big int becomes a float, as in every store
+define function grow(const a: int, const b: int, const real: bool) -> int | float: {
+   if real: { return a * 0.5 }
+   return a * b
+}
+define function wrap(const a: int, const b: int, const real: bool) -> int | float | str | bool | None: {
+   if a === 0: { return None }
+   return grow(a, b, real)
+}
+define function main() -> None: {
+   println(wrap(0, 1, false), wrap(3, 4, false), wrap(3, 4, true))
+   let const big: int | float | str | bool | None = wrap(4611686018427387904, 4, false)
+   println(big, typeof(big))
+   let const rows: list[int | float | str | bool | None] = [wrap(2, 2, false), wrap(5, 5, true)]
+   println(rows)
+}
