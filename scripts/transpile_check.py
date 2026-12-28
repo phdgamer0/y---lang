@@ -383,7 +383,11 @@ class Batcher:
         parts = [INCLUDE_LINE, STRICT_LINE, "#include <cstring>"]
         pick = []
         for i, (key, _, text, _) in enumerate(batch):
-            parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
+            if STRICT_LINE in text:  # it specialises templates of ::ys, so it cannot sit in a namespace: its own namespace `prog` gets a number (a macro leaves string literals alone)
+                parts.append("#define prog __prog%d\n%s\n#undef prog" % (i, text.replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main%d(int argc, char* argv[])" % i)))
+                pick.append('if (!strncmp(b, "%s", %d)) return ::__main%d(argc, argv);' % (key, len(key), i))
+                continue
+            parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
             pick.append('if (!strncmp(b, "%s", %d)) return __p%d::__main(argc, argv);' % (key, len(key), i))
         parts.append("int main(int argc, char* argv[]) { const char *b = argv[0]; for (const char *q = argv[0]; *q; q++) if (*q == '/' || *q == '\\\\') b = q + 1;\n%s\nreturn 97; }" % "\n".join(pick))
         name = "batch_%s.%d" % (sha1(*[r[0] for r in batch])[:16], os.getpid())  # the scratch dir may be shared by several runs
