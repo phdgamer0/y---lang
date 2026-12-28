@@ -2535,6 +2535,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		unsup("dict method " + mn, m->line, m->col);
 	}
 	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG || recv.k == K::T) { // (a tuple too: the VM's own method on a copy) a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
+		if (recv.k == K::F && m->args.empty() && (m->method == "floor" || m->method == "ceil" || m->method == "trunc") && m->sty && m->sty->k == TK::Int && !recv.big) { // a float inside the 64-bit range: the C++ function; anything else (nan, inf, a huge value: a big int or an error) is the VM's own method
+			std::string x = tmp();
+			Em slow = fromV("ys::call_method(ys_fv, " + quote(m->method) + ", {}, " + where + ")", m->sty, m->line, m->col);
+			return Em{"[&](double " + x + ") -> ys::I { if (__builtin_expect(std::fabs(" + x + ") < 9.0e18, 1)) return ys::mk((long long)std::" + m->method + "(" + x + ")); ys::V ys_fv = ys::V::of(" + x + "); return " + slow.c + "; }(" + recv.c + ")", K::I, true};
+		}
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
 		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable
 			if (!isPlace(m->object)) unsup("in-place bytes method on a temporary", m->line, m->col);
