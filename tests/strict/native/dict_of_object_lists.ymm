@@ -1,0 +1,38 @@
+#mode=strict
+define class Row: {
+   #public:
+      define function __construct__(const k: str, const n: int) -> object: {
+         let self.k: str = k
+         let self.n: int = n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   plain()
+   let live: list[Row] = [Row("a", 1), Row("b", 2), Row("a", 3)]
+   let buckets: dict[str, list[Row]] = {}
+   for const r in live do: {
+      if r.k is not in buckets: { buckets[r.k] = [] }
+      buckets[r.k].append(r)
+   }
+   for const k, rows in buckets do: {
+      println(k, length(rows), rows[0].n)
+   }
+   try: { buckets["a"][0].n = 7 } catch Error as e do: { println(e.message) }
+   println(live[0].n, length(buckets))
+   let hit := buckets["b"]
+   hit.append(Row("z", 9))
+   println(length(buckets["b"]), length(hit))
+}
+define function plain() -> None: {
+   let live: list[Row] = [Row("a", 1), Row("b", 2), Row("a", 3)]
+   let buckets: dict[str, list[Row]] = {}
+   for r in live do: {
+      if r.k is not in buckets: { buckets[r.k] = [] }
+      buckets[r.k].append(r)
+   }
+   buckets["a"][0].n = 7
+   println(live[0].n, length(buckets), length(buckets["a"]))
+   println(live[0].n, live[1].n)
+}
