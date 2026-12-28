@@ -227,6 +227,26 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			defs += usig + " {\n" + ub + tail + "}\n";
 			inner = "    if (ys::rec_ok(" + VN(f->params[rit->second.first].name) + ", " + std::to_string(rit->second.second) + "LL)) return " + un + "(" + args + ");\n" + inner;
 		}
+		if (deoptMode) { deoptInner = inner; cur = nullptr; fnConsts = nullptr; capBox.clear(); return; } // sp13: the fast copy of the function being emitted: its text goes to the caller, nothing is defined
+		if (proofsOn && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") &&
+			(fi.ret == K::I || fi.ret == K::F || fi.ret == K::B || fi.ret == K::N) && !bigT(f->retSty) && deoptPure(f)) {
+			const size_t nProtos = protos.size(), nDefs = defs.size(), nScopes = scopes.size(), nLoops = loops.size(), nBlk = blkPos.size(), nSm = smStack.size();
+			FnInfo *keep = cur;
+			deoptMode = true;
+			deoptHit = false;
+			deoptInner.clear();
+			bool built = true;
+			try { emitFunc0(fi); } catch (const Unsup &) { built = false; scopes.resize(nScopes); loops.resize(nLoops); blkPos.resize(nBlk); smStack.resize(nSm); }
+			deoptMode = false;
+			protos.resize(nProtos);
+			defs.resize(nDefs);
+			cur = keep;
+			if (built && deoptHit) {
+				const std::string R = fi.ret == K::N ? std::string("void") : cppK(fi.ret, fi.retTy);
+				inner = "    try {\n        return [&]() -> " + R + " {\n" + deoptInner + "        }();\n    } catch (const ys::Deopt &) {}\n" + inner;
+			}
+			deoptInner.clear();
+		}
 		if (f->isCached && !cachedIsPure(f)) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
@@ -869,6 +889,12 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		bool locked = l->spec == nullptr; // `:=`
 		if (locked && k == K::I) {
 			Em e = ex(l->value);
+			if (e.big && !safeInt(l->value) && deoptMode && !global) { // sp13: in the fast copy the variable is an int64; a BigInt here sends the call to the ordinary copy
+				deoptHit = true;
+				Sink skd{"ys::S_DEOPT", l->name, l->line, l->col};
+				finishLet(l->name, k, locked, "ys::to_int(" + e.c + ", " + skd.args() + ")", l->line, l->col, out, global);
+				return;
+			}
 			if (e.big && !safeInt(l->value)) {
 				// the VM keeps a BigInt in the variable (it stays an integer): hold a ys::I
 				finishLet(l->name, k, locked, e.c, l->line, l->col, out, global, true);

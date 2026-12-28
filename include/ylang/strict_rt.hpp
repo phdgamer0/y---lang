@@ -306,9 +306,10 @@ struct IT {
 };
 inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
-enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP, S_COMP }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
+enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP, S_COMP, S_DEOPT }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] __attribute__((cold)) void raise_big(Big *box, int sink, const char *name, int line, int col);
 [[noreturn]] __attribute__((cold)) void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col); // `a op b` overflowed 64 bits into a typed int: the VM's TypeError
+struct Deopt {}; // thrown at sink S_DEOPT: the fast copy of a function that only reads (sp13) met a BigInt where it holds an int; the checked copy runs the call from the start
 struct CompOvf {}; // thrown by an overflow at sink S_COMP: an int comprehension's typed pass gives up and the BigInt pass runs (Perf 1)
 inline size_t range_len(i64 a, i64 b) { return b > a ? (size_t)std::min<uint64_t>((uint64_t)b - (uint64_t)a, 1ULL << 24) : 0; } // size hint for reserve(), capped
 struct OvfSite { int sink; const char *name; int line, col; }; // where an overflow into a typed place is reported: one static record per site, so the cold call takes three arguments

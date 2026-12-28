@@ -1,0 +1,59 @@
+#mode=strict
+~ a function that only reads keeps an inferred int variable in a plain int64; when the first value of such a variable is a BigInt the call runs again from the start in the ordinary copy, with the same result and the same errors. Functions that write (a global, a list, output) are not changed.
+let MAX: int = 9223372036854775807
+let steps: list[int] = [1, -1, 16, -16]
+let hits: int = 0
+define class Board: {
+   #public:
+      define function __construct__() -> object: { let self.cells: list[int] = [0, 5, 0, 7, 0, 0, 9, 0] }
+      define function near(const sq: int, const by: int) -> bool: {
+         for const d in steps do: {
+            let s := sq + d
+            if (s && 7) === s and self.cells[s] === by: { return true }
+         }
+         return false
+      }
+      define function scan(const sq: int) -> int: {
+         let s := sq + 1
+         let n := 0
+         while (s && 7) === s do: {
+            if self.cells[s] !== 0: { n += self.cells[s] }
+            s += 1
+         }
+         return n
+      }
+   #private:
+   #protected:
+}
+define function probe(const a: int, const b: int) -> int: {
+   let s := a + b
+   if s > 0: { return 1 }
+   return 0
+}
+define function grow_after(const a: int, const b: int) -> int: {
+   let s := a
+   s += b
+   return 1 if s > 0 else 2
+}
+define function look(const xs: list[int], const i: int, const j: int) -> int: {
+   let k := i + j
+   return xs[k]
+}
+define function bump(const a: int, const b: int) -> int: {
+   let s := a + b
+   hits += 1
+   return s % 7
+}
+define function main() -> None: {
+   let b := Board()
+   println(b.near(1, 5), b.near(2, 7), b.near(4, 9), b.near(0, 3), b.near(MAX, 5), b.near(-9, 5))
+   println(b.scan(0), b.scan(2), b.scan(5), b.scan(MAX), b.scan(-3))
+   println(probe(1, 2), probe(MAX, 1), probe(-MAX, -5), probe(MAX, MAX))
+   println(grow_after(1, 2), grow_after(-4, 1))
+   try: { println(grow_after(MAX, 1)) } catch TypeError as e do: { println("TypeError", e.message) }
+   let xs: list[int] = [10, 20, 30]
+   println(look(xs, 1, 1))
+   try: { println(look(xs, 2, 2)) } catch IndexError as e do: { println("IndexError", e.message) }
+   try: { println(look(xs, MAX, 1)) } catch IndexError as e do: { println("IndexError", e.message) }
+   println(bump(3, 4), bump(MAX, 1), hits)
+}

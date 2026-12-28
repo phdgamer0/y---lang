@@ -1505,6 +1505,59 @@ void Emitter::checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool meth
 	// A `cached` function whose body is only return / let / if over its parameters, its own lets, numbers and bools, with operators and `?:`: no call, loop, output, global, field or
 	// assignment. A hit and a miss are then the same to the program (an error in the body is not stored either, so it is raised again on every call), and the lookup costs
 	// more than the body: such a function is called directly. (Parameters are scalar here: checkCached.)
+bool Emitter::deoptPure(const FuncStmt *f) {
+		auto m = deoptMemo.find(f);
+		if (m != deoptMemo.end()) return m->second != 2;
+		deoptMemo[f] = 0;
+		bool ok = !f->isCached && !f->hasCaptures && f->ffiKey.empty();
+		std::set<std::string> locals;
+		for (auto &p : f->params) { if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) ok = false; locals.insert(p.name); }
+		static const std::set<std::string> okFns = {"length", "abs", "min", "max", "int", "float", "string", "bool"};
+		static const std::set<std::string> okMethods = {"length", "contains", "find", "get", "count", "uppered", "lowered", "is_digit", "is_alpha", "is_upper", "is_lower"};
+		std::vector<Stmt *> body = f->body;
+		visitStmts(body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: locals.insert(static_cast<LetStmt *>(st)->name); break;
+			case StmtType::FOR_EACH: { auto *fe = static_cast<ForEachStmt *>(st); for (auto &n : fe->loopVars) locals.insert(n); for (bool r : fe->isRef) if (r) ok = false; break; }
+			case StmtType::FOR: case StmtType::IF: case StmtType::WHILE: case StmtType::DO_WHILE: case StmtType::RETURN: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::THROW: case StmtType::ASSIGN: case StmtType::EXPR: break;
+			default: ok = false;
+			}
+		}, [&](Expr *) {});
+		visitStmts(body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) {
+				Expr *t = static_cast<AssignStmt *>(st)->target;
+				if (!(t->type == ExprType::VAR && locals.count(static_cast<VarExpr *>(t)->name))) ok = false;
+			}
+			if (st->type == StmtType::EXPR) { Expr *e = static_cast<ExprStmt *>(st)->expr; if (!e || e->type != ExprType::INC_DEC) ok = false; }
+		}, [&](Expr *x) {
+			switch (x->type) {
+			case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::VAR: case ExprType::TERNARY: case ExprType::LIST: case ExprType::TUPLE: case ExprType::RANGE: case ExprType::GET: break;
+			case ExprType::BINARY: if (x->res) ok = false; break;
+			case ExprType::INDEX: { auto *ix = static_cast<IndexExpr *>(x); K bk = ix->base->sty ? kindOf(ix->base->sty) : K::X; if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(isList(bk) || bk == K::G || bk == K::S || bk == K::LO)) ok = false; break; }
+			case ExprType::INC_DEC: { auto *ic = static_cast<IncDecExpr *>(x); if (!(ic->expr->type == ExprType::VAR && locals.count(static_cast<VarExpr *>(ic->expr)->name))) ok = false; break; }
+			case ExprType::CALL: {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!x->res || c->callee) { ok = false; break; }
+				if (x->res->kind == Resolved::Builtin) { if (!okFns.count(c->name)) ok = false; }
+				else if (x->res->kind == Resolved::UserFunction && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
+				else ok = false;
+				break;
+			}
+			case ExprType::METHOD_CALL: {
+				auto *mc = static_cast<MethodCallExpr *>(x);
+				if (!x->res) { ok = false; break; }
+				if (x->res->kind == Resolved::BuiltinMethod) { if (!okMethods.count(mc->method)) ok = false; }
+				else if (x->res->kind == Resolved::Method && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
+				else ok = false;
+				break;
+			}
+			default: ok = false;
+			}
+		});
+		deoptMemo[f] = ok ? 1 : 2;
+		return ok;
+	}
+
 bool Emitter::cachedIsPure(FuncStmt *f) {
 		std::set<std::string> names;
 		bool ok = true;

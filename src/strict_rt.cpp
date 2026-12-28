@@ -194,6 +194,7 @@ void frame_slow() { if (depth >= max_depth || (char *)__builtin_frame_address(0)
 }
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col) {
 	if (box) big_free(box);
+	if (sink == S_DEOPT) throw Deopt{};
 	std::string n = name ? name : "";
 	switch (sink) {
 	case S_LOCKED: raise("TypeError", "Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);

@@ -525,6 +525,12 @@ public:
 		return {};
 	}
 	bool cachedIsPure(FuncStmt *f);
+	// sp13: a function that only reads (no write outside its own locals, no output, no object made) gets a fast copy in which an inferred int variable is a plain int64: a BigInt at its
+	// `let` throws ys::Deopt and the call runs again from the start in the ordinary copy (nothing was changed, so the second run is the same call)
+	bool deoptPure(const FuncStmt *f);
+	std::map<const FuncStmt *, int> deoptMemo; // 0 in progress (taken as pure), 1 pure, 2 not
+	bool deoptMode = false, deoptHit = false;
+	std::string deoptInner;
 	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam);
 	static bool plainParamElem(const FuncStmt *f, Expr *v);
