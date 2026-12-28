@@ -1942,7 +1942,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			std::string ref = c.c;
 			if (!plainVar) {
 				ref = tmp();
-				std::string lit = (c.k == K::LI || c.k == K::LF) && col->type == ExprType::LIST ? litArray(c.c) : c.c; // sp12: a literal list of numbers walked once lives on the stack
+				std::string lit = !(i < f->isRef.size() && f->isRef[i]) && (c.k == K::LI || c.k == K::LF) && col->type == ExprType::LIST ? litArray(c.c) : c.c; // sp12: a literal list of numbers walked once lives on the stack
 				if (lit != c.c) out += I + "    const auto " + ref + " = " + lit + ";\n";
 				else out += I + "    " + (c.k == K::S ? std::string(strLoopLive(f, col) ? "const std::string &" : "const std::string") : cppK(c.k, c.ty)) + " " + ref + " = " + c.c + ";\n";
 			}

@@ -45,4 +45,6 @@ define function main() -> None: {
    for const d in [s, 3] do: { println(d) }
    let none: list[int] = []
    for const d in none do: { println("never") }
+   for @x, @y in [1, 2], [3, 4] do: { x = x + y  println(x, y) }
+   for x, y in [1, 2], [3, 4] do: { println(x * y) }
 }
