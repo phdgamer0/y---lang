@@ -1,5 +1,6 @@
 // Emitter analysis passes: modules, scopes, purity, escape, ownership and ref analyses, class collection, function preparation.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
+#include "ylang/str_twins.hpp"
 #include "strict_emit_internal.hpp"
 
 namespace ysemit {
@@ -2156,9 +2157,11 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				args(as, false);
 				Expr *o = m->object;
 				const bool ownLocal = o->type == ExprType::VAR && isOwn(o) && o->sty && !classOfType(o->sty);
-				if (!ownLocal && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
+				const bool strRead = o->sty && o->sty->k == TK::Str && !strMutatingMethod(m->method) && m->method != "reserve"; // `s.isdigit()`: a str method that is not a twin's original does not change s
+				const bool onCopy = o->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(o)->mode == CopyMode::DEEP; // `s.trimmed()` is `($s).trim()`: the change is on the copy
+				if (!ownLocal && !strRead && !onCopy && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
 				if (pureMeth.count(m->method)) break;
-				if (ownLocal) break;
+				if (ownLocal || strRead || onCopy) break;
 				type(o->sty, o->type == ExprType::VAR && refs.count(static_cast<VarExpr *>(o)->name) > 0);
 				break;
 			}
