@@ -769,7 +769,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string s = cppT(e->sty) + "{";
 			for (size_t i = 0; i < tl->elements.size(); i++) {
 				Em v = ex(tl->elements[i]);
-				if (v.big && !safeInt(tl->elements[i])) unsup("tuple element that can overflow", e->line, e->col);
+				{ Expr *el = tl->elements[i]; const bool fromTuple = el->type == ExprType::INDEX && static_cast<IndexExpr *>(el)->base->sty && static_cast<IndexExpr *>(el)->base->sty->k == TK::Tuple && el->sty && el->sty->k == TK::Int; // an int out of a typed tuple already fits
+				if (v.big && !fromTuple && !safeInt(el)) unsup("tuple element that can overflow", e->line, e->col); }
 				TypeP et = e->sty->args[i];
 				const std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
 				s += (i ? ", " : "") + (kindOf(et) == K::O ? ctagIf(tl->elements[i], cv) : cv);
@@ -783,7 +784,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		std::vector<size_t> bigAt;
 		for (size_t i = 0; i < tl->elements.size(); i++) { // does an element's value outgrow 64 bits? (the static type does not say)
 			Em v0 = ex(tl->elements[i]);
-			if (v0.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
+			{ Expr *el = tl->elements[i]; const bool fromTuple = el->type == ExprType::INDEX && static_cast<IndexExpr *>(el)->base->sty && static_cast<IndexExpr *>(el)->base->sty->k == TK::Tuple && el->sty && el->sty->k == TK::Int; // an int out of a typed tuple already fits
+			if (v0.big && !fromTuple && !safeInt(el)) { anyBig = true; bigAt.push_back(i); } }
 		}
 		if (anyBig) {
 			if (e != tupSinkExpr) unsup("tuple element that can overflow (the VM words the error as a tuple type mismatch)", e->line, e->col);
@@ -2741,9 +2743,9 @@ Em Emitter::tlLit(TupleExpr *t) {
 					tlPend.push_back({i, e.c});
 				}
 				auto it = shared.find(n);
-				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = ys::V::of(" + e.c + "); "; it = shared.emplace(n, tv).first; }
+				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = " + vOf(e, x->line, x->col) + "; "; it = shared.emplace(n, tv).first; }
 				v = it->second;
-			} else if (x->type == ExprType::LIST || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP)) v = "ys::V::of(" + e.c + ")";
+			} else if (x->type == ExprType::LIST || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP)) v = vOf(e, x->line, x->col);
 			else unsup("list element of this form in a tuple", x->line, x->col);
 		} else if (et->k == TK::Dict && e.k == K::D && (x->type == ExprType::DICT || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP))) { // 8L: a fresh dict of scalars in the tuple (the VM's tuple holds the dict itself; nothing else can reach it)
 			v = "ys::vof(" + e.c + ")";

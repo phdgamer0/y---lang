@@ -159,6 +159,18 @@ bool Emitter::ownVmList(Expr *obj) {
 	int lets = 0, seen = 0, fine = 0;
 	bool ok = true;
 	for (auto &p : cur->f->params) if (p.name == n) ok = false;
+	std::set<const Expr *> lastUse; // the list is put into a literal of a `let` of the function's top level, and nothing mentions it after that statement: the VM's sharing cannot show
+	{
+		const auto &body = cur->f->body;
+		auto mentions = [&](Stmt *st) { bool m = false; visitStmts({st}, [](Stmt *) {}, [&](Expr *x) { if (is(x)) m = true; }); return m; };
+		size_t last = 0;
+		for (size_t i = 0; i < body.size(); i++) if (mentions(body[i])) last = i;
+		if (body.size() && body[last]->type == StmtType::LET && static_cast<LetStmt *>(body[last])->value) {
+			Expr *v = static_cast<LetStmt *>(body[last])->value;
+			if (v->type == ExprType::DICT) { for (auto &kv : static_cast<DictExpr *>(v)->items) if (is(kv.second)) lastUse.insert(kv.second); }
+			else if (v->type == ExprType::LIST) { for (Expr *e : static_cast<ListExpr *>(v)->elements) if (is(e)) lastUse.insert(e); }
+		}
+	}
 	visitStmts(cur->f->body, [&](Stmt *s) {
 		if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->name == n) {
 			Expr *v = static_cast<LetStmt *>(s)->value;
@@ -173,7 +185,7 @@ bool Emitter::ownVmList(Expr *obj) {
 			for (Expr *c : fe->collections) if (is(c)) { fine++; if (mutatedNames(fe->body).count(n)) ok = false; }
 		}
 	}, [&](Expr *x) {
-		if (is(x)) seen++;
+		if (is(x)) { seen++; if (lastUse.count(x)) fine++; }
 		else if (x->type == ExprType::LAMBDA) ok = false;
 		else if (x->type == ExprType::INDEX) fine += is(static_cast<IndexExpr *>(x)->base);
 		else if (x->type == ExprType::CALL) { // (a function of the program may keep or return its parameter, which is a copy on the VM)
@@ -2577,7 +2589,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	// generics 6: a string a user function or method returns by value is a copy on the VM too (a string field, a local, a parameter, a fresh value): an in-place method edits the copy and
 	// nothing else. Only a string element of a list (a cell twin, handled above) or a variable held in a list is the very object.
 	auto copiedStr = [&](Expr *call) {
-		if (recv.k != K::S || gConstSrc.count(call) || !call->res || !call->res->decl || (call->res->kind != Resolved::Method && call->res->kind != Resolved::UserFunction)) return false;
+		if (recv.k != K::S || gConstSrc.count(call) || !call->res || !call->res->decl || (call->res->kind != Resolved::Method && call->res->kind != Resolved::UserFunction && call->res->kind != Resolved::ImportedFunction)) return false;
 		auto it = fns.find(call->res->decl);
 		if (it == fns.end() || !it->second.f) return false;
 		FnInfo &fi = it->second;
@@ -2691,7 +2703,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
 		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }
 		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || ek == K::LX || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
-		if (kindOf(m->sty) == K::G && !freshRows && !((disc || onceUse) && ek == K::S && mn == "sort") && !onceUse && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
+		if (kindOf(m->sty) == K::G && !freshRows && !((disc || onceUse) && ek == K::S && mn == "sort") && !onceUse && !(strFrozen && ek == K::S && m->sty->args.size() == 1 && kindOf(m->sty->args[0]) == K::S) /* no string is changed in place anywhere: shared cells cannot be told from copies (D221) */ && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
