@@ -1,0 +1,17 @@
+#mode=strict
+~ a comprehension where json is wanted holds json values, as a list or dict literal does
+define class C: {
+   #public:
+      define function __construct__(const name: str, const nn: bool, const w: int) -> object: { let self.name: str = name let self.nn: bool = nn let self.w: int = w }
+   #protected:
+   #private:
+}
+define function main() -> int: {
+   let cs: list[C] = [C("a", true, 3), C("b", false, 4), C("c", true, 5)]
+   let const j: json = [{"name": c.name, "not_null": c.nn, "w": c.w} for c in cs]
+   let const k: json = [{"n": c.w, "x": c.name} for c in cs if c.nn]
+   let const n: json = [[c.name, c.w] for c in cs]
+   println(j, k)
+   println(n)
+   return 0
+}

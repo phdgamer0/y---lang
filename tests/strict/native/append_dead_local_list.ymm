@@ -1,0 +1,37 @@
+#mode=strict
+~ a local list appended to a list of lists as its last use: the outer list holds it, as on the VM
+define class Cell: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define class Grid: {
+   #public:
+      define function __construct__() -> object: { let self.rows: list[list[Cell]] = [] }
+      define function add_rows(const count: int, const width: int) -> None: {
+         let r := 0
+         do: {
+            let row: list[Cell] = []
+            for const i in 0..width do: { row.append(Cell(r * width + i)) }
+            self.rows.append(row)
+            r += 1
+         } while r < count
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let g := Grid()
+   g.add_rows(3, 2)
+   g.rows[1][0].n = 99
+   println([[c.n for c in row] for row in g.rows])
+   let acc: list[list[int]] = []
+   for const k in 0..3 do: {
+      let part: list[int] = []
+      for const j in 0..k do: { part.append(j) }
+      acc.append(part)
+   }
+   acc[2].append(7)
+   println(acc)
+}

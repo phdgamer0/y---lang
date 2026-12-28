@@ -1071,6 +1071,7 @@
 "wide_store",
 "wk_kill",
 "wm",
+"wmo",
 "wmod",
 "wmul",
 "wmx",

@@ -1,0 +1,32 @@
+#mode=strict
+~ `x is T as v` taken out of a const name keeps the object const: a write through v raises the ConstError of the VM
+define class Expr: {
+   #public:
+      define function __construct__() -> object: { let self.scope: int = 0 }
+      define function bind(const s: int) -> None: { self.scope = s }
+   #protected:
+   #private:
+}
+define class Col: {
+   #public:
+      define function __construct__() -> object: { let self.fallback: Expr | None = Expr() }
+   #protected:
+   #private:
+}
+define function plain(cols: list[Col]) -> None: {
+   for col in cols do: { if col.fallback is Expr as f: { f.bind(1) println(f.scope) } }
+}
+define function frozen(const cols: list[Col]) -> None: {
+   for const col in cols do: {
+      if col.fallback is Expr as f: {
+         try: { f.bind(2) } catch Error as e do: { println(e.message) }
+         try: { f.scope = 3 } catch Error as e do: { println(e.message) }
+         println(f.scope)
+      }
+   }
+}
+define function main() -> None: {
+   let cols: list[Col] = [Col()]
+   plain(cols)
+   frozen(cols)
+}

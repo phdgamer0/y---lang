@@ -1,0 +1,5 @@
+[1, "a", true] [[1, "a"], [2.5, None]]
+[None, None, None]
+["changed", None] [[1, "a"], [2.5, None]]
+Program finished successfully in X seconds with code 0
+rc=0

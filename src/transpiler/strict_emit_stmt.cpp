@@ -254,7 +254,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		else {
 			if (Expr *tc = (cur->cellTwin || cur->refTwin) ? twinCallOf(r->value, false) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
-			emitJump('r', I, out, cur->ret == K::O ? ctagIf(r->value, convE(r->value, cur->ret, sk, cur->retTy)) : ctagCont(r->value, convE(r->value, cur->ret, sk, cur->retTy)), s->line, s->col);
+			emitJump('r', I, out, (cur->ret == K::O || cur->ret == K::U) ? ctagIf(r->value, convE(r->value, cur->ret, sk, cur->retTy)) : ctagCont(r->value, convE(r->value, cur->ret, sk, cur->retTy)), s->line, s->col);
 		}
 		tupSinkExpr = nullptr;
 		compSinkExpr = nullptr;
@@ -685,7 +685,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		}
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
 		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : rebindTo(vi->cpp, k, val); }; // a boxed name is rebound: the list keeps the old object
-		if (a->op == TokenType::ASSIGN) return store(k == K::O ? ctagIf(a->value, convE(a->value, k, sk, vi->ty)) : convE(a->value, k, sk, vi->ty)); // (a variable that takes a const object can be passed as `@x`)
+		if (a->op == TokenType::ASSIGN) return store((k == K::O || k == K::U) ? ctagIf(a->value, convE(a->value, k, sk, vi->ty)) : convE(a->value, k, sk, vi->ty)); // (a variable that takes a const object can be passed as `@x`)
 		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(pinsOn(), strPins) && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
 			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
@@ -949,12 +949,12 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || libClassType(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
-				bool fresh = freshContExpr(a->value);
+				bool fresh = freshContExpr(a->value) || deadLocal(a->value, a);
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
 			}
 			bool cellStore = false;
 			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) { // the VM stores the very list: both places see later changes
-				if (cellField(g->name, tg->sty) && !trackedF(g->object->sty, g->name) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::METHOD_CALL || a->value->type == ExprType::CALL || a->value->type == ExprType::TERNARY || a->value->type == ExprType::BINARY)) cellStore = true; // N5 (D202): the field is an FCell: it takes the cell of a shared list
+				if (cellField(g->name, tg->sty) && !trackedF(g->object->sty, g->name) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::METHOD_CALL || a->value->type == ExprType::CALL || a->value->type == ExprType::TERNARY || a->value->type == ExprType::BINARY)) { cellStore = true; if (constTags && srcCont(a->value)) { if (classOfType(g->object->sty) && fieldNeverMutated(classOfType(g->object->sty)->name, g->name)) markDone.insert(a->value); else if (!taggedCont(a->value->sty)) unsup("a const list stored whole into a field that the program writes through (the VM keeps the list const)", a->line, a->col); } } /* a const list stored whole: when nothing writes through that field its const mark cannot show */ // N5 (D202): the field is an FCell: it takes the cell of a shared list
 				else unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			}
 			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
@@ -973,7 +973,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
 			else if (a->op == TokenType::ASSIGN) {
-				const std::string val = fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
+				const std::string val = fk == K::O || fk == K::U ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
 				out += I + (cellField(g->name, tg->sty) ? place + " = " + val : rebindTo(place, fk, val)) + ";\n"; // (a store into a cell field leaves a held cell alone)
 			}
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1) {
@@ -1126,7 +1126,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					out += I + "    ys::Cp<" + cppT(vt) + "> " + val + " = ys::mkc<" + cppT(vt) + ">(" + convE(a->value, vk, vsk, vt) + ");\n";
 					}
 				} else if (a->op == TokenType::ASSIGN) {
-					out += I + "    " + cppT(vt) + " " + val + " = " + (vk == K::O ? ctagIf(a->value, convE(a->value, vk, vsk, vt)) : convE(a->value, vk, vsk, vt)) + ";\n";
+					out += I + "    " + cppT(vt) + " " + val + " = " + ((vk == K::O || vk == K::U) ? ctagIf(a->value, convE(a->value, vk, vsk, vt)) : convE(a->value, vk, vsk, vt)) + ";\n";
 				} else {
 					bool userCall = false;
 					visit(a->value, [&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && (!x->res || (x->res->kind != Resolved::Builtin && x->res->kind != Resolved::BuiltinMethod))) userCall = true; });
@@ -1351,6 +1351,94 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 		if (snap) res.c = "\001 " + snapT + " " + left.c + " = " + cur2.c + "; " + res.c + "; })";
 		return res;
 	}
+
+bool Emitter::deadLocal(Expr *v, Stmt *at) {
+	if (!v || v->type != ExprType::VAR || !cur || !cur->f) return false;
+	const std::string &n = static_cast<VarExpr *>(v)->name;
+	VarInfo *vi = find(n);
+	if (!vi || vi->global || vi->boxed || vi->isAlias || vi->viaRef || vi->capBoxed || vi->dyn || vi->eref || vi->borrowed || refNames.count(n) || cur->f->hasCaptures || !cur->f->captures.empty()) return false;
+	const std::vector<Stmt *> &body = cur->f->body;
+	size_t ai = body.size(), li = body.size();
+	for (size_t i = 0; i < body.size(); i++) {
+		if (body[i] == at) ai = i;
+		else if (body[i]->type == StmtType::LET && static_cast<LetStmt *>(body[i])->name == n) li = i;
+	}
+	if (ai == body.size() || li >= ai) return false;
+	bool used = false;
+	for (size_t i = ai + 1; i < body.size(); i++)
+		visitStmts({body[i]}, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) used = true; if (x->type == ExprType::LAMBDA) used = true; });
+	if (used) return false;
+	// before the store the dict was only indexed, called a method on, looped over or measured: no other place got it
+	std::set<const Expr *> safe;
+	visitStmts(body, [&](Stmt *st) {
+		if (st->type == StmtType::FOR_EACH) for (Expr *c : static_cast<ForEachStmt *>(st)->collections) safe.insert(c);
+		if (st->type == StmtType::ASSIGN) { auto *as = static_cast<AssignStmt *>(st); if (st == at) safe.insert(as->value); }
+	}, [&](Expr *x) {
+		if (x->type == ExprType::INDEX) safe.insert(static_cast<IndexExpr *>(x)->base);
+		else if (x->type == ExprType::METHOD_CALL) safe.insert(static_cast<MethodCallExpr *>(x)->object);
+		else if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" && !static_cast<CallExpr *>(x)->callee) for (Expr *a : static_cast<CallExpr *>(x)->args) safe.insert(a);
+	});
+	bool shared = false;
+	visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n && !safe.count(x)) shared = true; if (x->type == ExprType::LAMBDA) shared = true; });
+	return !shared;
+}
+
+// `out.rows.append(row)` as the last use of a local `row` that was declared in the same block: nothing can tell the list's copy from the variable the VM shares
+bool Emitter::deadArg(Expr *x) {
+	if (!x || x->type != ExprType::VAR || !cur || !cur->f) return false;
+	const FuncStmt *fn = cur->f;
+	auto it = deadArgs.find(fn);
+	if (it == deadArgs.end()) {
+		std::set<const Expr *> res;
+		bool lam = fn->hasCaptures || !fn->captures.empty();
+		visitStmts(fn->body, [](Stmt *) {}, [&](Expr *e) { if (e->type == ExprType::LAMBDA) lam = true; });
+		std::function<void(const std::vector<Stmt *> &)> block = [&](const std::vector<Stmt *> &b) {
+			for (size_t ai = 0; ai < b.size() && !lam; ai++) {
+				Stmt *st = b[ai];
+				if (st->type == StmtType::EXPR && static_cast<ExprStmt *>(st)->expr->type == ExprType::METHOD_CALL) {
+					auto *mc = static_cast<MethodCallExpr *>(static_cast<ExprStmt *>(st)->expr);
+					for (Expr *a : mc->args) {
+						if (a->type != ExprType::VAR) continue;
+						const std::string &n = static_cast<VarExpr *>(a)->name;
+						size_t li = b.size();
+						for (size_t i = 0; i < ai; i++) if (b[i]->type == StmtType::LET && static_cast<LetStmt *>(b[i])->name == n) li = i;
+						if (li == b.size()) continue;
+						bool used = false;
+						for (size_t i = ai + 1; i < b.size(); i++) visitStmts({b[i]}, [](Stmt *) {}, [&](Expr *e) { if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n) used = true; });
+						if (used) continue;
+						std::set<const Expr *> safe; // before the call the list was only indexed, called a method on, looped over or measured
+						bool shared = false;
+						for (size_t i = li + 1; i <= ai; i++) visitStmts({b[i]}, [&](Stmt *s2) { if (s2->type == StmtType::FOR_EACH) for (Expr *c : static_cast<ForEachStmt *>(s2)->collections) safe.insert(c); }, [&](Expr *e) {
+							if (e->type == ExprType::INDEX) safe.insert(static_cast<IndexExpr *>(e)->base);
+							else if (e->type == ExprType::METHOD_CALL) safe.insert(static_cast<MethodCallExpr *>(e)->object);
+							else if (e->type == ExprType::CALL && static_cast<CallExpr *>(e)->name == "length" && !static_cast<CallExpr *>(e)->callee) for (Expr *c : static_cast<CallExpr *>(e)->args) safe.insert(c);
+						});
+						safe.erase(a);
+						for (size_t i = li + 1; i <= ai; i++) visitStmts({b[i]}, [](Stmt *) {}, [&](Expr *e) { if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n && e != a && !safe.count(e)) shared = true; });
+						if (!shared && static_cast<LetStmt *>(b[li])->value && static_cast<LetStmt *>(b[li])->value->type != ExprType::OWNERSHIP) res.insert(a);
+					}
+				}
+				std::vector<const std::vector<Stmt *> *> subs;
+				switch (st->type) {
+				case StmtType::IF: { auto *i = static_cast<IfStmt *>(st); subs.push_back(&i->body); for (auto &e : i->elifs) subs.push_back(&e.second); subs.push_back(&i->elseBody); break; }
+				case StmtType::WHILE: subs.push_back(&static_cast<WhileStmt *>(st)->body); break;
+				case StmtType::DO_WHILE: subs.push_back(&static_cast<DoWhileStmt *>(st)->body); break;
+				case StmtType::FOR: subs.push_back(&static_cast<ForStmt *>(st)->body); break;
+				case StmtType::FOR_EACH: subs.push_back(&static_cast<ForEachStmt *>(st)->body); break;
+				case StmtType::TRY: { auto *t = static_cast<TryStmt *>(st); subs.push_back(&t->tryBlock); for (auto &c : t->catches) subs.push_back(&c.body); subs.push_back(&t->elseBlock); subs.push_back(&t->finallyBlock); break; }
+				case StmtType::SWITCH: { auto *sw = static_cast<SwitchStmt *>(st); for (auto &c : sw->cases) subs.push_back(&c.body); subs.push_back(&sw->defaultBody); break; }
+				default: break;
+				}
+				for (auto *sb : subs) block(*sb);
+			}
+		};
+		block(fn->body);
+		it = deadArgs.emplace(fn, std::move(res)).first;
+	}
+	if (!it->second.count(x)) return false;
+	VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+	return vi && !vi->global && !vi->viaRef && !vi->capBoxed && !vi->isAlias && !vi->dyn && !vi->eref && !vi->borrowed && !refNames.count(static_cast<VarExpr *>(x)->name);
+}
 
 void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 		TypeP ut = m->unpack && m->values.size() == 1 && m->values[0] ? m->values[0]->sty : nullptr;
@@ -1783,7 +1871,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && kindOf(f->collections[0]->sty->args[0]) == K::T) {
+	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && (kindOf(f->collections[0]->sty->args[0]) == K::T || (kindOf(f->collections[0]->sty->args[0]) == K::TO && !(f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->name == "enumerate")))) { // (enumerate over objects: the loop further down)
 		// `for a, b in list_of_tuples`: the variables are copies of the elements of the tuple
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Expr *col = f->collections[0];
@@ -1808,7 +1896,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			if (f->varStys[i] != want && cppT(f->varStys[i]) != cppT(want)) unsup("unpacking loop variable type", f->line, f->col);
 			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
 			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
-			out += I + "        " + cppT(want) + " " + vi.cpp + " = std::get<" + std::to_string(i) + ">(" + tt + ");\n";
+			if (kindOf(et) == K::TO) out += I + "        " + cppT(want) + " " + vi.cpp + " = " + (kindOf(want) == K::O && loopMarks(f, want) ? markElem(col, "ys::tget<" + std::to_string(i) + ">(" + tt + ")") : "ys::tget<" + std::to_string(i) + ">(" + tt + ")") + ";\n";
+			else out += I + "        " + cppT(want) + " " + vi.cpp + " = std::get<" + std::to_string(i) + ">(" + tt + ");\n";
 		}
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);

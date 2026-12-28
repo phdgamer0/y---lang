@@ -1,0 +1,10 @@
+ok B takes 2 to 3 unknown Z
+x 1.5 one
+y 2.5 two
+(0.0, "none") 2 ["x", "y"]
+true {"x" : (1.5, "one"), "y" : (2.5, "two")}
+Key not found: nope
+(1.5, "one") (9.0, "nine") true false
+(9.0, "nine") 1
+Program finished successfully in X seconds with code 0
+rc=0

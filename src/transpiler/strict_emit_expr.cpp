@@ -571,7 +571,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			return u;
 		}
 		if (k == K::X || k == K::N) unsup("conditional of type " + e->sty->str(), e->line, e->col);
-		if (k == K::O) a.c = ctagIf(t->trueBranch, a.c), b.c = ctagIf(t->falseBranch, b.c);
+		if (k == K::O || k == K::U) a.c = ctagIf(t->trueBranch, a.c), b.c = ctagIf(t->falseBranch, b.c);
 		Em r;
 		r.k = k;
 		if (k == K::P) {
@@ -603,9 +603,13 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		} else {
 			if (a.k != k || b.k != k) unsup("conditional with mixed types", e->line, e->col);
 			if (k == K::G) { // D221: a list of strings, when no code of the program changes a string in place: the cells the VM shares cannot be seen
-				if (!strFrozen || e->sty->args.size() != 1 || kindOf(e->sty->args[0]) != K::S || a.ty == nullptr || b.ty == nullptr || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional that yields a list of lists or strings", e->line, e->col);
+				if (!strFrozen || e->sty->args.size() != 1 || !(kindOf(e->sty->args[0]) == K::S || isScalarUnion(e->sty->args[0])) || a.ty == nullptr || b.ty == nullptr || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional that yields a list of lists or strings", e->line, e->col);
 				std::string T = cppT(e->sty);
 				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", K::G, false, e->sty};
+			}
+			if (k == K::LO && a.k == K::LO && b.k == K::LO && a.ty && b.ty && cppT(a.ty) == cppT(e->sty) && cppT(b.ty) == cppT(e->sty)) { // a list of objects: the list is copied, the handles are shared, as a binding does
+				std::string T = cppT(e->sty);
+				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", K::LO, false, e->sty};
 			}
 			if (k == K::D || k == K::T || k == K::SE || k == K::LO) unsup("conditional that yields a dict, set, tuple or list of objects", e->line, e->col);
 			if (k == K::FN) {
@@ -765,10 +769,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string s = cppT(e->sty) + "{";
 			for (size_t i = 0; i < tl->elements.size(); i++) {
 				Em v = ex(tl->elements[i]);
-				if (v.big && !safeInt(tl->elements[i])) unsup("tuple element that can overflow", e->line, e->col);
+				{ Expr *el = tl->elements[i]; const bool fromTuple = el->type == ExprType::INDEX && static_cast<IndexExpr *>(el)->base->sty && static_cast<IndexExpr *>(el)->base->sty->k == TK::Tuple && el->sty && el->sty->k == TK::Int; // an int out of a typed tuple already fits
+				if (v.big && !fromTuple && !safeInt(el)) unsup("tuple element that can overflow", e->line, e->col); }
 				TypeP et = e->sty->args[i];
 				const std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
-				s += (i ? ", " : "") + (kindOf(et) == K::O ? ctagIf(tl->elements[i], cv) : cv);
+				s += (i ? ", " : "") + ((kindOf(et) == K::O || kindOf(et) == K::U) ? ctagIf(tl->elements[i], cv) : cv);
 			}
 			return Em{s + "}", K::TO, false, e->sty};
 		}
@@ -779,7 +784,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		std::vector<size_t> bigAt;
 		for (size_t i = 0; i < tl->elements.size(); i++) { // does an element's value outgrow 64 bits? (the static type does not say)
 			Em v0 = ex(tl->elements[i]);
-			if (v0.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
+			{ Expr *el = tl->elements[i]; const bool fromTuple = el->type == ExprType::INDEX && static_cast<IndexExpr *>(el)->base->sty && static_cast<IndexExpr *>(el)->base->sty->k == TK::Tuple && el->sty && el->sty->k == TK::Int; // an int out of a typed tuple already fits
+			if (v0.big && !fromTuple && !safeInt(el)) { anyBig = true; bigAt.push_back(i); } }
 		}
 		if (anyBig) {
 			if (e != tupSinkExpr) unsup("tuple element that can overflow (the VM words the error as a tuple type mismatch)", e->line, e->col);
@@ -799,7 +805,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					built += (i ? ", " : "") + t + ".v";
 				} else {
 					const std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
-					s2 += cppT(et) + " " + t + " = " + (kindOf(et) == K::O ? ctagIf(tl->elements[i], cv) : cv) + "; ";
+					s2 += cppT(et) + " " + t + " = " + ((kindOf(et) == K::O || kindOf(et) == K::U) ? ctagIf(tl->elements[i], cv) : cv) + "; ";
 					flags += (i ? ", " : "") + std::string("ys::mk(0)");
 					built += (i ? ", " : "") + std::string("std::move(") + t + ")";
 				}
@@ -814,7 +820,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
 			TypeP et = e->sty->args[i];
 			std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
-			if (kindOf(et) == K::O) cv = ctagIf(tl->elements[i], cv);
+			if (kindOf(et) == K::O || kindOf(et) == K::U) cv = ctagIf(tl->elements[i], cv);
 			bool early = false; // the tuple constructor binds a variable by reference: a call in a later element must not change what it reads
 			for (size_t j = i + 1; j < tl->elements.size() && !early; j++) early = laterWrites(tl->elements[i], tl->elements[j]) == 1;
 			bool var = false;
@@ -844,7 +850,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		for (auto &kv : dl->items) {
 			bool cellV = dictCell(e->sty->args[1]) && !objKey(e->sty->args[0]) && cellShape(kv.second, false); // generics v5.1: the value is taken as a cell below
 			Em k = ex(kv.first), v = cellV ? Em() : ex(kv.second);
-			if (vk == K::O) v.c = ctagIf(kv.second, v.c); // D190
+			if (vk == K::O || vk == K::U) v.c = ctagIf(kv.second, v.c); // D190
 			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
 			std::string tk = r + "k" + std::to_string(n), tv = r + "v" + std::to_string(n);
 			if (objKey(e->sty->args[0])) { if (!k.ty || cppT(k.ty) != cppT(e->sty->args[0])) unsup("dict keyed by objects built from another class", e->line, e->col); s += " " + cppKey(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";"; rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));"; n++; continue; }
@@ -859,7 +865,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 				}
 			} else
-			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + (vk == K::O ? ctagIf(kv.second, conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) : conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) + ";";
+			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + ((vk == K::O || vk == K::U) ? ctagIf(kv.second, conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) : conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) + ";";
 			rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));";
 			n++;
 		}
@@ -1333,6 +1339,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 			Em v = ex(x);
 			if (v.k == K::S) return "ys::mkc<" + T + ">(" + v.c + ")";
 		}
+		if (!vi->boxed && deadArg(x) && (kindOf(et) == K::G || kindOf(et) == K::LI || kindOf(et) == K::LF || kindOf(et) == K::LB || kindOf(et) == K::LO)) { Em v = ex(x); if (v.k == kindOf(et)) return "ys::mkc<" + T + ">(" + v.c + ")"; } // the last use of a local: the cell takes the list
 		if (!vi->boxed) unsup("sharing a variable that is not held in a cell", x->line, x->col);
 		return vi->cpp;
 	}
@@ -1524,7 +1531,10 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		long long n = (long long)base.ty->args.size(), at = neg ? n - v : v;
 		if (at < 0 || at >= n) unsup("tuple index out of range", ix->line, ix->col);
 		TypeP et = base.ty->args[(size_t)at];
-		if (base.k != K::T && kindOf(et) == K::O && !toIdxOk.count(ix)) unsup("an object element of a tuple used other than to read a field or compare identity (the VM's tuple makes it const)", ix->line, ix->col);
+		if (base.k != K::T && kindOf(et) == K::O && !toIdxOk.count(ix)) {
+			if (!constTags || base.k != K::TO) unsup("an object element of a tuple used other than to read a field or compare identity (the VM's tuple makes it const)", ix->line, ix->col);
+			return Em{"ys::ctag(ys::tget<" + std::to_string(at) + ">(" + base.c + "))", kindOf(et), false, et}; // the VM's tuple makes the element const
+		}
 		return Em{"ys::tget<" + std::to_string(at) + ">(" + base.c + ")", kindOf(et), false, et};
 	}
 	Em idx;
@@ -1542,7 +1552,8 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		TypeP vt = base.ty->args[1];
 		if (keyUnion(base.ty->args[0]) && idx.k != K::U && !idx.big) { Sink uk{"ys::S_TYPED", "", ix->line, ix->col}; idx = Em{conv(idx, K::U, uk, ix->line, ix->col, base.ty->args[0]), K::U, false, base.ty->args[0]}; } // 8L: a key into a dict keyed by a union
 		if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", ix->line, ix->col);
-		if (effectful(ix->base) && effectful(ix->index)) unsup("dict index with effects on both sides", ix->line, ix->col);
+		if (effectful(ix->base) && effectful(ix->index) && (ix->base->type != ExprType::VAR || runsCode(ix->index))) // (a global read first, then an index that only raises: no order to see)
+			 unsup("dict index with effects on both sides", ix->line, ix->col);
 		Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
 		if (objKey(base.ty->args[0])) { if (dictCell(vt) || bigT(vt)) unsup("dict keyed by objects with this value type", ix->line, ix->col); return Em{"ys::dat(" + base.c + ", " + cppKey(base.ty->args[0]) + "(" + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + "), " + where + ")", kindOf(vt), false, vt}; }
 		if (dictCell(vt)) return Em{"(*" + wcell("ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col, base.ty->args[0]) + ", " + where + ")") + ")", kindOf(vt), false, vt};
@@ -1722,7 +1733,7 @@ Em Emitter::binExpr(BinExpr *b) {
 				if (related) {
 					// the member of the union holds an object of a class that may be the named one (a subclass of the member) or is it for sure (the member is a subclass of the named class)
 					auto below = [&](const std::string &d, const std::string &a) { auto ci = classes.find(d); if (ci == classes.end()) return false; for (const CInfo *x : ci->second.mro) if (x->name == a) return true; return false; }; // d descends from a
-					if (b->left->sty->k != TK::Union || kindOf(b->left->sty) != K::U || effectful(b->left)) unsup("`is` against a class related to a member of the union", b->line, b->col);
+					if (b->left->sty->k != TK::Union || kindOf(b->left->sty) != K::U || (effectful(b->left) && !plainUnionIdx(b->left))) unsup("`is` against a class related to a member of the union", b->line, b->col);
 					Em L = ex(b->left);
 					std::string orr;
 					for (auto *m : b->left->sty->args) {
@@ -2750,9 +2761,9 @@ Em Emitter::tlLit(TupleExpr *t) {
 					tlPend.push_back({i, e.c});
 				}
 				auto it = shared.find(n);
-				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = ys::V::of(" + e.c + "); "; it = shared.emplace(n, tv).first; }
+				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = " + vOf(e, x->line, x->col) + "; "; it = shared.emplace(n, tv).first; }
 				v = it->second;
-			} else if (x->type == ExprType::LIST || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP)) v = "ys::V::of(" + e.c + ")";
+			} else if (x->type == ExprType::LIST || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP)) v = vOf(e, x->line, x->col);
 			else unsup("list element of this form in a tuple", x->line, x->col);
 		} else if (et->k == TK::Dict && e.k == K::D && (x->type == ExprType::DICT || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP))) { // 8L: a fresh dict of scalars in the tuple (the VM's tuple holds the dict itself; nothing else can reach it)
 			v = "ys::vof(" + e.c + ")";

@@ -1,0 +1,14 @@
+{"x" : [[1.5, None], [true, "t"]]} 2
+2 []
+x [[9, None], [true, "t"]]
+error[E0031 IndexError]: List index out of range
+  --> dict_of_row_lists.Y:25:33  in more()
+   |
+25 |    for k, rowsx in g do: { rowsx[0][0] = 9 println(k, rowsx) }
+   |                                 ^
+   = note: IndexError (code -3080000): an index is out of range
+   = called from:
+       main() at dict_of_row_lists.Y:3:4
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

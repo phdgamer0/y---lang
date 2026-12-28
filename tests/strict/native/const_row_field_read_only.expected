@@ -1,0 +1,7 @@
+[1, "a", None] 3 ["changed", "a", None] [4] [1, "a", None]
+1
+a
+None
+[[1, "a", None]]
+Program finished successfully in X seconds with code 0
+rc=0

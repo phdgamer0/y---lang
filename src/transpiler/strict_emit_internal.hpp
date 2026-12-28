@@ -359,6 +359,7 @@ public:
 	const std::vector<Stmt *> *prog0 = nullptr; // the top-level statements of the file being emitted
 	bool memberNamed(const std::string &n); // D229: some `x.n` (read, store, call target) appears anywhere in the program
 	bool effectful(Expr *e);
+	bool plainUnionIdx(Expr *x);
 	bool runsCode(Expr *e); // evaluating it can run user code or change something: its place among the other operands is visible
 	bool replacesPlace(Expr *place, Expr *writer); // a call in the writer assigns a field or global of that name as a whole
 	bool raises(Expr *e);
@@ -387,6 +388,14 @@ public:
 		for (TypeP a : t->args) if (!a || !(a->k == TK::Int || a->k == TK::Float || a->k == TK::Str) || bigT(a)) return false;
 		return true;
 	}
+	bool deadLocal(Expr *v, Stmt *at);
+	std::map<const FuncStmt *, std::set<const Expr *>> deadArgs; // per function: the arguments of a method-call statement that name a local nobody mentions after it (and that nothing else holds)
+	bool deadArg(Expr *x);
+	std::set<std::string> narrowNames; // the names of those variables
+	std::set<const LetStmt *> narrowConst; // `if c.f is T as v` where c is a const name and v is written through (a method that writes, a field store): v is a const view, as on the VM
+	void computeNarrowConst(const std::vector<Stmt *> &program);
+	std::map<std::string, bool> fieldRO;
+	bool fieldNeverMutated(const std::string &cls, const std::string &name); // no code of the program changes (index store, mutating method, `@` loop, argument of an unknown call) a collection read through a field of that name // `self.f = local`: a local `let` of the function's own top level that nothing mentions after this statement (nothing else holds the value: it is the field's alone)
 	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
 		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
 		K ek = kindOf(v->sty->args[0]);
@@ -433,8 +442,12 @@ public:
 	std::string ctagIf(Expr *x, const std::string &c) {
 		if (!constTags) return c;
 		if (isSelf(x)) return c; // (its value has the mark: ex)
-		if (!gConstSrc.count(x)) return x && x->sty && kindOf(x->sty) == K::O ? ctagHeld(x, c) : c;
+		if (!gConstSrc.count(x)) return x && x->sty && (kindOf(x->sty) == K::O || (kindOf(x->sty) == K::U && mayBeConst(x->sty))) ? ctagHeld(x, c) : c;
 		if (x->sty && x->sty->k == TK::Str && c.compare(0, 7, "ys::at(") != 0 && c.compare(0, 8, "ys::dat(") != 0) return c; // D217: only the cell of a string element can carry the mark
+		if (x->sty && x->sty->k == TK::Union && kindOf(x->sty) == K::U && c.compare(0, 21, "ys::mkc<std::variant<") == 0) { // a fresh cell for a list element: the object inside the variant is const, not only the cell
+			const size_t at = c.find(">(");
+			if (at != std::string::npos && c.back() == ')') return c.substr(0, at + 2) + "ys::ctag(" + c.substr(at + 2, c.size() - at - 3) + "))";
+		}
 		if (gConstMay.count(x)) {
 			Expr *r = x;
 			while (r->type == ExprType::INDEX || r->type == ExprType::GET || r->type == ExprType::METHOD_CALL) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : r->type == ExprType::GET ? static_cast<GetExpr *>(r)->object : static_cast<MethodCallExpr *>(r)->object;
@@ -639,6 +652,7 @@ public:
 	const DirectWrites &directWrites(const FuncStmt *f);
 	const Writes &writesOf(const FuncStmt *f, bool method);
 	bool onlyOwnWork(const FuncStmt *f);
+	bool sameTree(const FuncStmt *a, const FuncStmt *b); // two methods of one name that can stand for each other in a call: the class of one is the class of the other or below it
 	bool snapKind(const Em &L, TypeP lt, std::string &ty); // the left operand can be bound to a temporary (a plain value kind): its C++ type
 	int laterWrites(Expr *reader, Expr *writer); // evaluating `writer` after `reader` was read: 0 changes nothing the reader read, 1 it stores a new value (the VM kept the old object: copy first), 2 it changes the object in place (the VM sees it)
 	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t); // the call can change or free the value `arg` (of type t) names while it runs
@@ -1189,7 +1203,8 @@ public:
 	struct Guard { bool on = false; std::string name; int line = 0, col = 0; } guard; // set by methodCall for the next bindCall
 	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
 	// as simpleObj, and an element by a variable or a literal: read twice (once for its const bit, once for the value) it gives the same object
-	bool constChain(Expr *x) { return x->type == ExprType::INDEX ? constChain(static_cast<IndexExpr *>(x)->base) && (static_cast<IndexExpr *>(x)->index->type == ExprType::VAR || simpleObj(x)) : x->type == ExprType::GET ? constChain(static_cast<GetExpr *>(x)->object) : simpleObj(x); }
+	static bool pureIdx(Expr *x) { return x->type == ExprType::VAR || x->type == ExprType::NUMBER || (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::PLUS || static_cast<BinExpr *>(x)->op == TokenType::MINUS) && static_cast<BinExpr *>(x)->left && static_cast<BinExpr *>(x)->right && pureIdx(static_cast<BinExpr *>(x)->left) && pureIdx(static_cast<BinExpr *>(x)->right)); } // `i`, `n - 1`: read twice, the same
+	bool constChain(Expr *x) { return x->type == ExprType::INDEX ? constChain(static_cast<IndexExpr *>(x)->base) && (pureIdx(static_cast<IndexExpr *>(x)->index) || simpleObj(x)) : x->type == ExprType::GET ? constChain(static_cast<GetExpr *>(x)->object) : simpleObj(x); }
 	static bool userFn(const Resolved *r) { return r && (r->kind == Resolved::UserFunction || r->kind == Resolved::ImportedFunction); } // a top-level function of this file or of an imported module
 	static bool virt(const Resolved *r) { return r && !userFn(r) && r->kind != Resolved::Constructor; } // a call that may run an override (a constructor is named by its class)
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect

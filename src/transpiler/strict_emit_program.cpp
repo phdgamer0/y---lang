@@ -207,10 +207,11 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		dropUnusedMethods(program);
 		collectClasses(program);
 		computeBoxed(program);
+		computeTO(program);
 		computeConstTags(program);
+		computeNarrowConst(program);
 		checkConstFlows(program);
 		computeConstLeaks();
-		computeTO(program);
 		computeSO(program);
 		computeKeepOpt(program);
 		progPtr = &program;

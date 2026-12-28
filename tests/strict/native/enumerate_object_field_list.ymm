@@ -1,0 +1,22 @@
+#mode=strict
+define class E: {
+   #public:
+      define function __construct__(const v: int) -> object: { let self.v: int = v }
+      define function eval(const xs: list[int]) -> int: { return self.v + length(xs) }
+   #protected:
+   #private:
+}
+define class U: {
+   #public:
+      define function __construct__() -> object: { let self.values: list[E] = [E(1), E(2)] }
+   #protected:
+   #private:
+}
+define function run(s: U) -> int: {
+   let at := [1, 0]
+   let before: list[int] = [5, 6, 7]
+   let after: list[int] = [0, 0]
+   for const i, e in enumerate(s.values) do: { after[at[i]] = e.eval(before) }
+   return after[0] + after[1]
+}
+define function main() -> None: { println(run(U())) }

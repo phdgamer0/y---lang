@@ -55,7 +55,7 @@ define class Index: {
 
 define class Table: {
    #public:
-      define function __construct__(const name: str, const columns: list[ColumnDef]) -> object: {
+      define function __construct__(const name: str, columns: list[ColumnDef]) -> object: {
          let self.name: str = name
          let self.columns: list[ColumnDef] = columns
          let self.rows: list[Row] = []

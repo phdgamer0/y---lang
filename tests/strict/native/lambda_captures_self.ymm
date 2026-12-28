@@ -1,0 +1,42 @@
+#mode=strict
+~ `self.f = local` of a dict that nothing else holds (the local is not used afterwards), and a lambda that captures `self`
+define class Table: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name }
+   #protected:
+   #private:
+}
+define class Db: {
+   #public:
+      define function __construct__() -> object: {
+         let self.tables: dict[str, Table] = {}
+         let self.undo: list[function[() -> None]] = []
+      }
+      define function reload(const names: list[str]) -> int: {
+         let fresh: dict[str, Table] = {}
+         for const n in names do: { fresh[n] = Table(n) }
+         println(length(fresh))
+         self.tables = fresh
+         return length(self.tables)
+      }
+      define function drop(const name: str) -> None: {
+         let const gone := self.tables[name]
+         delete self.tables[name]
+         self.undo.append(define lambda function<<self, gone, name>>() -> None: { self.tables[name] = gone })
+      }
+      define function rollback() -> None: {
+         for const u in self.undo do: { u() }
+         self.undo = []
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let db := Db()
+   println(db.reload(["a", "b", "c"]))
+   db.drop("b")
+   println(db.tables.keys())
+   db.rollback()
+   println(db.tables.keys())
+   println(db.reload(["z"]), db.tables.keys())
+}

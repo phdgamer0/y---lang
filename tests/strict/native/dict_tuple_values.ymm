@@ -1,0 +1,23 @@
+#mode=strict
+let const ARITY: dict[str, tuple[int, int]] = {"A": (1, 1), "B": (2, 3)}
+define function check(const name: str, const n: int) -> str: {
+   if name is not in ARITY: { return "unknown " + name }
+   let lo, hi = ARITY[name]
+   if n < lo or n > hi: { return f"{name} takes {lo} to {hi}" }
+   return "ok"
+}
+define function main() -> int: {
+   println(check("A", 1), check("B", 5), check("Z", 0))
+   let d: dict[str, tuple[float, str]] = {}
+   d["x"] = (1.5, "one")
+   d["y"] = (2.5, "two")
+   for const k, v in d do: { println(k, v[0], v[1]) }
+   println(d.get("q", (0.0, "none")), length(d), d.keys())
+   println(d["x"] === (1.5, "one"), d)
+   try: { println(d["nope"]) } catch Error as e do: { println(e.message) }
+   let e := d.copy()
+   e["x"] = (9.0, "nine")
+   println(d["x"], e["x"], d.has_key("x"), d.is_empty())
+   println(e.pop("x"), length(e))
+   return 0
+}

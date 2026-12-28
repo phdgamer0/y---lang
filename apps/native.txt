@@ -6,9 +6,12 @@ cavern
 chess
 glimmer needs Raylib
 ledger
+logmill
 snake
 sudoku
 sweeper
+tarn
 topview
 twenty48
 wordle
+ydb

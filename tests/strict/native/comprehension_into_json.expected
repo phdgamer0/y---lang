@@ -1,0 +1,4 @@
+[{"name" : "a", "not_null" : true, "w" : 3}, {"name" : "b", "not_null" : false, "w" : 4}, {"name" : "c", "not_null" : true, "w" : 5}] [{"n" : 3, "x" : "a"}, {"n" : 5, "x" : "c"}]
+[["a", 3], ["b", 4], ["c", 5]]
+Program finished successfully in X seconds with code 0
+rc=0

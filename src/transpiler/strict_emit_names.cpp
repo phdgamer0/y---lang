@@ -274,6 +274,7 @@ std::string resolveNames(const std::string &text, std::set<std::string> &callees
 							if (mine.count(n) || composites.count(n)) return true;
 							if (c == C_FUNC && adlNames().count(n)) return true;
 							if (c == C_CLASS && n.compare(0, 3, "ys_") == 0 && raw.count(n)) return true;
+							if (c == C_CLASS && (n == "Obj" || n == "ErrObj" || n == "DReg" || n == "WeakAnchor")) return true; // the runtime's base classes: inside a class that derives from one, its own name is the injected class name and hides a class of the program
 							if (c == C_CLASS || c == C_FUNC) { if (raw.count(n)) return true; }
 							if (c == C_VAR) { if (rawUser.count(n)) return true; }
 							if (c == C_VAR && funcsClasses.count(n)) return true;
