@@ -534,6 +534,7 @@ std::vector<std::string> Emitter::errLineage(const std::string &n) { // the clas
 	}
 
 void Emitter::throwStmt(ThrowStmt *t, std::string &out, int d) {
+	struct Cold { int &n; Cold(int &x) : n(x) { n++; } ~Cold() { n--; } } cold(coldMsg); // the text of an error is built once: the plain form keeps the function's size (and so its inlining) as it was
 		std::string I = ind(d);
 		bool softWarn = false;
 		{

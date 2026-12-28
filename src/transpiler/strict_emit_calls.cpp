@@ -85,7 +85,7 @@ Em Emitter::compExpr(CompExpr *c) {
 			} else if (jn) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				std::string v = convE(c->expression, K::S, sk);
-				o += ind(d) + "{ if (!" + r + "_f) " + r + ".append(" + jsep + "); " + r + "_f = false; " + r + " += " + v + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
+				o += ind(d) + "{ if (!" + r + "_f) " + strAppend(r, "std::string(" + jsep + ")") + "; " + r + "_f = false; " + strAppend(r, v) + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
 			} else if (rk == K::G) {
 				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
 			} else if (rk == K::LX) {

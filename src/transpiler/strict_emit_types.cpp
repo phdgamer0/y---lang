@@ -509,7 +509,7 @@ bool asStrLit(const std::string &c, std::string &q, size_t &n) {
 
 std::string strAppend(const std::string &place, const std::string &text) {
 	std::string q; size_t n;
-	if (asStrLit(text, q, n)) return place + ".append(" + q + ", " + std::to_string(n) + ")";
+	if (asStrLit(text, q, n)) return n <= 8 ? "ys::sapp(" + place + ", " + q + ", " + std::to_string(n) + ")" : place + ".append(" + q + ", " + std::to_string(n) + ")"; // sp16
 	return place + " += " + text;
 }
 

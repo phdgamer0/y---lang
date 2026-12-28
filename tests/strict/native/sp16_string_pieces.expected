@@ -1,0 +1,42 @@
+warning[W0037 useless-fstring]: this f-string has no `{...}` field
+  --> sp16_string_pieces.Y:31:67
+   |
+31 |    println(t, f"{t}{t}[{length(t)}]x{ids[0]:>3}y{"é"}z{3.5}end", f"", f"{""}", f"{"a"}{"bb"}")
+   |                                                                  ^
+   = help: the `f` prefix does nothing here; remove it, or add the value you meant to insert: f"total: {n}"
+   = suggestion: remove the `f` prefix
+31 ~    println(t, f"{t}{t}[{length(t)}]x{ids[0]:>3}y{"é"}z{3.5}end", "", f"{""}", f"{"a"}{"bb"}")
+
+warning[W0044 never-changed]: 'out' is never changed
+  --> sp16_string_pieces.Y:32:8
+   |
+32 |    let out := f"id={ids[2]:03d} {"quote\"d"} {"back\\"} tab\t|"
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const out = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const out`
+32 ~    let const out := f"id={ids[2]:03d} {"quote\"d"} {"back\\"} tab\t|"
+
+warning: sp16_string_pieces.Y (2 warnings)
+#  "q" back\slash 12345678 123456789 t	n
+ é€ #"q"back\slash12345678123456789t	n
+é€ #----"q"--back\slash--12345678--123456789--t	n
+--é€ #1234567812345678"q"12345678back\slash12345678123456781234567812345678912345678t	n
+12345678é€ #123456789123456789"q"123456789back\slash12345678912345678123456789123456789123456789t	n
+123456789é€
+#, , "q", back\slash, 12345678, 123456789, t	n
+, é€ #||"q"|back\slash|12345678|123456789|t	n
+|é€ #
+
+"q"
+back\slash
+12345678
+123456789
+t	n
+
+é€
+#.abcdefghijklmnop.abcdefghijklmnop"q".abcdefghijklmnopback\slash.abcdefghijklmnop12345678.abcdefghijklmnop123456789.abcdefghijklmnopt	n
+.abcdefghijklmnopé€.abcdefghijklmnop 176
+abababab- abababab-abababab-[9]x  0yéz3.5end   abb
+id=002 quote"d back\ tab	| 26
+Program finished successfully in X seconds with code 0
+rc=0

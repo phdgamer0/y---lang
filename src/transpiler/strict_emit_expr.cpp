@@ -626,7 +626,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		auto *f = static_cast<FStringExpr *>(e);
 		std::string s = "\001 std::string _s;";
 		for (Expr *p : f->parts) {
-			if (p->type == ExprType::STRING) { s += " _s += " + strLit(static_cast<StringExpr *>(p)->val) + ";"; continue; }
+			if (p->type == ExprType::STRING) { s += coldMsg ? " _s += " + strLit(static_cast<StringExpr *>(p)->val) + ";" : " " + strAppend("_s", strLit(static_cast<StringExpr *>(p)->val)) + ";"; continue; }
 			if (!p->sty) unsup("f-string part without a type", p->line, p->col);
 			if (p->type == ExprType::CALL && static_cast<CallExpr *>(p)->name == "__format__") {
 				auto *c = static_cast<CallExpr *>(p);

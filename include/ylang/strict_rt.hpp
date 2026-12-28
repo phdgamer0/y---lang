@@ -629,6 +629,9 @@ inline std::string str_at1(const std::string &s, I i, int line, int col) {
 	}
 	return str_at(s, i, line, col); // raises
 }
+// sp16: libstdc++'s append / construct of a literal of a few bytes is a call into the library; up to 8 bytes the bytes are pushed one by one (push_back checks the room inline); a string that is not a literal keeps `+=` (a memcpy is fewer instructions than 5 pushes)
+inline void sapp(std::string &d, const char *p, size_t n) { if (n <= 8) { for (size_t i = 0; i < n; i++) d.push_back(p[i]); } else d.append(p, n); }
+inline std::string slit(const char *p, size_t n) { std::string r; if (n <= 8) { for (size_t i = 0; i < n; i++) r.push_back(p[i]); } else r.assign(p, n); return r; }
 inline char str_ch(const std::string &s, I i, int line, int col) {
 	if (__builtin_expect(i.b == nullptr, 1)) {
 		i64 k = i.v;

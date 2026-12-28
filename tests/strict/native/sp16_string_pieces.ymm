@@ -1,0 +1,34 @@
+#mode=strict
+~ short literal pieces of f-strings, joins and `+=` are pushed byte by byte (the library append / construct is a call): literals of 0, 1, 8, 9 and 20 bytes, quotes, backslashes, multi-byte characters, a tab and a newline, joins with separators of every size, and an append of a string to itself.
+define function glyph(const n: int) -> str: {
+   if n === 0: { return "#" }
+   if n === 1: { return "" }
+   if n === 2: { return "\"q\"" }
+   if n === 3: { return "back\\slash" }
+   if n === 4: { return "12345678" }
+   if n === 5: { return "123456789" }
+   if n === 6: { return "t\tn\n" }
+   return "é€"
+}
+define function show(const xs: list[int], const sep: str) -> str: {
+   return [glyph(x) for x in xs].join(sep)
+}
+define function main() -> None: {
+   let ids: list[int] = [0, 1, 2, 3, 4, 5, 6, 7]
+   println(show(ids, " "), show(ids, ""), show(ids, "--"), show(ids, "12345678"), show(ids, "123456789"))
+   println([glyph(x) for x in ids].join(", "), [glyph(x) for x in ids].join("|"), [glyph(x) for x in ids].join("\n"))
+   let s := ""
+   for const x in ids do: {
+      s += glyph(x)
+      s += "."
+      s += "abcdefghijklmnop"
+   }
+   println(s, length(s))
+   let t := "ab"
+   t += t
+   t += t
+   t += "-"
+   println(t, f"{t}{t}[{length(t)}]x{ids[0]:>3}y{"é"}z{3.5}end", f"", f"{""}", f"{"a"}{"bb"}")
+   let out := f"id={ids[2]:03d} {"quote\"d"} {"back\\"} tab\t|"
+   println(out, length(out))
+}

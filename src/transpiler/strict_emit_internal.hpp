@@ -532,6 +532,7 @@ public:
 	bool cellsStay(const std::vector<Stmt *> &body, const std::string &var, TypeP et, TypeP coll); // sp15: nothing in a loop body can change the element cell the variable `var` names, or the collection that holds it
 	std::map<const FuncStmt *, int> deoptMemo; // 0 in progress (taken as pure), 1 pure, 2 not
 	bool deoptMode = false, deoptHit = false;
+	int coldMsg = 0;
 	std::string deoptInner;
 	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam);

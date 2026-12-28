@@ -1,6 +1,7 @@
 // Emitter driver: `run`, hook / destructor checks, class emission, top-level statements, captures, parameters, `emitFunc`; the public entry points.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include <regex>
 
 int gIntOverflow = 0;
 bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_RELEASE in the generated file)
@@ -1922,6 +1923,23 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 		} else cpp = lowerStmtExprs(cpp);
 		std::set<std::string> callees;
 		cpp = resolveNames(cpp, callees);
+		{ // sp16: `return std::string("x", 1)` (also as a ternary result) is an out-of-line construct in libstdc++; up to 8 bytes ys::slit builds it with inline pushes (elsewhere the plain form keeps a function's size, and so its inlining, as it was)
+			static const std::string pre = "std::string(\"";
+			std::string r;
+			r.reserve(cpp.size());
+			size_t at = 0, from;
+			while ((from = cpp.find(pre, at)) != std::string::npos) {
+				size_t i = from + pre.size();
+				while (i < cpp.size() && cpp[i] != '"') i += cpp[i] == '\\' ? 2 : 1;
+				bool ok = i + 4 < cpp.size() && cpp[i + 1] == ',' && cpp[i + 2] == ' ' && cpp[i + 3] >= '1' && cpp[i + 3] <= '8' && cpp[i + 4] == ')';
+				r.append(cpp, at, from - at);
+				bool pos = from >= 7 && (cpp.compare(from - 7, 7, "return ") == 0 || (from >= 2 && (cpp.compare(from - 2, 2, "? ") == 0 || cpp.compare(from - 2, 2, ": ") == 0)));
+				if (ok && pos) { r += "ys::slit(" + cpp.substr(from + 12, i - from - 11) + ", " + cpp[i + 3] + ")"; at = i + 5; }
+				else { r += pre; at = from + pre.size(); }
+			}
+			r.append(cpp, at, std::string::npos);
+			cpp = std::move(r);
+		}
 		cpp = polishCpp(cpp, callees);
 		cpp = shapeCpp(cpp);
 		cpp = formatCpp(cpp);
