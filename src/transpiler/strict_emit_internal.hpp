@@ -810,6 +810,9 @@ public:
 	static std::set<std::string> capRefNames(const std::vector<Stmt *> &body, bool withConst);
 	static std::set<std::string> capWritten(const std::vector<Stmt *> &body) { return capRefNames(body, false); }
 	static bool lamLocal(const std::vector<Stmt *> &body, LambdaExpr *l);
+	static bool handleRebound(const std::vector<Stmt *> &body, const std::string &n); // strict_emit_borrow.cpp
+	bool objParamOwn(const FuncStmt *f, size_t i);
+	bool objParamBorrowed(const FuncStmt *f, const FnInfo &fi, size_t i);
 	// the variables of this body that a closure which may outlive the call holds by reference: they are declared in a heap box
 	std::set<std::string> capBox;
 	std::set<std::string> capBoxScan(const std::vector<Stmt *> &body);

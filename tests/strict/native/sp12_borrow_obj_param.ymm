@@ -1,0 +1,71 @@
+#mode=strict
+~ an object parameter the callee does not rebind is taken by `const &`: the caller's handle is bound as it is when nothing in the call can replace it, and copied when it can
+~ (a global, a field, a list element that the callee changes), a rebound parameter stays by value, overrides agree, destructors run where the VM runs them, errors in the middle, closures, tasks
+define class P: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function dot(const o: P) -> int: { return self.n * o.n }
+      define function same(const o: P) -> bool: { return self is o }
+   #protected:
+   #private:
+}
+define class Base: {
+   #public:
+      define function __construct__() -> object: { let self.k: int = 0 }
+      define function use(const p: P) -> int: { return p.n }
+   #protected:
+   #private:
+}
+define class Rebinder: inherits Base: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function use(p: P) -> int: { p = P(100) return p.n }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(const p: P) -> object: { let self.cur: P = p let self.items: list[P] = [p] }
+      define function swap_read(const old: P) -> int: { self.cur = P(77) return old.n * 1000 + self.cur.n }
+      define function clear_read(const old: P) -> int: { self.items = [] return old.n }
+      define function keep(const p: P) -> None: { self.items.append(p) }
+      define function both(const a: P, const b: P) -> bool: { return a is b }
+   #protected:
+   #private:
+}
+let g: P = P(5)
+define function swap_global(const old: P) -> int: { g = P(9) return old.n * 100 + g.n }
+define function rebind(p: P) -> int: { p = P(50) return p.n }
+define function fail_after(const p: P, const q: P) -> int: { if p.n > 0: { throw ValueError("boom " + string(p.n) + " " + string(q.n)) } return 0 }
+define function closure_of(const p: P) -> function[() -> int]: { return define lambda function<<p>>() -> int: { return p.n } }
+define function twice(const p: P) -> int: { return p.dot(p) + p.n }
+define function viaref(@p: P) -> None: { p = P(31) }
+define function total(const p: P) -> int: { return p.n * 2 }
+
+define function main() -> None: {
+   let a := P(3)
+   println(twice(a), a.dot(a), a.same(a), a.same(P(3)))
+   println(swap_global(g), g.n)
+   let h := Holder(P(4))
+   println(h.swap_read(h.cur), h.cur.n)
+   let h2 := Holder(P(6))
+   println(h2.clear_read(h2.items[0]), length(h2.items))
+   println(rebind(a), a.n)
+   let b: Base = Rebinder()
+   let c: Base = Base()
+   println(b.use(a), c.use(a), a.n)
+   let k := Holder(P(8))
+   k.keep(a)
+   a = P(1)
+   println(k.items[1].n, a.n, k.both(k.cur, k.cur), k.both(k.items[0], k.items[1]))
+   try: { println(fail_after(P(2), P(1))) } catch ValueError as e do: { println("caught", e.message) }
+   println(total(P(4)))
+   let const f := closure_of(P(12))
+   println(f())
+   let z := P(20)
+   viaref(@z)
+   println(z.n)
+   let t := spawn total(P(21))
+   println(t.join())
+   println("end")
+}

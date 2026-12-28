@@ -185,6 +185,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_calls.cpp
     src/transpiler/strict_emit_methods.cpp
     src/transpiler/strict_emit_alias.cpp
+    src/transpiler/strict_emit_borrow.cpp
     src/transpiler/strict_emit_nest.cpp
     src/transpiler/strict_emit_conc.cpp
     src/transpiler/strict_emit_containers.cpp
