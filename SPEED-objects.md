@@ -13,7 +13,7 @@ Glimmer `data/balls.txt 640 384 4`, emitted C++ built with the flags of the hand
 | step 2b: loop variable as `const op<T>&` | 23,699 Mi | 3.28x |
 | Frame constructor always inline | 23,208 Mi | 3.22x |
 
-Total: -18.1% instructions. The picture hash is the same in every state (`3c30fe7139269608`). Time ratio in app_bench at the start: 0.870 s against 0.240 s = 3.62x.
+Total: -18.1% instructions. Wall time did not follow: `scripts/app_bench.py --runs 5 glimmer` at the end (load 4.5): native 0.860 s (23,215 Mi), hand 0.130 s (7,218 Mi), 6.62x in time and 3.22x in instructions; at the start native was 0.870 s against a hand time of 0.240 s measured under a higher load. The two hand times differ by almost 2x, so the machine load, not the change, decides the time ratio; native time did not improve measurably. The removed work was count changes, which are cheap when the line is in cache; what stays is the call chain and the allocation. The picture hash is the same in every state (`3c30fe7139269608`). Time ratio in app_bench at the start: 0.870 s against 0.240 s = 3.62x.
 
 ## What was done
 
