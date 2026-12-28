@@ -1,0 +1,92 @@
+#mode=strict
+~ `for const s in xs` over a list of objects binds s to the slot of the list when nothing the body runs can change the list (no count change per element); when the body, or a call in
+~ it, can replace, add or remove a slot, s keeps its own handle: the VM's loop keeps the element it took. Tasks in the program: a shared list always takes the handle.
+define class Item: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function twice() -> int: { return self.n * 2 }
+   #protected:
+   #private:
+}
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[Item] = [Item(1), Item(2), Item(3)] let self.log: list[int] = [] }
+      define function total_twice() -> int: {
+         let total := 0
+         for const it in self.items do: { total += it.twice() }
+         return total
+      }
+      define function grow() -> int: {
+         let total := 0
+         for const it in self.items do: {
+            if length(self.items) < 6: { self.items.append(Item(it.n + 10)) }
+            total += it.n
+         }
+         return total
+      }
+      define function wipe_inside() -> int: {
+         let total := 0
+         for const it in self.items do: { self.clear_items() total += it.n }
+         return total
+      }
+      define function swap_slots() -> int: {
+         let total := 0
+         for const it in self.items do: { self.items[0] = Item(99) total += it.n }
+         return total
+      }
+      define function pop_inside() -> int: {
+         let total := 0
+         for const it in self.items do: { self.drop_last() total += it.n }
+         return total
+      }
+      define function nested() -> int: {
+         let total := 0
+         for const a in self.items do: { for const b in self.items do: { total += a.n * b.n } }
+         return total
+      }
+      define function fail_inside() -> int: {
+         let total := 0
+         for const it in self.items do: { if it.n === 2: { throw ValueError("two " + string(it.n)) } total += it.n }
+         return total
+      }
+      define function clear_items() -> None: { self.items = [] }
+      define function drop_last() -> None: { if length(self.items) > 0: { self.items.pop() } }
+   #protected:
+   #private:
+}
+let pool: list[Item] = [Item(5), Item(6)]
+define function shrink_pool() -> None: { pool = [] }
+define function read_pool() -> int: {
+   let total := 0
+   for const it in pool do: { shrink_pool() total += it.n }
+   return total
+}
+define function local_loop() -> int: {
+   let xs: list[Item] = [Item(7), Item(8)]
+   let total := 0
+   for const it in xs do: { total += it.twice() }
+   for const it in xs do: { xs = [] total += it.n }
+   return total
+}
+define function bag_sum(const k: int) -> int: {
+   let b := Bag()
+   b.items.append(Item(k))
+   return b.total_twice()
+}
+define function main() -> None: {
+   let b := Bag()
+   println(b.total_twice(), b.grow(), length(b.items))
+   let b2 := Bag()
+   println(b2.wipe_inside(), length(b2.items))
+   let b3 := Bag()
+   println(b3.swap_slots(), b3.items[0].n)
+   let b4 := Bag()
+   println(b4.pop_inside(), length(b4.items))
+   println(Bag().nested())
+   try: { println(Bag().fail_inside()) } catch ValueError as e do: { println("caught", e.message) }
+   println(read_pool(), length(pool))
+   println(local_loop())
+   let const t := spawn bag_sum(4)
+   let const u := spawn bag_sum(5)
+   println(t.join(), u.join())
+}

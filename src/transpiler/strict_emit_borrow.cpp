@@ -50,4 +50,70 @@ bool Emitter::objParamBorrowed(const FuncStmt *f, const FnInfo &fi, size_t i) {
 	return true;
 }
 
+// speed/objects 2b: `for const s in xs` over a list of objects binds s to the slot of the list (`const op<T> &`, no count change per element) when nothing the body runs can
+// replace, add or remove a slot of a list that holds such objects. Everything the body stores (statements, in-place methods, the calls' write sets) is looked at by the
+// type of the element: one that mentions the element handle type anywhere refuses. A program with native tasks refuses (another task runs at each loop turn).
+// the classes whose instances another task can reach: the types of the globals (and the modules' globals), what their fields hold, their descendants; a Mutex / Channel / Atomic
+// element type is an argument of the type and is found the same way. Any other object lives in one task (it crosses a task boundary as a copy).
+const std::set<std::string> &Emitter::taskShared() {
+	if (tsDone) return tsShared;
+	tsDone = true;
+	auto globals = [&](const std::vector<Stmt *> &prog) {
+		for (Stmt *st : prog) {
+			if (st->type == StmtType::LET) typeClasses(static_cast<LetStmt *>(st)->sty, tsShared);
+			else if (st->type == StmtType::MULTI_LET) for (const SType *t : static_cast<MultiLetStmt *>(st)->stys) typeClasses(t, tsShared);
+		}
+	};
+	globals(*progPtr);
+	for (auto &m : mods) globals(m.program);
+	for (bool more = true; more;) {
+		more = false;
+		for (const std::string &n : std::set<std::string>(tsShared)) {
+			auto ci = classes.find(n);
+			if (ci == classes.end()) continue;
+			for (const CInfo *b : ci->second.mro) for (LetStmt *l : allFields(*b)) { std::set<std::string> fc; typeClasses(l->sty, fc); for (auto &x : fc) if (tsShared.insert(x).second) more = true; }
+			for (auto &kv : classes) for (const CInfo *b : kv.second.mro) if (b->name == n && tsShared.insert(kv.first).second) more = true;
+		}
+	}
+	return tsShared;
+}
+
+bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
+	if (getenv("YS_NO_BORROW") || !f->varStys.size() || !f->varStys[0] || f->loopVars.size() != 1 || f->collections.size() != 1) return false;
+	if (f->isConst.empty() || !f->isConst[0] || handleRebound(f->body, f->loopVars[0])) return false;
+	if (gSpawnTicks) { // another task runs at each loop turn: the list must be one only this task can reach
+		if (col->type == ExprType::VAR) { if (!localArg(col, K::LO)) return false; }
+		else if (col->type == ExprType::GET) {
+			Expr *o = static_cast<GetExpr *>(col)->object;
+			const SType *oc = o->sty ? classOfType(o->sty) : nullptr;
+			if (!oc || taskShared().count(oc->name)) return false;
+			if (o->type != ExprType::VAR || (static_cast<VarExpr *>(o)->name != "self" && !localArg(o, kindOf(o->sty)))) return false;
+		} else return false;
+	}
+	std::string et;
+	try { et = cppT(f->varStys[0]); } catch (...) { return false; }
+	if (et.compare(0, 7, "ys::op<") != 0) return false;
+	auto mentions = [&](TypeP t) { if (!t) return true; try { return cppT(t).find(et) != std::string::npos; } catch (...) { return true; } };
+	static const std::set<std::string> readOnly = {"length", "contains", "index", "count", "first", "last", "get", "copy", "slice", "join", "sum", "min", "max", "find", "is_empty", "to_list"};
+	bool bad = false;
+	visitStmts(f->body, [&](Stmt *st) {
+		if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (mentions(t->sty)) bad = true; if (t->type == ExprType::INDEX && mentions(static_cast<IndexExpr *>(t)->base->sty)) bad = true; }
+		else if (st->type == StmtType::MULTI_ASSIGN) { for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) if (mentions(t->sty)) bad = true; }
+		else if (st->type == StmtType::DELETE || st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::IMPORT) bad = true;
+	}, [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad = true;
+		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !readOnly.count(static_cast<MethodCallExpr *>(x)->method) && mentions(static_cast<MethodCallExpr *>(x)->object->sty)) bad = true;
+	});
+	if (bad) return false;
+	// the write sets of the callees, computed as if no loop turn let another task run (the list was shown above to be one only this task can reach); kept apart from the
+	// ordinary ones, which count every loop and call as a place where another task may store anything
+	const bool ticks = gSpawnTicks;
+	if (ticks) { gSpawnTicks = false; std::swap(directW, directWQ); std::swap(totalW, totalWQ); }
+	Eff e = bodyEff(f);
+	if (ticks) { gSpawnTicks = true; std::swap(directW, directWQ); std::swap(totalW, totalWQ); }
+	if (e.all) return false;
+	for (auto *set : {&e.t, &e.ip, &e.refT}) for (const std::string &x : *set) if (x.find(et) != std::string::npos) return false;
+	return !rebinds(e, col, false);
+}
+
 } // namespace ysemit

@@ -631,6 +631,8 @@ public:
 	struct DirectWrites { Writes w; std::vector<const FuncStmt *> calls; };
 	std::map<const FuncStmt *, DirectWrites> directW;
 	std::map<const FuncStmt *, Writes> totalW;
+	std::map<const FuncStmt *, DirectWrites> directWQ; // loopElemStable: the same without the task yields
+	std::map<const FuncStmt *, Writes> totalWQ;
 	std::set<std::string> wGlobals;
 	std::map<std::string, std::vector<const FuncStmt *>> wMethods; // methods by name
 	bool wReady = false;
@@ -813,6 +815,10 @@ public:
 	static bool handleRebound(const std::vector<Stmt *> &body, const std::string &n); // strict_emit_borrow.cpp
 	bool objParamOwn(const FuncStmt *f, size_t i);
 	bool objParamBorrowed(const FuncStmt *f, const FnInfo &fi, size_t i);
+	bool loopElemStable(ForEachStmt *f, Expr *col);
+	std::set<std::string> tsShared; // taskShared()
+	bool tsDone = false;
+	const std::set<std::string> &taskShared();
 	// the variables of this body that a closure which may outlive the call holds by reference: they are declared in a heap box
 	std::set<std::string> capBox;
 	std::set<std::string> capBoxScan(const std::vector<Stmt *> &body);
