@@ -4,6 +4,7 @@
 #      the old backend proves nothing about the new one, and
 #   2. print, built natively, what the VM printed (<name>.expected: output 2>&1 and rc=N, as tests/run.sh keeps it; an uncaught
 #      error compares by its header line and exit status), through scripts/transpile_check.py.
+# The applications of apps/native.txt must take the native backend too (1; apps/run.sh compares their output).
 #
 # usage: tests/strict/native/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files from the VM)
 set -u
@@ -25,6 +26,12 @@ for f in *.ymm; do
 	rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
 	if [ "$rep" != "strict-native: yes" ]; then echo "FAIL native/${f%.ymm}: not on the native backend ($rep)"; fail=$((fail + 1)); fi
 done
+while read -r app needs lib; do # the applications that must stay on the native backend (apps/native.txt)
+	case "$app" in ''|'#'*) continue ;; esac
+	rep="$(cd "$here/../../../apps/$app" && "$ymm" --emit-cpp --strict-report src/main.ymm -o /dev/null 2>&1 </dev/null)"
+	if [ "$needs" = needs ] && ! grep -q '^strict-native' <<< "$rep" && grep -qi "$lib" <<< "$rep"; then echo "SKIP apps/$app: $lib is not installed"; continue; fi
+	if ! grep -q '^strict-native: yes' <<< "$rep"; then echo "FAIL apps/$app: not on the native backend ($(grep -m1 -E '^strict-native|error' <<< "$rep"))"; fail=$((fail + 1)); fi
+done < "$here/../../../apps/native.txt"
 [ $fail = 0 ] || exit 1
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) echo "SKIP native builds on Windows: scripts/transpile_check.py builds with g++ (gch, nm), not cl.exe; the strict-native report above ran, the msvc-native CI job compiles emitted C++ with cl"; rm -f "$log"; exit 0 ;; esac
 python3 "$here/../../../scripts/transpile_check.py" --ymm "$ymm" $flag --json "$log.json" "$here" > "$log" 2>&1
