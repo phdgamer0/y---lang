@@ -638,6 +638,7 @@ public:
 	const DirectWrites &directWrites(const FuncStmt *f);
 	const Writes &writesOf(const FuncStmt *f, bool method);
 	bool onlyOwnWork(const FuncStmt *f);
+	bool sameTree(const FuncStmt *a, const FuncStmt *b); // two methods of one name that can stand for each other in a call: the class of one is the class of the other or below it
 	bool snapKind(const Em &L, TypeP lt, std::string &ty); // the left operand can be bound to a temporary (a plain value kind): its C++ type
 	int laterWrites(Expr *reader, Expr *writer); // evaluating `writer` after `reader` was read: 0 changes nothing the reader read, 1 it stores a new value (the VM kept the old object: copy first), 2 it changes the object in place (the VM sees it)
 	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t); // the call can change or free the value `arg` (of type t) names while it runs

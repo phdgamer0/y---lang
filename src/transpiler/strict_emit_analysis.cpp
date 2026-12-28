@@ -2053,6 +2053,14 @@ static const std::set<std::string> &readOnlyMethods() {
 
 // D227: a by-value parameter that the callee only reads is a `const T &` natively. That is the copy the language asks for only while nothing can change the
 // caller's value during the call, so the call asks here what the callee can write. Everything not recognised counts as "writes anything".
+bool Emitter::sameTree(const FuncStmt *a, const FuncStmt *b) {
+	auto ia = fns.find(const_cast<FuncStmt *>(a)), ib = fns.find(const_cast<FuncStmt *>(b));
+	if (ia == fns.end() || ib == fns.end() || !ia->second.cls || !ib->second.cls) return true;
+	for (const CInfo *c : ia->second.cls->mro) if (c == ib->second.cls) return true;
+	for (const CInfo *c : ib->second.cls->mro) if (c == ia->second.cls) return true;
+	return false;
+}
+
 const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 		auto it = directW.find(f);
 		if (it != directW.end()) return it->second;
@@ -2193,14 +2201,14 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			case Resolved::Method: case Resolved::Magic: case Resolved::MagicReverse: {
 				auto m = r->decl ? wMethods.find(r->decl->name) : wMethods.end();
 				if (m == wMethods.end()) { w.all = true; break; }
-				for (const FuncStmt *g : m->second) d.calls.push_back(g); // an override of it may run
+				for (const FuncStmt *g : m->second) if (sameTree(g, r->decl)) d.calls.push_back(g); // an override of it may run
 				break;
 			}
 			default: { // `super().m()` / `obj.m()`: the class of the object decides at run time (another branch of a diamond, an override): every method of that name
 				if (r->kind == Resolved::SuperCall && !r->decl && r->name == "__construct__") { args(as, false); break; } // the constructor of a built-in error class: it only stores the message
 				auto g = r->decl ? fns.find(const_cast<FuncStmt *>(r->decl)) : fns.end();
 				if (g == fns.end()) w.all = true;
-				else if (g->second.cls) d.calls.insert(d.calls.end(), wMethods[r->decl->name].begin(), wMethods[r->decl->name].end());
+				else if (g->second.cls) { for (const FuncStmt *h : wMethods[r->decl->name]) if (sameTree(h, r->decl)) d.calls.push_back(h); }
 				else d.calls.push_back(r->decl);
 			}
 			}
@@ -2230,7 +2238,7 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 		Writes w;
 		std::set<const FuncStmt *> seen;
 		std::vector<const FuncStmt *> todo = {f};
-		if (method && f) for (const FuncStmt *g : wMethods[f->name]) todo.push_back(g);
+		if (method && f) for (const FuncStmt *g : wMethods[f->name]) if (sameTree(g, f)) todo.push_back(g);
 		// hooks run without a call in the text: destructors, copies, conversions, iterators, comparisons. A hook of class C needs an object related to C: a function that, with
 		// everything it calls, has no expression of such a class (ints, floats, strings, lists of those, other classes) cannot run it
 		struct Touch { bool any = false; std::set<std::string> cls; };
@@ -2241,16 +2249,17 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 			if (own != fns.end() && own->second.cls) t.cls.insert(own->second.cls->name); // `self` and `super()`
 			addT(g->retSty);
 			for (auto &p : g->params) addT(p.sty);
+			std::set<Expr *> tested;
 			visitStmts(g->body, [&](Stmt *st) {
 				if (st->type == StmtType::FOR_EACH) for (const SType *u : static_cast<ForEachStmt *>(st)->varStys) addT(u);
 				else if (st->type == StmtType::LET) addT(static_cast<LetStmt *>(st)->sty);
 				else if (st->type == StmtType::MULTI_LET) for (const SType *u : static_cast<MultiLetStmt *>(st)->stys) addT(u);
 				else if (st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::DELETE) t.any = true;
-			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) t.any = true; addT(x->sty); });
+			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) t.any = true; if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT)) tested.insert(static_cast<BinExpr *>(x)->right); if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->object->type == ExprType::VAR && static_cast<GetExpr *>(x)->object->sty && static_cast<GetExpr *>(x)->object->sty->k == TK::ClassObj) tested.insert(static_cast<GetExpr *>(x)->object); /* `T.OP`: a member of the class itself */ if (tested.count(x)) return; /* `v is Expr`: the class name is a type test, no value */ if (x->type == ExprType::LIST && static_cast<ListExpr *>(x)->elements.empty()) return; /* `[]`: no value to touch (its element type may be unknown) */ addT(x->sty); });
 		};
 		Touch tc;
 		{ std::set<const FuncStmt *> sn; std::vector<const FuncStmt *> td = {f}; // the calls of f in the text (and the methods that can run for them)
-			if (method && f) for (const FuncStmt *g : wMethods[f->name]) td.push_back(g);
+			if (method && f) for (const FuncStmt *g : wMethods[f->name]) if (sameTree(g, f)) td.push_back(g);
 			while (!td.empty() && !tc.any) { const FuncStmt *g = td.back(); td.pop_back(); if (!sn.insert(g).second) continue; touches(g, tc); if (!g) break; const DirectWrites &dw = directWrites(g); td.insert(td.end(), dw.calls.begin(), dw.calls.end()); } }
 		if (tc.any || !tc.cls.empty()) {
 			std::set<std::string> held = tc.cls; // the classes of the values, and what their fields hold
