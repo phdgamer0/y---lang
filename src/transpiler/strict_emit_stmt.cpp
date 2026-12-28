@@ -1377,6 +1377,63 @@ bool Emitter::deadLocal(Expr *v, Stmt *at) {
 	return !shared;
 }
 
+// `out.rows.append(row)` as the last use of a local `row` that was declared in the same block: nothing can tell the list's copy from the variable the VM shares
+bool Emitter::deadArg(Expr *x) {
+	if (!x || x->type != ExprType::VAR || !cur || !cur->f) return false;
+	const FuncStmt *fn = cur->f;
+	auto it = deadArgs.find(fn);
+	if (it == deadArgs.end()) {
+		std::set<const Expr *> res;
+		bool lam = fn->hasCaptures || !fn->captures.empty();
+		visitStmts(fn->body, [](Stmt *) {}, [&](Expr *e) { if (e->type == ExprType::LAMBDA) lam = true; });
+		std::function<void(const std::vector<Stmt *> &)> block = [&](const std::vector<Stmt *> &b) {
+			for (size_t ai = 0; ai < b.size() && !lam; ai++) {
+				Stmt *st = b[ai];
+				if (st->type == StmtType::EXPR && static_cast<ExprStmt *>(st)->expr->type == ExprType::METHOD_CALL) {
+					auto *mc = static_cast<MethodCallExpr *>(static_cast<ExprStmt *>(st)->expr);
+					for (Expr *a : mc->args) {
+						if (a->type != ExprType::VAR) continue;
+						const std::string &n = static_cast<VarExpr *>(a)->name;
+						size_t li = b.size();
+						for (size_t i = 0; i < ai; i++) if (b[i]->type == StmtType::LET && static_cast<LetStmt *>(b[i])->name == n) li = i;
+						if (li == b.size()) continue;
+						bool used = false;
+						for (size_t i = ai + 1; i < b.size(); i++) visitStmts({b[i]}, [](Stmt *) {}, [&](Expr *e) { if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n) used = true; });
+						if (used) continue;
+						std::set<const Expr *> safe; // before the call the list was only indexed, called a method on, looped over or measured
+						bool shared = false;
+						for (size_t i = li + 1; i <= ai; i++) visitStmts({b[i]}, [&](Stmt *s2) { if (s2->type == StmtType::FOR_EACH) for (Expr *c : static_cast<ForEachStmt *>(s2)->collections) safe.insert(c); }, [&](Expr *e) {
+							if (e->type == ExprType::INDEX) safe.insert(static_cast<IndexExpr *>(e)->base);
+							else if (e->type == ExprType::METHOD_CALL) safe.insert(static_cast<MethodCallExpr *>(e)->object);
+							else if (e->type == ExprType::CALL && static_cast<CallExpr *>(e)->name == "length" && !static_cast<CallExpr *>(e)->callee) for (Expr *c : static_cast<CallExpr *>(e)->args) safe.insert(c);
+						});
+						safe.erase(a);
+						for (size_t i = li + 1; i <= ai; i++) visitStmts({b[i]}, [](Stmt *) {}, [&](Expr *e) { if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n && e != a && !safe.count(e)) shared = true; });
+						if (!shared && static_cast<LetStmt *>(b[li])->value && static_cast<LetStmt *>(b[li])->value->type != ExprType::OWNERSHIP) res.insert(a);
+					}
+				}
+				std::vector<const std::vector<Stmt *> *> subs;
+				switch (st->type) {
+				case StmtType::IF: { auto *i = static_cast<IfStmt *>(st); subs.push_back(&i->body); for (auto &e : i->elifs) subs.push_back(&e.second); subs.push_back(&i->elseBody); break; }
+				case StmtType::WHILE: subs.push_back(&static_cast<WhileStmt *>(st)->body); break;
+				case StmtType::DO_WHILE: subs.push_back(&static_cast<DoWhileStmt *>(st)->body); break;
+				case StmtType::FOR: subs.push_back(&static_cast<ForStmt *>(st)->body); break;
+				case StmtType::FOR_EACH: subs.push_back(&static_cast<ForEachStmt *>(st)->body); break;
+				case StmtType::TRY: { auto *t = static_cast<TryStmt *>(st); subs.push_back(&t->tryBlock); for (auto &c : t->catches) subs.push_back(&c.body); subs.push_back(&t->elseBlock); subs.push_back(&t->finallyBlock); break; }
+				case StmtType::SWITCH: { auto *sw = static_cast<SwitchStmt *>(st); for (auto &c : sw->cases) subs.push_back(&c.body); subs.push_back(&sw->defaultBody); break; }
+				default: break;
+				}
+				for (auto *sb : subs) block(*sb);
+			}
+		};
+		block(fn->body);
+		it = deadArgs.emplace(fn, std::move(res)).first;
+	}
+	if (!it->second.count(x)) return false;
+	VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+	return vi && !vi->global && !vi->viaRef && !vi->capBoxed && !vi->isAlias && !vi->dyn && !vi->eref && !vi->borrowed && !refNames.count(static_cast<VarExpr *>(x)->name);
+}
+
 void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 		TypeP ut = m->unpack && m->values.size() == 1 && m->values[0] ? m->values[0]->sty : nullptr;
 		if (ut ? ut->k != TK::Tuple || ut->flex || ut->args.size() != m->targets.size() : m->unpack || m->targets.size() != m->values.size()) unsup("tuple assignment", m->line, m->col);

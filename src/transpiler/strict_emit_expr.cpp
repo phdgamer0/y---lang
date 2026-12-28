@@ -1336,6 +1336,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 			Em v = ex(x);
 			if (v.k == K::S) return "ys::mkc<" + T + ">(" + v.c + ")";
 		}
+		if (!vi->boxed && deadArg(x) && (kindOf(et) == K::G || kindOf(et) == K::LI || kindOf(et) == K::LF || kindOf(et) == K::LB || kindOf(et) == K::LO)) { Em v = ex(x); if (v.k == kindOf(et)) return "ys::mkc<" + T + ">(" + v.c + ")"; } // the last use of a local: the cell takes the list
 		if (!vi->boxed) unsup("sharing a variable that is not held in a cell", x->line, x->col);
 		return vi->cpp;
 	}

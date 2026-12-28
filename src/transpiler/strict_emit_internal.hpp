@@ -386,7 +386,9 @@ public:
 		for (TypeP a : t->args) if (!a || !(a->k == TK::Int || a->k == TK::Float || a->k == TK::Str) || bigT(a)) return false;
 		return true;
 	}
-	bool deadLocal(Expr *v, Stmt *at); // `self.f = local`: a local `let` of the function's own top level that nothing mentions after this statement (nothing else holds the value: it is the field's alone)
+	bool deadLocal(Expr *v, Stmt *at);
+	std::map<const FuncStmt *, std::set<const Expr *>> deadArgs; // per function: the arguments of a method-call statement that name a local nobody mentions after it (and that nothing else holds)
+	bool deadArg(Expr *x); // `self.f = local`: a local `let` of the function's own top level that nothing mentions after this statement (nothing else holds the value: it is the field's alone)
 	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
 		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
 		K ek = kindOf(v->sty->args[0]);
