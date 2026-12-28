@@ -30,6 +30,19 @@ define class Box: {
    #private:
 }
 define function back(const u: Item | int) -> Item | int: { return u }
+define class Shelf: {
+   #public:
+      define function __construct__(const boxes: list[Box]) -> object: { let self.boxes: list[Box] = boxes let self.out: list[Item | int] = [] }
+      define function box(const i: int) -> Box: { return self.boxes[i] }
+      define function take(const i: int) -> None: { self.out.append(self.box(i).u) }
+   #protected:
+   #private:
+}
+define function gather(const b: Box) -> list[Item | int]: {
+   let out: list[Item | int] = []
+   out.append(b.w)
+   return out
+}
 define function write(u: Item | int) -> None: {
    if u is Item as o: { o.bump() }
 }
@@ -56,11 +69,30 @@ define function attempt(const what: int, const it: Item) -> None: {
       let m: Item | int = k
       write(m)
    }
+   if what === 12: {
+      let const shelf := Shelf([b])
+      let open_: Shelf = Shelf([Box(3, None)])
+      open_.take(0)
+      write(open_.out[0])
+      let s2 := Shelf([b])
+      s2.take(0)
+      write(s2.out[0])
+      println(length(shelf.out))
+   }
+   if what === 13: {
+      let free := Box(1, None)
+      free.w = Item(200)
+      let const got := gather(free)
+      let xs: list[Item | int] = []
+      xs.append(got[0])
+      write(free.w)
+      write(xs[0])
+   }
    if what === 11: { own.bump() write(own) b.keep(3) write(b.w) println(one.one.n, it.n) }
 }
 define function main() -> None: {
    let const it := Item(1)
-   for const what in 0..12 do: {
+   for const what in 0...13 do: {
       try: {
          attempt(what, it)
          println(what, "written")

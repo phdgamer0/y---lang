@@ -439,15 +439,35 @@ public:
 		if (!constChain(h)) unsup("an object or container taken out of a field of a computed object that may be const (the VM keeps it const)", x->line, x->col);
 		return "ys::ctag_as(" + ctagHeld(h, ex(h).c) + ", " + c + ")";
 	}
+	// a union value `x` (text c) with an object inside: the object is what is const. A fresh cell for a list element (`mkc<...>(v)`) gets the mark on v, not on the cell
+	std::string ctagUnion(Expr *x, const std::string &c) {
+		if (!gConstSrc.count(x) && !mayBeConst(x->sty)) return c;
+		const size_t at = c.compare(0, 21, "ys::mkc<std::variant<") == 0 && c.back() == ')' ? c.find(">(") : std::string::npos;
+		const std::string pre = at == std::string::npos ? "" : c.substr(0, at + 2), v = at == std::string::npos ? c : c.substr(at + 2, c.size() - at - 3), post = pre.empty() ? "" : ")";
+		if (gConstSrc.count(x)) {
+			Expr *r = x;
+			while (r->type == ExprType::INDEX || r->type == ExprType::GET || r->type == ExprType::METHOD_CALL) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : r->type == ExprType::GET ? static_cast<GetExpr *>(r)->object : static_cast<MethodCallExpr *>(r)->object;
+			if (!gConstMay.count(x)) return pre + "ys::ctag(" + v + ")" + post;
+			if (r == x) return c;
+			if (r->sty && kindOf(r->sty) == K::O) return pre + "ys::ctag_as(" + ex(r).c + ", " + v + ")" + post;
+			return pre + "ys::ctag(" + v + ")" + post;
+		}
+		Expr *h = constHolder(x);
+		if (h && !isSelf(h) && !constChain(h)) { // `self.cell(i).value`: the holder is computed once, the value read from it is as const as it is
+			const std::string suf = x->type == ExprType::GET ? "->" + FLD(static_cast<GetExpr *>(x)->name) + fsfx(static_cast<GetExpr *>(x)->name, x->sty) : "";
+			if (!suf.empty() && v.size() > suf.size() && v.compare(v.size() - suf.size(), suf.size(), suf) == 0) {
+				const std::string t = tmp();
+				return pre + "\001 const auto " + t + " = " + v.substr(0, v.size() - suf.size()) + "; ys::ctag_as(" + t + ", " + t + suf + "); })" + post;
+			}
+		}
+		return pre + ctagHeld(x, v) + post;
+	}
 	std::string ctagIf(Expr *x, const std::string &c) {
 		if (!constTags) return c;
 		if (isSelf(x)) return c; // (its value has the mark: ex)
-		if (!gConstSrc.count(x)) return x && x->sty && (kindOf(x->sty) == K::O || (kindOf(x->sty) == K::U && mayBeConst(x->sty))) ? ctagHeld(x, c) : c;
+		if (x && x->sty && kindOf(x->sty) == K::U) return ctagUnion(x, c);
+		if (!gConstSrc.count(x)) return x && x->sty && kindOf(x->sty) == K::O ? ctagHeld(x, c) : c;
 		if (x->sty && x->sty->k == TK::Str && c.compare(0, 7, "ys::at(") != 0 && c.compare(0, 8, "ys::dat(") != 0) return c; // D217: only the cell of a string element can carry the mark
-		if (x->sty && x->sty->k == TK::Union && kindOf(x->sty) == K::U && c.compare(0, 21, "ys::mkc<std::variant<") == 0) { // a fresh cell for a list element: the object inside the variant is const, not only the cell
-			const size_t at = c.find(">(");
-			if (at != std::string::npos && c.back() == ')') return c.substr(0, at + 2) + "ys::ctag(" + c.substr(at + 2, c.size() - at - 3) + "))";
-		}
 		if (gConstMay.count(x)) {
 			Expr *r = x;
 			while (r->type == ExprType::INDEX || r->type == ExprType::GET || r->type == ExprType::METHOD_CALL) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : r->type == ExprType::GET ? static_cast<GetExpr *>(r)->object : static_cast<MethodCallExpr *>(r)->object;

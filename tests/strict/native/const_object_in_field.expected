@@ -11,5 +11,7 @@
 10 ConstError: Cannot change property 'n' of a const object
 102 1
 11 written
+12 ConstError: Cannot change property 'n' of a const object
+13 ConstError: Cannot change property 'n' of a const object
 Program finished successfully in X seconds with code 0
 rc=0
