@@ -52,7 +52,7 @@ static Value quant(XCtx &x, int kind) { // 0 any, 1 all, 2 count: f(key, value)
 }
 const XTable &extDictTable() {
 	static const XTable t = {
-		{"get_or_insert", XF(x.mut(); x.argc(2, 2); auto &d = x.dict(); auto it = d.find(x.a[0]); if (it != d.end()) return it->second; x.checkWrite(x.a[0], x.a[1]); dictSlot(d, x.a[0]) = x.a[1]; return x.a[1];)},
+		{"get_or_insert", XF(x.mut(); x.argc(2, 2); auto &d = x.dict(); auto it = d.find(x.a[0]); if (it != d.end()) return it->second; x.checkWrite(x.a[0], x.a[1]); ownStored(x.a[1]); dictSlot(d, x.a[0]) = x.a[1]; return x.a[1];)},
 		{"merge", XF(x.mut(); x.argc(1, 1); auto o = dictArg(x, 0); for (auto &kv : o) x.checkWrite(kv.first, kv.second); for (auto &kv : o) dictSlot(x.dict(), kv.first) = kv.second; return x.self;)},
 		{"merge_with", XF(x.mut(); x.argc(2, 2); auto o = dictArg(x, 0); Value f = x.fnArg(1);
 			for (auto &kv : o) { auto it = x.dict().find(kv.first); Value r = it == x.dict().end() ? kv.second : x.call(f, {it->second, kv.second}); x.checkWrite(kv.first, r); dictSlot(x.dict(), kv.first) = r; }

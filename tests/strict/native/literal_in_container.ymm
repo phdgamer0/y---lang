@@ -1,0 +1,28 @@
+#mode=strict
+~ a string literal put into a container belongs to the container: an in-place method changes the element, and never the literal of the program (D234 for fields; containers 28 Dec 2026)
+define function fresh() -> list[str]: {
+   let xs: list[str] = []
+   xs.append("lit")
+   xs[0].upper()
+   return xs
+}
+define function main() -> None: {
+   println(fresh(), fresh())
+   let a: list[str] = ["x", "y"]
+   a.insert(0, "lit")
+   a[0].upper()
+   a[1] = "set"
+   a[1].upper()
+   println(a)
+   let d: dict[str, str] = {}
+   d["k"] = "lit"
+   d["k"].upper()
+   println(d)
+   let c: list[str] = ["lit" for _ in 0..2]
+   c[0].upper()
+   println(c)
+   let e: list[str] = []
+   e.extend(["lit", "two"])
+   e[1].upper()
+   println(e)
+}

@@ -1,0 +1,25 @@
+warning[W0001 unused-variable]: 's' is never read
+  --> literal_in_container.Y:33:8
+   |
+33 |    let s = d.get_or_insert("z", "lit")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_s`
+33 ~    let _s = d.get_or_insert("z", "lit")
+
+warning: literal_in_container.Y (1 warning)
+append ["LIT"]
+insert ["LIT"]
+index set ["LIT"]
+dict set {"k" : "LIT"}
+dict literal {"k" : "LIT"}
+extend ["LIT"]
+repeat ["LIT", "lit"]
+plus-assign ["x", "LIT"]
+field LIT
+field list append ["LIT"]
+comprehension ["LIT"]
+comprehension literal ["LIT", "lit"]
+get_or_insert {"k" : "LIT", "z" : "LIT"}
+Program finished successfully in X seconds with code 0
+rc=0
