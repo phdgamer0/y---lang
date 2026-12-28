@@ -2004,7 +2004,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			const std::string at = cc + "[" + ii + "]";
 			if (sk == K::LO) out += I + "        " + cppT(et) + " " + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
 			else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
-			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && readOnlyBody(f->body) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
+			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && (readOnlyBody(f->body) || (proofsOn && cellsStay(f->body, f->loopVars[1], et, src->sty))) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
 			loops.push_back({ii + " += "});
 			bodyOf(f, out, d + 2);
 			loops.pop_back();
@@ -2344,7 +2344,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				} else
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
 			}
-			else if (!vi.boxed && !reassigns(f->body, name) && readOnlyBody(f->body)) // nothing changes the list or the element while the body runs: the variable names the element
+			else if (!vi.boxed && !reassigns(f->body, name) && (readOnlyBody(f->body) || (proofsOn && !refLoop && cellsStay(f->body, name, elTy, col->sty)))) // nothing changes the list or the element while the body runs: the variable names the element
 				out += I + "        auto &" + vi.cpp + " = " + val + ";\n";
 			else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";

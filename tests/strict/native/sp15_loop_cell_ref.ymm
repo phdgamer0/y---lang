@@ -1,0 +1,82 @@
+#mode=strict
+~ the variable of a loop over a list of lists (or strings) names the element itself while the body cannot change it; the shortcut must not apply when the body changes the element, the list that holds it, or calls user code that writes: those loops keep the copy the VM makes.
+define class Cell: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function shown() -> str: { return string(self.n) }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define class Grid: {
+   #public:
+      define function __construct__() -> object: {
+         let self.rows: list[list[int]] = [[1, 2], [3, 4], [5, 6]]
+         let self.names: list[str] = ["ab", "cd"]
+         let self.cells: list[list[Cell]] = [[Cell(1), Cell(2)], [Cell(3)]]
+      }
+      define function wipe() -> None: { self.rows[0].append(99) }
+      define function swap_rows() -> None: { self.rows = [[7]] }
+      define function show() -> str: {
+         let out: list[str] = []
+         for const y, row in enumerate(self.cells) do: { out.append(f"{y}:" + [c.shown() for c in row].join(",")) }
+         return out.join(" ")
+      }
+      define function sum_rows() -> int: {
+         let t := 0
+         for const row in self.rows do: { for const v in row do: { t += v } }
+         return t
+      }
+      define function grow_while_reading() -> list[int]: {
+         let seen: list[int] = []
+         for const row in self.rows do: {
+            seen.append(length(row))
+            self.rows[0].append(5)
+         }
+         return seen
+      }
+      define function method_writes() -> list[int]: {
+         let seen: list[int] = []
+         for const row in self.rows do: {
+            seen.append(length(row))
+            self.wipe()
+         }
+         return seen
+      }
+      define function replace_all() -> list[int]: {
+         let seen: list[int] = []
+         for const row in self.rows do: {
+            seen.append(length(row))
+            self.swap_rows()
+         }
+         return seen
+      }
+      define function names_change() -> list[str]: {
+         let seen: list[str] = []
+         for const n in self.names do: {
+            seen.append(n)
+            self.names[0] = n + "!"
+         }
+         return seen
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let g := Grid()
+   println(g.show(), g.sum_rows())
+   println(g.grow_while_reading(), g.rows)
+   println(g.method_writes(), g.rows)
+   println(g.replace_all(), g.rows)
+   println(g.names_change(), g.names)
+   let lines: list[str] = []
+   let words: list[str] = ["alpha", "beta"]
+   for const i, w in enumerate(words) do: { lines.append(f"{i}={w}") }
+   println(lines)
+   let board: list[list[int]] = [[1, 2], [3]]
+   for const y, row in enumerate(board) do: {
+      board.append([y])
+      println(row)
+   }
+   println(board)
+}

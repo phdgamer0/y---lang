@@ -529,6 +529,7 @@ public:
 	// sp13: a function that only reads (no write outside its own locals, no output, no object made) gets a fast copy in which an inferred int variable is a plain int64: a BigInt at its
 	// `let` throws ys::Deopt and the call runs again from the start in the ordinary copy (nothing was changed, so the second run is the same call)
 	bool deoptPure(const FuncStmt *f);
+	bool cellsStay(const std::vector<Stmt *> &body, const std::string &var, TypeP et, TypeP coll); // sp15: nothing in a loop body can change the element cell the variable `var` names, or the collection that holds it
 	std::map<const FuncStmt *, int> deoptMemo; // 0 in progress (taken as pure), 1 pure, 2 not
 	bool deoptMode = false, deoptHit = false;
 	std::string deoptInner;

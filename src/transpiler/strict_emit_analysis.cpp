@@ -1558,6 +1558,46 @@ bool Emitter::deoptPure(const FuncStmt *f) {
 		return ok;
 	}
 
+// sp15: a loop variable that is a copy of a list / string element may name the element itself while nothing can change the element (or resize the list holding it): the body writes
+// no place of the element's type or of the collection's type, calls no user code that writes, takes no `@`, and does not touch the variable except to read it
+bool Emitter::cellsStay(const std::vector<Stmt *> &body, const std::string &var, TypeP et, TypeP coll) {
+		bool ok = !mutatedNames(body).count(var) && !reassigns(body, var);
+		const std::string te = cppT(et), tc = coll ? cppT(coll) : std::string();
+		auto same = [&](const SType *t) { if (!t) return false; std::string c = cppT(t); return c == te || (!tc.empty() && c == tc); };
+		visitStmts(body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::ASSIGN: { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::INDEX) { if (same(static_cast<IndexExpr *>(t)->base->sty)) ok = false; } else if (t->type == ExprType::GET) { if (same(t->sty)) ok = false; } else if (t->type != ExprType::VAR) ok = false; break; }
+			case StmtType::LET: case StmtType::IF: case StmtType::WHILE: case StmtType::DO_WHILE: case StmtType::FOR: case StmtType::EXPR: case StmtType::RETURN: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::THROW: break;
+			case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) ok = false; break;
+			default: ok = false;
+			}
+		}, [&](Expr *x) {
+			switch (x->type) {
+			case ExprType::OWNERSHIP: if (static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) ok = false; break;
+			case ExprType::LAMBDA: case ExprType::SPREAD: ok = false; break;
+			case ExprType::INC_DEC: { Expr *t = static_cast<IncDecExpr *>(x)->expr; if (t->type == ExprType::INDEX && same(static_cast<IndexExpr *>(t)->base->sty)) ok = false; break; }
+			case ExprType::METHOD_CALL: {
+				auto *mc = static_cast<MethodCallExpr *>(x);
+				if (!x->res) { ok = false; break; }
+				if (x->res->kind == Resolved::BuiltinMethod) { if (same(mc->object->sty)) ok = false; }
+				else if (x->res->kind == Resolved::Method && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
+				else ok = false;
+				break;
+			}
+			case ExprType::CALL: {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!x->res || c->callee) { ok = false; break; }
+				if (x->res->kind == Resolved::Builtin) { for (Expr *a : c->args) if (same(a->sty) && c->name != "length") ok = false; }
+				else if (x->res->kind == Resolved::UserFunction && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
+				else ok = false;
+				break;
+			}
+			default: break;
+			}
+		});
+		return ok;
+	}
+
 bool Emitter::cachedIsPure(FuncStmt *f) {
 		std::set<std::string> names;
 		bool ok = true;
