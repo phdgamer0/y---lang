@@ -832,6 +832,11 @@ public:
 		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty) || strFrozen) return true;
 		return l->value->type == ExprType::METHOD_CALL && l->value->res && l->value->res->kind == Resolved::BuiltinMethod && static_cast<MethodCallExpr *>(l->value)->object->sty && static_cast<MethodCallExpr *>(l->value)->object->sty->k == TK::Str; // `text.chars()`, `s.split(",")`
 	}
+	static bool numUnionV(const Em &v) { // a union value whose members are all int, bigint or float
+		if (v.k != K::U || !v.ty || v.ty->k != TK::Union) return false;
+		for (TypeP a : v.ty->args) if (!(a->k == TK::Int || a->k == TK::BigInt || a->k == TK::Float)) return false;
+		return true;
+	}
 	TypeP variadicList(const ParamSpec &p) {
 		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
 		K k = kindOf(p.sty);

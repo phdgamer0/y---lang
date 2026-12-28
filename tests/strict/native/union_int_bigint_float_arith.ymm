@@ -1,0 +1,41 @@
+#mode=strict
+~ arithmetic on `int | bigint | float`: the VM's own operators decide the kinds (an int that leaves 64 bits becomes a BigInt, a float stays a float), `-x`, `int(x)` / `float(x)` of the union and of its narrowed part; a bigint stored into the union stays a bigint
+define function num(const v: int | bigint | float) -> str: {
+   if v is float: { return f"{v}f" }
+   return string(v)
+}
+define function calc(const a: int | bigint | float, const b: int | bigint | float) -> None: {
+   println(num(a + b), num(a - b), num(a * b))
+   if b is not int or b !== 0: { println(num(a / b)) }
+   if b is not float and a is not float and b !== 0: {
+      println(num(a // b), num(a % b), a % b === 0)
+      if a % b === 0: { println(num(a // b)) }
+   }
+   println(num(-a), num(-(a + b)), num(a ** 2), a < b)
+}
+define function fact(const n: int) -> int | bigint | float: {
+   let v: int | bigint | float = 1
+   let f: bigint = 1
+   for const k in 2..n + 1 do: { f = f * k }
+   v = f
+   if v is int and n < 15: { return int(v) + 0 }
+   return v
+}
+define function main() -> None: {
+   calc(7, 2)
+   calc(7.5, 2)
+   calc(9223372036854775807, 2)
+   calc(12, 4)
+   calc(-3, 7.25)
+   println(num(fact(5)), num(fact(25)), fact(25) === fact(25))
+   let const big: int | bigint | float = fact(30)
+   if big is int: { println(float(big) / 2.0) } else: { println("not int") }
+   try: { if big is int: { println(int(big) - 1) } } catch OverflowError as err do: { println(err.message) }
+   let const small: int | bigint | float = fact(10)
+   if small is int: { println(int(small) - 1, small - 1, small * small * small * small) }
+   let zero: int | bigint | float = 0
+   let const x: int | bigint | float = 3
+   println(float(x), num(-x), num(x * 1.5))
+   try: { println(num(x // zero)) } catch DivisionByZeroError as err do: { println(err.message) }
+   try: { println(num(x % zero)) } catch DivisionByZeroError as err do: { println(err.message) }
+}
