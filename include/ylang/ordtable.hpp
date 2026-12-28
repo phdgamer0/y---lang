@@ -165,19 +165,21 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	template <class K> iterator find(const K &k) { std::size_t f = locate(k, hash_(k)); return iterator(this, f == npos ? nodes_.size() : f); }
 	template <class K> const_iterator find(const K &k) const { std::size_t f = locate(k, hash_(k)); return const_iterator(this, f == npos ? nodes_.size() : f); }
 	// the entry whose hash is h and for which pred(key) holds, or end(): a lookup by a key that is not a Key (a one-char view) without building one
-	template <class P> const_iterator find_hashed(std::size_t h, P pred) const {
+	template <class P> std::size_t locate_hashed(std::size_t h, P pred) const {
 		if (idx_.empty()) {
 			for (std::size_t j = 0; j < nodes_.size(); j++)
-				if (nodes_[j].h == h && nodes_[j].live && pred(KeyOf()(nodes_[j].v))) return const_iterator(this, j);
-			return end();
+				if (nodes_[j].h == h && nodes_[j].live && pred(KeyOf()(nodes_[j].v))) return j;
+			return npos;
 		}
 		std::size_t mask = idx_.size() - 1;
 		for (std::size_t i = slot(h);; i = (i + 1) & mask) {
 			std::uint32_t s = idx_[i];
-			if (s == EMPTY) return end();
-			if (s != DEL && nodes_[s].h == h && pred(KeyOf()(nodes_[s].v))) return const_iterator(this, s);
+			if (s == EMPTY) return npos;
+			if (s != DEL && nodes_[s].h == h && pred(KeyOf()(nodes_[s].v))) return s;
 		}
 	}
+	template <class P> const_iterator find_hashed(std::size_t h, P pred) const { std::size_t f = locate_hashed(h, pred); return const_iterator(this, f == npos ? nodes_.size() : f); }
+	template <class P> iterator find_hashed(std::size_t h, P pred) { std::size_t f = locate_hashed(h, pred); return iterator(this, f == npos ? nodes_.size() : f); }
 	template <class K> std::size_t count(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> bool contains(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> std::size_t erase(const K &k) {

@@ -1,6 +1,7 @@
 // Emitter: type conversion, `let` statements and the alias forms (`@`, `$`, `as`), multi-let.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include <regex>
 #include "../strict_walk.hpp"
 
 namespace ysemit {
@@ -1600,7 +1601,14 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 		if (global && k == K::D && !isOrdered(sty) && !(isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst)) unsup("dict held in a global variable (a function could change it while a caller reads it)", line, col);
 		if (global && dyn) dynGlobals.push_back(vi.cpp);
 		if (global && (k == K::O || k == K::LO)) objGlobals.push_back(vi.cpp);
-		if (global) {
+		bool litConst = false; // sp14: `let const N: int = 5` at the top level of the program: a compile-time constant (loop bounds fold, tables size themselves)
+		if (global && !dyn && !vi.boxed && k == K::I && !bigT(sty) && isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst) {
+			static const std::regex lit("(INT64_C\\(-?[0-9]{1,17}\\))|(\\(?-?[0-9]{1,17}(LL)?\\)?)");
+			litConst = std::regex_match(val, lit);
+		}
+		if (litConst) {
+			globals += "static constexpr " + ty + " " + vi.cpp + " = " + val + ";\n";
+		} else if (global) {
 			globals += "static " + ty + " " + vi.cpp + ";\n";
 			out += "    " + vi.cpp + " = " + val + ";\n";
 		} else if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && !bigT(sty) && vrefInfo(cur->f).targets.count(name) && !isConstName(name) && !capBox.count(name)) {

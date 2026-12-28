@@ -2583,6 +2583,12 @@ template <class V> inline V dget_ch(const Dict<std::string, V> &d, char c, const
 	auto it = d.find_hashed(sh_hash(&c, 1), [c](const std::string &k) { return k.size() == 1 && k[0] == c; });
 	return it == d.end() ? dflt : it->second;
 }
+// `d[s[i]] = v` on a dict[str, V] of scalars: an existing one-byte key takes the value in place, a new one is made once
+template <class V> inline void dput_ch(Dict<std::string, V> &d, char c, V v) {
+	auto it = d.find_hashed(sh_hash(&c, 1), [c](const std::string &k) { return k.size() == 1 && k[0] == c; });
+	if (it != d.end()) it->second = std::move(v);
+	else d[std::string(1, c)] = std::move(v);
+}
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
 template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once

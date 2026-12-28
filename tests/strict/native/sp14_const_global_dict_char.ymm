@@ -1,0 +1,41 @@
+#mode=strict
+~ a top-level `let const N: int = <literal>` is a compile-time constant; `d[s[i]] = v` on a dict[str, scalar] updates a one-byte key in place or adds it once (order of keys, index errors before the value, a value that reads the dict, multi-byte characters). A const that is not a plain literal, or a dict whose key is not a string index, keeps the ordinary path.
+let const WIDTH: int = 4
+let const NEG: int = -3
+let const BIG: int = 9223372036854775807
+let const SUM: int = 2 + 3
+define function tally(const text: str) -> dict[str, int]: {
+   let counts: dict[str, int] = {}
+   for const i in 0..length(text) do: { counts[text[i]] = counts.get(text[i], 0) + 1 }
+   return counts
+}
+define function flags(const text: str) -> dict[str, bool]: {
+   let seen: dict[str, bool] = {}
+   for const i in 0..length(text) do: { seen[text[i]] = (i % 2) === 0 }
+   return seen
+}
+define function reads_itself(const text: str) -> dict[str, int]: {
+   let d: dict[str, int] = {}
+   for const i in 0..length(text) do: { d[text[i]] = length(d) * 10 + i }
+   return d
+}
+define function main() -> None: {
+   println(WIDTH, NEG, BIG, SUM, WIDTH * 3 + NEG)
+   let grid: list[int] = [0] * WIDTH
+   for const i in 0..WIDTH do: { grid[i] = i * i }
+   println(grid)
+   println(tally("mississippi"), tally(""), tally("h\u00e9llo"))
+   println(flags("abcab"))
+   println(reads_itself("abcabc"))
+   try: { println(tally("ab")["zz"]) } catch KeyError as e do: { println("KeyError", e.message) }
+   let d: dict[str, int] = {"x": 1}
+   let w := "xyz"
+   try: { d[w[5]] = 9 } catch IndexError as e do: { println("IndexError", e.message) }
+   d[w[0]] = 5
+   d[w[2]] = 6
+   d[w[-2]] = 7
+   println(d, length(d))
+   delete d["y"]
+   d[w[1]] = 8
+   println(d)
+}

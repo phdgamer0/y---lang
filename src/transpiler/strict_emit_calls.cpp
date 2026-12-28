@@ -5,7 +5,7 @@
 namespace ysemit {
 
 // the text is one `ys::str_at1(...)` call and nothing else
-static bool isOneStrAt(const std::string &c) {
+bool isOneStrAt(const std::string &c) {
 	static const char at[] = "ys::str_at1(";
 	if (c.compare(0, sizeof at - 1, at) != 0 || c.back() != ')') return false;
 	int depth = 0;

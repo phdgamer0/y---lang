@@ -79,6 +79,7 @@ bool isScalarUnion(TypeP t);
 bool isClassUnion(TypeP t);
 bool isIntBig(TypeP t);
 bool bigT(TypeP t);
+bool isOneStrAt(const std::string &c); // the text is one `ys::str_at1(...)` call (sp10)
 std::string litArray(const std::string &base); // a list literal of scalars as a stack std::array (sp8)
 bool hasMember(TypeP t, TK k);
 bool isNumUnion(TypeP t);

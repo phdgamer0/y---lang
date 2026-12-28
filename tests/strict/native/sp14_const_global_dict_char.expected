@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'w' is never changed
+  --> sp14_const_global_dict_char.Y:32:8
+   |
+32 |    let w := "xyz"
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+32 ~    let const w := "xyz"
+
+warning: sp14_const_global_dict_char.Y (1 warning)
+4 -3 9223372036854775807 5 9
+[0, 1, 4, 9]
+{"m" : 1, "i" : 4, "s" : 4, "p" : 2} {:} {"h" : 1, "\" : 1, "u" : 1, "0" : 2, "e" : 1, "9" : 1, "l" : 2, "o" : 1}
+{"a" : false, "b" : true, "c" : true}
+{"a" : 33, "b" : 34, "c" : 35}
+KeyError Key not found: zz
+IndexError String index out of range
+{"x" : 5, "z" : 6, "y" : 7} 3
+{"x" : 5, "z" : 6, "y" : 8}
+Program finished successfully in X seconds with code 0
+rc=0

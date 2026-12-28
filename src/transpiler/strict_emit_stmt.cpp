@@ -1109,6 +1109,12 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				Sink vsk{kk == K::S ? "ys::S_DVALS" : "ys::S_DVALI", "", a->line, a->col};
 				std::string key = tmp(), val = tmp();
 				if (objKey(kt) && (dictCell(vt) || bigT(vt))) unsup("dict keyed by objects with this value type", a->line, a->col);
+				if (kk == K::S && cppKey(kt) == "std::string" && a->op == TokenType::ASSIGN && (vk == K::I || vk == K::F || vk == K::B) && !dictCell(vt) && !bigT(vt) && isOneStrAt(idx.c)) { // sp14: `d[s[i]] = v`: the key is one byte, found or made without a temporary string
+					out += I + "{\n" + I + "    char " + key + " = ys::str_ch(" + idx.c.substr(sizeof "ys::str_at1(" - 1) + ";\n";
+					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
+					out += I + "    ys::dput_ch(" + base.c + ", " + key + ", std::move(" + val + "));\n" + I + "}\n";
+					return;
+				}
 				out += I + "{\n" + I + "    " + cppKey(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col, kt) + ";\n";
 				if (dictCell(vt)) {
 					if (a->op == TokenType::ASSIGN && cellShape(a->value, false)) { // generics v5.1: `d[k] = first(xs)`: the dict holds the very list
