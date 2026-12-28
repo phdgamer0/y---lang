@@ -454,6 +454,7 @@
 "l_find_o",
 "l_first",
 "l_fold",
+"l_fold_o",
 "l_index",
 "l_last",
 "l_map",
