@@ -1,0 +1,48 @@
+#mode=strict
+~ a list parameter that is only iterated (copies of the elements) is bound by const reference; a copy is kept when the callee can change the same list (an @ parameter, a global); a literal list of numbers walked by a loop lives on the stack.
+let table: list[int] = [3, 1, 4]
+define function total(const xs: list[int]) -> int: {
+   let t := 0
+   for const x in xs do: { t += x }
+   return t
+}
+define function grow(const xs: list[int], @out: list[int]) -> int: {
+   let t := 0
+   for const x in xs do: {
+      out.append(x * 10)
+      t += x
+   }
+   return t
+}
+define function touch_global(const xs: list[int]) -> int: {
+   let t := 0
+   for const x in xs do: {
+      table.append(x)
+      t += x
+   }
+   return t
+}
+define function halves(const xs: list[float]) -> float: {
+   let t := 0.0
+   for const x in xs do: { t += x / 2 }
+   return t
+}
+define function noisy(const n: int) -> int: {
+   println("noisy", n)
+   return n * 2
+}
+define function main() -> None: {
+   let a: list[int] = [1, 2, 3]
+   println(total(a), total([5, 6]), total([]))
+   println(grow(a, @a), a)
+   let b: list[int] = [7, 8]
+   println(grow(a, @b), a, b)
+   println(touch_global(table), table)
+   println(halves([1.0, 2.5, 4.0]))
+   let s: int = 0
+   for const d in [noisy(1), noisy(2), 9] do: { s += d }
+   println(s)
+   for const d in [s, 3] do: { println(d) }
+   let none: list[int] = []
+   for const d in none do: { println("never") }
+}

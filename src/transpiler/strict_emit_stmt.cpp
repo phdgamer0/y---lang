@@ -1935,7 +1935,9 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			std::string ref = c.c;
 			if (!plainVar) {
 				ref = tmp();
-				out += I + "    " + (c.k == K::S ? std::string(strLoopLive(f, col) ? "const std::string &" : "const std::string") : cppK(c.k, c.ty)) + " " + ref + " = " + c.c + ";\n";
+				std::string lit = (c.k == K::LI || c.k == K::LF) && col->type == ExprType::LIST ? litArray(c.c) : c.c; // sp12: a literal list of numbers walked once lives on the stack
+				if (lit != c.c) out += I + "    const auto " + ref + " = " + lit + ";\n";
+				else out += I + "    " + (c.k == K::S ? std::string(strLoopLive(f, col) ? "const std::string &" : "const std::string") : cppK(c.k, c.ty)) + " " + ref + " = " + c.c + ";\n";
 			}
 			refs.push_back(ref);
 			ks.push_back(c.k);
@@ -2300,7 +2302,9 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			for (Stmt *rs : rebindStmts) rebindHold[rs] = {holdN, curN, c.c, V};
 			ref = "(*" + curN + ")";
 		}
-		if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
+		std::string lit = !plainVar && !refLoop && !rebindLoop && (c.k == K::LI || c.k == K::LF) && col->type == ExprType::LIST ? litArray(c.c) : c.c; // sp12: a literal list of numbers walked once lives on the stack
+		if (!plainVar && lit != c.c) out += I + "    const auto " + cc + " = " + lit + ";\n";
+		else if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + (lazyIt ? lazyFill + "(" + ii + ")" : ii + " < " + ref + ".size()") + "; ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, c.k == K::G ? elTy : nullptr);

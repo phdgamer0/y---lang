@@ -1578,7 +1578,9 @@ std::set<std::string> Emitter::mutatedNames(const std::vector<Stmt *> &body) {
 			else if (s->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(s)->targets) root(t);
 			else if (s->type == StmtType::FOR_EACH) {
 				auto *f = static_cast<ForEachStmt *>(s);
-				for (auto *c : f->collections) root(c); // a loop over the parameter reads it; conservative only for refs
+				bool anyRef = false; // sp12: a loop with copies of the elements only reads the collection: a list parameter that is only iterated is bound by `const &`
+				for (bool r : f->isRef) anyRef = anyRef || r;
+				if (anyRef) for (auto *c : f->collections) root(c);
 			}
 		}, [&](Expr *x) {
 			if (x->type == ExprType::METHOD_CALL) root(static_cast<MethodCallExpr *>(x)->object);
@@ -1795,18 +1797,22 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		for (auto &kv : nf.cand) rf.cand[kv.first] = kv.second;
 	}
 
+// sp8: the text `std::vector<T>{a, b, c}` of a list literal of scalars as `std::array<T, 3>{a, b, c}` (the literal lives on the stack); anything else comes back unchanged
+std::string litArray(const std::string &base) {
+	if (base.rfind("std::vector<", 0) != 0 || base.back() != '}') return base;
+	size_t lb = base.find(">{");
+	std::string in = lb == std::string::npos ? std::string() : base.substr(lb + 2, base.size() - lb - 3);
+	bool ok = !in.empty() && in.find('<') == std::string::npos && in.find('"') == std::string::npos && in.find('\'') == std::string::npos && in.find('{') == std::string::npos && in.find('[') == std::string::npos;
+	size_t cnt = 1;
+	int depth = 0;
+	for (char c : in) { if (c == '(') depth++; else if (c == ')') depth--; else if (c == ',' && depth == 0) cnt++; }
+	if (!ok || depth != 0) return base;
+	return "std::array<" + base.substr(12, lb - 12) + ", " + std::to_string(cnt) + ">{" + in + "}";
+}
+
 	// a list access the range analysis proved inside the list: no bounds check (ys::atu), else the checked one
 std::string Emitter::atR(const std::string &base0, const std::string &iv, const std::string &where, const void *ix, bool bigIdx) {
-		std::string base = base0;
-		if (base.rfind("std::vector<", 0) == 0 && base.back() == '}' && iv.rfind("ys::later", 0) != 0) { // sp8: an indexed list literal of scalars lives on the stack
-			size_t lb = base.find(">{");
-			std::string in = lb == std::string::npos ? std::string() : base.substr(lb + 2, base.size() - lb - 3);
-			bool ok = !in.empty() && in.find('<') == std::string::npos && in.find('"') == std::string::npos && in.find('\'') == std::string::npos && in.find('{') == std::string::npos && in.find('[') == std::string::npos;
-			size_t cnt = 1;
-			int depth = 0;
-			for (char c : in) { if (c == '(') depth++; else if (c == ')') depth--; else if (c == ',' && depth == 0) cnt++; }
-			if (ok && depth == 0) base = "std::array<" + base.substr(12, lb - 12) + ", " + std::to_string(cnt) + ">{" + in + "}";
-		}
+		std::string base = iv.rfind("ys::later", 0) == 0 ? base0 : litArray(base0);
 		if (proofsOn && !bigIdx && (rf.inb.count(ix) || verFast.count(ix))) return "ys::atu(" + base + ", " + iv + ")";
 		auto vf = verFlags.find(ix);
 		if (proofsOn && !bigIdx && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at(" + base + ", " + iv + ", " + where + "))";

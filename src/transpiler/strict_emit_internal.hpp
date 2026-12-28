@@ -79,6 +79,7 @@ bool isScalarUnion(TypeP t);
 bool isClassUnion(TypeP t);
 bool isIntBig(TypeP t);
 bool bigT(TypeP t);
+std::string litArray(const std::string &base); // a list literal of scalars as a stack std::array (sp8)
 bool hasMember(TypeP t, TK k);
 bool isNumUnion(TypeP t);
 // the scalar type T of `T | None` (int, float, bool, str, enum), else null
