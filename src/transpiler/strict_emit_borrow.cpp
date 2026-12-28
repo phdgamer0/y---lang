@@ -33,6 +33,7 @@ bool Emitter::objParamOwn(const FuncStmt *f, size_t i) {
 	if (i >= f->params.size()) return false;
 	const ParamSpec &p = f->params[i];
 	if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty || bigT(p.sty) || kindOf(p.sty) != K::O) return false;
+	if (hookMentions(p.sty)) return false; // a __copy__ hook runs at every binding, a parameter is one
 	if (f->hasCaptures || !f->captures.empty() || f->isCached) return false;
 	return !handleRebound(f->body, p.name);
 }
