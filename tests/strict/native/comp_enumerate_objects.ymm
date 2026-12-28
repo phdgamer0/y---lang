@@ -1,0 +1,23 @@
+#mode=strict
+~ `[... for i, c in enumerate(objects)]`: a comprehension over the index and the objects of a list; the loop var is the object itself
+define class Col: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name }
+      define function tag() -> str: { return "<" + self.name + ">" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let cs: list[Col] = [Col("ab"), Col("cde"), Col("f")]
+   let rows: list[list[str]] = [["x", "yyyy", "z"], ["zz", "w", "vvvvv"]]
+   let const widths := [max([length(r[i]) for r in rows] + [length(c.name)]) for i, c in enumerate(cs)]
+   println(widths)
+   let const tags := [string(i) + c.tag() for i, c in enumerate(cs) if i !== 1]
+   println(tags)
+   let e: list[Col] = []
+   println([c.name for i, c in enumerate(e)], length([i for i, c in enumerate(cs)]))
+   let moved := [c for i, c in enumerate(cs)]
+   moved[0].name = "changed"
+   println(cs[0].name, moved[0].tag())
+   try: { println([max([length(r[i]) for r in rows] + [length(c.name)]) for i, c in enumerate(cs + [Col("g"), Col("h")])]) } catch IndexError as err do: { println(err.message) }
+}

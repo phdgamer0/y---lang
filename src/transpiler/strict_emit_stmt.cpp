@@ -1981,7 +1981,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (f->loopVars.size() == 2 && f->collections.size() == 1 && f->varStys.size() == 2 && !compBodies.count(f) && std::find(f->isRef.begin(), f->isRef.end(), true) == f->isRef.end() && f->collections[0]->type == ExprType::CALL) {
+	if (f->loopVars.size() == 2 && f->collections.size() == 1 && f->varStys.size() == 2 && (!compBodies.count(f) || (f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->args.size() == 1 && static_cast<CallExpr *>(f->collections[0])->args[0]->sty && kindOf(static_cast<CallExpr *>(f->collections[0])->args[0]->sty) == K::LO)) && std::find(f->isRef.begin(), f->isRef.end(), true) == f->isRef.end() && f->collections[0]->type == ExprType::CALL) { // (a comprehension over the objects of a list too: the element is the object itself)
 		// `for i, x in enumerate(list)` over a list of objects or of lists: the VM's list of pairs holds the elements themselves, so a copy of the outer list is walked by index
 		auto *ce = static_cast<CallExpr *>(f->collections[0]);
 		Expr *src = ce->name == "enumerate" && !ce->callee && ce->res && ce->res->kind == Resolved::Builtin && ce->args.size() == 1 ? ce->args[0] : nullptr;
