@@ -196,6 +196,7 @@ struct VarInfo {
 	bool refElem = false; // a `for @v in xs` variable: the element of a list (a failed store words its error as the list does)
 	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
+	std::string fkeep, fplace; // `let r := @obj.f` of an object field: the handle that keeps obj alive, and the field's member name (a closure holding the handle sees the same slot)
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
 	std::string constLit; // `let const xs = [plain constants]` (local): the C++ initialiser, hoisted into a function-local static where `x is in xs` tests it (D154)
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)

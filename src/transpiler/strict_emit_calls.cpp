@@ -1004,7 +1004,7 @@ Em Emitter::methodValue(GetExpr *g) {
 Em Emitter::lambdaExpr(LambdaExpr *l) {
 	const bool taskBody = spawnLam; // the body of a `spawn<<>>`; a lambda written inside it is an ordinary closure
 	// capture list (ruling 6): resolved against the variables this lambda can see; each one becomes a C++ init-capture (see the end of this function)
-	struct Cap { std::string name, cname, cinit, ctype; VarInfo vi; CopyMode mode = CopyMode::SHALLOW; bool persist = false, byBox = false, byRef = false; };
+	struct Cap { std::string name, cname, cinit, ctype; VarInfo vi; CopyMode mode = CopyMode::SHALLOW; bool persist = false, byBox = false, byRef = false, byField = false; };
 	std::vector<Cap> caps;
 	if (l->hasCaptures) {
 		std::set<std::string> taken;
@@ -1040,7 +1040,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
 			// a string that shares its cell with a list element: the closure gets the text, in a cell of its own (`<<s>>` copies a string on the VM)
 			const bool cellStr = vi->boxed && k == K::S && w.second != CopyMode::REF && !taskBody && !vi->isAlias && !vi->viaRef;
-			if ((vi->boxed && !cellStr) || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
+			const bool fieldRef = !vi->fkeep.empty() && w.second == CopyMode::REF && !taskBody && !vi->boxed && !vi->global; // `<<@bank>>` of `let bank := @self.bank`: the closure keeps the object and sees the field's slot (a later `self.bank = ...` shows in it, as in the VM)
+			if (!fieldRef && ((vi->boxed && !cellStr) || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty()))
 				unsup("capture of '" + w.first + "' (a reference, a cell shared with a list, a big int or a list with element references is not captured natively)", l->line, l->col);
 			Cap c;
 			c.name = w.first;
@@ -1048,7 +1049,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			c.mode = w.second;
 			c.cname = "c_" + w.first + "_" + std::to_string(++uniq);
 			c.ctype = cppK(k, vi->ty);
-			if (w.second == CopyMode::REF) {
+			if (fieldRef) { c.byField = true; c.cinit = c.cname + " = " + vi->fkeep; }
+			else if (w.second == CopyMode::REF) {
 				if (vi->global) continue; // a global is visible in the body as it is
 				if (local) { c.byRef = true; c.cinit = "&" + vi->cpp; }
 				else {
@@ -1186,7 +1188,12 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		v.global = false;
 		v.capBoxed = false;
 		v.box.clear();
-		if (c.byRef) v.cpp = c.vi.cpp; // the same C++ variable
+		if (c.byField) { // the object is held by the closure; the name is the field's slot of it
+			v.cpp = VN(c.name);
+			v.fkeep.clear();
+			prologue += "        " + c.ctype + " &" + v.cpp + " = " + c.cname + "->" + c.vi.fplace + ";\n";
+		}
+		else if (c.byRef) v.cpp = c.vi.cpp; // the same C++ variable
 		else if (c.byBox) { // the variable lives in a heap box that the closure holds
 			v.cpp = VN(c.name);
 			v.capBoxed = true;
