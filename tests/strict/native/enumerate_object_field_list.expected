@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'at' is never changed
+  --> enumerate_object_field_list.Y:16:8
+   |
+16 |    let at := [1, 0]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const at = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const at`
+16 ~    let const at := [1, 0]
+
+warning: enumerate_object_field_list.Y (1 warning)
+9
+Program finished successfully in X seconds with code 0
+rc=0

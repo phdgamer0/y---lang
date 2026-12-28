@@ -1,0 +1,101 @@
+#mode=strict
+~ a const parameter that is an object, alone or in a union, stays const where it is kept: a field, an element, a result
+define class Item: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n++ }
+   #protected:
+   #private:
+}
+define class One: {
+   #public:
+      define function __construct__(const one: Item) -> object: { let self.one: Item = one let self.maybe: Item | None = one }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(const u: Item | int, const o: Item | None) -> object: {
+         let self.u: Item | int = u
+         let self.o: Item | None = o
+         let self.w: Item | int = 0
+         let self.xs: list[Item | int] = []
+         let self.d: dict[str, Item | int] = {}
+      }
+      define function keep(const u: Item | int) -> None: { self.w = u }
+      define function push(const u: Item | int) -> None: { self.xs.append(u) }
+      define function put(const u: Item | int) -> None: { self.d["a"] = u }
+      define function lit(const u: Item | int) -> None: { self.xs = [7, u] }
+   #protected:
+   #private:
+}
+define function back(const u: Item | int) -> Item | int: { return u }
+define class Shelf: {
+   #public:
+      define function __construct__(const boxes: list[Box]) -> object: { let self.boxes: list[Box] = boxes let self.out: list[Item | int] = [] }
+      define function box(const i: int) -> Box: { return self.boxes[i] }
+      define function take(const i: int) -> None: { self.out.append(self.box(i).u) }
+   #protected:
+   #private:
+}
+define function gather(const b: Box) -> list[Item | int]: {
+   let out: list[Item | int] = []
+   out.append(b.w)
+   return out
+}
+define function write(u: Item | int) -> None: {
+   if u is Item as o: { o.bump() }
+}
+define function attempt(const what: int, const it: Item) -> None: {
+   let own := Item(100)
+   let b := Box(own, own)
+   let one := One(own)
+   if what === 0: { one.one.bump() }
+   if what === 1: { one.one.n = 5 }
+   if what === 2: {
+      if one.maybe is Item as m: { m.bump() }
+   }
+   if what === 3: { write(b.u) }
+   if what === 4: {
+      if b.o is Item as m: { m.bump() }
+   }
+   if what === 5: { b.keep(own) write(b.w) }
+   if what === 6: { b.push(own) write(b.xs[0]) }
+   if what === 7: { b.put(own) write(b.d["a"]) }
+   if what === 8: { b.lit(own) write(b.xs[1]) }
+   if what === 9: { write(back(own)) }
+   if what === 10: {
+      let const k: Item | int = own
+      let m: Item | int = k
+      write(m)
+   }
+   if what === 12: {
+      let const shelf := Shelf([b])
+      let open_: Shelf = Shelf([Box(3, None)])
+      open_.take(0)
+      write(open_.out[0])
+      let s2 := Shelf([b])
+      s2.take(0)
+      write(s2.out[0])
+      println(length(shelf.out))
+   }
+   if what === 13: {
+      let free := Box(1, None)
+      free.w = Item(200)
+      let const got := gather(free)
+      let xs: list[Item | int] = []
+      xs.append(got[0])
+      write(free.w)
+      write(xs[0])
+   }
+   if what === 11: { own.bump() write(own) b.keep(3) write(b.w) println(one.one.n, it.n) }
+}
+define function main() -> None: {
+   let const it := Item(1)
+   for const what in 0...13 do: {
+      try: {
+         attempt(what, it)
+         println(what, "written")
+      } catch ConstError as e do: { println(what, e) }
+   }
+}

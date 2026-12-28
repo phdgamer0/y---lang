@@ -2463,6 +2463,7 @@ void VM::run(Chunk &chunk) {
 						if (listVal.type != ValueType::LIST)
 							throw TypeError("Append target is not a list", line, col);
 						auto *list = static_cast<ListObject *>(listVal.ref.get());
+						ownStored(val);
 						list->elements.push_back(val);
 					}
 					DISPATCH();
@@ -2497,6 +2498,7 @@ void VM::run(Chunk &chunk) {
 							key = deepCopy(key);
 							key.isConst = true;
 						}
+						ownStored(val);
 						dictSlot(dict->items, key) = val;
 					}
 					DISPATCH();
@@ -4833,6 +4835,7 @@ void VM::run(Chunk &chunk) {
 								auto *fl = static_cast<ListObject *>(fb.ref.get());
 								long long k = fi.iVal < 0 ? fi.iVal + (long long)fl->elements.size() : fi.iVal;
 								if (!fl->elemSpec && k >= 0 && k < (long long)fl->elements.size()) {
+									ownStored(stack[n - 1]);
 									fl->elements[k] = fv;
 									stack[n - 3] = std::move(stack[n - 1]); // the stored value is the result
 									stack.resize(n - 2);
@@ -4851,6 +4854,7 @@ void VM::run(Chunk &chunk) {
 							throw ConstError("Cannot modify a const value", line, col);
 						if (val.type == ValueType::INSTANCE && base.type != ValueType::INSTANCE)
 							bindCopyHook(val, line, col); // an element store runs __copy__ (ruling 3)
+						if (base.type != ValueType::INSTANCE) ownStored(val);
 						bool dunderFound = false;
 						if (base.type == ValueType::INSTANCE) {
 							auto *inst = static_cast<InstanceObject *>(base.ref.get());
@@ -5310,6 +5314,7 @@ void VM::run(Chunk &chunk) {
 								stack.push_back(std::move(av));
 							}
 							checkElementWrite(receiver, stack.back(), line, col);
+							ownStored(stack.back());
 							static_cast<ListObject *>(receiver.ref.get())->elements.push_back(stack.back());
 							stack.pop_back(); // the receiver stays on the stack: append() gives the list back
 							shouldDispatch = true;

@@ -208,10 +208,11 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		dropUnusedMethods(program);
 		collectClasses(program);
 		computeBoxed(program);
+		computeTO(program);
 		computeConstTags(program);
+		computeNarrowConst(program);
 		checkConstFlows(program);
 		computeConstLeaks();
-		computeTO(program);
 		computeSO(program);
 		computeKeepOpt(program);
 		progPtr = &program;
@@ -396,7 +397,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		// cell twin (a result that is another twin's result is shared too: repeat until nothing changes). A method that hands back a field of `this` gets a reference twin.
 		{
 			auto twinable = [&](FuncStmt *f, FnInfo &fi) {
-				return !fi.cellTwin && !fi.refTwin && riskyResults.count(f->name) && isCellKind(fi.ret) && !bigT(f->retSty) && !fi.retRef && !fi.retFld && !fi.retGlob && fi.retElem < 0 && !f->returnsRef && !f->isCached && f->ffiKey.empty() && !fi.wide && !fi.isVirtual && !fi.isCtor;
+				return !fi.cellTwin && !fi.refTwin && riskyResults.count(f->name) && !(strFrozen && !strCallMut && f->retSty && f->retSty->k == TK::Str) && isCellKind(fi.ret) && !bigT(f->retSty) && !fi.retRef && !fi.retFld && !fi.retGlob && fi.retElem < 0 && !f->returnsRef && !f->isCached && f->ffiKey.empty() && !fi.wide && !fi.isVirtual && !fi.isCtor;
 			};
 			for (bool more = true; more;) {
 				more = false;
@@ -945,13 +946,12 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			K k = kindOf(l->sty);
 			if (dupField.count(l)) continue;
 			{ const std::string fn = l->name.substr(5); if (!ci.errRoot.empty() && (fn == "message" || fn == "code" || fn == "line" || fn == "col")) continue; } // the runtime's ErrObj has these: a second member would hide them from an `Error`-typed read
-			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
 			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t " + FLD(l->name.substr(5)) + "{};\n"; continue; } // a field of type None (8G): only None fits
 			if (!(k == K::I || k == K::M || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || k == K::D || k == K::SE || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple || libValT(l->sty) || libClassType(l->sty) || fileUnionT(l->sty) || libList(l->sty)))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			if (l->isWeak) { std::string ct = cppK(k, l->sty); st += "    ys::wp" + ct.substr(ct.find('<')) + " " + FLD(l->name.substr(5)) + ";\n"; continue; }
 			if (cellField(l->name.substr(5), l->sty)) st += "    ys::FCell<" + cppK(k, l->sty) + "> " + FLD(l->name.substr(5)) + ";\n";
-			else st += "    " + cppK(k, l->sty) + " " + FLD(l->name.substr(5)) + "{};\n";
+			else st += "    " + (bigT(l->sty) ? std::string("ys::Num") : cppK(k, l->sty)) + " " + FLD(l->name.substr(5)) + "{};\n"; // a bigint field: an int or a BigInt, owned (copied with the object)
 			if (trackedOwners.count(ci.name)) {
 				std::string n = l->name.substr(5);
 				st += "    bool h_" + FLD(n) + " = true;\n    " + C + " *ys_ck_" + FLD(n) + "(int l, int c) { if (!h_" + FLD(n) + ") ys::raise(\"AttributeError\", std::string(\"Instance of '\") + ys_cname() + \"' has no attribute '" + n + "'\", l, c); return this; }\n";
@@ -1001,7 +1001,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				if (ci.fam && !own) continue; // D229: a class of a multiple-inheritance family keeps the slots it declares itself (the MRO lookup of the others is not modelled; nothing reads them: memberNamed)
 				K k = kindOf(dl->sty);
 				std::string T = cppK(k, dl->sty), slot = "ss_" + ci.name + "_" + n;
-				const bool lstS = isList(k) || k == K::G;
+				const bool lstS = isList(k) || k == K::G || k == K::D; // (a dict static is read as the slot itself too: never assigned)
 				const std::string TR = lstS ? T + " &" : T; // a list static is read as the slot itself: an in-place change reaches every class that shares it
 				bool first = true;
 				if (ci.par) for (const std::string &pn : staticNames(ci.par)) if (pn == n) first = false;
@@ -1017,6 +1017,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 					cur = nullptr;
 					pop();
 				}
+				if (own && init.find('\001') != std::string::npos) { fwd += "inline " + T + " ssi_" + ci.name + "_" + n + "();\n"; d += "inline " + T + " ssi_" + ci.name + "_" + n + "() { return " + init + "; }\n"; init = "ssi_" + ci.name + "_" + n + "()"; } // a statement expression is a lambda with a capture default: not allowed at namespace scope; the body is defined with the methods (the globals it reads are declared by then)
 				fwd += "inline ys::SSlot<" + T + "> " + slot + (own ? "{true, " + init + "}" : std::string()) + ";\n";
 				fwd += "inline " + TR + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
 				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
@@ -1111,7 +1112,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				K k = kindOf(l->sty);
 				if (k == K::G && !gFieldInitOk(l)) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 				Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
-				body += "    this->" + FLD(l->name.substr(5)) + " = " + convE(l->value, k, sk, l->sty) + ";\n";
+				body += "    this->" + FLD(l->name.substr(5)) + " = " + (bigT(l->sty) ? "ys::Num(" + convE(l->value, k, sk, l->sty) + ")" : convE(l->value, k, sk, l->sty)) + ";\n";
 			}
 			cur = nullptr;
 			pop();
@@ -1663,7 +1664,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 		if (k == K::X || k == K::N || k == K::TO || objKeyed(p.sty)) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		if (k == K::TL || (k == K::VC && (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP || (p.isConst && p.mode == CopyMode::REF)))) unsup("vector or list-tuple parameter", line, col);
 		if (k == K::VC) return (p.mode == CopyMode::REF ? "ys::Vec &" : p.isConst ? "const ys::Vec &" : "ys::Vec ") + VN(p.name); // a vector argument is copied into the callee (the VM copies it); `@v` binds the caller's vector
-		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S && !(k == K::U && (variadicList(p) || kwargsDict(p)))) unsup("variadic parameter of type " + p.sty->str(), line, col);
+		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S && !(k == K::O && variadicList(p)) && !(k == K::U && (variadicList(p) || kwargsDict(p)))) unsup("variadic parameter of type " + p.sty->str(), line, col);
 		if (p.isKwargs) {
 			TypeP dt = kwargsDict(p);
 			if (!dt) unsup("keyword-collecting parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);

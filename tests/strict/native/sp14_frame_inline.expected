@@ -1,0 +1,7 @@
+mutual Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function. 19997
+method Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function. 19997
+temp receiver Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function. 19997
+180509500 5050
+sum Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+55
+rc=0

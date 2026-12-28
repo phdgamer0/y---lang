@@ -1,0 +1,7 @@
+["LIT"] ["LIT"]
+["LIT", "SET", "y"]
+{"k" : "LIT"}
+["LIT", "lit"]
+["lit", "TWO"]
+Program finished successfully in X seconds with code 0
+rc=0

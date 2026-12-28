@@ -1,5 +1,6 @@
 // Emitter analysis passes: modules, scopes, purity, escape, ownership and ref analyses, class collection, function preparation.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
+#include "ylang/str_twins.hpp"
 #include "strict_emit_internal.hpp"
 
 namespace ysemit {
@@ -509,7 +510,16 @@ bool Emitter::fieldFromParam(const FuncStmt *d, const std::string &name) {
 // a loop that changes nothing through its variables: each one is a plain value, `const` (its uses are const sources themselves) or only read
 bool Emitter::loopReads(const ForEachStmt *f) {
 	for (size_t i = 0; i < f->loopVars.size(); i++) {
-		if (i < f->isConst.size() && f->isConst[i]) continue;
+		if (i < f->isConst.size() && f->isConst[i]) { // a const variable is not written, but a call on it can reach an override that writes: ConstError on the VM
+			bool over = false;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type != ExprType::METHOD_CALL || !gConstOverrides.count(x)) return;
+				Expr *r = static_cast<MethodCallExpr *>(x)->object;
+				while (r && (r->type == ExprType::INDEX || r->type == ExprType::GET)) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : static_cast<GetExpr *>(r)->object;
+				if (r && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == f->loopVars[i]) over = true; // (a call on a name the body binds anew is that loop's business)
+			});
+			if (over) return false;
+			continue;
+		}
 		TypeP t = i < f->varStys.size() ? f->varStys[i] : nullptr;
 		if (i < f->isRef.size() && f->isRef[i]) return false;
 		if (t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool)) continue;
@@ -560,6 +570,51 @@ bool Emitter::flatNoMark(TypeP t) {
 	return (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str) || (t->k == TK::Dict && t->args.size() == 2 && t->args[1]->k == TK::Str);
 }
 
+static const std::set<std::string> &readOnlyMethods();
+bool Emitter::fieldNeverMutated(const std::string &cls, const std::string &name) {
+	const std::string key = cls + "." + name;
+	auto it = fieldRO.find(key);
+	if (it != fieldRO.end()) return it->second;
+	std::set<const Expr *> safe, tgt;
+	std::vector<const std::vector<Stmt *> *> bodies = {progPtr};
+	for (auto &kv : classes) for (FuncStmt *m : kv.second.methods) bodies.push_back(&m->body);
+	// a lambda body is not reached by the walker: every body found is scanned in turn
+	for (size_t bi = 0; bi < bodies.size(); bi++) {
+		visitStmts(*bodies[bi], [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::GET) safe.insert(a->target); else tgt.insert(a->target); }
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) { if (t->type == ExprType::GET) safe.insert(t); else tgt.insert(t); }
+			else if (st->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(st); bool ref = false; for (bool r : f->isRef) ref = ref || r; if (!ref) for (Expr *c : f->collections) safe.insert(c); }
+			else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (l->value && l->value->type == ExprType::GET) safe.insert(l->value); }
+		}, [&](Expr *e) {
+			if (e->type == ExprType::LAMBDA) bodies.push_back(&static_cast<LambdaExpr *>(e)->body);
+			if (e->type == ExprType::INC_DEC) tgt.insert(static_cast<IncDecExpr *>(e)->expr);
+			if (e->type == ExprType::INDEX && !tgt.count(e)) safe.insert(static_cast<IndexExpr *>(e)->base);
+			else if (e->type == ExprType::METHOD_CALL && readOnlyMethods().count(static_cast<MethodCallExpr *>(e)->method)) safe.insert(static_cast<MethodCallExpr *>(e)->object);
+			else if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && (static_cast<CallExpr *>(e)->name == "length" || static_cast<CallExpr *>(e)->name == "string" || isPrintFn(static_cast<CallExpr *>(e)->name))) for (Expr *a : static_cast<CallExpr *>(e)->args) safe.insert(a);
+			else if (e->type == ExprType::FSTRING) for (Expr *p : static_cast<FStringExpr *>(e)->parts) safe.insert(p);
+			else if (e->type == ExprType::BINARY) { safe.insert(static_cast<BinExpr *>(e)->left); safe.insert(static_cast<BinExpr *>(e)->right); }
+			else if (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode != CopyMode::REF) safe.insert(static_cast<OwnershipExpr *>(e)->expr);
+			else if (e->type == ExprType::LIST) for (Expr *x : static_cast<ListExpr *>(e)->elements) safe.insert(x); // (the list it builds holds the same list: shown by the type of the list, see the note in NATIVE-apps.md)
+			else if (e->type == ExprType::COMPREHENSION) { auto *c = static_cast<CompExpr *>(e); safe.insert(c->valueExpr ? c->valueExpr : c->expression); }
+			else if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) { // an argument that the callee only reads: a const parameter
+				const Resolved *r = e->res;
+				const FuncStmt *d = r && (r->kind == Resolved::UserFunction || r->kind == Resolved::Method || r->kind == Resolved::ImportedFunction) ? r->decl : nullptr;
+				const auto &as = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
+				if (d) for (size_t i = 0; i < as.size() && i < d->params.size(); i++) if (d->params[i].isConst && !d->params[i].isVariadic) safe.insert(as[i]);
+			}
+		});
+	}
+	bool ok = true;
+	for (size_t bi = 0; bi < bodies.size(); bi++)
+		visitStmts(*bodies[bi], [](Stmt *) {}, [&](Expr *e) {
+			if (e->type == ExprType::GET && static_cast<GetExpr *>(e)->name == name && !safe.count(e)) {
+				const SType *oc = classOfType(static_cast<GetExpr *>(e)->object->sty);
+				if (!oc || classRelated(oc->name, cls)) ok = false;
+			}
+		});
+	return fieldRO[key] = ok;
+}
+
 bool Emitter::taggedCont(TypeP t) {
 	std::string s = cppK(kindOf(t), t);
 	return s.find("<ys::Cp<") != std::string::npos || s.find("<ys::op<") != std::string::npos || s.find(", ys::Cp<") != std::string::npos || s.find(", ys::op<") != std::string::npos;
@@ -570,12 +625,44 @@ std::string Emitter::ctagCont(Expr *x, const std::string &c) {
 	if (!constTags) return c;
 	if (!srcCont(x)) return x && x->sty && (x->sty->k == TK::List || x->sty->k == TK::Dict) && taggedCont(x->sty) && mayBeConst(x->sty) && (c.empty() || c[0] != '\001') ? ctagHeld(x, c) : c;
 	if (!taggedCont(x->sty) && flatNoMark(x->sty)) return c;
-	if (!taggedCont(x->sty) || (!c.empty() && c[0] == '\001')) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col);
+	if (!taggedCont(x->sty)) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col); // (a statement expression is wrapped as it is: the pass that lowers it works on the text)
 	markDone.insert(x);
 	return "ys::ctag(" + c + ")";
 }
 
+void Emitter::computeNarrowConst(const std::vector<Stmt *> &program) {
+	std::vector<const FuncStmt *> all;
+	for (Stmt *st : program) if (st->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(st));
+	for (auto &kv : classes) for (FuncStmt *m : kv.second.methods) all.push_back(m);
+	for (const FuncStmt *f : all) {
+		std::set<std::string> cn;
+		for (auto &p : f->params) if (p.isConst) cn.insert(p.name);
+		std::vector<const LetStmt *> narrows;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (l->isConst) cn.insert(l->name); if (l->asNarrow) narrows.push_back(l); }
+			else if (st->type == StmtType::FOR_EACH) { auto *fe = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < fe->loopVars.size(); i++) if (i < fe->isConst.size() && fe->isConst[i]) cn.insert(fe->loopVars[i]); }
+		}, [](Expr *) {});
+		for (const LetStmt *l : narrows) {
+			if (l->isConst || !l->sty || l->sty->k != TK::Class || !classOfType(l->sty) || !l->value || l->value->type == ExprType::OWNERSHIP) continue;
+			Expr *r = l->value;
+			while (r && (r->type == ExprType::INDEX || r->type == ExprType::GET)) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : static_cast<GetExpr *>(r)->object;
+			if (!r || r == l->value || r->type != ExprType::VAR || !cn.count(static_cast<VarExpr *>(r)->name)) continue; // (a const name itself is the checker's business)
+			bool written = false;
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::ASSIGN) return;
+				Expr *t = static_cast<AssignStmt *>(st)->target;
+				while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET)) t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object;
+				if (t && t != static_cast<AssignStmt *>(st)->target && t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == l->name) written = true;
+			}, [&](Expr *e) {
+				if (e->type == ExprType::METHOD_CALL && (gMutCalls.count(e) || gConstOverrideCls.count(e)) && static_cast<MethodCallExpr *>(e)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<MethodCallExpr *>(e)->object)->name == l->name) written = true;
+			});
+			if (written) { narrowConst.insert(l); narrowNames.insert(l->name); constTags = true; }
+		}
+	}
+}
+
 void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
+	if (!gConstOverrides.empty()) constTags = true; // a call on a const receiver that a subclass overrides with a writer: the handles carry the bit
 	std::function<bool(Expr *)> src = [&](Expr *x) {
 		if (x && x->type == ExprType::TERNARY) return src(static_cast<TernaryExpr *>(x)->trueBranch) || src(static_cast<TernaryExpr *>(x)->falseBranch);
 		if (x && x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR)) return src(static_cast<BinExpr *>(x)->left) || src(static_cast<BinExpr *>(x)->right);
@@ -629,6 +716,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 				if (m == 1) { constTags = true; Expr *a = as[i]; if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) a = static_cast<BinExpr *>(a)->right; markWant.insert(a); }
 			}
 		}
+		if (e->type == ExprType::INDEX && e->sty && e->sty->k == TK::Class && static_cast<IndexExpr *>(e)->base->sty && static_cast<IndexExpr *>(e)->base->sty->k == TK::Tuple && kindOf(static_cast<IndexExpr *>(e)->base->sty) == K::TO && !toIdxOk.count(e)) constTags = true; // an object out of a tuple is a const view (the VM's tuple makes it const)
 		if (constTags) return;
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (srcS(el)) constTags = true;
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (srcS(kv.second)) constTags = true;
@@ -1315,9 +1403,12 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
 							K sk0 = kindOf(l->sty);
 							const bool lstS = l->sty && (isList(sk0) || (sk0 == K::G && l->sty->k == TK::List && l->sty->args.size() == 1 && l->sty->args[0]->k == TK::Str)); // 8G: a flat list, shared by the class and its subclasses (never assigned)
-							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS)) unsup("static field of this type or without a type", l->line, l->col);
+							// a dict of function values written as a literal of string keys and lambdas: nothing in it can raise or run at class definition (a lambda's body runs when it is called)
+							bool lamDict = l->value && l->sty && sk0 == K::D && l->sty->k == TK::Dict && l->sty->args.size() == 2 && l->sty->args[1]->k == TK::Func && l->value->type == ExprType::DICT && !static_cast<DictExpr *>(l->value)->items.empty();
+							if (lamDict) for (auto &kv : static_cast<DictExpr *>(l->value)->items) if (kv.first->type != ExprType::STRING || kv.second->type != ExprType::LAMBDA || !static_cast<LambdaExpr *>(kv.second)->captures.empty() || static_cast<LambdaExpr *>(kv.second)->hasCaptures) lamDict = false;
+							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS || lamDict)) unsup("static field of this type or without a type", l->line, l->col);
 							bool lit = true; // a literal, or `-3` / `2 * 5` (constant + - * only: nothing that can raise)
-							visit(l->value, [&](Expr *x) {
+							if (!lamDict) visit(l->value, [&](Expr *x) {
 								if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) lit = false; }
 								else if (lstS && x->type == ExprType::LIST) {}
 								else if (!(x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL)) lit = false;
@@ -1757,20 +1848,17 @@ void Emitter::prepFn(FnInfo &fi) {
 				if (globElem && (rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::B)) unsup("function returning a reference into a global list of this type", f->line, f->col);
 			}
 		}
-		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
-			bool b = bigT(f->retSty);
-			for (auto &p : f->params) b = b || bigT(p.sty);
-			if (b) unsup("bigint in a method signature", f->line, f->col);
-		}
 		auto mut = mutatedNames(f->body);
 		capBox = capBoxScan(f->body);
 		for (size_t i = 0; i < f->params.size(); i++) {
 			const ParamSpec &p = f->params[i];
 			if (i) fi.params += ", ";
 			std::string decl = paramDecl(p, mut, f->line, f->col);
+			bool objBorrow = false;
+			if (decl.compare(0, 7, "ys::op<") == 0 && decl == cppK(K::O, p.sty) + " " + VN(p.name) && objParamBorrowed(f, fi, i)) { decl = "const " + cppK(K::O, p.sty) + " &" + VN(p.name); objBorrow = true; } // speed/objects 2
 			fi.params += decl;
 			fi.bref.push_back(p.mode != CopyMode::REF && decl.compare(0, 6, "const ") == 0 && decl.find(" &" + VN(p.name)) != std::string::npos);
-			fi.cref.push_back(fi.bref.back() && isCellKind(kindOf(p.sty)));
+			fi.cref.push_back(fi.bref.back() && (objBorrow || isCellKind(kindOf(p.sty))));
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? PN(p.name) : VN(p.name)));
 		}
@@ -1882,6 +1970,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 
 void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 		strFrozen = true;
+		strCallMut = false;
 		// string variables stored into a field (`h.a = u`, `let self.a = a`): the VM stores the very cell (probed), so an in-place change of the variable shows in the field
 		std::set<std::string> fieldFed; // the whole program
 		std::map<const Stmt *, std::set<std::string>> unitFed; // per function or method (nested functions and lambdas included): a by-value parameter or local holds a cell of its own, so a name fed to a field in another function is another variable
@@ -1943,6 +2032,7 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 					ExprType ot = m->object->type; // only a variable, an element or a field has a cell something else can share: `($s).trim()` and `f(x).upper()` change a temporary
 					bool shareable = ot == ExprType::INDEX || ot == ExprType::GET || (ot == ExprType::VAR && (boxedAll.count(static_cast<VarExpr *>(m->object)->name) || (curFed ? curFed->count(static_cast<VarExpr *>(m->object)->name) || (globals.count(static_cast<VarExpr *>(m->object)->name) && fieldFed.count(static_cast<VarExpr *>(m->object)->name)) : fieldFed.count(static_cast<VarExpr *>(m->object)->name)))); // a variable that no list element or field is put together with (the boxed analysis) has a cell of its own
 					if ((!m->object->sty || m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethod(m->method)) {
+						if (ot == ExprType::CALL || ot == ExprType::METHOD_CALL) strCallMut = true;
 						if (shareable) strFrozen = false;
 					}
 				}
@@ -2135,6 +2225,14 @@ static const std::set<std::string> &readOnlyMethods() {
 
 // D227: a by-value parameter that the callee only reads is a `const T &` natively. That is the copy the language asks for only while nothing can change the
 // caller's value during the call, so the call asks here what the callee can write. Everything not recognised counts as "writes anything".
+bool Emitter::sameTree(const FuncStmt *a, const FuncStmt *b) {
+	auto ia = fns.find(const_cast<FuncStmt *>(a)), ib = fns.find(const_cast<FuncStmt *>(b));
+	if (ia == fns.end() || ib == fns.end() || !ia->second.cls || !ib->second.cls) return true;
+	for (const CInfo *c : ia->second.cls->mro) if (c == ib->second.cls) return true;
+	for (const CInfo *c : ib->second.cls->mro) if (c == ia->second.cls) return true;
+	return false;
+}
+
 const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 		auto it = directW.find(f);
 		if (it != directW.end()) return it->second;
@@ -2254,9 +2352,11 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				args(as, false);
 				Expr *o = m->object;
 				const bool ownLocal = o->type == ExprType::VAR && isOwn(o) && o->sty && !classOfType(o->sty);
-				if (!ownLocal && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
+				const bool strRead = o->sty && o->sty->k == TK::Str && !strMutatingMethod(m->method) && m->method != "reserve"; // `s.isdigit()`: a str method that is not a twin's original does not change s
+				const bool onCopy = o->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(o)->mode == CopyMode::DEEP; // `s.trimmed()` is `($s).trim()`: the change is on the copy
+				if (!ownLocal && !strRead && !onCopy && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
 				if (pureMeth.count(m->method)) break;
-				if (ownLocal) break;
+				if (ownLocal || strRead || onCopy) break;
 				type(o->sty, o->type == ExprType::VAR && refs.count(static_cast<VarExpr *>(o)->name) > 0);
 				break;
 			}
@@ -2275,14 +2375,14 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			case Resolved::Method: case Resolved::Magic: case Resolved::MagicReverse: {
 				auto m = r->decl ? wMethods.find(r->decl->name) : wMethods.end();
 				if (m == wMethods.end()) { w.all = true; break; }
-				for (const FuncStmt *g : m->second) d.calls.push_back(g); // an override of it may run
+				for (const FuncStmt *g : m->second) if (sameTree(g, r->decl)) d.calls.push_back(g); // an override of it may run
 				break;
 			}
 			default: { // `super().m()` / `obj.m()`: the class of the object decides at run time (another branch of a diamond, an override): every method of that name
 				if (r->kind == Resolved::SuperCall && !r->decl && r->name == "__construct__") { args(as, false); break; } // the constructor of a built-in error class: it only stores the message
 				auto g = r->decl ? fns.find(const_cast<FuncStmt *>(r->decl)) : fns.end();
 				if (g == fns.end()) w.all = true;
-				else if (g->second.cls) d.calls.insert(d.calls.end(), wMethods[r->decl->name].begin(), wMethods[r->decl->name].end());
+				else if (g->second.cls) { for (const FuncStmt *h : wMethods[r->decl->name]) if (sameTree(h, r->decl)) d.calls.push_back(h); }
 				else d.calls.push_back(r->decl);
 			}
 			}
@@ -2312,7 +2412,7 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 		Writes w;
 		std::set<const FuncStmt *> seen;
 		std::vector<const FuncStmt *> todo = {f};
-		if (method && f) for (const FuncStmt *g : wMethods[f->name]) todo.push_back(g);
+		if (method && f) for (const FuncStmt *g : wMethods[f->name]) if (sameTree(g, f)) todo.push_back(g);
 		// hooks run without a call in the text: destructors, copies, conversions, iterators, comparisons. A hook of class C needs an object related to C: a function that, with
 		// everything it calls, has no expression of such a class (ints, floats, strings, lists of those, other classes) cannot run it
 		struct Touch { bool any = false; std::set<std::string> cls; };
@@ -2323,16 +2423,17 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 			if (own != fns.end() && own->second.cls) t.cls.insert(own->second.cls->name); // `self` and `super()`
 			addT(g->retSty);
 			for (auto &p : g->params) addT(p.sty);
+			std::set<Expr *> tested;
 			visitStmts(g->body, [&](Stmt *st) {
 				if (st->type == StmtType::FOR_EACH) for (const SType *u : static_cast<ForEachStmt *>(st)->varStys) addT(u);
 				else if (st->type == StmtType::LET) addT(static_cast<LetStmt *>(st)->sty);
 				else if (st->type == StmtType::MULTI_LET) for (const SType *u : static_cast<MultiLetStmt *>(st)->stys) addT(u);
 				else if (st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::DELETE) t.any = true;
-			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) t.any = true; addT(x->sty); });
+			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) t.any = true; if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT)) tested.insert(static_cast<BinExpr *>(x)->right); if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->object->type == ExprType::VAR && static_cast<GetExpr *>(x)->object->sty && static_cast<GetExpr *>(x)->object->sty->k == TK::ClassObj) tested.insert(static_cast<GetExpr *>(x)->object); /* `T.OP`: a member of the class itself */ if (tested.count(x)) return; /* `v is Expr`: the class name is a type test, no value */ if (x->type == ExprType::LIST && static_cast<ListExpr *>(x)->elements.empty()) return; /* `[]`: no value to touch (its element type may be unknown) */ addT(x->sty); });
 		};
 		Touch tc;
 		{ std::set<const FuncStmt *> sn; std::vector<const FuncStmt *> td = {f}; // the calls of f in the text (and the methods that can run for them)
-			if (method && f) for (const FuncStmt *g : wMethods[f->name]) td.push_back(g);
+			if (method && f) for (const FuncStmt *g : wMethods[f->name]) if (sameTree(g, f)) td.push_back(g);
 			while (!td.empty() && !tc.any) { const FuncStmt *g = td.back(); td.pop_back(); if (!sn.insert(g).second) continue; touches(g, tc); if (!g) break; const DirectWrites &dw = directWrites(g); td.insert(td.end(), dw.calls.begin(), dw.calls.end()); } }
 		if (tc.any || !tc.cls.empty()) {
 			std::set<std::string> held = tc.cls; // the classes of the values, and what their fields hold

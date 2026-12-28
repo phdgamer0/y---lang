@@ -371,7 +371,8 @@ bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	const K kk = kindOf(kt), vk = kindOf(vt);
 	const bool objs = vk == K::O && vt->k == TK::Class; // dict[str, Record]: has_key, is_empty and pop(key)
 	const bool cellRead = dictCell(vt) && (mn == "has_key" || mn == "is_empty"); // dict[str, list[int]]: the lists are not touched
-	if (!plain(kt) || kt->k == TK::Float || !(plain(vt) || cellRead || (objs && (mn == "has_key" || mn == "is_empty" || (mn == "pop" && n == 1) || (mn == "get_or_insert" && n == 2))))) return false;
+	const bool tupV = vk == K::T && vt->k == TK::Tuple && (mn == "has_key" || mn == "is_empty" || mn == "copy" || (mn == "pop" && n == 1)); // dict[str, tuple]: an immutable value, copied as it is
+	if (!plain(kt) || kt->k == TK::Float || !(plain(vt) || tupV || cellRead || (objs && (mn == "has_key" || mn == "is_empty" || (mn == "pop" && n == 1) || (mn == "get_or_insert" && n == 2))))) return false;
 	const std::string wh = loc(m);
 	Call c;
 	{

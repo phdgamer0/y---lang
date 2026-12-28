@@ -1,0 +1,75 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> borrow_owner_dies.Y:24:28
+   |
+24 |       define function use2(i: Item, j: Item) -> str: { self.items = [j] self.one = j let const pad := [Item(k) for k in ...
+   |                            ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+24 ~       define function use2(const i: Item, j: Item) -> str: { self.items = [j] self.one = j let const pad := [Item(k) for...
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> borrow_owner_dies.Y:41:23
+   |
+41 | define function reads(i: Item) -> str: { reset_world() let const pad := [Item(k) for k in 0..5] return i.name + string(l...
+   |                       ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+41 ~ define function reads(const i: Item) -> str: { reset_world() let const pad := [Item(k) for k in 0..5] return i.name + st...
+
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with .clear() is lost when 'popped' returns
+  --> borrow_owner_dies.Y:43:61
+   |
+43 | define function popped(a: Item, xs: list[Item]) -> str: { xs.clear() return a.name }
+   |                                                             ^ the caller's collection is not changed
+   = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> borrow_owner_dies.Y:50:22
+   |
+50 | define function hold(h: Holder) -> str: { reset_world() return h.one.name + string(length(h.items)) }
+   |                      ^ only read
+   = help: write `const h` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const h`
+50 ~ define function hold(const h: Holder) -> str: { reset_world() return h.one.name + string(length(h.items)) }
+
+warning[W0044 never-changed]: 'nx' is never changed
+  --> borrow_owner_dies.Y:82:25
+   |
+82 |    if i.next is Item as nx: { i.next = None println(nx.name) }
+   |                         ^^ only read
+   = help: bind it with `as const nx`
+   = suggestion: make it const: `const nx`
+82 ~    if i.next is Item as const nx: { i.next = None println(nx.name) }
+
+warning: borrow_owner_dies.Y (5 warnings)
+item number 1 with a long name
+item number 101 with a long name5
+item number 3 with a long name5
+item number 5 with a long name5
+item number 2 with a long nameitem number 4 with a long name5
+item number 1 with a long name5
+item number 3 with a long name5
+item number 5 with a long name5
+item number 5 with a long name
+item number 2 with a long name
+item number 2 with a long name
+item number 1 with a long nameitem number 1 with a long name
+item number 1 with a long name3
+item number 2 with a long nameitem number 2 with a long nameitem number 3 with a long nameitem number 3 with a long nameitem number 4 with a long nameitem number 4 with a long name
+item number 50 with a long name50item number 51 with a long name51
+item number 2 with a long name
+item number 3 with a long name
+item number 4 with a long name
+item number 2 with a long name
+item number 3 with a long name
+item number 4 with a long name
+item number 2 with a long name
+item number 3 with a long name
+item number 4 with a long name
+item number 2 with a long name
+item number 3 with a long name
+item number 4 with a long name
+item number 2 with a long name
+item number 2 with a long name
+Program finished successfully in X seconds with code 0
+rc=0

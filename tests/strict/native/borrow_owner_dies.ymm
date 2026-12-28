@@ -1,0 +1,83 @@
+#mode=strict
+~ a borrowed object parameter or loop variable whose owner (field, list, dict, global) is replaced while it is in use
+define class Item: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n let self.name: str = f"item number {n} with a long name" let self.next: Item | None = None }
+      define function chase(from_: Holder) -> str: {
+         from_.one = Item(self.n + 100)
+         from_.items = [Item(7)]
+         return self.name
+      }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__() -> object: {
+         let self.one: Item = Item(1)
+         let self.items: list[Item] = [Item(2), Item(3), Item(4)]
+         let self.d: dict[str, Item] = {"a": Item(5)}
+         let self.sub: Holder | None = None
+      }
+      define function drop_all() -> None: { self.one = Item(0) self.items.clear() self.d.clear() self.sub = None }
+      define function use(const i: Item) -> str: { self.drop_all() let const pad := [Item(k) for k in 0..5] return i.name + string(length(pad)) }
+      define function use2(i: Item, j: Item) -> str: { self.items = [j] self.one = j let const pad := [Item(k) for k in 0..5] return i.name + j.name + string(length(pad)) }
+      define function loop_self() -> str: {
+         let out := ""
+         for const s in self.items do: { out += s.name other(self) out += s.name }
+         return out
+      }
+      define function loop_plain() -> str: {
+         let out := ""
+         for const s in self.items do: { out += s.name + string(s.n) }
+         return out
+      }
+   #protected:
+   #private:
+}
+let world: Holder = Holder()
+define function other(h: Holder) -> None: { h.items = [Item(50), Item(51)] }
+define function reset_world() -> None: { world = Holder() }
+define function reads(i: Item) -> str: { reset_world() let const pad := [Item(k) for k in 0..5] return i.name + string(length(pad)) }
+define function pair_(a: Item, b: Holder) -> str: { b.d["a"] = Item(77) delete b.d["a"] return a.name }
+define function popped(a: Item, xs: list[Item]) -> str: { xs.clear() return a.name }
+define function chain(a: Item, @xs: list[Item]) -> str: { xs.clear() xs.append(Item(9)) return a.name }
+define function deep(a: Item, h: Holder, const n: int) -> str: {
+   if n === 0: { h.one = Item(33) return a.name }
+   return deep(a, h, n - 1)
+}
+define function relay(a: Item, h: Holder) -> str: { return deep(a, h, 3) + a.name }
+define function hold(h: Holder) -> str: { reset_world() return h.one.name + string(length(h.items)) }
+define function main() -> None: {
+   let h := Holder()
+   println(h.one.chase(h))
+   println(h.use(h.one))
+   h = Holder()
+   println(h.use(h.items[1]))
+   h = Holder()
+   println(h.use(h.d["a"]))
+   h = Holder()
+   println(h.use2(h.items[0], h.items[2]))
+   println(reads(world.one)) println(reads(world.items[1])) println(reads(world.d["a"]))
+   h = Holder()
+   println(pair_(h.d["a"], h))
+   println(popped(h.items[0], h.items))
+   h = Holder()
+   println(chain(h.items[0], @h.items))
+   println(relay(h.one, h))
+   println(hold(world))
+   h = Holder()
+   println(h.loop_self()) println(h.loop_plain())
+   for const s in world.items do: { reset_world() println(s.name) }
+   h = Holder()
+   for const s in h.items do: { h = Holder() println(s.name) }
+   h.sub = Holder()
+   if h.sub is Holder as q: { for const s in q.items do: { h.sub = None h.drop_all() println(s.name) } }
+   h = Holder()
+   let xs := h.items
+   for const s in xs do: { xs = [Item(90)] println(s.name) }
+   for const s in h.items do: { if s.n === 3: { break } popped(s, h.items) println(s.name) }
+   let i := Item(1)
+   i.next = Item(2)
+   if i.next is Item as nx: { i.next = None println(nx.name) }
+}

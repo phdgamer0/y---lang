@@ -1,0 +1,22 @@
+#mode=strict
+~ a callee that only reads strings (`isdigit`, the twins `trimmed` / `replaced`) does not change the strings of a caller's other arguments: `f(w[1], g(w[2]))` needs no alias handling
+define class Pair: {
+   #public:
+      define function __construct__(const key: str, const value: int) -> object: { let self.key: str = key let self.value: int = value }
+   #protected:
+   #private:
+}
+define function number(const text: str) -> int: {
+   let const clean := text.replaced(",", "").trimmed()
+   if clean === "" or not clean.isdigit(): { throw ValueError(f"'{text}' is not a number") }
+   return int(clean)
+}
+define function main() -> None: {
+   let const w := "price, x ,1,250".split(",")
+   let ps: list[Pair] = []
+   ps.append(Pair(w[0], number(w[2] + w[3])))
+   ps.append(Pair(w[1].trimmed(), number(w[3])))
+   println(ps[0].key, ps[0].value, ps[1].key, ps[1].value, w)
+   try: { ps.append(Pair(w[0], number(w[1]))) } catch ValueError as err do: { println(err.message) }
+   println(length(ps))
+}

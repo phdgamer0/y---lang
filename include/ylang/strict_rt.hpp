@@ -155,6 +155,14 @@ template <class T> inline const op<T> &wmx(const op<T> &p, const char *msg, int 
 	if (__builtin_expect(p.cv(), 0)) raise("ConstError", msg, line, col);
 	return p;
 }
+struct WmoCase { const std::type_info &cls; const char *msg; int line, col; };
+// a call on a const handle whose method a subclass overrides with one that writes to self: ConstError, where the VM raises it, when the object is exactly of such a class
+template <class T> inline op<T> wmo(op<T> p, std::initializer_list<WmoCase> cases) {
+	if (__builtin_expect(p.cv(), 0) && p.get())
+		for (const WmoCase &c : cases) if (typeid(*p.get()) == c.cls) raise("ConstError", c.msg, c.line, c.col);
+	return p;
+}
+template <class T> inline T *wmo(T *p, std::initializer_list<WmoCase>) { return p; }
 // a temporary is handed on by value: `auto &&t = wmx(f(), ...)` keeps it alive, a reference to the parameter would dangle
 template <class T> inline op<T> wo(op<T> &&p, const char *prop, int line, int col) { wo(static_cast<const op<T> &>(p), prop, line, col); return std::move(p); }
 template <class T> inline op<T> wm(op<T> &&p, const char *method, int line, int col) { wm(static_cast<const op<T> &>(p), method, line, col); return std::move(p); }
@@ -243,7 +251,7 @@ inline YS_TLS long soft_depth = 20000; // min(max_depth, 20000): the one compare
 // a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
 __attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
 struct Frame {
-	Frame() {
+	__attribute__((always_inline)) Frame() { // inline in every function: the compare is two instructions, a call to it cost 4% of a call-heavy program
 		if (__builtin_expect(depth >= soft_depth, 0)) { // a task checks the stack address on every call (soft_depth 0): the compare is inline, only the raise is out of line
 			if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion();
 		}
@@ -2402,6 +2410,7 @@ template <class T> inline op<T> ctag_if(bool cs, op<T> p) { if (cs) return p.cvi
 template <class T> inline op<T> ctag_if(bool cs, const wp<T> &p) { return ctag_if(cs, p.lock()); }
 template <class C, class = std::enable_if_t<!is_handle<C>::value>> inline C ctag_if(bool cs, const C &c) { if (cs) return ctag(c); return c; }
 template <class H, class C> inline C ctag_as(H *, const C &c) { return c; } // (a raw pointer is never a const view)
+template <class... T> inline std::variant<T...> ctag(const std::variant<T...> &v) { return std::visit([](const auto &x) -> std::variant<T...> { if constexpr (is_handle<std::decay_t<decltype(x)>>::value) return ctag(x); else return x; }, v); } // a variant that holds a handle: a const view of it
 template <class H, class C, class = std::enable_if_t<!is_handle<C>::value>> inline C ctag_as(const op<H> &holder, const C &c) { if (holder.cv()) return ctag(c); return c; } // a list / dict copied out of an object that may be a const view
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
@@ -2436,6 +2445,7 @@ inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); 
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<B8>> &p) { return fmt_lb(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<ys::Cp<std::string>>> &p) { return fmt_g(*p); }
+template <class... U> inline std::string dfmt(const ys::Cp<std::vector<ys::Cp<std::vector<ys::Cp<std::variant<U...>>>>>> &p) { return fmt_g(*p); } // a list of rows of union values held by a dict
 template <class... T> inline std::string dfmt(const std::tuple<T...> &t);
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";

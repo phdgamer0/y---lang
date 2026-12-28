@@ -1,0 +1,26 @@
+#mode=strict
+~ an object with __destruct__ passed to a parameter taken by `const &`: it dies where the VM kills it (a temporary at the end of the statement, a local at the end of its block, the callee's last use does not matter), also when the callee throws
+define class D: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function __destruct__() -> None: { println("gone", self.n) }
+   #protected:
+   #private:
+}
+define function peek(const d: D) -> int: { return d.n }
+define function fail(const d: D) -> int: { throw ValueError("boom " + string(d.n)) }
+define function pass_on(const d: D) -> int: { return peek(d) + 1 }
+
+define function main() -> None: {
+   println(peek(D(2)))
+   println("after temp")
+   let d3 := D(3)
+   println(peek(d3), pass_on(d3))
+   try: { println(fail(D(4))) } catch ValueError as e do: { println("caught", e.message) }
+   println("after catch")
+   if length("x") > 0: {
+      let const d5 := D(5)
+      println(pass_on(d5))
+   }
+   println("end")
+}

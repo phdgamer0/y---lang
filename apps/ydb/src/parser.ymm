@@ -54,7 +54,7 @@ define class Drop: inherits Statement: {
 
 define class TableRef: {
    #public:
-      define function __construct__(const table: str, const alias: str, const outer: bool, const on: Expr | None) -> object: {
+      define function __construct__(const table: str, const alias: str, const outer: bool, on: Expr | None) -> object: {
          let self.table: str = table
          let self.alias: str = alias
          let self.outer: bool = outer
@@ -66,7 +66,7 @@ define class TableRef: {
 
 define class OutColumn: {
    #public:
-      define function __construct__(const expr: Expr, const name: str) -> object: {
+      define function __construct__(expr: Expr, const name: str) -> object: {
          let self.expr: Expr = expr
          let self.name: str = name
       }
@@ -84,7 +84,7 @@ define class Star: inherits Expr: {
 
 define class OrderKey: {
    #public:
-      define function __construct__(const expr: Expr, const descending: bool) -> object: {
+      define function __construct__(expr: Expr, const descending: bool) -> object: {
          let self.expr: Expr = expr
          let self.descending: bool = descending
       }
@@ -135,7 +135,7 @@ define class Update: inherits Statement: {
 
 define class Delete: inherits Statement: {
    #public:
-      define function __construct__(const table: str, const where: Expr | None) -> object: {
+      define function __construct__(const table: str, where: Expr | None) -> object: {
          let self.table: str = table
          let self.where: Expr | None = where
       }
@@ -152,7 +152,7 @@ define class Transaction: inherits Statement: {
 
 define class Explain: inherits Statement: {
    #public:
-      define function __construct__(const query: Select) -> object: { let self.query: Select = query }
+      define function __construct__(query: Select) -> object: { let self.query: Select = query }
    #protected:
    #private:
 }
@@ -472,17 +472,18 @@ define class Parser: {
          return Call(name, args)
       }
       define function case_() -> Expr: {
-         let arms: list[tuple[Expr, Expr]] = []
+         let whens: list[Expr] = []
+         let thens: list[Expr] = []
          while self.accept("WHEN") do: {
-            let test := self.expr()
+            whens.append(self.expr())
             self.expect("THEN")
-            arms.append((test, self.expr()))
+            thens.append(self.expr())
          }
-         if length(arms) === 0: { self.fail("expected WHEN") }
+         if length(whens) === 0: { self.fail("expected WHEN") }
          let other: Expr = Literal(None)
          if self.accept("ELSE"): { other = self.expr() }
          self.expect("END")
-         return Case(arms, other)
+         return Case(whens, thens, other)
       }
 }
 

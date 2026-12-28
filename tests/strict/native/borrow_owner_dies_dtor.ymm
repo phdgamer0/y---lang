@@ -1,0 +1,33 @@
+#mode=strict
+~ destructors that change the list a loop runs over, or drop the caller's slot
+define class Node: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n let self.name: str = f"node number {n} with a long name" }
+   #protected:
+   #private:
+}
+let pool: list[Node] = []
+let cur: Node = Node(0)
+define class Bomb: {
+   #public:
+      define function __construct__() -> object: { let self.k: int = 1 }
+      define function __destruct__() -> None: { pool = [Node(70)] cur = Node(71) }
+   #protected:
+   #private:
+}
+define function fire() -> int: { let const b := Bomb() return b.k }
+define function show(a: Node) -> str: { let const k := fire() return a.name + string(k) }
+define function show2(a: Node) -> str: {
+   if a.n >= 0: { let b := Bomb() b.k = 2 }
+   return a.name
+}
+define function each() -> None: {
+   for const p in pool do: { let const k := fire() println(p.name, k) }
+   pool = [Node(1), Node(2)]
+   for const p in pool do: { println(show(p)) println(p.name) }
+}
+define function main() -> None: {
+   pool = [Node(1), Node(2), Node(3)]
+   each()
+   println(show(cur)) println(show2(cur)) println(show2(pool[0]))
+}

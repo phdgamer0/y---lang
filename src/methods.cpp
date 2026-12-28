@@ -501,6 +501,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *list = static_cast<ListObject *>(target.ref.get());
 			bindCopyHook(v, m->line, m->col); // append stores a bound copy: __copy__ runs (ruling 3, 2026-12-14)
 			checkElementWrite(target, v, m->line, m->col);
+			ownStored(v);
 			list->elements.push_back(v);
 			return target;
 		}
@@ -1202,6 +1203,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (idx < 0 || idx > (long long)elems.size())
 				error("Index out of bounds", "IndexError");
 			checkElementWrite(target, val, m->line, m->col);
+			ownStored(val);
 			elems.insert(elems.begin() + idx, val);
 			return target;
 		}
@@ -1290,6 +1292,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				if (elems[k].type == ValueType::INSTANCE)
 					bindCopyHook(elems[k], m->line, m->col); // each stored element is a bound copy (ruling 3); the source container still holds the original
 				checkElementWrite(target, elems[k], m->line, m->col);
+				ownStored(elems[k]);
 			}
 			undo.done = true;
 			elems.gen = gen0; // like append: nothing moved, element references stay alive

@@ -1,0 +1,12 @@
+#mode=strict
+~ floor, ceil and trunc of a float: inside the 64-bit range the C++ function, outside it (huge, inf, nan) the VM method
+define function main() -> None: {
+   let const xs: list[float] = [2.5, -2.5, -0.0, 1e30, -1e30, 9.1e18, 0.0 / 1.0, 3.0, -7.99]
+   for const x in xs do: { println(x.floor(), x.ceil(), x.trunc()) }
+   println(typeof(xs[3].floor()), int(xs[0].floor()) + 1)
+   let const z: float = 0.0
+   try: { println((z / z).floor()) } catch Error as e do: { println(e.message) }
+   try: { println(int(xs[3].floor())) } catch Error as e do: { println(e.message) }
+   let inf := 1e308 * 10.0
+   try: { println(inf.ceil()) } catch Error as e do: { println(e.message) }
+}

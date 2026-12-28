@@ -30,7 +30,7 @@ define class Expr: {
       define function bind(const scope: Scope) -> None: { for kid in self.kids() do: { kid.bind(scope) } }
       define function kids() -> list[Expr]: { return [] }
       define function sql() -> str: { return "?" }
-      define function aggregates(@into: list[Aggregate]) -> None: { for const kid in self.kids() do: { kid.aggregates(@into) } }
+      define function aggregates(@into: list[Aggregate]) -> None: { for kid in self.kids() do: { kid.aggregates(@into) } }
    #protected:
    #private:
 }
@@ -60,7 +60,7 @@ define class Column: inherits Expr: {
 
 define class Unary: inherits Expr: {
    #public:
-      define function __construct__(const op: str, const arg: Expr) -> object: {
+      define function __construct__(const op: str, arg: Expr) -> object: {
          let self.op: str = op
          let self.arg: Expr = arg
       }
@@ -81,7 +81,7 @@ define class Unary: inherits Expr: {
 
 define class Binary: inherits Expr: {
    #public:
-      define function __construct__(const op: str, const left: Expr, const right: Expr) -> object: {
+      define function __construct__(const op: str, left: Expr, right: Expr) -> object: {
          let self.op: str = op
          let self.left: Expr = left
          let self.right: Expr = right
@@ -123,7 +123,7 @@ define class Binary: inherits Expr: {
 
 define class InList: inherits Expr: {
    #public:
-      define function __construct__(const arg: Expr, const items: list[Expr], const negated: bool) -> object: {
+      define function __construct__(arg: Expr, items: list[Expr], const negated: bool) -> object: {
          let self.arg: Expr = arg
          let self.items: list[Expr] = items
          let self.negated: bool = negated
@@ -147,9 +147,9 @@ define class InList: inherits Expr: {
 
 define class Case: inherits Expr: {
    #public:
-      define function __construct__(const arms: list[tuple[Expr, Expr]], const other: Expr) -> object: {
-         let self.whens: list[Expr] = [a[0] for a in arms]
-         let self.thens: list[Expr] = [a[1] for a in arms]
+      define function __construct__(whens: list[Expr], thens: list[Expr], other: Expr) -> object: {
+         let self.whens: list[Expr] = whens
+         let self.thens: list[Expr] = thens
          let self.other: Expr = other
       }
       define function kids() -> list[Expr]: { return self.whens + self.thens + [self.other] }
@@ -164,7 +164,7 @@ define class Case: inherits Expr: {
 
 define class Cast: inherits Expr: {
    #public:
-      define function __construct__(const arg: Expr, const kind: str) -> object: {
+      define function __construct__(arg: Expr, const kind: str) -> object: {
          let self.arg: Expr = arg
          let self.kind: str = kind
       }
@@ -177,7 +177,7 @@ define class Cast: inherits Expr: {
 
 define class Call: inherits Expr: {
    #public:
-      define function __construct__(const name: str, const args: list[Expr]) -> object: {
+      define function __construct__(const name: str, args: list[Expr]) -> object: {
          let self.name: str = name
          let self.args: list[Expr] = args
          if name is not in ARITY: { throw SqlError(f"no function {name}") }
@@ -227,7 +227,7 @@ let const ARITY: dict[str, tuple[int, int]] = {
 ~ COUNT, SUM, AVG, MIN, MAX: feed() the rows of a group, then eval() gives the result
 define class Aggregate: inherits Expr: {
    #public:
-      define function __construct__(const name: str, const arg: Expr | None, const distinct: bool) -> object: {
+      define function __construct__(const name: str, arg: Expr | None, const distinct: bool) -> object: {
          let self.name: str = name
          let self.arg: Expr | None = arg
          let self.distinct: bool = distinct

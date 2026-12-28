@@ -1,0 +1,34 @@
+#mode=strict
+~ methods of one name in unrelated classes: a call on one class does not run the others (an f-string with a field and a later call of that name)
+define class Node: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name }
+      define function text() -> str: { return f"<{self.name}>" }
+   #protected:
+   #private:
+}
+define class Shell: {
+   #public:
+      define function __construct__() -> object: { let self.log: list[str] = [] }
+      define function text(const t: str) -> None: {
+         let n := Node(t)
+         n.name += "!"
+         self.log.append(n.text())
+         self.name_all(t)
+      }
+      define function name_all(const t: str) -> None: {
+         let words: list[str] = t.split(" ")
+         for w in words do: { self.log.append(w.upper()) }
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let n := Node("a")
+   let const found := Node("b")
+   let const line := f"{found.name} {n.name} ({n.text()})"
+   println(line)
+   let s := Shell()
+   s.text("x y")
+   println(s.log)
+}

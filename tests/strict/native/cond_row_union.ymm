@@ -1,0 +1,17 @@
+#mode=strict
+~ a conditional that yields a row of union values (a list of int | float | str | bool | None) is bound as a copy
+define function pick(const rows: list[list[int | float | str | bool | None]], const width: int) -> list[int | float | str | bool | None]: {
+   let const sample: list[int | float | str | bool | None] = rows[0] if length(rows) > 0 else [None for _n in 0..width]
+   return sample
+}
+define function main() -> None: {
+   let rows: list[list[int | float | str | bool | None]] = [[1, "a"], [2.5, None]]
+   let got := pick(rows, 3)
+   got.append(true)
+   println(got, rows)
+   let none: list[list[int | float | str | bool | None]] = []
+   println(pick(none, 3))
+   let mut := rows[1] if length(rows) > 1 else rows[0]
+   mut[0] = "changed"
+   println(mut, rows)
+}

@@ -1,0 +1,43 @@
+#mode=strict
+~ `let r := @obj.field` of a field that holds an object: r is the field's slot (a later store to the field shows in r, a store to r changes the field) and keeps obj alive; a closure with `<<@r>>` holds the same slot
+define class Bank: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n let self.log: list[int] = [] }
+      define function settle(const k: int) -> None: { self.log.append(self.n * 100 + k) }
+   #protected:
+   #private:
+}
+define class Ex: {
+   #public:
+      define function __construct__() -> object: {
+         let self.bank: Bank = Bank(1)
+         let self.hooks: list[function[(int) -> None]] = []
+         let bank := @self.bank
+         self.hooks.append(define lambda function<<@bank>>(k: int) -> None: { bank.settle(k) })
+      }
+      define function refresh() -> None: { self.bank = Bank(2) }
+      define function fire(const k: int) -> None: { for const h in self.hooks do: { h(k) } }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let x := Ex()
+   let r := @x.bank
+   println(r.n)
+   x.fire(1)
+   x.refresh()
+   println("after refresh", r.n, x.bank.n)
+   x.fire(2)
+   println(x.bank.log, r.log)
+   r.n = 10
+   println(r.n, x.bank.n)
+   r = Bank(3)
+   println("assigned through r", r.n, x.bank.n)
+   x.bank = Bank(4)
+   println(r.n, x.bank.n)
+   let const h := x.hooks[0]
+   x = Ex()
+   println("x replaced", r.n, x.bank.n)
+   h(7)
+   println(r.log, x.bank.log)
+}

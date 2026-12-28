@@ -21,6 +21,7 @@ inline Value ownString(Value v) {
 	}
 	return v;
 }
+inline void ownStored(Value &v) { if (v.type == ValueType::STRING && static_cast<StringObject *>(v.ref.get())->literal) v = ownString(std::move(v)); } // before a list, dict or tuple slot takes v
 
 struct VM {
 	VM(const VM &) = delete;

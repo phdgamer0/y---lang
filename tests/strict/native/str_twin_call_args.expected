@@ -1,0 +1,5 @@
+price 1250 x 250 ["price", " x ", "1", "250"]
+' x ' is not a number
+2
+Program finished successfully in X seconds with code 0
+rc=0

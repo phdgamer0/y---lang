@@ -1,0 +1,35 @@
+define class P: {
+   #public:
+      let self.xs: list[str] = []
+      let self.n: str = ""
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a = []
+   a.append("lit") a[0].upper() println("append", a)
+   let b = []
+   b.insert(0, "lit") b[0].upper() println("insert", b)
+   let c = [1]
+   c[0] = "lit" c[0].upper() println("index set", c)
+   let d = {}
+   d["k"] = "lit" d["k"].upper() println("dict set", d)
+   let e = {"k": "lit"}
+   e["k"].upper() println("dict literal", e)
+   let f = []
+   f.extend(["lit"]) f[0].upper() println("extend", f)
+   let g = ["lit"] * 2
+   g[0].upper() println("repeat", g)
+   let h = ["x"]
+   h += ["lit"]
+   h[1].upper() println("plus-assign", h)
+   let p := P()
+   p.n = "lit" p.n.upper() println("field", p.n)
+   p.xs.append("lit") p.xs[0].upper() println("field list append", p.xs)
+   let q = [x for x in ["lit"]]
+   q[0].upper() println("comprehension", q)
+   let r = ["lit" for _ in 0..2]
+   r[0].upper() println("comprehension literal", r)
+   let s = d.get_or_insert("z", "lit")
+   d["z"].upper() println("get_or_insert", d)
+}

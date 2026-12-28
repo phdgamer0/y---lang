@@ -1,0 +1,36 @@
+#mode=strict
+define class Expr: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define class Case: {
+   #public:
+      define function __construct__(const arms: list[tuple[Expr, Expr]], const other: Expr) -> object: {
+         let self.whens: list[Expr] = [a[0] for a in arms]
+         let self.thens: list[Expr] = [a[1] for a in arms]
+         let self.other: Expr = other
+      }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(const pairs: list[tuple[Expr, Expr]]) -> object: { let self.pairs: list[tuple[Expr, Expr]] = pairs }
+      define function swapped() -> list[tuple[Expr, Expr]]: { return [(p[1], p[0]) for p in self.pairs] }
+   #protected:
+   #private:
+}
+define function main() -> int: {
+   let arms: list[tuple[Expr, Expr]] = []
+   for const i in range(0, 3) do: { arms.append((Expr(i), Expr(i * 10))) }
+   let c := Case(arms, Expr(99))
+   println(length(c.whens), c.thens[2].n, c.other.n)
+   try: { c.whens[0].bump() } catch Error as e do: { println(e.message) }
+   let h := Holder(arms)
+   for const x, y in h.swapped() do: { println(x.n, y.n) }
+   println(arms[1][0].n, length(h.pairs))
+   return 0
+}

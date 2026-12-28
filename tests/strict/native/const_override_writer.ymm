@@ -1,0 +1,42 @@
+#mode=strict
+~ a method called on a const object that a subclass overrides with one that writes to self: ConstError (where the write is) only for an object of that subclass
+define class Base: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function touch() -> int: { return self.n }
+   #protected:
+   #private:
+}
+define class Counting: inherits Base: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n) }
+      define function touch() -> int: {
+         self.n += 1
+         return self.n
+      }
+   #protected:
+   #private:
+}
+define class Kid: inherits Counting: { #public: #protected: #private: }
+define class Quiet: inherits Base: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n) }
+      define function touch() -> int: { return self.n * 2 }
+   #protected:
+   #private:
+}
+define function total(const items: list[Base]) -> int: {
+   let t := 0
+   for const b in items do: { t += b.touch() }
+   return t
+}
+define function main() -> None: {
+   let plain: list[Base] = [Base(1), Quiet(2), Base(3)]
+   println(total(plain))
+   let mixed: list[Base] = [Base(1), Counting(5), Base(3)]
+   try: { println(total(mixed)) } catch Error as e do: { println(e.message) }
+   let kids: list[Base] = [Quiet(1), Kid(7)]
+   try: { println(total(kids)) } catch Error as e do: { println(e.message) }
+   let c := Counting(1)
+   println(c.touch(), c.n)
+}

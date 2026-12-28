@@ -20,7 +20,7 @@ define class Result: {
 
 define class Engine: {
    #public:
-      define function __construct__(const db: Database) -> object: {
+      define function __construct__(db: Database) -> object: {
          let self.db: Database = db
          let self.plan: list[str] = []
       }
@@ -70,7 +70,7 @@ define class Engine: {
             if c.if_missing: { return done(f"table {c.name} exists") }
             throw SqlError(f"table {c.name} already exists")
          }
-         for const col in c.columns do: { if col.fallback is Expr as f: { f.bind(Scope()) } }
+         for col in c.columns do: { if col.fallback is Expr as f: { f.bind(Scope()) } }
          self.db.tables[c.name] = Table(c.name, c.columns)
          self.db.on_undo(define lambda function<<self, c>>() -> None: { delete self.db.tables[c.name] })
          return done(f"table {c.name} created")
@@ -113,7 +113,7 @@ define class Engine: {
       }
 
       ~ the live rows of one table that a WHERE accepts
-      define function matching(const table: Table, where: Expr | None) -> list[Row]: {
+      define function matching(table: Table, where: Expr | None) -> list[Row]: {
          let const scope := scope_of(table, table.name)
          if where is Expr as w: {
             w.bind(scope)
@@ -124,7 +124,7 @@ define class Engine: {
       define function update(s: Update) -> Result: {
          let table := self.db.table(s.table)
          let const at := [table.column_index(n) for n in s.names]
-         let const rows := self.matching(table, s.where)
+         let rows := self.matching(table, s.where)
          let const scope := scope_of(table, table.name)
          for e in s.values do: { e.bind(scope) }
          for row in rows do: {
@@ -138,7 +138,7 @@ define class Engine: {
       }
       define function delete_(s: Delete) -> Result: {
          let table := self.db.table(s.table)
-         let const rows := self.matching(table, s.where)
+         let rows := self.matching(table, s.where)
          for row in rows do: {
             table.remove(row)
             self.db.on_undo(define lambda function<<table, row>>() -> None: { table.revive(row) })
@@ -147,7 +147,7 @@ define class Engine: {
       }
 
       ~ `col = constant` in an AND chain and an index on col: only the rows of that key
-      define function candidates(const table: Table, const alias: str, where: Expr | None) -> list[Row]: {
+      define function candidates(table: Table, const alias: str, where: Expr | None) -> list[Row]: {
          if where is Expr as w: {
             for const c in conjuncts(w) do: {
                if c is Binary as b: {
@@ -161,7 +161,7 @@ define class Engine: {
                         let known := false
                         for const def in table.columns do: { if def.name === k.name: { known = true } }
                         if not known: { continue }
-                        let const ix: Index | None = table.index_on(table.column_index(k.name))
+                        let ix: Index | None = table.index_on(table.column_index(k.name))
                         if ix is Index as found: {
                            self.plan.append(f"index {found.name} on {alias} ({c.sql()})")
                            return found.lookup(l.value)
@@ -224,7 +224,7 @@ define class Engine: {
             }
             if length(q.groups) === 0 and length(groups) === 0: { groups[""] = [] }
             self.plan.append(f"group into {length(groups)}")
-            for const _k, members in groups do: {
+            for _k, members in groups do: {
                for a in aggregates do: {
                   a.reset()
                   for const r in members do: { a.feed(r) }
@@ -272,7 +272,7 @@ define class Engine: {
          return e
       }
 
-      define function join(const left: list[list[int | float | str | bool | None]], const width: int, const table: Table, const ref: TableRef, const scope: Scope) -> list[list[int | float | str | bool | None]]: {
+      define function join(const left: list[list[int | float | str | bool | None]], const width: int, const table: Table, ref: TableRef, const scope: Scope) -> list[list[int | float | str | bool | None]]: {
          let out: list[list[int | float | str | bool | None]] = []
          let const live := [r for r in table.rows if not r.dead]
          let const blank: list[int | float | str | bool | None] = [None for _c in table.columns]

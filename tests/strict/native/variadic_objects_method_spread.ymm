@@ -1,0 +1,47 @@
+#mode=strict
+~ a variadic parameter of a class type (a constructor and a method), `to_list()` of it, and a spread argument to a method; the objects are the caller's
+define class Column: {
+   #public:
+      define function __construct__(const name: str, const width: int = 0) -> object: { let self.name: str = name let self.width: int = width }
+   #protected:
+   #private:
+}
+define class Table: {
+   #public:
+      define function __construct__(*columns: Column) -> object: {
+         let self.columns: list[Column] = columns.to_list()
+         let self.rows: list[list[str]] = []
+      }
+      define function add(*cells: str) -> Table: {
+         if length(cells) !== length(self.columns): { throw ValueError(f"{length(cells)} cells for {length(self.columns)} columns") }
+         self.rows.append(cells.to_list())
+         return self
+      }
+      define function add_row(const cells: list[str]) -> Table: { return self.add(*cells) }
+      define function names() -> str: { return [c.name for c in self.columns].join(",") }
+      define function widest(*extra: Column) -> int: {
+         let w := 0
+         for const c in self.columns do: { w = max(w, c.width) }
+         for const c in extra do: { w = max(w, c.width) }
+         return w
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Column("a", 3)
+   let t := Table(a, Column("b", 9))
+   t.add("x", "y").add_row(["p", "q"])
+   a.name = "renamed"
+   a.width = 40
+   println(t.names(), t.rows, t.widest(), t.widest(Column("z", 100), a))
+   let many := [Column("c1"), Column("c2"), Column("c3", 5)]
+   let u := Table(*many)
+   many[0].name = "first"
+   u.add_row(["1", "2", "3"])
+   println(u.names(), u.rows, length(u.columns), u.widest(*many))
+   let none := Table()
+   println(none.names() === "", none.add().rows)
+   try: { t.add("only one") } catch ValueError as err do: { println(err.message) }
+   try: { t.add_row(["1", "2", "3"]) } catch ValueError as err do: { println(err.message) }
+}

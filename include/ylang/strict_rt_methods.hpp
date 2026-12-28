@@ -309,6 +309,7 @@ template <class L, class F> inline bool l_none_f(const L &v, F &&f) { return !l_
 template <class L, class F> inline i64 l_find_index(const L &v, F &&f) { L snap(v); for (size_t i = 0; i < snap.size(); i++) if ((bool)f(elv(snap[i]))) return (i64)i; return -1; }
 template <class L, class F> inline void l_each(const L &v, F &&f) { L snap(v); for (auto &e : snap) f(elv(e)); }
 template <class L, class F> inline typename L::value_type l_find_o(const L &v, F &&f) { L snap(v); for (auto &e : snap) if ((bool)f(e)) return e; return nullptr; }
+template <class L, class A, class F> inline A l_fold_o(L v, A acc, F &&f) { for (auto &e : v) acc = f(acc, e); return acc; } // v is the snapshot the callback may not change
 template <class L, class F> inline void l_sort_by_o(L &v, F &&f) { if (!v.empty()) l_sort_by(v, f, false); }
 template <class L, class F> inline L l_sorted_by(const L &v, F &&f) { L r(v); l_sort_by_o(r, f); return r; }
 template <class T> inline T l_end_o(const std::vector<T> &v, bool last, int line, int col) {

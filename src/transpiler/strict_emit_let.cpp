@@ -404,8 +404,9 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			}
 			if (e.k == K::T && e.ty) { for (auto *m : wty->args) if (tupleAlt(m) && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, " + e.c + ")"; }
 			if (isList(e.k) || e.k == K::D || e.k == K::SE) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
-			if (e.big && e.k == K::I && hasMember(wty, TK::Float)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
-			if (e.k == K::I && hasMember(wty, TK::BigInt) && !hasMember(wty, TK::Float)) return "ys::to_un_int<" + T + ">(" + (e.big ? e.c : "ys::mk(" + e.c + ")") + ")"; // 8L
+			if (e.k == K::NM && hasMember(wty, TK::Float) && !hasMember(wty, TK::BigInt)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // an `int | float` stored into a union: a BigInt becomes a float, as in every store
+			if (e.big && e.k == K::I && hasMember(wty, TK::Float) && !hasMember(wty, TK::BigInt)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
+			if (e.k == K::I && hasMember(wty, TK::BigInt)) return "ys::to_un_int<" + T + ">(" + (e.big ? e.c : "ys::mk(" + e.c + ")") + ")"; // 8L
 			if (e.big) unsup("bigint into a union of scalars", line, col);
 			auto in = [&](const char *ct, const std::string &v) { return T + "(std::in_place_type<" + ct + ">, " + v + ")"; };
 			if (e.k == K::I && hasMember(wty, TK::Int)) return in("long long", "(long long)(" + e.c + ")");
@@ -528,10 +529,17 @@ Em Emitter::elemTest(BinExpr *b) {
 		return Em{std::string(neg ? "(!(" : "(") + c + (neg ? "))" : ")"), K::B};
 	}
 
+// `args[0]`, `row[i]` of a list variable holding variants: it raises the same IndexError however often it is read, and changes nothing
+bool Emitter::plainUnionIdx(Expr *x) {
+	if (!x || x->type != ExprType::INDEX) return false;
+	auto *ix = static_cast<IndexExpr *>(x);
+	return ix->base->type == ExprType::VAR && ix->base->sty && ix->base->sty->k == TK::List && kindOf(ix->base->sty) == K::G && kindOf(x->sty) == K::U && (ix->index->type == ExprType::NUMBER || ix->index->type == ExprType::VAR) && !verFast.count(x);
+}
+
 Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 		TypeP st = t.src->sty;
 		if (!st) unsup("type test without a type", line, col);
-		if (effectful(t.src) && !jsonPure(t.src)) unsup("type test of a value with effects", line, col);
+		if (effectful(t.src) && !jsonPure(t.src) && !plainUnionIdx(t.src)) unsup("type test of a value with effects", line, col);
 		Em L = ex(t.src);
 		auto yes = [&](TypeP a) { return t.pick(a) != t.neg; };
 		std::string c;
@@ -635,7 +643,7 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 		if (val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::DEEP && (nk == K::O || nk == K::U)) unsup("`as $n` of an object", l->line, l->col);
 		if (bigT(nt)) unsup("`as` binding of a bigint", l->line, l->col);
 		if (isRef && src->type != ExprType::VAR) unsup("`as @n` of a field or an element", l->line, l->col);
-		if (effectful(src) && src->type != ExprType::GET) unsup("`as` binding of a value with effects", l->line, l->col);
+		if (effectful(src) && src->type != ExprType::GET && !plainUnionIdx(src)) unsup("`as` binding of a value with effects", l->line, l->col);
 		Em L = ex(src);
 		bool raw = false;
 		if (src->type == ExprType::VAR) { // the variable itself, not the checker's narrowed view of it (a temporary): a reference must bind to the variable
@@ -646,6 +654,14 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 		bool lval = true;
 		if (L.k == K::U) {
 			if (nk == K::U) { if (isRef) unsup("`as @n` of a part of a union", l->line, l->col); get = "ys::un_narrow<" + cppT(nt) + ">(" + L.c + ")"; lval = false; }
+			else if (nt->k == TK::Class && nk == K::O && st->k == TK::Union && gUserClasses.count(nt->name) && [&] { for (auto *m : st->args) if (m->k == TK::Class && m->name == nt->name) return false; return true; }()) { // `v is Arr as a` with `v: Obj | int | ...`: the member that holds an Arr is the Obj handle
+				TypeP base = nullptr;
+				auto ci = classes.find(nt->name);
+				if (ci != classes.end()) for (auto *m : st->args) if (m->k == TK::Class && !base) for (const CInfo *x : ci->second.mro) if (x->name == m->name) { base = m; break; }
+				if (!base || isRef) unsup("`as` binding of a class that is not a member of the union", l->line, l->col);
+				get = "ys::downcast<" + CN(nt->name) + ">(std::get<" + altCpp(base) + ">(" + L.c + "))";
+				lval = false;
+			}
 			else if (nt->k == TK::Class || nk != K::U) get = "std::get<" + altCpp(nt) + ">(" + L.c + ")";
 			else unsup("`as` binding of this union", l->line, l->col);
 		} else if (L.k == K::P) {
@@ -672,6 +688,8 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			get = L.c;
 			lval = src->type == ExprType::VAR;
 		} else unsup("`as` binding of this kind of value", l->line, l->col);
+		bool tagged = false;
+		if (narrowConst.count(l) && nk == K::O && !isRef) { get = "ys::ctag(" + get + ")"; tagged = true; } // what is narrowed out of a const name stays const: a write through it raises the ConstError of the VM
 		bool constRef = l->isConst;
 		if (isRef) {
 			if (!lval || L.k == K::NM) unsup("`as @n` of this value", l->line, l->col);
@@ -681,7 +699,7 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			out += ind(1) + (constRef ? "const " : "") + cppK(nk, nt) + " &" + vi.cpp + " = " + get + ";\n";
 			return;
 		}
-		if ((nk == K::S || nk == K::O) && lval && asElide.count(l) && !boxedNames.count(l->name)) {
+		if ((nk == K::S || nk == K::O) && lval && !tagged && asElide.count(l) && !boxedNames.count(l->name)) {
 			VarInfo &vi = declare(l->name, nk, false, l->line, l->col, nt);
 			vi.aliasOk = false;
 			vi.isAlias = true;
@@ -728,8 +746,10 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			if (l->value->type == ExprType::VAR)
 				for (auto &p : cur->f->params) if (p.isConst && p.mode == CopyMode::SHALLOW && p.name == static_cast<VarExpr *>(l->value)->name) ofConstParam = true;
 			std::string v = convE(l->value, fk, sk, l->sty);
-			if (ofConstParam) markDone.insert(l->value); else v = fk == K::O ? ctagIf(l->value, v) : ctagCont(l->value, v); // an object out of a const source keeps its mark in the field
-			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + v + ";\n";
+			if (fk == K::O || fk == K::U) v = ctagIf(l->value, v); // an object out of a const source, a const parameter included, keeps its mark in the field
+			else if (ofConstParam) markDone.insert(l->value);
+			else v = ctagCont(l->value, v);
+			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + (bigT(l->sty) ? "ys::Num(" + v + ")" : v) + ";\n";
 			return;
 		}
 		K k = kindOf(l->sty);
@@ -911,7 +931,12 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		if (!locked && (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST)) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkInto.clear(); tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		if (k == K::VC && l->spec) vecTarget = l->sty;
-		std::string v = k == K::O ? ctagIf(l->value, convE(l->value, k, sk, l->sty)) : ctagCont(l->value, convE(l->value, k, sk, l->sty));
+		std::string v;
+		if (k == K::RG && constTags && srcCont(l->value)) { // a json value is built afresh from the container: no cell of it carries a mark; a const variable cannot be written, a plain one could be
+			if (!l->isConst) unsup("a const container converted into a json variable that is not const", l->line, l->col);
+			markDone.insert(l->value);
+			v = convE(l->value, k, sk, l->sty);
+		} else v = (k == K::O || k == K::U) ? ctagIf(l->value, convE(l->value, k, sk, l->sty)) : ctagCont(l->value, convE(l->value, k, sk, l->sty));
 		vecTarget = nullptr;
 		tlLetOk = false;
 		if (tlCopy) v = "ys::tl_copy(" + v + ")";
@@ -1487,7 +1512,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		K fk = kindOf(g->sty);
 		const bool elemObj = g->object->type == ExprType::INDEX && simpleObj(g->object) && static_cast<IndexExpr *>(g->object)->base->type == ExprType::VAR && static_cast<IndexExpr *>(g->object)->base->sty && static_cast<IndexExpr *>(g->object)->base->sty->k == TK::List; // 8D: `@l[0].f`: the reference holds the object the element had
 		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !(g->object->type == ExprType::VAR || elemObj) || mayBeNull(g->object) || narrowedOpt(g)) unsup("reference to a field of this object", l->line, l->col);
-		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || isConstName(l->name)) unsup("reference of this type", l->line, l->col);
+		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || (fk == K::O && g->sty->k == TK::Class && g->sty->name != "object")) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || isConstName(l->name)) unsup("reference of this type", l->line, l->col);
 		if (!elemObj) for (CInfo *ci : classOrder) for (FuncStmt *m : ci->methods) if (m->name == "__destruct__") unsup("reference to a field in a program with destructors (the reference would keep the object alive)", l->line, l->col);
 		std::string keep = tmp();
 		out += ind(1) + "auto " + keep + " = " + ex(g->object).c + ";\n";
@@ -1498,6 +1523,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		vi.viaRef = l->spec == nullptr;
 		if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", l->line, l->col);
 		if (weakF(g->object->sty, g->name)) unsup("a reference to a weak field", g->line, g->col);
+		if (fk == K::O) { vi.fkeep = keep; vi.fplace = FLD(g->name) + fsfx(g->name, g->sty); }
 		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->" + FLD(g->name) + fsfx(g->name, g->sty) + ";\n";
 	}
 
@@ -1716,7 +1742,7 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 			} else {
 				dyns.push_back(false);
 				if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
-				vals.push_back(k == K::O ? ctagIf(l->values[i], convE(l->values[i], k, sk, l->stys[i])) : convE(l->values[i], k, sk, l->stys[i]));
+				vals.push_back((k == K::O || k == K::U) ? ctagIf(l->values[i], convE(l->values[i], k, sk, l->stys[i])) : convE(l->values[i], k, sk, l->stys[i]));
 			}
 		}
 		std::string t0 = std::to_string(uniq);

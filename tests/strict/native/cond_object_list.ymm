@@ -1,0 +1,25 @@
+#mode=strict
+~ a conditional that yields a list of objects: the binding takes a copy of the list, the objects are shared
+define class Row: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let table: dict[str, list[Row]] = {"a": [Row(1), Row(2)]}
+   let partners: list[Row] = []
+   let key := "a"
+   partners = table[key] if key is in table else []
+   partners.append(Row(3))
+   println(length(partners), length(table["a"]))
+   partners[0].n = 10
+   println(table["a"][0].n)
+   key = "zz"
+   let const none: list[Row] = table[key] if key is in table else []
+   println(length(none))
+   let rows: list[Row] = [Row(5)]
+   let picked := rows if length(rows) > 0 else [Row(6), Row(7)]
+   picked.append(Row(8))
+   println(length(picked), length(rows))
+}

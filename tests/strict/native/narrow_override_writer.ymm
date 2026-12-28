@@ -1,0 +1,31 @@
+#mode=strict
+~ a call on an object narrowed out of a const name, where a subclass overrides the method with one that writes: ConstError for that subclass only
+define class Node: {
+   #public:
+      define function __construct__() -> object: { let self.hits: int = 0 }
+      define function visit() -> None: { }
+   #protected:
+   #private:
+}
+define class Counting: inherits Node: {
+   #public:
+      define function visit() -> None: { self.hits += 1 }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(item: Node) -> object: { let self.item: Node | None = item }
+   #protected:
+   #private:
+}
+define function run(const hs: list[Holder]) -> None: {
+   for const h in hs do: {
+      if h.item is Node as n: {
+         try: { n.visit() println("visited", n.hits) } catch Error as e do: { println(e.message) }
+      }
+   }
+}
+define function main() -> None: {
+   run([Holder(Node()), Holder(Counting()), Holder(Node())])
+}

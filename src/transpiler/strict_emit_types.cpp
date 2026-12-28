@@ -70,10 +70,12 @@ bool dictCell(TypeP vt) {
 		if (!(k == TK::Int || k == TK::Str)) return false;
 		if (v == TK::List && vt->args[1]->args.size() == 1) { TK e = vt->args[1]->args[0]->k; return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str; } // inner lists: the inner dict holds list cells too
 		if (v == TK::Dict) return dictCell(vt->args[1]); // a dict of dicts of dicts: every level is a shared cell
-		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str;
+		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str || (v == TK::Class && classOfType(vt->args[1])); // (objects: the inner dict holds handles)
 	}
 	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
 	TK e = vt->args[0]->k;
+	if (kindOf(vt) == K::LO) return true; // a list of objects held by a dict (the objects are handles)
+	if (e == TK::List && vt->args[0]->args.size() == 1 && kindOf(vt) == K::G && isScalarUnion(vt->args[0]->args[0])) return true; // a list of rows of union values (the rows are shared cells)
 	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
 }
 
@@ -226,7 +228,7 @@ K kindOf(TypeP t) {
 		if (!t->flex && !t->args.empty()) { // LT3: scalars and lists of scalars, at least one list
 			bool lists = false, ok = true;
 			for (auto *a : t->args) {
-				if (a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool)) lists = true;
+				if (a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool || a->args[0]->k == TK::Str)) lists = true;
 				else if (a->k == TK::Dict && a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && (a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str)) lists = true; // 8L: a dict of scalars (a fresh one) next to a list
 				else if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) ok = false;
 			}
@@ -242,7 +244,7 @@ K kindOf(TypeP t) {
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || (isOrdered(t) && t->args[0]->k == TK::Float) || enumKI(t->args[0]) || tupKey(t->args[0]) || (t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) || keyUnion(t->args[0])) &&
-				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || (t->args[1]->k == TK::Func && kindOf(t->args[1]) == K::FN) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Class && classOfType(t->args[1])) || (t->args[1]->k == TK::Union && kindOf(t->args[1]) == K::O) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL))) return K::D; // (a dict of objects: the values are handles)
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || (t->args[1]->k == TK::Func && kindOf(t->args[1]) == K::FN) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Union && isClassUnion(t->args[1]) && kindOf(t->args[1]) == K::U) || (t->args[1]->k == TK::Class && classOfType(t->args[1])) || (t->args[1]->k == TK::Union && kindOf(t->args[1]) == K::O) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL) || (t->args[1]->k == TK::Tuple && kindOf(t->args[1]) == K::T))) return K::D; // (a dict of objects: the values are handles)
 		}
 		return K::X;
 	case TK::List:
@@ -261,6 +263,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Func && kindOf(t->args[0]) == K::FN) return K::G; // a closure in a list: the element is a shared cell holding the std::function
 			if (isClassUnion(t->args[0])) return K::G; // LT8K: a list of a union of objects: shared cells of a variant of handles
 			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || bigT(t->args[0])) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
+			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::TO) return K::G; // a tuple of objects (and scalars): the cell holds the immutable ys::OT of handles
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if ((t->args[0]->k == TK::Dict || t->args[0]->k == TK::Set) && kindOf(t->args[0]) == (t->args[0]->k == TK::Dict ? K::D : K::SE) && flatCellElem(t->args[0])) return K::G; // a list of flat dicts / sets: shared cells (ys::Cp) like a list of lists
 			if (t->args[0]->k == TK::List) {

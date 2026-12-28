@@ -1,0 +1,38 @@
+warning[W0044 never-changed]: 'zero' is never changed
+  --> union_int_bigint_float_arith.Y:36:8
+   |
+36 |    let zero: int | bigint | float = 0
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const zero = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const zero`
+36 ~    let const zero: int | bigint | float = 0
+
+warning: union_int_bigint_float_arith.Y (1 warning)
+9 5 14
+3.5f
+3 1 false
+-7 -9 49 false
+9.5f 5.5f 15.0f
+3.75f
+-7.5f -9.5f 56.25f false
+9223372036854775809 9223372036854775805 18446744073709551614
+4.611686018427388e+18f
+4611686018427387903 1 false
+-9223372036854775807 -9223372036854775809 85070591730234615847396907784232501249 false
+16 8 48
+3.0f
+3 0 true
+3
+-12 -16 144 false
+4.25f -10.25f -21.75f
+-0.41379310344827586f
+3 -4.25f 9 true
+120 15511210043330985984000000 true
+1.3262642990609553e+32
+int overflow: int(265252859812191058636308480000000) (108 bits) needs 109 bits, int holds 64 (signed: 63+sign)
+3628799 3628799 173401213127727513600000000
+3.0 -3 4.5f
+Division by zero
+Modulo by zero
+Program finished successfully in X seconds with code 0
+rc=0

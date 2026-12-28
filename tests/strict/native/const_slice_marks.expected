@@ -1,0 +1,8 @@
+2 ["b", "c"]
+["b", "c"] ["a", "b", "c"]
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+["a", "b", "new"] ["a", "b", "c"]
+["a", "B", "c"] ["B", "c"]
+Program finished successfully in X seconds with code 0
+rc=0

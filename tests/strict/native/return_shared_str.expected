@@ -1,0 +1,5 @@
+a.txt ["--file", "a.txt", "--name"]
+a.txt! ["--file", "a.txt", "--name"] 6
+--name needs a value
+Program finished successfully in X seconds with code 0
+rc=0
