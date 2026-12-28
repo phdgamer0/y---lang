@@ -1,5 +1,6 @@
 // Emitter analysis passes: modules, scopes, purity, escape, ownership and ref analyses, class collection, function preparation.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
+#include "ylang/str_twins.hpp"
 #include "strict_emit_internal.hpp"
 
 namespace ysemit {
@@ -570,7 +571,7 @@ std::string Emitter::ctagCont(Expr *x, const std::string &c) {
 	if (!constTags) return c;
 	if (!srcCont(x)) return x && x->sty && (x->sty->k == TK::List || x->sty->k == TK::Dict) && taggedCont(x->sty) && mayBeConst(x->sty) && (c.empty() || c[0] != '\001') ? ctagHeld(x, c) : c;
 	if (!taggedCont(x->sty) && flatNoMark(x->sty)) return c;
-	if (!taggedCont(x->sty) || (!c.empty() && c[0] == '\001')) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col);
+	if (!taggedCont(x->sty)) unsup("a const list / dict whose elements cannot carry the const mark here (flat strings)", x->line, x->col); // (a statement expression is wrapped as it is: the pass that lowers it works on the text)
 	markDone.insert(x);
 	return "ys::ctag(" + c + ")";
 }
@@ -1315,9 +1316,12 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
 							K sk0 = kindOf(l->sty);
 							const bool lstS = l->sty && (isList(sk0) || (sk0 == K::G && l->sty->k == TK::List && l->sty->args.size() == 1 && l->sty->args[0]->k == TK::Str)); // 8G: a flat list, shared by the class and its subclasses (never assigned)
-							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS)) unsup("static field of this type or without a type", l->line, l->col);
+							// a dict of function values written as a literal of string keys and lambdas: nothing in it can raise or run at class definition (a lambda's body runs when it is called)
+							bool lamDict = l->value && l->sty && sk0 == K::D && l->sty->k == TK::Dict && l->sty->args.size() == 2 && l->sty->args[1]->k == TK::Func && l->value->type == ExprType::DICT && !static_cast<DictExpr *>(l->value)->items.empty();
+							if (lamDict) for (auto &kv : static_cast<DictExpr *>(l->value)->items) if (kv.first->type != ExprType::STRING || kv.second->type != ExprType::LAMBDA || !static_cast<LambdaExpr *>(kv.second)->captures.empty() || static_cast<LambdaExpr *>(kv.second)->hasCaptures) lamDict = false;
+							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS || lamDict)) unsup("static field of this type or without a type", l->line, l->col);
 							bool lit = true; // a literal, or `-3` / `2 * 5` (constant + - * only: nothing that can raise)
-							visit(l->value, [&](Expr *x) {
+							if (!lamDict) visit(l->value, [&](Expr *x) {
 								if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) lit = false; }
 								else if (lstS && x->type == ExprType::LIST) {}
 								else if (!(x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL)) lit = false;
@@ -1664,11 +1668,6 @@ void Emitter::prepFn(FnInfo &fi) {
 				if (globElem && (rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::B)) unsup("function returning a reference into a global list of this type", f->line, f->col);
 			}
 		}
-		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
-			bool b = bigT(f->retSty);
-			for (auto &p : f->params) b = b || bigT(p.sty);
-			if (b) unsup("bigint in a method signature", f->line, f->col);
-		}
 		auto mut = mutatedNames(f->body);
 		capBox = capBoxScan(f->body);
 		for (size_t i = 0; i < f->params.size(); i++) {
@@ -1789,6 +1788,7 @@ void Emitter::checkConstAlias(const std::vector<Stmt *> &program) {
 
 void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 		strFrozen = true;
+		strCallMut = false;
 		// string variables stored into a field (`h.a = u`, `let self.a = a`): the VM stores the very cell (probed), so an in-place change of the variable shows in the field
 		std::set<std::string> fieldFed; // the whole program
 		std::map<const Stmt *, std::set<std::string>> unitFed; // per function or method (nested functions and lambdas included): a by-value parameter or local holds a cell of its own, so a name fed to a field in another function is another variable
@@ -1850,6 +1850,7 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 					ExprType ot = m->object->type; // only a variable, an element or a field has a cell something else can share: `($s).trim()` and `f(x).upper()` change a temporary
 					bool shareable = ot == ExprType::INDEX || ot == ExprType::GET || (ot == ExprType::VAR && (boxedAll.count(static_cast<VarExpr *>(m->object)->name) || (curFed ? curFed->count(static_cast<VarExpr *>(m->object)->name) || (globals.count(static_cast<VarExpr *>(m->object)->name) && fieldFed.count(static_cast<VarExpr *>(m->object)->name)) : fieldFed.count(static_cast<VarExpr *>(m->object)->name)))); // a variable that no list element or field is put together with (the boxed analysis) has a cell of its own
 					if ((!m->object->sty || m->object->sty->k == TK::Str || m->object->sty->k == TK::Union) && strInPlaceMethod(m->method)) {
+						if (ot == ExprType::CALL || ot == ExprType::METHOD_CALL) strCallMut = true;
 						if (shareable) strFrozen = false;
 					}
 				}
@@ -2161,9 +2162,11 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				args(as, false);
 				Expr *o = m->object;
 				const bool ownLocal = o->type == ExprType::VAR && isOwn(o) && o->sty && !classOfType(o->sty);
-				if (!ownLocal && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
+				const bool strRead = o->sty && o->sty->k == TK::Str && !strMutatingMethod(m->method) && m->method != "reserve"; // `s.isdigit()`: a str method that is not a twin's original does not change s
+				const bool onCopy = o->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(o)->mode == CopyMode::DEEP; // `s.trimmed()` is `($s).trim()`: the change is on the copy
+				if (!ownLocal && !strRead && !onCopy && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
 				if (pureMeth.count(m->method)) break;
-				if (ownLocal) break;
+				if (ownLocal || strRead || onCopy) break;
 				type(o->sty, o->type == ExprType::VAR && refs.count(static_cast<VarExpr *>(o)->name) > 0);
 				break;
 			}

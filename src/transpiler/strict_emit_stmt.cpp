@@ -230,6 +230,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			// an instance of an imported generic exists only in this file: module code cannot call it, so `allRisky` (a module's callers are unknown) does not apply
 			bool mainOnly = !cur->f->genericOrigin.empty() || (cur->cls && cur->cls->decl && !cur->cls->decl->genericOrigin.empty());
+			if (shared && strFrozen && !strCallMut && cur->retTy && cur->retTy->k == TK::Str) shared = false; // D221: no string is changed in place anywhere that something else could see it: sharing a string is not observable
 			if (shared && !cur->cellTwin && ((allRisky && !mainOnly) || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
 		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
@@ -877,7 +878,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			auto *g = static_cast<GetExpr *>(tg);
 			StaticRef sr;
 			if (staticRefOf(g, sr)) {
-				if (isList(kindOf(sr.decl->sty)) || kindOf(sr.decl->sty) == K::G) unsup("assignment to a static list field", a->line, a->col);
+				if (isList(kindOf(sr.decl->sty)) || kindOf(sr.decl->sty) == K::G || kindOf(sr.decl->sty) == K::D) unsup("assignment to a static list or dict field", a->line, a->col);
 				// the VM creates or updates the own slot of the run-time class (`obj`) or of the named class; through an instance it makes an instance attribute: not emitted
 				if (sr.decl->isConst) unsup("assignment to a constant static field", a->line, a->col);
 				if (sr.mode == 2) { // ruling 6: written through an instance, the field of the class that declares it
@@ -965,6 +966,11 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + FLD(g->name) + " = true, " + go + ")->" + FLD(g->name) : go + "->ys_ck_" + FLD(g->name) + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->" + FLD(g->name);
 			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
+			if (bigT(tg->sty)) { // a bigint field is a ys::Num: a store takes the box, a read is a copy
+				if (a->op == TokenType::ASSIGN) out += I + place + " = ys::Num(" + convE(a->value, fk, sk, tg->sty) + ");\n";
+				else { Em cur2{"ys::num_I(" + place + ")", K::I, true, tg->sty}; Em res = compound(a, cur2); out += I + (stored.empty() ? place : stored) + " = ys::Num(" + conv(res, fk, sk, a->line, a->col, tg->sty) + ");\n"; }
+				return;
+			}
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
 			else if (a->op == TokenType::ASSIGN) {
 				const std::string val = fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
@@ -1976,7 +1982,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (f->loopVars.size() == 2 && f->collections.size() == 1 && f->varStys.size() == 2 && !compBodies.count(f) && std::find(f->isRef.begin(), f->isRef.end(), true) == f->isRef.end() && f->collections[0]->type == ExprType::CALL) {
+	if (f->loopVars.size() == 2 && f->collections.size() == 1 && f->varStys.size() == 2 && (!compBodies.count(f) || (f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->args.size() == 1 && static_cast<CallExpr *>(f->collections[0])->args[0]->sty && kindOf(static_cast<CallExpr *>(f->collections[0])->args[0]->sty) == K::LO)) && std::find(f->isRef.begin(), f->isRef.end(), true) == f->isRef.end() && f->collections[0]->type == ExprType::CALL) { // (a comprehension over the objects of a list too: the element is the object itself)
 		// `for i, x in enumerate(list)` over a list of objects or of lists: the VM's list of pairs holds the elements themselves, so a copy of the outer list is walked by index
 		auto *ce = static_cast<CallExpr *>(f->collections[0]);
 		Expr *src = ce->name == "enumerate" && !ce->callee && ce->res && ce->res->kind == Resolved::Builtin && ce->args.size() == 1 ? ce->args[0] : nullptr;

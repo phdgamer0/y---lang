@@ -1,0 +1,16 @@
+warning[W0044 never-changed]: 'same' is never changed
+  --> list_fold_objects.Y:18:8
+   |
+18 |    let same := none.fold(init, define lambda function(acc: Dec, x: Dec) -> Dec: { return x })
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const same = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const same`
+18 ~    let const same := none.fold(init, define lambda function(acc: Dec, x: Dec) -> Dec: { return x })
+
+warning: list_fold_objects.Y (1 warning)
+6 0
+91
+5 true
+three
+Program finished successfully in X seconds with code 0
+rc=0

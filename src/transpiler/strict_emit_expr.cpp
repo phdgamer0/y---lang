@@ -1202,6 +1202,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 				K fk = kindOf(e->sty);
 				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || libClassType(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + FLD(g->name) + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
+				if (bigT(e->sty)) return Em{"ys::num_I(" + guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + ")", K::I, true, e->sty}; // a bigint field is a ys::Num: the read is a copy
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + (weakF(g->object->sty, g->name) ? ".lock()" : ""), fk, false, e->sty};
 			}
@@ -1843,6 +1844,10 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (gIntOverflow && v.k == K::I && !v.big && b->sty && b->sty->k == TK::Int) return Em{std::string(gIntOverflow == 1 ? "ys::rneg(" : "ys::wneg(") + v.c + (gIntOverflow == 1 ? ", " + std::to_string(b->line) + ", " + std::to_string(b->col) : std::string()) + ")", K::I};
 		if (v.k == K::I || v.k == K::B) return Em{"ys::neg(" + asIntLike(v) + ")", K::I, true};
 		if (v.k == K::F) return Em{"ys::fneg(" + v.c + ")", K::F};
+		if (v.k == K::U && b->right->sty && b->right->sty->k == TK::Union && b->sty && kindOf(b->sty) != K::RG) { // `-x` of `int | bigint | float`: x times -1 in the VM's own arithmetic (-0.0 stays -0.0, a BigInt stays exact)
+			for (TypeP a : b->right->sty->args) if (!(a->k == TK::Int || a->k == TK::BigInt || a->k == TK::Float)) unsup("unary minus on this type", b->line, b->col);
+			return fromV("ys::binop((int)" + std::to_string((int)TokenType::STAR) + ", ys::vof(" + v.c + "), ys::V::of(-1LL), " + loc(b) + ")", b->sty, b->line, b->col);
+		}
 		unsup("unary minus on this type", b->line, b->col);
 	}
 	if (b->op == TokenType::AND || b->op == TokenType::OR) {
@@ -2208,6 +2213,18 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		switch (op) {
 		case TokenType::EQ: case TokenType::NEQ: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ:
 		case TokenType::LT: case TokenType::LTE: case TokenType::GT: case TokenType::GTE: break;
+		case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::SLASH: case TokenType::FLOOR_DIV: case TokenType::MOD: case TokenType::POW: {
+			// `int | bigint | float` (any union of those numbers): the VM's own operator on the two values; the caller turns the result into the type the checker gave the expression
+			auto numeric = [&](const Em &v, TypeP t) {
+				if (v.k == K::I || v.k == K::F) return true;
+				if (v.k != K::U || !t || t->k != TK::Union) return false;
+				for (TypeP a : t->args) if (!(a->k == TK::Int || a->k == TK::BigInt || a->k == TK::Float)) return false;
+				return true;
+			};
+			if (!numeric(L, lt) || !numeric(R, rt)) unsup("operator on a union of scalars", line, col);
+			std::string a = tmp(), b2 = tmp();
+			return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })", K::RG, false, nullptr};
+		}
 		default: unsup("operator on a union of scalars", line, col);
 		}
 		for (const Em *v : {&L, &R}) if (!(v->k == K::U || v->k == K::I || v->k == K::F || v->k == K::B || v->k == K::S || v->k == K::NL)) unsup("operator between a union of scalars and another type", line, col);

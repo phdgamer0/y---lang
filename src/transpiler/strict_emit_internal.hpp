@@ -196,6 +196,7 @@ struct VarInfo {
 	bool refElem = false; // a `for @v in xs` variable: the element of a list (a failed store words its error as the list does)
 	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
+	std::string fkeep, fplace; // `let r := @obj.f` of an object field: the handle that keeps obj alive, and the field's member name (a closure holding the handle sees the same slot)
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
 	std::string constLit; // `let const xs = [plain constants]` (local): the C++ initialiser, hoisted into a function-local static where `x is in xs` tests it (D154)
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
@@ -546,6 +547,7 @@ public:
 	// D221: no code of the program changes a string in place (`s[i] = c`, `+=` on an element, a reference to a string element, an in-place string method on an element): two lists that
 	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
 	bool strFrozen = false;
+	bool strCallMut = false; // some in-place string method is called on the result of a call (`f(x).upper()`): a function that returns a shared string is then observable
 	void computeStrFrozen(const std::vector<Stmt *> &program);
 	static bool cellType(TypeP t);
 	bool constCell(Expr *x);
@@ -831,10 +833,15 @@ public:
 		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty) || strFrozen) return true;
 		return l->value->type == ExprType::METHOD_CALL && l->value->res && l->value->res->kind == Resolved::BuiltinMethod && static_cast<MethodCallExpr *>(l->value)->object->sty && static_cast<MethodCallExpr *>(l->value)->object->sty->k == TK::Str; // `text.chars()`, `s.split(",")`
 	}
+	static bool numUnionV(const Em &v) { // a union value whose members are all int, bigint or float
+		if (v.k != K::U || !v.ty || v.ty->k != TK::Union) return false;
+		for (TypeP a : v.ty->args) if (!(a->k == TK::Int || a->k == TK::BigInt || a->k == TK::Float)) return false;
+		return true;
+	}
 	TypeP variadicList(const ParamSpec &p) {
 		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
 		K k = kindOf(p.sty);
-		return (k == K::I || k == K::F || k == K::B || k == K::S || (k == K::U && kindOf(tList(p.sty)) == K::G)) ? tList(p.sty) : nullptr; // LT8B: a union of scalars / lists: a list of shared cells
+		return (k == K::I || k == K::F || k == K::B || k == K::S || (k == K::O && p.sty->k == TK::Class) || (k == K::U && kindOf(tList(p.sty)) == K::G)) ? tList(p.sty) : nullptr; // LT8B: a union of scalars / lists: a list of shared cells
 	}
 	std::set<Expr *> varTuple; // S23: a variadic parameter that is an argument of println / print / typeof: shown as the tuple it is in the VM
 	void variadicGuard(FuncStmt *f, const std::string &name, TypeP lt);

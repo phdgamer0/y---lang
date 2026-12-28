@@ -1,0 +1,62 @@
+#mode=strict
+~ bigint in the members of a class: a field, constructor and method parameters, results, operator methods; a store into a field keeps an int or a BigInt as it is
+define class Money: {
+   #public:
+      define function __construct__(const units: bigint, const scale: int = 0) -> object: {
+         let self.units: bigint = units
+         let self.scale: int = scale
+         let self.log: list[str] = []
+      }
+      define function mag() -> bigint: { return -self.units if self.units < bigint(0) else self.units }
+      define function times(const k: bigint) -> Money: { return Money(self.units * k, self.scale) }
+      define function bump(const k: bigint) -> None: { self.units += k self.log.append(string(self.units)) }
+      define function grow() -> None: { self.units = self.units * bigint(10000000000) * bigint(10000000000) }
+      define function __plus__(const o: Money) -> Money: { return Money(self.units + o.units, self.scale) }
+      define function __negative__() -> Money: { return Money(-self.units, self.scale) }
+      define function __less__(const o: Money) -> bool: { return self.units < o.units }
+      define function __to_string__() -> str: { return string(self.units) + "e-" + string(self.scale) }
+   #protected:
+   #private:
+}
+define class Cents: inherits Money: {
+   #public:
+      define function __construct__(const units: bigint) -> object: { super().__construct__(units, 2) }
+      define function mag() -> bigint: { return super().mag() + bigint(1) }
+   #protected:
+   #private:
+}
+define function show(const m: Money) -> None: { println(m, m.mag(), m.units) }
+define function main() -> None: {
+   let a := Money(bigint(5))
+   show(a)
+   show(a + a)
+   show(-a)
+   a.grow()
+   show(a)
+   show(a.times(bigint(3)))
+   println(a < a.times(bigint(2)), a.units === a.times(bigint(1)).units)
+   a.bump(bigint(7))
+   a.units -= bigint(1)
+   a.units = a.units // bigint(1000000000)
+   println(a.units, a.log)
+   let b := Money(7)
+   println(b.units, typeof(b.units), b.mag())
+   b.units = 3
+   b.units = b.units + 1
+   println(b.units)
+   let c := Cents(bigint(250))
+   show(c)
+   let d := $a
+   d.bump(bigint(1))
+   println(a.units === d.units, a.units < d.units)
+   let e := Money(-5)
+   println(e.mag(), (-e).units)
+   try: {
+      let f := Money(bigint(1) * bigint(10000000000) * bigint(10000000000), 5)
+      f.scale = int(f.units)
+   } catch OverflowError as err do: { println(err.message) }
+   try: {
+      let const g := Money(bigint(1) * bigint(10000000000) * bigint(10000000000), 1)
+      println(g.units // bigint(0))
+   } catch DivisionByZeroError as err do: { println(err.message) }
+}

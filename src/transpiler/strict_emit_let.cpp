@@ -383,8 +383,8 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			}
 			if (e.k == K::T && e.ty) { for (auto *m : wty->args) if (tupleAlt(m) && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, " + e.c + ")"; }
 			if (isList(e.k) || e.k == K::D || e.k == K::SE) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
-			if (e.big && e.k == K::I && hasMember(wty, TK::Float)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
-			if (e.k == K::I && hasMember(wty, TK::BigInt) && !hasMember(wty, TK::Float)) return "ys::to_un_int<" + T + ">(" + (e.big ? e.c : "ys::mk(" + e.c + ")") + ")"; // 8L
+			if (e.big && e.k == K::I && hasMember(wty, TK::Float) && !hasMember(wty, TK::BigInt)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
+			if (e.k == K::I && hasMember(wty, TK::BigInt)) return "ys::to_un_int<" + T + ">(" + (e.big ? e.c : "ys::mk(" + e.c + ")") + ")"; // 8L
 			if (e.big) unsup("bigint into a union of scalars", line, col);
 			auto in = [&](const char *ct, const std::string &v) { return T + "(std::in_place_type<" + ct + ">, " + v + ")"; };
 			if (e.k == K::I && hasMember(wty, TK::Int)) return in("long long", "(long long)(" + e.c + ")");
@@ -708,7 +708,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 				for (auto &p : cur->f->params) if (p.isConst && p.mode == CopyMode::SHALLOW && p.name == static_cast<VarExpr *>(l->value)->name) ofConstParam = true;
 			std::string v = convE(l->value, fk, sk, l->sty);
 			if (ofConstParam) markDone.insert(l->value); else v = fk == K::O ? ctagIf(l->value, v) : ctagCont(l->value, v); // an object out of a const source keeps its mark in the field
-			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + v + ";\n";
+			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + (bigT(l->sty) ? "ys::Num(" + v + ")" : v) + ";\n";
 			return;
 		}
 		K k = kindOf(l->sty);
@@ -1460,7 +1460,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		K fk = kindOf(g->sty);
 		const bool elemObj = g->object->type == ExprType::INDEX && simpleObj(g->object) && static_cast<IndexExpr *>(g->object)->base->type == ExprType::VAR && static_cast<IndexExpr *>(g->object)->base->sty && static_cast<IndexExpr *>(g->object)->base->sty->k == TK::List; // 8D: `@l[0].f`: the reference holds the object the element had
 		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !(g->object->type == ExprType::VAR || elemObj) || mayBeNull(g->object) || narrowedOpt(g)) unsup("reference to a field of this object", l->line, l->col);
-		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || isConstName(l->name)) unsup("reference of this type", l->line, l->col);
+		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || (fk == K::O && g->sty->k == TK::Class && g->sty->name != "object")) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || isConstName(l->name)) unsup("reference of this type", l->line, l->col);
 		if (!elemObj) for (CInfo *ci : classOrder) for (FuncStmt *m : ci->methods) if (m->name == "__destruct__") unsup("reference to a field in a program with destructors (the reference would keep the object alive)", l->line, l->col);
 		std::string keep = tmp();
 		out += ind(1) + "auto " + keep + " = " + ex(g->object).c + ";\n";
@@ -1471,6 +1471,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		vi.viaRef = l->spec == nullptr;
 		if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", l->line, l->col);
 		if (weakF(g->object->sty, g->name)) unsup("a reference to a weak field", g->line, g->col);
+		if (fk == K::O) { vi.fkeep = keep; vi.fplace = FLD(g->name) + fsfx(g->name, g->sty); }
 		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->" + FLD(g->name) + fsfx(g->name, g->sty) + ";\n";
 	}
 

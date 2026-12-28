@@ -1,0 +1,7 @@
+renamed,b [["x", "y"], ["p", "q"]] 40 100
+first,c2,c3 [["1", "2", "3"]] 3 5
+true [[]]
+1 cells for 2 columns
+3 cells for 2 columns
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,21 @@
+#mode=strict
+~ a function that returns an element of a list of strings: the VM returns the very string, but no string is changed in place anywhere, so a store of the result into a field is the same as a copy
+define class Options: {
+   #public:
+      define function __construct__() -> object: { let self.file: str = "" let self.name: str = "" }
+   #protected:
+   #private:
+}
+define function value(const words: list[str], const i: int, const option: str) -> str: {
+   if i >= length(words): { throw ValueError(f"{option} needs a value") }
+   return words[i]
+}
+define function main() -> None: {
+   let const words := ["--file", "a.txt", "--name"]
+   let o := Options()
+   o.file = value(words, 1, "--file")
+   println(o.file, words)
+   o.file = o.file + "!"
+   println(o.file, words, length(value(words, 0, "x")))
+   try: { o.name = value(words, 3, "--name") } catch ValueError as err do: { println(err.message) }
+}
