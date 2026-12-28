@@ -1,0 +1,35 @@
+#mode=strict
+~ a class-level dict of function values (a literal of string keys and lambdas): built when the class is defined, shared by the instances and the subclasses, readable and changeable by key
+let const SCALE: float = 10.0
+define class Calc: {
+   #public:
+      let UNARY: dict[str, function[(float) -> float]] = {
+         "half": define lambda function(const x: float) -> float: { return x / 2.0 },
+         "scaled": define lambda function(const x: float) -> float: { return x * SCALE },
+         "inv": define lambda function(const x: float) -> float: { return 1.0 / x }
+      }
+      define function __construct__() -> object: { let self.calls: int = 0 }
+      define function apply(const name: str, const x: float) -> float: {
+         self.calls++
+         if name is not in Calc.UNARY: { throw KeyError(f"no function {name}") }
+         return Calc.UNARY[name](x)
+      }
+   #protected:
+   #private:
+}
+define class Sub: inherits Calc: {
+   #public:
+      define function again(const name: str) -> float: { return Calc.UNARY[name](4.0) + obj.UNARY[name](2.0) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c := Calc()
+   println(c.apply("half", 5.0), c.apply("scaled", 1.5), c.calls)
+   let s := Sub()
+   println(s.again("half"), s.again("scaled"), length(Calc.UNARY), Sub.UNARY.keys().sorted())
+   Calc.UNARY["cube"] = define lambda function(const x: float) -> float: { return x * x * x }
+   println(c.apply("cube", 3.0), s.apply("cube", 2.0), length(Sub.UNARY))
+   try: { c.apply("nope", 1.0) } catch KeyError as err do: { println(err.message) }
+   try: { println(c.apply("inv", 0.0)) } catch DivisionByZeroError as err do: { println(err.message) }
+}

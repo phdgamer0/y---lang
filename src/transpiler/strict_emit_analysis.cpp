@@ -1316,9 +1316,12 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
 							K sk0 = kindOf(l->sty);
 							const bool lstS = l->sty && (isList(sk0) || (sk0 == K::G && l->sty->k == TK::List && l->sty->args.size() == 1 && l->sty->args[0]->k == TK::Str)); // 8G: a flat list, shared by the class and its subclasses (never assigned)
-							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS)) unsup("static field of this type or without a type", l->line, l->col);
+							// a dict of function values written as a literal of string keys and lambdas: nothing in it can raise or run at class definition (a lambda's body runs when it is called)
+							bool lamDict = l->value && l->sty && sk0 == K::D && l->sty->k == TK::Dict && l->sty->args.size() == 2 && l->sty->args[1]->k == TK::Func && l->value->type == ExprType::DICT && !static_cast<DictExpr *>(l->value)->items.empty();
+							if (lamDict) for (auto &kv : static_cast<DictExpr *>(l->value)->items) if (kv.first->type != ExprType::STRING || kv.second->type != ExprType::LAMBDA || !static_cast<LambdaExpr *>(kv.second)->captures.empty() || static_cast<LambdaExpr *>(kv.second)->hasCaptures) lamDict = false;
+							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS || lamDict)) unsup("static field of this type or without a type", l->line, l->col);
 							bool lit = true; // a literal, or `-3` / `2 * 5` (constant + - * only: nothing that can raise)
-							visit(l->value, [&](Expr *x) {
+							if (!lamDict) visit(l->value, [&](Expr *x) {
 								if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) lit = false; }
 								else if (lstS && x->type == ExprType::LIST) {}
 								else if (!(x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL)) lit = false;

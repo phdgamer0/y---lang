@@ -878,7 +878,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			auto *g = static_cast<GetExpr *>(tg);
 			StaticRef sr;
 			if (staticRefOf(g, sr)) {
-				if (isList(kindOf(sr.decl->sty)) || kindOf(sr.decl->sty) == K::G) unsup("assignment to a static list field", a->line, a->col);
+				if (isList(kindOf(sr.decl->sty)) || kindOf(sr.decl->sty) == K::G || kindOf(sr.decl->sty) == K::D) unsup("assignment to a static list or dict field", a->line, a->col);
 				// the VM creates or updates the own slot of the run-time class (`obj`) or of the named class; through an instance it makes an instance attribute: not emitted
 				if (sr.decl->isConst) unsup("assignment to a constant static field", a->line, a->col);
 				if (sr.mode == 2) { // ruling 6: written through an instance, the field of the class that declares it

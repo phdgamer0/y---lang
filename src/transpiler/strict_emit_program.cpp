@@ -999,7 +999,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				if (ci.fam && !own) continue; // D229: a class of a multiple-inheritance family keeps the slots it declares itself (the MRO lookup of the others is not modelled; nothing reads them: memberNamed)
 				K k = kindOf(dl->sty);
 				std::string T = cppK(k, dl->sty), slot = "ss_" + ci.name + "_" + n;
-				const bool lstS = isList(k) || k == K::G;
+				const bool lstS = isList(k) || k == K::G || k == K::D; // (a dict static is read as the slot itself too: never assigned)
 				const std::string TR = lstS ? T + " &" : T; // a list static is read as the slot itself: an in-place change reaches every class that shares it
 				bool first = true;
 				if (ci.par) for (const std::string &pn : staticNames(ci.par)) if (pn == n) first = false;
@@ -1015,6 +1015,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 					cur = nullptr;
 					pop();
 				}
+				if (own && init.find('\001') != std::string::npos) { fwd += "inline " + T + " ssi_" + ci.name + "_" + n + "();\n"; d += "inline " + T + " ssi_" + ci.name + "_" + n + "() { return " + init + "; }\n"; init = "ssi_" + ci.name + "_" + n + "()"; } // a statement expression is a lambda with a capture default: not allowed at namespace scope; the body is defined with the methods (the globals it reads are declared by then)
 				fwd += "inline ys::SSlot<" + T + "> " + slot + (own ? "{true, " + init + "}" : std::string()) + ";\n";
 				fwd += "inline " + TR + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
 				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
