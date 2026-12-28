@@ -198,3 +198,49 @@ What still separates each app from 1.2x:
 Checks: `tests/strict/native/run.sh` whole folder: all programs pass. `scripts/rule_table.py -j 3`: 2837 cells, 0 new failures. `strict_sanitize.py` on sp8..sp11: clean. `apps/run.sh` for
 sudoku wordle sweeper chess glimmer cavern twenty48 snake topview: all equal (78 cases). clang `-fsyntax-only` on the emitter files and on the emitted C++ of sp8..sp11: clean; `ordtable.hpp` clean
 with clang in C++17 and C++20. Not run: `scripts/strict_bench.py` instruction comparison (the sanity numbers above stand in for it; the machine was shared), the concurrency lane, MSVC and macOS builds.
+
+## Round 4 (chess, wordle, sweeper; branch speed/apps, fix/ref-types merged)
+
+Final table, `scripts/app_bench.py --runs 5`, load average 1.3 at the start (low). "Before" is the end of round 3 (fa2ed503); "after" is the branch after merging fix/ref-types (which holds speed/objects).
+
+| app | before: time, instructions | after: time, instructions | hand C++ | time after/hand | instructions after/hand |
+|---|---|---|---|---|---|
+| chess | 0.96 s, 11789 Mi | 0.74 s, 10112 Mi | 0.33 s, 4309 Mi | 2.24x | 2.35x |
+| wordle | 4632 Mi (time not comparable, load) | 0.32 s, 3768 Mi | 0.04 s, 410 Mi | 8.00x | 9.19x |
+| sweeper | 4326 Mi | 0.27 s, 3367 Mi | 0.07 s, 1050 Mi | 3.86x | 3.21x |
+| glimmer | 28310 Mi | 0.70 s, 23216 Mi (the gain is speed/objects) | 0.10 s, 7218 Mi | 7.00x | 3.22x |
+| sudoku | 4104 Mi | 0.37 s, 4100 Mi | 0.43 s, 2713 Mi | 0.86x | 1.51x |
+
+No app is within 1.2x yet. What was done, one commit and one test each (tests `spa12`..`spa16`):
+
+1. chess, integer ranges (`spa13_deopt_reader`): the range analysis cannot prove `s = sq + d` small (parameters start as the full int64 range, no interprocedural facts), so instead of a proof
+   a function that only reads (`Emitter::deoptPure`: no writes except to its own locals, calls only to builtins of a short list and to other such functions) gets a second copy in which an inferred
+   `let` that would hold a BigInt is a plain int64 and an overflow throws `ys::Deopt`; the ordinary copy then runs the call from the start, so the result and the BigInt are exactly the VM's. Only
+   `Position::attacked` qualifies in chess. 11140 -> 10122 Mi (-9 %). A function that writes (`make`) keeps the `IOwn`. Not applied when the function writes a global/field/list, takes `@`, or has a prologue.
+2. chess, lists by value (`spa12_iterated_param`): a list parameter that is only iterated by `for const d in steps` is `const &` (the body was marked "mutated" by the loop). A literal list of numbers walked
+   once is a `std::array` (not for `@` loops: `s23_ref_loops` found that and the test now covers it). 11789 -> 11140 Mi. Lists returned by value were already NRVO; nothing to gain there.
+3. wordle (`spa14_const_global_dict_char`): `let const N: int = <literal>` at top level is `static constexpr` (-4.8 % alone) and `d[s[i]] = v` finds or makes the one-byte key in one pass
+   (`OrdMap::slot_hashed`, no temporary string). 4632 -> 3768 Mi (-19 %). NOT done: the stack array for a non-escaping `[x] * CONST` (measured -8 % more by hand on the emitted C++, but every use of the list
+   (for-each snapshots, helper templates taking `std::vector`) must be proven to compile and not to escape; too risky for the gain) and the small inline storage of a non-escaping dict (the table already has no
+   index up to 8 entries; the remaining cost is one malloc/free per call). `score` is still 33 % and `OrdTable::put` 28 %.
+4. sweeper (`spa15_loop_cell_ref`, `spa16_string_pieces`): the loop variable over a list of lists/strings names the element (no copy of the row) when `cellsStay` proves the body cannot change the list or its
+   element (no writes through an index of that type, no `@`, no lambda, user calls only if read-only): -9 % by hand, 4325 -> 3934 Mi. Literals of up to 8 bytes appended to a string or returned as a string
+   (`return std::string("#", 1)`) are pushed byte by byte (`ys::sapp`, `ys::slit`): 3934 -> 3367 Mi. First version also did it for non-literal strings and for error texts: chess went 10120 -> 10606 Mi
+   (the changed size of `pseudo_moves` changed what was inlined), so the non-literal case is the old `+=` and the text of a `throw` keeps the plain form; chess is back at 10112 Mi.
+   Not done: `to_chars` into the target and a precompiled `{y:>3}` spec: `to_string` and `bi_fmt_i` are 10 % together, not tried.
+
+Checks (all with `YMM_CHECK_SCRATCH` on the big partition): `tests/strict/native/run.sh` after merging fix/ref-types: all programs pass, and the 15 applications of `apps/native.txt` take the strict backend; `apps/run.sh` on those
+15: all equal; `scripts/rule_table.py -j 3` (before the merge): 2837 cells, 0 new failures; `strict_sanitize.py` on the five new tests: clean; `tests/concurrency/run.sh` (VM): 61 passed. `scripts/strict_bench.py`,
+instructions, before (b0b3012c) and after, 43 kernels: 5 kernels run fewer (dict_lists 39 -> 30, dict_str_count 73 -> 64, string_build 21 -> 15, union_dict 1058 -> 1017, variadic_calls 2141 -> 1829),
+one runs MORE: `errors` 5256 -> 5269 Mi (+0.25 %); its emitted C++ contains none of the new constructs (no Deopt, slit, sapp, array, constexpr), so it is not from the emitter; I did not find the cause
+(a guess: the exception unwinder's FDE lookup, 200k throws, over a larger runtime library). The rest are equal.
+
+Not checked: `tests/concurrency/run.sh --native` (killed by its own 1700 s timeout under load, no result), the rule table after the merge of fix/ref-types, clang/MSVC/macOS builds of the whole tree (clang `-fsyntax-only`
+on the emitter files was clean before the last two commits, not repeated), `strict_sanitize.py` after the merge.
+
+What still separates each from 1.2x:
+- chess (2.35x ins): `attacked` 29 %, `make` 13 %, `pseudo_moves` 13 %, `evaluate` 8 %: `ys::Frame`/`FileScope`/`_keep` per call, bounds-checked `ys::at` on globals and fields, `new_Undo` allocation per move,
+  `op<>` refcounts, and `make` still holds BigInt-capable `IOwn` squares. Needs interprocedural range facts (parameters of the ranges of their call sites) or the same Deopt scheme for a function that writes.
+- wordle (9.2x ins): a `dict[str, int]` and a list per `score` call; the hand version is a 256-entry array. Needs the proven dict-as-array rewrite and the stack array.
+- sweeper (3.2x ins): `__display__` itself 21 %, `_M_append` 18 %, `_M_construct` 9 %, `to_string` 10 %; the hand version writes into one reserved buffer. Needs the reserve-once string builder (`to_chars` into the target).
+- glimmer (3.2x ins), sudoku (1.5x ins): unchanged by this round.
