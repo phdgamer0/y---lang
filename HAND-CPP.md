@@ -244,3 +244,53 @@ What still separates each from 1.2x:
 - wordle (9.2x ins): a `dict[str, int]` and a list per `score` call; the hand version is a 256-entry array. Needs the proven dict-as-array rewrite and the stack array.
 - sweeper (3.2x ins): `__display__` itself 21 %, `_M_append` 18 %, `_M_construct` 9 %, `to_string` 10 %; the hand version writes into one reserved buffer. Needs the reserve-once string builder (`to_chars` into the target).
 - glimmer (3.2x ins), sudoku (1.5x ins): unchanged by this round.
+
+## Round 5: hand versions of the other eight applications (calc, cavern, ledger, logmill, snake, topview, twenty48, ydb)
+
+What was made. `apps/<name>/hand/main.cpp` for the eight applications that had none (now fifteen of fifteen), each one file, C++17, the same algorithms and features as the y-- program, with a comment at the top that says where it differs. No compiler, runtime or program source was changed. `scripts/app_bench.py` has a `CASES` entry for each (heavy case, light case), a `HAND_LIBS` table for the libraries a hand version needs (`-lz` for logmill, `-lpcre2-8` for ledger), a `PREPARE` hook (topview makes its recordings) and wall time instead of CPU time for logmill (it starts threads). The hand versions were compiled with the flags of the other hand versions; no native-against-hand ratio was measured in this round.
+
+Checks. Every line of `apps/<name>/cases` was run on the VM (`build/ref/ymm`) and on the hand version; stdout and exit status are equal on all of them (calc 7/7, cavern 8/8, ledger 42/42, logmill 12/12, snake 11/11, topview 10/10, twenty48 7/7, ydb 5/5). The stderr text equals the program's own messages; where the program dies of an uncaught error the hand version prints a short imitation (`error[TypeError]: ...`) and exits 1, as the VM does, so stderr differs there. Beyond `cases`:
+* calc: about 10000 random expressions and edge files (bigint powers, division, nesting depth 3998/3999 and 19991 chains for the 20000-call limit) equal.
+* cavern: 160 random worlds and scripts (also damaged worlds) equal.
+* ledger: `bench` with five other count/seed pairs equal; the other commands only on the 42 cases and `data/*`.
+* logmill: 36 reports on odd logs (long lines, huge sizes, hour 99, bad lines, gz) x three ways to read x text/json equal; 6164 mutated lines (3340 bad) equal; `make` and `race` equal.
+* topview: 26 runs on crafted recordings (odd command names, duplicate pids, bad stat lines, a regular file as root) equal.
+* ydb: 260 generated scripts (random statements over two tables: joins, groups, indexes, transactions, errors, several statements per chunk) equal, 103 single edge statements (bigint overflow, inf and nan, SUBSTR/ROUND/LIMIT with huge values, DEFAULT, INSERT SELECT, DDL inside transactions) equal including the 20 that die of an uncaught error, seven damaged save files for `.open` equal.
+* snake and twenty48: the heavy output was compared with the VM's once (below).
+
+Heavy and light cases (the heavy ones are not in `cases`; the hand time is best of a few runs, one machine, load from other agents):
+
+| app | heavy case | hand | VM on the heavy case | light case (VM in seconds) |
+|---|---|---|---|---|
+| calc | `heavy.txt` on stdin (71 lines of big factorials, powers, divisions) | 0.32 s | 0.39 s, output equal | first 16 lines, VM 0.09 s |
+| cavern | `heavy_world.txt` with `heavy.txt` on stdin (45000 commands) | 0.45 s | output equal (ran to the end) | `light.txt` (2500 lines), VM 1.8 s |
+| ledger | `bench 60000 7` | 0.30 s | output equal | `bench 10000 7`, VM 2.8 s |
+| logmill | `race 300000 7` | 0.29 s wall, 0.53 s CPU | equal on `race 50000`, `race 30000` | `race 50000 7`, VM about 3 s |
+| snake | `--wrap --quiet --size 1000x1000 heavy.txt` (120000 ticks) | 0.37 s | about 10 minutes, output equal | `--size 300x300 light.txt`, VM a few seconds |
+| topview | `between /tmp/topview_heavy/rec1 /tmp/topview_heavy/rec2 2 tree`, 15000 processes | 0.23 s | 35 s, output equal | same with `cpu` order, VM 1.4 s |
+| twenty48 | `auto 3 1` (1818 moves, plays to the end) | 0.20 s | output equal | `auto 2 5 150`, VM 2.9 s |
+| ydb | `--bench 50000` | 0.30 s | about 30 s, output equal | `--bench 5000`, VM 2.8 s |
+
+Limits of the heavy cases. calc: the work is in the bigint library; the VM's own bigint is native C++ code, so the hand version (with its own base 2^32 bigint and Knuth division) is only 1.2x faster than the VM; the case measures big-number arithmetic and is as heavy as the calculator can sensibly be made without changing the program. snake: the heavy script (`hand/gen_script.cpp`, an autopilot that plays on a 1000x1000 board) is a data file of 121 KB; longer games need larger scripts. topview: the recordings are 118 MB and are made by `hand/gen_rec.py DIR 15000` into `/tmp/topview_heavy` (not committed; `app_bench.py` makes them when missing); the curses mode `live` has no heavy case. logmill: the `race` command makes its own log lines, so no input file is needed.
+
+Where each differs from its program (all also at the top of the files):
+* calc: own bigint (the VM's is part of the runtime), the same call-depth counting for the VM's 20000-call limit, correctly rounded int/int division and bigint to float.
+* cavern: no class objects; a kind tag instead of `is` tests on classes (the dynamic casts were a third of the first profile); a `frozen` flag on objects that the program handled with `let const` (see Finding 1).
+* ledger: PCRE2 for the regexes (the same engine the runtime's `Regex` uses), own bigint for Decimal units with an int64 fast path, own sha256, own civil-date calendar and Csv/Json writers.
+* logmill: a hand scanner instead of the regular expression, zlib `crc32`, `.gz` files read through `gzip -dc` (Linux, needs the program `gzip`), a thread pool for the mapped files and a feeder with four workers for the piped input.
+* snake: `int()` accepts what fits an int64 (the VM's `int()` of a longer digit string makes a bigint, which the program's typed fields then refuse with a TypeError); the board is a byte grid, not a set of tuples.
+* topview: `once` and `between` only; the curses `live.ymm` is not ported.
+* twenty48: only the `int()` limit as in snake; dict display and `repr` of keys copied for the `stats` output.
+* ydb: values are a tagged struct; keys of indexes, groups and DISTINCT are a small struct; the save files use an own small JSON writer and parser; the VM's recursion limit (an expression nested about 2400 parentheses deep) is not imitated.
+
+### Findings (the program or the VM contradicts the book or looks wrong; nothing was fixed or silently copied without this note)
+
+1. cavern, `drop`: the program does `let const t := self.player.drop(noun)` and then `here.things.append(t)`. Constness follows the object (BOOK.md, around line 17260), so the dropped object stays const wherever it is stored, and picking it up again and then `use` (or burning a lit lamp) raises `ConstError: Cannot change property 'worn' of a const object` and the program dies (exit 1). The VM follows the book; the hand version imitates it (`frozen`). It looks like a bug of the program, not of the VM. Smallest program: a strict file with `define class Box: { #public: define function __construct__() -> object: { let self.n: int = 0 } define function bump() -> None: { self.n++ } #protected: #private: }`, then `let items: list[Box] = [Box()]`, `let const t: Box = items.pop(0)`, `items.append(t)`, `items[0].bump()`: ConstError.
+2. cavern, `take all` is recursive in the program; with a few thousand items in one room the VM would stop at 20000 nested calls (RecursionError). The hand version loops, so it differs only there; the heavy world has far fewer items per room.
+3. topview, `tree` order: on 15000 processes the VM needs 35 s for `between ... tree` and 1.4 s for `between ... cpu` on the same recordings (hand: 0.23 s and about 0.2 s). Only speed; the output is equal.
+4. VM `int()` of a long digit string is a bigint, and a typed `int` field or parameter then refuses it (TypeError): snake and twenty48 seeds, logmill sizes. The hand versions stop at int64. Same value as the VM for every input below 2^63; above, the VM dies and the hand versions say "not a number" or wrap as documented in their headers.
+5. ydb, bigint into a union: `SELECT 9223372036854775807 + 1` prints `9.223372036854776e+18`, `SELECT 99999999999999999999` prints `1e+20`, `CAST(1e30 AS INT)` is the float 1e+30: a bigint that goes into the union `int | float | str | bool | None` becomes the nearest float silently, while a bigint that goes into a typed `int` (SUM overflow, `LIMIT 99999999999999999999`, `SUBSTR('hello', 1e30)`) is a TypeError. Both are consistent with the fixed-width-types ruling (union promotion), but a SQL user sees an INT that turns into a REAL; mentioned so the owner knows the program relies on it. The hand version imitates both.
+6. ydb, `.schema` prints the index names with `"` around them and no escapes (`["i\ x"]` for the name `i\ x`), unlike the dict display of twenty48 (`\"`, `\\`, `\t`, `\n` escaped). Only an observation of how f-string display of a list of strings differs from the dict display.
+7. ydb, `.save` into a missing directory dies of `FileNotFoundError` (uncaught), also in `cases` line 1 when the folder `work/` does not exist; the case line `shop.sql` therefore needs `work/` to be present to run to its end. Both ways give equal output on the VM and the hand version (checked with and without `work/`).
+
+What was not checked: native against hand ratios (the coordinator measures them); the heavy snake, topview `tree` and cavern runs on the VM were done once each (long); logmill's `.gz` path depends on `gzip` being installed; ledger's non-`bench` commands only on the 42 cases (no random journals); ydb's recursion-limit and calc/ledger on big-endian or non-Linux systems; no clang or MSVC build of the new files (g++ only).

@@ -19,7 +19,21 @@ CASES = {
     "glimmer": (["data/balls.txt", "640", "384", "4"], None, ["data/balls.txt", "160", "96", "2"], None),
     "bourse": (["simulate", "100000", "7"], None, ["simulate", "30000", "7"], None),
     "tarn": (["t/heavy.tn"], None, ["t/bench.tn"], None),
+    "calc": ([], "heavy.txt", [], "heavy.txt:16"),
+    "snake": (["--wrap", "--quiet", "--size", "1000x1000", "heavy.txt"], None, ["--wrap", "--quiet", "--size", "300x300", "light.txt"], None),
+    "twenty48": (["auto", "3", "1"], None, ["auto", "2", "5", "150"], None),
+    "topview": (["between", "/tmp/topview_heavy/rec1", "/tmp/topview_heavy/rec2", "2", "tree"], None, ["between", "/tmp/topview_heavy/rec1", "/tmp/topview_heavy/rec2", "2", "cpu"], None),
+    "logmill": (["race", "300000", "7"], None, ["race", "50000", "7"], None),
+    "cavern": (["heavy_world.txt"], "heavy.txt", ["heavy_world.txt"], "light.txt"),
+    "ledger": (["bench", "60000", "7"], None, ["bench", "10000", "7"], None),
+    "ydb": (["--bench", "50000"], None, ["--bench", "5000"], None),
 }
+# libraries a hand version needs besides the C++ runtime
+HAND_LIBS = {"logmill": ["-lz"], "ledger": ["-lpcre2-8"]}
+# commands that make the files of a case (run inside apps/<app> when a file is missing)
+PREPARE = {"topview": ("/tmp/topview_heavy/rec2", ["python3", "hand/gen_rec.py", "/tmp/topview_heavy", "15000"])}
+# apps whose time is wall time (they start threads)
+WALL_TIME = {"glimmer", "logmill"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--ymm", default=R + "/build/release/ymm")
 ap.add_argument("--runs", type=int, default=5)
@@ -99,7 +113,7 @@ def build_hand(app, variant=()):
     if not os.path.exists(src):
         return None
     out = f"{S}/{app}.hand.bin"
-    r = subprocess.run(["c++"] + FLAGS + list(variant) + [src, "-o", out, "-no-pie", "-pthread"], capture_output=True, text=True, env=env)
+    r = subprocess.run(["c++"] + FLAGS + list(variant) + [src, "-o", out, "-no-pie", "-pthread"] + HAND_LIBS.get(app, []), capture_output=True, text=True, env=env)
     if r.returncode:
         print(r.stderr[:2000], file=sys.stderr)
         return None
@@ -112,7 +126,9 @@ for app in a.apps or list(CASES):
     row = dict(app=app)
     rows.append(row)
     case = CASES.get(app)
-    THREADED = app == "glimmer"
+    THREADED = app in WALL_TIME
+    if app in PREPARE and not os.path.exists(PREPARE[app][0]):
+        subprocess.run(PREPARE[app][1], cwd=f"{R}/apps/{app}", check=True)
     hand = build_hand(app)
     d = f"{R}/apps/{app}"
     if case is None:
