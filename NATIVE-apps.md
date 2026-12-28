@@ -14,11 +14,11 @@ were used through `YENV_HOME`, because the worktree has no `build/yenv-home`.
 | snake | yes | 0.03 s | 0.00 s | |
 | topview | yes | 0.04 s | 0.01 s | |
 | ledger | no | | | `bigint in a method signature` (decimal.ymm 7:7): a class whose constructor and methods take and return `bigint` (the strict emitter has bigint only in plain functions) |
-| logmill | no | | | `parameter type Channel[tuple[int, list[str]]]` (mill.ymm 37:1): a channel whose item is a tuple that holds a list |
-| ydb | no | | | `parameter type list[tuple[Expr, Expr]]` (expr.ymm / engine.ymm 150:7): a list of tuples of objects as a parameter |
+| logmill | yes | 0.39 s (case 9) | 0.04 s | all 12 cases equal with WORKERS="1 4" |
+| ydb | yes (builds) | | | the VM fails first: see "For the owner"; `apps/run.sh ydb` differs in 4 of 5 cases because of it |
 | calc | no | | | `static field of this type or without a type` (main.ymm 73:7): a class-level `let UNARY: dict[str, function[(float) -> float]]` with lambdas; static fields are literals of scalar kind or flat lists only |
 | bourse | no | | | `reference of this type` (main.ymm 23:10): `let bank := @self.bank`, a reference to an object field (fieldAlias takes scalar and list fields only). `get_or_insert` of the refusal that started it is done |
-| tarn | no | | | `field of type dict[str, Obj \| int \| float \| bool \| str \| None]` (machine.ymm 195:43): a dict whose values are a union with objects. The `is Cell` (Cell inherits Obj) and `list.last()` obstacles are done |
+| tarn | yes | 8.5 s (case 4) | 0.14 s | `apps/run.sh tarn`: all 19 cases equal. `scripts/app_bench.py tarn`: 2.4x to 4.0x of hand C++ in time (the hand time varies between 0.22 and 0.37 s on this machine), 4.0x in instructions, 36 / 23 MB |
 
 Every "no" still builds with the older backend (`ymm -t` prints a note with the reason, file, line and column; the file name was wrong when
 the refusal was in a module, fixed).
@@ -48,6 +48,23 @@ the refusal was in a module, fixed).
 9. topview: `sorted_by` / `sort_by` on a list of objects with a tuple of ints, floats, strings as key. The VM orders such keys element by element
    (probed: `(-cpu, pid)` breaks ties by pid), as `std::tuple` does. Test `sorted_by_tuple_key_objects`.
 
+10. Round 2, ydb / logmill / tarn (one commit and one test each; the list is in `git log f9cecdc7..`): lists of tuples that hold objects, dicts of
+   tuples, dicts of lists of rows or objects, conditionals that give lists of rows or objects, `cols[n - 1].item` chains, a local list appended
+   as its last use, `int | float` into a scalar union (tests `tuple_obj_list_param`, `tuple_obj_index_const`, `dict_tuple_values`,
+   `comprehension_into_json`, `dict_of_row_lists`, `cond_row_union`, `const_index_expr`, `dict_of_object_lists`, `cond_object_list`,
+   `append_dead_local_list`, `number_into_union`).
+11. Const model: a method called on a const object that a subclass overrides with one that writes raises the VM's ConstError (`ys::wmo`,
+   `gConstOverrideCls`); a const loop variable is a writer only when the body calls such a method on it; an object narrowed out of a const name
+   (`is T as v`) keeps the mark; a const list stored whole into a field the program only reads (`fieldNeverMutated`). Tests
+   `const_override_writer`, `same_name_other_class`, `const_row_field_read_only`, `narrow_const_write`, `narrow_override_writer`.
+12. logmill: a channel of `tuple[int, list[str]]` (the receiver has its own copy; the sender keeps its list), an in-place string method on the
+   result of an imported function, an int out of a typed tuple goes into a tuple without an overflow check, a list that is used for the last
+   time in a literal is not shared. Test `channel_tuple_with_list` (also on `winskip`).
+13. tarn: a dict whose values are `Obj | int | float | bool | str | None`, `v is Sub as x` with `v` typed as the base, `any` / `all` / `none` over a
+   list of such values, a class called `Obj` (the runtime's injected class name hid it: now spelled `Obj_`), a global dict indexed by a list
+   element, a variant holding a handle read out of a const object is a const view, `floor` / `ceil` / `trunc` of a float in the C++ range (the
+   rest is the VM's method). Tests `dict_union_with_objects`, `float_floor_ceil`.
+
 ## Checks
 
 * `python3 scripts/rule_table.py -j 5` after each group: 2,837 cells, strict native 2568/2568, new failures 0 (last run before commit 9 and
@@ -61,6 +78,8 @@ the refusal was in a module, fixed).
 
 ## Not checked
 
+* TSan: `tests/native_rt/stress.sh tsan` does not link on this machine (it fails the same way on the existing `detached_basic`), so logmill and `channel_tuple_with_list` ran without it (plain runs with 1 and 4 workers are equal).
+
 * The whole suites (disk: do not), clang / MSVC compile of the new C++ (only `clang++ -fsyntax-only` of strict_rt.hpp), `apps/run.sh` with
   WORKERS > 1, the Windows and macOS builds.
 * A test where `onlyOwnWork` is wrong (a default that calls a function with output): it is refused by the structural check, no test for each case.
@@ -72,3 +91,15 @@ the refusal was in a module, fixed).
 * `zip(xs, ys)` as a function over const containers is still refused ("const list copied"); the multi-collection form `for a, b in xs, ys` is native.
 * The reason texts for ledger, logmill, ydb, calc, bourse, tarn are each a feature (bigint in classes, tuple-with-list channel items,
   tuple-of-object lists as parameters, static fields with dict-of-function values, references to object fields, dicts of object unions), not a missing check.
+
+* ydb: at this commit the VM itself stops in `create_table` (engine.ymm 74:33): `for const col in c.columns do: { if col.fallback is Expr as f: { f.bind(Scope()) } }`
+  raises `ConstError: Cannot modify a const value`, because `f` is now a const view (27 Dec const-through-loops ruling) and `Column.bind` writes `self.slot`.
+  The app was last edited on 26 Dec. Native builds and runs the program, but does not stop there (the VM names the call site and says "Cannot modify a
+  const value"; native raises a later ConstError or none), so `apps/run.sh ydb` differs. Either the app needs `@`/non-const there, or the owner decides
+  how a method call through a narrowed const view is worded and where it is raised; I did not change the checker for it.
+* Two silent differences that were there before and are not from this round: a const `list` parameter stored by `self.values = values` stays const on the VM
+  (a later `row.values.append(x)` raises ConstError), native appends without an error (lists of int and of union rows); and a list mutation through a
+  `Cp` cell field has no const check. Probes: `/tmp/b_ovf/t/crf2.ymm`, `crf_int.ymm` (not committed).
+* tarn speed is not within 1.2x: every element of a `list[Obj | int | ...]` is a heap cell (`ys::Cp<variant>`), so each push mallocs and each read copies
+  the variant (strings included); `random(n)` calls the Random library object, which goes through the VM bridge. A flat list of variants would change
+  the sharing rule of lists (`[t]` shares t), which is the owner's.
