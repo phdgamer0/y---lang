@@ -948,7 +948,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || libClassType(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
-				bool fresh = freshContExpr(a->value);
+				bool fresh = freshContExpr(a->value) || deadLocal(a->value, a);
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
 			}
 			bool cellStore = false;
@@ -1345,6 +1345,37 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 		if (snap) res.c = "\001 " + snapT + " " + left.c + " = " + cur2.c + "; " + res.c + "; })";
 		return res;
 	}
+
+bool Emitter::deadLocal(Expr *v, Stmt *at) {
+	if (!v || v->type != ExprType::VAR || !cur || !cur->f) return false;
+	const std::string &n = static_cast<VarExpr *>(v)->name;
+	VarInfo *vi = find(n);
+	if (!vi || vi->global || vi->boxed || vi->isAlias || vi->viaRef || vi->capBoxed || vi->dyn || vi->eref || vi->borrowed || refNames.count(n) || cur->f->hasCaptures || !cur->f->captures.empty()) return false;
+	const std::vector<Stmt *> &body = cur->f->body;
+	size_t ai = body.size(), li = body.size();
+	for (size_t i = 0; i < body.size(); i++) {
+		if (body[i] == at) ai = i;
+		else if (body[i]->type == StmtType::LET && static_cast<LetStmt *>(body[i])->name == n) li = i;
+	}
+	if (ai == body.size() || li >= ai) return false;
+	bool used = false;
+	for (size_t i = ai + 1; i < body.size(); i++)
+		visitStmts({body[i]}, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) used = true; if (x->type == ExprType::LAMBDA) used = true; });
+	if (used) return false;
+	// before the store the dict was only indexed, called a method on, looped over or measured: no other place got it
+	std::set<const Expr *> safe;
+	visitStmts(body, [&](Stmt *st) {
+		if (st->type == StmtType::FOR_EACH) for (Expr *c : static_cast<ForEachStmt *>(st)->collections) safe.insert(c);
+		if (st->type == StmtType::ASSIGN) { auto *as = static_cast<AssignStmt *>(st); if (st == at) safe.insert(as->value); }
+	}, [&](Expr *x) {
+		if (x->type == ExprType::INDEX) safe.insert(static_cast<IndexExpr *>(x)->base);
+		else if (x->type == ExprType::METHOD_CALL) safe.insert(static_cast<MethodCallExpr *>(x)->object);
+		else if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" && !static_cast<CallExpr *>(x)->callee) for (Expr *a : static_cast<CallExpr *>(x)->args) safe.insert(a);
+	});
+	bool shared = false;
+	visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n && !safe.count(x)) shared = true; if (x->type == ExprType::LAMBDA) shared = true; });
+	return !shared;
+}
 
 void Emitter::multiAssign(MultiAssignStmt *m, std::string &out, int d) {
 		TypeP ut = m->unpack && m->values.size() == 1 && m->values[0] ? m->values[0]->sty : nullptr;

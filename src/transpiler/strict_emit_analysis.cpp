@@ -509,7 +509,12 @@ bool Emitter::fieldFromParam(const FuncStmt *d, const std::string &name) {
 // a loop that changes nothing through its variables: each one is a plain value, `const` (its uses are const sources themselves) or only read
 bool Emitter::loopReads(const ForEachStmt *f) {
 	for (size_t i = 0; i < f->loopVars.size(); i++) {
-		if (i < f->isConst.size() && f->isConst[i]) continue;
+		if (i < f->isConst.size() && f->isConst[i]) { // a const variable is not written, but a call on it can reach an override that writes: ConstError on the VM
+			bool over = false;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && gConstOverrides.count(x)) over = true; });
+			if (over) return false;
+			continue;
+		}
 		TypeP t = i < f->varStys.size() ? f->varStys[i] : nullptr;
 		if (i < f->isRef.size() && f->isRef[i]) return false;
 		if (t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool)) continue;
@@ -576,6 +581,7 @@ std::string Emitter::ctagCont(Expr *x, const std::string &c) {
 }
 
 void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
+	if (!gConstOverrideCls.empty()) constTags = true; // a call on a const receiver that a subclass overrides with a writer: the handles carry the bit
 	std::function<bool(Expr *)> src = [&](Expr *x) {
 		if (x && x->type == ExprType::TERNARY) return src(static_cast<TernaryExpr *>(x)->trueBranch) || src(static_cast<TernaryExpr *>(x)->falseBranch);
 		if (x && x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR)) return src(static_cast<BinExpr *>(x)->left) || src(static_cast<BinExpr *>(x)->right);

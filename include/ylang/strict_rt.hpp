@@ -155,6 +155,14 @@ template <class T> inline const op<T> &wmx(const op<T> &p, const char *msg, int 
 	if (__builtin_expect(p.cv(), 0)) raise("ConstError", msg, line, col);
 	return p;
 }
+struct WmoCase { const std::type_info &cls; const char *msg; int line, col; };
+// a call on a const handle whose method a subclass overrides with one that writes to self: ConstError, where the VM raises it, when the object is exactly of such a class
+template <class T> inline op<T> wmo(op<T> p, std::initializer_list<WmoCase> cases) {
+	if (__builtin_expect(p.cv(), 0) && p.get())
+		for (const WmoCase &c : cases) if (typeid(*p.get()) == c.cls) raise("ConstError", c.msg, c.line, c.col);
+	return p;
+}
+template <class T> inline T *wmo(T *p, std::initializer_list<WmoCase>) { return p; }
 // a temporary is handed on by value: `auto &&t = wmx(f(), ...)` keeps it alive, a reference to the parameter would dangle
 template <class T> inline op<T> wo(op<T> &&p, const char *prop, int line, int col) { wo(static_cast<const op<T> &>(p), prop, line, col); return std::move(p); }
 template <class T> inline op<T> wm(op<T> &&p, const char *method, int line, int col) { wm(static_cast<const op<T> &>(p), method, line, col); return std::move(p); }

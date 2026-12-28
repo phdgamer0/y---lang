@@ -1026,6 +1026,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		const bool local = lamLocal(cur && cur->f ? cur->f->body : noBody, l); // a closure that only lives here may hold plain C++ references; any other one holds a heap box
 		for (auto &w : want) {
 			VarInfo *vi = find(w.first);
+			VarInfo selfVi; // `<<self>>` in a method: the object's handle (the closure holds it, so the object lives as long as the closure)
+			if (!vi && w.first == "self" && cur && cur->cls && !taskBody && w.second != CopyMode::REF) { selfVi.k = K::O; selfVi.ty = tClass(cur->cls->name); selfVi.cpp = "self"; vi = &selfVi; }
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
 			bool xfCap = false; // N7: an object, a nested list, a dict ...: copied by ys::xfer in the spawner
@@ -2011,7 +2013,7 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
-	if (gConstOverrides.count(m)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col);
+	if (gConstOverrides.count(m) && (!constTags || !gConstOverrideCls.count(m) || m->object->sty == nullptr || kindOf(m->object->sty) != K::O)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col);
 	if (TempObj owner(*this, m->object); owner.obj) {
 		Em r = methodCall(m);
 		r.c = "\001 " + owner.pre + r.c + "; })";
@@ -2198,9 +2200,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			else recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn) ? 1 : 0;
 		}
 		{
-			if (constTags && gMutCalls.count(m)) recvBorrow = 0;
+			if (constTags && (gMutCalls.count(m) || gConstOverrideCls.count(m))) recvBorrow = 0;
 			std::string rc = objRef(m->object);
 			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
+			else if (constTags && gConstOverrideCls.count(m) && rc != "this") {
+				std::string cs;
+				for (auto &kv : gConstOverrideCls[m]) { if (!classes.count(kv.first)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col); cs += (cs.empty() ? "" : ", ") + std::string("{typeid(") + CN(kv.first) + "), " + quote(kv.second.msg) + ", " + std::to_string(kv.second.line) + ", " + std::to_string(kv.second.col) + "}"; }
+				rc = "ys::wmo(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", {" + cs + "})";
+				csRecv = m->object;
+			}
 			else if (constTags) csRecv = m->object;
 			return bindCall(fi, m->args, m->line, m->col, rc, fi.cpp, fi.ret);
 		}
