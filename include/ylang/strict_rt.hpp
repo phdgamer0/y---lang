@@ -830,7 +830,7 @@ template <class T, class F> inline T at(std::vector<T> &&v, const Later<F> &i, i
 // `[x] * n` of a one-element list literal: one allocation (no temporary list); the same check and the same result as list_mul
 template <class T> inline std::vector<T> list_rep1(const T &x, I n) {
 	extern void check_rep(size_t, I);
-	check_rep(1, n);
+	if (__builtin_expect(n.b != nullptr || n.v > 50000000, 0)) check_rep(1, n); // (the library's own limit: 50 million elements)
 	return std::vector<T>(n.v > 0 ? (size_t)n.v : 0, x);
 }
 template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
