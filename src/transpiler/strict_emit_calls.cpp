@@ -2200,10 +2200,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			else recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn) ? 1 : 0;
 		}
 		{
-			if (constTags && (gMutCalls.count(m) || gConstOverrideCls.count(m))) recvBorrow = 0;
+			if (constTags && (gMutCalls.count(m) || gConstOverrides.count(m) || (gConstOverrideCls.count(m) && m->object->type == ExprType::VAR && narrowNames.count(static_cast<VarExpr *>(m->object)->name)))) recvBorrow = 0;
 			std::string rc = objRef(m->object);
 			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
-			else if (constTags && gConstOverrideCls.count(m) && rc != "this") {
+			else if (constTags && gConstOverrideCls.count(m) && rc != "this" && (gConstOverrides.count(m) || (m->object->type == ExprType::VAR && narrowNames.count(static_cast<VarExpr *>(m->object)->name)))) {
 				std::string cs;
 				for (auto &kv : gConstOverrideCls[m]) { if (!classes.count(kv.first)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col); cs += (cs.empty() ? "" : ", ") + std::string("{typeid(") + CN(kv.first) + "), " + quote(kv.second.msg) + ", " + std::to_string(kv.second.line) + ", " + std::to_string(kv.second.col) + "}"; }
 				rc = "ys::wmo(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", {" + cs + "})";

@@ -653,15 +653,15 @@ void Emitter::computeNarrowConst(const std::vector<Stmt *> &program) {
 				while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET)) t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object;
 				if (t && t != static_cast<AssignStmt *>(st)->target && t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == l->name) written = true;
 			}, [&](Expr *e) {
-				if (e->type == ExprType::METHOD_CALL && gMutCalls.count(e) && static_cast<MethodCallExpr *>(e)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<MethodCallExpr *>(e)->object)->name == l->name) written = true;
+				if (e->type == ExprType::METHOD_CALL && (gMutCalls.count(e) || gConstOverrideCls.count(e)) && static_cast<MethodCallExpr *>(e)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<MethodCallExpr *>(e)->object)->name == l->name) written = true;
 			});
-			if (written) { narrowConst.insert(l); constTags = true; }
+			if (written) { narrowConst.insert(l); narrowNames.insert(l->name); constTags = true; }
 		}
 	}
 }
 
 void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
-	if (!gConstOverrideCls.empty()) constTags = true; // a call on a const receiver that a subclass overrides with a writer: the handles carry the bit
+	if (!gConstOverrides.empty()) constTags = true; // a call on a const receiver that a subclass overrides with a writer: the handles carry the bit
 	std::function<bool(Expr *)> src = [&](Expr *x) {
 		if (x && x->type == ExprType::TERNARY) return src(static_cast<TernaryExpr *>(x)->trueBranch) || src(static_cast<TernaryExpr *>(x)->falseBranch);
 		if (x && x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::AND || static_cast<BinExpr *>(x)->op == TokenType::OR)) return src(static_cast<BinExpr *>(x)->left) || src(static_cast<BinExpr *>(x)->right);

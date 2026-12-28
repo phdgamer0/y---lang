@@ -1600,8 +1600,8 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 				if (m->method != "__construct__" && isConstTarget(m->object, &cw, true) && methodMutatesSelf(ot->name, m->method, visiting))
 					err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)" + (lastConstHeld ? " (the variable holds a const object)" : ""), m->line, m->col, m->method, "const")
 						.helps.push_back(lastConstHeld ? "'" + cw + "' was bound or assigned from a const value: the object stays const (rebinding the name is fine); work on a copy `$x`" : "'" + cw + "' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where '" + cw + "' is declared");
-				else if (m->method != "__construct__" && isConstTarget(m->object, &cw, true) && overrideMutatesSelf(ot->name, m->method)) {
-					gConstOverrides.insert(m);
+				else if (m->method != "__construct__" && overrideMutatesSelf(ot->name, m->method)) {
+					if (isConstTarget(m->object, &cw, true)) gConstOverrides.insert(m);
 					for (auto *cs : {&classes, &hiddenClasses})
 						for (auto &kv : *cs) {
 							std::set<std::string> v1;
