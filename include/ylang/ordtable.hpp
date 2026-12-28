@@ -22,6 +22,7 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 		bool live;
 	};
 	static constexpr std::uint32_t EMPTY = 0xFFFFFFFFu, DEL = 0xFFFFFFFEu;
+	static constexpr std::size_t SMALL = 8; // the first entry reserves 8 entries (what rebuild(1) did); up to 8 entries the table has no index
 	std::vector<Node> nodes_;
 	std::vector<std::uint32_t> idx_; // power-of-two size, or empty
 	std::size_t live_ = 0, head_ = 0, ecap_ = 0; // head_: no live node before it; ecap_: entries that fit before the next rebuild
@@ -33,7 +34,11 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	// the entry of key k (npos: none); *at gets its index slot
 	static constexpr std::size_t npos = (std::size_t)-1;
 	template <class K> std::size_t locate(const K &k, std::size_t h, std::size_t *at = nullptr) const {
-		if (idx_.empty()) return npos;
+		if (idx_.empty()) { // small table: no index, a scan of the entries (at most SMALL, see put)
+			for (std::size_t j = 0; j < nodes_.size(); j++)
+				if (nodes_[j].h == h && nodes_[j].live && eq_(KeyOf()(nodes_[j].v), k)) return j;
+			return npos;
+		}
 		std::size_t mask = idx_.size() - 1, i = slot(h);
 		for (;; i = (i + 1) & mask) {
 			std::uint32_t s = idx_[i];
@@ -74,6 +79,12 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	template <class K, class... A> std::pair<std::size_t, bool> put(const K &k, A &&...a) {
 		std::size_t h = hash_(k), f = locate(k, h);
 		if (f != npos) return {f, false};
+		if (idx_.empty() && nodes_.size() < SMALL) { // a table of up to SMALL entries keeps no index: one allocation for the entries, none for the index
+			if (nodes_.empty()) { nodes_.reserve(SMALL); ecap_ = SMALL; }
+			nodes_.push_back(Node{T(std::forward<A>(a)...), h, true});
+			live_++;
+			return {nodes_.size() - 1, true};
+		}
 		if (idx_.empty() || nodes_.size() == ecap_) rebuild(live_ + 1);
 		std::size_t mask = idx_.size() - 1, i = slot(h);
 		while (idx_[i] != EMPTY && idx_[i] != DEL) i = (i + 1) & mask;
@@ -153,6 +164,20 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	void rehash(std::size_t n) { reserve(n); }
 	template <class K> iterator find(const K &k) { std::size_t f = locate(k, hash_(k)); return iterator(this, f == npos ? nodes_.size() : f); }
 	template <class K> const_iterator find(const K &k) const { std::size_t f = locate(k, hash_(k)); return const_iterator(this, f == npos ? nodes_.size() : f); }
+	// the entry whose hash is h and for which pred(key) holds, or end(): a lookup by a key that is not a Key (a one-char view) without building one
+	template <class P> const_iterator find_hashed(std::size_t h, P pred) const {
+		if (idx_.empty()) {
+			for (std::size_t j = 0; j < nodes_.size(); j++)
+				if (nodes_[j].h == h && nodes_[j].live && pred(KeyOf()(nodes_[j].v))) return const_iterator(this, j);
+			return end();
+		}
+		std::size_t mask = idx_.size() - 1;
+		for (std::size_t i = slot(h);; i = (i + 1) & mask) {
+			std::uint32_t s = idx_[i];
+			if (s == EMPTY) return end();
+			if (s != DEL && nodes_[s].h == h && pred(KeyOf()(nodes_[s].v))) return const_iterator(this, s);
+		}
+	}
 	template <class K> std::size_t count(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> bool contains(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> std::size_t erase(const K &k) {
@@ -162,9 +187,12 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 		return 1;
 	}
 	iterator erase(const_iterator it) {
-		std::size_t f = it.i_, at = 0, mask = idx_.size() - 1;
-		for (at = slot(nodes_[f].h);; at = (at + 1) & mask)
-			if (idx_[at] == f) break;
+		std::size_t f = it.i_, at = 0;
+		if (!idx_.empty()) {
+			std::size_t mask = idx_.size() - 1;
+			for (at = slot(nodes_[f].h);; at = (at + 1) & mask)
+				if (idx_[at] == f) break;
+		}
 		kill(f, at);
 		iterator r(this, f);
 		r.skip();
@@ -183,7 +211,7 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 
   private:
 	void kill(std::size_t f, std::size_t at) {
-		idx_[at] = DEL;
+		if (!idx_.empty()) idx_[at] = DEL;
 		T dying = std::move(nodes_[f].v); // freed last: a destructor may be user code that changes this table
 		nodes_[f].v = T();
 		nodes_[f].live = false;

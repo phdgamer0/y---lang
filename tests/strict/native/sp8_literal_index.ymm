@@ -1,0 +1,18 @@
+#mode=strict
+~ `[a, b, c][i]` of a list literal of scalars is read from a stack array: negative index, an index out of range (IndexError text and place), a BigInt index, elements that run code and an index that runs code (order), a literal of lists (heap path).
+let trace: list[int] = []
+define function pick(const n: int) -> int: { trace.append(n) return n }
+
+define function axis(const v: float, const w: float, const k: int) -> float: { return [v, w, v + w][k] }
+
+define function main() -> None: {
+   println(axis(1.5, 2.0, 0), axis(1.5, 2.0, 2), axis(1.5, 2.0, -1))
+   let n := 2
+   println([n, n * 2, n * 3][n], [true, false][1], [10, 20, 30][-3], [7][0])
+   println([pick(1), pick(2), pick(3)][pick(1)], trace)
+   println([[1, 2], [3]][1], [[1, 2], [3]][0][1])
+   try: { println(axis(1.0, 2.0, 3)) } catch IndexError as e do: { println("err", e.message) }
+   try: { println([1, 2, 3][-4]) } catch IndexError as e do: { println("err", e.message) }
+   println(["a", "b"][1])
+   println([1, 2, 3][n + 5])
+}

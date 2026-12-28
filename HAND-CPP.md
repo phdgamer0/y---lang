@@ -149,3 +149,52 @@ without changing the program.
 Checks: `scripts/rule_table.py -j 4`: 2837 cells, 0 new failures. `scripts/strict_bench.py`: no kernel executes more instructions than before (cached_sq 0.70, dict_str_count 0.80, dict_lists 0.87,
 union_dict 0.87, variadic_calls 0.92, the rest 1.00); timings on the loaded machine are noise. `strict_sanitize.py` on the seven new tests: clean. `apps/run.sh sudoku wordle sweeper`: all equal.
 Not run: the whole `tests/strict/native` folder and `strict_native_all` (only the new tests and the rule table), the concurrency lane, MSVC and macOS builds.
+
+## Round 3 (chess, glimmer, wordle, sweeper)
+
+Measured with `scripts/app_bench.py --runs 5` (emitted C++ compiled without PCH). Times are noisy because other workers share the machine; instruction counts (Mi) are stable.
+
+| app | before (time, Mi) | after (time, Mi) | hand (time, Mi) | ratio time / instructions |
+|---|---|---|---|---|
+| chess | 3.03 s, 19061 | 0.96 s, 11789 | 0.40 s, 4309 | 2.40x / 2.74x |
+| glimmer (wall, threaded) | 3.83 s, 66101 | 0.89 s, 28310 | 0.12 s, 7218 | 7.42x / 3.92x |
+| wordle | 0.39 s, 5238 | 0.68 s (loaded machine; 0.39 s in the quiet run), 4632 | 0.07 s, 410 | 9.7x / 11.3x |
+| sweeper | 0.41 s, 4289 | 0.38 s, 4326 | 0.16 s, 1050 | 2.4x / 4.1x |
+| sudoku | 0.87x of hand | 0.58 s, 4104 | 0.59 s, 2713 | 0.98x / 1.51x |
+
+Items, one commit each:
+
+1. A list literal of plain scalars that is indexed at once (`[a, b, c][axis]`) is a stack `std::array` and not a heap vector; `ys::at` has `std::array` overloads, and its bigint-index
+   path is out of line only for a real BigInt (`at_ix`). glimmer's `Box::met` built four vectors per axis (malloc+free were 35 % of glimmer). Test `sp8_literal_index`
+   (negative index, out of range, evaluation order of the elements and the index, nested lists).
+2. `sort()` of a `list[tuple[int, ...]]` is native (std::tuple order, stable; the owner's rule that tuples compare by the first element only is kept by the checker: a tuple type
+   with a non-int member still goes the old way). It was a VM bridge call (`mcall` + `fromValue`, 8 % of chess). Test `sp9_sort_int_tuples`.
+3. `ordtable.hpp`: a table of up to 8 entries keeps no index (the entries vector is reserved for 8, lookups scan the entries comparing the stored hash first); the ninth entry
+   builds the index exactly as before, so iteration order, compaction and every message are unchanged. `find_hashed(hash, pred)` looks an entry up without building a key.
+   VM check (the VM uses the same table): a dict-heavy VM program 2917.5 -> 2950.5 M instructions (+1.1 %, the small-table branch in `locate`), a small-dict VM program 2850 M with no
+   baseline difference to speak of; a C++ micro-benchmark of the table alone: 7 entries 153.5 -> 157.5 M instructions but 14.8 -> 13.6 ms, 20 entries 574.8 -> 564.1 M. The VM is not slower
+   by anything measurable in time. Test `sp10_small_dict` (growth past 8, deletes and re-inserts inside a small table, order, KeyError text).
+4. `d.get(s[i], dflt)` on a `dict[str, V]` where the key is `s[i]`: `ys::dget_ch` hashes and compares the one byte (`find_hashed`), no string is made; the index error comes first as before
+   (also in `sp10_small_dict`: a byte of a multi-byte character, a missing key, an index out of range).
+5. `ys::Frame`: the stack-address test of a task's call (soft_depth 0) is inline; `frame_slow` was 6.9 % of glimmer. Test `sp11_task_recursion` (skipped on Windows like the other task tests).
+   Found on the way, not changed: a recursion that is too deep inside a task raises `Value stack exhausted: ...` on the VM and `Maximum recursion depth exceeded` native.
+6. `[x] * n` checks the repetition limit inline (`check_rep` was 2.6 % of wordle).
+
+Not done: the stack array for `[x] * CONST` (the list may escape through any use: needs a use analysis over the whole function; the saving is one malloc+free per call); the one-char-key
+dict as an array (item 3 of the request: the checker cannot yet prove order, KeyError and printing are exact for a dict that is built by `d[k] = ...` in a loop and printed, so it is left);
+appending literal glyphs in sweeper's `__display__` without a temporary (tried replacing `std::string("#", 1)` by `std::string("#")` in the emitted C++: 4325 -> 4271 Mi, 1 %, not worth a rule);
+the `dr` copies of string loop variables (not seen in any profile above 1 %).
+
+What still separates each app from 1.2x:
+- chess: `Position::attacked` 32 % (each `sq + d` and `& 136` is a checked `ys::IOwn`/`ys::add` bigint-capable operation because `s` is a `let` that is assigned in a loop; `ys::at` with a
+  cloned IOwn index), `make` 12.6 %, `pseudo_moves` 10 %; vectors passed by value (`step_moves(long, std::vector<long>, ...)` copies the step table) and returned by value; malloc+free 9 %.
+  Needs range inference (`s` is bounded by `sq + d` with sq in 0..127 and d a table of small constants) to keep `s` a native int.
+- glimmer: `Tree::hit`/`Box::met` 33 % (`op<Ray>` refcount traffic and `Vec` objects allocated per operation: `new_Vec` + `~op<Vec>` 8 %); hand version uses value structs. Needs scalar replacement of
+  small never-escaping objects.
+- wordle: a `dict[str, int]` and a list allocated per `score` call (OrdTable::put 23 %, `score` 37 %), the hand version uses a 256-int array: needs the proven dict-as-array rewrite.
+- sweeper: `__display__` builds the board with many small string appends and `to_string` (26 % + 17 % `_M_append`); the hand version writes to a preallocated buffer.
+- sudoku: 1.51x in instructions, equal in time.
+
+Checks: `tests/strict/native/run.sh` whole folder: all programs pass. `scripts/rule_table.py -j 3`: 2837 cells, 0 new failures. `strict_sanitize.py` on sp8..sp11: clean. `apps/run.sh` for
+sudoku wordle sweeper chess glimmer cavern twenty48 snake topview: all equal (78 cases). clang `-fsyntax-only` on the emitter files and on the emitted C++ of sp8..sp11: clean; `ordtable.hpp` clean
+with clang in C++17 and C++20. Not run: `scripts/strict_bench.py` instruction comparison (the sanity numbers above stand in for it; the machine was shared), the concurrency lane, MSVC and macOS builds.

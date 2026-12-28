@@ -251,8 +251,10 @@ inline YS_TLS long soft_depth = 20000; // min(max_depth, 20000): the one compare
 // a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
 __attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
 struct Frame {
-	Frame() {
-		if (__builtin_expect(depth >= soft_depth, 0)) frame_slow();
+	__attribute__((always_inline)) Frame() { // inline in every function: the compare is two instructions, a call to it cost 4% of a call-heavy program
+		if (__builtin_expect(depth >= soft_depth, 0)) { // a task checks the stack address on every call (soft_depth 0): the compare is inline, only the raise is out of line
+			if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion();
+		}
 		++depth;
 	}
 	~Frame() { --depth; }
@@ -691,6 +693,7 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 	return (size_t)i;
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
+inline size_t at_ix(I i, size_t n, int line, int col) { return __builtin_expect(i.b == nullptr, 1) ? at_idx(i.v, n, line, col) : at_idx_big(i, n, line, col); } // the call to the library only for a BigInt
 inline i64 ix_of(I i) { if (i.b) { big_free(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
 // `xs[i]++`: the VM's text for a bad index is "List index out of bounds"
 inline void inc_check(size_t n, i64 i, int line, int col) { if (i < 0) i += (i64)n; if ((uint64_t)i >= (uint64_t)n) raise("IndexError", "List index out of bounds", line, col); }
@@ -770,7 +773,12 @@ template <class T> inline T &atu(std::vector<T> &v, i64 i) { return v[(size_t)i]
 template <class T> inline const T &atu(const std::vector<T> &v, i64 i) { return v[(size_t)i]; }
 template <class T> inline T &atu(std::vector<T> &v, I i) { return v[(size_t)i.v]; } // (an index inside a list is never a BigInt)
 template <class T> inline const T &atu(const std::vector<T> &v, I i) { return v[(size_t)i.v]; }
-template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+// `[a, b, c][i]`: the elements of a literal list on the stack (the emitter writes std::array for an indexed literal)
+template <class T, size_t N> inline T at(const std::array<T, N> &v, i64 i, int line, int col) { return v[at_idx(i, N, line, col)]; }
+template <class T, size_t N> inline T at(const std::array<T, N> &v, I i, int line, int col) { return v[at_ix(i, N, line, col)]; }
+template <class T, size_t N> inline T atu(const std::array<T, N> &v, i64 i) { return v[(size_t)i]; }
+template <class T, size_t N> inline T atu(const std::array<T, N> &v, I i) { return v[(size_t)i.v]; }
+template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_ix(i, v.size(), line, col)]; }
 [[noreturn]] __attribute__((cold)) void raise_index_w(int line, int col); // "List assignment index out of range"
 inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte
 	if (i < 0) i += (i64)s.size();
@@ -814,10 +822,10 @@ template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	return v[(size_t)i];
 }
 template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
-template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_ix(i, v.size(), line, col)]; }
 // an element of a temporary list is read by value: a reference would dangle
 template <class T> inline T at(std::vector<T> &&v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
-template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_ix(i, v.size(), line, col)]; }
 template <class L, class N> struct AtSeq { L &&v; N i; decltype(auto) at(int line, int col) { return ys::at(std::forward<L>(v), i, line, col); } }; // `f()[g()]`: AtSeq{f(), g()} evaluates left to right
 template <class L, class N> AtSeq(L &&, N) -> AtSeq<L, N>;
 // an index evaluated after the list it is used on (indexExpr): `at(q[i], later(p[j]))`
@@ -830,7 +838,7 @@ template <class T, class F> inline T at(std::vector<T> &&v, const Later<F> &i, i
 // `[x] * n` of a one-element list literal: one allocation (no temporary list); the same check and the same result as list_mul
 template <class T> inline std::vector<T> list_rep1(const T &x, I n) {
 	extern void check_rep(size_t, I);
-	check_rep(1, n);
+	if (__builtin_expect(n.b != nullptr || n.v > 50000000, 0)) check_rep(1, n); // (the library's own limit: 50 million elements)
 	return std::vector<T>(n.v > 0 ? (size_t)n.v : 0, x);
 }
 template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
@@ -2579,6 +2587,11 @@ template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) { DMemo
 template <class K, class V> inline void dclear(Dict<K, V> &d) { d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
 template <class K, class V> inline std::optional<V> dget(const Dict<K, V> &d, const K &k) { auto it = d.find(k); if (it == d.end()) return std::nullopt; return it->second; }
+// `d.get(s[i], dflt)` on a dict[str, V]: the key is one byte, hashed and compared as one (the hash of the one-byte string), no string made
+template <class V> inline V dget_ch(const Dict<std::string, V> &d, char c, const V &dflt) {
+	auto it = d.find_hashed(sh_hash(&c, 1), [c](const std::string &k) { return k.size() == 1 && k[0] == c; });
+	return it == d.end() ? dflt : it->second;
+}
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
 template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once

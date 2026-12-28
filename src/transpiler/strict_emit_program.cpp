@@ -1797,7 +1797,17 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 	}
 
 	// a list access the range analysis proved inside the list: no bounds check (ys::atu), else the checked one
-std::string Emitter::atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx) {
+std::string Emitter::atR(const std::string &base0, const std::string &iv, const std::string &where, const void *ix, bool bigIdx) {
+		std::string base = base0;
+		if (base.rfind("std::vector<", 0) == 0 && base.back() == '}' && iv.rfind("ys::later", 0) != 0) { // sp8: an indexed list literal of scalars lives on the stack
+			size_t lb = base.find(">{");
+			std::string in = lb == std::string::npos ? std::string() : base.substr(lb + 2, base.size() - lb - 3);
+			bool ok = !in.empty() && in.find('<') == std::string::npos && in.find('"') == std::string::npos && in.find('\'') == std::string::npos && in.find('{') == std::string::npos && in.find('[') == std::string::npos;
+			size_t cnt = 1;
+			int depth = 0;
+			for (char c : in) { if (c == '(') depth++; else if (c == ')') depth--; else if (c == ',' && depth == 0) cnt++; }
+			if (ok && depth == 0) base = "std::array<" + base.substr(12, lb - 12) + ", " + std::to_string(cnt) + ">{" + in + "}";
+		}
 		if (proofsOn && !bigIdx && (rf.inb.count(ix) || verFast.count(ix))) return "ys::atu(" + base + ", " + iv + ")";
 		auto vf = verFlags.find(ix);
 		if (proofsOn && !bigIdx && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at(" + base + ", " + iv + ", " + where + "))";

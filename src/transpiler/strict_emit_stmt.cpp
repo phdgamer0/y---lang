@@ -2352,6 +2352,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		std::string elem = ref + "[" + ii + "]";
 		if (marks && !refLoop) elem = gConstSrc.count(col) && !gConstMay.count(col) ? "ys::ctag(" + elem + ")" : ctagHeld(col, elem);
 		if (walk) { vi.borrowed = true; std::string T = cppT(f->varStys[0]); out += I + "        " + T.substr(7, T.size() - 8) + " *" + vi.cpp + " = " + ref + "[" + ii + "].get();\n"; }
+		else if (plainVar && !refLoop && !hooked && !marks && !compBodies.count(f) && loopElemStable(f, col))
+		out += I + "        const " + cppT(f->varStys[0]) + " &" + vi.cpp + " = " + elem + ";\n"; // speed/objects 2b: the slot itself, nothing in the body can change the list
 		else
 		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + (hooked ? "ys::hk_held(" + elem + ")" : elem) + ";\n"; } // a reference variable is the slot of the list
 		loops.push_back({ii + " += "});

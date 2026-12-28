@@ -1,0 +1,22 @@
+#mode=strict
+~ the call frame check is inline in every function: the depth at which a recursion stops (plain, mutual, through methods, through an object that is dropped on the way) is the VM's
+let depth: int = 0
+define class Node: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function down(const k: int) -> int: { depth = k return self.down(k + 1) + self.n }
+      define function leafy(const k: int) -> int: { depth = k return Node(k).leafy(k + 1) }
+   #protected:
+   #private:
+}
+define function ping(const n: int) -> int: { depth = n return pong(n + 1) + 1 }
+define function pong(const n: int) -> int: { depth = n return ping(n + 1) + 1 }
+define function sum_to(const n: int) -> int: { if n === 0: { return 0 } return n + sum_to(n - 1) }
+define function main() -> None: {
+   try: { ping(0) } catch RecursionError as e do: { println("mutual", e.message, depth) }
+   try: { Node(1).down(0) } catch RecursionError as e do: { println("method", e.message, depth) }
+   try: { Node(1).leafy(0) } catch RecursionError as e do: { println("temp receiver", e.message, depth) }
+   println(sum_to(19000), sum_to(100))
+   try: { println(sum_to(30000)) } catch RecursionError as e do: { println("sum", e.message) }
+   println(sum_to(10))
+}

@@ -1761,9 +1761,11 @@ void Emitter::prepFn(FnInfo &fi) {
 			const ParamSpec &p = f->params[i];
 			if (i) fi.params += ", ";
 			std::string decl = paramDecl(p, mut, f->line, f->col);
+			bool objBorrow = false;
+			if (decl.compare(0, 7, "ys::op<") == 0 && decl == cppK(K::O, p.sty) + " " + VN(p.name) && objParamBorrowed(f, fi, i)) { decl = "const " + cppK(K::O, p.sty) + " &" + VN(p.name); objBorrow = true; } // speed/objects 2
 			fi.params += decl;
 			fi.bref.push_back(p.mode != CopyMode::REF && decl.compare(0, 6, "const ") == 0 && decl.find(" &" + VN(p.name)) != std::string::npos);
-			fi.cref.push_back(fi.bref.back() && isCellKind(kindOf(p.sty)));
+			fi.cref.push_back(fi.bref.back() && (objBorrow || isCellKind(kindOf(p.sty))));
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? PN(p.name) : VN(p.name)));
 		}

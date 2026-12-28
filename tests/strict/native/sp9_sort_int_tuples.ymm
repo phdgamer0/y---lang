@@ -1,0 +1,22 @@
+#mode=strict
+~ `.sort()` of a list of int tuples is native: the whole tuple decides, equal first elements are ordered by the next one, the sort is stable; tuples with a float or a string, and `sorted()`, keep their own paths.
+define function main() -> None: {
+   let keyed: list[tuple[int, int]] = []
+   for const i in 0..12 do: { keyed.append((-(i % 3) * 10, (i * 7) % 5)) }
+   keyed.sort()
+   println(keyed)
+   let triples: list[tuple[int, int, int]] = [(2, 1, 9), (1, 5, 5), (2, 0, 9), (1, 5, 4), (-1, 0, 0)]
+   triples.sort()
+   println(triples)
+   let mixed: list[tuple[int, str]] = [(2, "b"), (1, "z"), (2, "a")]
+   mixed.sort()
+   println(mixed)
+   let fl: list[tuple[float, int]] = [(2.5, 1), (0.5, 3), (2.5, 0)]
+   fl.sort()
+   println(fl)
+   let one: list[tuple[int, int]] = [(3, 1), (1, 2), (2, 3)]
+   println(one.sorted(), one)
+   let empty: list[tuple[int, int]] = []
+   empty.sort()
+   println(empty)
+}
