@@ -37,4 +37,4 @@ Object-field reference semantics probed on the VM first (rebinding the field: r 
 
 ## Checks
 
-Whole `tests/strict/native/run.sh`: all pass. `strict_sanitize.py` on the 11 new tests: clean. `clang++ -fsyntax-only` on emitter sources and on the generated calc/bourse/ledger C++: clean. Rule table and the other apps: see the final message.
+Whole `tests/strict/native/run.sh`: all pass. `rule_table.py -j 3`: 2837 cells, 0 new failures. `strict_sanitize.py` on the 11 new tests: clean. `clang++ -fsyntax-only` on emitter sources and generated calc/bourse/ledger C++: clean. `apps/run.sh` on ledger calc bourse cavern chess glimmer twenty48 snake topview sudoku sweeper wordle: all equal. `app_bench.py bourse`: native 0.34 s vs hand 0.85 s (0.40x time; instructions 3.61x, from native 2890 Mi vs 801 Mi: not looked into); VM bourse #3 9.54 s, native 0.12 s.
