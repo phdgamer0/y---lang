@@ -187,7 +187,7 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	template <class K> std::size_t count(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> bool contains(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> std::size_t erase(const K &k) {
-		std::size_t at, f = locate(k, hash_(k), &at);
+		std::size_t at = 0, f = locate(k, hash_(k), &at); // 0: a small table has no index, and an unset `at` handed to kill is undefined (clang then drops the whole small-table branch)
 		if (f == npos) return 0;
 		kill(f, at);
 		return 1;
