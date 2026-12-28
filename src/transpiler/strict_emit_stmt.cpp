@@ -1808,7 +1808,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && (kindOf(f->collections[0]->sty->args[0]) == K::T || kindOf(f->collections[0]->sty->args[0]) == K::TO)) {
+	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && (kindOf(f->collections[0]->sty->args[0]) == K::T || (kindOf(f->collections[0]->sty->args[0]) == K::TO && !(f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->name == "enumerate")))) { // (enumerate over objects: the loop further down)
 		// `for a, b in list_of_tuples`: the variables are copies of the elements of the tuple
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Expr *col = f->collections[0];
