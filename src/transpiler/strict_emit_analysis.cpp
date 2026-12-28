@@ -1664,11 +1664,6 @@ void Emitter::prepFn(FnInfo &fi) {
 				if (globElem && (rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::B)) unsup("function returning a reference into a global list of this type", f->line, f->col);
 			}
 		}
-		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
-			bool b = bigT(f->retSty);
-			for (auto &p : f->params) b = b || bigT(p.sty);
-			if (b) unsup("bigint in a method signature", f->line, f->col);
-		}
 		auto mut = mutatedNames(f->body);
 		capBox = capBoxScan(f->body);
 		for (size_t i = 0; i < f->params.size(); i++) {

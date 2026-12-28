@@ -1202,6 +1202,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 				K fk = kindOf(e->sty);
 				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || libClassType(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + FLD(g->name) + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
+				if (bigT(e->sty)) return Em{"ys::num_I(" + guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + ")", K::I, true, e->sty}; // a bigint field is a ys::Num: the read is a copy
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + (weakF(g->object->sty, g->name) ? ".lock()" : ""), fk, false, e->sty};
 			}

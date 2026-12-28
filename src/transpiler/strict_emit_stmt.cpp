@@ -965,6 +965,11 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + FLD(g->name) + " = true, " + go + ")->" + FLD(g->name) : go + "->ys_ck_" + FLD(g->name) + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->" + FLD(g->name);
 			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
+			if (bigT(tg->sty)) { // a bigint field is a ys::Num: a store takes the box, a read is a copy
+				if (a->op == TokenType::ASSIGN) out += I + place + " = ys::Num(" + convE(a->value, fk, sk, tg->sty) + ");\n";
+				else { Em cur2{"ys::num_I(" + place + ")", K::I, true, tg->sty}; Em res = compound(a, cur2); out += I + (stored.empty() ? place : stored) + " = ys::Num(" + conv(res, fk, sk, a->line, a->col, tg->sty) + ");\n"; }
+				return;
+			}
 			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
 			else if (a->op == TokenType::ASSIGN) {
 				const std::string val = fk == K::O ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
