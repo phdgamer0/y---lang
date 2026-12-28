@@ -1,0 +1,26 @@
+#mode=strict
+~ an object taken out of a field of an element at a computed index (cols[n - 1].item) keeps the const bit of its holder
+define class Item: {
+   #public:
+      define function __construct__(const v: int) -> object: { let self.v: int = v }
+      define function bump() -> None: { self.v += 1 }
+   #protected:
+   #private:
+}
+define class Col: {
+   #public:
+      define function __construct__(item: Item) -> object: { let self.item: Item = item }
+   #protected:
+   #private:
+}
+define function pick(cols: list[Col], const n: int) -> Item: { return cols[n - 1].item }
+define function main() -> None: {
+   let plain: list[Col] = [Col(Item(1)), Col(Item(5))]
+   let got := pick(plain, 2)
+   got.bump()
+   println(got.v, plain[1].item.v)
+   let const frozen := Col(Item(10))
+   let shared: list[Col] = [frozen]
+   try: { let it := pick(shared, 1) it.bump() println(it.v) } catch Error as e do: { println(e.message) }
+   println(frozen.item.v)
+}

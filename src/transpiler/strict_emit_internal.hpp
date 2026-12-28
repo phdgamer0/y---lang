@@ -1184,7 +1184,8 @@ public:
 	struct Guard { bool on = false; std::string name; int line = 0, col = 0; } guard; // set by methodCall for the next bindCall
 	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
 	// as simpleObj, and an element by a variable or a literal: read twice (once for its const bit, once for the value) it gives the same object
-	bool constChain(Expr *x) { return x->type == ExprType::INDEX ? constChain(static_cast<IndexExpr *>(x)->base) && (static_cast<IndexExpr *>(x)->index->type == ExprType::VAR || simpleObj(x)) : x->type == ExprType::GET ? constChain(static_cast<GetExpr *>(x)->object) : simpleObj(x); }
+	static bool pureIdx(Expr *x) { return x->type == ExprType::VAR || x->type == ExprType::NUMBER || (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::PLUS || static_cast<BinExpr *>(x)->op == TokenType::MINUS) && static_cast<BinExpr *>(x)->left && static_cast<BinExpr *>(x)->right && pureIdx(static_cast<BinExpr *>(x)->left) && pureIdx(static_cast<BinExpr *>(x)->right)); } // `i`, `n - 1`: read twice, the same
+	bool constChain(Expr *x) { return x->type == ExprType::INDEX ? constChain(static_cast<IndexExpr *>(x)->base) && (pureIdx(static_cast<IndexExpr *>(x)->index) || simpleObj(x)) : x->type == ExprType::GET ? constChain(static_cast<GetExpr *>(x)->object) : simpleObj(x); }
 	static bool userFn(const Resolved *r) { return r && (r->kind == Resolved::UserFunction || r->kind == Resolved::ImportedFunction); } // a top-level function of this file or of an imported module
 	static bool virt(const Resolved *r) { return r && !userFn(r) && r->kind != Resolved::Constructor; } // a call that may run an override (a constructor is named by its class)
 	bool simpleObj(Expr *x); // a variable, self or a chain of fields / elements of those: evaluating it has no effect
