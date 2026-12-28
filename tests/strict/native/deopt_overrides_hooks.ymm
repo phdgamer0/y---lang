@@ -1,0 +1,61 @@
+#mode=strict
+~ a function whose call may run twice (first copy with plain ints) must not be one that can reach a write: an override, a global with the name of a local, a hook
+let hits: int = 0
+let g: int = 0
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.k: int = 1 }
+      define function peek(const n: int) -> int: { return n }
+      define function calc(const a: int, const b: int) -> int: {
+         let q := self.peek(a)
+         let s := a + b
+         return 1 if s > q else 2
+      }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function peek(const n: int) -> int: { hits += 1 return n - hits }
+   #protected:
+   #private:
+}
+define function shadow(const c: bool, const a: int, const b: int) -> int: {
+   if c: {
+      let g := 3
+      if g > 5: { return 0 }
+   }
+   g = g + 1
+   let s := a + b
+   return 1 if s > 0 else 2
+}
+define class T: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+      define function __to_bool__() -> bool: { self.n += 1 return true }
+      define function __display__() -> str: { self.n += 1 return "t" }
+   #protected:
+   #private:
+}
+define function truthy(t: T, const a: int, const b: int) -> int: {
+   if t: {
+      let s := a + b
+      return 1 if s > 0 else 2
+   }
+   return 3
+}
+define function texty(t: T, const a: int, const b: int) -> int: {
+   let n := length(string(t))
+   let s := a + b
+   return n if s > 0 else 2
+}
+define function main() -> None: {
+   let const M := 9223372036854775807
+   let xs: list[A] = [A(), B()]
+   for x in xs do: { println(x.calc(M, 5), hits) }
+   println(shadow(false, M, 1), g) println(shadow(true, M, 1), g)
+   let t := T()
+   println(truthy(t, M, 1), t.n)
+   println(texty(t, M, 1), t.n)
+}

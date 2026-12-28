@@ -1,0 +1,81 @@
+warning[W0044 never-changed]: 'q' is never changed
+  --> deopt_overrides_hooks.Y:10:14
+   |
+10 |          let q := self.peek(a)
+   |              ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+10 ~          let const q := self.peek(a)
+
+warning[W0044 never-changed]: 's' is never changed
+  --> deopt_overrides_hooks.Y:11:14
+   |
+11 |          let s := a + b
+   |              ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+11 ~          let const s := a + b
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> deopt_overrides_hooks.Y:26:11
+   |
+26 |       let g := 3
+   |           ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+26 ~       let const g := 3
+
+warning[W0044 never-changed]: 's' is never changed
+  --> deopt_overrides_hooks.Y:30:8
+   |
+30 |    let s := a + b
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+30 ~    let const s := a + b
+
+warning[W0044 never-changed]: 't' is never changed
+  --> deopt_overrides_hooks.Y:41:24
+   |
+41 | define function truthy(t: T, const a: int, const b: int) -> int: {
+   |                        ^ only read
+   = help: write `const t` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const t`
+41 ~ define function truthy(const t: T, const a: int, const b: int) -> int: {
+
+warning[W0044 never-changed]: 's' is never changed
+  --> deopt_overrides_hooks.Y:43:11
+   |
+43 |       let s := a + b
+   |           ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+43 ~       let const s := a + b
+
+warning[W0044 never-changed]: 't' is never changed
+  --> deopt_overrides_hooks.Y:48:23
+   |
+48 | define function texty(t: T, const a: int, const b: int) -> int: {
+   |                       ^ only read
+   = help: write `const t` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const t`
+48 ~ define function texty(const t: T, const a: int, const b: int) -> int: {
+
+warning[W0044 never-changed]: 's' is never changed
+  --> deopt_overrides_hooks.Y:50:8
+   |
+50 |    let s := a + b
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+50 ~    let const s := a + b
+
+warning: deopt_overrides_hooks.Y (8 warnings)
+1 0
+1 1
+1 1
+1 2
+1 1
+1 2
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1885,7 +1885,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		Em c = ex(col);
 		TypeP et = c.ty->args[0];
 		if (et->args.size() != f->loopVars.size() || f->varStys.size() != f->loopVars.size()) unsup("unpacking loop shape", f->line, f->col);
-		bool plainVar = col->type == ExprType::VAR && readOnlyBody(f->body); // the VM takes the pairs apart before the first round: nothing the body does to the list shows
+		bool plainVar = col->type == ExprType::VAR && readsOnly(f); // the VM takes the pairs apart before the first round: nothing the body does to the list shows
 		if (VarInfo *lv = !plainVar && col->type == ExprType::VAR ? find(static_cast<VarExpr *>(col)->name) : nullptr) {
 			const std::string &n = static_cast<VarExpr *>(col)->name, t = cppT(c.ty);
 			const Eff e = bodyEff(f);
@@ -2100,7 +2100,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			const std::string at = cc + "[" + ii + "]";
 			if (sk == K::LO) out += I + "        " + cppT(et) + " " + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
 			else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
-			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && (readOnlyBody(f->body) || (proofsOn && cellsStay(f->body, f->loopVars[1], et, src->sty))) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
+			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && (readsOnly(f) || (proofsOn && cellsStay(f, f->loopVars[1], et, src->sty))) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
 			loops.push_back({ii + " += "});
 			bodyOf(f, out, d + 2);
 			loops.pop_back();
@@ -2442,7 +2442,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				} else
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
 			}
-			else if (!vi.boxed && !reassigns(f->body, name) && (readOnlyBody(f->body) || (proofsOn && !refLoop && cellsStay(f->body, name, elTy, col->sty)))) // nothing changes the list or the element while the body runs: the variable names the element
+			else if (!vi.boxed && !reassigns(f->body, name) && (readsOnly(f) || (proofsOn && !refLoop && cellsStay(f, name, elTy, col->sty)))) // nothing changes the list or the element while the body runs: the variable names the element
 				out += I + "        auto &" + vi.cpp + " = " + val + ";\n";
 			else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";

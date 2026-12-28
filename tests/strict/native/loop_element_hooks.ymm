@@ -1,0 +1,47 @@
+#mode=strict
+~ overrides and hooks that change the element a loop variable names
+define class Holder: {
+   #public:
+      define function __construct__() -> object: { let self.rows: list[list[int]] = [[1, 2], [3, 4]] let self.names: list[str] = ["ab", "cd"] }
+      define function peek() -> int: { return 1 }
+      define function run() -> None: { for const row in self.rows do: { let const k := self.peek() println(k, row, length(row)) } }
+      define function run2() -> None: { for const n in self.names do: { let const k := self.peek() println(k, n) } }
+   #protected:
+   #private:
+}
+define class Wild: inherits Holder: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function peek() -> int: { self.rows[0].append(7) self.rows[1][0] = 50 self.names[0].uppered() self.names[1] = "new" return 2 }
+   #protected:
+   #private:
+}
+define class Noisy: {
+   #public:
+      define function __construct__(h: Holder) -> object: { let self.h: Holder = h }
+      define function __display__() -> str: { self.h.rows[0][0] = 77 self.h.rows[1].append(8) self.h.names[1] = "disp" return "noisy" }
+   #protected:
+   #private:
+}
+define class Bomb: {
+   #public:
+      define function __construct__(h: Holder) -> object: { let self.h: Holder = h let self.n: int = 1 }
+      define function __destruct__() -> None: { self.h.rows[0][1] = 66 self.h.rows[1][1] = 66 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let hs: list[Holder] = [Holder(), Wild()]
+   for hh in hs do: { hh.run() println(hh.rows) hh.run2() println(hh.names) }
+   let h := Holder()
+   let z := Noisy(h)
+   for const row in h.rows do: { println(z) println(row) }
+   println(h.rows)
+   for const n in h.names do: { println(f"{z}") println(n) }
+   h = Holder()
+   for const row in h.rows do: {
+      if length(row) > 0: { let b := Bomb(h) b.n = 2 }
+      println(row)
+   }
+   println(h.rows)
+}

@@ -244,7 +244,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			cur = keep;
 			if (built && deoptHit) {
 				const std::string R = fi.ret == K::N ? std::string("void") : cppK(fi.ret, fi.retTy);
-				inner = "    try {\n        return [&]() -> " + R + " {\n" + deoptInner + "        }();\n    } catch (const ys::Deopt &) {}\n" + inner;
+				inner = "    static std::atomic<int> ys_deopts{0};\n    if (__builtin_expect(ys_deopts.load(std::memory_order_relaxed) < 4, 1)) {\n        try {\n            return [&]() -> " + R + " {\n" + deoptInner + "            }();\n        } catch (const ys::Deopt &) { ys_deopts.fetch_add(1, std::memory_order_relaxed); }\n    }\n" + inner; // (an exception costs about a microsecond, and a recursive function would run twice at every level: a function that needs BigInts stops trying)
 			}
 			deoptInner.clear();
 		}

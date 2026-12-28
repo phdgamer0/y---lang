@@ -563,7 +563,10 @@ public:
 	// sp13: a function that only reads (no write outside its own locals, no output, no object made) gets a fast copy in which an inferred int variable is a plain int64: a BigInt at its
 	// `let` throws ys::Deopt and the call runs again from the start in the ordinary copy (nothing was changed, so the second run is the same call)
 	bool deoptPure(const FuncStmt *f);
-	bool cellsStay(const std::vector<Stmt *> &body, const std::string &var, TypeP et, TypeP coll); // sp15: nothing in a loop body can change the element cell the variable `var` names, or the collection that holds it
+	bool writesNothing(const FuncStmt *f);
+	bool hookWrites(TypeP t);
+	bool readsOnly(ForEachStmt *f); // readOnlyBody, and no hook that the body can run (`println(x)` runs __display__) stores anything
+	bool cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP coll); // sp15: nothing in a loop body can change the element cell the variable `var` names, or the collection that holds it
 	std::map<const FuncStmt *, int> deoptMemo; // 0 in progress (taken as pure), 1 pure, 2 not
 	bool deoptMode = false, deoptHit = false;
 	int coldMsg = 0;
@@ -1296,6 +1299,7 @@ bool plainConstLit(Expr *e);
 std::string hoistStatic(const std::string &c);
 bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const std::set<Stmt *> *skip = nullptr);
 bool readOnlyBody(const std::vector<Stmt *> &body);
+inline bool isHookName(const std::string &n) { return n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && n != "__construct__"; } // `__destruct__`, `__display__`, ...; `__flood` is a private method
 size_t skipLit(const std::string &s, size_t i);
 std::string lowerStmtExprs(const std::string &s);
 std::string formatCpp(const std::string &s);

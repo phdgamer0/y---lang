@@ -1,0 +1,17 @@
+#mode=strict
+~ a function that needs a BigInt in every call stops trying its fast copy: a recursion of 40 calls took 2 ** 40 runs before
+define function f(const n: int, const big: int) -> int: {
+   if n === 0: { return 1 }
+   let s := f(n - 1, big) + big
+   return 1 if s > 0 else 2
+}
+define function mulmod(const a: int, const b: int, const m: int) -> int: {
+   let p := a * b
+   return p % m
+}
+define function main() -> None: {
+   println(f(40, 9223372036854775807))
+   let x := 123456789123
+   for const i in 0..2000 do: { x = mulmod(x, 987654321987 + i, 1000000000039) }
+   println(x)
+}

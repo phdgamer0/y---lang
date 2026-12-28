@@ -1596,11 +1596,27 @@ void Emitter::checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool meth
 	// A `cached` function whose body is only return / let / if over its parameters, its own lets, numbers and bools, with operators and `?:`: no call, loop, output, global, field or
 	// assignment. A hit and a miss are then the same to the program (an error in the body is not stored either, so it is raised again on every call), and the lookup costs
 	// more than the body: such a function is called directly. (Parameters are scalar here: checkCached.)
+// f and everything that can run for it (overrides, hooks, destructors) stores nothing outside its own variables. Other tasks do not matter here
+bool Emitter::writesNothing(const FuncStmt *f) {
+		const bool ticks = gSpawnTicks;
+		if (ticks) { gSpawnTicks = false; std::swap(directW, directWQ); std::swap(totalW, totalWQ); }
+		auto fi = fns.find(f);
+		const Writes &w = writesOf(f, fi != fns.end() && fi->second.cls);
+		const bool none = !w.all && !w.obj && w.t.empty() && w.sub.empty() && w.fields.empty() && w.names.empty() && w.ip.empty() && w.refT.empty();
+		if (ticks) { gSpawnTicks = true; std::swap(directW, directWQ); std::swap(totalW, totalWQ); }
+		return none;
+	}
+
 bool Emitter::deoptPure(const FuncStmt *f) {
 		auto m = deoptMemo.find(f);
 		if (m != deoptMemo.end()) return m->second != 2;
 		deoptMemo[f] = 0;
-		bool ok = !f->isCached && !f->hasCaptures && f->ffiKey.empty();
+		directWrites(f); // fills wMethods
+		bool ok = !f->isCached && !f->hasCaptures && f->ffiKey.empty() && writesNothing(f);
+		for (auto &kv : wMethods) if (isHookName(kv.first) && kv.first != "__display__" && kv.first != "__to_string__") ok = false; // a hook can run without a call in the text (truth tests, comparisons, copies) and may print; __display__ and __to_string__ only run for string(x) of an object, refused below
+		// every function that can run for the method d: d and what overrides it
+		auto pureMethod = [&](const FuncStmt *d) { for (const FuncStmt *g : wMethods[d->name]) if (sameTree(g, d) && !deoptPure(g)) return false; return deoptPure(d); };
+		auto plainArg = [&](Expr *a) { K k = a->sty ? kindOf(a->sty) : K::X; return k == K::I || k == K::F || k == K::B || k == K::S; };
 		std::set<std::string> locals;
 		for (auto &p : f->params) { if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) ok = false; locals.insert(p.name); }
 		static const std::set<std::string> okFns = {"length", "abs", "min", "max", "int", "float", "string", "bool"};
@@ -1629,7 +1645,7 @@ bool Emitter::deoptPure(const FuncStmt *f) {
 			case ExprType::CALL: {
 				auto *c = static_cast<CallExpr *>(x);
 				if (!x->res || c->callee) { ok = false; break; }
-				if (x->res->kind == Resolved::Builtin) { if (!okFns.count(c->name)) ok = false; }
+				if (x->res->kind == Resolved::Builtin) { if (!okFns.count(c->name)) ok = false; if (c->name != "length") for (Expr *a : c->args) if (!plainArg(a)) ok = false; }
 				else if (x->res->kind == Resolved::UserFunction && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
 				else ok = false;
 				break;
@@ -1638,7 +1654,7 @@ bool Emitter::deoptPure(const FuncStmt *f) {
 				auto *mc = static_cast<MethodCallExpr *>(x);
 				if (!x->res) { ok = false; break; }
 				if (x->res->kind == Resolved::BuiltinMethod) { if (!okMethods.count(mc->method)) ok = false; }
-				else if (x->res->kind == Resolved::Method && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
+				else if (x->res->kind == Resolved::Method && x->res->decl) { if (!pureMethod(x->res->decl)) ok = false; }
 				else ok = false;
 				break;
 			}
@@ -1649,10 +1665,38 @@ bool Emitter::deoptPure(const FuncStmt *f) {
 		return ok;
 	}
 
+bool Emitter::readsOnly(ForEachStmt *f) {
+		if (!readOnlyBody(f->body)) return false;
+		bool ok = true;
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (ok && x->sty && hookWrites(x->sty)) ok = false; });
+		return ok;
+	}
+
 // sp15: a loop variable that is a copy of a list / string element may name the element itself while nothing can change the element (or resize the list holding it): the body writes
 // no place of the element's type or of the collection's type, calls no user code that writes, takes no `@`, and does not touch the variable except to read it
-bool Emitter::cellsStay(const std::vector<Stmt *> &body, const std::string &var, TypeP et, TypeP coll) {
-		bool ok = !mutatedNames(body).count(var) && !reassigns(body, var);
+// a value of type t can be an object, or hold one, with a hook that stores something outside its own variables
+bool Emitter::hookWrites(TypeP t) {
+		std::set<std::string> cs;
+		typeClasses(t, cs);
+		if (cs.empty()) return false;
+		directWrites(nullptr); // fills wMethods
+		for (auto &kv : wMethods) {
+			if (!isHookName(kv.first)) continue;
+			for (const FuncStmt *h : kv.second) {
+				auto fi = fns.find(h);
+				if (fi == fns.end() || !fi->second.cls) continue;
+				bool rel = false;
+				for (const CInfo *b : fi->second.cls->mro) if (cs.count(b->name)) rel = true;
+				for (const std::string &n : cs) { auto ci = classes.find(n); if (ci != classes.end()) for (const CInfo *b : ci->second.mro) if (b == fi->second.cls) rel = true; }
+				if (rel && !writesNothing(h)) return true;
+			}
+		}
+		return false;
+	}
+
+bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP coll) {
+		const std::vector<Stmt *> &body = f->body;
+		bool ok = !gSpawnTicks && !mutatedNames(body).count(var) && !reassigns(body, var); // (with tasks, another one can run at each turn)
 		const std::string te = cppT(et), tc = coll ? cppT(coll) : std::string();
 		auto same = [&](const SType *t) { if (!t) return false; std::string c = cppT(t); return c == te || (!tc.empty() && c == tc); };
 		visitStmts(body, [&](Stmt *st) {
@@ -1686,7 +1730,15 @@ bool Emitter::cellsStay(const std::vector<Stmt *> &body, const std::string &var,
 			default: break;
 			}
 		});
-		return ok;
+		if (!ok) return false;
+		// what the calls of the body store: overrides, hooks (`println(x)` runs __display__) and destructors included
+		std::vector<Expr *> xs;
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) { xs.push_back(x); });
+		const Eff e = bodyEff(f);
+		if (e.all) return false;
+		for (auto *set : {&e.t, &e.ip, &e.refT}) for (const std::string &x : *set) if (x.find(te) != std::string::npos || te.find(x) != std::string::npos) return false;
+		for (Expr *x : xs) if (x->sty && hookWrites(x->sty)) return false;
+		return true;
 	}
 
 bool Emitter::cachedIsPure(FuncStmt *f) {
@@ -2447,7 +2499,7 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 				}
 			}
 			for (auto &kv : wMethods) {
-				if (kv.first.compare(0, 2, "__") != 0 || kv.first == "__construct__") continue;
+				if (!isHookName(kv.first)) continue;
 				for (const FuncStmt *h : kv.second) {
 					auto fi = fns.find(h);
 					const bool run = tc.any || !fi->second.cls || [&] { for (const CInfo *b : fi->second.cls->mro) if (held.count(b->name)) return true; return false; }();

@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> deopt_bounded.Y:5:8
+  |
+5 |    let s := f(n - 1, big) + big
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+5 ~    let const s := f(n - 1, big) + big
+
+warning[W0044 never-changed]: 'p' is never changed
+ --> deopt_bounded.Y:9:8
+  |
+9 |    let p := a * b
+  |        ^ only read
+  = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const p`
+9 ~    let const p := a * b
+
+warning: deopt_bounded.Y (2 warnings)
+1
+896424337261
+Program finished successfully in X seconds with code 0
+rc=0
