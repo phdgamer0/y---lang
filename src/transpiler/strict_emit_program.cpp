@@ -395,7 +395,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		// cell twin (a result that is another twin's result is shared too: repeat until nothing changes). A method that hands back a field of `this` gets a reference twin.
 		{
 			auto twinable = [&](FuncStmt *f, FnInfo &fi) {
-				return !fi.cellTwin && !fi.refTwin && riskyResults.count(f->name) && isCellKind(fi.ret) && !bigT(f->retSty) && !fi.retRef && !fi.retFld && !fi.retGlob && fi.retElem < 0 && !f->returnsRef && !f->isCached && f->ffiKey.empty() && !fi.wide && !fi.isVirtual && !fi.isCtor;
+				return !fi.cellTwin && !fi.refTwin && riskyResults.count(f->name) && !(strFrozen && !strCallMut && f->retSty && f->retSty->k == TK::Str) && isCellKind(fi.ret) && !bigT(f->retSty) && !fi.retRef && !fi.retFld && !fi.retGlob && fi.retElem < 0 && !f->returnsRef && !f->isCached && f->ffiKey.empty() && !fi.wide && !fi.isVirtual && !fi.isCtor;
 			};
 			for (bool more = true; more;) {
 				more = false;

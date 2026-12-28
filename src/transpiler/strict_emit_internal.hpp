@@ -546,6 +546,7 @@ public:
 	// D221: no code of the program changes a string in place (`s[i] = c`, `+=` on an element, a reference to a string element, an in-place string method on an element): two lists that
 	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
 	bool strFrozen = false;
+	bool strCallMut = false; // some in-place string method is called on the result of a call (`f(x).upper()`): a function that returns a shared string is then observable
 	void computeStrFrozen(const std::vector<Stmt *> &program);
 	static bool cellType(TypeP t);
 	bool constCell(Expr *x);

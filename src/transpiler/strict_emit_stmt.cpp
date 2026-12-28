@@ -230,6 +230,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			// an instance of an imported generic exists only in this file: module code cannot call it, so `allRisky` (a module's callers are unknown) does not apply
 			bool mainOnly = !cur->f->genericOrigin.empty() || (cur->cls && cur->cls->decl && !cur->cls->decl->genericOrigin.empty());
+			if (shared && strFrozen && !strCallMut && cur->retTy && cur->retTy->k == TK::Str) shared = false; // D221: no string is changed in place anywhere that something else could see it: sharing a string is not observable
 			if (shared && !cur->cellTwin && ((allRisky && !mainOnly) || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
 		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
