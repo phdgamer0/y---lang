@@ -74,6 +74,7 @@ bool dictCell(TypeP vt) {
 	}
 	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
 	TK e = vt->args[0]->k;
+	if (e == TK::List && vt->args[0]->args.size() == 1 && kindOf(vt) == K::G && isScalarUnion(vt->args[0]->args[0])) return true; // a list of rows of union values (the rows are shared cells)
 	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
 }
 

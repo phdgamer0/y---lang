@@ -2432,6 +2432,7 @@ inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); 
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<B8>> &p) { return fmt_lb(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<ys::Cp<std::string>>> &p) { return fmt_g(*p); }
+template <class... U> inline std::string dfmt(const ys::Cp<std::vector<ys::Cp<std::vector<ys::Cp<std::variant<U...>>>>>> &p) { return fmt_g(*p); } // a list of rows of union values held by a dict
 template <class... T> inline std::string dfmt(const std::tuple<T...> &t);
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";

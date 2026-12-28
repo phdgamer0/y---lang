@@ -1,0 +1,27 @@
+#mode=strict
+define function main() -> None: {
+   more()
+   let rows: list[list[int | float | str | bool | None]] = [[1, "a"], [2, "b"], [3, "a"]]
+   let groups: dict[str, list[list[int | float | str | bool | None]]] = {}
+   for const r in rows do: {
+      let const k := string(r[1])
+      if k is not in groups: { groups[k] = [] }
+      groups[k].append(r)
+   }
+   for const k, members in groups do: {
+      println(k, length(members), members[0])
+   }
+   let const first := groups["a"][0]
+   println(first, length(groups))
+}
+define function more() -> None: {
+   let g: dict[str, list[list[int | float | str | bool | None]]] = {"x": [[1.5, None]]}
+   g["x"].append([true, "t"])
+   let alias := g["x"]
+   alias.append([0])
+   println(g, length(g["x"]))
+   g["y"] = []
+   println(length(g), g["y"])
+   for k, rowsx in g do: { rowsx[0][0] = 9 println(k, rowsx) }
+   println(g)
+}
