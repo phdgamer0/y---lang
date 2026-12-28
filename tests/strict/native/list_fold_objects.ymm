@@ -1,0 +1,21 @@
+#mode=strict
+~ `reduce(f, init)` and `fold(init, f)` on a list of objects: the callback gets the accumulator and each object in order; the empty list gives init
+define class Dec: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function __plus__(const o: Dec) -> Dec: { return Dec(self.n + o.n) }
+   #protected:
+   #private:
+}
+define function total(const ns: list[Dec]) -> Dec: { return ns.reduce(define lambda function(a: Dec, b: Dec) -> Dec: { return a + b }, Dec(0)) }
+define function main() -> None: {
+   let const xs: list[Dec] = [Dec(1), Dec(2), Dec(3)]
+   println(total(xs).n, total([]).n)
+   let const r := xs.fold(Dec(10), define lambda function(acc: Dec, x: Dec) -> Dec: { return Dec(acc.n * 2 + x.n) })
+   println(r.n)
+   let init := Dec(5)
+   let none: list[Dec] = []
+   let same := none.fold(init, define lambda function(acc: Dec, x: Dec) -> Dec: { return x })
+   println(same.n, same === init)
+   try: { println(xs.reduce(define lambda function(a: Dec, b: Dec) -> Dec: { if b.n === 3: { throw ValueError("three") } return a + b }, Dec(0)).n) } catch ValueError as err do: { println(err.message) }
+}

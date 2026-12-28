@@ -2378,6 +2378,17 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				std::string call = sm + pick + "(" + recv.c + ", " + f.c + ")";
 				return Em{rk == K::N ? "(" + call + ", 0)" : call, rk, false, rty};
 			}
+			if ((mn == "reduce" || mn == "fold") && n == 2 && m->sty && kindOf(m->sty) == K::O) { // `xs.reduce(f, init)` / `xs.fold(init, f)`: the objects are folded in order; the callback sees a snapshot
+				const size_t fi2 = mn == "reduce" ? 0 : 1;
+				TypeP f2 = m->args[fi2]->sty;
+				if (!f2 || f2->k != TK::Func || f2->args.size() != 2 || cppT(f2->args[0]) != cppT(m->sty) || cppT(f2->args[1]) != cppT(et) || cppT(f2->ret) != cppT(m->sty) || !(m->args[fi2]->type == ExprType::LAMBDA || m->args[fi2]->type == ExprType::VAR) || !m->args[1 - fi2]->sty || cppT(m->args[1 - fi2]->sty) != cppT(m->sty) || mayBeNull(m->args[1 - fi2]))
+					unsup("list method " + mn + " on a list of objects with these arguments", m->line, m->col);
+				const std::string r0 = tmp(), a0 = tmp(), a1 = tmp();
+				Em e0 = ex(m->args[0]), e1 = ex(m->args[1]); // (the arguments run in the order written)
+				if (e0.k != (fi2 == 0 ? K::FN : K::O) || e1.k != (fi2 == 0 ? K::O : K::FN)) unsup("list method " + mn + " on a list of objects with these arguments", m->line, m->col);
+				gUsesMeth = true;
+				return Em{"\001 auto " + r0 + " = " + recv.c + "; auto " + a0 + " = " + e0.c + "; auto " + a1 + " = " + e1.c + "; " + sm + "l_fold_o(std::move(" + r0 + "), " + (fi2 == 0 ? a1 + ", " + a0 : a0 + ", " + a1) + "); })", K::O, false, m->sty};
+			}
 			if ((mn == "first" || mn == "last") && n == 0) { gUsesMeth = true; return Em{sm + "l_end_o(" + recv.c + ", " + (mn == "last" ? "true" : "false") + ", " + where + ")", K::O, false, et}; }
 			if (mn == "is_empty" && n == 0) return Em{"(" + recv.c + ").empty()", K::B};
 			if (n == 1 && (lv || simpleObj(m->args[0])) && m->args[0]->sty && cppT(m->args[0]->sty) == cppT(et) && !mayBeNull(m->args[0]) && (mn == "contains" || (lv && dc && mn == "remove"))) {
