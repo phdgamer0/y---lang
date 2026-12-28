@@ -834,7 +834,7 @@ public:
 	TypeP variadicList(const ParamSpec &p) {
 		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
 		K k = kindOf(p.sty);
-		return (k == K::I || k == K::F || k == K::B || k == K::S || (k == K::U && kindOf(tList(p.sty)) == K::G)) ? tList(p.sty) : nullptr; // LT8B: a union of scalars / lists: a list of shared cells
+		return (k == K::I || k == K::F || k == K::B || k == K::S || (k == K::O && p.sty->k == TK::Class) || (k == K::U && kindOf(tList(p.sty)) == K::G)) ? tList(p.sty) : nullptr; // LT8B: a union of scalars / lists: a list of shared cells
 	}
 	std::set<Expr *> varTuple; // S23: a variadic parameter that is an argument of println / print / typeof: shown as the tuple it is in the VM
 	void variadicGuard(FuncStmt *f, const std::string &name, TypeP lt);

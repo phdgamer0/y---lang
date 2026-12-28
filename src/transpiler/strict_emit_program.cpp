@@ -1659,7 +1659,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 		if (k == K::X || k == K::N || k == K::TO || objKeyed(p.sty)) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		if (k == K::TL || (k == K::VC && (p.isVariadic || p.isKwargs || p.mode == CopyMode::DEEP || (p.isConst && p.mode == CopyMode::REF)))) unsup("vector or list-tuple parameter", line, col);
 		if (k == K::VC) return (p.mode == CopyMode::REF ? "ys::Vec &" : p.isConst ? "const ys::Vec &" : "ys::Vec ") + VN(p.name); // a vector argument is copied into the callee (the VM copies it); `@v` binds the caller's vector
-		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S && !(k == K::U && (variadicList(p) || kwargsDict(p)))) unsup("variadic parameter of type " + p.sty->str(), line, col);
+		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S && !(k == K::O && variadicList(p)) && !(k == K::U && (variadicList(p) || kwargsDict(p)))) unsup("variadic parameter of type " + p.sty->str(), line, col);
 		if (p.isKwargs) {
 			TypeP dt = kwargsDict(p);
 			if (!dt) unsup("keyword-collecting parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);

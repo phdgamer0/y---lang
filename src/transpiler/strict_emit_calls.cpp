@@ -366,7 +366,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 			for (Expr *a : extras) spread |= a->type == ExprType::SPREAD;
 			if (spread) {
 				K lk = kindOf(lt);
-				if (extras.size() != 1 || static_cast<SpreadExpr *>(extras[0])->isDict || !(lk == K::LI || lk == K::LF || lk == K::LB || (lk == K::G && lt->args.size() == 1 && lt->args[0]->k == TK::Str))) unsup("spread argument", line, col);
+				if (extras.size() != 1 || static_cast<SpreadExpr *>(extras[0])->isDict || !(lk == K::LI || lk == K::LF || lk == K::LB || lk == K::LO || (lk == K::G && lt->args.size() == 1 && lt->args[0]->k == TK::Str))) unsup("spread argument", line, col);
 				bound[vIdx] = static_cast<SpreadExpr *>(extras[0])->expr;
 				spreadV = true;
 			} else {
@@ -2074,7 +2074,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		unsup("float.round with digits that may be negative (the VM returns an int then)", m->line, m->col);
 	std::string where = loc(m);
 	for (auto *a : m->args)
-		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);
+		if (a->type == ExprType::SPREAD && m->res->kind != Resolved::Method) unsup("spread argument", m->line, m->col); // (a method of a class binds its spread like a function does: bindCall)
 	if (m->object->type == ExprType::VAR && m->object->sty && m->object->sty->k == TK::ClassObj && enumMembers.count(static_cast<VarExpr *>(m->object)->name) && !classes.count(static_cast<VarExpr *>(m->object)->name)) {
 		// Color.name(v), names(), values(), has(v), count(), value(s): the VM's enum helpers (probed in docs/strict-mode-log-s6.md)
 		const std::string en = static_cast<VarExpr *>(m->object)->name;
@@ -2337,7 +2337,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (x.k != K::O || !x.ty || cppT(x.ty) != cppT(et)) unsup("list method " + mn + " with this argument", m->line, m->col);
 			return Em{"ys::list_" + mn + "_o(" + recv.c + ", " + x.c + ")", K::I};
 		}
-		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::LO, false, recv.ty};
+		if ((mn == "copy" || mn == "to_list") && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::LO, false, recv.ty}; // (to_list: the tuple of a variadic parameter as a list; the objects are shared)
 		if (mn == "reversed" && m->args.empty()) return Em{"[](" + cppT(recv.ty) + " l) { ys::list_reverse(l); return l; }(" + recv.c + ")", K::LO, false, recv.ty};
 		if (mn == "map" && m->args.size() == 1) { // the function runs on each object, in order; the objects are shared, not boxed
 			Em f = ex(m->args[0]);
@@ -2670,7 +2670,9 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if ((mn == "first" || mn == "last") && m->args.empty() && ek == K::U && !bigT(et) && m->sty && cppT(m->sty) == cppT(et)) { gUsesMeth = true; return Em{"ys::dr(ys::sm::l_end_o(" + recv.c + ", " + (mn == "last" ? "true" : "false") + ", " + where + "))", ek, false, et}; } // a list of a union: the element's value (an object is the same handle)
 		if (lvalue && mn == "pop" && m->args.empty()) return Em{"ys::dr(ys::list_pop(" + recv.c + ", " + where + "))", ek, false, et}; // the VM returns a copy
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
-		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
+		bool variadicVar = false; // `cells.to_list()` of the function's own `*cells`: the tuple is the callee's, its element cells are not held elsewhere (as `list(songs)`, 8L)
+		if (mn == "to_list" && m->args.empty() && m->object->type == ExprType::VAR && cur && cur->f) for (auto &p : cur->f->params) if (p.isVariadic && p.name == static_cast<VarExpr *>(m->object)->name) variadicVar = true;
+		if ((mn == "copy" || variadicVar) && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
 		const bool onceUse = m == printArg || forColls.count(m) > 0; // a temporary list read once (printed, looped over): nothing can see the shared element strings later
 		if (lvalue && mn == "reverse" && m->args.empty() && (disc || onceUse) && !bigT(et)) // 8L: the cells swap places in the receiver; the value (the receiver itself) is only printed or dropped
