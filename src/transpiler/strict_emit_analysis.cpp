@@ -511,7 +511,11 @@ bool Emitter::loopReads(const ForEachStmt *f) {
 	for (size_t i = 0; i < f->loopVars.size(); i++) {
 		if (i < f->isConst.size() && f->isConst[i]) { // a const variable is not written, but a call on it can reach an override that writes: ConstError on the VM
 			bool over = false;
-			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && gConstOverrides.count(x)) over = true; });
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type != ExprType::METHOD_CALL || !gConstOverrides.count(x)) return;
+				Expr *r = static_cast<MethodCallExpr *>(x)->object;
+				while (r && (r->type == ExprType::INDEX || r->type == ExprType::GET)) r = r->type == ExprType::INDEX ? static_cast<IndexExpr *>(r)->base : static_cast<GetExpr *>(r)->object;
+				if (r && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == f->loopVars[i]) over = true; // (a call on a name the body binds anew is that loop's business)
+			});
 			if (over) return false;
 			continue;
 		}
