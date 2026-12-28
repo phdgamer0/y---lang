@@ -79,11 +79,15 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	template <class K, class... A> std::pair<std::size_t, bool> put(const K &k, A &&...a) {
 		std::size_t h = hash_(k), f = locate(k, h);
 		if (f != npos) return {f, false};
+		return {add_new(h, std::forward<A>(a)...), true};
+	}
+	// the entry is not there: append it (the index is built or grown as the table fills)
+	template <class... A> std::size_t add_new(std::size_t h, A &&...a) {
 		if (idx_.empty() && nodes_.size() < SMALL) { // a table of up to SMALL entries keeps no index: one allocation for the entries, none for the index
 			if (nodes_.empty()) { nodes_.reserve(SMALL); ecap_ = SMALL; }
 			nodes_.push_back(Node{T(std::forward<A>(a)...), h, true});
 			live_++;
-			return {nodes_.size() - 1, true};
+			return nodes_.size() - 1;
 		}
 		if (idx_.empty() || nodes_.size() == ecap_) rebuild(live_ + 1);
 		std::size_t mask = idx_.size() - 1, i = slot(h);
@@ -91,7 +95,7 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 		nodes_.push_back(Node{T(std::forward<A>(a)...), h, true});
 		idx_[i] = (std::uint32_t)(nodes_.size() - 1);
 		live_++;
-		return {nodes_.size() - 1, true};
+		return nodes_.size() - 1;
 	}
 
   public:
@@ -247,6 +251,12 @@ template <class K, class V, class H = std::hash<K>, class E = std::equal_to<K>> 
 		auto r = this->put(k, std::forward<A>(k), std::forward<Bv>(v));
 		if (!r.second) this->nodes_[r.first].v.second = std::forward<Bv>(v);
 		return {iterator(this, r.first), r.second};
+	}
+	// a key that is not a K (a one-char view): looked up by its hash and a predicate; `mk` makes the K only when the entry is new
+	template <class P, class MK> V &slot_hashed(std::size_t h, P pred, MK mk) {
+		std::size_t f = this->locate_hashed(h, pred);
+		if (f == this->npos) f = this->add_new(h, mk(), V());
+		return this->nodes_[f].v.second;
 	}
 	V &operator[](const K &k) { return this->nodes_[this->put(k, k, V()).first].v.second; }
 	// operator[] for a key that must be replaced by an owned copy (own(k)) when the entry is new and shared(k): one hash, no second lookup
