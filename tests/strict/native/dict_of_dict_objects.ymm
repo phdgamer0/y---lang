@@ -1,0 +1,24 @@
+#mode=strict
+~ a dict of dicts whose values are objects: the inner dict is a shared cell that holds handles
+define class Amount: {
+   #public:
+      define function __construct__(const v: int) -> object: { let self.v: int = v }
+      define function __plus__(const o: Amount) -> Amount: { return Amount(self.v + o.v) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let cells: dict[str, dict[str, Amount]] = {}
+   for const a in ["x", "y", "x", "x"] do: {
+      if a is not in cells: { cells[a] = {} }
+      cells[a]["m"] = cells[a].get("m", Amount(0)) + Amount(1)
+      cells[a][a] = Amount(length(cells[a]))
+   }
+   for const k in cells.keys().sorted() do: { println(k, cells[k]["m"].v, cells[k].keys().sorted()) }
+   let held := cells["x"]
+   held["z"] = Amount(9)
+   cells["x"]["m"].v = 100
+   println(length(cells["x"]), held["m"].v, length(held), cells["x"].has_key("z"))
+   try: { println(cells["q"]["m"].v) } catch KeyError as err do: { println(err.message) }
+   try: { println(cells["y"]["q"].v) } catch KeyError as err do: { println(err.message) }
+}

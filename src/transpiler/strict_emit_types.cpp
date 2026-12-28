@@ -70,7 +70,7 @@ bool dictCell(TypeP vt) {
 		if (!(k == TK::Int || k == TK::Str)) return false;
 		if (v == TK::List && vt->args[1]->args.size() == 1) { TK e = vt->args[1]->args[0]->k; return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str; } // inner lists: the inner dict holds list cells too
 		if (v == TK::Dict) return dictCell(vt->args[1]); // a dict of dicts of dicts: every level is a shared cell
-		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str;
+		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str || (v == TK::Class && classOfType(vt->args[1])); // (objects: the inner dict holds handles)
 	}
 	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
 	TK e = vt->args[0]->k;
